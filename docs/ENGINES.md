@@ -30,31 +30,26 @@ for an engine a row still names, `--drop` only for one no row names.
 
 | Build                             | App version       | Engine | As of      |
 | --------------------------------- | ----------------- | ------ | ---------- |
-| App Store                         | 1.0.0 (build 260) | 1.0.0  | 2026-11-24 |
-| App Review (submitted, not out)   | 1.1.0             | 1.4    | 2026-11-28 |
+| App Store                         | 1.1.0 (build 294) | 1.4.1  | 2026-11-28 |
 | TestFlight Beta (outside testers) | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
-| TestFlight Dev (internal)         | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
+| TestFlight Dev (internal)         | 1.2.0 (build 306) | 1.5.0  | 2026-11-28 |
 
-On 2026-11-28 (web 1.8.0) the owner's word for this release: the App Store build is on
-1.0, the build in App Review and the TestFlight builds are on 1.4, and a new iPhone
-build on 1.5 is being prepared that day. So 1.4 is kept with `--keep` and 1.0 stays;
-when the 1.5 build reaches TestFlight its rows change, and when no row names 1.4 any
-more it can be dropped. The App Review row is not one of the three the rule counts (it
-is no build anyone has yet) but it names 1.4 too, so it changes nothing today.
+Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
+2026-11-27, was approved: its review submission is complete and the version is ready for
+sale, so it is the App Store's in place of 1.0.0 (build 260, the App Store's from
+2026-11-24). Build 306, `1.2.0 (1.5.0)`, was uploaded for outside testers on 2026-11-28
+(`scripts/testflight.sh --external`), and App Store Connect shows it valid; the Internal
+group sees every build, so the Dev row is 306. It has not been submitted for App Review.
+Whether outside testers have it yet was not read: the record names no Beta App Review
+submission or pass for it, so the Beta row stays build 294 until someone sees 306 pass
+for the Beta group and changes it. Build 306 carries 1.4 (1.4.2) and 1.0 beside 1.5, so
+it still plays a pitch with someone on 1.1.0 or 1.0.0.
 
-The TestFlight rows were read from App Store Connect on 2026-11-27, the day build 291,
-`1.1.0 (1.4.1)`, was uploaded. It is in the Internal group, and it was added to the Beta
-group and submitted to Beta App Review that day. Until Apple passes it, the build outside
-testers have is 284, `1.1.0 (1.4.0)`, which passed Beta App Review.
-Whoever sees 291 pass removes the "in review" row and makes the Beta row 1.1.0 (build
-291). Engine 1.4.1 is a patch that shares matches with 1.4.0 (its cameras changed, no
-throw did), so the site's 1.4 plays with both builds. The App Store row stays 1.0.0 until
-a new version is released there, so the site keeps 1.0 until then. Builds 284 and 291
-carry 1.0 too, so a tester on either still plays a pitch with someone on the App Store
-version, on the 1.0 game.
-
-The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it went live
-(build 260, the one submitted for App Review). The store's own lookup names the version.
+**No row names 1.0 any more.** The rule now lets the site drop 1.0; it is kept until the
+owner decides. Dropping it would mean that anyone still on iPhone 1.0.0 (build 260) could
+no longer share a pitch with the web and would be told to update, and that a kept match
+made on 1.0 could no longer be replayed here ("Looking back at a match"). Every row names
+1.4 or 1.5, so both stay.
 
 - **Today the site carries three engines: 1.5 (1.5.0), the newest, 1.4 (1.4.2) and 1.0
   (1.0.0).** 1.5 came with web 1.8.0 (2026-11-28; `vendor:sync -- --tag v1.5.0 --keep`,
@@ -81,9 +76,9 @@ The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it 
   `ok = false` and leaves the session as it was, where 1.4.1 could raise an error or
   leave the session unusable; the page resyncs on either (`drain` in `src/net/pitch.js`).
   No call, field or hash changed, so 1.4.2 shares every match with 1.4.1 and 1.4.0 and
-  with the iPhone builds on them in the table above. Every iPhone build in the
-  table above was on 1.0 that day, and the App Store's still is, so 1.0 stays until no
-  row names it. 1.4 brings the throw levels
+  with the iPhone builds on 1.4. The App Store build was on 1.0 that day (1.0.0, build
+  260, until 1.1.0 replaced it on 2026-11-28), so 1.0 stayed; it stays until the owner
+  decides to drop it, now that no row names it. 1.4 brings the throw levels
   (1.3), the view from one side, the computer's turn fast or skipped, raising in any
   order and the throw to go (the engine's docs/CLIENTS.md, docs/SESSION.md). 1.0 and 1.4
   share no match: a match plays on the one it was started on, and a pitch with a 1.0

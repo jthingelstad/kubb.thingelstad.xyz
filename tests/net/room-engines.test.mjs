@@ -51,7 +51,7 @@ const APP_VERSION = JSON.parse(
 ).version;
 const doc = { v: 1, teams: { A: ["a"], B: ["b"] } };
 const page = announce(engines.map((e) => e.mm));
-// the iPhone app's App Store build 260: engine 1.0 alone
+// the iPhone app's 1.0.0, build 260 (the App Store's until 1.1.0): engine 1.0 alone
 const iphone10 = { engine: "1.0+engines", engines: ["1.0"] };
 // its TestFlight builds: 1.4, carrying 1.0 beside it
 const iphone14 = { engine: "1.4+engines", engines: ["1.4", "1.0"] };
