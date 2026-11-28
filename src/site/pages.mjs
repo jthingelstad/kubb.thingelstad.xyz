@@ -344,6 +344,8 @@ export const PAGES = [
     render: game("pitch"),
     game: true,
     noindex: true,
+    // never counted: the page's address carries the pitch's code (web 1.8.0)
+    analytics: false,
     sources: ["src"],
   },
   {
