@@ -625,6 +625,9 @@ keep these the same, or the two disagree on screen:
   `id`, `n`, `seq`, `a`, `h`, `snap` (and `over` on the last), resent with the same `id`
   after a reconnect and never waited for; `open` with `{ seats, state }`; `resync` on a
   gap in `s` or a hash that differs; no `keep`, no host claims.
+- What a pitch says when a member is too old to share an engine (docs/VERSIONS.md "What a
+  pitch says", `src/net/update-words.js`): the host hears who needs to update, everyone
+  else that a player does, and nobody is named as at fault.
 - Reconnects: first try at a random wait under 300 ms, then 1 s doubling to 10 s with a
   quarter of jitter; `ping` after 20 s idle, 10 s to answer.
 - Aim: 15 samples a second at most, sent when changed, the release's frame with `all`;

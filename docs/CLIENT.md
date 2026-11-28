@@ -1526,7 +1526,12 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   page was built from, `src/ui/update.js` shows a small notice, "A new version is out",
   with RELOAD and LATER (under MENU on a wide screen, just above the dial on a tall
   one, beneath any card). It never reloads on its own. On a shared pitch with a match
-  on it offers no RELOAD ("reload after this match") until the match is over.
+  on it offers no RELOAD ("reload after this match") until the match is over. When the
+  deploy changed the engines the site plays (`enginesChanged`: one dropped or added), the
+  notice says "A new version is out: reload to keep playing with friends", and a lobby
+  whose players share no engine asks at once rather than at the next ten minutes
+  (docs/VERSIONS.md). `/versions.json`, what is current for the iPhone app, is a
+  different file (docs/VERSIONS.md).
 - **Never cached**: `tools/delivery-plan.mjs` publishes `version.json` with
   `Cache-Control: no-store, max-age=0` (the site's cache policy has `MinTTL` 0, so
   CloudFront keeps none of it), after every page, beside `revision.json`; `tools/deploy.mjs`

@@ -234,20 +234,32 @@ browserTest(
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Lucky Larch");
+    const friend = await join(code, "Bold Birch");
     try {
       await host.click("[data-test=join-A]");
       await guest.click("[data-test=join-B]");
+      await friend.click("[data-test=join-A]");
       await waitFor(
         host,
-        () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
+        () =>
+          window.__kubb.pitch.room.doc?.teams.B.length === 1 &&
+          window.__kubb.pitch.room.doc?.teams.A.length === 2,
       );
       // the guest stands in for an iPhone build on 0.9: it carries 0.9 and older
       await only(guest, ["0.9", "0.8", "0.7"]);
       await sawMember(host, "0.9+engines");
       await host.waitForSelector("[data-test=lobby-engine]:not([hidden])");
+      // the host is told who, by the name the lobby shows (docs/VERSIONS.md)
       assert.equal(
         await host.textContent("[data-test=lobby-engine]"),
-        "Lucky Larch has an older version of the game. This pitch needs the newest version of the game. Lucky Larch: update to play.",
+        "Lucky Larch needs to update Throwing Wood before this pitch can start.",
+      );
+      // everyone else, kindly, that a player needs to update, naming nobody
+      await sawMember(friend, "0.9+engines");
+      await friend.waitForSelector("[data-test=lobby-engine]:not([hidden])");
+      assert.equal(
+        await friend.textContent("[data-test=lobby-engine]"),
+        "A player here needs to update Throwing Wood before this pitch can start.",
       );
       assert.equal(
         await host.evaluate(
@@ -272,7 +284,7 @@ browserTest(
       // a client from before engines were named
       await freeze(guest, { engine: null, engines: null });
       await waitFor(host, () =>
-        /Lucky Larch has an older version of the game\. This pitch needs the newest version of the game/.test(
+        /Lucky Larch needs to update Throwing Wood before this pitch can start/.test(
           document.querySelector("[data-test=lobby-engine]").textContent,
         ),
       );
@@ -290,7 +302,7 @@ browserTest(
       );
       assert.deepEqual(host.errors, []);
     } finally {
-      await close(host, guest);
+      await close(host, guest, friend);
     }
   },
 );
@@ -325,7 +337,7 @@ browserTest(
       await other.waitForSelector("[data-test=engine-differs]");
       assert.match(
         await other.textContent("[data-test=engine-differs]"),
-        /older version of the game, which this page no longer plays/,
+        /older version of Throwing Wood, which this page no longer plays/,
       );
       const st = await pst(other);
       assert.deepEqual(st.control, { sides: [], cpu: false });

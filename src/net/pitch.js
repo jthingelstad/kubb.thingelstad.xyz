@@ -77,6 +77,7 @@ import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
 import { majorMinor, withEngineFor } from "../engine/registry.js";
 import { openSheet } from "../ui/sheet.js";
+import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
 
@@ -144,7 +145,7 @@ export function versionNotice(mine, theirs, why = null) {
       }
     : {
         title: "An older version",
-        text: "This pitch is playing on an older version of the game, which this page no longer plays. This pitch needs the newest version of the game: the host must update to play.",
+        text: UPDATE_WORDS.olderMatch,
         reload: false,
       };
 }
@@ -1117,8 +1118,12 @@ export class Pitch {
     const text = e.engine ? null : this.blockedText(e);
     this.lobby.setEngine(text);
     const key = text && JSON.stringify([e.missing, e.unknown]);
-    if (key && key !== this.blockedKey)
+    if (key && key !== this.blockedKey) {
       this.note("engine-blocked", e.missing.length, e.unknown.length);
+      // the players share no version: this tab may be the one left open across a
+      // deploy, so it asks now rather than at its next ten minutes (src/net/freshness.js)
+      this.freshness?.check?.(true);
+    }
     this.blockedKey = key;
   }
 
@@ -1208,9 +1213,13 @@ export class Pitch {
     }
     const who = (ids) => namesLine(ids.map((id) => this.nameOf(id)));
     const has = (ids) => (ids.length > 1 ? "have" : "has");
+    // kindly (docs/VERSIONS.md "What a pitch says"): the host hears who, everyone else
+    // that a player needs to update
     if (older.length)
       lines.push(
-        `${who(older)} ${has(older)} an older version of the game. This pitch needs the newest version of the game. ${who(older)}: update to play.`,
+        r.isHost()
+          ? UPDATE_WORDS.host(older.map((id) => this.nameOf(id)))
+          : UPDATE_WORDS.someone(older.length),
       );
     if (newer.length && !missing.includes(r.you))
       lines.push(
@@ -1305,9 +1314,7 @@ export class Pitch {
     }
     if (!ok.ok) {
       const who = [...ok.differ, ...ok.unknown].map((id) => this.nameOf(id));
-      this.lobby.say(
-        `${namesLine(who)} ${who.length > 1 ? "are" : "is"} on another version of the game. This pitch needs the newest version of the game: update to play.`,
-      );
+      this.lobby.say(UPDATE_WORDS.host(who));
       this.note("start-refused", ok.differ.length, ok.unknown.length);
       return;
     }

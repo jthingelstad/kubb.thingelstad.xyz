@@ -156,6 +156,7 @@ function privacy({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
   <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do the iPhone app and embedded replays.</p>
+  <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
@@ -172,7 +173,7 @@ function privacy({ tinylytics, config = {} }) {
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
   <p>If you want a match taken out of the records, or have a question, <a href="https://www.thingelstad.com/contact/">get in touch</a>. Send the pitch’s link if you have it, and I’ll remove its records.</p>
   <p>If the game starts keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 21 November 2026.</p>
+  <p class="foot__small">Last updated 28 November 2026.</p>
 </section>`;
   return page({
     path: "/privacy/",

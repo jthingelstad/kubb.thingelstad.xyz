@@ -29,6 +29,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { PAGES } from "../src/site/pages.mjs";
 import { makeRelease } from "../src/site/release.js";
+import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
 import { associationKey } from "./delivery-plan.mjs";
 import { robotsTxt } from "../src/site/robots.mjs";
@@ -256,6 +257,11 @@ A pitch at /p/<code> is one group's game, reached by its link; those pages are n
     }) + "\n",
   );
   await fs.writeFile("dist/version.json", JSON.stringify(release) + "\n");
+  // what is current, for an app to tell its player to update (docs/VERSIONS.md)
+  await fs.writeFile(
+    "dist/versions.json",
+    JSON.stringify(versionsFile(release)) + "\n",
+  );
   if (!quiet)
     console.log(
       `Built ${PAGES.length} pages${production ? " (deploy build)" : ""}; pitch server ${config.pitchUrl ?? "none"}; Lua ${config.luaUrl ?? "not bundled yet"}`,

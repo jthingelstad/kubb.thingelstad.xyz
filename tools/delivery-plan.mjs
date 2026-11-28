@@ -36,8 +36,13 @@ const NEVER = "no-store, max-age=0";
 // pages are not up yet (tools/deploy.mjs).
 export const MARKERS = ["revision.json", "version.json"];
 
+// versions.json says what is current for the apps (docs/VERSIONS.md): briefly, so a
+// change reaches them within minutes and a launch rarely waits on the origin.
+const BRIEF = "public, max-age=300, s-maxage=60";
+
 export function cacheControl(key) {
   if (key === "version.json" || key === associationKey) return NEVER;
+  if (key === "versions.json") return BRIEF;
   // The build puts a content hash in every name under assets/.
   if (key.startsWith("assets/")) return HASHED;
   if (key.startsWith("fonts/") || key.startsWith("shared/fonts/"))
