@@ -740,6 +740,9 @@ export class Game {
         commit: r.action,
         reveal: r.reveal,
       });
+      // kept beyond this page first (a pitch's: Pitch.keepBlind), so a reload between
+      // the commitment and its reveal can still reveal
+      this.onBlindKept?.(this.blindKept);
       this.emit(r.action);
     }
     this.enter(this.engine.view());
