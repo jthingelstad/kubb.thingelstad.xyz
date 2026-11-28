@@ -23,6 +23,7 @@ export class Harness {
     this.listings = [];
     this.alarm = null;
     this.wiped = 0;
+    this.notes = [];
     this.deliver = true;
     this.effects = [];
     const r = rebuildPitch({ code, stored: null, conns: [], now, options });
@@ -32,7 +33,8 @@ export class Harness {
 
   // Carry out effects in order. `stopAt` drops everything from the first effect of
   // that kind on (the object died there). Pushes are delivered at once and confirmed
-  // with a `pushed` event, unless `deliver` is false (AWS did not answer).
+  // with a `pushed` event, unless `deliver` is false (AWS did not answer). `note`s are
+  // kept in `notes` (the object logs them).
   apply(effects, { stopAt = null, top = true } = {}) {
     if (top) this.effects = effects;
     const delivered = [];
@@ -84,6 +86,9 @@ export class Harness {
         case "wipe":
           this.store = {};
           this.wiped++;
+          break;
+        case "note":
+          this.notes.push(clone(e));
           break;
         default:
           throw new Error(`unknown effect ${e.kind}`);

@@ -18,6 +18,9 @@ test("a failure is always written; the rest only when LOG is on", () => {
     quiet.lines.map((l) => [l.level, l.line.event]),
     [
       ["warn", "push-failed"],
+      ["warn", "push-dropped"],
+      ["warn", "keep-too-long"],
+      ["warn", "outbox-full"],
       ["warn", "listing-failed"],
       ["error", "alarm-failed"],
     ],

@@ -13,9 +13,12 @@ export const LOG_EVENTS = Object.freeze({
   join: "log", // a socket opened on a pitch: { pitch, sockets }
   leave: "log", // a socket closed: { pitch, sockets }
   wipe: "log", // a pitch was wiped, idle or by the dev op: { pitch }
-  refused: "log", // the Worker refused a connection: { status, why }
+  refused: "log", // a connection refused, by the Worker or the pitch: { status, why }
   "push-recovered": "log", // a push got through after failing: { pitch, k, topic, tries }
   "push-failed": "warn", // a push was not taken: { pitch, k, topic, status, tries }
+  "push-dropped": "warn", // a push given up, refused for good or tried too often: { pitch, k, topic, status, tries }
+  "keep-too-long": "warn", // a finished match's replay too big to keep, not pushed: { pitch, n, acts, bytes }
+  "outbox-full": "warn", // the outbox at its bound, the oldest pushes dropped: { pitch, dropped, held }
   "listing-failed": "warn", // the open games list did not take a report: { pitch, message }
   "alarm-failed": "error", // the alarm could not be set or cleared: { pitch, message }
 });

@@ -26,8 +26,9 @@
 // and the lobby call are held until the change they report is durable.
 import { DurableObject } from "cloudflare:workers";
 import { PITCH_CODE, rebuildPitch, step } from "../core.mjs";
+import { allowed } from "./http.mjs";
 import { say, short } from "./log.mjs";
-import { PUSH, pushRequest, retryDelay } from "./push.mjs";
+import { PUSH, pushRequest, refusedForGood, retryDelay } from "./push.mjs";
 
 // Five small records as JSON (pitch, doc, members, match, head), the current match's
 // action log, and the outbox of pushes AWS has not confirmed, with their retry state.
@@ -38,6 +39,31 @@ const SCHEMA = [
 ];
 const RECORDS = ["pitch", "doc", "members", "match", "head"];
 
+// The core's limits the owner may set from the environment (README.md "Configuration"),
+// each a positive integer; anything else keeps the core's default.
+const LIMIT_VARS = {
+  OBSERVERS_MAX: "observers",
+  ACTS_MAX: "actsMax",
+  ACTS_PER_MINUTE: "actsPerMinute",
+  ACTS_BURST: "actsBurst",
+  STARTS_PER_HOUR: "startsPerHour",
+  STARTS_BURST: "startsBurst",
+};
+
+// The object's own limits, from the environment the same way.
+export const OBJECT = Object.freeze({
+  socketsMax: 64, // SOCKETS_MAX: open sockets on one pitch (36 members, and room)
+  unjoinedMs: 5000, // a socket that has not joined in this long may make way for one
+  listingGapMs: 1000, // LISTING_GAP_MS: reports to the lobby, at most one in this long
+});
+
+const positive = (v) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+export const objectLimit = (env, name, fallback) =>
+  positive(env?.[name]) ?? fallback;
+
 // The owner's open calls, from the Worker's environment (README.md "Configuration").
 export function pitchOptions(env, code) {
   const o = {};
@@ -45,8 +71,12 @@ export function pitchOptions(env, code) {
   if (wf && code.startsWith(wf)) o.commitOrder = "write-first";
   else if (env.COMMIT_ORDER) o.commitOrder = env.COMMIT_ORDER;
   if (env.UNKNOWN_PITCH) o.unknownPitch = env.UNKNOWN_PITCH;
-  const observers = Number(env.OBSERVERS_MAX);
-  if (Number.isInteger(observers) && observers > 0) o.limits = { observers };
+  const limits = {};
+  for (const [v, k] of Object.entries(LIMIT_VARS)) {
+    const n = positive(env[v]);
+    if (n !== null) limits[k] = n;
+  }
+  if (Object.keys(limits).length) o.limits = limits;
   return o;
 }
 
@@ -79,6 +109,10 @@ export class PitchDO extends DurableObject {
     this.coreAlarm = null; // what the core asked for
     this.alarmSet = null; // what is scheduled
     this.listSeq = 0;
+    this.listPending = null; // the newest listing waiting for its turn
+    this.listTimer = null;
+    this.listLast = -Infinity; // when the last report went
+    this.listSent = 0; // reports sent (the tests)
     this.wiping = null;
     this.bornAt = Date.now();
     this.woke = { stored: false, sockets: 0 };
@@ -163,13 +197,64 @@ export class PitchDO extends DurableObject {
       return new Response("bad pitch", { status: 400 });
     if (url.pathname === "/dev") return this.dev(request, url, code);
     if (!this.state) this.build(code, {}, []);
+    const refused = (await this.makes(request)) ?? this.room();
+    if (refused) return refused;
     const [client, server] = Object.values(new WebSocketPair());
     const conn = newConn();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ conn, member: null, role: null, code });
+    server.serializeAttachment({
+      conn,
+      member: null,
+      role: null,
+      code,
+      at: this.clock(),
+    });
     this.sockets.set(conn, server);
     say(this.env, "join", { pitch: code, sockets: this.sockets.size });
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // A connection to a pitch nobody has made yet may make it: at most PITCHES_LIMIT's
+  // pitches a minute from one address (the Worker's rate limiting binding, keyed by
+  // CF-Connecting-IP). No binding or no address (local, tests): let through. Refused
+  // with 429 before the upgrade: the clients reconnect with backoff, as after a drop.
+  async makes(request) {
+    if (this.made !== null) return null;
+    if (!(await allowed(this.env.PITCHES_LIMIT, request))) {
+      say(this.env, "refused", { status: 429, why: "pitches" });
+      return new Response("too many new pitches", { status: 429 });
+    }
+    return null;
+  }
+
+  // Room for one more socket: at most SOCKETS_MAX, every member's and some to spare.
+  // When full, the oldest socket that has not joined within unjoinedMs makes way;
+  // without one, 503 before the upgrade (the clients reconnect with backoff).
+  room() {
+    const max = objectLimit(this.env, "SOCKETS_MAX", OBJECT.socketsMax);
+    const all = this.ctx.getWebSockets();
+    if (all.length < max) return null;
+    const now = this.clock();
+    let oldest = null;
+    for (const ws of all) {
+      const at = ws.deserializeAttachment();
+      if (at?.member || now - (at?.at ?? 0) < OBJECT.unjoinedMs) continue;
+      if (!oldest || (at?.at ?? 0) < oldest.at)
+        oldest = { ws, at: at?.at ?? 0 };
+    }
+    if (oldest) {
+      const at = oldest.ws.deserializeAttachment();
+      if (at?.conn) this.sockets.delete(at.conn);
+      try {
+        oldest.ws.close(4002, "make way");
+      } catch {}
+      if (at?.conn && this.state) this.handle({ type: "close", conn: at.conn });
+      return null;
+    }
+    say(this.env, "refused", { status: 503, why: "sockets" });
+    return new Response("this pitch has too many connections", {
+      status: 503,
+    });
   }
 
   // No await on the way through unless a wipe is still being made: the relay path from
@@ -290,6 +375,11 @@ export class PitchDO extends DurableObject {
         case "wipe":
           this.wipe();
           break;
+        case "note": {
+          const { kind: _k, what, ...fields } = e;
+          say(this.env, what, { pitch: this.code, ...fields });
+          break;
+        }
         default:
           throw new Error(`unknown effect ${e.kind}`);
       }
@@ -326,6 +416,8 @@ export class PitchDO extends DurableObject {
       for (const k of e.unbox ?? [])
         sql.exec("DELETE FROM outbox WHERE k = ?", k);
     });
+    // taken, given up, or pushed out of a full outbox: no retry of it is due
+    for (const k of e.unbox ?? []) this.retry.delete(k);
     if (e.pitch) this.made = e.pitch.made;
   }
 
@@ -399,6 +491,23 @@ export class PitchDO extends DurableObject {
       .toArray().length;
     if (!still) return;
     const tries = (this.retry.get(e.k)?.tries ?? 0) + 1;
+    const max = objectLimit(this.env, "PUSH_TRIES_MAX", PUSH.triesMax);
+    if (refusedForGood(status) || tries >= max) {
+      // Given up: out of the outbox, so it no longer holds off the idle wipe. A push
+      // refused for good would be refused every time; one that failed `max` times
+      // has been tried for hours.
+      say(this.env, "push-dropped", {
+        pitch: this.code,
+        k: e.k,
+        topic: e.topic,
+        status,
+        tries,
+      });
+      this.retry.delete(e.k);
+      this.handle({ type: "dropped", k: e.k });
+      this.syncAlarm();
+      return;
+    }
     const due = this.clock() + retryDelay(tries);
     this.retry.set(e.k, { tries, due });
     this.sql.exec(
@@ -439,7 +548,34 @@ export class PitchDO extends DurableObject {
     );
   }
 
+  // A report to the lobby: at once, or, within listingGapMs of the last one, the newest
+  // waiting report when the gap is over (members coming and going cannot make it more
+  // than one a gap; the last word, a take-off included, always goes).
   listing(e) {
+    const gap = objectLimit(this.env, "LISTING_GAP_MS", OBJECT.listingGapMs);
+    const wait = this.listLast + gap - Date.now();
+    if (wait <= 0 && !this.listTimer) return this.report(e);
+    this.listPending = e;
+    if (this.listTimer) return;
+    const p = new Promise((resolve) => {
+      this.listDone = resolve;
+      this.listTimer = setTimeout(
+        () => {
+          this.listTimer = null;
+          const next = this.listPending;
+          this.listPending = null;
+          if (next) this.report(next);
+          resolve();
+        },
+        Math.max(0, wait),
+      );
+    });
+    this.ctx.waitUntil?.(p);
+  }
+
+  report(e) {
+    this.listLast = Date.now();
+    this.listSent++;
     const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName("open"));
     const p = lobby
       .report({
@@ -481,7 +617,12 @@ export class PitchDO extends DurableObject {
           ws.close(4000, "reset");
         } catch {}
       this.sockets.clear();
-      if (this.state) this.listing({ pitch: code, entry: null });
+      // a report still waiting its turn would list the pitch again after this one
+      clearTimeout(this.listTimer);
+      this.listTimer = null;
+      this.listPending = null;
+      this.listDone?.();
+      if (this.state) this.report({ pitch: code, entry: null });
       this.wipe();
       await this.wiping;
       this.state = null;

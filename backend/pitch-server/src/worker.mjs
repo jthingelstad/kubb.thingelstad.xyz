@@ -7,7 +7,13 @@
 //   GET /open                    the open games list (JSON, CORS for the site origins)
 //   GET|POST /dev/pitch?pitch=   dev only: a pitch's stats, or ?op=wipe (needs DEV_KEY)
 import { PITCH_CODE } from "../core.mjs";
-import { corsHeaders, parseOrigins, sameKey, socketOriginOk } from "./http.mjs";
+import {
+  allowed,
+  corsHeaders,
+  parseOrigins,
+  sameKey,
+  socketOriginOk,
+} from "./http.mjs";
 import { say } from "./log.mjs";
 
 export { PitchDO } from "./pitch-do.mjs";
@@ -48,11 +54,22 @@ async function openGames(request, env, origin, allowed) {
   });
 }
 
-// The seam for Turnstile (an open owner decision, docs/PITCH-SERVER.md section 11).
-// Return a Response to refuse the connection, or null to let it through. Turnstile has
-// no native iPhone path, so a check here would have to let the app in some other way.
-function admit(request, url, env) {
-  return null;
+// Return a Response to refuse the connection, or null to let it through.
+//
+// New connections from one address: at most CONNECT_LIMIT's a minute (a Workers rate
+// limiting binding keyed by CF-Connecting-IP; cloudflare.config.ts), refused 429 before
+// they reach a pitch. The web and the iPhone app take a refused upgrade as a dropped
+// socket and try again with backoff, so a player over it sees "reconnecting" for a
+// moment. No binding, or no address (local, the tests): let through. (A new pitch has
+// a limit of its own, PITCHES_LIMIT, checked by the pitch: only it knows it is new.)
+//
+// Still the seam for Turnstile (an open owner decision, docs/PITCH-SERVER.md section
+// 11). Turnstile has no native iPhone path, so a check here would have to let the app
+// in some other way.
+export async function admit(request, url, env) {
+  if (await allowed(env.CONNECT_LIMIT, request)) return null;
+  say(env, "refused", { status: 429, why: "connections" });
+  return text("too many connections", 429);
 }
 
 async function socket(request, url, env, origin, allowed) {
@@ -67,7 +84,7 @@ async function socket(request, url, env, origin, allowed) {
   if (!PITCH_CODE.test(code)) return refuse(400, "code", "not a pitch code");
   if (!socketOriginOk(origin, allowed))
     return refuse(403, "origin", "origin not allowed");
-  const refused = admit(request, url, env);
+  const refused = await admit(request, url, env);
   if (refused) return refused;
   return env.PITCH.get(env.PITCH.idFromName(code)).fetch(request);
 }
