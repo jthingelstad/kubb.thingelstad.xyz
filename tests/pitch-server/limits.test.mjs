@@ -224,3 +224,19 @@ test("a push given up (`dropped`) leaves the outbox and no longer holds off the 
   h.tick(0);
   assert.equal(h.wiped, 1);
 });
+
+test("a full outbox keeps a finished match's last action with its keep", () => {
+  // the reviewer's case: match 1 ends, match 2 plays on while AWS is down
+  const h = new Harness({ options: { limits: { outboxMax: 30 } } });
+  h.deliver = false;
+  h.join("a", "anna");
+  h.send("a", start(0));
+  h.send("a", act(1, { over: true }), { dt: 1000 });
+  h.send("a", start(h.state.doc.v, 2), { dt: 1000 });
+  for (let seq = 1; seq <= 60; seq++)
+    h.send("a", act(seq, { n: 2, id: `act2-${seq}` }), { dt: 2000 });
+  const keys = [...h.state.outbox.keys()];
+  assert.equal(keys.length, 30);
+  assert.ok(keys.includes("keep:1") && keys.includes("act:1:1"));
+  assert.ok(h.store.outbox.some((e) => e.k === "act:1:1"));
+});

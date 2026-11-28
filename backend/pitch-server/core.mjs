@@ -1050,8 +1050,8 @@ function queuePush(cx, k, topic, body) {
 }
 
 // The outbox kept within outboxMax and outboxBytes (a receiver down for hours, or a
-// pitch with no receiver at all): the oldest act pushes go first, then the oldest of
-// the rest, never the push just made. What goes is unboxed as if it had been taken.
+// pitch with no receiver at all): the oldest act pushes go first (but a match's last,
+// the replay's final snapshot), then the oldest of the rest, never the push just made. What goes is unboxed as if it had been taken.
 function boundOutbox(cx, keep) {
   const st = cx.st;
   const L = st.opts.limits;
@@ -1062,7 +1062,10 @@ function boundOutbox(cx, keep) {
   for (const pass of ["act", null]) {
     for (const e of [...st.outbox.values()]) {
       if (!over()) break;
-      if (e.k === keep || (pass && e.topic !== pass)) continue;
+      if (e.k === keep) continue;
+      // the first pass keeps a match's last action: its snapshot is the kept
+      // replay's other half (the api's putFinal), not made again by a later push
+      if (pass && (e.topic !== pass || e.body?.over === true)) continue;
       st.outbox.delete(e.k);
       st.outboxBytes -= e.bytes;
       cx.unbox.push(e.k);
