@@ -8,6 +8,8 @@
 //   ({ state, effects } = step(state, { type: "frame", conn, text, now }));
 //   ({ state, effects } = step(state, { type: "close", conn, now }));
 //   ({ state, effects } = step(state, { type: "tick", now }));        // the alarm fired
+//   ({ state, effects } = step(state, { type: "pushed", k, now }));   // AWS took push k
+//   ({ state, effects } = step(state, { type: "dropped", k, now }));  // push k given up
 //
 // and carries out the effects in the order given (PROTOCOL.md "Effects"). `step`
 // changes `state` in place and returns it: the state is the core's, opaque to the
@@ -47,7 +49,30 @@ export const LIMITS = Object.freeze({
   observerCastMs: 100, // observers: one cast per sender per this, on average ...
   observerCastGapMs: 50, // ... and never two from one sender closer than this
   resumeMax: 64, // a resume further behind than this many actions gets the state
-  actsMax: 10_000, // actions one match may log (a safety net, far above a real match)
+  // Actions one match may log: a safety net, far above a real match. The engine's
+  // golden corpus has 40 to 62 actions a match (7 to 9 turns), the kept replay fixture
+  // 78; the slowest level averages about 25 turns, and even a turn of every action a
+  // turn can hold (ten kubbs thrown in, each again, the raises, six batons) is under
+  // 40: 3000 is 75 such turns. (It was 10 000, which made a 40 MB kept replay.)
+  actsMax: 3_000,
+  // The pitch's own budgets, whoever sends (a per-connection rate does not stop one
+  // client from pushing a stored action, with its snapshot, to AWS every 33 ms for
+  // ever). Honest play is far under both: a throw is about 1 to 4 s of flight and
+  // 0.8 s of rest (src/game/pacing.js), so even the computer playing both sides
+  // commits under 40 actions a minute, and a reconnect's backlog is one turn's worth.
+  actsPerMinute: 120, // stored actions a minute, for the whole pitch ...
+  actsBurst: 240, // ... after a burst of this many
+  startsPerHour: 30, // matches started an hour (one every two minutes) ...
+  startsBurst: 10, // ... after a burst of this many
+  // The pushes not yet taken by AWS, held in memory and in the outbox table. Over
+  // either, the oldest `act` pushes go first (the kept replay and the state the api
+  // folds come from later pushes), then the oldest of any other.
+  outboxMax: 500,
+  outboxBytes: 8 * 1024 * 1024,
+  // The biggest kept replay the receiver keeps (backend/api/checks.mjs replayBytes,
+  // measured as it measures it). A longer match's `keep` is not pushed: the receiver
+  // would answer it `kept: false`, or refuse it whole.
+  keepBytes: 256 * 1024,
   seatsMax: 12, // the most seats an open game may say it has
   hostGraceMs: 15_000, // how long the host may be away before the host passes on
   listRefreshMs: 5 * 60 * 1000, // an open game's listing is pushed again this often
@@ -138,7 +163,9 @@ function blank(code, now, opts) {
     listing: { entry: null, at: null },
     alarmAt: null,
     thin: new Map(), // sender member -> the time its next cast may reach observers
-    outbox: new Map(), // k -> { k, topic, body }: pushes not yet confirmed delivered
+    outbox: new Map(), // k -> { k, topic, body, bytes }: pushes not yet confirmed delivered
+    outboxBytes: 0,
+    budget: { acts: null, starts: null }, // the pitch's buckets, persisted
   };
 }
 
@@ -150,6 +177,16 @@ function take(b, rate, burst, now) {
   if (b.tokens < 1) return false;
   b.tokens -= 1;
   return true;
+}
+
+// The pitch's budget `name` ("acts" or "starts"): a bucket of `burst` filled at
+// `perSecond`, kept in the pitch record so sleeping and waking does not refill it.
+// True, and one taken, when there is one.
+function spend(st, name, perSecond, burst, now) {
+  const b = st.budget[name] ?? bucket(burst, now);
+  const ok = take(b, perSecond, burst, now);
+  st.budget[name] = b;
+  return ok;
 }
 
 function connState(st, conn, now) {
@@ -204,6 +241,7 @@ function context(st, now) {
     resend: [], // pending pushes from the outbox, sent again on waking
     unbox: [],
     listing: null,
+    notes: [], // what the object should log: { what, ...fields }
     wipe: false,
   };
 }
@@ -234,7 +272,8 @@ export function step(st, event) {
   const cx = context(st, now);
   if (event.type === "frame") onFrame(cx, event.conn, event.text);
   else if (event.type === "close") onClose(cx, event.conn);
-  else if (event.type === "pushed") onPushed(cx, event.k);
+  else if (event.type === "pushed" || event.type === "dropped")
+    onPushed(cx, event.k);
   else if (event.type === "tick") {
     // nothing but what settle does
   } else throw new TypeError(`unknown event ${event.type}`);
@@ -355,6 +394,11 @@ function publicLimits(L) {
     "resumeMax",
     "seatsMax",
     "hostGraceMs",
+    "actsMax",
+    "actsPerMinute",
+    "actsBurst",
+    "startsPerHour",
+    "startsBurst",
   ];
   return Object.fromEntries(keys.map((k) => [k, L[k]]));
 }
@@ -801,6 +845,14 @@ function onStart(cx, conn, who, msg) {
       `A match's meta is limited to ${L.metaBytes} bytes.`,
     );
   if (msg.base !== st.doc.v) return refuseWrite(cx, conn, msg);
+  // Refused as the message rate is (PROTOCOL.md section 9): the web takes it as a
+  // start that did not land and stays in the lobby; the iPhone app says "The pitch did
+  // not take that. Try again."
+  if (!spend(st, "starts", L.startsPerHour / 3600, L.startsBurst, now))
+    throw new PitchError(
+      "rate",
+      "Too many matches started on this pitch. Wait a few minutes.",
+    );
 
   writeDoc(cx, who, msg);
   st.match = {
@@ -914,7 +966,11 @@ function onAct(cx, conn, who, msg) {
           ? "seq"
           : M.acts.length >= L.actsMax
             ? "full"
-            : null;
+            : // over the pitch's budget: refused as a full match is, which every
+              // client takes as any refusal (back to the head, resync)
+              !spend(st, "acts", L.actsPerMinute / 60, L.actsBurst, now)
+              ? "full"
+              : null;
   if (why)
     return send(cx, conn, {
       t: "refused",
@@ -961,7 +1017,18 @@ function onAct(cx, conn, who, msg) {
     ...r,
     snap: msg.snap,
   });
-  if (r.over) queuePush(cx, `keep:${M.n}`, "keep", keptReplay(st, now));
+  if (r.over) {
+    const keep = keptReplay(st, now);
+    const bytes = replayBytes(keep);
+    if (bytes <= L.keepBytes) queuePush(cx, `keep:${M.n}`, "keep", keep);
+    else
+      cx.notes.push({
+        what: "keep-too-long",
+        n: M.n,
+        acts: M.acts.length,
+        bytes,
+      });
+  }
 }
 
 // ---------- pushes to AWS, through an outbox ----------
@@ -972,9 +1039,40 @@ function onAct(cx, conn, who, msg) {
 // the receiver must take a push idempotently by (pitch, made, k).
 
 function queuePush(cx, k, topic, body) {
-  const entry = { k, topic, body };
-  cx.st.outbox.set(k, entry);
+  const st = cx.st;
+  const entry = { k, topic, body, bytes: jsonBytes(body) };
+  const had = st.outbox.get(k);
+  if (had) st.outboxBytes -= had.bytes;
+  st.outbox.set(k, entry);
+  st.outboxBytes += entry.bytes;
   cx.pushes.push(entry);
+  boundOutbox(cx, k);
+}
+
+// The outbox kept within outboxMax and outboxBytes (a receiver down for hours, or a
+// pitch with no receiver at all): the oldest act pushes go first, then the oldest of
+// the rest, never the push just made. What goes is unboxed as if it had been taken.
+function boundOutbox(cx, keep) {
+  const st = cx.st;
+  const L = st.opts.limits;
+  const over = () =>
+    st.outbox.size > L.outboxMax || st.outboxBytes > L.outboxBytes;
+  if (!over()) return;
+  let dropped = 0;
+  for (const pass of ["act", null]) {
+    for (const e of [...st.outbox.values()]) {
+      if (!over()) break;
+      if (e.k === keep || (pass && e.topic !== pass)) continue;
+      st.outbox.delete(e.k);
+      st.outboxBytes -= e.bytes;
+      cx.unbox.push(e.k);
+      const i = cx.pushes.indexOf(e);
+      if (i >= 0) cx.pushes.splice(i, 1);
+      dropped++;
+    }
+  }
+  if (dropped)
+    cx.notes.push({ what: "outbox-full", dropped, held: st.outbox.size });
 }
 
 const pushEffect = (st, e) => ({
@@ -986,7 +1084,10 @@ const pushEffect = (st, e) => ({
 });
 
 function onPushed(cx, k) {
-  if (!cx.st.outbox.delete(k)) return;
+  const e = cx.st.outbox.get(k);
+  if (!e) return;
+  cx.st.outbox.delete(k);
+  cx.st.outboxBytes -= e.bytes ?? 0;
   cx.unbox.push(k);
 }
 
@@ -1003,6 +1104,29 @@ export function keptReplay(st, now) {
     h0: M.h0,
     log: M.acts.map((r) => ({ a: r.a, h: r.h, ts: r.ts })),
   };
+}
+
+// The size of the replay the receiver makes from a `keep` (backend/api/push.mjs
+// keptReplay: the start info spread, the match number, the first hash, the log and the
+// last hash, as JSON with every character above "~" written as a 6-character escape),
+// which it keeps only up to its replayBytes.
+export function replayBytes(keep) {
+  const log = keep.log.map((e) => ({
+    a: e.a,
+    h: e.h ?? null,
+    ts: e.ts ?? null,
+  }));
+  const last = log.length ? log[log.length - 1].h : keep.h0;
+  const text = JSON.stringify({
+    ...keep.meta,
+    n: keep.n,
+    h0: keep.h0 ?? null,
+    log,
+    hash: last ?? null,
+  });
+  let n = 0;
+  for (let i = 0; i < text.length; i++) n += text.charCodeAt(i) > 0x7e ? 6 : 1;
+  return n;
 }
 
 // ---------- casts ----------
@@ -1140,6 +1264,7 @@ function finish(cx) {
     Object.assign(st, blank(st.code, now, st.opts));
     st.conns = conns;
     const effects = [...cx.out];
+    for (const n of cx.notes) effects.push({ kind: "note", ...n });
     if (cx.listing) effects.push(cx.listing);
     effects.push({ kind: "wipe" });
     if (had !== null) effects.push({ kind: "alarm", at: null });
@@ -1167,6 +1292,7 @@ function finish(cx) {
         ? [...cx.out, persist]
         : [...cx.out];
   for (const e of [...cx.resend, ...cx.pushes]) effects.push(pushEffect(st, e));
+  for (const n of cx.notes) effects.push({ kind: "note", ...n });
   if (cx.listing) effects.push(cx.listing);
   if (alarmEffect) effects.push(alarmEffect);
   return effects;
@@ -1176,13 +1302,14 @@ function finish(cx) {
 //
 // Six records (PROTOCOL.md "Persisted records"), written whole except the log, which
 // only grows within a match and is cleared when the next one starts:
-//   pitch    { code, made, s, host, hostAway, open, listing, alarmAt, touched }
+//   pitch    { code, made, s, host, hostAway, open, listing, alarmAt, touched, budget }
 //   doc      { v, by, sid, text }                    text: the document as JSON
 //   members  [{ id, joined, since, role, me, on }]   on: connected when written
 //   match    { n, meta, h0, at }                     the current match's start
 //   head     { n, seq, h, snap, over }               where it stands
 //   act      { n, seq, id, m, a, h, s, ts, over, c? }  one per committed action
-//   outbox   { k, topic, body }                   one per push until `pushed` (unbox: [k])
+//   outbox   { k, topic, body }                   one per push until `pushed` or `dropped`
+//                                                (unbox: [k]), or pushed out by outboxMax
 
 const pitchRecord = (st) => ({
   code: st.code,
@@ -1194,6 +1321,7 @@ const pitchRecord = (st) => ({
   listing: st.listing,
   alarmAt: st.alarmAt,
   touched: st.touched,
+  budget: st.budget,
 });
 
 const membersRecord = (st) =>
@@ -1281,6 +1409,7 @@ export function rebuildPitch({
     // undefined (unknown) differs from any deadline, so finish() always sets it
     alarmAt: alarm === undefined ? undefined : alarm,
     touched: P.touched ?? now,
+    budget: P.budget ?? { acts: null, starts: null },
   });
   if (stored.doc)
     st.doc = {
@@ -1304,8 +1433,15 @@ export function rebuildPitch({
     else wasOff.add(r.id);
   }
   for (const e of stored.outbox ?? []) {
-    st.outbox.set(e.k, e);
-    cx.resend.push(e); // it may never have gone
+    const entry = {
+      k: e.k,
+      topic: e.topic,
+      body: e.body,
+      bytes: jsonBytes(e.body),
+    };
+    st.outbox.set(e.k, entry);
+    st.outboxBytes += entry.bytes;
+    cx.resend.push(entry); // it may never have gone
   }
   if (stored.match && stored.head && stored.head.n === stored.match.n) {
     const acts = (stored.acts ?? [])

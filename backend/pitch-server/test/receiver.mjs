@@ -2,7 +2,8 @@
 // Worker's outbound service: every fetch the Worker or the tests make lands here.
 //
 //   POST https://receiver.test/push      a push: checked like the real one must
-//   POST https://receiver.test/control   { fail: n, failPitch } answers that pitch's next n pushes 503;
+//   POST https://receiver.test/control   { fail: n, failPitch, failStatus } answers that pitch's next n
+//                                        pushes failStatus (503 when not given);
 //                                        { delayMs, delayPitch } holds that pitch's answers
 //   GET  https://receiver.test/received?pitch=  what it took for one pitch
 //   POST https://receiver.test/reset
@@ -13,6 +14,7 @@ export const RECEIVER_SECRET = "made-up-test-secret-not-used-anywhere";
 const fresh = () => ({
   fail: 0,
   failPitch: null,
+  failStatus: 503,
   delayMs: 0,
   delayPitch: null,
   taken: new Map(),
@@ -69,7 +71,7 @@ export async function receiver(request) {
     await new Promise((r) => setTimeout(r, state.delayMs));
   if (state.fail > 0 && msg.pitch === state.failPitch) {
     state.fail--;
-    return json({ error: "try later" }, 503);
+    return json({ error: "try later" }, state.failStatus);
   }
   if (!state.taken.has(key)) state.taken.set(key, msg);
   return json({ ok: true });

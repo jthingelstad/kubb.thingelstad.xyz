@@ -59,3 +59,16 @@ export function sameKey(a, b) {
     d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return d === 0;
 }
+
+// A Workers rate limiting binding's answer for this request's address: true when there is
+// no binding or no address (local, tests), or the binding fails (never lock players out
+// on its account).
+export async function allowed(limiter, request) {
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (!limiter || !ip) return true;
+  try {
+    return (await limiter.limit({ key: ip })).success !== false;
+  } catch {
+    return true;
+  }
+}

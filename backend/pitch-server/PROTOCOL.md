@@ -30,6 +30,14 @@ site's origins). A request with no `Origin` at all, as the iPhone app's
 `URLSessionWebSocketTask` sends it, is let through: the Origin check keeps other web
 pages out, not other programs.
 
+Three limits refuse an upgrade too (section 9), each far above honest use: 429 when one
+address has opened too many connections in the last minute, or, for a code nobody has
+used yet, made too many new pitches in it; 503 when the pitch already holds as many
+sockets as it takes. When it is full, a socket that has not joined within 5 s is closed
+with code 4002 (`make way`) to make room, and a member's socket never is. The web and the
+iPhone app take a refused upgrade or a close as a dropped socket and connect again with
+their backoff, so a player who meets one sees the pitch reconnecting for a moment.
+
 A literal text frame `ping` (not JSON) is answered `pong` by the runtime without waking
 the pitch: use it as the keep-alive. `{ "t": "ping" }` is answered by the pitch with
 `{ "t": "pong", "ts" }`, its clock in ms.
@@ -162,7 +170,9 @@ snapshot; a stale `base` is answered `no`. A start whose document (as for `set`)
 and each player's) holds a name that fails the names check is refused `bad-name` (section
 6a). The snapshot is opaque and not read: the clients check its names through the engine
 (`names.check`, and `restore` with `names: "check"`), and do not show a match whose
-snapshot holds one that fails.
+snapshot holds one that fails. A start past the pitch's budget of matches (section 9) is
+answered `error rate` (`re: "start"`, its `id`) and starts nothing: the web stays in the
+lobby, the iPhone app says "The pitch did not take that. Try again.".
 
 ### act: commit one action
 
@@ -196,7 +206,9 @@ Decided in this order:
 2. Refused, with `why` and the head: `no-match` (no match started), `match` (`n` is not
    the current match), `over` (the match has ended), `seq` (not the head plus one: two
    players acted at once and the other was first, or this client is behind), `full`
-   (the match has logged `actsMax` actions).
+   (the match has logged `actsMax` actions, or the pitch is over its action budget:
+   section 9). Every client takes any refusal alike: back to the head, then `resync`.
+   A refusal is not stored and costs no budget; nor does a duplicate.
 3. Stored: the others get `act` (without the snapshot) and the sender `ok`.
 
 Players only; the pitch does not know whose turn it is (that is the engine's, in the
@@ -291,26 +303,27 @@ socket after it. Closing without `leave` keeps the member, marked away.
 
 `limits` in `joined`: `players, observers, messageBytes, docBytes, metaBytes, snapBytes,
 actionBytes, meBytes, castBytes, msgRate, msgBurst, castRate, castBurst, observerCastMs,
-resumeMax, seatsMax, hostGraceMs`.
+resumeMax, seatsMax, hostGraceMs, actsMax, actsPerMinute, actsBurst, startsPerHour,
+startsBurst`.
 
 ### Error codes
 
-| `code`           | When                                                                                       |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, or a field of the wrong shape                       |
-| `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast) |
-| `rate`           | over the message or cast rate (said once until it slows)                                   |
-| `not-joined`     | anything but `ping` or `join` before joining                                               |
-| `bad-member`     | not a member id                                                                            |
-| `bad-role`       | the member is on the pitch with the other role                                             |
-| `already-joined` | this connection is another member                                                          |
-| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`       |
-| `full`           | that role is full and nobody is away                                                       |
-| `replaced`       | this member connected somewhere else (then closed, 4001)                                   |
-| `observer`       | an observer tried to act, write or cast                                                    |
-| `not-host`       | `start` or `open` from someone not host                                                    |
-| `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                       |
-| `bad-match`      | `start` with a match number that is not the next one                                       |
+| `code`           | When                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, or a field of the wrong shape                                                      |
+| `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast)                                |
+| `rate`           | over the message or cast rate (said once until it slows), or a `start` past the pitch's budget of matches (`re: "start"`) |
+| `not-joined`     | anything but `ping` or `join` before joining                                                                              |
+| `bad-member`     | not a member id                                                                                                           |
+| `bad-role`       | the member is on the pitch with the other role                                                                            |
+| `already-joined` | this connection is another member                                                                                         |
+| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                      |
+| `full`           | that role is full and nobody is away                                                                                      |
+| `replaced`       | this member connected somewhere else (then closed, 4001)                                                                  |
+| `observer`       | an observer tried to act, write or cast                                                                                   |
+| `not-host`       | `start` or `open` from someone not host                                                                                   |
+| `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                      |
+| `bad-match`      | `start` with a match number that is not the next one                                                                      |
 
 ## 6a. Names
 
@@ -380,27 +393,44 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 
 ## 9. Limits
 
-| Limit                 | Value                                |
-| --------------------- | ------------------------------------ |
-| players / observers   | 16 / 20 (option)                     |
-| one message           | 128 KB (UTF-8)                       |
-| lobby document        | 64 KB as JSON                        |
-| snapshot              | 64 KB                                |
-| action                | 4 KB as JSON                         |
-| `meta`                | 16 KB as JSON                        |
-| `me`                  | 512 B as JSON                        |
-| cast                  | 2 KB                                 |
-| messages a connection | 30 a second, a burst of 60           |
-| casts a connection    | 16 a second, a burst of 24           |
-| resume by actions     | 64 behind at most                    |
-| actions a match       | 10 000                               |
-| open listing seats    | 1 to 12                              |
-| host grace            | 15 s                                 |
-| open listing refresh  | every 5 minutes while listed         |
-| a pitch nobody is on  | wiped 48 hours after its last change |
+| Limit                 | Value                                           |
+| --------------------- | ----------------------------------------------- |
+| players / observers   | 16 / 20 (option)                                |
+| one message           | 128 KB (UTF-8)                                  |
+| lobby document        | 64 KB as JSON                                   |
+| snapshot              | 64 KB                                           |
+| action                | 4 KB as JSON                                    |
+| `meta`                | 16 KB as JSON                                   |
+| `me`                  | 512 B as JSON                                   |
+| cast                  | 2 KB                                            |
+| messages a connection | 30 a second, a burst of 60                      |
+| casts a connection    | 16 a second, a burst of 24                      |
+| resume by actions     | 64 behind at most                               |
+| actions a match       | 3000                                            |
+| actions a pitch       | 120 a minute, a burst of 240 (option)           |
+| matches a pitch       | 30 an hour, a burst of 10 (option)              |
+| sockets a pitch       | 64 (option)                                     |
+| from one address      | 120 new connections and 30 new pitches a minute |
+| open listing seats    | 1 to 12                                         |
+| host grace            | 15 s                                            |
+| open listing refresh  | every 5 minutes while listed                    |
+| a pitch nobody is on  | wiped 48 hours after its last change            |
+
+The per-pitch budgets count what is stored, from every member together: an action
+refused, or resent and answered `dup`, costs nothing, nor does a start answered `no`.
+Honest play is far under them: a throw is 1 to 4 s of flight and 0.8 s of rest, so even
+the computer playing both sides commits under 40 actions a minute; a real match has 40
+to 80 actions (the engine's golden corpus, the kept replay fixture), and lasts minutes.
+An action past them is refused `full`, a start `error rate` (section 5). A match that
+reaches 3000 actions stops there: every action after is refused `full` (no real match
+comes near; it was 10 000).
+
+The per-address limits are Cloudflare's rate limiting, counted at each Cloudflare
+location and approximately (README.md "Configuration").
 
 Rates and the thinning are kept in memory only: they start afresh when the pitch wakes,
-which happens only after it has been idle longer than any of their windows.
+which happens only after it has been idle longer than any of their windows. The
+per-pitch budgets are kept in the `pitch` record, so a wake does not refill them.
 
 ## 10. For the Durable Object
 
@@ -420,10 +450,11 @@ which happens only after it has been idle longer than any of their windows.
 - `step(state, event) -> { state, effects }`, with `event` one of
   `{ type: "frame", conn, text, now }` (`webSocketMessage`),
   `{ type: "close", conn, now }` (`webSocketClose` and `webSocketError`),
-  `{ type: "tick", now }` (`alarm`) and `{ type: "pushed", k, now }` (the AWS function
-  confirmed push `k`). It changes `state` in place.
+  `{ type: "tick", now }` (`alarm`), `{ type: "pushed", k, now }` (the AWS function
+  confirmed push `k`) and `{ type: "dropped", k, now }` (the object gave push `k` up:
+  "On the wire to AWS"). It changes `state` in place.
 - `createPitch`, `resolveOptions`, `LIMITS`, `OPTIONS`, `thinAllow`, `matchView`,
-  `listingEntry`, `keptReplay`, `utf8Length`, `PITCH_CODE`, `MEMBER_ID`, `ACT_ID`,
+  `listingEntry`, `keptReplay`, `replayBytes`, `utf8Length`, `PITCH_CODE`, `MEMBER_ID`, `ACT_ID`,
   `CLIENT_TAG`, `ROLES`, `OPEN_STATES`, `PitchError`, and the names check's `checkedMe`
   and `badNames` (section 6a).
 
@@ -445,6 +476,7 @@ Durable Object is synchronous), and serialize each `send` frame once.
 | `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                        |
 | `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                             |
 | `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                          |
+| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`); nothing else changes                  |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing` and `alarm` always come last.
@@ -454,17 +486,17 @@ with `write-first` before them. `push`, `listing` and `alarm` always come last.
 All small but `head` (one snapshot) and `doc`. Written whole when present, except the
 log:
 
-| Record      | Shape                                                                | Written                                              |
-| ----------- | -------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, open, listing, alarmAt, touched }` | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                | each lobby write                                     |
-| `members`   | `[{ id, joined, since, role, me, on }]` (`on`: connected)            | member changes                                       |
-| `match`     | `{ n, meta, h0, at }`                                                | each start                                           |
-| `head`      | `{ n, seq, h, snap, over }`                                          | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append       | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                    | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed   | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                              | each `pushed` event                                  |
+| Record      | Shape                                                                        | Written                                              |
+| ----------- | ---------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, open, listing, alarmAt, touched, budget }` | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                        | each lobby write                                     |
+| `members`   | `[{ id, joined, since, role, me, on }]` (`on`: connected)                    | member changes                                       |
+| `match`     | `{ n, meta, h0, at }`                                                        | each start                                           |
+| `head`      | `{ n, seq, h, snap, over }`                                                  | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append               | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                            | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed           | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                      | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 
@@ -481,20 +513,27 @@ function has taken it. On waking, `rebuildPitch` sends every pending push again,
 restart between the write and the push loses nothing. The function must take a push
 idempotently by `(pitch, made, k)` (`made` is on every `push` effect: a code wiped and
 used again starts its keys over). Keys: `start:<n>`, `act:<n>:<seq>`, `keep:<n>`, `open`. The
-object retries an unconfirmed push itself, with backoff; while any push is pending the
-pitch is never wiped.
+object retries an unconfirmed push itself, with backoff, until it is taken or given up
+("On the wire to AWS"); while any push is pending the pitch is never wiped.
 
 `start` and `act` are the recorded game (every match is recorded). `keep` is the kept
 replay, built by the pitch from its own log (no client uploads it): `{ ...meta, h0, log }`
 is the engine's replay when `meta` carries the match's `setup` and `engine`. It has no
-member ids.
+member ids. A `keep` whose replay, measured as the receiver measures it (`replayBytes`:
+ASCII JSON), is over `keepBytes` (256 KB, the receiver's own limit) is not pushed: the
+receiver would not keep it. The pitch logs `keep-too-long` instead.
+
+The outbox holds at most `outboxMax` (500) pushes and `outboxBytes` (8 MB) in memory and
+in storage. Past either, the oldest `act` pushes go first, then the oldest of the rest,
+never the push just made (logged `outbox-full`): a receiver down for hours costs the
+record of some actions, never the pitch.
 
 `open` is sent once, by the join that makes the pitch (a fresh object, or a code wiped
 and used again): `host` is that player's checked name (a generated player name; null
 when its `me` has none). It is only for the pitch link's preview before a match exists
 (backend/pages: "CHEERFUL CEDAR IS WAITING FOR PLAYERS"). No member id, nothing else of
 the lobby. The AWS function must take this topic before this pitch server is deployed:
-an untaken push is retried for as long as the pitch lives.
+a push it refuses is given up.
 
 ### On the wire to AWS
 
@@ -513,11 +552,15 @@ changes between retries; the key does not). The dev Worker's envelope also carri
 field. Verify the signature over the exact bytes
 received, before parsing, with a constant-time compare.
 
-Any 2xx means taken, a duplicate included: answer 200 to a key already stored. Anything
-else (a 4xx too), a network error or no answer within 10 s is retried: after 1 s, then
-doubling to at most 5 minutes, each wait up to 20% shorter at random, for as long as the
-pitch lives. A retry is woken by the object's alarm, so a sleeping pitch still retries;
-pending pushes are kept in its SQLite outbox and survive restarts and deploys. With no
-`PUSH_URL` or `PUSH_SECRET` set the object pushes nothing and the outbox keeps growing,
-and such a pitch is never idle-wiped (the core's rule). Pushes are not ordered across
-keys: a retried `start` can arrive after the first `act`.
+Any 2xx means taken, a duplicate included: answer 200 to a key already stored. A 4xx
+other than 401, 408 and 429 is a refusal for good: the push is given up at once (logged
+`push-dropped`). Anything else (401, which a secret rotation can cause, 408, 429, a 5xx),
+a network error or no answer within 10 s is retried: after 1 s, then doubling to at most
+5 minutes, each wait up to 20% shorter at random, 40 tries in all (`PUSH_TRIES_MAX`:
+about 2 hours 45 minutes), then given up. A push given up leaves the outbox (the
+`dropped` event), so it no longer holds off the idle wipe. A retry is woken by the
+object's alarm, so a sleeping pitch still retries; pending pushes are kept in its SQLite
+outbox and survive restarts and deploys. With no `PUSH_URL` or `PUSH_SECRET` set the
+object pushes nothing and the outbox fills to its bound, and such a pitch is never
+idle-wiped (the core's rule). Pushes are not ordered across keys: a retried `start` can
+arrive after the first `act`.

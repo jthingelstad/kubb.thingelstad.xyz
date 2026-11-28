@@ -15,6 +15,20 @@
     ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PitchDO", "LobbyDO"] }],
+  // The per-address limits, as cloudflare.config.ts has them. Only a request that
+  // carries CF-Connecting-IP is counted, so local pages and most tests are not.
+  "ratelimits": [
+    {
+      "name": "CONNECT_LIMIT",
+      "namespace_id": "2001",
+      "simple": { "limit": 120, "period": 60 },
+    },
+    {
+      "name": "PITCHES_LIMIT",
+      "namespace_id": "2002",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "vars": {
     "VERSION": "dev",
     // Pitch codes starting with this play write-first (dev only; see cloudflare.config.ts).

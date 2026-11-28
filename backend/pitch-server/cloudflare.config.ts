@@ -12,7 +12,8 @@ import { bindings, defineConfig, exports } from "cf/config";
 // - `--mode production`: `throwingwood-pitches`, the site's origins only, no dev-only
 //   settings, and a secrets file with `PUSH_SECRET` alone (never a `DEV_KEY`).
 //
-// Both are on workers.dev only: no routes, no custom domains, no other bindings. Any
+// Both are on workers.dev only: no routes, no custom domains, no other bindings than
+// the two objects and the two rate limiters. Any
 // other mode is refused, so a typo never deploys a third Worker.
 //
 // Secrets come from a gitignored file: `cf deploy --secrets-file <file>` (README.md
@@ -21,19 +22,33 @@ import { bindings, defineConfig, exports } from "cf/config";
 const PUSH_URL =
   "https://pdtv3isifdl64z7x52etbrqfci0qwlnv.lambda-url.us-east-1.on.aws/push";
 
+// Per-address limits (src/worker.mjs admit, src/pitch-do.mjs makes): Workers rate
+// limiting bindings keyed by CF-Connecting-IP, counted per Cloudflare location and
+// approximately (README.md "Configuration"). A `namespace` is the counter's id in the
+// account and must be unique in it; each Worker has its own two. The period is 10 or
+// 60 seconds. Honest use is far under both: a page connects once and again after a
+// drop (backoff from 0.3 s up to 10 s), so even a room of players behind one address
+// reconnecting after a deploy is one connection each.
+const LIMITS = {
+  connections: 120, // new sockets a minute from one address
+  pitches: 30, // new pitches a minute from one address
+};
+
 const WORKERS = {
   dev: {
     name: "throwingwood-pitches-dev",
-    version: "dev-8",
+    version: "dev-9",
     origins:
       "https://throwingwood.com,https://app.throwingwood.com,http://localhost,http://127.0.0.1",
     dev: true,
+    namespaces: { connections: "2001", pitches: "2002" },
   },
   production: {
     name: "throwingwood-pitches",
-    version: "5",
+    version: "6",
     origins: "https://throwingwood.com,https://app.throwingwood.com",
     dev: false,
+    namespaces: { connections: "1001", pitches: "1002" },
   },
 } as const;
 
@@ -81,6 +96,14 @@ export default defineConfig(({ mode }) => {
               PUSH_DEV: bindings.text("1"),
             }
           : {}),
+        CONNECT_LIMIT: bindings.rateLimit({
+          namespace: w.namespaces.connections,
+          simple: { limit: LIMITS.connections, period: 60 },
+        }),
+        PITCHES_LIMIT: bindings.rateLimit({
+          namespace: w.namespaces.pitches,
+          simple: { limit: LIMITS.pitches, period: 60 },
+        }),
         PITCH: bindings.durableObject({
           worker: w.name,
           exportName: "PitchDO",

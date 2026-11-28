@@ -25,8 +25,9 @@ rooms server it replaced (`docs/ROOMS.md`) is deleted.
 - `GET /health`: `ok <VERSION>`.
 - `GET /ws?pitch=<code>`: the pitch's WebSocket (PROTOCOL.md section 1). 426 without an
   upgrade, 400 on a bad code, 403 on an `Origin` not in `ALLOWED_ORIGINS`; no `Origin`
-  (the iPhone app) is let through. `admit()` in `src/worker.mjs` is where a Turnstile
-  check would go; it admits everyone.
+  (the iPhone app) is let through; 429 past the address's connections (`admit()` in
+  `src/worker.mjs`, also where a Turnstile check would go) or, for a pitch not yet made,
+  its new pitches; 503 when the pitch holds `SOCKETS_MAX` sockets (PROTOCOL.md section 1).
 - `GET /open`: the open games list, CORS for `ALLOWED_ORIGINS`, cached 5 s.
 - `GET /dev/pitch?pitch=<code>` with `Authorization: Bearer <DEV_KEY>`: the object's
   numbers (version, commit order, when it woke and from what, sockets, `s`, head, stored
@@ -50,6 +51,34 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `UNKNOWN_PITCH`          | `open` (default) or `refuse`                                                       |
 | `LOG`                    | `1` on both deployed Workers: the everyday log lines are written ("Operate")       |
 | `OBSERVERS_MAX`          | the cap on observers a pitch (the core's default is 20)                            |
+| `ACTS_PER_MINUTE`        | stored actions a minute for a whole pitch (core default 120) ...                   |
+| `ACTS_BURST`             | ... after a burst of this many (240)                                               |
+| `STARTS_PER_HOUR`        | matches started an hour on a pitch (30) ...                                        |
+| `STARTS_BURST`           | ... after a burst of this many (10)                                                |
+| `ACTS_MAX`               | actions one match may log (3000)                                                   |
+| `SOCKETS_MAX`            | open sockets on one pitch (64)                                                     |
+| `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                          |
+| `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)              |
+
+None of these is set on either Worker today: the defaults are the ones above, each a
+positive integer when set (anything else keeps the default). PROTOCOL.md section 9 says
+what honest play needs of them.
+
+Rate limiting bindings (`bindings.rateLimit` in `cloudflare.config.ts`, `ratelimits` in
+`wrangler.jsonc`), keyed by the request's `CF-Connecting-IP`:
+
+| Name            | Limit                                               | Checked                                              |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------- |
+| `CONNECT_LIMIT` | 120 new connections a minute (`LIMITS.connections`) | `admit()` in `src/worker.mjs`, every `/ws`           |
+| `PITCHES_LIMIT` | 30 new pitches a minute (`LIMITS.pitches`)          | `makes()` in `src/pitch-do.mjs`, a code not yet made |
+
+Cloudflare counts them at each of its locations and approximately, and lets a period of
+10 or 60 seconds only. A `namespace` is the counter's id and must be unique in the
+account: production 1001 and 1002, dev 2001 and 2002. Change a limit in
+`cloudflare.config.ts` (and `wrangler.jsonc`, to keep them alike) and deploy. Without a
+binding, without the header (`wrangler dev`, the tests), or when the binding fails, a
+request is let through. Many players can share one address (a school, a phone network),
+so the limits are set for a crowd, not a person.
 
 Secrets (`cf deploy --secrets-file .dev.vars`; `.dev.vars` is gitignored and is also
 what `wrangler dev` reads). They live in 1Password (vault `Otto`); the committed
@@ -141,17 +170,21 @@ Roll back by deploying the previous commit.
   kept is what the code writes (`src/log.mjs`), one object a line, so every field can be
   filtered on in the dashboard's Workers Logs (Query Builder: `event = "push-failed"`):
 
-  | `event`          | When                                                   | Fields                                                  |
-  | ---------------- | ------------------------------------------------------ | ------------------------------------------------------- |
-  | `join`, `leave`  | a socket opened or closed on a pitch                   | `pitch`, `sockets` (on it now)                          |
-  | `refused`        | the Worker refused a connection (426, 400, 403)        | `status`, `why` (`upgrade`, `code`, `origin`)           |
-  | `wipe`           | a pitch was wiped (idle 48 hours, or the dev op)       | `pitch`                                                 |
-  | `push-failed`    | AWS did not take a push: the first try and every tenth | `pitch`, `k`, `topic`, `status` (0: no answer), `tries` |
-  | `push-recovered` | a push got through after failing                       | `pitch`, `k`, `topic`, `tries`                          |
-  | `listing-failed` | the open games list did not take a report              | `pitch`, `message`                                      |
-  | `alarm-failed`   | the alarm could not be set or cleared                  | `pitch`, `message`                                      |
+  | `event`          | When                                                              | Fields                                                                             |
+  | ---------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | `join`, `leave`  | a socket opened or closed on a pitch                              | `pitch`, `sockets` (on it now)                                                     |
+  | `refused`        | a connection refused (426, 400, 403, 429, 503)                    | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`) |
+  | `wipe`           | a pitch was wiped (idle 48 hours, or the dev op)                  | `pitch`                                                                            |
+  | `push-failed`    | AWS did not take a push: the first try and every tenth            | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`                            |
+  | `push-recovered` | a push got through after failing                                  | `pitch`, `k`, `topic`, `tries`                                                     |
+  | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries | `pitch`, `k`, `topic`, `status`, `tries`                                           |
+  | `keep-too-long`  | a match's kept replay over 256 KB, not pushed                     | `pitch`, `n`, `acts`, `bytes`                                                      |
+  | `outbox-full`    | the outbox at its bound: its oldest pushes dropped                | `pitch`, `dropped`, `held`                                                         |
+  | `listing-failed` | the open games list did not take a report                         | `pitch`, `message`                                                                 |
+  | `alarm-failed`   | the alarm could not be set or cleared                             | `pitch`, `message`                                                                 |
 
-  The three failures are always written; the rest only where `LOG` is `1` (both deployed
+  The failures (`push-failed`, `push-dropped`, `keep-too-long`, `outbox-full`,
+  `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (both deployed
   Workers; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
   line has a name, a member id or a frame. `npx wrangler tail throwingwood-pitches` shows
   them live. Cloudflare keeps them 3 days on the free plan (7 from 2026-12-01).

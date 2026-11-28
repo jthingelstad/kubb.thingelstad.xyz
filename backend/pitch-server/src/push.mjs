@@ -11,15 +11,25 @@
 //   idempotency-key: <pitch>:<made>:<k>
 //   body: { v: 1, pitch, made, k, topic, sent, body }
 //
-// Any 2xx means "taken" (a duplicate it already holds included). Anything else, or no
-// answer, is retried with backoff until it is taken.
+// Any 2xx means "taken" (a duplicate it already holds included). A 4xx other than 401,
+// 408 and 429 is refused for good and given up at once; anything else, or no answer, is
+// retried with backoff, `triesMax` times in all, then given up (PROTOCOL.md "On the
+// wire to AWS").
 
 export const PUSH = Object.freeze({
   version: 1,
   firstRetryMs: 1000, // the first retry, doubled each time ...
   maxRetryMs: 5 * 60 * 1000, // ... up to this
   timeoutMs: 10_000, // one attempt gives up after this
+  // Attempts before a push is given up: 1 s doubling to 5 minutes, so 40 is about 2 h
+  // 45 min of a receiver that does not take it (env PUSH_TRIES_MAX).
+  triesMax: 40,
 });
+
+// A refusal that trying again cannot change: a 4xx, except 401 (the signature: the
+// receiver may be part way through a secret rotation), 408 and 429 (try later).
+export const refusedForGood = (status) =>
+  status >= 400 && status < 500 && ![401, 408, 429].includes(status);
 
 // The text that is sent and signed. `sent` is when this attempt went (the receiver may
 // refuse one far from its own clock: it is inside the signature, so it cannot be moved).
