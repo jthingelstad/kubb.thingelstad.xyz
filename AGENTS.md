@@ -23,9 +23,11 @@ game is the sibling checkout `../playdate-kubb` and its `docs/DESIGN.md` and
   bundled with its own and never counts). Which engines those builds carry is the table in
   `docs/ENGINES.md` "The iPhone builds people have": read it before a move to a new minor,
   `--keep` an engine a row names, `--drop` only one no row names. Today that is 1.5
-  (1.5.0, the newest, since web 1.8.0), 1.4 (1.4.2, kept with `--keep` for the iPhone's
-  TestFlight builds and the build in App Review: 1.4.0 since web 1.5.0, its patch 1.4.1
-  since web 1.5.2, 1.4.2 since web 1.6.1) and 1.0 (1.0.0, kept for the App Store build);
+  (1.5.0, the newest, since web 1.8.0), 1.4 (1.4.2, kept with `--keep`, for the App Store build,
+  1.1.0, and the TestFlight Beta build: 1.4.0 since web 1.5.0, its patch 1.4.1
+  since web 1.5.2, 1.4.2 since web 1.6.1) and 1.0 (1.0.0, kept for the App Store's 1.0.0
+  until 1.1.0 replaced it on 2026-11-28; no row names it now, and dropping it is the
+  owner's call);
   1.5 is the engine that checks a shared match move by move (`applyFrom`, `rebuild`, the
   blind throw to go: docs/MULTIPLAYER.md "Checked move by move"), and a match on 1.4 or
   1.0 is checked for its senders only ("On a mixed pitch" there); 0.18 was dropped with the move to 1.0, 0.16 with the
@@ -184,11 +186,21 @@ to the live list.
 
 `npm ci`, then `npm run check` and `npm run format:check`. `check` runs, in order:
 `vendor:check`, `shared:check`, the `infra/site.json` sync check, every `*.test.mjs` under
-`tests/` with `node --test` (among them the kept replay fixture: `node tools/replay-fixture.mjs` writes it again), the build, and `validate:site` (links and routes
+`tests/` with `node --test` (among them the kept replay fixture: `node tools/replay-fixture.mjs` writes it again), the deploy build and `validate:site` against it, the build, and `validate:site` (links and routes
 resolve through the real viewer request function, required tags, no inline script, no email
 address or home path in `dist/` but the support address on `/support/` and
 `/pitchside/support/`, which must be there,
 no account id in Markdown).
+
+- **The deploy build is checked before a merge too** (2026-11-28, after a deploy-only
+  failure stopped two deploys: the validator still expected analytics on a page that had
+  deliberately dropped it). `check` builds with `KUBB_PRODUCTION=true` and runs
+  `validate:site` on that `dist/`, as the Deploy job does, then builds and validates the
+  default build again, so the `dist/` it leaves points at this machine's pitch server.
+  Nothing is deployed or contacted; it adds about a second or two. The browser tests are
+  untouched: they build their own copy before either (`serve` in `tests/game/browser.mjs`).
+  The only deploy difference left unchecked is the link association file, written only
+  where `APPLE_TEAM_ID` is set (the Deploy job).
 
 - **The engine's whole golden corpus is played when it is due or asked for, not on
   every check** (2026-11-22, after the owner found deploys slow: it was 8 of a run's 9.5

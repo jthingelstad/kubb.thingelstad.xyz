@@ -19,7 +19,7 @@ It is on: `"pitchesStack": true` in `infra/deployment.json` since 2026-11-21 (do
 
 Every shipped client uses the first row: the web's `API_URL` is `/api` on its own origin
 (`src/site/site.mjs`), and the iPhone app's production base is
-`https://throwingwood.com/api/` in every tagged build, the App Store's 1.0.0 among them.
+`https://throwingwood.com/api/` in every tagged build, the App Store's 1.1.0 and 1.0.0 before it among them.
 No client has ever called the function URL for anything but `push`. So the function
 can hold every other call to CloudFront ("The origin gate").
 

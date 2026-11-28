@@ -281,8 +281,9 @@ START is refused sees which players need to reload; no match is committed.
 ### Engine 1.4 on a mixed pitch
 
 The web carries 1.5, 1.4 and 1.0 (`docs/ENGINES.md`). A pitch of web pages plays 1.5;
-one with an iPhone build on 1.4 (the TestFlight builds) plays 1.4, and one with an
-iPhone on 1.0 in it (the App Store build) plays 1.0, for everyone. 1.4's controls are
+one with an iPhone build on 1.4 (the App Store's 1.1.0, the TestFlight Beta build) plays
+1.4, and one with an iPhone on 1.0 in it (1.0.0, the App Store's until 2026-11-28) plays
+1.0, for everyone. 1.4's controls are
 1.5's too, so a 1.4 match looks as a 1.5 one does but for the blind throw to go and
 engine 1.5's checks ("On a mixed pitch", below). The
 lobby is drawn from the room engine's `MATCH_OPTIONS` and constants, so on a 1.0 room

@@ -9,8 +9,12 @@
 //                     corpus under wasmoon (tests/engine/golden.test.mjs, minutes)
 //                     is among them only when the engine, wasmoon or their host
 //                     changed, or with --golden (tools/golden-due.mjs)
-//   5. build          dist/
-//   6. validate:site  the built site and the repository's Markdown
+//   5. the deploy build and validate:site against it (KUBB_PRODUCTION=true, as the
+//      Deploy job runs them: the production pitch server's address and analytics on
+//      the pages; nothing is deployed or contacted), so a failure only that build has
+//      shows before a merge
+//   6. build          dist/ again, the default build, so dist/ is left local
+//   7. validate:site  the built site and the repository's Markdown
 //
 // The engine's Lua tests are the engine's (kubb-engine, make test); this
 // repository has no Lua of its own.
@@ -19,9 +23,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { GOLDEN_TEST, goldenDue } from "./golden-due.mjs";
 
-function run(label, command, args) {
+function run(label, command, args, env = process.env) {
   console.log(`\n> ${label}`);
-  const result = spawnSync(command, args, { stdio: "inherit" });
+  const result = spawnSync(command, args, { stdio: "inherit", env });
   if (result.status !== 0) {
     console.error(`\n${label} failed`);
     process.exit(result.status || 1);
@@ -52,6 +56,18 @@ const tests = testFiles("tests").filter(
 );
 if (tests.length)
   node(`node --test (${tests.length} files)`, "--test", ...tests);
-node("build", "tools/build.mjs");
-node("validate:site", "tools/validate-site.mjs");
+// The deploy build first, then the default one, so the dist/ a check leaves behind
+// (for npm run preview, or anything else that reads it) points at this machine.
+const deploy = { ...process.env, KUBB_PRODUCTION: "true" };
+run("build (deploy)", process.execPath, ["tools/build.mjs"], deploy);
+run(
+  "validate:site (deploy)",
+  process.execPath,
+  ["tools/validate-site.mjs"],
+  deploy,
+);
+const local = { ...process.env };
+delete local.KUBB_PRODUCTION;
+run("build", process.execPath, ["tools/build.mjs"], local);
+run("validate:site", process.execPath, ["tools/validate-site.mjs"], local);
 console.log("\nAll checks passed");
