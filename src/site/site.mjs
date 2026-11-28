@@ -37,11 +37,14 @@ export const API_URL = "/api";
 export const httpOrigin = (wsUrl) =>
   wsUrl ? new URL(String(wsUrl).replace(/^ws/, "http")).origin : null;
 
-// A pitch's code: 8 characters from an alphabet with no look-alikes (no i, l,
-// o, 0 or 1). The same alphabet is in public/js/start.js and in
-// infra/viewer-request.js; tests/site holds the three together.
+// A pitch's code: 12 characters from an alphabet with no look-alikes (no i, l,
+// o, 0 or 1), as public/js/start.js and src/net/pitch-client.js make them (12 since
+// the pitch protocol's revision 2: about 59 bits, so no one finds a live pitch by
+// trying codes; the pitch server takes 8 to 24). The same alphabet is in
+// infra/viewer-request.js, whose no-script fallback still makes 8; tests/site holds
+// the three together.
 export const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-export const CODE_LENGTH = 8;
+export const CODE_LENGTH = 12;
 
 // owner in thingelstad.com/shared/sites.json, vendored by tools/shared.mjs
 // (the h-card every site carries).

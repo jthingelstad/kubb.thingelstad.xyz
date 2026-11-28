@@ -5,7 +5,7 @@
 (function () {
   // The same alphabet as src/site/site.mjs and infra/viewer-request.js.
   var ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-  var LENGTH = 8;
+  var LENGTH = 12; // PROTOCOL.md "Codes": no live pitch is found by trying codes
   function code() {
     var out = "";
     var bytes = new Uint8Array(16);

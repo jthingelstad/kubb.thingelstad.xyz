@@ -4,21 +4,32 @@ Live pitches on Cloudflare Durable Objects (the plan: `docs/PITCH-SERVER.md`; th
 protocol: [`PROTOCOL.md`](PROTOCOL.md)). Live for throwingwood.com since 2026-11-21; the
 rooms server it replaced (`docs/ROOMS.md`) is deleted.
 
-| File                   | What it is                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------- |
-| `core.mjs`             | the pitch core: pure logic, no Cloudflare APIs (tested in `tests/pitch-server/`) |
-| `names.mjs`            | the names check, from `names-words.json` (PROTOCOL.md section 6a)                |
-| `names-words.json`     | the engine's word lists, written by `tools/names-words.mjs`; never edited        |
-| `src/worker.mjs`       | the Worker: checks each request and hands it on                                  |
-| `src/pitch-do.mjs`     | `PitchDO`, one per pitch code: the core over hibernating sockets and SQLite      |
-| `src/lobby-do.mjs`     | `LobbyDO`, one for all: the open games list                                      |
-| `src/lobby.mjs`        | the list's rules, pure                                                           |
-| `src/push.mjs`         | pushes to AWS: envelope, signature, backoff, pure                                |
-| `src/http.mjs`         | the Origin filter and CORS, pure                                                 |
-| `cloudflare.config.ts` | what `cf deploy` deploys                                                         |
-| `wrangler.jsonc`       | the same Worker for `wrangler dev` and the tests                                 |
-| `test/`                | the Durable Object tests, in the Workers pool (vitest)                           |
-| `driver/`              | the load and behaviour driver for a running server                               |
+Revision 2 of the protocol (version 7 of the Worker, 2026-11-28; PROTOCOL.md sections 3a,
+7a, 11 and 12): member keys minted on a member's first `rev: 2` join and required on
+every later one, the host's lobby while a match runs, `act` only from the match's players
+and the host, the host's `kick`, the match's start and log in `log` pages after a full
+join or resync, and an observer at a pitch with no player connected answered as at an
+unused code (the object counts such a connection against the new-pitches limit too). A
+client that says nothing is answered as before. Keys live only in the `members` record
+and the `pitch` record's `retired` list, in the pitch's SQLite: no log line, `/dev` view
+or push carries one. Deploy the Worker before relying on it: the web speaks revision 2
+from its next deploy and works against version 6 too (it gets no key and no log).
+
+| File                   | What it is                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| `core.mjs`             | the pitch core: pure logic, no Cloudflare APIs (tested in `tests/pitch-server/`)           |
+| `names.mjs`            | the names check, from `names-words.json` (PROTOCOL.md section 6a)                          |
+| `names-words.json`     | the engine's word lists, written by `tools/names-words.mjs`; never edited                  |
+| `src/worker.mjs`       | the Worker: checks each request and hands it on                                            |
+| `src/pitch-do.mjs`     | `PitchDO`, one per pitch code: the core over hibernating sockets and SQLite                |
+| `src/lobby-do.mjs`     | `LobbyDO`, one for all: the open games list                                                |
+| `src/lobby.mjs`        | the list's rules, pure                                                                     |
+| `src/push.mjs`         | pushes to AWS: envelope, signature, backoff, pure                                          |
+| `src/http.mjs`         | the Origin filter and CORS, pure                                                           |
+| `cloudflare.config.ts` | what `cf deploy` deploys                                                                   |
+| `wrangler.jsonc`       | the same Worker for `wrangler dev` and the tests                                           |
+| `test/`                | the Durable Object tests, in the Workers pool (vitest); `identity.spec.js` is revision 2's |
+| `driver/`              | the load and behaviour driver for a running server                                         |
 
 ## Endpoints
 
@@ -26,8 +37,8 @@ rooms server it replaced (`docs/ROOMS.md`) is deleted.
 - `GET /ws?pitch=<code>`: the pitch's WebSocket (PROTOCOL.md section 1). 426 without an
   upgrade, 400 on a bad code, 403 on an `Origin` not in `ALLOWED_ORIGINS`; no `Origin`
   (the iPhone app) is let through; 429 past the address's connections (`admit()` in
-  `src/worker.mjs`, also where a Turnstile check would go) or, for a pitch not yet made,
-  its new pitches; 503 when the pitch holds `SOCKETS_MAX` sockets (PROTOCOL.md section 1).
+  `src/worker.mjs`, also where a Turnstile check would go) or, for a pitch not yet made
+  or with no player connected, its new pitches; 503 when the pitch holds `SOCKETS_MAX` sockets (PROTOCOL.md section 1).
 - `GET /open`: the open games list, CORS for `ALLOWED_ORIGINS`, cached 5 s.
 - `GET /dev/pitch?pitch=<code>` with `Authorization: Bearer <DEV_KEY>`: the object's
   numbers (version, commit order, when it woke and from what, sockets, `s`, head, stored

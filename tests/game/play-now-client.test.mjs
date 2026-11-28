@@ -68,9 +68,9 @@ async function playNow(kind, prefs = {}) {
   await page.goto(env.base + "/");
   const href = await page.getAttribute("[data-test=play-now]", "href");
   // start.js points it at a pitch of its own
-  assert.match(href, /^\/p\/[2-9a-hjkmnp-z]{8}\?solo=1&play=1$/);
+  assert.match(href, /^\/p\/[2-9a-hjkmnp-z]{12}\?solo=1&play=1$/);
   await page.click("[data-test=play-now]");
-  await page.waitForURL(/\/p\/[2-9a-hjkmnp-z]{8}\?solo=1&play=1$/);
+  await page.waitForURL(/\/p\/[2-9a-hjkmnp-z]{12}\?solo=1&play=1$/);
   await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
   return page;
 }

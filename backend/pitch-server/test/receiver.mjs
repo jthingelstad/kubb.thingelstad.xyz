@@ -5,6 +5,8 @@
 //   POST https://receiver.test/control   { fail: n, failPitch, failStatus } answers that pitch's next n
 //                                        pushes failStatus (503 when not given);
 //                                        { delayMs, delayPitch } holds that pitch's answers
+//                                        (kept per pitch: the test files run side by side,
+//                                        and one file's control must not undo another's)
 //   GET  https://receiver.test/received?pitch=  what it took for one pitch
 //   POST https://receiver.test/reset
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -12,11 +14,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const RECEIVER_SECRET = "made-up-test-secret-not-used-anywhere";
 
 const fresh = () => ({
-  fail: 0,
-  failPitch: null,
-  failStatus: 503,
-  delayMs: 0,
-  delayPitch: null,
+  fails: new Map(), // pitch -> { left, status }
+  delays: new Map(), // pitch -> ms
   taken: new Map(),
   attempts: [],
   bad: 0,
@@ -34,7 +33,13 @@ export async function receiver(request) {
   if (url.hostname !== "receiver.test")
     return new Response("no network in tests", { status: 599 });
   if (url.pathname === "/control") {
-    Object.assign(state, await request.json());
+    const c = await request.json();
+    if (c.failPitch)
+      state.fails.set(c.failPitch, {
+        left: c.fail ?? 0,
+        status: c.failStatus ?? 503,
+      });
+    if (c.delayPitch) state.delays.set(c.delayPitch, c.delayMs ?? 0);
     return json({ ok: true });
   }
   if (url.pathname === "/reset") {
@@ -67,11 +72,12 @@ export async function receiver(request) {
   state.attempts.push({ key, pitch: msg.pitch, k: msg.k, topic: msg.topic });
   if (key !== `${msg.pitch}:${msg.made}:${msg.k}`)
     return json({ error: "bad key" }, 400);
-  if (state.delayMs > 0 && msg.pitch === state.delayPitch)
-    await new Promise((r) => setTimeout(r, state.delayMs));
-  if (state.fail > 0 && msg.pitch === state.failPitch) {
-    state.fail--;
-    return json({ error: "try later" }, state.failStatus);
+  const delay = state.delays.get(msg.pitch) ?? 0;
+  if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+  const f = state.fails.get(msg.pitch);
+  if (f && f.left > 0) {
+    f.left--;
+    return json({ error: "try later" }, f.status);
   }
   if (!state.taken.has(key)) state.taken.set(key, msg);
   return json({ ok: true });

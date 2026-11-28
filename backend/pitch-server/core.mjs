@@ -28,6 +28,12 @@ export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
 export const MEMBER_ID = /^[A-Za-z0-9_-]{8,40}$/;
 export const ACT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const CLIENT_TAG = /^[a-z0-9.-]{1,32}$/;
+// A member's key (PROTOCOL.md section 3a): minted here, 32 of A-Z a-z 0-9 _ -, 192 bits.
+export const MEMBER_KEY = /^[A-Za-z0-9_-]{32}$/;
+// The protocol revision this pitch speaks: a join that says `rev: 2` gets a member key,
+// the match's log on a full resync and `why: "kicked"`. A join that says
+// nothing is revision 1, today's protocol, and is answered exactly as before.
+export const REVISION = 2;
 export const ROLES = Object.freeze(["player", "observer"]);
 export const OPEN_STATES = Object.freeze(["waiting", "playing", "over"]);
 
@@ -73,6 +79,16 @@ export const LIMITS = Object.freeze({
   // measured as it measures it). A longer match's `keep` is not pushed: the receiver
   // would answer it `kept: false`, or refuse it whole.
   keepBytes: 256 * 1024,
+  // Revision 2's log (PROTOCOL.md "The log"): the match's start and actions after a
+  // full `joined` or `state`, in pages of at most this many bytes of JSON each, so no
+  // frame comes near the iPhone's 256 KB (a page holds the start's snapshot, 64 KB, and
+  // meta, 16 KB, at most, then actions of 4 KB at most) ...
+  logPageBytes: 96 * 1024,
+  // ... and at most this many bytes of log a minute for the whole pitch, after a burst
+  // of the same (a resync loop cannot make the pitch send megabytes a second). A real
+  // match's log is 20 to 60 KB; past the budget `log` is null and the client asks again.
+  logBytesPerMinute: 16 * 1024 * 1024, // above the biggest log (3000 actions of 4 KB)
+  kickedMax: 64, // members the host has taken off, remembered for the pitch's life
   seatsMax: 12, // the most seats an open game may say it has
   hostGraceMs: 15_000, // how long the host may be away before the host passes on
   listRefreshMs: 5 * 60 * 1000, // an open game's listing is pushed again this often
@@ -166,6 +182,11 @@ function blank(code, now, opts) {
     outbox: new Map(), // k -> { k, topic, body, bytes }: pushes not yet confirmed delivered
     outboxBytes: 0,
     budget: { acts: null, starts: null }, // the pitch's buckets, persisted
+    kicked: [], // member ids the host took off: refused for the pitch's life, persisted
+    // [id, key] of members with a key who left or gave up their place: their id is
+    // still theirs, so a join with it needs that key (persisted, at most kickedMax)
+    retired: [],
+    logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
   };
 }
 
@@ -199,6 +220,7 @@ function connState(st, conn, now) {
       cast: bucket(L.castBurst, now),
       msgWarned: false,
       castWarned: false,
+      rev: 1, // the protocol revision its join said
     };
     st.conns.set(conn, c);
   }
@@ -348,7 +370,9 @@ function dispatch(cx, conn, c, msg, bytes) {
     case "open":
       return onOpen(cx, who, msg);
     case "resync":
-      return send(cx, conn, stateFrame(cx.st, cx.now));
+      return onResync(cx, conn, c);
+    case "kick":
+      return onKick(cx, who, msg);
     case "leave":
       return onLeave(cx, conn, c, who);
     default:
@@ -465,6 +489,138 @@ function stateFrame(st, now) {
   };
 }
 
+// ---------- revision 2: the log ----------
+//
+// A revision 2 client given the whole match (`full: true`) is also given what the
+// engine's `rebuild` needs to make it again rather than take the head on trust: the
+// match's start (its first snapshot, `h0`, `meta`, and every member who has been host
+// during it) and its ordered log, each action with its sender `m`. It comes as `log`
+// frames straight after the `joined` or `state`, in pages of at most logPageBytes, and
+// the `match` there says how many (`log`), or null when the pitch's log budget is spent
+// (ask again with `resync` in a little while).
+
+const logEntry = (r) => {
+  const e = { seq: r.seq, id: r.id, m: r.m, a: r.a, h: r.h, ts: r.ts };
+  if (r.over) e.over = true;
+  return e;
+};
+
+// The log as pages of frames, or null when the budget has no room for it now.
+function logPages(cx) {
+  const { st, now } = cx;
+  const M = st.match;
+  const L = st.opts.limits;
+  const start = {
+    snap: M.snap0 ?? null, // null for a match started before revision 2 was deployed
+    h0: M.h0,
+    meta: M.meta,
+    at: M.at,
+    hosts: [...M.hosts],
+  };
+  const pages = [];
+  let page = { start, acts: [] };
+  let bytes = jsonBytes(start);
+  let total = bytes;
+  for (const r of M.acts) {
+    const e = logEntry(r);
+    const b = jsonBytes(e) + 1;
+    if (page.acts.length && bytes + b > L.logPageBytes) {
+      pages.push(page);
+      page = { acts: [] };
+      bytes = 0;
+    }
+    page.acts.push(e);
+    bytes += b;
+    total += b;
+  }
+  pages.push(page);
+  // the pitch's byte budget, in memory as the rates are
+  const rate = L.logBytesPerMinute / 60;
+  const burst = L.logBytesPerMinute;
+  const b = st.logBudget ?? { tokens: burst, t: now };
+  b.tokens = Math.min(burst, b.tokens + (Math.max(0, now - b.t) / 1000) * rate);
+  b.t = now;
+  st.logBudget = b;
+  if (b.tokens < total) return null;
+  b.tokens -= total;
+  return pages.map((p, i) => ({
+    t: "log",
+    n: M.n,
+    i,
+    of: pages.length,
+    ...p,
+  }));
+}
+
+// Send a whole-pitch frame (`joined` or `state`) and, to a revision 2 connection given
+// the whole match, its log after it.
+function sendWhole(cx, conn, c, frame) {
+  const pages =
+    c.rev >= 2 && frame.match?.full === true ? logPages(cx) : undefined;
+  if (pages !== undefined) frame.match.log = pages ? pages.length : null;
+  send(cx, conn, frame);
+  for (const p of pages ?? []) send(cx, conn, p);
+}
+
+function onResync(cx, conn, c) {
+  sendWhole(cx, conn, c, stateFrame(cx.st, cx.now));
+}
+
+// ---------- revision 2: member keys ----------
+
+const KEY_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+
+// A new member key: 32 random bytes as 32 characters, each byte's 6 low bits (256 is a
+// multiple of 64, so every character is as likely as the next): 192 bits. The Workers runtime and
+// Node both have crypto.getRandomValues.
+export function mintKey() {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
+  let out = "";
+  for (const b of bytes) out += KEY_ALPHABET[b & 63];
+  return out;
+}
+
+// The key a join presents against the member's, in time that does not depend on where
+// they differ.
+function sameKey(given, kept) {
+  if (typeof given !== "string" || typeof kept !== "string") return false;
+  if (given.length !== kept.length) return false;
+  let d = 0;
+  for (let i = 0; i < kept.length; i++)
+    d |= given.charCodeAt(i) ^ kept.charCodeAt(i);
+  return d === 0;
+}
+
+// A player is connected: an observer may watch (PROTOCOL.md "Who may watch"), and the
+// object does not count a connection as one that may make a pitch.
+export function playerOn(st) {
+  for (const m of st.members.values())
+    if (m.conn && m.role === "player") return true;
+  return false;
+}
+
+// The member ids that play the running match, from the lobby document's match header
+// (`doc.match.players`: { A: [{ id, cpu? }], B: [...] }; a computer seat's id has a
+// colon, which no member id has). Null when the header names nobody that way (a match
+// started by a client that writes no such header): then every player may act, as in
+// revision 1.
+function matchPlayers(st) {
+  const players = st.doc.value?.match?.players;
+  if (!isObject(players)) return null;
+  const ids = new Set();
+  let lists = 0;
+  for (const list of Object.values(players)) {
+    if (!Array.isArray(list)) continue;
+    lists++;
+    for (const p of list)
+      if (typeof p?.id === "string" && MEMBER_ID.test(p.id)) ids.add(p.id);
+  }
+  return lists ? ids : null;
+}
+
+const running = (st) => Boolean(st.match && !st.match.over);
+
 // ---------- members ----------
 
 function mergeMe(me, fields, L) {
@@ -561,7 +717,17 @@ function succeed(cx) {
   st.host = next;
   st.hostAway = null;
   cx.dirty.pitch = true;
+  noteHost(cx);
   return true;
+}
+
+// Every member who has been host during the running match, for the log's start: the
+// engine's `rebuild` takes the computer's actions from any of them.
+function noteHost(cx) {
+  const M = cx.st.match;
+  if (!M || M.over || !cx.st.host || M.hosts.includes(cx.st.host)) return;
+  M.hosts.push(cx.st.host);
+  cx.dirty.match = true;
 }
 
 function onJoin(cx, conn, c, msg) {
@@ -578,12 +744,39 @@ function onJoin(cx, conn, c, msg) {
       "already-joined",
       "This connection is already in the pitch as another member.",
     );
-  if (st.fresh) {
-    if (role === "observer")
-      throw new PitchError("no-pitch", "Nobody is on this pitch.");
-    if (st.opts.unknownPitch === "refuse" && msg.create !== true)
-      throw new PitchError("no-pitch", "There is no such pitch.");
-  }
+  const rev =
+    msg.rev === undefined || msg.rev === null
+      ? 1
+      : Number.isSafeInteger(msg.rev) && msg.rev >= 1
+        ? Math.min(msg.rev, REVISION)
+        : null;
+  if (rev === null)
+    throw new PitchError("bad-message", "`rev` must be a revision number.");
+  let m = st.members.get(id);
+  // Who may watch: an observer who is not a member yet watches only while a player is
+  // connected, and is otherwise answered exactly as at a code nobody has used, so a
+  // join cannot tell a pitch that is not being played from one that does not exist.
+  if (role === "observer" && !m && (st.fresh || !playerOn(st)))
+    throw new PitchError("no-pitch", "Nobody is on this pitch.");
+  if (st.fresh && st.opts.unknownPitch === "refuse" && msg.create !== true)
+    throw new PitchError("no-pitch", "There is no such pitch.");
+  // Taken off by the host: refused for the pitch's life. `replaced` is what every
+  // client already takes as the end (closed for good, "Open somewhere else"); `why`
+  // tells a revision 2 client what happened.
+  if (st.kicked.includes(id))
+    throw new PitchError(
+      "replaced",
+      "The host took this member off the pitch.",
+      { why: "kicked" },
+    );
+  // A member who has a key is joined only with it: the member id is not a credential.
+  // A member with none (joined by a revision 1 client) is joined as before.
+  const kept = m ? m.key : (st.retired.find(([r]) => r === id)?.[1] ?? null);
+  if (kept && !sameKey(msg.key, kept))
+    throw new PitchError(
+      "bad-key",
+      "That member is on this pitch with a key, and this is not it.",
+    );
   if (msg.n !== undefined && msg.n !== null && !Number.isSafeInteger(msg.n))
     throw new PitchError("bad-message", "`n` must be a match number.");
   if (
@@ -593,7 +786,6 @@ function onJoin(cx, conn, c, msg) {
   )
     throw new PitchError("bad-message", "`seq` must be a sequence.");
 
-  let m = st.members.get(id);
   if (m && m.role !== role)
     throw new PitchError(
       "bad-role",
@@ -619,6 +811,7 @@ function onJoin(cx, conn, c, msg) {
         );
       st.members.delete(away[0]);
       st.thin.delete(away[0]);
+      retire(st, away[0], away[1]);
       frames.push(away[0]);
     }
     const last = Math.max(0, ...[...st.members.values()].map((x) => x.joined));
@@ -628,14 +821,19 @@ function onJoin(cx, conn, c, msg) {
       role,
       me: {},
       conn: null,
+      // a member made by a revision 2 join gets a key (its own again when it left
+      // before); one made by revision 1, none
+      key: kept ?? (rev >= 2 ? mintKey() : null),
     };
     st.members.set(id, m);
+    if (kept) st.retired = st.retired.filter(([r]) => r !== id);
   }
   const old = m.conn;
   m.me = me;
   m.conn = conn;
   m.since = now;
   c.member = id;
+  c.rev = rev;
   let opened = false;
   if (st.fresh) {
     st.fresh = false;
@@ -695,7 +893,13 @@ function onJoin(cx, conn, c, msg) {
   };
   // A client that already holds this version of the document says so and is not sent it.
   if (!(msg.v === st.doc.v && st.doc.v > 0)) frame.doc = st.doc.value;
-  send(cx, conn, frame);
+  // Revision 2: the revision, and the member's key, to this socket only (null for a
+  // member made by a revision 1 join). Never in any other frame, record or push.
+  if (rev >= 2) {
+    frame.rev = REVISION;
+    frame.key = m.key ?? null;
+  }
+  sendWhole(cx, conn, c, frame);
 }
 
 function onMe(cx, who, msg) {
@@ -709,9 +913,69 @@ function onMe(cx, who, msg) {
   });
 }
 
+// The host takes a member off the pitch: gone as with `leave`, told `replaced` (with
+// `why: "kicked"`) and closed 4001 as every client already handles, and refused
+// whenever that member id joins again, for the pitch's life. A member with a key is
+// that key's holder, so the refusal is of that identity; a revision 1 member's id is
+// the only thing the pitch knows of it.
+function onKick(cx, who, msg) {
+  const { st } = cx;
+  if (who.m.role === "observer")
+    throw new PitchError("observer", "Observers do not take anyone off.");
+  if (who.id !== st.host)
+    throw new PitchError("not-host", "Only the host takes a member off.");
+  const id = msg.member;
+  if (typeof id !== "string" || !MEMBER_ID.test(id))
+    throw new PitchError("bad-member", "That is not a member id.");
+  if (id === who.id)
+    throw new PitchError(
+      "bad-member",
+      "The host is not taken off; leave the pitch instead.",
+    );
+  const m = st.members.get(id);
+  if (!m)
+    throw new PitchError("bad-member", "That member is not on the pitch.");
+  st.members.delete(id);
+  st.thin.delete(id);
+  if (!st.kicked.includes(id)) {
+    st.kicked.push(id);
+    if (st.kicked.length > st.opts.limits.kickedMax) st.kicked.shift();
+  }
+  cx.dirty.members = true;
+  cx.dirty.pitch = true;
+  if (m.conn) {
+    const kc = st.conns.get(m.conn);
+    if (kc) kc.member = null;
+    send(
+      cx,
+      m.conn,
+      err("replaced", "The host took you off this pitch.", { why: "kicked" }),
+    );
+    cx.out.push({ kind: "attach", conn: m.conn, member: null, role: null });
+    cx.out.push({ kind: "close", conn: m.conn, code: 4001, reason: "kicked" });
+  }
+  send(cx, joinedConns(st), {
+    t: "left",
+    id,
+    host: st.host,
+    kicked: true,
+    ...stamp(cx),
+  });
+}
+
+// A member with a key gone from the pitch (left, or gave up their place) keeps its id:
+// a later join with it needs the key, so nobody else takes its seat in the document.
+function retire(st, id, m) {
+  if (!m?.key) return;
+  st.retired = st.retired.filter(([r]) => r !== id);
+  st.retired.push([id, m.key]);
+  if (st.retired.length > st.opts.limits.kickedMax) st.retired.shift();
+}
+
 function onLeave(cx, conn, c, who) {
   const { st } = cx;
   st.members.delete(who.id);
+  retire(st, who.id, who.m);
   st.thin.delete(who.id);
   c.member = null;
   cx.dirty.members = true;
@@ -800,6 +1064,15 @@ function writeDoc(cx, who, msg) {
 
 function onSet(cx, conn, who, msg) {
   checkDocWrite(cx, who, msg);
+  // While a match is played the lobby is the host's alone (sending everyone back to
+  // the lobby, or reseating the match, is not another player's to do). `not-host` is
+  // what every client already takes as a write refused: the web says "The pitch did
+  // not take that. Try again.", the iPhone app's write throws.
+  if (running(cx.st) && who.id !== cx.st.host)
+    throw new PitchError(
+      "not-host",
+      "Only the host changes the lobby while a match is played.",
+    );
   if (msg.base !== cx.st.doc.v) return refuseWrite(cx, conn, msg);
   writeDoc(cx, who, msg);
   const st = cx.st;
@@ -866,6 +1139,8 @@ function onStart(cx, conn, who, msg) {
     over: false,
     acts: [],
     ids: new Map(),
+    snap0: msg.snap, // the first snapshot: the log's start (revision 2)
+    hosts: [who.id], // every member who has been host during the match
   };
   cx.dirty.match = true;
   cx.dirty.head = true;
@@ -956,21 +1231,27 @@ function onAct(cx, conn, who, msg) {
       dup: true,
     });
   }
+  const players = M ? matchPlayers(st) : null;
   const why = !M
     ? "no-match"
     : msg.n !== M.n
       ? "match"
       : M.over
         ? "over"
-        : msg.seq !== M.seq + 1
-          ? "seq"
-          : M.acts.length >= L.actsMax
-            ? "full"
-            : // over the pitch's budget: refused as a full match is, which every
-              // client takes as any refusal (back to the head, resync)
-              !spend(st, "acts", L.actsPerMinute / 60, L.actsBurst, now)
+        : // only a player of this match, or the host (who throws for the computer and
+          // for players who have gone), commits its actions; whose turn it is stays
+          // the engine's, on the clients, from the relayed `m`
+          players && who.id !== st.host && !players.has(who.id)
+          ? "sender"
+          : msg.seq !== M.seq + 1
+            ? "seq"
+            : M.acts.length >= L.actsMax
               ? "full"
-              : null;
+              : // over the pitch's budget: refused as a full match is, which every
+                // client takes as any refusal (back to the head, resync)
+                !spend(st, "acts", L.actsPerMinute / 60, L.actsBurst, now)
+                ? "full"
+                : null;
   if (why)
     return send(cx, conn, {
       t: "refused",
@@ -1305,10 +1586,12 @@ function finish(cx) {
 //
 // Six records (PROTOCOL.md "Persisted records"), written whole except the log, which
 // only grows within a match and is cleared when the next one starts:
-//   pitch    { code, made, s, host, hostAway, open, listing, alarmAt, touched, budget }
+//   pitch    { code, made, s, host, hostAway, open, listing, alarmAt, touched, budget,
+//              kicked, retired }
 //   doc      { v, by, sid, text }                    text: the document as JSON
-//   members  [{ id, joined, since, role, me, on }]   on: connected when written
-//   match    { n, meta, h0, at }                     the current match's start
+//   members  [{ id, joined, since, role, me, on, key }]   on: connected when written;
+//                                                key: the member's key, or null
+//   match    { n, meta, h0, at, snap0, hosts }       the current match's start
 //   head     { n, seq, h, snap, over }               where it stands
 //   act      { n, seq, id, m, a, h, s, ts, over, c? }  one per committed action
 //   outbox   { k, topic, body }                   one per push until `pushed` or `dropped`
@@ -1325,6 +1608,8 @@ const pitchRecord = (st) => ({
   alarmAt: st.alarmAt,
   touched: st.touched,
   budget: st.budget,
+  kicked: st.kicked,
+  retired: st.retired,
 });
 
 const membersRecord = (st) =>
@@ -1335,6 +1620,7 @@ const membersRecord = (st) =>
     role: m.role,
     me: m.me,
     on: Boolean(m.conn),
+    key: m.key ?? null,
   }));
 
 function buildPersist(cx) {
@@ -1360,6 +1646,8 @@ function buildPersist(cx) {
       meta: st.match.meta,
       h0: st.match.h0,
       at: st.match.at,
+      snap0: st.match.snap0 ?? null,
+      hosts: st.match.hosts,
     });
   if (d.head && st.match)
     put("head", {
@@ -1413,6 +1701,8 @@ export function rebuildPitch({
     alarmAt: alarm === undefined ? undefined : alarm,
     touched: P.touched ?? now,
     budget: P.budget ?? { acts: null, starts: null },
+    kicked: Array.isArray(P.kicked) ? P.kicked : [],
+    retired: Array.isArray(P.retired) ? P.retired : [],
   });
   if (stored.doc)
     st.doc = {
@@ -1431,6 +1721,7 @@ export function rebuildPitch({
       // a name kept from before names were checked is dropped as a new one would be
       me: checkedMe(r.me),
       conn: null,
+      key: typeof r.key === "string" ? r.key : null,
     });
     if (r.on) wasOn.push(r.id);
     else wasOff.add(r.id);
@@ -1462,6 +1753,10 @@ export function rebuildPitch({
       over: stored.head.over,
       acts,
       ids: new Map(acts.map((r, i) => [r.id, i])),
+      snap0: stored.match.snap0 ?? null,
+      hosts: Array.isArray(stored.match.hosts)
+        ? stored.match.hosts
+        : [stored.pitch.host].filter(Boolean),
     };
   }
   for (const k of conns) {

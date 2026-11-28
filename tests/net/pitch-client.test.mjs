@@ -11,6 +11,7 @@ import {
   makePitchCode,
   PITCH_CODE,
   PitchError,
+  pitchIdentity,
   socketUrl,
 } from "../../src/net/pitch-client.js";
 
@@ -457,11 +458,191 @@ test("pitch client: the same member opening the pitch elsewhere replaces this on
   await a.ready;
   const errors = [];
   a.on("error", (e) => errors.push(e.code));
-  const again = join(code, "hanna");
+  // another tab of the same browser: the same member, with its key
+  const again = join(code, "hanna", { key: a.key });
   await again.ready;
   await until(() => a.status === "replaced", 2000, "replaced");
   assert.ok(errors.includes("replaced"));
   assert.equal(again.status, "open");
+  closeAll();
+});
+
+// A Storage stand-in (localStorage's shape) for pitchIdentity.
+function memoryStorage() {
+  const m = new Map();
+  return {
+    get length() {
+      return m.size;
+    },
+    key: (i) => [...m.keys()][i] ?? null,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
+
+test("pitch client, revision 2: the key is kept per pitch and shown on every join", async () => {
+  const code = makePitchCode();
+  assert.equal(code.length, 12);
+  const storage = memoryStorage();
+  const idA = pitchIdentity(code, { storage });
+  assert.match(idA.member, /^[A-Za-z0-9_-]{16}$/, "a fresh id for a new code");
+  const a = connect({
+    url: server.url,
+    pitch: code,
+    identity: idA,
+    tune: fast,
+  });
+  clients.push(a);
+  await a.ready;
+  assert.match(a.key, /^[A-Za-z0-9_-]{32}$/);
+  const kept = JSON.parse(storage.getItem(`kubb.pitch.${code}`));
+  assert.deepEqual([kept.member, kept.key], [idA.member, a.key]);
+  // someone who read the id from the members list cannot take the place
+  const evil = connect({
+    url: server.url,
+    pitch: code,
+    member: idA.member,
+    tune: fast,
+  });
+  clients.push(evil);
+  await evil.ready;
+  assert.notEqual(evil.you, idA.member, "it joins as a member of its own");
+  assert.equal(a.status, "open");
+  assert.equal(a.host, idA.member);
+  // a reload: the same member, from what was kept
+  a.close();
+  const back = connect({
+    url: server.url,
+    pitch: code,
+    identity: pitchIdentity(code, { storage }),
+    tune: fast,
+  });
+  clients.push(back);
+  await back.ready;
+  assert.equal(back.you, idA.member);
+  assert.equal(back.key, kept.key);
+  closeAll();
+});
+
+test("pitch client, revision 2: kicked by the host, the client ends as kicked", async () => {
+  const code = makePitchCode();
+  const a = join(code, "hanna");
+  await a.ready;
+  const b = join(code, "gus");
+  await b.ready;
+  const errors = [];
+  b.on("error", (e) => errors.push(e.code));
+  assert.equal(b.kick("hanna-member-id"), false, "only the host kicks");
+  assert.ok(a.kick("gus-member-id"));
+  await until(() => b.status === "replaced", 2000, "kicked");
+  assert.ok(b.kicked);
+  assert.deepEqual(errors, ["kicked"]);
+  await until(() => a.members.length === 1, 2000, "gus gone");
+  // and refused again, with the key it had
+  const back = join(code, "gus", { key: b.key });
+  await assert.rejects(back.ready, (err) => err.code === "replaced");
+  assert.ok(back.kicked);
+  closeAll();
+});
+
+test("pitch client, revision 2: a non-host's lobby write mid-match is refused", async () => {
+  const code = makePitchCode();
+  const a = join(code, "hanna");
+  await a.ready;
+  const b = join(code, "gus");
+  await b.ready;
+  await a.start({
+    doc: { started: true, match: { n: 1 } },
+    n: 1,
+    h: "h0",
+    snap: "snap-0",
+    meta: { v: 1 },
+  });
+  await until(() => b.match?.n === 1, 2000, "start");
+  await assert.rejects(
+    b.update((d) => ({ ...d, started: false })),
+    (err) => err.code === "not-host",
+  );
+  closeAll();
+});
+
+test("pitch client, revision 2: the log is kept as played and arrives whole on a full resync", async () => {
+  const code = makePitchCode();
+  const a = join(code, "hanna");
+  await a.ready;
+  const b = join(code, "gus");
+  await b.ready;
+  await a.start({
+    doc: { started: true, match: { n: 1 } },
+    n: 1,
+    h: "h0",
+    snap: "snap-0",
+    meta: { v: 1, setup: { seed: 1 } },
+  });
+  await until(() => b.match?.n === 1, 2000, "start");
+  a.act(act(1));
+  await until(() => a.pending.length === 0);
+  b.act(act(2));
+  await until(() => b.pending.length === 0 && a.match.seq === 2);
+  for (const c of [a, b]) {
+    assert.equal(c.log.start.snap, "snap-0");
+    assert.deepEqual(c.log.start.hosts, ["hanna-member-id"]);
+    assert.deepEqual(
+      c.log.acts.map((e) => [e.seq, e.m]),
+      [
+        [1, "hanna-member-id"],
+        [2, "gus-member-id"],
+      ],
+    );
+  }
+  // a member who joins part way gets it from the pitch
+  const c = join(code, "carl");
+  let got = null;
+  c.on("log", (l) => (got = l));
+  await c.ready;
+  await until(() => got, 2000, "the log");
+  assert.deepEqual(got.start, {
+    snap: "snap-0",
+    h0: "h0",
+    meta: { v: 1, setup: { seed: 1 } },
+    at: got.start.at,
+    hosts: ["hanna-member-id"],
+  });
+  assert.deepEqual(
+    got.acts.map((e) => [e.seq, e.m, e.a]),
+    [
+      [1, "hanna-member-id", act(1).a],
+      [2, "gus-member-id", act(2).a],
+    ],
+  );
+  closeAll();
+});
+
+test("pitch client, revision 1: an old client joins, is given no key and no log", async () => {
+  const code = makePitchCode();
+  const a = join(code, "hanna", { rev: 1 });
+  await a.ready;
+  assert.equal(a.key, null);
+  await a.start({
+    doc: { started: true },
+    n: 1,
+    h: "h0",
+    snap: "snap-0",
+    meta: {},
+  });
+  const c = join(code, "carl", { rev: 1 });
+  let logs = 0;
+  c.on("log", () => logs++);
+  await c.ready;
+  assert.equal(c.match.n, 1);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(logs, 0);
+  assert.equal(c.log, null);
+  // and anyone who reads its id still takes its place: the open attack on old builds
+  const evil = join(code, "hanna", { rev: 1 });
+  await evil.ready;
+  await until(() => a.status === "replaced", 2000, "replaced");
   closeAll();
 });
 
