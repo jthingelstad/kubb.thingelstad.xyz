@@ -521,7 +521,10 @@ function notation.render(game, meta)
 	meta = meta or {}
 	local prefix, header = notation.fileIds(game.teams)
 	local lines = {}
-	local function h(k, v) lines[#lines + 1] = fmt('[%s "%s"]', k, v) end
+	-- every value through cleanName (1.4.2): a header's value cannot close its quotes or
+	-- its brackets, or start a line, whatever a restored match's surface or mode says.
+	-- What the engine writes has none of those characters and is written as before
+	local function h(k, v) lines[#lines + 1] = fmt('[%s "%s"]', k, notation.cleanName(tostring(v))) end
 	h("Notation", "2")
 	h("Event", notation.cleanName(meta.event or notation.event))
 	h("Location", notation.cleanName(meta.location or notation.location))

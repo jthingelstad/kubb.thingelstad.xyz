@@ -226,6 +226,77 @@ local function I(v)
 	return math.tointeger(v) or floor(v + 0.5)
 end
 
+-- A host's time stamp for an action it makes (0.18.0): { year, month, day, hour, min } on
+-- the start's clock (docs/SESSION.md "Actions", `at`), whole numbers, or nil. Anything else
+-- is no stamp: the engine never invents one. Since 1.4.2 every action's stamp goes through
+-- here (a throw's and a resignation's were kept as they came), and each field must be a
+-- whole number a clock can show (year 1..9999, month 1..12, day 1..31, hour 0..23, min
+-- 0..59): what every host's clock writes, so an honest stamp is kept exactly as before.
+local STAMP = { { "year", 1, 9999 }, { "month", 1, 12 }, { "day", 1, 31 }, { "hour", 0, 23 }, { "min", 0, 59 } }
+local function stampOf(at)
+	if type(at) ~= "table" then return nil end
+	local o = {}
+	for _, f in ipairs(STAMP) do
+		local v = at[f[1]]
+		v = type(v) == "number" and math.tointeger(v) or nil
+		if not v or v < f[2] or v > f[3] then return nil end
+		o[f[1]] = v
+	end
+	return o
+end
+session.stampOf = stampOf
+
+-- ---------- a throw's numbers, before anything changes (1.4.2) ----------
+-- A throw or a baton to go from another client is held to plain bounds before it touches
+-- the session: every launch, stance, target, swing and verdict number finite and inside
+-- bounds far wider than anything a throw can have (an honest launch is under 100 in every
+-- field, a stance or target inside the pitch's 5 x 8 m; session/check holds a person's
+-- throw to the dial, this only keeps the physics from being handed what it cannot run).
+-- A crash guard, not a check: a throw inside them is run as it always was.
+local LAUNCH_MAX, PLACE_MAX, VERDICT_MAX = 1e4, 1e3, 1e3
+local function saneNumber(v, lim)
+	return type(v) == "number" and v == v and v >= -lim and v <= lim
+end
+local function saneOr(v, lim) return v == nil or saneNumber(v, lim) end
+local function throwProblem(a)
+	if type(a) ~= "table" then return "not an action" end
+	local l = a.launch
+	if type(l) ~= "table" then return "no launch" end
+	for _, k in ipairs { "speed", "loft", "swivel" } do
+		if not saneNumber(l[k], LAUNCH_MAX) then return "launch." .. k .. " is not a number a throw can have" end
+	end
+	for _, k in ipairs { "tilt", "tumble", "noseDown", "rollLand", "spin", "wobble", "scatter" } do
+		if not saneOr(l[k], LAUNCH_MAX) then return "launch." .. k .. " is not a number a throw can have" end
+	end
+	for _, part in ipairs { "stance", "target" } do
+		local p = a[part]
+		if p ~= nil then
+			if type(p) ~= "table" then return part .. " is not an object" end
+			if not (saneOr(p.x, PLACE_MAX) and saneOr(p.y, PLACE_MAX)) then
+				return part .. " is not a place on the pitch"
+			end
+		end
+	end
+	local tg = a.target
+	if type(tg) == "table" and tg.on ~= nil and type(tg.on) ~= "string" then return "target.on is not a piece" end
+	local sw = a.swing
+	if sw ~= nil then
+		if type(sw) ~= "table" then return "swing is not an object" end
+		if not (saneOr(sw.back, LAUNCH_MAX) and saneOr(sw.stop, LAUNCH_MAX)) then
+			return "swing is not a number a throw can have"
+		end
+	end
+	local v = a.verdicts
+	if v ~= nil then
+		if type(v) ~= "table" then return "verdicts is not an object" end
+		for _, k in ipairs { "powerV", "releaseV", "sideV" } do
+			if not saneOr(v[k], VERDICT_MAX) then return "verdicts." .. k .. " is not a verdict" end
+		end
+	end
+	return nil
+end
+session.throwProblem = throwProblem
+
 local function fnv(text)
 	local h = 0x811c9dc5
 	for i = 1, #text do
@@ -399,6 +470,9 @@ local function matchOptions(o)
 			text = namegen.roll("player", rand)
 			if text and not taken[text] then break end
 		end
+		-- (1.4.2) no roll made a name at all (it never happens with the engine's words):
+		-- the seat's default, where before the match could not be made
+		if text == nil then text = "Player " .. u.i end
 		taken[text] = true
 		teams[u.side].players[u.i].name = text
 	end
@@ -1263,6 +1337,10 @@ function Session:applyThrow(a)
 		assert(self.phase == "throw", "no throw set up")
 		assert(I(a.seq) == self.throws, "throw out of step: seq " .. tostring(a.seq) .. ", expected " .. self.throws)
 	end
+	-- (1.4.2) the action's numbers are held to plain bounds before anything changes, so a
+	-- throw refused leaves the session as it was (Session:apply refuses it with ok = false)
+	local problem = throwProblem(a)
+	if problem then error("not a throw: " .. problem, 0) end
 	local ts = self.ts
 	self.togoShow = nil
 	if self.kind == "practice" then self.practiceBefore = practiceCheckpoint(self) end
@@ -1298,7 +1376,9 @@ function Session:applyThrow(a)
 	ts.restText = rec.result.restText
 	ts.flagText = rec.result.flag
 	self.throws = self.throws + 1
-	if a.at then self.finish = a.at end
+	-- the host's stamp, as a raise's is kept (1.4.2: through stampOf; before, as it came)
+	local stamp = stampOf(a.at)
+	if stamp then self.finish = stamp end
 	if self.kind == "practice" then
 		throw.afterRest(ts)
 		ts.mode = "aim"
@@ -1329,21 +1409,6 @@ function Session:applyThrow(a)
 end
 
 -- ---------- the frame ----------
-
--- A host's time stamp for an action it makes (0.18.0): { year, month, day, hour, min } on
--- the start's clock (docs/SESSION.md "Actions", `at`), whole numbers, or nil. Anything else
--- is no stamp: the engine never invents one.
-local function stampOf(at)
-	if type(at) ~= "table" then return nil end
-	local o = {}
-	for _, k in ipairs { "year", "month", "day", "hour", "min" } do
-		local v = at[k]
-		if type(v) ~= "number" or v ~= v or v ~= math.floor(v) then return nil end
-		o[k] = math.tointeger(v) or v
-	end
-	return o
-end
-session.stampOf = stampOf
 
 -- ---------- the throw to go (1.4.0; docs/SESSION.md "The throw to go") ----------
 -- Before turn 1, each team throws one baton from its own baseline at the king (core/togo).
@@ -1530,6 +1595,18 @@ function Session:togoResolve()
 	return rec
 end
 
+-- What a baton to go keeps of each part of its action (applyTogo, 1.4.2): field and type.
+local TOGO_KEEP = {
+	launch = { speed = "number", loft = "number", swivel = "number", tilt = "number", tumble = "number",
+		legal = "boolean", noseDown = "number", rollLand = "number", spin = "number", wobble = "number",
+		scatter = "number" },
+	stance = { x = "number", y = "number", set = "boolean" },
+	target = { x = "number", y = "number", set = "boolean", on = "string" },
+	swing = { back = "number", stop = "number" },
+	verdicts = { powerV = "number", releaseV = "number", steady = "boolean", sideV = "number" },
+	plan = { release = "number", tilt = "number", spin = "number" },
+}
+
 -- A baton to go from this client or another: { type = "togo", side, round, launch, stance,
 -- target, swing?, verdicts?, plan?, input?, at? }. Refused (ok = false, why) out of its
 -- phase or round, for a side that has thrown or that the computer throws for. Returns
@@ -1544,12 +1621,29 @@ function Session:applyTogo(a)
 	if tg.acts[side] then return no("thrown") end
 	if self:togoCpu(side) then return no("the computer's") end
 	if type(a.launch) ~= "table" then return no("no launch") end
+	-- (1.4.2) its numbers held to the bounds a throw's are, before anything changes
+	local problem = throwProblem(a)
+	if problem then return no(problem) end
 	local stamp = stampOf(a.at)
 	-- kept (in the snapshot while the other baton is owed) with only the fields a baton
-	-- reads, so nothing a client added rides along (session/namecheck checks each string)
+	-- reads, so nothing a client added rides along (session/namecheck checks each string).
+	-- Since 1.4.2 inside each part too: only the fields the engine reads (togoFire, and
+	-- session/check's plan), each of the type the engine writes, so a junk field cannot make
+	-- every strict restore refuse the match. An honest baton has nothing else and keeps all.
 	local keep = {}
-	for _, k in ipairs { "type", "side", "round", "how", "launch", "stance", "target", "swing", "verdicts",
-		"plan", "input", "scripted", "at" } do keep[k] = a[k] end
+	for _, k in ipairs { "type", "side", "round", "how", "scripted" } do keep[k] = a[k] end
+	for part, fields in pairs(TOGO_KEEP) do
+		local p = a[part]
+		if type(p) == "table" then
+			local q = {}
+			for k, want in pairs(fields) do
+				if type(p[k]) == want then q[k] = p[k] end
+			end
+			keep[part] = q
+		end
+	end
+	if a.input == "pointer" or a.input == "touch" then keep.input = a.input end
+	keep.at = stamp
 	tg.acts[side] = json.decode(json.encode(keep))
 	if stamp then self.finish = stamp end
 	if #self:togoOwed() > 0 then
@@ -1743,6 +1837,9 @@ end
 function Session:apply(a)
 	local t = a.type
 	if t == "throw" then
+		-- (1.4.2) a throw whose numbers no throw can have is refused, the session as it was
+		local problem = throwProblem(a)
+		if problem then return { ok = false, why = problem, need = self:need() } end
 		local rec = self:applyThrow(a)
 		return { ok = true, recording = rec, need = self:need() }
 	end
@@ -1802,8 +1899,14 @@ function Session:apply(a)
 		return { ok = true, need = self:need() }
 	elseif t == "resign" then
 		if self.phase == "over" then return { ok = false, why = "over", need = self:need() } end
+		-- (1.4.2) a side is "A" or "B" (absent: the side throwing), anything else refused;
+		-- the stamp goes through stampOf as every action's does
+		if a.side ~= nil and a.side ~= "A" and a.side ~= "B" then
+			return { ok = false, why = "no such side", need = self:need() }
+		end
 		local side = a.side or g.attacker
-		if a.at then self.finish = a.at end
+		local stamp = stampOf(a.at)
+		if stamp then self.finish = stamp end
 		if g.attacker == side and self.phase == "throw" then
 			cmatch.resign(self.m)
 			self:over()

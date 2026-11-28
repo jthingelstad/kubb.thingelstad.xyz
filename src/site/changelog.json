@@ -1,6 +1,25 @@
 [
   {
     "part": "web",
+    "version": "1.6.1",
+    "date": "2026-11-28",
+    "engine": "1.4.2",
+    "notes": [
+      "Moves to engine 1.4.2, which turns away a move that does not make sense and keeps the match as it was."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.4.2",
+    "date": "2026-11-28",
+    "throws": "same",
+    "notes": [
+      "A move that does not make sense is turned away, and the match carries on as it was.",
+      "Names on a pitch leave out invisible characters that could make one name look like another."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.6.0",
     "date": "2026-11-27",
     "engine": "1.4.1",
