@@ -11,21 +11,43 @@
 //                    time by the function's role, kept in memory, never logged
 //   REELS_FUNCTION, REEL_ENGINES   the highlight reel function's ARN and the engine
 //                    major.minors it renders; without both, reels and shares are unavailable
+//   ORIGIN_GATE      "on": every call but push must carry CloudFront's origin key
+//                    (API.md "The origin gate"); anything else, or absent: no gate
+//   ORIGIN_KEY_ARN   the Secrets Manager secret that key is, read at run time like the
+//                    push secret, only while the gate is on
+//   GAMES_PER_DAY, GAME_BYTES_PER_DAY, REPORTS_PER_DAY, REPORT_BYTES_PER_DAY
+//                    the day's caps on stored matches and reports (capsFromEnv); absent
+//                    or 0, none
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { S3Client } from "@aws-sdk/client-s3";
-import { LIMITS, parseOrigins } from "./checks.mjs";
+import { LIMITS, capsFromEnv, parseOrigins } from "./checks.mjs";
 import { ShareBusy, createApi } from "./core.mjs";
 import { dynamoStore } from "./dynamo-store.mjs";
 import { s3Games, s3Pushes, s3Reports } from "./records.mjs";
 import { logLine } from "../log.mjs";
 import { parseEngines } from "../reels/tag.mjs";
 
+// The origin gate's key when the function is configured to hold to it, else null.
+export function originGate(env, read = secretsManagerReader) {
+  if (env.ORIGIN_GATE !== "on") return null;
+  const secret = cachedSecret({
+    read: read(env.ORIGIN_KEY_ARN),
+    what: "origin key",
+  });
+  return { key: secret };
+}
+
 // The push secret, read when first needed and again at most every `refreshMs` when
 // asked for afresh (a signature that fails may mean it was changed). `read` fetches it.
-export function cachedSecret({ read, now = Date.now, refreshMs = 5 * 60_000 }) {
+export function cachedSecret({
+  read,
+  now = Date.now,
+  refreshMs = 5 * 60_000,
+  what = "push secret",
+}) {
   let value = null;
   let at = -Infinity;
   return async function secret({ fresh = false } = {}) {
@@ -34,7 +56,7 @@ export function cachedSecret({ read, now = Date.now, refreshMs = 5 * 60_000 }) {
     try {
       value = (await read()) || null;
     } catch (error) {
-      logLine({ event: "error", error: "push secret", name: error?.name });
+      logLine({ event: "error", error: what, name: error?.name });
     }
     return value;
   };
@@ -175,6 +197,8 @@ export function handler(event) {
           read: secretsManagerReader(process.env.PUSH_SECRET_ARN),
         }),
         origins: parseOrigins(process.env.ALLOWED_ORIGINS),
+        originKey: originGate(process.env),
+        limits: { ...LIMITS, ...capsFromEnv(process.env) },
       }),
     );
   }

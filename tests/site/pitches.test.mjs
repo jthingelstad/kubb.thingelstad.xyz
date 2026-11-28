@@ -32,8 +32,27 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       ApiUrl: "AWS::Lambda::Url",
       ApiUrlPermission: "AWS::Lambda::Permission",
       ApiUrlInvokePermission: "AWS::Lambda::Permission",
+      OriginKey: "AWS::SecretsManager::Secret",
+      AlertsTopic: "AWS::SNS::Topic",
+      AlertsEmail: "AWS::SNS::Subscription",
+      ApiInvocationsAlarm: "AWS::CloudWatch::Alarm",
+      ApiThrottlesAlarm: "AWS::CloudWatch::Alarm",
+      GamesBucketSizeAlarm: "AWS::CloudWatch::Alarm",
+      MonthlyBudget: "AWS::Budgets::Budget",
     },
   );
+  // the origin key is generated like the push secret, never a parameter
+  assert.equal(R.OriginKey.Properties.Name, "throwing-wood/api-origin-key");
+  assert.ok(R.OriginKey.Properties.GenerateSecretString);
+  assert.ok(!("SecretString" in R.OriginKey.Properties));
+  for (const id of [
+    "ApiInvocationsAlarm",
+    "ApiThrottlesAlarm",
+    "GamesBucketSizeAlarm",
+  ])
+    assert.match(R[id].Properties.AlarmName, /^throwing-wood-/);
+  assert.equal(R.AlertsTopic.Properties.TopicName, "throwing-wood-alerts");
+  assert.match(R.MonthlyBudget.Properties.Budget.BudgetName, /^throwing-wood-/);
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
   assert.equal(R.PushSecret.Properties.Name, "throwing-wood/push-secret");
   // the dev Worker's key, generated here so a deploy needs no person
@@ -117,10 +136,13 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   const by = Object.fromEntries(st.filter((s) => s.Sid).map((s) => [s.Sid, s]));
   assert.deepEqual(Object.keys(by).sort(), [
     "Logs",
+    "OriginKey",
     "PitchItems",
     "PushSecret",
     "RecordGames",
   ]);
+  assert.equal(by.OriginKey.Action, "secretsmanager:GetSecretValue");
+  assert.deepEqual(by.OriginKey.Resource, { Ref: "OriginKey" });
   assert.deepEqual(by.PitchItems.Action, [
     "dynamodb:GetItem",
     "dynamodb:PutItem",
@@ -132,7 +154,7 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   });
   assert.deepEqual(
     by.PitchItems.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"],
-    ["pitch#*", "share#*", "reels#*", "shares#*"],
+    ["pitch#*", "share#*", "reels#*", "shares#*", "games#*", "reports#*"],
   );
   assert.equal(by.RecordGames.Action, "s3:PutObject");
   assert.deepEqual(
@@ -159,6 +181,66 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   assert.deepEqual(env.TABLE, { Ref: "PitchesTable" });
   assert.deepEqual(env.GAMES_BUCKET, { Ref: "GamesBucket" });
   assert.deepEqual(env.PUSH_SECRET_ARN, { Ref: "PushSecret" });
+  assert.deepEqual(env.ORIGIN_KEY_ARN, { Ref: "OriginKey" });
+  assert.deepEqual(env.ORIGIN_GATE, { Ref: "OriginGate" });
+});
+
+// The origin gate is off unless asked for, and rolls out without an outage: the
+// pitches stack makes the key, the site stack sends it once given its ARN, and only
+// then may the function hold to it (backend/api/API.md "The origin gate").
+test("the origin gate: off by default in both stacks, the key by dynamic reference only", async () => {
+  assert.equal(pitches.Parameters.OriginGate.Default, "off");
+  assert.deepEqual(pitches.Parameters.OriginGate.AllowedValues, ["off", "on"]);
+  assert.deepEqual(pitches.Outputs.OriginKeyArn.Value, { Ref: "OriginKey" });
+  const site = await json("infra/site.json");
+  assert.equal(site.Parameters.ApiOriginKeyArn.Default, "");
+  const api =
+    site.Resources.Distribution.Properties.DistributionConfig.Origins.find(
+      (o) => o["Fn::If"]?.[1]?.Id === "api",
+    )["Fn::If"][1];
+  const [cond, headers, none] = api.OriginCustomHeaders["Fn::If"];
+  assert.equal(cond, "HasApiOriginKey");
+  assert.deepEqual(none, { Ref: "AWS::NoValue" });
+  assert.equal(headers[0].HeaderName, "x-throwing-wood-edge");
+  assert.equal(
+    JSON.stringify(headers[0].HeaderValue),
+    JSON.stringify({
+      "Fn::Join": [
+        "",
+        [
+          "{{resolve:secretsmanager:",
+          { Ref: "ApiOriginKeyArn" },
+          ":SecretString}}",
+        ],
+      ],
+    }),
+  );
+  assert.deepEqual(site.Outputs.ApiOriginHeader.Value, {
+    "Fn::If": ["HasApiOriginKey", "on", "off"],
+  });
+  const deployment = await json("infra/deployment.json");
+  assert.equal(deployment.apiOriginGate, false);
+  const { ORIGIN_HEADER } = await import("../../backend/api/checks.mjs");
+  assert.equal(ORIGIN_HEADER, headers[0].HeaderName);
+});
+
+// The budget and the email subscription need an address, which is not in this public
+// repository: without one the stack deploys with neither. No expiry rule on what is
+// kept for good.
+test("alerts: the budget and email only with an address; the games bucket keeps games and reports", () => {
+  assert.equal(pitches.Parameters.AlertEmail.Default, "");
+  assert.equal(R.AlertsEmail.Condition, "HasAlertEmail");
+  assert.equal(R.MonthlyBudget.Condition, "HasAlertEmail");
+  for (const id of ["ApiInvocationsAlarm", "ApiThrottlesAlarm"])
+    assert.deepEqual(R[id].Properties.Dimensions, [
+      { Name: "FunctionName", Value: { Ref: "ApiFunction" } },
+    ]);
+  assert.doesNotMatch(JSON.stringify(pitches), /@[a-z0-9-]+\.[a-z]/i);
+  const rules = R.GamesBucket.Properties.LifecycleConfiguration.Rules;
+  assert.deepEqual(
+    rules.map((r) => r.Prefix),
+    ["games/dev/"],
+  );
 });
 
 test("the old rooms stack is gone from the repository and the deployment record", async () => {

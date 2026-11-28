@@ -17,8 +17,15 @@ It is on: `"pitchesStack": true` in `infra/deployment.json` since 2026-11-21 (do
 | The web and iPhone apps   | `https://throwingwood.com/api/<call>` (CloudFront, the site's web ACL) |
 | The pitch server's pushes | `<ApiUrl>push`, the function URL (a pitches stack output)              |
 
+Every shipped client uses the first row: the web's `API_URL` is `/api` on its own origin
+(`src/site/site.mjs`), and the iPhone app's production base is
+`https://throwingwood.com/api/` in every tagged build, the App Store's 1.0.0 among them.
+No client has ever called the function URL for anything but `push`. So the function
+can hold every other call to CloudFront ("The origin gate").
+
 The function strips a leading `/api`, so `/api/report` and `/report` are the same call.
-A trailing slash is ignored. Every answer is JSON with `cache-control: no-store`.
+A trailing slash is ignored. Every answer is JSON with `cache-control: no-store` and
+`x-content-type-options: nosniff`.
 
 ## Calls
 
@@ -52,13 +59,40 @@ across, y along the pitch): `{ "brush": <radius in metres>, "strokes": [ [ [x, y
 all, each stroke at least one point; x from -6 to 6 and y from -4 to 12. A `paint` out of
 that shape is `400 bad-message`. New clients no longer send `selectedPieces` (pieces
 marked by name); one from an older client is still accepted as it is. Answer `{ "ok": true }`. Kept gzipped under
-`reports/<yyyy-mm-dd>/` in the private games bucket, for good.
+`reports/<yyyy-mm-dd>/` in the private games bucket, for good. At most `ReportsPerDay`
+reports and `ReportBytesPerDay` bytes a UTC day are kept, all devices together ("The
+day's caps"); past them `429 too-many`.
 
 ### game
 
 `g`: `mode` (`solo` or `watch`), `start` (the first snapshot), `actions` (at most 4000),
 optional `hashes` (one an action), `file`, `client`, `engine`. At most 256 KB. Answer
-`{ "ok": true }`. Kept under `games/browser/<yyyy-mm-dd>/`.
+`{ "ok": true }`. Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
+matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
+`429 too-many`, which the web takes as any failed send (the match waits on the device
+and is tried once more on a later load). The iPhone app sends no `game`.
+
+### The day's caps
+
+The pitches stack's parameters, handed to the function as environment
+(`GAMES_PER_DAY`, `GAME_BYTES_PER_DAY`, `REPORTS_PER_DAY`, `REPORT_BYTES_PER_DAY`;
+`capsFromEnv` in `checks.mjs`). Absent or 0 is no cap: so a function whose stack has
+not been applied since they came in caps nothing.
+
+| Cap                 | Default | Why that number                                                                                                                     |
+| ------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `GamesPerDay`       | 5000    | one hidden tab watching the computer records a match every few minutes all day (some hundreds); many such and every solo player fit |
+| `GameBytesPerDay`   | 256 MiB | a typical match is tens of KB as text; 5000 of them fit, and a day at the cap adds about $0.006 a month to S3 for good              |
+| `ReportsPerDay`     | 500     | a report is typed by a person; honest days are a handful                                                                            |
+| `ReportBytesPerDay` | 32 MiB  | 500 reports at the 64 KB limit                                                                                                      |
+
+Counted on `games#<day>` and `reports#<day>` (`n` and `b`, the stored text's bytes
+before gzip), conditionally, before the record is written; a refused shape counts
+nothing. Over a cap the answer is `429 { error: "too-many" }`: both clients read
+`too-many` already ("Too many sent at once. Try again in a moment." on the feedback
+card), and a match the web could not send stays on the device as any failed send does,
+never disturbing play. A counter that cannot be written lets the record in (and logs
+`error`): a lost record is worse than one over the count.
 
 ### replay
 
@@ -253,10 +287,16 @@ first:
 2. no renderer: `unavailable`;
 3. `engine`'s major.minor not among the renderer's (`REEL_ENGINES`, every engine the
    site carries; `docs/ENGINES.md`): `engine`;
-4. shared before: the stored code, if its sealed state and its whole replay are there;
+4. what the renderer would refuse anyway, without spending the day's count or the
+   renderer on it (`shareProblem` in `checks.mjs`): an empty `log`, an action with no
+   `type`, an `end.throws` that is not the log's own count of `throw` actions (the
+   renderer's replay counts the same), or a `start` that is not a snapshot (JSON with
+   its `opts`): `does-not-replay`. A finished match with no throw at all (a resignation)
+   is not refused here; the renderer takes one;
+5. shared before: the stored code, if its sealed state and its whole replay are there;
    an incomplete share is never answered, and is replaced;
-5. the day's 200 checks (a conditional counter): `busy`;
-6. then it invokes the reel function synchronously with `{ check: g }` (no `client`)
+6. the day's 200 checks (a conditional counter): `busy`;
+7. then it invokes the reel function synchronously with `{ check: g }` (no `client`)
    and waits up to 20 s, asking again every 2 s while it is throttled. A renderer that
    does not answer in time is `busy`.
 
@@ -293,7 +333,8 @@ none is, and expiring together a year on:
 - `share#<sha256> | share`: the code, keyed by the SHA-256 of the ASCII JSON of
   `[start, log]`, written only if there is none or it names an incomplete share.
 
-The code is 10 characters of the pitch alphabet, made by the function. `replay`
+The code is 10 characters of the pitch alphabet, made by the function with
+`crypto.randomInt`. `replay`
 answers it with `sealed: true`: a client that opens `/p/<code>` shows the finished
 match from that replay and never joins, starts a rematch or plays on. A push for the
 code is taken and ignored. The pitch pages read it as any finished pitch, with the
@@ -310,13 +351,55 @@ work on a laptop.
 ## Refusals
 
 `{ "error": <code>, "message": <text> }` with the status: `bad-message` and `bad-pitch`
-400, `bad-signature` 401, `forbidden` 403 (an origin not allowed), `not-found` 404,
-`method` 405, `too-big` 413, `failed` 500, `unavailable` 503. The message is for a
-person; clients branch on `error`.
+400, `bad-signature` 401, `forbidden` 403 (an origin not allowed, or a call without the
+origin key while the gate is on), `not-found` 404, `method` 405, `too-big` 413,
+`too-many` 429 (a day's cap on `game` or `report`), `failed` 500, `unavailable` 503.
+The message is for a person; clients branch on `error`.
 
-A 429 carries no JSON of this function's: it comes from in front of it, when the
-function's 10 concurrent runs are all in use. The clients read it as `too-many` and say
-to try again later.
+A 429 with no JSON of this function's comes from in front of it, when the function's 10
+concurrent runs are all in use. The clients read either as `too-many` and say to try
+again later.
+
+## The origin gate
+
+The function URL is public (it must be, for the pitch server's pushes), and its address
+is in this repository. Without a gate anyone could call `report`, `game`, `reel` and
+`share` there, round CloudFront and the site's web ACL. So CloudFront adds a key to
+every request it forwards to the api origin, as the header `x-throwing-wood-edge`
+(`ORIGIN_HEADER` in `checks.mjs`), and with the gate on the function refuses every call
+but `push` (signed already) that does not carry it: `403 forbidden`, nothing read or
+kept. The key is compared in constant time (both sides hashed first); one that fails
+reads the key again at most every 5 minutes, as a push secret does.
+
+The key is the secret `throwing-wood/api-origin-key`, generated by Secrets Manager in
+the pitches stack (`OriginKey`). Nobody copies it: the site stack puts it in the api
+origin's custom header by a dynamic reference to its ARN (`ApiOriginKeyArn`, which
+`tools/infra.mjs` takes from the pitches stack's `OriginKeyArn` output), and the
+function reads it at run time with its role's exact-ARN grant (`ORIGIN_KEY_ARN`), only
+while the gate is on. Its value is in CloudFront's distribution config, where those who
+may read that config can see it.
+
+It is off unless configured: `ORIGIN_GATE` is the pitches stack's `OriginGate` (`off`
+by default), and a function without it holds to nothing. While off, the `request` line
+of every app call says whether the header came (`edge`, never its value). It rolls out
+in an order with no outage whichever stack goes first:
+
+1. this code merged (deployed as before: the gate is off, the caps not set);
+2. `npm run infra:apply -- pitches` (the key, the grant, the caps, the alarms; the gate
+   still off), then `npm run infra:apply -- site` (CloudFront sends the key: the site
+   stack's `ApiOriginHeader` output says `on`);
+3. check that the app calls come with it: in Logs Insights on
+   `/aws/lambda/throwing-wood-api`,
+   `filter message.event = "request" and message.route != "push" | stats count() by message.edge`
+   shows only `edge: true` over a day (a site, web or iPhone call is never `false` once
+   CloudFront sends the key);
+4. a pull request setting `"apiOriginGate": true` in `infra/deployment.json`, then
+   `npm run infra:apply -- pitches`. The tool refuses this while the site stack does not
+   send the key.
+
+To turn it off: `"apiOriginGate": false` and apply pitches. A changed key reaches the
+function on its own (it reads again); CloudFront takes it at the next site apply, so
+change it only with the gate off.
 
 ## CORS
 
@@ -395,15 +478,16 @@ listed in `tools/games.mjs` `TEST_PITCHES`.)
 
 The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is in it):
 
-| pk                            | sk                | What                                                                                                                                                                               |
-| ----------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pitch#<code>`                | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
-| `pitch#<code>`                | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 48 hours, the latest `made`                                                                                 |
-| `pitch#<code>`                | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
-| `pitch#<code>`                | `replay`          | the last whole replay, the same fields; a year from its end                                                                                                                        |
-| `pitch#<code>`                | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
-| `share#<hash>`                | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
-| `reels#<day>`, `shares#<day>` | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |
+| pk                             | sk                | What                                                                                                                                                                               |
+| ------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
+| `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 48 hours, the latest `made`                                                                                 |
+| `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
+| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end                                                                                                                        |
+| `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
+| `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
+| `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |
+| `games#<day>`, `reports#<day>` | `count`           | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                              |
 
 The pitch pages (`backend/pages/`) read `state`, then (unless a match is in play) `open`
 and `replay` together, a newer `open` winning over a retained finished match, then `reel`,
@@ -424,12 +508,12 @@ message }`, with the line itself as the object `message`, so a query reads its f
 `platform.report` one has the duration and memory). The lines are written by `logLine`
 (`backend/log.mjs`). Four kinds, told apart by `event`:
 
-| `event`   | When                                   | Fields                                                                                                                                   |
-| --------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `request` | every call, once, as it is answered    | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, and `code` when it was refused |
-| `push`    | every push that was signed and read    | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`, `skipped`), `dev` when it is the dev Worker's      |
-| `product` | a thing a player did that we count     | `action` and that action's few fields: below                                                                                             |
-| `error`   | something of ours failed (level ERROR) | `error` (where), `name`, `message`                                                                                                       |
+| `event`   | When                                   | Fields                                                                                                                                                                                                                                    |
+| --------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request` | every call, once, as it is answered    | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate") |
+| `push`    | every push that was signed and read    | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`, `skipped`), `dev` when it is the dev Worker's                                                                                                       |
+| `product` | a thing a player did that we count     | `action` and that action's few fields: below                                                                                                                                                                                              |
+| `error`   | something of ours failed (level ERROR) | `error` (where), `name`, `message`                                                                                                                                                                                                        |
 
 A push's `lag` is the milliseconds from the pitch server's send to this function (the
 network, and a cold start), and `wait` from the thing itself (the action's `ts`, the
@@ -475,11 +559,23 @@ The owner's Grafana has two dashboards built on these lines and the site's acces
 "Throwing Wood" (health) and "Throwing Wood product" (use). A dashboard reads a field by
 its name here, so renaming one is a change to both.
 
+## Alarms and the budget
+
+The pitches stack writes to the SNS topic `throwing-wood-alerts` from three alarms: the
+function's invocations in an hour (`InvocationsPerHourAlarm`, 20000), its throttles in
+five minutes (`ThrottlesAlarm`, 20) and the games bucket's standard storage
+(`GamesBucketBytesAlarm`, 5 GiB, S3's daily metric). With `AlertEmail` set (from
+`TW_ALERT_EMAIL` when `tools/infra.mjs` applies the stack; an apply without it keeps
+the stack's value, and the address is never written in this repository) the topic
+mails it, once the address confirms, and a monthly cost budget for the whole account
+(`MonthlyBudgetUsd`, 50) mails it at 80% spent and 100% forecast. Without an address
+there is no subscription and no budget, and the stack deploys as before.
+
 ## Limits that are not here
 
 The old rooms function held 3 reports, renders and shares a connection. There is no
-connection now: what is left is the day's caps (200 renders, 200 shares), the request
-sizes, the function's 10 concurrent runs and, on `/api/*`, the site's shared `edge` web ACL.
-The function URL itself is public (it must be, for the pushes), so a caller who learns
-it can reach `report`, `game`, `reel` and `share` without CloudFront; the same checks and
-caps apply there.
+connection now: what is left is the day's caps (200 renders, 200 shares, and the stored
+matches' and reports' above), the request sizes, the function's 10 concurrent runs and,
+on `/api/*`, the site's shared `edge` web ACL. Until the origin gate is on, a caller who
+learns the function URL can reach `report`, `game`, `reel` and `share` without
+CloudFront; the same checks and caps apply there.

@@ -29,7 +29,16 @@
 // stack sends /api/* to it and points the pitch pages and the reel function at its
 // table, and the delivery role may update its code. Apply pitches, then site, then
 // delivery. Each apply rewrites infra/deployment.json from the live stack outputs.
-// Infrastructure never changes through the delivery role. (The old WebSocket rooms
+// Infrastructure never changes through the delivery role.
+//
+// The api origin gate (backend/api/API.md "The origin gate") rolls out in two steps so
+// that no order of applies is an outage: the pitches stack makes the origin key and
+// hands the site stack its ARN, and CloudFront then sends it on /api/* (the site's
+// ApiOriginHeader output says "on"); only then may "apiOriginGate": true in
+// infra/deployment.json turn the function's check on, and an apply of the pitches stack
+// with it refuses to run while the site does not send the key. The alarm and budget
+// email comes from TW_ALERT_EMAIL (never written in this public repository); without it
+// an apply keeps the stack's own value. (The old WebSocket rooms
 // stack was deleted on 2026-11-21: docs/PITCH-SERVER.md section 12.)
 import {
   CloudFormationClient,
@@ -104,6 +113,8 @@ const outputs = (s) =>
     (s?.Outputs || []).map((o) => [o.OutputKey, o.OutputValue]),
   );
 
+const KEEP = Symbol("keep the stack's value");
+
 async function converge(name, file, parameters = {}, capabilities = []) {
   const existing = await stack(name);
   const type = existing ? "UPDATE" : "CREATE";
@@ -124,8 +135,16 @@ async function converge(name, file, parameters = {}, capabilities = []) {
       ChangeSetName,
       ChangeSetType: type,
       TemplateBody,
-      Parameters: Object.entries(parameters).map(
-        ([ParameterKey, ParameterValue]) => ({ ParameterKey, ParameterValue }),
+      // a value of KEEP keeps the stack's own (UsePreviousValue), where it has one
+      Parameters: Object.entries(parameters).flatMap(
+        ([ParameterKey, ParameterValue]) =>
+          ParameterValue !== KEEP
+            ? [{ ParameterKey, ParameterValue }]
+            : (existing?.Parameters ?? []).some(
+                  (p) => p.ParameterKey === ParameterKey,
+                )
+              ? [{ ParameterKey, UsePreviousValue: true }]
+              : [],
       ),
       Capabilities: capabilities,
       Tags: tagsFor(file),
@@ -192,6 +211,7 @@ function pitchesFrom(out) {
     pushSecretArn: out.PushSecretArn || null,
     tableName: out.TableName || null,
     gamesBucket: out.GamesBucket || null,
+    originKeyArn: out.OriginKeyArn || null,
   };
 }
 
@@ -237,6 +257,13 @@ if (selected.includes("pitches")) {
       }),
     );
   const reelsArn = site.ReelsFunctionArn || "";
+  // the gate only once CloudFront sends the key, and the site is not applied again in
+  // this run before the function enforces it
+  const gateOn = config.apiOriginGate === true;
+  if (gateOn && site.ApiOriginHeader !== "on")
+    throw new Error(
+      '"apiOriginGate": true, but the site stack does not send the api origin key yet: apply pitches and site with the gate off, check the request lines say edge: true, then turn it on',
+    );
   const out = outputs(
     await converge(
       config.stacks.pitches,
@@ -252,6 +279,8 @@ if (selected.includes("pitches")) {
           : selected.includes("site") && config.reelRenderer
             ? reelEngines
             : site.ReelEngines || "",
+        OriginGate: gateOn ? "on" : "off",
+        AlertEmail: process.env.TW_ALERT_EMAIL ?? KEEP,
       },
       ["CAPABILITY_IAM"],
     ),
@@ -312,6 +341,10 @@ if (selected.includes("site")) {
         ReelsLayerKey: reelKeys?.layerKey ?? "",
         ReelEngines: reelKeys ? reelEngines : "",
         ApiDomain: cutover ? pitches.domain : "",
+        // CloudFront's origin header (harmless while the function's gate is off); kept
+        // on once the gate is, since the gate needs it
+        ApiOriginKeyArn:
+          cutover && pitches.originKeyArn ? pitches.originKeyArn : "",
       },
       ["CAPABILITY_IAM"],
     ),

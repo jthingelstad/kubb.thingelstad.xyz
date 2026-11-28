@@ -328,6 +328,21 @@ of a live resource. A site check holds new templates and tools to it.
   `"pitchesStack"` in `infra/deployment.json` (on). The old WebSocket rooms stack, its
   table and its games bucket were deleted on 2026-11-21 with every old stored game
   (`docs/PITCH-SERVER.md` section 12); `docs/ROOMS.md` is kept as the record.
+- Cost limits on the api (backend/api/API.md "The origin gate", "The day's caps",
+  "Alarms and the budget"). Every app call goes through CloudFront
+  (`https://throwingwood.com/api/`, the web and every iPhone build); only the pitch
+  server's signed `push` uses the function URL. The pitches stack's generated
+  `throwing-wood/api-origin-key` is sent by CloudFront as `x-throwing-wood-edge`
+  (the site stack's `ApiOriginKeyArn`, a dynamic reference: nobody copies it), and with
+  `"apiOriginGate": true` in `infra/deployment.json` (false today) the function refuses
+  every call but `push` without it. Turn it on only after pitches then site are applied
+  and the `request` lines show `edge: true` (API.md's steps; `tools/infra.mjs` refuses
+  the gate while the site stack's `ApiOriginHeader` is `off`). The day's caps on stored
+  matches and reports are stack parameters (`GamesPerDay` and the rest, none until the
+  stack is applied); answers past them are `429 too-many`. The alarms write to
+  `throwing-wood-alerts`; the email subscription and the monthly budget exist only with
+  an address, given as `TW_ALERT_EMAIL` to `infra:apply`, never committed. Nothing in
+  `games/` or `reports/` expires: the stored games and reports are kept for good.
 - `infra/delivery.json` (stack `kubb-xyz-delivery`): the GitHub OIDC role `main` deploys
   with: the site bucket, invalidations, and `throwing-wood-api`'s code.
 - Change infrastructure with `npm run infra:plan` then `npm run infra:apply` as the
@@ -436,7 +451,9 @@ under `reports/<yyyy-mm-dd>/`, kept for good like the games.
 
 - Limits: 64 KB a report as ASCII JSON (history, then pieces, then the snapshot after
   are dropped to fit; what was typed, the snapshot before and the last action never),
-  and the api function's 10 concurrent runs.
+  the day's caps on reports once the pitches stack sets them (API.md "The day's caps"),
+  and the api function's 10 concurrent runs. `reports:pull` and `reports:show` print
+  every field without control characters and mark the text as a player's, untrusted.
 - `npm run reports:pull` (as `cloud-engineer`; `--since <date>`) copies new reports to
   `build/reports/` (never in git) and prints each: when, kind, mode, the two answers or
   the feedback's text, where the replayable state is. `npm run reports:show` prints those

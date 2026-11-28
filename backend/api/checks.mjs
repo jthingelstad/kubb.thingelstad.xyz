@@ -2,7 +2,7 @@
 // recorded one-device match and a share, as the old rooms function held them (its
 // rules, moved here unchanged when it was retired on 2026-11-21). Pure: no AWS. The contract is backend/api/API.md.
 
-import { createHash } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { PAINT_LIMITS, paintProblem } from "../../src/net/paint.js";
 
 export const LIMITS = Object.freeze({
@@ -26,9 +26,22 @@ export const LIMITS = Object.freeze({
   shareActions: 1000, // the actions a share may carry (over it: too-long)
   shareStartBytes: 16 * 1024, // a share's first snapshot
   sharesPerDay: 200, // shares checked a day, all devices together (UTC days)
+  // Recorded one-device matches and reports a UTC day, all devices together, and the
+  // bytes they may add to the games bucket that day (as stored, before gzip). Null: no
+  // cap. The live numbers are the pitches stack's parameters (infra/pitches.json
+  // GamesPerDay and the rest), handed to the function as environment (capsFromEnv);
+  // a function without them caps nothing, as before.
+  gamesPerDay: null,
+  gameBytesPerDay: null,
+  reportsPerDay: null,
+  reportBytesPerDay: null,
   shareWaitMs: 20_000, // how long the function waits for the renderer's check
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
 });
+
+// The header CloudFront adds to every request it forwards to the api origin, carrying
+// the origin key (infra/site.json OriginCustomHeaders, API.md "The origin gate").
+export const ORIGIN_HEADER = "x-throwing-wood-edge";
 
 // Pitch codes are made by the client: 8 to 24 characters with no 0, 1, i, l or o.
 export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
@@ -62,6 +75,7 @@ const STATUS = {
   "bad-pitch": 400,
   "bad-signature": 401,
   forbidden: 403,
+  "too-many": 429,
   "not-found": 404,
   method: 405,
   "too-big": 413,
@@ -240,12 +254,64 @@ export const shareHash = (g) =>
     .digest("hex");
 
 // A fresh pitch code for a shared match: 10 of the code alphabet, as the client makes.
+// `pick(n)` is a whole number from 0 to n - 1: crypto.randomInt unless a test gives one.
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
-export function newPitchCode(random = Math.random) {
+export function newPitchCode(pick = randomInt) {
   let code = "";
   for (let i = 0; i < 10; i++)
-    code += CODE_ALPHABET[Math.floor(random() * CODE_ALPHABET.length)];
+    code += CODE_ALPHABET[pick(CODE_ALPHABET.length)];
   return code;
+}
+
+// What a share is refused for before anything is spent on it (the day's counter, the
+// renderer), on signals the renderer would refuse anyway, so an honest share is answered
+// exactly as before (backend/reels/check.mjs): a log with no action (never a finished
+// match), an action with no `type`, a claimed throw count that is not the log's own
+// count of throws (the renderer's replay counts the same and refuses a match whose
+// count differs), and a start that is not a snapshot (JSON with its `opts`). Null when
+// it may go on. A match with no throw at all (a resignation) is not refused here: the
+// renderer takes one.
+export function shareProblem(g) {
+  if (!g.log.length) return "does-not-replay";
+  let throws = 0;
+  for (const e of g.log) {
+    if (typeof e.a.type !== "string") return "does-not-replay";
+    if (e.a.type === "throw") throws++;
+  }
+  if (throws !== g.end.throws) return "does-not-replay";
+  let start = null;
+  try {
+    start = JSON.parse(g.start);
+  } catch {
+    start = null;
+  }
+  if (!isObject(start) || !isObject(start.opts)) return "does-not-replay";
+  return null;
+}
+
+// The origin gate's key against what a request carried, in constant time: both are
+// hashed first, so neither their lengths nor their bytes show in the time it takes.
+export function originKeyMatches(given, key) {
+  if (typeof given !== "string" || typeof key !== "string" || !key)
+    return false;
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(key).digest();
+  return timingSafeEqual(a, b);
+}
+
+// The day's caps on stored matches and reports from the function's environment
+// (infra/pitches.json): a whole number above 0 is a cap; absent, empty or 0 is none.
+export function capsFromEnv(env = {}) {
+  const n = (name) => {
+    const v = Number(env[name]);
+    return Number.isSafeInteger(v) && v > 0 ? v : null;
+  };
+  return {
+    gamesPerDay: n("GAMES_PER_DAY"),
+    gameBytesPerDay: n("GAME_BYTES_PER_DAY"),
+    reportsPerDay: n("REPORTS_PER_DAY"),
+    reportBytesPerDay: n("REPORT_BYTES_PER_DAY"),
+  };
 }
 
 // The CORS filter. `allowed` is a list of origins; an entry without a port matches any
