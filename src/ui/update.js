@@ -2,10 +2,16 @@
 // small, bottom left, never in the way of a throw. RELOAD reloads only when
 // the player presses it. On a shared pitch with a match on, it says to reload
 // after the match and offers no button: a reload mid-match would drop this
-// player from the pitch. LATER hides it for this page.
+// player from the pitch. LATER hides it for this page. `changed`: the deploy changed
+// the versions of the game the site plays (an engine dropped or added), so this tab
+// may no longer share a pitch with friends who have the new one: it says so.
 import { h, button, clear } from "./dom.js";
+import { UPDATE_WORDS } from "../net/update-words.js";
 
-export function showUpdate(root, { canReload = () => true, every = 2000 }) {
+export function showUpdate(
+  root,
+  { canReload = () => true, every = 2000, changed = false },
+) {
   const el = h("div.update-note", {
     role: "status",
     "data-test": "update",
@@ -19,7 +25,9 @@ export function showUpdate(root, { canReload = () => true, every = 2000 }) {
       h(
         "span.update-text",
         can
-          ? "A new version is out"
+          ? changed
+            ? UPDATE_WORDS.reload
+            : "A new version is out"
           : "A new version is out: reload after this match",
       ),
       can

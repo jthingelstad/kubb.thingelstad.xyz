@@ -44,6 +44,7 @@ import {
 } from "./net/lobby.js";
 import { watchFreshness } from "./net/freshness.js";
 import { showUpdate } from "./ui/update.js";
+import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
 import {
   sceneFromQuery,
@@ -291,7 +292,11 @@ async function boot() {
     !(game.mode === "match" && game.need && game.need.kind !== "over");
   const freshness = watchFreshness({
     release: config.release,
-    onStale: () => showUpdate(ui, { canReload }),
+    onStale: (deployed) =>
+      showUpdate(ui, {
+        canReload,
+        changed: enginesChanged(config.release, deployed),
+      }),
   });
 
   if (testing) {
@@ -345,6 +350,8 @@ async function boot() {
       menu,
       engines,
       observe: observing,
+      // the lobby asks whether this tab is behind when its players share no version
+      freshness,
       // the welcome's HOW TO THROW (src/ui/welcome.js)
       howto: (onDone) => howto(onDone),
     });

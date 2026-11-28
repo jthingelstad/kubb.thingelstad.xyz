@@ -75,7 +75,7 @@ browserTest(
       await host.waitForSelector("[data-test=lobby-engine]:not([hidden])");
       assert.match(
         await host.textContent("[data-test=lobby-engine]"),
-        /has an older version of the game\. This pitch needs the newest version of the game\./,
+        /needs to update Throwing Wood before this pitch can start\./,
       );
       await host.evaluate(() => window.__kubb.pitch.start());
       assert.equal(
@@ -125,7 +125,7 @@ for (const [engine, kind, seated, text, reload] of [
     "0.3",
     "portrait",
     false,
-    "This pitch is playing on an older version of the game, which this page no longer plays. This pitch needs the newest version of the game: the host must update to play.",
+    "This match is on an older version of Throwing Wood, which this page no longer plays. You can watch it, and play the next one once everyone has updated.",
     false,
   ],
 ]) {

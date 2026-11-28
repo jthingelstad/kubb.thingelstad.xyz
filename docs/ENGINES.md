@@ -151,10 +151,13 @@ A pitch plays on the room's engine, the newest the host and every player carry
 - **What the page says.** It joins announcing what it carries,
   `me = { engine: "1.5+engines", engines: ["1.5", "1.4"] }` (`room.announce`).
 - **A player on an older client** (the iPhone's 1.0.0, a build on 0.9, an old tab) leaves the players
-  with no engine in common. The lobby says so on both sides, and START is off
-  (`Pitch.blockedText`, `src/net/pitch.js`):
-  - to the host and everyone else: "Ola has an older version of the game. This pitch
-    needs the newest version of the game. Ola: update to play.";
+  with no engine in common. The lobby says so kindly on both sides, naming nobody as at
+  fault, and START is off (`Pitch.blockedText`, `src/net/pitch.js`, the words in
+  `src/net/update-words.js`; docs/VERSIONS.md "What a pitch says"):
+  - to the host, by the lobby's names: "Ola needs to update Throwing Wood before this
+    pitch can start." ("Ola and Per need ..."), and the same if START is pressed anyway;
+  - to everyone else: "A player here needs to update Throwing Wood before this pitch can
+    start." ("Some players here need ...");
   - to the page that is the older one: "This pitch needs the newest version of the game.
     Reload the page to update." (the iPhone app shows its own words for the same answer);
   - a newer client than this page: "Ola has a newer version of the game than this page.
@@ -163,9 +166,9 @@ A pitch plays on the room's engine, the newest the host and every player carry
     anyway starts nothing; the page never starts a match on an engine it does not carry.
 - **A match on an engine the page does not carry** (one an older iPhone host started on
   0.9, or a newer build's) is never played here: its snapshot is drawn
-  only if the newest engine can read it, and not at all when it cannot. The card says "This pitch is playing on an older version of the game,
-  which this page no longer plays. This pitch needs the newest version of the game: the
-  host must update to play." (or, for a newer one, "This pitch is playing on a newer
+  only if the newest engine can read it, and not at all when it cannot. The card says "This match is on an older version of Throwing Wood,
+  which this page no longer plays. You can watch it, and play the next one once everyone
+  has updated." (or, for a newer one, "This pitch is playing on a newer
   version of the game. Reload the page to update."), and no side or the computer is given
   to it. A page like that which becomes host mid-match says so with LEAVE THE PITCH,
   RELOAD and WATCH.

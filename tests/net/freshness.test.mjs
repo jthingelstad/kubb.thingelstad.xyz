@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   alsoText,
+  enginesChanged,
   isStale,
   makeRelease,
   releaseText,
@@ -148,4 +149,26 @@ test("a failed ask is quiet and asks again later", async () => {
   await settle();
   assert.equal(t.stale.length, 1);
   t.w.stop();
+});
+
+test("a deploy that drops or adds an engine is told apart from one that does not", () => {
+  const loaded = makeRelease({
+    version: "1.8.0",
+    web: A,
+    engine: "1.5.0",
+    also: ["1.4.2", "1.0.0"],
+  });
+  const now = (engine, also) => ({ version: "1.8.1", web: B, engine, also });
+  // the same engines, a patch of one of them: no change to who can play whom
+  assert.equal(enginesChanged(loaded, now("1.5.0", ["1.4.2", "1.0.0"])), false);
+  assert.equal(enginesChanged(loaded, now("1.5.1", ["1.0.0", "1.4.2"])), false);
+  // 1.0 dropped, or 1.6 added: this tab may no longer share a pitch with friends
+  assert.equal(enginesChanged(loaded, now("1.5.0", ["1.4.2"])), true);
+  assert.equal(
+    enginesChanged(loaded, now("1.6.0", ["1.5.0", "1.4.2", "1.0.0"])),
+    true,
+  );
+  // an answer it cannot read is no change
+  assert.equal(enginesChanged(loaded, null), false);
+  assert.equal(enginesChanged(loaded, { web: B }), false);
 });

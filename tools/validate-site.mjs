@@ -20,6 +20,7 @@ import {
   TESTFLIGHT_URL,
   TINYLYTICS_SITE,
 } from "../src/site/site.mjs";
+import { IOS, versionsFile } from "../src/site/versions.mjs";
 
 async function walk(dir, skip = () => false) {
   const out = [];
@@ -364,6 +365,16 @@ for (const file of files.filter((f) => TEXT.includes(path.extname(f)))) {
   const email = text.match(EMAIL);
   assert.ok(!email, `${file}: an email address (${email?.[0]})`);
   assert.ok(!HOME.test(text), `${file}: a home-directory path`);
+}
+// /versions.json (docs/VERSIONS.md): served as itself, the set App Store version, and the
+// web's own release and engines as version.json has them.
+{
+  assert.ok(resolves("/versions.json"), "/versions.json does not resolve");
+  const versions = JSON.parse(await read("versions.json"));
+  const release = JSON.parse(await read("version.json"));
+  assert.deepEqual(versions, versionsFile(release), "versions.json drifted");
+  assert.equal(versions.ios.appStore, IOS.appStore);
+  assert.equal(versions.web.version, release.version);
 }
 const markdown = (
   await walk(

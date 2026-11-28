@@ -55,3 +55,18 @@ export function isStale(loaded, deployed) {
     deployed.web !== loaded.web,
   );
 }
+
+// The deployed release plays other engines than the loaded one (one dropped or added):
+// a tab left open across that deploy may no longer share a pitch with a friend on the
+// new one (src/ui/update.js). Read only from a stale answer; an unreadable one is no
+// change.
+export function enginesChanged(loaded, deployed) {
+  const set = (r) =>
+    [r?.engine, ...(Array.isArray(r?.also) ? r.also : [])]
+      .filter((v) => typeof v === "string")
+      .map((v) => v.split(".").slice(0, 2).join("."))
+      .sort()
+      .join(",");
+  if (!deployed || typeof deployed.engine !== "string") return false;
+  return set(loaded) !== set(deployed);
+}
