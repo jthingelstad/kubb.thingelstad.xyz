@@ -142,6 +142,7 @@ export class PitchDO extends DurableObject {
         conn: at.conn,
         member: at.member ?? null,
         role: at.role ?? null,
+        rev: at.rev ?? 1,
       });
     }
     this.woke = { stored: Boolean(stored.pitch), sockets: conns.length };
@@ -359,6 +360,7 @@ export class PitchDO extends DurableObject {
             conn: e.conn,
             member: e.member,
             role: e.role,
+            rev: e.rev ?? 1,
           });
           break;
         }

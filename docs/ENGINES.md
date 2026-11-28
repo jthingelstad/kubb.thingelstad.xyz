@@ -90,7 +90,7 @@ The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it 
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.6.1 (1.4.2)`, with "Also plays
+The version label a player sees names the newest: `1.7.0 (1.4.2)`, with "Also plays
 ..." under it in MENU only while an older engine is carried (1.0 today; docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
