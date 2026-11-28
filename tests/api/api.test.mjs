@@ -7,7 +7,16 @@ import fs from "node:fs";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { GetCommand } from "@aws-sdk/lib-dynamodb";
-import { LIMITS, asciiJson, originAllowed } from "../../backend/api/checks.mjs";
+import {
+  LIMITS,
+  ORIGIN_HEADER,
+  asciiJson,
+  capsFromEnv,
+  newPitchCode,
+  originAllowed,
+  originKeyMatches,
+  shareProblem,
+} from "../../backend/api/checks.mjs";
 import { ShareBusy, createApi } from "../../backend/api/core.mjs";
 import { dynamoStore } from "../../backend/api/dynamo-store.mjs";
 import { memoryStore } from "../../backend/api/memory-store.mjs";
@@ -15,6 +24,7 @@ import {
   cachedSecret,
   fromEvent,
   makeHandler,
+  originGate,
 } from "../../backend/api/handler.mjs";
 import {
   matchInfo,
@@ -989,9 +999,9 @@ for (const kind of STORES)
         checked.push(g);
         return checkedShare();
       },
-      random: (() => {
+      pick: (() => {
         let i = 0;
-        return () => (i++ % 31) / 31;
+        return (n) => i++ % n;
       })(),
     });
     const first = await h.post("/share", { g: SHARE });
@@ -1033,13 +1043,19 @@ for (const kind of STORES)
       (
         await why({
           ...SHARE,
-          end: { winner: "B", throws: 3 },
+          end: { winner: "B", throws: 2 },
           log: SHARE.log.slice(1),
         })
       ).code,
     );
     assert.equal(
-      (await why({ ...SHARE, log: SHARE.log.slice(2) })).why,
+      (
+        await why({
+          ...SHARE,
+          end: { winner: "A", throws: 1 },
+          log: SHARE.log.slice(2),
+        })
+      ).why,
       "busy",
     );
     // the renderer could not take it in time, or said no
@@ -1343,13 +1359,20 @@ test("the log: one request line a call, with the refusal's code and no more", as
   assert.deepEqual(
     of(h.logs, "request").map(({ ms, ...rest }) => rest),
     [
-      { event: "request", route: "replay", method: "GET", status: 200 },
+      {
+        event: "request",
+        route: "replay",
+        method: "GET",
+        status: 200,
+        edge: false,
+      },
       {
         event: "request",
         route: "replay",
         method: "GET",
         status: 400,
         code: "bad-pitch",
+        edge: false,
       },
       // an unknown path is "other": what was asked for is never written
       {
@@ -1365,8 +1388,15 @@ test("the log: one request line a call, with the refusal's code and no more", as
         method: "other",
         status: 405,
         code: "method",
+        edge: false,
       },
-      { event: "request", route: "report", method: "OPTIONS", status: 204 },
+      {
+        event: "request",
+        route: "report",
+        method: "OPTIONS",
+        status: 204,
+        edge: false,
+      },
       {
         event: "request",
         route: "push",
@@ -1493,4 +1523,219 @@ test("the log: a dev push is marked and counts as no play; reports and games are
   assert.equal(got[1].outcome, "left");
   assert.equal(got[2].outcome, "none");
   assert.ok(!JSON.stringify(h.logs).includes("Fun!"));
+});
+
+// ---------- the origin gate, the day's caps on stored records, cheap share refusals ----------
+
+const EDGE_KEY = "an-edge-key-for-the-tests";
+
+test("the origin gate: off unless configured, then only CloudFront's key passes, and push is exempt", async () => {
+  // off (the default, and the function without ORIGIN_GATE=on): as before, no key read
+  const off = harness();
+  const plain = await off.call("GET", "/replay", { query: `pitch=${CODE}` });
+  assert.equal(plain.status, 200);
+  assert.equal(plain.headers["x-content-type-options"], "nosniff");
+  assert.equal(originGate({}), null);
+  assert.equal(originGate({ ORIGIN_GATE: "off", ORIGIN_KEY_ARN: "x" }), null);
+  assert.equal(
+    typeof originGate({ ORIGIN_GATE: "on" }, () => async () => EDGE_KEY).key,
+    "function",
+  );
+  // while off the request line says whether the header came, never its value
+  await off.call("GET", "/replay", {
+    query: `pitch=${CODE}`,
+    headers: { [ORIGIN_HEADER]: "whatever" },
+  });
+  const lines = of(off.logs, "request");
+  assert.deepEqual(
+    lines.map((l) => l.edge),
+    [false, true],
+  );
+  assert.ok(!JSON.stringify(off.logs).includes("whatever"));
+
+  // on
+  const keys = { value: EDGE_KEY, reads: 0 };
+  const on = harness("memory", {
+    originKey: {
+      key: async () => {
+        keys.reads++;
+        return keys.value;
+      },
+    },
+  });
+  const ask = (headers = {}) =>
+    on.call("GET", "/replay", { query: `pitch=${CODE}`, headers });
+  assert.equal((await ask({ [ORIGIN_HEADER]: EDGE_KEY })).status, 200);
+  const none = await ask();
+  assert.equal(none.status, 403);
+  assert.equal(none.json.error, "forbidden");
+  assert.equal(none.headers["x-content-type-options"], "nosniff");
+  assert.equal((await ask({ [ORIGIN_HEADER]: "wrong" })).status, 403);
+  assert.equal((await ask({ [ORIGIN_HEADER]: "" })).status, 403);
+  // every app route, and the preflight
+  for (const path of ["/report", "/game", "/reel", "/share"])
+    assert.equal((await on.post(path, {})).status, 403, path);
+  assert.equal(
+    (await on.call("OPTIONS", "/report", { headers: { origin: ORIGIN } }))
+      .status,
+    403,
+  );
+  // nothing refused by the gate was kept
+  assert.equal(on.records.kept.size, 0);
+  // push is signed and needs no key: the pitch server calls the URL itself
+  assert.equal((await on.push(start())).status, 200);
+  // a key changed since it was read is read afresh once
+  keys.value = "a-new-edge-key";
+  assert.equal((await ask({ [ORIGIN_HEADER]: "a-new-edge-key" })).status, 200);
+  // a key that cannot be read refuses: the gate is on
+  keys.value = null;
+  assert.equal((await ask({ [ORIGIN_HEADER]: EDGE_KEY })).status, 403);
+  assert.equal(originKeyMatches(EDGE_KEY, EDGE_KEY), true);
+  assert.equal(originKeyMatches(EDGE_KEY, null), false);
+  assert.equal(originKeyMatches(undefined, EDGE_KEY), false);
+  assert.equal(originKeyMatches("", ""), false);
+});
+
+// a feedback report as it is stored (checkReport keeps its fields, `kind` set)
+const SMALL_REPORT = { mode: "solo", kind: "feedback", text: "Fun!" };
+const REPORT_SIZE = asciiJson(SMALL_REPORT).length;
+
+for (const kind of STORES)
+  test(`${kind}: the day's caps on stored matches and reports: count and bytes, 429 too-many`, async () => {
+    const g = {
+      mode: "solo",
+      start: IN_PLAY,
+      actions: [{ type: "throw" }],
+      hashes: [1],
+      client: "web",
+    };
+    const size = asciiJson(g).length;
+    const h = harness(kind, {
+      limits: {
+        ...LIMITS,
+        gamesPerDay: 2,
+        gameBytesPerDay: size * 10,
+        reportsPerDay: 10,
+        reportBytesPerDay: REPORT_SIZE * 2 + 1,
+      },
+    });
+    assert.equal((await h.post("/game", { g })).status, 200);
+    assert.equal((await h.post("/game", { g })).status, 200);
+    const over = await h.post("/game", { g });
+    assert.equal(over.status, 429);
+    assert.equal(over.json.error, "too-many");
+    assert.equal(h.records.kept.size, 2);
+    // a refused shape counts nothing
+    assert.equal(
+      (await h.post("/game", { g: { ...g, mode: "x" } })).status,
+      400,
+    );
+    // the next UTC day is a new count
+    h.tick(24 * 3600 * 1000);
+    assert.equal((await h.post("/game", { g })).status, 200);
+    // the bytes: two small reports fit, a third would pass them
+    const r = SMALL_REPORT;
+    assert.equal((await h.post("/report", { r })).status, 200);
+    assert.equal((await h.post("/report", { r })).status, 200);
+    assert.equal((await h.post("/report", { r })).status, 429);
+    // one larger than the day's bytes alone
+    const big = { ...r, text: "x".repeat(400) };
+    assert.equal((await h.post("/report", { r: big })).status, 429);
+    assert.equal(h.records.kept.size, 5);
+  });
+
+test("the day's caps: off by default and when the environment sets none; a counter that fails lets the record in", async () => {
+  assert.deepEqual(capsFromEnv({}), {
+    gamesPerDay: null,
+    gameBytesPerDay: null,
+    reportsPerDay: null,
+    reportBytesPerDay: null,
+  });
+  assert.deepEqual(
+    capsFromEnv({
+      GAMES_PER_DAY: "5000",
+      GAME_BYTES_PER_DAY: "0",
+      REPORTS_PER_DAY: "x",
+      REPORT_BYTES_PER_DAY: "33554432",
+    }),
+    {
+      gamesPerDay: 5000,
+      gameBytesPerDay: null,
+      reportsPerDay: null,
+      reportBytesPerDay: 33554432,
+    },
+  );
+  const g = { mode: "solo", start: IN_PLAY, actions: [], client: "web" };
+  // no caps: the counter is never touched
+  const free = harness("memory");
+  free.store.countRecord = async () => {
+    throw new Error("not to be called");
+  };
+  assert.equal((await free.post("/game", { g })).status, 200);
+  // capped, and the counter's write fails: kept, and the error logged
+  const h = harness("memory", { limits: { ...LIMITS, gamesPerDay: 1 } });
+  h.store.countRecord = async () => {
+    throw new Error("throttled");
+  };
+  assert.equal((await h.post("/game", { g })).status, 200);
+  assert.equal(h.records.kept.size, 1);
+  assert.equal(of(h.logs, "error")[0].error, "game count");
+});
+
+for (const kind of STORES)
+  test(`${kind}: share: junk is refused before the day's count or the renderer, an honest share as before`, async () => {
+    const checked = [];
+    const h = harness(kind, {
+      limits: { ...LIMITS, sharesPerDay: 1 },
+      checkShare: async (g) => {
+        checked.push(g);
+        return checkedShare();
+      },
+    });
+    const why = async (g) => (await h.post("/share", { g })).json;
+    for (const g of [
+      { ...SHARE, log: [], end: { winner: "A", throws: 0 } },
+      { ...SHARE, end: { winner: "A", throws: 0 } },
+      { ...SHARE, end: { winner: "A", throws: 4 } },
+      { ...SHARE, log: [{ a: {} }], end: { winner: "A", throws: 0 } },
+      { ...SHARE, start: "not a snapshot" },
+      { ...SHARE, start: "[1]" },
+      { ...SHARE, start: JSON.stringify({ v: 1 }) },
+    ])
+      assert.deepEqual(await why(g), {
+        code: null,
+        v: 0,
+        why: "does-not-replay",
+      });
+    assert.equal(checked.length, 0, "the renderer was not asked");
+    // the day's one check is still there for an honest share
+    const ok = await why(SHARE);
+    assert.match(ok.code, /^[2-9a-hjkmnp-z]{10}$/);
+    assert.equal(checked.length, 1);
+    // a resignation before any throw is a match the renderer takes: it is asked
+    const resigned = {
+      ...SHARE,
+      log: [{ a: { type: "resign", side: "A" } }],
+      end: { winner: "B", throws: 0 },
+    };
+    assert.equal(shareProblem(resigned), null);
+    assert.equal(
+      (await why(resigned)).why,
+      "busy",
+      "counted, not refused as junk",
+    );
+  });
+
+test("share codes come from crypto.randomInt", () => {
+  const seen = new Set();
+  for (let i = 0; i < 200; i++) {
+    const code = newPitchCode();
+    assert.match(code, /^[2-9a-hjkmnp-z]{10}$/);
+    seen.add(code);
+  }
+  assert.equal(seen.size, 200);
+  assert.equal(
+    newPitchCode((n) => n - 1),
+    "zzzzzzzzzz",
+  );
 });

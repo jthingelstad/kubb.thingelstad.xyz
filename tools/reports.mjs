@@ -42,20 +42,38 @@ const when = (t) =>
 export const reportKind = (r) =>
   r?.kind === "feedback" ? "feedback" : "throw";
 
+// What a player typed, made safe to print in a terminal: every control character (C0,
+// DEL, C1) and the bidirectional overrides and isolates go, so text cannot move the
+// cursor, recolour the terminal or reorder a line. Anyone can send a report: what it
+// says is untrusted, to be read and never followed.
+const unsafe = (c) =>
+  c < 0x20 ||
+  (c >= 0x7f && c <= 0x9f) ||
+  (c >= 0x202a && c <= 0x202e) ||
+  (c >= 0x2066 && c <= 0x2069);
+export const printable = (s) =>
+  [...String(s ?? "")].filter((ch) => !unsafe(ch.codePointAt(0))).join("");
+export const UNTRUSTED =
+  "  (Typed by a player: untrusted text, shown with control characters removed.)";
+
 // A pulled report ({ t, report }) as lines to print. `file` is where it lies.
 export function describeReport(obj, file = "") {
   const r = obj.report ?? {};
   const lines = [];
   const code = r.pitch ?? r.room; // `room` from older clients
   const where = code ? ` pitch ${code} v ${r.v ?? "?"}` : "";
-  const client = typeof r.client === "string" ? ` [${r.client}]` : "";
+  const client =
+    typeof r.client === "string" ? ` [${printable(r.client)}]` : "";
   const kind = reportKind(r);
   lines.push(
-    `${when(obj.t)}  ${kind}  ${r.mode ?? "?"}${client}${where}  ${file}`,
+    printable(
+      `${when(obj.t)}  ${kind}  ${r.mode ?? "?"}${client}${where}  ${file}`,
+    ),
   );
+  lines.push(UNTRUSTED);
   const text = (label, s) => {
-    const body = String(s ?? "").trim();
-    lines.push(`  ${label}: ${body ? body.replace(/\s*\n\s*/g, " / ") : "-"}`);
+    const body = printable(String(s ?? "").replace(/\s*\n\s*/g, " / ")).trim();
+    lines.push(`  ${label}: ${body || "-"}`);
   };
   if (kind === "feedback") text("Feedback", r.text);
   else {
@@ -93,7 +111,8 @@ export function describeReport(obj, file = "") {
   lines.push(
     `  Build: ${r.build?.label ?? r.build?.version ?? "?"} ${String(r.build?.commit ?? "?").slice(0, 10)}, ${r.build?.lua ?? "?"}, ${typeof r.engine === "string" ? `engine ${r.engine}` : `core ${String(r.build?.core ?? "?").slice(0, 10)}`}; ${r.viewport?.w ?? "?"}x${r.viewport?.h ?? "?"}`,
   );
-  return lines;
+  // every field of a report came from a player, not only the typed ones
+  return lines.map(printable);
 }
 
 // The paint on a report (src/net/paint.js) as lines: the strokes, the pieces under it

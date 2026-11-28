@@ -22,6 +22,9 @@
 //                           replay with both halves (kept and its final snapshot)
 //               getReel, putReel, dropReel, countReel        highlight reels, as before
 //               getShare, keepShare, countShare              shared matches
+//               countRecord(kind, day, { cap, bytesCap, bytes }, exp) -> bool   one more
+//                           stored "game" or "report" on the UTC day's counter (count and
+//                           bytes), false when a cap is reached
 //   recordPush({ key, raw }) -> "kept" | "had"   the signed push as it came, gzipped, to
 //                           the games bucket under `key`, only when nothing is there
 //   keepReport({ t, report }), recordGame({ t, game })   as the rooms function kept them
@@ -29,6 +32,10 @@
 //   checkShare(g) -> { ok, why?, document, replay }      the renderer's check (waited for);
 //                           throws a ShareBusy when it could not be had in time
 //   secret() -> string | null, secret({ fresh: true })   the push secret (cached)
+//   originKey (null: no gate)    { key(), key({ fresh: true }) } as `secret`, the key
+//                           CloudFront sends in ORIGIN_HEADER on what it forwards; given,
+//                           every route but `push` refuses a request without it (API.md
+//                           "The origin gate"). Off unless the function is configured so.
 //
 // handle({ method, path, query, headers, body }) -> { status, headers, body }
 // `body` is the raw request body as a Buffer; headers are lower case.
@@ -41,6 +48,7 @@
 import {
   ApiError,
   LIMITS,
+  ORIGIN_HEADER,
   PITCH_CODE,
   asciiJson,
   checkGame,
@@ -49,7 +57,9 @@ import {
   isObject,
   newPitchCode,
   originAllowed,
+  originKeyMatches,
   shareHash,
+  shareProblem,
 } from "./checks.mjs";
 import {
   keptReplay,
@@ -95,9 +105,10 @@ export function createApi({
   reelEngines = [],
   secret = async () => null,
   origins = [],
+  originKey = null,
   limits = LIMITS,
   now = Date.now,
-  random = Math.random,
+  pick = undefined,
   log = logLine,
 }) {
   const expiry = (s) => Math.floor(now() / 1000) + s;
@@ -248,12 +259,43 @@ export function createApi({
 
   // ---------- reports and one-device matches ----------
 
+  // One more stored `kind` ("game", "report") of `bytes` today, within the day's caps
+  // (limits: gamesPerDay and gameBytesPerDay, reportsPerDay and reportBytesPerDay; none
+  // set, nothing is counted). Over a cap: 429 too-many, which the clients already read
+  // as "try again later". A counter that cannot be written lets the record in: a lost
+  // record is worse than one over the count.
+  async function withinDay(kind, bytes, t) {
+    const cap = limits[`${kind}sPerDay`] ?? null;
+    const bytesCap = limits[`${kind}BytesPerDay`] ?? null;
+    if (cap == null && bytesCap == null) return;
+    const day = new Date(t).toISOString().slice(0, 10);
+    let counted = true;
+    try {
+      counted = await store.countRecord(
+        kind,
+        day,
+        { cap, bytesCap, bytes },
+        expiry(limits.reelCountTtl),
+      );
+    } catch (error) {
+      failed(`${kind} count`, error);
+    }
+    if (!counted)
+      throw new ApiError(
+        "too-many",
+        "Enough of these have come in today. Try again tomorrow.",
+      );
+  }
+
   async function report(req, msg) {
     const r = checkReport(msg, req.body.length, limits);
     if (!keepReport)
       throw new ApiError("unavailable", "Reports are not kept here.");
+    const t = now();
+    const text = asciiJson(r);
+    await withinDay("report", text.length, t);
     try {
-      await keepReport({ t: now(), report: asciiJson(r) });
+      await keepReport({ t, report: text });
     } catch (error) {
       failed("report", error);
       throw new ApiError("failed", "The report could not be kept.");
@@ -271,8 +313,11 @@ export function createApi({
     const g = checkGame(msg, req.body.length, limits);
     if (!recordGame)
       throw new ApiError("unavailable", "Matches are not kept here.");
+    const t = now();
+    const text = asciiJson(g);
+    await withinDay("game", text.length, t);
     try {
-      await recordGame({ t: now(), game: asciiJson(g) });
+      await recordGame({ t, game: text });
     } catch (error) {
       failed("game", error);
       throw new ApiError("failed", "The match could not be kept.");
@@ -465,6 +510,9 @@ export function createApi({
     if (!checkShare || !reelEngines.length) return answer(null, "unavailable");
     const engine = majorMinor(g.engine);
     if (!engine || !reelEngines.includes(engine)) return answer(null, "engine");
+    // what the renderer would refuse anyway, refused before the day's count is spent
+    const junk = shareProblem(g);
+    if (junk) return answer(null, junk);
 
     const hash = shareHash(g);
     let stale = null;
@@ -522,7 +570,7 @@ export function createApi({
     const until = expiry(limits.keepTtl);
     const info = matchInfo(r);
     const n = Number.isSafeInteger(r.n) ? r.n : 1;
-    const code = newPitchCode(random);
+    const code = newPitchCode(pick);
     let kept;
     try {
       kept = await store.keepShare(
@@ -583,12 +631,29 @@ export function createApi({
     return { "access-control-allow-origin": origin, vary: "origin" };
   }
 
+  // The origin gate (API.md "The origin gate"): with a key configured, a request that
+  // did not come through CloudFront, which adds the key as ORIGIN_HEADER, is refused.
+  // A key that cannot be read refuses too: the gate is on, so nothing passes unchecked.
+  async function gate(req) {
+    if (!originKey) return;
+    const given = req.headers[ORIGIN_HEADER];
+    const key = await originKey.key();
+    if (originKeyMatches(given, key)) return;
+    // the key may have been changed since it was read: once more, read afresh
+    if (typeof given === "string" && given) {
+      const again = await originKey.key({ fresh: true });
+      if (again && again !== key && originKeyMatches(given, again)) return;
+    }
+    throw new ApiError("forbidden", "Call this through throwingwood.com.");
+  }
+
   // Every request leaves one `request` line: which call, how it was answered, how long
-  // it took and, refused, the refusal's code. Never the path of a call that is not one
-  // of ours, a query, a header or a body.
+  // it took and, refused, the refusal's code, and for an app's call whether it came with
+  // the origin header (`edge`, its presence only, never its value). Never the path of a
+  // call that is not one of ours, a query, a header or a body.
   async function handle(req) {
     const t0 = now();
-    const seen = { route: "other", code: null };
+    const seen = { route: "other", code: null, edge: null };
     const res = await respond(req, seen);
     log({
       event: "request",
@@ -599,6 +664,7 @@ export function createApi({
       status: res.status,
       ms: Math.max(0, now() - t0),
       ...(seen.code ? { code: seen.code } : {}),
+      ...(seen.edge !== null ? { edge: seen.edge } : {}),
     });
     return res;
   }
@@ -612,7 +678,11 @@ export function createApi({
       const want = ROUTES[path];
       if (!want) throw new ApiError("not-found", "There is nothing here.");
       seen.route = path.slice(1);
-      if (path !== "/push") extra = cors(req);
+      if (path !== "/push") {
+        seen.edge = typeof req.headers[ORIGIN_HEADER] === "string";
+        await gate(req);
+        extra = cors(req);
+      }
       if (req.method === "OPTIONS" && path !== "/push")
         return {
           status: 204,
@@ -665,6 +735,7 @@ export function createApi({
 const HEADERS = {
   "content-type": "application/json",
   "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
 };
 const raw = (status, body) => ({ status, headers: { ...HEADERS }, body });
 const json = (status, value) => raw(status, asciiJson(value));

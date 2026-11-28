@@ -295,11 +295,12 @@ test("after the site moves to 0.8: a 0.7 match keeps its r1-0.7 reel, a 0.8 matc
   assert.equal(eighth.reel.tag, "r1-0.8");
   assert.deepEqual(later.started, [{ room: "aughtmmm", v: V, tag: "r1-0.8" }]);
 
-  // a 0.7 share from an iPhone build still on 0.7 goes on to the check
+  // a 0.7 share from an iPhone build still on 0.7 goes on to the check (shaped like a
+  // match, so the api's cheap refusals, backend/api/checks.mjs shareProblem, pass it)
   const share = {
     engine: "0.7.4",
-    start: "{}",
-    log: [],
+    start: JSON.stringify({ opts: {} }),
+    log: [{ a: { type: "throw" } }],
     end: { winner: "A", throws: 1 },
   };
   const asked = await later.share(share);

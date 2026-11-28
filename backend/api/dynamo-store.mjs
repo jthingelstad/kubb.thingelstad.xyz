@@ -26,6 +26,8 @@
 //   reels#<day>   count   { n, exp }    highlight reels started that UTC day
 //   share#<sha256> share  { code, exp } the code a shared match is kept under
 //   shares#<day>  count   { n, exp }    shares checked that UTC day
+//   games#<day>   count   { n, b, exp } one-device matches stored that UTC day, and
+//   reports#<day> count   { n, b, exp } reports: n of them, b bytes (as stored)
 //
 // Pushes and calls for one pitch run in parallel, so every write that depends on what was
 // read is conditional. TTL deletes lazily: an item past `exp` is treated as absent here.
@@ -104,6 +106,43 @@ export function dynamoStore({ client, table, now = Date.now }) {
           ConditionExpression: "attribute_not_exists(#n) OR #n < :cap",
           ExpressionAttributeNames: { "#n": "n", "#exp": "exp" },
           ExpressionAttributeValues: { ":one": 1, ":cap": cap, ":exp": exp },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (lost(error)) return false;
+      throw error;
+    }
+  }
+
+  // One more record of `bytes` on a day's counter, unless `cap` are counted already or
+  // it would take the day past `bytesCap` bytes (either null: no such cap). DynamoDB's
+  // conditions do no arithmetic, so the bytes left are worked out here.
+  async function countDayBytes(pk, { cap, bytesCap, bytes }, exp) {
+    if (bytesCap != null && bytes > bytesCap) return false;
+    const parts = [];
+    const values = { ":one": 1, ":bytes": bytes, ":exp": exp };
+    if (cap != null) {
+      parts.push("#n < :cap");
+      values[":cap"] = cap;
+    }
+    if (bytesCap != null) {
+      parts.push("#b <= :left");
+      values[":left"] = bytesCap - bytes;
+    }
+    try {
+      await client.send(
+        new UpdateCommand({
+          TableName: table,
+          Key: { pk, sk: "count" },
+          UpdateExpression: "ADD #n :one, #b :bytes SET #exp = :exp",
+          ...(parts.length
+            ? {
+                ConditionExpression: `attribute_not_exists(#n) OR (${parts.join(" AND ")})`,
+              }
+            : {}),
+          ExpressionAttributeNames: { "#n": "n", "#b": "b", "#exp": "exp" },
+          ExpressionAttributeValues: values,
         }),
       );
       return true;
@@ -480,5 +519,8 @@ export function dynamoStore({ client, table, now = Date.now }) {
       }
     },
     countShare: (day, cap, exp) => countDay(`shares#${day}`, cap, exp),
+    // kind "game" or "report": games#<day>, reports#<day>
+    countRecord: (kind, day, caps, exp) =>
+      countDayBytes(`${kind}s#${day}`, caps, exp),
   };
 }

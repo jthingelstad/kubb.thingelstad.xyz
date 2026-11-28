@@ -838,3 +838,23 @@ test("practice: options and every step replay to the pieces the browser had", as
   assert.equal(replayReport(fresh, compact.r).kind, "practice");
   assert.deepEqual(fresh.recording(), original);
 });
+
+test("describeReport: a player's text is printed without control characters, marked untrusted", () => {
+  const esc = String.fromCharCode(27);
+  const bidi = String.fromCharCode(0x202e);
+  const bell = String.fromCharCode(7);
+  const lines = describeReport({
+    t: 0,
+    report: {
+      kind: "feedback",
+      mode: "solo",
+      text: `Hello ${esc}[2J${esc}]0;title${bell} there${bidi}gnirts\nnext line`,
+      phase: `${esc}[31mred`,
+    },
+  }).join("\n");
+  assert.ok(!lines.includes(esc));
+  assert.ok(!lines.includes(bidi));
+  assert.ok(!lines.includes(bell));
+  assert.match(lines, /Feedback: Hello \[2J\]0;title theregnirts \/ next line/);
+  assert.match(lines, /untrusted text/);
+});

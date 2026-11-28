@@ -42,6 +42,12 @@
       "Default": "",
       "AllowedPattern": "^$|^[a-z0-9]+\\.lambda-url\\.[a-z0-9-]+\\.on\\.aws$",
       "Description": "The api function URL's host (stack throwing-wood-pitches output ApiUrl). Empty: no /api/* route."
+    },
+    "ApiOriginKeyArn": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$",
+      "Description": "The api origin key's ARN (stack throwing-wood-pitches output OriginKeyArn). Set: CloudFront adds it, read by dynamic reference, as the x-throwing-wood-edge header on every /api/* request. Empty: no header."
     }
   },
   "Conditions": {
@@ -59,7 +65,13 @@
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "PitchTable" }, ""] }] }
       ]
     },
-    "HasApi": { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiDomain" }, ""] }] }
+    "HasApi": { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiDomain" }, ""] }] },
+    "HasApiOriginKey": {
+      "Fn::And": [
+        { "Condition": "HasApi" },
+        { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiOriginKeyArn" }, ""] }] }
+      ]
+    }
   },
   "Resources": {
     "Certificate": {
@@ -307,6 +319,27 @@
                 {
                   "Id": "api",
                   "DomainName": { "Ref": "ApiDomain" },
+                  "OriginCustomHeaders": {
+                    "Fn::If": [
+                      "HasApiOriginKey",
+                      [
+                        {
+                          "HeaderName": "x-throwing-wood-edge",
+                          "HeaderValue": {
+                            "Fn::Join": [
+                              "",
+                              [
+                                "{{resolve:secretsmanager:",
+                                { "Ref": "ApiOriginKeyArn" },
+                                ":SecretString}}"
+                              ]
+                            ]
+                          }
+                        }
+                      ],
+                      { "Ref": "AWS::NoValue" }
+                    ]
+                  },
                   "CustomOriginConfig": {
                     "HTTPSPort": 443,
                     "OriginProtocolPolicy": "https-only",
@@ -1108,6 +1141,10 @@
       "Condition": "HasApi",
       "Description": "The api function behind the site",
       "Value": "/api/*"
+    },
+    "ApiOriginHeader": {
+      "Description": "on: CloudFront sends the api origin key on /api/*, so the pitches stack's OriginGate may be turned on",
+      "Value": { "Fn::If": ["HasApiOriginKey", "on", "off"] }
     }
   }
 }
