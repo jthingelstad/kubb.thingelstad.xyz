@@ -6,7 +6,7 @@
 // the lobby document's reducers are the engine's (vendor/engine/room/), through
 // src/net/seats.js and lobby.js.
 import { startStamp } from "../game/clock.js";
-import { connect, memberId, observerId, PitchError } from "./pitch-client.js";
+import { connect, pitchIdentity, PitchError } from "./pitch-client.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
   lobbyOf,
@@ -249,8 +249,12 @@ export class Pitch {
       this.room = connect({
         url: this.pitchUrl,
         pitch: this.code,
-        // an observer is a member of its own, never this browser's player
-        member: this.observe ? observerId() : memberId(),
+        // who this browser is on this pitch: the member id and the key the pitch gave
+        // it (PROTOCOL.md section 3a), kept per pitch; an observer is a member of its
+        // own, never this browser's player
+        identity: pitchIdentity(this.code, {
+          role: this.observe ? "observer" : "player",
+        }),
         role: this.observe ? "observer" : "player",
         // engine and engines: what this page carries, the newest until it knows the
         // pitch (the engine's docs/ROOM.md "Speaking down"; Pitch.speak)
@@ -532,6 +536,9 @@ export class Pitch {
     this.lobby?.hide();
     let code = err instanceof PitchError ? err.code : "error";
     if (code === "bad-pitch" || code === "bad-member") code = "bad-room";
+    // the host took this browser off the pitch (now, or before: it is refused again)
+    if (code === "replaced" && (err.kicked || this.room?.kicked))
+      code = "kicked";
     // an observer refused for a pitch with nobody on it: a kept match may still be
     // there to watch
     if (code === "no-pitch" && this.observe) return this.nothingToWatch();
@@ -542,6 +549,8 @@ export class Pitch {
       "no-pitch":
         "Nobody has started this pitch. Pitch links come from Start a pitch on the home page.",
       replaced: "This pitch is open in another tab or window of this browser.",
+      kicked:
+        "The host took you off this pitch. Start a pitch of your own, or watch the open games on the home page.",
     }[code];
     this.cards.notice({
       kicker: `PITCH ${this.code}`,
@@ -552,7 +561,9 @@ export class Pitch {
             ? "No such pitch"
             : code === "replaced"
               ? "Open somewhere else"
-              : "Could not join",
+              : code === "kicked"
+                ? "Taken off this pitch"
+                : "Could not join",
       text:
         text ||
         `Something went wrong joining the pitch (${String(err?.message || err)}).`,
@@ -2230,7 +2241,9 @@ export class Pitch {
     const s = this.room.status;
     this.openKey = null; // a new connection (or a new host) says it again
     if (s === "replaced")
-      return this.joinFailed(new PitchError("replaced", ""));
+      return this.joinFailed(
+        new PitchError(this.room.kicked ? "kicked" : "replaced", ""),
+      );
     this.renderNet();
     this.renderLobby();
   }
@@ -2487,5 +2500,8 @@ function plainError(err) {
   const c = err?.code;
   if (c === "too-big") return "That was too big for the pitch.";
   if (c === "closed") return "The connection to the pitch is closed.";
+  // a lobby write while a match is played is the host's alone (PROTOCOL.md `set`)
+  if (c === "not-host")
+    return "Only the host changes the pitch during a match.";
   return "The pitch did not take that. Try again.";
 }

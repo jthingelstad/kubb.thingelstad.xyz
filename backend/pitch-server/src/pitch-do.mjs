@@ -25,7 +25,7 @@
 // `push`, `listing` and `alarm` always come last, after the persist, so the AWS request
 // and the lobby call are held until the change they report is durable.
 import { DurableObject } from "cloudflare:workers";
-import { PITCH_CODE, rebuildPitch, step } from "../core.mjs";
+import { PITCH_CODE, playerOn, rebuildPitch, step } from "../core.mjs";
 import { allowed } from "./http.mjs";
 import { say, short } from "./log.mjs";
 import { PUSH, pushRequest, refusedForGood, retryDelay } from "./push.mjs";
@@ -218,8 +218,11 @@ export class PitchDO extends DurableObject {
   // pitches a minute from one address (the Worker's rate limiting binding, keyed by
   // CF-Connecting-IP). No binding or no address (local, tests): let through. Refused
   // with 429 before the upgrade: the clients reconnect with backoff, as after a drop.
+  // A pitch with no player connected counts the same way, so that a refusal here does
+  // not tell a code nobody has used from a pitch nobody is playing (PROTOCOL.md "Who
+  // may watch").
   async makes(request) {
-    if (this.made !== null) return null;
+    if (this.made !== null && this.state && playerOn(this.state)) return null;
     if (!(await allowed(this.env.PITCHES_LIMIT, request))) {
       say(this.env, "refused", { status: 429, why: "pitches" });
       return new Response("too many new pitches", { status: 429 });

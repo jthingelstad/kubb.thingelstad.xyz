@@ -37,7 +37,7 @@ const LIMITS = {
 const WORKERS = {
   dev: {
     name: "throwingwood-pitches-dev",
-    version: "dev-9",
+    version: "dev-10",
     origins:
       "https://throwingwood.com,https://app.throwingwood.com,http://localhost,http://127.0.0.1",
     dev: true,
@@ -45,7 +45,7 @@ const WORKERS = {
   },
   production: {
     name: "throwingwood-pitches",
-    version: "6",
+    version: "7",
     origins: "https://throwingwood.com,https://app.throwingwood.com",
     dev: false,
     namespaces: { connections: "1001", pitches: "1002" },

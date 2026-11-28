@@ -22,10 +22,15 @@
 // - A dropped socket is tried again at once (a random wait under a third of a second,
 //   so a deploy that drops every socket does not bring them all back in the same
 //   instant), then with a growing wait up to 10 s, for as long as the page is open.
+// - It speaks the protocol's revision 2 (PROTOCOL.md section 3a): the member's key the
+//   pitch mints on the first join is kept per pitch (`pitchIdentity`) and shown on every
+//   later join; a host's kick ends it ("kicked"); and the match's start and log, as the
+//   pitch sends them after a full join or resync and as they are played here, are kept
+//   in `log` for the engine's `rebuild`.
 
 const BACKSLASH = String.fromCharCode(92);
 
-/** Pitch codes: 10 characters, no 0, 1, i, l or o (the server takes 8 to 24 of these). */
+/** Pitch codes: 12 characters, no 0, 1, i, l or o (the server takes 8 to 24 of these). */
 export const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
 const ID_ALPHABET =
@@ -46,6 +51,7 @@ export const pitchTune = {
   actBurst: 20, // ... and sent at once after a quiet spell, at most ...
   actRate: 15, // ... then this many a second
   rateRetryMs: 1000, // told "too many messages": what is out unanswered goes again
+  logRetryMs: 5000, // a full resync whose log the pitch could not send: asked again
 };
 
 // The frames that move `s` on by one (PROTOCOL.md section 2).
@@ -59,7 +65,10 @@ const FINAL = new Set([
   "already-joined",
   "bad-message",
   "replaced",
+  "bad-key",
 ]);
+/** The protocol revision this client speaks (PROTOCOL.md section 3a). */
+export const REVISION = 2;
 
 function randomString(length, alphabet) {
   const bytes = new Uint8Array(length);
@@ -69,7 +78,7 @@ function randomString(length, alphabet) {
   return out;
 }
 
-export function makePitchCode(length = 10) {
+export function makePitchCode(length = 12) {
   return randomString(length, CODE_ALPHABET);
 }
 
@@ -97,6 +106,84 @@ export function memberId(
  */
 export function observerId(storage = globalThis.sessionStorage) {
   return memberId(storage, "kubb.observer");
+}
+
+const IDENTITY_PREFIX = "kubb.pitch.";
+const IDENTITY_KEEP_MS = 7 * 24 * 3600 * 1000; // a pitch nobody is on is wiped in 48 h
+const IDENTITY_MAX = 40;
+
+/**
+ * Who this browser is on one pitch (PROTOCOL.md section 3a): the member id and the
+ * key the pitch minted for it, kept per pitch (a player's in localStorage, so every tab
+ * is the same member; an observer's in sessionStorage, its tab's own). A pitch this
+ * browser has not joined gets a member id of its own, never seen on another pitch,
+ * when its code is 12 characters or more (made since revision 2, so never joined
+ * under the device's id); a shorter code may be one this browser joined before
+ * revision 2, under the device's id, and starts with that id so the same member comes
+ * back. `fresh()` gives up the kept member for a new id (its key was refused).
+ */
+export function pitchIdentity(
+  code,
+  {
+    role = "player",
+    storage = role === "observer"
+      ? globalThis.sessionStorage
+      : globalThis.localStorage,
+    now = () => Date.now(),
+  } = {},
+) {
+  const slot = IDENTITY_PREFIX + (role === "observer" ? "watch." : "") + code;
+  let kept = null;
+  try {
+    const v = JSON.parse(storage?.getItem(slot) ?? "null");
+    if (v && /^[A-Za-z0-9_-]{8,40}$/.test(v.member)) kept = v;
+  } catch {}
+  const device = () =>
+    role === "observer" ? observerId(storage) : memberId(storage);
+  const id = {
+    member:
+      kept?.member ??
+      (code.length >= 12 ? randomString(16, ID_ALPHABET) : device()),
+    key: typeof kept?.key === "string" ? kept.key : null,
+    save(member, key) {
+      id.member = member;
+      id.key = key ?? null;
+      try {
+        storage?.setItem(
+          slot,
+          JSON.stringify({ member, key: key ?? null, at: now() }),
+        );
+        pruneIdentities(storage, now());
+      } catch {}
+    },
+    fresh() {
+      id.member = randomString(16, ID_ALPHABET);
+      id.key = null;
+      try {
+        storage?.removeItem(slot);
+      } catch {}
+      return id.member;
+    },
+  };
+  return id;
+}
+
+// Kept identities older than a week go, and the oldest past IDENTITY_MAX.
+function pruneIdentities(storage, t) {
+  const all = [];
+  for (let i = 0; i < (storage?.length ?? 0); i++) {
+    const k = storage.key(i);
+    if (!k?.startsWith(IDENTITY_PREFIX)) continue;
+    let at = 0;
+    try {
+      at = JSON.parse(storage.getItem(k))?.at ?? 0;
+    } catch {}
+    all.push([k, at]);
+  }
+  all.sort((a, b) => b[1] - a[1]);
+  all.forEach(([k, at], i) => {
+    if (i >= IDENTITY_MAX || t - at > IDENTITY_KEEP_MS) storage.removeItem(k);
+  });
 }
 
 // JSON with everything above "~" escaped: its length is its size in bytes.
@@ -140,10 +227,29 @@ export class PitchClient {
     WebSocket = globalThis.WebSocket,
     tune = {},
     now = () => Date.now(),
+    // revision 2: who this browser is on this pitch (pitchIdentity), or a key given
+    // with `member`; `rev: 1` speaks the old protocol (the tests of old clients)
+    identity = null,
+    key = null,
+    rev = REVISION,
   }) {
     if (!PITCH_CODE.test(pitch ?? ""))
       throw new PitchError("bad-pitch", "That is not a pitch code.");
+    if (identity) {
+      member = identity.member;
+      key = identity.key;
+    }
     Object.assign(this, { url, pitch, member, role, WebSocket, now });
+    this.identity = identity;
+    this.key = key;
+    this.rev = rev;
+    this.renewed = false; // a refused key has been given up for a new member id once
+    this.kicked = false; // the host took this member off the pitch
+    // The running match's start and log, for the engine's rebuild: { n, start: { snap,
+    // h0, meta, at, hosts }, acts: [{ seq, id, m, a, h, ts, over? }] }, or null while
+    // this client does not hold it whole.
+    this.log = null;
+    this.logPages = null; // pages of a log on their way
     this.tune = { ...pitchTune, ...tune };
     this.me = { ...me };
     this.status = "connecting"; // connecting | open | reconnecting | closed | replaced
@@ -271,6 +377,10 @@ export class PitchClient {
       me: this.me,
       create: this.role === "player",
     };
+    if (this.rev >= 2) {
+      m.rev = this.rev;
+      if (this.key) m.key = this.key;
+    }
     if (this.ever) m.v = this.v;
     if (this.at.n != null) {
       m.n = this.at.n;
@@ -339,14 +449,30 @@ export class PitchClient {
     }
   }
 
-  replaced() {
+  replaced(kicked = false) {
+    if (kicked) this.kicked = true;
     this.stop();
     this.setStatus("replaced");
-    this.emit("error", { code: "replaced", message: "Open somewhere else." });
+    this.emit(
+      "error",
+      this.kicked
+        ? { code: "kicked", message: "The host took you off this pitch." }
+        : { code: "replaced", message: "Open somewhere else." },
+    );
+    // refused before any join (kicked, coming back): `ready` says so too
+    if (!this.ever)
+      this.readyReject(
+        new PitchError(
+          "replaced",
+          this.kicked ? "Taken off this pitch." : "Open somewhere else.",
+          { kicked: this.kicked },
+        ),
+      );
   }
 
   stop() {
     clearTimeout(this.retryTimer);
+    clearTimeout(this.logTimer);
     clearTimeout(this.actTimer);
     clearTimeout(this.rateTimer);
     this.actTimer = this.rateTimer = null;
@@ -396,6 +522,8 @@ export class PitchClient {
         return this.emit("cast", { from: m.m, d: m.d, ts: m.ts, s: m.s });
       case "error":
         return this.onError(m);
+      case "log":
+        return this.onLog(m);
       case "bye":
       case "pong":
         return;
@@ -407,17 +535,20 @@ export class PitchClient {
       case "member":
         this.upsert(m.member);
         this.host = m.host ?? null;
+        this.logHost();
         this.emit("members", { members: this.members, host: this.host });
         if (m.member?.id === this.you) this.emit("me", m.member);
         return;
       case "left":
         this.members = this.members.filter((x) => x.id !== m.id);
         this.host = m.host ?? null;
+        this.logHost();
         this.emit("members", { members: this.members, host: this.host });
         this.emit("left", { id: m.id });
         return;
       case "host":
         this.host = m.host ?? null;
+        this.logHost();
         this.emit("members", { members: this.members, host: this.host });
         return;
       case "doc":
@@ -446,6 +577,7 @@ export class PitchClient {
         };
         this.at = { n: m.n, seq: 0 };
         this.pending = [];
+        this.newLog(m.n, m.snap, m.h, m.meta, m.ts, m.m);
         this.emit("start", {
           doc: this.doc,
           v: this.v,
@@ -491,6 +623,12 @@ export class PitchClient {
     this.ever = true;
     this.attempt = 0;
     this.you = m.you ?? this.member;
+    // revision 2: the member's key (null for a member an old client made), kept for
+    // every later join; a server before revision 2 sends none
+    if (this.rev >= 2 && m.rev >= 2) {
+      this.key = m.key ?? null;
+      this.identity?.save(this.member, this.key);
+    } else if (this.rev >= 2) this.identity?.save(this.member, null);
     this.role = m.role ?? this.role;
     this.limits = m.limits ?? this.limits;
     this.setStatus("open");
@@ -520,12 +658,18 @@ export class PitchClient {
     const mt = m.match ?? null;
     let match = null;
     let resumed = [];
+    clearTimeout(this.logTimer);
+    this.logPages = null;
     if (mt && mt.full === false) {
       // resuming: the actions after ours; our own unanswered ones among them are taken
       const acts = [];
+      if (this.log?.n !== mt.n) this.log = null;
       for (const a of mt.acts ?? []) {
+        // in order into the log: our own as each is acknowledged, the others here
         if (this.ack(a.id, a.n, a.seq)) continue;
-        acts.push(actOf(a));
+        const x = actOf(a);
+        this.logAct(x);
+        acts.push(x);
       }
       if (acts.length) this.at = { n: mt.n, seq: acts.at(-1).seq };
       this.match = {
@@ -550,6 +694,13 @@ export class PitchClient {
       this.at = { n: mt.n, seq: mt.seq };
       // an action of ours the head may already hold: sent again, it is answered dup
       this.pending = this.pending.filter((p) => p.n === mt.n);
+      // revision 2: the log follows in `log` pages; null means the pitch could not
+      // send it now (its budget): asked again in a while
+      this.log = null;
+      if (Number.isSafeInteger(mt.log) && mt.log > 0)
+        this.logPages = { n: mt.n, of: mt.log, pages: [] };
+      else if (mt.log === null && !mt.over)
+        this.logTimer = setTimeout(() => this.resync(), this.tune.logRetryMs);
       match = {
         full: true,
         n: mt.n,
@@ -565,6 +716,7 @@ export class PitchClient {
       this.match = null;
       this.at = { n: null, seq: 0 };
       this.pending = [];
+      this.log = null;
     }
     this.emit("members", { members: this.members, host: this.host });
     this.emit("state", { doc: this.doc, v: this.v, match });
@@ -583,9 +735,67 @@ export class PitchClient {
       }
       if (this.at.n === a.n && a.seq > this.at.seq)
         this.at = { n: a.n, seq: a.seq };
+      this.logAct(a);
       acts.push(a);
     }
     if (acts.length) this.emit("acts", acts);
+  }
+
+  // ---------- the log (revision 2) ----------
+
+  // A match begun: its log starts empty, with its first snapshot and its host.
+  newLog(n, snap, h0, meta, at, host) {
+    this.log = {
+      n,
+      start: {
+        snap: snap ?? null,
+        h0,
+        meta: meta ?? null,
+        at: at ?? null,
+        hosts: host ? [host] : [],
+      },
+      acts: [],
+    };
+  }
+
+  // One action of the match, in order; one out of order (a gap) leaves the log unheld
+  // until the next full resync brings it whole.
+  logAct(a) {
+    const L = this.log;
+    if (!L || L.n !== a.n) return;
+    const last = L.acts.at(-1)?.seq ?? 0;
+    if (a.seq <= last) return;
+    if (a.seq !== last + 1) {
+      this.log = null;
+      return;
+    }
+    const e = { seq: a.seq, id: a.id, m: a.from, a: a.a, h: a.h, ts: a.ts };
+    if (a.over) e.over = true;
+    L.acts.push(e);
+  }
+
+  // Every member who has been host during the match (the engine's rebuild takes the
+  // computer's actions from any of them).
+  logHost() {
+    const L = this.log;
+    if (!L || !this.host || this.match?.over) return;
+    if (!L.start.hosts.includes(this.host)) L.start.hosts.push(this.host);
+  }
+
+  onLog(m) {
+    const P = this.logPages;
+    if (!P || m.n !== P.n || m.i !== P.pages.length) return;
+    P.pages.push(m);
+    if (P.pages.length < P.of) return;
+    this.logPages = null;
+    const first = P.pages[0];
+    this.log = {
+      n: P.n,
+      start: { ...first.start, hosts: [...(first.start?.hosts ?? [])] },
+      acts: P.pages.flatMap((p) => p.acts ?? []),
+    };
+    this.logHost();
+    this.emit("log", this.log);
   }
 
   // One of our pending actions answered (ok, or seen in a resume): true when it was ours.
@@ -594,6 +804,16 @@ export class PitchClient {
     if (i < 0) return false;
     const [p] = this.pending.splice(i, 1);
     this.flushActs();
+    this.logAct({
+      id,
+      from: this.you,
+      n,
+      seq,
+      a: p.msg.a,
+      h: p.msg.h,
+      over: !!p.msg.over,
+      ts: null,
+    });
     if (this.at.n === n && seq > this.at.seq) this.at = { n, seq };
     if (this.match && this.match.n === n && seq > this.match.seq) {
       this.match.seq = seq;
@@ -630,6 +850,7 @@ export class PitchClient {
         at: m.ts ?? null,
       };
       this.at = { n: s.n, seq: 0 };
+      this.newLog(s.n, s.snap, s.h, s.meta, m.ts, this.you);
     }
     this.emit("doc", { doc: this.doc, v: this.v, by: this.by, mine: true });
     w.resolve({ doc: this.doc, v: this.v });
@@ -670,7 +891,19 @@ export class PitchClient {
   }
 
   onError(m) {
-    if (m.code === "replaced") return this.replaced();
+    if (m.code === "replaced") return this.replaced(m.why === "kicked");
+    // revision 2: the member id this browser kept is someone else's on this pitch now
+    // (the pitch was wiped and made again, or another took the id first): once, a new
+    // member id of its own, joined on the same socket
+    if (m.code === "bad-key" && !this.joined && !this.renewed) {
+      this.renewed = true;
+      this.member = this.you = this.identity
+        ? this.identity.fresh()
+        : randomString(16, ID_ALPHABET);
+      this.key = null;
+      this.sendRaw(this.joinMessage());
+      return;
+    }
     if (!this.joined && FINAL.has(m.code)) {
       const err = new PitchError(m.code, m.message || "Refused.");
       this.stop();
@@ -763,7 +996,16 @@ export class PitchClient {
       snap,
       meta,
     };
-    return this.write(msg, doc, { n, h, meta });
+    return this.write(msg, doc, { n, h, meta, snap });
+  }
+
+  /**
+   * Take a member off the pitch for good (the host, revision 2): it is closed and
+   * refused whenever it joins again. Not answered; everyone gets `left` with `kicked`.
+   */
+  kick(member) {
+    if (!this.isHost() || member === this.you) return false;
+    return this.send({ t: "kick", member });
   }
 
   /**

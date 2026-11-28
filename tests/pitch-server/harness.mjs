@@ -132,7 +132,12 @@ export class Harness {
 
   join(conn, name, extra = {}, { dt = 0 } = {}) {
     this.send(conn, { t: "join", member: id(name), ...extra }, { dt });
-    return this.take(conn).at(-1); // the joined frame (or the error), taken out
+    // the joined frame (or the error), taken out; a revision 2 join's `log` pages,
+    // which follow it, are left in the inbox
+    const got = this.take(conn);
+    const i = got.findLastIndex((f) => f.t === "joined" || f.t === "error");
+    this.box(conn).push(...got.slice(i + 1));
+    return got[i];
   }
 
   close(conn, { dt = 0 } = {}) {

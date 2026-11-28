@@ -557,6 +557,22 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   anything else silently: never draw text that is not on the list. Observers send none.
   An app on an older list (the iPhone's App Store 1.0.0 knows only NICE!, OOH!, TOK!
   and UNLUCKY) shows nothing for the others.
+- Protocol revision 2 (2026-11-28, `backend/pitch-server/PROTOCOL.md` section 3a and its
+  numbered list in section 12, "What the iPhone app must mirror in this revision"): the
+  web joins with `rev: 2`; keeps the member key the pitch mints, with its member id, per
+  pitch (`pitchIdentity` in `src/net/pitch-client.js`: localStorage
+  `kubb.pitch.<code>`, an observer's in sessionStorage) and sends it on every join; takes
+  a member id of its own for each pitch with a 12-character code (and makes 12-character
+  codes); gives up a refused kept id (`bad-key`) for a new one, once; ends as "Taken off
+  this pitch" on `replaced` with `why: "kicked"`; says "Only the host changes the pitch
+  during a match." for a lobby write refused `not-host`; and keeps the running match's
+  start and log (`PitchClient.log`, from START and every `act`, or from the `log` pages
+  after a full join or resync) for engine 1.5's `rebuild`, which the web will call once
+  it carries engine 1.5. The iPhone app mirrors all of it. Until it does, a member an
+  App Store or TestFlight build makes has no key and can still be replaced by anyone who
+  reads its id; the four rules for every client (the host's lobby during a match, only
+  the match's players and the host act, the host's kick, watching only while a player is
+  connected) hold for it already.
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |
@@ -575,7 +591,10 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   missed; an `ok` lost and the action resent is answered once (`dup`); every socket
   dropped mid-play with an observer on, nothing lost or repeated; two acting at once
   (`refused`, the whole pitch); a jump in `s`; observers cannot cast and never become
-  host; `replaced`; an observer refused at an unknown pitch.
+  host; `replaced`; an observer refused at an unknown pitch; revision 2: the key kept per
+  pitch and an impostor with the id joining as a member of its own, a kick, a non-host's
+  write refused mid-match, the log kept as played and received whole, and a revision 1
+  client given no key or log and still replaceable.
 - `tests/net/aim.test.mjs`: the sender's rate and release frame, the straight lines and
   the arm's short way, the offset and the render time, never across a throw or a sender,
   how long a throw waits for its aim.

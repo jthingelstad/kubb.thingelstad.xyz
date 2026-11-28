@@ -238,7 +238,7 @@ describe("a push that cannot be delivered", () => {
             .n === 0,
       ),
     );
-    await receiverPost("/control", { fail: 0, failPitch: null });
+    await receiverPost("/control", { fail: 0, failPitch: code });
   });
 });
 
