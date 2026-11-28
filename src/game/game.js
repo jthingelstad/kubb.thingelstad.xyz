@@ -14,8 +14,11 @@
 //   onAction  (action, snapshotText, hash) => void, after every action
 //             applied here (a throw, the computer's throw when cpu is true,
 //             a raise, a punishment kubb, a resignation)
-//   game.applyRemote(action)  an action taken elsewhere: played back here
-//                             (queued while a throw plays back)
+//   game.applyRemote(action, trust?)  an action taken elsewhere: played back
+//                             here (queued while a throw plays back); with
+//                             trust { from, ctx } on an engine with applyFrom
+//                             (1.5.0) it is checked for its sender and held to
+//                             the dial first, and a refusal changes nothing
 //   game.showRemoteAim(state) someone else's aim (their aimState())
 //   game.adopt(snapshotText)  take a committed snapshot as it is
 //   game.aimState()           this browser's aim, to send while aiming
@@ -226,6 +229,22 @@ const raiseCam = (n) => n?.camera ?? raiseCamera(n);
 
 // The throw to go while this browser has no baton of its own to throw (engine 1.4):
 // whose it waits for, and nothing of a baton already thrown.
+// An action queued behind a playback with what its checked apply needs (applyRemote).
+class Queued {
+  constructor(a, trust) {
+    this.a = a;
+    this.trust = trust;
+  }
+}
+
+// A blind baton's salt: 16 bytes from the platform's secure source, as 32 lowercase
+// hex characters (the engine makes none: docs/SESSION.md "The blind throw to go").
+export function randomSalt() {
+  const b = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
 function togoWaiting(n) {
   const owe = (n.owe || []).map((s) => n.teams?.[s] || `Team ${s}`);
   return {
@@ -464,6 +483,7 @@ export class Game {
   newMatch(opts) {
     this.mode = "match";
     this.nbSeed = null;
+    this.forgetBlind();
     // MENU's Raising row is shown for a match that raises by hand (src/ui/menu.js)
     this.matchRaising = opts?.raising === "auto" ? "auto" : "hand";
     this.engine.newMatch(opts);
@@ -667,20 +687,91 @@ export class Game {
     }
   }
 
-  applyRemote(action) {
+  applyRemote(action, trust = null) {
+    if (action instanceof Queued)
+      return this.applyRemote(action.a, action.trust);
     if (this.phase === "play" || this.phase === "lift") {
-      this.queue.push(action);
+      this.queue.push(trust ? new Queued(action, trust) : action);
       return;
     }
     const before = this.need;
-    const r = this.engine.apply(action);
+    // engine 1.5.0's checked apply (src/net/pitch.js passes the sender and the host):
+    // an action from a member who may not send it, or a throw the dial cannot make, is
+    // refused here with nothing changed. The action goes in as it came, every field
+    // kept (a throw's launch.tip). An older engine applies it as before.
+    const r =
+      trust && this.engine.has?.("applyFrom")
+        ? this.engine.applyFrom({
+            a: action,
+            from: trust.from,
+            ctx: trust.ctx,
+            check: true,
+          })
+        : this.engine.apply(action);
     if (r && r.ok === false) return r;
     this.track(action);
     this.remote = null;
     if (r.recording) this.startPlayback(r.recording, false);
-    else if (action?.type === "togo" && this.keepAiming()) return r;
+    else if (
+      (action?.type === "togo" || action?.type === "togoCommit") &&
+      this.keepAiming()
+    )
+      return r;
     else this.showAction(before, action, this.engine.view());
     return r;
+  }
+
+  // ---------- the blind throw to go (engine 1.5.0) ----------
+
+  // The batons this browser sealed this match, by round and side: { commit, reveal }.
+  // Kept in memory beside the match (a pitch's, never in the snapshot): the commitment
+  // is sent at the release, the reveal once every person's side has committed.
+  forgetBlind() {
+    this.blindKept = new Map();
+  }
+
+  // A blind baton's release (`frame` held it, no action): sealed with a fresh salt from
+  // crypto.getRandomValues, its commitment applied here and sent, its reveal kept.
+  sealHeld(held) {
+    this.blindKept ??= new Map();
+    const r = this.engine.togoSeal(randomSalt());
+    if (r?.ok && r.action && r.reveal) {
+      this.blindKept.set(`${held.round}:${held.side}`, {
+        commit: r.action,
+        reveal: r.reveal,
+      });
+      this.emit(r.action);
+    }
+    this.enter(this.engine.view());
+  }
+
+  // On every need of a blind throw to go: a reveal this browser holds goes once every
+  // person's side has committed (applied here, as every member applies it, then sent),
+  // and a commitment the match no longer holds (the pitch took the other side's in its
+  // seq first, and the match was made again from the pitch's log) is applied and sent
+  // again. Returns whether it acted.
+  blindStep() {
+    const n = this.need;
+    if (this.mode !== "match" || n?.kind !== "togo" || !n.blind) return false;
+    if (!this.blindKept?.size) return false;
+    const committed = n.blind.committed || {};
+    const thrown = n.thrown || {};
+    const all = ["A", "B"].every(
+      (s) => thrown[s] || committed[s] || n.throwers?.[s]?.cpu,
+    );
+    for (const side of ["A", "B"]) {
+      const kept = this.blindKept.get(`${n.round}:${side}`);
+      if (!kept || thrown[side]) continue;
+      const action = !committed[side] ? kept.commit : all ? kept.reveal : null;
+      if (!action) continue;
+      const r = this.engine.apply(action);
+      if (r?.ok === false) continue;
+      this.emit(action);
+      if (r.recording) this.startPlayback(r.recording, true);
+      else this.enter(this.engine.view());
+      return true;
+    }
+    return false;
   }
 
   // The other side's baton to go came in while this browser aims its own (both throw at
@@ -1111,6 +1202,13 @@ export class Game {
     this.cards?.tick?.(this);
     this.showCard();
     this.onNeed?.(n, this);
+    // a blind throw to go's reveal (or a commitment to send again): once what is
+    // running now is done (a shared pitch checks each action's hash right after it is
+    // applied), so what it sends follows on from it
+    if (togo && n.blind && this.blindKept?.size)
+      Promise.resolve().then(() => {
+        if (this.need === n && this.phase !== "play") this.blindStep();
+      });
   }
 
   // Watching at a calm pace: how long the computer stands before this throw.
@@ -1329,6 +1427,14 @@ export class Game {
       this.dialAcc = 0;
       out = this.engine.frame({ ...input, at: this.stamp() });
       fed = true;
+    }
+    if (out.event === "release" && out.held && !out.action) {
+      // a blind throw to go (engine 1.5.0): the baton is held until it is sealed
+      if (may && (this.nudgeEnd || this.ptr?.kind === "dial"))
+        this.nudgeThrown();
+      if (may) this.onRelease?.(pre);
+      this.sealHeld(out.held);
+      return;
     }
     if (out.event === "release" && out.action) {
       if (may && (this.nudgeEnd || this.ptr?.kind === "dial"))

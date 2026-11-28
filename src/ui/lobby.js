@@ -5,6 +5,7 @@
 // or invite only), the host's match options and START. Built once; update(state)
 // changes only what changed, so picking a name is never interrupted by someone else
 // joining.
+import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
 import {
   MATCH_OPTIONS,
@@ -418,7 +419,10 @@ export class Lobby {
                   otherFull,
                   hooks: this.hooks,
                 })
-              : memberRow(byId.get(r.id), st, r.throw),
+              : memberRow(byId.get(r.id), st, r.throw, {
+                  // the host's TAKE OFF on everyone else's row (PROTOCOL.md `kick`)
+                  kick: isHost && open && !r.you ? this.hooks.kick : null,
+                }),
           );
       }
       t.empty.textContent = ids.length
@@ -786,10 +790,11 @@ function takesThrows(mm) {
   }
 }
 
-function memberRow(m, st, throwWord = null) {
+function memberRow(m, st, throwWord = null, { kick = null } = {}) {
   const tags = [];
   if (m.id === st.host) tags.push(h("span.tag", "HOST"));
   if (m.id === st.you) tags.push(h("span.tag.you", "YOU"));
+  if (kick) tags.push(kickButton(st.nameOf(m.id), () => kick(m.id)));
   return h(
     `li.member${m.connected ? "" : ".away"}`,
     { "data-member": m.id },

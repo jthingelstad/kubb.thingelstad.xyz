@@ -17,6 +17,8 @@
 --   read.inNow(p)                     -> is far-half kubb p in bounds as it lies (not out for now)?
 --   read.byId(s)                      -> { [id] = piece }
 --   read.lane(s, pos, f)              -> n, lo, hi: front kubb f's lane
+--   read.lineLane(s, pos, f, sx, sy)  -> the lane along the line from a stance (field.line)
+--   read.kingMargin(s, sx, sy, tx, ty, kt) -> how far clear of the king a baton's path passes
 import "core/tw"
 import "core/raising"  -- field.line weighs a lane as raise.par weighs a pair
 
@@ -174,7 +176,8 @@ end
 -- thrower's own half within lineOwn of the line from just behind the stance on (II.B.11:
 -- a baton that touches one is forfeit); and the lane weighed as
 -- raise.par weighs it (w: the other kubbs' raising.parPair weights along this line,
--- summed). Makes no tables.
+-- summed). The seventh value names what ruled the stance out: "front", "king" or "own"
+-- (1.4.3, for field.king, which weighs the king by its own reach). Makes no tables.
 function read.lineLane(s, pos, f, sx, sy)
 	local t = autothrow.tune
 	local ux, uy = f.x - sx, f.y - sy
@@ -194,7 +197,7 @@ function read.lineLane(s, pos, f, sx, sy)
 					n = n + 1
 					if across < lo then lo = across elseif across > hi then hi = across end
 				elseif along < -level and along > -range then
-					return n, lo, hi, range, true, 0
+					return n, lo, hi, range, true, 0, "front"
 				end
 			end
 		end
@@ -216,18 +219,67 @@ function read.lineLane(s, pos, f, sx, sy)
 		local along = rx * ux + ry * uy
 		if p.role == "king" then
 			if across < t.lineKing and across > -t.lineKing and along > -range and along < t.lineKingPast then
-				return n, lo, hi, range, true, w
+				return n, lo, hi, range, true, w, "king"
 			end
 		elseif p.role == "field" and p.half == s.side then
 			-- a field kubb in the thrower's own half (left by the other team: the advantage
 			-- line stands on the nearest of them): a baton that touches it is forfeit
 			-- (II.B.11), and from a stance beside one it starts out over it
 			if across < t.lineOwn and across > -t.lineOwn and along > -range - t.lineOwn then
-				return n, lo, hi, range, true, w
+				return n, lo, hi, range, true, w, "own"
 			end
 		end
 	end
 	return n, lo, hi, range, false, w
+end
+
+-- field.king (1.4.3): how far clear of the king, and of the field kubbs in the thrower's own
+-- half, the baton's path from a stance (sx, sy) to an aim point (tx, ty) passes, in m past
+-- what each needs; below 0 the line is not safe. The king needs `kt`'s clearance across
+-- the line (core/cpu cpu.tune.king), which depends on where along the line it stands: a
+-- king short of the aim point needs shortFar, rising to shortNear at the aim point; one past
+-- it needs `past` up to pastFull beyond it (the baton carries on, and so does the kubb it
+-- strikes), falling to `tail` at pastTo and held to pastEnd, beyond which it is out of
+-- reach. A king behind the stance needs nothing. A field kubb of the thrower's own half
+-- needs lineOwn (autothrow.tune; read.lineLane's test: a baton that touches one is
+-- forfeit, II.B.11). Returns the least margin (99 when nothing is near) and the piece that
+-- set it. Makes no tables.
+function read.kingMargin(s, sx, sy, tx, ty, kt)
+	local t = autothrow.tune
+	local ux, uy = tx - sx, ty - sy
+	local range = math.sqrt(ux * ux + uy * uy)
+	if range < 1e-6 then return 99, nil end
+	ux, uy = ux / range, uy / range
+	local best, who = 99, nil
+	for _, p in ipairs(s.pieces) do
+		local need
+		local rx, ry = p.x - tx, p.y - ty
+		local along = rx * ux + ry * uy
+		if p.role == "king" and not p.toppled then
+			if along > -range and along <= kt.pastEnd then
+				if along <= -kt.shortFrom then
+					need = kt.shortFar
+				elseif along <= 0 then
+					need = kt.shortFar + (kt.shortNear - kt.shortFar) * (1 + along / kt.shortFrom)
+				elseif along <= kt.pastFull then
+					need = kt.past
+				elseif along <= kt.pastTo then
+					need = kt.past + (kt.tail - kt.past) * (along - kt.pastFull) / (kt.pastTo - kt.pastFull)
+				else
+					need = kt.tail
+				end
+			end
+		elseif p.role == "field" and p.half == s.side and along > -range - t.lineOwn and along < 0 then
+			need = t.lineOwn
+		end
+		if need then
+			local across = rx * uy - ry * ux
+			if across < 0 then across = -across end
+			local m = across - need
+			if m < best then best, who = m, p end
+		end
+	end
+	return best, who
 end
 
 tw.read = read

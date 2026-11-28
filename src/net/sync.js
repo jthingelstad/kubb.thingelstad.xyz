@@ -14,10 +14,12 @@ import { roomCall, roomMinor } from "./room-engine.js";
 // last action this browser holds; w the document's `with`; mine: our own write):
 // { kind: "lobby" | "start" | "same" | "old" | "apply" | "adopt", match?, action?, why? }
 // On the match's own engine when this page has it (`roomMinor`).
-export const decide = (local, doc, w, mine = false) =>
+// verify (engine 1.5.0): "rebuild" where it said "adopt" for another member's snapshot:
+// the match is made again from its log, never taken on trust.
+export const decide = (local, doc, w, mine = false, { verify = false } = {}) =>
   roomCall(
     "decide",
-    { local, doc, with: w, mine },
+    { local, doc, with: w, mine, ...(verify ? { verify: true } : {}) },
     roomMinor(doc?.match?.engine),
   );
 

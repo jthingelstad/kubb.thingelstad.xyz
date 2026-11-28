@@ -76,14 +76,20 @@ test("with two engines carried, each plays from its own corpus", async (t) => {
   );
   // Both trees are copies of the newest's (tests/engine/engine-fixture.mjs), whose
   // whole corpus is golden.test.mjs. What is held here is that each engine loads and
-  // plays from its own folder, and the corpus's first match shows that.
+  // plays from its own folder: the one numbered as the corpus plays its first match,
+  // and the other says its own version, in its snapshots too (since 1.5 a snapshot
+  // names its match's major.minor, so a copy numbered 1.4 no longer makes the
+  // corpus's hashes).
   const first = JSON.parse(read("vendor/engine/golden/hashes.json")).matches[0];
-  for (const { dir, version } of carried)
-    assert.equal(
-      await playGolden(dir, { matches: 1 }),
-      first.actions.length,
-      version,
-    );
+  assert.equal(
+    await playGolden(carried[0].dir, { matches: 1 }),
+    first.actions.length,
+    carried[0].version,
+  );
+  const older = await Engine.create({ sources: bundleLua(carried[1].dir) });
+  assert.equal(older.version, "1.4.0");
+  older.newMatch({ seed: 3, cpu: "both", start: START, maxTurns: 1 });
+  assert.equal(JSON.parse(older.snapshot()).engine.match, "1.4");
 });
 
 test("wasmoon is exactly 1.16.0, the engine's reference platform", () => {

@@ -1,8 +1,11 @@
-// Engine 1.4 on a shared pitch in real browsers (docs/MULTIPLAYER.md): the host writes
-// the throw to go on, the lobby shows its row, the Throw row and each person's throw;
-// both browsers throw their own baton blind, the first waits for the other with
-// nothing of its baton shown, both play the combined recording and read the same
-// verdict, and the match goes on in step. Each player sees it from their own end.
+// The throw to go on a shared pitch in real browsers (docs/MULTIPLAYER.md): the host
+// writes it on, the lobby shows its row, the Throw row and each person's throw; both
+// browsers throw their own baton blind, the first waits for the other with nothing of
+// its baton shown, both play the combined recording and read the same verdict, and the
+// match goes on in step. Each player sees it from their own end. On engine 1.5 it is
+// the blind throw to go (a commitment, then the reveal once both are in, so the second
+// thrower never has the first baton); on 1.4 (two pages that carry 1.4 and 1.0, as the
+// iPhone's TestFlight builds do) the open form, as before.
 // Then a pitch with an iPhone on 1.0 in it (announced by a socket client): no Throw to
 // go row, no Throw row, no throw words.
 // Skipped with a notice when Playwright's Chromium is not installed.
@@ -66,6 +69,15 @@ async function join(code, name, kind = "desktop", prefs = {}) {
 
 const pst = (page) => page.evaluate(() => window.__kubb.pitch.state());
 
+// This page announces only `carries` from here on (an iPhone build that carries less).
+const only = (page, carries) =>
+  page.evaluate((c) => {
+    const p = window.__kubb.pitch;
+    p.carries = c;
+    p.roomKey = null;
+    p.renderLobby();
+  }, carries);
+
 async function waitFor(page, fn, arg, ms = 20000) {
   await page.waitForFunction(fn, arg, { timeout: ms, polling: 50 });
 }
@@ -122,116 +134,167 @@ async function myTogo(page, ms = 20000) {
 
 const status = (page) => page.textContent("[data-test=status]");
 
-browserTest(
-  "a pitch on 1.4: throw to go on, both batons blind, one verdict, then the match in step",
-  async () => {
-    const code = makePitchCode();
-    const host = await join(code, "Happy Hazel", "desktop", { throw: "easy" });
-    const guest = await join(code, "Gentle Ginkgo", "portrait");
-    try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
-      // the host wrote the throw to go on; both read it
-      for (const p of [host, guest])
-        await waitFor(
-          p,
-          () =>
-            document
-              .querySelector(
-                ".lobby-options [data-key=togo] [aria-checked=true]",
-              )
-              ?.getAttribute("data-value") === "on" ||
-            /Throw to go\s*On/.test(
-              document.querySelector(".lobby-options")?.textContent || "",
-            ),
-        );
-      // the Throw row, and each person's throw beside their name
-      assert.equal(
-        await host.locator("[data-test=lobby-opt-throw]").isVisible(),
-        true,
-      );
-      await waitFor(guest, () => {
-        const w = [...document.querySelectorAll("[data-test=member-throw]")]
-          .map((e) => e.textContent)
-          .join("|");
-        return w.includes("Easy throw") && w.includes("Standard throw");
+for (const mm of ["1.5", "1.4"])
+  browserTest(
+    `a pitch on ${mm}: throw to go on, both batons blind, one verdict, then the match in step`,
+    async () => {
+      const code = makePitchCode();
+      const host = await join(code, "Happy Hazel", "desktop", {
+        throw: "easy",
       });
-      const words = await guest.$$eval("[data-test=member-throw]", (els) =>
-        els.map((e) => e.textContent.trim()),
-      );
-      assert.ok(
-        words.some((w) => /Standard throw/.test(w)),
-        `words: ${words}`,
-      );
-
-      await host.click("[data-test=lobby-start]");
-      await waitFor(guest, () => window.__kubb.pitch.state().mode === "match");
-      const [h0] = await inStep([host, guest]);
-      assert.equal(h0.playing, "A");
-      const opts = await host.evaluate(
-        () => JSON.parse(window.__kubb.game.engine.snapshot()).opts,
-      );
-      assert.ok(opts.togo, "the match has the throw to go");
-      assert.equal(opts.teams.A.players[0].throw, "easy", "me.throw carried");
-
-      // each browser is offered only its own baton
-      await myTogo(host);
-      await myTogo(guest);
-      // (the seat takes the need's togo control on the pitch's next seat refresh, about
-      // a tenth of a second after the card: read too soon it was not there yet)
-      for (const p of [host, guest])
-        await waitFor(p, () => !!window.__kubb.game.seat.togo, null, 5000);
-      const hc = await host.evaluate(() => window.__kubb.game.seat.togo);
-      const gc = await guest.evaluate(() => window.__kubb.game.seat.togo);
-      assert.deepEqual([hc, gc], [["A"], ["B"]], "the togo control");
-      assert.equal(await status(host), "YOUR THROW TO GO");
-
-      // the host throws first: it waits for Team B, with nothing of its baton shown
-      await throwOnce(host);
-      await waitFor(host, () => window.__kubb.game.phase === "wait");
-      await waitFor(host, () =>
-        /^WAITING FOR /.test(
-          document.querySelector("[data-test=status]")?.textContent || "",
-        ),
-      );
-      const batons = await host.evaluate(
-        () =>
-          (window.__kubb.game.items || []).filter((i) => i.kind === "baton")
-            .length,
-      );
-      assert.equal(batons, 0, "nothing of the baton already in");
-      // the guest is still aiming, its own baton, nothing of the host's drawn
-      assert.equal(
-        await guest.evaluate(() => window.__kubb.game.phase),
-        "aim",
-        "the host's release did not take the guest's aim",
-      );
-      await throwOnce(guest);
-
-      // both play the combined recording and read the same verdict
-      const flags = [];
-      for (const p of [host, guest]) {
-        await waitFor(
-          p,
-          () =>
-            /GOES FIRST|THROW AGAIN/.test(
-              document.querySelector("[data-test=flag]")?.textContent || "",
-            ),
-          null,
-          30000,
+      const guest = await join(code, "Gentle Ginkgo", "portrait");
+      const blind = mm === "1.5";
+      try {
+        // the iPhone's TestFlight builds carry 1.4 and 1.0: two pages like them play 1.4
+        if (!blind)
+          for (const p of [host, guest]) await only(p, ["1.4", "1.0"]);
+        await host.click("[data-test=join-A]");
+        await guest.click("[data-test=join-B]");
+        // the host wrote the throw to go on; both read it
+        for (const p of [host, guest])
+          await waitFor(
+            p,
+            () =>
+              document
+                .querySelector(
+                  ".lobby-options [data-key=togo] [aria-checked=true]",
+                )
+                ?.getAttribute("data-value") === "on" ||
+              /Throw to go\s*On/.test(
+                document.querySelector(".lobby-options")?.textContent || "",
+              ),
+          );
+        // the Throw row, and each person's throw beside their name
+        assert.equal(
+          await host.locator("[data-test=lobby-opt-throw]").isVisible(),
+          true,
         );
-        flags.push(await p.textContent("[data-test=flag]"));
+        await waitFor(guest, () => {
+          const w = [...document.querySelectorAll("[data-test=member-throw]")]
+            .map((e) => e.textContent)
+            .join("|");
+          return w.includes("Easy throw") && w.includes("Standard throw");
+        });
+        const words = await guest.$$eval("[data-test=member-throw]", (els) =>
+          els.map((e) => e.textContent.trim()),
+        );
+        assert.ok(
+          words.some((w) => /Standard throw/.test(w)),
+          `words: ${words}`,
+        );
+
+        if (!blind)
+          await waitFor(host, () => {
+            const p = window.__kubb.pitch;
+            p.roomKey = null;
+            return p.roomEngine().engine === "1.4";
+          });
+        await host.click("[data-test=lobby-start]");
+        await waitFor(
+          guest,
+          () => window.__kubb.pitch.state().mode === "match",
+        );
+        const [h0] = await inStep([host, guest]);
+        assert.equal(h0.playing, "A");
+        assert.equal(h0.matchEngine, mm);
+        assert.equal(
+          h0.trusted,
+          blind,
+          "engine 1.5's checks on a 1.5 match only",
+        );
+        const opts = await host.evaluate(
+          () => JSON.parse(window.__kubb.game.engine.snapshot()).opts,
+        );
+        assert.ok(opts.togo, "the match has the throw to go");
+        assert.equal(!!opts.togoBlind, blind, "blind on 1.5, open on 1.4");
+        assert.equal(opts.teams.A.players[0].throw, "easy", "me.throw carried");
+
+        // each browser is offered only its own baton
+        await myTogo(host);
+        await myTogo(guest);
+        // (the seat takes the need's togo control on the pitch's next seat refresh, about
+        // a tenth of a second after the card: read too soon it was not there yet)
+        for (const p of [host, guest])
+          await waitFor(p, () => !!window.__kubb.game.seat.togo, null, 5000);
+        const hc = await host.evaluate(() => window.__kubb.game.seat.togo);
+        const gc = await guest.evaluate(() => window.__kubb.game.seat.togo);
+        assert.deepEqual([hc, gc], [["A"], ["B"]], "the togo control");
+        assert.equal(await status(host), "YOUR THROW TO GO");
+
+        // the host throws first: it waits for Team B, with nothing of its baton shown
+        await throwOnce(host);
+        await waitFor(host, () => window.__kubb.game.phase === "wait");
+        await waitFor(host, () =>
+          /^WAITING FOR /.test(
+            document.querySelector("[data-test=status]")?.textContent || "",
+          ),
+        );
+        const batons = await host.evaluate(
+          () =>
+            (window.__kubb.game.items || []).filter((i) => i.kind === "baton")
+              .length,
+        );
+        assert.equal(batons, 0, "nothing of the baton already in");
+        if (blind) {
+          // what went to the guest is a commitment: no baton in it, nothing to read
+          await waitFor(guest, () => window.__kubb.pitch.state().docSeq >= 1);
+          const sent = await guest.evaluate(() =>
+            window.__kubb.pitch.room.log.acts.map((x) => x.a),
+          );
+          assert.equal(sent.length, 1);
+          assert.equal(sent[0].type, "togoCommit");
+          assert.deepEqual(Object.keys(sent[0]).sort(), [
+            "commit",
+            "round",
+            "side",
+            "type",
+          ]);
+          assert.match(sent[0].commit, /^[0-9a-f]{64}$/);
+        }
+        // the guest is still aiming, its own baton, nothing of the host's drawn
+        assert.equal(
+          await guest.evaluate(() => window.__kubb.game.phase),
+          "aim",
+          "the host's release did not take the guest's aim",
+        );
+        await throwOnce(guest);
+
+        // both play the combined recording and read the same verdict
+        const flags = [];
+        for (const p of [host, guest]) {
+          await waitFor(
+            p,
+            () =>
+              /GOES FIRST|THROW AGAIN/.test(
+                document.querySelector("[data-test=flag]")?.textContent || "",
+              ),
+            null,
+            30000,
+          );
+          flags.push(await p.textContent("[data-test=flag]"));
+        }
+        assert.equal(flags[0], flags[1], "one verdict");
+        const [end] = await inStep([host, guest]);
+        if (blind) {
+          // two commitments, then the two reveals, each checked by every member
+          const types = await host.evaluate(() =>
+            window.__kubb.pitch.room.log.acts.map((x) => x.a.type),
+          );
+          assert.deepEqual(
+            types.slice(0, 4).sort(),
+            ["togoCommit", "togoCommit", "togoReveal", "togoReveal"],
+            JSON.stringify(types),
+          );
+          assert.equal(end.outOfStep, null);
+        }
+        assert.deepEqual(host.errors, []);
+        assert.deepEqual(guest.errors, []);
+      } finally {
+        await host.context().close();
+        await guest.context().close();
       }
-      assert.equal(flags[0], flags[1], "one verdict");
-      await inStep([host, guest]);
-      assert.deepEqual(host.errors, []);
-      assert.deepEqual(guest.errors, []);
-    } finally {
-      await host.context().close();
-      await guest.context().close();
-    }
-  },
-);
+    },
+  );
 
 browserTest(
   "both batons to go released at once: the one the pitch refused is thrown again, not lost",
@@ -291,7 +354,13 @@ browserTest(
       }
       assert.equal(flags[0], flags[1], "one verdict");
       const [h] = await inStep([host, guest]);
-      assert.equal(h.docSeq, seq + 1, "both batons are in the match");
+      // engine 1.5's blind form: two commitments and two reveals; the open form: two
+      assert.equal(
+        h.docSeq,
+        seq + (h.blind || h.matchEngine === "1.5" ? 3 : 1),
+        "both batons are in the match",
+      );
+      assert.equal(h.outOfStep, null);
       assert.deepEqual(host.errors, []);
       assert.deepEqual(guest.errors, []);
     } finally {
@@ -386,15 +455,6 @@ browserTest(
     }
   },
 );
-
-// This page announces only `carries` from here on (an iPhone build that carries less).
-const only = (page, carries) =>
-  page.evaluate((c) => {
-    const p = window.__kubb.pitch;
-    p.carries = c;
-    p.roomKey = null;
-    p.renderLobby();
-  }, carries);
 
 browserTest(
   "a pitch with a player on 1.0: it plays 1.0, no Throw to go, no Throw row, no throw words",

@@ -667,7 +667,9 @@ export class PitchClient {
       for (const a of mt.acts ?? []) {
         // in order into the log: our own as each is acknowledged, the others here
         if (this.ack(a.id, a.n, a.seq)) continue;
-        const x = actOf(a);
+        // a missed action: the host as of its frame is not known here (host frames
+        // are not replayed), so `hosts`, every host of the match, stands for it
+        const x = actOf(a, null, Array.isArray(mt.hosts) ? mt.hosts : null);
         this.logAct(x);
         acts.push(x);
       }
@@ -730,7 +732,9 @@ export class PitchClient {
   remoteActs(frames) {
     const acts = [];
     for (const f of frames) {
-      const a = actOf(f);
+      // the host as of this frame: host frames come in the same order (`s`), so this is
+      // who was host when the pitch relayed it (engine 1.5's applyFrom `ctx.host`)
+      const a = actOf(f, this.host);
       if (this.match && this.match.n === a.n && a.seq > this.match.seq) {
         this.match.seq = a.seq;
         this.match.h = a.h;
@@ -1097,11 +1101,14 @@ export class PitchClient {
   }
 }
 
-// An act frame as the game takes it.
-function actOf(f) {
+// An act frame as the game takes it: `from` the member the pitch says sent it, `host`
+// the host as of the frame (null for one replayed in a resume, with `hosts` instead).
+function actOf(f, host = null, hosts = null) {
   return {
     id: f.id,
     from: f.m ?? null,
+    host,
+    hosts,
     n: f.n,
     seq: f.seq,
     a: f.a,

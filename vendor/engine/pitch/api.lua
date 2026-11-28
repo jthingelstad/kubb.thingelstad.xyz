@@ -92,7 +92,18 @@ function R.sameControl(a) return seats.sameControl(a.a, a.b) end
 function R.playingSide(a) return seats.playingSide(a.ctx, a.me) end
 function R.nextHost(a) return seats.nextHost(a.members, a.host) end
 -- sync.js
-function R.decide(a) return sync.decide(a["local"], a.doc, a.with, a.mine) end
+-- (1.5.0) verify = true: "rebuild" where it said "adopt" for another's snapshot
+function R.decide(a)
+	if js.truthy(a.verify) then return sync.decide(a["local"], a.doc, a.with, a.mine, { verify = true }) end
+	return sync.decide(a["local"], a.doc, a.with, a.mine)
+end
+-- (1.5.0) What this engine offers a shared match (docs/PITCH.md "A match you do not have to
+-- trust"): every player of a match runs its major.minor, so a feature the match's engine
+-- lists is one every player has.
+function R.features()
+	return object { applyFrom = true, rebuild = true, togoBlind = true, reasons = true, snapshotEngine = true,
+		decideVerify = true, engine = lobby.ENGINE }
+end
 function R.rider(a) return sync.rider(a.n, a.seq, a.action, a.bytes, a.client, a.engine) end
 function R.asciiSize(a) return js.asciiSize(a.value) end
 

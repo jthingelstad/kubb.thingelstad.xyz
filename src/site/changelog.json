@@ -1,6 +1,30 @@
 [
   {
     "part": "web",
+    "version": "1.8.0",
+    "date": "2026-11-28",
+    "engine": "1.5.0",
+    "notes": [
+      "A match with friends is now checked move by move on every screen, so everyone plays the same match.",
+      "The throw to go is blind on a pitch: neither side sees the other baton until both are thrown.",
+      "The host can take a player off a pitch from the lobby.",
+      "Moves to engine 1.5.0: a good throw lands squarer, and the computer no longer throws through the king."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.5.0",
+    "date": "2026-11-28",
+    "throws": "changed",
+    "notes": [
+      "A good throw on Easy, Standard and Hard leaves the hand leaning and lands squarer, end on.",
+      "The computer no longer throws a baton at a kubb on a line that passes the king.",
+      "Every move in a match with friends is checked, and the throw to go can be thrown blind.",
+      "Matches played on 1.4 keep playing and replaying on 1.4."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.7.0",
     "date": "2026-11-28",
     "engine": "1.4.2",

@@ -642,9 +642,13 @@ browserTest(
       late,
       () => !!document.querySelector("[data-test=watch-replay]"),
     );
+    // the replay is the api's kept one, or (engine 1.5) the match made again from the
+    // log the pitch sent with the whole match, which this page then holds itself
     assert.ok(
       await late.evaluate(() =>
-        window.__kubb.pitch.log.some((e) => e[1] === "kept"),
+        window.__kubb.pitch.log.some(
+          (e) => e[1] === "kept" || e[1] === "rebuilt",
+        ),
       ),
     );
     assert.match(

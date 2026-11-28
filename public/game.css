@@ -1894,6 +1894,11 @@ body.game {
   background: var(--ink);
   color: var(--paper);
 }
+/* the host's TAKE OFF on a member's row (src/ui/out-of-step.js kickButton) */
+.member .member-kick {
+  flex: none;
+  margin-left: auto;
+}
 .card .team-empty {
   margin: 0;
   color: var(--muted);

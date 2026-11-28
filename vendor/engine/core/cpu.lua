@@ -15,8 +15,13 @@
 -- 0.11.1 cut it out of autothrow.choose with no change in play: the same choices in the
 -- same order, and the same draws from r (the basket's coin on a tie, nothing else).
 -- 0.12.0 adds two plays (cpu.tune: field.line, inkast.depth) and still draws nothing
--- else: a level knows a play or does not, so Choose needs no stream of its own yet (it
--- comes with the first play a level uses only some of the time).
+-- else: a level knows a play or does not. 1.5.0 gives Choose a stream of its own
+-- (cpu.tune.stream): the basket's coin was drawn from the throw's stream, so a decision that
+-- changed (a coin drawn or not) shifted every later swing of a match played on one stream
+-- (the Gym's, tools/physmatch.lua) against the rule "Choose draws from its own random stream,
+-- never the throw's" (docs/notes/computer-player.md). cpu.decide forks it from r (r.fork:
+-- seeded from where r stands and Choose's purpose, drawing nothing from r), so it is the
+-- same on every client, and the throw's draws are the same whatever Choose draws.
 -- cpu.last is the last decision made, for a host that wants the reason beside a throw;
 -- autothrow.choose's result does not carry it, since that table reaches the session's
 -- actions and recordings.
@@ -37,6 +42,10 @@ local cpu = {}
 -- so the Gym can play a level with and without (`--set cpu.tune.line.pro=0`). A level
 -- not named does not know the play. Each play's numbers sit beside its switches.
 cpu.tune = {
+	-- Choose's own random stream (1.5.0): on = 1 forks it from the throw's (r.fork with this
+	-- purpose); on = 0 draws from r itself, as before 1.5.0 (the 0.11 fixture's engine). A
+	-- stream without fork (a test's counting stream) is drawn from directly
+	stream = { on = 1, purpose = 0x43686F6F },
 	-- field.line: stand where the kubbs line up (core/cpu lineChoice)
 	line = {
 		on = 1, beginner = 0, club = 0, pro = 1,
@@ -74,6 +83,33 @@ cpu.tune = {
 		                 -- two columns grown to the centre line stand a hand apart, and a baton
 		                 -- at the far one's front kubb touches the near one (II.B.11, forfeit)
 	},
+	-- field.king (built switched off in 1.4.3, on at every level in 1.5.0): no baton at a field or base kubb on a line that
+	-- passes within reach of the king (toppling it before the field is cleared loses the
+	-- game, I.D) or over a field kubb of the thrower's own half (II.B.11). When the level's
+	-- own line is not safe (read.kingMargin), the whole throwing line is searched for a safe
+	-- stance at the same kubb, then at the others (core/cpu kingWide). The king's reach
+	-- across the line, by where along it the king stands (read.kingMargin), was measured with
+	-- the baton thrown at club and pro from stances along the baseline at a kubb 0.3 to 2 m
+	-- from the king, 60 throws each: a kubb short of the king or past it, and the king toppled
+	-- in under about 5 in 100 at these clearances. Switched on at every level in 1.5.0, after
+	-- the Gym played it side against side (docs/reference/plays/field.md field.king): with a
+	-- field kubb straight behind the king 0.3 m on, the king toppled 54/85/99 times in 100 at
+	-- beginner/club/pro off and 18/18/12 on (0.6 m: 41/56/75 against 5/4/0); the side with it
+	-- on scored 51.0% at beginner, 54.7% at club and 49.2% at pro (300 seeds both ways). The
+	-- position is rare between computers and common against a person who throws kubbs near
+	-- the middle
+	king = {
+		on = 1, kid = 1, beginner = 1, club = 1, pro = 1,
+		shortFar = 0.12,   -- m across: a king this far or more short of the aim point (shortFrom) ...
+		shortFrom = 1.0,
+		shortNear = 0.3,   -- ... rising to this at the aim point
+		past = 0.4,        -- m across: a king beyond the aim point, up to pastFull past it (the baton
+		pastFull = 1.0,    -- and the kubb it strikes carry on) ...
+		tail = 0.18,       -- ... falling to this at pastTo, held to pastEnd; beyond that, out of reach
+		pastTo = 1.5,
+		pastEnd = 2.5,
+		step = 0.15,       -- m between the stances tried along the throwing line (its whole width)
+	},
 }
 
 -- Does level lname know play `name` of cpu.tune?
@@ -94,7 +130,8 @@ end
 
 -- inkast.corner: which basket a toss goes to, -1 (left, view frame) or 1 (right): the
 -- one with more field kubbs of the far half within basketNear of it, so a turn's kubbs
--- group (Jamie, 2026-11-14). A tie is a coin from r, the only draw a decision makes.
+-- group (Jamie, 2026-11-14). A tie is a coin from r (Choose's own stream, from 1.5.0: cpu.decide),
+-- the only draw a decision makes.
 -- Returns the side, the field kubbs near it and near the other, and whether it was the
 -- coin.
 function cpu.basket(s, r)
@@ -418,6 +455,82 @@ local function lineChoice(s, pos, lname, t)
 	return best, bx, by, bn, blo, bhi, bscore
 end
 
+-- field.king (1.4.3): the stance and aim for a baton at `first` (a field or base kubb) whose
+-- own line passes too near the king or a kubb of the thrower's own half. Every stance along
+-- that kubb's throwing line (standY, inside +/- halfWidth, `step` apart) is tried; at a field
+-- kubb the aim is the middle of its lane along the true line (read.lineLane, as field.line
+-- aims) and a stance with a kubb in front of it is passed over. Each safe stance
+-- (read.kingMargin at least 0) is scored as field.line scores one: (1 + carry x behind) x
+-- the chance of hitting the kubb from there (lineHit); a base kubb by that chance alone. The
+-- best safe stance at `first` is taken; when it has none, the best safe stance at any other
+-- target of the same kind; when no target has one, the stance whose line passes the king
+-- widest (aimed at its centre). At ten field kubbs that is at most 33 stances a kubb, each
+-- a margin read over the pieces and, when it could be safe, a lane read and a second margin
+-- read. Returns the kubb, the stance x and y, the aim x and y, the lane's
+-- n, the margin and whether it is safe; nil when no stance could be read at all.
+local function kingWide(s, pos, first, lname, t, kt)
+	local hw, lt = t.halfWidth, cpu.tune.line
+	local steps = math.floor(2 * hw / kt.step + 0.5)
+	if steps < 1 then steps = 1 end
+	local bf, bx, by, bax, bay, bn, bm, bscore
+	local wf, wx, wy, wax, way, wn, wm
+	-- (the king's reach steps up from shortNear to past at the aim point, so a line turned a
+	-- little can move a king across that step: the prune allows for it)
+	local jump = kt.past - kt.shortNear
+	if jump < 0 then jump = 0 end
+	local function scan(f)
+		local py = standY(s, f, t)
+		local found = false
+		for i = 0, steps do
+			local sx = -hw + i * 2 * hw / steps
+			-- the margin aimed at the kubb's centre first: the lane's middle is at most
+			-- laneHalf across of it, which moves the line at the king by at most that times
+			-- the king's reach over the range (and the step in the reach at the aim point), so
+			-- a stance that far short cannot be safe and costs no lane read. The widest line is
+			-- kept by this margin
+			local cx, cy = f.x, f.y - t.batonShort
+			local dx, dy = cx - sx, cy - py
+			local range0 = math.sqrt(dx * dx + dy * dy)
+			local m0 = read.kingMargin(s, sx, py, cx, cy, kt)
+			if not wm or m0 > wm + 1e-9 then wf, wx, wy, wax, way, wn, wm = f, sx, py, cx, cy, 1, m0 end
+			if range0 > 1e-6 and m0 >= -(t.laneHalf * (1 + kt.pastEnd / range0) + jump) then
+				local ax, ay, n, score = cx, cy, 1, nil
+				if f.role == "field" then
+					local nn, lo, hi, range, _, w, why = read.lineLane(s, pos, f, sx, py)
+					if why ~= "front" and nn > 0 and range > 1e-6 then
+						local ux, uy = (f.x - sx) / range, (f.y - py) / range
+						local mid = (lo + hi) / 2
+						ax, ay, n = f.x + uy * mid, f.y - ux * mid, nn
+						local behind = (lt.weigh ~= 0) and w or (nn - 1)
+						score = (1 + lt.carry * behind) * lineHit(range, lname, lt, t)
+					end
+				else
+					score = lineHit(range0, lname, lt, t)
+				end
+				if score then
+					local m = (ax == cx and ay == cy) and m0 or read.kingMargin(s, sx, py, ax, ay, kt)
+					if m >= 0 then
+						found = true
+						if not bscore or score > bscore + 1e-9 then
+							bf, bx, by, bax, bay, bn, bm, bscore = f, sx, py, ax, ay, n, m, score
+						end
+					end
+				end
+			end
+		end
+		return found
+	end
+	if not scan(first) then
+		for _, id in ipairs(s.targets) do
+			local f = pos[id]
+			if f and f ~= first and f.role == first.role and not f.toppled then scan(f) end
+		end
+	end
+	if bf then return bf, bx, by, bax, bay, bn, bm, true end
+	if wf then return wf, wx, wy, wax, way, wn, wm, false end
+	return nil
+end
+
 local function decideBaton(s, t, lname)
 	local pos = read.byId(s)
 	local target = pos[s.targets[1]]
@@ -476,6 +589,28 @@ local function decideBaton(s, t, lname)
 	else
 		st = plan.stance(tx, ty, s.lineY, py, t.halfWidth, {})
 	end
+	-- field.king (1.4.3), at a level that knows it: a line at a field or base kubb that passes
+	-- within reach of the king, or over a kubb of the thrower's own half, is moved along the
+	-- throwing line, or to another kubb (kingWide). kingClear, the margin of the level's own
+	-- line (read.kingMargin: below 0, not safe), is a fact at every level, switched on or not,
+	-- with kingBy when it is not safe: "king", or "own" (a kubb of the thrower's own half)
+	local kclear, kby, kwide
+	if not king and (target.role == "field" or target.role == "base") then
+		local kt = cpu.tune.king
+		local who
+		kclear, who = read.kingMargin(s, st.x, st.y, tx, ty, kt)
+		if kclear < 0 then kby = (who.role == "king") and "king" or "own" end
+		if kclear < 0 and knows("king", lname) then
+			local f, sx, sy, ax, ay, n, m, safe = kingWide(s, pos, target, lname, t, kt)
+			if f and (safe or m > kclear) then
+				kwide = { safe = safe, margin = m, retarget = f ~= target and f.id or nil }
+				target, tx, ty, lane, py = f, ax, ay, n, sy
+				st = { x = sx, y = sy }
+				lx, ly = sx, sy
+				play = "field.king"
+			end
+		end
+	end
 	-- the default arc for the distance: the line a person's followed until 0.16 (plan.sharedArcFor)
 	local dx, dy = tx - st.x, ty - st.y
 	local dist = math.sqrt(dx * dx + dy * dy)
@@ -486,7 +621,7 @@ local function decideBaton(s, t, lname)
 	if knows("drive", lname) and not king then
 		arc = plan.arcFor("baton", dist)
 		drive = target.role == "field" and not king and arc < plan.tune.driveKneeDeg
-		if drive and play ~= "field.line" then play = "field.drive" end
+		if drive and play ~= "field.line" and play ~= "field.king" then play = "field.drive" end
 	end
 	local intent = { on = target.id, tx = tx, ty = ty, aimZ = aimZ, standY = py, stance = st, arc = arc }
 	local facts = { on = target.id, target = king and "king" or target.role, targets = #s.targets, lane = lane }
@@ -494,6 +629,12 @@ local function decideBaton(s, t, lname)
 		facts.over, facts.stanceX, facts.range, facts.score = lfacts.over, lx, lfacts.range, lscore
 	end
 	if drive then facts.drive = true end
+	if kclear then facts.kingClear, facts.kingBy = kclear, kby end
+	if kwide then
+		-- kingSafe false: no stance at any target was safe, and this one passes widest
+		facts.stanceX, facts.kingMargin, facts.kingSafe, facts.retarget = lx, kwide.margin, kwide.safe, kwide.retarget
+		facts.wide = kwide.retarget and "another kubb" or "along the line"
+	end
 	return { kind = "baton", intent = intent, why = { play = play, facts = facts } }
 end
 
@@ -501,10 +642,13 @@ end
 -- the thrower's, then autothrow.tune.level). Tosses: the basket (inkast.corner) and the
 -- spot in it (inkast.roll), drilled from the baseline (a Kid match's Kid line). Batons: the nearest live target,
 -- at a field the lane with the most kubbs (field.roles), stood behind as far forward as
--- allowed. Draws from r only for the basket's coin.
+-- allowed. Draws only for the basket's coin, from a stream of its own forked from r
+-- (cpu.tune.stream, 1.5.0): r, the throw's stream, is left where it stood.
 function cpu.decide(s, r, level)
 	local t = autothrow.tune
 	local lname = cpu.levelName(s, level)
+	local st = cpu.tune.stream
+	if st.on ~= 0 and r and r.fork then r = r.fork(st.purpose) end
 	local d
 	if s.kind == "toss" then d = decideToss(s, r, lname, t) else d = decideBaton(s, t, lname) end
 	cpu.last = d
@@ -517,8 +661,8 @@ end
 -- docs/reference/QUESTIONS.md, Jamie's decision of 2026-11-21). Pro counts the
 -- attacker's batons. Club spreads the kubbs apart: what club players do. A beginner
 -- stands them anyhow: `first` (the first end the rules list) stands in for a random end,
--- which needs Choose's own random stream, and that does not exist yet (the throw's stream
--- must not be drawn from for it: docs/notes/computer-player.md, "Rules this design
+-- which needs Choose's own random stream (cpu.tune.stream since 1.5.0, which the raise is
+-- not given yet; the throw's stream must not be drawn from for it: docs/notes/computer-player.md, "Rules this design
 -- keeps"). A level not named here raises apart.
 -- Kid (0.15.0, docs/notes/kid-mode.md) raises as simply as a beginner, `first`: never
 -- `apart` or `par`, which spread or break up a child's kubbs on purpose.

@@ -37,7 +37,14 @@ sync.WITH_BYTES = 4096
 --   { kind = "apply", match, action }        the next action: apply and verify
 --   { kind = "adopt", match, why }           take the snapshot as it is ("own", "gap",
 --                                            "no-action")
-function sync.decide(loc, doc, w, mine)
+-- o (1.5.0, optional) = { verify = true }: a client that no longer takes a snapshot on
+-- trust. Where it would say "adopt" for someone else's snapshot ("gap", "no-action") it
+-- says { kind = "rebuild", match, why }: make the match again from its start and its log
+-- (kubbCall "rebuild", docs/SESSION.md "Rebuilding a match") and take the snapshot only
+-- when its hash is the rebuilt one. "own" (this client's own write) stays "adopt". Without
+-- o every answer is exactly as before (the frozen vectors).
+function sync.decide(loc, doc, w, mine, o)
+	local verify = truthy(o) and truthy(get(o, "verify"))
 	local m = nil
 	if truthy(doc) and truthy(get(doc, "started")) then m = get(doc, "match") end
 	if not truthy(m) or type(get(m, "snap")) ~= "string" then return object { kind = "lobby" } end
@@ -46,9 +53,10 @@ function sync.decide(loc, doc, w, mine)
 	if same(m.seq, ls) then return object { kind = "same", match = m } end
 	if js.less(m.seq, ls) then return object { kind = "old" } end
 	if truthy(mine) then return object { kind = "adopt", match = m, why = "own" } end
-	if not same(m.seq, js.plus1(ls)) then return object { kind = "adopt", match = m, why = "gap" } end
+	local other = verify and "rebuild" or "adopt"
+	if not same(m.seq, js.plus1(ls)) then return object { kind = other, match = m, why = "gap" } end
 	if not truthy(w) or not same(get(w, "n"), m.n) or not same(get(w, "seq"), m.seq) or not truthy(get(w, "a")) then
-		return object { kind = "adopt", match = m, why = "no-action" }
+		return object { kind = other, match = m, why = "no-action" }
 	end
 	return object { kind = "apply", match = m, action = get(w, "a") }
 end

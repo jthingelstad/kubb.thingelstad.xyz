@@ -19,6 +19,7 @@ import "session/check"
 import "session/names"
 import "session/neighbours"
 import "session/record"
+import "session/trust"
 import "pitch/api"
 
 local json, session, wide, replay, check = tw.web.json, tw.web.session, tw.web.wide, tw.web.replay, tw.web.check
@@ -50,6 +51,7 @@ local wideBox, wideCam = nil, nil
 local WIDE = { view = true, aim = true, frame = true, showAt = true, apply = true, recording = true,
 	showAim = true, setTarget = true, nudgeTarget = true, setStance = true, stepArc = true, setArc = true,
 	stepSide = true, setTilt = true, setSpin = true, freshPlan = true, setLevel = true, setDrill = true, reset = true, setSurface = true,
+	applyFrom = true, -- (1.5.0) as apply: its recording and need
 	new = true, restore = true, replayLoad = true, replayStep = true, replayBack = true, replayRewind = true }
 
 -- { box = { left, top, right, bottom } } turns it on (frame px; kind "side"
@@ -223,7 +225,15 @@ end
 -- game file's Location line ("throwingwood.com"; absent: "Playdate", as before: each call
 -- sets both). Returns { client, location }: since 0.7.4 `location` is always the line
 -- the files will carry, "Playdate" when none was given (before, it was left out).
-function M.engineVersion() return { version = tw.engine.version } end
+-- Since 1.5.0 also { name, match, snapshotVersion, features }: the engine's name, the
+-- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
+-- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
+-- to trust"): a client feature-detects by them, never by comparing versions.
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine" }
+function M.engineVersion()
+	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
+		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
+end
 function M.useTune(a) return { tune = session.useTune(a and a.name) } end
 function M.setClient(a)
 	local out = { client = session.setClient(a and a.label) }
@@ -239,11 +249,13 @@ function M.new(a) local s = session.new(session.sceneOptions(a or {})); R = nil;
 -- restore's argument is the snapshot text itself, or since 0.13.4 { snap, names } with
 -- names = "check": the snapshot refused (nothing changes) when a name in it is not one
 -- the engine allows (session/namecheck). A snapshot has `v`, the wrapper does not.
+-- Since 1.5.0 { snap, names?, strict? }: strict = true also refuses a top-level field the
+-- engine never writes (session/shape); every restore holds the snapshot's shape and engine.
 function M.restore(text, raw)
 	local d = json.decode(raw)
 	local opts = nil
 	if type(d) == "table" and d.v == nil and d.snap ~= nil then
-		opts = { names = d.names }
+		opts = { names = d.names, strict = d.strict == true }
 		d = d.snap
 	end
 	local s = session.restore(d, nil, opts)
@@ -277,6 +289,35 @@ function M.setControl(a) return act():setControl(a) end
 function M.aimState() return need():aimState() end
 function M.showAim(a) return need():showAim(a) or json.object() end
 function M.apply(a) return act():apply(a) end
+-- ---------- a shared match you do not have to trust (session/trust.lua, 1.5.0) ----------
+-- applyFrom { a, from, ctx, check? }: the checked apply: refused (ok = false, refused, why),
+-- before anything changes, when member `from` may not send `a` now, and with check = true
+-- when a person's throw is not one the dial could make or the computer's throw is not its
+-- own. ctx = { host (an id or a list), players? }.
+function M.applyFrom(a)
+	assert(type(a) == "table", "applyFrom: { a, from, ctx, check }")
+	return tw.web.trust.apply(act(), a.a, { from = a.from, ctx = a.ctx, check = a.check == true })
+end
+-- rebuild { start | setup, h0?, log, ctx, check?, head?, use? }: the match made again from
+-- its start and log under applyFrom's checks (trust.rebuild). use = true makes the rebuilt
+-- match this state's session (as restore does: a loaded replay ends), out of step or not.
+-- Returns { ok, applied, total, hash, snap, over, outOfStep, refusedAt?, why?, refused?,
+-- differsAt?, h0ok, verified? }.
+function M.rebuild(a)
+	assert(type(a) == "table", "rebuild: { start | setup, log, ctx }")
+	local s, out = tw.web.trust.rebuild(a)
+	if a.use == true then
+		s:setControl({})
+		R = nil
+		S = s
+	end
+	return out
+end
+-- reasons: the computer's reasons for the last action when it was the computer's throw
+-- ({ kind, play, facts, text, side, seq }); {} when it was a person's.
+function M.reasons() return need():reasons() or json.object() end
+-- togoSeal { salt }: a blind throw to go's held baton sealed: { ok, action, reveal, need }
+function M.togoSeal(a) return act():togoSeal(a and a.salt) end
 function M.checkPunish(a) return need():checkPunish(a.x, a.y, a.frame) end
 function M.hash() local text = need():snapshot(); return { hash = session.fnv(text), bytes = #text } end
 -- ---------- a replay (session/replay.lua) ----------

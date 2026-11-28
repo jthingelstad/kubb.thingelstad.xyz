@@ -137,7 +137,13 @@ function Replay:checkAction(a, at)
 	local s = self.s
 	-- (1.4.0) a baton to go: a person's, held to the dial as a throw is (the computer's is
 	-- the engine's own, never in a log)
-	if a.type == "togo" then
+	if a.type == "togo" or a.type == "togoReveal" then
+		-- (1.5.0) a blind throw to go's reveal: the baton it carries
+		if a.type == "togoReveal" then
+			local ok, b = pcall(json.decode, type(a.baton) == "string" and a.baton or "null")
+			if not ok or type(b) ~= "table" then return end
+			a = b
+		end
 		if self.checkThrows and s.kind == "match" and s.phase == "togo" then
 			self.throwsChecked = self.throwsChecked + 1
 			local r = check.togo(s, a)

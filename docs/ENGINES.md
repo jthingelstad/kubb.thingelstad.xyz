@@ -31,8 +31,16 @@ for an engine a row still names, `--drop` only for one no row names.
 | Build                             | App version       | Engine | As of      |
 | --------------------------------- | ----------------- | ------ | ---------- |
 | App Store                         | 1.0.0 (build 260) | 1.0.0  | 2026-11-24 |
+| App Review (submitted, not out)   | 1.1.0             | 1.4    | 2026-11-28 |
 | TestFlight Beta (outside testers) | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
 | TestFlight Dev (internal)         | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
+
+On 2026-11-28 (web 1.8.0) the owner's word for this release: the App Store build is on
+1.0, the build in App Review and the TestFlight builds are on 1.4, and a new iPhone
+build on 1.5 is being prepared that day. So 1.4 is kept with `--keep` and 1.0 stays;
+when the 1.5 build reaches TestFlight its rows change, and when no row names 1.4 any
+more it can be dropped. The App Review row is not one of the three the rule counts (it
+is no build anyone has yet) but it names 1.4 too, so it changes nothing today.
 
 The TestFlight rows were read from App Store Connect on 2026-11-27, the day build 291,
 `1.1.0 (1.4.1)`, was uploaded. It is in the Internal group, and it was added to the Beta
@@ -48,8 +56,20 @@ version, on the 1.0 game.
 The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it went live
 (build 260, the one submitted for App Review). The store's own lookup names the version.
 
-- **Today the site carries two engines: 1.4 (1.4.2), the newest, and 1.0 (1.0.0).**
-  1.4 came with web 1.5.0 (2026-11-26), vendored with `--keep`, and moved to the patch
+- **Today the site carries three engines: 1.5 (1.5.0), the newest, 1.4 (1.4.2) and 1.0
+  (1.0.0).** 1.5 came with web 1.8.0 (2026-11-28; `vendor:sync -- --tag v1.5.0 --keep`,
+  1.4 moved to `vendor/engines/1.4/`). Its throws changed (`throws: "changed"`: the square
+  arrival on a person's Easy, Standard and Hard throw and the club and pro computers',
+  carried as the throw action's new `launch.tip`; the computer's king-safe baton,
+  field.king, at every level; the computer's choices on a stream of their own), so 1.5
+  shares no match with 1.4 and its golden corpus is its own (29 matches, 1173 hashes).
+  Its snapshot names its engine (`engine: { name, match }`), and a 1.5 engine refuses
+  another minor's snapshot: a match in progress, kept or replayed on 1.4 plays on the
+  carried 1.4 (the solo match kept on the device too: `readSave` with every carried
+  engine, resumed on its own). 1.5 is the engine that checks a shared match move by move
+  (docs/MULTIPLAYER.md "Checked move by move"); a match on 1.4 or 1.0 is checked only
+  for its senders ("On a mixed pitch" there).
+- 1.4 came with web 1.5.0 (2026-11-26), vendored with `--keep`, and moved to the patch
   1.4.1 with web 1.5.2 (2026-11-27; `vendor:sync -- --tag v1.4.1`, no `--keep` or
   `--drop`, since a patch replaces its minor): the end camera is a person's eyes on the
   player's baseline that turn with the throw, and the held raise camera stands over the
@@ -82,7 +102,7 @@ The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it 
   web never carried 0.14), and 0.9 (0.9.0), 0.8 (0.8.2) and 0.7 (0.7.4) were carried
   until 2026-11-21 and were dropped then.
 - The supported set is written in one place: `vendor/engine.json`, its top-level `tag`
-  (the newest) and `older` (by major.minor; 1.0 today). The build, the registry and
+  (the newest) and `older` (by major.minor; 1.4 and 1.0 today). The build, the registry and
   the reels' `REEL_ENGINES` read it; there is no other list. This page says why.
 - Carrying an older minor again, or keeping one when a new minor arrives, is a decision
   made when the newer one is vendored, never an accident: `vendor:sync` stops on a new
@@ -90,8 +110,8 @@ The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it 
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.7.0 (1.4.2)`, with "Also plays
-..." under it in MENU only while an older engine is carried (1.0 today; docs/CLIENT.md
+The version label a player sees names the newest: `1.8.0 (1.5.0)`, with "Also plays
+1.4.2 and 1.0.0" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
 Engine 0.13 renamed the shared pitch's directory `room/` to `pitch/`; the bridge
@@ -121,18 +141,19 @@ tested while the site carries one.
 ## In the browser
 
 `src/engine/registry.js` holds the set from the page config's `engines` (the build
-writes one entry per carried engine; today two). `src/main.js` loads the newest at boot.
+writes one entry per carried engine; today three). `src/main.js` loads the newest at boot.
 `roomCall(name, args)` goes to the newest; `lobby.js`'s constants are its.
 
 ## Playing together
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`room.engineFor` on the newest; the engine's `docs/PITCH.md` "The room's engine"). With
-1.4 and 1.0 carried, a pitch of web pages plays 1.4, one with an iPhone on 1.0 plays 1.0,
-and one with a client on neither plays nothing:
+1.5, 1.4 and 1.0 carried, a pitch of web pages plays 1.5, one with an iPhone on 1.4
+plays 1.4, one with an iPhone on 1.0 plays 1.0, and one with a client on none of them
+plays nothing:
 
 - **What the page says.** It joins announcing what it carries,
-  `me = { engine: "1.4+engines", engines: ["1.4", "1.0"] }` (`room.announce`).
+  `me = { engine: "1.5+engines", engines: ["1.5", "1.4", "1.0"] }` (`room.announce`).
 - **A player on an older client** (an iPhone build on 0.9, an old tab) leaves the players
   with no engine in common. The lobby says so on both sides, and START is off
   (`Pitch.blockedText`, `src/net/pitch.js`):
@@ -186,7 +207,11 @@ with "This match has a name the game did not make, so it cannot be shown."
   (`engine.version`) and the bundle it was loaded from (`luaFor` in `src/site/config.js`).
 - **The tools** (`tools/engines.mjs`): `games:replay` and `reports:replay` play each
   match or report on its own engine where the checkout carries it, else on the newest
-  with the throws that go differently listed (`--engine <mm>` plays all on one);
+  with the throws that go differently listed (`--engine <mm>` plays all on one). Since
+  1.5 a snapshot names its engine and another minor's restore refuses it: `games:replay`
+  then starts the match afresh from its own options and only plays it ("unchecked", no
+  hash compared), and `reports:replay` of a report from an engine the checkout does not
+  carry says the engine refused its snapshot;
   `node tools/replay-fixture.mjs` writes the kept replay fixture,
   `tests/fixtures/replay-north-south.json` (its sides now generated names).
 - **Tests**: the carried engine plays the kept replay on every check and its golden

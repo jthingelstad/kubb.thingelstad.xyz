@@ -333,7 +333,12 @@ for _, s in ipairs { "A", "B" } do
 	RULES[".togo." .. s .. ".how"] = enum(set { "baton" }, "not a baton's throw")
 	RULES[".togo." .. s .. ".input"] = enum(set { "pointer", "touch" }, "not an input")
 	RULES[".togo." .. s .. ".target.on"] = piece
+	-- (1.5.0) a blind round's commitment: 64 hex characters
+	RULES[".togo.commits." .. s] = function(v) return v:match("^[0-9a-f]+$") ~= nil and #v == 64, "not a commitment" end
 end
+-- (1.5.0) the engine that made the snapshot: its name and a major.minor
+RULES[".engine.name"] = enum(set { "kubb-engine" }, "not this engine's name")
+RULES[".engine.match"] = function(v) return v:match("^%d+%.%d+$") ~= nil and #v <= 12, "not a major.minor" end
 
 KEYS[".save.game.kubbs"] = kubb
 KEYS[".save.game.sheet.turns[].inkast"] = pid

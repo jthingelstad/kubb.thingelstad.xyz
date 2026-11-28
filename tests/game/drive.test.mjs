@@ -123,7 +123,8 @@ test("the meter at a drive: the power band far round, short of the overpowered z
     if (floor) e.setArc(aim.controls.arc.min);
     const dial = e.view().dial;
     const tag = `${d} m${floor ? " at the floor" : ""}`;
-    assert.ok(dial.powerLo >= 120, `${tag}: a long backswing ${dial.powerLo}`);
+    // (engine 1.5's square arrival brings a drive's band in a few degrees: 117 at 4 m)
+    assert.ok(dial.powerLo >= 115, `${tag}: a long backswing ${dial.powerLo}`);
     assert.ok(dial.powerHi < 180, `${tag}: no wrap past 12 o'clock`);
     const over = overFrom(dial);
     assert.ok(over >= dial.powerHi, `${tag}: the zone starts past the band`);

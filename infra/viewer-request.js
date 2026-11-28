@@ -24,7 +24,8 @@ var MOVED_HOSTS = {
 };
 
 // A code is 8 to 24 characters from the alphabet below, the pitch code's
-// own rule (PITCH_CODE in backend/api/checks.mjs); the home page makes 8. Any other
+// own rule (PITCH_CODE in backend/api/checks.mjs); the pages and this function make 12
+// (CODE_LENGTH in src/site/site.mjs: the pitch protocol's revision 2). Any other
 // /p/ address is not a pitch and ends at the 404.
 //
 // The three pitch routes also carry the code as the query string `pitch`.
@@ -73,9 +74,13 @@ function handler(event) {
       },
     };
   if (uri === "/p" || uri === "/p/") {
+    // A new code for a browser without scripts: 12 characters, as the pages make
+    // (CODE_LENGTH). The cloudfront-js-2.0 runtime has no crypto.getRandomValues (its
+    // crypto module is createHash and createHmac only); its Math.random is OpenBSD's
+    // arc4random, the best source it has.
     var alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
     var code = "";
-    for (var i = 0; i < 8; i++)
+    for (var i = 0; i < 12; i++)
       code += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
     return {
       statusCode: 302,

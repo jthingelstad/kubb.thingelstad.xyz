@@ -93,8 +93,11 @@ function collide.groundBox(b, margin)
 	C.n = i
 end
 
--- Capsule b against the ground: its two end spheres.
+-- Capsule b against the ground: its two end spheres. A baton with a real end
+-- (body.tune.batonEnd: b.rim > 0) meets it with its rims (groundRim, below).
+local groundRim
 function collide.groundCapsule(b, margin)
+	if (b.rim or 0) > 0 then return groundRim(b, margin) end
 	local hl, r = b.hl, b.r
 	local ax, ay, az = b.r13 * hl, b.r23 * hl, b.r33 * hl
 	local z1, z2 = b.z - az - r, b.z + az - r
@@ -675,7 +678,10 @@ end
 -- along: a face extends along two of them, an edge along one, a corner
 -- along none, so for a corner the stretch is the whole segment and its ends
 -- are the baton's end spheres, as before.
+local capsuleRim
+local INCORE = false   -- capsuleRim is running the capsule's own contacts (no tables, no extra call when off)
 function collide.capsuleBox(A, B, margin)
+	if (A.rim or 0) > 0 and not INCORE then return capsuleRim(A, B, margin) end
 	local hl, r = A.hl, A.r
 	local ax, ay, az = A.r13 * hl, A.r23 * hl, A.r33 * hl
 	local x1, y1, z1 = A.x - ax, A.y - ay, A.z - az
@@ -818,7 +824,9 @@ end
 
 -- Capsule A against capsule B: closest points of two segments (Ericson,
 -- Real-Time Collision Detection 5.1.9).
+local capsuleCapsuleRim
 function collide.capsuleCapsule(A, B, margin)
+	if (A.rim or 0) > 0 or (B.rim or 0) > 0 then return capsuleCapsuleRim(A, B, margin) end
 	local ax, ay, az = A.r13 * A.hl, A.r23 * A.hl, A.r33 * A.hl
 	local bx, by, bz = B.r13 * B.hl, B.r23 * B.hl, B.r33 * B.hl
 	local p1x, p1y, p1z = A.x - ax, A.y - ay, A.z - az
@@ -862,6 +870,268 @@ function collide.capsuleCapsule(A, B, margin)
 		return true
 	end
 	return false
+end
+
+-- ---------------------------------------------------------------------------
+-- A baton's real end (body.tune.batonEnd, 1.5.0, built switched off): a flat face with
+-- a rounded rim (owner-2026-11-28#s2, #s3), not a capsule's dome. The end is the circle
+-- of radius rc = r - rim at ec = hl + r - rim from the centre, swept by a ball of radius
+-- rim (b.rim, b.rc, b.ec; core/body). Its flat face is at hl + r, the capsule's tip, so
+-- the baton is as long as before and the dome lies inside it.
+--
+-- How it is met (the cheapest faithful narrow phase in pure Lua; docs/notes/physics.md
+-- "The real pieces"): the side is the capsule's, as before, and a contact the capsule
+-- makes on a dome's cap (its normal leaning more than CAP_SIN out along the axis) is
+-- dropped. Each end near the other piece is met at four points of its rim, each a ball
+-- of radius rim: the point turned most against the other piece (the end's centre's own
+-- closest normal, taken across the end), the point opposite and the two between. A
+-- level end-on baton on a face is met at four points at one depth, a face against a
+-- face; tipped, the leading point of the rim leads, exactly. The approximations:
+--   - the rim between the four points is not met: a box's edge or corner can sink into
+--     the rim between two of them by at most rc (1 - cos 45) sin(tip), 1.5 mm at a tip
+--     of 30 degrees (none face on, none at the leading point)
+--   - the side from the dome's equator (hl) to the rim (ec) is the dome where the cap
+--     test keeps it and the rim's ball beyond: a box's edge across that band can sit up
+--     to 1.3 mm inside the side
+--   - against a baton, the other baton is its capsule: an end met end on meets the other's
+--     dome, up to rim + (r - sqrt(r^2 - rc^2)) short of its face (rare: batons end to end)
+-- No tables; at most five closest-point tests an end, and only for an end within reach.
+local CAP_SIN <const> = 0.35   -- sin 20.5 degrees: a dome contact past this is on its cap
+local ACROSS <const> = 0.087   -- sin 5 degrees: an end met within this of face on uses the baton's own frame
+-- the other three rim points are met only within RIM_SPAN rc of the leading one's gap: the
+-- point opposite is 2 rc sin(tip) further, so an end tipped up to 20 degrees off face on
+-- keeps all four, and one tipped further keeps its leading point (fewer contacts to solve)
+local RIM_SPAN <const> = 0.7
+
+-- The rim's four directions across the end: d, turned most against the unit vector
+-- (nx, ny, nz) (the other piece's normal, pointing at the end), and e = u x d. Within
+-- ACROSS of face on, d is the baton's own local x axis (r11, r21, r31) taken across u,
+-- so the four points turn with the baton instead of with the normal's last few bits.
+local function rimDirs(b, ux, uy, uz, nx, ny, nz)
+	local k = nx * ux + ny * uy + nz * uz
+	local dx, dy, dz = k * ux - nx, k * uy - ny, k * uz - nz
+	local l2 = dx * dx + dy * dy + dz * dz
+	if l2 < ACROSS * ACROSS then
+		local fx, fy, fz = b.r11, b.r21, b.r31
+		k = fx * ux + fy * uy + fz * uz
+		dx, dy, dz = fx - k * ux, fy - k * uy, fz - k * uz
+		l2 = dx * dx + dy * dy + dz * dz
+		if l2 < 1e-6 then
+			fx, fy, fz = b.r12, b.r22, b.r32
+			k = fx * ux + fy * uy + fz * uz
+			dx, dy, dz = fx - k * ux, fy - k * uy, fz - k * uz
+			l2 = dx * dx + dy * dy + dz * dz
+		end
+	end
+	local il = 1 / sqrt(l2)
+	dx, dy, dz = dx * il, dy * il, dz * il
+	return dx, dy, dz, uy * dz - uz * dy, uz * dx - ux * dz, ux * dy - uy * dx
+end
+collide.rimDirs = rimDirs
+
+-- A rim baton against the ground: each end's four rim points below the margin.
+-- Slots: the lowest point of the end at -u is 1 and of the end at +u 2 (the capsule's
+-- end spheres' slots), the other three 3, 4, 5 and 6, 7, 8.
+groundRim = function(b, margin)
+	local ux, uy, uz = b.r13, b.r23, b.r33
+	local ec, rc, rho = b.ec, b.rc, b.rim
+	local q = 1 - uz * uz
+	if q < 0 then q = 0 end
+	q = sqrt(q)
+	-- the lowest point of either rim is rc q below its circle's centre, less rho
+	local zc, dzc = b.z, ec * uz
+	if dzc < 0 then dzc = -dzc end
+	if zc - dzc - rc * q - rho >= margin then return end
+	-- d: straight down across the end, (uz u - z) / q
+	local dx, dy, dz, ex, ey, ez = rimDirs(b, ux, uy, uz, 0, 0, 1)
+	local i = C.n
+	for a = -1, 1, 2 do
+		local cx, cy, cz = b.x + a * ec * ux, b.y + a * ec * uy, b.z + a * ec * uz
+		if cz - rc * q - rho < margin then
+			local s0, s1 = (a < 0) and 1 or 2, (a < 0) and 2 or 5
+			local m2 = margin
+			for k = 0, 3 do
+				local px, py, pz
+				if k == 0 then px, py, pz = dx, dy, dz
+				elseif k == 1 then px, py, pz = ex, ey, ez
+				elseif k == 2 then px, py, pz = -dx, -dy, -dz
+				else px, py, pz = -ex, -ey, -ez end
+				local z = cz + rc * pz - rho
+				if k == 0 then
+					m2 = z + RIM_SPAN * rc
+					if m2 > margin then m2 = margin end
+				end
+				if z < m2 then
+					i = i + 1
+					cA[i], cB[i], cSlot[i] = b, false, (k == 0) and s0 or (s1 + k)
+					cPx[i], cPy[i], cPz[i] = cx + rc * px, cy + rc * py, z
+					cNx[i], cNy[i], cNz[i] = 0, 0, 1
+					cSep[i] = z
+				end
+			end
+		end
+	end
+	C.n = i
+end
+
+-- A rim baton A against box B: the capsule's contacts less those on a dome's cap, then
+-- each end's rim.
+capsuleRim = function(A, B, margin)
+	local before = C.n
+	INCORE = true
+	collide.capsuleBox(A, B, margin)
+	INCORE = false
+	local ux, uy, uz = A.r13, A.r23, A.r33
+	local hl, r = A.hl, A.r
+	local X, Y, Z = A.x, A.y, A.z
+	local edge = hl * 0.999
+	local j = before
+	for i = before + 1, C.n do
+		local nx, ny, nz = cNx[i], cNy[i], cNz[i]
+		-- the ball's centre along the axis (the contact is r from it, against the normal)
+		local s = (cPx[i] + nx * r - X) * ux + (cPy[i] + ny * r - Y) * uy + (cPz[i] + nz * r - Z) * uz
+		local nu = nx * ux + ny * uy + nz * uz
+		if not ((s > edge and nu < -CAP_SIN) or (s < -edge and nu > CAP_SIN)) then
+			j = j + 1
+			if j ~= i then
+				cA[j], cB[j], cSlot[j] = cA[i], cB[i], cSlot[i]
+				cPx[j], cPy[j], cPz[j] = cPx[i], cPy[i], cPz[i]
+				cNx[j], cNy[j], cNz[j] = nx, ny, nz
+				cSep[j] = cSep[i]
+			end
+		end
+	end
+	C.n = j
+	local ec, rc, rho = A.ec, A.rc, A.rim
+	local reach = B.radius + r + margin
+	reach = reach * reach
+	for a = -1, 1, 2 do
+		local ex, ey, ez = X + a * ec * ux, Y + a * ec * uy, Z + a * ec * uz
+		local qx, qy, qz = ex - B.x, ey - B.y, ez - B.z
+		if qx * qx + qy * qy + qz * qz < reach then
+			-- the end's centre against the box: every rim point is within rc of it
+			local dist, nx, ny, nz = pointBox(B, ex, ey, ez)
+			if dist - rc - rho < margin then
+				local dx, dy, dz, fx, fy, fz = rimDirs(A, ux, uy, uz, nx, ny, nz)
+				local m2 = margin
+				if sphereBox(A, B, ex + rc * dx, ey + rc * dy, ez + rc * dz, rho, margin) then
+					m2 = cSep[C.n] + RIM_SPAN * rc
+					if m2 > margin then m2 = margin end
+				end
+				sphereBox(A, B, ex + rc * fx, ey + rc * fy, ez + rc * fz, rho, m2)
+				sphereBox(A, B, ex - rc * dx, ey - rc * dy, ez - rc * dz, rho, m2)
+				sphereBox(A, B, ex - rc * fx, ey - rc * fy, ez - rc * fz, rho, m2)
+			end
+		end
+	end
+	return C.n > before
+end
+
+-- The rim of baton R's ends against capsule O (a baton's side or a stake): contacts on
+-- R, normals from O toward R.
+local function rimCapsule(R, O, margin)
+	local ux, uy, uz = R.r13, R.r23, R.r33
+	local ec, rc, rho, orr = R.ec, R.rc, R.rim, O.r
+	local ohl = O.hl
+	local sx, sy, sz = O.x - O.r13 * ohl, O.y - O.r23 * ohl, O.z - O.r33 * ohl
+	local vx, vy, vz = 2 * O.r13 * ohl, 2 * O.r23 * ohl, 2 * O.r33 * ohl
+	local vv = vx * vx + vy * vy + vz * vz
+	local ivv = vv > 1e-12 and 1 / vv or 0
+	for a = -1, 1, 2 do
+		local ex, ey, ez = R.x + a * ec * ux, R.y + a * ec * uy, R.z + a * ec * uz
+		local t = ((ex - sx) * vx + (ey - sy) * vy + (ez - sz) * vz) * ivv
+		if t < 0 then t = 0 elseif t > 1 then t = 1 end
+		local wx, wy, wz = ex - sx - vx * t, ey - sy - vy * t, ez - sz - vz * t
+		local dist = sqrt(wx * wx + wy * wy + wz * wz)
+		if dist - rc - rho - orr < margin then
+			local nx, ny, nz = 0, 0, 1
+			if dist > 1e-9 then nx, ny, nz = wx / dist, wy / dist, wz / dist end
+			local dx, dy, dz, fx, fy, fz = rimDirs(R, ux, uy, uz, nx, ny, nz)
+			local m2 = margin
+			for k = 0, 3 do
+				local px, py, pz
+				if k == 0 then px, py, pz = dx, dy, dz
+				elseif k == 1 then px, py, pz = fx, fy, fz
+				elseif k == 2 then px, py, pz = -dx, -dy, -dz
+				else px, py, pz = -fx, -fy, -fz end
+				px, py, pz = ex + rc * px, ey + rc * py, ez + rc * pz
+				local tk = ((px - sx) * vx + (py - sy) * vy + (pz - sz) * vz) * ivv
+				if tk < 0 then tk = 0 elseif tk > 1 then tk = 1 end
+				local gx, gy, gz = px - sx - vx * tk, py - sy - vy * tk, pz - sz - vz * tk
+				local L = sqrt(gx * gx + gy * gy + gz * gz)
+				local sep = L - rho - orr
+				if k == 0 and sep < margin then
+					m2 = sep + RIM_SPAN * rc
+					if m2 > margin then m2 = margin end
+				end
+				if sep < m2 then
+					local mx, my, mz = nx, ny, nz
+					if L > 1e-9 then mx, my, mz = gx / L, gy / L, gz / L end
+					add(R, O, px - mx * rho, py - my * rho, pz - mz * rho, mx, my, mz, sep, 0)
+				end
+			end
+		end
+	end
+end
+
+-- Capsule against capsule where either is a rim baton: the closest points of the two
+-- segments as capsuleCapsule finds them, unless that contact is on a rim baton's cap;
+-- then each rim baton's ends against the other as a capsule.
+capsuleCapsuleRim = function(A, B, margin)
+	local before = C.n
+	local ahl, bhl = A.hl, B.hl
+	local aux, auy, auz = A.r13, A.r23, A.r33
+	local bux, buy, buz = B.r13, B.r23, B.r33
+	local ax, ay, az = aux * ahl, auy * ahl, auz * ahl
+	local bx, by, bz = bux * bhl, buy * bhl, buz * bhl
+	local p1x, p1y, p1z = A.x - ax, A.y - ay, A.z - az
+	local p2x, p2y, p2z = B.x - bx, B.y - by, B.z - bz
+	local d1x, d1y, d1z = 2 * ax, 2 * ay, 2 * az
+	local d2x, d2y, d2z = 2 * bx, 2 * by, 2 * bz
+	local rx, ry, rz = p1x - p2x, p1y - p2y, p1z - p2z
+	local a = d1x * d1x + d1y * d1y + d1z * d1z
+	local e = d2x * d2x + d2y * d2y + d2z * d2z
+	local f = d2x * rx + d2y * ry + d2z * rz
+	local c = d1x * rx + d1y * ry + d1z * rz
+	local b = d1x * d2x + d1y * d2y + d1z * d2z
+	local den = a * e - b * b
+	local s = 0
+	if den > 1e-12 then
+		s = (b * f - c * e) / den
+		if s < 0 then s = 0 elseif s > 1 then s = 1 end
+	end
+	local t = (b * s + f) / e
+	if t < 0 then
+		t = 0
+		s = -c / a
+		if s < 0 then s = 0 elseif s > 1 then s = 1 end
+	elseif t > 1 then
+		t = 1
+		s = (b - c) / a
+		if s < 0 then s = 0 elseif s > 1 then s = 1 end
+	end
+	local cax, cay, caz = p1x + d1x * s, p1y + d1y * s, p1z + d1z * s
+	local cbx, cby, cbz = p2x + d2x * t, p2y + d2y * t, p2z + d2z * t
+	local nx, ny, nz = cax - cbx, cay - cby, caz - cbz
+	local d = sqrt(nx * nx + ny * ny + nz * nz)
+	if d < 1e-9 then
+		nx, ny, nz, d = 0, 0, 1, 0
+	else
+		nx, ny, nz = nx / d, ny / d, nz / d
+	end
+	local sep = d - A.r - B.r
+	if sep < margin then
+		-- on A's cap: the contact is r against n from an end ball; on B's, r along n
+		local nua, nub = nx * aux + ny * auy + nz * auz, nx * bux + ny * buy + nz * buz
+		local capA = (A.rim or 0) > 0 and ((s >= 1 and nua < -CAP_SIN) or (s <= 0 and nua > CAP_SIN))
+		local capB = (B.rim or 0) > 0 and ((t >= 1 and nub > CAP_SIN) or (t <= 0 and nub < -CAP_SIN))
+		if not capA and not capB then
+			add(A, B, cax - nx * A.r, cay - ny * A.r, caz - nz * A.r, nx, ny, nz, sep, 0)
+		end
+	end
+	if (A.rim or 0) > 0 then rimCapsule(A, B, margin) end
+	if (B.rim or 0) > 0 then rimCapsule(B, A, margin) end
+	return C.n > before
 end
 
 tw.collide = collide

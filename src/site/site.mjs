@@ -41,8 +41,8 @@ export const httpOrigin = (wsUrl) =>
 // o, 0 or 1), as public/js/start.js and src/net/pitch-client.js make them (12 since
 // the pitch protocol's revision 2: about 59 bits, so no one finds a live pitch by
 // trying codes; the pitch server takes 8 to 24). The same alphabet is in
-// infra/viewer-request.js, whose no-script fallback still makes 8; tests/site holds
-// the three together.
+// infra/viewer-request.js, whose no-script fallback makes 12 too (since web 1.8.0;
+// live once the site stack is applied); tests/site holds the three together.
 export const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 export const CODE_LENGTH = 12;
 

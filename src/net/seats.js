@@ -69,3 +69,33 @@ export const playingSide = kept((ctx, me) =>
 export const nextHost = kept((members, host) =>
   roomCall("nextHost", { members, host }),
 );
+
+// May member `from` have sent `action` for `need` (the match's need before it)? For a
+// match on an engine before 1.5.0, which has no applyFrom: the same rule as 1.5's
+// (docs/SESSION.md "The checked apply"), from what those engines have, on the match's
+// own engine `mm`. `pitch.mayAct` with only the sender connected answers "a person of
+// that side, or a host", so presence, which two browsers can see a moment apart, never
+// decides it. A resignation is only for the sender's own side; the computer's throw is
+// a host's. `ctx.host` may be every host of the match (a list).
+export function senderMay(action, need, ctx, from, mm) {
+  if (!from || !need || !action) return false;
+  const hosts = [].concat(ctx.host ?? []).filter(Boolean);
+  if (action.type === "resign") {
+    const side = action.side ?? need.side;
+    return roomCall("teamIds", { ctx, side }, mm).includes(from);
+  }
+  if (need.kind === "throw" && (need.cpu || need.side === ctx.cpu))
+    return hosts.includes(from);
+  // a baton to go is for its own side (the need owes both at once)
+  const n =
+    need.kind === "togo" && action.side
+      ? { ...need, owe: (need.owe || []).filter((s) => s === action.side) }
+      : need;
+  return (hosts.length ? hosts : [null]).some((host) =>
+    roomCall(
+      "mayAct",
+      { need: n, ctx: { ...ctx, host, connected: [from] }, me: from },
+      mm,
+    ),
+  );
+}

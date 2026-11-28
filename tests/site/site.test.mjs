@@ -187,7 +187,7 @@ test("/p and /p/ go on to a new pitch, keeping the query", () => {
     const result = request(address);
     assert.equal(result.statusCode, 302);
     const location = result.headers.location.value;
-    assert.match(location, /^\/p\/[2-9a-hjkmnp-z]{8}(\?(solo|watch)=1)?$/);
+    assert.match(location, /^\/p\/[2-9a-hjkmnp-z]{12}(\?(solo|watch)=1)?$/);
     assert.equal(location.includes("solo=1"), address.includes("solo"));
     assert.equal(location.includes("watch=1"), address.includes("watch"));
     assert.equal(request(location).uri, "/pitch/index.html");
@@ -268,6 +268,10 @@ test("one pitch code alphabet everywhere, and the pitch server and api accept it
   assert.ok(start.includes(`"${CODE_ALPHABET}"`), "start.js");
   assert.ok(fn.includes(`"${CODE_ALPHABET}"`), "viewer-request.js");
   assert.ok(start.includes(`LENGTH = ${CODE_LENGTH}`));
+  assert.ok(
+    fn.includes(`i < ${CODE_LENGTH};`),
+    "viewer-request.js makes CODE_LENGTH",
+  );
   for (const c of CODE_ALPHABET) {
     assert.match(
       c.repeat(CODE_LENGTH),
@@ -637,9 +641,9 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.7.0 on 1.4.2, carrying 1.0 beside it (docs/ENGINES.md)
-  assert.equal(release.text, "1.7.0 (1.4.2)");
-  assert.equal(release.detail, "Also plays 1.0.0");
+  // this checkout: 1.8.0 on 1.5.0, carrying 1.4 and 1.0 beside it (docs/ENGINES.md)
+  assert.equal(release.text, "1.8.0 (1.5.0)");
+  assert.equal(release.detail, "Also plays 1.4.2 and 1.0.0");
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
   assert.equal(releaseOf("0.2.0", sha, two).detail, "Also plays 0.9.0");
@@ -647,7 +651,7 @@ test("the version label: package.json's version and the newest engine's, never t
   // one engine carried: no detail
   assert.equal(releaseOf("0.2.0", sha, carried.slice(0, 1)).detail, null);
   const foot = footer(release.text);
-  assert.match(foot, /data-release>Version 1\.7\.0 \(1\.4\.2\)<\/p>/);
+  assert.match(foot, /data-release>Version 1\.8\.0 \(1\.5\.0\)<\/p>/);
   assert.ok(!foot.includes(sha.slice(0, 7)));
 });
 
@@ -1156,8 +1160,8 @@ test("/engine/ says what is true of old matches", () => {
 
 test("/engine/ counts the golden corpus the site vendors", () => {
   const html = PAGES.find((p) => p.path === "/engine/").render({});
-  assert.deepEqual(GOLDEN_COUNT, { matches: 21, hashes: 886 });
-  assert.match(html, /We keep 886 hashes from 21 test matches\./);
+  assert.deepEqual(GOLDEN_COUNT, { matches: 29, hashes: 1173 });
+  assert.match(html, /We keep 1173 hashes from 29 test matches\./);
 });
 
 const pitchsidePage = (path) =>
@@ -1283,5 +1287,24 @@ test("/pitchside/privacy/: the app sends nothing, and the website is kept apart"
   assert.doesNotMatch(
     html,
     /Tinylytics|Buttondown|Amazon Web Services|Cloudflare/,
+  );
+});
+
+// The deploy build's counter (Tinylytics) is never on a pitch's page: /p/<code> carries
+// the pitch's code, its invite, in the page's address (web 1.8.0). Practice keeps it,
+// and /privacy/ says so.
+test("analytics: on the reading pages and practice, never on a pitch's page", () => {
+  const render = (path) =>
+    PAGES.find((p) => p.path === path).render({
+      tinylytics: true,
+      config: {},
+      assets: { main: "/assets/main.js", css: null },
+    });
+  assert.match(render("/rules/"), /\/js\/analytics\.js/);
+  assert.match(render("/practice/"), /\/js\/analytics\.js/);
+  assert.doesNotMatch(render("/pitch/"), /analytics/);
+  assert.match(
+    render("/privacy/"),
+    /A game’s own page, the link to a pitch or a match, counts nothing/,
   );
 });

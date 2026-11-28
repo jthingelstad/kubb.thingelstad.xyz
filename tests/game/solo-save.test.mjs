@@ -99,6 +99,8 @@ test("only a whole save on this engine is offered; anything else is dropped", ()
   const store = memory();
   keepSave(saveOf(game(), "0.15"), { claim: true }, store);
   assert.ok(readSave("0.15", store));
+  // a match kept on an older engine the page still carries is offered on it
+  assert.ok(readSave(["0.16", "0.15"], store), "a carried older engine");
   assert.equal(readSave("0.16", store), null, "another engine");
   assert.equal(store.get("soloMatch"), null, "and dropped");
   keepSave({ ...saveOf(game(), "0.15"), hashes: [] }, { claim: true }, store);
