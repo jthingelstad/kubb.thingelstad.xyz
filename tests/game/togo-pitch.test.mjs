@@ -371,6 +371,64 @@ browserTest(
 );
 
 browserTest(
+  "a blind baton survives a reload between its commitment and its reveal",
+  async () => {
+    const code = makePitchCode();
+    const host = await join(code, "Happy Hazel");
+    const guest = await join(code, "Gentle Ginkgo", "portrait");
+    try {
+      await host.click("[data-test=join-A]");
+      await guest.click("[data-test=join-B]");
+      await waitFor(host, () =>
+        /Throw to go\s*On/.test(
+          document.querySelector(".lobby-options")?.textContent || "",
+        ),
+      );
+      await host.click("[data-test=lobby-start]");
+      await waitFor(guest, () => window.__kubb.pitch.state().mode === "match");
+      await inStep([host, guest]);
+      await myTogo(guest);
+      await throwOnce(guest);
+      // the guest's commitment is in; the guest reloads before it can reveal
+      await waitFor(host, () => window.__kubb.pitch.state().docSeq >= 1);
+      await guest.reload();
+      await guest.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+      await waitFor(
+        guest,
+        () =>
+          window.__kubb.pitch?.state().mode === "match" &&
+          !window.__kubb.pitch.state().rebuildWait,
+        null,
+        30000,
+      );
+      // then the host throws: both are committed, and the guest's kept reveal goes
+      await myTogo(host);
+      await throwOnce(host);
+      const flags = [];
+      for (const p of [host, guest]) {
+        await waitFor(
+          p,
+          () =>
+            /GOES FIRST|THROW AGAIN/.test(
+              document.querySelector("[data-test=flag]")?.textContent || "",
+            ),
+          null,
+          30000,
+        );
+        flags.push(await p.textContent("[data-test=flag]"));
+      }
+      assert.equal(flags[0], flags[1], "one verdict");
+      const [h] = await inStep([host, guest]);
+      assert.equal(h.outOfStep, null);
+      assert.equal(h.docSeq, 4, "two commitments and two reveals");
+    } finally {
+      await host.context().close();
+      await guest.context().close();
+    }
+  },
+);
+
+browserTest(
   "the host stands in for a player who left: that baton is aimed from the thrower's end",
   async () => {
     const code = makePitchCode();

@@ -339,13 +339,14 @@ action one the pitch has authenticated). Feature-detected (`engine.has("applyFro
   the start and every member's engine plays commit and reveal. A release holds the baton
   (`frame` answers `held`); `Game.sealHeld` seals it with a fresh 16-byte salt from
   `crypto.getRandomValues` (`randomSalt`), sends the `togoCommit` and keeps the reveal
-  with the match in memory (`blindKept`); once every person's side has committed,
+  with the match (`blindKept`, and on the device, before the commitment is sent, in
+  localStorage `kubb.blind.<code>` with the match's number: `Pitch.keepBlind`); once every person's side has committed,
   `Game.blindStep` applies the reveal here and sends it, and a commitment the match lost
   (the pitch took the other side's in its seq first, and the match was made again from
   the log) is applied and sent again. "WAITING FOR <TEAM>" while a side owes its
-  baton, as before. Solo and a 1.4 match keep the open, single-step form. A reload in the
-  middle of a round loses this browser's reveal (it is kept only in memory): that round
-  waits, and the other side may resign.
+  baton, as before. Solo and a 1.4 match keep the open, single-step form. A page reloaded
+  between its commitment and its reveal takes the reveal back (`restoreBlind`) and
+  sends it once the match is made again from the log.
 - **The host's TAKE OFF.** In the lobby, the host's own control on every other member's
   row (`member-kick`), a question first ("Take off this pitch?"), then the pitch's
   `kick`; from the out-of-step card too. The member taken off sees "Taken off this
@@ -770,7 +771,8 @@ KUBB_E2E_API=http://127.0.0.1:8798/api` runs them against `npm run dev` (the Wor
   rebuilt by a member arriving mid-match, the host's TAKE OFF from the lobby and from
   the card, and a 1.4 pitch refusing a wrong sender. `tests/game/togo-pitch.test.mjs`
   plays the throw to go between two browsers on 1.5 (blind: commitments, then reveals)
-  and on 1.4 (open), and the race of two commitments for one seq.
+  and on 1.4 (open), the race of two commitments for one seq, and a reload between a commitment and its
+  reveal.
 - `tests/game/room-engines.test.mjs` and `tests/net/room-engines.test.mjs`: one engine
   carried; a player on an older client is told on both sides and START stays off.
 

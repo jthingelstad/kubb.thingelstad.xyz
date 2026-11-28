@@ -340,6 +340,8 @@ export class Pitch {
     // how many actions others made wait behind the one playing (a watcher catches up)
     game.backlogOf = () => this.queue.length;
     game.onRelease = (pre) => this.castRelease(pre);
+    // a blind baton's reveal, kept on the device with the match (keepBlind)
+    game.onBlindKept = (kept) => this.keepBlind(kept);
     cards.who = (need) => this.who(need);
 
     room.on("status", () => this.onStatus());
@@ -1800,7 +1802,10 @@ export class Pitch {
     if (carried && !this.snapAllowed(m.snap, mm)) return this.refuseNames(m.n);
     // another match than the one out of step: it starts afresh
     if (this.outOfStep && this.outOfStep.n !== m.n) this.clearOutOfStep();
-    if (this.local.n !== m.n) this.game.forgetBlind?.();
+    if (this.local.n !== m.n) {
+      this.game.forgetBlind?.();
+      this.restoreBlind(m.n);
+    }
     this.mode = "match";
     this.arrivedOver = m.over ? m.n : null;
     this.match = {
@@ -2137,6 +2142,50 @@ export class Pitch {
     this.outOfStep = null;
     this.closeOutOfStep?.();
     this.closeOutOfStep = null;
+  }
+
+  // A blind throw to go's sealed batons (Game.blindKept), kept on this device with the
+  // match's number, before the commitment is sent: a page reloaded between its
+  // commitment and its reveal reveals once it is back (restoreBlind), or the round
+  // would wait for good (the engine takes no second commitment for a side). Only this
+  // pitch's newest match is kept, in localStorage (beside the member's key, never in
+  // its `kubb.pitch.` slots, which the socket prunes).
+  blindKey() {
+    return `kubb.blind.${this.code}`;
+  }
+
+  keepBlind(kept) {
+    try {
+      // one pitch's at a time: a reveal is only of use in the round it was sealed in
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k?.startsWith("kubb.blind.") && k !== this.blindKey())
+          localStorage.removeItem(k);
+      }
+      localStorage.setItem(
+        this.blindKey(),
+        JSON.stringify({ n: this.local.n, kept: [...kept] }),
+      );
+    } catch {
+      // no storage: the reveal lives as long as the page
+    }
+  }
+
+  restoreBlind(n) {
+    let saved = null;
+    try {
+      saved = JSON.parse(localStorage.getItem(this.blindKey()) || "null");
+    } catch {
+      saved = null;
+    }
+    if (saved?.n === n && Array.isArray(saved.kept))
+      this.game.blindKept = new Map(saved.kept);
+    else
+      try {
+        localStorage.removeItem(this.blindKey());
+      } catch {
+        // nothing kept
+      }
   }
 
   // The host's TAKE OFF (the lobby's member row): asked first, then the pitch's `kick`.
