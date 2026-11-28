@@ -1490,7 +1490,7 @@ played through the same action path.
 
 Two versions: the web game's own (`version` in `package.json`, 1.5.2) and the version of
 each kubb-engine it vendors (`vendor/engine/engine.json`, and `vendor/engines/<mm>/` for
-the older ones it still plays, 1.0 today; read in Lua as `engineVersion`).
+the older ones it still plays, 1.4 today; read in Lua as `engineVersion`).
 The game file's "Scored by" is "Throwing Wood web <web version>" (`setClient`); records,
 reports and the `with` rider carry the engine's version as `engine` / `e`.
 Room joins also announce `me.engine` (the room's engine, marked `+engines`) and
@@ -1503,7 +1503,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
   carries: `1.5.2 (1.4.1)`. Nothing but that engine's version is in the parentheses: an
-  older engine the page still plays is only in the detail, `Also plays ...` (1.0 today,
+  older engine the page still plays is only in the detail, `Also plays ...` (1.4.2 today,
   for the iPhone builds, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
   (`text` the label, `detail` the older engines or null). The build (`tools/build.mjs`

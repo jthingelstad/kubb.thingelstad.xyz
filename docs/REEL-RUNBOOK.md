@@ -78,8 +78,8 @@ and `ApiRole`.
 
 - `aws lambda get-function-configuration --function-name kubb-xyz-site-reels`:
   `arm64`, `nodejs24.x`, 3008 MB, 300 s, one layer, environment `TABLE`,
-  `SITE_BUCKET`, `REEL_ENGINES` (every engine the site carries, newest first: `1.0`
-  today) and `FFMPEG`.
+  `SITE_BUCKET`, `REEL_ENGINES` (every engine the site carries, newest first: `1.5,1.4`
+  once web 1.9.0's applies below are run, `1.5,1.4,1.0` until then) and `FFMPEG`.
 - `aws lambda get-function-event-invoke-config --function-name kubb-xyz-site-reels`:
   one retry, 900 s.
 - `aws lambda get-function-concurrency --function-name kubb-xyz-site-reels`: 2.
@@ -251,6 +251,23 @@ The same steps, site then pitches, because the pitches stack reads the site stac
 output. Run the two applies back to back. In the minutes between them, the api function still
 names the dropped engine. A reel requested then for one of its pitches is started and
 fails with `why: "engine"`, final. A share of it is refused, as it is after.
+
+In order, after the pull request that drops it has merged (CI deploys the site and the
+api function's code, which already carry no bundle for it):
+
+1. On `main`: `npm ci`, `npm run check`, then `npm run reels:bundle`. It prints a new
+   code key, the same layer key, and a function about 0.2 MB smaller zipped and 0.7 MB
+   smaller unzipped.
+2. `AWS_PROFILE=cloud-engineer npm run infra:plan -- site`: **Modify** `ReelsFunction`
+   (the code key, and `REEL_ENGINES`, for 1.0 `1.5,1.4,1.0` to `1.5,1.4`), and the
+   `ReelEngines` output with it. The same evaluated-again list as in "Deploy" step 2.
+   Anything added, an IAM change, or a replacement is a stop.
+3. `AWS_PROFILE=cloud-engineer npm run infra:apply -- site`
+4. `AWS_PROFILE=cloud-engineer npm run infra:plan -- pitches`: **Modify** `ApiFunction`
+   (environment `REEL_ENGINES` the same list). No change to `ApiRole`.
+5. `AWS_PROFILE=cloud-engineer npm run infra:apply -- pitches`, straight after step 3.
+6. Commit the rewritten `infra/deployment.json` (`reels.engines`, `reels.codeKey`) in a
+   pull request.
 
 After both, a reel already made for a pitch of the dropped engine is still answered
 `done`, in the app as on `/p/<code>` (its `og:video`), until the lifecycle rule expires

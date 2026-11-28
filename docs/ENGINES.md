@@ -45,14 +45,13 @@ submission or pass for it, so the Beta row stays build 294 until someone sees 30
 for the Beta group and changes it. Build 306 carries 1.4 (1.4.2) and 1.0 beside 1.5, so
 it still plays a pitch with someone on 1.1.0 or 1.0.0.
 
-**No row names 1.0 any more.** The rule now lets the site drop 1.0; it is kept until the
-owner decides. Dropping it would mean that anyone still on iPhone 1.0.0 (build 260) could
-no longer share a pitch with the web and would be told to update, and that a kept match
-made on 1.0 could no longer be replayed here ("Looking back at a match"). Every row names
-1.4 or 1.5, so both stay.
+**No row names 1.0 any more, so the site dropped it** (web 1.9.0, 2026-11-28; the owner:
+"now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
+Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the web and is
+told to update ("Playing together"), and a kept match made on 1.0 can no longer be
+replayed here ("Looking back at a match"). Every row names 1.4 or 1.5, so both stay.
 
-- **Today the site carries three engines: 1.5 (1.5.0), the newest, 1.4 (1.4.2) and 1.0
-  (1.0.0).** 1.5 came with web 1.8.0 (2026-11-28; `vendor:sync -- --tag v1.5.0 --keep`,
+- **Today the site carries two engines: 1.5 (1.5.0), the newest, and 1.4 (1.4.2).** 1.5 came with web 1.8.0 (2026-11-28; `vendor:sync -- --tag v1.5.0 --keep`,
   1.4 moved to `vendor/engines/1.4/`). Its throws changed (`throws: "changed"`: the square
   arrival on a person's Easy, Standard and Hard throw and the club and pro computers',
   carried as the throw action's new `launch.tip`; the computer's king-safe baton,
@@ -76,14 +75,16 @@ made on 1.0 could no longer be replayed here ("Looking back at a match"). Every 
   `ok = false` and leaves the session as it was, where 1.4.1 could raise an error or
   leave the session unusable; the page resyncs on either (`drain` in `src/net/pitch.js`).
   No call, field or hash changed, so 1.4.2 shares every match with 1.4.1 and 1.4.0 and
-  with the iPhone builds on 1.4. The App Store build was on 1.0 that day (1.0.0, build
-  260, until 1.1.0 replaced it on 2026-11-28), so 1.0 stayed; it stays until the owner
-  decides to drop it, now that no row names it. 1.4 brings the throw levels
+  with the iPhone builds on 1.4. 1.4 brings the throw levels
   (1.3), the view from one side, the computer's turn fast or skipped, raising in any
-  order and the throw to go (the engine's docs/CLIENTS.md, docs/SESSION.md). 1.0 and 1.4
-  share no match: a match plays on the one it was started on, and a pitch with a 1.0
-  player plays 1.0, where none of 1.4's controls show (docs/MULTIPLAYER.md "Engine 1.4
-  on a mixed pitch").
+  order and the throw to go (the engine's docs/CLIENTS.md, docs/SESSION.md).
+- 1.0 (1.0.0) was dropped on 2026-11-28 with `node tools/vendor.mjs drop 1.0` (web 1.9.0),
+  the day 1.1.0 replaced 1.0.0 in the App Store and no row named 1.0 any more (the owner:
+  "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
+  It had been kept beside 1.4 since web 1.5.0 (2026-11-26) for the App Store's 1.0.0.
+  1.0 and 1.4 share no match, so a pitch with a player on 1.0 alone now has no engine in
+  common and START is off, and a kept or shared match made on 1.0 can no longer be
+  replayed; a highlight reel already made of one still plays.
 - 1.0 (1.0.0) replaced 0.18 (0.18.0) with
   `--drop` on 2026-11-22. 1.0.0 is the released engine, a major by declaration (the
   owner, 2026-11-22: "lets move all four projects to version 1.0.0 and tag those
@@ -97,7 +98,7 @@ made on 1.0 could no longer be replayed here ("Looking back at a match"). Every 
   web never carried 0.14), and 0.9 (0.9.0), 0.8 (0.8.2) and 0.7 (0.7.4) were carried
   until 2026-11-21 and were dropped then.
 - The supported set is written in one place: `vendor/engine.json`, its top-level `tag`
-  (the newest) and `older` (by major.minor; 1.4 and 1.0 today). The build, the registry and
+  (the newest) and `older` (by major.minor; 1.4 today). The build, the registry and
   the reels' `REEL_ENGINES` read it; there is no other list. This page says why.
 - Carrying an older minor again, or keeping one when a new minor arrives, is a decision
   made when the newer one is vendored, never an accident: `vendor:sync` stops on a new
@@ -105,8 +106,8 @@ made on 1.0 could no longer be replayed here ("Looking back at a match"). Every 
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.8.0 (1.5.0)`, with "Also plays
-1.4.2 and 1.0.0" under it in MENU while older engines are carried (docs/CLIENT.md
+The version label a player sees names the newest: `1.9.0 (1.5.0)`, with "Also plays
+1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
 Engine 0.13 renamed the shared pitch's directory `room/` to `pitch/`; the bridge
@@ -136,20 +137,20 @@ tested while the site carries one.
 ## In the browser
 
 `src/engine/registry.js` holds the set from the page config's `engines` (the build
-writes one entry per carried engine; today three). `src/main.js` loads the newest at boot.
+writes one entry per carried engine; today two). `src/main.js` loads the newest at boot.
 `roomCall(name, args)` goes to the newest; `lobby.js`'s constants are its.
 
 ## Playing together
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`room.engineFor` on the newest; the engine's `docs/PITCH.md` "The room's engine"). With
-1.5, 1.4 and 1.0 carried, a pitch of web pages plays 1.5, one with an iPhone on 1.4
-plays 1.4, one with an iPhone on 1.0 plays 1.0, and one with a client on none of them
-plays nothing:
+1.5 and 1.4 carried, a pitch of web pages plays 1.5, one with an iPhone on 1.4 plays
+1.4, and one with a client on neither of them (the iPhone's 1.0.0, on 1.0 alone, since
+2026-11-28) plays nothing:
 
 - **What the page says.** It joins announcing what it carries,
-  `me = { engine: "1.5+engines", engines: ["1.5", "1.4", "1.0"] }` (`room.announce`).
-- **A player on an older client** (an iPhone build on 0.9, an old tab) leaves the players
+  `me = { engine: "1.5+engines", engines: ["1.5", "1.4"] }` (`room.announce`).
+- **A player on an older client** (the iPhone's 1.0.0, a build on 0.9, an old tab) leaves the players
   with no engine in common. The lobby says so on both sides, and START is off
   (`Pitch.blockedText`, `src/net/pitch.js`):
   - to the host and everyone else: "Ola has an older version of the game. This pitch
@@ -214,6 +215,10 @@ with "This match has a name the game did not make, so it cannot be shown."
   `tests/engine/`); an old match's sentence in every place above is
   `tests/game/engines-client.test.mjs`; the machinery for several engines, with a second
   made at test time, is `tests/net/engines-replay.test.mjs` and `tests/reel/engines.test.mjs`.
+
+Removed with 1.0 (2026-11-28): `vendor/engines/1.0`, its kept replay fixture
+`tests/fixtures/replay-north-south-1.0.json`, and the browser test of a pitch on 1.0 (no
+Throw to go row, no Throw row, no throw words).
 
 Removed with the old engines (2026-11-21): `vendor/engines/0.9`, `0.8` and `0.7`, their
 kept replay fixtures `tests/fixtures/replay-north-south-0.9.json`, `-0.8.json` and

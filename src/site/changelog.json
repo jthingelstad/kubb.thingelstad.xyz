@@ -1,6 +1,30 @@
 [
   {
     "part": "web",
+    "version": "1.9.0",
+    "date": "2026-11-28",
+    "engine": "1.5.0",
+    "notes": [
+      "The web now plays with iPhone 1.1.0 and newer. If a friend still has iPhone 1.0.0, the pitch tells them to update.",
+      "Matches made on the 1.0 game can no longer be replayed here. A highlight reel already made still plays."
+    ]
+  },
+  {
+    "part": "iphone",
+    "version": "1.1.0",
+    "channel": "app-store",
+    "date": "2026-11-28",
+    "build": 294,
+    "engine": "1.4.1",
+    "notes": [
+      "Pick your throw: Easy, Standard or Hard. It sets how wide the bars on the meter are. No hidden misses.",
+      "A match can start with the throw to go. Each team throws one baton at the king, and the closest one that leaves it standing goes first.",
+      "Watch the computer throw from your own baseline. Speed up its turn or skip it, and RESIGN ends the match right away.",
+      "Raise your kubbs in any order. HOLLER takes over from SHOUT, and a real match now plays behind the home screen."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.8.0",
     "date": "2026-11-28",
     "engine": "1.5.0",

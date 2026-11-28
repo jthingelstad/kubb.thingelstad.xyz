@@ -25,20 +25,20 @@ game is the sibling checkout `../playdate-kubb` and its `docs/DESIGN.md` and
   `--keep` an engine a row names, `--drop` only one no row names. Today that is 1.5
   (1.5.0, the newest, since web 1.8.0), 1.4 (1.4.2, kept with `--keep`, for the App Store build,
   1.1.0, and the TestFlight Beta build: 1.4.0 since web 1.5.0, its patch 1.4.1
-  since web 1.5.2, 1.4.2 since web 1.6.1) and 1.0 (1.0.0, kept for the App Store's 1.0.0
-  until 1.1.0 replaced it on 2026-11-28; no row names it now, and dropping it is the
-  owner's call);
+  since web 1.5.2, 1.4.2 since web 1.6.1);
   1.5 is the engine that checks a shared match move by move (`applyFrom`, `rebuild`, the
-  blind throw to go: docs/MULTIPLAYER.md "Checked move by move"), and a match on 1.4 or
-  1.0 is checked for its senders only ("On a mixed pitch" there); 0.18 was dropped with the move to 1.0, 0.16 with the
+  blind throw to go: docs/MULTIPLAYER.md "Checked move by move"), and a match on 1.4 is
+  checked for its senders only ("On a mixed pitch" there); 1.0 was dropped on 2026-11-28
+  with `node tools/vendor.mjs drop 1.0` (web 1.9.0; the owner: "now that 1.1 is in the App
+  Store I would like to deprecate 1.0 out of the web side"), 0.18 with the move to 1.0, 0.16 with the
   move to 0.18 (the web never carried 0.17), 0.15 with the move to 0.16 and 0.13 with
   the move to 0.15 (all 2026-11-22; the web never carried 0.14), and 0.9, 0.8 and 0.7 on
-  2026-11-21, so a client on one of them (an iPhone build on 0.18) cannot share a pitch
+  2026-11-21, so a client on one of them (the iPhone's 1.0.0, a build on 0.18) cannot share a pitch
   with the web and
   is told to update, and a kept match of one says it can no longer be replayed
   (`docs/ENGINES.md`). The supported
-  set is written in one place, `vendor/engine.json` (the newest and `older`, 1.4 and
-  1.0 today), read by the build, the registry and the reels' `REEL_ENGINES`; carrying an
+  set is written in one place, `vendor/engine.json` (the newest and `older`, 1.4
+  today), read by the build, the registry and the reels' `REEL_ENGINES`; carrying an
   older minor again would be its own decision, vendored into `vendor/engines/<mm>/`. A
   new minor is vendored with `--keep` or `--drop`, never by accident. The bridge says
   `pitch.`, the engine's own spelling since 0.13. Never write in the kubb-engine or
@@ -256,9 +256,9 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.8.0 (1.5.0)`, at the foot of
+the full version of the newest engine the site carries, `1.9.0 (1.5.0)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
-engines are carried (1.4.2 and 1.0.0 today) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
+engines are carried (1.4.2 today) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.
 The app's version never goes on the room wire, the rider or a kept match, replay, embed,
 share or reel: those name only the engine a match was played on.

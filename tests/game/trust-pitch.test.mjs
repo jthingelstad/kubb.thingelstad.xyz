@@ -120,7 +120,7 @@ async function started(mm = "1.5") {
   const code = makePitchCode();
   const host = await join(code, "Happy Hazel");
   const guest = await join(code, "Gentle Ginkgo", { kind: "portrait" });
-  if (mm !== "1.5") for (const p of [host, guest]) await only(p, [mm, "1.0"]);
+  if (mm !== "1.5") for (const p of [host, guest]) await only(p, [mm]);
   await host.click("[data-test=join-A]");
   await guest.click("[data-test=join-B]");
   if (mm !== "1.5")
