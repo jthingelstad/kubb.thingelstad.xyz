@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.7.0",
+    "date": "2026-11-28",
+    "engine": "1.4.2",
+    "notes": [
+      "Your place on a shared pitch is yours alone: nobody else can take it, even if they know who you are.",
+      "During a match only the host changes the pitch, and only the match's players can play it.",
+      "New pitch links are longer, so nobody finds a pitch by guessing."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.6.1",
     "date": "2026-11-28",
     "engine": "1.4.2",

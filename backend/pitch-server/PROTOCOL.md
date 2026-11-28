@@ -452,7 +452,9 @@ socket after it. Closing without `leave` keeps the member, marked away.
 `match` in `joined` and `state` is `null` before the first start, or:
 
 - `{ n, seq, h, over, full: false, acts: [<act frames>] }`: resuming, the actions after
-  the client's `seq`, as they were first relayed (their own `s` and `ts`);
+  the client's `seq`, as they were first relayed (their own `s` and `ts`); to a revision 2
+  client also `hosts`, every member who has been host during the match (one may have
+  changed while it was away, and `host` frames are not replayed);
 - `{ n, seq, h, over, full: true, at, h0, meta, snap }`: the whole match: its start
   info, the hash at the start, and the snapshot at the head. To a revision 2 client also
   `log`: the number of `log` pages that follow (section 7a), or `null` when the pitch
@@ -590,7 +592,7 @@ many):
   sent; ask again with `resync` (the web waits 5 s). Kept in memory, like the rates.
 - Not sent on a resume (`full: false`): a client that resumes held the match before and
   keeps its own log, from `start` and every `act` as it comes (the sender is `m`; its own
-  actions are its own id).
+  actions are its own id), and takes the match's hosts from the resume's `hosts`.
 - Never sent to a revision 1 client.
 
 The members list in `joined` is always whole. Casts are never replayed.
@@ -658,7 +660,7 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   build the pitch from storage (in the constructor, inside `blockConcurrencyWhile`).
   `stored` is the records below as persisted (`pitch`, `doc`, `members`, `match`,
   `head`, `acts`, `outbox`; all absent for a new code); `conns` is
-  `ctx.getWebSockets()` as `{ conn, member, role }` from each socket's attachment;
+  `ctx.getWebSockets()` as `{ conn, member, role, rev }` from each socket's attachment;
   `alarm` is `await ctx.storage.getAlarm()` (null for none). The saved `alarmAt` can be
   ahead of the real alarm when the object died between a persist and its alarm effect,
   so the core compares the deadline it needs with the real one and returns an `alarm`
@@ -687,17 +689,17 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
 Carry them out in the order given, synchronously where the platform allows (SQLite in a
 Durable Object is synchronous), and serialize each `send` frame once.
 
-| `kind`    | Fields                                                                    | The object does                                                                |
-| --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone) |
-| `close`   | `conn, code, reason`                                                      | close that socket                                                              |
-| `attach`  | `conn, member, role`                                                      | `serializeAttachment({ conn, member, role })` (`member: null` after a leave)   |
-| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                        |
-| `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch  |
-| `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                        |
-| `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                             |
-| `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                          |
-| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`); nothing else changes                  |
+| `kind`    | Fields                                                                    | The object does                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                                  |
+| `close`   | `conn, code, reason`                                                      | close that socket                                                                                                                               |
+| `attach`  | `conn, member, role, rev?`                                                | `serializeAttachment({ conn, member, role, rev })` (`member: null` after a leave; `rev`, the join's revision, handed back in `conns` on waking) |
+| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                         |
+| `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                   |
+| `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                         |
+| `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                              |
+| `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                           |
+| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`); nothing else changes                                                                                   |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing` and `alarm` always come last.
@@ -846,7 +848,8 @@ The iPhone app is built to this file. To speak revision 2 it changes:
    1.5's `rebuild({ start | setup, h0, log: acts as { a, from: m, h }, ctx: { host: hosts },
 head })`. `match.log: null` means not now: `resync` again in about 5 s. Keep the log
    up to date from `start` and each `act` (`m` the sender; your own actions with your own
-   id), and add each new `host` to `hosts` while the match runs. `log` is not stamped (it
+   id), add each new `host` to `hosts` while the match runs, and on a resume (`full:
+false`) take `hosts` from the `match` there. `log` is not stamped (it
    does not move `s`).
 10. **Frames stay under 256 KB.** A `log` page is at most about 96 KB; `maximumMessageSize`
     256 KB is enough.

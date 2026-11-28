@@ -526,3 +526,40 @@ test("the review's probe: none of its attacks lands on members with keys", () =>
   assert.equal(to(e, "c6")[0].code, "replaced");
   assert.match(host.key, MEMBER_KEY);
 });
+
+test("a revision 2 socket stays revision 2 when the object sleeps and wakes", () => {
+  const h = new Harness();
+  h.join("a", "anna", R2);
+  h.send("a", start(h.state.doc.v));
+  h.send("a", act(1));
+  h.take("a");
+  h.wake();
+  h.send("a", { t: "resync" });
+  const got = h.take("a");
+  assert.equal(got[0].match.log, 1);
+  assert.equal(got[1].t, "log");
+});
+
+test("a resume tells a revision 2 client every host of the match", () => {
+  const h = new Harness();
+  const a = h.join("a", "anna", R2);
+  const b = h.join("b", "bert", R2);
+  h.send("a", start(h.state.doc.v));
+  h.send("a", act(1));
+  h.close("b");
+  // the host passes on while bert is away
+  h.close("a");
+  h.join("c", "carl", R2);
+  h.tick(LIMITS.hostGraceMs);
+  assert.equal(h.state.host, id("carl"));
+  h.join("a2", "anna", { ...R2, key: a.key });
+  const back = h.join("b2", "bert", { ...R2, key: b.key, n: 1, seq: 1 });
+  assert.equal(back.match.full, false);
+  assert.deepEqual(back.match.hosts, [id("anna"), id("carl")]);
+  // an old client's resume is as before
+  const old = new Harness();
+  old.join("a", "anna");
+  old.send("a", start(old.state.doc.v));
+  old.close("a");
+  assert.ok(!("hosts" in old.join("a2", "anna", { n: 1, seq: 0 }).match));
+});

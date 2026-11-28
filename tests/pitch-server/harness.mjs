@@ -53,7 +53,11 @@ export class Harness {
           break;
         case "attach":
           if (e.member)
-            this.attached.set(e.conn, { member: e.member, role: e.role });
+            this.attached.set(e.conn, {
+              member: e.member,
+              role: e.role,
+              ...(e.rev ? { rev: e.rev } : {}),
+            });
           else this.attached.delete(e.conn);
           break;
         case "persist": {

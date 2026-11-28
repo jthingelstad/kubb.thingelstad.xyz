@@ -681,6 +681,9 @@ export class PitchClient {
       };
       match = { full: false, n: mt.n, seq: mt.seq, h: mt.h, over: !!mt.over };
       resumed = acts;
+      // every host of the match, as the pitch says (one may have changed while away)
+      if (this.log?.n === mt.n && Array.isArray(mt.hosts))
+        this.log.start.hosts = [...mt.hosts];
     } else if (mt) {
       this.match = {
         n: mt.n,

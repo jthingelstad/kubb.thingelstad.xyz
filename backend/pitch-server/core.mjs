@@ -555,6 +555,10 @@ function logPages(cx) {
 // Send a whole-pitch frame (`joined` or `state`) and, to a revision 2 connection given
 // the whole match, its log after it.
 function sendWhole(cx, conn, c, frame) {
+  // a resume (`full: false`) carries every host of the match instead: one may have
+  // changed while this client was away, and its `host` frames are not replayed
+  if (c.rev >= 2 && frame.match?.full === false)
+    frame.match.hosts = [...cx.st.match.hosts];
   const pages =
     c.rev >= 2 && frame.match?.full === true ? logPages(cx) : undefined;
   if (pages !== undefined) frame.match.log = pages ? pages.length : null;
@@ -846,7 +850,13 @@ function onJoin(cx, conn, c, msg) {
   cx.dirty.members = true;
   cx.dirty.pitch = true;
 
-  cx.out.push({ kind: "attach", conn, member: id, role });
+  cx.out.push({
+    kind: "attach",
+    conn,
+    member: id,
+    role,
+    ...(rev >= 2 ? { rev } : {}),
+  });
   // A pitch just made says so, with the name of the player who made it (the host),
   // so its link's preview is that pitch's from the first moment ("CHEERFUL CEDAR IS
   // WAITING FOR PLAYERS"; backend/pages). The name is the checked one (checkedMe):
@@ -1763,7 +1773,11 @@ export function rebuildPitch({
     const m = k.member ? st.members.get(k.member) : null;
     if (m && !m.conn && m.role === k.role) {
       m.conn = k.conn;
-      st.conns.get(k.conn).member = k.member;
+      const kc = st.conns.get(k.conn);
+      kc.member = k.member;
+      // the revision its join said, kept on the socket (revision 2)
+      if (Number.isSafeInteger(k.rev) && k.rev >= 1)
+        kc.rev = Math.min(k.rev, REVISION);
       // back on a socket the object attached before dying, ahead of the write
       // (relay-first): the records follow the socket, and a returning host keeps it
       if (wasOff.has(k.member)) {
