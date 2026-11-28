@@ -43,6 +43,12 @@ export class Engine {
     this.lua = lua;
     this._kubbCall = call;
     this.version = null;
+    this.features = [];
+  }
+
+  // Whether this engine offers `feature` (engineVersion's `features`, since 1.5.0).
+  has(feature) {
+    return this.features.includes(feature);
   }
 
   static async create({
@@ -81,7 +87,12 @@ export class Engine {
         label: client,
         ...(location ? { location } : {}),
       });
-    engine.version = engine.call("engineVersion").version;
+    const v = engine.call("engineVersion");
+    engine.version = v.version;
+    // what this engine offers a shared match (since 1.5.0: applyFrom, rebuild,
+    // togoBlind, reasons, snapshotEngine); [] for an older engine. Feature-detect with
+    // engine.has(name), never by comparing versions (the engine's docs/CLIENTS.md "1.5").
+    engine.features = Array.isArray(v.features) ? [...v.features] : [];
     return engine;
   }
 
@@ -126,10 +137,15 @@ export class Engine {
   restoreChecked(snapshot) {
     if (typeof snapshot !== "string")
       throw new EngineError("restore takes the snapshot text");
+    // since 1.5.0 also `strict`: a top-level field the engine never writes is refused
     const out = JSON.parse(
       this.callText(
         "restore",
-        JSON.stringify({ snap: snapshot, names: "check" }),
+        JSON.stringify({
+          snap: snapshot,
+          names: "check",
+          ...(this.has("snapshotEngine") ? { strict: true } : {}),
+        }),
       ),
     );
     if (out && "error" in out) {
@@ -329,6 +345,28 @@ export class Engine {
   }
   apply(action) {
     return this.call("apply", action);
+  }
+  // ---- a match you do not have to trust (engine 1.5.0, its docs/SESSION.md) ----
+  // An action another member sent, checked before anything changes: `from` the member
+  // the pitch says sent it (the act frame's `m`), `ctx.host` the host as of that frame
+  // (or every host of the match), `check` the live check (a person's throw held to the
+  // dial, the computer's made again). apply's answer, or { ok: false, refused, why }
+  // with the match as it was. The action is passed as it came, every field kept (a
+  // throw's `launch.tip` among them).
+  applyFrom({ a, from, ctx, check = true }) {
+    return this.call("applyFrom", { a, from, ctx, check });
+  }
+  // The match made again from its start (the first snapshot, or `setup`) and its log
+  // ([{ a, from, h }]) under applyFrom's checks, stopping at the first refused action;
+  // `head` { h, snap } is verified against it, never taken. { ok, applied, total, hash,
+  // snap, over, outOfStep, refusedAt?, why?, refused?, differsAt?, h0ok, verified? }.
+  rebuild(args) {
+    return this.call("rebuild", args);
+  }
+  // A blind throw to go's held baton sealed with `salt` (32 to 128 lowercase hex, from
+  // crypto.getRandomValues): { ok, action (the togoCommit, applied here), reveal, need }.
+  togoSeal(salt) {
+    return this.call("togoSeal", { salt });
   }
   // `frame`: the frame x, y are in (a punish need's `frame`, engine 1.4.0), when set
   checkPunish(x, y, frame) {

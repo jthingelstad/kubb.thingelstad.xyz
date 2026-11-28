@@ -38,14 +38,22 @@ import {
   speakAs,
   compareEngines,
   engineConstants,
+  pitchFeatures,
   ENGINE,
 } from "./lobby.js";
+import { decide } from "./sync.js";
+import {
+  outOfStepCard,
+  kickCard,
+  OUT_OF_STEP_WORDS,
+} from "../ui/out-of-step.js";
 import {
   controlFor,
   sameControl,
   mayAct,
   shownActor,
   playingSide,
+  senderMay,
 } from "./seats.js";
 import { Lobby, SEAT_SAYS, LEVEL_WORD } from "../ui/lobby.js";
 import { welcomeCard, firstVisit } from "../ui/welcome.js";
@@ -88,6 +96,8 @@ export const tune = {
   shoutGapMs: 700, // this browser's shouts at most this often
   stuckMs: 8000, // still not connected after this: say so
   watchNoteMs: 7000,
+  logWaitMs: 5000, // a head waiting for its log (rebuildMatch): asked again after this
+  logTries: 4, // and this many times, then the match is out of step
 };
 
 // The seat of a browser that may not play (watching, or an engine the match's is not).
@@ -182,6 +192,14 @@ export class Pitch {
     this.overSnap = null; // the snapshot a finished match ended on
     this.queue = []; // remote actions waiting for a playback (or their aim) to end
     this.stale = false; // the pitch's news was missed (a replay, an engine loading)
+    // engine 1.5.0's checks (docs/MULTIPLAYER.md "Checked move by move"): the match is
+    // out of step ({ why, refused, seq, from }) once an action another member sent is
+    // refused or the match cannot be made again from the pitch's log; it then stays on
+    // the last good state and this browser sends nothing more for it
+    this.outOfStep = null;
+    // a head offered by the pitch, waiting for the match's log to make it again
+    // (rebuildMatch): { m, tries, timer }
+    this.rebuildWait = null;
     this.control = null;
     this.lastShout = 0;
     this.watchNoteUntil = 0;
@@ -300,6 +318,7 @@ export class Pitch {
             option: (k, v) => this.setOption(k, v),
             access: (open) => this.setAccess(open),
             start: () => this.start(),
+            kick: (id) => this.askKick(id),
             share: () => this.share(),
             replay: () => this.lastReplay && this.watch(this.lastReplay),
             home: this.home,
@@ -330,6 +349,8 @@ export class Pitch {
     room.on("doc", (e) => this.onDoc(e));
     room.on("start", (e) => this.onStart(e));
     room.on("acts", (acts) => this.onActs(acts));
+    // revision 2: the match's start and log, after a full state (rebuildMatch)
+    room.on("log", () => this.onLog());
     room.on("ok", (e) => this.onOk(e));
     room.on("refused", (e) => this.onRefused(e));
     room.on("cast", (e) => this.onCast(e));
@@ -1298,6 +1319,10 @@ export class Pitch {
       },
       mm,
     );
+    // the blind throw to go (engine 1.5.0): the match's engine has it, so every player
+    // has it (mayPlay), and the option is in the start, so every member's engine plays
+    // commit and reveal. An older match engine plays the open form.
+    if (opts.togo && pitchFeatures(mm).togoBlind) opts.togoBlind = true;
     // a side of several plays under the team name the host picked in the lobby (or
     // one rolled now); a side of one under its player's name (matchOptions)
     for (const s of ["A", "B"]) {
@@ -1312,6 +1337,8 @@ export class Pitch {
     this.match = { players: lu.players, cpu: lu.cpu };
     this.matchMm = mm;
     this.refused = null;
+    this.clearOutOfStep();
+    this.game.forgetBlind?.();
     this.local = { n, seq: 0 };
     this.mode = "match";
     this.lobby.hide();
@@ -1429,7 +1456,7 @@ export class Pitch {
   controlHere() {
     // a throw to go's need says whose baton this browser throws (engine 1.4)
     const n = this.game?.need;
-    return this.refused || this.observe
+    return this.refused || this.observe || this.outOfStep || this.rebuildWait
       ? NO_CONTROL
       : controlFor(this.ctx(), this.you, n?.kind === "togo" ? n : null);
   }
@@ -1443,6 +1470,8 @@ export class Pitch {
         this.mode === "match" &&
         !this.refused &&
         !this.observe &&
+        !this.outOfStep &&
+        !this.rebuildWait &&
         mayAct(need, this.ctx(), this.you),
     };
   }
@@ -1482,7 +1511,14 @@ export class Pitch {
   // client sends it again after a reconnect until the pitch answers; a refusal (someone
   // else was first) brings the whole pitch back (onRefused).
   onAction(action, snap, hash) {
-    if (this.mode !== "match" || this.refused || this.observe || snap == null)
+    if (
+      this.mode !== "match" ||
+      this.refused ||
+      this.observe ||
+      this.outOfStep ||
+      this.rebuildWait ||
+      snap == null
+    )
       return;
     const n = this.local.n;
     const seq = this.local.seq + 1;
@@ -1563,7 +1599,31 @@ export class Pitch {
         } catch {
           differs = true;
         }
-        if (behind || differs) {
+        if (this.outOfStep) {
+          // out of step: the match stays where it last agreed (a new match clears it)
+        } else if (this.trusted()) {
+          // engine 1.5.0: a head is never taken on trust. pitch.decide with verify says
+          // "rebuild" where it said "adopt"; "same" with another hash is made again too
+          const d = decide(
+            { n: this.local.n, seq: this.local.seq - own.length },
+            {
+              started: true,
+              match: { n: match.n, seq: match.seq, snap: match.snap ?? "" },
+            },
+            null,
+            false,
+            { verify: true },
+          );
+          if (d.kind !== "same" || differs) {
+            this.note(
+              "rebuild",
+              match.seq,
+              d.kind,
+              d.why ?? (differs ? "hash" : ""),
+            );
+            this.rebuildMatch(m);
+          }
+        } else if (behind || differs) {
           this.note("adopt", match.seq, behind ? "behind" : "hash");
           this.adoptMatch(m);
         }
@@ -1630,7 +1690,9 @@ export class Pitch {
       this.stale = true;
       return;
     }
-    if (this.mode !== "match") return;
+    // out of step, nothing more is played; waiting for a head's log, what comes after
+    // the head is in the next state (the pitch sends the log before any later frame)
+    if (this.mode !== "match" || this.outOfStep || this.rebuildWait) return;
     const now = Date.now();
     for (const a of acts) {
       if (a.n !== this.local.n || a.seq <= this.local.seq) continue;
@@ -1652,6 +1714,11 @@ export class Pitch {
         hash: a.h,
         due,
         over: a.over,
+        // who sent it, and the host as of its frame (every host of the match for one
+        // replayed in a resume): engine 1.5's applyFrom
+        from: a.from ?? null,
+        host: a.host ?? null,
+        hosts: a.hosts ?? null,
       });
     }
     this.drain();
@@ -1665,6 +1732,9 @@ export class Pitch {
   drain() {
     const game = this.game;
     game.backlog ??= () => this.queue.length;
+    // a head waiting for its log to be made again, or a match out of step: nothing is
+    // applied (rebuildMatch drains once it is in step)
+    if (this.rebuildWait || this.outOfStep) return;
     while (
       this.queue.length &&
       game.phase !== "play" &&
@@ -1677,11 +1747,30 @@ export class Pitch {
         return;
       }
       this.queue.shift();
+      const trusted = this.trusted();
+      // an older match engine (1.4, 1.0) has no applyFrom: the sender is checked here
+      // first, with what those engines have (senderMay over pitch.mayAct)
+      if (!trusted && this.matchMm !== undefined && this.senderRefused(e))
+        return;
       let r;
       try {
-        r = game.applyRemote(e.action);
+        r = game.applyRemote(
+          e.action,
+          trusted ? { from: e.from, ctx: this.trustCtx(e) } : null,
+        );
       } catch (err) {
         r = { ok: false, why: String(err?.message || err) };
+      }
+      // engine 1.5.0: a refused action is not a resync: the match is out of step,
+      // on the last good state, the one before it
+      if (trusted && r && r.ok === false) {
+        this.local.seq = e.seq - 1;
+        return this.goOutOfStep({
+          why: r.why ?? null,
+          refused: r.refused ?? "engine",
+          seq: e.seq,
+          from: e.from,
+        });
       }
       const ok = r && r.ok !== false && game.engine.hash().hash === e.hash;
       this.note("apply", e.seq, ok ? "ok" : "resync");
@@ -1709,6 +1798,9 @@ export class Pitch {
     // snapshot (names.check, since 0.13.4), and every adopt below goes through its
     // strict door too
     if (carried && !this.snapAllowed(m.snap, mm)) return this.refuseNames(m.n);
+    // another match than the one out of step: it starts afresh
+    if (this.outOfStep && this.outOfStep.n !== m.n) this.clearOutOfStep();
+    if (this.local.n !== m.n) this.game.forgetBlind?.();
     this.mode = "match";
     this.arrivedOver = m.over ? m.n : null;
     this.match = {
@@ -1762,10 +1854,23 @@ export class Pitch {
       this.afterEnter();
       return;
     }
-    if (!this.adoptSnap(m.snap, m.n)) return;
+    // engine 1.5.0: the head is never taken on trust. The match is made again from its
+    // start and the pitch's log and the head verified against it (rebuildMatch); until
+    // the log is in, nothing is drawn of it and nothing is sent. An older engine has no
+    // rebuild: its head is adopted, as before (docs/MULTIPLAYER.md "On a mixed pitch").
+    if (this.trusted()) {
+      this.overSnap = null;
+      this.rebuildMatch(m);
+      if (this.mode !== "match") return;
+    } else if (!this.adoptSnap(m.snap, m.n)) return;
     // a match that ended with no `over` on its last action: the engine says so, after
     // the winner card went up, so it goes up again as an arrival's
-    if (!m.over && this.game.engine.need().kind === "over") {
+    if (
+      !m.over &&
+      !this.rebuildWait &&
+      !this.outOfStep &&
+      this.game.engine.need().kind === "over"
+    ) {
       this.arrivedOver = m.n;
       this.overSnap = m.snap;
       if (this.game.need?.kind === "over") this.onNeed(this.game.need);
@@ -1809,6 +1914,255 @@ export class Pitch {
   afterEnter() {
     this.holler.hide(this.observe);
     this.aimOut.reset();
+  }
+
+  // ---------- engine 1.5.0: checked move by move ----------
+
+  // Whether this match is played under engine 1.5's checks: the match's own engine has
+  // applyFrom and rebuild (features, never versions), and this page plays it.
+  trusted() {
+    const e = this.game?.engine;
+    return (
+      this.mode === "match" &&
+      !this.refused &&
+      this.matchMm !== undefined &&
+      !!e?.has?.("applyFrom") &&
+      !!e.has("rebuild")
+    );
+  }
+
+  // Every member who has been host during this match (the socket keeps them with the
+  // log), else the host now.
+  matchHosts() {
+    const L = this.room?.log;
+    const hosts = L && L.n === this.local.n ? (L.start?.hosts ?? []) : [];
+    const now = this.room?.host;
+    return now && !hosts.includes(now) ? [...hosts, now] : [...hosts];
+  }
+
+  // applyFrom's ctx for a queued action: the host as of its frame, or every host of the
+  // match for one replayed in a resume; the match's players (read only for a start
+  // whose players carry no key).
+  trustCtx(e) {
+    return {
+      host: e.host ?? e.hosts ?? this.matchHosts(),
+      players: this.match?.players ?? NO_PLAYERS,
+    };
+  }
+
+  // A match on an engine before 1.5.0: an action whose sender may not send it is
+  // refused before it is applied (senderMay, the same rule as 1.5's), and the match is
+  // out of step. Returns whether it was refused.
+  senderRefused(e) {
+    let need = null;
+    try {
+      need = this.game.engine.need();
+    } catch {
+      return false;
+    }
+    const ctx = { ...this.ctx(), host: e.host ?? e.hosts ?? this.matchHosts() };
+    let may = false;
+    try {
+      may = senderMay(e.action, need, ctx, e.from, this.matchMm);
+    } catch (err) {
+      this.note("sender-check", String(err?.message || err));
+      return false;
+    }
+    if (may) return false;
+    this.local.seq = e.seq - 1;
+    this.goOutOfStep({
+      why: "not a sender of this action",
+      refused: "sender",
+      seq: e.seq,
+      from: e.from,
+    });
+    return true;
+  }
+
+  // The match made again from its start and the pitch's log (engine 1.5.0's rebuild),
+  // and the offered head `m` (its seq, hash and snapshot) verified against it, never
+  // taken. Verified: in step on the rebuilt state, the log whole here. Otherwise the
+  // match is out of step and stays on the last good state. Waits for the log when it
+  // is not here yet (the socket's `log` pages follow a full state; onLog).
+  rebuildMatch(m) {
+    const L = this.room?.log;
+    const acts = L && L.n === m.n ? L.acts.filter((x) => x.seq <= m.seq) : null;
+    if (!acts || acts.length !== m.seq) return this.waitForLog(m);
+    this.cancelRebuildWait();
+    const engine = this.game.engine;
+    const start = L.start ?? {};
+    let r;
+    try {
+      r = engine.rebuild({
+        ...(start.snap
+          ? { start: start.snap }
+          : { setup: start.meta?.setup ?? this.meta?.setup }),
+        h0: start.h0 ?? m.h0 ?? undefined,
+        log: acts.map((x) => ({ a: x.a, from: x.m ?? null, h: x.h })),
+        ctx: { host: this.matchHosts(), players: this.match?.players },
+        check: true,
+        head: { h: m.hash, ...(m.snap ? { snap: m.snap } : {}) },
+      });
+    } catch (err) {
+      r = {
+        ok: false,
+        applied: 0,
+        snap: null,
+        why: String(err?.message || err),
+      };
+    }
+    // what came in after this head stays queued; what it covers is in the rebuild
+    this.queue = this.queue.filter((e) => e.seq > m.seq);
+    // r.ok: every action of the log was taken, every hash agreed, the start was h0.
+    // A head whose snapshot is not the rebuilt one (a forged "Team A won" uploaded with
+    // an honest action) is not taken: the rebuilt match is, and it is in step with the
+    // log, which every member made.
+    const good = r.ok === true;
+    if (good && r.verified !== true) this.note("head-refused", m.seq);
+    this.local.seq = good ? m.seq : (r.applied ?? 0);
+    this.head = { seq: this.local.seq, h: r.hash ?? null };
+    if (!good) {
+      this.note("rebuild-refused", r.refusedAt ?? r.differsAt ?? null, r.why);
+      this.goOutOfStep({
+        why: r.why ?? "the head is not the match made again",
+        refused: r.refused ?? null,
+        seq: (r.refusedAt ?? r.differsAt ?? r.applied ?? 0) + 1,
+        from: r.refusedAt != null ? (acts[r.refusedAt]?.m ?? null) : null,
+      });
+    } else {
+      // the log is whole here now: the replay at the end needs no api
+      this.acts = acts.map((x) => ({ a: x.a, h: x.h, ts: x.ts ?? null }));
+      this.h0 = start.h0 ?? this.h0;
+      this.meta = start.meta ?? this.meta;
+      this.note("rebuilt", m.seq);
+    }
+    if (r.snap) {
+      this.overSnap = r.over ? r.snap : null;
+      if (!this.adoptSnap(r.snap, m.n)) return;
+    }
+    if (good) this.drain();
+  }
+
+  // The head's log is on its way (or the pitch could not send it now): nothing is
+  // applied or sent meanwhile; asked for again every few seconds, a few times, and the
+  // match is out of step if it never comes.
+  waitForLog(m) {
+    const w = this.rebuildWait;
+    if (w) {
+      w.m = m;
+      return;
+    }
+    this.note("rebuild-wait", m.seq);
+    const wait = { m, tries: 0, timer: null };
+    const again = () => {
+      if (this.rebuildWait !== wait) return;
+      if (++wait.tries > tune.logTries) {
+        this.cancelRebuildWait();
+        return this.goOutOfStep({
+          why: "the match's log did not come",
+          refused: null,
+          seq: wait.m.seq,
+          from: null,
+        });
+      }
+      this.room.resync();
+      wait.timer = setTimeout(again, tune.logWaitMs);
+    };
+    wait.timer = setTimeout(again, tune.logWaitMs);
+    this.rebuildWait = wait;
+    if (this.control !== NO_CONTROL && this.mode === "match") {
+      this.control = NO_CONTROL;
+      this.game.seat = this.seatFor(NO_CONTROL);
+    }
+  }
+
+  cancelRebuildWait() {
+    if (!this.rebuildWait) return;
+    clearTimeout(this.rebuildWait.timer);
+    this.rebuildWait = null;
+  }
+
+  // The socket has the match's log (after a full state): the head waiting for it.
+  onLog() {
+    const w = this.rebuildWait;
+    if (!w || this.mode !== "match") return;
+    this.rebuildMatch(w.m);
+    if (!this.rebuildWait && !this.outOfStep) this.refreshSeat();
+  }
+
+  // The match cannot go on as it is: one calm card, the last good state kept, nothing
+  // more sent for it, the host offered TAKE OFF, NEW MATCH and LEAVE.
+  goOutOfStep(info) {
+    if (this.outOfStep) return;
+    this.outOfStep = { ...info, n: this.local.n };
+    this.queue.length = 0;
+    clearTimeout(this.drainTimer);
+    this.cancelRebuildWait();
+    this.note("out-of-step", info.seq ?? null, info.refused ?? null, info.why);
+    this.control = NO_CONTROL;
+    if (this.mode === "match") this.game.setSeat(this.seatFor(NO_CONTROL));
+    this.showOutOfStep();
+    this.renderNet();
+  }
+
+  showOutOfStep() {
+    const o = this.outOfStep;
+    if (!o || this.mode !== "match") return;
+    const r = this.room;
+    const host = !!r?.isHost();
+    this.outOfStepHost = host;
+    this.closeOutOfStep?.();
+    const from = o.from;
+    const kick =
+      host && from && from !== r.you && r.members.some((x) => x.id === from)
+        ? { name: this.nameOf(from), go: () => this.kickNow(from) }
+        : null;
+    this.closeOutOfStep = outOfStepCard(this.cards, {
+      code: this.code,
+      host,
+      kick,
+      newMatch: host
+        ? () => {
+            this.closeOutOfStep?.();
+            this.rematch();
+          }
+        : null,
+      leave: this.home,
+    });
+  }
+
+  clearOutOfStep() {
+    this.cancelRebuildWait();
+    if (!this.outOfStep) return;
+    this.outOfStep = null;
+    this.closeOutOfStep?.();
+    this.closeOutOfStep = null;
+  }
+
+  // The host's TAKE OFF (the lobby's member row): asked first, then the pitch's `kick`.
+  askKick(id) {
+    if (!this.room?.isHost() || id === this.you) return;
+    kickCard(this.cards, {
+      code: this.code,
+      name: this.nameOf(id),
+      go: () => this.kickNow(id),
+      // the question took the lobby's place: it comes back
+      done: () => {
+        if (this.mode !== "lobby") return;
+        this.lobby.show();
+        this.renderLobby();
+      },
+    });
+  }
+
+  kickNow(id) {
+    const sent = this.room?.kick(id);
+    this.note("kick", id, sent ? "sent" : "not sent");
+    // the out-of-step card again, without the member taken off
+    if (this.outOfStep) {
+      this.outOfStep = { ...this.outOfStep, from: null };
+      this.showOutOfStep();
+    }
   }
 
   adoptMatch(m) {
@@ -1865,6 +2219,7 @@ export class Pitch {
   }
 
   toLobby() {
+    this.clearOutOfStep();
     this.mode = "lobby";
     this.match = null;
     this.matchMm = undefined;
@@ -2257,6 +2612,9 @@ export class Pitch {
     }
     this.refreshSeat();
     this.checkRefusedHost();
+    // out of step and the host has changed: the card says what this browser can do now
+    if (this.outOfStep && !!this.room.isHost() !== this.outOfStepHost)
+      this.showOutOfStep();
     this.renderLobby();
   }
 
@@ -2419,7 +2777,9 @@ export class Pitch {
     const s = this.room?.status;
     let text = "";
     if (this.mode === "match") {
-      if (s === "reconnecting" || s === "connecting") text = "RECONNECTING";
+      if (this.outOfStep) text = OUT_OF_STEP_WORDS.line;
+      else if (s === "reconnecting" || s === "connecting")
+        text = "RECONNECTING";
       else if ((text = this.awayLine())) {
         // someone whose turn it is is away (awayLine)
       } else if (Date.now() < this.watchNoteUntil)
@@ -2473,6 +2833,11 @@ export class Pitch {
       observing: g.observing,
       wide: g.viewName,
       camMoved: g.freeCam?.moved ?? false,
+      // engine 1.5.0's checks (docs/MULTIPLAYER.md "Checked move by move")
+      trusted: this.trusted(),
+      outOfStep: this.outOfStep ? { ...this.outOfStep } : null,
+      rebuildWait: !!this.rebuildWait,
+      blind: !!g.need?.blind,
     };
   }
 }

@@ -15,7 +15,7 @@
 import { swipeEnabled } from "../public/js/throw-mode.js";
 import { readConfig, pitchCode } from "./site/config.js";
 import { Engine } from "./engine/index.js";
-import { makeRegistry } from "./engine/registry.js";
+import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
 import { Sound } from "./game/sound.js";
 import { prefs } from "./game/prefs.js";
@@ -75,10 +75,11 @@ const params = new URLSearchParams(location.search);
 const watching = params.get("watch") === "1";
 // /p/<code>?observe=1: watch a shared pitch without taking a seat (docs/OBSERVER.md)
 const observing = params.get("observe") === "1";
+// The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
+// pref) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
+// The production site never honours ?test=1, so nobody can turn them on there.
 const testing =
-  params.get("test") === "1" ||
-  location.hostname === "127.0.0.1" ||
-  location.hostname === "localhost";
+  location.hostname === "127.0.0.1" || location.hostname === "localhost";
 // a local browser test that is not about the throw to go starts its matches without
 // it (the `testTogo` pref, set by tests/game/browser.mjs; honoured only where
 // `testing` is)
@@ -451,7 +452,9 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   let told = false;
   const tab = Math.random().toString(36).slice(2, 10);
   const keep = (claim = false) => {
-    const s = saveOf(game, engines.newest);
+    // the engine the match plays on: the newest, or the carried one a kept match
+    // was made on (resume)
+    const s = saveOf(game, majorMinor(game.engine?.version) ?? engines.newest);
     if (!s || keepSave(s, { claim, tab }) || told) return;
     told = true;
     let close;
@@ -496,6 +499,9 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   const play = (o) => {
     share?.destroy();
     share = null;
+    // a new match plays on the newest engine, after a kept one on an older (resume)
+    const newest = engines.loaded(engines.newest);
+    if (newest && game.engine !== newest) game.useEngine(newest);
     game.showScene(null); // the match's own view carries it now
     const now = new Date();
     game.newMatch({
@@ -583,9 +589,13 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     game.newPractice({ surface: kept.surface, ...sceneOpt(kept.scene) });
     options();
   };
-  const resume = (save) => {
+  const resume = async (save) => {
     own(save.id);
     try {
+      // a match kept on an older engine the page carries goes on on that engine
+      // (docs/ENGINES.md): it is loaded first
+      if (save.engine !== engines.newest)
+        game.useEngine(await engines.loadEngine(save.engine));
       // the slot holds this save already; a match that is over records itself as it
       // is entered and leaves the slot (onNeed), so nothing is written here
       game.resumeMatch(save);
@@ -601,7 +611,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   if (recording) resendPending();
   // a match in progress kept on this device: RESUME or NEW MATCH (PLAY NOW too); never
   // one being played in another tab
-  const save = readSave(engines.newest);
+  const save = readSave(engines.carried());
   if (!save) return begin();
   matchHeld(save.id).then((held) => {
     if (held) return begin();
@@ -730,7 +740,7 @@ function watchView(game, menu) {
 // ---------- a shared pitch ----------
 
 // The pitch server's address and the api's: the build's, or, only when testing
-// (127.0.0.1, localhost or ?test=1), ?pitchserver= and ?api= overrides so a test (or
+// (127.0.0.1 or localhost), ?pitchserver= and ?api= overrides so a test (or
 // `npm run dev`) can run its own (tools/pitch-dev.mjs).
 function pitchUrl() {
   const o = params.get("pitchserver");

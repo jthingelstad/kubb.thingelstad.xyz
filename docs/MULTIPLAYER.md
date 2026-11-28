@@ -253,8 +253,8 @@ calls over the same JSON bridge as the session (`kubbCall`). The engine's `docs/
 is their API; its 8,851 recorded vector steps cover the rules. There is no second
 JavaScript implementation. `useRoomEngine` reads the newest engine's constants once
 during boot; tools that use these wrappers initialize it too. A page can carry older
-engines beside it if we decide one is supported (`docs/ENGINES.md`: today 1.4 and 1.0,
-"Engine 1.4 on a mixed pitch" below); their calls name the major.minor. A pitch plays on the room's engine, the
+engines beside it if we decide one is supported (`docs/ENGINES.md`: today 1.5, the
+newest, with 1.4 and 1.0, "Engine 1.4 on a mixed pitch" and "On a mixed pitch" below); their calls name the major.minor. A pitch plays on the room's engine, the
 newest every player and the host carry; practice, solo and watch on the newest. A player
 on an older client leaves no engine in common: both the host and that player are told
 "This pitch needs the newest version of the game", and START is off.
@@ -280,8 +280,11 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-The web carries 1.4 and 1.0 (`docs/ENGINES.md`). A pitch of web pages (and iPhone
-builds on 1.4) plays 1.4; one with an iPhone on 1.0 in it plays 1.0, for everyone. The
+The web carries 1.5, 1.4 and 1.0 (`docs/ENGINES.md`). A pitch of web pages plays 1.5;
+one with an iPhone build on 1.4 (the TestFlight builds) plays 1.4, and one with an
+iPhone on 1.0 in it (the App Store build) plays 1.0, for everyone. 1.4's controls are
+1.5's too, so a 1.4 match looks as a 1.5 one does but for the blind throw to go and
+engine 1.5's checks ("On a mixed pitch", below). The
 lobby is drawn from the room engine's `MATCH_OPTIONS` and constants, so on a 1.0 room
 there is no Throw to go row, no Throw row and no throw words in the roster, and the
 host writes no `togo`. The match then runs on the 1.0 engine on every web page: no
@@ -290,6 +293,95 @@ a change of ends as before), raises one kubb after another with the client's own
 camera and `{ type: "raise", choice }`, punishment kubbs without `frame`, and no throw
 level (the `throw` the page announces is ignored). Nothing of 1.4 shows broken: each
 control is there only when the match's engine gives it.
+
+## Checked move by move
+
+Since web 1.8.0 a match on engine 1.5 is checked move by move on every page: no member
+has to trust another's browser (the engine's docs/SESSION.md and docs/PITCH.md, "... you
+do not have to trust"; the pitch's member keys, revision 2, make the sender of each
+action one the pitch has authenticated). Feature-detected (`engine.has("applyFrom")`,
+`pitch.features`), never by version: `Pitch.trusted()` in `src/net/pitch.js`.
+
+- **Every incoming action through `applyFrom`** (`drain`, `Game.applyRemote` with
+  `{ from, ctx }`): `from` is the act frame's `m`, `ctx.host` the host as of that frame
+  (the socket stamps each act with `this.host` as it reads it, host frames coming in the
+  same order; an act replayed in a resume carries `hosts`, every host of the match),
+  `check: true`. A throw for the other side, a resignation for a team the sender is not
+  on, an action from someone who plays neither side, the computer's throw from anyone
+  but a host when it is not the engine's own, and a person's throw or baton to go the
+  dial cannot make are refused before anything changes. The action goes in as it came:
+  nothing on the way builds or copies an action field by field (the pitch client, the
+  recorder, reports, shares and replays pass the engine's action through as JSON), so
+  1.5's `launch.tip` arrives with every throw. The hash is still compared after.
+- **A head is never taken on trust.** Offered a head (a full `joined` or `state`, a
+  gap, a hash that differs), the page asks `pitch.decide` with `verify` (it says
+  `"rebuild"` where it said `"adopt"`) and makes the match again with `rebuild` from the
+  start and the log the socket keeps (`PitchClient.log`: the `log` pages after a full
+  state, or START and every `act`), with every host of the match, and the head
+  `{ h, snap }` (`rebuildMatch`). Until the log is in nothing is drawn of the match and
+  nothing is sent (`rebuildWait`; asked for again every 5 s, four times, then out of
+  step). `ok`: in step on the rebuilt state, which goes through the strict door
+  (`restore` with `names: "check"` and `strict: true`), and the log is whole here, so
+  the replay at the end needs no api. A head whose snapshot is not the rebuilt one (a
+  made-up "Team A won" uploaded beside an honest action) is never adopted: the rebuilt
+  match is (`head-refused` in the page's log).
+- **Out of step.** An incoming action refused, or a rebuild that stops short (an action
+  of the log refused, a hash that is not the engine's, a start that is not a match's
+  first), and the match cannot go on as it is: the page stays on the last good state,
+  sends nothing more for it (no control, `onAction` sends nothing), applies nothing more,
+  never resyncs into the head, and shows one calm card (`src/ui/out-of-step.js`, the
+  words below). WAIT closes it and the line over the pitch keeps saying it; the host's
+  card offers TAKE OFF for the member whose action was refused, NEW MATCH (back to the
+  lobby) and LEAVE THE PITCH. A new match clears it.
+- **The blind throw to go.** When the match's engine has `togoBlind`
+  (`pitch.features(mm).togoBlind`; every player runs the match's major.minor) and the
+  throw to go is on, the host adds `togoBlind: true` to the match's options, so it is in
+  the start and every member's engine plays commit and reveal. A release holds the baton
+  (`frame` answers `held`); `Game.sealHeld` seals it with a fresh 16-byte salt from
+  `crypto.getRandomValues` (`randomSalt`), sends the `togoCommit` and keeps the reveal
+  with the match in memory (`blindKept`); once every person's side has committed,
+  `Game.blindStep` applies the reveal here and sends it, and a commitment the match lost
+  (the pitch took the other side's in its seq first, and the match was made again from
+  the log) is applied and sent again. "WAITING FOR <TEAM>" while a side owes its
+  baton, as before. Solo and a 1.4 match keep the open, single-step form. A reload in the
+  middle of a round loses this browser's reveal (it is kept only in memory): that round
+  waits, and the other side may resign.
+- **The host's TAKE OFF.** In the lobby, the host's own control on every other member's
+  row (`member-kick`), a question first ("Take off this pitch?"), then the pitch's
+  `kick`; from the out-of-step card too. The member taken off sees "Taken off this
+  pitch".
+
+The words, kept in one place for the iPhone app to match (`OUT_OF_STEP_WORDS` and
+`KICK_WORDS` in `src/ui/out-of-step.js`):
+
+| Where                   | Words                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| The card's title        | Out of step                                                                                                                            |
+| A player's card         | This match is out of step. Wait for the host, or leave the pitch.                                                                      |
+| The host's card         | This match is out of step. You can take a player off this pitch, start a new match, or leave.                                          |
+| Buttons                 | WAIT, LEAVE THE PITCH; the host's TAKE OFF <NAME>, NEW MATCH, LEAVE THE PITCH                                                          |
+| The line over the pitch | THIS MATCH IS OUT OF STEP.                                                                                                             |
+| The lobby's control     | TAKE OFF (read as "Take <name> off this pitch")                                                                                        |
+| Its question            | Take off this pitch? / <Name> leaves this pitch and cannot join it again. Anyone else can still join with the link. / TAKE OFF, CANCEL |
+
+### On a mixed pitch
+
+A match on 1.4 or 1.0 (a pitch with an iPhone build on one of them) has none of 1.5's
+calls, so the page does what those engines allow:
+
+- **Protected**: who sent an action. Before it is applied, `senderMay` in
+  `src/net/seats.js` asks the match's own engine's `pitch.mayAct` with only the sender
+  connected ("a person of that side, or a host"; a resignation only for the sender's
+  own side; the computer's throw a host's), and a refusal is out of step, as on 1.5. The
+  pitch itself refuses an act from a member who plays no side and keeps a member's
+  place to its key.
+- **Not protected**: a throw the dial cannot make (no live check: a player can send any
+  throw inside the engine's crash bounds for their own side); the computer's throw from
+  the host (no check that it is the engine's own); a host standing in for a side whose
+  player is connected; the head a newcomer or a resync is given, which is adopted as it
+  comes (there is no `rebuild`: only the strict door's names check stands in front of
+  it, so a made-up finished match can be shown); and the throw to go is open, so the
+  second thrower's browser has the first baton before it throws.
 
 ## Staying in step
 
@@ -314,8 +406,9 @@ action and every later one in flight, and the game adopts the pitch's snapshot.
 
 Every other browser gets each action as `act { m, n, seq, a, h, over, ts }` in order and
 plays it (`game.applyRemote`, watching the same throw), then compares its hash with `h`.
-A hash that differs, or an action the engine refuses, asks for the whole pitch again
-(`resync`) and adopts its snapshot. Actions that arrive while a throw is still playing
+A hash that differs asks for the whole pitch again (`resync`); on engine 1.5 the match
+is then made again from its log and an action the engine refuses is "out of step"
+("Checked move by move", above); on an older engine the pitch's snapshot is adopted. Actions that arrive while a throw is still playing
 back wait in a queue and play one after another; a throw also waits for its own aim to
 be drawn (see "Aim").
 
@@ -548,6 +641,21 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   raiser's while raising for it). On a 1.0
   room none of these: the lobby rows come from the room engine, and the match is
   played as on 1.0.
+- Engine 1.5 (web 1.8.0, "Checked move by move" above): every other member's action
+  through `applyFrom { a, from: m, ctx: { host }, check: true }`, the host as of the
+  act's frame (every host of the match for a resumed one); a refusal is out of step,
+  never a resync. A head is verified with `pitch.decide { verify }` and `rebuild`, never
+  restored, and a head whose snapshot is not the rebuilt one leaves the rebuilt match in
+  place; restores of another member's snapshot are `{ names: "check", strict: true }`.
+  The out-of-step card and the kick in exactly the words of the table there; the host's
+  TAKE OFF on a member's row, asked first. The blind throw to go: `togoBlind: true` in
+  the match's options when the match engine's `pitch.features` has it and the throw to go
+  is on; a release that answers `held`, `togoSeal` with 16 bytes of `SecRandomCopyBytes`
+  as 32 lowercase hex, the commitment sent, the reveal kept beside the match and sent
+  once every person's side has committed (applied here too), a lost commitment applied
+  and sent again. A 1.4 or 1.0 match: the sender checked with `pitch.mayAct` with only
+  the sender connected (a resignation only for one's own side, the computer's throw a
+  host's), and the rest as before.
 - HOLLER: the list below, in this order, exactly (its one source is
   `src/net/hollers.json`, read by the panel, the receiver and the tests; copy it from
   there). A phrase is sent as the cast `{ "t": "shout", "w": "<phrase>" }`, an emoji as
@@ -567,8 +675,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   this pitch" on `replaced` with `why: "kicked"`; says "Only the host changes the pitch
   during a match." for a lobby write refused `not-host`; and keeps the running match's
   start and log (`PitchClient.log`, from START and every `act`, or from the `log` pages
-  after a full join or resync) for engine 1.5's `rebuild`, which the web will call once
-  it carries engine 1.5. The iPhone app mirrors all of it. Until it does, a member an
+  after a full join or resync) for engine 1.5's `rebuild`. The iPhone app mirrors all
+  of it. Until it does, a member an
   App Store or TestFlight build makes has no key and can still be replaced by anyone who
   reads its id; the four rules for every client (the host's lobby during a match, only
   the match's players and the host act, the host's kick, watching only while a player is
@@ -607,8 +715,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   room-bridge call counts, on desktop and phone against the local pitch server.
 - `tests/game/multiplayer.test.mjs` starts `tools/pitch-dev.mjs` and the preview on free
   127.0.0.1 ports and opens each player in their own browser context on one
-  `/p/<code>?pitchserver=<ws>&api=<http>` (both honoured only on 127.0.0.1, localhost or
-  with `?test=1`; the preview's CSP allows any local port). It plays: two browsers on
+  `/p/<code>?pitchserver=<ws>&api=<http>` (both honoured only on 127.0.0.1 and
+  localhost; the preview's CSP allows any local port). It plays: two browsers on
   opposite teams, the guest reads the options and waits; the host throws, the guest
   watches the same throw (applied, not adopted) and ends on the same hash; the turn
   passes and the guest throws, the host watches it; a third browser arrives mid-match,
@@ -648,6 +756,21 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   `KUBB_SEAT_SHOTS=<dir>` saves the screenshots; `KUBB_E2E_PITCH=ws://127.0.0.1:8797
 KUBB_E2E_API=http://127.0.0.1:8798/api` runs them against `npm run dev` (the Worker in
   workerd, whose host passes on after 15 s).
+- Checked move by move (engine 1.5): `tests/net/trust.test.mjs` holds the engine's doors
+  (a throw keeps `launch.tip`; applyFrom refuses the other side's throw, a stranger's, a
+  bent one, one without its lean and a resignation for the other team, changing
+  nothing; rebuild verifies an honest head and never a forged one; the strict door; the
+  salt) and the pitch's side with a stand-in game and socket (a refusal is out of step,
+  one card, no resync, nothing sent; the host's card and TAKE OFF; a forged head rebuilt
+  and not adopted; a refused log out of step; a head waiting for its log; a wrong sender
+  refused on a 1.4 match). `tests/game/trust-pitch.test.mjs` plays each refusal in real
+  browsers on the local pitch server: a throw for the other side, a resignation for the
+  other team and a throw bent on its way out of step where they land, an act from a
+  member who plays no side refused by the pitch with nobody troubled, a forged head
+  rebuilt by a member arriving mid-match, the host's TAKE OFF from the lobby and from
+  the card, and a 1.4 pitch refusing a wrong sender. `tests/game/togo-pitch.test.mjs`
+  plays the throw to go between two browsers on 1.5 (blind: commitments, then reveals)
+  and on 1.4 (open), and the race of two commitments for one seq.
 - `tests/game/room-engines.test.mjs` and `tests/net/room-engines.test.mjs`: one engine
   carried; a player on an older client is told on both sides and START stays off.
 

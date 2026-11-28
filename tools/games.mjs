@@ -106,7 +106,19 @@ export function replayBrowser(engine, match) {
     unchecked: 0,
     end: null,
   };
-  engine.restore(match.start);
+  // Since engine 1.5.0 a snapshot names its match's engine and another minor's restore
+  // refuses it: a match from an engine this checkout does not carry (or --engine) is
+  // started afresh from its own options instead, and its throws are not judged hash for
+  // hash (every hash names the engine), only played ("unchecked").
+  let fromOptions = false;
+  try {
+    engine.restore(match.start);
+  } catch (err) {
+    if (!/restore it on/.test(String(err?.message))) throw err;
+    engine.newMatch(JSON.parse(match.start).opts);
+    fromOptions = true;
+  }
+  out.fromOptions = fromOptions;
   let lost = false;
   match.actions.forEach((action, i) => {
     const step = { seq: i + 1, type: action?.type ?? null };
@@ -126,7 +138,7 @@ export function replayBrowser(engine, match) {
       } else {
         step.how = res.recording?.projectile?.how ?? null;
         step.flag = res.recording?.result?.flag ?? null;
-        if (!match.hashes) step.outcome = "unchecked";
+        if (!match.hashes || fromOptions) step.outcome = "unchecked";
         else {
           step.outcome =
             String(engine.hash().hash) === String(match.hashes[i])
@@ -139,7 +151,7 @@ export function replayBrowser(engine, match) {
     out[step.outcome]++;
     out.steps.push(step);
   });
-  if (!lost && match.end?.hash != null)
+  if (!lost && !fromOptions && match.end?.hash != null)
     out.end =
       String(engine.hash().hash) === String(match.end.hash)
         ? "same"

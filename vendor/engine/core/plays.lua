@@ -41,6 +41,14 @@ local plays = {
 		levels = { "club", "pro" },
 		say = "Driven low and hard into the field kubb, the way the line throws close in.",
 	},
+	-- core/cpu kingWide (built switched off in 1.4.3, switched on at every level in 1.5.0):
+	-- named when the level's own line passed too near the king or a kubb of the thrower's own
+	-- half and the stance or the kubb was moved; levels: cpu.tune.king
+	["field.king"] = {
+		phase = "field",
+		levels = { "kid", "beginner", "club", "pro" },
+		say = "Stood where the baton's line passes wide of the king: moved {wide}.",
+	},
 	-- core/cpu depthSpot (0.12.0); levels: cpu.tune.depth
 	["inkast.depth"] = {
 		phase = "inkast",

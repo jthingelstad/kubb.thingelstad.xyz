@@ -7,6 +7,7 @@
 // match of an engine not carried is refused as before.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { fixtureFor } from "../../tools/replay-fixture.mjs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -58,8 +59,8 @@ const replayOf = (engine) => ({
 test("the package carries one bundle per engine, newest first, the same bytes every time", async () => {
   assert.equal(reelEngines(vendorDir), "0.7,0.6");
   assert.deepEqual(devReelEngines(vendorDir), ["0.7", "0.6"]);
-  // this checkout: 1.4 and 1.0 (docs/ENGINES.md), REEL_ENGINES "1.4,1.0"
-  assert.equal(reelEngines(), "1.4,1.0");
+  // this checkout: 1.5, 1.4 and 1.0 (docs/ENGINES.md), REEL_ENGINES "1.5,1.4,1.0"
+  assert.equal(reelEngines(), "1.5,1.4,1.0");
   assert.deepEqual(
     engineEntries().map((e) => e.name),
     carriedEngines().map((e) => `engines/${e.mm}.json`),
@@ -347,12 +348,8 @@ test("the command line renders a replay on its own engine where the checkout car
 // picked on each (the encoder is not run here: CI has no ffmpeg).
 for (const { mm, dir } of carriedEngines())
   test(`the renderer scans the kept replay on carried engine ${mm} and finds moments`, async () => {
-    const replay = JSON.parse(
-      fs.readFileSync(
-        new URL("../fixtures/replay-north-south.json", import.meta.url),
-        "utf8",
-      ),
-    );
+    // each engine's own kept fixture: since 1.5 a snapshot names its engine
+    const replay = JSON.parse(fs.readFileSync(fixtureFor(mm), "utf8"));
     const scan = await scanReplay(replay, { sources: bundleLua(dir) });
     assert.ok(scan.throws.length > 0);
     assert.ok(pickHighlights(scan).moments.length > 0);

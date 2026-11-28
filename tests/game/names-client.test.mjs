@@ -398,8 +398,10 @@ browserTest(
       );
       await host.click("[data-test=lobby-start]");
       await until(other, () => window.__kubb.pitch.mode === "match");
-      // the host commits an action whose snapshot is the forgery: the other page cannot
-      // play it to that hash, asks for the whole pitch, and is handed the forgery
+      // the host commits an action whose snapshot is the forgery. On engine 1.5 the
+      // other page refuses the action itself (a resignation for a side the host is not
+      // on) and is out of step: it never asks for the head, and a resync's head is
+      // made again from the log, never taken
       await host.evaluate(async (snap) => {
         const { pitch } = window.__kubb;
         pitch.room.send?.({
@@ -413,12 +415,13 @@ browserTest(
         });
       }, FORGED);
       await other.evaluate(() => window.__kubb.pitch.room.resync());
-      await other.waitForSelector("[data-test=names-refused]", {
+      await other.waitForSelector("[data-test=out-of-step]", {
         timeout: 20000,
       });
       assert.equal(
-        await other.textContent("[data-test=names-refused] p:not(.kicker)"),
-        NAMES_LINE,
+        (await other.evaluate(() => window.__kubb.pitch.state())).outOfStep
+          .refused,
+        "sender",
       );
       // nothing of it was taken: the engine never held the forged snapshot
       assert.ok(

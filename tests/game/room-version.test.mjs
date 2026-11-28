@@ -113,9 +113,9 @@ browserTest(
 
 for (const [engine, kind, seated, text, reload] of [
   [
-    // a newer engine than the page's: 1.5 since the page plays 1.4 (it was "1.1" while
-    // the page played 1.0)
-    "1.5",
+    // a newer engine than the page's: 1.6 since the page plays 1.5 (it was "1.5" while
+    // the page played 1.4, "1.1" while it played 1.0)
+    "1.6",
     "desktop",
     true,
     "This pitch is playing on a newer version of the game. Reload the page to update.",

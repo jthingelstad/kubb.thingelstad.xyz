@@ -246,7 +246,8 @@ for name, lv in pairs(plan.levels) do
 	cpuLevels[name] = { powerHalf = pro.powerHalf, releaseHalf = pro.releaseHalf, inGain = pro.inGain,
 		shakeGain = pro.shakeGain, overGain = pro.overGain, nervesDeg = lv.nervesDeg,
 		nervesLen = lv.nervesLen, tumbleTurns = lv.tumbleTurns, tumbleSd = lv.tumbleSd,
-		drillScatter = lv.drillScatter }
+		drillScatter = lv.drillScatter,
+		square = lv.square } -- the square arrival (1.5.0, plan.squareFor): the level's own
 end
 -- A level table with its nerves times k (the king shot). One table per level and k is
 -- reused, and filled from the level on every call: the Gym serves each team's own nerves
@@ -315,7 +316,8 @@ function autothrow.choose(s, r, scale, level)
 	local L = plan.launch(sol, sw, { projectile = q.projectile, tilt = 0, spin = q.spin, level = launchLevel,
 		nerves = scale > 0 and r or nil }, {})
 	local a = { x = st.x, y = st.y, swivel = L.swivel, loftDeg = L.loft, speed = L.speed,
-		tumbleRate = L.tumble, tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = it.on }
+		tumbleRate = L.tumble, tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = it.on,
+		tip = L.tip }
 	if q.projectile == "kubb" then
 		a.drill = { markerX = tx, markerY = ty - s.lineY, noseDown = L.noseDown, rollLand = L.rollLand,
 			spin = L.spin, wobble = L.wobble, scatter = L.scatter }
@@ -333,10 +335,13 @@ function autothrow.launch(w, s, a)
 			d.spin, d.wobble, d.scatter)
 	end
 	-- from the hand the plan was solved for, as the session throws (flight.handAt:
-	-- low and ahead of the feet under flight.tune.nearM, upright over them beyond)
+	-- low and ahead of the feet under flight.tune.nearM, upright over them beyond), leaning
+	-- as the square arrival's release lets go of it when the plan has one (a.tip)
 	local p = a.plan
+	local tip = a.tip
+	if tip == nil then tip = p and p.handTip end
 	return world.launchBaton(w, a.x, a.y, a.swivel, a.loftDeg, a.speed, a.tumbleRate, a.tilt, s.batonId,
-		p and p.handZ, p and p.handFwd, p and p.handTip)
+		p and p.handZ, p and p.handFwd, tip)
 end
 
 tw.autothrow = autothrow

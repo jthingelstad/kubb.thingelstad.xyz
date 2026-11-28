@@ -300,3 +300,15 @@ export const backToLobby = (doc, n) => write("backToLobby", { doc, n });
 // match's own. { ok, why: null | "unknown" | "differs", engine, match }.
 export const mayPlay = (engine, match, mm) =>
   roomCall("mayPlay", { engine, match, lenient: LENIENT_ENGINES }, mm);
+
+// What the engine `mm` offers a shared match (pitch.features, engine 1.5.0): { applyFrom,
+// rebuild, togoBlind, reasons, snapshotEngine, decideVerify, engine }; {} for an older
+// engine, which has no such call. Every player of a match runs its major.minor
+// (mayPlay), so a feature the match's engine lists is one every player has.
+export function pitchFeatures(mm) {
+  try {
+    return roomCall("features", {}, mm) ?? {};
+  } catch {
+    return {};
+  }
+}

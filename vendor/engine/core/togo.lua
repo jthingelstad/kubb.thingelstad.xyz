@@ -122,7 +122,7 @@ function togo.cpuThrow(s, r, level, scale)
 	local sw = at.swing(sol, r, scale, {})
 	local L = plan.launch(sol, sw, { projectile = "baton", tilt = 0, nerves = scale > 0 and r or nil }, {})
 	return { x = q.px, y = q.py, swivel = L.swivel, loftDeg = L.loft, speed = L.speed, tumbleRate = L.tumble,
-		tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = nil, tx = tx, ty = ty }
+		tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = nil, tx = tx, ty = ty, tip = L.tip }
 end
 
 -- The words for a verdict (the game file's [Engine:first], the session's text): e as

@@ -115,8 +115,8 @@ test("the tools' engines: each carried engine of a vendor folder, made once", as
     engineForMatch(engines, "0.7", { only: "0.5" }),
     /carries no engine 0\.5/,
   );
-  // this checkout's own vendor/: 1.4 and 1.0 (docs/ENGINES.md)
-  assert.deepEqual(checkoutEngines().carried(), ["1.4", "1.0"]);
+  // this checkout's own vendor/: 1.5, 1.4 and 1.0 (docs/ENGINES.md)
+  assert.deepEqual(checkoutEngines().carried(), ["1.5", "1.4", "1.0"]);
 });
 
 test("the engine a record says played it", () => {
@@ -136,7 +136,10 @@ test("games:replay plays each match on its own engine, or the newest, or --engin
     log,
   });
   assert.equal(r.browser.differs, 0);
-  assert.equal(r.browser.same, old.actions.length * 2);
+  // its own engine judges it hash for hash; the newest (since 1.5.0 a snapshot names its
+  // match's engine) starts the unknown one from its options and only plays it
+  assert.equal(r.browser.same, old.actions.length);
+  assert.equal(r.browser.unchecked, old.actions.length);
   const lines = said.filter((s) => s.startsWith("watch"));
   assert.match(
     lines[0],

@@ -155,7 +155,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
-  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. The iPhone app and embedded replays count nothing.</p>
+  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do the iPhone app and embedded replays.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
@@ -296,7 +296,10 @@ function game(mode) {
       styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
       // A pitch is one person's link: never indexed. Practice is a page.
       noindex: mode !== "practice",
-      tinylytics,
+      // and never counted: /p/<code> carries the pitch's code, its invite, in the
+      // page's address, which a counter would send on (web 1.8.0; the embed counts
+      // nothing either). /privacy/ "Analytics" says so.
+      tinylytics: tinylytics && mode !== "pitch",
     });
 }
 

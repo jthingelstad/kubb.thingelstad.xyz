@@ -95,9 +95,20 @@ const game = new Game({ engine, canvas, ui, sound, cards, seat, onAction });
 - **`onAction(action, snapshotText, hash)`**: called after every action applied here (a
   throw, the computer's throw when `cpu` is true, a raise, a punishment kubb, a resignation),
   with the engine's snapshot and hash after it, for the pitch to commit.
-- **`game.applyRemote(action)`**: an action taken elsewhere. Applied with `engine.apply` and
-  played back here; queued while a throw is still playing back. Returns the engine's result
-  (`{ ok: false, ... }` on a refused action).
+- **`game.applyRemote(action, trust?)`**: an action taken elsewhere. Applied with
+  `engine.apply` and played back here; queued while a throw is still playing back. With
+  `trust` `{ from, ctx }` on an engine that has it (1.5.0) it goes through
+  `engine.applyFrom` with the live check instead: who sent it, and a person's throw held
+  to the dial, before anything changes. Returns the engine's result (`{ ok: false,
+refused?, why }` on a refused action, nothing changed).
+- **The blind throw to go** (engine 1.5.0, a pitch match started with `togoBlind`): a
+  release that `frame` answers with `held` is sealed here (`game.sealHeld`: `togoSeal`
+  with a 16-byte salt from `crypto.getRandomValues`), its commitment reported by
+  `onAction`, its reveal kept with the match (`game.blindKept`) and reported once every
+  person's side has committed (`game.blindStep`, after the need is entered); a
+  commitment the match no longer holds (made again from the pitch's log) is reported
+  again. `game.forgetBlind()` at a new match. docs/MULTIPLAYER.md "Checked move by
+  move".
 - **`game.showRemoteAim(state)`**: someone else's aim (their `aimState()`), shown for 1.5 s
   while it is their throw.
 - **`game.remoteFeed`** (optional): a function the game calls every frame while it is not
@@ -106,8 +117,10 @@ const game = new Game({ engine, canvas, ui, sound, cards, seat, onAction });
   samples (docs/MULTIPLAYER.md "Being there").
 - **`game.onRelease`** (optional): called with the aim as it stood the frame before this
   browser's throw went, before `onAction`; the pitch sends it as the release's frame.
-- **`game.adopt(snapshotText)`**: take a committed match snapshot as it is (a reconnect, a
-  disagreement on the hash).
+- **`game.adopt(snapshotText)`**: take a match snapshot through the engine's strict door
+  (`restoreChecked`: `names: "check"`, and on 1.5 `strict: true`). On engine 1.5 a
+  shared pitch hands it only the snapshot of a match it made again from the pitch's log
+  (`rebuild`), never the head it was offered; on an older engine, the head as before.
 - **`game.aimState()`**: this browser's aim, for the pitch to send while aiming.
 - **`game.whoActs(need)`** and **`cards.who(need)`** (optional): `{ text, mine }`, who acts
   for this need. The HUD's status pill shows the text (marigold when it is this browser's),
@@ -124,7 +137,11 @@ Solo is only this seam with no network: `seat = { sides: ["A"], cpu: true }`, th
 player owns team A and this browser runs the computer as B (`src/main.js` `startSolo`).
 A shared pitch is the same seam with the pitch server behind it: `src/net/pitch.js` joins
 the pitch, builds the seat from the match's teams, sends what `onAction` gives it and
-calls the three methods as actions, states and casts arrive. docs/MULTIPLAYER.md has the rules.
+calls the three methods as actions, states and casts arrive. On engine 1.5 every action
+another member sent goes through `applyFrom` with its sender and the host, a head is
+verified against the match rebuilt from the log, and a refusal is "out of step": one
+calm card, the last good state, nothing more sent (`src/ui/out-of-step.js`, its words
+the iPhone app's too). docs/MULTIPLAYER.md has the rules ("Checked move by move").
 
 ## The loop
 
@@ -1601,7 +1618,8 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   on a free port too and plays a shared pitch (docs/MULTIPLAYER.md "Tests"). Both are
   skipped with a notice when Chromium is not installed (`npx playwright install chromium`).
 - `window.__kubb` (engine, game, sound, cards, menu, config, and on a shared pitch `pitch`)
-  exists only with `?test=1` or on 127.0.0.1 or localhost. There too, `?pitchserver=ws://...`
+  exists only on 127.0.0.1 or localhost (since web 1.8.0 `?test=1` turns nothing on
+  anywhere else, the production site included). There too, `?pitchserver=ws://...`
   points a pitch at another pitch server and `?api=http://...` the page at another api.
 - No test saves screenshots unless asked: `KUBB_MP_SHOTS=<dir>` makes the multiplayer
   test save the lobby's, `KUBB_NUDGE_SHOTS=<dir>` the nudge's and `KUBB_SEAT_SHOTS=<dir>`

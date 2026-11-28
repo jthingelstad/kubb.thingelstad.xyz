@@ -99,14 +99,16 @@ export function clearSave(id = null, store = prefs) {
   return true;
 }
 
-// The kept match if it can be offered: this version's, on the engine this page plays,
-// whole (as many hashes as actions, a snapshot, an id). Anything else is dropped.
-export function readSave(engine, store = prefs) {
+// The kept match if it can be offered: this version's, on an engine this page carries
+// (`engines`, a major.minor or a list of them: a match kept on 1.4 goes on on 1.4,
+// docs/ENGINES.md), whole (as many hashes as actions, a snapshot, an id). Anything else
+// is dropped.
+export function readSave(engines, store = prefs) {
   const s = store.get(SAVE_KEY, null);
   if (!s) return null;
   const ok =
     s.v === SAVE_VERSION &&
-    s.engine === engine &&
+    [].concat(engines).includes(s.engine) &&
     typeof s.start === "string" &&
     typeof s.snap === "string" &&
     Array.isArray(s.actions) &&

@@ -33,13 +33,40 @@ body.kinds = {
 	stake = { shape = 2, hl = 0.135, r = 0.015, length = 0.30, mass = 1, static = true },
 }
 
+-- The pieces as a weighed tournament set has them (1.5.0, built switched off; the owner
+-- weighed a set used at the U.S. Nationals, owner-2026-11-28#s1 to #s5). Each switch
+-- defaults to the shapes and weights above (0); docs/notes/physics.md "The real pieces".
+--   realWeights  1: each kind's mass is body.weights[kind] instead of kinds[kind].mass,
+--                and its inertia follows (the same formulas). Read when a body is made.
+--   batonEnd     1: a baton's ends are a flat face with a rounded rim of batonRim (m),
+--                as a real baton's are, instead of a capsule's domes (core/collide
+--                meets the rim; a baton's side is the capsule's as before)
+--   batonRim     m: the rim's radius (the owner's photograph: about 6 to 8 mm on 44 mm)
+body.tune = {
+	realWeights = 0,
+	batonEnd = 0,
+	batonRim = 0.007,
+}
+-- kg. Kubb 460 g and baton 320 g, weighed (owner-2026-11-28#s1). The king was not
+-- weighed: it is given the weighed kubb's density (460 g over 7 x 7 x 15 cm, 626 kg/m^3)
+-- over its 9 x 9 x 30 cm box, 1.52 kg (the engine's 1.2 kg has the engine kubb's
+-- density less a tenth). A stake is static: its mass is never used.
+body.weights = { kubb = 0.46, king = 0.46 * (0.09 * 0.09 * 0.30) / (0.07 * 0.07 * 0.15), baton = 0.32 }
+
+-- The mass a new body of kind k (named kind) gets.
+function body.massOf(kind, k)
+	if body.tune.realWeights > 0 and body.weights[kind] then return body.weights[kind] end
+	return k.mass
+end
+
 -- Principal moments of inertia (kg m^2) about the local axes.
 -- Box (full sides a, b, c): Ix = m (b^2 + c^2) / 12, and so on.
 -- Baton: a real baton is a solid wooden cylinder (the capsule is only its
 -- collision shape), so it gets the solid cylinder's inertia:
--- axial m r^2 / 2, transverse m (3 r^2 + L^2) / 12.
-function body.inertia(k)
-	local m = k.mass
+-- axial m r^2 / 2, transverse m (3 r^2 + L^2) / 12. (With batonEnd its rim takes off
+-- about half a percent of the volume, all at the ends: left out.)
+function body.inertia(k, mass)
+	local m = mass or k.mass
 	if k.shape == 1 then
 		local a, b, c = 2 * k.hx, 2 * k.hy, 2 * k.hz
 		return m * (b * b + c * c) / 12, m * (a * a + c * c) / 12, m * (a * a + b * b) / 12
@@ -52,12 +79,16 @@ end
 function body.new(kind, id)
 	local k = body.kinds[kind]
 	assert(k, "unknown body kind " .. tostring(kind))
-	local Ix, Iy, Iz = body.inertia(k)
+	local mass = body.massOf(kind, k)
+	local Ix, Iy, Iz = body.inertia(k, mass)
 	local b = {
 		kind = kind, id = id or kind, shape = k.shape,
 		hx = k.hx or 0, hy = k.hy or 0, hz = k.hz or 0,
 		hl = k.hl or 0, r = k.r or 0,
-		m = k.mass, im = 1 / k.mass,
+		-- the baton's real end (tune.batonEnd): rim radius, and the rim's circle (radius
+		-- rc, its centre ec along the axis from the centre); rim 0 is a capsule's dome
+		rim = 0, rc = 0, ec = 0,
+		m = mass, im = 1 / mass,
 		Ix = Ix, Iy = Iy, Iz = Iz, iIx = 1 / Ix, iIy = 1 / Iy, iIz = 1 / Iz,
 		x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0,
 		qw = 1, qx = 0, qy = 0, qz = 0, wx = 0, wy = 0, wz = 0,
@@ -88,6 +119,14 @@ function body.new(kind, id)
 		impact = -1,         -- the last step a ground contact arrived faster than restitutionSpeed
 		index = 0,
 	}
+	if kind == "baton" and body.tune.batonEnd > 0 then
+		-- a flat face at the capsule's tip (hl + r from the centre), its rim rounded by rho:
+		-- the rim is the circle of radius r - rho at hl + r - rho, swept by rho. Its
+		-- farthest point is a little past the capsule's tip, so the bounding sphere grows
+		local rho = body.tune.batonRim
+		b.rim, b.rc, b.ec = rho, b.r - rho, b.hl + b.r - rho
+		b.radius = sqrt(b.ec * b.ec + b.rc * b.rc) + rho
+	end
 	if k.static then
 		-- infinite mass: no impulse moves it
 		b.static = true
@@ -161,6 +200,11 @@ end
 function body.lowestZ(b)
 	if b.shape == 1 then
 		return b.z - (b.hx * math.abs(b.r31) + b.hy * math.abs(b.r32) + b.hz * math.abs(b.r33))
+	end
+	if (b.rim or 0) > 0 then
+		-- the lower end's rim: its circle's lowest point, less the rim's radius
+		local u = math.abs(b.r33)
+		return b.z - b.ec * u - b.rc * sqrt(math.max(0, 1 - u * u)) - b.rim
 	end
 	return b.z - b.hl * math.abs(b.r33) - b.r
 end
