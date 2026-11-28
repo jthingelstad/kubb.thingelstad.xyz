@@ -99,11 +99,13 @@ describe("per address", () => {
     expect(typeof env.PITCHES_LIMIT?.limit).toBe("function");
   });
 
-  it("new pitches from one address: 30 a minute, then 429; an existing pitch still opens", async () => {
+  it("new pitches from one address: about 30 a minute, then 429; an existing pitch still opens", async () => {
     const ip = "198.51.100.77";
     const codes = [];
     let refusedAt = null;
-    for (let i = 0; i < 40 && refusedAt === null; i++) {
+    // Cloudflare's limiter counts approximately (the simulated one too: a CI run
+    // refused at the 36th), so the budget is a floor and the refusal must come soon after
+    for (let i = 0; i < 120 && refusedAt === null; i++) {
       const code = newCode("np");
       const res = await upgrade(code, { "CF-Connecting-IP": ip });
       if (res.status === 429) refusedAt = i;
@@ -114,7 +116,9 @@ describe("per address", () => {
         codes.push(code);
       }
     }
-    expect(refusedAt).toBe(30);
+    expect(refusedAt).not.toBeNull();
+    expect(refusedAt).toBeGreaterThanOrEqual(30);
+    expect(refusedAt).toBeLessThan(90);
     // a pitch that exists is not new: joined once before, it opens for the same address
     const made = await join(newCode("np"), "anna");
     const code = made.joined.pitch;
