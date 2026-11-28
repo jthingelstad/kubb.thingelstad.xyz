@@ -524,7 +524,8 @@ ASCII JSON), is over `keepBytes` (256 KB, the receiver's own limit) is not pushe
 receiver would not keep it. The pitch logs `keep-too-long` instead.
 
 The outbox holds at most `outboxMax` (500) pushes and `outboxBytes` (8 MB) in memory and
-in storage. Past either, the oldest `act` pushes go first, then the oldest of the rest,
+in storage. Past either, the oldest `act` pushes go first (never a match's last, whose snapshot is the kept
+replay's final half), then the oldest of the rest,
 never the push just made (logged `outbox-full`): a receiver down for hours costs the
 record of some actions, never the pitch.
 
