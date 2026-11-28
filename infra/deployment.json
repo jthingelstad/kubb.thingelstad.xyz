@@ -37,7 +37,7 @@
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
     "engines": "1.4,1.0",
-    "codeKey": "reels/4b56b431a69958547b735eb7fdd0f104293e68ba6104d505c9c301f5a7b069c6.zip",
+    "codeKey": "reels/e18f07216296074a7b89147e77470ae55334b1d0d4938e2992b2e12dbdc5e1d3.zip",
     "layerKey": "reels/ffmpeg-f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1.zip"
   },
   "pitches": {
@@ -47,6 +47,7 @@
     "pushSecretArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/push-secret-tpJVzR",
     "tableName": "throwing-wood-pitches-PitchesTable-1NHQM3KZSNXUO",
     "gamesBucket": "throwing-wood-pitches-games-999153317627",
-    "codeKey": "api/1bdb83a49fb9bf32301684110cc01e44fa5b7cb822b1cad5728b116a90c768bf.zip"
+    "originKeyArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/api-origin-key-XmzO2C",
+    "codeKey": "api/d45b2fefab5306fabaaa6055ba7d6a51ab130d8a75deb8abec5863fb0354b64b.zip"
   }
 }
