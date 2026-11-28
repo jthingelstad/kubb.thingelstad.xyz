@@ -269,14 +269,30 @@ local SPACE = { [0x09] = true, [0x0a] = true, [0x0b] = true, [0x0c] = true, [0x0
 	[0x3000] = true, [0xfeff] = true }
 for cp = 0x2000, 0x200a do SPACE[cp] = true end
 
+-- What a name never keeps (1.4.2): the control characters (C0 and C1, but the white space
+-- above), the bidirectional embeddings, overrides and isolates (U+202A..U+202E,
+-- U+2066..U+2069), the zero-width space and word joiner (U+200B, U+2060) and the
+-- left-to-right and right-to-left marks (U+200E, U+200F): nothing a person types as a
+-- name, and each can make a name show as something else. The zero-width joiner and
+-- non-joiner stay (emoji and scripts need them), and every other character as before.
+local function dropped(cp)
+	return (cp < 0x20 or (cp >= 0x7f and cp <= 0x9f)) and not SPACE[cp]
+		or (cp >= 0x202a and cp <= 0x202e) or (cp >= 0x2066 and cp <= 0x2069)
+		or cp == 0x200b or cp == 0x2060 or cp == 0x200e or cp == 0x200f
+end
+
 -- A member's name: runs of white space made one space, trimmed, at most NAME_MAX UTF-16
--- units (JavaScript's slice) without splitting a character. "" for anything but a string.
+-- units (JavaScript's slice) without splitting a character. "" for anything but a string,
+-- and (1.4.2) for a string that is not UTF-8 (before, it raised an error) or that holds a
+-- surrogate or a code point past U+10FFFF; the characters `dropped` names are left out.
 function lobby.cleanName(name)
-	if type(name) ~= "string" then return "" end
+	if type(name) ~= "string" or not utf8.len(name) then return "" end
 	local cps = {}
 	local inSpace = false
-	for _, cp in utf8.codes(name, true) do
-		if SPACE[cp] then
+	for _, cp in utf8.codes(name) do
+		if dropped(cp) then
+			-- left out, as if it were not there
+		elseif SPACE[cp] then
 			if not inSpace then cps[#cps + 1] = 0x20 end
 			inSpace = true
 		else

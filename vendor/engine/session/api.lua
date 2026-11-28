@@ -233,7 +233,9 @@ end
 
 -- new: a match or practice as a client sets it up; a scene named decides the surface
 -- and the set (session.sceneOptions, since 0.14)
-function M.new(a) R = nil; S = session.new(session.sceneOptions(a or {})); return S:view() end
+-- (1.4.2) the replay's lock is lifted only once the new session is made: a new that fails
+-- leaves a loaded replay read only
+function M.new(a) local s = session.new(session.sceneOptions(a or {})); R = nil; S = s; return S:view() end
 -- restore's argument is the snapshot text itself, or since 0.13.4 { snap, names } with
 -- names = "check": the snapshot refused (nothing changes) when a name in it is not one
 -- the engine allows (session/namecheck). A snapshot has `v`, the wrapper does not.
@@ -249,7 +251,7 @@ function M.restore(text, raw)
 	S = s
 	return S:view()
 end
-function M.restorePractice(a) R = nil; S = session.restorePractice(a.checkpoint); return S:view() end
+function M.restorePractice(a) local s = session.restorePractice(a.checkpoint); R = nil; S = s; return S:view() end
 function M.view() return need():view() end
 -- The view in the thrower's frame even while the wide view is on: what a report
 -- records, so tools/reports.mjs can compare it with a replay (not in WIDE).

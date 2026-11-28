@@ -52,6 +52,17 @@ Replay.__index = Replay
 
 replay.NOBODY = { sides = {}, cpu = false }
 
+-- The longest log a replay sets out (1.4.2): the most actions any host keeps for one match
+-- (the pitch server keeps up to 10,000; the web's api takes a one-device match of up to
+-- 4,000 and a share of up to 1,000). A whole match is a few hundred; the longest of 48 seeded
+-- computer-against-computer matches at every level is under 900 throws. A longer log is
+-- refused before anything is set out.
+replay.MAX_ACTIONS = 10000
+-- The most turns a replay plays (1.4.2): each keeps a snapshot for BACK. A match that ends
+-- at all ends long before (a turn takes six batons; a long real match is under 60 turns).
+-- At the turn past it the replay stops as at its end, refusedAt the next action.
+replay.MAX_TURNS = 2000
+
 local startDoc, commitDoc -- below: the finished document
 
 local function copy(v)
@@ -73,6 +84,7 @@ function replay.new(d)
 	local r = setmetatable({}, Replay)
 	r.setup, r.h0, r.log = d.setup, d.h0, d.log
 	r.total = #d.log
+	assert(r.total <= replay.MAX_ACTIONS, "a replay's log is at most " .. replay.MAX_ACTIONS .. " actions")
 	r.throws = 0
 	for _, e in ipairs(d.log) do
 		assert(type(e) == "table" and type(e.a) == "table", "a log entry is { a, h }")
@@ -117,7 +129,7 @@ function Replay:mark()
 end
 
 function Replay:done()
-	return self.i >= self.total
+	return self.i >= self.total or self.tooLong == true
 end
 
 -- The checks before an action (the options above).
@@ -183,6 +195,10 @@ function Replay:step()
 		if self.s.phase == "over" and self.overAt == nil then self.overAt = self.i end
 		if good then commitDoc(self, e.a, snap, hash) else self.doc, self.docWhy = nil, "action " .. (self.i - 1) .. " was refused" end
 	end
+	if self:turn() > replay.MAX_TURNS and not self:done() then
+		self.tooLong, self.differs = true, true
+		if self.refusedAt == nil then self.refusedAt = self.i end
+	end
 	self:mark()
 	return { ok = good, recording = good and out.recording or nil, need = self.s:need(), action = e.a,
 		standing = { before = before, after = self.s:standing() } }
@@ -196,6 +212,7 @@ end
 
 -- The document is built once, forward: going back ends it (the checks keep what they found).
 function Replay:wentBack()
+	self.tooLong = nil
 	if self.keepDoc then self.doc, self.docWhy, self.overAt = nil, "the replay went back", nil end
 end
 

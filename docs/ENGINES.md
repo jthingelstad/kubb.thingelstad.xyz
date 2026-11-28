@@ -48,13 +48,20 @@ version, on the 1.0 game.
 The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it went live
 (build 260, the one submitted for App Review). The store's own lookup names the version.
 
-- **Today the site carries two engines: 1.4 (1.4.1), the newest, and 1.0 (1.0.0).**
+- **Today the site carries two engines: 1.4 (1.4.2), the newest, and 1.0 (1.0.0).**
   1.4 came with web 1.5.0 (2026-11-26), vendored with `--keep`, and moved to the patch
   1.4.1 with web 1.5.2 (2026-11-27; `vendor:sync -- --tag v1.4.1`, no `--keep` or
   `--drop`, since a patch replaces its minor): the end camera is a person's eyes on the
   player's baseline that turn with the throw, and the held raise camera stands over the
   lying group, with no hash changed (its golden corpus is 1.4.0's), so it shares every
-  match with 1.4.0 and with builds 284 and 291 alike. every iPhone build in the
+  match with 1.4.0 and with builds 284 and 291 alike. It moved to the patch 1.4.2 with
+  web 1.6.1 (2026-11-28; `vendor:sync -- --tag v1.4.2`, again no `--keep` or `--drop`):
+  a malformed action from another client (a bad `at`, a bad resignation side, a throw's
+  numbers that are not finite, fields a baton to go should not have) is refused with
+  `ok = false` and leaves the session as it was, where 1.4.1 could raise an error or
+  leave the session unusable; the page resyncs on either (`drain` in `src/net/pitch.js`).
+  No call, field or hash changed, so 1.4.2 shares every match with 1.4.1 and 1.4.0 and
+  with the iPhone builds on them in the table above. Every iPhone build in the
   table above was on 1.0 that day, and the App Store's still is, so 1.0 stays until no
   row names it. 1.4 brings the throw levels
   (1.3), the view from one side, the computer's turn fast or skipped, raising in any
@@ -83,7 +90,7 @@ The App Store row was filled on 2026-11-24, the day Apple approved 1.0.0 and it 
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.5.2 (1.4.1)`, with "Also plays
+The version label a player sees names the newest: `1.6.1 (1.4.2)`, with "Also plays
 ..." under it in MENU only while an older engine is carried (1.0 today; docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
