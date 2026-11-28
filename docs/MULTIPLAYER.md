@@ -254,7 +254,7 @@ is their API; its 8,851 recorded vector steps cover the rules. There is no secon
 JavaScript implementation. `useRoomEngine` reads the newest engine's constants once
 during boot; tools that use these wrappers initialize it too. A page can carry older
 engines beside it if we decide one is supported (`docs/ENGINES.md`: today 1.5, the
-newest, with 1.4 and 1.0, "Engine 1.4 on a mixed pitch" and "On a mixed pitch" below); their calls name the major.minor. A pitch plays on the room's engine, the
+newest, with 1.4, "Engine 1.4 on a mixed pitch" and "On a mixed pitch" below); their calls name the major.minor. A pitch plays on the room's engine, the
 newest every player and the host carry; practice, solo and watch on the newest. A player
 on an older client leaves no engine in common: both the host and that player are told
 "This pitch needs the newest version of the game", and START is off.
@@ -280,10 +280,13 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-The web carries 1.5, 1.4 and 1.0 (`docs/ENGINES.md`). A pitch of web pages plays 1.5;
-one with an iPhone build on 1.4 (the App Store's 1.1.0, the TestFlight Beta build) plays
-1.4, and one with an iPhone on 1.0 in it (1.0.0, the App Store's until 2026-11-28) plays
-1.0, for everyone. 1.4's controls are
+The web carries 1.5 and 1.4 (`docs/ENGINES.md`; 1.0 was dropped on 2026-11-28). A pitch
+of web pages plays 1.5; one with an iPhone build on 1.4 (the App Store's 1.1.0, the
+TestFlight Beta build) plays 1.4, for everyone, and one with an iPhone on 1.0 alone in it
+(1.0.0, the App Store's until 2026-11-28) as a player has no engine in common, so START
+is off and that player is told to update. What follows of a 1.0 room is how the page
+plays one while it carried 1.0; the code still keys every control on the match's engine.
+1.4's controls are
 1.5's too, so a 1.4 match looks as a 1.5 one does but for the blind throw to go and
 engine 1.5's checks ("On a mixed pitch", below). The
 lobby is drawn from the room engine's `MATCH_OPTIONS` and constants, so on a 1.0 room

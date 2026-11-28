@@ -4,10 +4,9 @@
 // its baton shown, both play the combined recording and read the same verdict, and the
 // match goes on in step. Each player sees it from their own end. On engine 1.5 it is
 // the blind throw to go (a commitment, then the reveal once both are in, so the second
-// thrower never has the first baton); on 1.4 (two pages that carry 1.4 and 1.0, as the
-// iPhone's TestFlight builds do) the open form, as before.
-// Then a pitch with an iPhone on 1.0 in it (announced by a socket client): no Throw to
-// go row, no Throw row, no throw words.
+// thrower never has the first baton); on 1.4 (two pages that carry 1.4 alone, as the
+// iPhone's 1.1.0 plays) the open form, as before. (A pitch on 1.0, with no Throw to go
+// row, went when the site dropped 1.0 on 2026-11-28.)
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -145,9 +144,8 @@ for (const mm of ["1.5", "1.4"])
       const guest = await join(code, "Gentle Ginkgo", "portrait");
       const blind = mm === "1.5";
       try {
-        // the iPhone's TestFlight builds carry 1.4 and 1.0: two pages like them play 1.4
-        if (!blind)
-          for (const p of [host, guest]) await only(p, ["1.4", "1.0"]);
+        // the iPhone's 1.1.0 plays 1.4: two pages carrying 1.4 alone play 1.4
+        if (!blind) for (const p of [host, guest]) await only(p, ["1.4"]);
         await host.click("[data-test=join-A]");
         await guest.click("[data-test=join-B]");
         // the host wrote the throw to go on; both read it
@@ -510,69 +508,6 @@ browserTest(
         .context()
         .close()
         .catch(() => {});
-    }
-  },
-);
-
-browserTest(
-  "a pitch with a player on 1.0: it plays 1.0, no Throw to go, no Throw row, no throw words",
-  async () => {
-    const code = makePitchCode();
-    const host = await join(code, "Happy Hazel", "desktop", { throw: "easy" });
-    const guest = await join(code, "Gentle Ginkgo", "portrait");
-    try {
-      await only(guest, ["1.0"]);
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
-      // the guest's presence says it carries 1.0 alone
-      await waitFor(host, () =>
-        window.__kubb.pitch.room.members.some(
-          (m) =>
-            m.id !== window.__kubb.pitch.you && m.me.engines?.join() === "1.0",
-        ),
-      );
-      await waitFor(host, () => {
-        const p = window.__kubb.pitch;
-        p.roomKey = null;
-        return p.roomEngine().engine === "1.0";
-      });
-      await host.evaluate(() => window.__kubb.pitch.renderLobby());
-      await host.waitForSelector("[data-test=lobby-opt-raising]");
-      // each page draws the lobby for the room's engine once it knows it is 1.0
-      for (const p of [host, guest])
-        await waitFor(
-          p,
-          () =>
-            !document.querySelector(".lobby-options [data-key=togo]") &&
-            !/Throw to go/.test(
-              document.querySelector(".lobby-options")?.textContent || "",
-            ) &&
-            !document.querySelector("[data-test=member-throw]"),
-        );
-      assert.equal(
-        await host.locator("[data-test=lobby-opt-throw]").isVisible(),
-        false,
-        "no Throw row",
-      );
-
-      await host.click("[data-test=lobby-start]");
-      await waitFor(guest, () => window.__kubb.pitch.state().mode === "match");
-      const [h] = await inStep([host, guest]);
-      assert.equal(h.matchEngine, "1.0");
-      const n = await host.evaluate(() => window.__kubb.game.need);
-      assert.equal(n.kind, "throw", "the match opens on a throw, not togo");
-      await host.waitForSelector("[data-test=handoff]", { timeout: 15000 });
-      assert.equal(await host.locator("[data-test=togo]").count(), 0);
-      const opts = await host.evaluate(
-        () => JSON.parse(window.__kubb.game.engine.snapshot()).opts,
-      );
-      assert.ok(!opts.togo, "no throw to go in a 1.0 match");
-      assert.equal(opts.teams.A.players[0].throw, undefined, "no me.throw");
-      assert.deepEqual(host.errors, []);
-      assert.deepEqual(guest.errors, []);
-    } finally {
-      await host.context().close();
-      await guest.context().close();
     }
   },
 );

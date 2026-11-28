@@ -42,10 +42,10 @@ test("a page built before the set has a set of one", () => {
 });
 
 test("the build names one bundle per carried engine; the newest keeps its name", async () => {
-  // this checkout carries 1.5, 1.4 and 1.0 (docs/ENGINES.md)
+  // this checkout carries 1.5 and 1.4 (docs/ENGINES.md)
   assert.deepEqual(
     carriedEngines().map((e) => e.mm),
-    ["1.5", "1.4", "1.0"],
+    ["1.5", "1.4"],
   );
   const asked = [];
   const asset = async (from, name) => {
