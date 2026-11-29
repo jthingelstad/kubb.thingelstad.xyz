@@ -2796,7 +2796,8 @@ export class Game {
     const pitch = this.engine?.ground?.();
     stage.draw(ctx, { width: W, height: H, dpr }, camera, {
       ...ground,
-      ...(pitch?.scene === id ? { pitch, pitchFrame: this.pitchFrame() } : {}),
+      pitchFrame: this.pitchFrame(),
+      ...(pitch?.scene === id ? { pitch } : {}),
       items: this.items,
     });
     return true;
@@ -2821,8 +2822,12 @@ export class Game {
         : null;
     if (field) scene = { ...scene, neighbours: field };
     const pitch = this.engine?.ground?.();
-    if (pitch && pitch.scene === this.stage.id)
-      scene = { ...scene, pitch, pitchFrame: this.pitchFrame() };
+    if (pitch?.scene === this.stage.id || this.stage.id === "night")
+      scene = {
+        ...scene,
+        pitch: pitch?.scene === this.stage.id ? pitch : undefined,
+        pitchFrame: this.pitchFrame(),
+      };
     this.nbDrawn = field ? { camera, field } : null;
     this.stage.draw(
       this.ctx,
