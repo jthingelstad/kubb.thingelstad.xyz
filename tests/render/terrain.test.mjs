@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
+import { Game } from "../../src/game/game.js";
 import { Engine } from "../../src/engine/index.js";
 import { terrainView, groundUnder } from "../../src/render/terrain.js";
 import { Stage, sceneFromQuery } from "../../src/render/scenes.js";
@@ -209,8 +210,10 @@ test("geometry is cached once per accepted session and reading cannot force a sl
     "new",
     "restore",
     "restorePractice",
-    "rebuild",
     "replayLoad",
+    "replayBack",
+    "replayRewind",
+    "useTune",
     "setSurface",
     "reset",
   ]) {
@@ -218,8 +221,67 @@ test("geometry is cached once per accepted session and reading cannot force a sl
     e.callText(method);
     assert.notEqual(e.ground(), prior);
   }
+  const prior = e.ground({});
+  e.rebuild({ use: false });
+  assert.equal(e.ground({}), prior);
+  e.rebuild({ use: true });
+  assert.notEqual(e.ground({}), prior);
   e.features = [];
   assert.equal(e.ground(), null);
+});
+
+test("grass changes once at the committed view, including equal revisions on rewind or restore", () => {
+  let depth = 0,
+    reads = 0;
+  const e = new Engine(null, (method) => {
+    if (method === "ground") {
+      reads++;
+      return JSON.stringify({ on: true, pitch: { depth } });
+    }
+    return "{}";
+  });
+  e.features = ["ground"];
+  const g = Object.create(Game.prototype);
+  g.engine = e;
+  let rendered;
+  g.stage = {
+    id: "day",
+    use() {},
+    draw(ctx, view, camera, scene) {
+      rendered = scene.pitch;
+    },
+  };
+  g.adoptView({ scene: "day" });
+  const fresh = g.pitch;
+  g.world(null, {});
+  assert.equal(rendered, fresh, "the ordinary Park descriptor may omit scene");
+  assert.equal(g.pitchForScene("night"), undefined);
+  assert.equal(e.ground({}), fresh);
+  assert.equal(reads, 1);
+  e.job = { method: "frame" };
+  depth = 4;
+  assert.equal(e.ground({ groundRevision: 12 }), fresh);
+  e.job = null;
+  // The engine has finished computing, but the old view is still playing.
+  g.world(null, {});
+  assert.equal(rendered, fresh);
+  assert.equal(e.ground({}), fresh);
+  g.adoptView({ scene: "day", groundRevision: 12 });
+  g.world(null, {});
+  const worn = g.pitch;
+  assert.equal(rendered, worn);
+  assert.equal(worn.depth, 4);
+  assert.equal(e.ground({ groundRevision: 12 }), worn);
+  assert.equal(reads, 2);
+  for (const method of ["replayBack", "replayRewind", "restore"]) {
+    depth++;
+    e.callText(method);
+    assert.equal(e.ground({ groundRevision: 12 }).depth, depth);
+  }
+  e.callText("reset");
+  depth = 0;
+  assert.equal(e.ground({}).depth, 0);
+  assert.equal(reads, 6);
 });
 
 test("query picks only from the running engine's scene choices", () => {

@@ -671,7 +671,7 @@ export class Game {
       p.last = this.shownAt(p);
       this.stage.clear();
     } else {
-      this.viewData = v;
+      this.adoptView(v);
       this.items = v.items || [];
     }
   }
@@ -843,7 +843,7 @@ export class Game {
     const v = this.engine.view();
     if (v.need?.kind !== "togo" || v.need.side !== this.need.side) return false;
     this.need = v.need;
-    this.viewData = v;
+    this.adoptView(v);
     return true;
   }
 
@@ -1218,6 +1218,21 @@ export class Game {
 
   // ---------- states ----------
 
+  // Keep the ground paired with the view on screen. During playback the
+  // engine can already have committed the throw the player is still watching.
+  adoptView(view) {
+    this.viewData = view;
+    this.pitch = this.engine?.ground?.(view);
+  }
+
+  // Park can be implicit in a ground descriptor. Match it to the scene in
+  // the same committed view, including when a menu previews another scene.
+  pitchForScene(id) {
+    return (this.pitch?.scene ?? this.viewData?.scene) === id
+      ? this.pitch
+      : undefined;
+  }
+
   // Take the engine's view and go where its need says.
   enter(view) {
     // the side view for this need (applySideView: a throw aimed for the other side is
@@ -1225,7 +1240,7 @@ export class Game {
     if (this.applySideView(view?.need, { refetch: false }))
       view = this.engine.view();
     this.liftState = null;
-    this.viewData = view;
+    this.adoptView(view);
     this.need = view.need;
     this.items = view.items || [];
     this.out = {
@@ -2793,11 +2808,11 @@ export class Game {
     }
     // A menu tile can show the actual obstacles when this is its live pitch.
     // Other tiles have no pitch of their own and never replace the session.
-    const pitch = this.engine?.ground?.();
+    const pitch = this.pitchForScene(id);
     stage.draw(ctx, { width: W, height: H, dpr }, camera, {
       ...ground,
       pitchFrame: this.pitchFrame(),
-      ...(pitch?.scene === id ? { pitch } : {}),
+      pitch,
       items: this.items,
     });
     return true;
@@ -2821,11 +2836,11 @@ export class Game {
         ? this.nb.field(this.pitchFrame() === "B")
         : null;
     if (field) scene = { ...scene, neighbours: field };
-    const pitch = this.engine?.ground?.();
-    if (pitch?.scene === this.stage.id || this.stage.id === "night")
+    const pitch = this.pitchForScene(this.stage.id);
+    if (pitch || this.stage.id === "night")
       scene = {
         ...scene,
-        pitch: pitch?.scene === this.stage.id ? pitch : undefined,
+        pitch,
         pitchFrame: this.pitchFrame(),
       };
     this.nbDrawn = field ? { camera, field } : null;
@@ -3542,10 +3557,8 @@ export class Game {
   }
 
   shownTerrain() {
-    const pitch = this.engine?.ground?.();
-    return pitch && pitch.scene === this.stage?.id
-      ? terrainView(pitch, this.pitchFrame())
-      : null;
+    const pitch = this.pitchForScene(this.stage?.id);
+    return pitch ? terrainView(pitch, this.pitchFrame()) : null;
   }
 
   // A ground point's place on the screen (CSS px) under the aim camera.

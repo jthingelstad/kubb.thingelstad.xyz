@@ -307,7 +307,7 @@ export async function renderReel({
   const scene = {
     surface: view.surface,
     set: view.set,
-    pitch: engine.ground(),
+    pitch: engine.ground(view),
     pitchFrame: "A",
   };
   // the match in its own scene, as the game draws it (src/render/scenes.js);
@@ -324,6 +324,10 @@ export async function renderReel({
   let lastItems = startItems;
   const reachMoment = (i) => {
     while (stepped < i) {
+      // Take this throw's starting surface after any skipped actions. Keep
+      // it for every playback frame, including a second angle of the throw.
+      if (stepped + 1 === i && scene.pitch?.surface === "grass")
+        scene.pitch = engine.ground(engine.view());
       const r = engine.replayStep();
       stepped = r.replay.i - 1;
       if (stepped === i) rec = r.recording;
@@ -339,7 +343,9 @@ export async function renderReel({
       const r = engine.replayStep();
       stepped = r.replay.i - 1;
     }
-    settledItems = engine.view().items;
+    const settled = engine.view();
+    settledItems = settled.items;
+    scene.pitch = engine.ground(settled);
   };
 
   const events = []; // sounds, in reel seconds
@@ -404,6 +410,8 @@ export async function renderReel({
       }
     } else {
       if (fr.card === "title") items = startItems;
+      if (fr.card === "end" && fr.u === 0 && scene.pitch?.surface === "grass")
+        scene.pitch = engine.ground(engine.view());
       stage.tick(1 / FPS);
     }
     const pid = rec?.projectile?.id;
