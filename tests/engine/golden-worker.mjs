@@ -5,4 +5,6 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { playGolden } from "./golden-play.mjs";
 
-parentPort.postMessage(await playGolden(workerData.dir));
+parentPort.postMessage(
+  await playGolden(workerData.dir, { only: workerData.only ?? null }),
+);
