@@ -150,15 +150,20 @@ export class Engine {
 
   // The raw door: method name and argument text in, result text out.
   callText(method, argText = "") {
+    let dropping = false;
     if (this.job) {
-      if (FLIGHT_DROPS.has(method)) {
-        // the session goes, and the job and what waited on it with it
-        this.job = null;
-        this.idleWaiters = [];
-      } else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method))
+      if (FLIGHT_DROPS.has(method)) dropping = true;
+      else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method))
         this.finish();
     }
     const text = this._kubbCall(method, argText);
+    // the session goes, and the job and what waited on it with it: only once the
+    // engine has taken the new one (a refused restore, a replay refused for its names,
+    // leaves the session and its job as they were)
+    if (dropping && typeof text === "string" && !text.startsWith('{"error":')) {
+      this.job = null;
+      this.idleWaiters = [];
+    }
     if (typeof text !== "string") throw new EngineError(`${method}: no result`);
     return text;
   }
