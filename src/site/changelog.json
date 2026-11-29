@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.11.0",
+    "date": "2026-11-29",
+    "engine": "1.7.0",
+    "notes": [
+      "Open Pitchside stats from a finished match’s score sheet, or choose a Planet Kubb Notation file to compare teams, players and turns in your browser."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.10.0",
     "date": "2026-11-29",
     "engine": "1.7.0",
