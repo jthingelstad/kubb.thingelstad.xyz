@@ -21,7 +21,7 @@ import os from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
-import { Stage } from "../../src/render/scenes.js";
+import { playbackProjectileIds, Stage } from "../../src/render/scenes.js";
 import { setSpriteMaker } from "../../src/render/glow.js";
 import { drawBurst, burstLength } from "../../src/render/burst.js";
 import { projectView } from "../../src/render/camera.js";
@@ -350,6 +350,7 @@ export async function renderReel({
     const fr = frames[fi];
     const now = fi / FPS;
     let items = lastItems;
+    let projectileIds;
     let fact = null;
     let m = null;
     if (fr.moment != null) {
@@ -365,7 +366,11 @@ export async function renderReel({
       if (fr.cam === "settled") {
         if (fr.first) reachSettled(fr.at);
         items = settledItems;
-      } else items = engine.showAt(fr.t).items;
+      } else {
+        const shown = engine.showAt(fr.t);
+        items = shown.items;
+        projectileIds = playbackProjectileIds(shown, rec);
+      }
       lastItems = items;
       // what happens in this frame's slice of the throw: knocks and bursts
       if (fr.dt > 0) {
@@ -435,7 +440,7 @@ export async function renderReel({
         continue;
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      stage.draw(ctx, v, camera, { ...scene, items }, now);
+      stage.draw(ctx, v, camera, { ...scene, items, projectileIds }, now);
       if (fr.card === "title")
         O.titleCard(ctx, L, { teams, a: Math.min(1, fr.u * 6) });
       else if (fr.card === "end") {
@@ -454,7 +459,13 @@ export async function renderReel({
             log: (m) => log(`reel ${code}: ${o.f} ${m}`),
             redraw: () => {
               ctx.setTransform(1, 0, 0, 1, 0, 0);
-              stage.draw(ctx, v, camera, { ...scene, items }, now);
+              stage.draw(
+                ctx,
+                v,
+                camera,
+                { ...scene, items, projectileIds },
+                now,
+              );
             },
           },
         );
