@@ -59,7 +59,7 @@ replayed here ("Looking back at a match").
 
 | Web 1.12.0 engine | Used for                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
-| 1.8.0             | New matches and shared pitches where everyone carries 1.8.                                          |
+| 1.8.1             | New matches and shared pitches where everyone carries 1.8.                                          |
 | 1.7.0             | Existing 1.7 matches and pitches with iPhone build 319.                                             |
 | 1.5.0             | Existing 1.5 matches and pitches with build 306, while its outside-test status remains unconfirmed. |
 | 1.4.2             | Existing 1.4 matches and pitches with App Store or Beta build 294.                                  |
@@ -67,7 +67,8 @@ replayed here ("Looking back at a match").
 The site selects the newest minor all seated players carry. The chosen engine owns
 the scene options, physics and replay for that match. A 1.7 Minnesota match still
 runs on 1.7. A new 1.8 match offers Snow, Court and Mars. The release sync uses
-`vendor:sync -- --tag v1.8.0 --keep` to carry 1.7 beside the new engine.
+`vendor:sync -- --tag v1.8.0 --keep` to carry 1.7 beside the new engine, then
+`vendor:sync -- --tag v1.8.1` to replace the 1.8 patch. The patch preserves every throw hash.
 
 - 1.7 came with web 1.10.0 (2026-11-29). Its throws changed (`throws: "changed"`: the faithful pieces, a weighed tournament
   set, switched on by the pointer tune; the computer's tilt apart from its shake, so its
@@ -131,7 +132,7 @@ runs on 1.7. A new 1.8 match offers Snow, Court and Mars. The release sync uses
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.12.0 (1.8.0)`, with "Also plays
+The version label a player sees names the newest: `1.12.0 (1.8.1)`, with "Also plays
 1.7.0, 1.5.0 and 1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 

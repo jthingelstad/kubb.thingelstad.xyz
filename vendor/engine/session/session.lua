@@ -893,6 +893,7 @@ local function plainSettled(st)
 			list[i] = { kind = "punish", id = e.id, side = e.side, pose = viewPose(e.side, e.pose),
 				others = others, king = viewPose(e.side, e.king), seat = viewSeat(e.side, e.seat) }
 		end
+		list[i].restZ = e.restZ
 	end
 	return { raised = st.raised, punished = st.punished, list = list }
 end
