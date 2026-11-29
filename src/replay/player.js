@@ -522,14 +522,31 @@ export class ReplayPlayer {
     const g = this.game;
     const before = g.need;
     const action = this.data.log[this.info.i]?.a;
-    const r = g.engine.replayStep();
+    // a throw is computed in slices where the engine has them (engine 1.7.0): its
+    // playback starts from what is computed, and the step goes on once it is complete
+    const sliced = !this.rushing && action?.type === "throw" && g.sliceable();
+    const r = g.engine.replayStep(
+      sliced ? (full) => this.stepped(before, action, full) : null,
+    );
+    if (r?.inFlight) {
+      g.startPlayback(null, false);
+      return;
+    }
+    this.stepped(before, action, r);
+  }
+
+  stepped(before, action, r) {
+    const g = this.game;
     this.info = r.replay;
     if (r.recording) {
-      g.startPlayback(r.recording, false);
+      g.landPlayback(r.recording, false);
       this.render();
-    } else if (this.rushing) g.enter(g.engine.view());
-    // a raise is watched being made, as it was in the match (src/game/lift.js)
-    else g.showAction(before, action, g.engine.view());
+    } else {
+      g.dropPending();
+      if (this.rushing) g.enter(g.engine.view());
+      // a raise is watched being made, as it was in the match (src/game/lift.js)
+      else g.showAction(before, action, g.engine.view());
+    }
   }
 
   // NEXT THROW: the throw playing now to its end, then the next throw (with any raise

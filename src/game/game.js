@@ -18,7 +18,10 @@
 //                             here (queued while a throw plays back); with
 //                             trust { from, ctx } on an engine with applyFrom
 //                             (1.5.0) it is checked for its sender and held to
-//                             the dial first, and a refusal changes nothing
+//                             the dial first, and a refusal changes nothing;
+//                             with then(answer), a throw computed in slices
+//                             (engine 1.7.0) answers { inFlight } and then gets
+//                             the answer once it is complete
 //   game.showRemoteAim(state) someone else's aim (their aimState())
 //   game.adopt(snapshotText)  take a committed snapshot as it is
 //   game.aimState()           this browser's aim, to send while aiming
@@ -507,6 +510,8 @@ export class Game {
   // the one taken is told the wide box afresh.
   useEngine(engine) {
     if (!engine || engine === this.engine) return;
+    // a throw in flight on the engine left is completed there first
+    this.finishJob();
     if (this.engineWide) {
       try {
         this.engine.setWide(null);
@@ -687,10 +692,13 @@ export class Game {
     }
   }
 
-  applyRemote(action, trust = null) {
+  // then: with an applyFrom that went in flight (engine 1.7.0's sliced throws), the
+  // answer returned is { inFlight } and `then(answer)` is called with apply's own answer
+  // once the throw is computed (src/net/pitch.js goes on from there). Else not called.
+  applyRemote(action, trust = null, then = null) {
     if (action instanceof Queued)
-      return this.applyRemote(action.a, action.trust);
-    if (this.phase === "play" || this.phase === "lift") {
+      return this.applyRemote(action.a, action.trust, then);
+    if (this.phase === "play" || this.phase === "lift" || this.engine.job) {
       this.queue.push(trust ? new Queued(action, trust) : action);
       return;
     }
@@ -698,21 +706,43 @@ export class Game {
     // engine 1.5.0's checked apply (src/net/pitch.js passes the sender and the host):
     // an action from a member who may not send it, or a throw the dial cannot make, is
     // refused here with nothing changed. The action goes in as it came, every field
-    // kept (a throw's launch.tip). An older engine applies it as before.
-    const r =
-      trust && this.engine.has?.("applyFrom")
-        ? this.engine.applyFrom({
-            a: action,
-            from: trust.from,
-            ctx: trust.ctx,
-            check: true,
-          })
-        : this.engine.apply(action);
-    if (r && r.ok === false) return r;
+    // kept (a throw's launch.tip). An older engine applies it as before. A throw is
+    // computed in slices where the engine has them (Engine.sliced): its playback starts
+    // at once from what is computed, and the rest of this goes on when it is complete.
+    if (trust && this.engine.has?.("applyFrom")) {
+      const r = this.engine.applyFrom(
+        { a: action, from: trust.from, ctx: trust.ctx, check: true },
+        this.sliceable() && action?.type === "throw"
+          ? (full) => then?.(this.remoteApplied(action, before, full))
+          : null,
+      );
+      if (r?.inFlight) {
+        this.startPlayback(null, false);
+        return r;
+      }
+      return this.remoteApplied(action, before, r);
+    }
+    return this.remoteApplied(action, before, this.engine.apply(action));
+  }
+
+  // The rest of applyRemote once the action is in: `r` is apply's (or applyFrom's) answer.
+  remoteApplied(action, before, r) {
+    const pending = this.play?.pending ? this.play : null;
+    if (r && r.ok === false) {
+      // nothing changed: the match as it stood before the throw came
+      if (pending) {
+        this.dropPending();
+        this.enter(this.engine.view());
+      }
+      return r;
+    }
     this.track(action);
     this.remote = null;
-    if (r.recording) this.startPlayback(r.recording, false);
-    else if (
+    if (r.recording) this.landPlayback(r.recording, false);
+    else if (pending) {
+      this.dropPending();
+      this.showAction(before, action, this.engine.view());
+    } else if (
       (action?.type === "togo" || action?.type === "togoCommit") &&
       this.keepAiming()
     )
@@ -1029,11 +1059,16 @@ export class Game {
 
   // Skip the rest of the computer's turn (engine 1.4 cpuPlay): the engine plays it out
   // to the person's next need, and each action it made is kept as if it had been seen.
+  // Its throws are computed in slices where the engine has them (engine 1.7.0): the
+  // pitch stands still meanwhile (phase "idle") and the turn is entered once complete.
   skipCpu() {
     if (!this.cpuTurn()) return false;
     let r;
     try {
-      r = this.engine.cpuPlay({ at: this.stamp() });
+      r = this.engine.cpuPlay(
+        { at: this.stamp() },
+        this.sliceable() ? (full) => this.cpuPlayed(full) : null,
+      );
     } catch {
       return false;
     }
@@ -1043,9 +1078,28 @@ export class Game {
     this.queue.length = 0;
     this.stage.clear();
     this.result = null;
+    if (r.inFlight) {
+      this.phase = "idle";
+      return true;
+    }
+    return this.cpuPlayed(r);
+  }
+
+  cpuPlayed(r) {
+    if (!r || r.ok === false) {
+      this.enter(this.engine.view());
+      return false;
+    }
     this.trackSteps(r.steps || []);
     this.enter(r.view ?? this.engine.view());
     return true;
+  }
+
+  // Whether a throw may be computed in slices now: a page that is drawn. A hidden tab's
+  // quiet steps have no frames to give, so they compute it whole (the engine's
+  // docs/CLIENTS.md "1.7.0" item 6).
+  sliceable() {
+    return !this.quiet && !(typeof document !== "undefined" && document.hidden);
   }
 
   trackSteps(steps) {
@@ -1276,9 +1330,17 @@ export class Game {
     this.listen(document, "visibilitychange", () => {
       // back from a hidden tab: start the clock again, never a huge dt
       this.lastT = performance.now();
-      if (document.hidden) this.releaseAll();
+      if (document.hidden) {
+        // a throw being computed in slices is completed now: a hidden tab gets no
+        // frames to give it (engine 1.7.0), and what is sent or saved needs it whole
+        this.finishJob();
+        this.releaseAll();
+      }
       this.background();
     });
+    // the page going away (closed, navigated, put in the back-forward cache): the throw
+    // in flight is completed first, so its action is made and sent as it was released
+    this.listen(window, "pagehide", () => this.finishJob());
     this.background();
   }
 
@@ -1328,7 +1390,17 @@ export class Game {
     }
   }
 
+  // The engine's sliced job, if one is in flight, run to its end now (Engine.finish).
+  finishJob() {
+    try {
+      this.engine?.finish?.();
+    } catch (err) {
+      this.onError?.(err);
+    }
+  }
+
   destroy() {
+    this.finishJob();
     this.stop();
     this.endNeighbours();
     for (const [el, ev, fn, o] of this.listeners)
@@ -1342,6 +1414,12 @@ export class Game {
       this.endResignation();
       return;
     }
+    // a throw in flight (engine 1.7.0's sliced throws): its next slice first, so what is
+    // drawn below has the most computed; a hidden tab's quiet step finishes it
+    if (this.engine.job) {
+      if (this.quiet) this.engine.finish();
+      else this.engine.advance();
+    }
     if (!this.quiet) this.resizeIfNeeded();
     this.sceneryTick(this.frozen ? 0 : dt);
     if (!this.quiet && this.observing) {
@@ -1351,7 +1429,9 @@ export class Game {
     }
     dt = this.frozen ? 0 : dt * this.timeScale;
     if (this.phase !== "play") this.stage.tick(dt);
-    if (this.phase === "aim") this.aimFrame(dt, now);
+    // (while a job not shown here is in flight, a pitch's rebuild, the aim would need
+    // the match whole: the pitch stands still until it completes)
+    if (this.phase === "aim" && !this.engine.job) this.aimFrame(dt, now);
     else if (this.phase === "play")
       this.playFrame(dt * (this.play?.cpu ? this.cpuFactor() : 1), now);
     else if (this.phase === "lift")
@@ -1412,11 +1492,10 @@ export class Game {
     else if (input.arm != null) {
       this.dialAcc += dt;
       if (this.dialFresh || this.dialAcc >= tune.holdFeed) {
-        out = this.engine.frame({
-          ...input,
-          dt: this.dialAcc,
-          at: this.stamp(),
-        });
+        out = this.engine.frame(
+          { ...input, dt: this.dialAcc, at: this.stamp() },
+          this.releaseSliced(),
+        );
         this.dialAcc = 0;
         this.dialFresh = false;
         // a stroke's press was fed at 0: now where the finger is
@@ -1428,7 +1507,10 @@ export class Game {
       } else out = { ...this.out, event: undefined };
     } else {
       this.dialAcc = 0;
-      out = this.engine.frame({ ...input, at: this.stamp() });
+      out = this.engine.frame(
+        { ...input, at: this.stamp() },
+        this.releaseSliced(),
+      );
       fed = true;
     }
     if (out.event === "release" && out.held && !out.action) {
@@ -1443,6 +1525,13 @@ export class Game {
       if (may && (this.nudgeEnd || this.ptr?.kind === "dial"))
         this.nudgeThrown();
       if (may) this.onRelease?.(pre);
+      // engine 1.7.0's sliced throw: the release came back with its action and no
+      // recording; the playback starts now from what is computed, and the action is
+      // emitted (tracked, hashed, sent) once the throw is complete (releaseLanded)
+      if (out.inFlight) {
+        this.startPlayback(null, may, out);
+        return;
+      }
       this.emit(out.action);
       // a baton to go with the other side's still to come: nothing plays yet
       if (out.recording) this.startPlayback(out.recording, may, out);
@@ -1475,6 +1564,31 @@ export class Game {
       dial = remote.dial || dial;
     }
     this.drawAim(aim, camera, dial, may, dt);
+  }
+
+  // A release's `done` for Engine.frame where the throw may be computed in slices
+  // (sliceable), else null (computed whole at the release, as before). The throw to go's
+  // batons are never sliced: each is one baton at the king, cheap whole, and a blind one
+  // is sealed at its release (sealHeld).
+  releaseSliced() {
+    if (!this.sliceable() || this.need?.kind === "togo") return null;
+    return (full) => this.releaseLanded(full);
+  }
+
+  // A sliced release complete: `full` is the release's own answer (its recording, need,
+  // aim, camera), as frame gave it unsliced. The playback takes the recording, then the
+  // action is emitted as the release did before.
+  releaseLanded(full) {
+    const p = this.play?.pending ? this.play : null;
+    if (p && full?.recording) this.fillPlayback(full.recording);
+    else if (p) {
+      // a baton to go with the other side's still to come: nothing plays yet
+      this.dropPending();
+      this.emit(full?.action);
+      this.enter(this.engine.view());
+      return;
+    }
+    this.emit(full?.action);
   }
 
   // STAND (src/game/stand-pad.js): pressed, dragged, let go at (fx, fy) on
@@ -1663,13 +1777,19 @@ export class Game {
 
   // ---------- playback ----------
 
+  // rec null: a throw in flight (engine 1.7.0's sliced throws), drawn from what is
+  // computed (shownAt) until its recording comes (fillPlayback): no knocks, bursts or
+  // length yet.
   startPlayback(rec, local, out = null) {
     this.liftState = null;
+    const pending = !rec;
+    rec ??= { timeline: {}, duration: Infinity };
     const tl = rec.timeline || {};
     const pid = rec.projectile && rec.projectile.id;
     const aim = this.out?.aim;
     this.play = {
       rec,
+      pending,
       local,
       // the computer's throw (solo: played at the speed button's pace)
       cpu: !local && !!this.need?.cpu,
@@ -1700,6 +1820,44 @@ export class Game {
     this.result = null;
   }
 
+  // The recording of the throw in flight, now it is complete: its knocks, bursts and
+  // length from it, as startPlayback takes them. A knock whose time is already shown
+  // sounds now, once; a burst whose start is past starts now (playFrame).
+  fillPlayback(rec) {
+    const p = this.play;
+    if (!p?.pending) return false;
+    const tl = rec.timeline || {};
+    const pid = rec.projectile && rec.projectile.id;
+    p.rec = rec;
+    p.pending = false;
+    p.knocks = (tl.touches || [])
+      .filter((x) => x.id !== pid)
+      .sort((a, b) => a.t - b.t);
+    p.ki = 0;
+    while (p.ki < p.knocks.length && p.knocks[p.ki].t < p.t) p.ki += 1;
+    if (p.ki > 0 && !this.quiet && !p.skipped) {
+      const k = p.knocks[p.ki - 1];
+      this.sound?.knock(k.kind === "king" ? 1 : 0.9);
+      this.ownKnockAt = performance.now();
+    }
+    p.bursts = (tl.bursts || []).map((b) => ({ ...b, realAt: null }));
+    this.stage.watch(rec);
+    return true;
+  }
+
+  // A recording for the playback: the throw in flight's, or a new playback.
+  landPlayback(rec, local) {
+    if (!this.fillPlayback(rec)) this.startPlayback(rec, local);
+  }
+
+  // The throw in flight turned out to have nothing to play (a refused action, a baton
+  // to go waiting for the other's): no playback.
+  dropPending() {
+    if (!this.play?.pending) return;
+    this.play = null;
+    this.phase = "idle";
+  }
+
   // The playback at its time, as it is drawn: the engine's showAt, but for reduced
   // motion, which holds the other side's end camera at its first frame's for the whole
   // throw (engine 1.4.1 turns it toward the projectile; held-end.js).
@@ -1723,8 +1881,12 @@ export class Game {
   }
 
   skip() {
-    const p = this.play;
+    let p = this.play;
     if (!p) return;
+    // a throw in flight is computed to its end first (it has no length until then)
+    if (p.pending) this.engine.finish();
+    p = this.play;
+    if (!p || p.pending) return;
     p.t = p.rec.duration;
     p.knocks.length = 0;
     for (const b of p.bursts) b.realAt = -1;
@@ -1733,11 +1895,25 @@ export class Game {
   }
 
   playFrame(dt, now) {
-    const p = this.play;
+    let p = this.play;
+    // a throw in flight whose job is gone (the session was replaced under it): nothing
+    // will complete it
+    if (p.pending && !this.engine.job) {
+      this.dropPending();
+      return this.enter(this.engine.view());
+    }
     if (this.quiet && !p.skipped) this.skip();
     else if (!p.skipped && !p.local && this.catchingUp()) this.skip();
+    p = this.play;
+    if (!p) return;
     if (!p.done) {
       const s = this.shownAt(p);
+      // in flight with nothing computed to draw yet: the pitch as it stood
+      if (s.pending) {
+        if (p.last && !this.quiet) this.drawPlay(p.last, now);
+        else if (!this.quiet) this.drawStill();
+        return;
+      }
       p.last = s;
       if (!this.quiet) this.stage.observe(s.items, p.t);
       p.slow = s.speed < 0.99;
@@ -1772,7 +1948,13 @@ export class Game {
           this.coachSlow = slowVerdict(r.verdicts);
           this.coachShort = shortDrive(r.verdicts, p.drive);
         }
-      } else p.t += dt * (s.speed || 1);
+      } else {
+        p.t += dt * (s.speed || 1);
+        // a throw in flight: the picture never runs ahead of what is computed; past it
+        // the newest computed frame holds (showAt's `held`) until more is
+        if (s.provisional && Number.isFinite(s.computed))
+          p.t = Math.min(p.t, s.computed);
+      }
     } else {
       p.hold += dt;
       p.slow = false;

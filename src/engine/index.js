@@ -32,6 +32,47 @@ end
 import "session/api"
 `;
 
+// Sliced throws (engine 1.7.0, its docs/SESSION.md "Sliced throws"): a throw computed a
+// few milliseconds a frame instead of whole at the release. This is the one budget the
+// page gives a slice, on the host's clock (`__kubbClock`): a quarter of a 60 Hz frame.
+export const SLICE_MS = 4;
+
+// What the engine takes while a job is in flight (its IN_FLIGHT_OK, the pure doors by
+// prefix): read only, view settings and the job's own calls. Any other call needs the
+// match whole, so the job is finished first (Engine.finish), exactly as an unsliced call
+// would have computed it; `new`, `restore`, `restorePractice` and `replayLoad` replace the
+// session and the engine drops the job with it, never completed.
+const FLIGHT_OK = new Set([
+  "advance",
+  "finish",
+  "flight",
+  "showAt",
+  "need",
+  "view",
+  "frameView",
+  "aim",
+  "aimState",
+  "engineVersion",
+  "scenes",
+  "setWide",
+  "setView",
+  "setImpacts",
+  "setClient",
+  "recording",
+  "sheet",
+  "reasons",
+  "replayInfo",
+  "checkStart",
+  "renameStart",
+]);
+const FLIGHT_DROPS = new Set([
+  "new",
+  "restore",
+  "restorePractice",
+  "replayLoad",
+]);
+const FLIGHT_DOORS = /^(pitch|room|names|neighbours|record)\./;
+
 export class EngineError extends Error {}
 // A match from outside refused for its names (the engine's names.check): show "This
 // match has a name the game did not make", never the message's places to a player.
@@ -44,6 +85,14 @@ export class Engine {
     this._kubbCall = call;
     this.version = null;
     this.features = [];
+    // the sliced job in flight (sliced): { method, done }, or null
+    this.job = null;
+    // what the sliced calls have done in this Lua state: jobs that went in flight,
+    // the slices they took and the longest (ms, the engine's own `worstMs`)
+    this.flights = { jobs: 0, slices: 0, worstMs: 0 };
+    // the budget of this engine's slices: SLICE_MS (a test may lower it, to keep a
+    // throw in flight for many frames)
+    this.sliceMs = SLICE_MS;
   }
 
   // Whether this engine offers `feature` (engineVersion's `features`, since 1.5.0).
@@ -67,6 +116,9 @@ export class Engine {
       throw new EngineError("Engine.create needs the Lua sources map");
     const factory = new LuaFactory(wasmUrl);
     const lua = await factory.createEngine();
+    // the host's clock, milliseconds: a sliced call's budget is spent on it (engine
+    // 1.7.0; an older engine never reads it)
+    lua.global.set("__kubbClock", () => performance.now());
     // undefined, not null, for a missing module: wasmoon turns it into nil
     lua.global.set("__kubbSource", (name) =>
       Object.hasOwn(sources, name) ? sources[name] : undefined,
@@ -98,6 +150,11 @@ export class Engine {
 
   // The raw door: method name and argument text in, result text out.
   callText(method, argText = "") {
+    if (this.job) {
+      if (FLIGHT_DROPS.has(method)) this.job = null;
+      else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method))
+        this.finish();
+    }
     const text = this._kubbCall(method, argText);
     if (typeof text !== "string") throw new EngineError(`${method}: no result`);
     return text;
@@ -112,6 +169,70 @@ export class Engine {
     if (out && typeof out === "object" && !Array.isArray(out) && "error" in out)
       throw new EngineError(`${method}: ${out.error}`);
     return out;
+  }
+
+  // ---- sliced calls (engine 1.7.0, its docs/SESSION.md "Sliced throws") ----
+  // `method` with `slice` on an engine that has `slices` and when `done` is given, else
+  // the call as it always was. The first slice runs before it returns: an answer with
+  // `inFlight: true` (a frame's release also carries its `action`) means the rest is
+  // computed by advance (a slice a frame) or finish (now), and `done` is called with the
+  // call's own answer, exactly the unsliced call's, once it is complete. Any other answer
+  // is complete already and `done` is not called. One job at a time: a call made while
+  // one is in flight that needs the match finishes it first (callText).
+  sliced(method, args, done) {
+    if (!done || !this.has("slices")) return this.call(method, args);
+    const r = this.call(method, { ...args, slice: { budgetMs: this.sliceMs } });
+    if (r?.inFlight === true && !r.flight?.done) {
+      this.job = { method, done };
+      this.flights.jobs += 1;
+    } else this.noteFlight(r?.flight);
+    return r;
+  }
+
+  // The job's next slice, within budgetMs of the host's clock. In flight: its answer
+  // ({ inFlight, flight }); complete: the call's own answer, after `done` has had it. No
+  // job: null.
+  advance(budgetMs = this.sliceMs) {
+    if (!this.job) return null;
+    let r;
+    try {
+      r = this.call("advance", { budgetMs });
+    } catch (err) {
+      this.job = null; // the engine has dropped a job that failed
+      throw err;
+    }
+    if (r?.inFlight === true && !r.flight?.done) return r;
+    return this.complete(r);
+  }
+
+  // The job run to its end now, with no budget (a hidden tab, the page going away, a
+  // call that needs the whole match): its answer, after `done` has had it. No job: null.
+  finish() {
+    if (!this.job) return null;
+    let r;
+    try {
+      r = this.call("finish");
+    } catch (err) {
+      this.job = null;
+      throw err;
+    }
+    return this.complete(r);
+  }
+
+  complete(r) {
+    const j = this.job;
+    this.job = null;
+    this.noteFlight(r?.flight);
+    // { idle } would be a job the engine no longer has (a session replaced): nothing
+    // was completed, so nothing is told
+    if (j && !r?.idle) j.done(r);
+    return r;
+  }
+
+  noteFlight(f) {
+    if (!f) return;
+    this.flights.slices += f.slices || 0;
+    if (f.worstMs > this.flights.worstMs) this.flights.worstMs = f.worstMs;
   }
 
   // ---- sessions ----
@@ -193,7 +314,9 @@ export class Engine {
   }
 
   // ---- each frame ----
-  frame(input = {}) {
+  // done: slice a release (sliced, above): its answer then has the `action` and
+  // `inFlight`, no recording, and done gets the release's whole answer.
+  frame(input = {}, done = null) {
     const a = { dt: input.dt ?? 1 / 60 };
     if (input.arm !== undefined && input.arm !== null) a.arm = input.arm;
     if (input.touch) a.touch = input.touch;
@@ -204,16 +327,16 @@ export class Engine {
     if (input.at) a.at = input.at;
     // the computer's throws and tip-ups run at 2 or 4 times (engine 1.4.0, solo only)
     if (input.speed === 2 || input.speed === 4) a.speed = input.speed;
-    return this.call("frame", a);
+    return this.sliced("frame", a, done);
   }
 
   // The computer's whole turn played at once (engine 1.4.0, docs/SESSION.md "The
-  // computer's turn, fast"): { steps, need, view }; a solo match only.
-  cpuPlay(opts = {}) {
+  // computer's turn, fast"): { steps, need, view }; a solo match only. done: sliced.
+  cpuPlay(opts = {}, done = null) {
     const a = {};
     if (opts.at) a.at = opts.at;
     if (opts.recordings) a.recordings = true;
-    return this.call("cpuPlay", a);
+    return this.sliced("cpuPlay", a, done);
   }
   showAt(t) {
     return this.call("showAt", { t });
@@ -244,8 +367,10 @@ export class Engine {
       throw err;
     }
   }
-  replayStep() {
-    return this.call("replayStep");
+  // done: sliced (an engine without `slices` steps as it always did)
+  replayStep(done = null) {
+    if (!done || !this.has("slices")) return this.call("replayStep");
+    return this.sliced("replayStep", {}, done);
   }
   replayBack() {
     return this.call("replayBack");
@@ -353,15 +478,17 @@ export class Engine {
   // dial, the computer's made again). apply's answer, or { ok: false, refused, why }
   // with the match as it was. The action is passed as it came, every field kept (a
   // throw's `launch.tip` among them).
-  applyFrom({ a, from, ctx, check = true }) {
-    return this.call("applyFrom", { a, from, ctx, check });
+  // done: sliced (the check and the throw computed a slice a frame).
+  applyFrom({ a, from, ctx, check = true }, done = null) {
+    return this.sliced("applyFrom", { a, from, ctx, check }, done);
   }
   // The match made again from its start (the first snapshot, or `setup`) and its log
   // ([{ a, from, h }]) under applyFrom's checks, stopping at the first refused action;
   // `head` { h, snap } is verified against it, never taken. { ok, applied, total, hash,
   // snap, over, outOfStep, refusedAt?, why?, refused?, differsAt?, h0ok, verified? }.
-  rebuild(args) {
-    return this.call("rebuild", args);
+  // done: sliced (the match made again a slice a frame).
+  rebuild(args, done = null) {
+    return this.sliced("rebuild", args, done);
   }
   // A blind throw to go's held baton sealed with `salt` (32 to 128 lowercase hex, from
   // crypto.getRandomValues): { ok, action (the togoCommit, applied here), reveal, need }.

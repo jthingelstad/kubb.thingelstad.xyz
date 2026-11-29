@@ -78,8 +78,9 @@ test("this checkout carries 1.5 and 1.4", () => {
     engines: ["1.5", "1.4"],
   });
   assert.deepEqual(carriedBy(page), ["1.5", "1.4"]);
-  // what a shared match on each offers: 1.5's checks, none before it (features)
-  assert.deepEqual(newest.features.sort(), [
+  // what a shared match on each offers: 1.5's checks, none before it (features); the
+  // sliced throws (engine 1.7.0's `slices`) where the newest has them
+  assert.deepEqual(newest.features.filter((f) => f !== "slices").sort(), [
     "applyFrom",
     "reasons",
     "rebuild",
