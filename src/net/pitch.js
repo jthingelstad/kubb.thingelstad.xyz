@@ -1701,6 +1701,14 @@ export class Pitch {
       this.stale = true;
       return;
     }
+    // a rebuild being computed in slices (engine 1.7.0): what comes in meanwhile is held
+    // as it came and taken once the rebuilt head is this browser's (rebuildMatch), so its
+    // sequence and log follow on from that head
+    if (this.rebuilding && this.game.engine.job) {
+      this.rebuilding.held.push(...acts);
+      return;
+    }
+    if (this.rebuilding) this.rebuildDropped();
     // out of step, nothing more is played; waiting for a head's log, what comes after
     // the head is in the next state (the pitch sends the log before any later frame)
     if (this.mode !== "match" || this.outOfStep || this.rebuildWait) return;
@@ -1748,7 +1756,7 @@ export class Pitch {
     // (a rebuild or an action computed in slices, engine 1.7.0: what comes after waits
     // for it, as it waits for a playback; its completion drains again)
     // (a rebuild dropped with the session it ran on, a match adopted over it, is over)
-    if (this.rebuilding && !game.engine.job) this.rebuilding = null;
+    if (this.rebuilding && !game.engine.job) return this.rebuildDropped();
     if (this.rebuildWait || this.outOfStep || this.rebuilding) return;
     while (
       this.queue.length &&
@@ -2032,7 +2040,7 @@ export class Pitch {
     });
     // made again in slices where the engine has them (engine 1.7.0), a page that is
     // drawn: nothing is applied or sent until it completes (`rebuilding`)
-    const token = { m };
+    const token = { m, held: [] };
     let r;
     try {
       r = engine.rebuild(
@@ -2051,6 +2059,7 @@ export class Pitch {
               if (this.rebuilding !== token) return;
               this.rebuilding = null;
               this.rebuilt(m, acts, start, full);
+              if (token.held.length) this.onActs(token.held);
             }
           : null,
       );
@@ -2062,6 +2071,15 @@ export class Pitch {
       return;
     }
     this.rebuilt(m, acts, start, r);
+  }
+
+  // A sliced rebuild whose job went with its session (a match adopted over it): it is
+  // over, and what came in meanwhile is taken as it would have been.
+  rebuildDropped() {
+    const held = this.rebuilding?.held ?? [];
+    this.rebuilding = null;
+    if (held.length) this.onActs(held);
+    else this.drain();
   }
 
   // The rest of rebuildMatch, with rebuild's answer `r`.

@@ -6,7 +6,7 @@
 // the match made again from its log, never taken.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Engine } from "../../src/engine/index.js";
+import { Engine, SLICE_MS } from "../../src/engine/index.js";
 import { engine as newest } from "./room-engine.mjs";
 import { bundleLua, carriedEngines } from "../../tools/lua-bundle.mjs";
 import {
@@ -335,6 +335,44 @@ test("pitch: a forged head is rebuilt, not adopted; a log the engine refuses is 
   wait.p.onLog();
   assert.equal(wait.p.rebuildWait, null);
   assert.deepEqual(wait.said.adopted, [after]);
+});
+
+test("pitch: what comes in while a rebuild is computed in slices follows on from its head", () => {
+  if (!victim.has("slices")) return;
+  newest.newMatch(opts);
+  const snap = newest.snapshot();
+  const h0 = newest.hash().hash;
+  const a1 = honestThrow(newest);
+  const h1 = newest.hash().hash;
+  const after1 = newest.snapshot();
+  const a2 = honestThrow(newest);
+  const h2 = newest.hash().hash;
+  victim.restore(snap);
+  const log = {
+    n: 1,
+    start: { snap, h0, meta: null, hosts: ["anna"] },
+    acts: [{ seq: 1, id: "x", m: "anna", a: a1, h: h1, ts: 0 }],
+  };
+  const { p, said } = pitchOn({ log });
+  p.aimIn = { holdFor: () => 0 };
+  p.game.sliceable = () => true;
+  victim.sliceMs = 0; // one step a slice: the rebuild is surely in flight
+  try {
+    p.rebuildMatch({ n: 1, seq: 1, hash: h1, snap: after1, over: false });
+    assert.ok(p.rebuilding, "the rebuild is in flight");
+    // the next action arrives meanwhile: held, not taken against the old head
+    p.onActs([{ n: 1, seq: 2, a: a2, h: h2, from: "anna", ts: 0 }]);
+    assert.equal(p.local.seq, 0);
+    victim.finish();
+    assert.equal(p.rebuilding, null);
+    assert.deepEqual(said.adopted, [after1], "the rebuilt state");
+    assert.equal(p.local.seq, 2, "the held action follows on from the head");
+    assert.equal(victim.hash().hash, h2);
+    assert.equal(said.resync, 0, "no gap, no resync");
+    assert.equal(p.acts.length, 2, "the log is whole");
+  } finally {
+    victim.sliceMs = SLICE_MS;
+  }
 });
 
 test("pitch: on a 1.4 match the sender is checked before an action is applied", async () => {
