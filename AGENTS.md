@@ -159,6 +159,14 @@ are the app's build captures (`pitchside/docs/design/build-shots`) as WebP in
 file of the same name; its share card is `public/share/pitchside.png` (`pitchsideShareImage`
 in `src/site/art.mjs`, `npm run images`).
 
+The web report at `/pitchside/stats/` reads a completed Planet Kubb Notation file in
+the browser. Finished web games open it from Score sheet. Preserve the original game
+tab and keep score text, player names and pitch identifiers out of requests and URLs.
+For statistics, use the pinned Planet Kubb reader in `vendor/pk-kubb-score/` and match
+Pitchside’s handling of missing player data and derived figures. Update the pin with
+`node tools/pitchside-notation.mjs sync` from a tagged notation checkout. Its check
+compares the files with their hashes and, when available, that tag.
+
 `/playdate/` shows the Playdate game's reel and installs it on the page itself (Jamie,
 2026-11-20: "do not require people to go to the playdate site to download and install…
 reference the same file on that page"). The reel, its poster, the screens and the
