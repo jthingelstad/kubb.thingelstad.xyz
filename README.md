@@ -37,6 +37,10 @@ npm run dev            # rebuild on change, plus the local pitch server on ws://
 | `/rules/`    | How Kubb is played, and how to throw on the web                                             |
 | `/support/`  | How to reach Jamie, and quick answers (the App Store listing's Support URL)                 |
 
+Finished games offer **Pitchside stats** on their score sheet. You can also open a
+completed standard-rules `.pkn` or `.txt` file directly in the [web report](https://throwingwood.com/pitchside/stats/).
+The browser computes team comparisons, player statistics and turn summaries locally.
+
 Every page is in `src/site/`: the landing pages in `landing.mjs`, rules, privacy, support
 and the game pages in `pages.mjs`. A path without its trailing slash
 redirects to it (`infra/viewer-request.js`). The landing pages' pictures are real
@@ -76,3 +80,8 @@ The browser game and its backend are under the [MIT licence](LICENSE). The
 vendored [Kubb Engine](vendor/engine/LICENSE) also uses MIT. The fonts use the SIL
 Open Font License 1.1. See the notices for [Londrina Solid](public/fonts/OFL-LondrinaSolid.txt),
 [Inter](public/shared/fonts/OFL-Inter.txt) and [Inter Tight](public/shared/fonts/OFL-InterTight.txt).
+
+The report uses the [tagged Planet Kubb Notation reader](vendor/pk-kubb-score/SOURCE.json).
+Its generated parser includes code from [Peggy](public/licenses/Peggy.txt). The unmodified
+US Nationals test score credits ChrisHodges in the file and comes from the Planet Kubb
+archive, which published its content under Creative Commons BY-SA.
