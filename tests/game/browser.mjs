@@ -353,6 +353,14 @@ export async function waitPhase(page, phases, ms = 20000) {
   );
 }
 
+// The throw playing is computed (engine 1.7.0 computes it in slices: until then the
+// playback has no recording, only what is computed so far).
+export const landed = (page) =>
+  page.waitForFunction(() => !window.__kubb.game.engine.job, null, {
+    timeout: 20000,
+    polling: 10,
+  });
+
 // Record what the game saw of the last throw: the recording's result.
 export async function watchThrows(page) {
   await page.evaluate(() => {
