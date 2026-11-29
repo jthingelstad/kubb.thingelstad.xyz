@@ -7,6 +7,8 @@
 -- which vendors core/ alone, keeps the plan and the hand of the core bit for bit.
 --
 -- What the plan reads from the pieces, and where:
+--   the ground   measured final positions of drilled kubbs across surfaces, spins,
+--                lofts and ranges (tune/drillaim.lua, tools/courtaim.lua).
 --   the mass     the air's drag. flight.tune.dragK is k = 0.5 rho Cd A / m per kind, its
 --                figures worked out for the core's masses (flight.tune.dragMass); a piece
 --                of another mass has the same Cd A and k in inverse proportion. The aim
@@ -24,7 +26,10 @@
 --                since 1.7.0) where a level must differ on the real pieces to stay where the
 --                owner set it: tune.hand below. The core keeps its own numbers, the Playdate's
 -- The square arrival's numbers (plan.tune square*) and the meters stay the core's: measured
--- with the set and this, none had to differ (docs/notes/throw.md).
+-- with the set and this, none had to differ (docs/notes/throw.md). Since 1.8.0 it also turns
+-- on the arm's release for a person's meters (tune.arm below): the baton let go by a hinged
+-- hand, the measured arm and the plan's wrist, in place of the square plan's chosen lean and
+-- turn.
 --
 -- Applied since 1.7.0 by tune/pointer.lua's apply (and so tune/touch.lua's), after
 -- tune/faithful.lua's: the web and the iPhone. The Playdate applies neither.
@@ -32,8 +37,10 @@ import "core/tw"
 import "core/body"
 import "core/flight"
 import "core/autothrow"
+import "core/throwplan"
+import "tune/drillaim"
 
-local body, flight, autothrow = tw.body, tw.flight, tw.autothrow
+local body, flight, autothrow, plan = tw.body, tw.flight, tw.autothrow, tw.plan
 
 local tune = {}
 
@@ -61,10 +68,17 @@ end
 -- these pieces, and the core's numbers stay the Playdate's. A level not named keeps the
 -- core's: measured on the set, it stays where it was.
 tune.hand = {
-	swingScale = { beginner = 2.45, club = 1.52 },  -- core 2.55, 1.6
+	swingScale = { club = 1.52 },  -- core 1.6; Beginner uses its core swing scale (2.55)
 	kingScale = { club = 1.12 },   -- core 1.15
 	nerves = { pro = 0.85 },       -- core 1 (pro's nervesDeg and nervesLen times this)
 }
+
+-- The arm's release (1.8.0; plan.tune "The arm's release", docs/notes/throw.md): the person's
+-- meters whose baton leaves a hinged hand, its lean the arm's angle at the stop and its turn
+-- the arm's rate plus the plan's wrist, instead of the square arrival's lean curve and
+-- chosen turn. The Kid meter (square 0: the upright release and its own turns) is
+-- not named and keeps the core's; no computer level is touched.
+tune.arm = { "easy", "standard", "hard" }
 
 -- Put the plan's values for the pieces as they are into the core's tables. Applied once,
 -- at start-up, after tune/faithful.lua's apply and before any world is made (a body takes
@@ -73,10 +87,15 @@ local applied = false
 function tune.apply()
 	if applied then return end
 	applied = true
+	tw.drill.tune.measuredAim = tw.tune.drillaim
 	local dk = flight.tune.dragK
 	local kinds = {}
 	for kind in pairs(dk) do kinds[#kinds + 1] = kind end
 	for _, kind in ipairs(kinds) do dk[kind] = tune.dragFor(kind) end
+	for _, name in ipairs(tune.arm) do
+		local m = assert(plan.meters[name], "no plan.meters." .. name)
+		m.arm = 1
+	end
 	local ap = autothrow.tune.apart
 	for name, byLevel in pairs(tune.hand) do
 		local t = assert(ap[name], "no autothrow.tune.apart." .. name)

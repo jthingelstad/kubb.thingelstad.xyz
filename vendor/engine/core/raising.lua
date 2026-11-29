@@ -122,9 +122,19 @@ function raising.canRaise(p, half)
 	return raising.inBounds(f[1], half) or raising.inBounds(f[2], half)
 end
 
+local function fixedObstruction(r, obstacles)
+	if obstacles then
+		for _, o in ipairs(obstacles) do
+			if rect.overlap(r, rect.new(o.x, o.y, 0, o.hx, o.hy)) then return o.id end
+		end
+	end
+end
+
 -- What obstructs a standing footprint: "king", "stake" or a kubb id; nil if clear.
 function raising.obstruction(fp, ctx)
 	local r = raising.kubbRect(fp)
+	local fixed = fixedObstruction(r, ctx.obstacles)
+	if fixed then return fixed end
 	if ctx.king and rect.overlap(r, raising.kingRect(ctx.king)) then return "king" end
 	for _, s in ipairs(pitch.stakes) do
 		if rect.pointDistance(r, s.x, s.y) < pitch.stakeRadius - rect.eps then return "stake" end
@@ -342,6 +352,7 @@ end
 local function footClear(fp, ctx, sx, sy, ns)
 	if not raising.inBounds(fp, ctx.half) then return false end
 	local r = raising.kubbRect(fp)
+	if fixedObstruction(r, ctx.obstacles) then return false end
 	if ctx.king and rect.overlap(r, raising.kingRect(ctx.king)) then return false end
 	for i = 1, ns do
 		if rect.overlap(r, rect.new(sx[i], sy[i], 0, HALF_SIDE, HALF_SIDE)) then return false end
@@ -509,6 +520,8 @@ end
 function raising.punishmentCheck(p, ctx)
 	if not raising.inBounds(p, ctx.half) then return false, "not in the half" end
 	local r = raising.kubbRect(p)
+	local fixed = fixedObstruction(r, ctx.obstacles)
+	if fixed then return false, "overlaps " .. fixed end
 	if ctx.king and rect.distance(r, raising.kingRect(ctx.king)) < pitch.batonLength - 1e-9 then
 		return false, "closer than a baton length to the king"
 	end
@@ -550,6 +563,7 @@ local scratch = { x = 0, y = 0, standing = true, angle = 0 }
 -- The spot (x, y) with nothing near it: true, or nil when something is close
 -- enough that raising.punishmentCheck has to decide. Makes no tables.
 local function clearSpot(x, y, ctx)
+	if ctx.obstacles then return nil end
 	local king = ctx.king
 	if king then
 		local dx, dy = king.x - x, king.y - y

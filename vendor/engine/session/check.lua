@@ -44,7 +44,14 @@
 --   tumble       a baton's: the plan's rate x the flick, plus at most ZMAX sds of turns
 --                over the planned flight, never under tumbleMin. A kubb's is 0
 --   tip          a baton planned square (the square arrival on for the thrower, plan.squareFor): exactly plan.releaseTip of the
---                release as the meter forgives it (the stop), and absent on any other plan
+--                release as the meter forgives it (the stop), and absent on any other plan;
+--                with the arm's release (plan.armFor, 1.8.0) exactly the arm's angle at the
+--                stop (plan.armTip of the stop as the action keeps it) plus the plan's wrist
+--                angle (sol.wristAngle)
+--   arm's turn   with the arm's release (1.8.0) a baton's tumble is exactly plan.armRate of
+--                its own launch speed plus the plan's wrist rate (sol.wristRate, the plan
+--                solved again from the action), and so bounds no flick (the speed and the
+--                power verdict still do)
 --   kubb         noseDown, spin, wobble and rollLand exactly drill.body's for the shake,
 --                the pull, the planned spin (any value in -spinSteps..spinSteps taps since
 --                0.9: the launch's spin less the spiral, over spinPerStep; an action's
@@ -188,8 +195,14 @@ local function tryTilt(ctx, sol, ptilt, taps)
 	local effBack = sol.back + plan.shrink(back - sol.back, lv.powerHalf, lv.inGain)
 	local past = back - sol.powerHi
 	local m = 1 + lv.overGain * (past > 0 and past or 0) / t.overPerDeg
-	-- the shake from the tilt
+	-- the shake from the tilt, less the swing plane's own (1.8.0, ctx.cant: a touch stroke's,
+	-- carried as swing.cant; with the arm's release only)
 	local d = kubb and L.tilt or (L.tilt - ptilt)
+	if not kubb and sol.arm then
+		d = d - ctx.cant
+	elseif ctx.cant ~= 0 then
+		return false, 3, "a swing.cant on a plan that takes none"
+	end
 	local se = abs(d) / t.shakeTiltDeg
 	local pull = d < 0 and -1 or 1
 	local sc = se / (lv.shakeGain * m)      -- the shake as it counts (plan.shakeCounts) ...
@@ -222,15 +235,8 @@ local function tryTilt(ctx, sol, ptilt, taps)
 			or abs(body.wobble - L.wobble) > TOL then
 			return false, 5, "the kubb's nose, spin, roll or wobble is not what the drill gives"
 		end
-		-- the hand's steadiness: the meter's for this shake and swing (0.13,
-		-- plan.scatterFor); absent means 1, anything else must be a finite number (a
-		-- `false` would pass `or` and then break applyThrow)
-		local scat = L.scatter
-		if scat == nil then scat = 1 end
-		local want = plan.scatterFor(lv, sc, back - sol.back, ctx.relA - sol.release)
-		if type(scat) ~= "number" or scat ~= scat or abs(scat) == math.huge
-			or abs(scat - want) > TOL * max(1, want) then
-			return false, 5, "the kubb's scatter is not the one the swing gives"
+		if L.scatter ~= 0 then
+			return false, 5, "a person's release must have zero scatter"
 		end
 	end
 	-- the flick: what the power verdict allows, the length's draw and the tumble's. On the
@@ -249,7 +255,16 @@ local function tryTilt(ctx, sol, ptilt, taps)
 		lo = max(lo, ratio / sqrt(1 + lenHi))
 		hi = min(hi, ratio / sqrt(1 + lenLo))
 	end
-	if not kubb then
+	if not kubb and sol.arm then
+		-- the arm's release (plan.armFor, 1.8.0): the turn is the arm's rate for the launch's
+		-- own speed (plan.armRate) plus the wrist's the plan chose (sol.wristRate: the plan is
+		-- solved again from the action's fields), so it is pinned by the speed and says
+		-- nothing more about the flick
+		local want = plan.armRate(L.speed) + (sol.wristRate or 0)
+		if abs(L.tumble - want) > TOL * max(1, abs(want)) then
+			return false, 6, "the turn is not the arm's for the baton's speed and the plan's wrist"
+		end
+	elseif not kubb then
 		local rate0, T = sol.tumble, sol.flightT
 		local rangeFactor = min(1.5, max(0.5, (sol.dist or 8) / 8))
 		local sdT = (lv.tumbleSd or 0) * rangeFactor * (1 + t.roughGain * shake) * m
@@ -300,7 +315,7 @@ local function tryPlan(ctx, rel, tilts, taps)
 	local kubb = ctx.kubb
 	local q = {
 		projectile = kubb and "kubb" or "baton", px = ctx.px, py = ctx.py, tx = ctx.tx, ty = ctx.ty,
-		release = rel, meter = ctx.meter, surface = ctx.surface, spin = kubb and taps or 0, aimZ = ctx.aimZ,
+		release = rel, meter = ctx.meter, surface = ctx.surface, law = ctx.law, spin = kubb and taps or 0, aimZ = ctx.aimZ,
 	}
 	local sol = plan.solve(q, {})
 	local lv = sol.level
@@ -321,7 +336,15 @@ local function tryPlan(ctx, rel, tilts, taps)
 	end
 	-- the release's lean (the square arrival on for the thrower, plan.squareFor): exactly plan.releaseTip of the release as it
 	-- counts when the plan is square, and none otherwise
-	if not kubb and sol.square then
+	if not kubb and sol.arm then
+		-- the arm's release (1.8.0): exactly the arm's angle at the stop the action keeps
+		-- (plan.armTip), before the bars' forgiveness and a sky ball's extra
+		local stop = ctx.stop
+		if stop < 0 then stop = 0 end
+		if not num(L.tip) or abs(L.tip - plan.armTip(stop) - (sol.wristAngle or 0)) > TOL then
+			return false, 2, "the baton's lean is not the arm's at the stop"
+		end
+	elseif not kubb and sol.square then
 		if not num(L.tip) or abs(L.tip - plan.releaseTip(effRel)) > TOL then
 			return false, 2, "the baton's lean is not the one the release gives"
 		end
@@ -356,14 +379,14 @@ local function releases(ctx)
 	-- the release the action's plan names (since 0.9): the honest one, tried first
 	local pl = ctx.a.plan
 	if type(pl) == "table" and num(pl.release) then add(pl.release) end
-	local _, _, _, near = flight.handAt(sqrt((ctx.tx - ctx.px) ^ 2 + (ctx.ty - ctx.py) ^ 2))
+	local _, _, _, near = flight.handAt(sqrt((ctx.tx - ctx.px) ^ 2 + (ctx.ty - ctx.py) ^ 2), ctx.law)
 	if not ctx.kubb and near > 0 then
 		-- a baton planned under nearM: its loft (launchLoft) depends on the planned release
 		-- through the release's loft and through the power target the heave counts from,
 		-- and outside the window only through the latter. Find every release whose loft
 		-- is the throw's: a scan on arcStepDeg, then bisection inside each crossing
 		local q = { projectile = "baton", px = ctx.px, py = ctx.py, tx = ctx.tx, ty = ctx.ty,
-			meter = ctx.meter, surface = ctx.surface, spin = 0, aimZ = ctx.aimZ }
+			meter = ctx.meter, surface = ctx.surface, law = ctx.law, spin = 0, aimZ = ctx.aimZ }
 		local relA = ctx.stop
 		if ctx.sky then relA = max(relA, 180) + t.skyExtraDeg end
 		if relA < 0 then relA = 0 end
@@ -421,6 +444,14 @@ local function personThrow(s, a)
 		if not num(L[k]) then return fail("launch." .. k .. " is not a number") end
 	end
 	if not (num(sw.back) and num(sw.stop)) then return fail("the swing's back and stop are numbers") end
+	-- (1.8.0) the swing plane's tilt: a touch stroke's only, an angle a path can make (atan of
+	-- the finger's sideways over its along-stroke motion: at most 90 degrees either way, 90 when
+	-- the finger's last ticks before a lift were all sideways)
+	if sw.cant ~= nil then
+		if not num(sw.cant) or abs(sw.cant) > 90 then return fail("swing.cant is not an angle a stroke makes") end
+		if a.input ~= "touch" then return fail("a swing.cant from an input that measures no sideways path") end
+		if kubb then return fail("a thrown kubb takes no swing.cant") end
+	end
 	if not (v.powerV == -2 or v.powerV == -1 or v.powerV == 0 or v.powerV == 1) then return fail("powerV") end
 	if not (v.releaseV == -1 or v.releaseV == 0 or v.releaseV == 1) then return fail("releaseV") end
 	if not (v.sideV == -1 or v.sideV == 0 or v.sideV == 1) then return fail("sideV") end
@@ -482,7 +513,8 @@ local function personThrow(s, a)
 	end
 	local ctx = {
 		a = a, L = L, v = v, kubb = kubb, px = stance.x, py = stance.y, tx = target.x, ty = target.y,
-		surface = ts.surface, aimZ = aimZ, back = sw.back, stop = sw.stop, sky = sw.stop >= st.skyDeg,
+		surface = ts.surface, law = ts.law, aimZ = aimZ, back = sw.back, stop = sw.stop, sky = sw.stop >= st.skyDeg,
+		cant = sw.cant or 0,
 		meter = throw.meterFor(ts), -- the match's (0.15.0: the Kid meter in a Kid match)
 	}
 	-- a kubb's planned spin, from its spin
@@ -514,6 +546,7 @@ local function personThrow(s, a)
 		end
 		for p = -t.tiltMaxDeg, t.tiltMaxDeg, t.tiltStepDeg do addTilt(p) end
 		addTilt(plan.clampTilt(L.tilt))
+		if ctx.cant ~= 0 then addTilt(plan.clampTilt(L.tilt - ctx.cant)) end
 		for p = -t.tiltMaxDeg, t.tiltMaxDeg, t.tiltTickDeg do addTilt(p) end
 		-- the nearest planned tilt first: the least shake
 		table.sort(tilts, function(x, y)
@@ -523,6 +556,14 @@ local function personThrow(s, a)
 		end)
 		-- the plan's own tilt (since 0.9) before them all
 		if num(pl.tilt) and abs(pl.tilt) <= t.tiltMaxDeg + EPS then table.insert(tilts, 1, plan.clampTilt(pl.tilt)) end
+		-- (1.8.0) an action with a swing.cant is 1.8's, whose plan always names its tilt: only that
+		-- tilt, or a cant could stand in for some other planned tilt
+		if sw.cant ~= nil then
+			if not (num(pl.tilt) and abs(pl.tilt) <= t.tiltMaxDeg + EPS) then
+				return fail("a throw with swing.cant names its planned tilt")
+			end
+			tilts = { plan.clampTilt(pl.tilt) }
+		end
 	end
 	-- the person's meter (0.13): the same whatever level the thrower names, so a throw
 	-- that fits fits at every level
@@ -581,7 +622,7 @@ function check.togo(s, a)
 	if s.togo.acts[side] then return fail("thrown") end
 	if s:togoCpu(side) then return fail("the computer's baton is the engine's") end
 	local setup = tw.match.togoSetup(s.m, side)
-	local ts = throw.new { surface = s.opts.surface, set = s.opts.set, meter = session.meterOf(s.opts) }
+	local ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set, meter = session.meterOf(s.opts) }
 	ts.throwLevel = setup.thrower.throw
 	throw.prepare(ts, setup)
 	ts.level = setup.thrower.level

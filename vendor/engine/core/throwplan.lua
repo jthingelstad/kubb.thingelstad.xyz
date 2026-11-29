@@ -209,6 +209,28 @@ plan.tune = {
 	                       -- turn (driveTurnToDeg) would keep under half the turn, the square turn whole
 	                       -- where it would keep more (two good arrivals; between them is the bad one,
 	                       -- as flight.tune.nearTurnM's step); 0 the square turn eased as before
+	-- The arm's release (1.8.0, built switched off: no core table has arm = 1; on for a
+	-- person's Easy, Standard and Hard meters through tune/faithfulplan.lua, the web and the
+	-- iPhone; docs/notes/throw.md "The arm's release"). The owner, 2026-11-29: "stop making
+	-- rules about physics and object behavior. That needs to be driven by the math." With it
+	-- a person's baton leaves a hinged hand, two links, the arm and the wrist:
+	--   the arm    as the swing measured it, nothing forgiven: its angle at the stop the
+	--              swing recorded leans the baton (plan.armTip), and its angular velocity,
+	--              the launch speed over armR, turns it (plan.armRate)
+	--   the wrist  the thrower's setting, as the aim is: chosen by plan.solve (plan.wristFor)
+	--              for the planned swing, its angle neutral and its rate relative to the arm
+	--              the one that brings that swing in level and end on with the turn nearest
+	--              the thrower's observed habit (squareTurnsPerM), inside the wrist's range
+	-- So a perfect swing arrives square, and a real swing's early or late stop and its fast
+	-- or slow arm show in the arrival through the two links alone. No turn count chosen, no
+	-- lean curve, no draw. Physical quantities only:
+	gripDeg = 0,           -- the baton's lean from the arm's line in the hand: 0, held in line
+	                       -- (armR below is the shoulder to the baton's centre)
+	wristRateMax = 21.3,   -- rad/s (1220 deg/s): the wrist's flexion speed in an underarm throw,
+	                       -- the windmill softball pitch's (high-velocity pitchers, 1220 +/- 505
+	                       -- deg/s; a 2001 study in the ISBS proceedings archive,
+	                       -- ojs.ub.uni-konstanz.de/cpa/article/view/3831); taken the same either way
+	                       -- (a check, extension, is not measured there: that half is an estimate)
 	-- The wrist checks the arm's rotation to aim for the level's tumbleTurns.
 	-- On longer throws the arm speed limits how much of that rotation can be
 	-- checked. A rough release adds seeded variation in turns (tumbleSd).
@@ -298,16 +320,12 @@ plan.LEVELS = { "kid", "beginner", "club", "pro" }
 -- times 1 + widen x (8 - d), never under narrowMin, d held to nearM..farM (a kubb's:
 -- kubbPower and kubbRelease times that). The meter is honest: a swing inside both bars counts inGain of its
 -- error, a steady swing's shake counts shakeIn of itself (under plan.tune.steadyBelow;
--- past it in full, plan.shrink's knee), and the nerves are small and the same for
--- every person. Outside a bar the error counts as before, so every miss has a readable
--- cause. A drilled kubb's release scatter is drillScatter (pro's: a clean swing lands
--- dead) times 1 + scatterGain x the shake as it counts + roughGain x how far past a
--- bar the swing was (plan.scatterFor), so a rough swing scatters.
+-- past it in full, plan.shrink's knee), and a measured shake changes the release. Outside a bar the error counts as before, so every miss has a readable
+-- cause.
 -- The honest meter (1.3.0; the owner, 2026-11-26: what the player does must show in the
 -- result, no hidden random draw on a person's throw, a perfect throw always lands, and a
 -- drilled kubb is not placed "literally wherever you want"). A person's throw has no
--- nerves (nervesDeg, nervesLen and tumbleSd 0: the draws are still made from the swing's
--- own stream and count nothing). Instead the release sets the line inside its bar too:
+-- nerves (nervesDeg, nervesLen and tumbleSd 0: no draws are made). Instead the release sets the line inside its bar too:
 -- at the bar's edge the throw is edgeM off the line at the target, in between in
 -- proportion, and past the edge that plus pullPerDeg a degree (plan.releasePull). A thrown
 -- kubb takes the same pull (kubbPull past the bar; none on a meter without it) and an
@@ -318,7 +336,7 @@ plan.LEVELS = { "kid", "beginner", "club", "pro" }
 -- plan.tune.meter names the meter the session uses by default; `kid` (0.15.0,
 -- docs/notes/kid-mode.md) is the Kid match's: much wider bars at every range, the same
 -- honest rule (inside both bars and steady goes where aimed), a gentler pull past the
--- release bar and a gentler scatter past a bar for a kubb. Set with tools/meterprobe.lua
+-- release bar. Set with tools/meterprobe.lua
 -- so a small child's hand (the recorded hand, misses times three) fells a lone kubb 6 m
 -- away about half the time and a field kubb 3 m away about four times in five.
 plan.meters = {
@@ -345,7 +363,6 @@ plan.meters = {
 		-- pulled about as far as at 5 cm a degree past the edge, and farther beyond
 		nervesDeg = 0, nervesLen = 0, tumbleTurns = 0.50, tumbleSd = 0,
 		edgeM = 0.035, kubbPull = 0.15, kubbInGain = 0.3,
-		drillScatter = 0.35, scatterGain = 3, roughGain = 6, roughMax = 2,
 		square = 1,  -- the square arrival (1.5.0; plan.levels "square")
 	},
 	-- the player levels (1.3.0): a person's `throw`, easy and hard beside standard. The
@@ -366,7 +383,6 @@ plan.meters = {
 		inGain = 0.04, pullPerDeg = 0.25, shakeIn = 0.1, shakeGain = 0.75, overGain = 0.75,
 		nervesDeg = 0, nervesLen = 0, tumbleTurns = 0.50, tumbleSd = 0,
 		edgeM = 0.035, kubbPull = 0.15, kubbInGain = 0.12,
-		drillScatter = 0.35, scatterGain = 3, roughGain = 6, roughMax = 2,
 		square = 1,
 	},
 	-- hard: standard's power bar (2 at 8 m: the floor the meter keeps so a bar stays usable
@@ -378,20 +394,18 @@ plan.meters = {
 		inGain = 0.1, pullPerDeg = 0.25, shakeIn = 0.1, shakeGain = 0.75, overGain = 0.75,
 		nervesDeg = 0, nervesLen = 0, tumbleTurns = 0.50, tumbleSd = 0,
 		edgeM = 0.035, kubbPull = 0.15, kubbInGain = 0.3,
-		drillScatter = 0.35, scatterGain = 3, roughGain = 6, roughMax = 2,
 		square = 1,  -- the square arrival (1.5.0; plan.levels "square")
 	},
 	-- the Kid meter (0.15.0): bars about five times the standard's at 6 m and three at 3 m,
 	-- an error inside them counting a fifth as much (a wider bar with the same inGain lets
 	-- more of an error through: inside these the throw goes where aimed), the release's
 	-- pull past its bar about half, the shake past STEADY two thirds, a soft flick's
-	-- shortfall a third (flickIn) and a kubb's scatter past a bar half (roughGain)
+	-- shortfall a third (flickIn)
 	kid = {
 		powerHalf8 = 11, releaseHalf8 = 30, widen = 0.3, nearM = 3, farM = 10, narrowMin = 0.5,
 		kubbPower = 1.35, kubbRelease = 1.35,
 		inGain = 0.02, pullPerDeg = 0.08, shakeIn = 0.1, shakeGain = 0.5, overGain = 0.75,
-		nervesDeg = 0.12, nervesLen = 0.008, tumbleTurns = 0.50, tumbleSd = 0.015,
-		drillScatter = 0.35, scatterGain = 3, roughGain = 3, roughMax = 2,
+		nervesDeg = 0, nervesLen = 0, tumbleTurns = 0.50, tumbleSd = 0,
 		flickIn = 0.3,
 		square = 0,  -- the Kid meter keeps the upright release (1.5.0; plan.levels "square")
 	},
@@ -414,8 +428,8 @@ end
 -- The level-shaped table a person's throw at distance d (m) with projectile ("baton"
 -- or "kubb") is planned and launched on, from meter m (plan.meters). Fills and
 -- returns out (a new table when nil): powerHalf, releaseHalf, inGain (a kubb's:
--- kubbInGain when the meter has one), shakeIn, pullPerDeg (a kubb's: kubbPull), edgeM, flickIn (the Kid meter's: a soft flick's shortfall counts this share), shakeGain, overGain, nervesDeg, nervesLen, tumbleTurns, tumbleSd, drillScatter,
--- scatterGain, roughGain, roughMax, square, and meter = m.
+-- kubbInGain when the meter has one), shakeIn, pullPerDeg (a kubb's: kubbPull), edgeM, flickIn (the Kid meter's: a soft flick's shortfall counts this share), shakeGain, overGain, nervesDeg, nervesLen, tumbleTurns, tumbleSd,
+-- square, and meter = m.
 function plan.meterLevel(m, d, projectile, out, speed)
 	out = out or {}
 	d = d or 8
@@ -455,7 +469,6 @@ function plan.meterLevel(m, d, projectile, out, speed)
 	end
 	out.flickIn = m.flickIn
 	out.nervesDeg, out.nervesLen, out.tumbleTurns, out.tumbleSd = m.nervesDeg, m.nervesLen, m.tumbleTurns, m.tumbleSd
-	out.drillScatter, out.scatterGain, out.roughGain, out.roughMax = m.drillScatter, m.scatterGain, m.roughGain, m.roughMax
 	out.square = m.square
 	out.meter = m
 	return out
@@ -473,21 +486,6 @@ function plan.unshake(c, lv)
 	local h, g = plan.tune.steadyBelow, lv.shakeIn
 	if c <= h * g then return g > 0 and c / g or 0 end
 	return c - h * g + h
-end
-
--- A drilled kubb's release scatter at level lv for a shake as it counts (shakeCounts)
--- and the swing's backswing and release errors (degrees off the targets' centres,
--- eb and er): a level's drillScatter, or on a person's meter drillScatter times
--- 1 + scatterGain x the shake as it counts + roughGain x how far past a bar's edge
--- the swing was, as a share of that bar's half width (the larger of the two, at most
--- roughMax; 0 inside both bars, so a steady swing inside them keeps the clean hand).
-function plan.scatterFor(lv, sc, eb, er)
-	if not lv.scatterGain then return lv.drillScatter or 1 end
-	local rough = 0
-	if eb and lv.powerHalf > 0 then rough = abs(eb) / lv.powerHalf - 1 end
-	if er and lv.releaseHalf > 0 and abs(er) / lv.releaseHalf - 1 > rough then rough = abs(er) / lv.releaseHalf - 1 end
-	if rough < 0 then rough = 0 elseif rough > lv.roughMax then rough = lv.roughMax end
-	return (lv.drillScatter or 1) * (1 + lv.scatterGain * sc + lv.roughGain * rough)
 end
 
 -- The level table for a name or a level table (nil: tune.defaultLevel).
@@ -558,8 +556,10 @@ end
 -- The speed that carries a baton R (m) from hand height h to the ground at
 -- loft e (radians) through still air, with its drag: flight.predict's arc
 -- (flight.speedForCarry), and that flight's time (s).
-local function carrySpeed(R, e, h)
-	return flight.speedForCarry(R, e, h, flight.tune.dragK.baton)
+-- The arm's backswing-to-speed calibration uses Earth as its reference. Only
+-- a trajectory or a target solve takes the scene law.
+local function carrySpeed(R, e, h, law)
+	return flight.speedForCarry(R, e, h, flight.tune.dragK.baton, law)
 end
 -- (h is the hand's height over the point the carry ends at: the ground, or
 -- in plan.solve the aim height, plan.aimZFor)
@@ -645,8 +645,8 @@ end
 -- inside the wrist's range about the arm's rate. The rate only; the clean
 -- flight's time is plan.flightTime, or T when the caller has it already
 -- (plan.solve: the speed's own solve gives it).
-function plan.flightTime(speed, loftDeg, z)
-	local _, _, T = flight.predict(0, 0, 0, loftDeg or plan.tune.refLoftDeg, speed, z)
+function plan.flightTime(speed, loftDeg, z, law)
+	local _, _, T = flight.predict(0, 0, 0, loftDeg or plan.tune.refLoftDeg, speed, z, nil, nil, law)
 	return T
 end
 function plan.tumbleFor(speed, loftDeg, T, level)
@@ -701,6 +701,68 @@ local function squareTurn(speed, Tc, tip, d, least, th0)
 	if r < lo then r = lo elseif r > hi then r = hi end
 	return th, r
 end
+
+-- The arm's release (plan.tune "The arm's release", 1.8.0): is it on for level or meter lv
+-- (its arm field, 1 on; off in every core table, on for a person's Easy, Standard and Hard
+-- meters through tune/faithfulplan.lua)? It is how a square plan's baton is let go, so it
+-- needs the square arrival on too (plan.squareFor): with square 0 a baton leaves upright
+-- as before 1.5.0, whatever arm says.
+function plan.armFor(lv)
+	if type(lv) ~= "table" then lv = levelOf(lv) end
+	return lv.arm == 1 and lv.square == 1
+end
+
+-- How far (rad) a baton held in line with the arm leans forward from upright as the arm
+-- lets it go at rel degrees past 6 o'clock: the arm's own angle, plus the grip's
+-- (gripDeg). A rigid baton turns with the arm until it leaves the hand.
+function plan.armTip(rel)
+	return rad(rel + plan.tune.gripDeg)
+end
+
+-- The baton's end-over-end rate (rad/s) as it leaves an arm whose hand sends its centre off
+-- at speed (m/s): the arm's angular velocity, speed / armR (a rigid body turning about the
+-- shoulder, its centre armR out).
+function plan.armRate(speed)
+	return speed / plan.tune.armR
+end
+
+-- The wrist's setting (1.8.0, the arm's release): the angle (rad, forward of the arm's line)
+-- and the rate (rad/s, relative to the arm) a thrower's wrist adds for a baton the arm
+-- lets go leaning tip (rad) and turning at r (rad/s) that reaches its touch Tc (s) later, d
+-- (m) from the stance. The angle is the wrist's neutral, 0: in line with the arm, so the lean
+-- stays the arm's measured angle. The rate is the thrower's habitual technique, taken from
+-- observation, as 1.7.0's square plan chose its turn: of the arrivals level and end on (the
+-- turn tip + turn a quarter turn plus a whole number of half turns) whose rate the wrist's
+-- range allows (|rate| up to wristRateMax, and the baton not planned to turn backwards: r +
+-- rate at least tumbleMin), the one whose turn is nearest squareTurnsPerM turns a metre (the
+-- owner's half a turn at 4 m and one at 8 m). The wrist rate follows from that turn and what
+-- the arm gives. When no level arrival lies inside the range, the range's nearer end, and the
+-- arrival is what that gives.
+function plan.wristFor(tip, r, Tc, d)
+	if not (Tc and Tc > 0) then return 0, 0 end
+	local t = plan.tune
+	local m = t.wristRateMax
+	local lo, hi = r - m, r + m
+	if lo < t.tumbleMin then lo = t.tumbleMin end
+	if hi < lo then return 0, lo - r end
+	-- the level arrival nearest the habit: a turn th = pi/2 + k pi - tip
+	local k = floor((2 * pi * t.squareTurnsPerM * (d or 0) + tip - 0.5 * pi) / pi + 0.5)
+	local th = 0.5 * pi + pi * k - tip
+	-- inside the range: the nearest level arrival the wrist can give
+	while th / Tc > hi and (th - pi) / Tc >= lo do th = th - pi end
+	while th / Tc < lo and (th + pi) / Tc <= hi do th = th + pi end
+	local w = th / Tc
+	if w > hi then w = hi elseif w < lo then w = lo end
+	return 0, w - r
+end
+-- The arrival plan.solve predicts with the arm's release, wrapped to (-pi/2, pi/2]: 0 is
+-- level and end on, + turned past it, - short of it.
+local function wrapArrival(A)
+	local g = (A - 0.5 * pi) % pi
+	if g > 0.5 * pi then g = g - pi end
+	return g
+end
+plan.wrapArrival = wrapArrival
 
 -- Clamp a planned release to releaseMinDeg..releaseMaxDeg (projectile "kubb": from
 -- driveKneeDeg, a thrown kubb has no drive).
@@ -835,10 +897,10 @@ end
 -- game plans; there the carry speed was measured at 1.004 times the drag-free speed or
 -- more wherever the drag-free one is near vmax). Returns the drag-free speed's excess
 -- over vmax when it is over (a positive lower bound of the carry speed's), else nil.
-local function dragFreeOver(R, e, hz, den, vmax)
+local function dragFreeOver(R, e, hz, den, vmax, law)
 	if hz <= 0 then return nil end
 	local c = cos(e)
-	local v = sqrt(flight.tune.g * R * R / (2 * c * c * den))
+	local v = sqrt((law and law.g or flight.tune.g) * R * R / (2 * c * c * den))
 	if v > vmax then return v - vmax end
 	return nil
 end
@@ -854,32 +916,33 @@ end
 -- carry's, the same sign). Kept for the last (R, flat, hz, vmax), so a plan whose release
 -- alone changed, and plan.arcFloor after it, reuse it. No tables and no closures.
 local floorR, floorFlat, floorHz, floorV, floorRel = nil, nil, nil, nil, nil
+local floorLaw
 local huge = math.huge
 -- the floor's gap at release r: the carry speed less vmax (huge for a line no speed
 -- reaches), or the drag-free excess when that alone is over
-local function floorGap(r, R, flat, hz, vmax)
+local function floorGap(r, R, flat, hz, vmax, law)
 	local e = rad(plan.loftFor(r) * flat)
 	-- at or under the line straight at the aim no speed reaches it
 	local den = R * tan(e) + hz
 	if den <= 0 then return huge end
-	local over = dragFreeOver(R, e, hz, den, vmax)
+	local over = dragFreeOver(R, e, hz, den, vmax, law)
 	if over then return over end
-	local sp = carrySpeed(R, e, hz)
+	local sp = carrySpeed(R, e, hz, law)
 	if sp ~= sp or sp <= 0 then return huge end
 	return sp - vmax
 end
-local function driveFloor(R, flat, hz)
+local function driveFloor(R, flat, hz, law)
 	local pt = plan.tune
 	local vmax = topSpeed()
-	if R == floorR and flat == floorFlat and hz == floorHz and vmax == floorV then return floorRel end
+	if R == floorR and flat == floorFlat and hz == floorHz and vmax == floorV and law == floorLaw then return floorRel end
 	local knee = pt.driveKneeDeg
 	local res
-	local gb = floorGap(knee, R, flat, hz, vmax)
+	local gb = floorGap(knee, R, flat, hz, vmax, law)
 	if gb > 0 then
 		res = knee
 	else
 		local a = pt.releaseMinDeg
-		local ga = floorGap(a, R, flat, hz, vmax)
+		local ga = floorGap(a, R, flat, hz, vmax, law)
 		if ga <= 0 then
 			res = a
 		else
@@ -889,7 +952,7 @@ local function driveFloor(R, flat, hz)
 				local r0 = plan.releaseFor(eMin)
 				if r0 > a and r0 < knee then
 					local r1 = r0 + 1e-6 * (knee - r0)
-					local g1 = floorGap(r1, R, flat, hz, vmax)
+					local g1 = floorGap(r1, R, flat, hz, vmax, law)
 					if g1 > 0 then a, ga = r1, g1 end
 				end
 			end
@@ -903,7 +966,7 @@ local function driveFloor(R, flat, hz)
 					m = b - gb * (b - a) / (gb - ga)
 					if not (m > a and m < b) then m = 0.5 * (a + b) end
 				end
-				local gm = floorGap(m, R, flat, hz, vmax)
+				local gm = floorGap(m, R, flat, hz, vmax, law)
 				if gm <= 0 then
 					b, gb = m, gm
 					if side == 1 and ga ~= huge then ga = 0.5 * ga end
@@ -917,7 +980,7 @@ local function driveFloor(R, flat, hz)
 			res = b
 		end
 	end
-	floorR, floorFlat, floorHz, floorV, floorRel = R, flat, hz, vmax, res
+	floorR, floorFlat, floorHz, floorV, floorRel, floorLaw = R, flat, hz, vmax, res, law
 	return res
 end
 
@@ -925,7 +988,7 @@ end
 -- planned release rel and its loft (flattened by flat), the hand at h and the aim at z,
 -- the release and loft it is thrown at (a drive under the knee may be raised to the
 -- floor, driveFloor) and the clean speed and flight time that carry it there. No tables.
-local function batonLine(R, rel, loft, flat, h, z)
+local function batonLine(R, rel, loft, flat, h, z, law)
 	local pt = plan.tune
 	local fitSpeed, fitT = nil, nil
 	if rel < pt.driveKneeDeg then
@@ -938,19 +1001,19 @@ local function batonLine(R, rel, loft, flat, h, z)
 		local den = R * tan(e) + hz
 		if den > 0 then
 			local vmax = topSpeed()
-			if not dragFreeOver(R, e, hz, den, vmax) then
-				local sp, spT = carrySpeed(R, e, hz)
+			if not dragFreeOver(R, e, hz, den, vmax, law) then
+				local sp, spT = carrySpeed(R, e, hz, law)
 				-- a line that fits keeps its carry speed: the same call as below, the same bits
 				if sp == sp and sp > 0 and sp <= vmax then fitSpeed, fitT = sp, spT end
 			end
 		end
 		if not fitSpeed then
-			rel = driveFloor(R, flat, h - z)
+			rel = driveFloor(R, flat, h - z, law)
 			loft = plan.loftFor(rel) * flat
 		end
 	end
 	local speed, T = fitSpeed, fitT
-	if not speed then speed, T = carrySpeed(R, rad(loft), h - z) end
+	if not speed then speed, T = carrySpeed(R, rad(loft), h - z, law) end
 	return rel, loft, speed, T
 end
 
@@ -996,14 +1059,22 @@ end
 --              (plan.squareFor), a baton from nearM out: true,
 --              the planned release's lean (rad, plan.releaseTip) and the turn (rad) to a level
 --              arrival; else nil
+--   arm, arrival, touchT   with the arm's release on (plan.armFor, 1.8.0) in place of the
+--              chosen lean and turn: true, the arrival it predicts (rad in the turning plane,
+--              plan.wrapArrival folds it to level 0) and the time to that touch (s);
+--              squareTip and squareTurn are then the arm's lean and the turn to the touch, and
+--              tumble the arm's rate plus the wrist's (plan.armTip, plan.armRate);
+--              wristAngle, wristRate the wrist's setting (plan.wristFor); else nil
 -- For a kubb also drill.solveAt's x, band and T.
 function plan.solve(q, out)
+	local law = q.law
+	out.law = law
 	local lv = q.meter or levelOf(q.level)
 	local rel = plan.clampRelease(q.release or plan.arcFor(q.projectile == "kubb" and "drill" or "baton"), q.projectile)
 	local loft = plan.loftFor(rel, q.projectile == "kubb")
 	local px, py, tx, ty = q.px, q.py, q.tx, q.ty
 	if q.projectile == "kubb" then
-		drill.solveAt(tx, ty, py, loft, out, px, q.surface, (q.spin or 0) * plan.tune.spinPerStep)
+		drill.solveAt(tx, ty, py, loft, out, px, q.surface, (q.spin or 0) * plan.tune.spinPerStep, law)
 		out.tumble, out.flightT, out.aimZ, out.handZ, out.handFwd, out.loftShare, out.handTip = nil, nil, 0, nil, nil, nil, nil
 		out.nearShare = nil
 	else
@@ -1014,7 +1085,7 @@ function plan.solve(q, out)
 		-- a short throw (flight.tune "The hand at a short throw"): the hand lower
 		-- and ahead of the feet, the loft flatter, and the centre aimed through a
 		-- piece's face rather than over its top
-		local h, fwd, flat, near, tip = flight.handAt(d)
+		local h, fwd, flat, near, tip = flight.handAt(d, law)
 		out.handZ, out.handFwd, out.loftShare, out.handTip, out.nearShare = h, fwd, flat, tip, near
 		if near > 0 and z > 0 then z = z + (ft.nearAimZ - z) * near end
 		if flat ~= 1 then loft = loft * flat end
@@ -1023,7 +1094,7 @@ function plan.solve(q, out)
 		local pt = plan.tune
 		local rel0, loft0 = rel, loft
 		local speed, T
-		rel, loft, speed, T = batonLine(R, rel, loft, flat, h, z)
+		rel, loft, speed, T = batonLine(R, rel, loft, flat, h, z, law)
 		if near > 0 and z > 0 and speed < ft.nearSpeed and h - z > 0.005 then
 			-- the hand is as low as it goes (flight.handAt) and the bowl would still
 			-- be soft: aim higher through the face until it is firm again (the
@@ -1033,14 +1104,14 @@ function plan.solve(q, out)
 			-- the midpoint is one of them and nothing more can move: a 32-bit float
 			-- gets there, a double does not.)
 			local a, b = z, h - 0.005
-			local sb, Tb = carrySpeed(R, rad(loft), h - b)
+			local sb, Tb = carrySpeed(R, rad(loft), h - b, law)
 			if sb <= ft.nearSpeed then
 				z = b
 			else
 				for _ = 1, 20 do
 					local m = 0.5 * (a + b)
 					if m == a or m == b then break end
-					local sm, Tm = carrySpeed(R, rad(loft), h - m)
+					local sm, Tm = carrySpeed(R, rad(loft), h - m, law)
 					if sm < ft.nearSpeed then a = m else b, sb, Tb = m, sm, Tm end
 				end
 				z = b
@@ -1050,7 +1121,44 @@ function plan.solve(q, out)
 		out.swivel, out.dist, out.loft, out.aimZ = atan(dx, dy), d, loft, z
 		out.speed = speed
 		out.square, out.squareTip, out.squareTurn = nil, nil, nil
-		if plan.squareFor(lv) and near == 0 and T and T > 0 then
+		out.arm, out.arrival, out.touchT, out.wristAngle, out.wristRate = nil, nil, nil, nil, nil
+		if plan.armFor(lv) and near == 0 and T and T > 0 then
+			-- the arm's release (plan.armFor, plan.tune "The arm's release"): two links, the arm
+			-- and the wrist. The arm leans the baton plan.armTip(rel) and turns it at
+			-- plan.armRate(speed); the wrist, the thrower's setting as the aim is, adds its turn
+			-- relative to the arm (plan.wristFor), the least that makes the planned swing arrive
+			-- level and end on, inside the wrist's range. At a piece the line is solved as the
+			-- square arrival's is, so the leading end meets the face squareMidShare up by how
+			-- level the predicted arrival is (the aim, not the flight), and the wrist again
+			local B, K = body.kinds.baton, body.kinds.kubb
+			local lead = B.hl + B.r + K.hx
+			local Tc = T
+			if z > 0 and R > lead then Tc = T * (R - lead) / R end
+			local tip, r = plan.armTip(rel), plan.armRate(speed)
+			local wa, wr = plan.wristFor(tip, r, Tc, d)
+			local A = tip + wa + (r + wr) * Tc
+			if z > 0 then
+				local mid = (z - B.hl) / pt.aimHeightShare * pt.squareMidShare
+				if mid > 0 and mid < z then
+					local c, sn = cos(A), sin(A)
+					if c < 0 then c = -c end
+					if sn < 0 then sn = -sn end
+					local R2 = R - lead * sn
+					if R2 < 0.1 then R2 = 0.1 end
+					z = mid + (z - mid) * c
+					rel, loft, speed, T = batonLine(R2, rel0, loft0, flat, h, z, law)
+					Tc = T
+					tip, r = plan.armTip(rel), plan.armRate(speed)
+					wa, wr = plan.wristFor(tip, r, Tc, d)
+					A = tip + wa + (r + wr) * Tc
+					out.loft, out.aimZ, out.speed = loft, z, speed
+				end
+			end
+			out.tumble, out.flightT = r + wr, T
+			out.arm, out.arrival, out.touchT = true, A, Tc
+			out.wristAngle, out.wristRate = wa, wr
+			out.squareTip, out.squareTurn = tip + wa, (r + wr) * Tc
+		elseif plan.squareFor(lv) and near == 0 and T and T > 0 then
 			-- the square arrival (plan.squareFor, the level's or the meter's): the release's lean and the turn to a
 			-- level arrival; at a piece, the line solved again so the leading end meets the
 			-- near face at the piece's middle (from plan.aimZFor's height and the centre's
@@ -1076,7 +1184,7 @@ function plan.solve(q, out)
 					local R2 = R - lead * sn
 					if R2 < 0.1 then R2 = 0.1 end
 					z = mid + (z - mid) * c
-					rel, loft, speed, T = batonLine(R2, rel0, loft0, flat, h, z)
+					rel, loft, speed, T = batonLine(R2, rel0, loft0, flat, h, z, law)
 					-- (a drive raised to its floor leans another way: the same arrival)
 					local tip2 = plan.releaseTip(rel)
 					th, r = squareTurn(speed, T, tip2, d, least, th + tip - tip2)
@@ -1105,8 +1213,8 @@ function plan.solve(q, out)
 		end
 		-- a drive does not flip (plan.tune.driveTurnToDeg): from the knee's loft down
 		-- the planned turn eases to none
-		if not out.square then out.tumble = driveTurn(out.tumble, rel) end
-		if pt.aimByTurn == 1 and not out.square and near == 0 and z > 0 and T and T > 0 then
+		if not out.square and not out.arm then out.tumble = driveTurn(out.tumble, rel) end
+		if pt.aimByTurn == 1 and not out.square and not out.arm and near == 0 and z > 0 and T and T > 0 then
 			-- the aim by how the baton arrives (1.3.0): plan.aimZFor puts the centre a half
 			-- length over the lower end, for a baton that arrives upright. One that has made
 			-- about a quarter turn (a drive at 3 to 4 m: the drive's turn eases to none) arrives
@@ -1123,7 +1231,7 @@ function plan.solve(q, out)
 			local z2 = z - hl * (1 - c)
 			if th < pi and z2 < z then
 				z = z2
-				rel, loft, speed, T = batonLine(R, rel0, loft0, flat, h, z)
+				rel, loft, speed, T = batonLine(R, rel0, loft0, flat, h, z, law)
 				out.loft, out.aimZ, out.speed = loft, z, speed
 				out.tumble, out.flightT = driveTurn(plan.tumbleFor(speed, loft, T, lv), rel), T
 			end
@@ -1310,7 +1418,10 @@ end
 --              nerves draw of sdTurns turns over the planned flight (plan.tune "the baton's tumble")
 --   tip        a baton planned square (sol.square): how far (rad) it leans forward from
 --              upright as it leaves the hand, plan.releaseTip of the release as it counts
---              (world.batonLaunchState's tip; the action's launch.tip). nil otherwise
+--              (world.batonLaunchState's tip; the action's launch.tip). nil otherwise.
+--              With the arm's release (sol.arm, plan.armFor, 1.8.0) the arm's angle at the
+--              measured stop (plan.armTip), and tumble the arm's rate for the launch's speed
+--              (plan.armRate), each plus the plan's wrist (sol.wristAngle, sol.wristRate)
 -- For a kubb also noseDown, rollLand, spin (rad/s), wobble, jerk
 -- (drill.body: world.launchDrill's arguments after the loft and speed);
 -- tumble is 0 and tilt is only the shake's.
@@ -1358,7 +1469,7 @@ function plan.launch(sol, r, opts, out)
 	-- and the nerves (two seeded draws, either way: opts.nerves)
 	local zs, zl, zt = 0, 0, 0
 	local nv = opts.nerves
-	if nv then
+	if nv and not lv.meter then
 		local rng = type(nv) == "table" and nv or plan.rng(swingSeed(sol, r))
 		zs, zl = rng.normal(1), rng.normal(1)
 		if not kubb then zt = rng.normal(1) end
@@ -1395,12 +1506,20 @@ function plan.launch(sol, r, opts, out)
 		out.legal = true
 		out.tumble = 0
 		drill.body(1 - se, pull, (opts.spin or 0) * t.spinPerStep, out, out.loft)
-		out.scatter = plan.scatterFor(lv, sc, back - sol.back, rel - sol.release)
+		out.scatter = lv.meter and 0 or (lv.drillScatter or 1)
 	else
 		-- the hand's own sideways tilt (opts.handTilt, signed degrees: the computer's with its
 		-- tilt apart from the shake, autothrow.tune.tiltApart) in place of the shake's
 		local ht = opts.handTilt
 		local tilt = (opts.tilt or 0) + (ht or pull * shakeTilt)
+		-- the arm's release (1.8.0): the swing plane's own tilt, as a touch stroke measured it
+		-- (r.cantDeg, session/touch: the finger's sideways path at the release), cants the
+		-- baton too; the line is not moved by it. Nothing forgiven, no bound
+		out.cant = nil
+		if sol.arm and r.cantDeg then
+			out.cant = r.cantDeg
+			tilt = tilt + r.cantDeg
+		end
 		out.tilt = tilt
 		out.legal = (tilt < 0 and -tilt or tilt) <= t.legalTiltDeg
 		-- the release's tumble: the plan's rate (a solve without one: worked
@@ -1408,7 +1527,7 @@ function plan.launch(sol, r, opts, out)
 		local rate, T = sol.tumble, sol.flightT
 		if not rate then
 			local v, l = sol.speed or out.speed, sol.loft or out.loft
-			T = plan.flightTime(v, l, sol.aimZ)
+			T = plan.flightTime(v, l, sol.aimZ, sol.law)
 			rate = plan.tumbleFor(v, l, T, lv)
 		end
 		local rangeFactor = math.min(1.5, math.max(0.5, (sol.dist or 8) / 8))
@@ -1420,6 +1539,17 @@ function plan.launch(sol, r, opts, out)
 		-- hand let go of it, at the release as it counts (plan.releaseTip); else nil, the
 		-- hand's own lean (flight.handAt) as before
 		out.tip = sol.square and plan.releaseTip(effRel) or nil
+		if sol.arm then
+			-- the arm's release (plan.armFor, 1.8.0): the lean is the arm's angle where the swing
+			-- stopped (the measured stop, before the bars' forgiveness and a sky ball's extra) and
+			-- the turn the arm's rate for the speed the baton leaves with, each plus the wrist's
+			-- setting the plan chose (sol.wristAngle, sol.wristRate). Nothing forgiven, no
+			-- draw: the same swing, the same baton
+			local stop = r.releaseAngle or sol.release
+			if stop < 0 then stop = 0 end
+			out.tip = plan.armTip(stop) + (sol.wristAngle or 0)
+			out.tumble, out.sdTurns = plan.armRate(out.speed) + (sol.wristRate or 0), 0
+		end
 	end
 	if kubb then out.tip = nil end
 	return out

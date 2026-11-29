@@ -8,7 +8,31 @@ local swing, tune = tw.swing, tw.tune.touch
 local dt = 1 / tune.hz
 local touch = {}
 
+-- The swing plane's tilt at the release (1.8.0, the baton's cant): the finger's sideways
+-- motion against its motion along the stroke over the last speedWindow ticks (the ticks the
+-- flick's speed is read over), degrees, + to the right: atan(dx, |dy|). A measured angle,
+-- no constant; 0 when the finger did not move.
+local function cantOf(g)
+	local n, k = g.hn or 0, swing.tune.speedWindow
+	if n < 2 then return 0 end
+	local i0 = n - k
+	if i0 < 1 then i0 = 1 end
+	local dx, dy = g.hx[n] - g.hx[i0], g.hy[n] - g.hy[i0]
+	if dx == 0 then return 0 end
+	return math.deg(math.atan(dx, math.abs(dy)))
+end
+touch.cantOf = cantOf
+
+local function released(s, g, ev)
+	if ev == "release" and s.swing.result then s.swing.result.cantDeg = cantOf(g) end
+	return ev
+end
+
 local function step(s, g, x, y)
+	-- the finger's path, kept for the cant (a ring would do; a stroke is seconds long)
+	local n = (g.hn or 0) + 1
+	g.hn = n
+	g.hx[n], g.hy[n] = x, y
 	local vertical = g.y0 - y
 	local travel = math.max(0, math.abs(vertical) - tune.sideWeight * math.abs(x - g.x0))
 	local offset = vertical < 0 and -travel or travel
@@ -18,7 +42,7 @@ local function step(s, g, x, y)
 	if s.swing.phase == "idle" then arm = math.min(0, arm) end
 	local delta = (arm - g.arm) * swing.tune.forwardSign
 	g.arm, s.arm = arm, arm
-	return swing.update(s.swing, delta, dt, true)
+	return released(s, g, swing.update(s.swing, delta, dt, true))
 end
 
 local function advance(s, g, p)
@@ -40,7 +64,7 @@ local function advance(s, g, p)
 			local ev = step(s, g, p.x, p.y)
 			if ev then return ev end
 		end
-		return swing.stop(s.swing)
+		return released(s, g, swing.stop(s.swing))
 	end
 end
 
@@ -52,7 +76,7 @@ function touch.frame(s, samples)
 			lastEvent = nil
 			swing.reset(s.swing)
 			s.armed, s.pointerDown, s.arm = true, false, 0
-			s.touch = { x0 = p.x, y0 = p.y, t0 = p.t, x = p.x, y = p.y, t = p.t, tick = 1, arm = 0 }
+			s.touch = { x0 = p.x, y0 = p.y, t0 = p.t, x = p.x, y = p.y, t = p.t, tick = 1, arm = 0, hx = {}, hy = {}, hn = 0 }
 		elseif s.touch then
 			local ev
 			if p.phase == "cancel" then ev = "letdown" else ev = advance(s, s.touch, p) end

@@ -158,11 +158,12 @@ function golden.matches()
 	-- Since 1.5.0. The throw to go (1.4.0) between two people, then a short match on the
 	-- dial. Round 1: both batons from the same swing, so the two come to rest the same
 	-- distance from the king (each on its own world) and it is a tie, thrown again; round 2:
-	-- A's swing a band longer.
+	-- A's swing a band longer. (1.8.0: on Techno's floor, flat and the same everywhere: on a
+	-- pitch of grass each side's baton meets its own ground, and the same swing is no tie)
 	out[22] = {
-		name = "m22-grass-off-togo-tie",
+		name = "m22-grid-off-togo-tie",
 		opts = {
-			mode = "match", seed = 1030, surface = "grass", wind = "off", start = START, maxTurns = 4,
+			mode = "match", seed = 1030, surface = "grid", scene = "neon", wind = "off", start = START, maxTurns = 4,
 			togo = true,
 			teams = { A = { name = "Oak", players = { "Ash" } }, B = { name = "Elm", players = { "Rowan" } } },
 		},
@@ -239,6 +240,21 @@ function golden.matches()
 		},
 		blind = true,
 	}
+	local pitches = {
+		{ scene = "court", surface = "acrylic", set = "classic", seed = 1038 },
+		{ scene = "mars", surface = "regolith", set = "nasa", seed = 1039 },
+		{ scene = "night", surface = "grass", set = "classic", seed = 77 },
+		-- Seed 86 crosses the trail on its first throw.
+		{ scene = "beach", surface = "sand", set = "classic", seed = 86 },
+	}
+	for i, pitch in ipairs(pitches) do
+		out[29 + i] = {
+			name = "m" .. (29 + i) .. "-" .. pitch.scene,
+			opts = { mode = "match", cpu = "both", seed = pitch.seed, scene = pitch.scene,
+				surface = pitch.surface, set = pitch.set,
+				wind = "off", first = "A", start = START, maxTurns = 3 },
+		}
+	end
 	return out
 end
 

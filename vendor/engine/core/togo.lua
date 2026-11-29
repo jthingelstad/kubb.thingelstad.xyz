@@ -116,7 +116,7 @@ function togo.cpuThrow(s, r, level, scale)
 	if not plan.levels[lname] then lname = at.tune.level end
 	scale = (scale or 1) * (at.tune.swingScale[lname] or 1)
 	local tx, ty = togo.target(lname)
-	local q = { level = at.cpuLevel(lname), surface = s.surface, projectile = "baton", aimZ = 0,
+	local q = { level = at.cpuLevel(lname), surface = s.surface, law = s.law, projectile = "baton", aimZ = 0,
 		px = 0, py = s.lineY or 0, tx = tx, ty = ty, release = togo.arc() }
 	local sol = plan.solve(q, {})
 	local sw = at.swing(sol, r, scale, {})

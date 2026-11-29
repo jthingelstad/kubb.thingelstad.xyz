@@ -99,6 +99,8 @@ end
 
 local function startJob(method, fn, b, head, post)
 	local j = { job = slice.new(method, fn), method = method, head = head, post = post }
+	-- Between slices a view still describes the pre-throw pitch.
+	j.groundRevision = S and S.ts.ground and S.ts.ground.wearRevision
 	J = j
 	local ok, err = pcall(slice.resume, j.job, budgetArg(b))
 	if not ok then J = nil; error(err, 0) end
@@ -306,7 +308,7 @@ function wideOut(method, r)
 end
 
 -- ---------- scenes (core/scenes, since 0.14) ----------
--- scenes: the catalogue, no session needed: { default, scenes = [{ id, name, surfaces,
+-- scenes: the catalogue, no session needed: { default, scenes = [{ id, name, group, surfaces,
 -- surface, sets, set, dark, ring, mono, choices }], surfaces = [{ id, name }], sets =
 -- [{ id, name }] } (every surface the engine plays and every set it takes, in order).
 function M.scenes()
@@ -315,8 +317,8 @@ function M.scenes()
 		local sf, st = {}, {}
 		for j, k in ipairs(e.surfaces) do sf[j] = k end
 		for j, k in ipairs(e.sets) do st[j] = k end
-		out[i] = { id = e.id, name = e.name, surfaces = sf, surface = e.surface, sets = st, set = e.set,
-			dark = e.dark, ring = e.ring, mono = e.mono, choices = tw.scenes.choices(e.id) }
+		out[i] = { id = e.id, name = e.name, group = e.group, surfaces = sf, surface = e.surface, sets = st, set = e.set,
+			dark = e.dark, ring = e.ring, mono = e.mono, still = e.still, choices = tw.scenes.choices(e.id) }
 	end
 	local surfaces, sets = {}, {}
 	for i, k in ipairs(tw.scenes.SURFACES) do surfaces[i] = { id = k, name = tw.scenes.surfaceName[k] } end
@@ -345,7 +347,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
@@ -390,10 +392,14 @@ local function flagged(r)
 	o.inFlight = true
 	return o
 end
-function M.view() return flagged(need():view()) end
 -- The view in the thrower's frame even while the wide view is on: what a report
 -- records, so tools/reports.mjs can compare it with a replay (not in WIDE).
-function M.frameView() return need():view() end
+function M.frameView()
+	local v = need():view()
+	if J then v.groundRevision = J.groundRevision end
+	return v
+end
+function M.view() return flagged(M.frameView()) end
 function M.need() return flagged(need():need()) end
 function M.aim() local s = need(); return { aim = s:aimView(), camera = s.ts.aimCam } end
 -- frame { ..., slice? }: with slice, a release returns { event, action, dial, inFlight,
@@ -608,6 +614,18 @@ end
 
 function M.recording() return need().recording or json.object() end
 function M.sheet() return need():sheet() or json.object() end
+-- ground (1.8.0; feature "ground"; docs/SESSION.md "The pitch"): what a client draws the
+-- session's pitch from, refreshed when a committed view's groundRevision changes. a.step: metres
+-- between samples (0.1 to 1; 0.25 unless given). Returns { on = false } where the tune keeps
+-- the plane (the core's defaults), else { on = true, pitch = core/ground's describe }.
+function M.ground(a)
+	local s = need()
+	local G = s:groundOf()
+	if not G then return { on = false } end
+	local step = a and tonumber(a.step) or 0.25
+	if step < 0.1 then step = 0.1 elseif step > 1 then step = 1 end
+	return { on = true, pitch = tw.ground.describe(G, step) }
+end
 
 local function call(method, arg)
 	-- (1.7.0) a job in flight: only the calls it allows (IN_FLIGHT_OK); an action is
