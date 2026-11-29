@@ -531,6 +531,8 @@ local function personThrow(s, a)
 	if not plan.levels[own] then own = t.defaultLevel end -- plan.level's fallback
 	local bestStage, bestWhy = 0, "no plan fits"
 	for _, rel in ipairs(releases(ctx)) do
+		-- (1.7.0) a sliced check may stop between releases: a forged throw tries every one
+		tw.web.slice.point()
 		local ok, stage, why = tryPlan(ctx, rel, tilts, tapsList[1])
 		if ok then
 			local fits = {}

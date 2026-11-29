@@ -19,6 +19,7 @@ import "core/tw"
 import "session/json"
 import "session/session"
 import "session/check"
+import "session/slice"
 
 local json, session, check = tw.web.json, tw.web.session, tw.web.check
 
@@ -225,6 +226,7 @@ function trust.rebuild(d)
 		out.h0ok, out.outOfStep, out.refusedAt, out.why = false, true, 0, "the start's hash is not h0"
 	else
 		for i, e in ipairs(d.log) do
+			tw.web.slice.point() -- (1.7.0) a sliced rebuild may stop between actions
 			local a = type(e) == "table" and e.a or nil
 			local from = type(e) == "table" and (e.from or e.m) or nil
 			local r = type(a) == "table" and trust.apply(s, a, { from = from, ctx = d.ctx, check = check })

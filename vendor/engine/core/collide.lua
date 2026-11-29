@@ -32,6 +32,11 @@ local C = {
 	px = {}, py = {}, pz = {},
 	nx = {}, ny = {}, nz = {},
 	sep = {},
+	-- (world.tune.islands) a pair contact's feature: which corner, edge, clipped point or
+	-- baton point of the pair it is, so the solver can find it again next step (or
+	-- substep) and warm start it. Set by every narrow phase that makes pair contacts;
+	-- the ground's contacts have their slots instead.
+	feat = {},
 }
 collide.C = C
 
@@ -41,11 +46,15 @@ end
 
 local cA, cB, cSlot = C.A, C.B, C.slot
 local cPx, cPy, cPz, cNx, cNy, cNz, cSep = C.px, C.py, C.pz, C.nx, C.ny, C.nz, C.sep
+local cFeat = C.feat
+-- the feature id the next contact made gets (each narrow phase sets it before it adds)
+local FEAT = 0
 
 local function add(a, b, px, py, pz, nx, ny, nz, sep, slot)
 	local i = C.n + 1
 	C.n = i
 	cA[i], cB[i], cSlot[i] = a, b, slot
+	cFeat[i] = FEAT
 	cPx[i], cPy[i], cPz[i] = px, py, pz
 	cNx[i], cNy[i], cNz[i] = nx, ny, nz
 	cSep[i] = sep
@@ -62,8 +71,11 @@ collide.SX, collide.SY, collide.SZ = SX, SY, SZ
 -- (on the device a Lua call costs about 9 us, a C call about 4 us; see
 -- docs/notes/physics.md, "Physics"). The arithmetic is the same, term for term.
 
--- Box b against the ground plane z = 0: each corner below `margin`.
+-- Box b against the ground plane z = 0: each corner below `margin`. A bevelled box
+-- (body.tune.bevel: b.bevel > 0) meets it with its sixteen vertices (groundPrism, below).
+local groundPrism, prismPrism
 function collide.groundBox(b, margin)
+	if b.bevel > 0 then return groundPrism(b, margin) end
 	local hx, hy, hz = b.hx, b.hy, b.hz
 	local r31, r32, r33 = b.r31, b.r32, b.r33
 	local z0 = b.z
@@ -295,6 +307,7 @@ local function cornersInto(A, B, margin, sx_, sy_, sz_)
 				if d < margin then
 					i = i + 1
 					cA[i], cB[i], cSlot[i] = A, B, 0
+					cFeat[i] = 100 + k
 					cPx[i], cPy[i], cPz[i] = px, py, pz
 					cNx[i], cNy[i], cNz[i] = nx, ny, nz
 					cSep[i] = d
@@ -430,6 +443,7 @@ local function clipFace(I, R, rk, nx, ny, nz, margin)
 							local hn = hw + w
 							i = i + 1
 							cA[i], cB[i], cSlot[i] = I, R, 0
+							cFeat[i] = 200 + 4 * k + side
 							cPx[i] = R.x + u * ux + v * vx + hn * nx
 							cPy[i] = R.y + u * uy + v * vy + hn * ny
 							cPz[i] = R.z + u * uz + v * vz + hn * nz
@@ -445,6 +459,7 @@ local function clipFace(I, R, rk, nx, ny, nz, margin)
 end
 
 function collide.boxBox(A, B, margin)
+	if A.bevel > 0 or B.bevel > 0 then return prismPrism(A, B, margin) end
 	-- separated along a face axis by margin or more: no corner of either box
 	-- can come within margin of the other (every corner's distance is at
 	-- least that gap), so there is nothing to add
@@ -572,6 +587,7 @@ function collide.boxBox(A, B, margin)
 		if s < -ha then s = -ha elseif s > ha then s = ha end
 		local px, py, pz = pax + dax * s, pay + day * s, paz + daz * s
 		local sep = (px - pbx - dbx * t) * lx + (py - pby - dby * t) * ly + (pz - pbz - dbz * t) * lz
+		FEAT = 300 + 3 * ei + ej
 		if sep < margin then add(A, B, px, py, pz, lx, ly, lz, sep, 0) end
 	elseif rk <= 3 then
 		-- A's face is the reference: B's face meets it (normal from A toward B)
@@ -580,6 +596,473 @@ function collide.boxBox(A, B, margin)
 		clipFace(A, B, rk - 3, nx, ny, nz, margin)
 	end
 end
+
+-- ---------------------------------------------------------------------------
+-- Bevelled kubbs and the king (body.tune.bevel, built switched off; 1.6.0 at the earliest; the owner's
+-- photographs, owner-2026-11-28#s4, #s5): the four long edges cut flat by a chamfer of
+-- legs b.bevel each way, the top and bottom edges sharp. The piece is an octagonal prism:
+-- its ring, the cross-section, has the vertices (hx, hy - c), (hx - c, hy), (-hx + c, hy),
+-- (-hx, hy - c), (-hx, -hy + c), (-hx + c, -hy), (hx - c, -hy), (hx, -hy + c) (V1 .. V8, c
+-- the bevel), at z = -hz and +hz. Exact for a polyhedron:
+--   - against the ground, its sixteen vertices (slots 1 .. 8 the ring at -hz, 9 .. 16 at +hz)
+--   - against a box or another prism, the separating-axis test over the five directions
+--     of each (local x, y, z and the two diagonals (x + y)/sqrt 2, (x - y)/sqrt 2: every
+--     face normal and every edge direction of the prism is one of them), 10 face axes and
+--     25 edge axes; then, on a face axis, the other piece's face turned most against it
+--     clipped to the reference face (Sutherland and Hodgman), each clipped point within the
+--     margin a contact; on an edge axis, the closest points of the two supporting edges.
+-- A plain box met with a bevelled one is the same prism with a vanishing bevel. The baton
+-- meets a kubb as before (rounded by collide.tune.batonRound, 1 cm on every edge, already
+-- rounder than the bevel along the long edges): docs/notes/physics.md "The real pieces".
+-- No tables: scratch arrays, reused.
+local SQ <const> = math.sqrt(0.5)
+local PFACE_TOL <const> = 0.0005  -- m: B's face is the reference only when it overlaps this much less than A's
+local CEPS <const> = 1e-5         -- a box (bevel 0) is a prism with a bevel this small
+local RLX, RLY = { 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0 }   -- a ring, local
+local P1X, P1Y, P1Z, P2X, P2Y, P2Z = {}, {}, {}, {}, {}, {}          -- clip buffers (world)
+local RFX, RFY, RFZ = {}, {}, {}                                    -- the reference face (world)
+-- the side faces' outward normals in the ring's plane, face k between V_k and V_k+1
+local SNXL = { SQ, 0, -SQ, -1, -SQ, 0, SQ, 1 }
+local SNYL = { SQ, 1, SQ, 0, -SQ, -1, -SQ, 0 }
+
+local function ring(P)
+	local hx, hy = P.hx, P.hy
+	local c = P.bevel
+	if c < CEPS then c = CEPS end
+	RLX[1], RLY[1] = hx, hy - c
+	RLX[2], RLY[2] = hx - c, hy
+	RLX[3], RLY[3] = -hx + c, hy
+	RLX[4], RLY[4] = -hx, hy - c
+	RLX[5], RLY[5] = -hx, -hy + c
+	RLX[6], RLY[6] = -hx + c, -hy
+	RLX[7], RLY[7] = hx - c, -hy
+	RLX[8], RLY[8] = hx, -hy + c
+	return c
+end
+
+-- The prism's half extent along the unit world axis (lx, ly, lz).
+local function pext(P, lx, ly, lz)
+	local c = P.bevel
+	if c < CEPS then c = CEPS end
+	local a = P.r11 * lx + P.r21 * ly + P.r31 * lz
+	local b = P.r12 * lx + P.r22 * ly + P.r32 * lz
+	local z = P.r13 * lx + P.r23 * ly + P.r33 * lz
+	if a < 0 then a = -a end
+	if b < 0 then b = -b end
+	if z < 0 then z = -z end
+	local e1, e2 = P.hx * a + (P.hy - c) * b, (P.hx - c) * a + P.hy * b
+	return P.hz * z + ((e1 > e2) and e1 or e2)
+end
+
+-- Direction k (1 x, 2 y, 3 z, 4 (x + y)/sqrt 2, 5 (x - y)/sqrt 2) of prism P, world.
+local function pdir(P, k)
+	if k == 1 then return P.r11, P.r21, P.r31 end
+	if k == 2 then return P.r12, P.r22, P.r32 end
+	if k == 3 then return P.r13, P.r23, P.r33 end
+	if k == 4 then return SQ * (P.r11 + P.r12), SQ * (P.r21 + P.r22), SQ * (P.r31 + P.r32) end
+	return SQ * (P.r11 - P.r12), SQ * (P.r21 - P.r22), SQ * (P.r31 - P.r32)
+end
+
+local function lpt(P, x, y, z)   -- a local point of P, world
+	return P.x + P.r11 * x + P.r12 * y + P.r13 * z, P.y + P.r21 * x + P.r22 * y + P.r23 * z,
+		P.z + P.r31 * x + P.r32 * y + P.r33 * z
+end
+
+-- The face of P along direction k with sign s (its outward normal s * dir k) into RF*:
+-- returns its vertex count.
+local function refFace(P, k, s)
+	local c = ring(P)
+	local hz = P.hz
+	if k == 3 then
+		for v = 1, 8 do
+			local j = (s > 0) and v or (9 - v)
+			RFX[v], RFY[v], RFZ[v] = lpt(P, RLX[j], RLY[j], s * hz)
+		end
+		return 8
+	end
+	-- the side face whose normal it is: x is face 8, y 2, D4 1, D5 7 (and the opposite for s < 0)
+	local f = (k == 1) and 8 or ((k == 2) and 2 or ((k == 4) and 1 or 7))
+	if s < 0 then f = (f + 3) % 8 + 1 end
+	local g = f % 8 + 1
+	RFX[1], RFY[1], RFZ[1] = lpt(P, RLX[f], RLY[f], -hz)
+	RFX[2], RFY[2], RFZ[2] = lpt(P, RLX[g], RLY[g], -hz)
+	RFX[3], RFY[3], RFZ[3] = lpt(P, RLX[g], RLY[g], hz)
+	RFX[4], RFY[4], RFZ[4] = lpt(P, RLX[f], RLY[f], hz)
+	return 4
+end
+
+-- The face of I turned most against the world normal (nx, ny, nz) into P1*: its count.
+-- INCF: which face (-1 the end at +hz, -2 at -hz, 1 .. 8 a side).
+local INCF = 0
+local function incFace(I, nx, ny, nz)
+	ring(I)
+	local lx = I.r11 * nx + I.r21 * ny + I.r31 * nz
+	local ly = I.r12 * nx + I.r22 * ny + I.r32 * nz
+	local lz = I.r13 * nx + I.r23 * ny + I.r33 * nz
+	local best, bf = lz, -1          -- the end at +hz has normal +z, dot lz; at -hz, -lz
+	if -lz < best then best, bf = -lz, -2 end
+	for f = 1, 8 do
+		local d = SNXL[f] * lx + SNYL[f] * ly
+		if d < best then best, bf = d, f end
+	end
+	local hz = I.hz
+	INCF = bf
+	if bf < 0 then
+		local z = (bf == -1) and hz or -hz
+		for v = 1, 8 do P1X[v], P1Y[v], P1Z[v] = lpt(I, RLX[v], RLY[v], z) end
+		return 8
+	end
+	local g = bf % 8 + 1
+	P1X[1], P1Y[1], P1Z[1] = lpt(I, RLX[bf], RLY[bf], -hz)
+	P1X[2], P1Y[2], P1Z[2] = lpt(I, RLX[g], RLY[g], -hz)
+	P1X[3], P1Y[3], P1Z[3] = lpt(I, RLX[g], RLY[g], hz)
+	P1X[4], P1Y[4], P1Z[4] = lpt(I, RLX[bf], RLY[bf], hz)
+	return 4
+end
+
+-- The supporting edge of P along its direction k, farthest along the world direction w:
+-- its midpoint (world) and half length.
+local function suppEdge(P, k, wx, wy, wz)
+	local c = ring(P)
+	local lx = P.r11 * wx + P.r21 * wy + P.r31 * wz
+	local ly = P.r12 * wx + P.r22 * wy + P.r32 * wz
+	local lz = P.r13 * wx + P.r23 * wy + P.r33 * wz
+	local hx, hy, hz = P.hx, P.hy, P.hz
+	local z = (lz >= 0) and hz or -hz
+	if k == 3 then
+		local best, bv = -math.huge, 1
+		for v = 1, 8 do
+			local d = RLX[v] * lx + RLY[v] * ly
+			if d > best then best, bv = d, v end
+		end
+		local x, y, zz = lpt(P, RLX[bv], RLY[bv], 0)
+		return x, y, zz, hz
+	elseif k == 1 then
+		local x, y, zz = lpt(P, 0, (ly >= 0) and hy or -hy, z)
+		return x, y, zz, hx - c
+	elseif k == 2 then
+		local x, y, zz = lpt(P, (lx >= 0) and hx or -hx, 0, z)
+		return x, y, zz, hy - c
+	elseif k == 4 then
+		-- along (x + y): the chamfers V3 V4 and V7 V8
+		local mx, my = hx - 0.5 * c, -hy + 0.5 * c
+		if -mx * lx - my * ly > mx * lx + my * ly then mx, my = -mx, -my end
+		local x, y, zz = lpt(P, mx, my, z)
+		return x, y, zz, SQ * c
+	end
+	-- along (x - y): the chamfers V1 V2 and V5 V6
+	local mx, my = hx - 0.5 * c, hy - 0.5 * c
+	if -mx * lx - my * ly > mx * lx + my * ly then mx, my = -mx, -my end
+	local x, y, zz = lpt(P, mx, my, z)
+	return x, y, zz, SQ * c
+end
+
+-- The separating-axis test of prisms A and B (prismPrism's): false when an axis parts them
+-- by the margin or more; else the face axis of least overlap (AX_BEST, on piece AX_BW's
+-- direction AX_BK, AX_BS the sign that points the reference face at the other piece) and,
+-- when an edge axis overlaps less by EDGE_TOL, that edge pair (AX_EI of A, AX_EJ of B,
+-- AX_EB its overlap, (AX_EX, AX_EY, AX_EZ) the axis from B toward A; AX_EI 0: none).
+local AX_BEST, AX_BW, AX_BK, AX_BS = 0, 0, 0, 1
+local AX_EB, AX_EI, AX_EJ, AX_EX, AX_EY, AX_EZ = 0, 0, 0, 0, 0, 0
+-- prismAxis's working state: both pieces' rotations and extents read once into locals, and
+-- their ten directions (1 .. 5 A's, 6 .. 10 B's, as pdir gives them) into DX, DY, DZ; pextAB
+-- is pext(A, l) + pext(B, l) reckoned as pext reckons each, so the test is the same to the
+-- last bit, without a table read for every axis (the narrow phase's dearest part where
+-- bevelled kubbs touch)
+local a11, a12, a13, a21, a22, a23, a31, a32, a33 = 0, 0, 0, 0, 0, 0, 0, 0, 0
+local ahx, ahy, ahz, ahyc, ahxc = 0, 0, 0, 0, 0
+local b11, b12, b13, b21, b22, b23, b31, b32, b33 = 0, 0, 0, 0, 0, 0, 0, 0, 0
+local bhx, bhy, bhz, bhyc, bhxc = 0, 0, 0, 0, 0
+local DX, DY, DZ = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+local function pextAB(lx, ly, lz)
+	local a = a11 * lx + a21 * ly + a31 * lz
+	local b = a12 * lx + a22 * ly + a32 * lz
+	local z = a13 * lx + a23 * ly + a33 * lz
+	if a < 0 then a = -a end
+	if b < 0 then b = -b end
+	if z < 0 then z = -z end
+	local e1, e2 = ahx * a + ahyc * b, ahxc * a + ahy * b
+	local ea = ahz * z + ((e1 > e2) and e1 or e2)
+	a = b11 * lx + b21 * ly + b31 * lz
+	b = b12 * lx + b22 * ly + b32 * lz
+	z = b13 * lx + b23 * ly + b33 * lz
+	if a < 0 then a = -a end
+	if b < 0 then b = -b end
+	if z < 0 then z = -z end
+	e1, e2 = bhx * a + bhyc * b, bhxc * a + bhy * b
+	return ea + (bhz * z + ((e1 > e2) and e1 or e2))
+end
+local function prismAxis(A, B, margin)
+	local dx, dy, dz = A.x - B.x, A.y - B.y, A.z - B.z
+	a11, a12, a13, a21, a22, a23, a31, a32, a33 = A.r11, A.r12, A.r13, A.r21, A.r22, A.r23, A.r31, A.r32, A.r33
+	b11, b12, b13, b21, b22, b23, b31, b32, b33 = B.r11, B.r12, B.r13, B.r21, B.r22, B.r23, B.r31, B.r32, B.r33
+	local c = A.bevel
+	if c < CEPS then c = CEPS end
+	ahx, ahy, ahz = A.hx, A.hy, A.hz
+	ahyc, ahxc = ahy - c, ahx - c
+	c = B.bevel
+	if c < CEPS then c = CEPS end
+	bhx, bhy, bhz = B.hx, B.hy, B.hz
+	bhyc, bhxc = bhy - c, bhx - c
+	DX[1], DY[1], DZ[1] = a11, a21, a31
+	DX[2], DY[2], DZ[2] = a12, a22, a32
+	DX[3], DY[3], DZ[3] = a13, a23, a33
+	DX[4], DY[4], DZ[4] = SQ * (a11 + a12), SQ * (a21 + a22), SQ * (a31 + a32)
+	DX[5], DY[5], DZ[5] = SQ * (a11 - a12), SQ * (a21 - a22), SQ * (a31 - a32)
+	DX[6], DY[6], DZ[6] = b11, b21, b31
+	DX[7], DY[7], DZ[7] = b12, b22, b32
+	DX[8], DY[8], DZ[8] = b13, b23, b33
+	DX[9], DY[9], DZ[9] = SQ * (b11 + b12), SQ * (b21 + b22), SQ * (b31 + b32)
+	DX[10], DY[10], DZ[10] = SQ * (b11 - b12), SQ * (b21 - b22), SQ * (b31 - b32)
+	-- the face axes: A's five, then B's
+	local best, bw, bk, bs = math.huge, 0, 0, 1
+	for q = 1, 10 do
+		local lx, ly, lz = DX[q], DY[q], DZ[q]
+		local d = dx * lx + dy * ly + dz * lz
+		local o = pextAB(lx, ly, lz) - ((d < 0) and -d or d)
+		if o <= -margin then return false end
+		if q <= 5 then
+			if o < best then
+				best, bw, bk = o, 1, q
+				-- the reference face's outward normal points at the other piece
+				bs = (d < 0) and 1 or -1
+			end
+		elseif o < best - PFACE_TOL then
+			best, bw, bk = o, 2, q - 5
+			bs = (d > 0) and 1 or -1
+		end
+	end
+	-- the edge axes
+	local eb, ei, ej, ex, ey, ez = best - EDGE_TOL, 0, 0, 0, 0, 0
+	for i = 1, 5 do
+		local ax, ay, az = DX[i], DY[i], DZ[i]
+		for j = 1, 5 do
+			local bx, by, bz = DX[5 + j], DY[5 + j], DZ[5 + j]
+			local lx, ly, lz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+			local l2 = lx * lx + ly * ly + lz * lz
+			if l2 > 1e-6 then
+				local il = 1 / sqrt(l2)
+				lx, ly, lz = lx * il, ly * il, lz * il
+				local d = dx * lx + dy * ly + dz * lz
+				if d < 0 then lx, ly, lz, d = -lx, -ly, -lz, -d end
+				local o = pextAB(lx, ly, lz) - d
+				if o <= -margin then return false end
+				if o < eb then eb, ei, ej, ex, ey, ez = o, i, j, lx, ly, lz end
+			end
+		end
+	end
+	AX_BEST, AX_BW, AX_BK, AX_BS = best, bw, bk, bs
+	AX_EB, AX_EI, AX_EJ, AX_EX, AX_EY, AX_EZ = eb, ei, ej, ex, ey, ez
+	return true
+end
+
+-- (collide.tune.prismSweep) Prism P as it will be at the end of the step if it moves as it
+-- moves now (its speed and its turn, the turn exact: Rodrigues' rotation), into G: what
+-- prismAxis and pdir and pext read.
+local GA = { x = 0, y = 0, z = 0, r11 = 1, r12 = 0, r13 = 0, r21 = 0, r22 = 1, r23 = 0, r31 = 0, r32 = 0, r33 = 1,
+	hx = 0, hy = 0, hz = 0, bevel = 0 }
+local GB = { x = 0, y = 0, z = 0, r11 = 1, r12 = 0, r13 = 0, r21 = 0, r22 = 1, r23 = 0, r31 = 0, r32 = 0, r33 = 1,
+	hx = 0, hy = 0, hz = 0, bevel = 0 }
+local function swept(G, P, dt)
+	G.x, G.y, G.z = P.x + P.vx * dt, P.y + P.vy * dt, P.z + P.vz * dt
+	G.hx, G.hy, G.hz, G.bevel = P.hx, P.hy, P.hz, P.bevel
+	local wx, wy, wz = P.wx, P.wy, P.wz
+	local w = sqrt(wx * wx + wy * wy + wz * wz)
+	local a = w * dt
+	if a < 1e-9 then
+		G.r11, G.r12, G.r13, G.r21, G.r22, G.r23, G.r31, G.r32, G.r33 =
+			P.r11, P.r12, P.r13, P.r21, P.r22, P.r23, P.r31, P.r32, P.r33
+		return
+	end
+	local kx, ky, kz = wx / w, wy / w, wz / w
+	local c, s = math.cos(a), math.sin(a)
+	local q = 1 - c
+	-- each column v of the rotation: v c + (k x v) s + k (k . v)(1 - c)
+	local vx, vy, vz = P.r11, P.r21, P.r31
+	local kv = kx * vx + ky * vy + kz * vz
+	G.r11 = vx * c + (ky * vz - kz * vy) * s + kx * kv * q
+	G.r21 = vy * c + (kz * vx - kx * vz) * s + ky * kv * q
+	G.r31 = vz * c + (kx * vy - ky * vx) * s + kz * kv * q
+	vx, vy, vz = P.r12, P.r22, P.r32
+	kv = kx * vx + ky * vy + kz * vz
+	G.r12 = vx * c + (ky * vz - kz * vy) * s + kx * kv * q
+	G.r22 = vy * c + (kz * vx - kx * vz) * s + ky * kv * q
+	G.r32 = vz * c + (kx * vy - ky * vx) * s + kz * kv * q
+	vx, vy, vz = P.r13, P.r23, P.r33
+	kv = kx * vx + ky * vy + kz * vz
+	G.r13 = vx * c + (ky * vz - kz * vy) * s + kx * kv * q
+	G.r23 = vy * c + (kz * vx - kx * vz) * s + ky * kv * q
+	G.r33 = vz * c + (kx * vy - ky * vx) * s + kz * kv * q
+end
+
+-- the clipped polygon's points' features (prismPrism, with world.tune.islands): each point's
+-- id, and the label of the edge that leaves it (an incident edge 1 .. 8, or 100 + a side of
+-- the reference face it runs along)
+local ID1, LB1, ID2, LB2 = {}, {}, {}, {}
+local function clipId(lab, side)
+	if lab < 100 then return 20 + 10 * side + lab end   -- an incident edge across a side
+	local s2 = lab - 100                                -- two sides: the reference face's corner
+	if s2 < side then return 200 + 10 * s2 + side end
+	return 200 + 10 * side + s2
+end
+
+prismPrism = function(A, B, margin)
+	if not prismAxis(A, B, margin) then return end
+	local best, bw, bk, bs = AX_BEST, AX_BW, AX_BK, AX_BS
+	local ei, ej, ex, ey, ez = AX_EI, AX_EJ, AX_EX, AX_EY, AX_EZ
+	if collide.tune.prismSweep > 0 and ((ei > 0) and AX_EB or best) < 0 then
+		-- (collide.tune.prismSweep) Apart now, so every contact is speculative: the solver
+		-- holds the gap along this axis to what it can close in the step, as if the pieces
+		-- kept facing each other across it. Where they slide past each other instead, the
+		-- axis that parts them changes inside the step, and the held gap stops them short of
+		-- where nothing touches (two bevelled kubbs side by side, 2 mm apart: as one moves
+		-- along the other, the chamfers at their near corners face each other 7 mm apart, and
+		-- the gap held across them stopped a struck kubb dead against a neighbour it would
+		-- have passed, the piles' over-felling, docs/notes/physics.md "The real pieces").
+		-- So the axis is the one that parts them at the end of the step, as they move now,
+		-- and the contacts are made on it as the pieces stand now; apart by the margin at the
+		-- end: nothing. Both still meeting at the end: the axis stands.
+		local dt = collide.dt
+		swept(GA, A, dt)
+		swept(GB, B, dt)
+		if not prismAxis(GA, GB, margin) then return end
+		local endEdge = AX_EI > 0
+		if ((endEdge and AX_EB) or AX_BEST) < 0 and (AX_EI ~= ei or AX_EJ ~= ej
+			or (not endEdge and (AX_BW ~= bw or AX_BK ~= bk))) then
+			local dx, dy, dz = A.x - B.x, A.y - B.y, A.z - B.z
+			if endEdge then
+				ei, ej = AX_EI, AX_EJ
+				local ax, ay, az = pdir(A, ei)
+				local bx, by, bz = pdir(B, ej)
+				local lx, ly, lz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+				local l2 = lx * lx + ly * ly + lz * lz
+				if l2 <= 1e-12 then return end
+				local il = 1 / sqrt(l2)
+				lx, ly, lz = lx * il, ly * il, lz * il
+				local d = dx * lx + dy * ly + dz * lz
+				if d < 0 then lx, ly, lz, d = -lx, -ly, -lz, -d end
+				if pext(A, lx, ly, lz) + pext(B, lx, ly, lz) - d <= -margin then return end
+				ex, ey, ez = lx, ly, lz
+			else
+				ei, bw, bk = 0, AX_BW, AX_BK
+				local P = (bw == 1) and A or B
+				local lx, ly, lz = pdir(P, bk)
+				local d = dx * lx + dy * ly + dz * lz
+				if pext(A, lx, ly, lz) + pext(B, lx, ly, lz) - ((d < 0) and -d or d) <= -margin then return end
+				if bw == 1 then bs = (d < 0) and 1 or -1 else bs = (d > 0) and 1 or -1 end
+			end
+		end
+	end
+	if ei > 0 then
+		-- edge on edge: A's edge nearest B (along -L), B's nearest A (along +L); L from B to A
+		local pax, pay, paz, ha = suppEdge(A, ei, -ex, -ey, -ez)
+		local pbx, pby, pbz, hb = suppEdge(B, ej, ex, ey, ez)
+		local dax, day, daz = pdir(A, ei)
+		local dbx, dby, dbz = pdir(B, ej)
+		local rx, ry, rz = pax - pbx, pay - pby, paz - pbz
+		local b = dax * dbx + day * dby + daz * dbz
+		local c = dax * rx + day * ry + daz * rz
+		local f = dbx * rx + dby * ry + dbz * rz
+		local den = 1 - b * b
+		local s = (den > 1e-12) and ((b * f - c) / den) or 0
+		if s < -ha then s = -ha elseif s > ha then s = ha end
+		local t = f + s * b
+		if t < -hb then t = -hb elseif t > hb then t = hb end
+		s = t * b - c
+		if s < -ha then s = -ha elseif s > ha then s = ha end
+		local px, py, pz = pax + dax * s, pay + day * s, paz + daz * s
+		local sep = (px - pbx - dbx * t) * ex + (py - pby - dby * t) * ey + (pz - pbz - dbz * t) * ez
+		FEAT = 400 + 5 * ei + ej
+		if sep < margin then add(A, B, px, py, pz, ex, ey, ez, sep, 0) end
+		return
+	end
+	-- a face: R's face along its direction bk, I the other piece
+	local R, I = A, B
+	if bw == 2 then R, I = B, A end
+	local nx, ny, nz = pdir(R, bk)
+	nx, ny, nz = bs * nx, bs * ny, bs * nz
+	local nr = refFace(R, bk, bs)
+	local ni = incFace(I, nx, ny, nz)
+	-- (features) which faces meet: the reference face of R and the incident face of I
+	local fbase = 10000 + ((2 * bk + ((bs > 0) and 1 or 0)) * 16 + INCF + 2) * 1000
+	-- the plane of the reference face
+	local plane = RFX[1] * nx + RFY[1] * ny + RFZ[1] * nz
+	local cx, cy, cz = 0, 0, 0
+	for v = 1, nr do cx, cy, cz = cx + RFX[v], cy + RFY[v], cz + RFZ[v] end
+	cx, cy, cz = cx / nr, cy / nr, cz / nr
+	-- clip the incident face by each side of the reference face
+	local inX, inY, inZ, outX, outY, outZ = P1X, P1Y, P1Z, P2X, P2Y, P2Z
+	local inI, inL, outI, outL = ID1, LB1, ID2, LB2
+	local n = ni
+	for q = 1, n do inI[q], inL[q] = q, q end
+	for v = 1, nr do
+		local w = v % nr + 1
+		local ux, uy, uz = RFX[w] - RFX[v], RFY[w] - RFY[v], RFZ[w] - RFZ[v]
+		-- the side's outward normal: across the edge in the face's plane, away from its centre
+		local mx, my, mz = uy * nz - uz * ny, uz * nx - ux * nz, ux * ny - uy * nx
+		if (cx - RFX[v]) * mx + (cy - RFY[v]) * my + (cz - RFZ[v]) * mz > 0 then mx, my, mz = -mx, -my, -mz end
+		local off = RFX[v] * mx + RFY[v] * my + RFZ[v] * mz
+		local m = 0
+		for q = 1, n do
+			local r = q % n + 1
+			local da = inX[q] * mx + inY[q] * my + inZ[q] * mz - off
+			local db = inX[r] * mx + inY[r] * my + inZ[r] * mz - off
+			if da <= 0 then
+				m = m + 1
+				outX[m], outY[m], outZ[m] = inX[q], inY[q], inZ[q]
+				outI[m], outL[m] = inI[q], inL[q]
+			end
+			if (da < 0 and db > 0) or (da > 0 and db < 0) then
+				local t = da / (da - db)
+				m = m + 1
+				outX[m], outY[m], outZ[m] = inX[q] + t * (inX[r] - inX[q]), inY[q] + t * (inY[r] - inY[q]), inZ[q] + t * (inZ[r] - inZ[q])
+				-- leaving the side: the polygon runs on along it; entering: along the edge
+				outI[m], outL[m] = clipId(inL[q], v), (da < 0) and (100 + v) or inL[q]
+			end
+		end
+		inX, inY, inZ, outX, outY, outZ = outX, outY, outZ, inX, inY, inZ
+		inI, inL, outI, outL = outI, outL, inI, inL
+		n = m
+		if n == 0 then return end
+	end
+	for q = 1, n do
+		-- (a vertex on a side of the reference face comes out twice: once is enough)
+		local r = (q == 1) and n or (q - 1)
+		local ddx, ddy, ddz = inX[q] - inX[r], inY[q] - inY[r], inZ[q] - inZ[r]
+		if n == 1 or ddx * ddx + ddy * ddy + ddz * ddz > 1e-12 then
+			local sep = inX[q] * nx + inY[q] * ny + inZ[q] * nz - plane
+			FEAT = fbase + inI[q]
+			if sep < margin then add(I, R, inX[q], inY[q], inZ[q], nx, ny, nz, sep, 0) end
+		end
+	end
+end
+collide.prismPrism = prismPrism
+
+-- A bevelled box against the ground: its sixteen vertices below the margin.
+groundPrism = function(b, margin)
+	ring(b)
+	local hz = b.hz
+	local r31, r32, r33 = b.r31, b.r32, b.r33
+	local i = C.n
+	for e = 0, 1 do
+		local z = (e == 0) and -hz or hz
+		for v = 1, 8 do
+			local x, y = RLX[v], RLY[v]
+			local pz = b.z + r31 * x + r32 * y + r33 * z
+			if pz < margin then
+				i = i + 1
+				cA[i], cB[i], cSlot[i] = b, false, e * 8 + v
+				cPx[i] = b.x + b.r11 * x + b.r12 * y + b.r13 * z
+				cPy[i] = b.y + b.r21 * x + b.r22 * y + b.r23 * z
+				cPz[i] = pz
+				cNx[i], cNy[i], cNz[i] = 0, 0, 1
+				cSep[i] = pz
+			end
+		end
+	end
+	C.n = i
+end
+collide.groundPrism = groundPrism
 
 -- How a baton meets a kubb or the king: the box's edges and corners rounded
 -- to this radius (m). The box is met as one of half sides less this, swept
@@ -590,8 +1073,16 @@ end
 -- knife edge; boxes still meet the ground and each other square.
 collide.tune = {
 	batonRound = 0.01,
+	-- 1 (built switched off; tune/faithful.lua): two prisms apart now (bevelled kubbs, the
+	-- king) are met on the axis that parts them at the end of the step (prismPrism), so a
+	-- piece sliding past a neighbour is not held at their near chamfers' gap
+	-- (docs/notes/physics.md "The real pieces")
+	prismSweep = 0,
 }
 local ROUND = collide.tune
+-- the step the narrow phase is made for (s): core/world sets it before each run of the
+-- pairs (prismSweep moves the pieces on by it)
+collide.dt = 1 / 240
 -- a stretch's end this close to the closest point (as a share of the
 -- segment) adds no contact of its own
 local CLIP_GAP <const> = 0.04
@@ -648,6 +1139,7 @@ local function sphereBox(A, B, cx, cy, cz, r, margin)
 		local i = C.n + 1
 		C.n = i
 		cA[i], cB[i], cSlot[i] = A, B, 0
+		cFeat[i] = FEAT
 		cPx[i], cPy[i], cPz[i] = cx - nx * r, cy - ny * r, cz - nz * r
 		cNx[i], cNy[i], cNz[i] = nx, ny, nz
 		cSep[i] = sep
@@ -662,6 +1154,7 @@ local function keepDeeper(mid)
 	local j = C.n
 	if cSep[j] < cSep[mid] then
 		cA[mid], cB[mid], cSlot[mid] = cA[j], cB[j], cSlot[j]
+		cFeat[mid] = cFeat[j]
 		cPx[mid], cPy[mid], cPz[mid] = cPx[j], cPy[j], cPz[j]
 		cNx[mid], cNy[mid], cNz[mid] = cNx[j], cNy[j], cNz[j]
 		cSep[mid] = cSep[j]
@@ -746,6 +1239,7 @@ function collide.capsuleBox(A, B, margin)
 	-- baton lost that contact one step in four, 0.56 mm in, and the step without it reset
 	-- its sleep, the Gym gate's unsettled throw at 20:332), so the stretch's ends are
 	-- tried either way
+	FEAT = 1   -- the closest point; the stretch's ends 2 (lo) and 3 (hi)
 	local hitMid = sphereBox(A, B, x1 + 2 * ax * t, y1 + 2 * ay * t, z1 + 2 * az * t, r, margin)
 	local mid = C.n
 	-- the stretch [lo, hi] of the segment within the feature's extent
@@ -784,6 +1278,7 @@ function collide.capsuleBox(A, B, margin)
 	-- dropped and kept by turns as the stretch's end crossed t - CLIP_GAP, the Gym gate's
 	-- unsettled throw at 22:400 of seed 5). With no closest contact every end is tried
 	local ends = 0
+	FEAT = 2
 	if lo < t then
 		if lo < t - CLIP_GAP or not hitMid then
 			if sphereBox(A, B, x1 + 2 * ax * lo, y1 + 2 * ay * lo, z1 + 2 * az * lo, r, margin) then ends = ends + 1 end
@@ -791,6 +1286,7 @@ function collide.capsuleBox(A, B, margin)
 			keepDeeper(mid)
 		end
 	end
+	FEAT = 3
 	if hi > t then
 		if hi > t + CLIP_GAP or not hitMid then
 			if sphereBox(A, B, x1 + 2 * ax * hi, y1 + 2 * ay * hi, z1 + 2 * az * hi, r, margin) then ends = ends + 1 end
@@ -813,6 +1309,7 @@ function collide.capsuleBox(A, B, margin)
 		if s2 < s1 then s1 = s2 end
 		if sm >= s1 - CLIP_TOL_IN then
 			cA[mid], cB[mid], cSlot[mid] = cA[j], cB[j], cSlot[j]
+			cFeat[mid] = cFeat[j]
 			cPx[mid], cPy[mid], cPz[mid] = cPx[j], cPy[j], cPz[j]
 			cNx[mid], cNy[mid], cNz[mid] = cNx[j], cNy[j], cNz[j]
 			cSep[mid] = cSep[j]
@@ -866,6 +1363,7 @@ function collide.capsuleCapsule(A, B, margin)
 	end
 	local sep = d - A.r - B.r
 	if sep < margin then
+		FEAT = 1
 		add(A, B, cax - nx * A.r, cay - ny * A.r, caz - nz * A.r, nx, ny, nz, sep, 0)
 		return true
 	end
@@ -902,6 +1400,18 @@ local ACROSS <const> = 0.087   -- sin 5 degrees: an end met within this of face 
 -- point opposite is 2 rc sin(tip) further, so an end tipped up to 20 degrees off face on
 -- keeps all four, and one tipped further keeps its leading point (fewer contacts to solve)
 local RIM_SPAN <const> = 0.7
+-- the slot of a rim end's contacts with another piece: the end at -u and at +u. core/world
+-- solves the contacts of one end that share a normal as one manifold (a face on a face)
+local RIM_SLOT1 <const>, RIM_SLOT2 <const> = 11, 12
+-- the rim's points round the end, point k at the angle 2 pi k / n from d toward e (b.rimN:
+-- body.tune.rimPoints); the quarters exact, so 4 points are d, e, -d, -e
+local RIMC, RIMS = { [4] = { 1, 0, -1, 0 }, [8] = {} }, { [4] = { 0, 1, 0, -1 }, [8] = {} }
+for k = 0, 7 do
+	local c, s = math.cos(k * math.pi / 4), math.sin(k * math.pi / 4)
+	if k % 2 == 0 then c, s = RIMC[4][k // 2 + 1], RIMS[4][k // 2 + 1] end
+	RIMC[8][k + 1], RIMS[8][k + 1] = c, s
+end
+collide.RIM_SLOT1, collide.RIM_SLOT2 = RIM_SLOT1, RIM_SLOT2
 
 -- The rim's four directions across the end: d, turned most against the unit vector
 -- (nx, ny, nz) (the other piece's normal, pointing at the end), and e = u x d. Within
@@ -944,18 +1454,17 @@ groundRim = function(b, margin)
 	if zc - dzc - rc * q - rho >= margin then return end
 	-- d: straight down across the end, (uz u - z) / q
 	local dx, dy, dz, ex, ey, ez = rimDirs(b, ux, uy, uz, 0, 0, 1)
+	local N = b.rimN
+	local RC, RS = RIMC[N], RIMS[N]
 	local i = C.n
 	for a = -1, 1, 2 do
 		local cx, cy, cz = b.x + a * ec * ux, b.y + a * ec * uy, b.z + a * ec * uz
 		if cz - rc * q - rho < margin then
-			local s0, s1 = (a < 0) and 1 or 2, (a < 0) and 2 or 5
+			local s0, s1 = (a < 0) and 1 or 2, (a < 0) and 2 or (N + 1)
 			local m2 = margin
-			for k = 0, 3 do
-				local px, py, pz
-				if k == 0 then px, py, pz = dx, dy, dz
-				elseif k == 1 then px, py, pz = ex, ey, ez
-				elseif k == 2 then px, py, pz = -dx, -dy, -dz
-				else px, py, pz = -ex, -ey, -ez end
+			for k = 0, N - 1 do
+				local c, s = RC[k + 1], RS[k + 1]
+				local px, py, pz = c * dx + s * ex, c * dy + s * ey, c * dz + s * ez
 				local z = cz + rc * pz - rho
 				if k == 0 then
 					m2 = z + RIM_SPAN * rc
@@ -972,6 +1481,68 @@ groundRim = function(b, margin)
 		end
 	end
 	C.n = i
+end
+
+-- The gap of a ball (centre c, radius r) to box B rounded by the baton's batonRound: sphereBox's
+-- arithmetic, nothing added.
+local function ballGap(B, cx, cy, cz, r)
+	local dx, dy, dz = cx - B.x, cy - B.y, cz - B.z
+	local lx = B.r11 * dx + B.r21 * dy + B.r31 * dz
+	local ly = B.r12 * dx + B.r22 * dy + B.r32 * dz
+	local lz = B.r13 * dx + B.r23 * dy + B.r33 * dz
+	local br = ROUND.batonRound
+	local hx, hy, hz = B.hx - br, B.hy - br, B.hz - br
+	local qx = lx > hx and hx or (lx < -hx and -hx or lx)
+	local qy = ly > hy and hy or (ly < -hy and -hy or ly)
+	local qz = lz > hz and hz or (lz < -hz and -hz or lz)
+	local ex, ey, ez = lx - qx, ly - qy, lz - qz
+	local d2 = ex * ex + ey * ey + ez * ez
+	if d2 > 1e-14 then return sqrt(d2) - r - br end
+	local px_, py_, pz_ = hx - abs(lx), hy - abs(ly), hz - abs(lz)
+	local m = px_
+	if py_ < m then m = py_ end
+	if pz_ < m then m = pz_ end
+	return -m - r - br
+end
+
+-- (body.tune.rimExact) The rim's deepest point against box B: the end's circle (centre e,
+-- axis u, radius rc, d and f across it) sampled at eight points, then the angle refined by
+-- a golden-section search over the sample's neighbours (to about 0.05 degrees). Returns the
+-- ring's directions turned so that d points at it.
+local GOLD <const> = 0.6180339887498949
+local function gapAt(B, t, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
+	local c, s = math.cos(t), math.sin(t)
+	return ballGap(B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho)
+end
+local function deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
+	local rc, rho = A.rc, A.rim
+	local RC, RS = RIMC[8], RIMS[8]
+	local best, bk = math.huge, 0
+	for k = 0, 7 do
+		local c, s = RC[k + 1], RS[k + 1]
+		local g = ballGap(B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho)
+		if g < best then best, bk = g, k end
+	end
+	local lo, hi = (bk - 1) * math.pi / 4, (bk + 1) * math.pi / 4
+	local t1, t2 = hi - GOLD * (hi - lo), lo + GOLD * (hi - lo)
+	local g1 = gapAt(B, t1, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
+	local g2 = gapAt(B, t2, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
+	for _ = 1, 16 do
+		if g1 < g2 then
+			hi, t2, g2 = t2, t1, g1
+			t1 = hi - GOLD * (hi - lo)
+			g1 = gapAt(B, t1, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
+		else
+			lo, t1, g1 = t1, t2, g2
+			t2 = lo + GOLD * (hi - lo)
+			g2 = gapAt(B, t2, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz)
+		end
+	end
+	local t = 0.5 * (lo + hi)
+	if gapAt(B, t, ex, ey, ez, rc, rho, dx, dy, dz, fx, fy, fz) >= best then t = bk * math.pi / 4 end
+	local c, s = math.cos(t), math.sin(t)
+	local nx, ny, nz = c * dx + s * fx, c * dy + s * fy, c * dz + s * fz
+	return nx, ny, nz, uy * nz - uz * ny, uz * nx - ux * nz, ux * ny - uy * nx
 end
 
 -- A rim baton A against box B: the capsule's contacts less those on a dome's cap, then
@@ -995,6 +1566,7 @@ capsuleRim = function(A, B, margin)
 			j = j + 1
 			if j ~= i then
 				cA[j], cB[j], cSlot[j] = cA[i], cB[i], cSlot[i]
+				cFeat[j] = cFeat[i]
 				cPx[j], cPy[j], cPz[j] = cPx[i], cPy[i], cPz[i]
 				cNx[j], cNy[j], cNz[j] = nx, ny, nz
 				cSep[j] = cSep[i]
@@ -1013,14 +1585,31 @@ capsuleRim = function(A, B, margin)
 			local dist, nx, ny, nz = pointBox(B, ex, ey, ez)
 			if dist - rc - rho < margin then
 				local dx, dy, dz, fx, fy, fz = rimDirs(A, ux, uy, uz, nx, ny, nz)
+				if tw.body.tune.rimExact > 0 then
+					-- (body.tune.rimExact) the ring turned so its first point is the rim's
+					-- deepest: the end's centre's normal only approximates it where the box
+					-- is round (an edge or a corner under the end)
+					dx, dy, dz, fx, fy, fz = deepest(A, B, ex, ey, ez, ux, uy, uz, dx, dy, dz, fx, fy, fz)
+				end
 				local m2 = margin
+				local first = C.n
+				-- (features: the end, then the point round its rim)
+				local fb = (a < 0) and 10 or 30
+				FEAT = fb
 				if sphereBox(A, B, ex + rc * dx, ey + rc * dy, ez + rc * dz, rho, margin) then
 					m2 = cSep[C.n] + RIM_SPAN * rc
 					if m2 > margin then m2 = margin end
 				end
-				sphereBox(A, B, ex + rc * fx, ey + rc * fy, ez + rc * fz, rho, m2)
-				sphereBox(A, B, ex - rc * dx, ey - rc * dy, ez - rc * dz, rho, m2)
-				sphereBox(A, B, ex - rc * fx, ey - rc * fy, ez - rc * fz, rho, m2)
+				local N = A.rimN
+				local RC, RS = RIMC[N], RIMS[N]
+				for k = 1, N - 1 do
+					local c, s = RC[k + 1], RS[k + 1]
+					FEAT = fb + k
+					sphereBox(A, B, ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz), rho, m2)
+				end
+				-- the end's rim points are one manifold in the solver (core/world)
+				local sl = (a < 0) and RIM_SLOT1 or RIM_SLOT2
+				for k = first + 1, C.n do cSlot[k] = sl end
 			end
 		end
 	end
@@ -1048,13 +1637,11 @@ local function rimCapsule(R, O, margin)
 			if dist > 1e-9 then nx, ny, nz = wx / dist, wy / dist, wz / dist end
 			local dx, dy, dz, fx, fy, fz = rimDirs(R, ux, uy, uz, nx, ny, nz)
 			local m2 = margin
-			for k = 0, 3 do
-				local px, py, pz
-				if k == 0 then px, py, pz = dx, dy, dz
-				elseif k == 1 then px, py, pz = fx, fy, fz
-				elseif k == 2 then px, py, pz = -dx, -dy, -dz
-				else px, py, pz = -fx, -fy, -fz end
-				px, py, pz = ex + rc * px, ey + rc * py, ez + rc * pz
+			local N = R.rimN
+			local RC, RS = RIMC[N], RIMS[N]
+			for k = 0, N - 1 do
+				local c, s = RC[k + 1], RS[k + 1]
+				local px, py, pz = ex + rc * (c * dx + s * fx), ey + rc * (c * dy + s * fy), ez + rc * (c * dz + s * fz)
 				local tk = ((px - sx) * vx + (py - sy) * vy + (pz - sz) * vz) * ivv
 				if tk < 0 then tk = 0 elseif tk > 1 then tk = 1 end
 				local gx, gy, gz = px - sx - vx * tk, py - sy - vy * tk, pz - sz - vz * tk
@@ -1067,7 +1654,8 @@ local function rimCapsule(R, O, margin)
 				if sep < m2 then
 					local mx, my, mz = nx, ny, nz
 					if L > 1e-9 then mx, my, mz = gx / L, gy / L, gz / L end
-					add(R, O, px - mx * rho, py - my * rho, pz - mz * rho, mx, my, mz, sep, 0)
+					FEAT = ((a < 0) and 10 or 30) + k
+					add(R, O, px - mx * rho, py - my * rho, pz - mz * rho, mx, my, mz, sep, (a < 0) and RIM_SLOT1 or RIM_SLOT2)
 				end
 			end
 		end
@@ -1126,6 +1714,7 @@ capsuleCapsuleRim = function(A, B, margin)
 		local capA = (A.rim or 0) > 0 and ((s >= 1 and nua < -CAP_SIN) or (s <= 0 and nua > CAP_SIN))
 		local capB = (B.rim or 0) > 0 and ((t >= 1 and nub > CAP_SIN) or (t <= 0 and nub < -CAP_SIN))
 		if not capA and not capB then
+			FEAT = 1
 			add(A, B, cax - nx * A.r, cay - ny * A.r, caz - nz * A.r, nx, ny, nz, sep, 0)
 		end
 	end

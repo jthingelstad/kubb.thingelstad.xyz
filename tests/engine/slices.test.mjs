@@ -4,7 +4,7 @@
 // never what: a match played with every release, every applied action, the computer's
 // skipped turn, a rebuild and a replay's steps sliced ends every action on the hash the
 // unsliced match does, and what is drawn mid-flight is the finished throw's. An engine
-// without `slices` (1.4, carried for the iPhone builds people have) takes the old path:
+// without `slices` (1.5 and 1.4, carried for the iPhone builds people have) takes the old path:
 // no call it is sent carries `slice`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -91,7 +91,7 @@ test("a sliced computer match ends every action on the unsliced hash", async () 
 test("applyFrom and rebuild sliced give the unsliced hashes", async () => {
   const src = await newest();
   if (!src.has("slices")) return;
-  const me = announce(["1.5"]);
+  const me = announce(["1.7"]);
   const members = [
     { id: "anna", connected: true, me },
     { id: "bo", connected: true, me },
@@ -102,7 +102,7 @@ test("applyFrom and rebuild sliced give the unsliced hashes", async () => {
       doc,
       lineup(doc, members),
       { seed: 5, start: START },
-      "1.5",
+      "1.7",
     ),
     cpu: "both",
     maxTurns: 4,
@@ -193,37 +193,38 @@ test("an action made while a job is in flight finishes it first, in order", asyn
   }
 });
 
-test("an engine without slices is called as it always was", async () => {
-  const old = await engineOf("1.4");
-  if (!old) return;
-  assert.equal(old.has("slices"), false);
-  const sent = [];
-  const door = old._kubbCall;
-  old._kubbCall = (m, a) => {
-    sent.push([m, a]);
-    return door(m, a);
-  };
-  const ref = await engineOf("1.4");
-  for (const e of [old, ref])
-    e.newMatch({ seed: 7, cpu: "both", start: START, maxTurns: 2 });
-  let done = 0;
-  let n = 0;
-  for (let f = 0; f < 50000 && n < 4; f++) {
-    const r = old.frame({ dt: 1 / 60 }, () => (done += 1));
-    const w = ref.frame({ dt: 1 / 60 });
-    assert.equal(!!r.inFlight, false);
-    if (r.action) {
-      n += 1;
-      assert.ok(r.recording || r.need, "the whole answer at the release");
-      assert.equal(old.hash().hash, ref.hash().hash);
+for (const mm of ["1.5", "1.4"])
+  test(`an engine without slices (${mm}) is called as it always was`, async () => {
+    const old = await engineOf(mm);
+    if (!old) return;
+    assert.equal(old.has("slices"), false);
+    const sent = [];
+    const door = old._kubbCall;
+    old._kubbCall = (m, a) => {
+      sent.push([m, a]);
+      return door(m, a);
+    };
+    const ref = await engineOf(mm);
+    for (const e of [old, ref])
+      e.newMatch({ seed: 7, cpu: "both", start: START, maxTurns: 2 });
+    let done = 0;
+    let n = 0;
+    for (let f = 0; f < 50000 && n < 4; f++) {
+      const r = old.frame({ dt: 1 / 60 }, () => (done += 1));
+      const w = ref.frame({ dt: 1 / 60 });
+      assert.equal(!!r.inFlight, false);
+      if (r.action) {
+        n += 1;
+        assert.ok(r.recording || r.need, "the whole answer at the release");
+        assert.equal(old.hash().hash, ref.hash().hash);
+      }
+      assert.equal(!!w.action, !!r.action);
     }
-    assert.equal(!!w.action, !!r.action);
-  }
-  assert.ok(n > 0);
-  assert.equal(done, 0, "done is for a sliced call only");
-  assert.equal(old.job, null);
-  assert.ok(
-    sent.every(([m, a]) => !/"slice"/.test(a ?? "") && m !== "advance"),
-    "no call carried slice",
-  );
-});
+    assert.ok(n > 0);
+    assert.equal(done, 0, "done is for a sliced call only");
+    assert.equal(old.job, null);
+    assert.ok(
+      sent.every(([m, a]) => !/"slice"/.test(a ?? "") && m !== "advance"),
+      "no call carried slice",
+    );
+  });

@@ -133,7 +133,7 @@ async function myTogo(page, ms = 20000) {
 
 const status = (page) => page.textContent("[data-test=status]");
 
-for (const mm of ["1.5", "1.4"])
+for (const mm of ["1.7", "1.4"])
   browserTest(
     `a pitch on ${mm}: throw to go on, both batons blind, one verdict, then the match in step`,
     async () => {
@@ -142,7 +142,7 @@ for (const mm of ["1.5", "1.4"])
         throw: "easy",
       });
       const guest = await join(code, "Gentle Ginkgo", "portrait");
-      const blind = mm === "1.5";
+      const blind = mm !== "1.4";
       try {
         // the iPhone's 1.1.0 plays 1.4: two pages carrying 1.4 alone play 1.4
         if (!blind) for (const p of [host, guest]) await only(p, ["1.4"]);
@@ -198,13 +198,13 @@ for (const mm of ["1.5", "1.4"])
         assert.equal(
           h0.trusted,
           blind,
-          "engine 1.5's checks on a 1.5 match only",
+          "engine 1.5's checks on a 1.7 match, none on 1.4",
         );
         const opts = await host.evaluate(
           () => JSON.parse(window.__kubb.game.engine.snapshot()).opts,
         );
         assert.ok(opts.togo, "the match has the throw to go");
-        assert.equal(!!opts.togoBlind, blind, "blind on 1.5, open on 1.4");
+        assert.equal(!!opts.togoBlind, blind, "blind on 1.7, open on 1.4");
         assert.equal(opts.teams.A.players[0].throw, "easy", "me.throw carried");
 
         // each browser is offered only its own baton
@@ -355,7 +355,7 @@ browserTest(
       // engine 1.5's blind form: two commitments and two reveals; the open form: two
       assert.equal(
         h.docSeq,
-        seq + (h.blind || h.matchEngine === "1.5" ? 3 : 1),
+        seq + (h.blind || h.matchEngine !== "1.4" ? 3 : 1),
         "both batons are in the match",
       );
       assert.equal(h.outOfStep, null);

@@ -1933,6 +1933,24 @@ function Session:frame(inp)
 			self.togoHeld = action
 			out.held = { side = action.side, round = action.round }
 			self:togoPrepare()
+		elseif inp.slice then
+			-- (1.7.0) a sliced throw (docs/SESSION.md "Sliced throws"): the action now, and the
+			-- rest of what this call returns (the recording, the need, and the dial, camera and
+			-- aim after it) from `later`, which session/api runs as a job (session/slice)
+			out.action = action
+			out.dial = throw.dial(ts, false)
+			out.dial.crossings = crossings
+			out.later = function()
+				local r = {}
+				if togoPhase then r.recording = self:applyTogo(action).recording else r.recording = self:applyThrow(action) end
+				r.need = self:need()
+				r.dial = throw.dial(ts, false)
+				r.dial.crossings = crossings
+				r.camera = ts.aimCam
+				r.aim = self:aimView()
+				return r
+			end
+			return out
 		elseif togoPhase then
 			out.action = action
 			out.recording = self:applyTogo(action).recording
@@ -2152,6 +2170,7 @@ function Session:cpuPlay(o)
 	o = o or {}
 	local steps = {}
 	while self.kind == "match" and self.phase == "throw" and cpuThrow(self, self.setup) and self.control.cpu do
+		tw.web.slice.point() -- (1.7.0) a sliced cpuPlay may stop between throws
 		local side = self.setup.side
 		local a = self:cpuAction(o.at)
 		local rec = self:applyThrow(a)

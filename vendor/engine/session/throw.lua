@@ -31,10 +31,12 @@ import "core/burstpick"
 import "core/drill"
 import "core/throwplan"
 import "session/json"
+import "session/slice"
 
 local camera, swing, flight, pitch = tw.camera, tw.swing, tw.flight, tw.pitch
 local phys, playback, quat, burstpick = tw.world, tw.playback, tw.quat, tw.burstpick
 local drill, plan, body = tw.drill, tw.plan, tw.body
+local slice = tw.web.slice
 -- The host's tune (tune/<name>.lua, chosen by session.useTune): read when it is used,
 -- not when this file loads, since the host chooses it after loading the engine.
 local function wtune() return assert(tw.web.tune, "no tune: call useTune first") end
@@ -205,12 +207,27 @@ local function arcShown(s)
 	return throw.tune.arc and (s.drill or s.projectile ~= "kubb")
 end
 
+-- The carry of a baton's solved launch: how far its centre goes from the hand until it is
+-- down at the plan's aim height (flight.carry, with the baton's drag). The last one is
+-- kept (the aim draws the same plan many frames running).
+local carryKey, carryR = {}, nil
+local function launchCarry(sol)
+	if not (sol.speed and sol.loft and sol.handZ) then return nil end
+	local k = carryKey
+	local z = sol.aimZ or 0
+	if k[1] ~= sol.speed or k[2] ~= sol.loft or k[3] ~= sol.handZ or k[4] ~= z then
+		k[1], k[2], k[3], k[4] = sol.speed, sol.loft, sol.handZ, z
+		carryR = flight.carry(sol.speed, rad(sol.loft), sol.handZ - z, flight.tune.dragK.baton)
+	end
+	return carryR
+end
+
 -- The arc's launch (scenes/throw.lua arcLaunch): the flight has the air's
 -- drag (flight.carry), so the arc is drawn as the plain parabola from the
 -- hand to the same landing in the same time (within 2 to 4 cm of it). A
 -- drilled kubb's lands where drill.solveAt puts it: sol.land out, its centre
 -- at drill.tune.landZ. A baton's plan already sends its centre through the
--- target (plan.solve: sol.dist out, at sol.aimZ, in sol.flightT); on a piece
+-- target (plan.solve: its launch's carry out, at sol.aimZ, in sol.flightT); on a piece
 -- (replan's s.aimFace) the arc stops where it reaches the piece's near face,
 -- a hair above the aim height: the fourth value is the time drawn to.
 local function arcLaunch(s)
@@ -220,6 +237,12 @@ local function arcLaunch(s)
 	local Tdraw = nil
 	if s.projectile ~= "kubb" and sol.flightT and sol.dist then
 		T, R, z1 = sol.flightT, sol.dist > 0.1 and sol.dist or 0.1, sol.aimZ or 0
+		-- (1.7.0) the arc ends where the solved launch carries the centre down to aimZ
+		-- (flight.carry of its speed and loft from the hand), not at the distance: with the
+		-- square arrival plan.solve solves the line again shorter (the leading end at the
+		-- face), and the arc drawn to sol.dist ended about 0.185 m past where the throw goes
+		local c = launchCarry(sol)
+		if c then R = c + (sol.handFwd or 0) end
 		local face = s.aimFace
 		if face and face > 0 and face < R then Tdraw = T * face / R end
 	elseif not (s.drill and T and R) then
@@ -1142,6 +1165,49 @@ function throw.itemsOf(pieces, debris, surface)
 	return throw.items { items = itemsFrom(pieces, debris, surface) }
 end
 
+local function anchorOf(w, pb, wt, piece)
+	local fh = w.firstHit
+	if fh and fh.with == piece.id then return { x = fh.x, y = fh.y, z = fh.z } end
+	local x, y, z = playback.poseAt(pb, piece.index, burstpick.hitTime(piece))
+	return { x = x, y = y, z = z + wt.burstLift }
+end
+
+-- The bursts of a throw on world w (render/burst with the throw known as far as w has run):
+-- the first as the picture reaches the first falling piece's impact, then the king's if
+-- the king falls later. done: the throw is over (a burst on a piece left standing is
+-- taken back); before that (a sliced throw's flight, 1.7.0) a piece is taken back once it
+-- has gone to sleep standing, as the Playdate does.
+function throw.burstsOf(w, pb, how, done)
+	local wt = wtune().throw
+	-- each with its anchor; takenBack when the piece struck was left standing after all
+	local bursts = {}
+	if how == "baton" then
+		local kind, a, b2, sure, sure2 = burstpick.pick(w, math.huge)
+		if kind then
+			-- the first burst: what the picture shows at the earliest impact
+			local first = a
+			for i = 1, w.n do
+				local bd = w.bodies[i]
+				if burstpick.falling(bd, w) and burstpick.hitTime(bd) < burstpick.hitTime(first) then first = bd end
+			end
+			local k1, a1, s1, sure1, sure21 = burstpick.pick(w, burstpick.hitTime(first))
+			local function entry(k, p, second, sr, sr2)
+				local e = { kind = k, id = p.id, start = burstpick.hitTime(p), anchor = anchorOf(w, pb, wt, p),
+					sure = sr and true or false,
+					takenBack = (not sr) and burstpick.stoodUp(p, done) or false }
+				if second then
+					e.second = { id = second.id, start = burstpick.hitTime(second), anchor = anchorOf(w, pb, wt, second),
+						takenBack = (not sr2) and burstpick.stoodUp(second, done) or false }
+				end
+				return e
+			end
+			if k1 then bursts[1] = entry(k1, a1, s1, sure1, sure21) end
+			if kind == "king" and (not k1 or k1 ~= "king") then bursts[#bursts + 1] = entry(kind, a, b2, sure, sure2) end
+		end
+	end
+	return bursts
+end
+
 -- Fire launch L (how: "baton", "drill" or "lob") from where the player
 -- stands, run the world to rest and return the recording (scenes/throw.lua
 -- fire, then flightUpdate's playback run to the end and landed). s.last
@@ -1251,7 +1317,15 @@ function throw.fire(s, L, how, info)
 		end
 	end
 	local pb = playback.new(w, wt.frameDt)
-	playback.finish(pb)
+	-- (1.7.0) in a sliced job (session/slice, docs/SESSION.md "Sliced throws") the world goes
+	-- to rest a slice at a time, and showAt plays what is computed so far (s.flight); the
+	-- same steps in the same order either way, so nothing below can tell the difference
+	if slice.running() then
+		s.flight = { pb = pb, w = w, fl = fl, b = b, aimCam = aimCamNow, side = (fl.lx > 0) and 1 or -1, how = how,
+			launchX = s.playerX, launchY = s.playerY }
+	end
+	slice.rest(pb)
+	s.flight = nil
 	w.onContact = nil
 	w.onGround = nil
 	if impacts then
@@ -1317,6 +1391,7 @@ function throw.fire(s, L, how, info)
 			items0[#items0 + 1] = itemOut(bd.id, bd.kind, r.x, r.y, r.z, r.qw, r.qx, r.qy, r.qz, bd.wasToppled)
 		end
 		if r.start >= 0 then
+			slice.point()
 			local d, parts = r.data, {}
 			for j = 1, #d do parts[j] = scaledInt(d[j], K) end
 			bodies[#bodies + 1] = {
@@ -1341,41 +1416,7 @@ function throw.fire(s, L, how, info)
 	for i = 1, n do touches[i] = { id = buf[i].id, kind = buf[i].kind, t = buf[i].touchT } end
 	table.sort(touches, function(a, c) if a.t ~= c.t then return a.t < c.t end return a.id < c.id end)
 
-	local function anchorOf(piece)
-		local fh = w.firstHit
-		if fh and fh.with == piece.id then return { x = fh.x, y = fh.y, z = fh.z } end
-		local x, y, z = playback.poseAt(pb, piece.index, burstpick.hitTime(piece))
-		return { x = x, y = y, z = z + wt.burstLift }
-	end
-	-- the bursts (render/burst with the whole throw known): the first as the
-	-- picture reaches the first falling piece's impact, then the king's if
-	-- the king falls later (it replaces whatever showed), each with its
-	-- anchor; takenBack when the piece struck was left standing after all
-	local bursts = {}
-	if how == "baton" then
-		local kind, a, b2, sure, sure2 = burstpick.pick(w, math.huge)
-		if kind then
-			-- the first burst: what the picture shows at the earliest impact
-			local first = a
-			for i = 1, w.n do
-				local bd = w.bodies[i]
-				if burstpick.falling(bd, w) and burstpick.hitTime(bd) < burstpick.hitTime(first) then first = bd end
-			end
-			local k1, a1, s1, sure1, sure21 = burstpick.pick(w, burstpick.hitTime(first))
-			local function entry(k, p, second, sr, sr2)
-				local e = { kind = k, id = p.id, start = burstpick.hitTime(p), anchor = anchorOf(p),
-					sure = sr and true or false,
-					takenBack = (not sr) and burstpick.stoodUp(p, true) or false }
-				if second then
-					e.second = { id = second.id, start = burstpick.hitTime(second), anchor = anchorOf(second),
-						takenBack = (not sr2) and burstpick.stoodUp(second, true) or false }
-				end
-				return e
-			end
-			if k1 then bursts[1] = entry(k1, a1, s1, sure1, sure21) end
-			if kind == "king" and (not k1 or k1 ~= "king") then bursts[#bursts + 1] = entry(kind, a, b2, sure, sure2) end
-		end
-	end
+	local bursts = throw.burstsOf(w, pb, how, true)
 	local hitAt = w.firstHit and w.firstHit.t or nil
 	local slow = nil
 	if hitAt then
@@ -1471,13 +1512,13 @@ end
 -- real time while the picture plays at playback.speed. On the Playdate it
 -- moves a step each device frame; here it is integrated once, in fixed real
 -- steps (tune.throw.slewDt), so the camera is a function of shown time.
-local function slewTable(s)
-	local L = s.last
-	if L.slew then return L.slew end
+-- The slew's points for L (fl, w, bursts, hitAt), over a recording of dur s, as far as
+-- shown time upTo (math.huge: the whole throw). A point depends only on those before it,
+-- so the table to upTo is the start of the whole one.
+local function slewBuild(L, dur, upTo)
 	local t = throw.tune
 	local dt = wtune().throw.slewDt
 	local fl, w = L.fl, L.w
-	local dur = L.pb.frames * L.pb.frameDt
 	local ts, xs, ys = { 0 }, { fl.lx }, { fl.ly }
 	local fx, fy, sh = fl.lx, fl.ly, 0
 	local bursts = L.bursts
@@ -1502,8 +1543,15 @@ local function slewTable(s)
 		n = n + 1
 		ts[n], xs[n], ys[n] = sh, fx, fy
 		if sh >= dur and d <= step then break end
+		if sh > upTo then break end
 	end
-	L.slew = { t = ts, x = xs, y = ys, n = n, orbitFrom = orbitFrom }
+	return { t = ts, x = xs, y = ys, n = n, orbitFrom = orbitFrom }
+end
+
+local function slewTable(s)
+	local L = s.last
+	if L.slew then return L.slew end
+	L.slew = slewBuild(L, L.pb.frames * L.pb.frameDt, math.huge)
 	return L.slew
 end
 
@@ -1521,14 +1569,11 @@ local function focusAt(sl, t)
 	return sl.x[lo] + (sl.x[hi] - sl.x[lo]) * a, sl.y[lo] + (sl.y[hi] - sl.y[lo]) * a
 end
 
--- The last throw at shown time t (s from the release): the camera, every
--- piece's pose, the playback speed there and the dial.
-function throw.showAt(s, t)
-	local L = s.last
-	if not L then return nil end
+-- The pieces, the cameras and the burst of L (pb, w, fl, b, aimCam, side, bursts, hitAt)
+-- at shown time t, its slew sl, over dur s.
+local function shownAt(L, sl, t, dur)
 	local tt = throw.tune
 	local pb, w, fl = L.pb, L.w, L.fl
-	local dur = pb.frames * pb.frameDt
 	if t < 0 then t = 0 elseif t > dur then t = dur end
 	local items = {}
 	for i = 1, w.n do
@@ -1541,7 +1586,6 @@ function throw.showAt(s, t)
 	end
 	stakeItems(items)
 	-- the cameras (scenes/throw.lua flightUpdate and the follow in throw.update)
-	local sl = slewTable(s)
 	local focusX, focusY = focusAt(sl, t)
 	local orbit, open = 0, 0
 	if sl.orbitFrom and t >= sl.orbitFrom then
@@ -1570,11 +1614,39 @@ function throw.showAt(s, t)
 	}
 end
 
+-- A sliced throw in flight (1.7.0, docs/SESSION.md "Sliced throws"): the recording so far
+-- at shown time t. t past what is computed holds the newest computed frame (held = true);
+-- computed is the shown time computed so far; provisional: the camera's hit and orbit and
+-- the burst are the throw as far as it has run (the Playdate's rule, core/burstpick), and
+-- are the whole throw's once complete. done is never true in flight.
+local function flightAt(s, t)
+	local F = s.flight
+	local pb, w = F.pb, F.w
+	local computed = pb.frames * pb.frameDt
+	local held = t > computed
+	if t < 0 then t = 0 elseif held then t = computed end
+	local L = { pb = pb, w = w, fl = F.fl, b = F.b, aimCam = F.aimCam, side = F.side,
+		bursts = throw.burstsOf(w, pb, F.how, false), hitAt = w.firstHit and w.firstHit.t or nil }
+	local r = shownAt(L, slewBuild(L, computed, t), t, computed)
+	r.done, r.held, r.computed, r.provisional = false, held, computed, true
+	return r
+end
+
+-- The last throw at shown time t (s from the release): the camera, every
+-- piece's pose, the playback speed there and the dial. A sliced throw in flight: flightAt.
+function throw.showAt(s, t)
+	if s.flight then return flightAt(s, t) end
+	local L = s.last
+	if not L then return nil end
+	local pb = L.pb
+	return shownAt(L, slewTable(s), t, pb.frames * pb.frameDt)
+end
+
 -- The last throw's projectile at t s (clamped to the recording), in the thrower's frame,
 -- and the recording's duration (1.4.1, the end camera's follow: session/api). nil when
--- there is no last throw.
+-- there is no last throw. A sliced throw in flight: its recording so far.
 function throw.projectileAt(s, t)
-	local L = s.last
+	local L = s.flight or s.last
 	if not L or not L.b or not L.b.index then return nil end
 	local pb = L.pb
 	local dur = pb.frames * pb.frameDt

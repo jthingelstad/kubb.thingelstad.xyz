@@ -752,44 +752,61 @@ header's row on a wide screen, clear of the target, the tray, the minimap and th
 ### Sliced throws
 
 From engine 1.7.0 (`slices` in its features; its docs/SESSION.md "Sliced throws" and
-docs/CLIENTS.md "1.7.0") a throw can be computed a few milliseconds a frame instead of
-whole at the release, so a release never stops the page for the whole throw (with the
-engine's faithful pieces a struck pile is up to about a second whole on a phone's
-browser). The page asks for it on an engine that lists `slices` and nowhere else: an
-engine from before 1.7.0 carried for the iPhone builds people have is called exactly as
-before.
+docs/CLIENTS.md "1.7.0", "1.7.0: sliced throws") a throw is computed a few milliseconds a
+frame instead of whole at the release. On 1.7 that is required, not a choice: its faithful
+pieces (a weighed tournament set, switched on by the pointer tune) cost two to five times
+the old pieces' where pieces touch, so a throw computed whole stops the page for up to
+about a second on a phone's browser (a hit into a pile). The page asks for slices on an
+engine that lists `slices` and nowhere else: an engine from before 1.7.0 carried for the
+iPhone builds people have (1.5, 1.4) is called exactly as before.
 
 - **One budget**, `SLICE_MS` (4 ms) in `src/engine/index.js`, on the host's clock
-  (`__kubbClock`, `performance.now`, set before the first call).
-- **The door** (`Engine.sliced`): `frame`, `applyFrom`, `cpuPlay`, `rebuild` and
+  (`__kubbClock`, `performance.now`, set before the first call). `engine.sliceMs` is the
+  same number; only a test lowers it.
+- **The door** (`Engine.sliced`): `frame`, `apply`, `applyFrom`, `cpuPlay`, `rebuild` and
   `replayStep` take a `done`; with one, on an engine with `slices`, the call carries
-  `slice: { budgetMs: SLICE_MS }`. An answer with `inFlight` is a job: `Game.tick`
-  calls `advance` first thing each frame, and `done` gets the call's own answer, exactly
-  the unsliced one, when it completes. Any call the engine would refuse mid-flight (a
-  snapshot, a hash, an action, an aim call) finishes the job first (`Engine.finish`), so
-  nothing ever reads the match between two states; `new`, `restore` and `replayLoad`
-  drop it with the session.
-- **The release** (`aimFrame`, the person's and the computer's): the playback starts
-  at once from a pending recording (`startPlayback(null, ...)`), drawing `showAt(t)`'s
-  pieces with `t` never past the answer's `computed` (past it the newest computed frame
-  holds; `pending` keeps the last picture). On completion the recording fills in its
-  knocks, bursts and length (`fillPlayback`; a knock already passed sounds once, a burst
-  already passed starts then), and only then is the action emitted: tracked, hashed and
-  sent (`releaseLanded`).
-- **A pitch**: an incoming throw is `applyFrom` with `slice`; while it is in flight the
-  pitch's queue waits as it does behind a playback, and `Pitch.applied` judges it (the
-  hash after it, a refusal) once it completes. A rebuild is sliced behind `rebuilding`,
-  which holds the queue the same way. The computer's skipped turn (`cpuPlay`) and a
-  replay's throws (`replayStep`) are sliced too; NEXT THROW's rush is not.
-- **Not sliced**: the throw to go's batons (one baton at the king each, cheap whole,
-  and a blind one is sealed at its release), a hidden tab's quiet steps and anything
-  made while the page is hidden (`Game.sliceable`). `visibilitychange` to hidden and
-  `pagehide` finish a job in flight (`Game.finishJob`), as does a switch of engine and a
-  Game's `destroy`.
+  `slice: { budgetMs }`. An answer with `inFlight` is a job: `Game.tick` calls `advance`
+  first thing each frame, and `done` gets the call's own answer, exactly the unsliced
+  one, when it completes. A call the engine would refuse mid-flight (a snapshot, a hash,
+  an action, an aim call) finishes the job first (`Engine.finish`), so nothing ever reads
+  the match between two states; `new`, `restore` and `replayLoad` drop it with the
+  session. `Engine.whenIdle(fn)` runs fn once no job is in flight.
+- **Every throw the page computes in a drawn page is sliced:**
+  - the release (`aimFrame`, the person's and the computer's, the throw to go's batons
+    included): the playback starts at once from a pending recording
+    (`startPlayback(null, ...)`), drawing `showAt(t)`'s pieces with `t` never past the
+    answer's `computed` (past it the newest computed frame holds; `pending` keeps the last
+    picture). On completion the recording fills in its knocks, bursts and length
+    (`fillPlayback`; a knock already passed sounds once, a burst already passed starts
+    then), and only then is the action emitted: tracked, hashed and sent
+    (`releaseLanded`);
+  - the blind throw to go's reveal and a baton to go applied again (`applyOwn`, `apply`
+    with `slice`): only the last baton in computes the throws, when nobody is aiming;
+  - every incoming action on a pitch (`applyFrom` with `slice`): while one is in flight
+    the pitch's queue waits as it does behind a playback, and `Pitch.applied` judges it
+    (the hash after it, a refusal) once it completes; an action that computes nothing
+    (a raise, another side's baton to go while this side still aims) completes in its
+    first slice, as before;
+  - a pitch's rebuild (`rebuilding` holds the queue the same way), the computer's skipped
+    turn (`cpuPlay`; the pitch stands still meanwhile), the computer's turn played out
+    when a person resigns against it (`resignSteps`), and a replay's every step, NEXT
+    THROW's included;
+  - SKIP, Space, a practice press and a watcher catching up during a throw in flight
+    skip it once its recording comes (`skipWanted`), still in slices; NEXT THROW in a
+    replay goes on then (`nextWanted`); RESIGN goes in after the throw
+    (`Engine.whenIdle`).
+- **Computed whole, on purpose:** a hidden tab's quiet steps (`Game.hiddenStep`, watching
+  the computer in a background tab: no frames to give, nothing drawn and nobody waiting,
+  as the engine's docs/CLIENTS.md "1.7.0: sliced throws" item 6 says), and anything that
+  must have the match whole now: `visibilitychange` to hidden and `pagehide` finish a job
+  in flight (`Game.finishJob`), as do a switch of engine, a Game's `destroy` and the rare
+  call that needs the match mid-flight (a feedback report's snapshot, a pitch's full
+  state arriving). The server's renderer and share check (`backend/reels/`) play
+  replays whole: they draw nothing.
 - **Tests**: `tests/engine/slices.test.mjs` (a match frame by frame sliced at 4 ms and
   one step a slice against unsliced, hash for hash, and the pieces drawn mid-flight
   against the finished throw's; applyFrom and rebuild sliced; an action mid-flight
-  finishes the job first; 1.4 is never sent `slice`) and
+  finishes the job first; 1.5 and 1.4 are never sent `slice`) and
   `tests/game/slices-client.test.mjs` (the page watching the computer: releases in
   flight, the picture never ahead of what is computed, the trail's hashes as the same
   actions give unsliced, a hidden tab completing a throw in flight).
@@ -1548,7 +1565,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
   carries: `1.5.2 (1.4.1)`. Nothing but that engine's version is in the parentheses: an
-  older engine the page still plays is only in the detail, `Also plays ...` (1.4.2 today,
+  older engine the page still plays is only in the detail, `Also plays ...` (1.5.0 and 1.4.2 today,
   for the iPhone builds, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
   (`text` the label, `detail` the older engines or null). The build (`tools/build.mjs`

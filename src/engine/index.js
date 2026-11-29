@@ -151,8 +151,11 @@ export class Engine {
   // The raw door: method name and argument text in, result text out.
   callText(method, argText = "") {
     if (this.job) {
-      if (FLIGHT_DROPS.has(method)) this.job = null;
-      else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method))
+      if (FLIGHT_DROPS.has(method)) {
+        // the session goes, and the job and what waited on it with it
+        this.job = null;
+        this.idleWaiters = [];
+      } else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method))
         this.finish();
     }
     const text = this._kubbCall(method, argText);
@@ -226,7 +229,16 @@ export class Engine {
     // { idle } would be a job the engine no longer has (a session replaced): nothing
     // was completed, so nothing is told
     if (j && !r?.idle) j.done(r);
+    // what waited for the match whole (whenIdle), once no job is in flight
+    while (!this.job && this.idleWaiters?.length) this.idleWaiters.shift()();
     return r;
+  }
+
+  // fn now, or once the job in flight has completed (an action a player made while a
+  // throw is still being computed: it goes in after it, as it would have whole).
+  whenIdle(fn) {
+    if (!this.job) return fn();
+    (this.idleWaiters ??= []).push(fn);
   }
 
   noteFlight(f) {
@@ -468,8 +480,11 @@ export class Engine {
   showAim(state) {
     return this.call("showAim", state);
   }
-  apply(action) {
-    return this.call("apply", action);
+  // done: sliced (the engine's `apply { a, slice }`); an action that computes a throw
+  // (a baton to go's reveal, the last baton in) then comes back in flight.
+  apply(action, done = null) {
+    if (!done || !this.has("slices")) return this.call("apply", action);
+    return this.sliced("apply", { a: action }, done);
   }
   // ---- a match you do not have to trust (engine 1.5.0, its docs/SESSION.md) ----
   // An action another member sent, checked before anything changes: `from` the member

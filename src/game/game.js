@@ -712,7 +712,7 @@ export class Game {
     if (trust && this.engine.has?.("applyFrom")) {
       const r = this.engine.applyFrom(
         { a: action, from: trust.from, ctx: trust.ctx, check: true },
-        this.sliceable() && action?.type === "throw"
+        this.sliceable()
           ? (full) => then?.(this.remoteApplied(action, before, full))
           : null,
       );
@@ -797,14 +797,42 @@ export class Game {
       if (!kept || thrown[side]) continue;
       const action = !committed[side] ? kept.commit : all ? kept.reveal : null;
       if (!action) continue;
-      const r = this.engine.apply(action);
+      const r = this.applyOwn(action);
       if (r?.ok === false) continue;
-      this.emit(action);
-      if (r.recording) this.startPlayback(r.recording, true);
-      else this.enter(this.engine.view());
       return true;
     }
     return false;
+  }
+
+  // An action this browser makes and applies itself that may compute a throw (a baton
+  // to go's reveal, or the last baton in): in slices where it may be (engine 1.7.0), its
+  // playback begun from what is computed, and emitted once it is complete. Returns
+  // apply's first answer.
+  applyOwn(action) {
+    const land = (r) => {
+      if (r?.ok === false) {
+        if (this.play?.pending) {
+          this.dropPending();
+          this.enter(this.engine.view());
+        }
+        return;
+      }
+      if (r.recording) {
+        this.landPlayback(r.recording, true);
+        this.emit(action);
+      } else {
+        this.emit(action);
+        this.dropPending();
+        this.enter(this.engine.view());
+      }
+    };
+    const r = this.engine.apply(action, this.sliceable() ? land : null);
+    if (r?.inFlight) {
+      this.startPlayback(null, true);
+      return r;
+    }
+    if (r?.ok !== false) land(r);
+    return r;
   }
 
   // The other side's baton to go came in while this browser aims its own (both throw at
@@ -1410,7 +1438,11 @@ export class Game {
 
   tick(dt, now) {
     // a kept match reopened with its resignation against the computer waiting ends now
-    if (this.need?.resignPending && this.resignationWaits()) {
+    if (
+      this.need?.resignPending &&
+      !this.resigning &&
+      this.resignationWaits()
+    ) {
       this.endResignation();
       return;
     }
@@ -1571,7 +1603,7 @@ export class Game {
   // batons are never sliced: each is one baton at the king, cheap whole, and a blind one
   // is sealed at its release (sealHeld).
   releaseSliced() {
-    if (!this.sliceable() || this.need?.kind === "togo") return null;
+    if (!this.sliceable()) return null;
     return (full) => this.releaseLanded(full);
   }
 
@@ -1842,6 +1874,7 @@ export class Game {
     }
     p.bursts = (tl.bursts || []).map((b) => ({ ...b, realAt: null }));
     this.stage.watch(rec);
+    if (p.skipWanted) this.skip();
     return true;
   }
 
@@ -1883,8 +1916,15 @@ export class Game {
   skip() {
     let p = this.play;
     if (!p) return;
-    // a throw in flight is computed to its end first (it has no length until then)
-    if (p.pending) this.engine.finish();
+    // a throw in flight has no length until it is computed: skipped once its recording
+    // comes, still in slices (fillPlayback); a hidden tab's quiet step finishes it now
+    if (p.pending) {
+      if (!this.quiet && this.engine.job) {
+        p.skipWanted = true;
+        return;
+      }
+      this.engine.finish();
+    }
     p = this.play;
     if (!p || p.pending) return;
     p.t = p.rec.duration;
@@ -2221,12 +2261,8 @@ export class Game {
       !this.mayAct({ ...n, side: action.side })
     )
       return false;
-    const r = this.engine.apply(action);
-    if (r.ok === false) return false;
-    this.emit(action);
-    if (r.recording) this.startPlayback(r.recording, true);
-    else this.enter(this.engine.view());
-    return true;
+    const r = this.applyOwn(action);
+    return r?.ok !== false;
   }
 
   // A resign carries the clock (`at`): the sender's UTC clock on the match's start's
@@ -2245,6 +2281,11 @@ export class Game {
   // to go and on an engine before 1.4 the resignation waits for the side's turn, as
   // before.
   resign(side) {
+    // a throw still being computed goes in first, then the resignation (engine 1.7.0)
+    if (this.engine.job) {
+      this.engine.whenIdle(() => this.resign(side));
+      return { ok: true, waiting: true };
+    }
     const at = this.stamp();
     const action = at ? { type: "resign", side, at } : { type: "resign", side };
     const r = this.engine.apply(action);
@@ -2303,16 +2344,38 @@ export class Game {
     this.ptr = null;
     this.touchSamples.length = 0;
     this.cancelSwipe();
+    this.resigning = true;
+    this.resignSteps(0);
+  }
+
+  // endResignation's actions from pass i: the computer's throws (cpuPlay) computed in
+  // slices where they may be (engine 1.7.0), the pitch standing still meanwhile (phase
+  // "idle"), each pass going on when its answer is complete.
+  resignSteps(i) {
     // each pass makes at least one action or stops; a match has far fewer than this
-    for (let i = 0; i < 200; i++) {
+    for (; i < 200; i++) {
       const n = this.engine.need();
       if (!n || n.kind === "over" || !n.resignPending) break;
       if (n.kind === "throw" && n.cpu) {
+        const at = i;
+        const land = (r) => {
+          const steps = r?.ok === false ? [] : r?.steps || [];
+          if (!steps.length) return this.resigned();
+          this.trackSteps(steps);
+          this.resignSteps(at + 1);
+        };
         let r;
         try {
-          r = this.engine.cpuPlay({ at: this.stamp() });
+          r = this.engine.cpuPlay(
+            { at: this.stamp() },
+            this.sliceable() ? land : null,
+          );
         } catch {
           break;
+        }
+        if (r?.inFlight) {
+          this.phase = "idle";
+          return;
         }
         const steps = r?.ok === false ? [] : r?.steps || [];
         if (!steps.length) break;
@@ -2335,6 +2398,11 @@ export class Game {
         this.emit(action);
       } else break;
     }
+    this.resigned();
+  }
+
+  resigned() {
+    this.resigning = false;
     this.enter(this.engine.view());
   }
 

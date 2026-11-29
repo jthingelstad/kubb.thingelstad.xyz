@@ -132,20 +132,25 @@ end
 local function checkpoint(kind)
 	local B = F.B
 	local now
-	if B.steps then
-		if B.done > 0 and B.used + neighbours.tune.cost[kind] > B.steps then yield("budget") end
-	else
-		now = B.clock()
-		if B.kind then learn(B.kind, now - B.last) end
-		if B.done > 0 and now + F.est[kind] * neighbours.tune.margin > B.deadline then
+	-- a pitch that waited here is resumed by a later call, perhaps after other pitches have
+	-- spent some of that call's budget: the unit is held to what is left of it again (1.7.0;
+	-- before, it ran unchecked, and a call could pass its step count by the unit's cost)
+	while true do
+		if B.steps then
+			if not (B.done > 0 and B.used + neighbours.tune.cost[kind] > B.steps) then break end
+			yield("budget")
+		else
+			now = B.clock()
+			if B.kind then learn(B.kind, now - B.last) end
+			if not (B.done > 0 and now + F.est[kind] * neighbours.tune.margin > B.deadline) then break end
 			B.kind = nil
 			yield("budget")
 			now = nil
 		end
+		B = F.B
 	end
 	-- the unit is counted against the call that runs it, in that call's own mode: a host
 	-- may pass steps on one advance and budgetMs on the next while a pitch waits here
-	B = F.B
 	if B.steps then
 		B.used, B.done = B.used + neighbours.tune.cost[kind], B.done + 1
 	else

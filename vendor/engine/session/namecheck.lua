@@ -307,6 +307,9 @@ RULES[".save.game.kubbs.{}.id"] = kubb
 RULES[".save.game.kubbs.{}.inkBy"] = pid
 RULES[".save.game.kubbs.{}.kind"] = enum(set { "base", "field" }, "not a kubb kind")
 RULES[".save.game.kubbs.{}.where"] = enum(WHERE, "not a place")
+-- (1.7.0) a kubb left lying on another piece (II.D.6, core/outcome's restingOn): that piece's
+-- id. The faithful pieces leave kubbs on kubbs often enough that an honest match writes it
+RULES[".save.game.kubbs.{}.pose.onTop"] = piece
 RULES[".save.game.lastTosser"] = pid
 RULES[".save.game.opening"] = enum(OPENINGS, "not an opening")
 RULES[".save.game.phase"] = enum(PHASES, "not a phase")

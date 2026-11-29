@@ -20,9 +20,11 @@ import "session/names"
 import "session/neighbours"
 import "session/record"
 import "session/trust"
+import "session/slice"
 import "pitch/api"
 
 local json, session, wide, replay, check = tw.web.json, tw.web.session, tw.web.wide, tw.web.replay, tw.web.check
+local slice = tw.web.slice
 
 local api = {}
 local S = nil
@@ -42,6 +44,99 @@ local function act()
 end
 
 local M = {}
+
+-- ---------- sliced computations (session/slice, 1.7.0; docs/SESSION.md "Sliced throws") ----------
+-- A call given `slice` (true, or { budgetMs } or { steps }) that computes a throw or more
+-- runs as a job: the call returns once its first slice is spent, with `inFlight` and
+-- `flight`, and `advance` runs the next slices; the call's own answer comes from the
+-- `advance` (or `finish`) that completes it, merged with what the first answer said. One
+-- job at a time per Lua state, bound to the session it runs on. While it is in flight only
+-- the calls below are taken: the rest of the match cannot change under it.
+local J = nil   -- { job, method, head, post }
+
+-- Taken while a job is in flight: read only, view settings, the job's own calls, and the
+-- calls that replace the session (they drop the job with it).
+local IN_FLIGHT_OK = {
+	advance = true, finish = true, flight = true, showAt = true, need = true, view = true, frameView = true,
+	aim = true, aimState = true, engineVersion = true, scenes = true, setWide = true, setView = true,
+	setImpacts = true, setClient = true, recording = true, sheet = true, reasons = true, replayInfo = true,
+	checkStart = true, renameStart = true,
+	new = true, restore = true, restorePractice = true, replayLoad = true,
+}
+-- Refused as an action is ({ ok = false, why, inFlight }), not as an error.
+local IN_FLIGHT_REFUSED = { apply = true, applyFrom = true, cpuPlay = true, togoSeal = true }
+
+local function inFlightWhy()
+	return "a " .. J.method .. " is in flight: advance or finish it first"
+end
+
+local function budgetArg(b)
+	if type(b) ~= "table" then return nil end
+	return { budgetMs = b.budgetMs, steps = b.steps }
+end
+
+local function flightOf(j)
+	local st = slice.status(j.job)
+	st.method = j.method
+	local F = S and S.ts and S.ts.flight
+	if F then st.computed, st.frames = F.pb.frames * F.pb.frameDt, F.pb.frames end
+	return st
+end
+
+-- The job is done: the call's own answer (the unsliced call's, with `flight`), not yet
+-- through the wide view or a view from one side.
+local function settle(j)
+	J = nil
+	local r = j.job.result
+	if j.post then r = j.post(r) end
+	if type(r) ~= "table" then r = json.object() end
+	if j.head then
+		for k, v in pairs(j.head) do if r[k] == nil then r[k] = v end end
+	end
+	r.flight = flightOf(j)
+	return r
+end
+
+local function startJob(method, fn, b, head, post)
+	local j = { job = slice.new(method, fn), method = method, head = head, post = post }
+	J = j
+	local ok, err = pcall(slice.resume, j.job, budgetArg(b))
+	if not ok then J = nil; error(err, 0) end
+	if j.job.done then return settle(j) end
+	local out = {}
+	for k, v in pairs(head or {}) do out[k] = v end
+	out.inFlight, out.flight = true, flightOf(j)
+	return out
+end
+
+local wideOut -- below
+
+-- advance { budgetMs | steps }: the job's next slice. In flight: { inFlight, flight };
+-- complete: the call's own answer with flight.done. No job: { idle = true }.
+function M.advance(a)
+	local j = J
+	if not j then return { idle = true } end
+	local ok, err = pcall(slice.resume, j.job, budgetArg(a or {}))
+	if not ok then J = nil; error(err, 0) end
+	if not j.job.done then return { inFlight = true, flight = flightOf(j) } end
+	return wideOut(j.method, settle(j))
+end
+
+-- finish: the job to its end now (a hidden tab, the app going to the background, a page
+-- closing): its answer, as advance's that completes it.
+function M.finish()
+	local j = J
+	if not j then return { idle = true } end
+	local ok, err = pcall(slice.resume, j.job, "all")
+	if not ok then J = nil; error(err, 0) end
+	return wideOut(j.method, settle(j))
+end
+
+-- flight: the job's figures without running it ({ inFlight, flight } or { idle }).
+function M.flight()
+	if not J then return { idle = true } end
+	return { inFlight = true, flight = flightOf(J) }
+end
 
 -- The wide view (session/wide.lua): while it is on, the calls that hand JS a
 -- camera hand it the wide one, and what is in Team B's view frame comes out
@@ -143,13 +238,34 @@ recordingFollow = function(at)
 	return tw.camera.endFollow(nil, recCam.cam, at or 0, x, y, z)
 end
 
+-- (1.7.0) a sliced throw in flight seen from the other end: the end camera fitted once,
+-- to where it was thrown from and the flight's planned landing (the whole recording is
+-- not there yet), then turned toward the projectile as recordingFollow does
+local flightCam
+do
+	local fc = { flight = nil }
+	flightCam = function(at)
+		local F = S.ts.flight
+		if fc.flight ~= F or fc.side ~= viewSide or fc.box ~= viewBox then
+			local lx, ly = tw.frame.point("B", F.launchX, F.launchY)
+			local ex, ey = tw.frame.point("B", F.fl.lx, F.fl.ly)
+			fc.flight, fc.side, fc.box = F, viewSide, viewBox
+			fc.cam = wide.endCamera(viewBox, nil, { launch = { x = lx, y = ly }, result = { landX = ex, landY = ey } }, {})
+		end
+		local x, y, z = tw.web.throw.projectileAt(S.ts, at or 0)
+		if x then x, y = tw.frame.point("B", x, y) end
+		return tw.camera.endFollow(nil, fc.cam, at or 0, x, y, z)
+	end
+end
+
 local viewOut
 function viewOut(method, r)
 	if wideCam or not viewSide or not S or not VIEW[method] or type(r) ~= "table" then return r end
 	if method == "showAt" then
 		if wide.T(S.recSide, viewSide) == "B" and r.items then
 			r.items = wide.items("B", r.items)
-			if S.recording then r.camera = recordingCam(r.t) end
+			if r.provisional then r.camera = flightCam(r.t)
+			elseif S.recording then r.camera = recordingCam(r.t) end
 		end
 		r.view = viewSide
 		return r
@@ -169,7 +285,7 @@ function viewOut(method, r)
 	return wide.toSide(r, viewSide, S.frameSide, S.recSide, cams)
 end
 
-local function wideOut(method, r)
+function wideOut(method, r)
 	if viewSide and not wideCam then return viewOut(method, r) end
 	if method == "cpuPlay" and wideCam and S and type(r) == "table" then
 		-- (1.4.0) as viewOut's: each step's recording from its thrower's frame (step.side)
@@ -229,7 +345,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
@@ -245,7 +361,7 @@ end
 -- and the set (session.sceneOptions, since 0.14)
 -- (1.4.2) the replay's lock is lifted only once the new session is made: a new that fails
 -- leaves a loaded replay read only
-function M.new(a) local s = session.new(session.sceneOptions(a or {})); R = nil; S = s; return S:view() end
+function M.new(a) local s = session.new(session.sceneOptions(a or {})); R = nil; S = s; J = nil; return S:view() end
 -- restore's argument is the snapshot text itself, or since 0.13.4 { snap, names } with
 -- names = "check": the snapshot refused (nothing changes) when a name in it is not one
 -- the engine allows (session/namecheck). A snapshot has `v`, the wrapper does not.
@@ -261,17 +377,45 @@ function M.restore(text, raw)
 	local s = session.restore(d, nil, opts)
 	R = nil
 	S = s
+	J = nil
 	return S:view()
 end
-function M.restorePractice(a) local s = session.restorePractice(a.checkpoint); R = nil; S = s; return S:view() end
-function M.view() return need():view() end
+function M.restorePractice(a) local s = session.restorePractice(a.checkpoint); R = nil; S = s; J = nil; return S:view() end
+-- (1.7.0) while a job is in flight, need and view say so (inFlight): they answer the match
+-- as it was before the job's first throw
+local function flagged(r)
+	if not J or type(r) ~= "table" then return r end
+	local o = {}
+	for k, v in pairs(r) do o[k] = v end
+	o.inFlight = true
+	return o
+end
+function M.view() return flagged(need():view()) end
 -- The view in the thrower's frame even while the wide view is on: what a report
 -- records, so tools/reports.mjs can compare it with a replay (not in WIDE).
 function M.frameView() return need():view() end
-function M.need() return need():need() end
+function M.need() return flagged(need():need()) end
 function M.aim() local s = need(); return { aim = s:aimView(), camera = s.ts.aimCam } end
-function M.frame(a) return need():frame(a or {}) end
-function M.showAt(a) return need():showAt(a and a.t or 0) or json.object() end
+-- frame { ..., slice? }: with slice, a release returns { event, action, dial, inFlight,
+-- flight } at once and the rest (recording, need, camera, aim) comes from advance
+function M.frame(a)
+	local out = need():frame(a or {})
+	if type(out) == "table" and out.later then
+		local later = out.later
+		out.later = nil
+		return startJob("frame", later, a.slice, out)
+	end
+	return out
+end
+function M.showAt(a)
+	local s = need()
+	if J and not (s.ts and s.ts.flight) then
+		-- (1.7.0) a job between throws or in a throw not shown here (a baton to go's, a
+		-- rebuild's): nothing to draw yet
+		return { pending = true, provisional = true, held = true, done = false, t = 0, computed = 0 }
+	end
+	return s:showAt(a and a.t or 0) or json.object()
+end
 function M.setTarget(a) return need():setTarget(a.x, a.y, a.snap) end
 function M.nudgeTarget(a) return need():nudgeTarget(a.dx, a.dy) end
 function M.setStance(a) return need():setStance(a and a.x, a and a.y) end
@@ -288,7 +432,15 @@ function M.setSurface(a) return need():setSurface(a and a.surface) end
 function M.setControl(a) return act():setControl(a) end
 function M.aimState() return need():aimState() end
 function M.showAim(a) return need():showAim(a) or json.object() end
-function M.apply(a) return act():apply(a) end
+-- apply(action), or (1.7.0) apply { a = action, slice }: the action as a sliced job
+function M.apply(a)
+	local s = act()
+	if type(a) == "table" and a.type == nil and type(a.a) == "table" and a.slice ~= nil then
+		local x = a.a
+		return startJob("apply", function() return s:apply(x) end, a.slice)
+	end
+	return s:apply(a)
+end
 -- ---------- a shared match you do not have to trust (session/trust.lua, 1.5.0) ----------
 -- applyFrom { a, from, ctx, check? }: the checked apply: refused (ok = false, refused, why),
 -- before anything changes, when member `from` may not send `a` now, and with check = true
@@ -296,7 +448,13 @@ function M.apply(a) return act():apply(a) end
 -- own. ctx = { host (an id or a list), players? }.
 function M.applyFrom(a)
 	assert(type(a) == "table", "applyFrom: { a, from, ctx, check }")
-	return tw.web.trust.apply(act(), a.a, { from = a.from, ctx = a.ctx, check = a.check == true })
+	local s = act()
+	local o = { from = a.from, ctx = a.ctx, check = a.check == true }
+	if a.slice ~= nil then
+		-- (1.7.0) the check and the throw as a sliced job
+		return startJob("applyFrom", function() return tw.web.trust.apply(s, a.a, o) end, a.slice)
+	end
+	return tw.web.trust.apply(s, a.a, o)
 end
 -- rebuild { start | setup, h0?, log, ctx, check?, head?, use? }: the match made again from
 -- its start and log under applyFrom's checks (trust.rebuild). use = true makes the rebuilt
@@ -305,6 +463,21 @@ end
 -- differsAt?, h0ok, verified? }.
 function M.rebuild(a)
 	assert(type(a) == "table", "rebuild: { start | setup, log, ctx }")
+	local function use(s)
+		if a.use == true then
+			s:setControl({})
+			R = nil
+			S = s
+		end
+	end
+	if a.slice ~= nil then
+		-- (1.7.0) a sliced rebuild: the match made again a slice at a time, then (use) made
+		-- this state's session
+		return startJob("rebuild", function()
+			local s, out = tw.web.trust.rebuild(a)
+			return { s = s, out = out }
+		end, a.slice, nil, function(x) use(x.s); return x.out end)
+	end
 	local s, out = tw.web.trust.rebuild(a)
 	if a.use == true then
 		s:setControl({})
@@ -336,14 +509,21 @@ function M.replayLoad(a)
 	local r = replay.new(a)
 	R = r
 	S = R.s
+	J = nil
 	return withInfo(S:view())
 end
 local function needReplay()
 	assert(R, "no replay: call replayLoad first")
 	return R
 end
-function M.replayStep()
-	local r = needReplay():step()
+function M.replayStep(a)
+	local rp = needReplay()
+	if type(a) == "table" and a.slice ~= nil then
+		-- (1.7.0) the next action as a sliced job
+		return startJob("replayStep", function() return rp:step() end, a.slice, nil,
+			function(r) S = R.s; return withInfo(r) end)
+	end
+	local r = rp:step()
 	S = R.s
 	return withInfo(r)
 end
@@ -366,8 +546,14 @@ function M.replayEnd() R = nil; return json.object() end
 -- replayFinish: every action left (no recordings); the info. replayDocument: the finished
 -- match's pitch document (replayLoad with document), with the hash at the start and after
 -- each action: { document, h0, hashes }.
-function M.replayFinish()
-	local r = needReplay():finish()
+function M.replayFinish(a)
+	local rp = needReplay()
+	if type(a) == "table" and a.slice ~= nil then
+		-- (1.7.0) every action left as a sliced job
+		return startJob("replayFinish", function() return rp:finish() end, a.slice, nil,
+			function(r) S = R.s; return r end)
+	end
+	local r = rp:finish()
 	S = R.s
 	return r
 end
@@ -387,7 +573,12 @@ end
 function M.checkThrow(a) return check.throw(need(), a) end
 -- cpuPlay { at?, recordings? } (1.4.0, docs/SESSION.md "The computer's turn, fast"): every
 -- computer throw until a person is needed, no frames: { steps, need, view }
-function M.cpuPlay(a) return act():cpuPlay(a or {}) end
+function M.cpuPlay(a)
+	local s = act()
+	a = a or {}
+	if a.slice ~= nil then return startJob("cpuPlay", function() return s:cpuPlay(a) end, a.slice) end
+	return s:cpuPlay(a)
+end
 function M.checkStart(a)
 	local ok, why = session.startCheck(a and a.start)
 	return { ok = ok, why = why }
@@ -419,6 +610,16 @@ function M.recording() return need().recording or json.object() end
 function M.sheet() return need():sheet() or json.object() end
 
 local function call(method, arg)
+	-- (1.7.0) a job in flight: only the calls it allows (IN_FLIGHT_OK); an action is
+	-- refused as an action, anything else (snapshot and hash among them) with an error
+	if J and type(method) == "string" and not IN_FLIGHT_OK[method]
+		and not (method:find("^pitch%.") or method:find("^room%.") or method:find("^names%.")
+			or method:find("^neighbours%.") or method:find("^record%.")) then
+		if IN_FLIGHT_REFUSED[method] then
+			return json.encode { ok = false, inFlight = true, why = inFlightWhy(), need = S and S:need() or nil }
+		end
+		error(inFlightWhy(), 0)
+	end
 	if method == "snapshot" then return need():snapshot() end
 	-- the pitch's pure calls (pitch/api.lua, docs/PITCH.md): "pitch.<name>", or
 	-- "room.<name>", the old spelling, which a bridge that also drives older engines uses

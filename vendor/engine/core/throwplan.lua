@@ -1284,11 +1284,13 @@ end
 -- The launch for swing result `r` against the solution `sol`. r: back,
 -- releaseAngle, flickFrac, smoothness, shake, pull (+1 / -1), how ("stopped"
 -- or "sky"). opts = { projectile, tilt (planned degrees, a baton), spin
--- (planned taps, a kubb: + rolls right), level, nerves } (projectile and
+-- (planned taps, a kubb: + rolls right), level, nerves, handTilt } (projectile and
 -- level default to the solution's; nerves: nil or false none, true draws
 -- them from a stream seeded by the swing and the plan (plan.swingSeed: a
 -- player's throw), or a stream (plan.rng: the computer's own) to draw them
--- from; two normals either way). Fills and returns `out`:
+-- from; two normals either way; handTilt: nil, or a baton's sideways tilt in degrees
+-- that replaces the shake's, the computer's hand with its tilt apart, 2026-11-28; a
+-- person's throw never has one). Fills and returns `out`:
 --   speed, loft, swivel, tilt, tumble   the launch (world.launchBaton's arguments)
 --   legal      false for a helicopter: |tilt| over legalTiltDeg (a baton; a kubb is always legal)
 --   powerV     -1 short, 0 on, 1 long: the power the throw got (backswing times flick)
@@ -1395,7 +1397,10 @@ function plan.launch(sol, r, opts, out)
 		drill.body(1 - se, pull, (opts.spin or 0) * t.spinPerStep, out, out.loft)
 		out.scatter = plan.scatterFor(lv, sc, back - sol.back, rel - sol.release)
 	else
-		local tilt = (opts.tilt or 0) + pull * shakeTilt
+		-- the hand's own sideways tilt (opts.handTilt, signed degrees: the computer's with its
+		-- tilt apart from the shake, autothrow.tune.tiltApart) in place of the shake's
+		local ht = opts.handTilt
+		local tilt = (opts.tilt or 0) + (ht or pull * shakeTilt)
 		out.tilt = tilt
 		out.legal = (tilt < 0 and -tilt or tilt) <= t.legalTiltDeg
 		-- the release's tumble: the plan's rate (a solve without one: worked

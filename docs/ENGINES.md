@@ -49,9 +49,20 @@ it still plays a pitch with someone on 1.1.0 or 1.0.0.
 "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
 Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the web and is
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
-replayed here ("Looking back at a match"). Every row names 1.4 or 1.5, so both stay.
+replayed here ("Looking back at a match"). Every row names 1.4 or 1.5, so both stay
+beside 1.7.
 
-- **Today the site carries two engines: 1.5 (1.5.0), the newest, and 1.4 (1.4.2).** 1.5 came with web 1.8.0 (2026-11-28; `vendor:sync -- --tag v1.5.0 --keep`,
+- **Today the site carries three engines: 1.7 (1.7.0), the newest, 1.5 (1.5.0) and 1.4
+  (1.4.2).** 1.7 came with web 1.10.0 (2026-11-29; `vendor:sync -- --tag v1.7.0 --keep`,
+  1.5 moved to `vendor/engines/1.5/`, kept for the TestFlight Dev build, 306, which plays
+  1.5). Its throws changed (`throws: "changed"`: the faithful pieces, a weighed tournament
+  set, switched on by the pointer tune; the computer's tilt apart from its shake, so its
+  batons rarely helicopter), so 1.7 shares no match with 1.5 and its golden corpus is its
+  own (29 matches, 1,162 actions). On 1.7 every throw the page computes is computed in
+  slices (the engine's `slices`; docs/CLIENT.md "Sliced throws"): whole, a hit into a
+  pile costs up to about a second on a phone's browser. There is no 1.6: the engine went
+  from 1.5.0 to 1.7.0.
+- 1.5 came with web 1.8.0 (2026-11-28; `vendor:sync -- --tag v1.5.0 --keep`,
   1.4 moved to `vendor/engines/1.4/`). Its throws changed (`throws: "changed"`: the square
   arrival on a person's Easy, Standard and Hard throw and the club and pro computers',
   carried as the throw action's new `launch.tip`; the computer's king-safe baton,
@@ -106,8 +117,8 @@ replayed here ("Looking back at a match"). Every row names 1.4 or 1.5, so both s
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.9.0 (1.5.0)`, with "Also plays
-1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
+The version label a player sees names the newest: `1.10.0 (1.7.0)`, with "Also plays
+1.5.0 and 1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
 Engine 0.13 renamed the shared pitch's directory `room/` to `pitch/`; the bridge
@@ -137,19 +148,19 @@ tested while the site carries one.
 ## In the browser
 
 `src/engine/registry.js` holds the set from the page config's `engines` (the build
-writes one entry per carried engine; today two). `src/main.js` loads the newest at boot.
+writes one entry per carried engine; today three). `src/main.js` loads the newest at boot.
 `roomCall(name, args)` goes to the newest; `lobby.js`'s constants are its.
 
 ## Playing together
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`room.engineFor` on the newest; the engine's `docs/PITCH.md` "The room's engine"). With
-1.5 and 1.4 carried, a pitch of web pages plays 1.5, one with an iPhone on 1.4 plays
-1.4, and one with a client on neither of them (the iPhone's 1.0.0, on 1.0 alone, since
+1.7, 1.5 and 1.4 carried, a pitch of web pages plays 1.7, one with an iPhone on 1.5 (the
+TestFlight Dev build) plays 1.5, one with an iPhone on 1.4 plays 1.4, and one with a client on neither of them (the iPhone's 1.0.0, on 1.0 alone, since
 2026-11-28) plays nothing:
 
 - **What the page says.** It joins announcing what it carries,
-  `me = { engine: "1.5+engines", engines: ["1.5", "1.4"] }` (`room.announce`).
+  `me = { engine: "1.7+engines", engines: ["1.7", "1.5", "1.4"] }` (`room.announce`).
 - **A player on an older client** (the iPhone's 1.0.0, a build on 0.9, an old tab) leaves the players
   with no engine in common. The lobby says so kindly on both sides, naming nobody as at
   fault, and START is off (`Pitch.blockedText`, `src/net/pitch.js`, the words in

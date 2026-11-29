@@ -288,12 +288,12 @@ browserTest(
             teams: { A: [pitch.you], B: [] },
             started: true,
             n: 1,
-            match: { n: 1, players, cpu: "B", host: pitch.you, engine: "1.5" },
+            match: { n: 1, players, cpu: "B", host: pitch.you, engine: "1.7" },
           },
           n: 1,
           h: e.hash().hash,
           snap: e.snapshot(),
-          meta: { v: 1, engine: "1.5", players, cpu: "B" },
+          meta: { v: 1, engine: "1.7", players, cpu: "B" },
         });
       });
       assert.ok(r, "the pitch server cannot see into the snapshot");
@@ -353,12 +353,12 @@ browserTest(
             teams: { A: [pitch.you], B: [] },
             started: true,
             n: 1,
-            match: { n: 1, players, cpu: "B", host: pitch.you, engine: "1.5" },
+            match: { n: 1, players, cpu: "B", host: pitch.you, engine: "1.7" },
           },
           n: 1,
           h: "forged",
           snap,
-          meta: { v: 1, engine: "1.5", players, cpu: "B" },
+          meta: { v: 1, engine: "1.7", players, cpu: "B" },
         });
       }, FORGED);
       assert.ok(r, "the pitch server cannot see into the snapshot");

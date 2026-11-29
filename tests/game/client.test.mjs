@@ -811,11 +811,11 @@ browserTest(
 // The engine's own raises, not a staged one: the computer's throws of a seeded
 // match (both sides, played here in Node) are applied in the page to a pass and
 // play match that raises by hand, up to its nth raise, which the page then
-// draws. On engine 1.5 with seed 1 the 1st raise is South's (Team B's turned
+// draws. On engine 1.7 with seed 5 the 1st raise is South's (Team B's turned
 // frame), the 2nd North's, and the 3rd South's with end 2 refused by the rules, each
-// after a throw, so each has its settle card (seed 115 from 0.13 to 1.4, with end 1
-// refused; on 0.9 it was seed 116, on 0.8 seed 5 and the 5th).
-const REAL_RAISE_SEED = 1;
+// after a throw, so each has its settle card (seed 1 on 1.5, the same; seed 115 from
+// 0.13 to 1.4, with end 1 refused; on 0.9 it was seed 116, on 0.8 seed 5 and the 5th).
+const REAL_RAISE_SEED = 5;
 function realRaiseOptions(cpu, raising) {
   return {
     seed: REAL_RAISE_SEED,
@@ -2542,8 +2542,12 @@ browserTest(
             g.startPlayback = (rec, local, out) => {
               g.startPlayback = start;
               const r = start(rec, local, out);
+              // (a throw still being computed in slices, engine 1.7.0, is skipped once
+              // its recording comes: skipWanted until then)
               requestAnimationFrame(() =>
-                requestAnimationFrame(() => done(!!g.play?.skipped)),
+                requestAnimationFrame(() =>
+                  done(!!(g.play?.skipped || g.play?.skipWanted)),
+                ),
               );
               return r;
             };
@@ -2572,7 +2576,13 @@ browserTest(
         await throwOnce(page);
         await waitPhase(page, "play", 5000);
         assert.equal(
-          await page.evaluate(() => !!window.__kubb.game.play?.skipped),
+          await page.evaluate(
+            () =>
+              !!(
+                window.__kubb.game.play?.skipped ||
+                window.__kubb.game.play?.skipWanted
+              ),
+          ),
           false,
         );
         await page.evaluate(() => window.__kubb.game.skip());
@@ -2584,7 +2594,13 @@ browserTest(
         { timeout: 30000 },
       );
       assert.equal(
-        await page.evaluate(() => !!window.__kubb.game.play?.skipped),
+        await page.evaluate(
+          () =>
+            !!(
+              window.__kubb.game.play?.skipped ||
+              window.__kubb.game.play?.skipWanted
+            ),
+        ),
         false,
         "the computer's throw a player watches is not hurried",
       );
