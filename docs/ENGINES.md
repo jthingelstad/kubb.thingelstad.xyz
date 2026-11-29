@@ -244,3 +244,5 @@ Removed with the old engines (2026-11-21): `vendor/engines/0.9`, `0.8` and `0.7`
 kept replay fixtures `tests/fixtures/replay-north-south-0.9.json`, `-0.8.json` and
 `-0.7.json`, the browser tests that played 0.9, 0.8 and 0.7 matches with an iPhone
 stand-in, and the Scene test for a pitch on 0.8.
+
+Throwaway line for a CI proof; this pull request is closed unmerged.
