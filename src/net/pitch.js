@@ -201,6 +201,8 @@ export class Pitch {
     // a head offered by the pitch, waiting for the match's log to make it again
     // (rebuildMatch): { m, tries, timer }
     this.rebuildWait = null;
+    // a rebuild computed in slices, until it completes (rebuildMatch; engine 1.7.0)
+    this.rebuilding = null;
     this.control = null;
     this.lastShout = 0;
     this.watchNoteUntil = 0;
@@ -1743,11 +1745,16 @@ export class Pitch {
     game.backlog ??= () => this.queue.length;
     // a head waiting for its log to be made again, or a match out of step: nothing is
     // applied (rebuildMatch drains once it is in step)
-    if (this.rebuildWait || this.outOfStep) return;
+    // (a rebuild or an action computed in slices, engine 1.7.0: what comes after waits
+    // for it, as it waits for a playback; its completion drains again)
+    // (a rebuild dropped with the session it ran on, a match adopted over it, is over)
+    if (this.rebuilding && !game.engine.job) this.rebuilding = null;
+    if (this.rebuildWait || this.outOfStep || this.rebuilding) return;
     while (
       this.queue.length &&
       game.phase !== "play" &&
-      game.phase !== "lift"
+      game.phase !== "lift" &&
+      !game.engine.job
     ) {
       const e = this.queue[0];
       if (e.due > Date.now()) {
@@ -1766,30 +1773,44 @@ export class Pitch {
         r = game.applyRemote(
           e.action,
           trusted ? { from: e.from, ctx: this.trustCtx(e) } : null,
+          // a throw computed in slices (engine 1.7.0): judged once it is complete
+          (full) => {
+            if (this.applied(e, trusted, full)) this.drain();
+          },
         );
       } catch (err) {
         r = { ok: false, why: String(err?.message || err) };
       }
-      // engine 1.5.0: a refused action is not a resync: the match is out of step,
-      // on the last good state, the one before it
-      if (trusted && r && r.ok === false) {
-        this.local.seq = e.seq - 1;
-        return this.goOutOfStep({
-          why: r.why ?? null,
-          refused: r.refused ?? "engine",
-          seq: e.seq,
-          from: e.from,
-        });
-      }
-      const ok = r && r.ok !== false && game.engine.hash().hash === e.hash;
-      this.note("apply", e.seq, ok ? "ok" : "resync");
-      if (!ok) {
-        this.queue.length = 0;
-        this.room.resync();
-        return;
-      }
-      if (e.over) this.overSnap = game.engine.snapshot();
+      if (r?.inFlight) return;
+      if (!this.applied(e, trusted, r)) return;
     }
+  }
+
+  // An incoming action's answer `r` from the Game (applyRemote): refused, out of step;
+  // off the committed hash, a resync; else in step. Returns whether to go on.
+  applied(e, trusted, r) {
+    const game = this.game;
+    // engine 1.5.0: a refused action is not a resync: the match is out of step,
+    // on the last good state, the one before it
+    if (trusted && r && r.ok === false) {
+      this.local.seq = e.seq - 1;
+      this.goOutOfStep({
+        why: r.why ?? null,
+        refused: r.refused ?? "engine",
+        seq: e.seq,
+        from: e.from,
+      });
+      return false;
+    }
+    const ok = r && r.ok !== false && game.engine.hash().hash === e.hash;
+    this.note("apply", e.seq, ok ? "ok" : "resync");
+    if (!ok) {
+      this.queue.length = 0;
+      this.room.resync();
+      return false;
+    }
+    if (e.over) this.overSnap = game.engine.snapshot();
+    return true;
   }
 
   // The match's own engine (docs/ENGINES.md "Playing together"): a carried one not loaded
@@ -2003,26 +2024,48 @@ export class Pitch {
     this.cancelRebuildWait();
     const engine = this.game.engine;
     const start = L.start ?? {};
+    const failed = (err) => ({
+      ok: false,
+      applied: 0,
+      snap: null,
+      why: String(err?.message || err),
+    });
+    // made again in slices where the engine has them (engine 1.7.0), a page that is
+    // drawn: nothing is applied or sent until it completes (`rebuilding`)
+    const token = { m };
     let r;
     try {
-      r = engine.rebuild({
-        ...(start.snap
-          ? { start: start.snap }
-          : { setup: start.meta?.setup ?? this.meta?.setup }),
-        h0: start.h0 ?? m.h0 ?? undefined,
-        log: acts.map((x) => ({ a: x.a, from: x.m ?? null, h: x.h })),
-        ctx: { host: this.matchHosts(), players: this.match?.players },
-        check: true,
-        head: { h: m.hash, ...(m.snap ? { snap: m.snap } : {}) },
-      });
+      r = engine.rebuild(
+        {
+          ...(start.snap
+            ? { start: start.snap }
+            : { setup: start.meta?.setup ?? this.meta?.setup }),
+          h0: start.h0 ?? m.h0 ?? undefined,
+          log: acts.map((x) => ({ a: x.a, from: x.m ?? null, h: x.h })),
+          ctx: { host: this.matchHosts(), players: this.match?.players },
+          check: true,
+          head: { h: m.hash, ...(m.snap ? { snap: m.snap } : {}) },
+        },
+        this.game.sliceable?.()
+          ? (full) => {
+              if (this.rebuilding !== token) return;
+              this.rebuilding = null;
+              this.rebuilt(m, acts, start, full);
+            }
+          : null,
+      );
     } catch (err) {
-      r = {
-        ok: false,
-        applied: 0,
-        snap: null,
-        why: String(err?.message || err),
-      };
+      r = failed(err);
     }
+    if (r?.inFlight) {
+      this.rebuilding = token;
+      return;
+    }
+    this.rebuilt(m, acts, start, r);
+  }
+
+  // The rest of rebuildMatch, with rebuild's answer `r`.
+  rebuilt(m, acts, start, r) {
     // what came in after this head stays queued; what it covers is in the rebuild
     this.queue = this.queue.filter((e) => e.seq > m.seq);
     // r.ok: every action of the log was taken, every hash agreed, the start was h0.
@@ -2869,7 +2912,8 @@ export class Pitch {
       v: this.room?.v,
       docSeq: this.room?.match?.seq ?? null,
       docHash: this.room?.match?.h ?? null,
-      hash: g.mode === "match" ? g.engine.hash().hash : null,
+      // (not while a job is in flight: asking would finish it)
+      hash: g.mode === "match" && !g.engine.job ? g.engine.hash().hash : null,
       phase: g.phase,
       side: sideOf(this.room?.doc, this.you),
       open: lobbyOf(this.room?.doc).open,

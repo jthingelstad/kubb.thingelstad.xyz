@@ -749,6 +749,51 @@ after the throw rests (`tune.flagFor`), and stands under the header upright or i
 header's row on a wide screen, clear of the target, the tray, the minimap and the meter
 (`layout.js` `verdictBox`; docs/SYSTEM.md "The verdict").
 
+### Sliced throws
+
+From engine 1.7.0 (`slices` in its features; its docs/SESSION.md "Sliced throws" and
+docs/CLIENTS.md "1.7.0") a throw can be computed a few milliseconds a frame instead of
+whole at the release, so a release never stops the page for the whole throw (with the
+engine's faithful pieces a struck pile is up to about a second whole on a phone's
+browser). The page asks for it on an engine that lists `slices` and nowhere else: an
+engine from before 1.7.0 carried for the iPhone builds people have is called exactly as
+before.
+
+- **One budget**, `SLICE_MS` (4 ms) in `src/engine/index.js`, on the host's clock
+  (`__kubbClock`, `performance.now`, set before the first call).
+- **The door** (`Engine.sliced`): `frame`, `applyFrom`, `cpuPlay`, `rebuild` and
+  `replayStep` take a `done`; with one, on an engine with `slices`, the call carries
+  `slice: { budgetMs: SLICE_MS }`. An answer with `inFlight` is a job: `Game.tick`
+  calls `advance` first thing each frame, and `done` gets the call's own answer, exactly
+  the unsliced one, when it completes. Any call the engine would refuse mid-flight (a
+  snapshot, a hash, an action, an aim call) finishes the job first (`Engine.finish`), so
+  nothing ever reads the match between two states; `new`, `restore` and `replayLoad`
+  drop it with the session.
+- **The release** (`aimFrame`, the person's and the computer's): the playback starts
+  at once from a pending recording (`startPlayback(null, ...)`), drawing `showAt(t)`'s
+  pieces with `t` never past the answer's `computed` (past it the newest computed frame
+  holds; `pending` keeps the last picture). On completion the recording fills in its
+  knocks, bursts and length (`fillPlayback`; a knock already passed sounds once, a burst
+  already passed starts then), and only then is the action emitted: tracked, hashed and
+  sent (`releaseLanded`).
+- **A pitch**: an incoming throw is `applyFrom` with `slice`; while it is in flight the
+  pitch's queue waits as it does behind a playback, and `Pitch.applied` judges it (the
+  hash after it, a refusal) once it completes. A rebuild is sliced behind `rebuilding`,
+  which holds the queue the same way. The computer's skipped turn (`cpuPlay`) and a
+  replay's throws (`replayStep`) are sliced too; NEXT THROW's rush is not.
+- **Not sliced**: the throw to go's batons (one baton at the king each, cheap whole,
+  and a blind one is sealed at its release), a hidden tab's quiet steps and anything
+  made while the page is hidden (`Game.sliceable`). `visibilitychange` to hidden and
+  `pagehide` finish a job in flight (`Game.finishJob`), as does a switch of engine and a
+  Game's `destroy`.
+- **Tests**: `tests/engine/slices.test.mjs` (a match frame by frame sliced at 4 ms and
+  one step a slice against unsliced, hash for hash, and the pieces drawn mid-flight
+  against the finished throw's; applyFrom and rebuild sliced; an action mid-flight
+  finishes the job first; 1.4 is never sent `slice`) and
+  `tests/game/slices-client.test.mjs` (the page watching the computer: releases in
+  flight, the picture never ahead of what is computed, the trail's hashes as the same
+  actions give unsliced, a hidden tab completing a throw in flight).
+
 ## Match flow
 
 - **The hand-off** (the 1.0 design): a short card at the foot of the screen, the header

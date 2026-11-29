@@ -360,12 +360,26 @@ export async function watchThrows(page) {
     window.__throws = [];
     const start = g.startPlayback.bind(g);
     g.startPlayback = (rec, local, out) => {
-      window.__throws.push({
-        local,
-        result: rec.result,
-        duration: rec.duration,
-      });
+      // (null: a throw computed in slices, engine 1.7.0: seen once its recording comes)
+      if (rec)
+        window.__throws.push({
+          local,
+          result: rec.result,
+          duration: rec.duration,
+        });
       return start(rec, local, out);
+    };
+    const fill = g.fillPlayback.bind(g);
+    g.fillPlayback = (rec) => {
+      const local = g.play?.local;
+      const ok = fill(rec);
+      if (ok)
+        window.__throws.push({
+          local,
+          result: rec.result,
+          duration: rec.duration,
+        });
+      return ok;
     };
   });
 }
