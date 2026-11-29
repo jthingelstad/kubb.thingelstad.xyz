@@ -342,6 +342,13 @@ mark and shadows. Team B's view half-turns the fixed pitch by `(-x, 8-y)`; movin
 pieces and the camera arrive in their own display frame. The observer's wide view
 and reels keep Team A's frame.
 
+Beach carries six small 2 cm grids in `pitch.detail`. Their heights and slopes
+replace the coarse samples around each footprint. The outer sample ring blends
+into the surrounding sand. Shadows, ground marks and taps use the same surface
+from either end. The mesh retains the coarse hardness and thickness. To inspect
+a saved Beach ground response up close, run
+`node dev/scene-pitches.mjs --pitch path-to-ground.json --timing`.
+
 Court paints the two halves teal and blue, with centre grouping bands, metre ticks,
 a 30 cm radius around the king and a marked throwing box behind each baseline.
 The six stakes come from the normal items. The four low boards and the five seeded

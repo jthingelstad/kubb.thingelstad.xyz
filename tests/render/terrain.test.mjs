@@ -59,6 +59,57 @@ test("sampled millimetres, both world frames and the pointer's inverse projectio
   assert.equal(A.obstacles.length, 5);
 });
 
+test("a local footprint replaces the coarse geometry through the heel and joins both ends of the pitch", () => {
+  const grid = {
+    x0: -1,
+    y0: 3,
+    step: 0.5,
+    nx: 5,
+    ny: 5,
+    h: Array(25).fill(10),
+    slopeX: Array(25).fill(0),
+    slopeY: Array(25).fill(0),
+    hard: Array(25).fill(0),
+    thick: Array(25).fill(0),
+  };
+  const d = {
+    x0: -0.03,
+    y0: 4,
+    step: 0.02,
+    nx: 4,
+    ny: 3,
+    h: [8, 8, 8, 8, 8, -4, -2, 8, 8, 8, 8, 8],
+    slopeX: Array(12).fill(20),
+    slopeY: Array(12).fill(0),
+  };
+  const p = { ...grid, detail: [d] };
+  const a = terrainView(p),
+    b = terrainView(p, "B");
+  for (let j = 0; j < d.ny; j++)
+    for (let i = 0; i < d.nx; i++) {
+      const x = d.x0 + i * d.step,
+        y = d.y0 + j * d.step,
+        z = d.h[j * d.nx + i] * 0.001;
+      at(a.height(x, y), z);
+      at(b.height(-x, 8 - y), z);
+      assert.ok(
+        a.vertices.some(
+          ([vx, vy, vz]) =>
+            Math.abs(vx - x) < 1e-9 &&
+            Math.abs(vy - y) < 1e-9 &&
+            Math.abs(vz - z) < 1e-9,
+        ),
+      );
+    }
+  at(a.height(0, 4.02), -0.003);
+  at(a.height(0, 3.99), 0.009);
+  at(a.height(0, 3.98), 0.01);
+  at(a.height(-0.04, 3.99), 0.0095);
+  for (const x of [-1e-7, 0, 1e-7]) at(a.height(x, 4.02), -0.003, 2e-8);
+  for (const p of [a, b])
+    assert.ok(p.vertices.every((v) => v.every(Number.isFinite)));
+});
+
 test("flat Court retains four physical boards and their true height in each view", () => {
   const A = terrainView(pitches.court, "A"),
     B = terrainView(pitches.court, "B");
