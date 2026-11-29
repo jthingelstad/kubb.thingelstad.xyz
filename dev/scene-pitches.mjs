@@ -1,13 +1,19 @@
 // Draw documented API examples with the production Stage in a local Chromium.
-//   node dev/scene-pitches.mjs [--timing]
+//   node dev/scene-pitches.mjs [--timing] [--pitch path-to-ground.json]
 // timings (when requested) include canvas readback. See docs/SCENES.md.
 import fs from "node:fs/promises";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 
-const pitches = JSON.parse(
-  await fs.readFile("tests/fixtures/scene-pitches.json", "utf8"),
+const input = process.argv.indexOf("--pitch");
+const data = JSON.parse(
+  await fs.readFile(
+    input < 0 ? "tests/fixtures/scene-pitches.json" : process.argv[input + 1],
+    "utf8",
+  ),
 );
+const pitch = data.pitch ?? data.ground ?? data;
+const pitches = input < 0 ? data : { [pitch.scene]: pitch };
 const out = "build/scene-previews";
 await fs.mkdir(out, { recursive: true });
 const code = await build({
@@ -93,10 +99,28 @@ try {
   const timing = process.argv.includes("--timing");
   for (const [id, pitch] of Object.entries(pitches))
     for (const side of ["A", "B"]) {
-      for (const [view, eye, target, lens, width, height] of [
+      const views = [
         ["pitch", [0.85, -6.8, 2.9], [0, 4.9, 0.9], 290, 1024, 600],
         ["aim", [-0.35, -3.15, 1.65], [0, 5.5, 0.14], 350, 390, 640],
-      ]) {
+      ];
+      if (pitch.detail?.length) {
+        const p = pitch.detail[Math.floor(pitch.detail.length / 2)];
+        let x = p.x0 + ((p.nx - 1) * p.step) / 2,
+          y = p.y0 + ((p.ny - 1) * p.step) / 2;
+        if (side === "B") {
+          x = -x;
+          y = 8 - y;
+        }
+        views.push([
+          "detail",
+          [x - 0.15, y - 0.69, 0.51],
+          [x, y, 0.02],
+          375,
+          800,
+          480,
+        ]);
+      }
+      for (const [view, eye, target, lens, width, height] of views) {
         await page.setViewportSize({ width, height });
         const { median, p95 } = await page.evaluate(picture, {
           pitch,
@@ -125,7 +149,7 @@ try {
     }
   if (errors.length) throw new Error(errors.join("\n"));
   console.log(
-    "Wrote eight Court/Mars pitch and portrait aim drawings to " + out,
+    "Wrote " + Object.keys(pitches).join(", ") + " drawings to " + out,
   );
 } finally {
   await browser.close();

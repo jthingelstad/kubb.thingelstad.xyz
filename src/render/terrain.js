@@ -3,19 +3,17 @@
 import { project, projectPoly, unprojectView } from "./camera.js";
 import { hash, polyPath } from "./scenery.js";
 
+import { terrainDetails, detailContours } from "./terrain-detail.js";
+
 const views = new WeakMap();
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-function material(p, i) {
+function material(thick, hard, slopeX, slopeY) {
   // Thicker hard/soft patches change the tone of the ground. Crossing these
   // levels on a triangle gives a continuous contour, rather than painting the
   // sampling grid itself (its sample spacing is not a feature of the field).
   return clamp(
-    (0.1 * p.thick[i] -
-      0.065 * p.hard[i] -
-      0.13 * p.slopeX[i] +
-      0.07 * p.slopeY[i]) /
-      4,
+    (0.1 * thick - 0.065 * hard - 0.13 * slopeX + 0.07 * slopeY) / 4,
     -3.99,
     3.99,
   );
@@ -71,12 +69,15 @@ export function terrainView(pitch, side = "A") {
   if (cached[frame]) return cached[frame];
   const turn = frame === "B";
   const { nx, ny, x0, y0, step } = pitch;
+  const details = terrainDetails(pitch);
   const height = (x, y) => {
     if (pitch.flat) return 0;
     const u = clamp(((turn ? -x : x) - x0) / step, 0, nx - 1),
       v = clamp(((turn ? 8 - y : y) - y0) / step, 0, ny - 1);
     const i = Math.min(Math.floor(u), nx - 2),
       j = Math.min(Math.floor(v), ny - 2);
+    const fine = details?.height(i, j, x0 + u * step, y0 + v * step);
+    if (fine !== undefined) return fine;
     const k = j * nx + i,
       a = u - i,
       b = v - j,
@@ -104,7 +105,12 @@ export function terrainView(pitch, side = "A") {
           turn ? -x : x,
           turn ? 8 - y : y,
           pitch.h[k] * 0.001,
-          material(pitch, k),
+          material(
+            pitch.thick[k],
+            pitch.hard[k],
+            pitch.slopeX[k],
+            pitch.slopeY[k],
+          ),
         ]);
       }
     for (let j = 0; j < ny - 1; j++)
@@ -118,8 +124,41 @@ export function terrainView(pitch, side = "A") {
             ? "stripe"
             : "pitch"
           : "rough";
-        bands([k, k + 1, k + nx + 1], base, vertices, cells, edges);
-        bands([k, k + nx + 1, k + nx], base, vertices, cells, edges);
+        const fine = details?.cell(i, j);
+        if (fine) {
+          const start = vertices.length;
+          for (const p of fine.nodes)
+            vertices.push([
+              turn ? -p.x : p.x,
+              turn ? 8 - p.y : p.y,
+              p.h * 0.001,
+              material(p.thick, p.hard, p.slopeX, p.slopeY),
+            ]);
+          const detailCells = [];
+          const width = fine.xs.length;
+          for (let row = 0; row < fine.ys.length - 1; row++)
+            for (let col = 0; col < width - 1; col++) {
+              const a = start + row * width + col;
+              bands(
+                [a, a + 1, a + width + 1],
+                base,
+                vertices,
+                detailCells,
+                edges,
+              );
+              bands(
+                [a, a + width + 1, a + width],
+                base,
+                vertices,
+                detailCells,
+                edges,
+              );
+            }
+          cells.push(...detailContours(detailCells));
+        } else {
+          bands([k, k + 1, k + nx + 1], base, vertices, cells, edges);
+          bands([k, k + nx + 1, k + nx], base, vertices, cells, edges);
+        }
         // Tiny dust streaks on Mars locate the material variation without
         // drawing fictitious stones on the playing surface.
         if (pitch.scene === "mars")
