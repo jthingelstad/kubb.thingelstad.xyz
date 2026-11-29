@@ -30,6 +30,12 @@ import {
   setOf,
 } from "./palette.js";
 import { terrainView, drawTerrain, groundPolygon } from "./terrain.js";
+import {
+  campfire,
+  drawCampfire,
+  drawFirelight,
+  fireShadow,
+} from "./campfire.js";
 import { standAt, cone } from "./scenery.js";
 
 // The teams' paint on the pieces: the day's, kept here, since a scene's skin may
@@ -260,7 +266,7 @@ function polyPath(ctx, flat) {
 // the rotation, the eight world corners, its shadow outline on the ground.
 export function solid(item, cam) {
   let [hx, hy, hz] =
-    item.kind === "board" || item.kind === "rock"
+    item.kind === "board" || item.kind === "rock" || item.kind === "campfire"
       ? [item.hx, item.hy, item.hz]
       : SIZES[item.kind] || SIZES.kubb;
   if (item.kind === "stake" && cam) {
@@ -296,10 +302,16 @@ export function solid(item, cam) {
   };
 }
 
-function shadowOutline(s, lt = DAYLIGHT, terrain = null) {
+function shadowOutline(s, lt = DAYLIGHT, terrain = null, fire = null) {
   const pts = [];
   for (let k = 0; k < 8; k++) {
     let z = s.W[3 * k + 2];
+    if (fire) {
+      pts.push(
+        ...fireShadow(s.W[3 * k], s.W[3 * k + 1], z, fire.light, terrain),
+      );
+      continue;
+    }
     if (terrain) {
       const x = s.W[3 * k],
         y = s.W[3 * k + 1];
@@ -451,7 +463,7 @@ function fillGround(ctx, cam, xs, ys, color) {
 
 // A scene's hooks (src/render/scenes.js) are called with (ctx, cam, kx, B,
 // G, scene) where kx is the frame's scale and G the scene's ground paint.
-function drawGround(ctx, cam, B, scene, G, kx, lk, terrain) {
+function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
   // the sky, then everything below the far edge is rough
   ctx.fillStyle = G.sky;
   ctx.fillRect(
@@ -583,6 +595,7 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain) {
     fillGround(ctx, cam, [x0, x0 + 1, x0 + 1, x0], [0, 0, 8, 8], G.stripe);
   }
   drawTerrain(ctx, cam, B, G, terrain);
+  if (fire) drawFirelight(ctx, cam, fire, terrain, lk.clearing);
   if (lk?.lightGround) lk.lightGround(ctx, cam, kx, B, G, scene);
 
   // the lines: true width on the ground, never under lineMinPx
@@ -1935,7 +1948,11 @@ export function drawWorld(ctx, view, camera, scene) {
   ctx.save();
   ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
 
-  drawGround(ctx, cam, B, scene, G, k, lk, terrain);
+  const fire =
+    lk?.id === "night"
+      ? campfire(scene.pitchFrame, terrain, lk.reduced ? 0 : scene.time || 0)
+      : null;
+  drawGround(ctx, cam, B, scene, G, k, lk, terrain, fire);
 
   // the pieces' solids, stakes from the scene or the pitch's six
   const items = scene.items || [];
@@ -1957,6 +1974,8 @@ export function drawWorld(ctx, view, camera, scene) {
     return solid(it, cam);
   });
 
+  if (fire) solids.push(solid(fire, cam));
+
   if (scene.keepOut) drawKeepOut(ctx, cam, k, scene.keepOut, terrain);
   if (scene.footprints) drawFootprints(ctx, cam, k, scene.footprints, terrain);
   if (scene.arc) drawArcTrack(ctx, cam, k, scene.arc, terrain);
@@ -1973,8 +1992,13 @@ export function drawWorld(ctx, view, camera, scene) {
   if (!soft) ctx.fillStyle = lt.shadowFill;
   ctx.beginPath();
   for (const s of solids) {
-    if (s.item.kind === "stake") continue;
-    const o = shadowOutline(s, lt, terrain);
+    const { kind, x, y, z } = s.item;
+    if (kind === "stake" || kind === "campfire") continue;
+    const nearFire =
+      fire &&
+      (kind === "kubb" || kind === "king") &&
+      z - (terrain?.height(x, y) ?? 0) <= s.h[2] + 0.012;
+    const o = shadowOutline(s, lt, terrain, nearFire ? fire : null);
     const p = groundPolygon(cam, o.xs, o.ys, terrain);
     if (p.length >= 6) polyPath(ctx, p);
   }
@@ -1987,7 +2011,9 @@ export function drawWorld(ctx, view, camera, scene) {
     boxes = [];
   for (const s of solids) {
     const P =
-      s.item.kind === "rock" || s.item.kind === "board"
+      s.item.kind === "rock" ||
+      s.item.kind === "board" ||
+      s.item.kind === "campfire"
         ? projectObstacle(cam, s)
         : projectSolid(cam, s);
     if (!P) continue;
@@ -2007,7 +2033,9 @@ export function drawWorld(ctx, view, camera, scene) {
     lk?.baton || ((c, cm, kk, s) => drawBaton(c, cm, kk, s, paint));
   const drawPiece = (s, P) => {
     const kind = s.item.kind;
-    if (kind === "rock" || kind === "board") drawObstacle(ctx, cam, s, P, k);
+    if (kind === "campfire") drawCampfire(ctx, cam, s.item);
+    else if (kind === "rock" || kind === "board")
+      drawObstacle(ctx, cam, s, P, k);
     else if (kind === "baton") drawBat(ctx, cam, k, s);
     else if (kind === "king") drawKing(ctx, cam, k, s, P, set, paint, lt);
     else drawBox(ctx, cam, k, s, P, kind === "kubb" ? set : null, paint, lt);

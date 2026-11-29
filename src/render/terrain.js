@@ -143,6 +143,7 @@ export function terrainView(pitch, side = "A") {
   }
   return (cached[frame] = {
     height,
+    bottom: (pitch.bottom ?? 0) / 1000,
     step,
     obstacles,
     vertices,
