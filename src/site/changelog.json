@@ -1,6 +1,28 @@
 [
   {
     "part": "web",
+    "version": "1.12.0",
+    "date": "2026-11-29",
+    "engine": "1.8.0",
+    "notes": [
+      "Choose from nine scenes, including a marked acrylic court, a snowy pitch and Mars. On Mars the sideline rover follows your throw.",
+      "The pitch shows the ground your pieces meet, from roots at the campsite and footprints on the beach to marks left by earlier throws on grass.",
+      "Pitches and replays on engines 1.7, 1.5 and 1.4 still play on their original engine."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.8.0",
+    "date": "2026-11-29",
+    "throws": "changed",
+    "notes": [
+      "Court plays on hard acrylic with perimeter boards. On Mars, throws fly in low gravity above dust, crust and rocks.",
+      "Pieces follow the shape of each pitch. Grass gives under a landing and keeps marks that later throws can encounter.",
+      "Snow replaces Minnesota for new matches. Existing Minnesota matches can still be played on their original engine."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.11.1",
     "date": "2026-11-29",
     "engine": "1.7.0",

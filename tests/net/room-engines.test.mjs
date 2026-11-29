@@ -1,9 +1,8 @@
-// The room's engine through the web's wrappers (src/net/lobby.js, sync.js) with the three
-// engines this checkout carries: 1.7 the newest, 1.5 beside it for the iPhone app's
-// TestFlight Dev build, and 1.4 for its App Store and TestFlight Beta builds
+// The room's engine through the web's wrappers (src/net/lobby.js, sync.js) with the four
+// engines this checkout carries for new and existing matches
 // (docs/ENGINES.md). The rules are kubb-engine's
 // (pitch/engines.lua and its tests); what these pin is the web's side of the rule: a
-// page announces both, a pitch with a 1.4 player plays 1.4, a player on an older client
+// page announces all four, a pitch with a 1.4 player plays 1.4, a player on an older client
 // (the iPhone's 1.0.0 since 1.0 was dropped, or a build on 0.9) leaves the pitch with no
 // engine in common, so START cannot run, and a match on an engine this page does not
 // carry is never this page's to play.
@@ -41,10 +40,11 @@ import { senderMay } from "../../src/net/seats.js";
 import { roomMinor } from "../../src/net/room-engine.js";
 
 const engines = carriedEngines();
-const [newest, fifteen, fourteen] = await Promise.all(
+const [newest, seventeen, fifteen, fourteen] = await Promise.all(
   engines.map(({ dir }) => Engine.create({ sources: bundleLua(dir) })),
 );
 useRoomEngine(newest);
+useOlderEngine(seventeen);
 useOlderEngine(fifteen);
 useOlderEngine(fourteen);
 
@@ -64,11 +64,11 @@ const iphone15 = { engine: "1.5+engines", engines: ["1.5", "1.4", "1.0"] };
 const iphone09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 const member = (id, me) => ({ id, connected: true, me });
 
-test("this checkout carries 1.7, 1.5 and 1.4", () => {
-  assert.equal(ENGINE, "1.7");
+test("this checkout carries 1.8, 1.7, 1.5 and 1.4", () => {
+  assert.equal(ENGINE, "1.8");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["1.7", "1.5", "1.4"],
+    ["1.8", "1.7", "1.5", "1.4"],
   );
   assert.equal(newest.version, engines[0].version);
   assert.equal(fifteen.version, "1.5.0");
@@ -79,14 +79,14 @@ test("this checkout carries 1.7, 1.5 and 1.4", () => {
   assert.equal(roomMinor("1.0.0"), ENGINE);
   assert.equal(roomMinor("0.9.0"), ENGINE);
   assert.equal(roomMinor(null), ENGINE);
-  // what a page says of itself: all three, and no app version
+  // what a page says of itself: all four, and no app version
   assert.deepEqual(page, {
-    engine: "1.7+engines",
-    engines: ["1.7", "1.5", "1.4"],
+    engine: "1.8+engines",
+    engines: ["1.8", "1.7", "1.5", "1.4"],
   });
-  assert.deepEqual(carriedBy(page), ["1.7", "1.5", "1.4"]);
+  assert.deepEqual(carriedBy(page), ["1.8", "1.7", "1.5", "1.4"]);
   // what a shared match on each offers: 1.5's checks on 1.5 and 1.7, 1.7's sliced
-  // throws on 1.7 alone, none before 1.5 (features)
+  // throws on 1.7 and newer, none before 1.5 (features)
   const checks = [
     "applyFrom",
     "reasons",
@@ -94,10 +94,14 @@ test("this checkout carries 1.7, 1.5 and 1.4", () => {
     "snapshotEngine",
     "togoBlind",
   ];
-  assert.deepEqual(newest.features.sort(), [...checks, "slices"].sort());
+  assert.deepEqual(seventeen.features.sort(), [...checks, "slices"].sort());
+  assert.deepEqual(
+    newest.features.sort(),
+    [...checks, "slices", "ground"].sort(),
+  );
   assert.deepEqual(fifteen.features.sort(), checks);
   assert.deepEqual(fourteen.features, []);
-  for (const mm of ["1.7", "1.5"]) {
+  for (const mm of ["1.8", "1.7", "1.5"]) {
     assert.equal(pitchFeatures(mm).togoBlind, true);
     assert.equal(pitchFeatures(mm).engine, mm);
   }
@@ -187,10 +191,10 @@ test("a pitch with the iPhone app's 1.0.0 has no engine in common since 1.0 was 
     unknown: [],
   });
   assert.equal(roomEngineFor(doc, phone, "b").engine, null);
-  // a watcher on 1.0 does not count: the pitch plays 1.7
+  // a watcher on 1.0 does not count: the pitch plays 1.8
   assert.equal(
     roomEngineFor(doc, [...two, member("w", iphone10)], "a").engine,
-    "1.7",
+    "1.8",
   );
   // and with a 1.1.0 iPhone beside it, still nothing every player carries
   const three = [...phone, member("c", iphone14)];
@@ -327,8 +331,34 @@ test("a side's team name is the document's own key, kept by the engine's reducer
   );
 });
 
+test("a mixed lobby can start Minnesota on 1.7 and must replace it on 1.8", () => {
+  const oldDoc = setOptions(doc, { scene: "minnesota" }, "1.7");
+  const rows = (card) =>
+    card.rows.find(([key]) => key === "scene")[2].map(([id]) => id);
+  assert.ok(rows(optionRows("minnesota", "1.7")).includes("minnesota"));
+  const modern = optionRows("minnesota", "1.8");
+  assert.ok(rows(modern).includes("snow"));
+  assert.ok(!rows(modern).includes("minnesota"));
+  const mixed = [member("a", page), member("b", announce(["1.7"]))];
+  const current = [member("a", page), member("b", page)];
+  const check = (members, d) => {
+    const mm = roomEngineFor(d, members, "a").engine;
+    const lu = lineup(d, members);
+    return startCheck(lu.players, speakAs(members, mm), "a", mm, d);
+  };
+  assert.equal(check(mixed, oldDoc).ok, true);
+  const refused = check(current, oldDoc);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.why, "scene");
+  assert.equal(refused.text, modern.unavailable);
+  assert.equal(
+    check(current, setOptions(oldDoc, { scene: "snow" }, "1.8")).ok,
+    true,
+  );
+});
+
 test("a host reads and writes the picked scene through the engine negotiated for the lobby", async (t) => {
-  const mm = engines[2].mm;
+  const mm = "1.4";
   const newer = t.mock.method(newest, "call"),
     older = t.mock.method(fourteen, "call");
   const day = setOptions(null, { scene: "day" }, mm);

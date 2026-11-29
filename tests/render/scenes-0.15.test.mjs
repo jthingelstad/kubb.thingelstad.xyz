@@ -17,6 +17,7 @@ import {
   Stage,
   lookOf,
   sceneId,
+  sceneName,
   sceneOf,
   spinAmount,
   spinTune,
@@ -139,7 +140,17 @@ test("the shown names are the engine's catalogue, in its order", () => {
   const cat = engine.call("scenes", {});
   assert.deepEqual(
     cat.scenes.map((s) => [s.id, s.name]),
-    Object.entries(SCENE_NAMES),
+    [
+      "day",
+      "beach",
+      "night",
+      "tournament",
+      "court",
+      "snow",
+      "bw",
+      "neon",
+      "mars",
+    ].map((id) => [id, sceneName(id)]),
   );
   // Black & White is the only one with a choice (its surface), Techno the only ring
   assert.deepEqual(
@@ -556,13 +567,10 @@ test("kept options go through the scene; a kept Kid computer stays Kid", () => {
     surface: "sand",
     set: "classic",
   });
-  assert.deepEqual(
-    throughScene({ surface: "grass" }, optionRows("minnesota")),
-    {
-      surface: "snow",
-      set: "minnesota",
-    },
-  );
+  assert.deepEqual(throughScene({ surface: "grass" }, optionRows("snow")), {
+    surface: "snow",
+    set: "minnesota",
+  });
   assert.equal(soloOptions({ computer: "kid" }).computer, "kid");
   assert.equal(soloOptions({ computer: "toddler" }).computer, "club");
 });

@@ -812,11 +812,9 @@ browserTest(
 // The engine's own raises, not a staged one: the computer's throws of a seeded
 // match (both sides, played here in Node) are applied in the page to a pass and
 // play match that raises by hand, up to its nth raise, which the page then
-// draws. On engine 1.7 with seed 5 the 1st raise is South's (Team B's turned
-// frame), the 2nd North's, and the 3rd South's with end 2 refused by the rules, each
-// after a throw, so each has its settle card (seed 1 on 1.5, the same; seed 115 from
-// 0.13 to 1.4, with end 1 refused; on 0.9 it was seed 116, on 0.8 seed 5 and the 5th).
-const REAL_RAISE_SEED = 5;
+// draws. On 1.8, seed 77 gives South and North two legal ends on the first
+// and second raises. On the fourth South must use the second end.
+const REAL_RAISE_SEED = 77;
 function realRaiseOptions(cpu, raising) {
   return {
     seed: REAL_RAISE_SEED,
@@ -997,7 +995,7 @@ browserTest(
 
     // the rules refuse end 1: a tap nearer it sends nothing, the other stands
     {
-      const need = await toRealRaise(page, acts, 2);
+      const need = await toRealRaise(page, acts, 3);
       const oks = need.ends.map((e) => e.ok);
       assert.equal(oks.filter((x) => !x).length, 1, `one end refused: ${oks}`);
       const bad = oks.indexOf(false);

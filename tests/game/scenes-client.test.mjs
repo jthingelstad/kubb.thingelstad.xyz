@@ -73,7 +73,7 @@ browserTest(
         await page.textContent("[data-test=solo-opt-scene] .opt-label"),
         "Scene",
       );
-      // seven picture tiles (engine 0.14's catalogue), named by the engine's rows
+      // nine picture tiles (engine 1.8's catalogue), named by the engine's rows
       // (pitch.optionRows), each the game's own drawing of the pitch in that scene
       assert.deepEqual(
         await page.$$eval("[data-test=solo-opt-scene] .tile-name", (bs) =>
@@ -83,10 +83,12 @@ browserTest(
           "Park",
           "Beach",
           "Camping",
-          "Techno",
-          "Minnesota",
           "Tournament",
+          "Court",
+          "Snow",
           "Black & White",
+          "Techno",
+          "Mars",
         ],
       );
       await page.waitForFunction(() =>
@@ -94,7 +96,7 @@ browserTest(
           ...document.querySelectorAll("[data-test=solo-opt-scene] canvas"),
         ].every((c) => c.width === 192),
       );
-      // seven different pictures, none blank: each canvas's pixels summed
+      // nine different pictures, none blank: each canvas's pixels summed
       const painted = await page.$$eval(
         "[data-test=solo-opt-scene] canvas",
         (cs) =>
@@ -111,7 +113,7 @@ browserTest(
             return `${h}:${alpha > 0}`;
           }),
       );
-      assert.equal(new Set(painted).size, 7, `seven pictures: ${painted}`);
+      assert.equal(new Set(painted).size, 9, `nine pictures: ${painted}`);
       assert.ok(
         painted.every((p) => p.endsWith(":true")),
         "drawn, not blank",
