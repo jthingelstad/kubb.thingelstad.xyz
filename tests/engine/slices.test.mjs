@@ -179,9 +179,20 @@ test("an action made while a job is in flight finishes it first, in order", asyn
   assert.equal(e.hash().hash, ref.hash().hash);
   assert.ok(full?.recording, "done had the finished answer");
   assert.equal(e.job, null);
-  // a new session drops a job, never completing it
-  let dropped = false;
+  // a new session drops a job, never completing it; a replacement the engine refuses
+  // (a restore of a snapshot it cannot read) leaves the session and its job as they were
+  e.sliceMs = 0; // one step a slice: the throw is surely in flight
+  let dropped = 0;
   e.newMatch({ seed: 4, cpu: "both", start: START, maxTurns: 2 });
+  for (let f = 0; f < 20000; f++) {
+    r = e.frame({ dt: 1 / 60 }, (x) => (dropped = x));
+    if (r.action) break;
+  }
+  assert.equal(r.inFlight, true);
+  assert.throws(() => e.restore('{"v":1,"not":"a snapshot"}'), /restore/);
+  assert.ok(e.job, "a refused restore keeps the job");
+  e.finish();
+  assert.ok(dropped?.recording, "and it completes as before");
   for (let f = 0; f < 20000; f++) {
     r = e.frame({ dt: 1 / 60 }, () => (dropped = true));
     if (r.action) break;
@@ -189,7 +200,7 @@ test("an action made while a job is in flight finishes it first, in order", asyn
   if (r.inFlight) {
     e.newMatch({ seed: 4, cpu: "both", start: START, maxTurns: 2 });
     assert.equal(e.job, null);
-    assert.equal(dropped, false);
+    assert.notEqual(dropped, true);
   }
 });
 
