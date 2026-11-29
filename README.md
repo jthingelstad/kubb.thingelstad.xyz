@@ -82,6 +82,6 @@ Open Font License 1.1. See the notices for [Londrina Solid](public/fonts/OFL-Lon
 [Inter](public/shared/fonts/OFL-Inter.txt) and [Inter Tight](public/shared/fonts/OFL-InterTight.txt).
 
 The report uses the [tagged Planet Kubb Notation reader](vendor/pk-kubb-score/SOURCE.json).
-Its generated parser includes code from [Peggy](public/licenses/Peggy.txt). The unmodified
+Its generated parser includes code from [Peggy](vendor/pk-kubb-score/LICENSE-Peggy.txt). The unmodified
 US Nationals test score credits ChrisHodges in the file and comes from the Planet Kubb
 archive, which published its content under Creative Commons BY-SA.

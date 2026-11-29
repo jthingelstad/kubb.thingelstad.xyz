@@ -144,6 +144,10 @@ export async function buildSite({
   await fs.rm("dist", { recursive: true, force: true });
   await fs.cp("public", "dist", { recursive: true });
   await fs.mkdir("dist/assets", { recursive: true });
+  await fs.copyFile(
+    "vendor/pk-kubb-score/LICENSE-Peggy.txt",
+    "dist/assets/LICENSE-Peggy.txt",
+  );
   await writeAssociation("dist", process.env.APPLE_TEAM_ID);
 
   // The client. wasmoon's Node-only branches import Node modules it never
