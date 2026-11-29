@@ -193,16 +193,16 @@ browserTest(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
       );
-      // what a page says: the newest, marked, and the 1.5 and 1.4 it carries beside it
+      // what a page says: the newest, marked, and the 1.7, 1.5 and 1.4 it carries beside it
       await waitFor(
         guest,
         () =>
-          window.__kubb.pitch.room.me.engine === "1.7+engines" &&
-          window.__kubb.pitch.room.me.engines.join() === "1.7,1.5,1.4",
+          window.__kubb.pitch.room.me.engine === "1.8+engines" &&
+          window.__kubb.pitch.room.me.engines.join() === "1.8,1.7,1.5,1.4",
       );
       await freeze(watcher, IPHONE_09);
       await sawMember(host, "0.9+engines");
-      assert.equal(await roomEngine(host), "1.7");
+      assert.equal(await roomEngine(host), "1.8");
       assert.equal(await host.isHidden("[data-test=lobby-engine]"), true);
       // the options are drawn (the Computer row shows only while a side is empty)
       await host.waitForSelector("[data-test=lobby-opt-raising]");
@@ -211,15 +211,15 @@ browserTest(
       for (const p of [host, guest])
         await waitFor(p, () => !!window.__kubb.pitch.state().matchEngine);
       const [h, g] = await Promise.all([pst(host), pst(guest)]);
-      assert.equal(h.matchEngine, "1.7");
+      assert.equal(h.matchEngine, "1.8");
       const v = await host.evaluate(() => window.__kubb.engine.version);
       assert.deepEqual(
         [h.engine, g.engine, h.announced, g.announced],
-        [v, v, "1.7+engines", "1.7+engines"],
+        [v, v, "1.8+engines", "1.8+engines"],
       );
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.carried()),
-        ["1.7", "1.5", "1.4"],
+        ["1.8", "1.7", "1.5", "1.4"],
       );
       for (const p of [host, guest, watcher]) assert.deepEqual(p.errors, []);
     } finally {

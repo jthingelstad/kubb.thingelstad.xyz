@@ -2,17 +2,21 @@
 
 A scene is how a match looks, and since Kubb Engine 0.14 also where it is played: the
 engine owns the scenes (its docs/SESSION.md "Scenes", docs/notes/scenes.md) and decides
-each one's surfaces and kubb set. Seven, in the engine's order:
+each one's surfaces, kubb set and physical conditions. Engine 1.8 lists nine scenes in three rows.
 
-| id           | shown         | ground              | set       | the look (`src/render/`)                                                                                                                                                                                                         |
-| ------------ | ------------- | ------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `day`        | Park          | grass               | Classic   | the pitch as it has always been drawn (`world.js`)                                                                                                                                                                               |
-| `beach`      | Beach         | sand                | Classic   | a sand pitch by the sea: a hot sky and a low sun over the water, foam 3 m past the far baseline, wet sand, striped umbrellas and towels, dune grass, a sail; sand puffs (`beach.js`)                                             |
-| `night`      | Camping       | grass               | (glowing) | a moonlit clearing under the stars, glowing lines and pieces, stardust (`night.js`)                                                                                                                                              |
-| `neon`       | Techno        | grid                | (neon)    | a near-black glossy floor with a faint grid that mirrors the pieces, one light per side, a ribbon of light behind the thrown piece, haze at the horizon, a ring at every strike (`neon.js`)                                      |
-| `minnesota`  | Minnesota     | snow                | Minnesota | a winter park: a pale cold sky and low sun, snowbanks a metre off the sidelines, pines with snow on their tiers and bare birches, falling snow, slate-blue shadows; snow sprays (`minnesota.js`)                                 |
-| `tournament` | Tournament    | grass               | USA       | the player's pitch roped off with pennants among neighbouring pitches playing live computer matches of their own ("The Tournament's live neighbours"), no people, flip scoreboards with numbers only, a canopy (`tournament.js`) |
-| `bw`         | Black & White | grass, sand or snow | Classic   | the Playdate's own 1-bit look: white ground, black ink and shadows, dither patterns for every grey and for each surface's rough, the controls black and white (`mono.js`)                                                        |
+| Row       | Scene                     | Ground and set               | What the player sees                                                  |
+| --------- | ------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| Everyday  | Park (`day`)              | Grass, Classic               | A grassy pitch.                                                       |
+| Everyday  | Beach (`beach`)           | Sand, Classic                | Surf, umbrellas and a short trail of footprints.                      |
+| Everyday  | Camping (`night`)         | Grass, glowing Classic       | A moonlit clearing with ridges over buried roots.                     |
+| Demanding | Tournament (`tournament`) | Grass, USA                   | Pennants and neighbouring pitches playing their own matches.          |
+| Demanding | Court (`court`)           | Acrylic, Classic             | Marked court halves, distance bands and low perimeter boards.         |
+| Demanding | Snow (`snow`)             | Snow, Minnesota              | A winter park with snowbanks, birches and snow spray.                 |
+| Unreal    | Black & White (`bw`)      | Grass, sand or snow, Classic | Black ink, white ground and dithered shadows.                         |
+| Unreal    | Techno (`neon`)           | Grid, neon Classic           | A dark floor with coloured lights and a ring at each impact.          |
+| Unreal    | Mars (`mars`)             | Regolith, NASA               | A red pitch with rocks, long shadows and a rover following the throw. |
+
+The 1.7, 1.5 and 1.4 pickers still offer their original seven scenes, including Minnesota.
 
 Camping and Techno draw their own sets over the engine's Classic (the glowing set, the
 neon solids), as they always have. Night, Neon and every new look are our own designs: no
@@ -23,11 +27,9 @@ colour per side, light from edges and rims, lingering light, haze), never their 
 ## A scene is a look, the engine's choice of ground
 
 The match carries its scene as an id: the engine's `scene` option, shown as `view.scene`.
-A scene never changes the physics of a throw beyond the ground it decides: the same throw
-on the same surface goes the same way in every scene. Every options card names the scene
+The scene can also supply obstacles, still air and gravity. Every options card names the scene
 with every `newMatch`, `newPractice` and `setOptions`, and draws what the view says
-(`scene`, `surface`, `set`). The engine reads an id it does not list as Park and does not
-keep it; an id this client does not draw (a newer engine's) is drawn as Park too.
+(`scene`, `surface`, `set`). Engine 1.8 refuses the retired Minnesota id. Other unknown ids fall back to Park; an id this client does not draw (a newer engine's) is drawn as Park too.
 
 ## One entry: the Stage
 
@@ -57,8 +59,7 @@ drawing from above of its own, on the scene's ground (`CARD_GROUNDS`).
 ## Picking one: scene first
 
 Every options card is the engine's card for the scene picked, `pitch.optionRows({ scene
-})`: the Scene first as picture tiles (`src/ui/scene-tiles.js`; seven, three a row on a
-phone with the seventh centred, four a row on a wide card, each the game's own postcard
+})`: the Scene first as picture tiles (`src/ui/scene-tiles.js`; nine in rows of three on 1.8, seven on older minors, each the game's own postcard
 of the pitch in that scene, `Game.sceneThumb`, on the scene's own ground and set), a
 Surface row only where the scene leaves one (Black & White), no Kubbs row, then Computer
 level, Opening, Raising and Wind. The pitch behind the card or lobby is started again in

@@ -50,11 +50,10 @@ system" says how it works.
 - **Name row** (`src/ui/name-row.js`): the name and SHUFFLE on one line, the name at least
   `NAME_FIT.text` 200 px wide; Settings only: one stepper a line, chevron buttons 48 px
   wide, the word box at least `NAME_FIT.word` 120 px, ink with paper type.
-- **Scene tiles** (`src/ui/scene-tiles.js` `sceneTiles`; seven since engine 0.14): they
+- **Scene tiles** (`src/ui/scene-tiles.js` `sceneTiles`; nine on 1.8, seven on older carried engines): they
   wrap, centred. On a screen under 600 px wide **three a row**, 6 px apart, the row
   reaching 6 px into the card's padding on each side (a tile is a third of the card's
-  inner width plus 12 px, less 12 px: 107 px wide on a 390 px phone, its name 101 px inside the line), the seventh
-  centred on a row of its own; from 600 px **four a row**, 8 px apart (four and three).
+  inner width plus 12 px, less 12 px: 107 px wide on a 390 px phone, its name 101 px inside the line), with the final row centred. At 600 px and up the nine scenes keep three rows of three, 8 px apart; older seven-scene catalogues use rows of four and three.
   Each is the game's own postcard of the pitch in that scene (a low camera from behind
   the near baseline, eye 0.6, -5.2, 1.5 m, looking at 0, 9, 0.9 m, focal length 330 in the
   400 by 240 frame) at 96 by 56 (2x), scaled to the tile's width, on the scene's own
@@ -75,7 +74,7 @@ system" says how it works.
 
 ## Screens
 
-- **Play the computer**: the name row, a rule, Scene (seven tiles), then the engine's rows
+- **Play the computer**: the name row, a rule, Scene (one tile per engine option), then the engine's rows
   for the scene (`pitch.optionRows`) in this order: Surface (Black & White only: Grass,
   Sand, Snow), Computer level (Kid, Beginner, Club, Pro), Opening, Raising, Wind. No
   Kubbs row: the set is the scene's. HOME quiet at the left, START go at the right. The

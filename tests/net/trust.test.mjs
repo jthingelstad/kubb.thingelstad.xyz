@@ -20,7 +20,7 @@ import { OUT_OF_STEP_WORDS } from "../../src/ui/out-of-step.js";
 import { randomSalt } from "../../src/game/game.js";
 
 const victim = await Engine.create({ sources: bundleLua() });
-const me = announce(["1.7"]);
+const me = announce(["1.8"]);
 const members = [
   { id: "anna", connected: true, me },
   { id: "bo", connected: true, me },
@@ -31,7 +31,7 @@ const opts = matchOptions(
   doc,
   lineup(doc, members),
   { seed: 11, start },
-  "1.7",
+  "1.8",
 );
 const CTX = { host: "anna" };
 
@@ -172,7 +172,7 @@ function pitchOn({ host = "anna", you = "bo", log = null } = {}) {
   Object.assign(p, {
     code: "abcdefghjkmn",
     mode: "match",
-    matchMm: "1.7",
+    matchMm: "1.8",
     refused: null,
     observe: false,
     outOfStep: null,

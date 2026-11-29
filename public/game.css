@@ -1403,13 +1403,12 @@ body.game {
     linear-gradient(#02050a 50%, #0a2a33 50%);
 }
 
-/* The solo card's Scene: three picture tiles (src/ui/cards.js sceneTiles), each
+/* The solo card's Scene: picture tiles (src/ui/scene-tiles.js), each
    the scene's own pitch as the game draws it (src/render/scenes.js), its name
    under it. Chosen: the name ink on paper type and the tile's shadow; not chosen:
    flat. One Tab stop, the arrow keys inside, as the segmented bar. */
-/* The Scene's seven tiles (engine 0.14) wrap: three a row on a phone, the seventh
-   centred on a row of its own; four a row on a wider card (four and three,
-   centred). docs/SYSTEM.md "Scene tiles". */
+/* The nine options from engine 1.8 form a three-by-three picker. The older
+   seven wrap three across on a phone and four across on a wider card. docs/SYSTEM.md "Scene tiles". */
 .tiles {
   display: flex;
   flex-wrap: wrap;

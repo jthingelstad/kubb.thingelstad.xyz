@@ -91,7 +91,7 @@ test("a sliced computer match ends every action on the unsliced hash", async () 
 test("applyFrom and rebuild sliced give the unsliced hashes", async () => {
   const src = await newest();
   if (!src.has("slices")) return;
-  const me = announce(["1.7"]);
+  const me = announce(["1.8"]);
   const members = [
     { id: "anna", connected: true, me },
     { id: "bo", connected: true, me },
@@ -102,7 +102,7 @@ test("applyFrom and rebuild sliced give the unsliced hashes", async () => {
       doc,
       lineup(doc, members),
       { seed: 5, start: START },
-      "1.7",
+      "1.8",
     ),
     cpu: "both",
     maxTurns: 4,

@@ -3,8 +3,8 @@
 // engine's, from pitch.optionRows' Scene row) under it. A radio group like the
 // segmented bar: one Tab stop, the arrow keys, Home and End inside.
 //
-// Seven since engine 0.14: they wrap, three a row on a phone (the seventh centred on
-// a row of its own) and four a row where the card is wide (four and three, centred),
+// Nine tiles form three rows of three. Older catalogues wrap four across on wide cards.
+// On a phone both layouts wrap three across, with
 // every tile at least 48 px tall to a finger (game.css `.tiles`; docs/SYSTEM.md
 // "Scene tiles"). The solo card, the lobby (the host's) and practice's MENU use it.
 //
