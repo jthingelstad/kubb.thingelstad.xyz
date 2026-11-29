@@ -231,6 +231,7 @@ export class ReplayPlayer {
   // Set the match out from its start and play.
   load() {
     const g = this.game;
+    this.nextWanted = false;
     g.cards?.close();
     const v = g.engine.replayLoad(this.data);
     g.nbSeed = null; // the Tournament's neighbours follow the replayed match's seed
@@ -244,6 +245,7 @@ export class ReplayPlayer {
 
   destroy() {
     const g = this.game;
+    this.nextWanted = false;
     if (!this.saved) return;
     window.removeEventListener("keydown", this.onKey);
     g.driver = null;
@@ -597,6 +599,8 @@ export class ReplayPlayer {
   // BACK: the start of the previous turn (the start of the match from the first).
   back() {
     const g = this.game;
+    // a NEXT THROW waiting on the throw being computed goes: BACK is the newer press
+    this.nextWanted = false;
     if (this.ended) {
       g.cards?.close();
       this.ended = false;

@@ -153,8 +153,11 @@ export class Engine {
     let dropping = false;
     if (this.job) {
       if (FLIGHT_DROPS.has(method)) dropping = true;
-      else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method))
-        this.finish();
+      else if (!FLIGHT_OK.has(method) && !FLIGHT_DOORS.test(method)) {
+        // finished, and any job its `done` started in turn, so this call meets no job
+        // (a replay's NEXT THROW waiting on the throw goes on to the next one)
+        for (let i = 0; this.job && i < 100; i++) this.finish();
+      }
     }
     const text = this._kubbCall(method, argText);
     // the session goes, and the job and what waited on it with it: only once the
