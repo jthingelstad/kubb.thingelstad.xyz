@@ -1,12 +1,12 @@
-// Scenes: where the match is played, a look only. A scene never changes a throw:
-// the engine, its poses and its hashes are the same in every one; it changes how
-// the pitch is drawn.
+// The engine decides where and how a scene plays. The web renders its terrain,
+// physical fixtures and piece poses; its drawing has no effect on a throw.
 //
 // Since engine 0.14 the scenes are the engine's own objects (core/scenes, the
 // engine's docs/SESSION.md "Scenes"): it lists them, names them, and decides each
 // one's surfaces and kubb set when a client names a scene (`new`, the pitch's
 // setOptions). The web draws what the view says (`scene`, `surface`, `set`) and
-// builds its options cards from the engine's rows (`pitch.optionRows`). The seven:
+// builds its options cards from the engine's rows (`pitch.optionRows`). The
+// pre-1.8 catalogue is still needed for the older engines carried:
 //   day        Park        grass                     the look as it always was
 //   beach      Beach       sand                      src/render/beach.js
 //   night      Camping     grass (the glowing set)   src/render/night.js
@@ -14,6 +14,7 @@
 //   minnesota  Minnesota   snow, the Minnesota set   src/render/minnesota.js
 //   tournament Tournament  grass, the USA set        src/render/tournament.js
 //   bw         Black & White  grass, sand or snow    src/render/mono.js
+// 1.8 adds Court and Mars. Snow keeps the Minnesota set and winter art.
 //
 // A scene is data plus a few hooks drawWorld calls (src/render/world.js; night.js
 // is the first and says what each one does):
@@ -37,6 +38,8 @@
 // list more), and so is an id the engine does not list. Every surface that draws
 // a match (the game, its replay and embed, the reel and its stills on the server)
 // draws it through one Stage (below). docs/SCENES.md.
+import { makeCourt } from "./court.js";
+import { makeMars } from "./mars.js";
 import { makeNight } from "./night.js";
 import { makeNeon } from "./neon.js";
 import { makeBeach } from "./beach.js";
@@ -56,6 +59,9 @@ const MAKERS = {
   minnesota: makeMinnesota,
   tournament: makeTournament,
   bw: makeMono,
+  court: makeCourt,
+  mars: makeMars,
+  snow: (opts) => ({ ...makeMinnesota(opts), id: "snow" }),
 };
 
 export function sceneOf(id, opts = {}) {
@@ -63,7 +69,7 @@ export function sceneOf(id, opts = {}) {
   return make ? make(opts) : DAY;
 }
 
-// The scenes this client draws, besides the day, in the engine's order.
+// The pre-1.8 catalogue, still carried for compatible saved pitches.
 export const SCENES = [
   "beach",
   "night",
@@ -72,7 +78,8 @@ export const SCENES = [
   "tournament",
   "bw",
 ];
-const SWITCHED = new Set(SCENES);
+// A carried engine still lists its own catalogue. Its options never come from this table.
+const SWITCHED = new Set(Object.keys(MAKERS));
 
 // The names a player sees come from the engine's rows (pitch.optionRows); this
 // table is the same words for the places that have no engine at hand (the address
@@ -88,6 +95,9 @@ export const SCENE_NAMES = {
   tournament: "Tournament",
   bw: "Black & White",
 };
+
+export const sceneName = (id) =>
+  ({ court: "Court", mars: "Mars", snow: "Snow" })[id] ?? SCENE_NAMES[id];
 
 // A scene id as this client draws it: a known one, else "day".
 export const sceneId = (id) => (SWITCHED.has(id) ? id : "day");
@@ -266,8 +276,13 @@ export class Stage {
 // The address switch: the scene id `?scene=` names ("day" too), or null
 // when it names none this client draws. Only the exact lower-case name is
 // taken.
-export function sceneFromQuery(search) {
+export function sceneFromQuery(search, rows) {
   const want = new URLSearchParams(search || "").get("scene");
+  if (
+    rows &&
+    !rows.find(([k]) => k === "scene")?.[2].some(([id]) => id === want)
+  )
+    return null;
   return want === "day" || SWITCHED.has(want) ? want : null;
 }
 

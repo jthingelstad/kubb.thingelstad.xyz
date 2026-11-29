@@ -71,9 +71,12 @@ function hull(pts) {
 // The lying kubb on the screen: its outline (the hull of its eight projected corners) and
 // the middles of its two end faces, in CSS px. null when it is not a two-ended raise or
 // a corner is behind the camera.
-export function raiseGeometry(view, cam, need) {
+export function raiseGeometry(view, cam, need, terrain) {
   if (!need?.pose || (need.ends || []).length !== 2) return null;
-  const s = solid(poseItem(need.kubb, "kubb", need.pose), cam);
+  const item = poseItem(need.kubb, "kubb", need.pose);
+  const groundZ = terrain?.height(item.x, item.y) ?? 0;
+  item.z += groundZ;
+  const s = solid(item, cam);
   const outline = [];
   for (let k = 0; k < 8; k++) {
     const p = projectView(
@@ -93,7 +96,7 @@ export function raiseGeometry(view, cam, need) {
       cam,
       need.pose.x + ux * HALF_LEN,
       need.pose.y + uy * HALF_LEN,
-      HALF_SIDE,
+      HALF_SIDE + groundZ,
     );
     return p ? { x: p[0], y: p[1] } : null;
   });

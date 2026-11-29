@@ -12,7 +12,8 @@
 //   wind        { x, y, text }: m/s in the view frame (y up the pitch), or null
 //   baton       { x, y }: the baton in flight, or null
 //   land        { x, y }: where the last throw landed, or null
-//   surface     'grass' | 'sand' | 'snow'
+//   surface     the engine's surface id
+//   mapPaint, terrain   optional scene paint and fixed pitch in this view frame
 import { UI, TEAM, AIM, HUD, FONT, groundOf } from "./palette.js";
 
 // The plaque is a plate like the tray's (the 1.0 design, "Minimap"): a 3 px
@@ -52,7 +53,10 @@ export function toMap(g, x, y) {
 export function drawMinimap(ctx, rect, st) {
   const g = minimapGeometry(rect, !!(st.wind && st.wind.text));
   const G =
-    HUD.mapGround?.[st.surface] || HUD.mapGround?.grass || groundOf(st.surface);
+    st.mapPaint ||
+    HUD.mapGround?.[st.surface] ||
+    HUD.mapGround?.grass ||
+    groundOf(st.surface);
   const { s, pad } = g;
   const lw = Math.max(1, s * 0.12);
   ctx.save();
@@ -85,11 +89,33 @@ export function drawMinimap(ctx, rect, st) {
   ctx.fillStyle = G.pitch;
   ctx.fillRect(g.x, g.y, g.w, g.h);
 
+  if (G.otherHalf) {
+    ctx.fillStyle = G.otherHalf;
+    ctx.fillRect(g.x, st.terrain?.turn ? g.y + g.h / 2 : g.y, g.w, g.h / 2);
+  }
+
+  // Open only the 5 by 8 metre playing field. Court's boards stand farther
+  // out than this map shows; do not move them onto a sideline to fit.
+  if (st.terrain?.obstacles.length) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(g.x, g.y, g.w, g.h);
+    ctx.clip();
+    ctx.fillStyle = G.fixture;
+    for (const o of st.terrain.obstacles) {
+      const [x, y] = toMap(g, o.x, o.y);
+      const hw = Math.max(0.5, o.hx * s),
+        hh = Math.max(0.5, o.hy * s);
+      ctx.fillRect(x - hw, y - hh, 2 * hw, 2 * hh);
+    }
+    ctx.restore();
+  }
+
   // the lines
   ctx.strokeStyle = G.line;
   ctx.lineWidth = lw;
   ctx.strokeRect(g.x, g.y, g.w, g.h);
-  ctx.setLineDash([s * 0.24, s * 0.16]);
+  ctx.setLineDash(G.otherHalf ? [] : [s * 0.24, s * 0.16]);
   ctx.beginPath();
   ctx.moveTo(g.x, g.y + g.h / 2);
   ctx.lineTo(g.x + g.w, g.y + g.h / 2);

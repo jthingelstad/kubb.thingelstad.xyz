@@ -73,6 +73,19 @@ export const STAKE = { light: "#c9a06a", shade: "#8a6234", end: "#b38550" };
 // crown is the king's head paint, emblem its mark.
 export const SETS = {
   classic: null,
+  nasa: {
+    name: "NASA",
+    bands: [
+      { from: 0.74, to: 1, paint: "#ede9d8" },
+      { from: 0.87, to: 0.97, paint: "#29425b" },
+      { from: 0.66, to: 0.72, paint: "#cc5237" },
+    ],
+    detail: "stars",
+    detailPaint: "#ffffff",
+    crown: "#29425b",
+    emblem: "star",
+    emblemPaint: "#efe4c7",
+  },
   usa: {
     name: "USA",
     bands: [

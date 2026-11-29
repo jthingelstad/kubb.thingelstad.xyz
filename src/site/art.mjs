@@ -240,6 +240,9 @@ export const CARD_GROUNDS = {
   neon: { ground: "#02060c", stripe: "#0d3a4c", line: "#5ff0ff" },
   minnesota: { ground: "#eef3f8", stripe: "#b4c6da", line: "#3f78bd" },
   tournament: { ground: C.grass, stripe: C.grassDark, line: C.line },
+  snow: { ground: "#eef3f8", stripe: "#b4c6da", line: "#3f78bd" },
+  court: { ground: "#25827f", stripe: "#2d6383", line: "#fff8dc" },
+  mars: { ground: "#be7151", stripe: "#af6349", line: "#ffddaa" },
   bw: { ground: "#ffffff", stripe: "#ffffff", line: "#000000" },
 };
 

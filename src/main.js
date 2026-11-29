@@ -50,7 +50,7 @@ import {
   sceneFromQuery,
   sceneId,
   takesScene,
-  SCENE_NAMES,
+  sceneName,
 } from "./render/scenes.js";
 import { startStamp } from "./game/clock.js";
 import {
@@ -231,7 +231,8 @@ async function boot() {
           : "pitch";
   // ?scene=night (neon, day) on practice, solo and watch, over the saved Scene;
   // never on a shared pitch, whose scene is the host's (src/render/scenes.js)
-  const asked = mode !== "pitch" ? sceneFromQuery(location.search) : null;
+  const asked =
+    mode !== "pitch" ? sceneFromQuery(location.search, MATCH_OPTIONS) : null;
   let pitch = null;
   // Feedback goes to the api: none in this build, no SEND FEEDBACK.
   const report = apiUrl()
@@ -380,7 +381,11 @@ async function boot() {
 // The scene the engine takes on this page's newest engine (0.9 on), as an option for
 // newPractice and newMatch: none on an older one, which draws the day.
 const sceneOpt = (id) =>
-  takesScene({ OPTION_DEFAULTS }) ? { scene: sceneId(id) } : {};
+  takesScene({ OPTION_DEFAULTS }) ? { scene: currentScene(id) } : {};
+const currentScene = (id) =>
+  MATCH_OPTIONS?.find(([k]) => k === "scene")?.[2]?.some(([v]) => v === id)
+    ? sceneId(id)
+    : "day";
 
 function startPractice(game, cards, asked) {
   game.newPractice({
@@ -626,7 +631,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     // winner card, which records it; never offered
     if (save.over) return resume(save);
     game.newPractice({ ...sceneOpt(save.scene) });
-    cards.resume(save, RESUME_WORDS, SCENE_NAMES[save.scene] ?? null, {
+    cards.resume(save, RESUME_WORDS, sceneName(save.scene) ?? null, {
       resume: () => resume(save),
       fresh: () => {
         clearSave(save.id);

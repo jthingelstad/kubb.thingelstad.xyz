@@ -116,8 +116,8 @@ export function middleDepth(cam) {
 // A thing standing at (x, y) on the ground: its foot on the screen and the frame px a
 // metre is there ({ x, y, s, d }), or null when it is behind the camera, nearer than
 // `nearest` along it, or wholly off the frame for a thing `size` metres across.
-export function standAt(cam, x, y, B, nearest = 0, size = 4) {
-  const p = project(cam, x, y, 0);
+export function standAt(cam, x, y, B, nearest = 0, size = 4, z = 0) {
+  const p = project(cam, x, y, z);
   if (!p || p[2] < nearest) return null;
   const s = cam.f / p[2];
   const r = size * s;

@@ -515,9 +515,11 @@ export class Lobby {
       // MATCH_OPTIONS without the set, as before.
       const scened = loaded && takesScene(engineConstants(mm));
       this.scene = scened ? sceneId(options.scene) : "day";
-      let rows;
+      let rows, unavailable;
       try {
-        rows = optionRows(this.scene, mm).rows;
+        const card = optionRows(this.scene, mm);
+        rows = card.rows;
+        unavailable = card.unavailable;
       } catch {
         rows = (
           mm
@@ -536,6 +538,7 @@ export class Lobby {
         if (isHost) {
           this.tiles = sceneTiles({
             choices: sceneRow[2],
+            allowUnselected: !!unavailable,
             value: this.scene,
             game: this.game,
             labelledBy: "lobby-label-scene",
@@ -558,6 +561,7 @@ export class Lobby {
           ),
         );
       }
+      if (unavailable) this.optionsBox.append(h("p.access-note", unavailable));
       const ordered = rows
         .filter(([k]) => k !== "scene")
         .sort(

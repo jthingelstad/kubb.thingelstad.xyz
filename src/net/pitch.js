@@ -1318,7 +1318,13 @@ export class Pitch {
     if (!room.isHost() || this.mode !== "lobby") return;
     // the room moved while the engine loaded: from the top
     if (room.doc !== doc) return tries < 3 ? this.start(tries + 1) : undefined;
-    const ok = startCheck(lu.players, speakAs(room.members, mm), room.you, mm);
+    const ok = startCheck(
+      lu.players,
+      speakAs(room.members, mm),
+      room.you,
+      mm,
+      doc,
+    );
     if (!ok.ok && ok.why) {
       // the lineup itself (engine 0.17): no person plays, a team over six, a seat's
       // level; the engine's own sentence

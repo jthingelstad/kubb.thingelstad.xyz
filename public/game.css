@@ -1437,6 +1437,10 @@ body.game {
   .tiles > .tile {
     flex-basis: calc((100% - 24px) / 4);
   }
+  /* The nine options since 1.8 arrive as three groups, three scenes each. */
+  .tiles[data-count="9"] > .tile {
+    flex-basis: calc((100% - 16px) / 3);
+  }
 }
 .tile {
   appearance: none;
