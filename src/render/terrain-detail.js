@@ -1,14 +1,15 @@
 // The regular pitch carries material. A local grid replaces its geometry at
 // the finer spacing around a physical feature, in permanent pitch coordinates.
-function sample(grid, key, x, y) {
+function location(grid, x, y) {
   const u = Math.max(0, Math.min(grid.nx - 1, (x - grid.x0) / grid.step));
   const v = Math.max(0, Math.min(grid.ny - 1, (y - grid.y0) / grid.step));
   const i = Math.min(Math.floor(u), grid.nx - 2);
   const j = Math.min(Math.floor(v), grid.ny - 2);
-  const k = j * grid.nx + i,
-    a = u - i,
-    b = v - j,
-    f = grid[key];
+  return { k: j * grid.nx + i, a: u - i, b: v - j };
+}
+
+function sample(grid, key, { k, a, b }) {
+  const f = grid[key];
   return (
     (1 - b) * ((1 - a) * f[k] + a * f[k + 1]) +
     b * ((1 - a) * f[k + grid.nx] + a * f[k + grid.nx + 1])
@@ -56,12 +57,14 @@ export function terrainDetails(pitch) {
     for (let i = 0; i < nx - 1; i++) {
       const xs = cols[i],
         ys = rows[j];
+      // At the exterior edge the blend is already entirely coarse. A cell
+      // that only touches that edge keeps its ordinary mesh and shared edge.
       const touching = patches.filter(
         (p) =>
-          p.x0 - p.step <= xs.at(-1) + epsilon &&
-          p.x1 + p.step >= xs[0] - epsilon &&
-          p.y0 - p.step <= ys.at(-1) + epsilon &&
-          p.y1 + p.step >= ys[0] - epsilon,
+          p.x0 - p.step < xs.at(-1) - epsilon &&
+          p.x1 + p.step > xs[0] + epsilon &&
+          p.y0 - p.step < ys.at(-1) - epsilon &&
+          p.y1 + p.step > ys[0] + epsilon,
       );
       if (!touching.length) continue;
       const nodes = [];
@@ -81,10 +84,12 @@ export function terrainDetails(pitch) {
           }
           // The outer sample ring joins the last measured fine height to the
           // coarser surface without a vertical step at the edge of a footprint.
+          const coarseCell = location(pitch, x, y);
+          const detailCell = detail && location(detail, x, y);
           const terrainSample = (key) => {
-            const coarse = sample(pitch, key, x, y);
+            const coarse = sample(pitch, key, coarseCell);
             return detail
-              ? coarse + weight * (sample(detail, key, x, y) - coarse)
+              ? coarse + weight * (sample(detail, key, detailCell) - coarse)
               : coarse;
           };
           nodes.push({
@@ -93,8 +98,8 @@ export function terrainDetails(pitch) {
             h: terrainSample("h"),
             slopeX: terrainSample("slopeX"),
             slopeY: terrainSample("slopeY"),
-            hard: sample(pitch, "hard", x, y),
-            thick: sample(pitch, "thick", x, y),
+            hard: sample(pitch, "hard", coarseCell),
+            thick: sample(pitch, "thick", coarseCell),
           });
         }
       refined.set(j * nx + i, { xs, ys, nodes });
@@ -124,40 +129,43 @@ export function terrainDetails(pitch) {
 // Adjacent polygons in a colour band share oppositely directed edges. Drop
 // those interior edges and draw just the directed boundary, including holes.
 // The canvas uses the same nonzero winding fill as the original triangles.
-export function detailContours(cells) {
+export function detailContours(cells, base, firstVertex, vertexCount) {
+  // Only the boundary survives. Index a directed edge by its two local
+  // vertex indices, so interior triangles need no per-vertex adjacency sets.
   const groups = new Map();
-  for (const { base, level, corners } of cells) {
-    const key = base + "," + level;
-    if (!groups.has(key)) groups.set(key, { base, level, from: new Map() });
-    const { from } = groups.get(key);
+  for (const { level, corners } of cells) {
+    let edges = groups.get(level);
+    if (!edges) groups.set(level, (edges = new Set()));
     for (let i = 0; i < corners.length; i++) {
-      const a = corners[i],
-        b = corners[(i + 1) % corners.length];
-      if (a === b) continue;
-      const opposite = from.get(b);
-      if (opposite?.delete(a)) {
-        if (!opposite.size) from.delete(b);
-      } else {
-        if (!from.has(a)) from.set(a, new Set());
-        from.get(a).add(b);
-      }
+      const a = corners[i] - firstVertex,
+        b = corners[(i + 1) % corners.length] - firstVertex;
+      if (a !== b && !edges.delete(b * vertexCount + a))
+        edges.add(a * vertexCount + b);
     }
   }
   const result = [];
-  for (const { base, level, from } of groups.values()) {
-    while (from.size) {
-      const start = from.keys().next().value,
-        corners = [];
-      let p = start;
-      do {
-        corners.push(p);
-        const to = from.get(p),
-          next = to.values().next().value;
-        to.delete(next);
-        if (!to.size) from.delete(p);
-        p = next;
-      } while (p !== start);
-      if (corners.length >= 3) result.push({ base, level, corners });
+  for (const [level, edges] of groups) {
+    const from = new Map();
+    for (const edge of edges) {
+      const a = firstVertex + Math.floor(edge / vertexCount),
+        b = firstVertex + (edge % vertexCount);
+      let next = from.get(a);
+      if (!next) from.set(a, (next = []));
+      next.push(b);
+    }
+    for (const start of from.keys()) {
+      while (from.has(start)) {
+        const corners = [];
+        let p = start;
+        do {
+          corners.push(p);
+          const to = from.get(p);
+          const next = to.shift();
+          if (!to.length) from.delete(p);
+          p = next;
+        } while (p !== start);
+        if (corners.length >= 3) result.push({ base, level, corners });
+      }
     }
   }
   return result;

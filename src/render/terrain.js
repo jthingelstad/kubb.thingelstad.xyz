@@ -23,11 +23,15 @@ function material(thick, hard, slopeX, slopeY) {
 // polygons and boundary vertices are fixed and reused across camera frames.
 function bands(corners, base, vertices, cells, edges) {
   let upper = corners;
-  const low = Math.floor(Math.min(...corners.map((i) => vertices[i][3])));
-  const high = Math.floor(Math.max(...corners.map((i) => vertices[i][3])));
+  const toneA = vertices[corners[0]][3],
+    toneB = vertices[corners[1]][3],
+    toneC = vertices[corners[2]][3];
+  const low = Math.floor(Math.min(toneA, toneB, toneC));
+  const high = Math.floor(Math.max(toneA, toneB, toneC));
   for (let level = low + 1; level <= high; level++) {
     const next = [],
       band = [];
+    const cuts = (edges[level + 4] ??= new Map());
     for (let j = 0; j < upper.length; j++) {
       const a = upper[j],
         b = upper[(j + 1) % upper.length],
@@ -36,8 +40,10 @@ function bands(corners, base, vertices, cells, edges) {
       const below = u[3] < level;
       (below ? band : next).push(a);
       if (below === v[3] < level) continue;
-      const key = level + "," + Math.min(a, b) + "," + Math.max(a, b);
-      let index = edges.get(key);
+      // The larger endpoint selects a row of the triangular table of pairs.
+      const last = Math.max(a, b);
+      const key = (last * (last + 1)) / 2 + Math.min(a, b);
+      let index = cuts.get(key);
       if (index === undefined) {
         const t = (level - u[3]) / (v[3] - u[3]);
         index = vertices.length;
@@ -47,7 +53,7 @@ function bands(corners, base, vertices, cells, edges) {
           u[2] + (v[2] - u[2]) * t,
           level,
         ]);
-        edges.set(key, index);
+        cuts.set(key, index);
       }
       band.push(index);
       next.push(index);
@@ -94,7 +100,7 @@ export function terrainView(pitch, side = "A") {
   const vertices = [],
     cells = [],
     marks = [],
-    edges = new Map();
+    edges = [];
   if (!pitch.flat) {
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
@@ -154,7 +160,14 @@ export function terrainView(pitch, side = "A") {
                 edges,
               );
             }
-          cells.push(...detailContours(detailCells));
+          cells.push(
+            ...detailContours(
+              detailCells,
+              base,
+              start,
+              vertices.length - start,
+            ),
+          );
         } else {
           bands([k, k + 1, k + nx + 1], base, vertices, cells, edges);
           bands([k, k + nx + 1, k + nx], base, vertices, cells, edges);
@@ -212,8 +225,13 @@ export function drawTerrain(ctx, cam, B, ground, view) {
   let groups = view.palettes.get(ground);
   if (!groups) {
     groups = new Map();
+    const tones = new Map();
     for (const { corners, base, level } of view.cells) {
-      const color = ground.mono ? ground[base] : tint(ground[base], level);
+      let palette = tones.get(base);
+      if (!palette) tones.set(base, (palette = []));
+      const color = (palette[level + 4] ??= ground.mono
+        ? ground[base]
+        : tint(ground[base], level));
       if (!groups.has(color)) groups.set(color, []);
       groups.get(color).push(corners);
     }
