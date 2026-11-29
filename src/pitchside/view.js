@@ -142,7 +142,7 @@ async function show(load) {
   }
 }
 
-input.addEventListener("change", () => {
+function readSelectedFile() {
   const file = input.files?.[0];
   if (!file) return;
   input.value = "";
@@ -155,11 +155,14 @@ input.addEventListener("change", () => {
       throw new Error("Choose a UTF-8 Planet Kubb Notation text file.");
     }
   });
-});
+}
 
+input.addEventListener("change", readSelectedFile);
 try {
   const incoming = takeScore();
-  if (incoming) show(() => incoming);
+  if (incoming && !input.files?.length) show(() => incoming);
 } catch {
   // Browsers that disable session storage can still open a file from disk.
 }
+// The native picker is usable as soon as the HTML arrives, before this deferred script.
+readSelectedFile();
