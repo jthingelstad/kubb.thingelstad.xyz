@@ -125,7 +125,7 @@ test("seven scenes: each the engine's id, each drawn its own way, an unknown id 
     assert.ok(!seen.has(h), `${id} draws its own picture`);
     seen.add(h);
   }
-  for (const id of ["dusk", "", null, undefined, "NEON", 7, "mars"]) {
+  for (const id of ["dusk", "", null, undefined, "NEON", 7, "pluto"]) {
     assert.equal(sceneId(id), "day", String(id));
     assert.equal(lookOf(id), null);
     assert.equal(sceneOf(id), DAY);

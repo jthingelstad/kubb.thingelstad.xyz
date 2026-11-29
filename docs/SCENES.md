@@ -332,3 +332,35 @@ than it saved on the phone:
 
 What is left would change the look: fewer haze glows, or no haze and halo while the
 camera turns fast.
+
+### The 1.8 pitch drawing
+
+When the running engine advertises `ground`, the game and reels read its pitch once
+per session, sampling at 0.5 m. Hardness, thickness and slope give the ground its
+bands of tone. The sampled heights also carry the lines, target ring, thrower's
+mark and shadows. Team B's view half-turns the fixed pitch by `(-x, 8-y)`; moving
+pieces and the camera arrive in their own display frame. The observer's wide view
+and reels keep Team A's frame.
+
+Court paints the two halves teal and blue, with centre grouping bands, metre ticks,
+a 30 cm radius around the king and a marked throwing box behind each baseline.
+The six stakes come from the normal items. The four low boards and the five seeded
+rocks on Mars come from `pitch.obstacles`, with their engine-supplied half extents.
+Their visible faces share the wood's depth sort. The minimap shows the two court
+halves and the footprints of Mars rocks in the same frame as its pieces. Its
+5 by 8 m crop leaves the outlying boards outside the map. Mars uses the NASA set, a dusty
+red surface, long shadows and a rover outside the playing area. Snow draws the
+winter scene and Minnesota-painted set. A match on an older engine can still
+draw Minnesota under its original scene id. Each lobby presents its own engine's
+option rows, including its reason if the host needs to replace a retired scene.
+
+`node dev/scene-pitches.mjs` draws seed 77 for Court and Mars from both ends, in
+landscape and portrait, into `build/scene-previews/`. The fixture
+`tests/fixtures/scene-pitches.json` contains only the two pitch data objects. They
+were captured from the documented 1.8 `ground({step:0.5}).pitch` representation
+at engine commit `181ca99` by describing the seeded acrylic and regolith grounds.
+The fixture uses ground seed 77. A live match with match seed 77 derives a
+different ground seed through the session. Add `--timing` to measure camera
+frames in the local Chromium canvas with readback. The preview draws regulation
+pieces at sampled height. It runs entirely on this
+machine and uses the production Stage; it does not require a newer vendored engine.

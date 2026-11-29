@@ -18,9 +18,14 @@ export function sceneTiles({
   onPick = null,
   game = null,
   labelledBy = null,
+  allowUnselected = false,
   test = "scene-tile",
 }) {
-  let current = choices.some(([v]) => v === value) ? value : choices[0][0];
+  let current = choices.some(([v]) => v === value)
+    ? value
+    : allowUnselected
+      ? null
+      : choices[0][0];
   const canvases = [];
   const btns = choices.map(([v, label]) => {
     const canvas = h("canvas", {
@@ -35,7 +40,7 @@ export function sceneTiles({
         type: "button",
         role: "radio",
         "aria-checked": String(v === current),
-        tabindex: v === current ? "0" : "-1",
+        tabindex: v === (current ?? choices[0][0]) ? "0" : "-1",
         "data-value": v,
         "data-test": `${test}-${v}`,
         onclick: () => pick(v),

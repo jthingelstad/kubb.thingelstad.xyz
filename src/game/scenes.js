@@ -81,6 +81,9 @@ export function poseItem(id, kind, pose, extra = {}) {
     x: pose.x,
     y: pose.y,
     z,
+    // A raise/punish need gives x, y, standing and angle. Unlike playback
+    // items, these constructed poses are relative to the local ground.
+    groundRelative: true,
     qw: q[0],
     qx: q[1],
     qy: q[2],

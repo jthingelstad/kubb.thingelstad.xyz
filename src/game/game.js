@@ -54,9 +54,9 @@ import {
   drawNudge,
   fingerAt,
   projectView,
-  unprojectView,
   project,
 } from "./draw.js";
+import { groundUnder, terrainView } from "../render/terrain.js";
 import { Stage } from "../render/scenes.js";
 import {
   Neighbours,
@@ -2072,7 +2072,7 @@ export class Game {
   raiseShape() {
     const n = this.raiseNeed();
     if (!n || n.kind !== "raise") return null;
-    return raiseGeometry(this.view, raiseCam(n), n);
+    return raiseGeometry(this.view, raiseCam(n), n, this.shownTerrain());
   }
 
   // Engine 1.4 (raise in any order): the lying kubb, other than the one picked, drawn
@@ -2083,7 +2083,12 @@ export class Game {
     const cam = raiseCam(n);
     for (const e of n.lying) {
       if (!e?.id || e.id === (this.raiseKubb ?? n.kubb)) continue;
-      const g = raiseGeometry(this.view, cam, raiseNeedFor(n, e.id));
+      const g = raiseGeometry(
+        this.view,
+        cam,
+        raiseNeedFor(n, e.id),
+        this.shownTerrain(),
+      );
       if (onKubb(g, x, y)) return e.id;
     }
     return null;
@@ -2780,14 +2785,18 @@ export class Game {
       ground = {
         surface: row?.[2].some(([s]) => s === v.surface)
           ? v.surface
-          : card.defaults.surface,
-        set: card.defaults.set,
+          : (card.defaults?.surface ?? v.surface),
+        set: card.defaults?.set ?? v.set,
       };
     } catch {
       // no room engine: the pitch's own
     }
+    // A menu tile can show the actual obstacles when this is its live pitch.
+    // Other tiles have no pitch of their own and never replace the session.
+    const pitch = this.engine?.ground?.();
     stage.draw(ctx, { width: W, height: H, dpr }, camera, {
       ...ground,
+      ...(pitch?.scene === id ? { pitch, pitchFrame: this.pitchFrame() } : {}),
       items: this.items,
     });
     return true;
@@ -2811,6 +2820,9 @@ export class Game {
         ? this.nb.field(this.pitchFrame() === "B")
         : null;
     if (field) scene = { ...scene, neighbours: field };
+    const pitch = this.engine?.ground?.();
+    if (pitch && pitch.scene === this.stage.id)
+      scene = { ...scene, pitch, pitchFrame: this.pitchFrame() };
     this.nbDrawn = field ? { camera, field } : null;
     this.stage.draw(
       this.ctx,
@@ -3078,7 +3090,9 @@ export class Game {
     // not drawn where a narrow wide canvas has no room for it (layout.js planAt)
     if (!this.L.minimap) return;
     const v = this.viewData || {};
+    const mapPaint = this.stage.look?.mapPaint;
     drawMinimap(this.ctx, this.L.minimap, {
+      ...(mapPaint ? { mapPaint, terrain: this.shownTerrain() } : {}),
       items: pieces,
       thrower: aim?.thrower || null,
       aim: aim?.marker ? { x: aim.marker.x, y: aim.marker.y } : null,
@@ -3520,10 +3534,23 @@ export class Game {
     }
   }
 
+  shownTerrain() {
+    const pitch = this.engine?.ground?.();
+    return pitch && pitch.scene === this.stage?.id
+      ? terrainView(pitch, this.pitchFrame())
+      : null;
+  }
+
   // A ground point's place on the screen (CSS px) under the aim camera.
   screenOf(pt) {
     if (!pt || !this.out?.camera) return null;
-    const p = projectView(this.view, this.out.camera, pt.x, pt.y, 0);
+    const p = projectView(
+      this.view,
+      this.out.camera,
+      pt.x,
+      pt.y,
+      this.shownTerrain()?.height(pt.x, pt.y) ?? 0,
+    );
     return p ? { x: p[0], y: p[1] } : null;
   }
 
@@ -3531,8 +3558,9 @@ export class Game {
   targetRing() {
     const cam = this.out?.camera;
     if (!cam) return null;
-    return targetRing(this.out?.aim?.marker, (x, y, z) =>
-      projectView(this.view, cam, x, y, z),
+    const terrain = this.shownTerrain();
+    return targetRing(this.out?.aim?.marker, (x, y) =>
+      projectView(this.view, cam, x, y, terrain?.height(x, y) ?? 0),
     );
   }
 
@@ -3548,7 +3576,7 @@ export class Game {
   }
 
   ground(x, y, cam = this.out?.camera) {
-    return cam ? unprojectView(this.view, cam, x, y) : null;
+    return cam ? groundUnder(this.view, cam, x, y, this.shownTerrain()) : null;
   }
 
   // Where a finger's aim drag puts the circle: the circle's screen point at

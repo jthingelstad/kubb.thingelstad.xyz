@@ -167,6 +167,15 @@ export class Engine {
       this.job = null;
       this.idleWaiters = [];
     }
+    if (
+      (FLIGHT_DROPS.has(method) ||
+        method === "rebuild" ||
+        method === "setSurface" ||
+        method === "reset") &&
+      typeof text === "string" &&
+      !text.startsWith('{"error":')
+    )
+      this.pitchGround = undefined;
     if (typeof text !== "string") throw new EngineError(`${method}: no result`);
     return text;
   }
@@ -306,6 +315,18 @@ export class Engine {
   }
   hash() {
     return this.call("hash");
+  }
+
+  // Fixed pitch coordinates in metres, sampled terrain heights in millimetres.
+  // A sliced rebuild can replace the match. Wait for it to finish naturally
+  // before asking for its pitch; drawing must never finish a pending throw.
+  ground() {
+    if (!this.has("ground")) return null;
+    if (this.pitchGround === undefined && !this.job) {
+      const result = this.call("ground", { step: 0.5 });
+      this.pitchGround = result.on ? result.pitch : null;
+    }
+    return this.pitchGround ?? null;
   }
 
   // ---- reading ----

@@ -573,7 +573,11 @@ export const soloSaved = (over = null) => {
   };
   delete o.name;
   o.scene = sceneId(o.scene); // one this copy does not draw: the day
-  return { ...o, ...throughScene(o, soloCard(o.scene)) };
+  // These are defaults for a fresh local match. Only its own engine can say
+  // whether a saved preference still exists (Minnesota retired in 1.8).
+  let card = soloCard(o.scene);
+  if (card.unavailable) card = soloCard("day");
+  return { ...o, scene: card.scene, ...throughScene(o, card) };
 };
 
 // The engine's card for a scene (pitch.optionRows): { scene, rows, defaults }. Without

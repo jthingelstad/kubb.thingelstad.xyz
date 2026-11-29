@@ -29,6 +29,7 @@ import {
   groundOf,
   setOf,
 } from "./palette.js";
+import { terrainView, drawTerrain, groundPolygon } from "./terrain.js";
 import { standAt, cone } from "./scenery.js";
 
 // The teams' paint on the pieces: the day's, kept here, since a scene's skin may
@@ -258,7 +259,10 @@ function polyPath(ctx, flat) {
 // Everything about a piece that its pose and kind decide: half extents,
 // the rotation, the eight world corners, its shadow outline on the ground.
 export function solid(item, cam) {
-  let [hx, hy, hz] = SIZES[item.kind] || SIZES.kubb;
+  let [hx, hy, hz] =
+    item.kind === "board" || item.kind === "rock"
+      ? [item.hx, item.hy, item.hz]
+      : SIZES[item.kind] || SIZES.kubb;
   if (item.kind === "stake" && cam) {
     // never thinner than stakeMinPx frame px at its distance
     const d = depthOf(cam, item.x, item.y, item.z);
@@ -292,10 +296,16 @@ export function solid(item, cam) {
   };
 }
 
-function shadowOutline(s, lt = DAYLIGHT) {
+function shadowOutline(s, lt = DAYLIGHT, terrain = null) {
   const pts = [];
   for (let k = 0; k < 8; k++) {
     let z = s.W[3 * k + 2];
+    if (terrain) {
+      const x = s.W[3 * k],
+        y = s.W[3 * k + 1];
+      const drop = Math.max(0, z - terrain.height(x, y));
+      z -= terrain.height(x + lt.shadowX * drop, y + lt.shadowY * drop);
+    }
     if (!(z > 0)) z = 0;
     pts.push(s.W[3 * k] + lt.shadowX * z, s.W[3 * k + 1] + lt.shadowY * z);
   }
@@ -441,7 +451,7 @@ function fillGround(ctx, cam, xs, ys, color) {
 
 // A scene's hooks (src/render/scenes.js) are called with (ctx, cam, kx, B,
 // G, scene) where kx is the frame's scale and G the scene's ground paint.
-function drawGround(ctx, cam, B, scene, G, kx, lk = null) {
+function drawGround(ctx, cam, B, scene, G, kx, lk, terrain) {
   // the sky, then everything below the far edge is rough
   ctx.fillStyle = G.sky;
   ctx.fillRect(
@@ -572,12 +582,17 @@ function drawGround(ctx, cam, B, scene, G, kx, lk = null) {
     const x0 = -2.5 + i;
     fillGround(ctx, cam, [x0, x0 + 1, x0 + 1, x0], [0, 0, 8, 8], G.stripe);
   }
+  drawTerrain(ctx, cam, B, G, terrain);
   if (lk?.lightGround) lk.lightGround(ctx, cam, kx, B, G, scene);
 
   // the lines: true width on the ground, never under lineMinPx
   const segs = lineSegments(scene);
-  if (lk?.lines) lk.lines(ctx, cam, kx, segs, G, paintLines);
-  else paintLines(ctx, cam, segs, G.line);
+  const paint = terrain?.cells.length
+    ? (ctx, cam, segs, color, width, minPx) =>
+        paintTerrainLines(ctx, cam, segs, color, width, minPx, terrain)
+    : paintLines;
+  if (lk?.lines) lk.lines(ctx, cam, kx, segs, G, paint);
+  else paint(ctx, cam, segs, G.line);
   // what stands round the pitch (trees, umbrellas, the neighbouring pitches), on the
   // ground and before every mark and piece
   if (lk?.scenery) lk.scenery(ctx, cam, kx, B, G, scene);
@@ -656,9 +671,61 @@ function paintLines(
   ctx.stroke();
 }
 
+// Drape the painted width and its far-distance centre stroke on the same
+// sampled skin. Split at the pitch sampling distance to follow changes of grade.
+function paintTerrainLines(
+  ctx,
+  cam,
+  segs,
+  color,
+  width = tune.lineWidth,
+  minPx = tune.lineMinPx,
+  terrain,
+) {
+  const w = width / 2;
+  const strokes = [];
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (const [x0, y0, x1, y1] of segs) {
+    const dx = x1 - x0,
+      dy = y1 - y0,
+      length = Math.hypot(dx, dy);
+    if (!length) continue;
+    const wx = (-dy * w) / length,
+      wy = (dx * w) / length;
+    const steps = Math.ceil(length / terrain.step);
+    for (let i = 0; i < steps; i++) {
+      const a = x0 + (dx * i) / steps,
+        b = y0 + (dy * i) / steps,
+        c = x0 + (dx * (i + 1)) / steps,
+        d = y0 + (dy * (i + 1)) / steps;
+      const poly = groundPolygon(
+        cam,
+        [a + wx, c + wx, c - wx, a - wx],
+        [b + wy, d + wy, d - wy, b - wy],
+        terrain,
+      );
+      if (poly.length >= 6) polyPath(ctx, poly);
+      const from = project(cam, a, b, terrain.height(a, b)),
+        to = project(cam, c, d, terrain.height(c, d));
+      if (from && to) strokes.push([from, to]);
+    }
+  }
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = minPx;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  for (const [a, b] of strokes) {
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+  }
+  ctx.stroke();
+}
+
 // ---------- marks on the ground and in the air ----------
 
-function groundCircle(cam, x, y, r, n = 48) {
+function groundCircle(cam, x, y, r, n = 48, terrain) {
   const xs = [],
     ys = [];
   for (let i = 0; i < n; i++) {
@@ -666,7 +733,7 @@ function groundCircle(cam, x, y, r, n = 48) {
     xs.push(x + r * Math.cos(a));
     ys.push(y + r * Math.sin(a));
   }
-  return projectPoly(cam, xs, ys, null, n);
+  return groundPolygon(cam, xs, ys, terrain);
 }
 
 function strokeTwice(ctx, kx, path, edge, color, width) {
@@ -682,9 +749,9 @@ function strokeTwice(ctx, kx, path, edge, color, width) {
   ctx.stroke();
 }
 
-function drawKeepOut(ctx, cam, kx, keepOut) {
+function drawKeepOut(ctx, cam, kx, keepOut, terrain) {
   for (const c of keepOut) {
-    const p = groundCircle(cam, c.x, c.y, c.r);
+    const p = groundCircle(cam, c.x, c.y, c.r, 48, terrain);
     if (p.length < 6) continue;
     ctx.fillStyle = AIM.keepOut;
     ctx.beginPath();
@@ -698,7 +765,7 @@ function drawKeepOut(ctx, cam, kx, keepOut) {
   }
 }
 
-function drawFootprints(ctx, cam, kx, footprints) {
+function drawFootprints(ctx, cam, kx, footprints, terrain) {
   const h = 0.035;
   for (const fp of footprints) {
     const c = Math.cos(fp.angle || 0),
@@ -714,7 +781,7 @@ function drawFootprints(ctx, cam, kx, footprints) {
       xs.push(fp.x + u * c - v * s);
       ys.push(fp.y + u * s + v * c);
     }
-    const p = projectPoly(cam, xs, ys, null, 4);
+    const p = groundPolygon(cam, xs, ys, terrain);
     if (p.length < 6) continue;
     const path = () => {
       ctx.beginPath();
@@ -744,9 +811,9 @@ function drawFootprints(ctx, cam, kx, footprints) {
   }
 }
 
-function drawThrower(ctx, cam, kx, t) {
+function drawThrower(ctx, cam, kx, t, terrain) {
   // a ring where the thrower stands and an arrow down the pitch
-  const ring = groundCircle(cam, t.x, t.y, 0.2, 32);
+  const ring = groundCircle(cam, t.x, t.y, 0.2, 32, terrain);
   if (ring.length >= 6) {
     strokeTwice(
       ctx,
@@ -763,12 +830,11 @@ function drawThrower(ctx, cam, kx, t) {
   // the arrow points down the pitch: toward +y in the thrower's frame;
   // t.facing -1 (the wide view's world frame, Team B throwing) toward -y
   const f = t.facing === -1 ? -1 : 1;
-  const head = projectPoly(
+  const head = groundPolygon(
     cam,
     [t.x, t.x - 0.12, t.x + 0.12],
     [t.y + 0.42 * f, t.y + 0.24 * f, t.y + 0.24 * f],
-    null,
-    3,
+    terrain,
   );
   if (head.length >= 6) {
     ctx.fillStyle = AIM.thrower;
@@ -782,8 +848,8 @@ function drawThrower(ctx, cam, kx, t) {
   }
 }
 
-function drawMarker(ctx, cam, kx, m) {
-  const p = groundCircle(cam, m.x, m.y, m.r);
+function drawMarker(ctx, cam, kx, m, terrain) {
+  const p = groundCircle(cam, m.x, m.y, m.r, 48, terrain);
   if (p.length < 6) return;
   ctx.fillStyle = "rgba(255, 246, 200, 0.18)";
   ctx.beginPath();
@@ -801,10 +867,10 @@ function drawMarker(ctx, cam, kx, m) {
     tune.markWidth + 0.5,
   );
   const r = m.r * 0.45;
-  const a = project(cam, m.x - r, m.y, 0),
-    b = project(cam, m.x + r, m.y, 0);
-  const c = project(cam, m.x, m.y - r, 0),
-    d = project(cam, m.x, m.y + r, 0);
+  const a = project(cam, m.x - r, m.y, terrain?.height(m.x - r, m.y) ?? 0),
+    b = project(cam, m.x + r, m.y, terrain?.height(m.x + r, m.y) ?? 0);
+  const c = project(cam, m.x, m.y - r, terrain?.height(m.x, m.y - r) ?? 0),
+    d = project(cam, m.x, m.y + r, terrain?.height(m.x, m.y + r) ?? 0);
   if (a && b && c && d) {
     strokeTwice(
       ctx,
@@ -823,11 +889,16 @@ function drawMarker(ctx, cam, kx, m) {
   }
 }
 
-function arcPath(ctx, cam, arc, ground) {
+function arcPath(ctx, cam, arc, ground, terrain) {
   ctx.beginPath();
   let pen = false;
   for (const q of arc) {
-    const p = project(cam, q[0], q[1], ground ? 0 : q[2]);
+    const p = project(
+      cam,
+      q[0],
+      q[1],
+      ground ? (terrain?.height(q[0], q[1]) ?? 0) : q[2],
+    );
     if (!p) {
       pen = false;
       continue;
@@ -838,12 +909,12 @@ function arcPath(ctx, cam, arc, ground) {
   }
 }
 
-function drawArcTrack(ctx, cam, kx, arc) {
+function drawArcTrack(ctx, cam, kx, arc, terrain) {
   ctx.setLineDash([3 / kx, 5 / kx]);
   ctx.strokeStyle = AIM.track;
   ctx.lineWidth = 2.5 / kx;
   ctx.lineCap = "round";
-  arcPath(ctx, cam, arc, true);
+  arcPath(ctx, cam, arc, true, terrain);
   ctx.stroke();
   ctx.setLineDash([]);
 }
@@ -1080,6 +1151,130 @@ function faceInfo(s, cam, fi) {
       (cam.pz - fc[2]) * n[2] >
     0;
   return { F, n, vis, end: F[4] === 2, fi };
+}
+
+// A board can straddle the eye plane while most of its inside face is in
+// view. Clip its visible faces separately; a distant rock uses the same path.
+function projectObstacle(cam, s) {
+  const faces = [],
+    box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < FACES.length; i++) {
+    const { F, vis } = faceInfo(s, cam, i);
+    if (!vis) continue;
+    const corners = F.slice(0, 4);
+    const coord = (axis) => corners.map((k) => s.W[3 * k + axis]);
+    const poly = projectPoly(cam, coord(0), coord(1), coord(2));
+    if (poly.length < 6) continue;
+    for (let j = 0; j < poly.length; j += 2) {
+      box[0] = Math.min(box[0], poly[j]);
+      box[1] = Math.min(box[1], poly[j + 1]);
+      box[2] = Math.max(box[2], poly[j]);
+      box[3] = Math.max(box[3], poly[j + 1]);
+    }
+    faces.push({ F, poly });
+  }
+  return faces.length ? { faces, box } : null;
+}
+
+// A broken cap, bedding seam and a shadowed fracture give rock a character
+// of its own at the size of a few pixels. The marks are projected in the
+// plane of the real face, so its collision silhouette stays legible.
+const ROCK_PAINT = ["#765044", "#9b6e53", "#ce9f80"];
+const BOARD_PAINT = ["#a8bbbe", "#c2d0cc", "#f7eedb"];
+function rockFace(ctx, cam, s, F, seed) {
+  const W = s.W,
+    a = 3 * F[0],
+    b = 3 * F[1],
+    d = 3 * F[3];
+  const patch = (uv, color) => {
+    const coord = (axis) =>
+      uv.map(
+        ([u, v]) =>
+          W[a + axis] +
+          u * (W[b + axis] - W[a + axis]) +
+          v * (W[d + axis] - W[a + axis]),
+      );
+    const p = projectPoly(cam, coord(0), coord(1), coord(2));
+    if (p.length < 6) return;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    polyPath(ctx, p);
+    ctx.fill();
+  };
+  const cut = 0.24 + 0.22 * seed;
+  if (F[4] === 2) {
+    patch(
+      [
+        [0, 0],
+        [1, 0],
+        [1, 0.22],
+        [0.54, 0.6],
+        [cut, 0.43],
+        [0, 0.77],
+      ],
+      "#e6bc93",
+    );
+    patch(
+      [
+        [1, 0.22],
+        [1, 1],
+        [0.68, 1],
+        [0.54, 0.6],
+      ],
+      "#a5755a",
+    );
+    return;
+  }
+  patch(
+    [
+      [0, 0],
+      [cut, 0.34],
+      [cut + 0.15, 0.76],
+      [0, 1],
+    ],
+    "#714f41",
+  );
+  patch(
+    [
+      [0.5, 0],
+      [1, 0],
+      [1, 0.72],
+      [0.82, 0.54],
+    ],
+    "#805d50",
+  );
+  patch(
+    [
+      [0, 0.76],
+      [cut, 0.48],
+      [0.62, 0.5],
+      [0.88, 0.24],
+      [1, 0.26],
+      [1, 0.36],
+      [0.88, 0.35],
+      [0.66, 0.62],
+      [cut, 0.6],
+      [0, 0.89],
+    ],
+    "#cda582",
+  );
+}
+function drawObstacle(ctx, cam, s, p, k) {
+  const rock = s.item.kind === "rock";
+  ctx.lineWidth = (rock ? 0.9 : 1.1) / k;
+  ctx.strokeStyle = rock ? "#573e34" : "#33484b";
+  ctx.lineJoin = "round";
+  const seed = rock ? hash(hashStr(s.item.id)) : 0;
+  for (const { F, poly } of p.faces) {
+    ctx.beginPath();
+    polyPath(ctx, poly);
+    ctx.fillStyle = (rock ? ROCK_PAINT : BOARD_PAINT)[F[4]];
+    ctx.fill();
+    if (rock) rockFace(ctx, cam, s, F, seed);
+    ctx.beginPath();
+    polyPath(ctx, poly);
+    ctx.stroke();
+  }
 }
 
 function sizes(s, cam, kx) {
@@ -1607,9 +1802,9 @@ function softShadows(ctx, k, lt) {
 
 // The Kid line's two cones, just off the sidelines (a Kid match).
 const DAY_CONE = { cone: "#ff7a1f", band: "#ffffff", ink: INK };
-function drawKidCones(ctx, cam, kx, B, y, c = DAY_CONE) {
+function drawKidCones(ctx, cam, kx, B, y, c = DAY_CONE, terrain) {
   for (const x of [-tune.kidConeX, tune.kidConeX]) {
-    const at = standAt(cam, x, y, B, 0, 1);
+    const at = standAt(cam, x, y, B, 0, 1, terrain?.height(x, y));
     if (at) cone(ctx, at, kx, c);
   }
 }
@@ -1728,26 +1923,47 @@ export function drawWorld(ctx, view, camera, scene) {
   const lk = scene.look && scene.look.id !== "day" ? scene.look : null;
   const G = lk ? lk.groundOf(scene.surface) : groundOf(scene.surface);
   const set = lk ? lk.setOf(scene.set) : setOf(scene.set);
-  const lt = lk ? lk.light : DAYLIGHT;
+  const terrain = terrainView(scene.pitch, scene.pitchFrame);
+  const lt =
+    terrain?.turn && lk?.reverseLight
+      ? lk.reverseLight
+      : lk
+        ? lk.light
+        : DAYLIGHT;
   const paint = lk ? lk.paint : DAY_PAINT;
   const cam = camera;
   ctx.save();
   ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * oy);
 
-  drawGround(ctx, cam, B, scene, G, k, lk);
+  drawGround(ctx, cam, B, scene, G, k, lk, terrain);
 
   // the pieces' solids, stakes from the scene or the pitch's six
   const items = scene.items || [];
   const hasStakes = items.some((it) => it.kind === "stake");
-  const all = hasStakes ? items : items.concat(DEFAULT_STAKES);
-  const solids = all.map((it) => solid(it, cam));
+  const stakes =
+    !hasStakes && terrain?.cells.length
+      ? DEFAULT_STAKES.map((s) => ({ ...s, z: s.z + terrain.height(s.x, s.y) }))
+      : DEFAULT_STAKES;
+  const pieces = hasStakes ? items : items.concat(stakes);
+  const all = terrain?.obstacles.length
+    ? pieces.concat(terrain.obstacles)
+    : pieces;
+  const solids = all.map((it) => {
+    if (terrain && it.groundRelative)
+      return solid({ ...it, z: it.z + terrain.height(it.x, it.y) }, cam);
+    // The two opposite views see opposite faces of the same cleaved rock.
+    if (terrain?.turn && it.kind === "rock")
+      return solid({ ...it, qw: 0, qz: 1 }, cam);
+    return solid(it, cam);
+  });
 
-  if (scene.keepOut) drawKeepOut(ctx, cam, k, scene.keepOut);
-  if (scene.footprints) drawFootprints(ctx, cam, k, scene.footprints);
-  if (scene.arc) drawArcTrack(ctx, cam, k, scene.arc);
-  if (scene.thrower) drawThrower(ctx, cam, k, scene.thrower);
-  if (scene.marker) drawMarker(ctx, cam, k, scene.marker);
-  if (scene.kidY != null) drawKidCones(ctx, cam, k, B, scene.kidY, lk?.cone);
+  if (scene.keepOut) drawKeepOut(ctx, cam, k, scene.keepOut, terrain);
+  if (scene.footprints) drawFootprints(ctx, cam, k, scene.footprints, terrain);
+  if (scene.arc) drawArcTrack(ctx, cam, k, scene.arc, terrain);
+  if (scene.thrower) drawThrower(ctx, cam, k, scene.thrower, terrain);
+  if (scene.marker) drawMarker(ctx, cam, k, scene.marker, terrain);
+  if (scene.kidY != null)
+    drawKidCones(ctx, cam, k, B, scene.kidY, lk?.cone, terrain);
 
   // every shadow, one fill, over the marks (the Playdate casts none for
   // the stakes)
@@ -1758,8 +1974,8 @@ export function drawWorld(ctx, view, camera, scene) {
   ctx.beginPath();
   for (const s of solids) {
     if (s.item.kind === "stake") continue;
-    const o = shadowOutline(s, lt);
-    const p = projectPoly(cam, o.xs, o.ys, null, o.xs.length);
+    const o = shadowOutline(s, lt, terrain);
+    const p = groundPolygon(cam, o.xs, o.ys, terrain);
     if (p.length >= 6) polyPath(ctx, p);
   }
   ctx.fill("nonzero");
@@ -1770,7 +1986,10 @@ export function drawWorld(ctx, view, camera, scene) {
     projs = [],
     boxes = [];
   for (const s of solids) {
-    const P = projectSolid(cam, s);
+    const P =
+      s.item.kind === "rock" || s.item.kind === "board"
+        ? projectObstacle(cam, s)
+        : projectSolid(cam, s);
     if (!P) continue;
     const b = P.box;
     if (
@@ -1788,7 +2007,8 @@ export function drawWorld(ctx, view, camera, scene) {
     lk?.baton || ((c, cm, kk, s) => drawBaton(c, cm, kk, s, paint));
   const drawPiece = (s, P) => {
     const kind = s.item.kind;
-    if (kind === "baton") drawBat(ctx, cam, k, s);
+    if (kind === "rock" || kind === "board") drawObstacle(ctx, cam, s, P, k);
+    else if (kind === "baton") drawBat(ctx, cam, k, s);
     else if (kind === "king") drawKing(ctx, cam, k, s, P, set, paint, lt);
     else drawBox(ctx, cam, k, s, P, kind === "kubb" ? set : null, paint, lt);
   };

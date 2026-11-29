@@ -117,10 +117,10 @@ export class Impacts {
       : tune.ringFrom + (last - tune.ringFrom) * ease(u);
     return { r, alpha: (1 - u) * (1 - u * 0.3) };
   }
-  draw(ctx, cam, kx) {
+  draw(ctx, cam, kx, terrain) {
     if (!this.live.length) return;
     if (this.style === "ring") this.drawRings(ctx, cam, kx);
-    else this.drawPuffs(ctx, cam, kx);
+    else this.drawPuffs(ctx, cam, kx, terrain);
   }
   drawRings(ctx, cam, kx) {
     ctx.save();
@@ -166,7 +166,7 @@ export class Impacts {
   // A puff: a small cartoon cloud of three discs of the ground's colour with the ink
   // line, swelling a little and rising, then shrinking away (no tint over the
   // pitch: the flat style has none).
-  drawPuffs(ctx, cam, kx) {
+  drawPuffs(ctx, cam, kx, terrain) {
     const cols = this.colors.puff || ["#e8cf98"];
     const ink = this.colors.ink || "#16130f";
     ctx.save();
@@ -189,7 +189,9 @@ export class Impacts {
           cam,
           l.imp.x + ox,
           l.imp.y,
-          tune.puffSize * k * (j === 1 ? 1.3 : 0.9) + rise,
+          (terrain?.height(l.imp.x + ox, l.imp.y) ?? 0) +
+            tune.puffSize * k * (j === 1 ? 1.3 : 0.9) +
+            rise,
         );
         if (!p) continue;
         // never larger than puffMaxPx on the screen: a strike under a close camera

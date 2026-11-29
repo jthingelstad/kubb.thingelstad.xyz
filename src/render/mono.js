@@ -85,6 +85,7 @@ function phase(cam) {
 
 function grounds() {
   const base = {
+    mono: true,
     pitch: WHITE,
     stripe: WHITE,
     speck: BLACK,

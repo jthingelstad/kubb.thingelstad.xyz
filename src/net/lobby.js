@@ -248,13 +248,14 @@ export const compareEngines = (a, b) => roomCall("compareEngines", { a, b });
 // May START go ahead on engine `mm`? { ok, engine, differ: [ids], unknown: [ids] }, and
 // since 0.17 `why` ("size", "level", "person") and `text`, a sentence to show, when the
 // lineup itself is refused.
-export const startCheck = (players, members, host, mm) =>
+export const startCheck = (players, members, host, mm, doc) =>
   roomCall(
     "startCheck",
     {
       players,
       members,
       host,
+      ...(doc ? { doc } : {}),
       lenient: LENIENT_ENGINES,
     },
     mm,
