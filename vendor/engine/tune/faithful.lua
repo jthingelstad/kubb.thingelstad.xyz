@@ -29,6 +29,12 @@ tune.body = {
 	bevel = 1,         -- a kubb's and the king's long edges chamfered (bevelSize, 7 mm)
 }
 tune.world = {
+	grassStiffness = 16.5e6, -- Pa/m, a single field-plunger pressure/depth secant
+	ground = 1,        -- (1.8.0) the pitch is a place: a height field of its own a match, and patches of
+	                   -- harder and softer ground in its material (core/ground; docs/notes/physics.md
+	                   -- "The pitch")
+	deadLanding = 0,   -- (1.8.0) no catch: a drilled kubb that lands nose first and spinning stops, skids,
+	                   -- kicks or tumbles by its contact with the ground, as any body does
 	seatHold = 1,      -- a standing kubb's base held by the turf until it slides or lifts
 	islands = 8,       -- pieces in reach of another stepped in up to 8 substeps, pair contacts warm started
 	islandSub = 0.5,   -- as many substeps as the island's fastest piece needs (its speed over 0.5 m/s,

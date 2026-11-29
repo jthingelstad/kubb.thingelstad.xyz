@@ -63,7 +63,7 @@ function R.moveComputer(a) return lobby.moveComputer(a.doc, a.id, a.side, a.inde
 function R.removeComputer(a) return lobby.removeComputer(a.doc, a.id) end
 function R.isSeat(a) return lobby.isSeat(a.id) end
 function R.matchOptions(a) return lobby.matchOptions(a.doc, a.lineup, a.seed, a.start) end
-function R.startCheck(a) return lobby.startCheck(a.players, a.members, a.host, js.truthy(a.lenient)) end
+function R.startCheck(a) return lobby.startCheck(a.players, a.members, a.host, js.truthy(a.lenient), a.doc) end
 function R.startMatch(a)
 	return lobby.startMatch(a.doc, { snap = a.snap, hash = a.hash, players = a.players, cpu = a.cpu, host = a.host,
 		setup = a.setup, members = a.members, lenient = js.truthy(a.lenient) })

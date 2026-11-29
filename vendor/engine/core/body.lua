@@ -90,8 +90,8 @@ function body.inertia(k, mass)
 	return t, t, 0.5 * m * r * r
 end
 
-function body.new(kind, id)
-	local k = body.kinds[kind]
+function body.new(kind, id, shape)
+	local k = shape or body.kinds[kind]
 	assert(k, "unknown body kind " .. tostring(kind))
 	local mass = body.massOf(kind, k)
 	local Ix, Iy, Iz = body.inertia(k, mass)
@@ -129,7 +129,7 @@ function body.new(kind, id)
 		toppled = false, touched = false, leftPitch = false,
 		-- ground contact slots (one per box corner or capsule end) for warm
 		-- starting: accumulated impulses from the last step that had them
-		gStamp = {}, gN = {}, gT1 = {}, gT2 = {}, gDig = {}, gBite = {}, gMf = {}, gEf = {},
+		gStamp = {}, gN = {}, gT1 = {}, gT2 = {}, gDig = {}, gBite = {}, gMf = {}, gEf = {}, gYf = {},
 		groundImpulse = 0,   -- sum of ground normal impulses in this step
 		dig = 0,             -- extra rolling-resistance lever from digging in (m), decays
 		plough = 0,          -- m slid on the ground since it last left it (snow piles up)
@@ -145,7 +145,7 @@ function body.new(kind, id)
 		b.radius = sqrt(b.ec * b.ec + b.rc * b.rc) + rho
 		b.rimN = (body.tune.rimPoints >= 8) and 8 or 4
 	end
-	if k.shape == 1 and body.tune.bevel > 0 then b.bevel = body.tune.bevelSize end
+	if k.shape == 1 and not k.static and body.tune.bevel > 0 then b.bevel = body.tune.bevelSize end
 	if k.static then
 		-- infinite mass: no impulse moves it
 		b.static = true
@@ -153,9 +153,11 @@ function body.new(kind, id)
 	end
 	-- (a rim baton's ground contacts: rimN points an end, slots 1 .. 2 rimN)
 	-- (a bevelled box's: its sixteen vertices)
+	if k.shape == 1 and not k.static then b.terrainKeys, b.terrainUse = {}, {} end
 	for i = 1, (b.rimN > 4) and 2 * b.rimN or ((b.bevel > 0) and 16 or 8) do
 		b.gStamp[i], b.gN[i], b.gT1[i], b.gT2[i], b.gDig[i], b.gBite[i] = -1, 0, 0, 0, 0, 0
 		b.gMf[i], b.gEf[i] = 1, 1   -- the ground texture's friction and bounce factors
+		b.gYf[i] = 1   -- (world.tune.ground) the ground's yield factor under this slot (its dig and bite)
 	end
 	-- (world.tune.islands) the pair contacts' warm starts, by partner and feature: made with
 	-- the body and filled in place, so a step makes no tables (24 slots, grown only past them)

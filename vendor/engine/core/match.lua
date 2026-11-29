@@ -34,6 +34,7 @@ import "core/outcome"
 import "core/debris"
 import "core/order"
 import "core/world"
+import "core/ground"
 import "core/body"
 import "core/cpu"      -- the computer's raising by level (match.raisePolicy)
 
@@ -93,7 +94,7 @@ function match.new(opts)
 		rules = opts.rules,   -- "kid": the Kid rules (core/rules rules.kid); nil: the standard rules
 	}
 	local m = {
-		game = g,
+		game = g, scene = opts.scene,
 		start = opts.start,       -- {year, month, day, hour, min}
 		mode = opts.mode or "Pass and Play",
 		turn = g.turn,            -- the turn the counters below belong to
@@ -462,11 +463,24 @@ function match.setup(m)
 	if m.debris.kind ~= n.kind then m.debris.settle = true end
 	m.debris.kind = n.kind
 	local s = { kind = n.kind, side = side, pieces = outcome.pieces(g, side), lineY = 0, forwardY = 0,
-		surface = match.surfaceName(g) }
+		surface = match.surfaceName(g), law = tw.scenes.get(m.scene).law }
 	debris.applyExact(m.debris, s.pieces, side)
 	s.debris = debris.pieces(m.debris, side)
 	-- settling can move the advantage line (and so the throw request's line)
-	if m.debris.settle and match.settleStanding(m, s) > 0 then n = g:need() end
+	if m.debris.settle and match.settleStanding(m, s) > 0 then
+		n = g:need()
+		-- The raise animation ends where the piece rests after its props move.
+		-- Its lying pose and its surroundings were observed at the decision.
+		for _, e in ipairs(list) do
+			local final = poseCopy(g.kubbs[e.id].pose)
+			if e.kind == "raise" then e.standing = final else e.pose = final end
+			local exact = m.debris.exact[e.id]
+			if exact and exact.standing then
+				e.seat = (exact.qx ~= 0 or exact.qy ~= 0)
+					and { qw = exact.qw, qx = exact.qx, qy = exact.qy, qz = exact.qz } or nil
+			end
+		end
+	end
 	if g.advantageY then s.advY = frame.y(side, g.advantageY) end
 	if g.rules == "kid" then
 		-- the Kid rules: the thrower stands up to the Kid line (or the advantage line
@@ -525,6 +539,11 @@ function match.settleStanding(m, s)
 	local wt = tw.world and tw.world.tune
 	local surf = tw.world and tw.world.surfaces[s.surface or "grass"]
 	local seatDeg = (wt and wt.seatOn > 0 and surf and surf.seat or 0)
+	-- (1.8.0) on the pitch a kubb stands along the ground under it, not plumb, and on its
+	-- height: tilt and gap are measured from there (no seat lean: world.seat)
+	local gv = m.ground and wt and wt.ground > 0 and tw.ground.view(m.ground, side) or nil
+	if gv and m.ground.flat and (m.ground.shape.patch or 0) == 0 then gv = nil end
+	if gv then seatDeg = 0 end
 	local cosKubb = math.cos(math.rad(match.tune.settleDeg + seatDeg))
 	local wake = nil
 	for _, p in ipairs(s.pieces) do
@@ -535,14 +554,26 @@ function match.settleStanding(m, s)
 			local qw, qx, qy, qz = p.qw, p.qx, p.qy, p.qz
 			local r31, r32, r33 = 2 * (qx * qz - qw * qy), 2 * (qy * qz + qw * qx), 1 - 2 * (qx * qx + qy * qy)
 			local gap = p.z - (k.hx * math.abs(r31) + k.hy * math.abs(r32) + k.hz * math.abs(r33))
-			if math.abs(r33) < cosTol or gap > gapTol then
+			local up = r33
+			if gv then
+				local h, gx, gy = tw.ground.at(gv, p.x or 0, p.y or 0)
+				local il = 1 / math.sqrt(1 + gx * gx + gy * gy)
+				gap = gap - h
+				-- the long axis (column 3) against the ground's normal there
+				local r13, r23 = 2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx)
+				up = (-gx * r13 - gy * r23 + r33) * il
+			end
+			if math.abs(up) < cosTol or gap > gapTol then
 				wake = wake or {}
 				wake[#wake + 1] = p.id
 			end
 		end
 	end
 	if not wake then return 0 end
-	local w = world.new { surface = s.surface or "grass", pieces = match.worldPieces(s) }
+	-- m.ground (1.8.0), when a host sets it: the match's pitch (core/ground), seen from the
+	-- side's frame (never saved: the host makes it again from the match's seed)
+	local w = world.new { surface = s.surface or "grass", pieces = match.worldPieces(s), ground = m.ground, scene = m.scene,
+		side = s.side }
 	for _, id in ipairs(wake) do world.wake(w.byId[id]) end
 	-- m.run, when a host sets it, runs the world to rest in its place: the same steps in
 	-- the same order, in slices (session/neighbours, 0.15.1). Never saved (core/save).
@@ -857,7 +888,7 @@ end
 function match.togoSetup(m, side)
 	local g = m.game
 	local s = { kind = "togo", side = side, pieces = outcome.pieces(g, side), lineY = 0, forwardY = 0,
-		surface = match.surfaceName(g), debris = {}, projectile = "baton", targets = {},
+		surface = match.surfaceName(g), law = tw.scenes.get(m.scene).law, debris = {}, projectile = "baton", targets = {},
 		n = 1, of = 1, batonId = "togo" .. side, togo = true, markerNear = 2 }
 	s.label = fmt("%s  throw to go", match.teamName(side, g))
 	s.thrower = match.togoThrower(m, side)
@@ -882,6 +913,7 @@ function match.setFirst(m, side, how)
 	for _, sd in ipairs { "A", "B" } do
 		for i, p in ipairs(g.teams[sd].players) do ng.teams[sd].players[i].id = p.id end
 	end
+	ng:setObstacles(m.ground and m.ground.obstacles)
 	ng.firstBy = how
 	m.game, m.turn = ng, ng.turn
 	return ng

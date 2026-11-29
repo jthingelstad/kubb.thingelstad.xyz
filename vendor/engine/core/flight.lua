@@ -13,7 +13,8 @@
 --
 -- flight.carry and flight.speedForCarry are the aim's arithmetic: how far a
 -- launch carries through still air, and the speed that carries a distance.
--- core/throwplan, core/drill and core/autothrow aim with them.
+-- core/throwplan, core/drill and core/autothrow aim with them. Their optional
+-- final law holds the scene's gravity (m/s²) and multiplier on air density.
 import "core/tw"
 
 local sqrt, sin, cos, rad, abs, min, max = math.sqrt, math.sin, math.cos, math.rad, math.abs, math.min, math.max
@@ -139,9 +140,10 @@ end
 -- comes down to the ground: R (m, horizontal) and T (s). Midpoint steps of
 -- tune.carryStep (exact for gravity alone, which k = 0 takes in one go); the
 -- last is cut where it reaches the ground. No tables.
-local function carry(speed, e, h, k)
+local function carry(speed, e, h, k, law)
 	local t = flight.tune
-	local g = t.g
+	local g = law and law.g or t.g
+	if law then k = k * law.drag end
 	local u, w = speed * cos(e), speed * sin(e)
 	if k <= 0 then
 		local T = timeToGround(h, w, g)
@@ -181,17 +183,17 @@ flight.carry = carry
 -- until a step stops getting closer: the device's 32-bit floats stop well
 -- short of 0.1 um, and stepping on there only spent carries (the aim solves
 -- this every frame the target moves). Two equal carries would divide by zero.
-function flight.speedForCarry(R, e, h, k)
-	local g = flight.tune.g
+function flight.speedForCarry(R, e, h, k, law)
+	local g = law and law.g or flight.tune.g
 	local c = cos(e)
 	local v0 = sqrt(g * R * R / (2 * c * c * (R * sin(e) / c + h)))
-	if k <= 0 then return v0, timeToGround(h, v0 * sin(e), g) end
-	local r0, T0 = carry(v0, e, h, k)
+	if k <= 0 or (law and law.drag == 0) then return v0, timeToGround(h, v0 * sin(e), g) end
+	local r0, T0 = carry(v0, e, h, k, law)
 	local best = r0 - R
 	if best < 0 then best = -best end
 	local v1 = v0 * sqrt(R / r0)
 	for _ = 1, 10 do
-		local r1, T = carry(v1, e, h, k)
+		local r1, T = carry(v1, e, h, k, law)
 		local err = r1 - R
 		local a = err < 0 and -err or err
 		if a >= best then return v0, T0 end
@@ -211,7 +213,7 @@ end
 -- It depends on d alone, so a throw's action (its stance and circle) gives the
 -- same hand on every client. nil or d >= nearM: handHeight, 0, 1, 0 and 0,
 -- exactly. No tables.
-function flight.handAt(d)
+function flight.handAt(d, law)
 	local t = flight.tune
 	if not d or d >= t.nearM then return t.handHeight, 0, 1, 0, 0 end
 	if d < 0 then d = 0 end
@@ -229,8 +231,8 @@ function flight.handAt(d)
 	local e = rad(t.nearLoftDeg * (1 - t.nearFlatten * s))
 	local lo = (0.5 * t.batonLength - t.batonRadius) * cos(tip) + t.batonRadius + t.nearLow
 	if lo < z + 0.005 then lo = z + 0.005 end
-	if h > lo and carry(t.nearSpeed, e, h - z, k) > R then
-		if carry(t.nearSpeed, e, lo - z, k) >= R then
+	if h > lo and carry(t.nearSpeed, e, h - z, k, law) > R then
+		if carry(t.nearSpeed, e, lo - z, k, law) >= R then
 			h = lo
 		else
 			-- (once a and b are neighbouring floats the midpoint is one of them,
@@ -241,7 +243,7 @@ function flight.handAt(d)
 			for _ = 1, 30 do
 				local m = 0.5 * (a + b)
 				if m == a or m == b then break end
-				if carry(t.nearSpeed, e, m - z, k) > R then b = m else a = m end
+				if carry(t.nearSpeed, e, m - z, k, law) > R then b = m else a = m end
 			end
 			h = 0.5 * (a + b)
 		end
@@ -267,22 +269,23 @@ end
 -- aims it through a piece at its aim height (plan.aimZFor). h and fwd (nil:
 -- handHeight, 0) are the hand (flight.handAt): its height and how far ahead of
 -- (x, lineY) along the swivel it lets go.
-function flight.predict(x, lineY, swivel, loftDeg, speed, z, h, fwd)
+function flight.predict(x, lineY, swivel, loftDeg, speed, z, h, fwd, law)
 	local t = flight.tune
 	local dx, dy = sin(swivel), cos(swivel)
-	local R, T = carry(speed, rad(loftDeg), (h or t.handHeight) - (z or 0), t.dragK.baton)
+	local R, T = carry(speed, rad(loftDeg), (h or t.handHeight) - (z or 0), t.dragK.baton, law)
 	if fwd then R = R + fwd end
 	return x + R * dx, lineY + R * dy, T
 end
 
 -- The aim preview: where a full-power throw at this loft would land.
-function flight.aimPreview(x, lineY, swivel, loftDeg, fullSpeed)
-	local lx, ly = flight.predict(x, lineY, swivel, loftDeg, fullSpeed)
+function flight.aimPreview(x, lineY, swivel, loftDeg, fullSpeed, law)
+	local lx, ly = flight.predict(x, lineY, swivel, loftDeg, fullSpeed, nil, nil, nil, law)
 	return lx, ly
 end
 
-function flight.new()
+function flight.new(law)
 	return {
+		law = law,
 		x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0,
 		t = 0, T = 0,         -- time since release, predicted flight time
 		phi = 0, rate = 0,    -- tumble angle (rad) and rate (rad/s)
@@ -306,7 +309,7 @@ function flight.launch(fl, x, lineY, swivel, loftDeg, speed, tumbleRate, tiltDeg
 	fl.ox, fl.oy = x, lineY
 	fl.dx, fl.dy = sin(swivel), cos(swivel)
 	fl.t, fl.phi, fl.rate, fl.tilt = 0, t.startAngle - (tip or 0), tumbleRate, rad(tiltDeg or 0)
-	fl.lx, fl.ly, fl.T = flight.predict(x, lineY, swivel, loftDeg, speed, nil, h, fwd)
+	fl.lx, fl.ly, fl.T = flight.predict(x, lineY, swivel, loftDeg, speed, nil, h, fwd, fl.law)
 	fl.landed = false
 	return fl
 end
@@ -348,8 +351,9 @@ end
 -- instant. Returns true on the step that lands.
 function flight.step(fl, dt)
 	if fl.landed then return false end
-	local g = flight.tune.g
+	local g = fl.law and fl.law.g or flight.tune.g
 	local k = flight.tune.dragK.baton
+	if fl.law then k = k * fl.law.drag end
 	local maxStep = flight.tune.maxStep
 	while dt > 0 do
 		local h = min(dt, maxStep)

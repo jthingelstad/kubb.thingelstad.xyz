@@ -145,13 +145,20 @@ function Game:allDown(side)
 	return #self:fieldKubbs(side) == 0 and #self:baseKubbs(side) == 0
 end
 
+-- Pitch fixtures are derived from the match seed and reattached on restore.
+-- Keep them outside the serialised rules state.
+local obstaclesByGame = setmetatable({}, { __mode = "k" })
+function Game:setObstacles(obstacles)
+	obstaclesByGame[self] = obstacles
+end
+
 -- Context for raising/punishment geometry in `half`, without kubb `except`.
 function Game:context(half, except)
 	local others = {}
 	for _, k in ipairs(self:onPitch()) do
 		if k.id ~= except then others[#others + 1] = { id = k.id, pose = k.pose, kind = k.kind } end
 	end
-	return { half = half, king = self.king.pose, others = others }
+	return { half = half, king = self.king.pose, others = others, obstacles = obstaclesByGame[self] }
 end
 
 -- Where kubbs are: counts by `where` (pitch, hand, out, punish). Ten always.

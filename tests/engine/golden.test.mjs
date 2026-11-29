@@ -85,7 +85,7 @@ test("the engine's golden corpus, every hash, under this wasmoon", async () => {
         await playInWorker(dir),
       ]),
     );
-  // 1.8.0: 33 matches, 1246 actions, including grass wear, Court and Mars.
+  // 1.8.0: 33 matches, 1334 actions, including grass wear, Court and Mars.
   // 1.7.0's own corpus (its golden hashes moved: the faithful pieces and the computer's
   // hand): 29 matches, 1162 actions; 1.5.0's: 29 matches, 1173 actions, a match applied
   // again through applyFrom with the live check and rebuilt (m28) and the blind throw to go
@@ -93,7 +93,7 @@ test("the engine's golden corpus, every hash, under this wasmoon", async () => {
   // 1.5 and 1.4 are carried for the iPhone builds on them (docs/ENGINES.md; 1.0 was
   // dropped 2026-11-28).
   assert.deepEqual(played, [
-    [manifest.version, 1246],
+    [manifest.version, 1334],
     ["1.7.0", 1162],
     ["1.5.0", 1173],
     ["1.4.2", 886],

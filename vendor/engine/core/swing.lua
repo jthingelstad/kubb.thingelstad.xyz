@@ -184,6 +184,7 @@ local function release(s, how)
 	r.pull = (fastAt > used - t.pullFrames) and 1 or -1
 	r.how = how
 	r.frames = used
+	r.cantDeg = nil -- (1.8.0) a touch stroke's swing plane tilt, set by session/touch after this
 	s.phase, s.pending, s.arm, s.n, s.cool = "cooldown", 0, 0, 0, t.cooldownS
 	return "release"
 end

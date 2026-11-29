@@ -197,11 +197,11 @@ autothrow.rng = plan.rng
 -- throw) at this loft, through still air with its drag (flight.predict's
 -- arc), up to the fastest throw the plan makes (the backswing's cap). Tools,
 -- tests and core/bench aim with it.
-function autothrow.speedFor(d, loftDeg)
+function autothrow.speedFor(d, loftDeg, law)
 	local hi = plan.speedFor(swing.tune.backswingMaxDeg)
 	if d <= 0 then return 0.5 end
 	local ft = flight.tune
-	local v = flight.speedForCarry(d, math.rad(loftDeg), ft.handHeight, ft.dragK.baton)
+	local v = flight.speedForCarry(d, math.rad(loftDeg), ft.handHeight, ft.dragK.baton, law)
 	if v > hi then return hi end
 	if v < 0.5 then return 0.5 end
 	return v
@@ -334,7 +334,7 @@ function autothrow.choose(s, r, scale, level)
 	scale = scale * ((apart and apart.swingScale or t.swingScale)[lname] or 1)
 	local lvT = autothrow.cpuLevel(lname)
 	if apart then lvT = apartLevel(lvT, apart.nerves[lname] or 1, apart.tumble[lname] or 1) end
-	local q = { level = lvT, surface = s.surface }
+	local q = { level = lvT, surface = s.surface, law = s.law }
 	local d = cpu.decide(s, r, lname)
 	local it = d.intent
 	local tx, ty = it.tx, it.ty

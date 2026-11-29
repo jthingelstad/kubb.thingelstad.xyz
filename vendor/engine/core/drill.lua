@@ -222,31 +222,89 @@ local function slideIn(rows, i, fi, j, fj)
 	local a, b = rows[i], rows[i + 1]
 	return lerp(lerp(a[j], a[j + 1], fj), lerp(b[j], b[j + 1], fj), fi)
 end
-function drill.slideFor(loftDeg, surface, spin, R)
+-- A host can supply measured rest curves for the surfaces it has calibrated.
+-- Others continue through the core's tables and original inverse.
+local function aimTable(surface)
 	local t = drill.tune
+	local measured = t.measuredAim
+	if measured and measured.slide[surface or "grass"] then return measured end
+	return t
+end
+
+function drill.slideFor(loftDeg, surface, spin, R)
+	-- An uncalibrated host aims at first contact on regolith.
+	local t = aimTable(surface)
+	if surface == "regolith" and t == drill.tune then return 0 end
 	local tabs = t.slide[surface or "grass"] or t.slide.grass
 	local k, fk = between(t.slideSpins, abs(spin or 0))
 	local i, fi = between(t.slideLofts, loftDeg)
-	local j, fj = between(t.slideR, R or t.slideRefM)
-	return max(0, lerp(slideIn(tabs[k], i, fi, j, fj), slideIn(tabs[k + 1], i, fi, j, fj), fk))
+	local j, fj = between(t.slideR, R or drill.tune.slideRefM)
+	local slide = lerp(slideIn(tabs[k], i, fi, j, fj), slideIn(tabs[k + 1], i, fi, j, fj), fk)
+	if t ~= drill.tune then return slide end
+	return max(0, slide)
 end
 
 -- How far a clean drill rests to the right of its line (m, + = right of the throw):
 -- tune.roll, read as slideFor reads tune.slide, with the spin's sign. A kubb that
 -- lands dead (world.tune deadLanding) rolls a face or two the way it was spun.
 function drill.rollFor(loftDeg, surface, spin, R)
-	local t = drill.tune
+	local t = aimTable(surface)
+	if surface == "regolith" and t == drill.tune then return 0 end
 	local tabs = t.roll[surface or "grass"] or t.roll.grass
 	local k, fk = between(t.slideSpins, abs(spin or 0))
 	local i, fi = between(t.slideLofts, loftDeg)
-	local j, fj = between(t.slideR, R or t.slideRefM)
+	local j, fj = between(t.slideR, R or drill.tune.slideRefM)
 	local m = lerp(slideIn(tabs[k], i, fi, j, fj), slideIn(tabs[k + 1], i, fi, j, fj), fk)
 	return (spin or 0) < 0 and -m or m
+end
+
+-- In the faithful calibration each measured landing range R supplies a mean
+-- rest (R + slide, roll) in the launch line's frame. The interpolation traces
+-- straight segments between these points. Intersect them with the circle of
+-- radius d around the thrower: a rotation then puts the predicted rest at the
+-- marker. The shortest landing wins if the curve folds and offers two throws.
+-- If no segment reaches the radius, keep the nearest point on the measured
+-- curve (including a segment's closest approach), without extrapolating.
+local function measuredLanding(d, loft, surface, spin, ranges)
+	local r = ranges[1]
+	local a = r + drill.slideFor(loft, surface, spin, r)
+	local b = drill.rollFor(loft, surface, spin, r)
+	local best, bestError = r, abs(sqrt(a * a + b * b) - d)
+	for j = 2, #ranges do
+		local nextR = ranges[j]
+		local na = nextR + drill.slideFor(loft, surface, spin, nextR)
+		local nb = drill.rollFor(loft, surface, spin, nextR)
+		local da, db = na - a, nb - b
+		local length2 = da * da + db * db
+		if length2 > 0 then
+			-- Parameter of the closest point on the infinite line, and the
+			-- squared half-chord length in the same segment parameter.
+			local mid = -(a * da + b * db) / length2
+			local cross = a * db - b * da
+			local half2 = (d * d - cross * cross / length2) / length2
+			if half2 >= 0 then
+				local half = sqrt(half2)
+				local u = mid - half
+				if u < 0 then u = mid + half end
+				if u >= 0 and u <= 1 then return lerp(r, nextR, u) end
+			end
+			local u = max(0, min(1, mid))
+			local x, y = a + u * da, b + u * db
+			local err = abs(sqrt(x * x + y * y) - d)
+			if err < bestError then best, bestError = lerp(r, nextR, u), err end
+		end
+		local err = abs(sqrt(na * na + nb * nb) - d)
+		if err < bestError then best, bestError = nextR, err end
+		r, a, b = nextR, na, nb
+	end
+	return best
 end
 
 -- The landing distance that runs on to d (m) at this loft: the R with
 -- R + slideFor(R) = d (a few steps; the run on changes slower than R).
 function drill.landFor(d, loftDeg, surface, spin)
+	local t = aimTable(surface)
+	if t ~= drill.tune then return measuredLanding(d, loftDeg, surface, spin, t.slideR) end
 	local R = d
 	for _ = 1, 6 do
 		R = d - drill.slideFor(loftDeg, surface, spin, R)
@@ -261,15 +319,20 @@ end
 -- grass) and spin the planned spin (rad/s, nil: none), for how far it runs
 -- on (drill.slideFor). Fills and returns `out` with the fields of
 -- drill.solve. No table is made when `out` is given.
-function drill.solveAt(mx, my, lineY, loftDeg, out, px, surface, spin)
+function drill.solveAt(mx, my, lineY, loftDeg, out, px, surface, spin, law)
 	local t = drill.tune
 	out = out or {}
 	local x = px or max(-t.throwerXMax, min(t.throwerXMax, mx))
 	local dx, dy = mx - x, my - lineY
 	local d = sqrt(dx * dx + dy * dy)
+	local R = drill.landFor(d, loftDeg, surface, spin)
 	-- aimed to the side of the marker by the roll its spin gives it (drill.rollFor),
 	-- so it rests on the marker
-	if d > 1e-6 then
+	if aimTable(surface) ~= t then
+		local ahead = R + drill.slideFor(loftDeg, surface, spin, R)
+		local right = drill.rollFor(loftDeg, surface, spin, R)
+		dx, dy = dx * ahead - dy * right, dy * ahead + dx * right
+	elseif d > 1e-6 then
 		local side = drill.rollFor(loftDeg, surface, spin, d)
 		dx, dy = dx - side * dy / d, dy + side * dx / d
 	end
@@ -277,11 +340,10 @@ function drill.solveAt(mx, my, lineY, loftDeg, out, px, surface, spin)
 	local ft = flight.tune
 	local h0 = ft.handHeight - t.landZ
 	local e = rad(loftDeg)
-	local R = drill.landFor(d, loftDeg, surface, spin)
 	-- the speed that lands it R out through still air, with a kubb's drag
 	local k = ft.dragK.kubb
-	local v = flight.speedForCarry(R, e, h0, k)
-	local _, T = flight.carry(v, e, h0, k)
+	local v = flight.speedForCarry(R, e, h0, k, law)
+	local _, T = flight.carry(v, e, h0, k, law)
 	out.x, out.swivel, out.loft, out.dist, out.speed = x, atan(dx, dy), loftDeg, d, v
 	out.band = lerp(t.bandNear, t.bandFar, f)
 	out.T, out.land = T, R
