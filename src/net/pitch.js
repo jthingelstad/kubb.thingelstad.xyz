@@ -75,7 +75,7 @@ import { fetchReplay, askReplay } from "../replay/fetch.js";
 import { openEmbed, EMBED_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
-import { majorMinor, withEngineFor } from "../engine/registry.js";
+import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
 import { openSheet } from "../ui/sheet.js";
 import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
@@ -628,7 +628,19 @@ export class Pitch {
       this.mode = "lobby";
       return this.noGame();
     }
-    if (!r) {
+    // A kept snapshot can only be restored on its own engine. An engine
+    // download that fails can be retried from the same card as a missing replay.
+    const why = r && this.replayIssue(r);
+    let engine;
+    if (r && !why) {
+      try {
+        engine = await engineFor(this.engines, r.engine, this.game.engine);
+      } catch (error) {
+        this.note("engine-failed", r.engine, String(error));
+      }
+      if (this.mode !== "sealed") return;
+    }
+    if (!r || (!why && !engine)) {
       this.mode = "gone";
       this.cards.notice({
         kicker: `PITCH ${this.code}`,
@@ -645,7 +657,6 @@ export class Pitch {
     // a shared match made on an engine the site no longer carries (or with a name
     // the game did not make): the one sentence, and its reel, whose video needs no
     // engine (docs/ENGINES.md "Looking back at a match")
-    const why = this.replayIssue(r);
     if (why) {
       this.mode = "gone";
       this.note("sealed-refused", why);
@@ -674,6 +685,7 @@ export class Pitch {
       if (this.mode === "sealed" && need?.kind === "over")
         this.sealedCard(need);
     };
+    this.game.useEngine(engine);
     this.adoptSnap(r.snap, r.n);
   }
 

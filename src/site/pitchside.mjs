@@ -49,6 +49,7 @@
 // The pictures are the app's own build captures (pitchside docs/design/build-shots)
 // as WebP in public/landing/, iPhone captures at half size. img() reads each one's
 // size from the file, so a new capture is a new file of the same name.
+import { STATS_PATH } from "../pitchside/handoff.js";
 import { esc, page } from "./layout.mjs";
 import { img } from "./landing.mjs";
 import {
@@ -112,7 +113,7 @@ function pitchside({ tinylytics, config = {} }) {
     <ul class="features">
       <li><h3>The score sheet</h3><p>Every game is written down in Planet Kubb Notation, a plain text file anyone can read. Make a score sheet PDF to print or save.</p></li>
       <li><h3>Play by play</h3><p>Step back through the game on the pitch, throw by throw. Go forward or back, or jump to a turn.</p></li>
-      <li><h3>Stats</h3><p>Hit rate, the first baton, rethrows and more, the way the Planet Kubb score sheet counts them. For each game and for each player.</p></li>
+      <li><h3>Stats</h3><p>Hit rate, the first baton, rethrows and more, the way the Planet Kubb score sheet counts them. For each game and for each player.</p><p><a class="more" href="/pitchside/stats/">Open match stats on the web</a></p></li>
     </ul>
   </div>
 </section>
@@ -277,12 +278,45 @@ function privacy({ tinylytics, config = {} }) {
   });
 }
 
+function stats({ assets = {}, config = {} }) {
+  const body = `<section class="frame statbook" aria-labelledby="stats-title" data-worker="${esc(assets.statsWorker ?? "")}">
+  <p class="statbook__back"><a href="/pitchside/">Kubb: Pitchside</a></p>
+  <h1 class="display" id="stats-title">Match stats</h1>
+  <p class="lede">Read the team and player stats from a finished game of kubb.</p>
+  <div class="statbook__open">
+    <div><h2>Open a score sheet</h2>
+    <p>Choose a Planet Kubb Notation file (.pkn or .txt). Your score stays in this tab.</p></div>
+    <label class="button statbook__picker">Choose file<input id="score-file" type="file" accept=".pkn,.txt,text/plain"></label>
+  </div>
+  <noscript><p>Turn on JavaScript to read a score sheet in your browser.</p></noscript>
+  <p id="score-status" role="status"></p>
+  <div id="score-report"></div>
+</section>`;
+  return page({
+    path: STATS_PATH,
+    title: `Match stats · ${PITCHSIDE_NAME} · ${SITE_TITLE}`,
+    description:
+      "Open a finished Planet Kubb score sheet to compare teams, players and turns in your browser.",
+    body,
+    scripts: assets.stats ? [assets.stats] : [],
+    share: PITCHSIDE_SHARE,
+    release: config.release?.text,
+  });
+}
+
 export const PITCHSIDE_PAGES = [
   {
     path: "/pitchside/",
     file: "pitchside/index.html",
     render: pitchside,
     sources: ["src/site"],
+  },
+  {
+    path: STATS_PATH,
+    file: "pitchside/stats/index.html",
+    render: stats,
+    analytics: false,
+    sources: ["src/site", "src/pitchside"],
   },
   {
     path: "/pitchside/support/",

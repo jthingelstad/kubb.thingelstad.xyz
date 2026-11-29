@@ -148,13 +148,14 @@ export async function buildSite({
 
   // The client. wasmoon's Node-only branches import Node modules it never
   // reaches in a browser; they stay external.
+  const entries = {
+    main: "src/main.js",
+    neighbours: "src/engine/neighbours-worker.js",
+    stats: "src/pitchside/view.js",
+    statsWorker: "src/pitchside/report-worker.js",
+  };
   const result = await build({
-    // the Tournament's neighbours run a second engine in a worker of their own, a
-    // same-origin hashed module (src/engine/neighbours-worker.js)
-    entryPoints: {
-      main: "src/main.js",
-      neighbours: "src/engine/neighbours-worker.js",
-    },
+    entryPoints: entries,
     bundle: true,
     format: "esm",
     platform: "browser",
@@ -172,13 +173,16 @@ export async function buildSite({
   const assets = {};
   for (const [file, meta] of Object.entries(result.metafile.outputs)) {
     const url = `/${path.relative("dist", file).split(path.sep).join("/")}`;
-    if (meta.entryPoint === "src/main.js" && file.endsWith(".js"))
-      assets.main = url;
-    else if (meta.entryPoint && file.endsWith(".js")) assets.neighbours = url;
-    else if (file.endsWith(".css")) assets.css = url;
+    if (file.endsWith(".css")) assets.css = url;
+    if (!file.endsWith(".js")) continue;
+    const entry = Object.keys(entries).find(
+      (name) => entries[name] === meta.entryPoint,
+    );
+    if (entry) assets[entry] = url;
   }
-  if (!assets.main) throw new Error("esbuild wrote no client entry");
-  if (!assets.neighbours) throw new Error("esbuild wrote no neighbours worker");
+  for (const name of Object.keys(entries)) {
+    if (!assets[name]) throw new Error(`esbuild wrote no ${name} entry`);
+  }
 
   const commit = process.env.GITHUB_SHA || git("rev-parse", "HEAD") || null;
   const engine = carried[0].version;

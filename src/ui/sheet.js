@@ -7,6 +7,7 @@
 // them (the engine's `shown`); SHOW POSITIONS puts them back. COPY and DOWNLOAD always
 // take the whole file, positions included. Like the report card, it is
 // modal while open and everything else under the root is inert.
+import { openScore } from "../pitchside/handoff.js";
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button } from "./dom.js";
 
@@ -51,6 +52,7 @@ export function openSheet(root, opts) {
     console.warn("No score sheet:", err);
   }
   if (!sheet || typeof sheet.text !== "string") return null;
+  const notation = sheet.text;
   sheet = {
     ...sheet,
     text: knownText(sheet.text),
@@ -128,7 +130,27 @@ export function openSheet(root, opts) {
         "How to read it",
       ),
     ),
-    h("div.sheet-tools", toggle),
+    h(
+      "div.sheet-tools",
+      toggle,
+      sheet.done &&
+        !/^\[Rules "Kid rules[,"]/m.test(notation) &&
+        /^1\.\s/m.test(notation)
+        ? button(
+            "PITCHSIDE STATS",
+            () => {
+              try {
+                openScore(notation);
+              } catch {
+                status.textContent =
+                  "Could not open a stats tab. Download the score sheet and choose it on the Pitchside match stats page.";
+              }
+            },
+            "small",
+            { "data-test": "sheet-stats" },
+          )
+        : null,
+    ),
     text,
     status,
     h(
