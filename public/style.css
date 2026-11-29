@@ -690,7 +690,7 @@ figure {
 .chips[hidden] {
   display: none;
 }
-.chip {
+.chips .chip {
   min-height: var(--touch);
   padding: 0 0.9rem;
   font: inherit;
@@ -701,11 +701,11 @@ figure {
   border-radius: var(--radius-control);
   cursor: pointer;
 }
-.chip[aria-pressed="true"] {
+.chips .chip[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
 }
-.chip:focus-visible {
+.chips .chip:focus-visible {
   outline: 3px solid var(--marigold);
   outline-offset: 2px;
 }

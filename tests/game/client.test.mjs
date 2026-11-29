@@ -2777,6 +2777,12 @@ browserTest("a match against the computer survives a reload", async () => {
     await waitPhase(page, "aim", 10000);
     await throwOnce(page);
     await waitPhase(page, "play", 5000);
+    // With sliced throws playback can begin before the completed action is saved.
+    // Corrupt a hash that will actually survive serialization and reload.
+    await page.waitForFunction(
+      () =>
+        JSON.parse(localStorage.getItem("kubb:soloMatch"))?.hashes.length > 0,
+    );
     await page.evaluate(() => {
       window.__kubb.game.onTracked = null;
       const s = JSON.parse(localStorage.getItem("kubb:soloMatch"));
