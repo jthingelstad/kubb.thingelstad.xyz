@@ -1957,16 +1957,13 @@ export function drawWorld(ctx, view, camera, scene) {
   // the pieces' solids, stakes from the scene or the pitch's six
   const items = scene.items || [];
   const hasStakes = items.some((it) => it.kind === "stake");
-  const stakes =
-    !hasStakes && terrain?.cells.length
-      ? DEFAULT_STAKES.map((s) => ({ ...s, z: s.z + terrain.height(s.x, s.y) }))
-      : DEFAULT_STAKES;
-  const pieces = hasStakes ? items : items.concat(stakes);
+  const pieces = hasStakes ? items : items.concat(DEFAULT_STAKES);
   const all = terrain?.obstacles.length
     ? pieces.concat(terrain.obstacles)
     : pieces;
   const solids = all.map((it) => {
-    if (terrain && it.groundRelative)
+    // Engine-supplied stakes and fallback stakes both carry their height above the local ground.
+    if (terrain && (it.kind === "stake" || it.groundRelative))
       return solid({ ...it, z: it.z + terrain.height(it.x, it.y) }, cam);
     // The two opposite views see opposite faces of the same cleaved rock.
     if (terrain?.turn && it.kind === "rock")

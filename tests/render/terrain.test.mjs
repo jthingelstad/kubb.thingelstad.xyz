@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { createCanvas } from "@napi-rs/canvas";
 import { Game } from "../../src/game/game.js";
 import { Engine } from "../../src/engine/index.js";
+import { bundleLua } from "../../tools/lua-bundle.mjs";
 import { terrainView, groundUnder } from "../../src/render/terrain.js";
 import { Stage, sceneFromQuery } from "../../src/render/scenes.js";
 import {
@@ -152,6 +153,41 @@ function draw(
     return [r, g, b];
   };
 }
+
+test("supplied Mars stakes rise from the same ground as the fallback stakes at both ends", async () => {
+  const engine = await Engine.create({ sources: bundleLua() });
+  try {
+    engine.newMatch({ scene: "mars", seed: 77 });
+    const pitch = engine.ground();
+    for (const side of ["A", "B"]) {
+      engine.setView(side);
+      const stakes = engine.view().items.filter((it) => it.kind === "stake");
+      assert.equal(stakes.length, 6);
+      const terrain = terrainView(pitch, side);
+      const [{ stake, h }] = stakes
+        .map((stake) => ({ stake, h: terrain.height(stake.x, stake.y) }))
+        .sort((a, b) => Math.abs(b.h) - Math.abs(a.h));
+      const { x, y, z } = stake;
+      assert.ok(Math.abs(h) > 0.015, "a visibly displaced stake");
+      const cam = lookAt([x, y - 0.7, h + 0.14], [x, y, h + z], 320);
+      const sampleZ = (h > 0 ? 2 * z : 0) + h / 2;
+      const sample = (items) => draw(pitch, side, cam, items)(x, y, sampleZ);
+      const without = stakes.filter((it) => it.id !== stake.id);
+      assert.notDeepEqual(
+        sample([]),
+        sample(without),
+        "the raised fallback crosses the probe",
+      );
+      assert.deepEqual(
+        sample(stakes),
+        sample([]),
+        "the supplied stake crosses the same probe",
+      );
+    }
+  } finally {
+    engine.lua.global.close();
+  }
+});
 
 test("both ends see the near-clipped side board where a solid board face should be", () => {
   const cam = lookAt([-2.85, 0, 0.7], [-3.5, 2, 0.16], 280);
