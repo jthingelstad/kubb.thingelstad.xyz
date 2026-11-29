@@ -127,6 +127,7 @@ async function myTogo(page, ms = 20000) {
     () =>
       window.__kubb.game.phase === "aim" &&
       window.__kubb.game.need?.kind === "togo" &&
+      window.__kubb.game.seat.togo?.includes(window.__kubb.game.need.side) &&
       !window.__kubb.game.modal,
   );
 }
@@ -210,10 +211,6 @@ for (const mm of ["1.7", "1.4"])
         // each browser is offered only its own baton
         await myTogo(host);
         await myTogo(guest);
-        // (the seat takes the need's togo control on the pitch's next seat refresh, about
-        // a tenth of a second after the card: read too soon it was not there yet)
-        for (const p of [host, guest])
-          await waitFor(p, () => !!window.__kubb.game.seat.togo, null, 5000);
         const hc = await host.evaluate(() => window.__kubb.game.seat.togo);
         const gc = await guest.evaluate(() => window.__kubb.game.seat.togo);
         assert.deepEqual([hc, gc], [["A"], ["B"]], "the togo control");
