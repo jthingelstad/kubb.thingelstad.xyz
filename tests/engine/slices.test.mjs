@@ -204,6 +204,41 @@ test("an action made while a job is in flight finishes it first, in order", asyn
   }
 });
 
+test("a job a done starts while another is finished is finished too, before the call", async () => {
+  const e = await newest();
+  if (!e.has("slices")) return;
+  e.sliceMs = 0;
+  e.newMatch({ seed: 6, cpu: "both", start: START, maxTurns: 3 });
+  const ref = await newest();
+  ref.newMatch({ seed: 6, cpu: "both", start: START, maxTurns: 3 });
+  // the first release's done goes straight on to the next release (as a replay's
+  // NEXT THROW waiting on its throw goes on to the next throw)
+  let landed = 0;
+  const onward = () => {
+    landed += 1;
+    for (let f = 0; f < 20000; f++) {
+      const r = e.frame(
+        { dt: 1 / 60 },
+        landed < 2 ? onward : () => (landed += 1),
+      );
+      if (r.action) return;
+    }
+  };
+  let r;
+  for (let f = 0; f < 20000; f++) {
+    r = e.frame({ dt: 1 / 60 }, onward);
+    if (r.action) break;
+  }
+  assert.equal(r.inFlight, true);
+  // a call that needs the match whole meets no job, whatever the dones started
+  const h = e.hash().hash;
+  assert.equal(e.job, null);
+  assert.equal(landed, 3, "three throws landed");
+  for (let n = 0, f = 0; n < 3 && f < 60000; f++)
+    if (ref.frame({ dt: 1 / 60 }).action) n += 1;
+  assert.equal(h, ref.hash().hash);
+});
+
 for (const mm of ["1.5", "1.4"])
   test(`an engine without slices (${mm}) is called as it always was`, async () => {
     const old = await engineOf(mm);
