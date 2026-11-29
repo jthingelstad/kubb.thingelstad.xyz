@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.11.1",
+    "date": "2026-11-29",
+    "engine": "1.7.0",
+    "notes": [
+      "Pitchside opens a score sheet chosen while the stats page is still loading."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.11.0",
     "date": "2026-11-29",
     "engine": "1.7.0",

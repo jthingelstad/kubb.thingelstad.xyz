@@ -14,6 +14,29 @@ before(async () => {
 });
 after(async () => env?.close());
 
+browserTest("a file chosen before the reader loads still opens", async () => {
+  const context = await env.browser.newContext(VIEWPORTS.portrait);
+  const reader = Promise.withResolvers();
+  try {
+    const page = await context.newPage();
+    await page.route(/\/assets\/stats-[^/]+\.js$/, async (route) => {
+      await reader.promise;
+      await route.continue();
+    });
+    await page.goto(env.base + "/pitchside/stats/", { waitUntil: "commit" });
+    await page
+      .getByLabel("Choose file")
+      .setInputFiles("tests/fixtures/pitchside/throwing-wood.txt");
+    reader.resolve();
+    await page
+      .getByRole("heading", { name: "Full House beat Six Pack" })
+      .waitFor({ timeout: 5000 });
+  } finally {
+    reader.resolve();
+    await context.close();
+  }
+});
+
 for (const device of ["desktop", "portrait"]) {
   browserTest(`Pitchside opens local score sheets on ${device}`, async () => {
     const context = await env.browser.newContext(VIEWPORTS[device]);
