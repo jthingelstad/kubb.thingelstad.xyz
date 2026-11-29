@@ -17,6 +17,7 @@ import {
   dialGeometry,
   nextFrame,
   VIEWPORTS,
+  landed,
 } from "./browser.mjs";
 import { linearGeometry } from "../../src/render/linear.js";
 import { tune as layoutTune } from "../../src/game/layout.js";
@@ -1516,6 +1517,7 @@ browserTest(
       );
       await pendulum(page, 1 / 6);
       await waitPhase(page, "play");
+      await landed(page);
       assert.equal(
         await page.evaluate(() => window.__kubb.game.play.rec.input),
         "touch",
@@ -1549,6 +1551,7 @@ browserTest(
       );
       await pendulum(page, 1 / 6, knob);
       await waitPhase(page, "play");
+      await landed(page);
       const rec = await page.evaluate(() => window.__kubb.game.play.rec);
       assert.equal(rec.input, "touch");
       assert.ok(rec.result.back >= 105, "wound the arm on the visible dial");
@@ -1571,6 +1574,7 @@ browserTest(
         await waitPhase(page, "aim");
         await throwOnce(page, { touch });
         await waitPhase(page, "play");
+        await landed(page);
         assert.equal(
           await page.evaluate(() => window.__kubb.game.play.rec.input),
           "pointer",
