@@ -876,6 +876,11 @@ iPhone builds people have (1.5, 1.4) is called exactly as before.
   docs/SYSTEM.md "Watching a raise".
 - **Punishment**: drag or tap the kubb in the defender's half; the stakes and the king carry
   keep-out circles and a refused spot says why (TOO NEAR A STAKE); PLACE IT when allowed.
+  Engine 1.8.1 supplies the final orientation in `entry.seat` and the absolute
+  centre height in metres in `entry.restZ`. The tip starts relative to the local
+  surface, then the clip settles at that world height. The wide view and either
+  end use the frame supplied by the engine. Older carried engines supply only a
+  quaternion, and their flat-pitch clips retain the original edge height.
 - **The panel on a phone on its side** (a screen 460 px high or less): the raise and
   punishment panel is a bar across the bottom, 12 px in from the safe area's sides and 8
   px up from its bottom, at most 760 px wide and centred. The kicker sits on its first

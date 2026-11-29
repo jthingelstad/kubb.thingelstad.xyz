@@ -2064,7 +2064,12 @@ export class Game {
     const around = world
       ? items
       : items.filter((it) => it.id === "king" || it.kind === "stake");
-    return settledClips(st, { around, reduced: this.reduced });
+    return settledClips(st, {
+      around,
+      reduced: this.reduced,
+      heightAt: (frame, x, y) =>
+        terrainView(this.pitch, frame)?.height(x, y) ?? 0,
+    });
   }
 
   // ---------- raise and punishment ----------

@@ -64,8 +64,18 @@ export function seatOf(seat) {
 
 // A standing item turned k of the way (0 to 1) from plumb onto its seat (a few degrees,
 // so a normalised blend is as good as a slerp), or the item itself without one.
-export function seated(item, seat, k = 1) {
-  if (!seat || !(k > 0)) return item;
+export function seated(item, seat, k = 1, restZ, floor = 0) {
+  if (!(k > 0)) return item;
+  const t = Math.min(1, k);
+  if (Number.isFinite(restZ)) {
+    const from = floor + item.z;
+    item = {
+      ...item,
+      groundRelative: false,
+      z: t === 1 ? restZ : from + (restZ - from) * t,
+    };
+  }
+  if (!seat) return item;
   const s =
     item.qw * seat.qw +
       item.qx * seat.qx +
@@ -74,12 +84,13 @@ export function seated(item, seat, k = 1) {
     0
       ? -1
       : 1;
-  const t = Math.min(1, k);
   const q = ["qw", "qx", "qy", "qz"].map(
     (c) => item[c] * (1 - t) + s * seat[c] * t,
   );
   const n = Math.hypot(...q) || 1;
   const [w, x, y, z] = q.map((v) => v / n);
+  if (Number.isFinite(restZ)) return { ...item, qw: w, qx: x, qy: y, qz: z };
+  // Older engines give only the seat on a flat pitch. For these,
   // resting on its lowest edge: each local half extent times its axis's rise
   const r = SEAT_HALF;
   const up =
@@ -100,23 +111,22 @@ export function liftKubb(
   i,
   final,
   u,
-  { reduced = false, seat = null } = {},
+  { reduced = false, seat = null, restZ, height } = {},
 ) {
   const lying = poseItem(need.kubb, "kubb", need.pose);
   const standing = poseItem(need.kubb, "kubb", { ...final, standing: true });
-  if (reduced) return u < 0.5 ? lying : seated(standing, seat);
+  if (reduced) return u < 0.5 ? lying : seated(standing, seat, 1, restZ);
   if (u <= 0) return lying;
-  if (u >= 1) return seated(standing, seat);
+  if (u >= 1) return seated(standing, seat, 1, restZ);
   if (u < tune.tipOf) return tiltItem(need, i, ease(u / tune.tipOf));
   // standing: on the footprint it tipped onto, sliding to where the engine put it
   // when that is elsewhere (a crowded raise), and leaning into its seat
   const top = tiltItem(need, i, 1);
   const k = ease(Math.min(1, (u - tune.tipOf) / ((1 - tune.tipOf) / 2)));
-  return {
-    ...seated(standing, seat, k),
-    x: top.x + (standing.x - top.x) * k,
-    y: top.y + (standing.y - top.y) * k,
-  };
+  const x = top.x + (standing.x - top.x) * k;
+  const y = top.y + (standing.y - top.y) * k;
+  const floor = Number.isFinite(restZ) && k < 1 ? height?.(x, y) : 0;
+  return { ...seated(standing, seat, k, restZ, floor), x, y };
 }
 
 // The end a raise action stands the kubb on, and where: { i, final } (i an index into
@@ -222,7 +232,10 @@ export function actionClip(need, action, opts = {}) {
 // either frame); for an entry without `others` (none since engine 0.17) the rest of it
 // too, in that same frame, with the list's other kubbs lying before their turn and
 // standing after it.
-export function settledClips(settled, { around = [], reduced = false } = {}) {
+export function settledClips(
+  settled,
+  { around = [], reduced = false, heightAt } = {},
+) {
   const list = Array.isArray(settled?.list) ? settled.list : [];
   const done = list
     .map((e) => {
@@ -247,15 +260,19 @@ export function settledClips(settled, { around = [], reduced = false } = {}) {
     })
     .filter(Boolean);
   if (!done.length) return [];
+  const frameOf = (e) => (e.frame === "world" ? "A" : (e.frame ?? e.side));
   const ids = new Set(done.map((d) => d.e.id));
   const rest = (around || []).filter((it) => it && !ids.has(it.id));
   const stakes = rest.filter((it) => it.kind === "stake");
   return done.map((d, k) => {
     // a need of the raise view's shape: the kubb lying, no footprints (tiltItem tips
     // it toward its end along its own axis)
+    const frame = frameOf(d.e);
+    const height = heightAt ? (x, y) => heightAt(frame, x, y) : undefined;
     const need = {
       kind: "raise",
       side: d.e.side,
+      frame,
       kubb: d.e.id,
       pose: d.lying,
       ends: [],
@@ -267,12 +284,17 @@ export function settledClips(settled, { around = [], reduced = false } = {}) {
       final: d.final,
       footprints: [],
       items(u) {
-        const kubb = liftKubb(need, d.i, d.final, u, { reduced, seat: d.seat });
+        const kubb = liftKubb(need, d.i, d.final, u, {
+          reduced,
+          seat: d.seat,
+          restZ: d.e.restZ,
+          height,
+        });
         // an earlier entry's kubb at its seat, where it shares this entry's frame
         const sat = (id, item) => {
           const j = done.findIndex((o) => o.e.id === id);
-          return j >= 0 && j < k && done[j].e.side === d.e.side
-            ? seated(item, done[j].seat)
+          return j >= 0 && j < k && frameOf(done[j].e) === frame
+            ? seated(item, done[j].seat, 1, done[j].e.restZ)
             : item;
         };
         if (Array.isArray(d.e.others)) {
