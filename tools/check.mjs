@@ -18,6 +18,16 @@
 //
 // The engine's Lua tests are the engine's (kubb-engine, make test); this
 // repository has no Lua of its own.
+//
+// CI runs the same steps as parts, side by side (.github/workflows/check.yml), and
+// its `check` job passes only when every part passed:
+//
+//   --part=static          1-3, 5-7: everything but node --test
+//   --part=tests           4 without the golden corpus; --shard=<i>/<n> runs every
+//                          n-th file (node --test-shard), so n jobs run them all
+//   --part=golden          the golden corpus alone, when it is due (as 4 decides)
+//
+// With no --part it is the whole check, in order, as before.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -41,21 +51,53 @@ function testFiles(dir) {
     .map((e) => path.join(e.parentPath, e.name))
     .sort();
 }
-node("vendor:check", "tools/vendor.mjs", "check");
-node("names-words", "tools/names-words.mjs", "check");
-node("shared:check", "tools/shared.mjs", "check");
-node("infra/site.json", "tools/site-template.mjs", "check");
-const golden = goldenDue();
-console.log(
-  golden
-    ? `\ngolden corpus: played (${golden})`
-    : "\ngolden corpus: not played, nothing it depends on changed (npm run golden plays it)",
-);
-const tests = testFiles("tests").filter(
-  (f) => golden || f !== path.normalize(GOLDEN_TEST),
-);
-if (tests.length)
-  node(`node --test (${tests.length} files)`, "--test", ...tests);
+const arg = (name) =>
+  process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const part = arg("part");
+const shard = arg("shard");
+if (part && !["static", "tests", "golden"].includes(part)) {
+  console.error(`unknown --part=${part} (static, tests or golden)`);
+  process.exit(2);
+}
+if (shard && (part !== "tests" || !/^[1-9]\d*\/[1-9]\d*$/.test(shard))) {
+  console.error(`--shard=${shard} goes with --part=tests, as <i>/<n>`);
+  process.exit(2);
+}
+const runs = (p) => !part || part === p;
+
+if (runs("static")) {
+  node("vendor:check", "tools/vendor.mjs", "check");
+  node("names-words", "tools/names-words.mjs", "check");
+  node("shared:check", "tools/shared.mjs", "check");
+  node("infra/site.json", "tools/site-template.mjs", "check");
+}
+if (runs("tests") || runs("golden")) {
+  const golden = part === "tests" ? null : goldenDue();
+  if (part !== "tests")
+    console.log(
+      golden
+        ? `\ngolden corpus: played (${golden})`
+        : "\ngolden corpus: not played, nothing it depends on changed (npm run golden plays it)",
+    );
+  const isGolden = (f) => f === path.normalize(GOLDEN_TEST);
+  const tests = testFiles("tests").filter((f) =>
+    part === "golden" ? golden && isGolden(f) : golden || !isGolden(f),
+  );
+  const sharded = shard ? [`--test-shard=${shard}`] : [];
+  if (tests.length)
+    node(
+      `node --test (${tests.length} files${shard ? `, shard ${shard}` : ""})`,
+      "--test",
+      ...sharded,
+      ...tests,
+    );
+}
+if (part && part !== "static") {
+  console.log(
+    `\nAll checks passed (--part=${part}${shard ? ` --shard=${shard}` : ""})`,
+  );
+  process.exit(0);
+}
 // The deploy build first, then the default one, so the dist/ a check leaves behind
 // (for npm run preview, or anything else that reads it) points at this machine.
 const deploy = { ...process.env, KUBB_PRODUCTION: "true" };

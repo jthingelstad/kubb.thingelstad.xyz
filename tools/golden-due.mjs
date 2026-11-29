@@ -23,6 +23,7 @@ export const GOLDEN_INPUTS = [
   "tools/lua-bundle.mjs", // which Lua an engine is made of
   "tests/engine/golden.test.mjs",
   "tests/engine/golden-play.mjs",
+  "tests/engine/golden-worker.mjs",
   "tools/golden-due.mjs", // a change to this rule proves itself
   "tools/check.mjs",
   ".github/workflows/check.yml",

@@ -217,6 +217,18 @@ no account id in Markdown).
   the workflow by hand with its box ticked. Every check still plays the kept replay
   fixture hash for hash, and one corpus match for each engine with two carried.
 
+- **CI runs the check in parts, side by side** (2026-11-29, after the owner: "Our CI
+  is getting too long"). `.github/workflows/check.yml` runs on each pull request push
+  and on main after a merge (no second run for the branch push): `static`
+  (`tools/check.mjs --part=static`, Prettier, cfn-lint, npm audit), `tests`
+  (`--part=tests`, four shards of `node --test`), `golden` (`--part=golden`, when it is
+  due; each carried engine's corpus plays in a worker thread of its own) and
+  `pitch-server` (the Durable Object tests). `check`, the required check, passes only
+  when every part did, and Deploy needs it. A pull request that changes only Markdown
+  no test reads (`tools/docs-only.mjs`; `READ_BY_TESTS` names the ones a test reads)
+  runs `static` alone and `check` passes on it; main always runs every part. With no
+  `--part`, `npm run check` is the whole check in order, as before.
+
 - **What a build talks to.** The deploy build (`KUBB_PRODUCTION=true`) gives the page
   the production pitch server; every other build (local, `npm run build` with `npm run
 preview`, the browser tests, CI) gives it the pitch server on this machine
