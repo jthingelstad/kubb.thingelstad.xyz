@@ -176,6 +176,18 @@ const reducedMotion = () =>
   typeof matchMedia === "function" &&
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// A sliced throw may not have a finished recording. New engines identify its
+// subjects in the shown frame. Older recordings name the two opening throws
+// separately; the singular "togo" is a recording label, never a piece.
+export function playbackProjectileIds(shown, recording) {
+  if (Array.isArray(shown?.projectileIds)) return shown.projectileIds;
+  if (recording?.projectiles)
+    return [recording.projectiles.A?.id, recording.projectiles.B?.id].filter(
+      (id) => id != null,
+    );
+  return recording?.projectile?.id != null ? [recording.projectile.id] : [];
+}
+
 // A match drawn in its scene: the look, its effects (fed by the throw being
 // shown) and the controls' skin. One a game, replay or reel.
 //   const stage = new Stage({ reduced, skin })  skin: also skin the page

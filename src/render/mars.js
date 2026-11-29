@@ -5,7 +5,6 @@ import {
   hash,
   inked,
   inkFor,
-  middleDepth,
   polyPath,
   skyGradient,
   standAt,
@@ -90,19 +89,38 @@ function mesas(ctx, cam, k, B, G, scene) {
     ctx.fill();
   }
 }
-function rover(ctx, cam, k, B, G, scene) {
+// Each projectile position and the rover are in the displayed pitch frame.
+export function roverSubject(items, ids, centreZ, reduced) {
+  let x = 0,
+    y = 0,
+    z = 0,
+    count = 0;
+  if (!reduced && ids?.length) {
+    for (const item of items ?? []) {
+      if (!ids.includes(item.id)) continue;
+      x += item.x;
+      y += item.y;
+      z += item.z;
+      count++;
+    }
+  }
+  return count ? [x / count, y / count, z / count] : [0, 4, centreZ];
+}
+
+function rover(ctx, cam, k, B, G, scene, reduced) {
   const turn = scene.pitchFrame === "B",
     x = turn ? 4.35 : -4.35,
     y = turn ? 0.6 : 7.4;
-  const at = standAt(cam, x, y, B, middleDepth(cam), 2.2);
+  const terrain = terrainView(scene.pitch, scene.pitchFrame);
+  const ground = terrain?.height(x, y) ?? 0;
+  const at = standAt(cam, x, y, B, 0, 2.2, ground);
   if (!at) return;
-  const target =
-    scene.items?.find((i) => i.kind === "baton") ||
-    scene.items?.find((i) => i.kind === "king");
-  const dx = target ? target.x - x : -x,
-    dy = target ? target.y - y : 4 - y;
-  const heading =
-    (dx * cam.rx + dy * cam.ry) / Math.max(0.01, Math.hypot(dx, dy));
+  const target = roverSubject(
+    scene.items,
+    scene.projectileIds,
+    terrain?.height(0, 4) ?? 0,
+    scene.reduced ?? reduced,
+  );
   ctx.save();
   ctx.translate(at.x, at.y);
   ctx.scale(at.s, at.s);
@@ -171,28 +189,102 @@ function rover(ctx, cam, k, B, G, scene) {
       w,
     );
   }
+  roverCamera(slab, cam, at, x, y, ground + 1.22, target, turn);
+  ctx.restore();
+}
+
+function roverCamera(slab, cam, at, x, y, pivotZ, target, turn) {
+  // The chassis is a billboard. Its mast joins the actual camera pivot, whose
+  // position and instrument faces are projected from pitch coordinates.
+  const local = (wx, wy, wz) => {
+    const p = project(cam, wx, wy, wz);
+    return p && [(p[0] - at.x) / at.s, (p[1] - at.y) / at.s];
+  };
+  const pivot = local(x, y, pivotZ);
+  if (!pivot) return;
+  const [mx, my] = pivot;
   slab(
     [
-      [-0.31, -0.72],
-      [-0.22, -0.72],
-      [-0.19, -1.2],
-      [-0.28, -1.2],
+      [-0.09, -0.73],
+      [0.01, -0.73],
+      [mx + 0.05, my],
+      [mx - 0.05, my],
     ],
     "#d1be99",
   );
-  const cx = -0.24 + heading * 0.08;
-  slab(
-    [
-      [cx - 0.16, -1.32],
-      [cx + 0.17, -1.32],
-      [cx + 0.17, -1.13],
-      [cx - 0.16, -1.13],
-    ],
-    "#f4e9cc",
-  );
-  ctx.fillStyle = "#364654";
-  ctx.fillRect(cx + heading * 0.07 - 0.055, -1.285, 0.11, 0.1);
-  ctx.restore();
+  const dx = target[0] - x,
+    dy = target[1] - y,
+    dz = target[2] - pivotZ;
+  const horizontal = Math.hypot(dx, dy);
+  const yawX = horizontal ? dx / horizontal : turn ? -1 : 1;
+  const yawY = horizontal ? dy / horizontal : 0;
+  const range = Math.hypot(horizontal, dz);
+  const slope = range ? dz / range : 0,
+    level = range ? horizontal / range : 1;
+  const forward = [yawX * level, yawY * level, slope];
+  const right = [-yawY, yawX, 0],
+    up = [-yawX * slope, -yawY * slope, level];
+  const eye = [cam.px - x, cam.py - y, cam.pz - pivotZ];
+  const facing = (v) => eye[0] * v[0] + eye[1] * v[1] + eye[2] * v[2];
+  const point = (f, r, u) =>
+    local(
+      x + f * forward[0] + r * right[0] + u * up[0],
+      y + f * forward[1] + r * right[1] + u * up[1],
+      pivotZ + f * forward[2] + u * up[2],
+    );
+  const panel = (vertices, color) => {
+    const points = vertices.map((v) => point(...v));
+    if (points.every(Boolean)) slab(points, color);
+  };
+  const nose = 0.21,
+    width = 0.275,
+    height = 0.125;
+  const sideDistance = facing(right);
+  const side = Math.sign(sideDistance) * width;
+  const lidDistance = facing(up);
+  const lid = Math.sign(lidDistance) * height;
+  const endDistance = facing(forward);
+  const front = endDistance > nose;
+  const end = front ? nose : -nose;
+  if (Math.abs(sideDistance) > width)
+    panel(
+      [
+        [-nose, side, -height],
+        [nose, side, -height],
+        [nose, side, height],
+        [-nose, side, height],
+      ],
+      "#c1af90",
+    );
+  if (Math.abs(lidDistance) > height)
+    panel(
+      [
+        [-nose, -width, lid],
+        [nose, -width, lid],
+        [nose, width, lid],
+        [-nose, width, lid],
+      ],
+      "#f4e9cc",
+    );
+  if (Math.abs(endDistance) > nose)
+    panel(
+      [
+        [end, -width, -height],
+        [end, width, -height],
+        [end, width, height],
+        [end, -width, height],
+      ],
+      front ? "#364654" : "#d9cbb0",
+    );
+  if (front) {
+    for (const r of [-0.128, 0.128]) {
+      const vertices = Array.from({ length: 8 }, (_, i) => {
+        const a = (i * Math.PI) / 4;
+        return [end, r + 0.073 * Math.cos(a), 0.073 * Math.sin(a)];
+      });
+      panel(vertices, "#9fc5ca");
+    }
+  }
 }
 
 export function makeMars({ reduced = false } = {}) {
@@ -206,7 +298,8 @@ export function makeMars({ reduced = false } = {}) {
     paint: DAY_PAINT,
     sky,
     beyond: mesas,
-    scenery: rover,
+    scenery: (ctx, cam, k, B, G, scene) =>
+      rover(ctx, cam, k, B, G, scene, reduced),
     makeFx: () =>
       new Impacts({
         style: "puff",

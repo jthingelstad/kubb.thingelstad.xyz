@@ -356,7 +356,9 @@ rocks on Mars come from `pitch.obstacles`, with their engine-supplied half exten
 Their visible faces share the wood's depth sort. The minimap shows the two court
 halves and the footprints of Mars rocks in the same frame as its pieces. Its
 5 by 8 m crop leaves the outlying boards outside the map. Mars uses the NASA set, a dusty
-red surface, long shadows and a rover outside the playing area. Snow draws the
+red surface, long shadows and a rover outside the playing area. Its camera pans
+and tilts toward the thrown piece, or the midpoint of both opening batons. It
+faces pitch centre between throws and with Reduce Motion on. Snow draws the
 winter scene and Minnesota-painted set. A match on an older engine can still
 draw Minnesota under its original scene id. Each lobby presents its own engine's
 option rows. Host changes use the negotiated engine's reducer. A 1.8 host can

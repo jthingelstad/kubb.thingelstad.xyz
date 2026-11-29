@@ -57,7 +57,7 @@ import {
   project,
 } from "./draw.js";
 import { groundUnder, terrainView } from "../render/terrain.js";
-import { Stage } from "../render/scenes.js";
+import { playbackProjectileIds, Stage } from "../render/scenes.js";
 import {
   Neighbours,
   neighboursWanted,
@@ -3120,6 +3120,8 @@ export class Game {
       surface: v.surface,
       set: v.set,
       items: s.items,
+      projectileIds: playbackProjectileIds(s, p.rec),
+      reduced: this.reduced,
       advantageY: this.out?.aim?.advY ?? null,
       kidY: kidLineOf(this.out?.aim),
     });
