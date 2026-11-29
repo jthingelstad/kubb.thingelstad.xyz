@@ -71,6 +71,14 @@ const FLIGHT_DROPS = new Set([
   "restorePractice",
   "replayLoad",
 ]);
+const GROUND_REPLACES = new Set([
+  ...FLIGHT_DROPS,
+  "replayBack",
+  "replayRewind",
+  "reset",
+  "setSurface",
+  "useTune",
+]);
 const FLIGHT_DOORS = /^(pitch|room|names|neighbours|record)\./;
 
 export class EngineError extends Error {}
@@ -168,10 +176,7 @@ export class Engine {
       this.idleWaiters = [];
     }
     if (
-      (FLIGHT_DROPS.has(method) ||
-        method === "rebuild" ||
-        method === "setSurface" ||
-        method === "reset") &&
+      GROUND_REPLACES.has(method) &&
       typeof text === "string" &&
       !text.startsWith('{"error":')
     )
@@ -320,11 +325,18 @@ export class Engine {
   // Fixed pitch coordinates in metres, sampled terrain heights in millimetres.
   // A sliced rebuild can replace the match. Wait for it to finish naturally
   // before asking for its pitch; drawing must never finish a pending throw.
-  ground() {
+  ground(view) {
     if (!this.has("ground")) return null;
-    if (this.pitchGround === undefined && !this.job) {
+    // Compare revisions only when adopting a settled view. Legacy engines
+    // omit the revision and keep the same geometry for the whole session.
+    if (
+      !this.job &&
+      (this.pitchGround === undefined ||
+        (view && view.groundRevision !== this.pitchGroundRevision))
+    ) {
       const result = this.call("ground", { step: 0.5 });
       this.pitchGround = result.on ? result.pitch : null;
+      this.pitchGroundRevision = view?.groundRevision;
     }
     return this.pitchGround ?? null;
   }
@@ -532,7 +544,20 @@ export class Engine {
   // snap, over, outOfStep, refusedAt?, why?, refused?, differsAt?, h0ok, verified? }.
   // done: sliced (the match made again a slice a frame).
   rebuild(args, done = null) {
-    return this.sliced("rebuild", args, done);
+    if (args.use !== true) return this.sliced("rebuild", args, done);
+    // Only a rebuild that adopts its result replaces the live session. A
+    // partial rebuild still shows the previous pitch until the final slice.
+    const r = this.sliced(
+      "rebuild",
+      args,
+      done &&
+        ((full) => {
+          this.pitchGround = undefined;
+          done(full);
+        }),
+    );
+    if (!r.inFlight) this.pitchGround = undefined;
+    return r;
   }
   // A blind throw to go's held baton sealed with `salt` (32 to 128 lowercase hex, from
   // crypto.getRandomValues): { ok, action (the togoCommit, applied here), reveal, need }.

@@ -335,8 +335,12 @@ camera turns fast.
 
 ### The 1.8 pitch drawing
 
-When the running engine advertises `ground`, the game and reels read its pitch once
-per session, sampling at 0.5 m. Hardness, thickness and slope give the ground its
+When the running engine advertises `ground`, the game and reels sample the pitch
+at 0.5 m. They keep those samples while a throw plays. A changed `groundRevision`
+on the next committed view refreshes the pitch, including the local 10 cm
+`detail` grids around compressed grass. Restoring or rewinding takes the newly
+adopted state's geometry even if its revision matches the old one. Engines that
+omit the revision keep one grid per session. Hardness, thickness and slope give the ground its
 bands of tone. The sampled heights also carry the lines, target ring, thrower's
 mark and shadows. Team B's view half-turns the fixed pitch by `(-x, 8-y)`; moving
 pieces and the camera arrive in their own display frame. The observer's wide view
