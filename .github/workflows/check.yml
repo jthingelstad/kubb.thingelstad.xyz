@@ -1,6 +1,11 @@
 name: Check and deploy
+# One run a pull request push (pull_request) and one on main after a merge (push):
+# a branch push is not checked twice. The check is npm run check and the rest, split
+# into parts that run side by side (tools/check.mjs --part); the `check` job, the
+# required check, passes only when every part passed, and Deploy needs it.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -15,8 +20,41 @@ concurrency:
   # A newer push cancels a stale check, but never a main run: its Deploy job
   # writes to production and must finish once it starts.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  # The engine's whole golden corpus takes minutes, so check plays it only when
+  # the engine, wasmoon or their host changed (tools/golden-due.mjs), or when the
+  # run was started by hand with the box ticked. On main the base is the commit
+  # before the push; elsewhere it is where the branch left main.
+  KUBB_GOLDEN: ${{ inputs.golden && '1' || '' }}
+  KUBB_GOLDEN_BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || '' }}
 jobs:
-  check:
+  # Whether this pull request changes only Markdown no test reads
+  # (tools/docs-only.mjs). Then the test parts are left out and `check` passes on
+  # the static part alone. Never on main: a merge always runs every part.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.docs.outputs.docs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+      - id: docs
+        run: |
+          if [ "$EVENT" = pull_request ] && [ "$(git rev-list --parents -n 1 HEAD | wc -w)" = 3 ]; then
+            # the merge commit's first parent is the base: its diff is the pull request's
+            echo "docs=$(node tools/docs-only.mjs HEAD^1 HEAD)" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+
+  # vendor, shared and infra checks, both builds with validate:site (every Markdown
+  # file too), Prettier, cfn-lint and npm audit. Runs on every pull request.
+  static:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,19 +67,92 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The engine's whole golden corpus takes minutes, so check plays it only when
-      # the engine, wasmoon or their host changed (tools/golden-due.mjs), or when the
-      # run was started by hand with the box ticked. On main the base is the commit
-      # before the push; elsewhere it is where the branch left main.
-      - run: npm run format:check && npm run check
-        env:
-          KUBB_GOLDEN: ${{ inputs.golden && '1' || '' }}
-          KUBB_GOLDEN_BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || '' }}
-      # The pitch server's Durable Object tests, in workerd (backend/pitch-server/README.md).
-      - run: npm ci --prefix backend/pitch-server
-      - run: npm run test:do --prefix backend/pitch-server
+      - run: npm run format:check && npm run check -- --part=static
       - run: pipx run --spec cfn-lint==1.57.2 cfn-lint infra/site.json infra/delivery.json infra/pitches.json
       - run: npm audit --audit-level=high
+
+  # Every *.test.mjs under tests/ but the golden corpus, in four shards.
+  tests:
+    needs: [changes]
+    if: needs.changes.outputs.docs != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check -- --part=tests --shard=${{ matrix.shard }}/4
+
+  # The engine's whole golden corpus, when it is due (it says why, or that it is not).
+  golden:
+    needs: [changes]
+    if: needs.changes.outputs.docs != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check -- --part=golden
+
+  # The pitch server's Durable Object tests, in workerd (backend/pitch-server/README.md).
+  pitch-server:
+    needs: [changes]
+    if: needs.changes.outputs.docs != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/pitch-server/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix backend/pitch-server
+      - run: npm run test:do --prefix backend/pitch-server
+
+  # The required check. Passes only when every part passed; a part left out is
+  # accepted only on a docs-only pull request.
+  check:
+    needs: [changes, static, tests, golden, pitch-server]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "changes=$CHANGES docs=$DOCS static=$STATIC tests=$TESTS golden=$GOLDEN pitch-server=$PITCH"
+          [ "$CHANGES" = success ] && [ "$STATIC" = success ] || exit 1
+          for r in "$TESTS" "$GOLDEN" "$PITCH"; do
+            [ "$r" = success ] && continue
+            [ "$r" = skipped ] && [ "$DOCS" = true ] && continue
+            exit 1
+          done
+          if [ "$DOCS" = true ]; then echo "Docs only: the static part passed; the test parts were not needed"; else echo "Every part passed"; fi
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.changes.outputs.docs }}
+          STATIC: ${{ needs.static.result }}
+          TESTS: ${{ needs.tests.result }}
+          GOLDEN: ${{ needs.golden.result }}
+          PITCH: ${{ needs['pitch-server'].result }}
+
   deploy:
     name: Deploy
     needs: [check]

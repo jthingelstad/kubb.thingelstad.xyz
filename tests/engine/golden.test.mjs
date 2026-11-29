@@ -9,22 +9,43 @@
 //   npm run check -- --golden   the whole check, the corpus with it
 //
 // The engine's own CI plays the same corpus on every change to the engine.
+//
+// Each carried engine plays in a worker thread of its own (golden-worker.mjs), so the
+// engines' corpora play side by side, one core each, instead of one after another.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { Worker } from "node:worker_threads";
 import { carriedEngines } from "../../tools/lua-bundle.mjs";
-import { playGolden } from "./golden-play.mjs";
 
 const manifest = JSON.parse(
   fs.readFileSync(new URL("../../vendor/engine/engine.json", import.meta.url)),
 );
 
+// The actions an engine folder's corpus played, from a worker; its failure, if any.
+const playInWorker = (dir) =>
+  new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./golden-worker.mjs", import.meta.url), {
+      workerData: { dir },
+    });
+    let actions;
+    worker.once("message", (n) => (actions = n));
+    worker.once("error", reject);
+    worker.once("exit", (code) =>
+      code === 0 && actions !== undefined
+        ? resolve(actions)
+        : reject(
+            new Error(`${dir}: the worker stopped (${code}) without a result`),
+          ),
+    );
+  });
+
 test("the engine's golden corpus, every hash, under this wasmoon", async () => {
   const carried = carriedEngines();
   assert.equal(carried[0].version, manifest.version);
-  const played = [];
-  for (const { dir, version } of carried)
-    played.push([version, await playGolden(dir)]);
+  const played = await Promise.all(
+    carried.map(async ({ dir, version }) => [version, await playInWorker(dir)]),
+  );
   // 1.7.0's own corpus (its golden hashes moved: the faithful pieces and the computer's
   // hand): 29 matches, 1162 actions; 1.5.0's: 29 matches, 1173 actions, a match applied
   // again through applyFrom with the live check and rebuilt (m28) and the blind throw to go
