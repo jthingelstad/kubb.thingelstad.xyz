@@ -222,12 +222,16 @@ no account id in Markdown).
   and on main after a merge (no second run for the branch push): `static`
   (`tools/check.mjs --part=static`, Prettier, cfn-lint, npm audit), `tests`
   (`--part=tests`, four shards of `node --test`), `golden` (`--part=golden`, when it is
-  due; each carried engine's corpus plays in a worker thread of its own) and
+  due, in three shards that deal each engine's matches by their recorded action counts;
+  each engine's share plays in a worker thread of its own) and
   `pitch-server` (the Durable Object tests). `check`, the required check, passes only
   when every part did, and Deploy needs it. A pull request that changes only Markdown
   no test reads (`tools/docs-only.mjs`; `READ_BY_TESTS` names the ones a test reads)
   runs `static` alone and `check` passes on it; main always runs every part. With no
-  `--part`, `npm run check` is the whole check in order, as before.
+  `--part`, `npm run check` is the whole check in order, as before. The budget (the
+  owner, 2026-11-29) is 5 minutes of wall clock for a pull request's full run (about 2
+  today, golden corpus included) and much less for a small or docs-only one (under a
+  minute); a change that adds tests stays inside it, or says why and reshards.
 
 - **What a build talks to.** The deploy build (`KUBB_PRODUCTION=true`) gives the page
   the production pitch server; every other build (local, `npm run build` with `npm run

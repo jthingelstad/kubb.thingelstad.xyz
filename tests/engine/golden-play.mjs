@@ -2,6 +2,7 @@
 // played by that engine under this repository's wasmoon, each hash held to the corpus.
 // Returns the actions played. `matches` plays only that many from the front: the whole
 // corpus takes minutes, and a test of which folder an engine plays from needs one match.
+// `only` plays just the matches at those indices (from 0), for a shard of the corpus.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +14,10 @@ const pkg = JSON.parse(
   fs.readFileSync(new URL("../../package.json", import.meta.url)),
 );
 
-export async function playGolden(dir, { matches = Infinity } = {}) {
+export async function playGolden(
+  dir,
+  { matches = Infinity, only = null } = {},
+) {
   const at = (f) => fs.readFileSync(path.join(dir, f));
   const engineJson = JSON.parse(at("engine.json"));
   const corpus = JSON.parse(at("golden/hashes.json"));
@@ -36,23 +40,46 @@ export async function playGolden(dir, { matches = Infinity } = {}) {
   assert.equal(e.version, engineJson.version);
   await e.lua.doString(`import "golden/drive"`);
   const count = Math.min(matches, corpus.matches.length);
+  const picked = only
+    ? [...only].sort((x, y) => x - y)
+    : [...Array(count).keys()];
+  assert.ok(
+    picked.every(
+      (i) => Number.isInteger(i) && i >= 0 && i < corpus.matches.length,
+    ),
+    `matches ${picked} of ${corpus.matches.length}`,
+  );
+  const want = `{${picked.map((i) => `[${i + 1}] = true`).join(", ")}}`;
   const played = JSON.parse(
     await e.lua.doString(`
-      local out = {}
+      local want, out = ${want}, {}
       for i, m in ipairs(tw.golden.matches()) do
-        if i > ${count} then break end
-        out[i] = tw.golden.play(m)
+        if want[i] then out[#out + 1] = tw.golden.play(m) end
       end
       return tw.web.json.encode(out)`),
   );
-  assert.equal(played.length, count);
+  assert.equal(played.length, picked.length);
   let actions = 0;
-  played.forEach((m, i) => {
-    const want = corpus.matches[i];
+  played.forEach((m, k) => {
+    const want = corpus.matches[picked[k]];
     assert.equal(m.name, want.name);
     assert.equal(m.start, want.start, `${m.name}: the starting hash`);
     assert.deepEqual(m.actions, want.actions, `${m.name}: the actions`);
     actions += m.actions.length;
   });
   return actions;
+}
+
+// The match indices of shard i (from 1) of n: dealt by recorded actions, longest first.
+export function dealShard(lengths, i, n) {
+  const load = Array(n).fill(0);
+  const mine = [];
+  [...lengths.keys()]
+    .sort((x, y) => lengths[y] - lengths[x] || x - y)
+    .forEach((j) => {
+      const to = load.indexOf(Math.min(...load));
+      load[to] += lengths[j];
+      if (to === i - 1) mine.push(j);
+    });
+  return mine.sort((x, y) => x - y);
 }

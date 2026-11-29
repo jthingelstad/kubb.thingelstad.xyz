@@ -92,12 +92,20 @@ jobs:
       - run: npm ci
       - run: npm run check -- --part=tests --shard=${{ matrix.shard }}/4
 
-  # The engine's whole golden corpus, when it is due (it says why, or that it is not).
+  # The engine's whole golden corpus, when it is due (it says why, or that it is not),
+  # in three shards: each engine's matches dealt by their recorded action counts
+  # (KUBB_GOLDEN_SHARD, tests/engine/golden.test.mjs); together every match once.
   golden:
     needs: [changes]
     if: needs.changes.outputs.docs != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      KUBB_GOLDEN_SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
