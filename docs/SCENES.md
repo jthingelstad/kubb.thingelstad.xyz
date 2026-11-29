@@ -352,7 +352,10 @@ halves and the footprints of Mars rocks in the same frame as its pieces. Its
 red surface, long shadows and a rover outside the playing area. Snow draws the
 winter scene and Minnesota-painted set. A match on an older engine can still
 draw Minnesota under its original scene id. Each lobby presents its own engine's
-option rows, including its reason if the host needs to replace a retired scene.
+option rows. Host changes use the negotiated engine's reducer. A 1.8 host can
+still start a 1.7 Minnesota match with an older player. When the negotiated
+engine refuses a retired scene it supplies the explanation and the host chooses
+a replacement.
 
 `node dev/scene-pitches.mjs` draws seed 77 for Court and Mars from both ends, in
 landscape and portrait, into `build/scene-previews/`. The fixture

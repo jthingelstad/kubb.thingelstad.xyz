@@ -156,6 +156,20 @@ export function startPitch(env) {
   return p;
 }
 
+// A fresh background practice can use only a scene its engine offers. A
+// previously stored preference is separate from the shared lobby document:
+// preserve that document so the host can see and replace a retired choice.
+function previewOptions(options, mm) {
+  const id = sceneId(options.scene);
+  const choices = engineConstants(mm).MATCH_OPTIONS.find(
+    ([key]) => key === "scene",
+  )?.[2];
+  return {
+    surface: options.surface,
+    scene: choices?.some(([value]) => value === id) ? id : "day",
+  };
+}
+
 export class Pitch {
   // env: { game, cards, ui, config, code, home, pitchUrl, apiUrl, sheet?, menu?,
   //        engines?, observe?, togoOff?, WebSocket?, fetch? }
@@ -240,7 +254,7 @@ export class Pitch {
       [EMBED_ORIGIN, location.origin],
     );
     const kept = prefs.get("pitchOptions", {});
-    game.newPractice({ surface: kept.surface, scene: sceneId(kept.scene) });
+    game.newPractice(previewOptions(kept));
     if (!this.pitchUrl) {
       cards.notice({
         kicker: `PITCH ${this.code}`,
@@ -422,7 +436,7 @@ export class Pitch {
       if (LEVELS.includes(saved?.computer)) o.computer = saved.computer;
       // and the scene the host last picked, always named (engine 0.14: the scene
       // decides the surface and set, so a kept surface may come back changed)
-      o.scene = sceneId(saved?.scene);
+      o.scene = previewOptions(saved).scene;
       if (saved?.surface === "grid") o.surface = "grid";
       // the throw to go (engine 1.4): on unless the host last turned it off
       if (this.takesTogo())
@@ -843,17 +857,38 @@ export class Pitch {
       : "Computer";
   }
 
-  setOption(k, v) {
+  async setOption(k, v) {
     if (!this.room.isHost()) return;
+    const mm = this.roomEngine().engine ?? ENGINE;
+    // The options on screen belong to the negotiated engine. A new page can
+    // still host an old Minnesota match when a teammate carries only 1.7.
+    // A common row can be picked while that engine is loading.
+    try {
+      if (!(await this.engineOf(mm))) return;
+    } catch (err) {
+      this.note("engine-failed", mm, String(err?.message || err));
+      this.lobby.say(
+        "This pitch's engine could not be loaded. Try again in a moment.",
+      );
+      return;
+    }
     prefs.set("pitchOptions", {
       ...prefs.get("pitchOptions", {}),
       [k]: v,
     });
     // every write names the scene (engine 0.14): the engine holds the surface and
     // set to it
-    this.write((d) =>
-      setOptions(d, { scene: sceneId(optionsOf(d).scene), [k]: v }),
-    );
+    return this.write((d) => {
+      // Someone can join or leave between a pick and its compare-and-set.
+      // A stale pick must not change the new catalogue's options.
+      if (!this.room.isHost() || (this.roomEngine().engine ?? ENGINE) !== mm)
+        return;
+      return setOptions(
+        d,
+        { scene: sceneId(optionsOf(d, mm).scene), [k]: v },
+        mm,
+      );
+    });
   }
 
   // The host: open (listed on the home page) or invite only.
@@ -1168,7 +1203,7 @@ export class Pitch {
     this.write((d) =>
       d.settings?.togo
         ? null
-        : setOptions(d, { scene: sceneId(optionsOf(d).scene), togo }),
+        : setOptions(d, { scene: sceneId(optionsOf(d, mm).scene), togo }, mm),
     );
   }
 
@@ -2368,9 +2403,11 @@ export class Pitch {
     this.cards.close();
     this.cards.clearPanel();
     this.game.seat = this.seatFor({ sides: [], cpu: false });
-    this.game.useEngine(this.newestEngine);
-    const o = optionsOf(this.room.doc);
-    this.game.newPractice({ surface: o.surface, scene: sceneId(o.scene) });
+    const next = this.roomEngine().engine;
+    const engine = this.engines?.loaded?.(next) ?? this.newestEngine;
+    this.game.useEngine(engine);
+    const mm = majorMinor(engine.version);
+    this.game.newPractice(previewOptions(optionsOf(this.room.doc, mm), mm));
     this.holler.hide(true);
     this.syncView();
     this.lobby.show();

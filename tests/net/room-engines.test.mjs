@@ -10,6 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Pitch } from "../../src/net/pitch.js";
 import { Engine } from "../../src/engine/index.js";
 import { bundleLua, carriedEngines } from "../../tools/lua-bundle.mjs";
 import {
@@ -324,4 +325,38 @@ test("a side's team name is the document's own key, kept by the engine's reducer
     "Team A",
     "the engine's default, renamed by the host",
   );
+});
+
+test("a host reads and writes the picked scene through the engine negotiated for the lobby", async (t) => {
+  const mm = engines[2].mm;
+  const newer = t.mock.method(newest, "call"),
+    older = t.mock.method(fourteen, "call");
+  const day = setOptions(null, { scene: "day" }, mm);
+  let stored = day;
+  const host = {
+    room: { isHost: () => true },
+    roomEngine: () => ({ engine: mm }),
+    engineOf: async () => fourteen,
+    write: (fn) => {
+      const d = fn(stored);
+      if (d) stored = d;
+    },
+  };
+  newer.mock.resetCalls();
+  older.mock.resetCalls();
+  await Pitch.prototype.setOption.call(host, "scene", "minnesota");
+  assert.equal(stored.settings.scene, "minnesota");
+  assert.equal(stored.options.surface, "snow");
+  const seen = (mock) => mock.mock.calls.map((c) => c.arguments[0]);
+  assert.deepEqual(seen(older), ["pitch.optionsOf", "pitch.setOptions"]);
+  assert.deepEqual(seen(newer), []);
+
+  // A pick delayed by an engine load cannot change a renegotiated catalogue.
+  stored = day;
+  host.engineOf = async () => {
+    host.roomEngine = () => ({ engine: engines[0].mm });
+    return fourteen;
+  };
+  await Pitch.prototype.setOption.call(host, "scene", "minnesota");
+  assert.equal(stored, day);
 });

@@ -344,7 +344,10 @@ export class Lobby {
         : null;
     // a Kid pitch: every computer plays as Kid, whatever its seat says (the seat keeps
     // its own level for when Kid is switched off)
-    const kid = optionsOf(st.doc).computer === "kid";
+    const loaded = !st.engine || !!roomEngine(st.engine);
+    const mm = st.engine && loaded ? st.engine : undefined;
+    const options = optionsOf(st.doc, mm);
+    const kid = options.computer === "kid";
     const comps = l.computers ?? {};
     const throws = takesThrows(st.engine);
     this.throwRow.hidden = !throws;
@@ -472,9 +475,6 @@ export class Lobby {
     // next match's engine's (the computer's level since 0.9), the values the room's.
     // An older engine still loading: the five every engine has (`options`), none of
     // the newest's own, until it is in (the pitch draws the lobby again then).
-    const loaded = !st.engine || !!roomEngine(st.engine);
-    const mm = st.engine && loaded ? st.engine : undefined;
-    const options = optionsOf(st.doc);
     // the Computer row's form: the empty side's level, the Kid match switch, or none
     const computerRow = emptySide ? "empty" : anySeat ? "kid" : null;
     const key = JSON.stringify([
