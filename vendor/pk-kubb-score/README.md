@@ -1,0 +1,3 @@
+These two ES modules come from the tagged Planet Kubb Notation release recorded in `SOURCE.json`. Pitchside uses the same release. The web report takes game, team and player counts from `kubb.js` and uses the generated grammar to flag notation problems. The generated parser includes Peggy code under the accompanying MIT notice.
+
+Run `node tools/pitchside-notation.mjs check` from the web repository root to verify the parser, reader and US Nationals test game's hashes. To copy the pinned tag again, use `node tools/pitchside-notation.mjs sync`. Set `PK_KUBB_SCORE` to the local Planet Kubb Notation checkout when it is outside the usual sibling location. Changes to these modules belong in the notation repository.
