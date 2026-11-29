@@ -1,0 +1,10 @@
+{
+  "repository": "Planet-Kubb/pk-kubb-score",
+  "tag": "v2-2026.11.1",
+  "commit": "905e9baade6d1e07c58da1453ddd2ab221c2961a",
+  "sha256": {
+    "vendor/pk-kubb-score/kubb.js": "6b26e1d6789b8441ae02c73eedb1ad0521881ca8f0bd79a13a6cf65d88065c05",
+    "vendor/pk-kubb-score/notation-parser.js": "19b774a63a61c44d4c811ded26d670bcd2741c8fb0e289cce9388556efc288fd",
+    "tests/fixtures/pitchside/us-nationals-2011.txt": "8fd09790fedfe1bf69897d05025ca453d60c7d1103c15547bc7ba6568ca0edf2"
+  }
+}
