@@ -139,7 +139,14 @@ export async function checkShare({
       names: "check",
     });
     const info = e.call("replayFinish");
-    if (info.refusedAt != null) return no("does-not-replay", "refused");
+    // a forged throw first, where it came before the refusal it led to (engine 1.7's
+    // pieces carry a changed throw on to an action the match then refuses)
+    const forgedFirst =
+      info.forged &&
+      info.refusedAt != null &&
+      (info.forgedAt ?? Infinity) < info.refusedAt;
+    if (info.refusedAt != null && !forgedFirst)
+      return no("does-not-replay", "refused");
     // the first of the two, when a changed throw also changes what follows it
     if (info.forged || info.outOfBounds) {
       const bounds =

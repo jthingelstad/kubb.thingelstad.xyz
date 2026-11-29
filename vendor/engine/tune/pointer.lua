@@ -20,6 +20,8 @@ import "core/tw"
 import "core/swing"
 import "core/autothrow"
 import "core/throwplan"
+import "tune/faithful"
+import "tune/faithfulplan"
 
 local swing, autothrow = tw.swing, tw.autothrow
 
@@ -103,10 +105,20 @@ tune.throw = {
 -- swingStartDps..fullFlickDps) are mapped onto the web's range so that each
 -- computer flick gives the same flickFrac, so the computer throws exactly
 -- as it does on the Playdate.
+--
+-- Since 1.7.0 it also puts in the faithful pieces (tune/faithful.lua: the weighed
+-- weights, the baton's flat end, the bevels, the seated base, the islands) and what the
+-- plan and the computer's hand need with them (tune/faithfulplan.lua, after the pieces: it
+-- reads the masses they give), before the session makes any world. tune/touch.lua takes
+-- this apply, so the web and the iPhone play the same pieces, hash for hash. The Playdate
+-- vendors core/ alone and applies neither: it keeps the core's cheaper pieces and its hand
+-- (docs/notes/physics.md "The real pieces"; docs/CLIENTS.md "1.7.0").
 local applied = false
 function tune.apply()
 	if applied then return end
 	applied = true
+	tw.tune.faithful.apply()
+	tw.tune.faithfulplan.apply()
 	local st = swing.tune
 	local s0, f0 = st.swingStartDps, st.fullFlickDps
 	for k, v in pairs(tune.swing) do st[k] = v end

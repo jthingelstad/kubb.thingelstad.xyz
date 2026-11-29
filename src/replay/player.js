@@ -524,7 +524,7 @@ export class ReplayPlayer {
     const action = this.data.log[this.info.i]?.a;
     // a throw is computed in slices where the engine has them (engine 1.7.0): its
     // playback starts from what is computed, and the step goes on once it is complete
-    const sliced = !this.rushing && action?.type === "throw" && g.sliceable();
+    const sliced = g.sliceable();
     const r = g.engine.replayStep(
       sliced ? (full) => this.stepped(before, action, full) : null,
     );
@@ -541,6 +541,11 @@ export class ReplayPlayer {
     if (r.recording) {
       g.landPlayback(r.recording, false);
       this.render();
+      // NEXT THROW pressed while this throw was being computed
+      if (this.nextWanted) {
+        this.nextWanted = false;
+        this.next();
+      }
     } else {
       g.dropPending();
       if (this.rushing) g.enter(g.engine.view());
@@ -555,6 +560,13 @@ export class ReplayPlayer {
     const g = this.game;
     if (this.ended) return;
     if (g.phase === "play") {
+      // a throw still being computed (engine 1.7.0): skipped, and NEXT THROW goes on
+      // once its recording comes (stepped)
+      if (g.play?.pending) {
+        g.skip();
+        this.nextWanted = true;
+        return;
+      }
       g.skip();
       g.endPlayback();
     }

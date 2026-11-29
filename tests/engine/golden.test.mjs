@@ -25,13 +25,15 @@ test("the engine's golden corpus, every hash, under this wasmoon", async () => {
   const played = [];
   for (const { dir, version } of carried)
     played.push([version, await playGolden(dir)]);
-  // 1.5.0's own corpus (its golden hashes moved): 29 matches, 1173 actions, a match applied
+  // 1.7.0's own corpus (its golden hashes moved: the faithful pieces and the computer's
+  // hand): 29 matches, 1162 actions; 1.5.0's: 29 matches, 1173 actions, a match applied
   // again through applyFrom with the live check and rebuilt (m28) and the blind throw to go
   // (m29) among them; 1.4.2 keeps 1.4.1's and 1.4.0's (1.3.0's): 21 matches, 886 actions;
-  // 1.4 is carried for the iPhone builds on it (docs/ENGINES.md; 1.0 was dropped
-  // 2026-11-28).
+  // 1.5 and 1.4 are carried for the iPhone builds on them (docs/ENGINES.md; 1.0 was
+  // dropped 2026-11-28).
   assert.deepEqual(played, [
-    [manifest.version, 1173],
+    [manifest.version, 1162],
+    ["1.5.0", 1173],
     ["1.4.2", 886],
   ]);
 });

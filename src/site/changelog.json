@@ -1,6 +1,30 @@
 [
   {
     "part": "web",
+    "version": "1.10.0",
+    "date": "2026-11-29",
+    "engine": "1.7.0",
+    "notes": [
+      "Moves to engine 1.7.0: the pieces are a weighed tournament set, so a square hit into a tight group can take the whole group over.",
+      "A throw is worked out a little at a time as it plays, so the game no longer stops for a moment when you let go.",
+      "The computer's batons almost never helicopter now.",
+      "Matches played on 1.5 and 1.4 keep playing and replaying on their own engine."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.7.0",
+    "date": "2026-11-28",
+    "throws": "changed",
+    "notes": [
+      "The pieces behave like a weighed tournament set: heavier batons and kubbs, bevelled edges, and kubbs that sit in the turf until they are really hit.",
+      "A square hit into kubbs standing close together passes the blow down the line, so a tight group can go over together.",
+      "The computer's batons almost never helicopter, at every level, and each level stays as strong as it was.",
+      "A throw can be worked out a few milliseconds at a time, so a screen never waits for the whole throw."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.9.1",
     "date": "2026-11-28",
     "engine": "1.5.0",

@@ -297,6 +297,8 @@ browserTest(
         { from: [W * 0.3, H * 0.7] },
       );
       await waitPhase(page, "play", 5000);
+      // the throw is kept once it is computed (engine 1.7.0's sliced throws)
+      await page.waitForFunction(() => !window.__kubb.game.engine.job);
       const thrown = await page.evaluate(() => {
         const ops = window.__kubb.game.trail.ops;
         return ops[ops.length - 1];

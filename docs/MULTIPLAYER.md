@@ -280,8 +280,9 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-The web carries 1.5 and 1.4 (`docs/ENGINES.md`; 1.0 was dropped on 2026-11-28). A pitch
-of web pages plays 1.5; one with an iPhone build on 1.4 (the App Store's 1.1.0, the
+The web carries 1.7, 1.5 and 1.4 (`docs/ENGINES.md`; 1.0 was dropped on 2026-11-28). A
+pitch of web pages plays 1.7; one with an iPhone build on 1.5 (TestFlight Dev) plays 1.5;
+one with an iPhone build on 1.4 (the App Store's 1.1.0, the
 TestFlight Beta build) plays 1.4, for everyone, and one with an iPhone on 1.0 alone in it
 (1.0.0, the App Store's until 2026-11-28) as a player has no engine in common, so START
 is off and that player is told to update. What follows of a 1.0 room is how the page

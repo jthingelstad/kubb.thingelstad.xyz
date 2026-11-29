@@ -61,24 +61,24 @@ test("Engine.create loads the pointer tune and labels the game file", async () =
 
 test("with two engines carried, each plays from its own corpus", async (t) => {
   // stand-ins of the newest, numbered from it on: a corpus is never newer than its engine
-  const repo = makeEngineRepo(["1.4.0", "1.5.0"]);
+  const repo = makeEngineRepo(["1.5.0", "1.7.0"]);
   const root = makeVendorRoot();
   t.after(() => {
     repo.clean();
     root.clean();
   });
-  sync({ root: root.dir, repo: repo.dir, tag: "v1.4.0" });
-  sync({ root: root.dir, repo: repo.dir, tag: "v1.5.0", keep: true });
+  sync({ root: root.dir, repo: repo.dir, tag: "v1.5.0" });
+  sync({ root: root.dir, repo: repo.dir, tag: "v1.7.0", keep: true });
   const carried = carriedEngines(path.join(root.dir, "vendor"));
   assert.deepEqual(
     carried.map((e) => e.version),
-    ["1.5.0", "1.4.0"],
+    ["1.7.0", "1.5.0"],
   );
   // Both trees are copies of the newest's (tests/engine/engine-fixture.mjs), whose
   // whole corpus is golden.test.mjs. What is held here is that each engine loads and
   // plays from its own folder: the one numbered as the corpus plays its first match,
   // and the other says its own version, in its snapshots too (since 1.5 a snapshot
-  // names its match's major.minor, so a copy numbered 1.4 no longer makes the
+  // names its match's major.minor, so a copy numbered 1.5 no longer makes the
   // corpus's hashes).
   const first = JSON.parse(read("vendor/engine/golden/hashes.json")).matches[0];
   assert.equal(
@@ -87,9 +87,9 @@ test("with two engines carried, each plays from its own corpus", async (t) => {
     carried[0].version,
   );
   const older = await Engine.create({ sources: bundleLua(carried[1].dir) });
-  assert.equal(older.version, "1.4.0");
+  assert.equal(older.version, "1.5.0");
   older.newMatch({ seed: 3, cpu: "both", start: START, maxTurns: 1 });
-  assert.equal(JSON.parse(older.snapshot()).engine.match, "1.4");
+  assert.equal(JSON.parse(older.snapshot()).engine.match, "1.5");
 });
 
 test("wasmoon is exactly 1.16.0, the engine's reference platform", () => {

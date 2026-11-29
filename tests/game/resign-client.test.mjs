@@ -87,6 +87,33 @@ const trailHolds = (page) =>
     return { n: t.actions.length, bad };
   });
 
+// RESIGN against the computer ends the match without its turn being shown: over within
+// moments (its throws are computed in slices, engine 1.7.0), no throw played on the way.
+async function overSoon(page) {
+  await page.evaluate(() => {
+    const g = window.__kubb.game;
+    window.__playedAfterResign = false;
+    const start = g.startPlayback.bind(g);
+    g.startPlayback = (...a) => {
+      window.__playedAfterResign = true;
+      return start(...a);
+    };
+  });
+  await page.waitForFunction(
+    () => window.__kubb.game.need?.kind === "over",
+    null,
+    {
+      timeout: 5000,
+      polling: 10,
+    },
+  );
+  assert.equal(
+    await page.evaluate(() => window.__playedAfterResign),
+    false,
+    "no throw was played after RESIGN",
+  );
+}
+
 browserTest(
   "RESIGN while the computer's throw plays: the winner card at once, the trail as a played-out resignation's",
   async () => {
@@ -109,6 +136,10 @@ browserTest(
       });
       await page.click("[data-test=menu]");
       await page.click("[data-test=menu-resign]");
+      // the computer's turn is made with no frames shown, computed in slices (engine
+      // 1.7.0: a throw still being computed goes in first): over within moments, and
+      // nothing played meanwhile
+      await overSoon(page);
       const at = await page.evaluate(() => {
         const g = window.__kubb.game;
         return {
@@ -201,6 +232,7 @@ browserTest(
       );
       await page.click("[data-test=menu]");
       await page.click("[data-test=menu-resign]");
+      await overSoon(page);
       const at = await page.evaluate(() => ({
         kind: window.__kubb.game.need?.kind,
         phase: window.__kubb.game.phase,

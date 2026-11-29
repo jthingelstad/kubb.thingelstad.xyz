@@ -39,6 +39,7 @@ import "version"
 import "session/json"
 import "session/session"
 import "session/check"
+import "session/slice"
 import "pitch/lobby"
 import "session/namecheck"
 
@@ -212,7 +213,10 @@ end
 
 -- Every action left, then the info.
 function Replay:finish()
-	while not self:done() do self:step() end
+	while not self:done() do
+		tw.web.slice.point() -- (1.7.0) a sliced finish may stop between actions
+		self:step()
+	end
 	return self:info()
 end
 

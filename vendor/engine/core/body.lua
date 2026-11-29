@@ -42,10 +42,24 @@ body.kinds = {
 --                as a real baton's are, instead of a capsule's domes (core/collide
 --                meets the rim; a baton's side is the capsule's as before)
 --   batonRim     m: the rim's radius (the owner's photograph: about 6 to 8 mm on 44 mm)
+--   rimPoints    the points of each end's rim core/collide meets (4 or 8, evenly round it,
+--                the first turned most against the other piece): 4 lets a box's edge sink
+--                up to rc (1 - cos 45) sin(tip) between two of them, 8 rc (1 - cos 22.5) sin(tip)
+--   bevel        1: a kubb's and the king's four long edges are cut flat, a chamfer of
+--                bevelSize (m) each way (the owner's photographs: a flat chamfer on the long
+--                edges, the top and bottom edges sharp), so the piece is an octagonal prism
+--                (core/collide prismPrism, groundPrism; a baton meets it as before)
+--   rimExact     1: against a box the ring is turned so its first point is the rim's deepest
+--                (eight samples and a golden-section search), not the end centre's normal's
+--                guess at it, which misses where the box is round (an edge or corner under it)
 body.tune = {
 	realWeights = 0,
 	batonEnd = 0,
 	batonRim = 0.007,
+	rimPoints = 4,
+	rimExact = 0,
+	bevel = 0,
+	bevelSize = 0.007,
 }
 -- kg. Kubb 460 g and baton 320 g, weighed (owner-2026-11-28#s1). The king was not
 -- weighed: it is given the weighed kubb's density (460 g over 7 x 7 x 15 cm, 626 kg/m^3)
@@ -87,7 +101,10 @@ function body.new(kind, id)
 		hl = k.hl or 0, r = k.r or 0,
 		-- the baton's real end (tune.batonEnd): rim radius, and the rim's circle (radius
 		-- rc, its centre ec along the axis from the centre); rim 0 is a capsule's dome
-		rim = 0, rc = 0, ec = 0,
+		rim = 0, rc = 0, ec = 0, rimN = 0,
+		-- (tune.bevel) a box's long edges' chamfer, m each way; 0 square
+		bevel = 0,
+		seated = false,      -- (world.tune.seatHold) its base held in the turf (world.addPiece)
 		m = mass, im = 1 / mass,
 		Ix = Ix, Iy = Iy, Iz = Iz, iIx = 1 / Ix, iIy = 1 / Iy, iIz = 1 / Iz,
 		x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0,
@@ -126,16 +143,27 @@ function body.new(kind, id)
 		local rho = body.tune.batonRim
 		b.rim, b.rc, b.ec = rho, b.r - rho, b.hl + b.r - rho
 		b.radius = sqrt(b.ec * b.ec + b.rc * b.rc) + rho
+		b.rimN = (body.tune.rimPoints >= 8) and 8 or 4
 	end
+	if k.shape == 1 and body.tune.bevel > 0 then b.bevel = body.tune.bevelSize end
 	if k.static then
 		-- infinite mass: no impulse moves it
 		b.static = true
 		b.im, b.iIx, b.iIy, b.iIz = 0, 0, 0, 0
 	end
-	for i = 1, 8 do
+	-- (a rim baton's ground contacts: rimN points an end, slots 1 .. 2 rimN)
+	-- (a bevelled box's: its sixteen vertices)
+	for i = 1, (b.rimN > 4) and 2 * b.rimN or ((b.bevel > 0) and 16 or 8) do
 		b.gStamp[i], b.gN[i], b.gT1[i], b.gT2[i], b.gDig[i], b.gBite[i] = -1, 0, 0, 0, 0, 0
 		b.gMf[i], b.gEf[i] = 1, 1   -- the ground texture's friction and bounce factors
 	end
+	-- (world.tune.islands) the pair contacts' warm starts, by partner and feature: made with
+	-- the body and filled in place, so a step makes no tables (24 slots, grown only past them)
+	local pw = { n = 0, S = {}, F = {}, B = {}, N = {}, X = {}, Y = {}, Z = {} }
+	for i = 1, 24 do
+		pw.S[i], pw.F[i], pw.B[i], pw.N[i], pw.X[i], pw.Y[i], pw.Z[i] = -1, 0, false, 0, 0, 0, 0
+	end
+	b.pw = pw
 	body.updateDerived(b)
 	return b
 end
@@ -199,6 +227,13 @@ end
 -- The world z of the body's lowest point.
 function body.lowestZ(b)
 	if b.shape == 1 then
+		local c = b.bevel or 0
+		if c > 0 then
+			-- (tune.bevel) the octagon's lowest vertex: no corner of the square is left
+			local a, e = math.abs(b.r31), math.abs(b.r32)
+			local p, q = b.hx * a + (b.hy - c) * e, (b.hx - c) * a + b.hy * e
+			return b.z - b.hz * math.abs(b.r33) - ((p > q) and p or q)
+		end
 		return b.z - (b.hx * math.abs(b.r31) + b.hy * math.abs(b.r32) + b.hz * math.abs(b.r33))
 	end
 	if (b.rim or 0) > 0 then
@@ -219,7 +254,9 @@ end
 -- (A kubb goes at about 25 degrees from upright, the king at about 17.)
 function body.wouldFall(b)
 	local up = math.abs(b.r33)
-	return b.hz * math.abs(b.r31) > b.hx * up or b.hz * math.abs(b.r32) > b.hy * up
+	local a, e = math.abs(b.r31), math.abs(b.r32)
+	if (b.bevel or 0) > 0 and b.hz * (a + e) > (b.hx + b.hy - b.bevel) * up then return true end   -- (tune.bevel) the octagon
+	return b.hz * a > b.hx * up or b.hz * e > b.hy * up
 end
 
 tw.body = body

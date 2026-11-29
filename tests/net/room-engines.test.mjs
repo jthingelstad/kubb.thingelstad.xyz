@@ -1,6 +1,7 @@
-// The room's engine through the web's wrappers (src/net/lobby.js, sync.js) with the two
-// engines this checkout carries: 1.5 the newest, and 1.4 beside it, for the iPhone app's
-// App Store and TestFlight builds on 1.4 (docs/ENGINES.md). The rules are kubb-engine's
+// The room's engine through the web's wrappers (src/net/lobby.js, sync.js) with the three
+// engines this checkout carries: 1.7 the newest, 1.5 beside it for the iPhone app's
+// TestFlight Dev build, and 1.4 for its App Store and TestFlight Beta builds
+// (docs/ENGINES.md). The rules are kubb-engine's
 // (pitch/engines.lua and its tests); what these pin is the web's side of the rule: a
 // page announces both, a pitch with a 1.4 player plays 1.4, a player on an older client
 // (the iPhone's 1.0.0 since 1.0 was dropped, or a build on 0.9) leaves the pitch with no
@@ -39,10 +40,11 @@ import { senderMay } from "../../src/net/seats.js";
 import { roomMinor } from "../../src/net/room-engine.js";
 
 const engines = carriedEngines();
-const [newest, fourteen] = await Promise.all(
+const [newest, fifteen, fourteen] = await Promise.all(
   engines.map(({ dir }) => Engine.create({ sources: bundleLua(dir) })),
 );
 useRoomEngine(newest);
+useOlderEngine(fifteen);
 useOlderEngine(fourteen);
 
 const APP_VERSION = JSON.parse(
@@ -55,42 +57,60 @@ const page = announce(engines.map((e) => e.mm));
 const iphone10 = { engine: "1.0+engines", engines: ["1.0"] };
 // its 1.1.0 builds (the App Store's, the TestFlight Beta's): 1.4, carrying 1.0 beside it
 const iphone14 = { engine: "1.4+engines", engines: ["1.4", "1.0"] };
+// its 1.2.0 build 306 (TestFlight Dev): 1.5, carrying 1.4 and 1.0 beside it
+const iphone15 = { engine: "1.5+engines", engines: ["1.5", "1.4", "1.0"] };
 // the iPhone app on engine 0.9, carrying 0.8 and 0.7 beside it
 const iphone09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 const member = (id, me) => ({ id, connected: true, me });
 
-test("this checkout carries 1.5 and 1.4", () => {
-  assert.equal(ENGINE, "1.5");
+test("this checkout carries 1.7, 1.5 and 1.4", () => {
+  assert.equal(ENGINE, "1.7");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["1.5", "1.4"],
+    ["1.7", "1.5", "1.4"],
   );
   assert.equal(newest.version, engines[0].version);
+  assert.equal(fifteen.version, "1.5.0");
   assert.equal(fourteen.version, "1.4.2");
   assert.equal(roomMinor("1.4.1"), "1.4");
+  assert.equal(roomMinor("1.5.0"), "1.5");
   // a match of any other engine is looked up on the newest (and refused to play)
   assert.equal(roomMinor("1.0.0"), ENGINE);
   assert.equal(roomMinor("0.9.0"), ENGINE);
   assert.equal(roomMinor(null), ENGINE);
-  // what a page says of itself: both, and no app version
+  // what a page says of itself: all three, and no app version
   assert.deepEqual(page, {
-    engine: "1.5+engines",
-    engines: ["1.5", "1.4"],
+    engine: "1.7+engines",
+    engines: ["1.7", "1.5", "1.4"],
   });
-  assert.deepEqual(carriedBy(page), ["1.5", "1.4"]);
-  // what a shared match on each offers: 1.5's checks, none before it (features); the
-  // sliced throws (engine 1.7.0's `slices`) where the newest has them
-  assert.deepEqual(newest.features.filter((f) => f !== "slices").sort(), [
+  assert.deepEqual(carriedBy(page), ["1.7", "1.5", "1.4"]);
+  // what a shared match on each offers: 1.5's checks on 1.5 and 1.7, 1.7's sliced
+  // throws on 1.7 alone, none before 1.5 (features)
+  const checks = [
     "applyFrom",
     "reasons",
     "rebuild",
     "snapshotEngine",
     "togoBlind",
-  ]);
+  ];
+  assert.deepEqual(newest.features.sort(), [...checks, "slices"].sort());
+  assert.deepEqual(fifteen.features.sort(), checks);
   assert.deepEqual(fourteen.features, []);
-  assert.equal(pitchFeatures("1.5").togoBlind, true);
-  assert.equal(pitchFeatures("1.5").engine, "1.5");
+  for (const mm of ["1.7", "1.5"]) {
+    assert.equal(pitchFeatures(mm).togoBlind, true);
+    assert.equal(pitchFeatures(mm).engine, mm);
+  }
   assert.deepEqual(pitchFeatures("1.4"), {});
+});
+
+test("a pitch with the iPhone app on 1.5 (1.2.0, TestFlight Dev) plays 1.5", () => {
+  const phone = [member("a", page), member("b", iphone15)];
+  assert.equal(roomEngineFor(doc, phone, "a").engine, "1.5");
+  assert.equal(roomEngineFor(doc, phone, "b").engine, "1.5");
+  // with an iPhone on 1.4 on a team too, 1.4: the newest every player carries
+  const doc3 = { v: 1, teams: { A: ["a", "c"], B: ["b"] } };
+  const three = [...phone, member("c", iphone14)];
+  assert.equal(roomEngineFor(doc3, three, "a").engine, "1.4");
 });
 
 test("a pitch with the iPhone app on 1.4 (1.1.0) plays 1.4", () => {
@@ -166,10 +186,10 @@ test("a pitch with the iPhone app's 1.0.0 has no engine in common since 1.0 was 
     unknown: [],
   });
   assert.equal(roomEngineFor(doc, phone, "b").engine, null);
-  // a watcher on 1.0 does not count: the pitch plays 1.5
+  // a watcher on 1.0 does not count: the pitch plays 1.7
   assert.equal(
     roomEngineFor(doc, [...two, member("w", iphone10)], "a").engine,
-    "1.5",
+    "1.7",
   );
   // and with a 1.1.0 iPhone beside it, still nothing every player carries
   const three = [...phone, member("c", iphone14)];

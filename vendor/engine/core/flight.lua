@@ -51,6 +51,10 @@ flight.tune = {
 	--          is 1.07 face on, 0.81 edge on): Cd A = 0.0130 m^2, k = 0.0194
 	-- At 10 m/s that is 1.2 m/s^2 on a baton, 1.9 on a kubb.
 	dragK = { baton = 0.0118, kubb = 0.0194 },
+	-- kg: the masses dragK's figures were worked out for (the core's body.kinds). Read only
+	-- by tune/faithfulplan.lua (2026-11-28), which scales k to a piece of another mass (the
+	-- weighed set's): k is in inverse proportion to the mass, Cd A the same
+	dragMass = { baton = 0.25, kubb = 0.40 },
 	-- The hand at a short throw (a player's report, 2026-11-20: two batons at a
 	-- field kubb 35 cm away came down on its top and it stood). Thrown from the
 	-- feet at handHeight, upright and turning slowly, a baton meant for a kubb a

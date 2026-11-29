@@ -1,8 +1,8 @@
 -- The physics benchmark (DESIGN 5): one fixed scenario, a baton thrown into a
 -- tight group of five kubbs, stepped for 3 simulated seconds whether or not
--- everything has come to rest. `make bench` runs it on the desktop
--- (tools/bench.lua) and the System Menu "Bench" item runs the very same
--- function on the device; only the clock differs.
+-- everything has come to rest. playdate-kubb's `make bench` runs it on the
+-- desktop (its tools/bench.lua) and the practice pitch's System Menu "Pitch:
+-- bench" item runs the very same function on the device; only the clock differs.
 import "core/tw"
 import "core/world"
 import "core/quat"

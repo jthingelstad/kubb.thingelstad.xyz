@@ -70,18 +70,26 @@ async function watchComputersThrow(page) {
       new Promise((done) => {
         const g = window.__kubb.game;
         const p = g.play;
-        const first = JSON.stringify(g.engine.showAt(0).camera);
-        const pid = p.rec.projectile?.id;
+        // the first frame's camera: showAt t = 0 as the playback first drew it (while the
+        // throw is computed in slices, engine 1.7.0, the end camera fitted to its launch
+        // and planned landing)
+        let first = null;
         const frames = [];
         const step = () => {
           if (g.play !== p || p.done) return done({ first, frames });
+          // the projectile is named once the throw is computed (engine 1.7.0's sliced
+          // throws: its recording comes after the first frames are drawn)
+          const pid = p.rec.projectile?.id;
           const s = p.last;
+          if (s && first == null) first = JSON.stringify(s.camera);
           if (s)
             frames.push({
               t: s.t,
               cam: JSON.stringify(s.camera),
               kind: s.camera?.kind,
-              at: JSON.stringify(s.items.find((it) => it.id === pid) ?? null),
+              at: pid
+                ? JSON.stringify(s.items.find((it) => it.id === pid) ?? null)
+                : null,
             });
           requestAnimationFrame(step);
         };
@@ -111,7 +119,7 @@ for (const reduced of [false, true])
         );
         if (reduced) {
           assert.equal(cams.size, 1, "one camera for the whole throw");
-          assert.equal([...cams][0], first, "the first frame's (showAt t = 0)");
+          assert.equal([...cams][0], first, "the first frame's");
         } else assert.ok(cams.size > 5, `${cams.size} cameras: it turns`);
         assert.deepEqual(page.errors, []);
       } finally {

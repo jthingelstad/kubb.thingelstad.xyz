@@ -42,10 +42,11 @@ const needPoses = (n) =>
 
 // The computer's throws, to replay as both sides' throws in a match of people (so
 // both sides raise and place punishment kubbs by hand).
-// seed 8 since engine 0.18.0 (the baton's blow): a match that walks through every step
+// seed 8 since engine 0.18.0 (the baton's blow), 2 since 1.7.0 (the faithful pieces): a match
+// that walks through every step
 async function computerThrows() {
   const e = await Engine.create({ sources });
-  e.newMatch({ seed: 8, cpu: "both", start: START, maxTurns: 10 });
+  e.newMatch({ seed: 2, cpu: "both", start: START, maxTurns: 10 });
   const log = [];
   for (let g = 0; g < 300 && e.need().kind !== "over"; g++) {
     const n = e.need();
@@ -72,7 +73,7 @@ async function walk(log, wide) {
     return new Map(posesOf(v.items).map((p) => [p.id, p]));
   };
   e.newMatch({
-    seed: 8,
+    seed: 2,
     cpu: "none",
     start: START,
     maxTurns: 6,

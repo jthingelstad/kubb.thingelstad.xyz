@@ -164,6 +164,30 @@ autothrow.tune = {
 	                         -- pulls the swivel and tilts the baton by it, and it widens the nerves)
 	shakyChance = 0.015,     -- chance of a shaky swing ...
 	shaky = { 0.25, 0.6 },   -- ... with this much shake (over about 0.44 a baton is a helicopter at club)
+	-- The hand's tilt apart from its shake (built switched off 2026-11-28; switched on at every
+	-- level in 1.7.0; docs/notes/computer-player.md "Rare helicopters"). Off (0), a baton's sideways
+	-- tilt is the shake's (tw.plan.launch: shakeTiltDeg x the shake as it counts), so a level
+	-- made weaker by its swingScale, and the king shot by its kingScale, tilts more, and past
+	-- legalTiltDeg throws helicopters: up to 55% of beginner's king shots (the owner,
+	-- owner-2026-11-28#s19: "Helicopters in general are very rare"; none in the 5,610 batons
+	-- of the 150 real games). On (1), the shake still pulls the line and roughens the nerves
+	-- and the turn as before, and the tilt is drawn on its own (tw.plan.launch's handTilt):
+	-- a normal of sd apart.tiltSd degrees, and now and then (apart.heli, a share of batons,
+	-- the same at the king) a botched release tilted apart.heliDeg degrees, a helicopter.
+	-- The king shot's pressure (kingScale) widens the line and the length, never the tilt.
+	-- apart holds every number the switch changes, so off is exactly 1.5's hand (kept for the
+	-- Gym's side-against-side measurements: --set autothrow.tune.tiltApart=0).
+	tiltApart = 1,
+	apart = {
+		swingScale = { kid = 1.5, beginner = 2.55, club = 1.6, pro = 1 },
+		kingScale = { kid = 1, beginner = 1, club = 1.15, pro = 1.3 },
+		-- the level's nerves (nervesDeg and nervesLen) and tumble's spread (tumbleSd) times these
+		nerves = { kid = 1, beginner = 0.6, club = 1, pro = 1 },
+		tumble = { kid = 1, beginner = 1, club = 1, pro = 1 },
+		tiltSd = { kid = 7, beginner = 7, club = 5, pro = 3.5 },   -- degrees
+		heli = { kid = 0.02, beginner = 0.015, club = 0.003, pro = 0.001 },
+		heliDeg = { 32, 55 },   -- a helicopter's tilt, even between these (over legalTiltDeg)
+	},
 }
 
 -- Park-Miller with a scrambled seed (as tools/thrower.lua): tw.plan.rng.
@@ -264,6 +288,30 @@ local function kingLevel(lv, k)
 	return o
 end
 
+-- A level table with its nerves times kn and its tumble's spread times kt (the hand with
+-- its tilt apart, tune.apart). One table per level, filled on every call, as kingLevel.
+local apartLevels = {}
+local function apartLevel(lv, kn, kt)
+	local o = apartLevels[lv]
+	if not o then o = {}; apartLevels[lv] = o end
+	for key, v in pairs(lv) do o[key] = v end
+	o.nervesDeg, o.nervesLen = lv.nervesDeg * kn, lv.nervesLen * kn
+	o.tumbleSd = (lv.tumbleSd or 0) * kt
+	return o
+end
+
+-- The hand's own sideways tilt (tune.tiltApart on), signed degrees, drawn from r: three
+-- values every call. pull is the swing's (+1 / -1), the side a helicopter goes.
+function autothrow.handTilt(r, lname, pull)
+	local ap = autothrow.tune.apart
+	local z, u, u2 = r.normal(1), r.next(), r.next()
+	if u < (ap.heli[lname] or 0) then
+		return pull * (ap.heliDeg[1] + (ap.heliDeg[2] - ap.heliDeg[1]) * u2)
+	end
+	local tilt = z * (ap.tiltSd[lname] or 0)
+	return tilt
+end
+
 -- The computer's level table for a level name (tune.level when unknown).
 function autothrow.cpuLevel(name)
 	return cpuLevels[name] or cpuLevels[autothrow.tune.level] or cpuLevels.club
@@ -281,8 +329,12 @@ function autothrow.choose(s, r, scale, level)
 	local t = autothrow.tune
 	local cpu = tw.cpu
 	local lname = cpu.levelName(s, level)
-	scale = scale * (t.swingScale[lname] or 1)
-	local q = { level = autothrow.cpuLevel(lname), surface = s.surface }
+	-- the hand with its tilt apart (tune.tiltApart): its own swing and king scales and nerves
+	local apart = t.tiltApart == 1 and t.apart or nil
+	scale = scale * ((apart and apart.swingScale or t.swingScale)[lname] or 1)
+	local lvT = autothrow.cpuLevel(lname)
+	if apart then lvT = apartLevel(lvT, apart.nerves[lname] or 1, apart.tumble[lname] or 1) end
+	local q = { level = lvT, surface = s.surface }
 	local d = cpu.decide(s, r, lname)
 	local it = d.intent
 	local tx, ty = it.tx, it.ty
@@ -305,16 +357,22 @@ function autothrow.choose(s, r, scale, level)
 	end
 	-- the king shot: the level's mistakes and nerves times kingScale
 	local launchLevel = nil
-	local ks = (q.projectile == "baton" and it.on == "king") and (t.kingScale[lname] or 1) or 1
+	local ks = (q.projectile == "baton" and it.on == "king") and ((apart and apart.kingScale or t.kingScale)[lname] or 1) or 1
 	if ks ~= 1 then
 		scale = scale * ks
 		launchLevel = kingLevel(sol.level, ks)
 	end
 	local sw = autothrow.swing(sol, r, scale, {})
+	-- the tilt apart from the shake (a baton; none on the clean throw), drawn before the nerves
+	local handTilt = nil
+	if apart and q.projectile == "baton" then
+		handTilt = autothrow.handTilt(r, lname, sw.pull)
+		if scale <= 0 then handTilt = 0 end
+	end
 	-- the nerves are the player's (tw.plan.launch), drawn from this stream;
 	-- scale 0 is the clean throw, no nerves either
 	local L = plan.launch(sol, sw, { projectile = q.projectile, tilt = 0, spin = q.spin, level = launchLevel,
-		nerves = scale > 0 and r or nil }, {})
+		nerves = scale > 0 and r or nil, handTilt = handTilt }, {})
 	local a = { x = st.x, y = st.y, swivel = L.swivel, loftDeg = L.loft, speed = L.speed,
 		tumbleRate = L.tumble, tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = it.on,
 		tip = L.tip }
