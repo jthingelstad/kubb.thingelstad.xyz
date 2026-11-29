@@ -1,6 +1,6 @@
 {
   "name": "kubb-engine",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "extractedFrom": {
     "repository": "jthingelstad/playdate-kubb",
     "path": "source/core",
@@ -81,11 +81,11 @@
     "session/neighbours.lua": "51fc6c2bb294a92a66239c879fb02b0bc0dd8d062a921cc8347365c8a6d34eda",
     "session/record.lua": "e79351c336c74ed33f9c0a656a9732062b11566af39bc2007e8f1b329699cb20",
     "session/replay.lua": "b36850b53bc95d14515a71bb77f2ac1973c4b214f9fead1ba9af4bcd28bc101e",
-    "session/session.lua": "959e5f943ff7908a61d7c95996d4215cb3d752422ff503979f895f113ba25b6a",
+    "session/session.lua": "f3f3fa3a4930e25fd2c73095fd18eda5557d4121c1977ea7083eab5073aba140",
     "session/sha256.lua": "ae2c23ba7dd0897b138799f9c81a2798a94487723ec71be7c0c79e751568c2cf",
     "session/shape.lua": "929eab489bc00e3e3206830d8a8bd6e3ce1269c2b404aa06b4d3bb48201b40d4",
     "session/slice.lua": "66058143322c7cc9004a65ffc9eb2e83bab0cebea02289f92db111b97812259a",
-    "session/throw.lua": "77ade493f5f539fa19ef13e0e59772aad906dfd773bb5f3ede07d2139217a2dc",
+    "session/throw.lua": "e7fad4c132347997ad4b22655f0a3e18a4a5bbd0b11a4c0ee2affa291fcce188",
     "session/touch.lua": "ebd3dbebb1109de0bdeb09a3453ab05f1d2d06eabd821775bf72c5377564a512",
     "session/trust.lua": "2d6ba53ea170d1a848e185b569fe84d1f440ac22c74a308dd4349aae3691c01c",
     "session/wide.lua": "786152f14e9252ccd9d8c73f5b29f34fb69a0692587880492c3ae7c5b666bb6e",
@@ -94,9 +94,9 @@
     "tune/faithfulplan.lua": "0dcfb04aa10b8b88ccbe6f4757c8fd762cacb61fcf6b991d5da3c4e012936e34",
     "tune/pointer.lua": "fe1a75e087b19468be814fd60983e59bc77f5af75247e47b7447e42f2b24d987",
     "tune/touch.lua": "b7c3f2851c4c386cc39a76d891cf273d703ac231fe51c235db5d1bc404915221",
-    "version.lua": "ffbe30ac6e7b73c3705b84d2e69b57e25261eddb4aeff2b508e2802cf555a710"
+    "version.lua": "a8656d44d49951f96eb06fb1bea79493db87bce0e6d9da5547843eb2bf545e1c"
   },
   "bundle": {
-    "sha256": "c6394e213cea53350fd6cbb592be40e2d1458ae8e18b8bcb5d75ca3ff8cbc060"
+    "sha256": "81d93fb91b37bf98ae709afd91ab999c0539409c07e8f065af48259cdb33dc11"
   }
 }

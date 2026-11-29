@@ -127,11 +127,11 @@ browserTest("the menu's rows say what they set and show it", async () => {
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), false);
     await page.click("[data-test=settings-done]");
     // at the foot, small: the version label, the newest engine in the parentheses,
-    // and the older engines the site carries beside it (1.5 and 1.4, for the iPhone
+    // and the older engines the site carries beside it (1.7, 1.5 and 1.4, for the iPhone
     // builds)
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      "1.12.0 (1.8.0)",
+      "1.12.0 (1.8.1)",
     );
     assert.match(
       await page.textContent("[data-test=menu-version-also]"),

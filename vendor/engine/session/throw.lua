@@ -19,6 +19,7 @@
 -- y = lineY (0) toward +y.
 import "core/tw"
 import "core/camera"
+import "core/frame"
 import "core/swing"
 import "session/touch"
 import "core/flight"
@@ -623,6 +624,18 @@ function throw.prepare(s, setup)
 	if setup.surface then s.surface = setup.surface end
 	s.side = setup.side
 	throw.setPieces(s, setup.pieces, setup.debris)
+	-- A watched raise ends on the same body that is about to enter the next
+	-- throw. Its centre includes support across the whole wooden footprint.
+	if setup.settled and s.ground then
+		for _, entry in ipairs(setup.settled.list) do
+			local it = itemById(s, entry.id)
+			if it then
+				local qw, qx, qy, qz = tw.frame.quat(setup.side, it.qw, it.qx, it.qy, it.qz)
+				entry.seat = { qw = qw, qx = qx, qy = qy, qz = qz }
+				entry.restZ = it.z
+			end
+		end
+	end
 	s.lineY, s.forwardY, s.advY = setup.lineY, setup.forwardY or setup.lineY, setup.advY
 	s.kidY = setup.kidY
 	s.kid = setup.kid or nil -- a Kid match: a helicopter counts, so the flag says what it did
