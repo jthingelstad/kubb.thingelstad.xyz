@@ -150,7 +150,10 @@ test("the reel package is the same every time, named by its contents, with what 
   for (const name of [
     "index.mjs",
     "package.json",
-    "engines/1.4.json",
+    "engines/1.9.json",
+    "engines/1.8.json",
+    "engines/1.7.json",
+    "engines/1.5.json",
     "fonts/LondrinaSolid-Black.ttf",
     "fonts/inter-latin-wght-normal.woff2",
     "sounds/knock-1.wav",

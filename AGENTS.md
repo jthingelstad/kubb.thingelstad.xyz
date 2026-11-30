@@ -22,8 +22,8 @@ game is the sibling checkout `../playdate-kubb` and its `docs/DESIGN.md` and
   those three versions and whatever version it is running natively."; the Playdate is
   bundled with its own and never counts). Which engines those builds carry is the table in
   `docs/ENGINES.md` "The iPhone builds people have": read it before a move to a new minor,
-  `--keep` an engine a row names, `--drop` only one no row names. The web 1.12.3 matrix is 1.8.1 for new matches and Dev build 350, 1.7.0 for build 319,
-  1.5.0 retained for build 306, and 1.4.2 for the App Store and Beta builds. There is no 1.6.
+  `--keep` an engine a row names, `--drop` only one no row names. The web 1.18.0 matrix is 1.9.0 for new matches, 1.8.1 for current App Store and TestFlight builds,
+  and 1.7.0 and 1.5.0 for compatible pitches and replays. Web 1.18.0 dropped 1.4. There is no 1.6.
   Engines 1.5 and later check a shared match move by move (`applyFrom`, `rebuild`, the
   blind throw to go: docs/MULTIPLAYER.md "Checked move by move"), and a match on 1.4 is
   checked for its senders only ("On a mixed pitch" there); 1.0 was dropped on 2026-11-28

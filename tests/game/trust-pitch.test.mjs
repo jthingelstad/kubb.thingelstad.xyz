@@ -5,8 +5,7 @@
 // last good state and shows the one out-of-step card; an action from a member who does
 // not play the match is refused by the pitch and nobody is troubled; a forged head
 // snapshot is rebuilt from the log, not adopted; the host takes a player off from the
-// lobby and from the card; and on a 1.4 pitch (the iPhone's TestFlight builds) a wrong
-// sender is refused the same way, with what 1.4 has.
+// lobby and from the card.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -116,14 +115,14 @@ const only = (page, carries) =>
 
 // A pitch with Happy Hazel (the host, Team A) and Gentle Ginkgo (Team B), its match
 // started and in step on `mm`'s engine, waiting for A's first throw.
-async function started(mm = "1.8") {
+async function started(mm = "1.9") {
   const code = makePitchCode();
   const host = await join(code, "Happy Hazel");
   const guest = await join(code, "Gentle Ginkgo", { kind: "portrait" });
-  if (mm !== "1.8") for (const p of [host, guest]) await only(p, [mm]);
+  if (mm !== "1.9") for (const p of [host, guest]) await only(p, [mm]);
   await host.click("[data-test=join-A]");
   await guest.click("[data-test=join-B]");
-  if (mm !== "1.8")
+  if (mm !== "1.9")
     await waitFor(
       host,
       (mm) => {
@@ -432,28 +431,6 @@ browserTest(
       // the lobby is back, with nobody on Team B
       await host.waitForSelector("[data-test=lobby]");
       assert.equal(await host.locator("[data-test=member-kick]").count(), 0);
-      assert.deepEqual(host.errors, []);
-    } finally {
-      await close(host, guest);
-    }
-  },
-);
-
-browserTest(
-  "a pitch on 1.4: a wrong sender is refused with what 1.4 has, and the head is adopted as before",
-  async () => {
-    const { host, guest } = await started("1.4");
-    try {
-      const s0 = await pst(host);
-      assert.equal(s0.trusted, false, "1.4 has no applyFrom");
-      await sendRaw(guest, { type: "resign", side: "A" });
-      const s = await outOfStep(host);
-      assert.equal(s.outOfStep.refused, "sender");
-      assert.equal(s.hash, s0.hash, "refused before it was applied");
-      assert.notEqual(
-        await host.evaluate(() => window.__kubb.game.engine.need().kind),
-        "over",
-      );
       assert.deepEqual(host.errors, []);
     } finally {
       await close(host, guest);

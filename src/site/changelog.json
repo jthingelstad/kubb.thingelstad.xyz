@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "1.18.0",
+    "date": "2026-11-30",
+    "engine": "1.9.0",
+    "notes": [
+      "In new Beach matches, impacts dig into the sand. The craters and rims stay on the pitch as play moves from one end to the other and when you resume the match."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.9.0",
+    "date": "2026-11-30",
+    "throws": "changed",
+    "notes": [
+      "Baton and kubb impacts on Beach displace loose sand. Later throws meet the sand left by earlier throws."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.17.0",
     "date": "2026-11-30",
     "engine": "1.8.1",
