@@ -149,10 +149,13 @@ function breath(ctx, cam, scene) {
   for (let i = 0; i < 3; i++) {
     const age = (phase - 0.18 * i) / 1.2;
     if (age <= 0 || age >= 1) continue;
+    const drift = 0.2 * age * age;
     const p = project(
       cam,
-      x + forward * age * (0.05 + 0.035 * i),
-      y + forward * (0.14 + 0.55 * age),
+      x +
+        forward * age * (0.05 + 0.035 * i) +
+        (scene.weatherWind?.x ?? 0) * drift,
+      y + forward * (0.14 + 0.55 * age) + (scene.weatherWind?.y ?? 0) * drift,
       floor + 1.58 + age * (0.21 + 0.035 * i),
     );
     if (!p) continue;
@@ -174,12 +177,18 @@ class Snowfall {
   constructor(reduced) {
     this.reduced = reduced;
     this.t = 0;
+    this.drift = 0;
+    this.lastDraw = 0;
   }
   advance(dt) {
     if (dt > 0 && dt < 0.5) this.t += dt;
   }
-  draw(ctx, B, kx) {
+  draw(ctx, B, kx, cam, wind) {
     if (this.reduced) return;
+    const dt = Math.min(0.25, this.t - this.lastDraw);
+    this.lastDraw = this.t;
+    const cross = wind ? wind.x * cam.rx + wind.y * cam.ry : 0;
+    this.drift = (1 + ((this.drift + 0.032 * cross * dt) % 1)) % 1;
     const W = B.right - B.left,
       H = B.bottom - B.top;
     ctx.fillStyle = MINNESOTA.flake;
@@ -188,7 +197,9 @@ class Snowfall {
     for (let i = 0; i < tune.flakes; i++) {
       const sp = 0.6 + hash(i * 13) * 0.8;
       const y = (hash(i * 7 + 3) + this.t * tune.flakeFall * sp) % 1;
-      const x = (hash(i * 3 + 1) + Math.sin(this.t * 0.9 + i) * 0.01 + 1) % 1;
+      const x =
+        (hash(i * 3 + 1) + Math.sin(this.t * 0.9 + i) * 0.01 + this.drift + 1) %
+        1;
       const r = (0.9 + sp * 1.1) / kx;
       const px = B.left + x * W,
         py = B.top + y * H;
@@ -227,9 +238,9 @@ class MinnesotaFx {
     this.spray.tick(dt);
     this.snow.advance(dt);
   }
-  draw(ctx, cam, kx, B) {
+  draw(ctx, cam, kx, B, wind) {
     this.spray.draw(ctx, cam, kx);
-    if (B) this.snow.draw(ctx, B, kx);
+    if (B) this.snow.draw(ctx, B, kx, cam, wind);
   }
 }
 
@@ -265,7 +276,7 @@ export function makeMinnesota({ reduced = false } = {}) {
     makeFx: () => new MinnesotaFx(reduced),
     afterPieces: (ctx, cam, kx, B, scene) => {
       if (!reduced && scene.thrower) breath(ctx, cam, scene);
-      scene.fx?.draw(ctx, cam, kx, B);
+      scene.fx?.draw(ctx, cam, kx, B, scene.weatherWind);
     },
   };
 }
