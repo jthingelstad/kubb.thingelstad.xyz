@@ -118,6 +118,29 @@ const hashOf = (scene) => {
   return crypto.createHash("sha256").update(log.join("\n")).digest("hex");
 };
 
+test("Beach water stays beyond the B baseline when the throwing frame turns", () => {
+  function waterPixels(pitchFrame) {
+    const canvas = createCanvas(VIEW.width, VIEW.height);
+    const ctx = canvas.getContext("2d");
+    drawWorld(ctx, VIEW, CAM, {
+      look: lookOf("beach"),
+      set: "classic",
+      surface: "sand",
+      items: [],
+      pitchFrame,
+    });
+    const { data } = ctx.getImageData(0, 0, VIEW.width, VIEW.height);
+    let water = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] === 0x2a && data[i + 1] === 0xa3 && data[i + 2] === 0xc7)
+        water++;
+    }
+    return water;
+  }
+  assert.ok(waterPixels("A") > 100);
+  assert.equal(waterPixels("B"), 0);
+});
+
 test("seven scenes: each the engine's id, each drawn its own way, an unknown id the day", () => {
   assert.deepEqual(Object.keys(SCENE_NAMES), ["day", ...SCENES]);
   const day = hashOf({ surface: "grass", items: ITEMS });

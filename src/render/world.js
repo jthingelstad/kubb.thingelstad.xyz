@@ -12,6 +12,7 @@
 // stakes, as on the Playdate), the pieces in depth order, the planned arc in
 // the air.
 import {
+  oppositeEndCamera,
   viewFit,
   frameBounds,
   project,
@@ -465,6 +466,9 @@ function fillGround(ctx, cam, xs, ys, color) {
 // A scene's hooks (src/render/scenes.js) are called with (ctx, cam, kx, B,
 // G, scene) where kx is the frame's scale and G the scene's ground paint.
 function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
+  const coast = lk?.shore;
+  const turned = scene.pitchFrame === "B";
+  const sceneryCam = coast != null && turned ? oppositeEndCamera(cam) : cam;
   // the sky, then everything below the far edge is rough
   ctx.fillStyle = G.sky;
   ctx.fillRect(
@@ -473,7 +477,7 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
     B.right - B.left + 4,
     B.bottom - B.top + 4,
   );
-  if (lk?.sky) lk.sky(ctx, cam, kx, B, G, scene);
+  if (lk?.sky) lk.sky(ctx, sceneryCam, kx, B, G, scene);
   const hl = Math.hypot(cam.fx, cam.fy);
   let filled = false;
   // a scene whose ground ends round the pitch (a clearing) draws it itself
@@ -543,7 +547,7 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
       G.rough,
     );
   // a scene's ground beyond the rough (the beach's sea), before the rough's texture
-  if (lk?.beyond) lk.beyond(ctx, cam, kx, B, G, scene);
+  if (lk?.beyond) lk.beyond(ctx, sceneryCam, kx, B, G, scene);
 
   // the rough's texture: tufts on grass, grains on sand, sparkle on snow
   const pts = G.noSpeck ? [] : roughPoints(scene.surface || "grass");
@@ -557,6 +561,7 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
     const x = pts[i],
       y = pts[i + 1],
       r = pts[i + 2];
+    if (coast != null && (turned ? 8 - y : y) > coast - 1.2) continue;
     if (clear && (x < clear.x0 || x > clear.x1 || y < clear.y0 || y > clear.y1))
       continue;
     const d = (x - cam.px) * cam.fx + (y - cam.py) * cam.fy - cam.pz * cam.fz;
@@ -611,7 +616,7 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
   else paint(ctx, cam, segs, G.line);
   // what stands round the pitch (trees, umbrellas, the neighbouring pitches), on the
   // ground and before every mark and piece
-  if (lk?.scenery) lk.scenery(ctx, cam, kx, B, G, scene);
+  if (lk?.scenery) lk.scenery(ctx, sceneryCam, kx, B, G, scene);
 }
 
 // The field lines as segments on the ground: the sidelines, the baselines,

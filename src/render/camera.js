@@ -9,6 +9,24 @@
 // Frame coordinates (fx, fy) are the Lua's screen pixels; view coordinates
 // are CSS pixels on the canvas: vx = ox + k fx, vy = oy + k fy.
 
+// Express a B-frame camera in the permanent pitch frame while keeping its
+// screen fit. Objects fixed to the shore use the same projection from either end.
+export function oppositeEndCamera(c) {
+  return {
+    ...c,
+    px: -c.px,
+    py: 8 - c.py,
+    fx: -c.fx,
+    fy: -c.fy,
+    rx: -c.rx,
+    ry: -c.ry,
+    ux: -c.ux,
+    uy: -c.uy,
+    lx: c.lx == null ? c.lx : -c.lx,
+    ly: c.ly == null ? c.ly : 8 - c.ly,
+  };
+}
+
 export const SCREEN_W = 400;
 export const SCREEN_H = 240;
 export const NEAR = 0.05; // camera.tune.near
