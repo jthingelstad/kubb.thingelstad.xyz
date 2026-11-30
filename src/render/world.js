@@ -91,7 +91,8 @@ export const tune = {
   arcStopShort: 0.45, // m: the arc in the air ends this far (along the ground) before it lands
   // a piece spinning faster than the frames can show (drawSpin)
   reflectFade: 0.45, // m: a piece's reflection is gone when it is this far up
-  spinGhosts: 4, // in-between poses drawn, solid, under the piece's own
+  spinGhosts: 4, // intermediate orientations for a fast turn
+  spinFaceAlpha: 0.42, // face detail inside a spinning kubb, at full blur
   spinSharpFade: 0.55, // the piece's own pose fades this much over them at full blur
 };
 
@@ -1429,14 +1430,18 @@ function drawBox(ctx, cam, kx, s, P, set, paint = DAY_PAINT, lt = DAYLIGHT) {
     ]);
   }
   ctx.stroke();
-  const h = hull(Array.from(S));
   ctx.lineWidth = ow;
+  boxOutline(ctx, S);
+  ctx.stroke();
+}
+
+function boxOutline(ctx, S) {
+  const h = hull(S);
   ctx.beginPath();
   polyPath(
     ctx,
     h.flatMap((i) => [S[2 * i], S[2 * i + 1]]),
   );
-  ctx.stroke();
 }
 
 // The king: a straight body and a head whose top is a crown of points (two
@@ -1863,9 +1868,7 @@ function drawReflections(ctx, cam, kx, B, shown, drawPiece, alpha) {
   }
   ctx.restore();
 }
-// The spin's in-between poses: from where the piece was the frame before (item.from)
-// to where it is, `tune.spinGhosts` of them, solid; the caller then draws the piece's
-// own pose over them, faded by u (not in Black & White, which has no greys).
+// Spin samples interpolate the orientation on the shortest arc.
 function slerp(a, b, t) {
   let [aw, ax, ay, az] = a;
   let [bw, bx, by, bz] = b;
@@ -1896,7 +1899,7 @@ function slerp(a, b, t) {
     az * ka + bz * kb,
   ];
 }
-function drawSpin(ctx, cam, kx, s, u, drawPiece) {
+function drawSpin(cam, s, drawPiece) {
   const it = s.item,
     f = it.from;
   const q1 = [f.qw ?? 1, f.qx ?? 0, f.qy ?? 0, f.qz ?? 0];
@@ -1907,23 +1910,22 @@ function drawSpin(ctx, cam, kx, s, u, drawPiece) {
     const q = slerp(q1, q2, t);
     const g = {
       ...it,
-      x: f.x + (it.x - f.x) * t,
-      y: f.y + (it.y - f.y) * t,
-      z: f.z + (it.z - f.z) * t,
       qw: q[0],
       qx: q[1],
       qy: q[2],
       qz: q[3],
       spin: 0,
     };
+    if (it.kind !== "kubb") {
+      g.x = f.x + (it.x - f.x) * t;
+      g.y = f.y + (it.y - f.y) * t;
+      g.z = f.z + (it.z - f.z) * t;
+    }
     const gs = solid(g, cam);
     const P = projectSolid(cam, gs);
     if (!P) continue;
-    // solid, so the pitch never shows through a spinning piece: the swept shape of
-    // its turn, the newest pose drawn last
     drawPiece(gs, P);
   }
-  ctx.globalAlpha = 1;
 }
 
 // scene.look: a scene (src/render/scenes.js) other than the day, whose data
@@ -2047,12 +2049,19 @@ export function drawWorld(ctx, view, camera, scene) {
   for (const i of order) {
     const s = shown[i];
     const u = s.item.spin > 0 && s.item.from ? Math.min(1, s.item.spin) : 0;
-    if (u > 0) {
-      // a piece turning faster than a frame can show (a kubb at full spin turns
-      // about 66 degrees a frame at 60 fps, and a square kubb looks the same every
-      // quarter turn, so the plain drawing seems to stand or turn back): its
-      // in-between poses, faded in by how fast it turns (Stage.observe sets spin)
-      drawSpin(ctx, cam, k, s, u, drawPiece);
+    if (u > 0 && s.item.kind === "kubb") {
+      // Several body widths can pass between frames at 4X. Blur only the
+      // faces inside the opaque kubb at its current position.
+      drawPiece(s, projs[i]);
+      ctx.save();
+      boxOutline(ctx, projs[i].S);
+      ctx.clip();
+      ctx.globalAlpha = lk?.spinOpaque ? 1 : tune.spinFaceAlpha * u;
+      drawSpin(cam, s, drawPiece);
+      ctx.restore();
+    } else if (u > 0) {
+      // The baton and king sweep along their paths when tumbling rapidly.
+      drawSpin(cam, s, drawPiece);
       ctx.globalAlpha = lk?.spinOpaque ? 1 : 1 - tune.spinSharpFade * u;
       drawPiece(s, projs[i]);
       ctx.globalAlpha = 1;

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.12.2",
+    "date": "2026-11-29",
+    "engine": "1.8.1",
+    "notes": [
+      "A spinning kubb stays visible as one piece when you speed up the computer’s turn."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.12.1",
     "date": "2026-11-29",
     "engine": "1.8.1",
