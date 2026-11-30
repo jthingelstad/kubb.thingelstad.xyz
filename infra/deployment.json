@@ -30,9 +30,9 @@
     }
   },
   "pages": {
-    "codeKey": "pages/79c7d8258e6ad6c4a11c9d7bf12c93b570a5041508fc439dff8fa71f10e0c6ac.zip",
+    "codeKey": "pages/847b5d0c7c402d18f25eeb0dcce111d7f12ac7605b5c99734d374eee1f671bbb.zip",
     "endpointDomain": "7t0zxpdy22vtgxb5.btq.lambda-web.us-east-1.on.aws",
-    "revisionId": "rev-qxw2z"
+    "revisionId": "rev-vhvzz"
   },
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
@@ -48,6 +48,6 @@
     "tableName": "throwing-wood-pitches-PitchesTable-1NHQM3KZSNXUO",
     "gamesBucket": "throwing-wood-pitches-games-999153317627",
     "originKeyArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/api-origin-key-XmzO2C",
-    "codeKey": "api/d45b2fefab5306fabaaa6055ba7d6a51ab130d8a75deb8abec5863fb0354b64b.zip"
+    "codeKey": "api/14cec9b9d7ccca510de8082f0058827ba9d032ff2ed9a0a3721dd49e5346ee35.zip"
   }
 }

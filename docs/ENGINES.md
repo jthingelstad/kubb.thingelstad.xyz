@@ -32,7 +32,7 @@ for an engine a row still names, `--drop` only for one no row names.
 | --------------------------------- | ----------------- | ------ | ---------- |
 | App Store                         | 1.1.0 (build 294) | 1.4.1  | 2026-11-28 |
 | TestFlight Beta (outside testers) | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
-| TestFlight Dev (internal)         | 1.4.0 (build 356) | 1.8.1  | 2026-11-29 |
+| TestFlight Dev (internal)         | 1.4.0 (build 359) | 1.8.1  | 2026-11-29 |
 
 Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
 2026-11-27, was approved: its review submission is complete and the version is ready for
@@ -45,12 +45,12 @@ submission or pass for it, so the Beta row stays build 294 until someone sees 30
 for the Beta group and changes it. Build 306 carries 1.4 (1.4.2) and 1.0 beside 1.5, so
 it still plays a pitch with someone on 1.1.0 or 1.0.0.
 
-Build 356, `1.4.0 (1.8.1)`, replaced build 350 in the Internal group. Apple
-accepted the upload at 8:43 PM Central on 2026-11-29. App Store Connect reports
-it as valid and ready for Beta App Review submission. The build carries 1.8.1,
-1.7.0, 1.5.0 and 1.4.2, the same four
-releases as the web. It can join existing pitches and replay games on each of
-those minors. The Beta row records the most recent confirmed outside release.
+Build 359 of 1.4.0 replaced 356 in Internal on 2026-11-29. Both carry
+1.8.1, 1.7.0, 1.5.0 and 1.4.2. Build 359 preserves solo replay history when
+continuing a game from App Store build 294. App Store Connect marked 359
+valid and App Store eligible. It was assigned to external Beta and submitted
+for Beta App Review at 9:39 PM Central. Update the Beta row when Apple makes
+359 available to outside testers.
 
 **No row names 1.0 any more, so the site dropped it** (web 1.9.0, 2026-11-28; the owner:
 "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
@@ -58,9 +58,9 @@ Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the we
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
 replayed here ("Looking back at a match").
 
-| Web 1.12.1 engine | Used for                                                                                            |
+| Web 1.12.5 engine | Used for                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
-| 1.8.1             | New matches, including shared pitches between the web and iPhone build 356.                         |
+| 1.8.1             | New matches, including shared pitches between the web and iPhone build 359.                         |
 | 1.7.0             | Existing 1.7 matches and pitches with iPhone build 319.                                             |
 | 1.5.0             | Existing 1.5 matches and pitches with build 306, while its outside-test status remains unconfirmed. |
 | 1.4.2             | Existing 1.4 matches and pitches with App Store or Beta build 294.                                  |
@@ -133,7 +133,7 @@ runs on 1.7. A new 1.8 match offers Snow, Court and Mars. The release sync uses
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.12.1 (1.8.1)`, with "Also plays
+The version label a player sees names the newest: `1.12.5 (1.8.1)`, with "Also plays
 1.7.0, 1.5.0 and 1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
