@@ -95,9 +95,9 @@ Secrets (`cf deploy --secrets-file .dev.vars`; `.dev.vars` is gitignored and is 
 what `wrangler dev` reads). They live in 1Password (vault `Otto`); the committed
 templates `.dev.vars.tpl` (both) and `.prod.vars.tpl` (`PUSH_SECRET` only) name the
 items, and `op inject` renders the gitignored files from them. AWS Secrets Manager's
-`throwing-wood/push-secret` is the authority for `PUSH_SECRET`; the 1Password item
-`Pitch Server Push Secret - throwing-wood` must hold the same value
-(`docs/PITCH-SERVER.md` section 12, "The secret").
+`throwing-wood/push-secret-dev` and `throwing-wood/push-secret-production` each supply
+their own Worker's `PUSH_SECRET`. The corresponding 1Password items named in those
+templates must mirror their own key (`docs/PITCH-SERVER.md`, "Signing keys").
 
 | Name          | Meaning                                                     |
 | ------------- | ----------------------------------------------------------- |
@@ -120,7 +120,7 @@ it (the owner, 2026-11-22: "set it up so we can do the Cloudflare deployments wi
 `cloudflare.config.ts` first, as for any deploy.
 
 - **The secrets come from AWS Secrets Manager**, read as the `cloud-engineer` role:
-  `PUSH_SECRET` from `throwing-wood/push-secret` (the authority) and, for dev,
+  `PUSH_SECRET` from `throwing-wood/push-secret-<mode>` (`dev` or `production`) and, for dev,
   `DEV_KEY` from `throwing-wood/pitch-dev-key` (the pitches stack's `DevKey`, generated
   there). They go into the script's own environment and nowhere else: the secrets file
   `cf deploy` is given holds references (`PUSH_SECRET=${PUSH_SECRET}`), which `cf`
@@ -232,7 +232,7 @@ stand-in: it checks the signature and the key exactly as the real one must.
 
 The real one is `backend/api/` (its contract `backend/api/API.md`), the Lambda function
 `throwing-wood-api` in the `throwing-wood-pitches` stack. The dev Worker pushes to it
-since 2026-11-21 (`dev-3`). Its secret (`throwing-wood/push-secret`) and `PUSH_URL`
+since 2026-11-21 (`dev-3`). Its signing keys and `PUSH_URL`
 steps are `docs/PITCH-SERVER.md` section 12. `--scenario match` proves the chain: it
 plays one short match to its end, waits for the outbox to empty and, with
 `--replay <the function URL>`, for the api to serve the kept replay.

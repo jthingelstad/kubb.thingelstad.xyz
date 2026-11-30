@@ -215,7 +215,8 @@ function pitchesFrom(out) {
   };
 }
 
-let pitches = pitchesFrom(outputs(await stack(config.stacks.pitches)));
+const previousPitches = outputs(await stack(config.stacks.pitches));
+let pitches = pitchesFrom(previousPitches);
 const selected = named.length
   ? named
   : [
@@ -279,6 +280,13 @@ if (selected.includes("pitches")) {
           : selected.includes("site") && config.reelRenderer
             ? reelEngines
             : site.ReelEngines || "",
+        // On the first upgrade keep existing Workers live. Subsequent applies keep
+        // the deployed setting, including the final disconnection of the old key.
+        LegacyPushSigning:
+          process.env.TW_LEGACY_PUSH_SIGNING ??
+          (previousPitches.PushSecretArn && !previousPitches.LegacyPushSigning
+            ? "on"
+            : KEEP),
         OriginGate: gateOn ? "on" : "off",
         AlertEmail: process.env.TW_ALERT_EMAIL ?? KEEP,
       },

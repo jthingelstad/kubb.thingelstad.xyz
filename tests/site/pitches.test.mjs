@@ -25,6 +25,8 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       GamesBucket: "AWS::S3::Bucket",
       GamesBucketPolicy: "AWS::S3::BucketPolicy",
       PushSecret: "AWS::SecretsManager::Secret",
+      DevPushSecret: "AWS::SecretsManager::Secret",
+      ProdPushSecret: "AWS::SecretsManager::Secret",
       DevKey: "AWS::SecretsManager::Secret",
       ApiLogGroup: "AWS::Logs::LogGroup",
       ApiRole: "AWS::IAM::Role",
@@ -55,6 +57,14 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
   assert.match(R.MonthlyBudget.Properties.Budget.BudgetName, /^throwing-wood-/);
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
   assert.equal(R.PushSecret.Properties.Name, "throwing-wood/push-secret");
+  for (const [id, mode] of [
+    ["DevPushSecret", "dev"],
+    ["ProdPushSecret", "production"],
+  ]) {
+    assert.equal(R[id].Properties.Name, "throwing-wood/push-secret-" + mode);
+    assert.ok(R[id].Properties.GenerateSecretString);
+    assert.ok(!("SecretString" in R[id].Properties));
+  }
   // the dev Worker's key, generated here so a deploy needs no person
   // (backend/pitch-server/deploy.sh); no role is given it, least of all the api's
   assert.equal(R.DevKey.Properties.Name, "throwing-wood/pitch-dev-key");
@@ -167,7 +177,22 @@ test("the api role: exactly its grants, no wildcard resource", () => {
     ],
   );
   assert.equal(by.PushSecret.Action, "secretsmanager:GetSecretValue");
-  assert.deepEqual(by.PushSecret.Resource, { Ref: "PushSecret" });
+  const legacySigning = {
+    "Fn::If": [
+      "AcceptLegacyPushes",
+      { Ref: "PushSecret" },
+      { Ref: "AWS::NoValue" },
+    ],
+  };
+  assert.equal(pitches.Parameters.LegacyPushSigning.Default, "off");
+  assert.deepEqual(pitches.Conditions.AcceptLegacyPushes, {
+    "Fn::Equals": [{ Ref: "LegacyPushSigning" }, "on"],
+  });
+  assert.deepEqual(by.PushSecret.Resource, [
+    { Ref: "ProdPushSecret" },
+    { Ref: "DevPushSecret" },
+    legacySigning,
+  ]);
   assert.deepEqual(by.Logs.Action, [
     "logs:CreateLogStream",
     "logs:PutLogEvents",
@@ -180,7 +205,9 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   const env = R.ApiFunction.Properties.Environment.Variables;
   assert.deepEqual(env.TABLE, { Ref: "PitchesTable" });
   assert.deepEqual(env.GAMES_BUCKET, { Ref: "GamesBucket" });
-  assert.deepEqual(env.PUSH_SECRET_ARN, { Ref: "PushSecret" });
+  assert.deepEqual(env.PUSH_SECRET_ARN, legacySigning);
+  assert.deepEqual(env.PUSH_PROD_SECRET_ARN, { Ref: "ProdPushSecret" });
+  assert.deepEqual(env.PUSH_DEV_SECRET_ARN, { Ref: "DevPushSecret" });
   assert.deepEqual(env.ORIGIN_KEY_ARN, { Ref: "OriginKey" });
   assert.deepEqual(env.ORIGIN_GATE, { Ref: "OriginGate" });
 });

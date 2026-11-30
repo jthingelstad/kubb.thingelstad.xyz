@@ -1,1 +1,1 @@
-PUSH_SECRET=op://Otto/Pitch Server Push Secret - throwing-wood/credential
+PUSH_SECRET=op://Otto/Pitch Server Production Push Secret - throwing-wood/credential

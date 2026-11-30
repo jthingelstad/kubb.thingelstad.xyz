@@ -96,6 +96,7 @@ export async function pushRequest({
       method: "POST",
       headers: {
         "content-type": "application/json",
+        "x-pitch-scope": dev ? "dev" : "production",
         "x-pitch-signature": `sha256=${await sign(secret, text)}`,
         "idempotency-key": idempotencyKey(pitch, made, k),
       },

@@ -7,7 +7,7 @@
 # Where the secrets come from, and where they never go:
 #
 # - PUSH_SECRET, the HMAC key shared with the api function, is read from AWS Secrets
-#   Manager (`throwing-wood/push-secret`, the authority: docs/PITCH-SERVER.md section 12)
+#   Manager (`throwing-wood/push-secret-<mode>`, the authority: docs/PITCH-SERVER.md section 12)
 #   as the cloud-engineer role, into this process's environment only. The secrets file
 #   `cf deploy` is given holds a reference, `PUSH_SECRET=${PUSH_SECRET}`, which cf expands
 #   from the environment, so the value is never written to disk, printed or logged.
@@ -42,12 +42,13 @@ secret() {
   aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text 2>/dev/null
 }
 
-PUSH_SECRET="$(secret throwing-wood/push-secret)" || {
-  echo "deploy: cannot read throwing-wood/push-secret as $AWS_PROFILE" >&2
+push_key="throwing-wood/push-secret-$mode"
+PUSH_SECRET="$(secret "$push_key")" || {
+  echo "deploy: cannot read $push_key as $AWS_PROFILE" >&2
   exit 1
 }
 [ -n "$PUSH_SECRET" ] || {
-  echo "deploy: throwing-wood/push-secret is empty" >&2
+  echo "deploy: $push_key is empty" >&2
   exit 1
 }
 export PUSH_SECRET

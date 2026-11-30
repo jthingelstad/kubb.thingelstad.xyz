@@ -31,8 +31,8 @@
 //   startReel({ room, v, tag })                 asks the renderer (asynchronous invoke)
 //   checkShare(g) -> { ok, why?, document, replay }      the renderer's check (waited for);
 //                           throws a ShareBusy when it could not be had in time
-//   secret() -> string | null, secret({ fresh: true })   the push secret (cached)
-//   originKey (null: no gate)    { key(), key({ fresh: true }) } as `secret`, the key
+//   secret({ scope }) -> string | null   the signing key for this Worker (cached)
+//   originKey (null: no gate)    { key(), key({ fresh: true }) }, the key
 //                           CloudFront sends in ORIGIN_HEADER on what it forwards; given,
 //                           every route but `push` refuses a request without it (API.md
 //                           "The origin gate"). Off unless the function is configured so.
@@ -126,13 +126,14 @@ export function createApi({
     });
   // how late a push is, in ms: `lag` since the pitch sent this attempt, `wait` from the
   // moment it describes to that attempt (its time in the pitch's outbox, retries and all)
-  const pushLine = (p, fields) => {
+  const pushLine = (p, scope, fields) => {
     const t = now();
     // when the thing itself happened: a match's end, a pitch's making, else the push's ts
     const at =
       p.topic === "keep" ? p.body.at : p.topic === "open" ? p.made : p.body.ts;
     return {
       event: "push",
+      scope,
       push: p.k,
       topic: p.topic,
       pitch: p.pitch,
@@ -156,20 +157,25 @@ export function createApi({
     if (raw.length > limits.pushBytes)
       throw new ApiError("too-big", "That push is too big.");
     const header = req.headers["x-pitch-signature"];
-    let key = await secret();
+    const requested = req.headers["x-pitch-scope"];
+    if (
+      requested !== undefined &&
+      requested !== "production" &&
+      requested !== "dev"
+    )
+      throw new ApiError("bad-signature", "Unknown signing scope.");
+    const scope = requested ?? "legacy";
+    const key = await secret({ scope });
     if (!key) throw new ApiError("unavailable", "Pushes are not taken here.");
-    if (!signatureValid(raw, header, key)) {
-      // the secret may have been changed since it was read: once more, read afresh
-      const again = await secret({ fresh: true });
-      if (!again || again === key || !signatureValid(raw, header, again))
-        throw new ApiError("bad-signature", "That push is not signed.");
-      key = again;
-    }
+    if (!signatureValid(raw, header, key))
+      throw new ApiError("bad-signature", "That push is not signed.");
     const p = readPush(
       raw.toString("utf8"),
       req.headers["idempotency-key"],
       limits,
     );
+    if (scope !== "legacy" && p.dev !== (scope === "dev"))
+      throw new ApiError("bad-signature", "Wrong signing scope.");
     let recorded = null;
     if (p.dev) {
       // the dev Worker's: its start and actions under games/dev/ (a short lifecycle,
@@ -180,7 +186,7 @@ export function createApi({
           throw new ApiError("unavailable", "Pushes are not recorded here.");
         recorded = await recordPush({ key: pushKey(p), raw });
       } else recorded = "skipped";
-      log(pushLine(p, { dev: true, recorded }));
+      log(pushLine(p, scope, { dev: true, recorded }));
       return json(200, {
         ok: true,
         ...(recorded === "had" ? { duplicate: true } : {}),
@@ -217,7 +223,7 @@ export function createApi({
       const kept = keptReplay(p.body, limits);
       if (kept.why) {
         // never keepable: taken, so the pitch stops sending it
-        log(pushLine(p, { kept: false, why: kept.why }));
+        log(pushLine(p, scope, { kept: false, why: kept.why }));
         return json(200, { ok: true, kept: false, why: kept.why });
       }
       recorded = (await store.putKept(p.pitch, {
@@ -234,7 +240,7 @@ export function createApi({
         : "had";
       if (recorded === "kept") did("match-over", overFacts(p.body));
     }
-    log(pushLine(p, { recorded }));
+    log(pushLine(p, scope, { recorded }));
     return json(200, {
       ok: true,
       ...(recorded === "had" ? { duplicate: true } : {}),

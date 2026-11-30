@@ -140,7 +140,10 @@ test("the dev Worker marks its pushes; a production push carries no mark", async
     prod.init.body,
     '{"v":1,"pitch":"k7mpq2rstw","made":123,"k":"act:1:4","topic":"act","sent":999,"body":{"n":1,"seq":4}}',
   );
-  const dev = JSON.parse((await pushRequest({ ...base, dev: true })).init.body);
+  const marked = await pushRequest({ ...base, dev: true });
+  assert.equal(prod.init.headers["x-pitch-scope"], "production");
+  assert.equal(marked.init.headers["x-pitch-scope"], "dev");
+  const dev = JSON.parse(marked.init.body);
   assert.equal(dev.dev, true);
   assert.notEqual(
     (await pushRequest({ ...base, dev: true })).init.headers[
