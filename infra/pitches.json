@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Throwing Wood pitches: the api function the pitch server pushes to and the apps call over HTTPS, its URL, role, logs, push secret and origin key, the table of pitch records, the private bucket recorded games and reports go to, and the account's monthly budget",
+  "Description": "Throwing Wood pitches: the api function the pitch server pushes to and the apps call over HTTPS, its URL, role, logs, push secret and origin key, the table of pitch records, and the private bucket recorded games and reports go to",
   "Parameters": {
     "CodeBucket": {
       "Type": "String",
@@ -64,18 +64,6 @@
       "Default": 33554432,
       "MinValue": 0,
       "Description": "Bytes of reports stored a UTC day (before gzip), 32 MiB; 0 is no cap"
-    },
-    "AlertEmail": {
-      "Type": "String",
-      "Default": "",
-      "AllowedPattern": "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
-      "Description": "Where the monthly budget writes. Empty: no budget."
-    },
-    "MonthlyBudgetUsd": {
-      "Type": "Number",
-      "Default": 50,
-      "MinValue": 1,
-      "Description": "The account's monthly cost budget in USD: an email at 80 percent of it spent and at 100 percent forecast (only with AlertEmail)"
     }
   },
   "Conditions": {
@@ -84,9 +72,6 @@
     },
     "HasReels": {
       "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelsFunctionArn" }, ""] }]
-    },
-    "HasAlertEmail": {
-      "Fn::Not": [{ "Fn::Equals": [{ "Ref": "AlertEmail" }, ""] }]
     }
   },
   "Resources": {
@@ -393,51 +378,6 @@
         "Action": "lambda:InvokeFunction",
         "Principal": "*",
         "InvokedViaFunctionUrl": true
-      }
-    },
-    "MonthlyBudget": {
-      "Type": "AWS::Budgets::Budget",
-      "Condition": "HasAlertEmail",
-      "Properties": {
-        "Budget": {
-          "BudgetName": "throwing-wood-account-monthly",
-          "BudgetType": "COST",
-          "TimeUnit": "MONTHLY",
-          "BudgetLimit": {
-            "Amount": { "Ref": "MonthlyBudgetUsd" },
-            "Unit": "USD"
-          }
-        },
-        "NotificationsWithSubscribers": [
-          {
-            "Notification": {
-              "NotificationType": "ACTUAL",
-              "ComparisonOperator": "GREATER_THAN",
-              "Threshold": 80,
-              "ThresholdType": "PERCENTAGE"
-            },
-            "Subscribers": [
-              {
-                "SubscriptionType": "EMAIL",
-                "Address": { "Ref": "AlertEmail" }
-              }
-            ]
-          },
-          {
-            "Notification": {
-              "NotificationType": "FORECASTED",
-              "ComparisonOperator": "GREATER_THAN",
-              "Threshold": 100,
-              "ThresholdType": "PERCENTAGE"
-            },
-            "Subscribers": [
-              {
-                "SubscriptionType": "EMAIL",
-                "Address": { "Ref": "AlertEmail" }
-              }
-            ]
-          }
-        ]
       }
     },
     "SiteApiRole": {

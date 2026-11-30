@@ -40,14 +40,12 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       ApiUrlPermission: "AWS::Lambda::Permission",
       ApiUrlInvokePermission: "AWS::Lambda::Permission",
       OriginKey: "AWS::SecretsManager::Secret",
-      MonthlyBudget: "AWS::Budgets::Budget",
     },
   );
   // the origin key is generated like the push secret, never a parameter
   assert.equal(R.OriginKey.Properties.Name, "throwing-wood/api-origin-key");
   assert.ok(R.OriginKey.Properties.GenerateSecretString);
   assert.ok(!("SecretString" in R.OriginKey.Properties));
-  assert.match(R.MonthlyBudget.Properties.Budget.BudgetName, /^throwing-wood-/);
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
   assert.equal(R.PushSecret.Properties.Name, "throwing-wood/push-secret");
   for (const [id, mode] of [
@@ -280,14 +278,14 @@ test("the origin gate: off by default in both stacks, the key by dynamic referen
   assert.equal(ORIGIN_HEADER, headers[0].HeaderName);
 });
 
-// The budget needs an address, which is not in this public repository: without one the
-// stack deploys without it. The stack has no CloudWatch alarm and no SNS topic: the
-// owner removed the three it had on 2026-11-30 and wants none added (backend/api/API.md
-// "The budget, and no alarms"). No expiry rule on what is kept for good.
-test("alerts: the budget only with an address, no alarm at all; the games bucket keeps games and reports", () => {
-  assert.equal(pitches.Parameters.AlertEmail.Default, "");
-  assert.equal(R.MonthlyBudget.Condition, "HasAlertEmail");
+// Nothing in the stack mails anyone: no budget, no CloudWatch alarm, no SNS topic. The
+// owner removed the three alarms and the whole-account budget on 2026-11-30 and wants
+// none added (backend/api/API.md "No budget, no alarms"). No address is in this public
+// repository. No expiry rule on what is kept for good.
+test("alerts: no budget and no alarm at all; the games bucket keeps games and reports", () => {
+  assert.ok(!("AlertEmail" in pitches.Parameters));
   const types = Object.values(R).map((r) => r.Type);
+  assert.ok(!types.includes("AWS::Budgets::Budget"));
   assert.ok(!types.includes("AWS::CloudWatch::Alarm"));
   assert.ok(!types.includes("AWS::SNS::Topic"));
   assert.ok(!types.includes("AWS::SNS::Subscription"));

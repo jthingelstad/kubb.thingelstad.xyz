@@ -36,9 +36,7 @@
 // hands the site stack its ARN, and CloudFront then sends it on /api/* (the site's
 // ApiOriginHeader output says "on"); only then may "apiOriginGate": true in
 // infra/deployment.json turn the function's check on, and an apply of the pitches stack
-// with it refuses to run while the site does not send the key. The budget's
-// email comes from TW_ALERT_EMAIL (never written in this public repository); without it
-// an apply keeps the stack's own value. (The old WebSocket rooms
+// with it refuses to run while the site does not send the key. (The old WebSocket rooms
 // stack was deleted on 2026-11-21: docs/PITCH-SERVER.md section 12.)
 import {
   CloudFormationClient,
@@ -290,7 +288,6 @@ if (selected.includes("pitches")) {
             ? "on"
             : KEEP),
         OriginGate: gateOn ? "on" : "off",
-        AlertEmail: process.env.TW_ALERT_EMAIL ?? KEEP,
       },
       ["CAPABILITY_IAM"],
     ),

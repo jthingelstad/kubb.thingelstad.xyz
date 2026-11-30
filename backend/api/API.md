@@ -568,13 +568,16 @@ The owner's Grafana has two dashboards built on these lines and the site's acces
 "Throwing Wood" (health) and "Throwing Wood product" (use). A dashboard reads a field by
 its name here, so renaming one is a change to both.
 
-## The budget, and no alarms
+## No budget, no alarms
 
-With `AlertEmail` set (from `TW_ALERT_EMAIL` when `tools/infra.mjs` applies the stack;
-an apply without it keeps the stack's value, and the address is never written in this
-repository) a monthly cost budget for the whole account (`MonthlyBudgetUsd`, 50) mails
-it at 80% spent and 100% forecast. Without an address there is no budget, and the stack
-deploys as before.
+Nothing in this stack mails anyone.
+
+From 2026-11-28 to 11-30 it made a monthly cost budget, `throwing-wood-account-monthly`:
+50 USD, mailed at 80% spent and at 100% forecast. It counted the whole account, not this
+product's share, and the account spends more than twice that on everything else, so it
+mailed twice every month whatever Throwing Wood did. The owner removed it on 2026-11-30.
+A budget that could tell this product's cost from the rest would need a cost allocation
+tag, and is the owner's to ask for.
 
 The stack has no CloudWatch alarm and gets none. From 2026-11-28 to 11-30 it had three,
 mailed through the SNS topic `throwing-wood-alerts`: invocations in an hour, throttles in
