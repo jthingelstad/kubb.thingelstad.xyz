@@ -37,6 +37,7 @@
 // Solo is only this: the local seat owns team A and runs the computer, B.
 // The computer against itself: the seat owns no side and runs the computer,
 // and `unattended` is set, so the match goes on in a hidden tab too.
+import { GameLoop } from "./game-loop.js";
 import { stampOn } from "./clock.js";
 import {
   drawDial,
@@ -410,14 +411,12 @@ export class Game {
     // () => number: actions a shared pitch holds behind a watched raise (src/net/pitch.js)
     this.backlog = null;
     this.punishAt = null;
-    this.running = false;
+    this.quiet = false; // stepping without drawing
+    this.loop = new GameLoop(this, tune);
     this.zen = null; // a calm pace for watching (main's watchTune.zen), or null
     this.zenPause = 0; // s still to wait before the computer's next throw
     this.zenLast = null;
     this.unattended = false; // nobody plays here: keep going while hidden
-    this.quiet = false; // stepping without drawing (a hidden tab)
-    this.hiddenTimer = null;
-    this.lastT = 0;
     this.W = 0;
     this.H = 0;
     this.dpr = 1;
@@ -1349,88 +1348,20 @@ export class Game {
 
   // ---------- the loop ----------
 
+  get running() {
+    return this.loop.running;
+  }
+
+  get hiddenTimer() {
+    return this.loop.hiddenTimer;
+  }
+
   start() {
-    if (this.running) return;
-    this.running = true;
-    this.lastT = performance.now();
-    const step = (now) => {
-      if (!this.running) return;
-      this.raf = requestAnimationFrame(step);
-      if (document.hidden) {
-        if (!this.unattended) this.lastT = now;
-        return;
-      }
-      const dt = Math.min(tune.maxDt, Math.max(0, (now - this.lastT) / 1000));
-      this.lastT = now;
-      try {
-        this.tick(dt, now);
-      } catch (err) {
-        this.running = false;
-        this.onError?.(err);
-      }
-    };
-    this.raf = requestAnimationFrame(step);
-    this.listen(document, "visibilitychange", () => {
-      // back from a hidden tab: start the clock again, never a huge dt
-      this.lastT = performance.now();
-      if (document.hidden) {
-        // a throw being computed in slices is completed now: a hidden tab gets no
-        // frames to give it (engine 1.7.0), and what is sent or saved needs it whole
-        this.finishJob();
-        this.releaseAll();
-      }
-      this.background();
-    });
-    // the page going away (closed, navigated, put in the back-forward cache): the throw
-    // in flight is completed first, so its action is made and sent as it was released
-    this.listen(window, "pagehide", () => this.finishJob());
-    this.background();
+    this.loop.start();
   }
 
   stop() {
-    this.running = false;
-    cancelAnimationFrame(this.raf);
-    this.background();
-  }
-
-  // A hidden tab gets no animation frames. An unattended game (the computer
-  // against itself) is stepped there by a timer instead, drawing nothing and
-  // skipping each throw's playback, so the match keeps its pace. Browsers run
-  // a hidden tab's timer about once a second, or once a minute after a few
-  // minutes; each step makes up the time since, up to tune.hiddenCatchUp.
-  background() {
-    const want = this.running && this.unattended && document.hidden;
-    if (want && !this.hiddenTimer) {
-      this.hiddenTimer = setInterval(
-        () => this.hiddenStep(),
-        tune.hiddenEvery * 1000,
-      );
-    } else if (!want && this.hiddenTimer) {
-      clearInterval(this.hiddenTimer);
-      this.hiddenTimer = null;
-    }
-  }
-
-  hiddenStep(now = performance.now()) {
-    let left = Math.min(
-      tune.hiddenCatchUp,
-      Math.max(0, (now - this.lastT) / 1000),
-    );
-    this.lastT = now;
-    this.quiet = true;
-    try {
-      while (left > 1e-6 && this.running) {
-        const dt = Math.min(tune.maxDt, left);
-        left -= dt;
-        this.tick(dt, now);
-      }
-    } catch (err) {
-      this.running = false;
-      this.background();
-      this.onError?.(err);
-    } finally {
-      this.quiet = false;
-    }
+    this.loop.stop();
   }
 
   // The engine's sliced job, if one is in flight, run to its end now (Engine.finish).
@@ -1444,7 +1375,7 @@ export class Game {
 
   destroy() {
     this.finishJob();
-    this.stop();
+    this.loop.destroy();
     this.endNeighbours();
     for (const [el, ev, fn, o] of this.listeners)
       el.removeEventListener(ev, fn, o);

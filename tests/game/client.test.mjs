@@ -75,6 +75,39 @@ async function throwOnce(page, opts = {}) {
   await swing(page, arms, opts);
 }
 
+browserTest(
+  "restarting the game drains a hidden page once and destroying it detaches the loop",
+  async () => {
+    const page = await open(env, "/practice/?nohowto=1");
+    try {
+      await waitPhase(page, "aim", 10000);
+      const calls = await page.evaluate(() => {
+        const game = window.__kubb.game;
+        let finishes = 0;
+        const finish = game.finishJob.bind(game);
+        game.finishJob = () => {
+          finishes++;
+          finish();
+        };
+        for (let i = 0; i < 2; i++) {
+          game.stop();
+          game.start();
+        }
+        window.dispatchEvent(new Event("pagehide"));
+        const beforeDestroy = finishes;
+        game.destroy();
+        const destroyed = finishes;
+        window.dispatchEvent(new Event("pagehide"));
+        return [beforeDestroy, destroyed, finishes];
+      });
+      assert.deepEqual(calls, [1, 2, 2]);
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);
+
 browserTest("practice loads with no console errors", async () => {
   const page = await open(env, "/practice/?nohowto=1");
   await waitPhase(page, "aim", 10000);
