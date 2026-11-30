@@ -109,37 +109,42 @@ A new dev key is `openssl rand -hex 24`, saved in the 1Password item
 
 ## Deploy with nobody there
 
+Before the first scoped deploy, apply the pitches stack as described in
+`docs/PITCH-SERVER.md`, "Signing keys". Install the Worker dependencies with `npm ci`
+in this directory. Bump its `version` in `cloudflare.config.ts` for each release.
+
+For an authorized deploy on Otto, use the AWS Secrets Manager skill's `asm-exec`
+resolver. It resolves only the chosen Worker's references into the deploy process.
+With a configured Cloudflare login, production uses:
+
 ```sh
-npm ci
-./deploy.sh production   # or: ./deploy.sh dev
+AWS_PROFILE=cloud-engineer AWS_REGION=us-east-1 \
+PUSH_SECRET='{{resolve:secretsmanager:throwing-wood/push-secret-production:SecretString}}' \
+python3 "$HOME/.codex/skills/aws-secrets-manager/references/asm-exec" -- sh deploy.sh production
 ```
 
-`deploy.sh` needs no 1Password and asks nothing, so an agent or a scheduled run can use
-it (the owner, 2026-11-22: "set it up so we can do the Cloudflare deployments without
-1Password access and do it unattended"). Bump the Worker's `version` in
-`cloudflare.config.ts` first, as for any deploy.
+The dev Worker also requires its bearer key:
 
-- **The secrets come from AWS Secrets Manager**, read as the `cloud-engineer` role:
-  `PUSH_SECRET` from `throwing-wood/push-secret-<mode>` (`dev` or `production`) and, for dev,
-  `DEV_KEY` from `throwing-wood/pitch-dev-key` (the pitches stack's `DevKey`, generated
-  there). They go into the script's own environment and nowhere else: the secrets file
-  `cf deploy` is given holds references (`PUSH_SECRET=${PUSH_SECRET}`), which `cf`
-  expands from the environment, so no value is written to disk, printed or logged.
-- **Cloudflare**: the script uses `CLOUDFLARE_API_TOKEN` from the environment if it is
-  set, else the secret `throwing-wood/cloudflare-deploy-token` if it exists, else the
-  `cf auth login` already on the machine. A machine with no login needs the token: one
-  with Workers Scripts edit on the account and nothing more, stored by its owner with
-  `aws secretsmanager create-secret --name throwing-wood/cloudflare-deploy-token
---secret-string "$(pbpaste)"` straight from the clipboard.
-- The dev key for the driver, without a `.dev.vars`:
-  `DEV_KEY="$(aws secretsmanager get-secret-value --secret-id throwing-wood/pitch-dev-key
---query SecretString --output text)" node driver/driver.mjs ...`.
+```sh
+AWS_PROFILE=cloud-engineer AWS_REGION=us-east-1 \
+PUSH_SECRET='{{resolve:secretsmanager:throwing-wood/push-secret-dev:SecretString}}' \
+DEV_KEY='{{resolve:secretsmanager:throwing-wood/pitch-dev-key:SecretString}}' \
+python3 "$HOME/.codex/skills/aws-secrets-manager/references/asm-exec" -- sh deploy.sh dev
+```
+
+When using the deployment token, add
+`CLOUDFLARE_API_TOKEN='{{resolve:secretsmanager:throwing-wood/cloudflare-deploy-token:SecretString}}'`
+to the environment for the same resolver invocation. A preconfigured authorized
+environment can run `sh deploy.sh production` or `sh deploy.sh dev` directly.
+The script stops on a missing required binding or an unresolved reference, uses no
+AWS CLI calls, and hands `cf deploy` a temporary file containing variable references
+only. Its output and files contain no credential values.
 
 ## Deploy by hand, from 1Password
 
 The older way, for a person at the machine. The 1Password items mirror the secrets
 above; when they differ, Secrets Manager is right (a dev deploy with `deploy.sh` sets the
-Secrets Manager dev key, so render `.dev.vars` again or use the line above).
+Secrets Manager dev key, so render `.dev.vars` again when the remote key changes).
 
 ```sh
 npm ci

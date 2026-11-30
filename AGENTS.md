@@ -352,9 +352,9 @@ of a live resource. A site check holds new templates and tools to it.
   `backend/pitch-server/test/`, run by the `check` job; production Worker
   `throwingwood-pitches`, dev `throwingwood-pitches-dev`, not deployed by a merge:
   `backend/pitch-server/deploy.sh production` or `dev`, which needs no 1Password and no
-  person: it reads `PUSH_SECRET` and the dev `DEV_KEY` from Secrets Manager as
-  `cloud-engineer` into its own environment and hands `cf deploy` a file of references,
-  so no secret is written to disk; `backend/pitch-server/README.md`). The older way
+  person: Otto's authorized `asm-exec` invocation supplies that Worker's scoped
+  `PUSH_SECRET` and the dev `DEV_KEY` when needed. The script hands `cf deploy` a
+  file of references only (`backend/pitch-server/README.md`). The older way
   renders `.dev.vars` and `.prod.vars` from the committed templates with 1Password
   (`op inject`); those files are gitignored and never committed. The AWS function the pitch server pushes to and
   the apps call over HTTPS is `throwing-wood-api` (`backend/api/`, contract
