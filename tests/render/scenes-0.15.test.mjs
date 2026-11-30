@@ -202,6 +202,26 @@ test("Snow breath follows the stance and clears between breaths and in Reduced M
   assert.deepEqual(draw(0.72, stance, true), []);
 });
 
+test("Snowflakes drift with the camera crosswind and keep their position between frames", () => {
+  const bounds = { left: 0, right: 400, top: 0, bottom: 240 };
+  function firstFlake(fx, camera, x) {
+    const { ctx, log } = recorder();
+    fx.draw(ctx, camera, 1, bounds, { x, y: 0 });
+    const arc = log.find((line) => line.startsWith("arc("));
+    return Number(arc.slice(4).split(",")[0]);
+  }
+  function draw(camera, x) {
+    const fx = lookOf("snow").makeFx();
+    fx.tick(0.1);
+    const first = firstFlake(fx, camera, x);
+    assert.equal(firstFlake(fx, camera, -x), first);
+    return first;
+  }
+  const calm = draw(CAM, 0);
+  assert.ok(Math.abs(draw(CAM, 4) - calm - 5.12) < 0.001);
+  assert.ok(Math.abs(draw({ ...CAM, rx: -1 }, 4) - calm + 5.12) < 0.001);
+});
+
 test("the Kid line: dots across the pitch at kidY, told from the advantage line; cones at its ends", () => {
   const plain = lineSegments({});
   const kid = lineSegments({ kidY: 2 });

@@ -2779,6 +2779,8 @@ export class Game {
         pitch,
         pitchFrame: this.pitchFrame(),
       };
+    if (this.stage.id === "snow" || this.stage.id === "minnesota")
+      scene = { ...scene, weatherWind: this.weatherWind };
     this.nbDrawn = field ? { camera, field } : null;
     this.stage.draw(
       this.ctx,
@@ -2935,6 +2937,12 @@ export class Game {
       this.pan(p ? p[0] : 200, dt);
     } else this.pan(200, dt, true);
     this.begin();
+    // The engine gives wind in the thrower's local axes. Its stance supplies
+    // their orientation in the current camera's pitch frame.
+    const facing = aim.thrower?.facing === -1 ? -1 : 1;
+    this.weatherWind = aim.wind
+      ? { x: facing * (aim.wind.x ?? 0), y: facing * (aim.wind.y ?? 0) }
+      : null;
     const arc =
       !wide && Array.isArray(aim.arc)
         ? aim.arc.map((q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]))
