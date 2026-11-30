@@ -366,7 +366,7 @@ of a live resource. A site check holds new templates and tools to it.
   table and its games bucket were deleted on 2026-11-21 with every old stored game
   (`docs/PITCH-SERVER.md` section 12); `docs/ROOMS.md` is kept as the record.
 - Cost limits on the api (backend/api/API.md "The origin gate", "The day's caps",
-  "Alarms and the budget"). Every app call goes through CloudFront
+  "The budget, and no alarms"). Every app call goes through CloudFront
   (`https://throwingwood.com/api/`, the web and every iPhone build); only the pitch
   server's signed `push` uses the function URL. The pitches stack's generated
   `throwing-wood/api-origin-key` is sent by CloudFront as `x-throwing-wood-edge`
@@ -376,8 +376,10 @@ of a live resource. A site check holds new templates and tools to it.
   and the `request` lines show `edge: true` (API.md's steps; `tools/infra.mjs` refuses
   the gate while the site stack's `ApiOriginHeader` is `off`). The day's caps on stored
   matches and reports are stack parameters (`GamesPerDay` and the rest, none until the
-  stack is applied); answers past them are `429 too-many`. The alarms write to
-  `throwing-wood-alerts`; the email subscription and the monthly budget exist only with
+  stack is applied); answers past them are `429 too-many`. The stack has no
+  CloudWatch alarm and gets none (Jamie, 2026-11-30: "I do not want to pay for additional
+  cloudwatch alarms... we can do the same with Dagu when it is really needed"; three from
+  2026-11-28 were removed with their SNS topic). The monthly budget exists only with
   an address, given as `TW_ALERT_EMAIL` to `infra:apply`, never committed. Nothing in
   `games/` or `reports/` expires: the stored games and reports are kept for good.
 - `infra/delivery.json` (stack `kubb-xyz-delivery`): the GitHub OIDC role `main` deploys

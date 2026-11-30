@@ -40,11 +40,6 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       ApiUrlPermission: "AWS::Lambda::Permission",
       ApiUrlInvokePermission: "AWS::Lambda::Permission",
       OriginKey: "AWS::SecretsManager::Secret",
-      AlertsTopic: "AWS::SNS::Topic",
-      AlertsEmail: "AWS::SNS::Subscription",
-      ApiInvocationsAlarm: "AWS::CloudWatch::Alarm",
-      ApiThrottlesAlarm: "AWS::CloudWatch::Alarm",
-      GamesBucketSizeAlarm: "AWS::CloudWatch::Alarm",
       MonthlyBudget: "AWS::Budgets::Budget",
     },
   );
@@ -52,13 +47,6 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
   assert.equal(R.OriginKey.Properties.Name, "throwing-wood/api-origin-key");
   assert.ok(R.OriginKey.Properties.GenerateSecretString);
   assert.ok(!("SecretString" in R.OriginKey.Properties));
-  for (const id of [
-    "ApiInvocationsAlarm",
-    "ApiThrottlesAlarm",
-    "GamesBucketSizeAlarm",
-  ])
-    assert.match(R[id].Properties.AlarmName, /^throwing-wood-/);
-  assert.equal(R.AlertsTopic.Properties.TopicName, "throwing-wood-alerts");
   assert.match(R.MonthlyBudget.Properties.Budget.BudgetName, /^throwing-wood-/);
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
   assert.equal(R.PushSecret.Properties.Name, "throwing-wood/push-secret");
@@ -292,23 +280,17 @@ test("the origin gate: off by default in both stacks, the key by dynamic referen
   assert.equal(ORIGIN_HEADER, headers[0].HeaderName);
 });
 
-// The budget and the email subscription need an address, which is not in this public
-// repository: without one the stack deploys with neither. No expiry rule on what is
-// kept for good.
-test("alerts: the budget and email only with an address; the games bucket keeps games and reports", () => {
+// The budget needs an address, which is not in this public repository: without one the
+// stack deploys without it. The stack has no CloudWatch alarm and no SNS topic: the
+// owner removed the three it had on 2026-11-30 and wants none added (backend/api/API.md
+// "The budget, and no alarms"). No expiry rule on what is kept for good.
+test("alerts: the budget only with an address, no alarm at all; the games bucket keeps games and reports", () => {
   assert.equal(pitches.Parameters.AlertEmail.Default, "");
-  assert.equal(R.AlertsEmail.Condition, "HasAlertEmail");
   assert.equal(R.MonthlyBudget.Condition, "HasAlertEmail");
-  for (const id of ["ApiInvocationsAlarm", "ApiThrottlesAlarm"]) {
-    const metrics = R[id].Properties.Metrics;
-    assert.deepEqual(
-      metrics
-        .slice(0, 2)
-        .map((m) => m.MetricStat.Metric.Dimensions[0].Value.Ref),
-      ["ApiFunction", "SiteApiFunction"],
-    );
-    assert.equal(metrics[2].Expression, "SUM(METRICS())");
-  }
+  const types = Object.values(R).map((r) => r.Type);
+  assert.ok(!types.includes("AWS::CloudWatch::Alarm"));
+  assert.ok(!types.includes("AWS::SNS::Topic"));
+  assert.ok(!types.includes("AWS::SNS::Subscription"));
   assert.doesNotMatch(JSON.stringify(pitches), /@[a-z0-9-]+\.[a-z]/i);
   const rules = R.GamesBucket.Properties.LifecycleConfiguration.Rules;
   assert.deepEqual(

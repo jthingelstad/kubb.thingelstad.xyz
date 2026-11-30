@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Throwing Wood pitches: the api function the pitch server pushes to and the apps call over HTTPS, its URL, role, logs, push secret and origin key, the table of pitch records, the private bucket recorded games and reports go to, and the alarms and budget that watch them",
+  "Description": "Throwing Wood pitches: the api function the pitch server pushes to and the apps call over HTTPS, its URL, role, logs, push secret and origin key, the table of pitch records, the private bucket recorded games and reports go to, and the account's monthly budget",
   "Parameters": {
     "CodeBucket": {
       "Type": "String",
@@ -69,31 +69,13 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
-      "Description": "Where the alarms and the monthly budget write. Empty: no email subscription and no budget (the alarms still go to the topic)."
+      "Description": "Where the monthly budget writes. Empty: no budget."
     },
     "MonthlyBudgetUsd": {
       "Type": "Number",
       "Default": 50,
       "MinValue": 1,
       "Description": "The account's monthly cost budget in USD: an email at 80 percent of it spent and at 100 percent forecast (only with AlertEmail)"
-    },
-    "InvocationsPerHourAlarm": {
-      "Type": "Number",
-      "Default": 20000,
-      "MinValue": 1,
-      "Description": "The api function's invocations in an hour that raise the alarm"
-    },
-    "ThrottlesAlarm": {
-      "Type": "Number",
-      "Default": 20,
-      "MinValue": 1,
-      "Description": "The api function's throttled calls in five minutes that raise the alarm"
-    },
-    "GamesBucketBytesAlarm": {
-      "Type": "Number",
-      "Default": 5368709120,
-      "MinValue": 1,
-      "Description": "The games bucket's standard storage in bytes that raises the alarm, 5 GiB"
     }
   },
   "Conditions": {
@@ -413,141 +395,6 @@
         "InvokedViaFunctionUrl": true
       }
     },
-    "AlertsTopic": {
-      "Type": "AWS::SNS::Topic",
-      "Properties": {
-        "TopicName": "throwing-wood-alerts",
-        "DisplayName": "Throwing Wood alerts"
-      }
-    },
-    "AlertsEmail": {
-      "Type": "AWS::SNS::Subscription",
-      "Condition": "HasAlertEmail",
-      "Properties": {
-        "TopicArn": { "Ref": "AlertsTopic" },
-        "Protocol": "email",
-        "Endpoint": { "Ref": "AlertEmail" }
-      }
-    },
-    "ApiInvocationsAlarm": {
-      "Type": "AWS::CloudWatch::Alarm",
-      "Properties": {
-        "AlarmName": "throwing-wood-api-invocations",
-        "AlarmDescription": "Total requests across the pitch and site API functions",
-        "EvaluationPeriods": 1,
-        "Threshold": { "Ref": "InvocationsPerHourAlarm" },
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "TreatMissingData": "notBreaching",
-        "AlarmActions": [{ "Ref": "AlertsTopic" }],
-        "OKActions": [{ "Ref": "AlertsTopic" }],
-        "Metrics": [
-          {
-            "Id": "receiver",
-            "MetricStat": {
-              "Metric": {
-                "Namespace": "AWS/Lambda",
-                "MetricName": "Invocations",
-                "Dimensions": [
-                  { "Name": "FunctionName", "Value": { "Ref": "ApiFunction" } }
-                ]
-              },
-              "Period": 3600,
-              "Stat": "Sum"
-            },
-            "ReturnData": false
-          },
-          {
-            "Id": "site",
-            "MetricStat": {
-              "Metric": {
-                "Namespace": "AWS/Lambda",
-                "MetricName": "Invocations",
-                "Dimensions": [
-                  {
-                    "Name": "FunctionName",
-                    "Value": { "Ref": "SiteApiFunction" }
-                  }
-                ]
-              },
-              "Period": 3600,
-              "Stat": "Sum"
-            },
-            "ReturnData": false
-          },
-          { "Id": "total", "Expression": "SUM(METRICS())", "ReturnData": true }
-        ]
-      }
-    },
-    "ApiThrottlesAlarm": {
-      "Type": "AWS::CloudWatch::Alarm",
-      "Properties": {
-        "AlarmName": "throwing-wood-api-throttles",
-        "AlarmDescription": "Throttled requests across the pitch and site API functions",
-        "EvaluationPeriods": 1,
-        "Threshold": { "Ref": "ThrottlesAlarm" },
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "TreatMissingData": "notBreaching",
-        "AlarmActions": [{ "Ref": "AlertsTopic" }],
-        "OKActions": [{ "Ref": "AlertsTopic" }],
-        "Metrics": [
-          {
-            "Id": "receiver",
-            "MetricStat": {
-              "Metric": {
-                "Namespace": "AWS/Lambda",
-                "MetricName": "Throttles",
-                "Dimensions": [
-                  { "Name": "FunctionName", "Value": { "Ref": "ApiFunction" } }
-                ]
-              },
-              "Period": 300,
-              "Stat": "Sum"
-            },
-            "ReturnData": false
-          },
-          {
-            "Id": "site",
-            "MetricStat": {
-              "Metric": {
-                "Namespace": "AWS/Lambda",
-                "MetricName": "Throttles",
-                "Dimensions": [
-                  {
-                    "Name": "FunctionName",
-                    "Value": { "Ref": "SiteApiFunction" }
-                  }
-                ]
-              },
-              "Period": 300,
-              "Stat": "Sum"
-            },
-            "ReturnData": false
-          },
-          { "Id": "total", "Expression": "SUM(METRICS())", "ReturnData": true }
-        ]
-      }
-    },
-    "GamesBucketSizeAlarm": {
-      "Type": "AWS::CloudWatch::Alarm",
-      "Properties": {
-        "AlarmName": "throwing-wood-games-bucket-size",
-        "AlarmDescription": "The private games bucket holds more than expected: recorded matches and reports are kept for good",
-        "Namespace": "AWS/S3",
-        "MetricName": "BucketSizeBytes",
-        "Dimensions": [
-          { "Name": "BucketName", "Value": { "Ref": "GamesBucket" } },
-          { "Name": "StorageType", "Value": "StandardStorage" }
-        ],
-        "Statistic": "Average",
-        "Period": 86400,
-        "EvaluationPeriods": 1,
-        "Threshold": { "Ref": "GamesBucketBytesAlarm" },
-        "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-        "TreatMissingData": "notBreaching",
-        "AlarmActions": [{ "Ref": "AlertsTopic" }],
-        "OKActions": [{ "Ref": "AlertsTopic" }]
-      }
-    },
     "MonthlyBudget": {
       "Type": "AWS::Budgets::Budget",
       "Condition": "HasAlertEmail",
@@ -774,10 +621,6 @@
     "OriginGate": {
       "Description": "Whether the api function refuses calls without the origin key",
       "Value": { "Ref": "OriginGate" }
-    },
-    "AlertsTopicArn": {
-      "Description": "The topic the alarms write to",
-      "Value": { "Ref": "AlertsTopic" }
     },
     "SiteApiUrl": {
       "Description": "Gated client API origin for CloudFront",

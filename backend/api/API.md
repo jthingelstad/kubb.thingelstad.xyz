@@ -388,7 +388,7 @@ of every app call says whether the header came (`edge`, never its value). It rol
 in an order with no outage whichever stack goes first:
 
 1. this code merged (deployed as before: the gate is off, the caps not set);
-2. `npm run infra:apply -- pitches` (the key, the grant, the caps, the alarms; the gate
+2. `npm run infra:apply -- pitches` (the key, the grant, the caps; the gate
    still off), then `npm run infra:apply -- site` (CloudFront sends the key: the site
    stack's `ApiOriginHeader` output says `on`);
 3. check that the app calls come with it: in Logs Insights on
@@ -568,17 +568,24 @@ The owner's Grafana has two dashboards built on these lines and the site's acces
 "Throwing Wood" (health) and "Throwing Wood product" (use). A dashboard reads a field by
 its name here, so renaming one is a change to both.
 
-## Alarms and the budget
+## The budget, and no alarms
 
-The pitches stack writes to the SNS topic `throwing-wood-alerts` from three alarms: the
-function's invocations in an hour (`InvocationsPerHourAlarm`, 20000), its throttles in
-five minutes (`ThrottlesAlarm`, 20) and the games bucket's standard storage
-(`GamesBucketBytesAlarm`, 5 GiB, S3's daily metric). With `AlertEmail` set (from
-`TW_ALERT_EMAIL` when `tools/infra.mjs` applies the stack; an apply without it keeps
-the stack's value, and the address is never written in this repository) the topic
-mails it, once the address confirms, and a monthly cost budget for the whole account
-(`MonthlyBudgetUsd`, 50) mails it at 80% spent and 100% forecast. Without an address
-there is no subscription and no budget, and the stack deploys as before.
+With `AlertEmail` set (from `TW_ALERT_EMAIL` when `tools/infra.mjs` applies the stack;
+an apply without it keeps the stack's value, and the address is never written in this
+repository) a monthly cost budget for the whole account (`MonthlyBudgetUsd`, 50) mails
+it at 80% spent and 100% forecast. Without an address there is no budget, and the stack
+deploys as before.
+
+The stack has no CloudWatch alarm and gets none. From 2026-11-28 to 11-30 it had three,
+mailed through the SNS topic `throwing-wood-alerts`: invocations in an hour, throttles in
+five minutes and the games bucket's size. The owner removed them with the topic on
+2026-11-30: "I do not want to pay for additional cloudwatch alarms. They are expensive
+and we can do the same with Dagu when it is really needed." What limits the cost is
+below ("Limits that are not here": the caps, the 10 concurrent runs, the web ACL, the
+origin gate). What watches it is the owner's own scheduled checks on Otto: the hourly
+cloud check reads `throwing-wood-api`'s errors and throttles, and the Monday cost review
+reads Lambda's and S3's lines of the bill. A new watch goes there, never into this
+stack as an alarm.
 
 ## Limits that are not here
 
@@ -595,8 +602,7 @@ The pitches template adds `throwing-wood-site-api` for CloudFront. Its role can
 read the edge key, store browser games and reports, serve replays and start
 reels. Its router serves the five client calls. The Worker keeps its existing
 `ApiUrl` and signing keys. Both functions write to the existing API log group.
-Each reserves five concurrent executions, and the invocation and throttle alarms
-sum both functions.
+Each reserves five concurrent executions.
 
 Apply the merged templates from Otto with the repository's deployment profile.
 Plan and apply `pitches` to create the client origin, then `delivery` to allow
