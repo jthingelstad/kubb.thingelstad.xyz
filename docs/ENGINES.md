@@ -47,7 +47,9 @@ it still plays a pitch with someone on 1.1.0 or 1.0.0.
 
 Build 319, `1.3.0 (1.7.0)`, was the previous Dev build. Apple accepted the
 TestFlight upload of build 350, `1.4.0 (1.8.1)`, at 6:41 p.m. Central on
-2026-11-29. Build 350 carries 1.8.1, 1.7.0, 1.5.0 and 1.4.2, the same four
+2026-11-29. App Store Connect reports the build as valid and in testing for the
+Internal group. Its external status is ready for Beta App Review submission.
+Build 350 carries 1.8.1, 1.7.0, 1.5.0 and 1.4.2, the same four
 releases as the web. It can join existing pitches and replay games on each of
 those minors. The Beta row records the most recent confirmed outside release.
 
