@@ -71,6 +71,23 @@ jobs:
       - run: pipx run --spec cfn-lint==1.57.2 cfn-lint infra/site.json infra/delivery.json infra/pitches.json
       - run: npm audit --audit-level=high
 
+  browser:
+    needs: changes
+    if: needs.changes.outputs.docs != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install chromium
+      - run: npm run check -- --part=browser
+
   # Every *.test.mjs under tests/ but the golden corpus, in four shards.
   tests:
     needs: [changes]
@@ -139,7 +156,7 @@ jobs:
   # The required check. Passes only when every part passed; a part left out is
   # accepted only on a docs-only pull request.
   check:
-    needs: [changes, static, tests, golden, pitch-server]
+    needs: [changes, static, browser, tests, golden, pitch-server]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -147,7 +164,7 @@ jobs:
       - run: |
           echo "changes=$CHANGES docs=$DOCS static=$STATIC tests=$TESTS golden=$GOLDEN pitch-server=$PITCH"
           [ "$CHANGES" = success ] && [ "$STATIC" = success ] || exit 1
-          for r in "$TESTS" "$GOLDEN" "$PITCH"; do
+          for r in "$BROWSER" "$TESTS" "$GOLDEN" "$PITCH"; do
             [ "$r" = success ] && continue
             [ "$r" = skipped ] && [ "$DOCS" = true ] && continue
             exit 1
@@ -157,6 +174,7 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           DOCS: ${{ needs.changes.outputs.docs }}
           STATIC: ${{ needs.static.result }}
+          BROWSER: ${{ needs.browser.result }}
           TESTS: ${{ needs.tests.result }}
           GOLDEN: ${{ needs.golden.result }}
           PITCH: ${{ needs['pitch-server'].result }}

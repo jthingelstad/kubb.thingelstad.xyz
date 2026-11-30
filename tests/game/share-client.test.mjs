@@ -123,6 +123,22 @@ browserTest(
       const kept = await rooms.api.store.getReplay(code);
       assert.ok(kept.data.includes(chosen), chosen);
       assert.deepEqual(page.errors, []);
+      const viewer = await open(
+        env,
+        `/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
+      );
+      await viewer.waitForSelector(
+        "[data-test=winner] [data-test=watch-replay]",
+      );
+      assert.equal(
+        await viewer.evaluate(() => !!window.__kubb.pitch.room),
+        false,
+      );
+      assert.equal(await rooms.api.store.getOpen(code), null);
+      await viewer.click("[data-test=watch-replay]");
+      await viewer.waitForFunction(() => window.__kubb.pitch.mode === "replay");
+      assert.deepEqual(viewer.errors, []);
+      await viewer.context().close();
       await page.context().close();
     } finally {
       await rooms.close();

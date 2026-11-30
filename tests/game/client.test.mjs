@@ -3142,8 +3142,17 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await b.close();
     const c = await tab();
     await c.waitForSelector("[data-test=resume]");
+    const stale = await tab();
+    await stale.waitForSelector("[data-test=resume]");
     await c.click("[data-test=resume-go]");
     await c.waitForFunction(() => window.__kubb.game.mode === "match");
+    await stale.click("[data-test=resume-go]");
+    await stale.waitForSelector("[data-test=options]");
+    assert.equal(
+      await slotId(stale),
+      idB,
+      "the second resume leaves the owner's save intact",
+    );
     assert.equal(await myId(c), idB);
     for (const p of [a, c]) assert.deepEqual(p.errors, []);
   } finally {

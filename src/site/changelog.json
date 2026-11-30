@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.12.4",
+    "date": "2026-11-29",
+    "engine": "1.8.1",
+    "notes": [
+      "Shared match links open directly on the result. A second tab can no longer take over a solo match from an old Resume card."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.12.3",
     "date": "2026-11-29",
     "engine": "1.8.1",

@@ -31,6 +31,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { chromium } from "playwright";
 import { GOLDEN_TEST, goldenDue } from "./golden-due.mjs";
 
 function run(label, command, args, env = process.env) {
@@ -55,6 +56,24 @@ const arg = (name) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const part = arg("part");
 const shard = arg("shard");
+if (
+  (!part || part === "browser") &&
+  !fs.existsSync(chromium.executablePath())
+) {
+  throw new Error(
+    "Install the release browser with npx playwright install chromium",
+  );
+}
+if (part === "browser") {
+  node(
+    "browser smoke",
+    "--test",
+    "--test-name-pattern=two tabs never resume|winner card.s button",
+    "tests/game/client.test.mjs",
+    "tests/game/share-client.test.mjs",
+  );
+  process.exit(0);
+}
 if (part && !["static", "tests", "golden"].includes(part)) {
   console.error(`unknown --part=${part} (static, tests or golden)`);
   process.exit(2);
