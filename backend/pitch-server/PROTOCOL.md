@@ -313,7 +313,9 @@ lobby, the iPhone app says "The pitch did not take that. Try again.".
 - `n`, `seq`: the match and its next sequence (the head's plus one).
 - `a`: the action, a JSON object (at most 4 KB). `h`: the hash after it (a string of at
   most 128 characters, or a number). `snap`: the snapshot after it (at most 64 KB),
-  kept as the head and never relayed.
+  kept as the head and never relayed. Engine 1.9 can use its compact score sheet
+  in a snapshot sent here. It expands to the same canonical state on the match's
+  engine. The snapshot and message size limits apply to the bytes sent.
 - `over`: true on the action that ends the match. The pitch then takes no more actions
   for it and reports the kept replay.
 - `c`: optional client tag (`web`, `ios`), kept in the record only.

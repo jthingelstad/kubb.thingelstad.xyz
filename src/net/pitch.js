@@ -86,6 +86,9 @@ import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
 
+const SNAPSHOT_BYTES = 64 * 1024; // the existing pitch wire limit
+const utf8 = new TextEncoder();
+
 // The line under the status pill when the member whose turn it is has gone (awayLine).
 const ACTS = { throw: "THROW", raise: "RAISE", punish: "PLACE" };
 export const AWAY_WORDS = {
@@ -1609,6 +1612,12 @@ export class Pitch {
       snap == null
     )
       return;
+    const engine = this.game.engine;
+    const limit = this.room.limits?.snapBytes ?? SNAPSHOT_BYTES;
+    const wireSnap =
+      engine.has?.("snapshotTransfer") && utf8.encode(snap).byteLength > limit
+        ? engine.snapshotTransfer(snap)
+        : snap;
     const n = this.local.n;
     const seq = this.local.seq + 1;
     this.local.seq = seq;
@@ -1616,12 +1625,12 @@ export class Pitch {
     this.acts?.push({ a: action, h: hash, ts: Date.now() });
     let over = false;
     try {
-      over = this.game.engine.need()?.kind === "over";
+      over = engine.need()?.kind === "over";
     } catch {
       // no need to read: not the end
     }
     if (over) this.overSnap = snap;
-    this.room.act({ n, seq, a: action, h: hash, snap, over });
+    this.room.act({ n, seq, a: action, h: hash, snap: wireSnap, over });
     this.note("commit", seq);
     // a baton to go is kept until the pitch takes it: both sides release at once, so
     // the other's may take this seq first (onRefused)
