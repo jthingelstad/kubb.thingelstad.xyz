@@ -5,6 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import { createCanvas } from "@napi-rs/canvas";
 import {
   drawWorld,
   lineSegments,
@@ -251,8 +252,8 @@ test("Stage.observe marks the pieces spinning too fast, and draws their in-betwe
   const { ctx: c2, log: l2 } = recorder();
   drawWorld(c2, VIEW, CAM, { surface: "grass", items: [fast] });
   assert.ok(l1.length > l2.length + 300, `${l1.length} > ${l2.length}`);
-  // faded in-between poses, and the piece's own pose faded under them
-  assert.ok(l1.includes("globalAlpha=0.45"));
+  // The faces blur inside the opaque piece.
+  assert.ok(l1.includes("globalAlpha=0.42"));
   assert.equal(
     l2.some((l) => l.startsWith("globalAlpha=0.4")),
     false,
@@ -263,6 +264,33 @@ test("Stage.observe marks the pieces spinning too fast, and draws their in-betwe
   stage.observe([fast], 3 / 60);
   stage.tick(1 / 60);
   assert.equal(stage.spun([fast])[0].spin, undefined);
+});
+
+test("a fast inkast blurs inside the kubb at its current position", () => {
+  const piece = { ...KUBB("a1", 0, 5), z: 1.25, ...turnZ(66) };
+  function pixels(items) {
+    const canvas = createCanvas(VIEW.width, VIEW.height);
+    const ctx = canvas.getContext("2d");
+    drawWorld(ctx, VIEW, CAM, { surface: "grass", items });
+    return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  }
+  const background = pixels([]);
+  const plain = pixels([piece]);
+  const blur = (from) => pixels([{ ...piece, spin: 1, from }]);
+  const inPlace = blur({ ...piece, ...turnZ(0) });
+  const moving = blur({ ...piece, x: -0.45, y: 4.62, z: 1.15, ...turnZ(0) });
+  assert.deepEqual(moving, inPlace, "the previous centre leaves no copy");
+  let inside = 0,
+    outside = 0;
+  for (let i = 0; i < plain.length; i += 4) {
+    const changed = (a, b) =>
+      [0, 1, 2].some((k) => Math.abs(a[i + k] - b[i + k]) > 8);
+    if (!changed(moving, plain)) continue;
+    if (changed(plain, background)) inside++;
+    else outside++;
+  }
+  assert.ok(inside > 10, "the rotating faces are visible");
+  assert.equal(outside, 0, "the current silhouette contains the spin");
 });
 
 // ---------- rings and puffs ----------

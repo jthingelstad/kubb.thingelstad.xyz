@@ -252,8 +252,9 @@ down at (0.95 m at most) over 0.75 s, in its side's light (the king's own, a bat
 cyan); none nearer the camera than 2.2 m. A puff is a small inked cloud, never more
 than 11 CSS px a disc on the screen.
 
-A piece that turns faster than the frames can show is drawn with four solid in-between
-poses under its own, faded (`spinAmount` and `Stage.observe` in `src/render/scenes.js`,
+A fast-spinning kubb stays opaque at its current position. Four intermediate rotations
+soften its face details inside its outline, including during fast computer playback.
+A fast-tumbling baton or king keeps its four solid in-between poses under its own, faded (`spinAmount` and `Stage.observe` in `src/render/scenes.js`,
 `drawSpin` in `world.js`): from 30 degrees a frame about its long axis (a square section
 repeats every quarter turn), fully at 50; end over end from 60 to 100.
 
