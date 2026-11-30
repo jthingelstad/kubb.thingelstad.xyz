@@ -2773,7 +2773,12 @@ export class Game {
         : null;
     if (field) scene = { ...scene, neighbours: field };
     const pitch = this.pitchForScene(this.stage.id);
-    if (pitch || this.stage.id === "night" || this.stage.id === "tournament")
+    if (
+      pitch ||
+      this.stage.id === "beach" ||
+      this.stage.id === "night" ||
+      this.stage.id === "tournament"
+    )
       scene = {
         ...scene,
         pitch,
