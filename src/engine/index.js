@@ -311,12 +311,19 @@ export class Engine {
     }
     return out;
   }
-  // The whole match as JSON text (opaque: store and send it as it is).
+  // The canonical match as JSON text (the save, replay and hash input).
   snapshot() {
     const text = this.callText("snapshot");
     if (text.startsWith('{"error":'))
       throw new EngineError(`snapshot: ${JSON.parse(text).error}`);
     return text;
+  }
+  // A canonical match head whose score history is too large for the pitch wire.
+  // Only the engine changes its representation, and only for engines that support it.
+  snapshotTransfer(snapshot) {
+    return this.has("snapshotTransfer")
+      ? this.call("snapshotTransfer", { snap: snapshot }).snap
+      : snapshot;
   }
   hash() {
     return this.call("hash");

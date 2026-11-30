@@ -996,7 +996,14 @@ export class Game {
       )
         throw new Error("the kept match does not end on its own hash");
       this.trail = trail;
-    } else this.startTrail(snapshotText);
+    } else {
+      // A shared head may have arrived with its score sheet compacted for the wire.
+      // The restored engine writes the canonical snapshot for the local trail.
+      const start = this.engine.has?.("snapshotTransfer")
+        ? this.engine.snapshot()
+        : snapshotText;
+      this.startTrail(start);
+    }
     this.queue.length = 0;
     this.play = null;
     this.enter(this.engine.view());

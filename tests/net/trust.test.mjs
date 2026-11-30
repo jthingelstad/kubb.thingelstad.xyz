@@ -9,13 +9,13 @@ import assert from "node:assert/strict";
 import { Engine, SLICE_MS } from "../../src/engine/index.js";
 import { engine as newest } from "./room-engine.mjs";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
-import { lineup, matchOptions, announce } from "../../src/net/lobby.js";
+import { ENGINE, lineup, matchOptions, announce } from "../../src/net/lobby.js";
 import { Pitch } from "../../src/net/pitch.js";
 import { OUT_OF_STEP_WORDS } from "../../src/ui/out-of-step.js";
 import { randomSalt } from "../../src/game/game.js";
 
 const victim = await Engine.create({ sources: bundleLua() });
-const me = announce(["1.9"]);
+const me = announce([ENGINE]);
 const members = [
   { id: "anna", connected: true, me },
   { id: "bo", connected: true, me },
@@ -26,7 +26,7 @@ const opts = matchOptions(
   doc,
   lineup(doc, members),
   { seed: 11, start },
-  "1.9",
+  ENGINE,
 );
 const CTX = { host: "anna" };
 
@@ -167,7 +167,7 @@ function pitchOn({ host = "anna", you = "bo", log = null } = {}) {
   Object.assign(p, {
     code: "abcdefghjkmn",
     mode: "match",
-    matchMm: "1.9",
+    matchMm: ENGINE,
     refused: null,
     observe: false,
     outOfStep: null,
@@ -368,4 +368,38 @@ test("pitch: what comes in while a rebuild is computed in slices follows on from
   } finally {
     victim.sliceMs = SLICE_MS;
   }
+});
+
+test("the pitch sends an oversized 1.9 head in transfer form and keeps its canonical snapshot", (t) => {
+  const action = { type: "throw" };
+  const snap = JSON.stringify({ text: "é".repeat(32 * 1024) });
+  // This head is under the cap in JS code units, and over it on the wire.
+  assert.ok(snap.length < 64 * 1024);
+  const transfer = "transfer snapshot";
+  const engine = {
+    has: t.mock.fn((key) => key === "snapshotTransfer"),
+    snapshotTransfer: t.mock.fn(() => transfer),
+    need: () => ({ kind: "over" }),
+  };
+  const { p } = pitchOn();
+  p.game.engine = engine;
+  p.room.act = t.mock.fn();
+  p.room.limits = { snapBytes: 64 * 1024 };
+  p.local.n = 1;
+
+  p.onAction(action, snap, "h1");
+  assert.deepEqual(engine.snapshotTransfer.mock.calls[0].arguments, [snap]);
+  assert.deepEqual(p.room.act.mock.calls[0].arguments, [
+    { n: 1, seq: 1, a: action, h: "h1", snap: transfer, over: true },
+  ]);
+  assert.equal(p.overSnap, snap);
+
+  p.onAction(action, "ordinary head", "h2");
+  assert.equal(p.room.act.mock.calls[1].arguments[0].snap, "ordinary head");
+  assert.equal(engine.snapshotTransfer.mock.callCount(), 1);
+
+  engine.has = () => false;
+  p.onAction(action, snap, "h3");
+  assert.equal(p.room.act.mock.calls[2].arguments[0].snap, snap);
+  assert.equal(engine.snapshotTransfer.mock.callCount(), 1);
 });
