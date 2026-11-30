@@ -71,7 +71,7 @@ its only module state is a cache of the rough's texture points per surface.
 | `footprints` | `[{ x, y, angle, allowed, chosen }]`: where a raised kubb would stand.                                                                                                                                 |
 
 Back to front it draws: sky with a haze band at the horizon; the rough with its texture (grass
-tufts, sand and snow dashes); the pitch with mown stripes; the lines as true-width quads with a
+tufts, sand and snow dashes); the pitch, with mown stripes only on Tournament grass; the lines as true-width quads with a
 minimum of 0.6 frame px; the dashed centre and advantage lines; the marks on the ground; every hard
 shadow in one ink fill (the light is the Playdate's: shadows fall `0.55` m right and `0.30` m
 toward the thrower per metre of height; stakes cast none, as on the Playdate); the pieces in

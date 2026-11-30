@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.12.1",
+    "date": "2026-11-29",
+    "engine": "1.8.1",
+    "notes": [
+      "Only Tournament grass has mowing stripes. The beach shows its sand and footprints, and grass at the park and campsite shows its own uneven ground."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.12.0",
     "date": "2026-11-29",
     "engine": "1.8.1",

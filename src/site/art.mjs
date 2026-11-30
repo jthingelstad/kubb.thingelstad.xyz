@@ -234,19 +234,19 @@ const fit = (text, width, most, least) =>
 // scenes, src/render/scenes.js): its grass, sand, snow or floor and its lines. An id
 // not here is the day's.
 export const CARD_GROUNDS = {
-  day: { ground: C.grass, stripe: C.grassDark, line: C.line },
-  beach: { ground: "#ecd59f", stripe: "#c9a96b", line: "#ffffff" },
-  night: { ground: "#284a3b", stripe: "#10241b", line: "#e6f8ff" },
-  neon: { ground: "#02060c", stripe: "#0d3a4c", line: "#5ff0ff" },
-  minnesota: { ground: "#eef3f8", stripe: "#b4c6da", line: "#3f78bd" },
+  day: { ground: C.grass, line: C.line },
+  beach: { ground: "#ecd59f", line: "#ffffff" },
+  night: { ground: "#284a3b", line: "#e6f8ff" },
+  neon: { ground: "#02060c", line: "#5ff0ff" },
+  minnesota: { ground: "#eef3f8", line: "#3f78bd" },
   tournament: { ground: C.grass, stripe: C.grassDark, line: C.line },
-  snow: { ground: "#eef3f8", stripe: "#b4c6da", line: "#3f78bd" },
-  court: { ground: "#25827f", stripe: "#2d6383", line: "#fff8dc" },
-  mars: { ground: "#be7151", stripe: "#af6349", line: "#ffddaa" },
-  bw: { ground: "#ffffff", stripe: "#ffffff", line: "#000000" },
+  snow: { ground: "#eef3f8", line: "#3f78bd" },
+  court: { ground: "#25827f", otherHalf: "#2d6383", line: "#fff8dc" },
+  mars: { ground: "#be7151", line: "#ffddaa" },
+  bw: { ground: "#ffffff", line: "#000000" },
 };
 
-function pitchFromAbove(left, top, scale, pieces, scene = "day") {
+function pitchFromAbove(left, top, scale, pieces, scene, surface) {
   const G = CARD_GROUNDS[scene] || CARD_GROUNDS.day;
   const px = (y) => left + (y + 0.8) * scale;
   const py = (x) => top + (x + 3.1) * scale;
@@ -257,10 +257,15 @@ function pitchFromAbove(left, top, scale, pieces, scene = "day") {
     `<rect x="${r(left + 8)}" y="${r(top + 8)}" width="${r(w)}" height="${r(h)}" rx="${RADIUS}" fill="${C.ink}"/>`,
     `<rect x="${r(left)}" y="${r(top)}" width="${r(w)}" height="${r(h)}" rx="${RADIUS}" fill="${G.ground}" stroke="${C.ink}" stroke-width="5"/>`,
   );
-  // mown stripes, one per metre
-  for (let y = 0; y < 8; y += 2)
+  if (G.stripe && surface === "grass") {
+    for (let x = -2.5; x < 2.5; x += 2)
+      out.push(
+        `<rect x="${r(px(0))}" y="${r(py(x))}" width="${r(8 * scale)}" height="${r(scale)}" fill="${G.stripe}" opacity="0.35"/>`,
+      );
+  }
+  if (G.otherHalf)
     out.push(
-      `<rect x="${r(px(y))}" y="${r(py(-2.5))}" width="${r(scale)}" height="${r(5 * scale)}" fill="${G.stripe}" opacity="0.35"/>`,
+      `<rect x="${r(px(4))}" y="${r(py(-2.5))}" width="${r(4 * scale)}" height="${r(5 * scale)}" fill="${G.otherHalf}"/>`,
     );
   // the team ends, then the lines: baselines, sidelines, centre line
   out.push(
@@ -309,6 +314,7 @@ export function pitchCardImage({
   line = "",
   pieces = [],
   scene = "day",
+  surface = "grass",
 } = {}) {
   const W = 1200;
   const H = 630;
@@ -352,6 +358,6 @@ export function pitchCardImage({
 <g font-family="Londrina Solid" font-weight="900" text-anchor="start">
 ${parts.join("\n")}
 </g>
-${pitchFromAbove(W - 9.6 * scale - 44, (H - 6.2 * scale) / 2 - 4, scale, pieces, scene)}
+${pitchFromAbove(W - 9.6 * scale - 44, (H - 6.2 * scale) / 2 - 4, scale, pieces, scene, surface)}
 </svg>`;
 }

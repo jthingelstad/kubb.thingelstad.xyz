@@ -87,7 +87,6 @@ function grounds() {
   const base = {
     mono: true,
     pitch: WHITE,
-    stripe: WHITE,
     speck: BLACK,
     sky: WHITE,
     haze: WHITE,

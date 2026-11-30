@@ -19,10 +19,9 @@ import {
   SCENES,
 } from "../../src/render/scenes.js";
 
-// Re-pinned on 2026-11-21 for the Throwing Wood 1.0 system's one ink (#16130f, it was
-// #17140f in src/render/palette.js INK): the same picture a shade warmer.
+// Re-pinned for web 1.12.1 after removing the three mowing passes from Park.
 const PINNED =
-  "798a384b737d8a8758752695132fc0d89a3b83347867886393a3a20f726654e4";
+  "de83b03661af4e7684719ca249f4d286d9b55ba879f9437acf3839d9d969eefe";
 
 // A context that writes every call and every property set as a line.
 function recorder() {

@@ -10,7 +10,6 @@ export const COURT_GROUND = {
   haze: "#e0dfcc",
   rough: "#a4bcb3",
   pitch: "#25827f",
-  stripe: "#25827f",
   line: "#fff8dc",
   noSpeck: true,
 };

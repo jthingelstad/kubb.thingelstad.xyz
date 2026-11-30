@@ -19,7 +19,6 @@ export const MARS_GROUND = {
   haze: "#da9472",
   rough: "#af6349",
   pitch: "#be7151",
-  stripe: "#be7151",
   line: "#ffddaa",
   speck: "#91533f",
 };

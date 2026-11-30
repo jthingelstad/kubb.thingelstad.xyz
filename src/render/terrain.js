@@ -126,7 +126,9 @@ export function terrainView(pitch, side = "A") {
           y = y0 + (j + 0.5) * step;
         const inside = Math.abs(x) < 2.5 && y > 0 && y < 8;
         const base = inside
-          ? Math.floor(x + 2.5) % 2 === 0
+          ? pitch.scene === "tournament" &&
+            pitch.surface === "grass" &&
+            Math.floor(x + 2.5) % 2 === 0
             ? "stripe"
             : "pitch"
           : "rough";
@@ -229,9 +231,10 @@ export function drawTerrain(ctx, cam, B, ground, view) {
     for (const { corners, base, level } of view.cells) {
       let palette = tones.get(base);
       if (!palette) tones.set(base, (palette = []));
+      const paint = ground[base] ?? ground.pitch;
       const color = (palette[level + 4] ??= ground.mono
-        ? ground[base]
-        : tint(ground[base], level));
+        ? paint
+        : tint(paint, level));
       if (!groups.has(color)) groups.set(color, []);
       groups.get(color).push(corners);
     }

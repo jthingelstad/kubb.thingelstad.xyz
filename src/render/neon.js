@@ -675,7 +675,6 @@ for (const [k, g] of Object.entries(NEON.grounds))
     ...g,
     sky: NEON.sky,
     rough: NEON.sky,
-    stripe: "rgba(0, 0, 0, 0)",
     speck: "rgba(0, 0, 0, 0)",
     haze: NEON.sky,
   };
