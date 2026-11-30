@@ -131,6 +131,21 @@ const seatsOf = async (page, side) => {
   return (d?.teams?.[side] ?? []).filter((id) => /^cpu:/.test(id));
 };
 
+// Use a reproducible pitch and computer throws for the two full matches. Keep
+// lobby codes, seat identities and browser contexts independent on every run.
+async function startMatch(host, seed) {
+  await host.evaluate((seed) => {
+    const game = window.__kubb.game;
+    const start = game.newMatch;
+    game.newMatch = function (opts) {
+      game.newMatch = start;
+      opts.seed = seed;
+      return start.call(this, opts);
+    };
+  }, seed);
+  await host.click("[data-test=lobby-start]");
+}
+
 // The host adds a computer to `side` and sets its level; returns its seat id.
 async function addSeat(host, side, level = "club") {
   const before = new Set(await seatsOf(host, side));
@@ -243,7 +258,13 @@ async function playUntil(pages, done, { ms = 600000, seen = null } = {}) {
     for (const p of pages) {
       if (p.isClosed()) continue;
       const o = await look(p);
-      if (o.over) return seen;
+      if (o.over) {
+        assert.ok(
+          done(seen),
+          "the match ended before the requested seats threw and raised",
+        );
+        return seen;
+      }
       if (o.raised) seen.raisedBy.add(p.memberId);
       for (const e of o.settled)
         if (e.kind === "raise") seen.settledBy.add(e.side);
@@ -437,7 +458,7 @@ browserTest(
     });
     await shot(host, "lobby-host-1280x800");
     await shot(guest, "lobby-guest-read-only");
-    await host.click("[data-test=lobby-start]");
+    await startMatch(host, 7);
     await waitFor(host, () => window.__kubb.pitch.mode === "match");
     await waitFor(guest, () => window.__kubb.pitch.mode === "match");
     await waitFor(host, () => !!window.__kubb.pitch.room.doc?.match);
@@ -547,7 +568,7 @@ browserTest(
     // the open listing counts seats
     await host.click("[data-test=lobby-access] .seg-btn[data-value=open]");
     await waitFor(host, () => window.__kubb.pitch.room.doc?.open === true);
-    await host.click("[data-test=lobby-start]");
+    await startMatch(host, 31);
     for (const p of [host, two, three])
       await waitFor(p, () => window.__kubb.pitch.mode === "match");
     const seen = await playUntil(

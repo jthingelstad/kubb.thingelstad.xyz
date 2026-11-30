@@ -11,6 +11,7 @@ import {
   open,
   state,
   swing,
+  swingInPage,
   sweep,
   waitPhase,
   watchThrows,
@@ -3148,6 +3149,27 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await p.waitForSelector("body[data-ready='1']", { timeout: 30000 });
     return p;
   };
+  // Keep the pointer moves on consecutive foreground frames. The save changes
+  // on a tracked action; a slow flick after switching tabs may produce none.
+  const throwAndTrack = async (page) => {
+    const before = await page.evaluate(
+      () => window.__kubb.game.trail.actions.length,
+    );
+    const p = (await state(page)).plan;
+    await swingInPage(
+      page,
+      sweep({
+        back: (p.powerLo + p.powerHi) / 2,
+        stop: p.release,
+        backDps: 900,
+        flickDps: 3600,
+      }),
+    );
+    await page.waitForFunction(
+      (n) => window.__kubb.game.trail.actions.length > n,
+      before,
+    );
+  };
   const slotId = (p) =>
     p.evaluate(() => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id);
   const myId = (p) =>
@@ -3176,13 +3198,13 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     // A's next action finds the slot taken: told once, and B's save stands.
     await a.bringToFront();
     await waitPhase(a, "aim", 10000);
-    await throwOnce(a);
+    await throwAndTrack(a);
     await a.waitForSelector("[data-test=kept-elsewhere]");
     assert.equal(await slotId(a), idB);
     await a.click("[data-test=kept-elsewhere] .btn");
     await a.evaluate(() => window.__kubb.game.skip());
     await waitPhase(a, "aim", 10000);
-    await throwOnce(a);
+    await throwAndTrack(a);
     await a.waitForTimeout(300);
     assert.equal(await a.locator("[data-test=kept-elsewhere]").count(), 0);
     assert.equal(await slotId(a), idB);
