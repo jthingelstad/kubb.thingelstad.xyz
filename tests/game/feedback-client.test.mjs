@@ -8,7 +8,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, waitPhase, nextFrame } from "./browser.mjs";
+import { serve, open, adoptFixture, waitPhase, nextFrame } from "./browser.mjs";
 import { tune as gameTune } from "../../src/game/game.js";
 import { tune as liftTune } from "../../src/game/lift.js";
 
@@ -249,9 +249,9 @@ browserTest(
 // browser's half), adopted into a solo match, the sent actions recorded.
 async function raisePage(kind) {
   const page = await soloAim(kind, { solo: { ...SOLO("day").solo } });
-  await page.evaluate((snap) => {
+  await adoptFixture(page, RAISE);
+  await page.evaluate(() => {
     const g = window.__kubb.game;
-    g.adopt(snap);
     window.__sent = [];
     window.__phases = [];
     const on = g.onAction;
@@ -267,7 +267,7 @@ async function raisePage(kind) {
       requestAnimationFrame(watch);
     };
     watch();
-  }, RAISE);
+  });
   await waitPhase(page, "raise");
   return page;
 }
@@ -374,7 +374,7 @@ browserTest(
         reducedMotion: "reduce",
       },
     );
-    await page.evaluate((snap) => window.__kubb.game.adopt(snap), RAISE);
+    await adoptFixture(page, RAISE);
     await waitPhase(page, "raise");
     await page.click("[data-test=raise-auto]");
     assert.equal(await page.evaluate(() => window.__kubb.game.phase), "lift");
@@ -385,7 +385,7 @@ browserTest(
     // them out (setup.settled; lift.js settledClips): each is watched, in its order,
     // and a watcher's zen pause before the next throw still comes after them
     const watch = await soloAim("portrait", { solo: { ...SOLO("day").solo } });
-    await watch.evaluate((snap) => {
+    await watch.evaluate(() => {
       const g = window.__kubb.game;
       g.zen = {
         before: [1.5, 1.5],
@@ -407,8 +407,8 @@ browserTest(
         requestAnimationFrame(look);
       };
       look();
-      g.adopt(snap);
-    }, LAST_KUBB);
+    });
+    await adoptFixture(watch, LAST_KUBB);
     await watch.waitForFunction(
       () => window.__kubb.game.need?.setup?.kind === "baton",
       null,

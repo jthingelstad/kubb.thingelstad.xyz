@@ -18,7 +18,7 @@ import { liftPace, tune as liftTune } from "../../src/game/lift.js";
 
 // A raise of four kubbs by hand for Team A (Team B the computer).
 const RAISE = fs.readFileSync("tests/fixtures/snap-raise.json", "utf8");
-const sources = bundleLua();
+const sources = bundleLua(JSON.parse(RAISE).engine.match);
 
 async function engineAt() {
   const e = await Engine.create({ sources });
