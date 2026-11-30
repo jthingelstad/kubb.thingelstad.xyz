@@ -67,7 +67,7 @@ import {
 } from "./neighbours.js";
 import { optionRows } from "../net/lobby.js";
 import { flagFor, togoWords } from "./rulings.js";
-import { viewFit, cameraTurnedAround } from "../render/camera.js";
+import { viewFit } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
 import {
   layoutFor,
@@ -562,6 +562,13 @@ export class Game {
       this.mayAct(need)
     )
       side = need.side;
+    if (
+      this.raiseFromThrower &&
+      need?.kind === "raise" &&
+      !need.kid &&
+      this.mayAct(need)
+    )
+      side = need.side === "A" ? "B" : "A";
     const box =
       side && this.W > 0 ? wideBox(this.W, this.H, this.L?.safe) : null;
     const key = side
@@ -674,6 +681,10 @@ export class Game {
     } else {
       this.adoptView(v);
       this.items = v.items || [];
+      if (this.need?.kind === "raise" && v.need?.kind === "raise") {
+        this.need = v.need;
+        this.fit = this.raiseFromThrower ? this.throwerRaiseFit(v.need) : null;
+      }
     }
   }
 
@@ -1190,25 +1201,19 @@ export class Game {
     if (n?.kind !== "raise") return n;
     if (this.raiseMemo?.n === n && this.raiseMemo.k === this.raiseKubb)
       return this.raiseMemo.v;
-    let v = raiseNeedFor(n, this.raiseKubb);
-    if (
-      this.raiseFromThrower &&
-      v.camera?.lx != null &&
-      v.camera.ly != null &&
-      !v.kid
-    ) {
-      // Turn about the group. The engine still names both ends in the raiser's frame.
-      const c = v.camera;
-      v = { ...v, camera: cameraTurnedAround(c, c.lx, c.ly) };
-    }
+    const v = raiseNeedFor(n, this.raiseKubb);
     this.raiseMemo = { n, k: this.raiseKubb, v };
     return v;
   }
 
   turnRaiseView() {
     this.raiseFromThrower = !this.raiseFromThrower;
-    this.raiseMemo = null;
     this.raiseHint = null;
+    this.applySideView(this.need, { refetch: false });
+    const view = this.engine.view();
+    this.adoptView(view);
+    this.need = view.need;
+    this.fit = this.raiseFromThrower ? this.throwerRaiseFit(view.need) : null;
   }
 
   resumeMatch(save) {
@@ -3156,6 +3161,31 @@ export class Game {
     });
   }
 
+  // Crop the engine's baseline perspective around the inkasts. Leave room for
+  // the end numbers and neighbouring standing kubbs on all four sides.
+  throwerRaiseFit(need) {
+    const points = (need.lying || [])
+      .map(({ pose }) => project(need.camera, pose.x, pose.y, 0))
+      .filter(Boolean);
+    if (!points.length) return null;
+    const xs = points.map(([x]) => x);
+    const ys = points.map(([, y]) => y);
+    const left = Math.min(...xs),
+      right = Math.max(...xs);
+    const top = Math.min(...ys),
+      bottom = Math.max(...ys);
+    const k = Math.min(
+      5 * Math.min(this.W / 400, this.H / 240),
+      (this.W * 0.8) / (right - left + 32),
+      (this.H * 0.4) / (bottom - top + 24),
+    );
+    return {
+      k,
+      ox: this.W / 2 - (k * (left + right)) / 2,
+      oy: this.H * 0.45 - (k * (top + bottom)) / 2,
+    };
+  }
+
   drawStill() {
     const n = this.raiseNeed();
     if (!n || this.quiet) return;
@@ -3163,8 +3193,12 @@ export class Game {
     const still = n.kind === "raise" || n.kind === "punish";
     // engine 1.4's raise camera (the whole group, from the raiser's end) is fitted to
     // the box the view was given: the frame's own fit
-    if (n.kind === "raise" && n.camera) this.fit = null;
-    else if (still)
+    if (n.kind === "raise" && n.camera) {
+      this.fit =
+        this.raiseFromThrower && n.camera.kind === "end"
+          ? this.throwerRaiseFit(n)
+          : null;
+    } else if (still)
       this.fit = stillFit(
         this.W,
         this.H,
