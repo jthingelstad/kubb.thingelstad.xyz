@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.12.3",
+    "date": "2026-11-29",
+    "engine": "1.8.1",
+    "notes": [
+      "Tournament pitches have small number cards. The scoreboards and pennant ropes are gone, leaving a clear view of the neighboring matches."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.12.2",
     "date": "2026-11-29",
     "engine": "1.8.1",

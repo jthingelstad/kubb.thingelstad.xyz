@@ -587,9 +587,7 @@ export const MINNESOTA = {
   cone: { cone: "#ff6a2b", band: "#ffffff", ink: INK },
 };
 
-// A kubb tournament: pitches side by side on mown grass, rope lines with pennants,
-// scoreboards and a canopy round the neighbouring pitches (no championship's name or
-// logo, and no people: the owner, 2026-11-22).
+// Numbered pitches on mown grass, with a canopy beyond the neighbouring row.
 export const TOURNAMENT = {
   sky: { top: "#86c3e6", low: "#e2f2f7" },
   ground: {
@@ -602,15 +600,7 @@ export const TOURNAMENT = {
     line: "#ffffff",
   },
   neighbour: { pitch: "#5a9c39", stripe: "#64a742", line: "#f4f8ee" },
-  rope: "#f6efe0",
-  pennant: ["#1f3a7a", "#ffffff", "#c8102e", "#f2b705"],
-  post: "#ece2cc",
-  board: {
-    face: "#1f2a3a",
-    frame: "#ece2cc",
-    digit: "#ffffff",
-    plate: "#2e3d52",
-  },
+  card: { face: "#f2eedc", digit: "#292922" },
   tent: { roof: ["#ffffff", "#1f3a7a"], leg: "#d7d0c2" },
   wood: "#ecd2a0",
   cone: { cone: "#ff6a2b", band: "#ffffff", ink: INK },

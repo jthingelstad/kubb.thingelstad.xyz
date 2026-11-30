@@ -33,7 +33,7 @@ export const tune = {
   // looks across the grid's nearer side row, so it is never asked for.
   layout: "grid",
   // between pitch origins, m, or null for the engine's ({ x: 8, y: 12 }: the pitch
-  // ahead's near baseline 4 m past the far rope, where the thrower's view sees it)
+  // ahead's near baseline 4 m past the far baseline, where the thrower's view sees it)
   spacing: null,
   // No people (the owner, 2026-11-22: "Tournament mode should not have people. Just
   // pitches with live play."): with nobody to throw or carry, a baton is seen only once

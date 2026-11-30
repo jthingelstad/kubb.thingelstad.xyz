@@ -1,6 +1,6 @@
 // What stands round a pitch in the outdoor scenes (src/render/beach.js, minnesota.js,
 // tournament.js): a sky with a horizon, ground beyond the rough (the sea), and flat
-// cartoon things on the ground (trees, umbrellas, scoreboards, cones), each
+// cartoon things on the ground (trees, umbrellas, pitch numbers, cones), each
 // drawn as a picture standing upright at its place and scaled by its distance, with
 // the game's ink line. A look only: none of it is in the physics.
 //

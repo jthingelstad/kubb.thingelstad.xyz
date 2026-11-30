@@ -1,9 +1,7 @@
 // The Tournament scene (engine id `tournament`, grass, the USA set's colouring;
 // docs/SCENES.md): a kubb tournament. The player's pitch is one of several side by
-// side on mown grass, roped off with lines of pennants; the neighbouring pitches have
-// their own kubbs, kings, stakes and players; scoreboards and a canopy stand round
-// them. A generic tournament (the owner: "No championship's name or logo anywhere"):
-// no words on anything, the scoreboards show numbers only.
+// side on mown grass. Each pitch has one low number card at its far-right corner
+// in Team A's frame. The neighbouring pitches play their own matches beyond it.
 //
 // The neighbours are drawn by one function from data, drawNeighbours(ctx, cam, kx, B,
 // pitches). Since engine 0.15.1 they are live in the game (the engine's
@@ -67,38 +65,29 @@ function standardPieces(seed, downs = []) {
   return pieces;
 }
 
+// The same ring and numbering as the live engine grid, even before its worker opens.
 export const NEIGHBOURS = [
-  {
-    x: -8,
-    y: 0,
-    pieces: standardPieces(1, ["b1", "b3"]),
-  },
-  {
-    x: 8,
-    y: 0,
-    pieces: standardPieces(2, ["a2"]),
-  },
-  {
-    x: -16,
-    y: 0,
-    pieces: standardPieces(3, ["b0", "b2", "b4"]),
-  },
-  {
-    x: 16,
-    y: 0,
-    pieces: standardPieces(4),
-  },
-  {
-    x: -4,
-    y: 14,
-    pieces: standardPieces(5, ["a1"]),
-  },
-  {
-    x: 4,
-    y: 14,
-    pieces: standardPieces(6, ["b2", "b4"]),
-  },
-];
+  [-8, 0, ["b1", "b3"]],
+  [8, 0, ["a2"]],
+  [0, -12, ["b0", "b2", "b4"]],
+  [0, 12, []],
+  [-8, -12, ["a1"]],
+  [-8, 12, ["b2", "b4"]],
+  [8, -12, ["a4"]],
+  [8, 12, ["a2", "b3"]],
+].map(([x, y, downs], i) => ({
+  id: i + 1,
+  x,
+  y,
+  pieces: standardPieces(i + 1, downs),
+}));
+
+const turnedNeighbours = NEIGHBOURS.map((p) => ({
+  ...p,
+  x: -p.x,
+  y: -p.y,
+  pieces: p.pieces.map((q) => ({ ...q, x: -q.x, y: 8 - q.y })),
+}));
 
 // A neighbour's piece seen from far: its long axis drawn as a thick line in the wood's
 // colour over a thin ink one, a kubb's head and the king's crown at its top end. No
@@ -223,6 +212,7 @@ export function drawNeighbours(
   B,
   pitches,
   set = daySetOf("usa"),
+  turned = false,
 ) {
   const nearest = middleDepth(cam);
   const N = TOURNAMENT.neighbour;
@@ -260,6 +250,7 @@ export function drawNeighbours(
     for (let x = -2.5; x < 2.5; x += 0.4)
       segs.push([p.x + x, p.y + 4, p.x + Math.min(2.5, x + 0.24), p.y + 4]);
     groundLines(ctx, cam, segs, N.line, 0.9 / kx);
+    pitchNumber(ctx, cam, kx, B, p.x, p.y, p.id + 1, turned);
     const things = [
       ...p.pieces.map((q) => ({
         ...q,
@@ -301,163 +292,34 @@ export function drawNeighbours(
   }
 }
 
-// ---------- the rope, the boards, the canopy ----------
+// The number card sits on the grass outside the same physical corner from either end.
+function pitchNumber(ctx, cam, kx, B, x, y, number, turned) {
+  const at = standAt(
+    cam,
+    x + (turned ? -2.85 : 2.85),
+    y + (turned ? -0.35 : 8.35),
+    B,
+    0,
+    0.42,
+  );
+  if (!at || at.s * 0.3 * kx < 2) return;
+  const w = at.s * 0.42,
+    h = at.s * 0.3;
+  ctx.fillStyle = TOURNAMENT.card.face;
+  ctx.fillRect(at.x - w / 2, at.y - h, w, h);
+  ctx.fillStyle = TOURNAMENT.card.digit;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `bold ${at.s * 0.21}px sans-serif`;
+  ctx.fillText(String(number), at.x, at.y - h / 2);
+}
 
-export const tune = {
-  // near the pitch: the cameras look down at it, so its few metres round are what
-  // most views show (the aim view sees about 6 m past the far baseline)
-  rope: { x0: -3.7, x1: 3.7, y0: -2.6, y1: 10.1, h: 0.75, posts: 1.85 }, // m
-  pennantEvery: 0.46, // m along the rope
-  // The scoreboards stand past the far rope off to the sides, in the gaps between the
-  // pitches, never straight behind the far kubbs: nothing looms over the target.
-  boards: [
-    { x: -4.9, y: 11.3, a: 3, b: 2 },
-    { x: 8, y: 11.4, a: 1, b: 4 },
-  ],
+const tune = {
   // The canopy stands beyond the grid's far row in the gap between two columns of
   // pitches (x = 12), not straight behind the pitch ahead, where its legs stood over
   // the far kubbs at the top of an upright phone (it was at x = 0 until web 0.17.0).
   tent: { x: 12, y: 26, w: 6, d: 3.4, h: 2.6 },
 };
-
-// The rope round the player's pitch: posts, the rope sagging between them and a
-// pennant hanging under it every pennantEvery, the far side and the two long sides
-// (the near side is behind the thrower).
-function drawRope(ctx, cam, kx, B) {
-  const r = tune.rope;
-  const nearest = middleDepth(cam) - 6;
-  const runs = [
-    [r.x0, r.y1, r.x1, r.y1],
-    [r.x0, r.y0, r.x0, r.y1],
-    [r.x1, r.y0, r.x1, r.y1],
-  ];
-  for (const [x0, y0, x1, y1] of runs) {
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    const n = Math.max(1, Math.round(len / r.posts));
-    for (let i = 0; i < n; i++) {
-      const ax = x0 + ((x1 - x0) * i) / n,
-        ay = y0 + ((y1 - y0) * i) / n;
-      const bx = x0 + ((x1 - x0) * (i + 1)) / n,
-        by = y0 + ((y1 - y0) * (i + 1)) / n;
-      const da =
-        (ax - cam.px) * cam.fx + (ay - cam.py) * cam.fy - cam.pz * cam.fz;
-      if (da < nearest) continue;
-      // the rope: a sag of 8 cm in the middle
-      const pts = [];
-      for (let k = 0; k <= 8; k++) {
-        const u = k / 8;
-        const p = project(
-          cam,
-          ax + (bx - ax) * u,
-          ay + (by - ay) * u,
-          r.h - 0.08 * 4 * u * (1 - u),
-        );
-        if (!p) {
-          pts.length = 0;
-          break;
-        }
-        pts.push(p);
-      }
-      if (pts.length < 2) continue;
-      // pennants under it
-      const m = Math.max(1, Math.round(len / n / tune.pennantEvery));
-      for (let k = 0; k < m; k++) {
-        const u0 = (k + 0.15) / m,
-          u1 = (k + 0.85) / m;
-        const z0 = r.h - 0.08 * 4 * u0 * (1 - u0),
-          z1 = r.h - 0.08 * 4 * u1 * (1 - u1);
-        const p0 = project(cam, ax + (bx - ax) * u0, ay + (by - ay) * u0, z0);
-        const p1 = project(cam, ax + (bx - ax) * u1, ay + (by - ay) * u1, z1);
-        const um = (u0 + u1) / 2;
-        const pm = project(
-          cam,
-          ax + (bx - ax) * um,
-          ay + (by - ay) * um,
-          (z0 + z1) / 2 - 0.16,
-        );
-        if (!p0 || !p1 || !pm) continue;
-        ctx.fillStyle =
-          TOURNAMENT.pennant[(i * 3 + k) % TOURNAMENT.pennant.length];
-        ctx.strokeStyle = INK;
-        ctx.lineWidth =
-          Math.max(0.6, Math.min(1.6, (cam.f / pm[2]) * kx * 0.02)) / kx;
-        ctx.beginPath();
-        ctx.moveTo(p0[0], p0[1]);
-        ctx.lineTo(p1[0], p1[1]);
-        ctx.lineTo(pm[0], pm[1]);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.strokeStyle = INK;
-      ctx.lineWidth =
-        Math.max(0.8, Math.min(2.2, (cam.f / pts[0][2]) * kx * 0.025)) / kx;
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (const p of pts) ctx.lineTo(p[0], p[1]);
-      ctx.stroke();
-      ctx.strokeStyle = TOURNAMENT.rope;
-      ctx.lineWidth *= 0.5;
-      ctx.stroke();
-      // the post at its start
-      const foot = project(cam, ax, ay, 0),
-        top = project(cam, ax, ay, r.h + 0.08);
-      if (foot && top) {
-        ctx.strokeStyle = INK;
-        ctx.lineCap = "round";
-        ctx.lineWidth = Math.max(1.4, (cam.f / foot[2]) * kx * 0.05) / kx;
-        ctx.beginPath();
-        ctx.moveTo(foot[0], foot[1]);
-        ctx.lineTo(top[0], top[1]);
-        ctx.stroke();
-        ctx.strokeStyle = TOURNAMENT.post;
-        ctx.lineWidth *= 0.5;
-        ctx.stroke();
-      }
-    }
-  }
-}
-
-// A flip scoreboard on two legs: two numbers, no words.
-function board(ctx, at, b, kx) {
-  const s = at.s;
-  const W = 1.6 * s,
-    H = 0.9 * s,
-    legs = 1.0 * s;
-  if (W * kx < 6) return;
-  const w = inkFor(H + legs, kx);
-  const { x, y } = at;
-  inked(
-    ctx,
-    () => {
-      ctx.rect(x - W * 0.42, y - legs, s * 0.06, legs);
-      ctx.rect(x + W * 0.36, y - legs, s * 0.06, legs);
-    },
-    TOURNAMENT.board.frame,
-    INK,
-    w,
-  );
-  inked(
-    ctx,
-    () => ctx.rect(x - W / 2, y - legs - H, W, H),
-    TOURNAMENT.board.face,
-    INK,
-    w,
-  );
-  const cell = (cx, n) => {
-    ctx.fillStyle = TOURNAMENT.board.plate;
-    ctx.fillRect(cx - W * 0.17, y - legs - H * 0.86, W * 0.34, H * 0.72);
-    ctx.fillStyle = TOURNAMENT.board.digit;
-    ctx.font = `900 ${H * 0.62}px "Londrina Solid", "Arial Black", sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(String(n), cx, y - legs - H * 0.48);
-  };
-  if (H * kx >= 9) {
-    cell(x - W * 0.22, b.a);
-    cell(x + W * 0.22, b.b);
-  }
-}
 
 // A canopy: a striped roof on four legs, past the far pitches.
 function tent(ctx, cam, kx, B) {
@@ -519,22 +381,17 @@ function drawSky(ctx, cam, kx, B) {
 
 function drawThings(ctx, cam, kx, B, G, scene) {
   tent(ctx, cam, kx, B);
+  const turned = scene.pitchFrame === "B";
   drawNeighbours(
     ctx,
     cam,
     kx,
     B,
-    scene.neighbours || NEIGHBOURS,
+    scene.neighbours || (turned ? turnedNeighbours : NEIGHBOURS),
     daySetOf(scene.set || "usa"),
+    turned,
   );
-  const nearest = middleDepth(cam);
-  for (const t of farToNear(cam, tune.boards)) {
-    const at = standAt(cam, t.x, t.y, B, nearest, 2);
-    if (at) board(ctx, at, t, kx);
-  }
-  drawRope(ctx, cam, kx, B);
-  void G;
-  void hash;
+  pitchNumber(ctx, cam, kx, B, 0, 0, 1, turned);
 }
 
 export function makeTournament({ reduced = false } = {}) {
