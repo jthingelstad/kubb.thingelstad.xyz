@@ -32,7 +32,7 @@ for an engine a row still names, `--drop` only for one no row names.
 | --------------------------------- | ----------------- | ------ | ---------- |
 | App Store                         | 1.1.0 (build 294) | 1.4.1  | 2026-11-28 |
 | TestFlight Beta (outside testers) | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
-| TestFlight Dev (internal)         | 1.3.0 (build 319) | 1.7.0  | 2026-11-29 |
+| TestFlight Dev (internal)         | 1.4.0 (build 350) | 1.8.1  | 2026-11-29 |
 
 Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
 2026-11-27, was approved: its review submission is complete and the version is ready for
@@ -45,11 +45,11 @@ submission or pass for it, so the Beta row stays build 294 until someone sees 30
 for the Beta group and changes it. Build 306 carries 1.4 (1.4.2) and 1.0 beside 1.5, so
 it still plays a pitch with someone on 1.1.0 or 1.0.0.
 
-Build 319, `1.3.0 (1.7.0)`, was uploaded for outside testers on 2026-11-29, so the Dev row
-is 319. It has not been submitted for Beta App Review or App Review. No row names 1.5 now,
-but the site keeps it for the moment: build 306 was uploaded for outside testers too, and
-whether any of them have it was not read. Dropping 1.5 is a decision to make once that is
-known.
+Build 319, `1.3.0 (1.7.0)`, was the previous Dev build. Apple accepted the
+TestFlight upload of build 350, `1.4.0 (1.8.1)`, at 6:41 p.m. Central on
+2026-11-29. Build 350 carries 1.8.1, 1.7.0, 1.5.0 and 1.4.2, the same four
+releases as the web. It can join existing pitches and replay games on each of
+those minors. The Beta row records the most recent confirmed outside release.
 
 **No row names 1.0 any more, so the site dropped it** (web 1.9.0, 2026-11-28; the owner:
 "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
@@ -57,9 +57,9 @@ Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the we
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
 replayed here ("Looking back at a match").
 
-| Web 1.12.0 engine | Used for                                                                                            |
+| Web 1.12.1 engine | Used for                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
-| 1.8.1             | New matches and shared pitches where everyone carries 1.8.                                          |
+| 1.8.1             | New matches, including shared pitches between the web and iPhone build 350.                         |
 | 1.7.0             | Existing 1.7 matches and pitches with iPhone build 319.                                             |
 | 1.5.0             | Existing 1.5 matches and pitches with build 306, while its outside-test status remains unconfirmed. |
 | 1.4.2             | Existing 1.4 matches and pitches with App Store or Beta build 294.                                  |
