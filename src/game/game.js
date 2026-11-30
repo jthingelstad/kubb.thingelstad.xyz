@@ -1884,7 +1884,7 @@ export class Game {
     while (p.ki < p.knocks.length && p.knocks[p.ki].t < p.t) p.ki += 1;
     if (p.ki > 0 && !this.quiet && !p.skipped) {
       const k = p.knocks[p.ki - 1];
-      this.sound?.knock(k.kind === "king" ? 1 : 0.9);
+      this.sound?.knock(k.kind === "king" ? 1 : 0.9, this.viewData?.scene);
       this.ownKnockAt = performance.now();
     }
     p.bursts = (tl.bursts || []).map((b) => ({ ...b, realAt: null }));
@@ -1975,7 +1975,7 @@ export class Game {
       // the knocks: one take each, at each piece's first touch
       while (p.ki < p.knocks.length && p.knocks[p.ki].t <= p.t) {
         const k = p.knocks[p.ki++];
-        this.sound?.knock(k.kind === "king" ? 1 : 0.9);
+        this.sound?.knock(k.kind === "king" ? 1 : 0.9, this.viewData?.scene);
         this.ownKnockAt = performance.now();
       }
       for (const b of p.bursts) {

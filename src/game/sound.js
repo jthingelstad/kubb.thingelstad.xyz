@@ -15,6 +15,8 @@ export const tune = {
   rateSpread: 0.06,
   takeLength: 0.36, // s, a take's length (for "still sounding")
   kingVolume: 0.18,
+  courtDelay: 0.042, // s, an early indoor reflection with about 14 m of extra travel
+  courtGain: 0.17, // reflected pressure relative to the direct knock
 };
 
 // Which take to play: random, not `last`, not one of `busy` when there is a
@@ -68,7 +70,7 @@ export class Sound {
     prefs.set("muted", this.muted);
   }
 
-  knock(gain = 1) {
+  knock(gain = 1, scene) {
     const ctx = this.ctx;
     if (!ctx || this.muted) return;
     const now = ctx.currentTime;
@@ -84,6 +86,13 @@ export class Sound {
     const g = ctx.createGain();
     g.gain.value = tune.volume * gain;
     src.connect(g).connect(ctx.destination);
+    if (scene === "court") {
+      const delay = ctx.createDelay(tune.courtDelay);
+      delay.delayTime.value = tune.courtDelay;
+      const reflection = ctx.createGain();
+      reflection.gain.value = tune.courtGain;
+      g.connect(delay).connect(reflection).connect(ctx.destination);
+    }
     src.start(now);
     this.busy.set(take, now + tune.takeLength / src.playbackRate.value);
   }
