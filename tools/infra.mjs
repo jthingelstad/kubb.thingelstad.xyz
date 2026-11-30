@@ -36,7 +36,7 @@
 // hands the site stack its ARN, and CloudFront then sends it on /api/* (the site's
 // ApiOriginHeader output says "on"); only then may "apiOriginGate": true in
 // infra/deployment.json turn the function's check on, and an apply of the pitches stack
-// with it refuses to run while the site does not send the key. The alarm and budget
+// with it refuses to run while the site does not send the key. The budget's
 // email comes from TW_ALERT_EMAIL (never written in this public repository); without it
 // an apply keeps the stack's own value. (The old WebSocket rooms
 // stack was deleted on 2026-11-21: docs/PITCH-SERVER.md section 12.)
