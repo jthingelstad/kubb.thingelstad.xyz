@@ -9,6 +9,32 @@
     ]
   },
   {
+    "part": "iphone",
+    "version": "1.4.0",
+    "channel": "app-store",
+    "date": "2026-11-30",
+    "build": 359,
+    "engine": "1.8.1",
+    "notes": [
+      "Play on nine pitches. Bank a baton off the boards on Court or throw past rocks in Mars gravity.",
+      "Grass keeps the marks your throws leave behind, and footprints shape the sand on Beach.",
+      "Share a standard match’s score sheet with Kubb: Pitchside to see turn-by-turn statistics."
+    ]
+  },
+  {
+    "part": "iphone",
+    "version": "1.4.0",
+    "channel": "beta",
+    "date": "2026-11-30",
+    "build": 359,
+    "engine": "1.8.1",
+    "notes": [
+      "Play on nine pitches. Bank a baton off the boards on Court or throw past rocks in Mars gravity.",
+      "Grass keeps the marks your throws leave behind, and footprints shape the sand on Beach.",
+      "Share a standard match’s score sheet with Kubb: Pitchside to see turn-by-turn statistics."
+    ]
+  },
+  {
     "part": "web",
     "version": "1.16.1",
     "date": "2026-11-30",
