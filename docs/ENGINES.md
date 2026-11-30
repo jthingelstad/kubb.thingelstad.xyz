@@ -30,8 +30,8 @@ for an engine a row still names, `--drop` only for one no row names.
 
 | Build                             | App version       | Engine | As of      |
 | --------------------------------- | ----------------- | ------ | ---------- |
-| App Store                         | 1.1.0 (build 294) | 1.4.1  | 2026-11-28 |
-| TestFlight Beta (outside testers) | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
+| App Store                         | 1.4.0 (build 359) | 1.8.1  | 2026-11-30 |
+| TestFlight Beta (outside testers) | 1.4.0 (build 359) | 1.8.1  | 2026-11-30 |
 | TestFlight Dev (internal)         | 1.4.0 (build 359) | 1.8.1  | 2026-11-29 |
 
 Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
@@ -49,8 +49,7 @@ Build 359 of 1.4.0 replaced 356 in Internal on 2026-11-29. Both carry
 1.8.1, 1.7.0, 1.5.0 and 1.4.2. Build 359 preserves solo replay history when
 continuing a game from App Store build 294. App Store Connect marked 359
 valid and App Store eligible. It was assigned to external Beta and submitted
-for Beta App Review at 9:39 PM Central. Update the Beta row when Apple makes
-359 available to outside testers.
+for Beta App Review at 9:39 PM Central. On November 30, App Store Connect confirmed that outside testers had 359. The US App Store released 1.4.0 at 8:33 AM Central that morning.
 
 **No row names 1.0 any more, so the site dropped it** (web 1.9.0, 2026-11-28; the owner:
 "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
