@@ -80,6 +80,21 @@ const META = {
 };
 const STORES = ["memory", "dynamo"];
 
+test("the client and signed receiver each serve their own routes", async () => {
+  const web = harness("memory", { routes: "site" });
+  const pushes = harness("memory", { routes: "push" });
+  for (const prefix of ["", "/api"]) {
+    assert.equal((await web.call("POST", prefix + "/push")).status, 404);
+    assert.equal((await pushes.call("OPTIONS", prefix + "/share")).status, 404);
+    assert.equal((await web.call("OPTIONS", prefix + "/replay")).status, 204);
+    assert.equal((await pushes.call("GET", prefix + "/push")).status, 405);
+  }
+  assert.throws(
+    () => harness("memory", { routes: "unknown" }),
+    /Unknown API routes/,
+  );
+});
+
 function harness(kind = "memory", over = {}) {
   let t = T0;
   const now = () => t;

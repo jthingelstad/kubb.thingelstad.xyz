@@ -351,7 +351,7 @@
         "Handler": "index.handler",
         "MemorySize": 256,
         "Timeout": 30,
-        "ReservedConcurrentExecutions": 10,
+        "ReservedConcurrentExecutions": 5,
         "Role": { "Fn::GetAtt": ["ApiRole", "Arn"] },
         "Code": {
           "S3Bucket": { "Ref": "CodeBucket" },
@@ -433,40 +433,98 @@
       "Type": "AWS::CloudWatch::Alarm",
       "Properties": {
         "AlarmName": "throwing-wood-api-invocations",
-        "AlarmDescription": "The api function ran more often in an hour than honest play makes it: look for calls round CloudFront (backend/api/API.md The origin gate)",
-        "Namespace": "AWS/Lambda",
-        "MetricName": "Invocations",
-        "Dimensions": [
-          { "Name": "FunctionName", "Value": { "Ref": "ApiFunction" } }
-        ],
-        "Statistic": "Sum",
-        "Period": 3600,
+        "AlarmDescription": "Total requests across the pitch and site API functions",
         "EvaluationPeriods": 1,
         "Threshold": { "Ref": "InvocationsPerHourAlarm" },
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "TreatMissingData": "notBreaching",
         "AlarmActions": [{ "Ref": "AlertsTopic" }],
-        "OKActions": [{ "Ref": "AlertsTopic" }]
+        "OKActions": [{ "Ref": "AlertsTopic" }],
+        "Metrics": [
+          {
+            "Id": "receiver",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "AWS/Lambda",
+                "MetricName": "Invocations",
+                "Dimensions": [
+                  { "Name": "FunctionName", "Value": { "Ref": "ApiFunction" } }
+                ]
+              },
+              "Period": 3600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "site",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "AWS/Lambda",
+                "MetricName": "Invocations",
+                "Dimensions": [
+                  {
+                    "Name": "FunctionName",
+                    "Value": { "Ref": "SiteApiFunction" }
+                  }
+                ]
+              },
+              "Period": 3600,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          { "Id": "total", "Expression": "SUM(METRICS())", "ReturnData": true }
+        ]
       }
     },
     "ApiThrottlesAlarm": {
       "Type": "AWS::CloudWatch::Alarm",
       "Properties": {
         "AlarmName": "throwing-wood-api-throttles",
-        "AlarmDescription": "The api function's 10 concurrent runs were all in use: calls were refused with 429",
-        "Namespace": "AWS/Lambda",
-        "MetricName": "Throttles",
-        "Dimensions": [
-          { "Name": "FunctionName", "Value": { "Ref": "ApiFunction" } }
-        ],
-        "Statistic": "Sum",
-        "Period": 300,
+        "AlarmDescription": "Throttled requests across the pitch and site API functions",
         "EvaluationPeriods": 1,
         "Threshold": { "Ref": "ThrottlesAlarm" },
         "ComparisonOperator": "GreaterThanOrEqualToThreshold",
         "TreatMissingData": "notBreaching",
         "AlarmActions": [{ "Ref": "AlertsTopic" }],
-        "OKActions": [{ "Ref": "AlertsTopic" }]
+        "OKActions": [{ "Ref": "AlertsTopic" }],
+        "Metrics": [
+          {
+            "Id": "receiver",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "AWS/Lambda",
+                "MetricName": "Throttles",
+                "Dimensions": [
+                  { "Name": "FunctionName", "Value": { "Ref": "ApiFunction" } }
+                ]
+              },
+              "Period": 300,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          {
+            "Id": "site",
+            "MetricStat": {
+              "Metric": {
+                "Namespace": "AWS/Lambda",
+                "MetricName": "Throttles",
+                "Dimensions": [
+                  {
+                    "Name": "FunctionName",
+                    "Value": { "Ref": "SiteApiFunction" }
+                  }
+                ]
+              },
+              "Period": 300,
+              "Stat": "Sum"
+            },
+            "ReturnData": false
+          },
+          { "Id": "total", "Expression": "SUM(METRICS())", "ReturnData": true }
+        ]
       }
     },
     "GamesBucketSizeAlarm": {
@@ -534,6 +592,152 @@
           }
         ]
       }
+    },
+    "SiteApiRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Execution role for client reports, recorded games, replays, reels and shares",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "Service": "lambda.amazonaws.com" },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "api",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "PitchItems",
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:DeleteItem"
+                  ],
+                  "Resource": { "Fn::GetAtt": ["PitchesTable", "Arn"] },
+                  "Condition": {
+                    "ForAllValues:StringLike": {
+                      "dynamodb:LeadingKeys": [
+                        "pitch#*",
+                        "share#*",
+                        "reels#*",
+                        "shares#*",
+                        "games#*",
+                        "reports#*"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "Sid": "RecordGames",
+                  "Effect": "Allow",
+                  "Action": "s3:PutObject",
+                  "Resource": [
+                    { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" }
+                  ]
+                },
+                {
+                  "Sid": "OriginKey",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": { "Ref": "OriginKey" }
+                },
+                {
+                  "Sid": "Logs",
+                  "Effect": "Allow",
+                  "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  "Resource": { "Fn::GetAtt": ["ApiLogGroup", "Arn"] }
+                },
+                {
+                  "Fn::If": [
+                    "HasReels",
+                    {
+                      "Sid": "Reels",
+                      "Effect": "Allow",
+                      "Action": "lambda:InvokeFunction",
+                      "Resource": { "Ref": "ReelsFunctionArn" }
+                    },
+                    { "Ref": "AWS::NoValue" }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "SiteApiFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "FunctionName": "throwing-wood-site-api",
+        "Description": "Throwing Wood client routes behind CloudFront",
+        "Runtime": "nodejs24.x",
+        "Architectures": ["arm64"],
+        "Handler": "index.handler",
+        "MemorySize": 256,
+        "Timeout": 30,
+        "ReservedConcurrentExecutions": 5,
+        "Role": { "Fn::GetAtt": ["SiteApiRole", "Arn"] },
+        "Code": {
+          "S3Bucket": { "Ref": "CodeBucket" },
+          "S3Key": { "Ref": "ApiCodeKey" }
+        },
+        "LoggingConfig": {
+          "LogGroup": { "Ref": "ApiLogGroup" },
+          "LogFormat": "JSON"
+        },
+        "Environment": {
+          "Variables": {
+            "TABLE": { "Ref": "PitchesTable" },
+            "GAMES_BUCKET": { "Ref": "GamesBucket" },
+            "ALLOWED_ORIGINS": { "Ref": "AllowedOrigins" },
+            "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
+            "REEL_ENGINES": { "Ref": "ReelEngines" },
+            "ORIGIN_GATE": "on",
+            "ORIGIN_KEY_ARN": { "Ref": "OriginKey" },
+            "GAMES_PER_DAY": { "Ref": "GamesPerDay" },
+            "GAME_BYTES_PER_DAY": { "Ref": "GameBytesPerDay" },
+            "REPORTS_PER_DAY": { "Ref": "ReportsPerDay" },
+            "REPORT_BYTES_PER_DAY": { "Ref": "ReportBytesPerDay" },
+            "NODE_OPTIONS": "--enable-source-maps",
+            "API_ROUTES": "site"
+          }
+        }
+      }
+    },
+    "SiteApiUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "TargetFunctionArn": { "Ref": "SiteApiFunction" },
+        "AuthType": "NONE"
+      }
+    },
+    "SiteApiUrlPermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "FunctionName": { "Ref": "SiteApiFunction" },
+        "Action": "lambda:InvokeFunctionUrl",
+        "Principal": "*",
+        "FunctionUrlAuthType": "NONE"
+      }
+    },
+    "SiteApiUrlInvokePermission": {
+      "Type": "AWS::Lambda::Permission",
+      "Properties": {
+        "FunctionName": { "Ref": "SiteApiFunction" },
+        "Action": "lambda:InvokeFunction",
+        "Principal": "*",
+        "InvokedViaFunctionUrl": true
+      }
     }
   },
   "Outputs": {
@@ -574,6 +778,11 @@
     "AlertsTopicArn": {
       "Description": "The topic the alarms write to",
       "Value": { "Ref": "AlertsTopic" }
-    }
+    },
+    "SiteApiUrl": {
+      "Description": "Gated client API origin for CloudFront",
+      "Value": { "Fn::GetAtt": ["SiteApiUrl", "FunctionUrl"] }
+    },
+    "SiteApiFunctionName": { "Value": { "Ref": "SiteApiFunction" } }
   }
 }

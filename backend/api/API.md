@@ -588,3 +588,22 @@ matches' and reports' above), the request sizes, the function's 10 concurrent ru
 on `/api/*`, the site's shared `edge` web ACL. Until the origin gate is on, a caller who
 learns the function URL can reach `report`, `game`, `reel` and `share` without
 CloudFront; the same checks and caps apply there.
+
+## Moving the client routes to their own function
+
+The pitches template adds `throwing-wood-site-api` for CloudFront. Its role can
+read the edge key, store browser games and reports, serve replays and start
+reels. Its router serves the five client calls. The Worker keeps its existing
+`ApiUrl` and signing keys. Both functions write to the existing API log group.
+Each reserves five concurrent executions, and the invocation and throttle alarms
+sum both functions.
+
+Apply the merged templates from Otto with the repository's deployment profile.
+Plan and apply `pitches` to create the client origin, then `delivery` to allow
+code updates to both functions. Plan and apply `site` to move CloudFront. The
+site uses the new domain only when the origin header is enabled. Check a replay
+through the site and a subsequent acknowledged Worker push before retiring
+the combined handler on the old URL. Keep the generated deployment metadata in
+version control. During this transition the old endpoint still serves the
+previous client routes behind the same edge key. A site stack update pointing
+the origin back to the original domain restores that route.

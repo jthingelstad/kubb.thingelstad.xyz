@@ -3,6 +3,7 @@
 // (<url>/push). The logic is core.mjs; this file is the adapters.
 //
 // Environment:
+//   API_ROUTES       site or push for the two functions, absent for a combined deployment
 //   TABLE            the pitches table (stack throwing-wood-pitches)
 //   GAMES_BUCKET     the pitches stack's private games bucket: recorded pushes,
 //                    one-device matches, reports
@@ -192,19 +193,28 @@ export function makeHandler(api) {
 let ready;
 export function handler(event) {
   if (!ready) {
+    const routes = process.env.API_ROUTES ?? "all";
+    const site = routes !== "push",
+      push = routes !== "site";
+    if (
+      routes === "site" &&
+      (process.env.ORIGIN_GATE !== "on" || !process.env.ORIGIN_KEY_ARN)
+    )
+      throw new Error("The site function requires its CloudFront origin gate");
     const bucket = process.env.GAMES_BUCKET;
     const s3 = bucket ? new S3Client({ maxAttempts: 2 }) : null;
     const reelEngines = parseEngines(process.env.REEL_ENGINES);
-    const reels = process.env.REELS_FUNCTION && reelEngines.length;
+    const reels = site && process.env.REELS_FUNCTION && reelEngines.length;
     ready = makeHandler(
       createApi({
+        routes,
         store: dynamoStore({
           client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
           table: process.env.TABLE,
         }),
-        recordPush: s3 ? s3Pushes({ client: s3, bucket }) : null,
-        keepReport: s3 ? s3Reports({ client: s3, bucket }) : null,
-        recordGame: s3 ? s3Games({ client: s3, bucket }) : null,
+        recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
+        keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
+        recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
         startReel: reels
           ? lambdaReelStarter({
               client: new LambdaClient({ maxAttempts: 2 }),
@@ -218,9 +228,9 @@ export function handler(event) {
             })
           : null,
         reelEngines,
-        secret: pushSecrets(process.env),
+        secret: push ? pushSecrets(process.env) : undefined,
         origins: parseOrigins(process.env.ALLOWED_ORIGINS),
-        originKey: originGate(process.env),
+        originKey: site ? originGate(process.env) : null,
         limits: { ...LIMITS, ...capsFromEnv(process.env) },
       }),
     );
