@@ -17,6 +17,7 @@ import {
   SUPPORT_PAGES,
   APP_STORE_URL,
   PITCHSIDE_APP_STORE_URL,
+  PITCHSIDE_TESTFLIGHT_URL,
   TESTFLIGHT_URL,
   TINYLYTICS_SITE,
 } from "../src/site/site.mjs";
@@ -216,20 +217,16 @@ assert.equal(
   !TESTFLIGHT_URL,
   "/ios/ by invitation",
 );
-// /pitchside/: Apple's badge only while PITCHSIDE_APP_STORE_URL is set; without
-// it the not-yet line and no button at all. Its support and privacy pages are
-// its own, and the home page does not name it.
+// Pitchside's two Apple destinations belong to the scorekeeper.
 const pitchsidePage = await read("pitchside/index.html");
-assert.equal(
-  pitchsidePage.includes('data-test="pitchside-app-store"'),
-  Boolean(PITCHSIDE_APP_STORE_URL),
-  "/pitchside/ App Store badge",
-);
-assert.equal(
-  pitchsidePage.includes('data-test="pitchside-not-yet"'),
-  !PITCHSIDE_APP_STORE_URL,
-  "/pitchside/ not in the store yet",
-);
+const llms = await read("llms.txt");
+for (const url of [PITCHSIDE_APP_STORE_URL, PITCHSIDE_TESTFLIGHT_URL]) {
+  assert.ok(
+    pitchsidePage.includes(`href="${url}"`),
+    `/pitchside/ links ${url}`,
+  );
+  assert.ok(llms.includes(`](${url})`), `llms.txt links ${url}`);
+}
 assert.ok(!pitchsidePage.includes("button--start"), "/pitchside/ no go button");
 for (const href of ["/pitchside/support/", "/pitchside/privacy/"])
   assert.ok(
@@ -237,8 +234,8 @@ for (const href of ["/pitchside/support/", "/pitchside/privacy/"])
     `/pitchside/ links ${href}`,
   );
 assert.ok(
-  !landing.slice(0, landing.indexOf("<footer")).includes("/pitchside/"),
-  "/ does not promote Pitchside",
+  landing.slice(0, landing.indexOf("<footer")).includes('href="/pitchside/"'),
+  "/ links the real-game scorekeeper",
 );
 // /love/: the heading and the five sites, in order, each a noopener link.
 const lovePage = await read("love/index.html");

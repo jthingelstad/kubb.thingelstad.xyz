@@ -28,6 +28,7 @@ import {
   SUPPORT_EMAIL,
   SUPPORT_PAGES,
   PITCHSIDE_APP_STORE_URL,
+  PITCHSIDE_TESTFLIGHT_URL,
   TESTFLIGHT_URL,
   ref,
 } from "../../src/site/site.mjs";
@@ -1197,33 +1198,40 @@ test("/pitchside/: its pages are indexed and use its share card", () => {
   }
   // the game's own pages keep the game's card
   assert.ok(pitchsidePage("/ios/").includes("/share/kubb.png"));
-  // one way to it from every page, the footer, and none from the home page's own words
+  // The footer links it everywhere, and the home page offers it for a game on grass.
   assert.ok(footNav().some((n) => n.href === "/pitchside/"));
-  assert.ok(!mainOf(pitchsidePage("/")).includes("/pitchside/"));
+  assert.ok(mainOf(pitchsidePage("/")).includes('href="/pitchside/"'));
 });
 
-test("/pitchside/: the store badge is a switch that is off until the app is in the store", () => {
-  assert.equal(PITCHSIDE_APP_STORE_URL, "", "not in the App Store yet");
+test("/pitchside/: the App Store leads and the public beta has its own link", () => {
+  assert.equal(
+    PITCHSIDE_APP_STORE_URL,
+    "https://apps.apple.com/us/app/kubb-pitchside/id6838913656",
+  );
+  assert.equal(
+    PITCHSIDE_TESTFLIGHT_URL,
+    "https://testflight.apple.com/join/AeRahDVe",
+  );
   const html = pitchsidePage("/pitchside/");
   const hero = html.slice(html.indexOf("<main"), html.indexOf("</section>"));
-  // off: the not-yet line, no badge, no button of any kind in the hero
-  assert.ok(hero.includes(pitchsideStore()));
+  const badge = `<a class="store-badge" href="${PITCHSIDE_APP_STORE_URL}"`;
+  const beta = `<a href="${PITCHSIDE_TESTFLIGHT_URL}" rel="noopener">Public beta on TestFlight</a>`;
+  assert.ok(hero.includes(badge));
+  assert.ok(pitchsideStore("").includes(beta));
+  assert.ok(!pitchsideStore("").includes("store-badge"));
+  assert.ok(hero.includes(beta));
+  assert.ok(hero.indexOf(badge) < hero.indexOf(beta));
   assert.match(
-    pitchsideStore(""),
-    /data-test="pitchside-not-yet">Not in the App Store yet\.</,
+    hero,
+    /src="\/landing\/app-store-badge\.svg" [^>]*alt="Download on the App Store"/,
   );
-  assert.doesNotMatch(pitchsideStore(""), /<a |store-badge|button/);
-  assert.doesNotMatch(hero, /class="button|store-badge/);
-  assert.ok(!html.includes("button--start"), "no go button");
-  // on: Apple's badge, the same artwork as /ios/'s, and no not-yet line
-  const live = pitchsideStore("https://apps.apple.com/app/id2");
-  assert.match(
-    live,
-    /<a class="store-badge" href="https:\/\/apps\.apple\.com\/app\/id2" rel="noopener" data-test="pitchside-app-store"><img src="\/landing\/app-store-badge\.svg" [^>]*alt="Download on the App Store"><\/a>/,
-  );
-  assert.doesNotMatch(live, /Not in the App Store|pitchside-not-yet/);
-  // nothing not live in the page's own words: no date, no TestFlight, no promise
-  assert.doesNotMatch(mainOf(html), /TestFlight|coming|soon|20\d\d/i);
+  assert.ok(!html.includes("button--start"), "the badge is primary");
+  assert.doesNotMatch(mainOf(html), /Not in the App Store|coming|soon|20\d\d/i);
+  for (const url of [APP_STORE_URL, TESTFLIGHT_URL])
+    assert.ok(
+      !mainOf(html).includes(url),
+      "no game download on the scorekeeper page",
+    );
   // the refresh of 2026-11-26: the reference games (Pitchside PR #16), iCloud Drive
   // (PR #15) and the framed half (PR #18), and never the old privacy line
   assert.match(html, /fourteen real games from the Planet Kubb archive/);
@@ -1246,7 +1254,11 @@ test("/pitchside/support/: how to reach Jamie, by email, and nothing not live", 
   for (const words of ["Undo", "Score sheet PDF", "Open file"])
     assert.ok(html.includes(words), words);
   assert.ok(html.includes('href="/pitchside/privacy/"'));
-  assert.doesNotMatch(mainOf(html), /App Store|TestFlight|coming|soon|20\d\d/i);
+  assert.match(
+    mainOf(html),
+    /its App Store download and its public beta on TestFlight/,
+  );
+  assert.doesNotMatch(mainOf(html), /coming|soon|20\d\d/i);
   // where games are kept, as the app's Games footer says it (Pitchside PR #15)
   assert.match(
     html,

@@ -189,6 +189,7 @@ function landing({ tinylytics, config = {} }) {
     <li><span class="feel__n" aria-hidden="true">3</span><p><strong>Real physics does the rest.</strong> TOK!</p></li>
   </ol>
   <p>You play by the U.S. National Kubb Championship rules. <a class="more" href="/rules/">How to play kubb</a></p>
+  <p>Playing on grass? <a class="more" href="/pitchside/">Keep score with Kubb: Pitchside</a> on your iPhone.</p>
 </section>
 <section class="band band--wood" aria-label="On iPhone and Playdate">
   <div class="frame screens">

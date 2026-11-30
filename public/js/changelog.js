@@ -1,4 +1,4 @@
-// /changelog/'s filter: show one part (Web, iPhone, Playdate, Engine, Notation) or
+// /changelog/'s filter: show one part (Web, iPhone, Playdate, Pitchside, Engine, Notation) or
 // everything. Without this script every entry shows and the buttons stay hidden. The
 // choice is in the address (?part=engine), so a link can open one part.
 const bar = document.querySelector("[data-filter]");
@@ -27,7 +27,7 @@ if (bar) {
   // the filter hides that entry, so the link reaches it.
   const reveal = () => {
     const id = decodeURIComponent(location.hash.slice(1));
-    const target = id && document.getElementById(id);
+    const target = document.getElementById(id);
     if (target?.matches(".change[hidden]")) {
       show("", true);
       target.scrollIntoView();

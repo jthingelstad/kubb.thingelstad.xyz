@@ -1,5 +1,17 @@
 [
   {
+    "part": "pitchside",
+    "version": "1.0.0",
+    "date": "2026-11-29",
+    "channel": "app-store",
+    "build": 73,
+    "engine": "1.1.0",
+    "notes": [
+      "Keep score on your iPhone as you play on grass. Tap the kubbs that fell, then save a score sheet or step through the game throw by throw.",
+      "Open fourteen real games from the Planet Kubb archive to see how they were played."
+    ]
+  },
+  {
     "part": "web",
     "version": "1.12.5",
     "date": "2026-11-29",

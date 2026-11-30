@@ -1,6 +1,6 @@
 // /changelog/, "What's new" (the owner, 2026-11-27: "I'd actually like a changelog
 // for all aspects of the project."): every version people got of the web game, the
-// iPhone and iPad app, the Playdate game, the Kubb Engine and Planet Kubb Notation,
+// iPhone and iPad app, the Playdate game, Pitchside, the Kubb Engine and Planet Kubb Notation,
 // newest first, a day at a time. The words are in src/site/changelog.json, one entry a
 // release:
 //
@@ -9,15 +9,14 @@
 //   part     one of PARTS' keys
 //   date     YYYY-MM-DD, the day it reached people, US Central
 //   notes    one to four sentences, the biggest first, in player words
-//   engine   the newest Kubb Engine it ran (web, iPhone, Playdate)
-//   channel  the iPhone's "app-store" or "beta" (outside testers on TestFlight)
-//   build    the iPhone's or the Playdate's build number
+//   engine   the newest Kubb Engine it ran (web, iPhone, Playdate, Pitchside)
+//   channel  either iPhone app's "app-store" or "beta" (outside testers on TestFlight)
+//   build    the app's or the Playdate's build number
 //   throws   the engine's "changed" (it moved a golden hash), "same" (every throw
 //            lands as before, opt-in features included) or "first" (0.2.0)
 //
 // Only what shipped: an iPhone version is here once outside testers or the App Store
-// have it, a Playdate one once it is tagged, and nothing waiting on a review
-// (Pitchside 1.0.0 is in App Review: it goes in on the day the store has it). A pull
+// have it, a Playdate one once it is tagged. A pull
 // request that raises package.json's version adds the web's entry; tests/site/
 // changelog.test.mjs holds the newest web, engine and Playdate entries to what the
 // site ships. AGENTS.md "What's new".
@@ -35,6 +34,11 @@ export const PARTS = {
   web: { name: "Web", href: "/#play" },
   iphone: { name: "iPhone and iPad", short: "iPhone", href: "/ios/" },
   playdate: { name: "Playdate", href: "/playdate/" },
+  pitchside: {
+    name: "Kubb: Pitchside",
+    short: "Pitchside",
+    href: "/pitchside/",
+  },
   engine: { name: "Kubb Engine", short: "Engine", href: "/engine/" },
   notation: {
     name: "Planet Kubb Notation",
@@ -79,7 +83,7 @@ export function entryTitle(e) {
 // The small line under the title: where it went and what it runs on.
 export function entryMeta(e) {
   const bits = [];
-  if (e.part === "iphone")
+  if (e.channel)
     bits.push(e.channel === "beta" ? "In TestFlight" : "On the App Store");
   if (e.build != null) bits.push(`build ${e.build}`);
   if (e.engine) bits.push(`engine ${e.engine}`);
@@ -103,7 +107,7 @@ export function playingNow(entries = CHANGELOG) {
   const first = (f) => entries.find(f);
   const now = [];
   for (const part of Object.keys(PARTS)) {
-    if (part === "iphone") {
+    if (part === "iphone" || part === "pitchside") {
       const store = first((e) => e.part === part && e.channel === "app-store");
       const beta = first((e) => e.part === part && e.channel === "beta");
       const lines = [];
@@ -169,7 +173,7 @@ function changelog({ tinylytics, config = {} }) {
     .join("\n");
   const body = `<section class="frame intro">
   <h1 class="display">What’s new</h1>
-  <p class="lede">Every version of Kubb: Throwing Wood, newest first. The web game, the iPhone and iPad app and the Playdate game all throw wood with the same Kubb Engine, so a new engine shows up here too.</p>
+  <p class="lede">Every version of Kubb: Throwing Wood, newest first. The web game, the iPhone and iPad app and the Playdate game all throw wood with the same Kubb Engine, so a new engine shows up here too. Pitchside keeps score when you play on grass.</p>
 </section>
 <section class="frame" aria-labelledby="now">
   <h2 class="display" id="now">Playing now</h2>
@@ -183,7 +187,7 @@ ${days}`;
     path: "/changelog/",
     title: `What’s new · ${SITE_TITLE}`,
     description:
-      "Every version of Kubb: Throwing Wood, newest first: the web game, the iPhone and iPad app, the Playdate game and the Kubb Engine they share.",
+      "Every version of Kubb: Throwing Wood, newest first: the web game, the iPhone and iPad app, the Playdate game, the Kubb Engine and Kubb: Pitchside for scoring real games.",
     body,
     tinylytics,
     release: config.release?.text,
