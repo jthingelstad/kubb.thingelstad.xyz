@@ -100,6 +100,8 @@ test("this checkout carries 1.9, 1.8, 1.7 and 1.5", () => {
     [...checks, "slices", "ground"].sort(),
   );
   assert.deepEqual(fifteen.features.sort(), checks);
+  assert.ok(newest.has("snapshotTransfer"));
+  assert.equal(eighteen.has("snapshotTransfer"), false);
   for (const mm of ["1.9", "1.8", "1.7", "1.5"]) {
     assert.equal(pitchFeatures(mm).togoBlind, true);
     assert.equal(pitchFeatures(mm).engine, mm);

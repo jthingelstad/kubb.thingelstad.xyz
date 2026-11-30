@@ -966,6 +966,10 @@ local function driveFloor(R, flat, hz, law)
 					m = b - gb * (b - a) / (gb - ga)
 					if not (m > a and m < b) then m = 0.5 * (a + b) end
 				end
+				-- On the Playdate the bracket can be two adjacent floats wider
+				-- than the tolerance. Its midpoint then rounds to an endpoint;
+				-- b is already the lowest representable feasible release.
+				if m == a or m == b then break end
 				local gm = floorGap(m, R, flat, hz, vmax, law)
 				if gm <= 0 then
 					b, gb = m, gm

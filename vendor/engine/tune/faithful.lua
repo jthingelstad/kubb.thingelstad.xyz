@@ -29,6 +29,7 @@ tune.body = {
 	bevel = 1,         -- a kubb's and the king's long edges chamfered (bevelSize, 7 mm)
 }
 tune.world = {
+	sandCraters = 1,   -- (1.9.0) Beach impacts displace sand into persistent rims
 	grassStiffness = 16.5e6, -- Pa/m, a single field-plunger pressure/depth secant
 	ground = 1,        -- (1.8.0) the pitch is a place: a height field of its own a match, and patches of
 	                   -- harder and softer ground in its material (core/ground; docs/notes/physics.md

@@ -1742,6 +1742,31 @@ local function turned(turn, x, y, z, qw, qx, qy, qz)
 	return -x, pitch.length - y, z, -qz, -qy, qx, qw
 end
 
+-- Final poses for a report, read directly from the recorded throw's physics results.
+-- In an opening recording each moving body (and the king) names the trial it came
+-- from. The remaining pieces and stakes belong to the recording's own side.
+function throw.reportItems(rec, source)
+	local items, seen = {}, {}
+	local function add(it, last, turn)
+		local b = last.res.bodies[it.id]
+		local x, y, z, qw, qx, qy, qz = turned(turn, b.x, b.y, b.z, b.qw, b.qx, b.qy, b.qz)
+		items[#items + 1] = { id = it.id, kind = it.kind, team = it.team, x = x, y = y, z = z,
+			qw = qw, qx = qx, qy = qy, qz = qz, toppled = b.toppled }
+	end
+	local own = source
+	if rec.kind == "togo" then
+		own = source.lasts[source.side]
+		for _, it in ipairs(rec.bodies) do
+			add(it, source.lasts[it.by], it.by ~= source.side)
+			seen[it.id] = true
+		end
+	end
+	for _, it in ipairs(rec.items) do
+		if not seen[it.id] then add(it, own, false) end
+	end
+	return items
+end
+
 -- Which bodies of the two throws to go are shown (one recording, docs/SESSION.md "The
 -- throw to go"): every body that moved in either throw, each kubb from the first throw
 -- (A's, then B's) that moved it, and the king from `kingFrom`'s throw only (the two

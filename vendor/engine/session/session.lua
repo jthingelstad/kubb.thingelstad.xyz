@@ -43,6 +43,7 @@ import "session/json"
 import "session/throw"
 import "pitch/lobby"
 import "session/namecheck"
+import "session/snapshottransfer"
 import "session/sha256"
 import "session/shape"
 
@@ -772,10 +773,11 @@ function Session:advance()
 	-- the wind: a direction and speed for each turn, a gust of it for each throw
 	ts.windX, ts.windY, ts.windText = 0, 0, nil
 	self.windInfo = nil
-	if not scenes.get(opts.scene).still and (wind.levels[opts.wind] or 0) > 0 then
+	local scene = scenes.get(opts.scene)
+	if not scene.still and (wind.levels[opts.wind] or 0) > 0 then
 		local turn = m.game.turn
-		local dir, speed = wind.turn(rngFor(self, 2, turn), opts.wind)
-		local d, sp = wind.gust(rngFor(self, 3, self.throws), dir, speed)
+		local dir, speed = wind.turn(rngFor(self, 2, turn), opts.wind, scene.windBearing)
+		local d, sp = wind.gust(rngFor(self, 3, self.throws), dir, speed, scene.windBearing)
 		local wx, wy = wind.vector(d, sp, setup.side)
 		ts.windX, ts.windY, ts.windText = wx, wy, wind.text(sp)
 		self.windInfo = { x = wx, y = wy, speed = sp, text = ts.windText }
@@ -1177,6 +1179,13 @@ function Session:pitchItems()
 	return throw.itemsOf(pieces, debris.pieces(m.debris, side), cmatch.surfaceName(m.game), self:groundOf(), side)
 end
 
+local function copyTable(v)
+	if type(v) ~= "table" then return v end
+	local out = {}
+	for k, x in pairs(v) do out[k] = copyTable(x) end
+	return out
+end
+
 -- Everything the screen needs when nothing is playing back.
 function Session:view()
 	local ts = self.ts
@@ -1193,6 +1202,12 @@ function Session:view()
 		-- the scene to draw ("day" when the match names none)
 		scene = self.opts.scene or tw.shared.lobby.OPTION_DEFAULTS.scene,
 	}
+end
+
+-- A long-running job may reuse tables the current view exposes (the aim camera, for
+-- example). Keep its pre-job values for reads until the job completes.
+function Session:copyView()
+	return copyTable(self:view())
 end
 
 -- ---------- aiming ----------
@@ -1478,7 +1493,7 @@ function Session:applyThrow(a)
 	end
 	rec.input = a.input
 	rec.seq = self.throws - 1
-	self.recording = rec
+	self.recording, self.recordSource = rec, ts.last
 	return rec
 end
 
@@ -1686,7 +1701,7 @@ function Session:togoResolve()
 		self:advance()
 	end
 	rec.seq = nil
-	self.recording = rec
+	self.recording, self.recordSource = rec, self.togoShow
 	return rec
 end
 
@@ -2278,18 +2293,11 @@ function Session:standing()
 	return out
 end
 
-local function copyTable(v)
-	if type(v) ~= "table" then return v end
-	local out = {}
-	for k, x in pairs(v) do out[k] = copyTable(x) end
-	return out
-end
-
 -- The newMatch options a match's first snapshot was made from (without mode = "match", as
 -- a pitch's document keeps them): a new match from them makes that very snapshot
 -- (session.startCheck says whether it does).
 function session.setupOf(start)
-	local d = type(start) == "string" and json.decode(start) or start
+	local d = tw.web.snapshotTransfer.read(start)
 	assert(type(d) == "table" and d.v == session.snapshotVersion and type(d.opts) == "table",
 		"not a snapshot of this version")
 	local o = copyTable(d.opts)
@@ -2307,12 +2315,14 @@ end
 -- Returns true, or false and why.
 function session.startCheck(start)
 	needTune()
-	local ok, d = pcall(json.decode, start)
+	if type(start) ~= "string" then return false, "not a snapshot" end
+	local ok, d, compact = pcall(tw.web.snapshotTransfer.read, start)
 	if not ok or type(d) ~= "table" or d.v ~= session.snapshotVersion then return false, "not a snapshot" end
 	if I(d.throws) ~= 0 then return false, "not a start: throws made" end
 	local ok2, s = pcall(newFromSetup, session.setupOf(d))
 	if not ok2 then return false, "not a start: " .. tostring(s) end
-	if s:snapshot() ~= start then return false, "not a start: a new match from its options differs" end
+	local canonical = compact and tw.web.snapshotTransfer.expand(start) or start
+	if s:snapshot() ~= canonical then return false, "not a start: a new match from its options differs" end
 	return true
 end
 
@@ -2420,7 +2430,7 @@ end
 -- writes. A snapshot of another engine, or of another major.minor, is refused saying so.
 function session.restore(text, control, opts)
 	needTune()
-	local d = type(text) == "string" and json.decode(text) or text
+	local d = tw.web.snapshotTransfer.read(text)
 	local bad = tw.web.shape.snapshot(d, opts and opts.strict == true)
 	if bad then error("restore: " .. bad, 0) end
 	checkScene(d.opts.scene)

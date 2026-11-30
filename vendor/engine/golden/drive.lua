@@ -246,13 +246,15 @@ function golden.matches()
 		{ scene = "night", surface = "grass", set = "classic", seed = 77 },
 		-- Seed 86 crosses the trail on its first throw.
 		{ scene = "beach", surface = "sand", set = "classic", seed = 86 },
+		-- Both ends of an explicitly windy Beach match share a fixed coast.
+		{ scene = "beach", surface = "sand", set = "classic", seed = 517, wind = "strong" },
 	}
 	for i, pitch in ipairs(pitches) do
 		out[29 + i] = {
 			name = "m" .. (29 + i) .. "-" .. pitch.scene,
 			opts = { mode = "match", cpu = "both", seed = pitch.seed, scene = pitch.scene,
 				surface = pitch.surface, set = pitch.set,
-				wind = "off", first = "A", start = START, maxTurns = 3 },
+				wind = pitch.wind or "off", first = "A", start = START, maxTurns = 3 },
 		}
 	end
 	return out

@@ -60,7 +60,7 @@ local IN_FLIGHT_OK = {
 	advance = true, finish = true, flight = true, showAt = true, need = true, view = true, frameView = true,
 	aim = true, aimState = true, engineVersion = true, scenes = true, setWide = true, setView = true,
 	setImpacts = true, setClient = true, recording = true, sheet = true, reasons = true, replayInfo = true,
-	checkStart = true, renameStart = true,
+	checkStart = true, renameStart = true, snapshotExpand = true,
 	new = true, restore = true, restorePractice = true, replayLoad = true,
 }
 -- Refused as an action is ({ ok = false, why, inFlight }), not as an error.
@@ -99,8 +99,9 @@ end
 
 local function startJob(method, fn, b, head, post)
 	local j = { job = slice.new(method, fn), method = method, head = head, post = post }
-	-- Between slices a view still describes the pre-throw pitch.
-	j.groundRevision = S and S.ts.ground and S.ts.ground.wearRevision
+	if S then
+		j.view, j.frameSide = S:copyView(), S.frameSide
+	end
 	J = j
 	local ok, err = pcall(slice.resume, j.job, budgetArg(b))
 	if not ok then J = nil; error(err, 0) end
@@ -260,6 +261,12 @@ do
 	end
 end
 
+-- A saved view stays in its original pitch frame even when the job changes sides.
+local function frameSide(method)
+	if J and method == "view" then return J.frameSide end
+	return S.frameSide
+end
+
 local viewOut
 function viewOut(method, r)
 	if wideCam or not viewSide or not S or not VIEW[method] or type(r) ~= "table" then return r end
@@ -284,7 +291,7 @@ function viewOut(method, r)
 		return r
 	end
 	local cams = { box = viewBox, aim = function(aimT) return wide.endCamera(viewBox, aimT) end }
-	return wide.toSide(r, viewSide, S.frameSide, S.recSide, cams)
+	return wide.toSide(r, viewSide, frameSide(method), S.recSide, cams)
 end
 
 function wideOut(method, r)
@@ -304,7 +311,7 @@ function wideOut(method, r)
 	if method == "recording" then
 		return (r.timeline and wide.recording(S.recSide, r)) or r
 	end
-	return wide.out(r, wideCam, S.frameSide, S.recSide)
+	return wide.out(r, wideCam, frameSide(method), S.recSide)
 end
 
 -- ---------- scenes (core/scenes, since 0.14) ----------
@@ -347,7 +354,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
@@ -395,12 +402,10 @@ end
 -- The view in the thrower's frame even while the wide view is on: what a report
 -- records, so tools/reports.mjs can compare it with a replay (not in WIDE).
 function M.frameView()
-	local v = need():view()
-	if J then v.groundRevision = J.groundRevision end
-	return v
+	return J and J.view or need():view()
 end
 function M.view() return flagged(M.frameView()) end
-function M.need() return flagged(need():need()) end
+function M.need() return flagged(J and J.view and J.view.need or need():need()) end
 function M.aim() local s = need(); return { aim = s:aimView(), camera = s.ts.aimCam } end
 -- frame { ..., slice? }: with slice, a release returns { event, action, dial, inFlight,
 -- flight } at once and the rest (recording, need, camera, aim) comes from advance
@@ -498,6 +503,17 @@ function M.reasons() return need():reasons() or json.object() end
 -- togoSeal { salt }: a blind throw to go's held baton sealed: { ok, action, reveal, need }
 function M.togoSeal(a) return act():togoSeal(a and a.salt) end
 function M.checkPunish(a) return need():checkPunish(a.x, a.y, a.frame) end
+-- Wire-only form for live pitch transfers. Local saves and hashes still use
+-- snapshot(). Supplying snap also allows an already captured head to transfer.
+function M.snapshotTransfer(a)
+	local snap = a and a.snap
+	if snap == nil then snap = need():snapshot() end
+	return { snap = tw.web.snapshotTransfer.pack(snap) }
+end
+function M.snapshotExpand(a)
+	return { snap = tw.web.snapshotTransfer.expand(a and a.snap) }
+end
+
 function M.hash() local text = need():snapshot(); return { hash = session.fnv(text), bytes = #text } end
 -- ---------- a replay (session/replay.lua) ----------
 -- replayLoad { setup, h0, log } (or { start, ... }; options checkCpu, checkThrows and
@@ -603,12 +619,7 @@ function M.reportThrow()
 	local s = need()
 	local rec = s.recording
 	if not rec then return json.object() end
-	local items = {}
-	for i, it in ipairs(rec.items) do
-		local b = s.ts.last.res.bodies[it.id]
-		items[i] = { id = it.id, kind = it.kind, team = it.team, x = b.x, y = b.y, z = b.z,
-			qw = b.qw, qx = b.qx, qy = b.qy, qz = b.qz, toppled = b.toppled }
-	end
+	local items = tw.web.throw.reportItems(rec, s.recordSource)
 	return { seq = rec.seq, items = items, result = rec.result, practiceBefore = s.practiceBefore }
 end
 
@@ -634,7 +645,7 @@ local function call(method, arg)
 		and not (method:find("^pitch%.") or method:find("^room%.") or method:find("^names%.")
 			or method:find("^neighbours%.") or method:find("^record%.")) then
 		if IN_FLIGHT_REFUSED[method] then
-			return json.encode { ok = false, inFlight = true, why = inFlightWhy(), need = S and S:need() or nil }
+			return json.encode { ok = false, inFlight = true, why = inFlightWhy(), need = J.view and J.view.need }
 		end
 		error(inFlightWhy(), 0)
 	end

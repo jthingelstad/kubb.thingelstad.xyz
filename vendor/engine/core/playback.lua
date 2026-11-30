@@ -98,13 +98,14 @@ function playback.advance(pb, budget, clock, ahead)
 		n = n + 1
 		if w.awakeCount > pb.awakeMax then pb.awakeMax = w.awakeCount end
 		if w.contacts > pb.contactsMax then pb.contactsMax = w.contacts end
-		local rest = world.isAtRest(w)
+		local completion = world.completion(w)
 		-- record each display frame this step reached (within half a step)
 		while w.time + dt * 0.5 >= (pb.frames + 1) * pb.frameDt do
 			pb.frames = pb.frames + 1
 			record(pb)
 		end
-		if rest then
+		if completion then
+			pb.completion = completion
 			pb.frames = pb.frames + 1
 			record(pb)
 			pb.done = true
