@@ -24,7 +24,8 @@ import {
   spinTune,
 } from "../../src/render/scenes.js";
 import { Impacts, tune as impactTune } from "../../src/render/impacts.js";
-import { NEIGHBOURS } from "../../src/render/tournament.js";
+import { project } from "../../src/render/camera.js";
+import { makeTournament, NEIGHBOURS } from "../../src/render/tournament.js";
 import { flagFor } from "../../src/game/rulings.js";
 import { verdictSpeech } from "../../src/game/hud.js";
 import { handoffKid, KID_LINES } from "../../src/ui/handoff-words.js";
@@ -445,6 +446,41 @@ test("the tournament's neighbours are data: pitches of pieces, and no people any
     assert.ok(p.pieces.some((q) => q.kind === "king"));
     for (const q of p.pieces)
       assert.ok(["kubb", "king", "baton"].includes(q.kind));
+  }
+});
+
+test("Tournament cards identify the same physical pitch and corner from both ends", () => {
+  const look = makeTournament();
+  const cam = { ...CAM, py: -30, f: 320 };
+  const bounds = { left: -1000, right: 1000, top: -1000, bottom: 1000 };
+  for (const frame of ["A", "B"]) {
+    const turned = frame === "B";
+    for (const live of [false, true]) {
+      const calls = [];
+      const { ctx } = recorder();
+      // Record the world labels without involving the DOM score or HUD.
+      const surface = new Proxy(ctx, {
+        get: (target, key) =>
+          key === "fillText" ? (...args) => calls.push(args) : target[key],
+      });
+      const field = { pitchFrame: frame };
+      if (live) field.neighbours = [{ id: 4, x: 0, y: 12, pieces: [] }];
+      look.scenery(surface, cam, 2, bounds, {}, field);
+      const primary = calls.filter(([text]) => text === "1");
+      assert.equal(primary.length, 1);
+      const [x, y, depth] = project(
+        cam,
+        turned ? -2.85 : 2.85,
+        turned ? -0.35 : 8.35,
+        0,
+      );
+      assert.equal(primary[0][1], x);
+      assert.equal(primary[0][2], y - (0.15 * cam.f) / depth);
+      const numbers = calls.map(([text]) => Number(text));
+      assert.equal(new Set(numbers).size, numbers.length);
+      if (live) assert.deepEqual(numbers.sort(), [1, 5]);
+      else assert.ok(numbers.includes(turned ? 4 : 5));
+    }
   }
 });
 

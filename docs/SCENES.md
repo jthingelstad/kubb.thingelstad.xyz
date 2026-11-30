@@ -9,7 +9,7 @@ each one's surfaces, kubb set and physical conditions. Engine 1.8 lists nine sce
 | Everyday  | Park (`day`)              | Grass, Classic               | A grassy pitch.                                                       |
 | Everyday  | Beach (`beach`)           | Sand, Classic                | Surf, umbrellas and a short trail of footprints.                      |
 | Everyday  | Camping (`night`)         | Grass, glowing Classic       | A moonlit clearing with ridges over buried roots.                     |
-| Demanding | Tournament (`tournament`) | Grass, USA                   | Pennants and neighbouring pitches playing their own matches.          |
+| Demanding | Tournament (`tournament`) | Grass, USA                   | Numbered pitches on mown grass, with live neighbouring matches.       |
 | Demanding | Court (`court`)           | Acrylic, Classic             | Marked court halves, distance bands and low perimeter boards.         |
 | Demanding | Snow (`snow`)             | Snow, Minnesota              | A winter park with snowbanks, birches and snow spray.                 |
 | Unreal    | Black & White (`bw`)      | Grass, sand or snow, Classic | Black ink, white ground and dithered shadows.                         |
@@ -113,7 +113,7 @@ pitch's replay and embed play its match's views, which carry it. A pitch's share
 The cameras look down at the pitch: the aim view on a wide screen sees about 6 m past
 the far baseline and little past the sidelines, the impact camera less. So what tells a
 scene apart stands near: the sea 3 m past the far baseline, snowbanks a metre off the
-sidelines, the rope 1.2 m off them and scoreboards just past the far rope; the trees, the
+sidelines and Tournament’s number card just outside the corner. The trees, the
 neighbouring pitches and the canopy are for a tall screen's aim view, the wide view and
 the throw's wider shots. Things are flat pictures standing at their place
 (`src/render/scenery.js`: `standAt`, `pine`, `birch`, `cone`), scaled by
@@ -174,17 +174,14 @@ snapshot or its hashes.
   `neighbours.view`). Team names are never drawn.
 - **No people** (web 0.17.0; the owner, 2026-11-22: "Tournament mode should not have
   people. Just pitches with live play."). No thrower, no teams walking, no one at the
-  kubbs, no cheer, and no one watching past the rope or beside the pitches, in every
+  kubbs, no cheer, and no one watching beside the pitches, in every
   view, the still pitches, the options tile, the share card and the reel. Without a
   thrower the baton is seen only once it is in the air (the recording's thrown piece),
   and the pieces never pop: on `raise` each kubb raised stands up over **0.6 s**, **0.15
   s** after the one before, from where it lay, and on `setup` a fresh pitch's kubbs and
   king stand up where they will stand over **0.5 s**, **0.07 s** apart (`Field.shownAt`,
-  `riseOf`; drawing only, `itemsAt` stays the engine's model). What stood behind the
-  target went with the people: the scoreboards stand off to the sides past the far rope
-  (x -4.9 and 8), and the canopy beyond the grid's far row moved from straight behind the
-  pitch ahead (x 0, where its legs stood over the far kubbs at the top of an upright
-  phone) into the gap between two columns of pitches (x 12, y 26).
+  `riseOf`; drawing only, `itemsAt` stays the engine's model). The canopy stands between two columns beyond the grid’s far row (x 12, y 26).
+- **Pitch numbers.** A small ivory card rests just outside the far-right corner in Team A’s frame. The player’s pitch is 1 and each neighbour carries its engine ID plus one. The numbers stay with their pitches as the camera changes ends.
 - **Sounds** (web 0.17.0; "We should hear the sounds from the other pitches.";
   `src/game/neighbour-sound.js`, `Field.takeCues`, `Game.neighbourSounds`,
   `Sound.distant`). The game's own knock takes, cued on the match clock from each
@@ -231,7 +228,7 @@ snapshot or its hashes.
   keep the still neighbours: they build no worker, pass no `neighbours` and play no
   sound.
 - **Where it shows.** The cameras look down at the player's pitch, so the field is
-  mostly round the edges: the pitch ahead playing on behind the bunting at the top of
+  mostly round the edges: the pitch ahead playing at the top of
   the thrower's view (upright; on its side only once the camera follows a throw), the pitch beside it across the top of the wide view on a wide window, and all
   of it once a watcher zooms the free camera out. That is on purpose: they are a
   tournament going on round you, not a second thing to watch.
