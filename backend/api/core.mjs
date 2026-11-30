@@ -61,23 +61,9 @@ import {
   shareHash,
   shareProblem,
 } from "./checks.mjs";
-import {
-  keptReplay,
-  matchInfo,
-  mergeState,
-  pushKey,
-  readPush,
-  signatureValid,
-  statePush,
-} from "./push.mjs";
-import {
-  engineOf,
-  frontOf,
-  gameFacts,
-  overFacts,
-  productLine,
-  startFacts,
-} from "./product.mjs";
+import { matchInfo } from "./push.mjs";
+import { createPushReceiver } from "./push-receiver.mjs";
+import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
 import { logLine } from "../log.mjs";
 import { REEL_TRIES, majorMinor, reelJob, reelTag } from "../reels/tag.mjs";
 
@@ -124,144 +110,16 @@ export function createApi({
       name: error?.name,
       message: error?.message,
     });
-  // how late a push is, in ms: `lag` since the pitch sent this attempt, `wait` from the
-  // moment it describes to that attempt (its time in the pitch's outbox, retries and all)
-  const pushLine = (p, scope, fields) => {
-    const t = now();
-    // when the thing itself happened: a match's end, a pitch's making, else the push's ts
-    const at =
-      p.topic === "keep" ? p.body.at : p.topic === "open" ? p.made : p.body.ts;
-    return {
-      event: "push",
-      scope,
-      push: p.k,
-      topic: p.topic,
-      pitch: p.pitch,
-      made: p.made,
-      ...(Number.isSafeInteger(p.sent)
-        ? {
-            lag: Math.max(0, t - p.sent),
-            ...(Number.isSafeInteger(at)
-              ? { wait: Math.max(0, p.sent - at) }
-              : {}),
-          }
-        : {}),
-      ...fields,
-    };
-  };
-
-  // ---------- pushes ----------
-
-  async function push(req) {
-    const raw = req.body;
-    if (raw.length > limits.pushBytes)
-      throw new ApiError("too-big", "That push is too big.");
-    const header = req.headers["x-pitch-signature"];
-    const requested = req.headers["x-pitch-scope"];
-    if (
-      requested !== undefined &&
-      requested !== "production" &&
-      requested !== "dev"
-    )
-      throw new ApiError("bad-signature", "Unknown signing scope.");
-    const scope = requested ?? "legacy";
-    const key = await secret({ scope });
-    if (!key) throw new ApiError("unavailable", "Pushes are not taken here.");
-    if (!signatureValid(raw, header, key))
-      throw new ApiError("bad-signature", "That push is not signed.");
-    const p = readPush(
-      raw.toString("utf8"),
-      req.headers["idempotency-key"],
-      limits,
-    );
-    if (scope !== "legacy" && p.dev !== (scope === "dev"))
-      throw new ApiError("bad-signature", "Wrong signing scope.");
-    let recorded = null;
-    if (p.dev) {
-      // the dev Worker's: its start and actions under games/dev/ (a short lifecycle,
-      // infra/pitches.json), and nothing else: no preview, no state, no kept replay, so a
-      // dev pitch is never a live pitch's page, replay or reel (API.md "Dev pushes")
-      if (p.topic === "start" || p.topic === "act") {
-        if (!recordPush)
-          throw new ApiError("unavailable", "Pushes are not recorded here.");
-        recorded = await recordPush({ key: pushKey(p), raw });
-      } else recorded = "skipped";
-      log(pushLine(p, scope, { dev: true, recorded }));
-      return json(200, {
-        ok: true,
-        ...(recorded === "had" ? { duplicate: true } : {}),
-      });
-    }
-    if (p.topic === "open") {
-      // not a match: nothing for the games bucket, only the link's preview (48 hours)
-      recorded = (await store.putOpen(p.pitch, {
-        made: p.made,
-        host: p.body.host,
-        exp: expiry(limits.pitchTtl),
-      }))
-        ? "kept"
-        : "had";
-      if (recorded === "kept") did("pitch-open");
-    } else if (p.topic !== "keep") {
-      if (!recordPush)
-        throw new ApiError("unavailable", "Pushes are not recorded here.");
-      recorded = await recordPush({ key: pushKey(p), raw });
-      // counted once, the first time the start is recorded, and before the state is
-      // folded: a fold that fails is tried again by the pitch, and that try finds the
-      // start already recorded, so it would count nothing
-      if (p.topic === "start" && recorded === "kept")
-        did("match-start", startFacts(p.body.meta, p.body.n));
-      await foldState(p);
-      if (p.topic === "act" && p.body.over === true)
-        await store.putFinal(p.pitch, {
-          made: p.made,
-          n: p.body.n,
-          snap: p.body.snap,
-          exp: expiry(limits.keepTtl),
-        });
-    } else {
-      const kept = keptReplay(p.body, limits);
-      if (kept.why) {
-        // never keepable: taken, so the pitch stops sending it
-        log(pushLine(p, scope, { kept: false, why: kept.why }));
-        return json(200, { ok: true, kept: false, why: kept.why });
-      }
-      recorded = (await store.putKept(p.pitch, {
-        made: p.made,
-        n: p.body.n,
-        v: p.body.at,
-        data: kept.text,
-        hash: kept.hash,
-        cpu: kept.info.cpu,
-        level: kept.info.level,
-        exp: expiry(limits.keepTtl),
-      }))
-        ? "kept"
-        : "had";
-      if (recorded === "kept") did("match-over", overFacts(p.body));
-    }
-    log(pushLine(p, scope, { recorded }));
-    return json(200, {
-      ok: true,
-      ...(recorded === "had" ? { duplicate: true } : {}),
-    });
-  }
-
-  // The pitch's state with this push folded in, written only when it changes; a
-  // concurrent write is read again and folded again.
-  async function foldState(p) {
-    const change = statePush(p);
-    for (let tries = 0; tries < 6; tries++) {
-      const old = await store.getState(p.pitch);
-      const next = mergeState(old, change);
-      if (!next) return false;
-      const rev = (old?.rev ?? 0) + 1;
-      const exp = expiry(next.over ? limits.keepTtl : limits.pitchTtl);
-      if (await store.putState(p.pitch, { ...next, rev, exp }, old?.rev ?? 0))
-        return true;
-    }
-    throw new ApiError("failed", "The pitch's state could not be written.");
-  }
+  const receivePush = createPushReceiver({
+    store,
+    recordPush,
+    secret,
+    limits,
+    now,
+    expiry,
+    log,
+    did,
+  });
 
   // ---------- reports and one-device matches ----------
 
@@ -703,7 +561,7 @@ export function createApi({
         };
       if (req.method !== want)
         throw new ApiError("method", `Use ${want} here.`);
-      if (path === "/push") return await push(req);
+      if (path === "/push") return json(200, await receivePush(req));
       if (path === "/replay") return withHeaders(await replay(req), extra);
       if (req.body.length > limits.bodyBytes)
         throw new ApiError("too-big", "That request is too big.");
