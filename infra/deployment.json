@@ -42,12 +42,14 @@
   },
   "pitches": {
     "functionName": "throwing-wood-api",
+    "siteFunctionName": "throwing-wood-site-api",
+    "siteDomain": "mvkd4fhcf63zdkd7kvau7xt2ty0cwjcx.lambda-url.us-east-1.on.aws",
     "url": "https://pdtv3isifdl64z7x52etbrqfci0qwlnv.lambda-url.us-east-1.on.aws/",
     "domain": "pdtv3isifdl64z7x52etbrqfci0qwlnv.lambda-url.us-east-1.on.aws",
     "pushSecretArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/push-secret-tpJVzR",
     "tableName": "throwing-wood-pitches-PitchesTable-1NHQM3KZSNXUO",
     "gamesBucket": "throwing-wood-pitches-games-999153317627",
     "originKeyArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/api-origin-key-XmzO2C",
-    "codeKey": "api/14cec9b9d7ccca510de8082f0058827ba9d032ff2ed9a0a3721dd49e5346ee35.zip"
+    "codeKey": "api/42da4fc0c7b3c5e6b932981412621596670bde478406ce402e433c19cb014c1a.zip"
   }
 }
