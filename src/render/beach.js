@@ -4,10 +4,9 @@
 // and dune grass round the pitch, a sail far out. The pieces and the controls are the
 // day's; a hard strike throws up a puff of sand (src/render/impacts.js).
 //
-// The sea lies past the far baseline in the frame the pitch is drawn in: the thrower
-// always faces it (the thrower's view frame), and the wide view (the world frame) has
-// it behind Team B's end.
-import { project } from "./camera.js";
+// The sea and beach furniture stand in the permanent pitch frame. The shore is
+// beyond Team B whether the camera faces the sea or faces inland.
+import { project, projectPoly } from "./camera.js";
 import { BEACH, setOf as daySetOf } from "./palette.js";
 import { DAYLIGHT, DAY_PAINT } from "./world.js";
 import { Impacts } from "./impacts.js";
@@ -19,6 +18,7 @@ import {
   inked,
   inkFor,
   middleDepth,
+  polyPath,
   skyGradient,
   standAt,
 } from "./scenery.js";
@@ -86,8 +86,22 @@ function drawSea(ctx, cam, kx, B) {
     const g = ctx.createLinearGradient(0, hz.y, 0, hz.y + band);
     g.addColorStop(0, BEACH.sea.haze);
     g.addColorStop(1, "rgba(191, 230, 241, 0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(B.left - 2, hz.y - 0.5, B.right - B.left + 4, band);
+    const water = projectPoly(
+      cam,
+      [-400, 400, 400, -400],
+      [S, S, 2000, 2000],
+      null,
+      4,
+    );
+    if (water.length >= 6) {
+      ctx.save();
+      ctx.beginPath();
+      polyPath(ctx, water);
+      ctx.clip();
+      ctx.fillStyle = g;
+      ctx.fillRect(B.left - 2, hz.y - 0.5, B.right - B.left + 4, band);
+      ctx.restore();
+    }
   }
   // the foam: wavy lines across, each a little out to sea
   ctx.strokeStyle = BEACH.sea.foam;
@@ -259,6 +273,7 @@ export function makeBeach({ reduced = false } = {}) {
     reduced,
     // the engine decides the ground (sand); another one (a match from before 0.14)
     // keeps the day's paint for it under this sky
+    shore: BEACH.shore,
     groundOf: (surface) => GROUNDS[surface] || GROUNDS.sand,
     setOf: daySetOf,
     light: DAYLIGHT,
