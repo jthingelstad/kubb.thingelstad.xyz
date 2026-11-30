@@ -23,11 +23,18 @@ if (!available)
   );
 const browserTest = available ? test : test.skip;
 
+const socketOnlyCode = makePitchCode();
 let env, rooms;
 before(async () => {
   if (!available) return;
   rooms = await startPitchServer();
-  env = await serve({ build: true });
+  env = await serve({
+    build: true,
+    page: (html, { url }) =>
+      url.pathname === `/p/${socketOnlyCode}`
+        ? html.replace('"apiUrl":"/api"', '"apiUrl":null')
+        : html,
+  });
 });
 after(async () => {
   if (env) await env.close();
@@ -824,21 +831,130 @@ browserTest(
   },
 );
 
-browserTest("a bad pitch code and a missing pitch server say so", async () => {
-  const ctx = await env.browser.newContext(VIEWPORTS.desktop);
-  await played(ctx);
-  const page = await ctx.newPage();
-  await page.goto(
-    `${env.base}/p/abcdefgh?nohowto=1&pitchserver=ws://127.0.0.1:1&api=http://127.0.0.1:1/api`,
-  );
-  await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
-  await page.waitForSelector("[data-test=lobby]");
-  assert.match(
-    await page.textContent("[data-test=lobby]"),
-    /CONNECTING|RECONNECTING/,
-  );
-  await ctx.close();
-});
+browserTest(
+  "an invalid pitch link and a missing live server keep their own messages",
+  async () => {
+    const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+    await played(ctx);
+    const page = await ctx.newPage();
+    try {
+      const missing = await page.goto(`${env.base}/p/bad-code/`);
+      assert.equal(missing.status(), 404);
+      assert.equal(await page.locator("h1").textContent(), "Out of bounds");
+
+      // The API confirms there is no sealed game. Only the live server is down.
+      await page.goto(
+        `${env.base}/p/abcdefgh?nohowto=1&pitchserver=ws://127.0.0.1:1&api=${encodeURIComponent(rooms.apiUrl)}`,
+      );
+      await page.waitForSelector("[data-test=lobby]");
+      assert.match(
+        await page.textContent("[data-test=lobby]"),
+        /CONNECTING|RECONNECTING/,
+      );
+    } finally {
+      await ctx.close();
+    }
+  },
+);
+
+browserTest(
+  "pitch lookup failures allow retry on the same link before opening a socket",
+  async () => {
+    const ctx = await env.browser.newContext(VIEWPORTS.portrait);
+    await played(ctx);
+    const page = await ctx.newPage();
+    const code = makePitchCode();
+    const url = `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}`;
+    const sockets = [],
+      errors = [];
+    page.on("websocket", (socket) => sockets.push(socket.url()));
+    page.on("pageerror", (error) => errors.push(error.message));
+    let answer;
+    await page.route("**/api/replay?pitch=*", (route) => answer(route));
+    try {
+      let release;
+      const held = new Promise((resolve) => {
+        release = resolve;
+      });
+      answer = async (route) => {
+        await held;
+        await route.fulfill({ status: 503, json: { error: "unavailable" } });
+      };
+      await page.goto(url);
+      await page.waitForSelector("[data-test=pitch-lookup]");
+      assert.equal(sockets.length, 0);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/pitch-opening.png` });
+      release();
+      await page.waitForSelector("[data-test=join-lookup]");
+      if (SHOTS)
+        await page.screenshot({ path: `${SHOTS}/pitch-lookup-retry.png` });
+      for (const failure of [
+        (route) => route.abort(),
+        (route) => route.fulfill({ json: {} }),
+        (route) =>
+          route.fulfill({ json: { pitch: "another-code", sealed: false } }),
+      ]) {
+        answer = failure;
+        await page.getByRole("button", { name: "TRY AGAIN" }).click();
+        await page.waitForSelector("[data-test=join-lookup]");
+        assert.equal(page.url(), url);
+        assert.equal(sockets.length, 0);
+      }
+      answer = (route) =>
+        route.fulfill({
+          json: { pitch: code, v: 0, sealed: false, replay: null },
+        });
+      await page.getByRole("button", { name: "TRY AGAIN" }).click();
+      await page.waitForSelector("[data-test=lobby]");
+      await page.waitForFunction(
+        () => window.__kubb?.pitch?.room?.status === "open",
+      );
+      assert.equal(sockets.length, 1);
+      assert.equal(page.url(), url);
+      assert.deepEqual(errors, []);
+      // A lookup that specifically refuses the code retains the bad-link message.
+      answer = (route) =>
+        route.fulfill({ status: 400, json: { error: "bad-pitch" } });
+      await page.reload();
+      await page.waitForSelector("[data-test=join-bad-room]");
+      assert.match(
+        await page.textContent("[data-test=join-bad-room]"),
+        /No such pitch/,
+      );
+      assert.equal(sockets.length, 1);
+    } finally {
+      await ctx.close();
+    }
+  },
+);
+
+browserTest(
+  "a socket-only build joins directly without a replay lookup",
+  async () => {
+    const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+    await played(ctx);
+    const page = await ctx.newPage();
+    const url = `${env.base}/p/${socketOnlyCode}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}`;
+    let lookups = 0;
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname === "/api/replay") lookups++;
+    });
+    try {
+      await page.goto(url);
+      await page.waitForSelector("[data-test=lobby]");
+      await page.waitForFunction(
+        () => window.__kubb?.pitch?.room?.status === "open",
+      );
+      assert.equal(
+        await page.evaluate(() => window.__kubb.config.apiUrl),
+        null,
+      );
+      assert.equal(lookups, 0);
+    } finally {
+      await ctx.close();
+    }
+  },
+);
 
 // QA, 2026-11-22: when the member whose turn it was dropped, everyone else's screen
 // went on saying it was their throw. The line under the status pill now says they are

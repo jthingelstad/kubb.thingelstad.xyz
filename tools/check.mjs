@@ -68,9 +68,11 @@ if (part === "browser") {
   node(
     "browser smoke",
     "--test",
-    "--test-name-pattern=two tabs never resume|winner card.s button",
+    "--test-name-pattern=two tabs never resume|winner card.s button|pitch lookup failures|join advertises the engines",
     "tests/game/client.test.mjs",
     "tests/game/share-client.test.mjs",
+    "tests/game/multiplayer.test.mjs",
+    "tests/game/room-version.test.mjs",
   );
   process.exit(0);
 }

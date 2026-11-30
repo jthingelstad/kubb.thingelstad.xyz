@@ -227,7 +227,8 @@ no account id in Markdown).
   (`--part=tests`, four shards of `node --test`), `golden` (`--part=golden`, when it is
   due, in three shards that deal each engine's matches by their recorded action counts;
   each engine's share plays in a worker thread of its own),
-  `browser` (real Chromium flows for solo-save ownership and a shared replay), and
+  `browser` (real Chromium flows for solo-save ownership, shared replays, pitch lookup retries
+  and live engine negotiation), and
   `pitch-server` (the Durable Object tests). Full local release checks require installed Chromium. `check`, the required check, passes only
   when every part did, and Deploy needs it. A pull request that changes only Markdown
   no test reads (`tools/docs-only.mjs`; `READ_BY_TESTS` names the ones a test reads)
@@ -278,7 +279,7 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.12.4 (1.8.1)`, at the foot of
+the full version of the newest engine the site carries, `1.12.5 (1.8.1)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
 engines are carried (1.7.0, 1.5.0 and 1.4.2 in web 1.12.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.

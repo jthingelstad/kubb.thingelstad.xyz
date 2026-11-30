@@ -181,8 +181,10 @@ the text the engine gave: it is never `JSON.parse`d and written back (that would
 `3.0` into `3` and change the hash).
 
 A pitch nobody has written is `v: 0` with no document; it reads as a fresh lobby. Before
-treating it so, the page asks the api whether the code is a sealed match against the
-computer (`GET /api/replay`, docs/CLIENT.md "Sharing a match"), in parallel with the join.
+opening the live socket, the page asks its configured api whether the code is a sealed
+match against the computer (`GET /api/replay`, docs/CLIENT.md "Sharing a match").
+A shared result opens in place. A failed lookup offers TRY AGAIN on the same link.
+A socket-only setup joins directly.
 
 **`meta`**, sent once with START and kept by the server beside the log: what a replay
 needs besides the actions, in the engine's own replay shape (`replayOf`, `isReplay`):
@@ -584,7 +586,7 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   cast, so they have no HOLLER; between matches they see their own card, not the lobby.
   Listed under Watching like anyone on neither team. An observer arriving at a pitch with
   no player connected, or refused `no-pitch` (the pitch server keeps no pitch for the
-  code), leaves at once and looks at the api's answer for the code (asked beside the
+  code), leaves at once and looks at the api's answer for the code (asked before the
   join): a kept match, shared (sealed) or a finished pitch's since wiped, is shown as a
   finished match (the result, WATCH REPLAY; JOIN THIS PITCH too when not sealed); only a
   code with nothing kept says "No game here". docs/OBSERVER.md.

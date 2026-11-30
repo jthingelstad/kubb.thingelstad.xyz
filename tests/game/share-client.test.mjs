@@ -137,6 +137,27 @@ browserTest(
       assert.equal(await rooms.api.store.getOpen(code), null);
       await viewer.click("[data-test=watch-replay]");
       await viewer.waitForFunction(() => window.__kubb.pitch.mode === "replay");
+      // Reopen the same sealed match through an incomplete lookup. Retrying
+      // must still open its replay without sending even a transient player join.
+      const sockets = [];
+      viewer.on("websocket", (socket) => sockets.push(socket.url()));
+      await viewer.route(
+        "**/replay?pitch=*",
+        (route) =>
+          route.fulfill({
+            headers: { "access-control-allow-origin": "*" },
+            json: {},
+          }),
+        { times: 1 },
+      );
+      await viewer.reload();
+      await viewer.waitForSelector("[data-test=join-lookup]");
+      await viewer.getByRole("button", { name: "TRY AGAIN" }).click();
+      await viewer.waitForSelector(
+        "[data-test=winner] [data-test=watch-replay]",
+      );
+      assert.deepEqual(sockets, []);
+      assert.equal(await rooms.api.store.getOpen(code), null);
       assert.deepEqual(viewer.errors, []);
       await viewer.context().close();
       await page.context().close();

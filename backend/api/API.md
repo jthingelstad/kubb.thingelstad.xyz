@@ -96,7 +96,7 @@ never disturbing play. A counter that cannot be written lets the record in (and 
 
 ### replay
 
-Answer, always 200 for a well formed code:
+A successful read for a well formed code answers 200:
 
 ```json
 { "pitch": "<code>", "v": 1764000000000, "at": 1764000000000, "sealed": false, "replay": { ... } }
@@ -107,7 +107,9 @@ snapshot as `snap`, or `null` (and `v` 0) when there is none yet. `v` and `at` a
 the match ended. `sealed` is true for a shared match against the computer: such a pitch
 never plays again. A replay is served only once both its halves are in (the pitch
 server's `keep` and the snapshot from the action that ended the match); while a
-rematch's halves arrive, the last whole replay is still the one served.
+rematch's halves arrive, the last whole replay is still the one served. If the store
+cannot be read, the api answers 503 (`unavailable`). The client can retry the read
+before opening a live connection.
 
 ### reel
 

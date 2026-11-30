@@ -347,6 +347,7 @@ export function createApi({
       item = await store.getReplay(code);
     } catch (error) {
       failed("replay", error);
+      throw new ApiError("unavailable", "The replay could not be read.");
     }
     did("replay", { outcome: item ? "found" : "none" });
     const head = asciiJson({
