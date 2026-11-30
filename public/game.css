@@ -1775,6 +1775,16 @@ body.game {
 }
 /* the raise panel's END 1 and END 2: the kubb itself is the control, so they
    are out of sight until the keyboard reaches one (src/ui/cards.js raisePanel) */
+.raise-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.raise-heading .btn[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
 .panel .raise-end:not(:focus-visible) {
   position: absolute;
   width: 1px;

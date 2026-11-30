@@ -12,18 +12,23 @@
 // Express a B-frame camera in the permanent pitch frame while keeping its
 // screen fit. Objects fixed to the shore use the same projection from either end.
 export function oppositeEndCamera(c) {
+  return cameraTurnedAround(c, 0, 4);
+}
+
+// Half a turn about a point on the ground, retaining the original projection.
+export function cameraTurnedAround(c, x, y) {
   return {
     ...c,
-    px: -c.px,
-    py: 8 - c.py,
+    px: 2 * x - c.px,
+    py: 2 * y - c.py,
     fx: -c.fx,
     fy: -c.fy,
     rx: -c.rx,
     ry: -c.ry,
     ux: -c.ux,
     uy: -c.uy,
-    lx: c.lx == null ? c.lx : -c.lx,
-    ly: c.ly == null ? c.ly : 8 - c.ly,
+    lx: c.lx == null ? c.lx : 2 * x - c.lx,
+    ly: c.ly == null ? c.ly : 2 * y - c.ly,
   };
 }
 
