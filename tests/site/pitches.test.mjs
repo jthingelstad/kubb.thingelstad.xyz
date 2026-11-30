@@ -246,7 +246,11 @@ test("the origin gate: off by default in both stacks, the key by dynamic referen
     "Fn::If": ["HasApiOriginKey", "on", "off"],
   });
   const deployment = await json("infra/deployment.json");
-  assert.equal(deployment.apiOriginGate, false);
+  assert.equal(
+    deployment.apiOriginGate,
+    true,
+    "the verified deployment requires the origin header",
+  );
   const { ORIGIN_HEADER } = await import("../../backend/api/checks.mjs");
   assert.equal(ORIGIN_HEADER, headers[0].HeaderName);
 });
