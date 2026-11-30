@@ -52,3 +52,19 @@ test("a stand-in's raise for the other side is seen from that side; a watcher ke
   own.applySideView(own.engine.need(), { refetch: false });
   assert.equal(own.engine.view().need.frame, "A");
 });
+
+test("the thrower's view turns around the group and keeps both legal end identities", async () => {
+  const g = await gameAs("A", true);
+  g.applySideView(g.engine.need(), { refetch: false });
+  g.need = g.engine.view().need;
+  const before = g.raiseNeed();
+  const state = g.engine.hash();
+  g.turnRaiseView();
+  const after = g.raiseNeed();
+  assert.deepEqual(after.ends, before.ends);
+  assert.equal(after.camera.fy, -before.camera.fy);
+  assert.equal(after.camera.ly, before.camera.ly);
+  assert.deepEqual(g.engine.hash(), state);
+  g.turnRaiseView();
+  assert.deepEqual(g.raiseNeed(), before);
+});

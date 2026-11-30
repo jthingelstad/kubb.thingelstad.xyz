@@ -131,7 +131,7 @@ browserTest("the menu's rows say what they set and show it", async () => {
     // builds)
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      "1.16.1 (1.8.1)",
+      "1.17.0 (1.8.1)",
     );
     assert.match(
       await page.textContent("[data-test=menu-version-also]"),

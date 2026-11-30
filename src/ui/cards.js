@@ -822,7 +822,27 @@ function raisePanel(n, game) {
   return h(
     "div.panel",
     { "data-test": "raise" },
-    kicker,
+    n.camera?.lx != null && !n.kid
+      ? h(
+          "div.raise-heading",
+          kicker,
+          button(
+            "THROWER’S VIEW",
+            (event) => {
+              game.turnRaiseView();
+              event.currentTarget.setAttribute(
+                "aria-pressed",
+                String(game.raiseFromThrower),
+              );
+            },
+            "small",
+            {
+              "aria-pressed": String(game.raiseFromThrower),
+              "data-test": "raise-view",
+            },
+          ),
+        )
+      : kicker,
     h(
       "p.panel-text",
       { "data-test": "raise-text" },

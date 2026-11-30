@@ -67,7 +67,7 @@ import {
 } from "./neighbours.js";
 import { optionRows } from "../net/lobby.js";
 import { flagFor, togoWords } from "./rulings.js";
-import { viewFit } from "../render/camera.js";
+import { viewFit, cameraTurnedAround } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
 import {
   layoutFor,
@@ -397,6 +397,7 @@ export class Game {
       typeof matchMedia === "function"
         ? matchMedia("(prefers-reduced-motion: reduce)")
         : null;
+    this.raiseFromThrower = false;
     this.raiseSel = null;
     // the raise screen's touch (src/game/raise-touch.js): `raiseDrag` the kubb being
     // tipped up, { i, t }; `raiseHint` the allowed end lit after a tap on a refused one
@@ -1188,9 +1189,25 @@ export class Game {
     if (n?.kind !== "raise") return n;
     if (this.raiseMemo?.n === n && this.raiseMemo.k === this.raiseKubb)
       return this.raiseMemo.v;
-    const v = raiseNeedFor(n, this.raiseKubb);
+    let v = raiseNeedFor(n, this.raiseKubb);
+    if (
+      this.raiseFromThrower &&
+      v.camera?.lx != null &&
+      v.camera.ly != null &&
+      !v.kid
+    ) {
+      // Turn about the group. The engine still names both ends in the raiser's frame.
+      const c = v.camera;
+      v = { ...v, camera: cameraTurnedAround(c, c.lx, c.ly) };
+    }
     this.raiseMemo = { n, k: this.raiseKubb, v };
     return v;
+  }
+
+  turnRaiseView() {
+    this.raiseFromThrower = !this.raiseFromThrower;
+    this.raiseMemo = null;
+    this.raiseHint = null;
   }
 
   resumeMatch(save) {
@@ -1263,7 +1280,10 @@ export class Game {
     // where its aim camera puts the far baseline (frame y), so a tall canvas fits
     // that line at layout.js anchorAt whoever throws from where (worldFit)
     if (n.kind === "throw" || aimTogo) this.farFrameY = farFrameOf(view.camera);
-    if (n.kind !== "raise") this.raiseKubb = null;
+    if (n.kind !== "raise") {
+      this.raiseKubb = null;
+      this.raiseFromThrower = false;
+    }
     if (n.kind === "throw" || aimTogo) {
       this.phase = "aim";
       this.nudge.aimBegan();
@@ -2029,7 +2049,7 @@ export class Game {
   // Engine 1.4 (raise in any order): the lying kubb, other than the one picked, drawn
   // under (x, y), or null. Its id becomes the one picked (raiseKubb).
   otherLyingAt(x, y) {
-    const n = this.need;
+    const n = this.raiseNeed();
     if (n?.kind !== "raise" || !Array.isArray(n.lying)) return null;
     const cam = raiseCam(n);
     for (const e of n.lying) {
