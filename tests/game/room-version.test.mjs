@@ -114,7 +114,7 @@ browserTest(
 for (const [engine, kind, seated, text, reload] of [
   [
     // A minor newer than the site carries.
-    "1.9",
+    "99.0",
     "desktop",
     true,
     "This pitch is playing on a newer version of the game. Reload the page to update.",
