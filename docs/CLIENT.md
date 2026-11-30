@@ -1328,8 +1328,9 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   `name`, `busy`, `unavailable` and `too-many` start over at the name; the others stay. The error
   `failed`: "This match could not be shared." with TRY AGAIN once, then "Not this time".
   No connection: "No connection." with TRY AGAIN as often as pressed.
-- **A sealed pitch.** `/p/<code>` of a shared match: the join is refused `sealed`, and
-  `Pitch.showSealed` reads the kept replay (`fetchReplay`) and shows the finished match
+- **A sealed pitch.** On `/p/<code>` the page checks its configured replay api before
+  joining. A failed lookup offers TRY AGAIN on the same link. For a shared match,
+  `Pitch.showSealed` uses the kept replay to show the finished match
   as a browser arriving after a pitch's end sees it: the result, who played, WATCH
   REPLAY, EMBED, MAKE A HIGHLIGHT REEL and SCORE SHEET, no lobby, seats or rematch. BACK
   TO THE PITCH from the replay puts the finished match back. The room never moves on,

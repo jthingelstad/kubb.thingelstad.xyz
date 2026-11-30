@@ -36,7 +36,7 @@ async function join(code, kind = "desktop") {
     `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
   );
   await page.waitForFunction(
-    () => window.__kubb?.pitch?.room.status === "open",
+    () => window.__kubb?.pitch?.room?.status === "open",
   );
   return page;
 }

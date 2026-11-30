@@ -6,7 +6,12 @@
 // the lobby document's reducers are the engine's (vendor/engine/room/), through
 // src/net/seats.js and lobby.js.
 import { startStamp } from "../game/clock.js";
-import { connect, pitchIdentity, PitchError } from "./pitch-client.js";
+import {
+  connect,
+  pitchIdentity,
+  PitchError,
+  PITCH_CODE,
+} from "./pitch-client.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
   lobbyOf,
@@ -71,7 +76,7 @@ import {
   replayProblem,
 } from "../replay/player.js";
 import { NamesRefused } from "../engine/index.js";
-import { fetchReplay, askReplay, replayFrom } from "../replay/fetch.js";
+import { fetchReplay, lookupReplay, replayFrom } from "../replay/fetch.js";
 import { openEmbed, EMBED_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
@@ -255,6 +260,42 @@ export class Pitch {
     );
     const kept = prefs.get("pitchOptions", {});
     game.newPractice(previewOptions(kept));
+    if (!PITCH_CODE.test(this.code))
+      return this.joinFailed(new PitchError("bad-pitch"));
+    // the device's name (src/game/player-name.js): a generated one, kept on the device
+    this.names = game.names;
+    const name = game.playerName;
+    this.name = name;
+    // every engine this page can play, newest first (src/engine/registry.js)
+    this.carries = this.engines?.newest ? this.engines.carried() : [ENGINE];
+    this.buildHud();
+    // A shared link is immutable. A player join itself can publish an opening,
+    // so resolve a configured replay service before creating a socket.
+    if (this.apiUrl) {
+      const close = cards.notice({
+        kicker: `PITCH ${this.code}`,
+        title: "Opening pitch…",
+        actions: [["HOME", this.home]],
+        test: "pitch-lookup",
+      });
+      try {
+        this.keptBeforeJoin = await lookupReplay({
+          ...this.apiOpts(),
+          code: this.code,
+        });
+      } catch (err) {
+        return this.joinFailed(
+          new PitchError(err.code === "bad-pitch" ? "bad-pitch" : "lookup"),
+        );
+      } finally {
+        close();
+      }
+      if (this.mode === "gone") return;
+      const kept = this.keptBeforeJoin;
+      if (kept?.pitch !== this.code || typeof kept.sealed !== "boolean")
+        return this.joinFailed(new PitchError("lookup"));
+      if (kept.sealed) return this.showSealed();
+    }
     if (!this.pitchUrl) {
       cards.notice({
         kicker: `PITCH ${this.code}`,
@@ -268,24 +309,6 @@ export class Pitch {
       });
       return;
     }
-    // the device's name (src/game/player-name.js): a generated one, kept on the device
-    this.names = game.names;
-    const name = game.playerName;
-    this.name = name;
-    // every engine this page can play, newest first (src/engine/registry.js)
-    this.carries = this.engines?.newest ? this.engines.carried() : [ENGINE];
-    this.buildHud();
-    // A shared link is immutable. A player join itself can publish an opening,
-    // so resolve a configured replay service before creating a socket.
-    this.keptBeforeJoin = this.apiUrl
-      ? await askReplay({ ...this.apiOpts(), code: this.code })
-      : null;
-    if (this.mode === "gone") return;
-    if (this.keptBeforeJoin?.sealed) return this.showSealed();
-    if (this.apiUrl && !this.keptBeforeJoin)
-      return this.joinFailed(
-        new Error("Could not look up this pitch. Try again."),
-      );
     try {
       this.room = connect({
         url: this.pitchUrl,
@@ -568,6 +591,18 @@ export class Pitch {
     if (this.mode === "gone") return;
     this.mode = "gone";
     this.lobby?.hide();
+    if (err instanceof PitchError && err.code === "lookup") {
+      return this.cards.notice({
+        kicker: `PITCH ${this.code}`,
+        title: "Could not open this pitch",
+        text: "The pitch could not be looked up. Try this link again.",
+        actions: [
+          ["TRY AGAIN", () => location.reload(), "go"],
+          ["HOME", this.home],
+        ],
+        test: "join-lookup",
+      });
+    }
     let code = err instanceof PitchError ? err.code : "error";
     if (code === "bad-pitch" || code === "bad-member") code = "bad-room";
     // the host took this browser off the pitch (now, or before: it is refused again)

@@ -1161,6 +1161,23 @@ for (const kind of STORES)
 
 // ---------- what the pitch pages and the reel function read ----------
 
+test("a failed replay read gives no classification for pitch admission", async () => {
+  const h = harness("memory", {
+    store: {
+      getReplay: async () => {
+        throw new Error("read failed");
+      },
+    },
+  });
+  const res = await h.call("GET", "/replay", { query: `pitch=${CODE}` });
+  assert.equal(res.status, 503);
+  assert.equal(res.json.error, "unavailable");
+  assert.equal(res.json.sealed, undefined);
+  assert.ok(
+    !h.logs.some((line) => line.action === "replay" && line.outcome === "none"),
+  );
+});
+
 test("the pitch pages read the api's records: in play, over with its replay and reel, a share against the computer", async () => {
   const h = harness("dynamo", {
     checkShare: async () => checkedShare(),

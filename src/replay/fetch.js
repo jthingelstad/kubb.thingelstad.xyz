@@ -32,14 +32,15 @@ export function replayFrom(a, check = isReplay) {
 // The answer itself ({ pitch, v, at, sealed, replay }), or null when it could not be
 // had. Never throws.
 export async function askReplay({ url, code, fetch }) {
-  try {
-    return await apiCall({
-      base: url,
-      call: "replay",
-      query: { pitch: code },
-      ...(fetch ? { fetch } : {}),
-    });
-  } catch {
-    return null;
-  }
+  return lookupReplay({ url, code, fetch }).catch(() => null);
+}
+
+// Pitch admission needs the refusal as well as a successful empty replay.
+export function lookupReplay({ url, code, fetch }) {
+  return apiCall({
+    base: url,
+    call: "replay",
+    query: { pitch: code },
+    ...(fetch ? { fetch } : {}),
+  });
 }

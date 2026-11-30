@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.12.5",
+    "date": "2026-11-29",
+    "engine": "1.8.1",
+    "notes": [
+      "Pitch links show when they are opening. If the lookup fails, Try Again reopens the same link."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.12.4",
     "date": "2026-11-29",
     "engine": "1.8.1",
