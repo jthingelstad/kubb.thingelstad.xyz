@@ -26,6 +26,12 @@
       "Default": "",
       "AllowedPattern": "^$|^[A-Za-z0-9_-]+$",
       "Description": "The api Lambda function throwing-wood-api (stack throwing-wood-pitches output ApiFunctionName). Empty: the role cannot touch it."
+    },
+    "SiteApiFunctionName": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9_-]+$",
+      "Description": "Client API function in the pitches stack, when deployed"
     }
   },
   "Conditions": {
@@ -43,6 +49,9 @@
     },
     "HasApi": {
       "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiFunctionName" }, ""] }]
+    },
+    "HasSiteApi": {
+      "Fn::Not": [{ "Fn::Equals": [{ "Ref": "SiteApiFunctionName" }, ""] }]
     }
   },
   "Resources": {
@@ -149,9 +158,20 @@
                         "lambda:GetFunctionConfiguration",
                         "lambda:UpdateFunctionCode"
                       ],
-                      "Resource": {
-                        "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${ApiFunctionName}"
-                      }
+                      "Resource": [
+                        {
+                          "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${ApiFunctionName}"
+                        },
+                        {
+                          "Fn::If": [
+                            "HasSiteApi",
+                            {
+                              "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${SiteApiFunctionName}"
+                            },
+                            { "Ref": "AWS::NoValue" }
+                          ]
+                        }
+                      ]
                     }
                   ]
                 }

@@ -32,6 +32,11 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       ApiRole: "AWS::IAM::Role",
       ApiFunction: "AWS::Lambda::Function",
       ApiUrl: "AWS::Lambda::Url",
+      SiteApiRole: "AWS::IAM::Role",
+      SiteApiFunction: "AWS::Lambda::Function",
+      SiteApiUrl: "AWS::Lambda::Url",
+      SiteApiUrlPermission: "AWS::Lambda::Permission",
+      SiteApiUrlInvokePermission: "AWS::Lambda::Permission",
       ApiUrlPermission: "AWS::Lambda::Permission",
       ApiUrlInvokePermission: "AWS::Lambda::Permission",
       OriginKey: "AWS::SecretsManager::Secret",
@@ -138,6 +143,38 @@ test("the pitches table and games bucket", () => {
   assert.equal(
     pitches.Parameters.AllowedOrigins.Default,
     "https://throwingwood.com,https://app.throwingwood.com,http://localhost,http://127.0.0.1",
+  );
+});
+
+test("the client function runs behind the edge and can only archive client records", () => {
+  const f = R.SiteApiFunction.Properties;
+  assert.deepEqual(f.Code, R.ApiFunction.Properties.Code);
+  assert.deepEqual(f.Role, { "Fn::GetAtt": ["SiteApiRole", "Arn"] });
+  assert.equal(
+    f.ReservedConcurrentExecutions +
+      R.ApiFunction.Properties.ReservedConcurrentExecutions,
+    10,
+  );
+  const env = f.Environment.Variables;
+  assert.equal(env.API_ROUTES, "site");
+  assert.equal(env.ORIGIN_GATE, "on");
+  assert.deepEqual(env.ORIGIN_KEY_ARN, { Ref: "OriginKey" });
+  assert.ok(!Object.keys(env).some((k) => k.startsWith("PUSH_")));
+  const policy = R.SiteApiRole.Properties.Policies[0].PolicyDocument.Statement;
+  assert.doesNotMatch(
+    JSON.stringify(policy),
+    /PushSecret|DevKey|games\/pitch|games\/dev/,
+  );
+  assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
+    { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
+    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+  ]);
+  assert.deepEqual(R.SiteApiUrl.Properties.TargetFunctionArn, {
+    Ref: "SiteApiFunction",
+  });
+  assert.deepEqual(
+    R.SiteApiUrlInvokePermission.Properties.InvokedViaFunctionUrl,
+    true,
   );
 });
 
@@ -262,10 +299,16 @@ test("alerts: the budget and email only with an address; the games bucket keeps 
   assert.equal(pitches.Parameters.AlertEmail.Default, "");
   assert.equal(R.AlertsEmail.Condition, "HasAlertEmail");
   assert.equal(R.MonthlyBudget.Condition, "HasAlertEmail");
-  for (const id of ["ApiInvocationsAlarm", "ApiThrottlesAlarm"])
-    assert.deepEqual(R[id].Properties.Dimensions, [
-      { Name: "FunctionName", Value: { Ref: "ApiFunction" } },
-    ]);
+  for (const id of ["ApiInvocationsAlarm", "ApiThrottlesAlarm"]) {
+    const metrics = R[id].Properties.Metrics;
+    assert.deepEqual(
+      metrics
+        .slice(0, 2)
+        .map((m) => m.MetricStat.Metric.Dimensions[0].Value.Ref),
+      ["ApiFunction", "SiteApiFunction"],
+    );
+    assert.equal(metrics[2].Expression, "SUM(METRICS())");
+  }
   assert.doesNotMatch(JSON.stringify(pitches), /@[a-z0-9-]+\.[a-z]/i);
   const rules = R.GamesBucket.Properties.LifecycleConfiguration.Rules;
   assert.deepEqual(

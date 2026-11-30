@@ -206,6 +206,8 @@ function pitchesFrom(out) {
   if (!out.ApiUrl) return null;
   return {
     functionName: out.ApiFunctionName || null,
+    siteFunctionName: out.SiteApiFunctionName || null,
+    siteDomain: out.SiteApiUrl ? new URL(out.SiteApiUrl).hostname : null,
     url: out.ApiUrl,
     domain: new URL(out.ApiUrl).hostname,
     pushSecretArn: out.PushSecretArn || null,
@@ -348,7 +350,9 @@ if (selected.includes("site")) {
         ReelsCodeKey: reelKeys?.codeKey ?? "",
         ReelsLayerKey: reelKeys?.layerKey ?? "",
         ReelEngines: reelKeys ? reelEngines : "",
-        ApiDomain: cutover ? pitches.domain : "",
+        ApiDomain: cutover
+          ? (config.apiOriginGate && pitches.siteDomain) || pitches.domain
+          : "",
         // CloudFront's origin header (harmless while the function's gate is off); kept
         // on once the gate is, since the gate needs it
         ApiOriginKeyArn:
@@ -375,6 +379,7 @@ if (selected.includes("delivery")) {
         CodeBucket: site.CodeBucket,
         RepositoryId: config.githubRepositoryId || "",
         ApiFunctionName: cutover ? (pitches.functionName ?? "") : "",
+        SiteApiFunctionName: cutover ? (pitches.siteFunctionName ?? "") : "",
       },
       ["CAPABILITY_IAM"],
     ),

@@ -83,6 +83,7 @@ const ROUTES = {
 
 export function createApi({
   store,
+  routes = "all",
   recordPush = null,
   keepReport = null,
   recordGame = null,
@@ -97,6 +98,14 @@ export function createApi({
   pick = undefined,
   log = logLine,
 }) {
+  if (!["all", "site", "push"].includes(routes))
+    throw new Error("Unknown API routes");
+  const allowed = Object.fromEntries(
+    Object.entries(ROUTES).filter(
+      ([path]) =>
+        routes === "all" || (routes === "push") === (path === "/push"),
+    ),
+  );
   const expiry = (s) => Math.floor(now() / 1000) + s;
   // a product line: only what product.mjs lets through
   const did = (action, fields) => {
@@ -540,7 +549,7 @@ export function createApi({
       const path = String(req.path || "/")
         .replace(/^\/api(?=\/)/, "")
         .replace(/\/$/, "");
-      const want = ROUTES[path];
+      const want = Object.hasOwn(allowed, path) && allowed[path];
       if (!want) throw new ApiError("not-found", "There is nothing here.");
       seen.route = path.slice(1);
       if (path !== "/push") {

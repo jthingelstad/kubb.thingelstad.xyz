@@ -185,37 +185,48 @@ await waitUntilInvalidationCompleted(
 
 // The api function's code (throwing-wood-api), when its bundle changed since the last
 // deploy (or infra:apply pitches), once the pitches stack runs it ("pitchesStack").
-let api = "not deployed";
-const apiFunction = config.pitchesStack ? config.pitches?.functionName : null;
-if (apiFunction) {
+const api = {};
+const apiFunctions = config.pitchesStack
+  ? [config.pitches?.functionName, config.pitches?.siteFunctionName].filter(
+      Boolean,
+    )
+  : [];
+if (apiFunctions.length) {
   const lambda = new LambdaClient(settings);
   const bundle = await bundleApi();
-  const live = await lambda.send(
-    new GetFunctionCommand({ FunctionName: apiFunction }),
-  );
-  if (live.Configuration.CodeSha256 === bundle.codeSha256) api = "unchanged";
-  else {
-    await assertCurrentHead();
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: config.codeBucket,
-        Key: bundle.key,
-        Body: bundle.zip,
-        ContentType: "application/zip",
-      }),
+  let uploadedCode = false;
+  for (const name of apiFunctions) {
+    const live = await lambda.send(
+      new GetFunctionCommand({ FunctionName: name }),
     );
+    if (live.Configuration.CodeSha256 === bundle.codeSha256) {
+      api[name] = "unchanged";
+      continue;
+    }
+    await assertCurrentHead();
+    if (!uploadedCode) {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: config.codeBucket,
+          Key: bundle.key,
+          Body: bundle.zip,
+          ContentType: "application/zip",
+        }),
+      );
+      uploadedCode = true;
+    }
     await lambda.send(
       new UpdateFunctionCodeCommand({
-        FunctionName: apiFunction,
+        FunctionName: name,
         S3Bucket: config.codeBucket,
         S3Key: bundle.key,
       }),
     );
     await waitUntilFunctionUpdatedV2(
       { client: lambda, maxWaitTime: 300 },
-      { FunctionName: apiFunction },
+      { FunctionName: name },
     );
-    api = `updated to ${bundle.key}`;
+    api[name] = `updated to ${bundle.key}`;
   }
 }
 
