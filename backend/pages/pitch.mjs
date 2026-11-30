@@ -85,7 +85,7 @@ export function pitchState({
   open = null,
 } = {}) {
   // a pitch made after its last match (or with none): waiting, and who made it
-  const waiting = openOf(open, state, kept);
+  const waiting = !state?.sealed && !kept?.sealed && openOf(open, state, kept);
   if (waiting) return waiting;
   const shown = state ? fromSnap(state.snap, state.names) : null;
   if (shown) {
@@ -176,6 +176,7 @@ const unzip = (z) => gunzipSync(Buffer.from(z)).toString();
 export async function readPitch(item, code) {
   const pk = `pitch#${code}`;
   const st = await item(pk, "state", [
+    "sealed",
     "rev",
     "made",
     "n",
@@ -190,6 +191,7 @@ export async function readPitch(item, code) {
   ]);
   const state = st
     ? {
+        ...(st.sealed && { sealed: true }),
         v: st.rev,
         made: st.made,
         n: st.n,
@@ -215,12 +217,23 @@ export async function readPitch(item, code) {
   // its last change.)
   const [op, kp] = await Promise.all([
     item(pk, "open", ["made", "host", "exp"]),
-    item(pk, "replay", ["v", "made", "n", "s", "hash", "cpu", "level", "exp"]),
+    item(pk, "replay", [
+      "v",
+      "made",
+      "n",
+      "s",
+      "hash",
+      "cpu",
+      "level",
+      "exp",
+      "sealed",
+    ]),
   ]);
   const open = op ? { made: op.made, host: op.host ?? null } : null;
   const kept =
     kp && kp.v && kp.s
       ? {
+          ...(kp.sealed && { sealed: true }),
           v: kp.v,
           made: kp.made,
           n: kp.n,

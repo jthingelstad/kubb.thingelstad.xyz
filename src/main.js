@@ -467,7 +467,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     // the engine the match plays on: the newest, or the carried one a kept match
     // was made on (resume)
     const s = saveOf(game, majorMinor(game.engine?.version) ?? engines.newest);
-    if (!s || keepSave(s, { claim, tab }) || told) return;
+    if (!s || !locks.has(s.id) || keepSave(s, { claim, tab }) || told) return;
     told = true;
     let close;
     close = cards.notice({
@@ -481,9 +481,12 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   game.onTracked = () => keep(false);
   // the lock on the match this tab plays (match-lock.js), and its id
   const locks = new Map();
-  const own = (id) => {
+  const own = async (id) => {
+    const release = await holdMatch(id);
+    if (!release) return false;
+    locks.set(id, release);
     told = false;
-    if (id && !locks.has(id)) locks.set(id, holdMatch(id));
+    return true;
   };
   const letGo = (id) => {
     locks.get(id)?.();
@@ -508,7 +511,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       // the Scene tiles' pictures are the game's own drawing of the pitch
       game,
     });
-  const play = (o) => {
+  const play = async (o) => {
     share?.destroy();
     share = null;
     // a new match plays on the newest engine, after a kept one on an older (resume)
@@ -548,8 +551,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       ...(takesTogo() ? { togo: o.togo !== "off" && !togoOff } : {}),
       start: startStamp(now),
     });
-    own(playingId());
-    keep(true);
+    if (await own(playingId())) keep(true);
   };
   game.onNeed = (need) => {
     cards.tick(game);
@@ -601,8 +603,14 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     game.newPractice({ surface: kept.surface, ...sceneOpt(kept.scene) });
     options();
   };
-  const resume = async (save) => {
-    own(save.id);
+  const resume = async (offered) => {
+    if (!(await own(offered.id))) return begin();
+    // The card may have stayed open while another tab played and closed.
+    const save = readSave(engines.carried());
+    if (save?.id !== offered.id) {
+      letGo(offered.id);
+      return begin();
+    }
     try {
       // a match kept on an older engine the page carries goes on on that engine
       // (docs/ENGINES.md): it is loaded first
@@ -633,8 +641,11 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     game.newPractice({ ...sceneOpt(save.scene) });
     cards.resume(save, RESUME_WORDS, sceneName(save.scene) ?? null, {
       resume: () => resume(save),
-      fresh: () => {
-        clearSave(save.id);
+      fresh: async () => {
+        if (await own(save.id)) {
+          clearSave(save.id);
+          letGo(save.id);
+        }
         begin();
       },
     });

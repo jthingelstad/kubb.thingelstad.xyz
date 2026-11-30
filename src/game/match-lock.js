@@ -4,17 +4,21 @@
 // nothing is held and nothing is ever found held: one tab works as before.
 const NAME = (id) => `kubb:solo:${id}`;
 
-// Hold the lock on `id` until the returned function is called (or the tab closes).
+// Resolve only after the browser grants or refuses this tab ownership. A granted
+// lock lasts until release() or tab close. Browsers without Web Locks retain local play.
 export function holdMatch(id, locks = globalThis.navigator?.locks) {
-  if (!id || !locks?.request) return () => {};
-  let release;
-  const held = new Promise((r) => (release = r));
-  locks
-    .request(NAME(id), { mode: "exclusive", ifAvailable: true }, (lock) =>
-      lock ? held : null,
-    )
-    .catch(() => {});
-  return () => release();
+  if (!id || !locks?.request) return Promise.resolve(() => {});
+  return new Promise((acquired) => {
+    locks
+      .request(NAME(id), { mode: "exclusive", ifAvailable: true }, (lock) => {
+        if (!lock) {
+          acquired(null);
+          return;
+        }
+        return new Promise((release) => acquired(release));
+      })
+      .catch(() => acquired(null));
+  });
 }
 
 // Is `id` held by a tab (this one or another)?

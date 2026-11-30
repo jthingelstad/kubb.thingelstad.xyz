@@ -71,7 +71,7 @@ import {
   replayProblem,
 } from "../replay/player.js";
 import { NamesRefused } from "../engine/index.js";
-import { fetchReplay, askReplay } from "../replay/fetch.js";
+import { fetchReplay, askReplay, replayFrom } from "../replay/fetch.js";
 import { openEmbed, EMBED_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
@@ -243,7 +243,7 @@ export class Pitch {
 
   // ---------- starting ----------
 
-  begin() {
+  async begin() {
     const { game, cards } = this;
     // The pages function's og:video, written when this pitch's reel is done
     // (backend/pages/pitch.mjs): the one honest way to know on load, because asking
@@ -274,12 +274,18 @@ export class Pitch {
     this.name = name;
     // every engine this page can play, newest first (src/engine/registry.js)
     this.carries = this.engines?.newest ? this.engines.carried() : [ENGINE];
-    // A shared match (docs/REEL.md) has no live pitch, only its kept replay: asked of
-    // the api beside the join, and looked at before this browser writes anything on a
-    // pitch nobody has used (onReady).
-    this.sealedAsk = this.apiUrl
-      ? askReplay({ ...this.apiOpts(), code: this.code }).catch(() => null)
-      : Promise.resolve(null);
+    this.buildHud();
+    // A shared link is immutable. A player join itself can publish an opening,
+    // so resolve a configured replay service before creating a socket.
+    this.keptBeforeJoin = this.apiUrl
+      ? await askReplay({ ...this.apiOpts(), code: this.code })
+      : null;
+    if (this.mode === "gone") return;
+    if (this.keptBeforeJoin?.sealed) return this.showSealed();
+    if (this.apiUrl && !this.keptBeforeJoin)
+      return this.joinFailed(
+        new Error("Could not look up this pitch. Try again."),
+      );
     try {
       this.room = connect({
         url: this.pitchUrl,
@@ -348,7 +354,6 @@ export class Pitch {
     // a change of throw (Settings, the lobby): the pitch hears it as me.throw
     this.stopThrow = game.onThrowLevel((t) => this.throwChanged(t));
 
-    this.buildHud();
     game.seat = this.seatFor({ sides: [], cpu: false });
     game.onAction = (a, snap, hash) => this.onAction(a, snap, hash);
     game.onNeed = (need) => this.onNeed(need);
@@ -401,23 +406,12 @@ export class Pitch {
     const room = this.room;
     if (this.lobby.note.textContent.startsWith("Still trying"))
       this.lobby.say("");
-    // a pitch nobody has used: a shared match's code is one (its replay is kept, there
-    // is no live pitch), and an observer has nothing to watch
+    // An empty live pitch may still have a kept replay from an earlier game.
     if (room.v === 0 && !room.match) {
-      const kept = await this.sealedAsk;
-      if (this.mode === "gone") return;
-      if (kept?.sealed) {
-        this.note("sealed-code");
-        room.leave();
-        clearInterval(this.timer);
-        clearInterval(this.aimTimer);
-        this.lobby?.hide();
-        return this.showSealed();
-      }
       // a finished pitch left empty for 48 hours is wiped while the api keeps its
       // replay a year: the lobby still offers that match (lookForReplay). The api
       // answers every well formed code, `replay: null` when it keeps none.
-      this.keptBefore = !!kept?.replay;
+      this.keptBefore = !!this.keptBeforeJoin?.replay;
       const players = room.members.filter(
         (m) => m.connected && m.role !== "observer",
       );
@@ -471,14 +465,14 @@ export class Pitch {
   // An observer found no game on the pitch: no player connected, or the join refused
   // `no-pitch` (the pitch server keeps no pitch for the code: never used, or wiped after
   // 48 empty hours). Before it says so, it asks what the api keeps for the code (the
-  // answer asked beside the join): a kept match, sealed (a shared match) or not (a
+  // answer obtained before the join): a kept match, sealed (a shared match) or not (a
   // finished pitch since wiped), is shown as a finished match (showSealed); only a code
   // with nothing kept is "No game here".
   async nothingToWatch() {
     this.mode = "lobby";
     clearInterval(this.timer);
     clearInterval(this.aimTimer);
-    const kept = await this.sealedAsk;
+    const kept = this.keptBeforeJoin;
     if (this.mode !== "lobby") return;
     if (!kept?.replay) return this.noGame();
     this.note(kept.sealed ? "sealed-code" : "kept-code");
@@ -631,11 +625,7 @@ export class Pitch {
     this.mode = "sealed";
     this.sealedJoin = join;
     this.holler?.hide(true);
-    const r = await fetchReplay({
-      ...this.apiOpts(),
-      code: this.code,
-      check: (r) => this.keptCheck(r),
-    });
+    const r = replayFrom(this.keptBeforeJoin, (r) => this.keptCheck(r));
     if (this.mode !== "sealed") return;
     // a kept match that will not play here: an observer hears there is no game
     if (!r && join) {

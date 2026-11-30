@@ -15,7 +15,10 @@ import { apiCall } from "../net/api.js";
 import { isReplay } from "../net/lobby.js";
 
 export async function fetchReplay({ url, code, check = isReplay, fetch }) {
-  const a = await askReplay({ url, code, fetch });
+  return replayFrom(await askReplay({ url, code, fetch }), check);
+}
+
+export function replayFrom(a, check = isReplay) {
   const r = a?.replay;
   if (!r || typeof r !== "object" || (check && !check(r))) return null;
   return {

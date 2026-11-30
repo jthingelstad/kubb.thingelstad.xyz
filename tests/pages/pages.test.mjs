@@ -530,7 +530,7 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
   assert.equal(playing.state, "playing");
   assert.equal(playing.v, 3);
   assert.deepEqual(asked, [
-    [pk, "state", "rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
+    [pk, "state", "sealed,rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
   ]);
   // over, with its own kept replay and the computer's side and level
   asked.length = 0;
@@ -555,9 +555,9 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
   };
   const s = pitchState(await readPitch(item, code));
   assert.deepEqual(asked, [
-    [pk, "state", "rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
+    [pk, "state", "sealed,rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
     [pk, "open", "made,host,exp"],
-    [pk, "replay", "v,made,n,s,hash,cpu,level,exp"],
+    [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed"],
     [pk, "reel", "v,state,wide,exp"],
   ]);
   assert.equal(s.state, "over");
@@ -627,6 +627,10 @@ test("a reused link: a newer open record wins over a retained finished match, th
   const s = pitchState(records);
   assert.deepEqual(s, { state: "waiting", v: later, host: "Cheerful Cedar" });
   assert.deepEqual(asked, ["state", "open", "replay"], "no reel read for it");
+  items.state.sealed = items.replay.sealed = true;
+  assert.equal(pitchState(await readPitch(item, code)).state, "over");
+  delete items.state.sealed;
+  delete items.replay.sealed;
   // the old pitch's own open record (the same made) does not hide its final
   items.open = { made: M, host: "Cheerful Cedar", exp: 2e9 };
   assert.equal(pitchState(await readPitch(item, code)).state, "over");
