@@ -12,8 +12,6 @@ import {
   playFixture,
 } from "../../tools/replay-fixture.mjs";
 
-const sources = bundleLua();
-
 // Each carried engine plays its own kept replay (docs/ENGINES.md): the newest's is
 // FIXTURE, an older one's carries its major.minor in the name.
 test("each engine's kept replay fixture is what it plays, hash for hash", async () => {
@@ -42,10 +40,21 @@ test("each engine's kept replay fixture is what it plays, hash for hash", async 
   );
 });
 
-test("the snapshot fixtures restore", async () => {
-  const e = await Engine.create({ sources });
-  e.restore(fs.readFileSync("tests/fixtures/snap-in-play.json", "utf8").trim());
-  assert.equal(e.need().kind, "throw");
-  e.restore(fs.readFileSync("tests/fixtures/snap-over.json", "utf8").trim());
-  assert.equal(e.need().kind, "over");
+test("the snapshot fixtures restore on the engine that made them", async () => {
+  for (const [file, kind] of [
+    ["in-play", "throw"],
+    ["over", "over"],
+  ]) {
+    const snap = fs
+      .readFileSync(`tests/fixtures/snap-${file}.json`, "utf8")
+      .trim();
+    const { match } = JSON.parse(snap).engine;
+    const engine = await Engine.create({ sources: bundleLua(match) });
+    try {
+      engine.restore(snap);
+      assert.equal(engine.need().kind, kind);
+    } finally {
+      engine.lua.global.close();
+    }
+  }
 });
