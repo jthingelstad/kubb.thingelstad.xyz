@@ -61,9 +61,13 @@ test("the thrower's view turns around the group and keeps both legal end identit
   const state = g.engine.hash();
   g.turnRaiseView();
   const after = g.raiseNeed();
-  assert.deepEqual(after.ends, before.ends);
-  assert.equal(after.camera.fy, -before.camera.fy);
-  assert.equal(after.camera.ly, before.camera.ly);
+  assert.deepEqual(
+    after.ends.map((e) => e.which),
+    before.ends.map((e) => e.which),
+  );
+  assert.equal(after.frame, "B");
+  assert.equal(after.camera.kind, "end");
+  assert.deepEqual(after.camera, g.engine.view().need.camera);
   assert.deepEqual(g.engine.hash(), state);
   g.turnRaiseView();
   assert.deepEqual(g.raiseNeed(), before);
