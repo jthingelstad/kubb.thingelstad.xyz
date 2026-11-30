@@ -88,14 +88,11 @@ export const APP_STORE_URL =
   "https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990";
 export const APP_STORE_BADGE = "/landing/app-store-badge.svg";
 
-// Kubb: Pitchside, the iPhone scorekeeper for real games of kubb (the owner,
-// 2026-11-26: "lets create throwingwood.com/pitchside as the landing page for
-// this app"). Its App Store page is the one switch for its badge
-// (src/site/pitchside.mjs pitchsideStore): empty while the app is not in the
-// store, so /pitchside/ says only that it is not there yet and shows no badge
-// and no button. Set it to the app's store URL once the listing is live, and
-// /pitchside/ shows Apple's badge in the hero, as /ios/ does.
-export const PITCHSIDE_APP_STORE_URL = "";
+// Pitchside's public channels. Throwing Wood's App Store and beta links are separate.
+export const PITCHSIDE_APP_STORE_URL =
+  "https://apps.apple.com/us/app/kubb-pitchside/id6838913656";
+export const PITCHSIDE_TESTFLIGHT_URL =
+  "https://testflight.apple.com/join/AeRahDVe";
 export const PITCHSIDE_REPO = "https://github.com/jthingelstad/pitchside";
 
 // The address on /support/ (the owner, 2026-11-22: "Approved: build

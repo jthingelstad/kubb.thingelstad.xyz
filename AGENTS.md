@@ -141,11 +141,10 @@ links open outside the app, that a file goes to someone else through the share s
 that the website is not the app, and points at `/privacy/` for the site. The landing
 page's privacy line and the support page's "Where are my games kept?" say the same, in the
 words of the app's own Games footer; the App Store record points App Review at this page,
-so a change to what Pitchside keeps or sends changes it first. `PITCHSIDE_APP_STORE_URL` in `src/site/site.mjs` is its store
-badge's switch, empty while the app is not in the store: then the hero says "Not in the
-App Store yet." with no badge and no button; set, Apple's badge (`APP_STORE_BADGE`) takes
-that place (`pitchsideStore`; a site test and `validate:site` pin both). It is linked from
-the footer only, never from the home page's own words, until the app is live. The landing
+so a change to what Pitchside keeps or sends changes it first. `PITCHSIDE_APP_STORE_URL` in `src/site/site.mjs`
+points Apple's badge at the scorekeeper on the App Store. Its own public beta
+(`PITCHSIDE_TESTFLIGHT_URL`) is a plain link beside the iPhone note. The home page links
+to Pitchside for scoring a game on grass, and the site footer links there too. The landing
 page has "Real games in the box" for the fourteen reference games (Pitchside PR #16: the
 first thing a new install's Games shows) and its scorer words follow the framed half
 (PR #18); its own words carry no year (a site test). Its pictures
@@ -295,7 +294,7 @@ request.
 
 `/changelog/`, "What’s new" (the owner, 2026-11-27: "I'd actually like a changelog for
 all aspects of the project."), lists every version people got of the web game, the iPhone
-and iPad app, the Playdate game, the Kubb Engine and Planet Kubb Notation, newest first and
+and iPad app, the Playdate game, Kubb: Pitchside, the Kubb Engine and Planet Kubb Notation, newest first and
 a day at a time, with "Playing now" (the newest of each) on top and a filter by part
 (`?part=engine`, `public/js/changelog.js`; without the script every entry shows). The words
 are `src/site/changelog.json`, one entry a release; the page and the entry fields are in
@@ -305,11 +304,10 @@ are `src/site/changelog.json`, one entry a release; the page and the entry field
   syncs a new engine tag adds the engine's (`tests/site/changelog.test.mjs` holds the newest
   web, engine and Playdate entries to `package.json`, `vendor/engine.json` and the
   `/playdate/` download, so the check fails until it does).
-- The iPhone app, the Playdate game and the notation add theirs here when they ship: an
+- Both iPhone apps, the Playdate game and the notation add theirs here when they ship: an
   iPhone version once outside testers (`"beta"`) or the App Store (`"app-store"`) have it,
   a Playdate one once it is tagged, a notation release once it is tagged. Nothing
-  waiting on a review goes in: Kubb: Pitchside joins as its own part on the day the App
-  Store has it.
+  waiting on a review goes in. Kubb: Pitchside has its own part from its first App Store release.
 - Notes are one to four short sentences in player words, the biggest first, in the site's
   voice. No people's names, addresses, internal names, Gym numbers or promises, and never a
   Playdate Catalog listing (the test checks some of this).

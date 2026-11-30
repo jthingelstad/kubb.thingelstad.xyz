@@ -46,7 +46,7 @@ test("every entry is well formed", () => {
       assert.match(e.version, /^\d+\.\d+(\.\d+)?$/, at);
     else assert.match(e.version, VERSION, at);
     if (e.engine != null) assert.match(e.engine, VERSION, at);
-    if (e.part === "iphone")
+    if (e.part === "iphone" || e.part === "pitchside")
       assert.ok(["app-store", "beta"].includes(e.channel), `${at}: channel`);
     else assert.equal(e.channel, undefined, at);
     if (e.part === "engine")
@@ -167,6 +167,21 @@ test("titles, anchors and the small line", () => {
   assert.equal(entryId(beta), "iphone-1.1.0-beta");
   assert.equal(entryTitle(beta), "iPhone 1.1.0 beta");
   assert.equal(entryMeta(beta), "In TestFlight, build 294, engine 1.4.1.");
+  const pitchside = CHANGELOG.find(
+    (e) =>
+      e.part === "pitchside" &&
+      e.version === "1.0.0" &&
+      e.channel === "app-store",
+  );
+  assert.equal(entryId(pitchside), "pitchside-1.0.0");
+  assert.equal(
+    entryMeta(pitchside),
+    "On the App Store, build 73, engine 1.1.0.",
+  );
+  assert.equal(
+    playingNow([pitchside])[0].lines[0].text,
+    "1.0.0 on the App Store",
+  );
   const eng = { part: "engine", version: "1.4.1", throws: "same" };
   assert.equal(entryMeta(eng), "Every throw lands as before.");
   assert.equal(

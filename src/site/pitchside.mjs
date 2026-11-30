@@ -41,11 +41,6 @@
 //   this game" (HomeView) and "Forget this name" (RosterView) are the app's own
 //   words.
 //
-// The store link is one switch, PITCHSIDE_APP_STORE_URL in src/site/site.mjs:
-// empty, the hero says the app is not in the App Store yet and shows no badge and
-// no button; set, Apple's badge (the same artwork as /ios/'s) takes that place.
-// The pages announce nothing else: no date, no promise.
-//
 // The pictures are the app's own build captures (pitchside docs/design/build-shots)
 // as WebP in public/landing/, iPhone captures at half size. img() reads each one's
 // size from the file, so a new capture is a new file of the same name.
@@ -55,6 +50,7 @@ import { img } from "./landing.mjs";
 import {
   APP_STORE_BADGE,
   PITCHSIDE_APP_STORE_URL,
+  PITCHSIDE_TESTFLIGHT_URL,
   PITCHSIDE_REPO,
   SITE_TITLE,
   SUPPORT_EMAIL,
@@ -70,14 +66,12 @@ export const PITCHSIDE_SHARE = {
 const external = (href, text) =>
   `<a href="${esc(href)}" rel="noopener">${text}</a>`;
 
-// The hero's way in: Apple's badge once the app is in the store, until then a
-// plain line that says it is not, with no button.
+// Apple's badge leads. The public beta link is also available when enrollment is closed.
 export function pitchsideStore(url = PITCHSIDE_APP_STORE_URL) {
-  if (url)
-    return `<p class="actions"><a class="store-badge" href="${esc(url)}" rel="noopener" data-test="pitchside-app-store"><img src="${APP_STORE_BADGE}" width="144" height="48" alt="Download on the App Store"></a></p>
-<p class="actions__note">For iPhone.</p>`;
-  return `<p class="notice" data-test="pitchside-not-yet">Not in the App Store yet.</p>
-<p class="actions__note">It is an iPhone app. Until it is in the store, a pencil still works.</p>`;
+  const note = `<p class="actions__note">For iPhone. ${external(PITCHSIDE_TESTFLIGHT_URL, "Public beta on TestFlight")}</p>`;
+  if (!url) return note;
+  return `<p class="actions"><a class="store-badge" href="${esc(url)}" rel="noopener" data-test="pitchside-app-store"><img src="${APP_STORE_BADGE}" width="144" height="48" alt="Download on the App Store"></a></p>
+${note}`;
 }
 
 function pitchside({ tinylytics, config = {} }) {
@@ -205,7 +199,7 @@ function support({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="links">
   <h2 class="display" id="links">More</h2>
   <ul>
-    <li><a href="/pitchside/">Kubb: Pitchside</a>: what the app does.</li>
+    <li><a href="/pitchside/">Kubb: Pitchside</a>: what the app does, its App Store download and its public beta on TestFlight.</li>
     <li><a href="/pitchside/privacy/">Pitchside privacy</a>: what the app keeps.</li>
     <li><a href="/rules/">How to play</a>: the rules of kubb.</li>
   </ul>
