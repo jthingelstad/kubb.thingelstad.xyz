@@ -3127,7 +3127,10 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await waitPhase(b, "aim", 10000);
     const idB = await myId(b);
     assert.equal(await slotId(b), idB, "the newest wins");
-    // A's next action finds the slot taken: told once, and B's save stands
+    // Bring the player's tab back into view before driving its animation-frame meter.
+    // A's next action finds the slot taken: told once, and B's save stands.
+    await a.bringToFront();
+    await waitPhase(a, "aim", 10000);
     await throwOnce(a);
     await a.waitForSelector("[data-test=kept-elsewhere]");
     assert.equal(await slotId(a), idB);
@@ -3144,8 +3147,10 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await c.waitForSelector("[data-test=resume]");
     const stale = await tab();
     await stale.waitForSelector("[data-test=resume]");
+    await c.bringToFront();
     await c.click("[data-test=resume-go]");
     await c.waitForFunction(() => window.__kubb.game.mode === "match");
+    await stale.bringToFront();
     await stale.click("[data-test=resume-go]");
     await stale.waitForSelector("[data-test=options]");
     assert.equal(
