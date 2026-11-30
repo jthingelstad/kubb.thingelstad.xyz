@@ -89,6 +89,51 @@ browserTest("practice loads with no console errors", async () => {
   await page.context().close();
 });
 
+browserTest("only the indoor Court reflects a wooden knock", async () => {
+  const page = await open(env, "/practice/?nohowto=1");
+  try {
+    const shots = await page.evaluate(async () => {
+      const result = [];
+      for (const scene of ["day", "court"]) {
+        const sound = new window.__kubb.sound.constructor();
+        const ctx = new OfflineAudioContext(1, 4096, 48000);
+        const impulse = ctx.createBuffer(1, 16, 48000);
+        impulse.getChannelData(0).fill(0.5);
+        sound.buffers = Array(9).fill(impulse);
+        sound.ctx = ctx;
+        sound.muted = false;
+        // A contact received in the completed recording after the playhead
+        // has passed it takes the same sound route as on-time playback.
+        window.__kubb.game.fillPlayback.call(
+          {
+            play: { pending: true, t: 0.1 },
+            stage: { watch() {} },
+            sound,
+            viewData: { scene },
+          },
+          { timeline: { touches: [{ t: 0.02, kind: "kubb", id: "k" }] } },
+        );
+        const samples = (await ctx.startRendering()).getChannelData(0);
+        const delay = 2016; // 42 ms at 48 kHz
+        result.push([
+          samples[4],
+          samples[delay - 1],
+          samples[delay + 4],
+          samples[delay + 32],
+        ]);
+      }
+      return result;
+    });
+    for (const [i, [direct, before, reflected, after]] of shots.entries()) {
+      assert.ok(Math.abs(direct - 0.36) < 1e-5);
+      assert.ok(Math.abs(before) < 1e-5 && Math.abs(after) < 1e-5);
+      assert.ok(Math.abs(reflected - (i === 1 ? direct * 0.17 : 0)) < 1e-5);
+    }
+  } finally {
+    await page.context().close();
+  }
+});
+
 browserTest(
   "a mouse swing on the dial throws and returns to aiming",
   async () => {
