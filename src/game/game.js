@@ -97,6 +97,7 @@ import {
   allowedEnd,
   tiltItem,
   pickEnd,
+  numberedEndAt,
   tune as raiseTune,
 } from "./raise-touch.js";
 import { Hud } from "./hud.js";
@@ -3482,7 +3483,11 @@ export class Game {
       if (kind === "raise") {
         let g = this.raiseShape();
         // engine 1.4: a press on another lying kubb picks it (raise in any order)
-        if (!onKubb(g, x, y) && this.mayAct()) {
+        if (
+          !onKubb(g, x, y) &&
+          this.mayAct() &&
+          numberedEndAt(this.endPoints(), x, y) == null
+        ) {
           const id = this.otherLyingAt(x, y);
           if (id) {
             this.raiseKubb = id;

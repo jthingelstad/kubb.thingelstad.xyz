@@ -801,7 +801,20 @@ browserTest(
       await gesture(page, [lerp(0.25)], { type });
       await gesture(page, [lerp(0.75)], { type });
       const labels = await page.evaluate(() => window.__kubb.game.endPoints());
+      // A neighbouring lying kubb can project behind the visible number. The
+      // press must reach the numbered end before considering a different kubb.
+      await page.evaluate(() => {
+        const game = window.__kubb.game;
+        game.otherLyingAt = () => "behind-the-number";
+      });
       await gesture(page, [[labels[1].lx + 10, labels[1].ly - 8]], { type });
+      assert.equal(
+        await page.evaluate(() => window.__kubb.game.raiseKubb),
+        null,
+      );
+      await page.evaluate(() => {
+        delete window.__kubb.game.otherLyingAt;
+      });
       assert.deepEqual(await raised(), [0, 0, 1, 1]);
 
       // drags: toward end 1 stands it on end 1, toward end 2 on end 2; drawn

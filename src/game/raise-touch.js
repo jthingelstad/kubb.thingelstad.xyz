@@ -139,6 +139,22 @@ export function nearerEnd(g, x, y) {
   return along(g, x, y) < 0.5 ? 0 : 1;
 }
 
+// The nearest numbered end under the pointer. Use the visible disc before
+// selecting a different lying kubb under its label.
+export function numberedEndAt(labels, x, y, radius = tune.labelR0 + 2) {
+  let nearest = null;
+  let best = radius;
+  for (const [i, q] of (labels || []).entries()) {
+    if (!q) continue;
+    const distance = Math.hypot(q.lx - x, q.ly - y);
+    if (distance <= best) {
+      nearest = i;
+      best = distance;
+    }
+  }
+  return nearest;
+}
+
 // Which end a tap at (x, y) means, of the drawn kubb `g` and its ends' numbered labels
 // (`labels`: { lx, ly } or null each, Game.endPoints), or null for neither (the game then
 // tries the ground by the footprints). In order (the iPhone app's raisePick, engine 1.4.1):
@@ -148,22 +164,10 @@ export function nearerEnd(g, x, y) {
 // the nearer to the wrong half); then the nearest number within its reach (labelR); then
 // a finger's width round the kubb (margin), its nearer end.
 export function pickEnd(g, labels, x, y) {
-  const nearest = (r) => {
-    let i = null,
-      best = r;
-    (labels || []).forEach((q, j) => {
-      const d = q ? Math.hypot(q.lx - x, q.ly - y) : Infinity;
-      if (d <= best) {
-        best = d;
-        i = j;
-      }
-    });
-    return i;
-  };
-  const own = nearest(tune.labelR0 + 2);
+  const own = numberedEndAt(labels, x, y);
   if (own != null) return own;
   if (onKubb(g, x, y, 0)) return nearerEnd(g, x, y);
-  const reach = nearest(tune.labelR - 1e-9);
+  const reach = numberedEndAt(labels, x, y, tune.labelR - 1e-9);
   if (reach != null) return reach;
   if (onKubb(g, x, y)) return nearerEnd(g, x, y);
   return null;
