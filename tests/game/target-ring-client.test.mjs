@@ -10,7 +10,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open } from "./browser.mjs";
+import { serve, open, adoptFixture } from "./browser.mjs";
 import { tune as linearTune } from "../../src/render/linear.js";
 
 let available = false;
@@ -91,10 +91,7 @@ for (const side of ["right", "left"])
       });
       try {
         await page.click("[data-test=start]");
-        await page.evaluate((snap) => {
-          const g = window.__kubb.game;
-          g.adopt(snap);
-        }, ADVANTAGE);
+        await adoptFixture(page, ADVANTAGE);
         const go = page.locator("[data-test=handoff-go]");
         if (await go.count()) await go.click();
         await page.waitForFunction(() => {

@@ -13,6 +13,7 @@ import { chromium } from "playwright";
 import {
   serve,
   open,
+  adoptFixture,
   state,
   waitPhase,
   dialGeometry,
@@ -717,7 +718,7 @@ async function advantagePage(kind) {
     .first()
     .click({ timeout: 10000 });
   await waitPhase(page, "aim");
-  await page.evaluate((s) => window.__kubb.game.adopt(s), ADVANTAGE);
+  await adoptFixture(page, ADVANTAGE);
   await waitPhase(page, "aim");
   return page;
 }

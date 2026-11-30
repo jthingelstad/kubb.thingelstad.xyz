@@ -187,6 +187,17 @@ export async function open(
   return page;
 }
 
+// An archived position belongs to its snapshot's engine, even when the page
+// has started a fresh match on the newest one.
+export async function adoptFixture(page, snapshot) {
+  await page.evaluate(async (snap) => {
+    const { game, engines } = window.__kubb;
+    const { match } = JSON.parse(snap).engine;
+    game.useEngine(await engines.loadEngine(match));
+    game.adopt(snap);
+  }, snapshot);
+}
+
 export const state = (page) =>
   page.evaluate(() => {
     const g = window.__kubb.game;

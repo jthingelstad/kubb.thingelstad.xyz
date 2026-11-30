@@ -15,7 +15,9 @@ import { platePicture, plateWords } from "../../src/game/tray.js";
 const ADVANTAGE = fs.readFileSync("tests/fixtures/snap-advantage.json", "utf8");
 
 async function at(d) {
-  const e = await Engine.create({ sources: bundleLua() });
+  const e = await Engine.create({
+    sources: bundleLua(JSON.parse(ADVANTAGE).engine.match),
+  });
   e.call("useTune", { name: "pointer" });
   e.restoreChecked(ADVANTAGE);
   const v = e.view();
