@@ -184,6 +184,24 @@ test("every scene draws each of its surfaces, its fx and the Kid line without th
   }
 });
 
+test("Snow breath follows the stance and clears between breaths and in Reduced Motion", () => {
+  function draw(time, thrower, reduced = false) {
+    const look = lookOf("snow", { reduced });
+    const { ctx, log } = recorder();
+    look.afterPieces(ctx, CAM, 1, {}, { time, thrower });
+    return log;
+  }
+  const stance = { x: 0, y: 0 };
+  assert.ok(draw(0.72, stance).length > 0);
+  assert.notDeepEqual(
+    draw(0.72, stance),
+    draw(0.72, { ...stance, facing: -1 }),
+  );
+  assert.deepEqual(draw(2, stance), []);
+  assert.deepEqual(draw(0.72, null), []);
+  assert.deepEqual(draw(0.72, stance, true), []);
+});
+
 test("the Kid line: dots across the pitch at kidY, told from the advantage line; cones at its ends", () => {
   const plain = lineSegments({});
   const kid = lineSegments({ kidY: 2 });
