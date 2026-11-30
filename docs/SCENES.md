@@ -332,7 +332,7 @@ than it saved on the phone:
 What is left would change the look: fewer haze glows, or no haze and halo while the
 camera turns fast.
 
-### The 1.8 pitch drawing
+### Drawing the physical pitch
 
 When the running engine advertises `ground`, the game and reels sample the pitch
 at 0.5 m. They keep those samples while a throw plays. A changed `groundRevision`
@@ -351,6 +351,12 @@ into the surrounding sand. Shadows, ground marks and taps use the same surface
 from either end. The mesh retains the coarse hardness and thickness. To inspect
 a saved Beach ground response up close, run
 `node dev/scene-pitches.mjs --pitch path-to-ground.json --timing`.
+
+On engine 1.9, Beach impacts can leave depressions and rims in the loose sand.
+The additional fine grids arrive in the committed pitch and share its render and
+height sampling with the footprints. The match snapshot and replay keep these
+changes in the permanent pitch frame. A Beach match on engine 1.8 still has
+its original seeded footprints.
 
 Court paints the two halves teal and blue, with centre grouping bands, metre ticks,
 a 30 cm radius around the king and a marked throwing box behind each baseline.

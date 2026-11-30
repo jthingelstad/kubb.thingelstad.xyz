@@ -4,10 +4,7 @@
 // its baton shown, both play the combined recording and read the same verdict, and the
 // match goes on in step. Each player sees it from their own end. On engine 1.5 it is
 // the blind throw to go (a commitment, then the reveal once both are in, so the second
-// thrower never has the first baton); on 1.4 (two pages that carry 1.4 alone, as the
-// iPhone's 1.1.0 plays) the open form, as before. (A pitch on 1.0, with no Throw to go
-// row, went when the site dropped 1.0 on 2026-11-28.)
-// Skipped with a notice when Playwright's Chromium is not installed.
+// thrower never has the first baton).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -134,7 +131,7 @@ async function myTogo(page, ms = 20000) {
 
 const status = (page) => page.textContent("[data-test=status]");
 
-for (const mm of ["1.8", "1.7", "1.4"])
+for (const mm of ["1.9", "1.8", "1.7", "1.5"])
   browserTest(
     `a pitch on ${mm}: throw to go on, both batons blind, one verdict, then the match in step`,
     async () => {
@@ -143,10 +140,8 @@ for (const mm of ["1.8", "1.7", "1.4"])
         throw: "easy",
       });
       const guest = await join(code, "Gentle Ginkgo", "portrait");
-      const blind = mm !== "1.4";
       try {
-        // the iPhone's 1.1.0 plays 1.4: two pages carrying 1.4 alone play 1.4
-        if (mm !== "1.8") for (const p of [host, guest]) await only(p, [mm]);
+        if (mm !== "1.9") for (const p of [host, guest]) await only(p, [mm]);
         await host.click("[data-test=join-A]");
         await guest.click("[data-test=join-B]");
         // the host wrote the throw to go on; both read it
@@ -182,12 +177,6 @@ for (const mm of ["1.8", "1.7", "1.4"])
           `words: ${words}`,
         );
 
-        if (!blind)
-          await waitFor(host, () => {
-            const p = window.__kubb.pitch;
-            p.roomKey = null;
-            return p.roomEngine().engine === "1.4";
-          });
         await host.click("[data-test=lobby-start]");
         await waitFor(
           guest,
@@ -196,20 +185,12 @@ for (const mm of ["1.8", "1.7", "1.4"])
         const [h0] = await inStep([host, guest]);
         assert.equal(h0.playing, "A");
         assert.equal(h0.matchEngine, mm);
-        assert.equal(
-          h0.trusted,
-          blind,
-          "engine 1.5's checks on newer matches, none on 1.4",
-        );
+        assert.equal(h0.trusted, true);
         const opts = await host.evaluate(
           () => JSON.parse(window.__kubb.game.engine.snapshot()).opts,
         );
         assert.ok(opts.togo, "the match has the throw to go");
-        assert.equal(
-          !!opts.togoBlind,
-          blind,
-          "blind on newer matches, open on 1.4",
-        );
+        assert.equal(!!opts.togoBlind, true);
         assert.equal(opts.teams.A.players[0].throw, "easy", "me.throw carried");
 
         // each browser is offered only its own baton
@@ -234,22 +215,20 @@ for (const mm of ["1.8", "1.7", "1.4"])
               .length,
         );
         assert.equal(batons, 0, "nothing of the baton already in");
-        if (blind) {
-          // what went to the guest is a commitment: no baton in it, nothing to read
-          await waitFor(guest, () => window.__kubb.pitch.state().docSeq >= 1);
-          const sent = await guest.evaluate(() =>
-            window.__kubb.pitch.room.log.acts.map((x) => x.a),
-          );
-          assert.equal(sent.length, 1);
-          assert.equal(sent[0].type, "togoCommit");
-          assert.deepEqual(Object.keys(sent[0]).sort(), [
-            "commit",
-            "round",
-            "side",
-            "type",
-          ]);
-          assert.match(sent[0].commit, /^[0-9a-f]{64}$/);
-        }
+        // what went to the guest is a commitment: no baton in it, nothing to read
+        await waitFor(guest, () => window.__kubb.pitch.state().docSeq >= 1);
+        const sent = await guest.evaluate(() =>
+          window.__kubb.pitch.room.log.acts.map((x) => x.a),
+        );
+        assert.equal(sent.length, 1);
+        assert.equal(sent[0].type, "togoCommit");
+        assert.deepEqual(Object.keys(sent[0]).sort(), [
+          "commit",
+          "round",
+          "side",
+          "type",
+        ]);
+        assert.match(sent[0].commit, /^[0-9a-f]{64}$/);
         // the guest is still aiming, its own baton, nothing of the host's drawn
         assert.equal(
           await guest.evaluate(() => window.__kubb.game.phase),
@@ -274,18 +253,16 @@ for (const mm of ["1.8", "1.7", "1.4"])
         }
         assert.equal(flags[0], flags[1], "one verdict");
         const [end] = await inStep([host, guest]);
-        if (blind) {
-          // two commitments, then the two reveals, each checked by every member
-          const types = await host.evaluate(() =>
-            window.__kubb.pitch.room.log.acts.map((x) => x.a.type),
-          );
-          assert.deepEqual(
-            types.slice(0, 4).sort(),
-            ["togoCommit", "togoCommit", "togoReveal", "togoReveal"],
-            JSON.stringify(types),
-          );
-          assert.equal(end.outOfStep, null);
-        }
+        // two commitments, then the two reveals, each checked by every member
+        const types = await host.evaluate(() =>
+          window.__kubb.pitch.room.log.acts.map((x) => x.a.type),
+        );
+        assert.deepEqual(
+          types.slice(0, 4).sort(),
+          ["togoCommit", "togoCommit", "togoReveal", "togoReveal"],
+          JSON.stringify(types),
+        );
+        assert.equal(end.outOfStep, null);
         assert.deepEqual(host.errors, []);
         assert.deepEqual(guest.errors, []);
       } finally {
@@ -353,12 +330,8 @@ browserTest(
       }
       assert.equal(flags[0], flags[1], "one verdict");
       const [h] = await inStep([host, guest]);
-      // engine 1.5's blind form: two commitments and two reveals; the open form: two
-      assert.equal(
-        h.docSeq,
-        seq + (h.blind || h.matchEngine !== "1.4" ? 3 : 1),
-        "both batons are in the match",
-      );
+      // The other commitment and both reveals follow.
+      assert.equal(h.docSeq, seq + 3, "both batons are in the match");
       assert.equal(h.outOfStep, null);
       assert.deepEqual(host.errors, []);
       assert.deepEqual(guest.errors, []);

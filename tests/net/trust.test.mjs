@@ -8,19 +8,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Engine, SLICE_MS } from "../../src/engine/index.js";
 import { engine as newest } from "./room-engine.mjs";
-import { bundleLua, carriedEngines } from "../../tools/lua-bundle.mjs";
-import {
-  lineup,
-  matchOptions,
-  announce,
-  useOlderEngine,
-} from "../../src/net/lobby.js";
+import { bundleLua } from "../../tools/lua-bundle.mjs";
+import { lineup, matchOptions, announce } from "../../src/net/lobby.js";
 import { Pitch } from "../../src/net/pitch.js";
 import { OUT_OF_STEP_WORDS } from "../../src/ui/out-of-step.js";
 import { randomSalt } from "../../src/game/game.js";
 
 const victim = await Engine.create({ sources: bundleLua() });
-const me = announce(["1.8"]);
+const me = announce(["1.9"]);
 const members = [
   { id: "anna", connected: true, me },
   { id: "bo", connected: true, me },
@@ -31,7 +26,7 @@ const opts = matchOptions(
   doc,
   lineup(doc, members),
   { seed: 11, start },
-  "1.8",
+  "1.9",
 );
 const CTX = { host: "anna" };
 
@@ -172,7 +167,7 @@ function pitchOn({ host = "anna", you = "bo", log = null } = {}) {
   Object.assign(p, {
     code: "abcdefghjkmn",
     mode: "match",
-    matchMm: "1.8",
+    matchMm: "1.9",
     refused: null,
     observe: false,
     outOfStep: null,
@@ -373,42 +368,4 @@ test("pitch: what comes in while a rebuild is computed in slices follows on from
   } finally {
     victim.sliceMs = SLICE_MS;
   }
-});
-
-test("pitch: on a 1.4 match the sender is checked before an action is applied", async () => {
-  const dir = carriedEngines().find((e) => e.mm === "1.4").dir;
-  const old = await Engine.create({ sources: bundleLua(dir) });
-  useOlderEngine(old);
-  const o14 = matchOptions(
-    doc,
-    lineup(doc, members),
-    { seed: 3, start },
-    "1.4",
-  );
-  old.newMatch(o14);
-  const before = old.hash().hash;
-  const { p, shown, said } = pitchOn();
-  p.matchMm = "1.4";
-  p.game.engine = old;
-  p.match = { players: { A: [{ id: "anna" }], B: [{ id: "bo" }] }, cpu: null };
-  p.ctx = () => ({
-    players: p.match.players,
-    cpu: null,
-    host: "anna",
-    connected: ["anna", "bo"],
-  });
-  assert.equal(p.trusted(), false, "no applyFrom on 1.4");
-  p.queue.push({
-    seq: 1,
-    action: { type: "resign", side: "A" },
-    hash: "x",
-    due: 0,
-    from: "bo",
-    host: "anna",
-  });
-  p.drain();
-  assert.equal(old.hash().hash, before, "refused before it was applied");
-  assert.equal(p.outOfStep.refused, "sender");
-  assert.equal(said.resync, 0);
-  assert.equal(shown[0].test, "out-of-step");
 });

@@ -181,7 +181,7 @@ for (const device of ["desktop", "portrait"]) {
 }
 
 // A spectator arriving at an older shared match gets its original engine's sheet.
-for (const version of ["1.4", "1.5"]) {
+for (const version of ["1.5", "1.7"]) {
   browserTest(
     `a spectator opens a shared ${version} score and can still replay the match`,
     async () => {

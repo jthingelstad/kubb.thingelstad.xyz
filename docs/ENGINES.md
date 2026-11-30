@@ -61,16 +61,21 @@ Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the we
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
 replayed here ("Looking back at a match").
 
-| Web 1.17.0 engine | Used for                                                                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| 1.8.1             | New matches, including shared pitches with iPhone builds 359 and 371.                               |
-| 1.7.0             | Existing 1.7 matches and pitches with iPhone build 319.                                             |
-| 1.5.0             | Existing 1.5 matches and pitches with build 306, while its outside-test status remains unconfirmed. |
-| 1.4.2             | Existing 1.4 matches and pitches with App Store or Beta build 294.                                  |
+| Web 1.18.0 engine | Used for                                                                |
+| ----------------- | ----------------------------------------------------------------------- |
+| 1.9.0             | New matches between players who carry 1.9.                              |
+| 1.8.1             | Existing 1.8 matches and shared pitches with iPhone builds 359 and 371. |
+| 1.7.0             | Existing 1.7 matches and pitches with clients that share 1.7.           |
+| 1.5.0             | Existing 1.5 matches and pitches with clients that share 1.5.           |
+
+Web 1.18.0 keeps 1.8.1 for the App Store and TestFlight builds listed above.
+It drops 1.4 from the web's four-engine set. An older client that shares only
+1.4 must update to join a match. The web can still open a 1.4 score sheet when
+it has the sheet, but can no longer replay the throws.
 
 The site selects the newest minor all seated players carry. The chosen engine owns
 the scene options, physics and replay for that match. A 1.7 Minnesota match still
-runs on 1.7. A new 1.8 match offers Snow, Court and Mars. The release sync uses
+runs on 1.7. A new 1.9 Beach match keeps the effect of impacts on the sand. The 1.8 release sync used
 `vendor:sync -- --tag v1.8.0 --keep` to carry 1.7 beside the new engine, then
 `vendor:sync -- --tag v1.8.1` to replace the 1.8 patch. The patch preserves every throw hash.
 

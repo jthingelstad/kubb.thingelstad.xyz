@@ -2,7 +2,7 @@
 // engines this checkout carries for new and existing matches
 // (docs/ENGINES.md). The rules are kubb-engine's
 // (pitch/engines.lua and its tests); what these pin is the web's side of the rule: a
-// page announces all four, a pitch with a 1.4 player plays 1.4, a player on an older client
+// page announces all four, a pitch with a 1.8 player plays 1.8, a player on an older client
 // (the iPhone's 1.0.0 since 1.0 was dropped, or a build on 0.9) leaves the pitch with no
 // engine in common, so START cannot run, and a match on an engine this page does not
 // carry is never this page's to play.
@@ -40,13 +40,13 @@ import { senderMay } from "../../src/net/seats.js";
 import { roomMinor } from "../../src/net/room-engine.js";
 
 const engines = carriedEngines();
-const [newest, seventeen, fifteen, fourteen] = await Promise.all(
+const [newest, eighteen, seventeen, fifteen] = await Promise.all(
   engines.map(({ dir }) => Engine.create({ sources: bundleLua(dir) })),
 );
 useRoomEngine(newest);
+useOlderEngine(eighteen);
 useOlderEngine(seventeen);
 useOlderEngine(fifteen);
-useOlderEngine(fourteen);
 
 const APP_VERSION = JSON.parse(
   readFileSync(new URL("../../package.json", import.meta.url)),
@@ -64,16 +64,16 @@ const iphone15 = { engine: "1.5+engines", engines: ["1.5", "1.4", "1.0"] };
 const iphone09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 const member = (id, me) => ({ id, connected: true, me });
 
-test("this checkout carries 1.8, 1.7, 1.5 and 1.4", () => {
-  assert.equal(ENGINE, "1.8");
+test("this checkout carries 1.9, 1.8, 1.7 and 1.5", () => {
+  assert.equal(ENGINE, "1.9");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["1.8", "1.7", "1.5", "1.4"],
+    ["1.9", "1.8", "1.7", "1.5"],
   );
   assert.equal(newest.version, engines[0].version);
   assert.equal(fifteen.version, "1.5.0");
-  assert.equal(fourteen.version, "1.4.2");
-  assert.equal(roomMinor("1.4.1"), "1.4");
+  assert.equal(eighteen.version, "1.8.1");
+  assert.equal(roomMinor("1.4.1"), ENGINE);
   assert.equal(roomMinor("1.5.0"), "1.5");
   // a match of any other engine is looked up on the newest (and refused to play)
   assert.equal(roomMinor("1.0.0"), ENGINE);
@@ -81,10 +81,10 @@ test("this checkout carries 1.8, 1.7, 1.5 and 1.4", () => {
   assert.equal(roomMinor(null), ENGINE);
   // what a page says of itself: all four, and no app version
   assert.deepEqual(page, {
-    engine: "1.8+engines",
-    engines: ["1.8", "1.7", "1.5", "1.4"],
+    engine: "1.9+engines",
+    engines: ["1.9", "1.8", "1.7", "1.5"],
   });
-  assert.deepEqual(carriedBy(page), ["1.8", "1.7", "1.5", "1.4"]);
+  assert.deepEqual(carriedBy(page), ["1.9", "1.8", "1.7", "1.5"]);
   // what a shared match on each offers: 1.5's checks on 1.5 and 1.7, 1.7's sliced
   // throws on 1.7 and newer, none before 1.5 (features)
   const checks = [
@@ -96,12 +96,11 @@ test("this checkout carries 1.8, 1.7, 1.5 and 1.4", () => {
   ];
   assert.deepEqual(seventeen.features.sort(), [...checks, "slices"].sort());
   assert.deepEqual(
-    newest.features.sort(),
+    eighteen.features.sort(),
     [...checks, "slices", "ground"].sort(),
   );
   assert.deepEqual(fifteen.features.sort(), checks);
-  assert.deepEqual(fourteen.features, []);
-  for (const mm of ["1.8", "1.7", "1.5"]) {
+  for (const mm of ["1.9", "1.8", "1.7", "1.5"]) {
     assert.equal(pitchFeatures(mm).togoBlind, true);
     assert.equal(pitchFeatures(mm).engine, mm);
   }
@@ -112,16 +111,19 @@ test("a pitch with the iPhone app on 1.5 (1.2.0, TestFlight Dev) plays 1.5", () 
   const phone = [member("a", page), member("b", iphone15)];
   assert.equal(roomEngineFor(doc, phone, "a").engine, "1.5");
   assert.equal(roomEngineFor(doc, phone, "b").engine, "1.5");
-  // with an iPhone on 1.4 on a team too, 1.4: the newest every player carries
-  const doc3 = { v: 1, teams: { A: ["a", "c"], B: ["b"] } };
-  const three = [...phone, member("c", iphone14)];
-  assert.equal(roomEngineFor(doc3, three, "a").engine, "1.4");
 });
 
-test("a pitch with the iPhone app on 1.4 (1.1.0) plays 1.4", () => {
+test("a pitch negotiates 1.8 with the current App Store builds", () => {
+  const iphone18 = announce(["1.8", "1.7", "1.5", "1.4"]);
+  const phone = [member("a", page), member("b", iphone18)];
+  assert.equal(roomEngineFor(doc, phone, "a").engine, "1.8");
+  assert.equal(roomEngineFor(doc, phone, "b").engine, "1.8");
+});
+
+test("a pitch with an iPhone on 1.4 has no engine in common", () => {
   const phone = [member("a", page), member("b", iphone14)];
-  assert.equal(roomEngineFor(doc, phone, "a").engine, "1.4");
-  assert.equal(roomEngineFor(doc, phone, "b").engine, "1.4");
+  assert.equal(roomEngineFor(doc, phone, "a").engine, null);
+  assert.equal(roomEngineFor(doc, phone, "b").engine, null);
 });
 
 test("pitch.decide with verify says rebuild where it said adopt", () => {
@@ -136,51 +138,45 @@ test("pitch.decide with verify says rebuild where it said adopt", () => {
   );
 });
 
-// An older match engine has no applyFrom: the page checks who sent an action with
-// senderMay over pitch.mayAct, the same rule as 1.5's, on the match's own engine.
-for (const mm of ["1.4"])
-  test(`on a ${mm} match the sender is checked before an action is applied`, () => {
-    const ctx = {
-      players: { A: [{ id: "a" }, { id: "a2" }], B: [{ id: "b" }] },
-      cpu: null,
-      host: "a",
-      connected: ["a", "a2", "b"],
-    };
-    const throwA = {
-      kind: "throw",
-      side: "A",
-      setup: { thrower: { key: "a" } },
-    };
-    const t = { type: "throw" };
-    assert.equal(senderMay(t, throwA, ctx, "a", mm), true, "its thrower");
-    assert.equal(senderMay(t, throwA, ctx, "a2", mm), true, "a team-mate");
-    assert.equal(senderMay(t, throwA, ctx, "b", mm), false, "the other side");
-    assert.equal(senderMay(t, throwA, ctx, "w", mm), false, "a watcher");
-    const throwB = {
-      kind: "throw",
-      side: "B",
-      setup: { thrower: { key: "b" } },
-    };
-    assert.equal(
-      senderMay(t, throwB, ctx, "a", mm),
-      true,
-      "the host stands in",
-    );
-    assert.equal(senderMay(t, throwB, ctx, "a2", mm), false);
-    // a resignation only for the sender's own side, never the host's for another
-    const r = { type: "resign", side: "B" };
-    assert.equal(senderMay(r, throwA, ctx, "b", mm), true);
-    assert.equal(senderMay(r, throwA, ctx, "a", mm), false);
-    assert.equal(senderMay({ type: "resign" }, throwA, ctx, "b", mm), false);
-    // the computer's throw is the host's
-    const cpu = { ...throwB, cpu: true };
-    assert.equal(senderMay(t, cpu, ctx, "a", mm), true);
-    assert.equal(senderMay(t, cpu, ctx, "b", mm), false);
-    // a raise: the defending side, or the host
-    const raise = { kind: "raise", side: "B" };
-    assert.equal(senderMay({ type: "raise" }, raise, ctx, "b", mm), true);
-    assert.equal(senderMay({ type: "raise" }, raise, ctx, "a2", mm), false);
-  });
+test("the sender is checked against the acting team", () => {
+  const mm = "1.5";
+  const ctx = {
+    players: { A: [{ id: "a" }, { id: "a2" }], B: [{ id: "b" }] },
+    cpu: null,
+    host: "a",
+    connected: ["a", "a2", "b"],
+  };
+  const throwA = {
+    kind: "throw",
+    side: "A",
+    setup: { thrower: { key: "a" } },
+  };
+  const t = { type: "throw" };
+  assert.equal(senderMay(t, throwA, ctx, "a", mm), true, "its thrower");
+  assert.equal(senderMay(t, throwA, ctx, "a2", mm), true, "a team-mate");
+  assert.equal(senderMay(t, throwA, ctx, "b", mm), false, "the other side");
+  assert.equal(senderMay(t, throwA, ctx, "w", mm), false, "a watcher");
+  const throwB = {
+    kind: "throw",
+    side: "B",
+    setup: { thrower: { key: "b" } },
+  };
+  assert.equal(senderMay(t, throwB, ctx, "a", mm), true, "the host stands in");
+  assert.equal(senderMay(t, throwB, ctx, "a2", mm), false);
+  // a resignation only for the sender's own side, never the host's for another
+  const r = { type: "resign", side: "B" };
+  assert.equal(senderMay(r, throwA, ctx, "b", mm), true);
+  assert.equal(senderMay(r, throwA, ctx, "a", mm), false);
+  assert.equal(senderMay({ type: "resign" }, throwA, ctx, "b", mm), false);
+  // the computer's throw is the host's
+  const cpu = { ...throwB, cpu: true };
+  assert.equal(senderMay(t, cpu, ctx, "a", mm), true);
+  assert.equal(senderMay(t, cpu, ctx, "b", mm), false);
+  // a raise: the defending side, or the host
+  const raise = { kind: "raise", side: "B" };
+  assert.equal(senderMay({ type: "raise" }, raise, ctx, "b", mm), true);
+  assert.equal(senderMay({ type: "raise" }, raise, ctx, "a2", mm), false);
+});
 
 test("a pitch with the iPhone app's 1.0.0 has no engine in common since 1.0 was dropped", () => {
   const two = [member("a", page), member("b", page)];
@@ -191,10 +187,10 @@ test("a pitch with the iPhone app's 1.0.0 has no engine in common since 1.0 was 
     unknown: [],
   });
   assert.equal(roomEngineFor(doc, phone, "b").engine, null);
-  // a watcher on 1.0 does not count: the pitch plays 1.8
+  // a watcher on 1.0 does not count: the pitch plays 1.9
   assert.equal(
     roomEngineFor(doc, [...two, member("w", iphone10)], "a").engine,
-    "1.8",
+    "1.9",
   );
   // and with a 1.1.0 iPhone beside it, still nothing every player carries
   const three = [...phone, member("c", iphone14)];
@@ -358,15 +354,15 @@ test("a mixed lobby can start Minnesota on 1.7 and must replace it on 1.8", () =
 });
 
 test("a host reads and writes the picked scene through the engine negotiated for the lobby", async (t) => {
-  const mm = "1.4";
+  const mm = "1.7";
   const newer = t.mock.method(newest, "call"),
-    older = t.mock.method(fourteen, "call");
+    older = t.mock.method(seventeen, "call");
   const day = setOptions(null, { scene: "day" }, mm);
   let stored = day;
   const host = {
     room: { isHost: () => true },
     roomEngine: () => ({ engine: mm }),
-    engineOf: async () => fourteen,
+    engineOf: async () => seventeen,
     write: (fn) => {
       const d = fn(stored);
       if (d) stored = d;
@@ -385,7 +381,7 @@ test("a host reads and writes the picked scene through the engine negotiated for
   stored = day;
   host.engineOf = async () => {
     host.roomEngine = () => ({ engine: engines[0].mm });
-    return fourteen;
+    return seventeen;
   };
   await Pitch.prototype.setOption.call(host, "scene", "minnesota");
   assert.equal(stored, day);
