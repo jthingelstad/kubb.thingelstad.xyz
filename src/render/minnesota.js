@@ -8,6 +8,8 @@
 // With prefers-reduced-motion no snow falls.
 import { project } from "./camera.js";
 import { MINNESOTA, setOf as daySetOf } from "./palette.js";
+import { drawGlow } from "./glow.js";
+import { terrainView } from "./terrain.js";
 import { DAY_PAINT } from "./world.js";
 import { Impacts } from "./impacts.js";
 import {
@@ -136,6 +138,37 @@ function drawThings(ctx, cam, kx, B) {
   }
 }
 
+// Condensation leaves the thrower's mouth in three wisps, rising and spreading
+// as it drifts down the pitch. It disappears when the stance leaves the view.
+function breath(ctx, cam, scene) {
+  const { x, y, facing } = scene.thrower;
+  const phase = scene.time % 4;
+  if (phase >= 1.56) return;
+  const floor = terrainView(scene.pitch, scene.pitchFrame)?.height(x, y) ?? 0;
+  const forward = facing === -1 ? -1 : 1;
+  for (let i = 0; i < 3; i++) {
+    const age = (phase - 0.18 * i) / 1.2;
+    if (age <= 0 || age >= 1) continue;
+    const p = project(
+      cam,
+      x + forward * age * (0.05 + 0.035 * i),
+      y + forward * (0.14 + 0.55 * age),
+      floor + 1.58 + age * (0.21 + 0.035 * i),
+    );
+    if (!p) continue;
+    const scale = cam.f / p[2];
+    drawGlow(
+      ctx,
+      p[0],
+      p[1],
+      scale * (0.065 + 0.19 * age),
+      scale * (0.045 + 0.12 * age),
+      "#edf3f7",
+      0.44 * Math.sin(Math.PI * age),
+    );
+  }
+}
+
 // Falling snow: flakes on the screen, drifting down, over everything in the world.
 class Snowfall {
   constructor(reduced) {
@@ -230,6 +263,9 @@ export function makeMinnesota({ reduced = false } = {}) {
     sky: drawSky,
     scenery: drawThings,
     makeFx: () => new MinnesotaFx(reduced),
-    afterPieces: (ctx, cam, kx, B, scene) => scene.fx?.draw(ctx, cam, kx, B),
+    afterPieces: (ctx, cam, kx, B, scene) => {
+      if (!reduced && scene.thrower) breath(ctx, cam, scene);
+      scene.fx?.draw(ctx, cam, kx, B);
+    },
   };
 }
