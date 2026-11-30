@@ -301,7 +301,7 @@ export function makeMars({ reduced = false } = {}) {
       rover(ctx, cam, k, B, G, scene, reduced),
     makeFx: () =>
       new Impacts({
-        style: "puff",
+        style: "dust",
         reduced,
         colors: { puff: ["#dfa07b", "#ebbd96", "#c98766"], ink: "#865b47" },
       }),

@@ -1,3 +1,4 @@
+import { makeMars } from "../../src/render/mars.js";
 // What engine 0.14 and 0.15 brought to the drawing (src/render/scenes.js,
 // docs/SCENES.md): the seven scenes and their fallback, the Kid line, the spin
 // drawing, the rings and puffs timed from the engine's ground impacts, the Kid
@@ -383,6 +384,30 @@ test("with reduced motion a ring does not grow: it fades where it struck", () =>
   fx.observe([], 1.2);
   assert.equal(fx.state()[0].r, r0);
   assert.ok(fx.state()[0].alpha < 1);
+});
+
+test("Mars dust hangs through a soft impact and expires on the recording clock", () => {
+  const rec = {
+    timeline: {
+      impacts: [
+        { t: 0.1, speed: 0.8 },
+        { t: 0.85, speed: 2 },
+      ],
+    },
+  };
+  const dust = makeMars().makeFx();
+  dust.watch(rec);
+  dust.observe([], 0.72);
+  assert.equal(dust.live.length, 1);
+  dust.observe([], 0.99);
+  assert.deepEqual(
+    dust.live.map((l) => l.imp.t),
+    [0.85],
+  );
+  const reduced = makeMars({ reduced: true }).makeFx();
+  reduced.watch(rec);
+  reduced.observe([], 0.72);
+  assert.equal(reduced.live.length, 0);
 });
 
 test("puffs skip a soft strike", () => {

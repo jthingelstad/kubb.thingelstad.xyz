@@ -368,6 +368,7 @@ option rows. Host changes use the negotiated engine's reducer. A 1.8 host can
 still start a 1.7 Minnesota match with an older player. When the negotiated
 engine refuses a retired scene it supplies the explanation and the host chooses
 a replacement.
+Dust lifts at each recorded Mars impact and falls back to the terrain in the scene’s gravity. Reduce Motion keeps it at the contact point.
 
 `node dev/scene-pitches.mjs` draws seed 77 for Court and Mars from both ends, in
 landscape and portrait, into `build/scene-previews/`. The fixture

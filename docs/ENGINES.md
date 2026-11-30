@@ -58,7 +58,7 @@ Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the we
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
 replayed here ("Looking back at a match").
 
-| Web 1.12.5 engine | Used for                                                                                            |
+| Web 1.13.0 engine | Used for                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | 1.8.1             | New matches, including shared pitches between the web and iPhone build 359.                         |
 | 1.7.0             | Existing 1.7 matches and pitches with iPhone build 319.                                             |
@@ -133,7 +133,7 @@ runs on 1.7. A new 1.8 match offers Snow, Court and Mars. The release sync uses
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.12.5 (1.8.1)`, with "Also plays
+The version label a player sees names the newest: `1.13.0 (1.8.1)`, with "Also plays
 1.7.0, 1.5.0 and 1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
