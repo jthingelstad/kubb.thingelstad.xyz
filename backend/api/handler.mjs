@@ -7,8 +7,8 @@
 //   GAMES_BUCKET     the pitches stack's private games bucket: recorded pushes,
 //                    one-device matches, reports
 //   ALLOWED_ORIGINS  comma separated; an origin without a port allows any port
-//   PUSH_SECRET_ARN  the Secrets Manager secret the pushes are signed with: read at run
-//                    time by the function's role, kept in memory, never logged
+//   PUSH_PROD_SECRET_ARN, PUSH_DEV_SECRET_ARN  separate Worker signing keys
+//   PUSH_SECRET_ARN  the previous shared key, present only during migration
 //   REELS_FUNCTION, REEL_ENGINES   the highlight reel function's ARN and the engine
 //                    major.minors it renders; without both, reels and shares are unavailable
 //   ORIGIN_GATE      "on": every call but push must carry CloudFront's origin key
@@ -40,26 +40,51 @@ export function originGate(env, read = secretsManagerReader) {
   return { key: secret };
 }
 
-// The push secret, read when first needed and again at most every `refreshMs` when
-// asked for afresh (a signature that fails may mean it was changed). `read` fetches it.
+// A warm function must stop accepting a retired key even if every signature matches.
+// Share one read across concurrent requests; a failed or empty read closes the gate
+// and backs off before trying again, including on the very first read.
 export function cachedSecret({
   read,
   now = Date.now,
   refreshMs = 5 * 60_000,
+  retryMs = 30_000,
   what = "push secret",
 }) {
   let value = null;
-  let at = -Infinity;
-  return async function secret({ fresh = false } = {}) {
-    if (value !== null && (!fresh || now() - at < refreshMs)) return value;
-    at = now();
+  let nextRead = -Infinity;
+  let pending;
+  async function refresh() {
     try {
       value = (await read()) || null;
     } catch (error) {
+      value = null;
       logLine({ event: "error", error: what, name: error?.name });
     }
+    nextRead = now() + (value === null ? retryMs : refreshMs);
     return value;
+  }
+  return async function secret() {
+    if (pending) return pending;
+    if (now() < nextRead) return value;
+    pending = refresh().finally(() => {
+      pending = undefined;
+    });
+    return pending;
   };
+}
+
+// Each scope has an independent cache and authority. The old stack supplies only
+// PUSH_SECRET_ARN; the migration removes it once both updated Workers are active.
+export function pushSecrets(env, read = secretsManagerReader) {
+  const keys = new Map();
+  for (const [scope, arn] of [
+    ["production", env.PUSH_PROD_SECRET_ARN],
+    ["dev", env.PUSH_DEV_SECRET_ARN],
+    ["legacy", env.PUSH_SECRET_ARN],
+  ]) {
+    if (arn) keys.set(scope, cachedSecret({ read: read(arn) }));
+  }
+  return ({ scope }) => keys.get(scope)?.() ?? null;
 }
 
 export function secretsManagerReader(secretId) {
@@ -193,9 +218,7 @@ export function handler(event) {
             })
           : null,
         reelEngines,
-        secret: cachedSecret({
-          read: secretsManagerReader(process.env.PUSH_SECRET_ARN),
-        }),
+        secret: pushSecrets(process.env),
         origins: parseOrigins(process.env.ALLOWED_ORIGINS),
         originKey: originGate(process.env),
         limits: { ...LIMITS, ...capsFromEnv(process.env) },

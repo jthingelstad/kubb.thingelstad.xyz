@@ -25,6 +25,7 @@ import {
   fromEvent,
   makeHandler,
   originGate,
+  pushSecrets,
 } from "../../backend/api/handler.mjs";
 import {
   matchInfo,
@@ -329,39 +330,118 @@ test("no secret configured: pushes are unavailable (503), so the pitch keeps the
   assert.equal(h.records.kept.size, 0);
 });
 
-test("a changed secret: a push that fails is checked once more against the secret read afresh", async () => {
-  const h = harness();
-  let current = "the old secret";
-  h.secrets.value = ({ fresh }) => (fresh ? (current = SECRET) : current);
-  assert.equal((await h.push(start())).status, 200);
-  // a push under neither is still refused
-  assert.equal((await h.push(act(1, 1, { secret: "neither" }))).status, 401);
-});
-
-test("the secret is cached, read afresh at most every 5 minutes, and a failed read keeps the last", async () => {
-  let t = 0;
-  let reads = 0;
-  let value = "one";
-  let fail = false;
+test("a warm cache rotates on ordinary traffic, coalesces reads and fails closed with backoff", async () => {
+  let t = 0,
+    reads = 0;
+  let release;
   const secret = cachedSecret({
     now: () => t,
-    read: async () => {
+    refreshMs: 50,
+    retryMs: 10,
+    read: () => {
       reads++;
-      if (fail) throw new Error("down");
-      return value;
+      return new Promise((resolve, reject) => {
+        release = { resolve, reject };
+      });
     },
   });
-  assert.equal(await secret(), "one");
-  assert.equal(await secret(), "one");
-  value = "two";
-  assert.equal(await secret({ fresh: true }), "one", "not yet five minutes");
-  assert.equal(reads, 1);
-  t = 5 * 60_000;
-  assert.equal(await secret({ fresh: true }), "two");
-  assert.equal(reads, 2);
-  fail = true;
-  t = 10 * 60_000;
-  assert.equal(await secret({ fresh: true }), "two");
+  async function batch(settle, expected, count) {
+    const callers = [secret(), secret({ fresh: true }), secret()];
+    assert.equal(reads, count);
+    settle();
+    assert.deepEqual(await Promise.all(callers), [
+      expected,
+      expected,
+      expected,
+    ]);
+  }
+  await batch(() => release.reject(new Error("initial outage")), null, 1);
+  t = 9;
+  await batch(() => {}, null, 1);
+  t = 10;
+  await batch(() => release.resolve("first"), "first", 2);
+  t = 59;
+  await batch(() => {}, "first", 2);
+  t = 60;
+  await batch(() => release.resolve("second"), "second", 3);
+  t = 110;
+  await batch(() => release.reject(new Error("outage")), null, 4);
+  t = 119;
+  await batch(() => {}, null, 4);
+  t = 120;
+  await batch(() => release.resolve(""), null, 5);
+  t = 130;
+  await batch(() => release.resolve("restored"), "restored", 6);
+});
+
+test("rotation stops an old signer on its next push after expiry", async () => {
+  let t = 0;
+  let current = "first";
+  const h = harness("memory", {
+    secret: cachedSecret({
+      now: () => t,
+      refreshMs: 50,
+      read: async () => current,
+    }),
+  });
+  const signed = (n, key) => start(n, { secret: key });
+  assert.equal((await h.push(signed(1, "first"))).status, 200);
+  current = "second";
+  t = 50;
+  assert.equal((await h.push(signed(2, "first"))).status, 401);
+  assert.equal((await h.store.getState(CODE)).n, 1);
+  assert.equal((await h.push(signed(2, "second"))).status, 200);
+  current = null;
+  t = 100;
+  assert.equal((await h.push(signed(3, "second"))).status, 503);
+  assert.equal((await h.store.getState(CODE)).n, 2);
+});
+
+test("only a Worker's signing key authorizes its envelope, through each migration stage", async () => {
+  const read = (id) => async () => "test-key-" + id;
+  const scoped = { PUSH_PROD_SECRET_ARN: "prod", PUSH_DEV_SECRET_ARN: "dev" };
+  const legacy = { PUSH_SECRET_ARN: "old" };
+  const send = (h, scope, key, dev) => {
+    const env = start(1, { secret: "test-key-" + key, dev });
+    if (scope !== undefined) env.headers["x-pitch-scope"] = scope;
+    return h.push(env);
+  };
+  // A code-only deploy still serves both old Workers. While migrating, both new
+  // Workers can also use their new keys before the old binding is removed.
+  for (const config of [legacy, { ...legacy, ...scoped }]) {
+    const h = harness("memory", { secret: pushSecrets(config, read) });
+    assert.equal((await send(h, undefined, "old", true)).status, 200);
+    assert.equal((await send(h, undefined, "old")).status, 200);
+    if (config.PUSH_DEV_SECRET_ARN) {
+      assert.equal((await send(h, "dev", "dev", true)).status, 200);
+      assert.equal((await send(h, "production", "prod")).status, 200);
+    }
+  }
+
+  const h = harness("memory", { secret: pushSecrets(scoped, read) });
+  for (const [scope, key, dev] of [
+    ["dev", "dev", undefined],
+    ["production", "dev", undefined],
+    ["production", "prod", true],
+    ["dev", "prod", true],
+    ["dev", "old", true],
+    ["production", "old", undefined],
+    ["legacy", "old", undefined],
+    ["unexpected", "old", true],
+  ])
+    assert.equal((await send(h, scope, key, dev)).status, 401);
+  assert.equal((await send(h, undefined, "old")).status, 503);
+  assert.equal((await send(h, undefined, "old", true)).status, 503);
+  assert.equal(h.records.kept.size, 0);
+  assert.equal(await h.store.getState(CODE), null);
+  assert.equal((await send(h, "dev", "dev", true)).status, 200);
+  assert.equal(await h.store.getState(CODE), null);
+  assert.equal((await send(h, "production", "prod")).status, 200);
+  assert.ok(await h.store.getState(CODE));
+  assert.deepEqual(
+    h.logs.filter((l) => l.event === "push").map((l) => l.scope),
+    ["dev", "production"],
+  );
 });
 
 // ---------- what a push must be ----------
@@ -1429,6 +1509,7 @@ test("the log: a push line says how late it came; a match is counted once, never
   assert.equal(pushes.length, 6 + acts.length);
   assert.deepEqual(pushes[0], {
     event: "push",
+    scope: "legacy",
     push: "open",
     topic: "open",
     pitch: CODE,

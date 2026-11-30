@@ -769,6 +769,7 @@ a push it refuses is given up.
 | Header              | Value                                                         |
 | ------------------- | ------------------------------------------------------------- |
 | `content-type`      | `application/json`                                            |
+| `x-pitch-scope`     | `production` or `dev`, selects the Worker's signing key       |
 | `x-pitch-signature` | `sha256=<hex HMAC-SHA256 of the raw body, keyed PUSH_SECRET>` |
 | `idempotency-key`   | `<pitch>:<made>:<k>`, e.g. `k7mpq2rstw:1795280000000:act:1:4` |
 
@@ -777,7 +778,8 @@ The body is the envelope `{ "v": 1, pitch, made, k, topic, sent, body }`: `topic
 changes between retries; the key does not). The dev Worker's envelope also carries
 `dev: true` (`PUSH_DEV`; backend/api/API.md "Dev pushes"); a production one has no such
 field. Verify the signature over the exact bytes
-received, before parsing, with a constant-time compare.
+received, before parsing, with a constant-time compare. Require the authenticated
+scope to agree with the signed marker before storing anything.
 
 Any 2xx means taken, a duplicate included: answer 200 to a key already stored. A 4xx
 other than 401, 408 and 429 is a refusal for good: the push is given up at once (logged
