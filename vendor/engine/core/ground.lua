@@ -410,14 +410,42 @@ local WEAR_COUNT = HNX * HNY
 local HEX = "0123456789abcdef"
 local INVALID_LEVEL = "[^" .. HEX:sub(1, MAX_LEVEL + 1) .. "]"
 
+-- A loose layer on the Beach. One unit removes 2 mm at a 10 cm sample and
+-- distributes exactly the same volume among four neighbouring samples.
+-- Keep the two outside rows in reserve, so every changed sample integrates
+-- over the same area even next to the edge of the simulated patch.
+local function canExcavate(k)
+	local x, y = (k-1)%HNX, (k-1)//HNX
+	return x >= 2 and x < HNX-2 and y >= 2 and y < HNY-2
+end
+
+local function sandHeight(G, k)
+	local d = G.wear
+	local rim = (d[k-1] or 0)+(d[k+1] or 0)+(d[k-HNX] or 0)+(d[k+HNX] or 0)
+	G.H[k] = G.base.H[k]+WEAR_STEP*(rim/4-(d[k] or 0))
+	local column, row = (k-1)%HNX, (k-1)//HNX
+	-- The four bilinear tiles incident on this node read its new height.
+	local tile = row*(HNX-1)+column+1
+	local valid = G.support.top
+	valid[tile],valid[tile-1],valid[tile-HNX],valid[tile-HNX+1] = nil,nil,nil,nil
+end
+
 local function setDepth(G, index, level)
 	local before = G.wear[index] or 0
 	if level <= before then return end
 	-- Within this owner the sum changes exactly when its permanent surface changes.
 	G.wearRevision = (G.wearRevision or 0) + level - before
 	G.wear[index] = level
-	G.H[index] = G.base.H[index] - level * WEAR_STEP
-	G.bottom = min(G.bottom, G.H[index])
+	if G.sandLayer then
+		sandHeight(G, index)
+		sandHeight(G, index-1)
+		sandHeight(G, index+1)
+		sandHeight(G, index-HNX)
+		sandHeight(G, index+HNX)
+	else
+		G.H[index] = G.base.H[index] - level * WEAR_STEP
+		G.bottom = min(G.bottom, G.H[index])
+	end
 	if index > G.wearLast then G.wearLast = index end
 end
 
@@ -441,8 +469,9 @@ function ground.validWear(text)
 end
 
 function ground.owned(base, text)
-	if not (base and base.surface == "grass" and tw.world.tune.grassStiffness > 0) then
-		if text ~= nil then return nil, "wear requires compressible grass" end
+	local sand = base and base.scene == "beach" and base.surface == "sand" and tw.world.tune.sandCraters == 1
+	if not (sand or (base and base.surface == "grass" and tw.world.tune.grassStiffness > 0)) then
+		if text ~= nil then return nil, "wear is unavailable on this pitch" end
 		return base
 	end
 	if not ground.validWear(text) then return nil, "invalid ground wear" end
@@ -453,13 +482,25 @@ function ground.owned(base, text)
 	-- Most throws change very few samples. Share every untouched original height.
 	G.H = setmetatable({}, { __index = base.H })
 	G.flat = false
+	if sand then
+		G.sandLayer = true
+		G.top = G.top + WEAR_STEP*MAX_LEVEL
+		G.bottom = G.bottom - WEAR_STEP*MAX_LEVEL
+		ground.prepareBoxSupport(G)
+	end
 	G.views = { A = { G = G, flip = false, top = G.top }, B = { G = G, flip = true, top = G.top } }
 	if text and text:sub(1, 1) == "s" then
 		for i = 2, #text, 5 do
-			setDepth(G, tonumber(text:sub(i, i + 3), 16), tonumber(text:sub(i + 4, i + 4), 16))
+			local k = tonumber(text:sub(i, i + 3), 16)
+			if sand and not canExcavate(k) then return nil, "sand crater outside the movable layer" end
+			setDepth(G, k, tonumber(text:sub(i + 4, i + 4), 16))
 		end
 	elseif text then
-		for i = 1, #text do setDepth(G, i, tonumber(text:sub(i, i), 16)) end
+		for i = 1, #text do
+			local level = tonumber(text:sub(i, i), 16)
+			if sand and level > 0 and not canExcavate(i) then return nil, "sand crater outside the movable layer" end
+			setDepth(G, i, level)
+		end
 	end
 	return G
 end
@@ -493,6 +534,25 @@ function ground.fork(G)
 	local copy = ground.owned(G.base or G)
 	if G.wear then ground.merge(copy, G) end
 	return copy
+end
+
+local function excavate(G, index, volume, remainder)
+	if not canExcavate(index) then return end
+	local old = G.wear[index] or 0
+	if old >= MAX_LEVEL then return end
+	local amount = (remainder[index] or 0) + volume/(WEAR_STEP*H_STEP*H_STEP)
+	local whole = floor(amount)
+	remainder[index] = amount-whole
+	if whole > 0 then setDepth(G,index,min(MAX_LEVEL,old+whole)) end
+end
+
+function ground.displaceSand(V, x, y, volume, remainder)
+	if V.flip then x,y = -x,8-y end
+	local k,u,v = cell(x,y,H_STEP,HNX,HNY)
+	excavate(V.G,k,volume*(1-u)*(1-v),remainder)
+	excavate(V.G,k+1,volume*u*(1-v),remainder)
+	excavate(V.G,k+HNX,volume*(1-u)*v,remainder)
+	excavate(V.G,k+HNX+1,volume*u*v,remainder)
 end
 
 function ground.residual(V, x, y)
@@ -546,10 +606,11 @@ end
 -- Untouched gaps between distant throws never require fine samples.
 local function describeWear(G, V)
 	local stride, touched = HNX - 1, {}
+	local rim = G.sandLayer and 1 or 0
 	for index in pairs(G.wear) do
 		local x, y = (index - 1) % HNX, (index - 1) // HNX
-		for j = max(0, y - 1), min(HNY - 2, y) do
-			for i = max(0, x - 1), min(stride - 1, x) do touched[j * stride + i] = true end
+		for j = max(0, y - 1 - rim), min(HNY - 2, y + rim) do
+			for i = max(0, x - 1 - rim), min(stride - 1, x + rim) do touched[j * stride + i] = true end
 		end
 	end
 	local cells = {}
@@ -609,8 +670,16 @@ function ground.describe(G, step)
 		end
 	end
 	local detail
-	if G.footprints then detail = describeFootprints(G, V)
-	elseif fineWear then detail = describeWear(G, V) end
+	if G.footprints then detail = describeFootprints(G, V) end
+	if fineWear then
+		local wear = describeWear(G, V)
+		if detail then
+			-- A fine footprint wins where the client sees overlapping patches.
+			for _, rect in ipairs(wear) do detail[#detail + 1] = rect end
+		else
+			detail = wear
+		end
+	end
 	return {
 		seed = G.seed, scene = G.scene, surface = G.surface, flat = G.flat, obstacles = G.obstacles,
 		detail = detail,

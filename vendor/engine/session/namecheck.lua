@@ -475,10 +475,8 @@ end
 -- match's save, under `from`. Adds to rep; returns the match's player ids.
 local function checkSnapshot(rep, d, from)
 	local session = tw.web.session
-	if type(d) == "string" then
-		local ok, x = pcall(json.decode, d)
-		d = ok and x or nil
-	end
+	local ok, expanded = pcall(tw.web.snapshotTransfer.read, d)
+	d = ok and expanded or nil
 	if type(d) ~= "table" or d.v ~= session.snapshotVersion or type(d.opts) ~= "table"
 		or type(d.save) ~= "table" or type(d.save.game) ~= "table" then
 		refuse(rep, from, nil, "snapshot", "not a snapshot of this version")

@@ -59,7 +59,9 @@ local function cellPolynomial(G, x, y)
 		i = min(divisions * cols - 1, max(divisions * i, min(divisions * (i + 1) - 1, floor((xx - x0) / fine))))
 		j = min(divisions * rows - 1, max(divisions * j, min(divisions * (j + 1) - 1, floor((yy - y0) / fine))))
 		local idx = j * divisions * cols + i + 1
-		if not cache.h[idx] then cacheTile(G, i // divisions, j // divisions,(j // divisions) * cols + (i // divisions) + 1) end
+		local tx, ty = i // divisions, j // divisions
+		local tile = ty*cols + tx + 1
+		if not cache.top[tile] then cacheTile(G, tx, ty, tile) end
 		h, dx, dy, cross = cache.h[idx], cache.dx[idx], cache.dy[idx], cache.cross[idx]
 		u, v = xx - (x0 + i * fine), yy - (y0 + j * fine)
 	else
@@ -271,6 +273,88 @@ local function face(n, nx, ny, nz, wood)
 			end
 		end
 	end
+end
+
+-- A reduced contact manifold can leave out part of a broad loaded face.
+-- Four actual terrain points inside the wood enclose the centre projection.
+-- This certificate only establishes support; a failed sample is inconclusive.
+local function insideAtGround(b, V, dx, dy, lift)
+	local dz = ground.at(V, b.x+dx, b.y+dy) - b.z + lift
+	local x = abs(dx*b.r11 + dy*b.r21 + dz*b.r31)
+	local y = abs(dx*b.r12 + dy*b.r22 + dz*b.r32)
+	local z = abs(dx*b.r13 + dy*b.r23 + dz*b.r33)
+	return x <= b.hx and y <= b.hy and z <= b.hz and x+y <= b.hx+b.hy-(b.bevel or 0)
+end
+
+function support.straddles(b, V, lift)
+	lift = lift or 0
+	local r = min(b.hx, b.hy, b.hz)/2
+	return insideAtGround(b, V, -r, 0, lift) and insideAtGround(b, V, r, 0, lift)
+		and insideAtGround(b, V, 0, -r, lift) and insideAtGround(b, V, 0, r, lift)
+end
+
+
+-- A narrow diagonal patch may surround the centre without reaching the four
+-- cardinal probes. On each ray use actual ground points within the wood.
+-- The centre lies strictly inside their hull when no empty half-plane fits.
+local rayX, rayY = {}, {}
+for i = 0, 63 do
+	local angle = i*math.pi/32
+	rayX[i], rayY[i] = math.cos(angle), math.sin(angle)
+end
+
+local radialSamples = { 1, 0.875, 0.75, 0.5, 0.25 }
+
+local fineSamples = { 1, 0.9375, 0.875, 0.8125, 0.75, 0.625, 0.5, 0.375, 0.25, 0.125, 0.0625 }
+
+local samplesByRay, sortedPoints, polygon = {}, {}, {}
+for i = 0, 63 do samplesByRay[i] = {} end
+local function precedes(a,b) return a.x < b.x or (a.x == b.x and a.y < b.y) end
+local function turn(a,b,c) return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x) end
+
+function support.encloses(b, V, lift, fine)
+	local stride, samples = fine and 1 or 4, fine and fineSamples or radialSamples
+	local n = 0
+	for i = 0, 63, stride do
+		local ux, uy = rayX[i], rayY[i]
+		-- Project the complete wood; a lying kubb can bear on its far end.
+		local reach = b.hx*abs(ux*b.r11+uy*b.r21) + b.hy*abs(ux*b.r12+uy*b.r22)
+			+ b.hz*abs(ux*b.r13+uy*b.r23)
+		for _, f in ipairs(samples) do
+			local dx, dy = ux*reach*f, uy*reach*f
+			if insideAtGround(b,V,dx,dy,lift) then
+				local point = samplesByRay[i]
+				point.x, point.y = dx, dy
+				n = n+1
+				sortedPoints[n] = point
+				break
+			end
+		end
+	end
+	if n < 3 then return false end
+	for i = #sortedPoints,n+1,-1 do sortedPoints[i] = nil end
+	table.sort(sortedPoints,precedes)
+	local m = 0
+	for i = 1,n do
+		while m >= 2 and turn(polygon[m-1],polygon[m],sortedPoints[i]) <= 0 do m=m-1 end
+		m=m+1; polygon[m]=sortedPoints[i]
+	end
+	local lower = m
+	for i = n-1,1,-1 do
+		while m > lower and turn(polygon[m-1],polygon[m],sortedPoints[i]) <= 0 do m=m-1 end
+		m=m+1; polygon[m]=sortedPoints[i]
+	end
+	-- The solver cannot locate an edge more accurately than its slop.
+	-- A centre balanced at that edge is inconclusive, even with contact
+	-- points on both sides of its mathematical projection.
+	if m < 4 then return false end
+	for i = 1,m-1 do
+		local a, c = polygon[i],polygon[i+1]
+		local dx,dy=c.x-a.x,c.y-a.y
+		local moment=dy*a.x-dx*a.y
+		if moment<=0 or moment*moment<=lift*lift*(dx*dx+dy*dy) then return false end
+	end
+	return true
 end
 
 local lx, ly = {}, {}

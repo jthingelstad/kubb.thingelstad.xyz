@@ -248,7 +248,12 @@ function trust.rebuild(d)
 	out.over = s.phase == "over"
 	out.outOfStep = out.refusedAt ~= nil or out.differsAt ~= nil or not out.h0ok
 	if type(d.head) == "table" then
-		out.verified = d.head.h == out.hash and (d.head.snap == nil or d.head.snap == out.snap)
+		local matches = d.head.snap == nil or d.head.snap == out.snap
+		if not matches and type(d.head.snap) == "string" then
+			local ok, snap = pcall(tw.web.snapshotTransfer.expand, d.head.snap)
+			matches = ok and snap == out.snap
+		end
+		out.verified = d.head.h == out.hash and matches
 	end
 	out.ok = not out.outOfStep
 	return s, out

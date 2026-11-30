@@ -11,8 +11,8 @@
 -- (world.windX/Y, airDrag).
 --
 --   wind.levels        { off = 0, light = 2.5, strong = 6 } m/s, the turn's mean
---   wind.turn(rng, level)      dir, speed for a turn (speed 0 when off)
---   wind.gust(rng, dir, speed) dir, speed for one throw
+--   wind.turn(rng, level, bearing) dir, speed for a turn (speed 0 when off)
+--   wind.gust(rng, dir, speed, bearing) dir, speed for one throw
 --   wind.vector(dir, speed, side)  wx, wy in that side's view frame
 --   wind.text(speed)           "WIND 4 M/S" (whole m/s, at least 1), nil when calm
 import "core/tw"
@@ -30,17 +30,24 @@ wind.tune = {
 
 local pi, cos, sin, rad = math.pi, math.cos, math.sin, math.rad
 
-function wind.turn(rng, level)
+function wind.turn(rng, level, bearing)
 	local mean = wind.levels[level or "off"] or 0
 	if mean <= 0 then return 0, 0 end
 	local t = wind.tune
-	return rng.uniform(-pi, pi), mean * rng.uniform(t.turnLow, t.turnHigh)
+	local dir
+	if bearing then dir = rad(bearing + rng.uniform(-t.gustDeg, t.gustDeg))
+	else dir = rng.uniform(-pi, pi) end
+	return dir, mean * rng.uniform(t.turnLow, t.turnHigh)
 end
 
-function wind.gust(rng, dir, speed)
+function wind.gust(rng, dir, speed, bearing)
 	if speed <= 0 then return dir, 0 end
 	local t = wind.tune
-	return dir + rad(rng.normal(t.gustDeg)), speed * (1 + rng.uniform(-t.gust, t.gust))
+	-- A coastal turn and its gust each vary within one gust angle.
+	local delta
+	if bearing then delta = rng.uniform(-t.gustDeg, t.gustDeg)
+	else delta = rng.normal(t.gustDeg) end
+	return dir + rad(delta), speed * (1 + rng.uniform(-t.gust, t.gust))
 end
 
 -- Team B throws in the pitch turned 180 degrees (core/frame): a vector turns too.

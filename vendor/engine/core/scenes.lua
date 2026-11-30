@@ -44,9 +44,9 @@ scenes.list = {
 	{ id = "day", group = "everyday", name = "Park", surfaces = { "grass" }, surface = "grass", sets = { "classic" }, set = "classic",
 		dark = false, ring = false, mono = false,
 		ground = { slope = 0.01, relief = 0.012, scale = 1.2, fine = 0.3, fineScale = 0.35, patch = 1, patchScale = 1.5 } },
-	-- the sand pitch's own scene
+	-- The sea is beyond Team B. The bearing (degrees from +x) points inland.
 	{ id = "beach", group = "everyday", name = "Beach", surfaces = { "sand" }, surface = "sand", sets = { "classic" }, set = "classic",
-		dark = false, ring = false, mono = false,
+		dark = false, ring = false, mono = false, windBearing = -90,
 		ground = { slope = 0.015, relief = 0.015, scale = 0.9, fine = 0.4, fineScale = 0.3, patch = 1, patchScale = 1.2 } },
 	-- the night scene: a campsite after dark
 	{ id = "night", group = "everyday", name = "Camping", surfaces = { "grass" }, surface = "grass", sets = { "classic" },
