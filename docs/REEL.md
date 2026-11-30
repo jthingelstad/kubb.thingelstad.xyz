@@ -684,7 +684,9 @@ every older minor kept with `vendor:sync --keep`. Today that is two, 1.4.2 and 1
   engines, so its key, `reels/<sha256>.zip`, changes only when they do. Each engine adds
   about 0.7 MB unzipped and 0.2 MB zipped.
 - **`REEL_ENGINES`** is the same set, by major.minor and newest first (`reelEngines()`
-  in `tools/reels-bundle.mjs`): `1.8,1.7,1.5,1.4` once the site and pitches stacks are applied after web 1.12.0 (1.8 added; `1.7,1.5,1.4` until then: "Adding or dropping an engine" in docs/REEL-RUNBOOK.md). `tools/infra.mjs` passes it to the site stack, and the pitches stack takes it
+  in `tools/reels-bundle.mjs`). Web 1.12.0 packages `1.8,1.7,1.5,1.4`.
+  `infra/deployment.json` records the deployed list in `reels.engines`.
+  `tools/infra.mjs` passes it to the site stack, and the pitches stack takes it
   from the site stack's `ReelEngines` output, so the two always name what the deployed
   package holds. Both templates already took a list.
 - **A render** (`backend/reels/job.mjs`) reads the replay's `engine`, and renders only

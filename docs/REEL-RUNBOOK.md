@@ -78,8 +78,9 @@ and `ApiRole`.
 
 - `aws lambda get-function-configuration --function-name kubb-xyz-site-reels`:
   `arm64`, `nodejs24.x`, 3008 MB, 300 s, one layer, environment `TABLE`,
-  `SITE_BUCKET`, `REEL_ENGINES` (every engine the site carries, newest first: `1.8,1.7,1.5,1.4` after
-  web 1.12.0’s stack updates under "Adding or dropping an engine"; `1.7,1.5,1.4` until then) and `FFMPEG`.
+  `SITE_BUCKET`, `REEL_ENGINES` and `FFMPEG`. Compare `REEL_ENGINES` with
+  `reels.engines` in `infra/deployment.json` and the pitches API’s environment.
+  Both functions should list the same engine minors, newest first.
 - `aws lambda get-function-event-invoke-config --function-name kubb-xyz-site-reels`:
   one retry, 900 s.
 - `aws lambda get-function-concurrency --function-name kubb-xyz-site-reels`: 2.

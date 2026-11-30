@@ -30,14 +30,14 @@
     }
   },
   "pages": {
-    "codeKey": "pages/552b78468713a6bebbb201c86ee3a77ffae65705e057a2ea63237d52951d8e07.zip",
+    "codeKey": "pages/79c7d8258e6ad6c4a11c9d7bf12c93b570a5041508fc439dff8fa71f10e0c6ac.zip",
     "endpointDomain": "7t0zxpdy22vtgxb5.btq.lambda-web.us-east-1.on.aws",
-    "revisionId": "rev-1bjb2"
+    "revisionId": "rev-qxw2z"
   },
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
-    "engines": "1.7,1.5,1.4",
-    "codeKey": "reels/6a9c83b4d9b97c4f5fb97f8e2bba034fc4b29c57c5ae1f449e7e4d1177faefbc.zip",
+    "engines": "1.8,1.7,1.5,1.4",
+    "codeKey": "reels/9c683bf7ff231b6dca16cb2490f4d3a5ccddb3db323b3e0dbba10ad0e464434f.zip",
     "layerKey": "reels/ffmpeg-f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1.zip"
   },
   "pitches": {
