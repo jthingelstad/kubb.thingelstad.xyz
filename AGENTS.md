@@ -366,7 +366,7 @@ of a live resource. A site check holds new templates and tools to it.
   table and its games bucket were deleted on 2026-11-21 with every old stored game
   (`docs/PITCH-SERVER.md` section 12); `docs/ROOMS.md` is kept as the record.
 - Cost limits on the api (backend/api/API.md "The origin gate", "The day's caps",
-  "The budget, and no alarms"). Every app call goes through CloudFront
+  "No budget, no alarms"). Every app call goes through CloudFront
   (`https://throwingwood.com/api/`, the web and every iPhone build); only the pitch
   server's signed `push` uses the function URL. The pitches stack's generated
   `throwing-wood/api-origin-key` is sent by CloudFront as `x-throwing-wood-edge`
@@ -379,9 +379,9 @@ of a live resource. A site check holds new templates and tools to it.
   stack is applied); answers past them are `429 too-many`. The stack has no
   CloudWatch alarm and gets none (Jamie, 2026-11-30: "I do not want to pay for additional
   cloudwatch alarms... we can do the same with Dagu when it is really needed"; three from
-  2026-11-28 were removed with their SNS topic). The monthly budget exists only with
-  an address, given as `TW_ALERT_EMAIL` to `infra:apply`, never committed. Nothing in
-  `games/` or `reports/` expires: the stored games and reports are kept for good.
+  2026-11-28 were removed with their SNS topic), and no budget: the whole-account
+  `throwing-wood-account-monthly` was removed the same day. Nothing in this stack mails
+  anyone. Nothing in `games/` or `reports/` expires: the stored games and reports are kept for good.
 - `infra/delivery.json` (stack `kubb-xyz-delivery`): the GitHub OIDC role `main` deploys
   with: the site bucket, invalidations, and `throwing-wood-api`'s code.
 - Change infrastructure with `npm run infra:plan` then `npm run infra:apply` as the
