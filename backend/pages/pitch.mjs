@@ -263,6 +263,7 @@ function fromSnap(snapText, names) {
     // the scene the match is drawn in (its start's options, engine 0.9 on): the
     // card's ground follows it
     scene: sceneOf(s?.opts?.scene),
+    surface: s?.opts?.surface,
   };
 }
 
@@ -418,6 +419,7 @@ export function cardOf(s) {
     line: p.line,
     pieces: s.state === "waiting" ? setOut() : s.pieces,
     scene: s.scene ?? "day",
+    surface: s.surface,
   };
 }
 

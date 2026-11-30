@@ -428,6 +428,36 @@ test("the share image renders per state at 1200 x 630", async () => {
   assert.equal(king.standing, !/^king/.test(overGame.how));
 });
 
+test("share cards reserve mowing for Tournament grass and show the painted Court halves", () => {
+  for (const scene of [
+    "day",
+    "beach",
+    "night",
+    "snow",
+    "minnesota",
+    "mars",
+    "neon",
+    "bw",
+    "court",
+    "unknown",
+    "tournament",
+  ]) {
+    const svg = pitchCardImage({ scene });
+    assert.equal(
+      (svg.match(/opacity="0.35"/g) ?? []).length,
+      scene === "tournament" ? 3 : 0,
+      scene,
+    );
+    assert.equal(svg.includes('fill="#2d6383"'), scene === "court");
+  }
+  const card = cardOf({
+    ...STATES.playing,
+    scene: "tournament",
+    surface: "sand",
+  });
+  assert.doesNotMatch(pitchCardImage(card), /opacity="0.35"/);
+});
+
 test("a pitch just made: its host's name from the first moment, round plates, TAP TO WATCH", async () => {
   const waiting = pitchState({ open: { made: M, host: "Cheerful Cedar" } });
   assert.deepEqual(waiting, { state: "waiting", v: M, host: "Cheerful Cedar" });

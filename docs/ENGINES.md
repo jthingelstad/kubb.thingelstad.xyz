@@ -132,7 +132,7 @@ runs on 1.7. A new 1.8 match offers Snow, Court and Mars. The release sync uses
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.12.0 (1.8.1)`, with "Also plays
+The version label a player sees names the newest: `1.12.1 (1.8.1)`, with "Also plays
 1.7.0, 1.5.0 and 1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 

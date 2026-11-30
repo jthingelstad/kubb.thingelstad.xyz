@@ -16,13 +16,12 @@ export const TEAM = {
   B: { fill: "#8e44ad", deep: "#5e2777", text: PAPER, name: "violet" },
 };
 
-// The grounds. pitch: the mown playing area (two stripes, mown each way);
+// The grounds. pitch: the playing area;
 // rough: outside the sidelines and past the baselines; sky: above the horizon;
 // line: the white field lines; speck: the rough's texture marks.
 export const GROUND = {
   grass: {
     pitch: "#5fa43c",
-    stripe: "#6bb146",
     rough: "#3f7a2a",
     speck: "#2f6120",
     sky: "#d8ecf2",
@@ -31,7 +30,6 @@ export const GROUND = {
   },
   sand: {
     pitch: "#e8cf98",
-    stripe: "#efd8a6",
     rough: "#d2b277",
     speck: "#b8955a",
     sky: "#f3e6cf",
@@ -40,7 +38,6 @@ export const GROUND = {
   },
   snow: {
     pitch: "#eef3f8",
-    stripe: "#f7fafd",
     rough: "#d3dfec",
     speck: "#b4c6da",
     sky: "#c9d9ea",
@@ -252,7 +249,6 @@ export const NIGHT = {
   grounds: {
     grass: {
       pitch: "#284a3b",
-      stripe: "#2e5242",
       rough: "#1a3329",
       speck: "#10241b",
       edge: "#0b1813",
@@ -263,7 +259,6 @@ export const NIGHT = {
     },
     sand: {
       pitch: "#6e6452",
-      stripe: "#776c59",
       rough: "#554c3e",
       speck: "#3e372d",
       edge: "#29241d",
@@ -274,7 +269,6 @@ export const NIGHT = {
     },
     snow: {
       pitch: "#b9cbe4",
-      stripe: "#c5d6ec",
       rough: "#9fb4d3",
       speck: "#8399bd",
       edge: "#61779c",
@@ -555,7 +549,6 @@ export const BEACH = {
   // view sees about 6 m past it on a wide screen, the sea a band at its top)
   ground: {
     pitch: "#ecd59f",
-    stripe: "#f1dcab",
     rough: "#e0c184",
     speck: "#bf9b5c",
     sky: "#d4eef7",
@@ -578,7 +571,6 @@ export const MINNESOTA = {
   sun: { face: "#fbf5e2", halo: "rgba(255, 250, 230, 0.4)" },
   ground: {
     pitch: "#eef3f8",
-    stripe: "#f7fafd",
     rough: "#dfe8f1",
     speck: "#b4c6da",
     sky: "#e8eef4",

@@ -6,7 +6,7 @@
 // save/restore, so the caller's transform is left as it was. Its only
 // module state is a cache of the rough's texture points per surface.
 //
-// Order, back to front: sky and ground, the pitch's mown stripes and lines,
+// Order, back to front: sky and ground, the pitch and its lines,
 // the marks on the ground (keep-out circles, footprints, the arc's trace, the
 // thrower, the target circle), every hard shadow (one fill; none for the
 // stakes, as on the Playdate), the pieces in depth order, the planned arc in
@@ -588,11 +588,13 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
   }
   ctx.stroke();
 
-  // the pitch: mown stripes along its length
+  // Tournament grass has alternating one-metre mowing passes.
   fillGround(ctx, cam, [-2.5, 2.5, 2.5, -2.5], [0, 0, 8, 8], G.pitch);
-  for (let i = 0; i < 5; i += 2) {
-    const x0 = -2.5 + i;
-    fillGround(ctx, cam, [x0, x0 + 1, x0 + 1, x0], [0, 0, 8, 8], G.stripe);
+  if (G.stripe) {
+    for (let i = 0; i < 5; i += 2) {
+      const x0 = -2.5 + i;
+      fillGround(ctx, cam, [x0, x0 + 1, x0 + 1, x0], [0, 0, 8, 8], G.stripe);
+    }
   }
   drawTerrain(ctx, cam, B, G, terrain);
   if (fire) drawFirelight(ctx, cam, fire, terrain, lk.clearing);

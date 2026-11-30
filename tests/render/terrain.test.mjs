@@ -154,6 +154,62 @@ function draw(
   };
 }
 
+test("only Tournament grass has metre-wide mowing passes on the plane and the sampled terrain", () => {
+  const samples = Array(18).fill(0);
+  const uniform = {
+    x0: -2.5,
+    y0: 2,
+    nx: 6,
+    ny: 3,
+    step: 1,
+    h: samples,
+    slopeX: samples,
+    slopeY: samples,
+    thick: samples,
+    hard: samples,
+  };
+  const cam = lookAt([0, -3, 3.4], [0, 3.4, 0], 260);
+  for (const [scene, surface] of [
+    ["day", "grass"],
+    ["beach", "sand"],
+    ["night", "grass"],
+    ["tournament", "grass"],
+    ["tournament", "sand"],
+    ["snow", "snow"],
+    ["minnesota", "snow"],
+    ["mars", "regolith"],
+    ["bw", "sand"],
+  ]) {
+    const pitch = { ...uniform, scene, surface };
+    const mown = scene === "tournament" && surface === "grass";
+    for (const side of ["A", "B"]) {
+      const terrain = terrainView(pitch, side);
+      assert.equal(
+        terrain.cells.some((c) => c.base === "stripe"),
+        mown,
+        scene,
+      );
+      // Avoid scenery, the firelight, the centre line and all shadows.
+      if (["day", "beach", "tournament"].includes(scene)) {
+        for (const flat of [true, false]) {
+          const pixel = draw({ ...pitch, flat }, side, cam);
+          const y = side === "A" ? 2.7 : 5.3;
+          const colours = [-1.82, -0.82, 0.18].map((x) =>
+            pixel(x, y, 0).join(","),
+          );
+          assert.equal(new Set(colours).size, mown ? 2 : 1, [
+            scene,
+            surface,
+            side,
+            flat,
+          ]);
+          if (mown) assert.equal(colours[0], colours[2]);
+        }
+      }
+    }
+  }
+});
+
 test("supplied Mars stakes rise from the same ground as the fallback stakes at both ends", async () => {
   const engine = await Engine.create({ sources: bundleLua() });
   try {
