@@ -32,7 +32,7 @@ for an engine a row still names, `--drop` only for one no row names.
 | --------------------------------- | ----------------- | ------ | ---------- |
 | App Store                         | 1.1.0 (build 294) | 1.4.1  | 2026-11-28 |
 | TestFlight Beta (outside testers) | 1.1.0 (build 294) | 1.4.1  | 2026-11-27 |
-| TestFlight Dev (internal)         | 1.4.0 (build 350) | 1.8.1  | 2026-11-29 |
+| TestFlight Dev (internal)         | 1.4.0 (build 356) | 1.8.1  | 2026-11-29 |
 
 Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
 2026-11-27, was approved: its review submission is complete and the version is ready for
@@ -45,11 +45,10 @@ submission or pass for it, so the Beta row stays build 294 until someone sees 30
 for the Beta group and changes it. Build 306 carries 1.4 (1.4.2) and 1.0 beside 1.5, so
 it still plays a pitch with someone on 1.1.0 or 1.0.0.
 
-Build 319, `1.3.0 (1.7.0)`, was the previous Dev build. Apple accepted the
-TestFlight upload of build 350, `1.4.0 (1.8.1)`, at 6:41 p.m. Central on
-2026-11-29. App Store Connect reports the build as valid and in testing for the
-Internal group. Its external status is ready for Beta App Review submission.
-Build 350 carries 1.8.1, 1.7.0, 1.5.0 and 1.4.2, the same four
+Build 356, `1.4.0 (1.8.1)`, replaced build 350 in the Internal group. Apple
+accepted the upload at 8:43 PM Central on 2026-11-29. App Store Connect reports
+it as valid and ready for Beta App Review submission. The build carries 1.8.1,
+1.7.0, 1.5.0 and 1.4.2, the same four
 releases as the web. It can join existing pitches and replay games on each of
 those minors. The Beta row records the most recent confirmed outside release.
 
@@ -61,7 +60,7 @@ replayed here ("Looking back at a match").
 
 | Web 1.12.1 engine | Used for                                                                                            |
 | ----------------- | --------------------------------------------------------------------------------------------------- |
-| 1.8.1             | New matches, including shared pitches between the web and iPhone build 350.                         |
+| 1.8.1             | New matches, including shared pitches between the web and iPhone build 356.                         |
 | 1.7.0             | Existing 1.7 matches and pitches with iPhone build 319.                                             |
 | 1.5.0             | Existing 1.5 matches and pitches with build 306, while its outside-test status remains unconfirmed. |
 | 1.4.2             | Existing 1.4 matches and pitches with App Store or Beta build 294.                                  |
