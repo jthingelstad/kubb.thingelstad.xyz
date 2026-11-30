@@ -1,5 +1,14 @@
 [
   {
+    "part": "web",
+    "version": "1.13.0",
+    "date": "2026-11-29",
+    "engine": "1.8.1",
+    "notes": [
+      "Even a soft landing kicks up red dust on Mars. Watch it rise and fall in the low gravity."
+    ]
+  },
+  {
     "part": "pitchside",
     "version": "1.0.0",
     "date": "2026-11-29",

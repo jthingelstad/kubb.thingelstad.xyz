@@ -33,6 +33,9 @@ export const tune = {
     [3.5, 0.3],
   ], // CSS px wide, alpha: its bloom
   puffLife: 0.55,
+  // A visual grain ejected at 1.5 m/s under the Mars scene's 3.71 m/s².
+  dustSpeed: 1.5,
+  marsGravity: 3.71,
   puffFrom: 1.4, // m/s: a softer strike raises nothing
   puffSize: 0.045, // m, a disc's radius at its fullest (times the strike's weight)
   puffRise: 0.12, // m it rises over its life
@@ -51,10 +54,13 @@ function colorOf(imp, colors) {
 const ease = (u) => 1 - (1 - u) * (1 - u);
 
 export class Impacts {
-  // style: "ring" or "puff"; colors: { A, B, king, baton } for rings, { puff: [...] }
+  // style: "ring", "puff" or Martian "dust"; colors: { A, B, king, baton } for rings, { puff: [...] }
   // for puffs
   constructor({ style = "ring", reduced = false, colors = {} } = {}) {
     this.style = style;
+    this.life = style === "ring" ? tune.ringLife : tune.puffLife;
+    if (style === "dust" && !reduced)
+      this.life = (2 * tune.dustSpeed) / tune.marsGravity;
     this.reduced = reduced;
     this.colors = colors;
     this.list = [];
@@ -86,17 +92,18 @@ export class Impacts {
       const imp = this.list[this.next++];
       if (this.style === "puff" && !((imp.speed ?? 0) >= tune.puffFrom))
         continue;
+      const age = t - imp.t;
+      if (age >= this.life) continue;
       if (this.live.length >= tune.max) this.live.shift();
-      this.live.push({ imp, age: Math.max(0, t - imp.t) });
+      this.live.push({ imp, age });
     }
   }
   tick(dt) {
     if (dt > 0) this.age(dt);
   }
   age(dt) {
-    const life = this.style === "ring" ? tune.ringLife : tune.puffLife;
     for (const l of this.live) l.age += dt;
-    this.live = this.live.filter((l) => l.age < life);
+    this.live = this.live.filter((l) => l.age < this.life);
   }
   // The rings' radii now, for tests: [{ id, t, r, alpha }].
   state() {
@@ -172,7 +179,7 @@ export class Impacts {
     ctx.save();
     ctx.lineJoin = "round";
     for (const l of this.live) {
-      const u = Math.min(1, l.age / tune.puffLife);
+      const u = Math.min(1, l.age / this.life);
       const k = Math.min(1.5, 0.55 + (l.imp.speed ?? 1) * 0.28);
       // swell to the middle of its life, then shrink to nothing
       const grow = this.reduced
@@ -181,7 +188,13 @@ export class Impacts {
           ? 0.6 + ease(u / 0.4) * 0.6
           : 1.2 * (1 - ease((u - 0.4) / 0.6));
       if (grow <= 0.02) continue;
-      const rise = this.reduced ? 0 : tune.puffRise * ease(u) * k;
+      let rise = 0;
+      if (!this.reduced) {
+        rise =
+          this.style === "dust"
+            ? 0.5 * tune.marsGravity * l.age * (this.life - l.age)
+            : tune.puffRise * ease(u) * k;
+      }
       const discs = [];
       for (let j = 0; j < 3; j++) {
         const ox = (j - 1) * tune.puffSize * 1.1 * k;
