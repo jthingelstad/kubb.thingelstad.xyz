@@ -32,7 +32,7 @@ for an engine a row still names, `--drop` only for one no row names.
 | --------------------------------- | ----------------- | ------ | ---------- |
 | App Store                         | 1.4.0 (build 359) | 1.8.1  | 2026-11-30 |
 | TestFlight Beta (outside testers) | 1.4.0 (build 359) | 1.8.1  | 2026-11-30 |
-| TestFlight Dev (internal)         | 1.6.0 (build 377) | 1.9.0  | 2026-11-30 |
+| TestFlight Dev (internal)         | 1.6.0 (build 380) | 1.9.0  | 2026-12-01 |
 
 Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
 2026-11-27, was approved: its review submission is complete and the version is ready for
@@ -57,6 +57,10 @@ for hand raises and uses the same four engines as build 359. App Store Connect m
 
 At 6:24 p.m. Central on November 30, App Store Connect listed 1.6.0 build 377 as valid and in testing with the Internal group. It carries 1.9.0 for new matches, along with 1.8.1, 1.7.0, 1.5.0 and 1.4.2 for earlier games. The App Store and external Beta both had 1.4.0 build 359.
 
+On December 1, App Store Connect listed 1.6.0 build 380 in testing with the Internal
+group. Clock and Linear now measure the swing from touch timestamps. Build 380 carries
+the same engines as build 377.
+
 **No row names 1.0 any more, so the site dropped it** (web 1.9.0, 2026-11-28; the owner:
 "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
 Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the web and is
@@ -65,7 +69,7 @@ replayed here ("Looking back at a match").
 
 | Web 1.18.0 engine | Used for                                                                |
 | ----------------- | ----------------------------------------------------------------------- |
-| 1.9.0             | New matches on the web and with internal iPhone build 377.              |
+| 1.9.0             | New matches on the web and with internal iPhone build 380.              |
 | 1.8.1             | Existing 1.8 matches and shared pitches with iPhone builds 359 and 371. |
 | 1.7.0             | Existing 1.7 matches and pitches with clients that share 1.7.           |
 | 1.5.0             | Existing 1.5 matches and pitches with clients that share 1.5.           |
