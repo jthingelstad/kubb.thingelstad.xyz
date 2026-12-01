@@ -10,6 +10,7 @@ const MAX_BACK = 160;
 const FINISH_SLOP = 0.015;
 const HEADING_SPAN = 0.055;
 const RAD_TO_DEG = 180 / Math.PI;
+const MIN_SAMPLE_STEP = 1 / 240;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const trim = (n, slop) => Math.sign(n) * Math.max(0, Math.abs(n) - slop);
 
@@ -25,6 +26,7 @@ export function beginDirect(x, y, t, width, height, aim, fixedTarget) {
     back: { x: 0, y: 0, t },
     path: [{ x: 0, y: 0, t }],
     forwardAt: t,
+    sampleTime: t,
     speed: 0,
   };
 }
@@ -50,7 +52,13 @@ export function trackDirect(stroke, x, y, t) {
   };
   const { back, path } = stroke;
   const last = path.at(-1);
-  if (t <= last.t) return;
+  const hand = stroke.hand ?? last;
+  if (t < stroke.sampleTime) return;
+  if (t === stroke.sampleTime && p.x === hand.x && p.y === hand.y) return;
+  // Coalesced positions can share a coarse timestamp. Keep their order and
+  // the dispatched endpoint, while ignoring a truly duplicate position.
+  stroke.sampleTime = t;
+  if (p.t <= hand.t) p.t = hand.t + MIN_SAMPLE_STEP;
   if (p.y >= back.y) {
     stroke.back = p;
     path.splice(0, path.length, p);
@@ -61,8 +69,8 @@ export function trackDirect(stroke, x, y, t) {
     const a = atTravel(path, p.y + distance);
     // A route after a pause at the bottom starts with its actual forward
     // travel. The idle time is outside the speed window by the release.
-    stroke.speed = distance / Math.max(0.008, t - a.t);
-    stroke.forwardAt = t;
+    stroke.speed = distance / Math.max(0.008, p.t - a.t);
+    stroke.forwardAt = p.t;
   }
   stroke.hand = p;
   if (
