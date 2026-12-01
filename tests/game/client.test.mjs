@@ -3282,20 +3282,21 @@ browserTest(
   "Direct on a phone previews a physical draw and still throws through the normal session",
   async () => {
     const page = await open(env, "/practice/?nohowto=1", "portrait", {
-      prefs: { meter: "direct" },
+      prefs: { meter: "direct", meterSide: "left" },
     });
     try {
       await waitPhase(page, "aim");
-      const { x, y, span, target } = await page.evaluate(() => {
+      const { x, y, span, target, offCenter } = await page.evaluate(() => {
         const g = window.__kubb.game;
-        const target = g.items.find((it) => it.id === "b3");
-        const p = g.screenOf(target);
+        const p = g.screenOf(g.items.find((it) => it.id === "b3"));
+        const offCenter = g.screenOf(g.items.find((it) => it.id === "b4"));
         // The centre of a visible standing piece, a little above the ground.
         return {
-          x: g.W - Math.min(60, g.W * 0.14),
+          x: Math.min(60, g.W * 0.14),
           y: g.H * 0.61,
           span: g.W,
           target: [p.x, p.y - 8],
+          offCenter,
         };
       });
       await page.touchscreen.tap(...target);
@@ -3304,6 +3305,32 @@ browserTest(
         "b3",
       );
       const cdp = await page.context().newCDPSession(page);
+      const pick = (type, offset) =>
+        cdp.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints:
+            offset == null
+              ? []
+              : [{ x: offCenter.x, y: offCenter.y - 8 + offset, id: 1 }],
+        });
+      await pick("touchStart", 0);
+      await pick("touchMove", 70);
+      await nextFrame(page);
+      const held = await page.evaluate(() => {
+        const g = window.__kubb.game;
+        return { id: g.out.aim.marker.on, ring: g.screenOf(g.out.aim.marker) };
+      });
+      assert.deepEqual(held, { id: "b4", ring: offCenter });
+      await pick("touchCancel", null);
+      await page.locator("[data-test=reset]").click();
+      await nextFrame(page);
+      const before = await page.evaluate(() => {
+        const { thrower, marker } = window.__kubb.game.out.aim;
+        return {
+          stance: { x: thrower.x, y: thrower.y, set: true },
+          marker: marker.x,
+        };
+      });
       const draw = 126;
       const stroke = async ({ release, heading = 0 }) => {
         const stamp = Date.now() / 1000;
@@ -3332,16 +3359,22 @@ browserTest(
       };
       await stroke({ release: false });
       assert.equal(
-        await page.evaluate(() => window.__kubb.game.trail.ops.length),
+        await page.evaluate(
+          () =>
+            window.__kubb.game.trail.ops.filter((op) => op.type === "throw")
+              .length,
+        ),
         0,
       );
       await stroke({ release: true, heading: -50 });
       await waitPhase(page, "play");
       await landed(page);
-      const action = await page.evaluate(() => window.__kubb.game.trail.ops[0]);
+      const action = await page.evaluate(() =>
+        window.__kubb.game.trail.ops.find((op) => op.type === "throw"),
+      );
       assert.ok(action.swing.back > 126 && action.swing.back < 132);
       assert.ok(action.launch.swivel < -0.05);
-      assert.deepEqual(action.stance, { x: 0, y: 0, set: true });
+      assert.deepEqual(action.stance, before.stance);
       await waitPhase(page, "aim");
       assert.equal(
         await page.evaluate(() => window.__kubb.game.out.aim.thrower.set),
@@ -3349,7 +3382,7 @@ browserTest(
       );
       assert.equal(
         await page.evaluate(() => window.__kubb.game.out.aim.marker.x),
-        0,
+        before.marker,
       );
       assert.deepEqual(page.errors, []);
       await cdp.detach();

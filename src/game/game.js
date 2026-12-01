@@ -82,6 +82,8 @@ import {
   directFlight,
   directPlan,
   directRelease,
+  readDirectNeutral,
+  keepDirectNeutral,
   directSamples,
   directTarget,
   throwControl,
@@ -999,6 +1001,7 @@ export class Game {
   // that runs on entering (a match that is over records itself) sees the whole match.
   adopt(snapshotText, trail = null) {
     this.engine.restoreChecked(snapshotText);
+    this.directNeutral = readDirectNeutral(prefs, this.engine.hash().hash);
     this.mode = "match";
     this.nbSeed = null;
     try {
@@ -1067,7 +1070,10 @@ export class Game {
     }
     const snap = this.engine.snapshot();
     t.actions.push(action);
-    t.hashes.push(this.engine.hash().hash);
+    const hash = this.engine.hash().hash;
+    t.hashes.push(hash);
+    if (action.type === "throw" && this.directNeutral)
+      keepDirectNeutral(prefs, hash, this.directNeutral);
     t.before = t.now;
     t.now = snap;
     this.onTracked?.();
@@ -1250,7 +1256,6 @@ export class Game {
     this.shownCards.clear();
     this.result = null;
     resetAutoRaise(this.autoRaise);
-    this.directNeutral = save.directNeutral ?? null;
     this.adopt(save.snap, {
       kind: "match",
       start: save.start,
@@ -3064,14 +3069,22 @@ export class Game {
     if (this.quiet) return;
     const v = this.viewData || {};
     const wide = !!this.wide;
+    const direct = this.meter === "direct" && may && !aim.watching;
+    const stroke =
+      direct && this.ptr?.kind === "direct" ? this.ptr.stroke : null;
+    if (stroke) camera = stroke.camera;
     // the wide view leaves out the thrower's tools: the circle, the arc, the
     // dial and the minimap (the whole pitch is in view)
     const marker =
       !wide && aim.marker && aim.marker.shown !== false ? aim.marker : null;
-    if (marker) {
-      const p = project(camera, marker.x, marker.y, 0);
-      this.pan(p ? p[0] : 200, dt);
-    } else this.pan(200, dt, true);
+    // Keep the pitch under the contact while the session works out its new
+    // aim and stance. Resume the regular camera when the contact is over.
+    if (!stroke) {
+      if (marker) {
+        const p = project(camera, marker.x, marker.y, 0);
+        this.pan(p ? p[0] : 200, dt);
+      } else this.pan(200, dt, true);
+    }
     this.begin();
     // The engine gives wind in the thrower's local axes. Its stance supplies
     // their orientation in the current camera's pitch frame.
@@ -3079,9 +3092,6 @@ export class Game {
     this.weatherWind = aim.wind
       ? { x: facing * (aim.wind.x ?? 0), y: facing * (aim.wind.y ?? 0) }
       : null;
-    const direct = this.meter === "direct" && may && !aim.watching;
-    const stroke =
-      direct && this.ptr?.kind === "direct" ? this.ptr.stroke : null;
     const guide = stroke ? directPlan(stroke) : null;
     const arc =
       !wide && (!direct || this.planWanted()) && Array.isArray(aim.arc)
@@ -3166,6 +3176,7 @@ export class Game {
         drawDirect(
           this.ctx,
           this.L,
+          this.meterSide,
           aim.projectile === "kubb",
           stroke,
           guide,
@@ -3582,15 +3593,22 @@ export class Game {
     if (this.phase === "aim" && this.mayAct() && this.meter === "direct") {
       if (e.button !== 0 || this.frozen || this.zenPause > 0) return;
       const aim = this.out?.aim;
-      if (!aim?.controls?.arc || !aim.plan || !aim.marker || !aim.thrower)
+      const camera = this.out?.camera;
+      if (
+        !camera ||
+        !aim?.controls?.arc ||
+        !aim.plan ||
+        !aim.marker ||
+        !aim.thrower
+      )
         return;
       const fixedTarget = this.need.kind === "togo";
       const grip = directGrip(this.W, this.H, this.meterSide, this.L.safe);
       const onGrip = Math.abs(x - grip.x) <= 26 && Math.abs(y - grip.y) <= 32;
       if (!onGrip && !fixedTarget) {
         const piece =
-          aim.projectile === "baton" && this.out.camera
-            ? directPieceAt(this.view, this.out.camera, this.items, x, y)
+          aim.projectile === "baton"
+            ? directPieceAt(this.view, camera, this.items, x, y)
             : null;
         const spot = piece || this.ground(x, y);
         if (!spot || (!piece && !this.aimable(x, y))) return;
@@ -3609,6 +3627,7 @@ export class Game {
         this.out.aim,
         fixedTarget,
       );
+      stroke.camera = camera;
       this.nudge.meterPressed();
     } else if (this.phase === "aim" && this.mayAct()) {
       this.nudge.input();
@@ -3745,12 +3764,19 @@ export class Game {
     return pitch ? terrainView(pitch, this.pitchFrame()) : null;
   }
 
-  // A ground point's place on the screen (CSS px) under the aim camera.
+  aimCameraShown() {
+    return this.ptr?.kind === "direct"
+      ? this.ptr.stroke.camera
+      : this.out?.camera;
+  }
+
+  // A ground point's place on the screen (CSS px) under the displayed aim camera.
   screenOf(pt) {
-    if (!pt || !this.out?.camera) return null;
+    const camera = this.aimCameraShown();
+    if (!pt || !camera) return null;
     const p = projectView(
       this.view,
-      this.out.camera,
+      camera,
       pt.x,
       pt.y,
       this.shownTerrain()?.height(pt.x, pt.y) ?? 0,
@@ -3760,7 +3786,7 @@ export class Game {
 
   // The target's ring on the screen as the aim draws it (target-ring.js), or null.
   targetRing() {
-    const cam = this.out?.camera;
+    const cam = this.aimCameraShown();
     if (!cam) return null;
     const terrain = this.shownTerrain();
     return targetRing(this.out?.aim?.marker, (x, y) =>
