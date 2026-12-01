@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.19.1",
+    "date": "2026-12-01",
+    "engine": "1.9.0",
+    "notes": [
+      "Direct keeps the full swipe when a browser gives several pointer positions the same timestamp."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.19.0",
     "date": "2026-12-01",
     "engine": "1.9.0",
