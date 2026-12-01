@@ -208,7 +208,9 @@ lean tilts a baton or a late bend trims a kubb’s spin for that throw.
 
 The path and preview are client input and feedback. The session receives the translated
 longitudinal samples and existing plan controls and produces the same checked actions used
-by Clock and Linear. Clock is the default. The older touch prototype remains available
+by Clock and Linear. The player’s browser remembers the original spin when
+it reopens that exact match state. Another device taking over mid-inkast starts
+with the spin recorded in the last action. Clock is the default. The older touch prototype remains available
 with `?throw=swipe`.
 
 ## 6. Look

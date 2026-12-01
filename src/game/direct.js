@@ -219,3 +219,22 @@ export function directFlight(stroke, plan) {
     ];
   });
 }
+
+// The engine keeps the action's spin in the snapshot. This browser remembers
+// the player's neutral against that exact checked head, for reconnect and reload.
+const DIRECT_HEADS = "directHeads";
+function directHeads(prefs) {
+  const recent = prefs.get(DIRECT_HEADS, []);
+  return Array.isArray(recent) ? recent : [];
+}
+
+export function readDirectNeutral(prefs, hash) {
+  return (
+    directHeads(prefs).find((entry) => entry?.hash === hash)?.neutral ?? null
+  );
+}
+
+export function keepDirectNeutral(prefs, hash, neutral) {
+  const recent = directHeads(prefs).filter((entry) => entry?.hash !== hash);
+  prefs.set(DIRECT_HEADS, [{ hash, neutral }, ...recent.slice(0, 7)]);
+}

@@ -7,6 +7,8 @@ const WOOD = {
   wood: "#e3ad72",
   grain: "#8a5537",
   cue: "#f2bd64",
+  cocked: "#f2bd64",
+  cockedGrain: "#8a5537",
   ribbon: "#ffcf83",
   ribbonEdge: "rgb(48 31 24 / 0.65)",
   trace: "#f8e6c5",
@@ -17,6 +19,8 @@ const MONO = {
   wood: "#fff",
   grain: "#000",
   cue: "#fff",
+  cocked: "#000",
+  cockedGrain: "#fff",
   ribbon: "#fff",
   ribbonEdge: "#000",
   trace: "#000",
@@ -71,14 +75,14 @@ function wood(ctx, x, y, kubb, tilt, cocked, paint) {
   ctx.rotate((tilt * Math.PI) / 180);
   const w = kubb ? 22 : 13;
   const h = kubb ? 31 : 48;
-  ctx.fillStyle = cocked ? paint.cue : paint.wood;
+  ctx.fillStyle = cocked ? paint.cocked : paint.wood;
   ctx.strokeStyle = paint.ink;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.roundRect(-w / 2, -h / 2, w, h, kubb ? 2 : 5);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = paint.grain;
+  ctx.strokeStyle = cocked ? paint.cockedGrain : paint.grain;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(-2, -h / 2 + 6);
@@ -99,8 +103,8 @@ export function directGrip(width, height, side, safe = {}) {
   };
 }
 
-export function drawDirect(ctx, layout, kubb, stroke, plan, paint) {
-  const { W: width, H: height, meterSide: side, safe } = layout;
+export function drawDirect(ctx, layout, side, kubb, stroke, plan, paint) {
+  const { W: width, H: height, safe } = layout;
   const grip = directGrip(width, height, side, safe);
   ctx.save();
   if (!stroke || !plan) {
@@ -226,6 +230,11 @@ export function drawDirectFlight(ctx, view, cam, points, paint) {
   ctx.moveTo(-8, -5);
   ctx.lineTo(0, 0);
   ctx.lineTo(-8, 5);
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = paint.ribbonEdge;
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = paint.ribbon;
   ctx.stroke();
   ctx.restore();
 }
