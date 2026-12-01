@@ -65,7 +65,7 @@ replayed here ("Looking back at a match").
 
 | Web 1.18.0 engine | Used for                                                                |
 | ----------------- | ----------------------------------------------------------------------- |
-| 1.9.0             | New matches on the web and with internal iPhone build 377.                              |
+| 1.9.0             | New matches on the web and with internal iPhone build 377.              |
 | 1.8.1             | Existing 1.8 matches and shared pitches with iPhone builds 359 and 371. |
 | 1.7.0             | Existing 1.7 matches and pitches with clients that share 1.7.           |
 | 1.5.0             | Existing 1.5 matches and pitches with clients that share 1.5.           |
