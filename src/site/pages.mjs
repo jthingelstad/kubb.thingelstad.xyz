@@ -95,7 +95,7 @@ function rules({ tinylytics, config = {} }) {
     <li><strong>Or change your mind.</strong> Bring the knob back to the bottom slowly and nothing is thrown.</li>
   </ol>
   <p>Your finger does not have to cover the meter. You can drag outside the clock’s ring, or stroke anywhere low on the screen with the track. For your first few throws, and after a slow one, the meter tells you what to do next. Your last throw’s marks stay on it as faint knobs.</p>
-  <p>With Direct, touch a target, draw back, then swipe forward and lift. You can also start on the wood at the side to keep the current target. A deeper draw sends the wood farther. The gold mark shows the planned arc. The dashed ribbon previews the flight before impact.</p>
+  <p>With Direct, touch a target, draw back, then swipe forward and lift. You can also start on the wood at the side to keep the current target. A deeper draw sends the wood farther. The release mark shows the planned arc. The dashed ribbon previews the flight before impact.</p>
   <table class="controls">
     <caption class="label">Before the throw</caption>
     <tbody>
