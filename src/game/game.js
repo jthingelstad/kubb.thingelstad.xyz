@@ -71,6 +71,7 @@ import { viewFit } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
 import {
   directGrip,
+  directPaint,
   directPieceAt,
   drawDirect,
   drawDirectFlight,
@@ -3138,6 +3139,7 @@ export class Game {
         }
       } else st.distance = distanceWords(aim);
       if (direct) {
+        const paint = directPaint(v.scene);
         this.meterShown = {
           distance: st.distance,
           prompt: "Touch, draw, swipe",
@@ -3151,6 +3153,7 @@ export class Game {
             this.ctx,
             this.screenOf(inkast.first),
             this.screenOf(inkast.rest),
+            paint,
           );
         }
         drawDirectFlight(
@@ -3158,6 +3161,7 @@ export class Game {
           this.view,
           camera,
           stroke && directFlight(stroke, guide),
+          paint,
         );
         drawDirect(this.ctx, this.L, aim.projectile === "kubb", stroke, guide);
       } else this.drawMeter(st);

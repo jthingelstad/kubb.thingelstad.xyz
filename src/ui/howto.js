@@ -74,7 +74,7 @@ const DIRECT_STEPS = [
   ],
   [
     "Swipe forward and lift",
-    "Swipe up through the guide and lift around the gold mark for the usual arc. Finish earlier for a low throw or farther through for a high one. Let go while drawing or return gently to cancel.",
+    "Swipe up through the guide and lift around the release mark for the usual arc. Finish earlier for a low throw or farther through for a high one. Let go while drawing or return gently to cancel.",
   ],
   [
     "Shape the finish",

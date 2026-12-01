@@ -1,6 +1,29 @@
 import { NEAR, projectView, viewToFrame } from "./camera.js";
 import { solid } from "./world.js";
 
+const WOOD = {
+  ink: "#2d211c",
+  paper: "#fff0cf",
+  wood: "#e3ad72",
+  grain: "#8a5537",
+  cue: "#f2bd64",
+  ribbon: "#ffcf83",
+  ribbonEdge: "rgb(48 31 24 / 0.65)",
+  trace: "#f8e6c5",
+};
+const MONO = {
+  ink: "#000",
+  paper: "#fff",
+  wood: "#fff",
+  grain: "#000",
+  cue: "#fff",
+  ribbon: "#fff",
+  ribbonEdge: "#000",
+  trace: "#000",
+};
+
+export const directPaint = (scene) => (scene === "bw" ? MONO : WOOD);
+
 // Pick the front visible standing piece by intersecting its rendered box.
 export function directPieceAt(view, cam, items, x, y) {
   const [sx, sy] = viewToFrame(view, x, y);
@@ -42,20 +65,20 @@ export function directPieceAt(view, cam, items, x, y) {
   return target;
 }
 
-function wood(ctx, x, y, kubb, tilt, cocked) {
+function wood(ctx, x, y, kubb, tilt, cocked, paint) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate((tilt * Math.PI) / 180);
   const w = kubb ? 22 : 13;
   const h = kubb ? 31 : 48;
-  ctx.fillStyle = cocked ? "#f2bd64" : "#e3ad72";
-  ctx.strokeStyle = "#2d211c";
+  ctx.fillStyle = cocked ? paint.cue : paint.wood;
+  ctx.strokeStyle = paint.ink;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.roundRect(-w / 2, -h / 2, w, h, kubb ? 2 : 5);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = "#8a5537";
+  ctx.strokeStyle = paint.grain;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   ctx.moveTo(-2, -h / 2 + 6);
@@ -76,19 +99,22 @@ export function directGrip(width, height, side, safe = {}) {
   };
 }
 
-export function drawDirect(ctx, layout, kubb, stroke, plan) {
+export function drawDirect(ctx, layout, kubb, stroke, plan, paint) {
   const { W: width, H: height, meterSide: side, safe } = layout;
   const grip = directGrip(width, height, side, safe);
   ctx.save();
   if (!stroke || !plan) {
-    ctx.fillStyle = "#2d211c";
+    ctx.fillStyle = paint.ink;
     ctx.beginPath();
     ctx.roundRect(grip.x - 24, grip.y - 30, 48, 60, 12);
     ctx.fill();
-    wood(ctx, grip.x, grip.y, kubb, 0, false);
-    ctx.fillStyle = "#fff0cf";
+    wood(ctx, grip.x, grip.y, kubb, 0, false, paint);
+    ctx.fillStyle = paint.paper;
     ctx.textAlign = "center";
     ctx.font = "700 11px sans-serif";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = paint.ink;
+    ctx.strokeText("DRAW", grip.x, grip.y + 44);
     ctx.fillText("DRAW", grip.x, grip.y + 44);
     ctx.restore();
     return;
@@ -105,13 +131,13 @@ export function drawDirect(ctx, layout, kubb, stroke, plan) {
   const rail = x + (side === "left" ? 23 : -23);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#2d211c";
+  ctx.strokeStyle = paint.ink;
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.moveTo(rail, releaseY);
   ctx.lineTo(rail, drawY);
   ctx.stroke();
-  ctx.strokeStyle = "#fff0cf";
+  ctx.strokeStyle = paint.paper;
   ctx.lineWidth = 2;
   ctx.stroke();
   const drawnY = yAt(stroke.y + stroke.back.y * stroke.span);
@@ -119,7 +145,7 @@ export function drawDirect(ctx, layout, kubb, stroke, plan) {
     ctx.beginPath();
     ctx.moveTo(rail, yAt(stroke.y));
     ctx.lineTo(rail, drawnY);
-    ctx.strokeStyle = "#f2bd64";
+    ctx.strokeStyle = paint.cue;
     ctx.lineWidth = 4;
     ctx.stroke();
   }
@@ -128,16 +154,16 @@ export function drawDirect(ctx, layout, kubb, stroke, plan) {
   ctx.lineTo(rail + 8, releaseY);
   ctx.moveTo(rail - 5, drawY);
   ctx.lineTo(rail + 5, drawY);
-  ctx.strokeStyle = "#2d211c";
+  ctx.strokeStyle = paint.ink;
   ctx.lineWidth = 8;
   ctx.stroke();
-  ctx.strokeStyle = "#f2bd64";
+  ctx.strokeStyle = paint.cue;
   ctx.lineWidth = 4;
   ctx.stroke();
 
   // The stroke lives under the gesture origin; the pitch target stays at its
   // own world coordinate. The rail and wood sit beside the touching hand.
-  ctx.strokeStyle = "#f8e6c5";
+  ctx.strokeStyle = paint.trace;
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (const [i, p] of stroke.trace.entries()) {
@@ -147,7 +173,7 @@ export function drawDirect(ctx, layout, kubb, stroke, plan) {
     else ctx.lineTo(px, py);
   }
   ctx.stroke();
-  wood(ctx, x, handY, kubb, plan.tilt || 0, plan.armed);
+  wood(ctx, x, handY, kubb, plan.tilt || 0, plan.armed, paint);
   if (kubb) {
     const { baseRad, radPerTap } = stroke.aim.controls.spin;
     const spinRight = baseRad + plan.spin * radPerTap >= 0;
@@ -156,15 +182,15 @@ export function drawDirect(ctx, layout, kubb, stroke, plan) {
     ctx.textBaseline = "middle";
     ctx.font = "700 23px sans-serif";
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#2d211c";
+    ctx.strokeStyle = paint.ink;
     ctx.strokeText(arrow, x, handY);
-    ctx.fillStyle = "#fff0cf";
+    ctx.fillStyle = paint.paper;
     ctx.fillText(arrow, x, handY);
   }
   ctx.restore();
 }
 
-export function drawDirectFlight(ctx, view, cam, points) {
+export function drawDirectFlight(ctx, view, cam, points, paint) {
   if (!points) return;
   const projected = points
     .map((p) => projectView(view, cam, ...p))
@@ -177,10 +203,10 @@ export function drawDirectFlight(ctx, view, cam, points) {
   ctx.moveTo(...projected[0].slice(0, 2));
   for (const [x, y] of projected.slice(1)) ctx.lineTo(x, y);
   ctx.lineWidth = 7;
-  ctx.strokeStyle = "rgb(48 31 24 / 0.65)";
+  ctx.strokeStyle = paint.ribbonEdge;
   ctx.stroke();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = "#ffcf83";
+  ctx.strokeStyle = paint.ribbon;
   ctx.setLineDash([6, 5]);
   ctx.stroke();
   ctx.setLineDash([]);
@@ -204,7 +230,7 @@ export function drawDirectFlight(ctx, view, cam, points) {
   ctx.restore();
 }
 
-export function drawDirectInkast(ctx, first, rest) {
+export function drawDirectInkast(ctx, first, rest, paint) {
   if (!first || !rest || Math.hypot(rest.x - first.x, rest.y - first.y) < 24)
     return;
   ctx.save();
@@ -216,14 +242,14 @@ export function drawDirectInkast(ctx, first, rest) {
   ]) {
     ctx.beginPath();
     ctx.arc(point.x, point.y, 5, 0, 2 * Math.PI);
-    ctx.fillStyle = "#f2bd64";
+    ctx.fillStyle = paint.cue;
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "#2d211c";
+    ctx.strokeStyle = paint.ink;
     ctx.stroke();
     ctx.lineWidth = 4;
     ctx.strokeText(label, point.x + 9, point.y);
-    ctx.fillStyle = "#fff0cf";
+    ctx.fillStyle = paint.paper;
     ctx.fillText(label, point.x + 9, point.y);
   }
   ctx.restore();
