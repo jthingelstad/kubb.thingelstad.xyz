@@ -3277,3 +3277,141 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await ctx.close();
   }
 });
+
+browserTest(
+  "Direct on a phone previews a physical draw and still throws through the normal session",
+  async () => {
+    const page = await open(env, "/practice/?nohowto=1", "portrait", {
+      prefs: { meter: "direct" },
+    });
+    try {
+      await waitPhase(page, "aim");
+      const { x, y, span, target } = await page.evaluate(() => {
+        const g = window.__kubb.game;
+        const target = g.items.find((it) => it.id === "b3");
+        const p = g.screenOf(target);
+        // The centre of a visible standing piece, a little above the ground.
+        return {
+          x: g.W - Math.min(60, g.W * 0.14),
+          y: g.H * 0.61,
+          span: g.W,
+          target: [p.x, p.y - 8],
+        };
+      });
+      await page.touchscreen.tap(...target);
+      assert.equal(
+        await page.evaluate(() => window.__kubb.game.out.aim.marker.on),
+        "b3",
+      );
+      const cdp = await page.context().newCDPSession(page);
+      const draw = 126;
+      const stroke = async ({ release, heading = 0 }) => {
+        const stamp = Date.now() / 1000;
+        const send = (type, dx, dy, t) =>
+          cdp.send("Input.dispatchTouchEvent", {
+            type,
+            timestamp: stamp + t,
+            touchPoints: dy == null ? [] : [{ x: x + dx, y: y + dy, id: 1 }],
+          });
+        await send("touchStart", 0, 0, 0);
+        await send("touchMove", 0, draw * 0.4, 0.12);
+        await send("touchMove", 0, draw, 0.32);
+        await page.waitForFunction(
+          () => window.__kubb.game.ptr?.stroke.back.y > 0.3,
+        );
+        if (release) {
+          for (let i = 1; i <= 10; i++)
+            await send(
+              "touchMove",
+              (heading * i) / 10 + 3 * Math.sin((i * Math.PI) / 2),
+              draw - ((draw + span * 0.065) * i) / 10,
+              0.4 + i * 0.02,
+            );
+        }
+        await send("touchEnd", 0, null, 0.61);
+      };
+      await stroke({ release: false });
+      assert.equal(
+        await page.evaluate(() => window.__kubb.game.trail.ops.length),
+        0,
+      );
+      await stroke({ release: true, heading: -50 });
+      await waitPhase(page, "play");
+      await landed(page);
+      const action = await page.evaluate(() => window.__kubb.game.trail.ops[0]);
+      assert.ok(action.swing.back > 126 && action.swing.back < 132);
+      assert.ok(action.launch.swivel < -0.05);
+      assert.deepEqual(action.stance, { x: 0, y: 0, set: true });
+      await waitPhase(page, "aim");
+      assert.equal(
+        await page.evaluate(() => window.__kubb.game.out.aim.thrower.set),
+        false,
+      );
+      assert.equal(
+        await page.evaluate(() => window.__kubb.game.out.aim.marker.x),
+        0,
+      );
+      assert.deepEqual(page.errors, []);
+      await cdp.detach();
+    } finally {
+      await page.context().close();
+    }
+  },
+);
+
+browserTest(
+  "Direct mouse inkast trims spin for one throw and escape cancels",
+  async () => {
+    const page = await open(env, "/practice/?nohowto=1", "desktop", {
+      prefs: { meter: "direct", meterSide: "left" },
+    });
+    try {
+      await waitPhase(page, "aim");
+      await page.locator("[data-test=drill]").click();
+      await page.waitForFunction(() => window.__kubb.game.need.drill);
+      const { x, y } = await page.evaluate(() => {
+        const g = window.__kubb.game;
+        g.aimResult(g.engine.setSpin(0.75));
+        return { x: 60, y: g.H * 0.61 };
+      });
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 160, { steps: 8 });
+      await page.keyboard.press("Escape");
+      await page.mouse.move(x, y - 45, { steps: 8 });
+      await page.mouse.up();
+      assert.equal(
+        await page.evaluate(
+          () =>
+            window.__kubb.game.trail.ops.filter((a) => a.type === "throw")
+              .length,
+        ),
+        0,
+      );
+
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 160, { steps: 8 });
+      await page.mouse.move(x, y - 5, { steps: 6 });
+      await page.mouse.move(x + 36, y - 45, { steps: 3 });
+      await page.mouse.up();
+      await waitPhase(page, "play");
+      await landed(page);
+      const action = await page.evaluate(() =>
+        window.__kubb.game.trail.ops.find((a) => a.type === "throw"),
+      );
+      assert.equal(action.how, "drill");
+      assert.ok(action.plan.spin > 1.25);
+      await waitPhase(page, "aim");
+      assert.equal(
+        await page.evaluate(
+          () => window.__kubb.game.out.aim.controls.spin.value,
+        ),
+        0.75,
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);

@@ -267,7 +267,7 @@ browserTest(
       await page.waitForSelector("[data-test=menu-meter] .seg");
       const bar = "[data-test=menu-meter] .seg";
       assert.equal(await page.getAttribute(bar, "role"), "radiogroup");
-      assert.equal(await page.getAttribute(bar, "aria-label"), "Meter");
+      assert.equal(await page.getAttribute(bar, "aria-label"), "Throw control");
       // the chosen part alone takes Tab; the others are out of the Tab order
       const tabs = await page.$$eval(`${bar} .seg-btn`, (bs) =>
         bs.map((b) => [
@@ -279,6 +279,7 @@ browserTest(
       assert.deepEqual(tabs, [
         ["clock", 0, "true"],
         ["linear", -1, "false"],
+        ["direct", -1, "false"],
       ]);
       // from the bar before, one Tab lands on the chosen part, the next leaves the bar
       await page.focus("[data-test=mute] .seg-btn[aria-checked=true]");
@@ -300,14 +301,16 @@ browserTest(
           .then((v) => v.join()),
         "linear,true",
       );
+      await page.keyboard.press("ArrowRight");
+      assert.equal(await pref(page, "meter"), "direct");
       await page.keyboard.press("ArrowRight"); // round to the first
       assert.equal(await pref(page, "meter"), "clock");
       await page.keyboard.press("End");
-      assert.equal(await pref(page, "meter"), "linear");
+      assert.equal(await pref(page, "meter"), "direct");
       await page.keyboard.press("Home");
       assert.equal(await pref(page, "meter"), "clock");
       await page.keyboard.press("ArrowLeft");
-      assert.equal(await pref(page, "meter"), "linear");
+      assert.equal(await pref(page, "meter"), "direct");
       await page.keyboard.press("Tab");
       assert.notEqual(
         await page.evaluate(() =>

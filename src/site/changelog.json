@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.19.0",
+    "date": "2026-12-01",
+    "engine": "1.9.0",
+    "notes": [
+      "Direct joins Clock and Linear in Settings. Touch a target, draw back to see the likely flight, then swipe forward and lift to throw with mouse or touch."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.18.0",
     "date": "2026-11-30",
     "engine": "1.9.0",

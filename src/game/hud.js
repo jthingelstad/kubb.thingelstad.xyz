@@ -558,9 +558,11 @@ export class Hud {
       prompt: m.prompt
         ? `${sentence(m.prompt)}${m.distance ? `, ${spokenMetres(m.distance)}` : ""}`
         : "",
-      meter: st.watching
-        ? `${kind}, shown for watching only.`
-        : `${kind}. Draw back to the stripes, then flick and let go on the solid mark.`,
+      meter: m.direct
+        ? "Direct throw. Touch a target or the held wood, draw back, swipe forward, and lift."
+        : st.watching
+          ? `${kind}, shown for watching only.`
+          : `${kind}. Draw back to the stripes, then flick and let go on the solid mark.`,
       map: mapSummary(st, m.distance ? spokenMetres(m.distance) : null),
     };
     for (const [k, el] of [
