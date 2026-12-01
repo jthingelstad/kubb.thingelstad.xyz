@@ -3163,7 +3163,14 @@ export class Game {
           stroke && directFlight(stroke, guide),
           paint,
         );
-        drawDirect(this.ctx, this.L, aim.projectile === "kubb", stroke, guide);
+        drawDirect(
+          this.ctx,
+          this.L,
+          aim.projectile === "kubb",
+          stroke,
+          guide,
+          paint,
+        );
       } else this.drawMeter(st);
       if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
