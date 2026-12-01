@@ -112,8 +112,8 @@ browserTest("the menu's rows say what they set and show it", async () => {
       "Your name",
       "Throw",
       "Sound",
-      "Meter",
-      "Meter side",
+      "Throw control",
+      "Throw side",
     ]);
     const sound = () =>
       page.$$eval("[data-test=mute] [role=radio]", (els) =>

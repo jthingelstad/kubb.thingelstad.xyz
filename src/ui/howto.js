@@ -63,6 +63,25 @@ export const STEPS = [
   },
 ];
 
+const DIRECT_STEPS = [
+  [
+    "Touch the spot",
+    "Touch a standing kubb to aim a baton at it. For an inkast, touch the ground where you want the kubb to go. You can also start on the wooden grip to use the ring already on the pitch.",
+  ],
+  [
+    "Draw back",
+    "Keep holding and pull down. The deeper you draw, the farther the wood travels. The dashed ribbon previews its flight before it strikes the ground or another piece.",
+  ],
+  [
+    "Swipe forward and lift",
+    "Swipe up through the guide and lift around the gold mark for the usual arc. Finish earlier for a low throw or farther through for a high one. Let go while drawing or return gently to cancel.",
+  ],
+  [
+    "Shape the finish",
+    "Angle the swing to send the wood left or right of the ring. Lean the final part to tilt a baton, or bend the end of an inkast to trim its spin. ARC, TILT, SPIN and STAND still set up the throw.",
+  ],
+];
+
 function ease(t) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 }
@@ -78,6 +97,7 @@ export function showHowto(root, game = null, onDone = null) {
   const opener = document.activeElement;
   let t0 = performance.now();
   // the picture is the meter on the screen: the linear one is tall and narrow
+  const direct = game?.meter === "direct";
   const linear = game?.L?.meter === "linear";
   // and at the side it is on (MENU, Side): its prompt hangs toward the middle
   const left = linear && game?.L?.meterSide === "left";
@@ -98,7 +118,9 @@ export function showHowto(root, game = null, onDone = null) {
     "div.card.howto",
     { "data-test": "howto", role: "dialog", "aria-label": "How to throw" },
     h("h2.display", "How to throw"),
-    h("div.howto-body", canvas, h("div", count, title, text)),
+    direct
+      ? h("div", count, title, text)
+      : h("div.howto-body", canvas, h("div", count, title, text)),
     h(
       "div.row.howto-row",
       button("CLOSE", () => done(), "quiet", { "data-test": "howto-close" }),
@@ -162,11 +184,13 @@ export function showHowto(root, game = null, onDone = null) {
     // the words by input: a touchscreen gets the finger's words however it is held
     // (a phone on its side has no finger track drawn, but a finger outside the
     // ring still turns the arm), a mouse the mouse's
-    const words = linear
-      ? step.linear
-      : (game?.touchPrompts && step.swipe) ||
-        ((game?.L?.track || game?.coarse) && step.touch) ||
-        null;
+    const words = direct
+      ? DIRECT_STEPS[i]
+      : linear
+        ? step.linear
+        : (game?.touchPrompts && step.swipe) ||
+          ((game?.L?.track || game?.coarse) && step.touch) ||
+          null;
     title.textContent = words ? words[0] : step.title;
     text.textContent = words ? words[1] : step.text;
     back.disabled = i === 0;
@@ -195,7 +219,7 @@ export function showHowto(root, game = null, onDone = null) {
   };
   window.addEventListener("keydown", esc);
   go(0);
-  raf = requestAnimationFrame(frame);
+  if (!direct) raf = requestAnimationFrame(frame);
   requestAnimationFrame(() => next.focus({ preventScroll: true }));
   return done;
 }

@@ -70,6 +70,24 @@ import { flagFor, togoWords } from "./rulings.js";
 import { viewFit } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
 import {
+  directGrip,
+  directPieceAt,
+  drawDirect,
+  drawDirectFlight,
+  drawDirectInkast,
+} from "../render/direct.js";
+import {
+  beginDirect,
+  directFlight,
+  directPlan,
+  directRelease,
+  directSamples,
+  directTarget,
+  throwControl,
+  trackDirect,
+} from "./direct.js";
+
+import {
   layoutFor,
   meterRoom,
   linearFirst,
@@ -377,7 +395,7 @@ export class Game {
     this.playerName = loadName(prefs, this.names);
     this.nameWatch = new Set();
     // the throw's meter, this device's: the clock or the linear one (MENU)
-    this.meter = prefs.get("meter", "clock") === "linear" ? "linear" : "clock";
+    this.meter = throwControl(prefs.get("meter"));
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -470,6 +488,7 @@ export class Game {
   // ---------- starting ----------
 
   newPractice(opts = {}) {
+    this.directNeutral = null;
     this.mode = "practice";
     this.nbSeed = null;
     const t = { level: this.level, throw: this.throwLevel };
@@ -485,6 +504,7 @@ export class Game {
   }
 
   newMatch(opts) {
+    this.directNeutral = null;
     this.mode = "match";
     this.nbSeed = null;
     this.forgetBlind();
@@ -521,6 +541,8 @@ export class Game {
       }
       this.engineWide = false;
     }
+    this.directNeutral = null;
+    this.cancelSwipe();
     this.engine = engine;
     engine?.setImpacts?.(true);
     this.wide = null;
@@ -1227,6 +1249,7 @@ export class Game {
     this.shownCards.clear();
     this.result = null;
     resetAutoRaise(this.autoRaise);
+    this.directNeutral = save.directNeutral ?? null;
     this.adopt(save.snap, {
       kind: "match",
       start: save.start,
@@ -1282,6 +1305,27 @@ export class Game {
     this.dialNext = null;
     this.cancelSwipe();
     const n = this.need;
+    const neutral = this.directNeutral;
+    if (neutral) {
+      const sameTurn =
+        n.kind === "throw" &&
+        n.side === neutral.side &&
+        n.turn === neutral.turn;
+      if (sameTurn && this.mayAct()) {
+        if (neutral.spin != null && view.aim?.controls?.spin)
+          this.aimResult(this.engine.setSpin(neutral.spin));
+        if (neutral.marker)
+          this.aimResult(
+            this.engine.setTarget(
+              neutral.marker.x,
+              neutral.marker.y,
+              !!neutral.marker.on,
+            ),
+          );
+        if (neutral.autoStance) this.aimResult(this.engine.setStance());
+      }
+      if (!sameTurn || this.mayAct()) this.directNeutral = null;
+    }
     if (n.kind !== "raise") this.liftSkip = false;
     // the last throw set up: the pitch's frame between throws (pitchFrame)
     if (n.kind === "throw" && n.side) this.lastThrower = n.side;
@@ -1480,6 +1524,12 @@ export class Game {
       const w = this.keyAxes("KeyA", "KeyD", "KeyS", "KeyW");
       if (m.dx || m.dy) input.move = m;
       if (w.dx || w.dy) input.walk = w;
+      if (this.ptr?.kind === "direct" || this.directPending) {
+        input.plan = false;
+        // The press owns its target and plan until lift or cancellation.
+        delete input.move;
+        delete input.walk;
+      }
     }
     // While the dial is held, the engine is fed once per pointer sample
     // (with the time since the last), not once per display frame: a pointer
@@ -1491,11 +1541,43 @@ export class Game {
     // the aim as it stood before this frame, for the release's own cast (onRelease):
     // on a dial or swipe frame, and on the frame after the finger lifted from the clock
     // or the meter (nudgeEnd), which is the one that throws
+    if (this.directPending) {
+      const { stroke, plan } = this.directPending;
+      this.directPending = null;
+      const { controls, marker, thrower } = stroke.aim;
+      if (plan.heading) {
+        const target = directTarget(stroke, plan.heading);
+        if (!thrower.set)
+          this.aimResult(this.engine.setStance(thrower.x, thrower.y));
+        this.aimResult(this.engine.setTarget(target.x, target.y, false));
+      }
+      if (plan.stop !== controls.arc.value || plan.stop < 1)
+        this.aimResult(this.engine.setArc(plan.stop));
+      if (
+        plan.heading ||
+        (controls.spin && plan.spin !== controls.spin.value)
+      ) {
+        this.directNeutral = {
+          side: this.need.side,
+          turn: this.need.turn,
+          spin: controls.spin?.value,
+          marker: plan.heading ? marker : null,
+          autoStance: plan.heading && !thrower.set,
+        };
+      }
+      if (controls.spin) {
+        if (plan.spin !== controls.spin.value)
+          this.aimResult(this.engine.setSpin(plan.spin));
+      } else if (controls.tilt && plan.tilt !== controls.tilt.value) {
+        this.aimResult(this.engine.setTilt(plan.tilt));
+      }
+      input.touch = directSamples(stroke, plan);
+    }
     const pre =
       this.onRelease &&
       may &&
       !paused &&
-      (input.arm != null || input.touch || this.nudgeEnd)
+      (input.arm != null || input.touch || this.directPending || this.nudgeEnd)
         ? this.engine.aimState()
         : null;
     if (paused) out = { ...this.out, event: undefined };
@@ -1619,6 +1701,7 @@ export class Game {
   standAt(fx, fy, phase) {
     this.aimInput();
     if (phase === "down") {
+      this.cancelDirect();
       if (this.phase !== "aim" || !this.mayAct() || this.modal) return false;
       this.sound?.unlock();
       this.nudge.input();
@@ -1653,6 +1736,7 @@ export class Game {
 
   // STAND's arrow keys: a step along the line (dx) or up and back (dy), m.
   standStep(dx, dy) {
+    this.cancelDirect();
     this.aimInput();
     if (this.phase !== "aim" || !this.mayAct() || this.modal) return;
     this.nudge.input();
@@ -1673,6 +1757,7 @@ export class Game {
   // `fine` a tick (an arrow key on a slider) where the engine has ticks (0.9 on,
   // `aim.controls`); an older engine steps.
   planStep(what, step, fine = false) {
+    this.cancelDirect();
     this.aimInput();
     if (this.phase !== "aim" || !this.mayAct()) return;
     this.nudge.input();
@@ -1718,6 +1803,7 @@ export class Game {
   // A plate opened or closed in the tray (key: "arc", "side", "stand" or
   // null): ARC open is the side view, until it closes.
   plateOpened(key) {
+    if (key) this.cancelDirect();
     this.aimInput();
     this.sound?.unlock();
     this.nudge.input();
@@ -1739,6 +1825,7 @@ export class Game {
   planSlide(what, f, phase) {
     this.aimInput();
     if (phase === "down") {
+      this.cancelDirect();
       if (this.phase !== "aim" || !this.mayAct() || this.modal) return false;
       this.sound?.unlock();
       this.nudge.input();
@@ -1826,7 +1913,7 @@ export class Game {
     this.standDrag = null;
     this.dialArm = null;
     this.dialNext = null;
-    if (["dial", "swipe"].includes(this.ptr?.kind)) this.ptr = null;
+    if (["dial", "swipe", "direct"].includes(this.ptr?.kind)) this.ptr = null;
     this.touchSamples.length = 0;
     this.result = null;
   }
@@ -1961,6 +2048,15 @@ export class Game {
               ? r.verdicts
               : null,
           restText: tg ? tg.rest : r.restText,
+          directInkast:
+            this.meter === "direct" &&
+            this.mode === "practice" &&
+            r.restX != null
+              ? {
+                  first: { x: r.landX, y: r.landY },
+                  rest: { x: r.restX, y: r.restY },
+                }
+              : null,
           age: 0,
         };
         if (p.local) {
@@ -2449,10 +2545,10 @@ export class Game {
     return () => this.nameWatch.delete(f);
   }
 
-  // The throw's meter: "clock" (the dial) or "linear" (the straight track).
-  // A preference of this device's; the engine is fed the same arm by both.
+  // The device’s Clock, Linear or Direct throw control.
   setMeter(meter) {
-    this.meter = meter === "linear" ? "linear" : "clock";
+    this.cancelSwipe();
+    this.meter = throwControl(meter);
     prefs.set("meter", this.meter);
     if (this.W) this.resize();
   }
@@ -2523,6 +2619,7 @@ export class Game {
       !this.frozen &&
       !this.unattended &&
       !this.swipeEnabled &&
+      this.meter !== "direct" &&
       !this.ptr &&
       !this.nudgeEnd &&
       !this.planWanted() &&
@@ -2618,7 +2715,7 @@ export class Game {
         bottom: inset("--safe-bottom"),
         left: inset("--safe-left"),
       },
-      this.swipeLayout,
+      this.swipeLayout && this.meter !== "direct",
       this.meter,
       {
         side: this.meterSide,
@@ -2981,8 +3078,12 @@ export class Game {
     this.weatherWind = aim.wind
       ? { x: facing * (aim.wind.x ?? 0), y: facing * (aim.wind.y ?? 0) }
       : null;
+    const direct = this.meter === "direct" && may && !aim.watching;
+    const stroke =
+      direct && this.ptr?.kind === "direct" ? this.ptr.stroke : null;
+    const guide = stroke ? directPlan(stroke) : null;
     const arc =
-      !wide && Array.isArray(aim.arc)
+      !wide && (!direct || this.planWanted()) && Array.isArray(aim.arc)
         ? aim.arc.map((q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]))
         : null;
     this.world(camera, {
@@ -3036,12 +3137,35 @@ export class Game {
           st.promptInk = team.text;
         }
       } else st.distance = distanceWords(aim);
-      this.drawMeter(st);
+      if (direct) {
+        this.meterShown = {
+          distance: st.distance,
+          prompt: "Touch, draw, swipe",
+          faded: false,
+          direct: true,
+        };
+        const inkast =
+          this.result?.age < tune.flagFor && this.result.directInkast;
+        if (inkast && !stroke) {
+          drawDirectInkast(
+            this.ctx,
+            this.screenOf(inkast.first),
+            this.screenOf(inkast.rest),
+          );
+        }
+        drawDirectFlight(
+          this.ctx,
+          this.view,
+          camera,
+          stroke && directFlight(stroke, guide),
+        );
+        drawDirect(this.ctx, this.L, aim.projectile === "kubb", stroke, guide);
+      } else this.drawMeter(st);
       if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
       // the nudge's ghost, which shows the same stroke
       coach =
-        watching || this.nudgeShown
+        watching || direct || this.nudgeShown
           ? null
           : coachFor({
               throws: this.nudge.throws,
@@ -3133,7 +3257,8 @@ export class Game {
         kidY: kidLineOf(this.out?.aim),
         wind: this.out?.aim?.wind || null,
       });
-      if (s.dial) this.drawMeter({ ...s.dial, prompt: null });
+      if (s.dial && this.meter !== "direct")
+        this.drawMeter({ ...s.dial, prompt: null });
     }
     // the bursts at their anchors, in real time (smaller over the whole pitch)
     const size = wide
@@ -3406,7 +3531,7 @@ export class Game {
 
   down(e) {
     this.sound?.unlock();
-    if (this.modal || this.ptr) return;
+    if (this.modal || this.ptr || this.directPending) return;
     // a watched raise: a tap skips to its end
     if (this.phase === "lift" && !this.freeOn()) {
       e.preventDefault();
@@ -3442,7 +3567,39 @@ export class Game {
     let grab = 0;
     let outside = false;
     let raiseShape = null;
-    if (this.phase === "aim" && this.mayAct()) {
+    let stroke = null;
+    if (this.phase === "aim" && this.mayAct() && this.meter === "direct") {
+      if (e.button !== 0 || this.frozen || this.zenPause > 0) return;
+      const aim = this.out?.aim;
+      if (!aim?.controls?.arc || !aim.plan || !aim.marker || !aim.thrower)
+        return;
+      const fixedTarget = this.need.kind === "togo";
+      const grip = directGrip(this.W, this.H, this.meterSide, this.L.safe);
+      const onGrip = Math.abs(x - grip.x) <= 26 && Math.abs(y - grip.y) <= 32;
+      if (!onGrip && !fixedTarget) {
+        const piece =
+          aim.projectile === "baton" && this.out.camera
+            ? directPieceAt(this.view, this.out.camera, this.items, x, y)
+            : null;
+        const spot = piece || this.ground(x, y);
+        if (!spot || (!piece && !this.aimable(x, y))) return;
+        this.aimResult(this.engine.setTarget(spot.x, spot.y, !!piece));
+      }
+      kind = "direct";
+      this.planOff();
+      this.slide = null;
+      this.standDrag = null;
+      stroke = beginDirect(
+        x,
+        y,
+        e.timeStamp / 1000,
+        this.W,
+        this.H,
+        this.out.aim,
+        fixedTarget,
+      );
+      this.nudge.meterPressed();
+    } else if (this.phase === "aim" && this.mayAct()) {
       this.nudge.input();
       const linear = this.L.meter === "linear";
       const g = linear ? this.linearG() : dialGeometry(this.L.dial);
@@ -3563,6 +3720,7 @@ export class Game {
       meter: this.phase === "aim" && kind === "none",
       rel,
       raiseShape,
+      stroke,
     };
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -3637,6 +3795,12 @@ export class Game {
     }
     const p = this.ptr;
     if (!p || p.id !== e.pointerId) return;
+    if (p.kind === "direct") {
+      for (const sample of e.getCoalescedEvents?.() || [])
+        this.directMove(p, sample);
+      this.directMove(p, e);
+      return;
+    }
     if (p.kind === "swipe") {
       const samples = e.getCoalescedEvents?.() || [];
       for (const sample of samples) this.sampleTouch(sample);
@@ -3709,6 +3873,16 @@ export class Game {
     if (this.freeCam.up({ id: e.pointerId })) return;
     const p = this.ptr;
     if (!p || p.id !== e.pointerId) return;
+    if (p.kind === "direct") {
+      if (!cancelled && !this.modal && this.phase === "aim" && this.mayAct()) {
+        this.directMove(p, e);
+        const plan = directRelease(p.stroke, e.timeStamp / 1000);
+        if (plan) {
+          this.directPending = { stroke: p.stroke, plan };
+          this.nudgeEnd = true;
+        }
+      }
+    }
     if (p.kind === "swipe") {
       if (cancelled) this.cancelSwipe();
       else this.sampleTouch(e, "up");
@@ -3770,7 +3944,26 @@ export class Game {
     });
   }
 
+  directMove(p, e) {
+    const { x, y } = this.pos(e);
+    trackDirect(p.stroke, x, y, e.timeStamp / 1000);
+  }
+
+  cancelDirect() {
+    if (this.ptr?.kind === "direct") {
+      const { id } = this.ptr;
+      this.ptr = null;
+      if (this.canvas.hasPointerCapture(id))
+        this.canvas.releasePointerCapture(id);
+    }
+    if (this.directPending) {
+      this.directPending = null;
+      this.nudgeEnd = false;
+    }
+  }
+
   cancelSwipe() {
+    this.cancelDirect();
     if (this.ptr?.kind === "swipe" || this.touchSamples.length) {
       if (this.ptr?.kind === "swipe") this.ptr = null;
       this.touchSamples = [{ phase: "cancel" }];
@@ -3800,6 +3993,14 @@ export class Game {
   keyDown(e) {
     if (this.modal || e.metaKey || e.ctrlKey || e.altKey) return;
     const code = e.code;
+    if (
+      code === "Escape" &&
+      (this.ptr?.kind === "direct" || this.directPending)
+    ) {
+      this.cancelSwipe();
+      e.preventDefault();
+      return;
+    }
     // a watched raise: a key skips to its end
     if (
       this.phase === "lift" &&

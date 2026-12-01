@@ -6,6 +6,7 @@
 // web game's page (openSettingsPage below). Match options (surface, scene, the
 // computer's level, ...) are not here: they live on the solo card, the practice
 // MENU and the lobby.
+import { throwControl } from "../game/direct.js";
 import { h, button } from "./dom.js";
 import {
   THROWS,
@@ -52,6 +53,7 @@ export function youRow(key, { names, name, setName = null, caption = null }) {
 export const METERS = [
   ["clock", "Clock"],
   ["linear", "Linear"],
+  ["direct", "Direct"],
 ];
 // the screen edge the meter sits at (src/game/game.js setMeterSide)
 export const SIDES = [
@@ -132,7 +134,7 @@ export function deviceRows(dev, render) {
       : null,
     row(
       "menu-meter",
-      "Meter",
+      "Throw control",
       seg(
         METERS,
         dev.meter,
@@ -141,14 +143,16 @@ export function deviceRows(dev, render) {
           render();
         },
         "meter",
-        "Meter",
+        "Throw control",
       ),
-      dev.meterNote,
+      dev.meter === "direct"
+        ? "Touch a target or the held wood. Draw back, then swipe forward and lift."
+        : dev.meterNote,
       "menu-meter-note",
     ),
     row(
       "menu-side",
-      "Meter side",
+      "Throw side",
       seg(
         SIDES,
         dev.meterSide,
@@ -157,7 +161,7 @@ export function deviceRows(dev, render) {
           render();
         },
         "meter-side",
-        "Meter side",
+        "Throw side",
       ),
       dev.sideNote,
       "menu-side-note",
@@ -175,9 +179,9 @@ export function prefsDevice(store = prefs, names) {
     setName(t) {
       this.name = saveName(store, names, t);
     },
-    meter: store.get("meter", "clock") === "linear" ? "linear" : "clock",
+    meter: throwControl(store.get("meter")),
     setMeter(v) {
-      this.meter = v === "linear" ? "linear" : "clock";
+      this.meter = throwControl(v);
       store.set("meter", this.meter);
     },
     meterSide: store.get("meterSide", "right") === "left" ? "left" : "right",

@@ -199,9 +199,17 @@ straight. On the web the **dial is the control**:
   weird label."; docs/CLIENT.md "The plan's sliders"). Point and throw still works: touch nothing but the dial and the
   defaults are a sensible throw.
 
-On touchscreens the optional `?throw=swipe` prototype uses a pendulum in the
-lower half of the screen. Pull down to wind, flick up, then lift. The same dial
-shows the arm. The default throw and mouse input remain the circular dial.
+Direct is an opt-in setting for a mouse or finger. Touch a visible standing piece
+with a baton or the ground with an inkast, or start on the wooden grip to keep the
+existing aim. Pull back to build power and watch the dashed flight preview. Swipe up
+and lift near the release guide for the planned arc. Earlier finishes go lower and
+later finishes higher. An angled stroke steers within a narrow range, while a final
+lean tilts a baton or a late bend trims a kubb’s spin for that throw.
+
+The path and preview are client input and feedback. The session receives the translated
+longitudinal samples and existing plan controls and produces the same checked actions used
+by Clock and Linear. Clock is the default. The older touch prototype remains available
+with `?throw=swipe`.
 
 ## 6. Look
 

@@ -88,13 +88,14 @@ function rules({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="throw">
   <h2 class="display" id="throw">Throwing on the web</h2>
   ${GAME_READY ? "" : `<p class="notice">The game is still being built; this is how its throw is designed to work.</p>`}
-  <p>You throw with the meter, low on the screen beside the pitch. It can be a clock or a straight track (Settings, Meter). It can sit on the left or the right (Settings, Meter side).</p>
+  <p>Choose Clock, Linear or Direct in Settings under Throw control. Clock and Linear draw a meter beside the pitch. Throw side moves the meter or Direct grip to the hand you use.</p>
   <ol class="throw-steps">
     <li><strong>Pull back to the stripes.</strong> On the clock, drag the knob from the bottom up the left side. On the track, drag the knob down. Go at any speed. How far back you go is the power.</li>
     <li><strong>Flick through and let go on the solid mark.</strong> Swing quickly back through the bottom and up, and let go on the solid mark. Where you let go is the arc. A slow flick throws short.</li>
     <li><strong>Or change your mind.</strong> Bring the knob back to the bottom slowly and nothing is thrown.</li>
   </ol>
   <p>Your finger does not have to cover the meter. You can drag outside the clock’s ring, or stroke anywhere low on the screen with the track. For your first few throws, and after a slow one, the meter tells you what to do next. Your last throw’s marks stay on it as faint knobs.</p>
+  <p>With Direct, touch a target, draw back, then swipe forward and lift. You can also start on the wood at the side to keep the current target. A deeper draw sends the wood farther. The gold mark shows the planned arc. The dashed ribbon previews the flight before impact.</p>
   <table class="controls">
     <caption class="label">Before the throw</caption>
     <tbody>

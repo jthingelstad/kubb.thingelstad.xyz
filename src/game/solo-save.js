@@ -69,6 +69,7 @@ export function saveOf(game, engine) {
     snap: t.now,
     turn: game.need?.turn ?? null,
     scene: game.viewData?.scene ?? null,
+    ...(game.directNeutral ? { directNeutral: game.directNeutral } : {}),
   };
 }
 

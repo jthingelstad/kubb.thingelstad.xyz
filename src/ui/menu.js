@@ -69,7 +69,9 @@ function gameDevice(game, sound) {
     },
     // a tall screen's clock is in the middle: the side is the linear meter's there
     get sideNote() {
-      return game.L?.tall && game.L?.meter !== "linear"
+      return game.L?.tall &&
+        game.meter !== "direct" &&
+        game.L?.meter !== "linear"
         ? "On a screen held upright the clock stays in the middle; the side moves the linear meter."
         : null;
     },
