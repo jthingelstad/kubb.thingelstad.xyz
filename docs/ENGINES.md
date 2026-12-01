@@ -75,12 +75,12 @@ Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the we
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
 replayed here ("Looking back at a match").
 
-| Web 1.19.1 engine | Used for                                                                |
-| ----------------- | ----------------------------------------------------------------------- |
-| 1.9.0             | New matches on the web and shared 1.9 pitches with iPhone builds 393 and 409.    |
-| 1.8.1             | Existing 1.8 matches and shared pitches with iPhone builds 359 and 371. |
-| 1.7.0             | Existing 1.7 matches and pitches with clients that share 1.7.           |
-| 1.5.0             | Existing 1.5 matches and pitches with clients that share 1.5.           |
+| Web 1.19.1 engine | Used for                                                                      |
+| ----------------- | ----------------------------------------------------------------------------- |
+| 1.9.0             | New matches on the web and shared 1.9 pitches with iPhone builds 393 and 409. |
+| 1.8.1             | Existing 1.8 matches and shared pitches with iPhone builds 359 and 371.       |
+| 1.7.0             | Existing 1.7 matches and pitches with clients that share 1.7.                 |
+| 1.5.0             | Existing 1.5 matches and pitches with clients that share 1.5.                 |
 
 Web 1.18.0 keeps 1.8.1 for the App Store and external TestFlight build.
 It drops 1.4 from the web's four-engine set. An older client that shares only
