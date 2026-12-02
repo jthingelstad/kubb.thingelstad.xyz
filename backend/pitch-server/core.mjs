@@ -1201,9 +1201,8 @@ function onKick(cx, who, msg) {
     if (st.kicked.length > st.opts.limits.kickedMax) st.kicked.shift();
   }
   // and the place it came from, so a new member id from there is refused too, unless it
-  // is the host's own place, or that of the host it took over from (`hostHome`, which
-  // the host-inheritance change brings, PROTOCOL.md section 4; until it is in, there is
-  // none): taking off one guest in your own house never stops the others, or one who
+  // is the host's own place, or that of the host it took over from (`hostHome`,
+  // PROTOCOL.md section 4): taking off one guest in your own house never stops the others, or one who
   // arrives later, from joining from there. Then the kick binds the member id alone, as
   // it always did.
   const home = st.hostHome ? (st.members.get(st.hostHome)?.addr ?? null) : null;

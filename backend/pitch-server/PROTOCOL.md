@@ -971,9 +971,9 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     as a write that did not land, and a join past a few on one socket `error rate`
     (`re: "join"`): try again after the backoff. A client may pace its own `resync` to one
     a second and coalesce its `me`.
-15. **From one place** (version 11 of the Worker; section 3). Nothing to change: on an open pitch a
-    ninth member from one address is refused `full`, and a new member id from the place
-    of a member the host took off from another place is refused `replaced` with
-    `why: "kicked"`, both answers every client already ends on ("This pitch is full",
-    "Taken off this pitch"). An invite-only pitch takes any number from one address, up
-    to the role limits.
+15. **From one place** (version 11 of the Worker; section 3). Nothing to change: on an
+    open pitch a ninth member from one address is refused `full`, and a new member id
+    from the place of a member the host took off from another place is refused
+    `replaced` with `why: "kicked"`, both answers every client already ends on ("This
+    pitch is full", "Taken off this pitch"). An invite-only pitch takes any number from
+    one address, up to the role limits.
