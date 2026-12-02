@@ -82,6 +82,17 @@ function replay.new(d)
 	if d.names ~= nil then
 		tw.web.namecheck.strict(d.names, "replayLoad", function() return tw.web.namecheck.replay(d) end)
 	end
+	-- (1.12.0) a kept replay that names the engine its match was played on (pitch.replayOf's
+	-- `engine`, a major.minor) is refused before anything is set out when that is not this
+	-- engine's, as a snapshot of one is (docs/VERSIONING.md "Playing together"). One that
+	-- names none is played as before (the start form's snapshot carries its own tag).
+	if d.engine ~= nil then
+		local mm = type(d.engine) == "string" and d.engine:match("^(%d+%.%d+)") or nil
+		if mm ~= session.matchEngine then
+			error("replayLoad: a replay of an engine " .. (mm or "unnamed") .. " match; this engine ("
+				.. tw.engine.version .. ") plays " .. session.matchEngine .. " matches", 0)
+		end
+	end
 	local r = setmetatable({}, Replay)
 	r.setup, r.h0, r.log = d.setup, d.h0, d.log
 	r.total = #d.log

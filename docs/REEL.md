@@ -480,7 +480,7 @@ under the stage throttle.
   1000 actions (`shareActions`, a cheap ceiling well past the engine's limit), `start`
   at most 16 KB; otherwise `{ code: null, why: "too-long" }` before anything is read;
 - `engine`: its major.minor is one the renderer carries (an environment value on the
-  api function, `REEL_ENGINES`: every engine the site carries, today `1.11` alone);
+  api function, `REEL_ENGINES`: every engine the site carries, today `1.12` alone);
   otherwise `{ code: null, why: "engine" }`. The renderer checks the match on that
   engine, so a match on an older minor cannot be shared (below, "Engines");
 - a match shared before: the key `share#<sha256 of start and log>` names its code, and
@@ -675,7 +675,7 @@ the one it was played on: a pitch's `match.engine`, a shared match's `engine`.
 #### Engines
 
 The renderer carries the engines the site carries (`docs/ENGINES.md`): the newest and
-every older minor kept with `vendor:sync --keep`. Today that is the newest alone, 1.11.0.
+every older minor kept with `vendor:sync --keep`. Today that is the newest alone, 1.12.0.
 
 - **The package.** `tools/reels-bundle.mjs` writes one Lua bundle per carried engine,
   `engines/<major.minor>.json` (`{ engine, sources }`, from `carriedEngines()`), where
@@ -683,7 +683,7 @@ every older minor kept with `vendor:sync --keep`. Today that is the newest alone
   engines, so its key, `reels/<sha256>.zip`, changes only when they do. Each engine adds
   about 0.7 MB unzipped and 0.2 MB zipped.
 - **`REEL_ENGINES`** is the same set, by major.minor and newest first (`reelEngines()`
-  in `tools/reels-bundle.mjs`). Web 1.22.0 packages `1.11`.
+  in `tools/reels-bundle.mjs`). Web 1.23.0 packages `1.12`.
   `infra/deployment.json` records the deployed list in `reels.engines`.
   `tools/infra.mjs` passes it to the site stack, and the pitches stack takes it
   from the site stack's `ReelEngines` output, so the two always name what the deployed

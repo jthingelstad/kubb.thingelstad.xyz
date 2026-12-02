@@ -29,10 +29,14 @@ So with each new minor:
   needs to update ("Playing together"), and `onlinePlay` in `src/site/versions.mjs` names
   the first iPhone version on the web's engine (docs/VERSIONS.md).
 
-Web 1.22.0 (2026-12-02) carries 1.11.0 alone (every pitch flat). It dropped 1.10.0,
-which web 1.21.0 had carried alone for the same night; 1.21.0 dropped 1.9 (1.9.1) and 1.8 (1.8.1),
+Web 1.23.0 (2026-12-02) carries 1.12.0 alone (the inkast's signed aim tables, the computer's
+baton to go with its current hand). It dropped 1.11.0, which web 1.22.0 carried alone
+(every pitch flat); 1.22.0 dropped 1.10.0, which web 1.21.0 had carried alone for the same
+night; 1.21.0 dropped 1.9 (1.9.1) and 1.8 (1.8.1),
 which the App Store's 1.4.0 and the TestFlight builds up to 1.6.0 carry: those builds can
-no longer play online with the web. The first iPhone version on 1.11 is 1.7.0.
+no longer play online with the web. The iPhone's 1.7.0 is on 1.11, so it cannot share a
+pitch with web 1.23.0 until an iPhone build on 1.12 is out; `onlinePlay` names that
+version once it is known (it still reads 1.7.0, the first iPhone version on 1.11).
 
 ## Vendoring
 
@@ -43,9 +47,9 @@ and the reels' `REEL_ENGINES`.
 
 | Command                                       | What it does                                                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `npm run vendor:sync -- --tag v1.10.1`        | A patch: moves the engine of that minor to the tag.                                                           |
-| `npm run vendor:sync -- --tag v1.11.0 --drop` | A new minor that replaces the newest.                                                                         |
-| `npm run vendor:sync -- --tag v1.11.0 --keep` | A new minor with the old one carried beside it in `vendor/engines/<mm>/` (not done while the rule stands).    |
+| `npm run vendor:sync -- --tag v1.12.1`        | A patch: moves the engine of that minor to the tag.                                                           |
+| `npm run vendor:sync -- --tag v1.13.0 --drop` | A new minor that replaces the newest.                                                                         |
+| `npm run vendor:sync -- --tag v1.13.0 --keep` | A new minor with the old one carried beside it in `vendor/engines/<mm>/` (not done while the rule stands).    |
 | `npm run vendor:sync`                         | Writes every pinned engine again at its own tag, and `backend/pitch-server/names-words.json` from the newest. |
 | `node tools/vendor.mjs drop 1.9`              | Stops carrying an older engine.                                                                               |
 | `npm run vendor:check`                        | Every pinned engine against its own manifest and bundle hash, and nothing unpinned under `vendor/engines/`.   |
@@ -59,7 +63,7 @@ The machinery for several engines (the registry, `--keep`, the per-engine Lua bu
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`pitch.engineFor`; the engine's `docs/PITCH.md` "The room's engine"). The page announces
-`me = { engine: "1.11+engines", engines: ["1.11"] }`. A player whose client carries no
+`me = { engine: "1.12+engines", engines: ["1.12"] }`. A player whose client carries no
 engine in common (an iPhone build on 1.9 or 1.8, an old tab) leaves the pitch unable to
 start, and the lobby says so kindly, naming nobody as at fault (`Pitch.blockedText`,
 `src/net/pitch.js`; the words in `src/net/update-words.js`; docs/VERSIONS.md "What a
@@ -111,6 +115,9 @@ changing ground went `src/render/terrain-detail.js`, its contour tests and the B
 test that the sand a throw left was drawn. The snapshot fixtures
 (`tests/fixtures/snap-*.json`) were moved to 1.10's form: the engine tag and no `wear`.
 With 1.10 (web 1.22.0) went `vendor/engine` at 1.10.0; the fixtures were moved to 1.11
-again (the kept replay played afresh, the snapshots retagged).
+again (the kept replay played afresh, the snapshots retagged). With 1.11 (web 1.23.0) went
+`vendor/engine` at 1.11.0; the fixtures were moved to 1.12 the same way (the kept replay
+played afresh on seed 12, where Lucky Larch still takes the king; seed 8 now ended in a
+resignation; the snapshots retagged).
 The older engines removed before (1.7, 1.5, 1.4, 1.0, 0.18 and earlier) are in this
 file's history.

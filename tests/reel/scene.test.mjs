@@ -64,9 +64,11 @@ test("a night match shared from a device keeps its scene to the reel", async () 
   const replay = JSON.parse(out.replay);
   assert.equal(doc.match.setup.scene, "night");
   assert.equal(replay.setup.scene, "night");
+  // as JSON, the form a shared replay travels in (engine 1.12 can write a tilt of -0,
+  // which JSON keeps as 0)
   assert.deepEqual(
     replay.log.map(({ a }) => a),
-    played.log.map(({ a }) => a),
+    JSON.parse(JSON.stringify(played.log.map(({ a }) => a))),
   );
   assert.notDeepEqual(played.log, day.played.log);
   assert.equal(await reelScene(replay), "night");

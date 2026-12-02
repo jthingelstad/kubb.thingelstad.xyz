@@ -1,6 +1,27 @@
 [
   {
     "part": "web",
+    "version": "1.23.0",
+    "date": "2026-12-02",
+    "engine": "1.12.0",
+    "notes": [
+      "The computer's Throw to go is tidier: it throws that baton the way it throws every other one.",
+      "A spun drilled kubb now finishes nearer the mark it was aimed at, most of all on Mars.",
+      "Matches made on earlier versions, this morning's included, can no longer be replayed here."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.12.0",
+    "date": "2026-12-02",
+    "throws": "changed",
+    "notes": [
+      "A drilled kubb thrown with spin is aimed for that spin, so it rests on its mark on average. On Mars it lands within about ten centimetres instead of half a metre.",
+      "The computer's baton to go uses the computer's current hand. A beginner computer no longer throws it as a helicopter a third of the time."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.22.1",
     "date": "2026-12-02",
     "engine": "1.11.0",

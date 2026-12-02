@@ -3,7 +3,7 @@
 // B), generated names as every kept match now has (the engine's docs/NAMES.md; the file
 // keeps its old name, from when the sides were North and South). With seed 2 Lucky
 // Larch topples the king under 1.4 (seed 22 under 0.13 to 1.0; seed 15 under 1.5; seed 24
-// under 1.7; seed 8 under 1.8) (the tests read "Lucky Larch 1, Mighty Maple 0"),
+// under 1.7; seed 8 under 1.8 to 1.11; seed 12 under 1.12) (the tests read "Lucky Larch 1, Mighty Maple 0"),
 // played through this checkout's engine. The embed and
 // pitch pages tests serve it; tests/engine/fixtures fails when the engine no longer plays
 // it to the hashes it carries. After an engine change that moves hashes (a new minor
@@ -36,13 +36,15 @@ export function fixtureFor(mm, newest = carriedEngines()[0].mm) {
 // 0.13, where seed 6 has North win; 2 from 1.4, where seed 22 has Mighty Maple win; 15
 // from 1.5, where seed 2 has Mighty Maple win (Lucky Larch in 10 turns, as on 1.4); 24 from
 // 1.7, where seed 15 has Mighty Maple win. On 1.8 seed 8 gives Lucky Larch the king in eight turns.
+// 12 from 1.12, where seed 8 ends with Mighty Maple resigning: Lucky Larch takes the king.
 export function seedFor(version) {
   const [major, minor] = String(version).split(".").map(Number);
   if (major === 0) return minor < 13 ? 6 : 22;
   if (major === 1 && minor < 4) return 22;
   if (major === 1 && minor < 5) return 2;
   if (major === 1 && minor < 7) return 15;
-  return major === 1 && minor < 8 ? 24 : 8;
+  if (major === 1 && minor < 8) return 24;
+  return major === 1 && minor < 12 ? 8 : 12;
 }
 
 export const SETUP = {
