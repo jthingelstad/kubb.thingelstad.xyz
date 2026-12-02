@@ -26,7 +26,7 @@
 // and the lobby call are held until the change they report is durable.
 import { DurableObject } from "cloudflare:workers";
 import { PITCH_CODE, playerOn, rebuildPitch, step } from "../core.mjs";
-import { allowed } from "./http.mjs";
+import { allowed, placeHash } from "./http.mjs";
 import { say, short } from "./log.mjs";
 import {
   PUSH,
@@ -151,6 +151,7 @@ export class PitchDO extends DurableObject {
         member: at.member ?? null,
         role: at.role ?? null,
         rev: at.rev ?? 1,
+        addr: at.addr ?? null,
       });
     }
     this.woke = { stored: Boolean(stored.pitch), sockets: conns.length };
@@ -209,6 +210,8 @@ export class PitchDO extends DurableObject {
     if (!this.state) this.build(code, {}, []);
     const refused = (await this.makes(request)) ?? this.room();
     if (refused) return refused;
+    // the place it comes from, as this pitch names it (never the address itself)
+    const addr = await placeHash(request, this.state?.addrSalt);
     const [client, server] = Object.values(new WebSocketPair());
     const conn = newConn();
     this.ctx.acceptWebSocket(server);
@@ -218,6 +221,7 @@ export class PitchDO extends DurableObject {
       role: null,
       code,
       at: this.clock(),
+      addr,
     });
     this.sockets.set(conn, server);
     say(this.env, "join", { pitch: code, sockets: this.sockets.size });
@@ -277,7 +281,12 @@ export class PitchDO extends DurableObject {
     const at = ws.deserializeAttachment();
     if (!at?.conn || !this.state) return;
     if (!this.sockets.has(at.conn)) this.sockets.set(at.conn, ws);
-    this.handle({ type: "frame", conn: at.conn, text: message });
+    this.handle({
+      type: "frame",
+      conn: at.conn,
+      text: message,
+      addr: at.addr ?? null,
+    });
   }
 
   async webSocketClose(ws, code, reason) {

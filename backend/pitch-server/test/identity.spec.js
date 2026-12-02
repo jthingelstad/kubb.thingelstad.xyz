@@ -74,6 +74,38 @@ describe("PitchDO, revision 2", () => {
     for (const c of [a, back]) c.close();
   });
 
+  it("a kick binds the member's place, and one place has at most eight members", async () => {
+    const code = newCode();
+    const HOME = "203.0.113.9";
+    const a = await join(code, "anna", R2, { ip: "198.51.100.4" });
+    const g = await join(code, "grief", R2, { ip: HOME });
+    a.send({ t: "kick", member: member("grief") });
+    await waitUntil(() => g.closed);
+    // a new member id from the same place: refused as the member taken off
+    const again = await join(code, "grief-two", R2, { ip: HOME });
+    expect(again.joined).toMatchObject({ code: "replaced", why: "kicked" });
+    // the place is a hash in the pitch's storage, never the address
+    await runInDurableObject(stub(code), async (_, state) => {
+      const rows = state.storage.sql
+        .exec("SELECT v FROM records")
+        .toArray()
+        .map((r) => r.v)
+        .join("\n");
+      expect(rows).not.toContain(HOME);
+      expect(rows).toMatch(/"kickedPlaces":\["[0-9a-f]{16}"\]/);
+    });
+    // another place: eight members, then full
+    const many = [];
+    for (let i = 0; i < 8; i++)
+      many.push(
+        await join(code, `hh${i}`, R2, { ip: "2001:db8:1:2::" + (i + 1) }),
+      );
+    for (const c of many) expect(c.joined.t).toBe("joined");
+    const ninth = await join(code, "hh9", R2, { ip: "2001:db8:1:2:ffff::9" });
+    expect(ninth.joined).toMatchObject({ code: "full" });
+    for (const c of [a, again, ninth, ...many]) c.close();
+  });
+
   it("a full join gets the log after it", async () => {
     const code = newCode();
     const a = await join(code, "anna", R2);

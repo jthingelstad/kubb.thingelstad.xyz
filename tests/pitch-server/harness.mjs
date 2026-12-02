@@ -27,6 +27,7 @@ export class Harness {
     this.deliver = true;
     this.effects = [];
     this.keys = new Map(); // member id -> the key its last join was given
+    this.places = new Map(); // conn -> the place the object named for its socket
     const r = rebuildPitch({ code, stored: null, conns: [], now, options });
     this.state = r.state;
     this.apply(r.effects);
@@ -126,11 +127,24 @@ export class Harness {
     this.open.add(conn);
   }
 
+  // The socket `conn` comes from `place` (what the object hashes CF-Connecting-IP to).
+  from(conn, place) {
+    this.places.set(conn, place);
+    return this;
+  }
+
   send(conn, msg, { dt = 0, stopAt } = {}) {
     this.now += dt;
     if (!this.open.has(conn)) this.connect(conn);
     const text = typeof msg === "string" ? msg : JSON.stringify(msg);
-    const r = step(this.state, { type: "frame", conn, text, now: this.now });
+    const addr = this.places.get(conn);
+    const r = step(this.state, {
+      type: "frame",
+      conn,
+      text,
+      now: this.now,
+      ...(addr ? { addr } : {}),
+    });
     this.apply(r.effects, { stopAt });
     return r.effects;
   }
@@ -180,6 +194,7 @@ export class Harness {
       [...this.open].map((conn) => ({
         conn,
         ...(this.attached.get(conn) ?? { member: null, role: null }),
+        ...(this.places.has(conn) ? { addr: this.places.get(conn) } : {}),
       }));
     const r = rebuildPitch({
       code: this.code,

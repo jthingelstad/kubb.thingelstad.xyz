@@ -14,7 +14,9 @@ Since version 9 (2026-12-01) revision 2 is the only one: a join that does not sa
 is refused `update`, a member left in storage without a key gets one nobody holds, and a
 socket an old join opened is told `update` and closed (4003) when the object wakes. Keys
 live only in the `members` record and the `pitch` record's `retired` list, in the
-pitch's SQLite: no log line, `/dev` view or push carries one.
+pitch's SQLite: no log line, `/dev` view or push carries one. Since version 11 the same
+holds for the place a member comes from (PROTOCOL.md section 3, "From one place"): an
+HMAC of its address (an IPv6 /64) under the pitch's own salt, never the address.
 
 Version 11 (2026-12-02) hardens the server against the security review of that night,
 with nothing new on the wire: while a match runs the host passes only to a player of it,

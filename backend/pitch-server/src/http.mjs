@@ -72,3 +72,53 @@ export async function allowed(limiter, request) {
     return true;
   }
 }
+
+// The part of a client's address that names one place: an IPv4 address whole, an IPv6
+// address's /64 (one home or phone network is a /64; its low bits change at will), an
+// IPv4 address mapped into IPv6 as the IPv4. Null for anything else, and for this
+// machine (127.0.0.0/8, ::1): `wrangler dev` gives every local socket 127.0.0.1, and
+// Cloudflare never does.
+export function placeOf(ip) {
+  if (typeof ip !== "string" || !ip || ip.length > 64) return null;
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  const mapped = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i.exec(ip);
+  const four = v4.test(ip) ? ip : mapped ? mapped[1] : null;
+  if (four) return four.startsWith("127.") ? null : four;
+  if (ip === "::1") return null;
+  if (!/^[0-9a-f:]+$/i.test(ip) || !ip.includes(":")) return null;
+  const halves = ip.toLowerCase().split("::");
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(":") : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const fill = 8 - head.length - tail.length;
+  if (fill < 0 || (halves.length === 1 && fill !== 0)) return null;
+  const groups = [...head, ...Array(fill).fill("0"), ...tail];
+  if (groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.replace(/^0+(?=.)/, ""))
+    .join(":")}::/64`;
+}
+
+// A pitch's own name for the place a connection comes from (PROTOCOL.md section 3,
+// "From one place"): HMAC-SHA256 of placeOf(CF-Connecting-IP) keyed by the pitch's
+// random salt, 16 hex characters. Never the address itself; another pitch names the same
+// place otherwise. Null with no address (local, the tests).
+export async function placeHash(request, salt) {
+  const place = placeOf(request.headers.get("CF-Connecting-IP"));
+  if (!place || typeof salt !== "string" || !salt) return null;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(salt),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const mac = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, enc.encode(place)),
+  );
+  return Array.from(mac.slice(0, 8), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
