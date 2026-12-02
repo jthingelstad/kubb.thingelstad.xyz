@@ -140,6 +140,7 @@ import { loadThrowLevel, loadThrow, saveThrow } from "./throw-level.js";
 import { NudgeTrigger, timeline, swingOf, captionFor } from "./nudge.js";
 import { coachFor, slowVerdict, shortDrive } from "./coach.js";
 import { holdEnd } from "./held-end.js";
+import { cuesOf } from "./sound.js";
 import { targetRing, onRing, zoneNarrows } from "./target-ring.js";
 import {
   gainFor,
@@ -1276,11 +1277,12 @@ export class Game {
 
   // ---------- states ----------
 
-  // Keep the ground paired with the view on screen. During playback the
-  // engine can already have committed the throw the player is still watching.
+  // The view on screen and its pitch, which is fixed for the match (engine
+  // 1.10.0): the engine fetches it once when a match, practice, restore or replay
+  // is installed.
   adoptView(view) {
     this.viewData = view;
-    this.pitch = this.engine?.ground?.(view);
+    this.pitch = this.engine?.ground?.();
   }
 
   // Park can be implicit in a ground descriptor. Match it to the scene in
@@ -1902,9 +1904,8 @@ export class Game {
       t: 0,
       done: false,
       hold: 0,
-      knocks: (tl.touches || [])
-        .filter((x) => x.id !== pid)
-        .sort((a, b) => a.t - b.t),
+      // the throw's sounds in the scene's voices (src/game/sound.js cuesOf)
+      knocks: cuesOf(tl, pid, this.viewData?.scene),
       ki: 0,
       bursts: (tl.bursts || []).map((b) => ({ ...b, realAt: null })),
       slow: false,
@@ -1934,14 +1935,11 @@ export class Game {
     const pid = rec.projectile && rec.projectile.id;
     p.rec = rec;
     p.pending = false;
-    p.knocks = (tl.touches || [])
-      .filter((x) => x.id !== pid)
-      .sort((a, b) => a.t - b.t);
+    p.knocks = cuesOf(tl, pid, this.viewData?.scene);
     p.ki = 0;
     while (p.ki < p.knocks.length && p.knocks[p.ki].t < p.t) p.ki += 1;
     if (p.ki > 0 && !this.quiet && !p.skipped) {
-      const k = p.knocks[p.ki - 1];
-      this.sound?.knock(k.kind === "king" ? 1 : 0.9, this.viewData?.scene);
+      this.sound?.cue(p.knocks[p.ki - 1], this.viewData?.scene);
       this.ownKnockAt = performance.now();
     }
     p.bursts = (tl.bursts || []).map((b) => ({ ...b, realAt: null }));
@@ -2029,16 +2027,16 @@ export class Game {
       p.last = s;
       if (!this.quiet) this.stage.observe(s.items, p.t);
       p.slow = s.speed < 0.99;
-      // the knocks: one take each, at each piece's first touch
+      // the knocks: one each, at each piece's first touch (and, where the scene
+      // has one, the floor's sound at each strike on the ground)
       while (p.ki < p.knocks.length && p.knocks[p.ki].t <= p.t) {
-        const k = p.knocks[p.ki++];
-        this.sound?.knock(k.kind === "king" ? 1 : 0.9, this.viewData?.scene);
+        this.sound?.cue(p.knocks[p.ki++], this.viewData?.scene);
         this.ownKnockAt = performance.now();
       }
       for (const b of p.bursts) {
         if (b.realAt === null && p.t >= b.start) {
           b.realAt = now;
-          if (b.kind === "king") this.sound?.king();
+          if (b.kind === "king") this.sound?.king(this.viewData?.scene);
         }
       }
       if (s.done) {
@@ -2513,7 +2511,7 @@ export class Game {
     done?.();
   }
 
-  // A practice press (BATONS, KUBBS, RESET, a scene or surface) while a throw plays:
+  // A practice press (BATONS, KUBBS, RESET, a scene) while a throw plays:
   // the throw is skipped to its end and the press made then, never dropped unseen.
   whilePlaying(fn) {
     if (this.phase !== "play" || !this.play) return false;
@@ -2524,13 +2522,12 @@ export class Game {
 
   // The practice pitch in another scene (MENU's Scene). The engine keeps a scene
   // from the start and has no setter for a look, so the practice starts again in
-  // it, on the same surface, throwing what it threw.
+  // it, on the scene's own surface (engine 1.10.0: one unit), throwing what it threw.
   practiceScene(scene) {
     if (this.mode !== "practice") return;
     if (this.whilePlaying(() => this.practiceScene(scene))) return;
     if (this.phase !== "aim") return;
     this.newPractice({
-      surface: this.viewData?.surface ?? this.trail?.opts?.surface,
       scene,
       ...(this.need?.drill ? { drill: true } : {}),
     });

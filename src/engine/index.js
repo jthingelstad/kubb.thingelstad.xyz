@@ -71,10 +71,12 @@ const FLIGHT_DROPS = new Set([
   "restorePractice",
   "replayLoad",
 ]);
+// The pitch is fixed for a match (engine 1.10.0: no wear, no `groundRevision`, no
+// `groundDelta`): its ground is fetched again only when a match, practice, restore or
+// replay is installed (or a report's practice changes its surface: tools/reports.mjs),
+// never while one is played or a replay is seeked.
 const GROUND_REPLACES = new Set([
   ...FLIGHT_DROPS,
-  "replayBack",
-  "replayRewind",
   "reset",
   "setSurface",
   "useTune",
@@ -329,21 +331,15 @@ export class Engine {
     return this.call("hash");
   }
 
-  // Fixed pitch coordinates in metres, sampled terrain heights in millimetres.
+  // Fixed pitch coordinates in metres, sampled terrain heights in millimetres,
+  // fetched once a match (GROUND_REPLACES says when it is fetched again).
   // A sliced rebuild can replace the match. Wait for it to finish naturally
   // before asking for its pitch; drawing must never finish a pending throw.
-  ground(view) {
+  ground() {
     if (!this.has("ground")) return null;
-    // Compare revisions only when adopting a settled view. Legacy engines
-    // omit the revision and keep the same geometry for the whole session.
-    if (
-      !this.job &&
-      (this.pitchGround === undefined ||
-        (view && view.groundRevision !== this.pitchGroundRevision))
-    ) {
+    if (!this.job && this.pitchGround === undefined) {
       const result = this.call("ground", { step: 0.5 });
       this.pitchGround = result.on ? result.pitch : null;
-      this.pitchGroundRevision = view?.groundRevision;
     }
     return this.pitchGround ?? null;
   }

@@ -368,15 +368,17 @@ browserTest(
       await practice.click("[data-test=menu]");
       for (const t of ["menu-settings", "menu-howto", "menu-scene"])
         assert.ok(await has(practice, t), `practice MENU has ${t}`);
-      // a Surface row only where the scene leaves one (engine 0.14): Black & White
+      // no Surface row in any scene (engine 1.10.0: a scene, its surface and its
+      // set are one unit), Black & White included: it plays grass
       assert.equal(await has(practice, "menu-surface"), false);
       await practice.click("[data-test=menu-scene] [data-value=bw]");
-      await practice.waitForSelector("[data-test=menu-surface]");
-      assert.deepEqual(
-        await practice.$$eval("[data-test=menu-surface] [data-value]", (bs) =>
-          bs.map((b) => b.dataset.value),
-        ),
-        ["grass", "sand", "snow"],
+      await practice.waitForFunction(
+        () => window.__kubb.game.viewData?.scene === "bw",
+      );
+      assert.equal(await has(practice, "menu-surface"), false);
+      assert.equal(
+        await practice.evaluate(() => window.__kubb.game.viewData.surface),
+        "grass",
       );
       await practice.click("[data-test=menu-scene] [data-value=day]");
       // practice has no match: no score sheet, no Raising, no RESIGN

@@ -48,7 +48,7 @@ local function set(list)
 end
 
 local TOP = set { "v", "engine", "opts", "save", "throws", "finish", "resignPending", "side", "lastThrower", "mem",
-	"settle", "togo", "wear" }
+	"settle", "togo" }
 local PHASES = set { "toss", "rethrow", "raise", "punish", "batons", "over" }
 local WHERE = set { "pitch", "hand", "out", "punish" }
 local KINDS = set { "base", "field" }
@@ -239,7 +239,6 @@ function shape.snapshot(d, strict)
 		return "the last thrower is not a player's id"
 	end
 	if d.finish ~= nil and not stampSame(d.finish) then return "the finish is not a time stamp" end
-	if d.wear ~= nil and type(d.wear) ~= "string" then return "the ground state is not encoded" end
 	if d.mem ~= nil and not tbl(d.mem) then return "the aim memory is not an object" end
 	if d.settle ~= nil then
 		local s = d.settle

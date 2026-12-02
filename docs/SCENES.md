@@ -2,21 +2,21 @@
 
 A scene is how a match looks, and since Kubb Engine 0.14 also where it is played: the
 engine owns the scenes (its docs/SESSION.md "Scenes", docs/notes/scenes.md) and decides
-each one's surfaces, kubb set and physical conditions. Engine 1.8 lists nine scenes in three rows.
+each one's surface, kubb set and physical conditions. A scene, its surface and its set
+are one unit (the owner, 2026-12-01; engine 1.10.0), and so are its sounds ("Unique
+sounds, like sets, is part of the plan"). Engine 1.10 lists nine scenes in three rows.
 
-| Row       | Scene                     | Ground and set               | What the player sees                                                  |
-| --------- | ------------------------- | ---------------------------- | --------------------------------------------------------------------- |
-| Everyday  | Park (`day`)              | Grass, Classic               | A grassy pitch.                                                       |
-| Everyday  | Beach (`beach`)           | Sand, Classic                | Surf, umbrellas and a short trail of footprints.                      |
-| Everyday  | Camping (`night`)         | Grass, glowing Classic       | A moonlit clearing with ridges over buried roots.                     |
-| Demanding | Tournament (`tournament`) | Grass, USA                   | Numbered pitches on mown grass, with live neighbouring matches.       |
-| Demanding | Court (`court`)           | Acrylic, Classic             | Marked court halves, distance bands and low perimeter boards.         |
-| Demanding | Snow (`snow`)             | Snow, Minnesota              | A winter park with snowbanks, birches and snow spray.                 |
-| Unreal    | Black & White (`bw`)      | Grass, sand or snow, Classic | Black ink, white ground and dithered shadows.                         |
-| Unreal    | Techno (`neon`)           | Grid, neon Classic           | A dark floor with coloured lights and a ring at each impact.          |
-| Unreal    | Mars (`mars`)             | Regolith, NASA               | A red pitch with rocks, long shadows and a rover following the throw. |
-
-The 1.7, 1.5 and 1.4 pickers still offer their original seven scenes, including Minnesota.
+| Row       | Scene                     | Ground and set         | What the player sees                                                  |
+| --------- | ------------------------- | ---------------------- | --------------------------------------------------------------------- |
+| Everyday  | Park (`day`)              | Grass, Classic         | A grassy pitch.                                                       |
+| Everyday  | Beach (`beach`)           | Sand, Classic          | Surf and umbrellas past loose sand, the same everywhere.              |
+| Everyday  | Camping (`night`)         | Grass, glowing Classic | A moonlit clearing with ridges over buried roots.                     |
+| Demanding | Tournament (`tournament`) | Grass, USA             | Numbered flat pitches on mown grass, with live neighbouring matches.  |
+| Demanding | Court (`court`)           | Foam, Classic          | A matte foam mat in two colours, distance bands and low boards.       |
+| Demanding | Snow (`snow`)             | Snow, Minnesota        | A winter park with snowbanks, birches and snow spray.                 |
+| Unreal    | Black & White (`bw`)      | Grass, Classic         | Black ink, white ground and dithered shadows.                         |
+| Unreal    | Techno (`neon`)           | Grid, neon Classic     | A dark floor with coloured lights and a ring at each impact.          |
+| Unreal    | Mars (`mars`)             | Regolith, NASA         | A red pitch with rocks, long shadows and a rover following the throw. |
 
 Camping and Techno draw their own sets over the engine's Classic (the glowing set, the
 neon solids), as they always have. Night, Neon and every new look are our own designs: no
@@ -29,7 +29,7 @@ colour per side, light from edges and rims, lingering light, haze), never their 
 The match carries its scene as an id: the engine's `scene` option, shown as `view.scene`.
 The scene can also supply obstacles, still air and gravity. Every options card names the scene
 with every `newMatch`, `newPractice` and `setOptions`, and draws what the view says
-(`scene`, `surface`, `set`). Engine 1.8 refuses the retired Minnesota id. Other unknown ids fall back to Park; an id this client does not draw (a newer engine's) is drawn as Park too.
+(`scene`, `surface`, `set`). Engines since 1.8 refuse the retired Minnesota id. Other unknown ids fall back to Park; an id this client does not draw (a newer engine's) is drawn as Park too.
 
 ## One entry: the Stage
 
@@ -59,18 +59,18 @@ drawing from above of its own, on the scene's ground (`CARD_GROUNDS`).
 ## Picking one: scene first
 
 Every options card is the engine's card for the scene picked, `pitch.optionRows({ scene
-})`: the Scene first as picture tiles (`src/ui/scene-tiles.js`; nine in rows of three on 1.8, seven on older minors, each the game's own postcard
-of the pitch in that scene, `Game.sceneThumb`, on the scene's own ground and set), a
-Surface row only where the scene leaves one (Black & White), no Kubbs row, then Computer
-level, Opening, Raising and Wind. The pitch behind the card or lobby is started again in
+})`: the Scene first as picture tiles (`src/ui/scene-tiles.js`; nine in rows of three, each the game's own postcard
+of the pitch in that scene, `Game.sceneThumb`, on the scene's own ground and set), no
+Surface row and no Kubbs row (engine 1.10.0 leaves no scene a choice of either), then
+Computer level, Opening, Raising and Wind. The pitch behind the card or lobby is started again in
 the pick (`Game.showScene`), skin and ground.
 
 - **Play the computer**: the solo card (prefs `solo`), so its view, its recording and a
   share of it carry the scene. Kept options go through the scene (`soloSaved`,
   `throughScene`): a sand surface kept on Park comes back grass.
 - **Watch the computer**: the solo card's saved Scene.
-- **Practice**: MENU's Scene tiles and, for Black & White, its Surface, kept as
-  `practiceScene` and `practiceSurface`. A change starts the practice again in it.
+- **Practice**: MENU's Scene tiles, kept as `practiceScene`. A change starts the
+  practice again in it, on that scene's own surface.
 - **A shared pitch**: the host's tiles in the lobby, written with `setOptions` (with the
   scene named every time) into the room's `settings.scene`; a guest reads its name. The
   host's pick is kept for their next pitch (`pitchOptions.scene`).
@@ -239,6 +239,22 @@ snapshot or its hashes.
   worker's answers average about 95 bytes (one a frame: about 6 KB a second at 60
   frames), the largest about 4.5 KB (a throw's recording), and the opening is 12 KB.
 
+## Sounds
+
+A scene's sounds are part of it (the owner, 2026-12-01: "Unique sounds, like sets, is
+part of the plan"; `SCENE_SOUNDS` in `src/game/sound.js`). Every scene but two keeps the
+wood: a recorded take at each piece's first touch and the king's C-G chord. The Court's
+knock is the duller thud of wood on its foam mat: the take low-passed at 650 Hz, slower
+and cut short in 0.11 s, a soft 96 Hz body under it, and the hall's early reflection
+quieter. Techno's are made in Web Audio with no file, short, electronic and pitched:
+wood on wood is a square and a detuned saw on a note of A minor pentatonic falling an
+octave through a closing resonant filter; wood on its floor, from the engine's ground
+impacts (at most 12 a throw, 50 ms apart), a low sine thump falling from 150 to 46 Hz
+with a short high tick of the grid; the king falling, a square arpeggio stepping down
+over a sine that dives to nothing. The Sound setting silences every one of them, and
+with prefers-reduced-motion Techno's keep their pitch: no glide and no dive. The
+highlight reel's sound is still the wood in every scene (`backend/reels/audio.mjs`).
+
 ## Ground impacts, the spin
 
 Techno rings where a piece strikes the floor, Beach puffs sand and Minnesota sprays snow,
@@ -334,30 +350,26 @@ camera turns fast.
 
 ### Drawing the physical pitch
 
-When the running engine advertises `ground`, the game and reels sample the pitch
-at 0.5 m. They keep those samples while a throw plays. A changed `groundRevision`
-on the next committed view refreshes the pitch, including the local 10 cm
-`detail` grids around compressed grass. Restoring or rewinding takes the newly
-adopted state's geometry even if its revision matches the old one. Engines that
-omit the revision keep one grid per session. Hardness, thickness and slope give the ground its
-contours of tone. Only Tournament grass adds regular mowing stripes to those contours. The sampled heights also carry the lines, target ring, thrower's
-mark and shadows. Team B's view half-turns the fixed pitch by `(-x, 8-y)`; moving
-pieces and the camera arrive in their own display frame. The observer's wide view
-and reels keep Team A's frame.
+When the running engine advertises `ground`, the game and reels sample the pitch at
+0.5 m once a match: the pitch does not change during a match (engine 1.10.0; the owner,
+2026-12-01: "The undulations and differences in the surface are much more meaningful
+than impacting of cubes or like depressions as a result of footsteps."). `ground()` is
+fetched when a match, practice, restore or replay is installed and drawn until the next
+of those (`GROUND_REPLACES` in `src/engine/index.js`); a throw, a replay's step back and
+a rewind keep it. Nothing in the client draws, stores or transfers changing ground: no
+worn grass, craters, footprints or fine detail grids, and no `groundRevision` or
+`groundDelta`. Hardness, thickness and slope give the ground its contours of tone. Only
+Tournament grass adds regular mowing stripes to those contours. The Court, Techno and the
+Tournament are exactly flat. Beach is loose sand, the same everywhere: the sea and the
+wet strip past the far baseline are scenery. Snow's falling snow and the puffs and sprays
+where pieces land are drawing only. The sampled heights also carry the lines, target
+ring, thrower's mark and shadows. Team B's view half-turns the fixed pitch by `(-x,
+8-y)`; moving pieces and the camera arrive in their own display frame. The observer's
+wide view and reels keep Team A's frame.
 
-Beach carries six small 2 cm grids in `pitch.detail`. Their heights and slopes
-replace the coarse samples around each footprint. The outer sample ring blends
-into the surrounding sand. Shadows, ground marks and taps use the same surface
-from either end. The mesh retains the coarse hardness and thickness. To inspect
-a saved Beach ground response up close, run
-`node dev/scene-pitches.mjs --pitch path-to-ground.json --timing`.
-
-On engine 1.9, Beach impacts can leave depressions and rims in the loose sand.
-The additional fine grids arrive in the committed pitch and share its render and
-height sampling with the footprints. The match snapshot and replay keep these
-changes in the permanent pitch frame. A Beach match on engine 1.8 still has
-its original seeded footprints.
-
+The Court's floor is a soft 25 mm foam mat (surface `foam`, shown as Foam; it was
+`acrylic` until engine 1.10.0): matte, laid in metre tiles whose seams show, with
+nothing on it that shines (`src/render/court.js`).
 Court paints the two halves teal and blue, with centre grouping bands, metre ticks,
 a 30 cm radius around the king and a marked throwing box behind each baseline.
 The six stakes come from the normal items. The four low boards and the five seeded
@@ -368,19 +380,15 @@ halves and the footprints of Mars rocks in the same frame as its pieces. Its
 red surface, long shadows and a rover outside the playing area. Its camera pans
 and tilts toward the thrown piece, or the midpoint of both opening batons. It
 faces pitch centre between throws and with Reduce Motion on. Snow draws the
-winter scene and Minnesota-painted set. A match on an older engine can still
-draw Minnesota under its original scene id. Each lobby presents its own engine's
-option rows. Host changes use the negotiated engine's reducer. A 1.8 host can
-still start a 1.7 Minnesota match with an older player. When the negotiated
-engine refuses a retired scene it supplies the explanation and the host chooses
-a replacement.
+winter scene and Minnesota-painted set. Each lobby presents its engine's option rows.
 Dust lifts at each recorded Mars impact and falls back to the terrain in the scene’s gravity. Reduce Motion keeps it at the contact point.
 
 `node dev/scene-pitches.mjs` draws seed 77 for Court and Mars from both ends, in
 landscape and portrait, into `build/scene-previews/`. The fixture
 `tests/fixtures/scene-pitches.json` contains only the two pitch data objects. They
 were captured from the documented 1.8 `ground({step:0.5}).pitch` representation
-at engine commit `181ca99` by describing the seeded acrylic and regolith grounds.
+at engine commit `181ca99` by describing the seeded court and regolith grounds (the
+court's surface since named `foam`).
 The fixture uses ground seed 77. A live match with match seed 77 derives a
 different ground seed through the session. Add `--timing` to measure camera
 frames in the local Chromium canvas with readback. The preview draws regulation

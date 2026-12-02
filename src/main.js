@@ -260,13 +260,6 @@ async function boot() {
     howto: () => howto(),
     home,
     resign: () => game.resign(game.localSide || "A"),
-    surface: (s) => {
-      prefs.set("practiceSurface", s);
-      game.practiceDo(() => game.engine.setSurface(s), {
-        type: "surface",
-        surface: s,
-      });
-    },
     // the practice pitch's Scene (the solo card has its own row)
     scene:
       mode === "practice"
@@ -388,10 +381,9 @@ const currentScene = (id) =>
     : "day";
 
 function startPractice(game, cards, asked) {
-  game.newPractice({
-    surface: prefs.get("practiceSurface", "grass"),
-    ...sceneOpt(asked ?? prefs.get("practiceScene", "day")),
-  });
+  // the scene decides the surface (engine 1.10.0: a scene, its surface and its set
+  // are one unit)
+  game.newPractice(sceneOpt(asked ?? prefs.get("practiceScene", "day")));
   // What practice throws: BATONS or KUBBS, both shown, the one in use
   // pressed. It was one DRILL button labelled with the mode it switched to
   // (BATONS while drilling), a Playdate menu toggle; the rail says the same

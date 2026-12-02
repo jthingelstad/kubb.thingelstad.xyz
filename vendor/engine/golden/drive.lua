@@ -241,12 +241,11 @@ function golden.matches()
 		blind = true,
 	}
 	local pitches = {
-		{ scene = "court", surface = "acrylic", set = "classic", seed = 1038 },
+		{ scene = "court", surface = "foam", set = "classic", seed = 1038 },
 		{ scene = "mars", surface = "regolith", set = "nasa", seed = 1039 },
 		{ scene = "night", surface = "grass", set = "classic", seed = 77 },
-		-- Seed 86 crosses the trail on its first throw.
 		{ scene = "beach", surface = "sand", set = "classic", seed = 86 },
-		-- Both ends of an explicitly windy Beach match share a fixed coast.
+		-- A windy Beach match from both ends.
 		{ scene = "beach", surface = "sand", set = "classic", seed = 517, wind = "strong" },
 	}
 	for i, pitch in ipairs(pitches) do

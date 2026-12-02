@@ -61,57 +61,6 @@ test("sampled millimetres, both world frames and the pointer's inverse projectio
   assert.equal(A.obstacles.length, 5);
 });
 
-test("a local footprint replaces the coarse geometry through the heel and joins both ends of the pitch", () => {
-  const grid = {
-    x0: -1,
-    y0: 3,
-    step: 0.5,
-    nx: 5,
-    ny: 5,
-    h: Array(25).fill(10),
-    slopeX: Array(25).fill(0),
-    slopeY: Array(25).fill(0),
-    hard: Array(25).fill(0),
-    thick: Array(25).fill(0),
-  };
-  const d = {
-    x0: -0.03,
-    y0: 4,
-    step: 0.02,
-    nx: 4,
-    ny: 3,
-    h: [8, 8, 8, 8, 8, -4, -2, 8, 8, 8, 8, 8],
-    slopeX: Array(12).fill(20),
-    slopeY: Array(12).fill(0),
-  };
-  const p = { ...grid, detail: [d] };
-  const a = terrainView(p),
-    b = terrainView(p, "B");
-  for (let j = 0; j < d.ny; j++)
-    for (let i = 0; i < d.nx; i++) {
-      const x = d.x0 + i * d.step,
-        y = d.y0 + j * d.step,
-        z = d.h[j * d.nx + i] * 0.001;
-      at(a.height(x, y), z);
-      at(b.height(-x, 8 - y), z);
-      assert.ok(
-        a.vertices.some(
-          ([vx, vy, vz]) =>
-            Math.abs(vx - x) < 1e-9 &&
-            Math.abs(vy - y) < 1e-9 &&
-            Math.abs(vz - z) < 1e-9,
-        ),
-      );
-    }
-  at(a.height(0, 4.02), -0.003);
-  at(a.height(0, 3.99), 0.009);
-  at(a.height(0, 3.98), 0.01);
-  at(a.height(-0.04, 3.99), 0.0095);
-  for (const x of [-1e-7, 0, 1e-7]) at(a.height(x, 4.02), -0.003, 2e-8);
-  for (const p of [a, b])
-    assert.ok(p.vertices.every((v) => v.every(Number.isFinite)));
-});
-
 test("flat Court retains four physical boards and their true height in each view", () => {
   const A = terrainView(pitches.court, "A"),
     B = terrainView(pitches.court, "B");
@@ -303,8 +252,6 @@ test("geometry is cached once per accepted session and reading cannot force a sl
     "restore",
     "restorePractice",
     "replayLoad",
-    "replayBack",
-    "replayRewind",
     "useTune",
     "setSurface",
     "reset",
@@ -312,6 +259,13 @@ test("geometry is cached once per accepted session and reading cannot force a sl
     const prior = e.ground();
     e.callText(method);
     assert.notEqual(e.ground(), prior);
+  }
+  // the pitch is fixed for the match (engine 1.10.0): a throw and a replay's step
+  // back or rewind keep it
+  for (const method of ["frame", "replayBack", "replayRewind"]) {
+    const prior = e.ground();
+    e.callText(method);
+    assert.equal(e.ground(), prior);
   }
   const prior = e.ground({});
   e.rebuild({ use: false });
@@ -322,7 +276,7 @@ test("geometry is cached once per accepted session and reading cannot force a sl
   assert.equal(e.ground(), null);
 });
 
-test("grass changes once at the committed view, including equal revisions on rewind or restore", () => {
+test("the pitch is fetched once a match and kept through every view", () => {
   let depth = 0,
     reads = 0;
   const e = new Engine(null, (method) => {
@@ -348,32 +302,21 @@ test("grass changes once at the committed view, including equal revisions on rew
   g.world(null, {});
   assert.equal(rendered, fresh, "the ordinary Park descriptor may omit scene");
   assert.equal(g.pitchForScene("night"), undefined);
-  assert.equal(e.ground({}), fresh);
-  assert.equal(reads, 1);
-  e.job = { method: "frame" };
+  // a whole match of views, a revision from an older engine included: one read
   depth = 4;
-  assert.equal(e.ground({ groundRevision: 12 }), fresh);
-  e.job = null;
-  // The engine has finished computing, but the old view is still playing.
-  g.world(null, {});
-  assert.equal(rendered, fresh);
-  assert.equal(e.ground({}), fresh);
-  g.adoptView({ scene: "day", groundRevision: 12 });
-  g.world(null, {});
-  const worn = g.pitch;
-  assert.equal(rendered, worn);
-  assert.equal(worn.depth, 4);
-  assert.equal(e.ground({ groundRevision: 12 }), worn);
-  assert.equal(reads, 2);
-  for (const method of ["replayBack", "replayRewind", "restore"]) {
-    depth++;
-    e.callText(method);
-    assert.equal(e.ground({ groundRevision: 12 }).depth, depth);
+  for (const view of [{ scene: "day" }, { scene: "day", groundRevision: 12 }]) {
+    g.adoptView(view);
+    g.world(null, {});
+    assert.equal(rendered, fresh);
   }
-  e.callText("reset");
-  depth = 0;
-  assert.equal(e.ground({}).depth, 0);
-  assert.equal(reads, 6);
+  for (const method of ["replayBack", "replayRewind"]) e.callText(method);
+  assert.equal(e.ground(), fresh);
+  assert.equal(reads, 1);
+  // a new match is a new pitch
+  e.callText("new");
+  g.adoptView({ scene: "day" });
+  assert.equal(g.pitch.depth, 4);
+  assert.equal(reads, 2);
 });
 
 test("query picks only from the running engine's scene choices", () => {

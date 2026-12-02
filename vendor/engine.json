@@ -1,23 +1,12 @@
 {
   "repository": "jthingelstad/kubb-engine",
-  "tag": "v1.9.1",
-  "commit": "31dc07e7231da0834c6ee4277b2a84232bc59987",
+  "tag": "v1.10.0",
+  "commit": "6fea8d5f3f9b9b86a7ea65d343d65d19390995f2",
   "files": {
-    "engine.json": "e753761481a058fb0af467c46f6fb942f5c9802ee9595623e39fd55e4f5fa00e",
+    "engine.json": "ffc9d554b71059d7e8e20a4fbaf99418e0ceccb116a7da4e26996e37e0067b9a",
     "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
-    "golden/drive.lua": "b6a0f113d22e29caa91df56c01ae13d88d2e48760d54e5d25e16d297bb741d82",
-    "golden/hashes.json": "59d43701dc6867c1301c35061875a4200017675b5c49fc3910204f3fe6d64b48"
+    "golden/drive.lua": "2498a1bee8dd965dc502d5625cd73f695b91adfcb4cca0d46ffb74823edd2435",
+    "golden/hashes.json": "8565285c0e42c7c2a9ae6107e4edff56ed2e70fd2d7ec7ff745c5d1697ee164f"
   },
-  "older": {
-    "1.8": {
-      "tag": "v1.8.1",
-      "commit": "b46bbe7c1505ad7f8cfdd54ed5919b7489aeb182",
-      "files": {
-        "engine.json": "8311437818e42eff93b3863c4b0f63299a06241429d742583895912ad6d9ab6f",
-        "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
-        "golden/drive.lua": "897b31aca797e6f701495e3ea0db56c6d48ed564b83e7281e008a4738a7406f0",
-        "golden/hashes.json": "5a806933d185b6ad2012eb161633df6725c833ffc5e5663279291e2e716f4779"
-      }
-    }
-  }
+  "older": {}
 }

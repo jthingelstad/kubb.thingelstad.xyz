@@ -508,8 +508,8 @@ export class Lobby {
       );
       this.optionsBox.append(h("h3", "The match"));
       // the rows are the engine's card for the room's scene (engine 0.14,
-      // `pitch.optionRows`): the Scene first, a Surface row only where the scene
-      // leaves one (Black & White), no Kubbs row (the scene decides the set), then
+      // `pitch.optionRows`): the Scene first, no Surface or Kubbs row (the scene
+      // decides its surface and set, one unit since engine 1.10.0), then
       // Computer level (Kid first since 0.15), Opening, Raising, Wind, as on the solo
       // card. An engine without optionRows (none carried today) walks its
       // MATCH_OPTIONS without the set, as before.

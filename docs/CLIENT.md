@@ -960,13 +960,13 @@ iPhone builds people have (1.5, 1.4) is called exactly as before.
   once: the device level is the `level` pref, else the solo card's old Level, else Club;
   the solo card's old Level becomes its Computer level.
 - **The scene, first** (docs/SCENES.md; engine 0.14). The engine owns the scenes and
-  decides each one's surface and set: Park (`day`), Beach (`beach`), Camping (`night`),
-  Techno (`neon`, the `grid` floor), Minnesota (`minnesota`, snow and the Minnesota set),
-  Tournament (`tournament`, the USA set) and Black & White (`bw`, grass, sand or snow).
+  decides each one's surface and set, one unit since engine 1.10.0: Park (`day`), Beach
+  (`beach`), Camping (`night`), Tournament (`tournament`, the USA set), Court (`court`,
+  the `foam` mat), Snow (`snow`, the Minnesota set), Black & White (`bw`, grass), Techno
+  (`neon`, the `grid` floor) and Mars (`mars`).
   Every options card is scene first and builds its rows from `pitch.optionRows({ scene
 })` (`optionRows` in `src/net/lobby.js`): the Scene as picture tiles with the engine's
-  names (`src/ui/scene-tiles.js`), a Surface row only where the rows carry one, no Kubbs
-  row, then Computer level, Opening, Raising and Wind (`ROW_ORDER` in `src/ui/cards.js`:
+  names (`src/ui/scene-tiles.js`), no Surface or Kubbs row (no scene leaves a choice), then Computer level, Opening, Raising and Wind (`ROW_ORDER` in `src/ui/cards.js`:
   the engine's rows, the design's order). Picking a scene takes its rows and defaults
   (`throughScene`). The solo card (prefs `solo`, watching the computer takes it), the
   lobby (the host's tiles; a guest reads the name) and MENU on the practice pitch (prefs
@@ -1628,7 +1628,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   reaches every control of the row in order and a pick is announced; a segmented bar is
   one Tab stop with the arrow keys, Home and End inside, the chosen part ink with paper
   type and the ring 3 px of ink 2 px off; MENU's grid, Settings with the device's rows and
-  DONE back to the menu, the practice pitch's Scene (and Black & White's Surface) only in practice, Raising
+  DONE back to the menu, the practice pitch's Scene only in practice, Raising
   in a match by hand; the solo card's name row is the match's name, and a pick in MENU's
   Settings is the next card's; the lobby's "You are" row and the room hears a pick.
   `tests/render/scenes-0.15.test.mjs` is the seven scenes and the fallback, the Kid line,

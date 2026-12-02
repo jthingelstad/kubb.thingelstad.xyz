@@ -354,7 +354,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "groundDelta" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
@@ -626,7 +626,7 @@ end
 function M.recording() return need().recording or json.object() end
 function M.sheet() return need():sheet() or json.object() end
 -- ground (1.8.0; feature "ground"; docs/SESSION.md "The pitch"): what a client draws the
--- session's pitch from, refreshed when a committed view's groundRevision changes. a.step: metres
+-- session's pitch from, once a match (since 1.10.0 nothing a throw does changes it). a.step: metres
 -- between samples (0.1 to 1; 0.25 unless given). Returns { on = false } where the tune keeps
 -- the plane (the core's defaults), else { on = true, pitch = core/ground's describe }.
 function M.ground(a)
@@ -636,36 +636,6 @@ function M.ground(a)
 	local step = a and tonumber(a.step) or 0.25
 	if step < 0.1 then step = 0.1 elseif step > 1 then step = 1 end
 	return { on = true, pitch = tw.ground.describe(G, step) }
-end
-
--- The opt-in drawing delta has one baseline per Lua state. An absent or stale
--- token, or a new ground owner after restore, gets the complete pitch description.
-local lastGround, groundToken = nil, 0
-function M.groundDelta(a)
-	local s = need()
-	local G = s:groundOf()
-	if not G then
-		lastGround = nil
-		return { on = false }
-	end
-	local previous = lastGround
-	local cache = tw.ground.describeCached(G, previous)
-	groundToken = groundToken + 1
-	lastGround = cache
-	local pitch = cache.pitch
-	if not previous or previous.owner ~= G or not a or a.token ~= groundToken - 1 then
-		return { on = true, token = groundToken, pitch = pitch }
-	end
-	local ids = {}
-	for i, rect in ipairs(previous.pitch.detail or {}) do ids[rect] = i end
-	local detail
-	if pitch.detail then
-		detail = {}
-		for i, rect in ipairs(pitch.detail) do
-			detail[i] = ids[rect] and { from = ids[rect] } or { sample = rect }
-		end
-	end
-	return { on = true, token = groundToken, delta = { top = pitch.top, bottom = pitch.bottom, detail = detail } }
 end
 
 local function call(method, arg)

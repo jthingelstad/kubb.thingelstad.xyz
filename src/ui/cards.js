@@ -328,9 +328,8 @@ export class Cards {
   //
   // The card is scene first (engine 0.14, the engine's docs/PITCH.md `optionRows`):
   // its rows are the engine's for the scene picked, `pitch.optionRows({ scene })`:
-  // the Scene as seven picture tiles with the engine's names, a Surface row only
-  // where the scene leaves one (Black & White: grass, sand, snow), no Kubbs row (the
-  // scene decides the set), then Computer level (Kid first since 0.15), Opening,
+  // the Scene as picture tiles with the engine's names, no Surface or Kubbs row (a
+  // scene, its surface and its set are one unit, engine 1.10.0), then Computer level (Kid first since 0.15), Opening,
   // Raising and Wind. Picking another scene takes its rows and its defaults. HOME
   // quiet at the left, START go at the right. game: the Game behind the card, which
   // draws the tiles' pictures (sceneThumb).
@@ -639,14 +638,7 @@ export const soloKept = (saved) =>
 // The rows under the Scene tiles, in the design's order: the engine's rows (its
 // labels and values) but Computer level first, as the design put it; "Computer
 // level" as the iPhone app and the lobby say it (the engine's label is "Computer").
-export const ROW_ORDER = [
-  "surface",
-  "computer",
-  "opening",
-  "raising",
-  "wind",
-  "togo",
-];
+export const ROW_ORDER = ["computer", "opening", "raising", "wind", "togo"];
 export const ROW_LABEL = { computer: "Computer level" };
 
 // SHARE on the winner card of a finished pitch (the 1.0 design: "one SHARE button

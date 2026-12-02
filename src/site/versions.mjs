@@ -21,11 +21,20 @@
 //   Review's guidelines), so set it only for a reason a player would accept,
 //   such as a build that can no longer play anyone.
 //
-// Each is "major.minor.patch". onlinePlay and supported are never newer than appStore
-// (a test holds it), so a player is never told to update to a version they cannot get.
+// Each is "major.minor.patch". supported is never newer than appStore (a test holds
+// it), so a player is never shut out for a version they cannot get. onlinePlay may be
+// newer than appStore only while the version that plays online with the web is in
+// TestFlight and not yet in the App Store (the owner, 2026-12-01, with web 1.21.0 on
+// engine 1.10 alone: the App Store's 1.4.0 carries engine 1.8, and the first iPhone
+// version on 1.10 is 1.7.0). While it is, ONLINE_NOTE says so, plainly, where the web
+// tells someone about the iPhone app: a pitch's update line and /ios/'s TestFlight
+// section. The iPhone app's own reader (throwingwood-ios docs/ONLINE.md "Telling a
+// player to update") takes a floor newer than the App Store's as a file it cannot read,
+// so its builds change nothing and send nobody to a store that cannot help them. Set
+// appStore to 1.7.0 (or later) the day Apple releases it, and the note goes.
 export const IOS = Object.freeze({
-  appStore: "1.1.0",
-  onlinePlay: "1.1.0",
+  appStore: "1.4.0",
+  onlinePlay: "1.7.0",
   supported: null,
 });
 
@@ -55,7 +64,8 @@ export function checkIos(ios = IOS) {
     if (v === null) continue;
     if (!SEMVER.test(v ?? ""))
       throw new Error(`IOS.${key} is not a version or null: ${v}`);
-    if (compareVersion(v, ios.appStore) > 0)
+    // onlinePlay alone may be ahead of the store: ONLINE_NOTE then says where it is
+    if (key === "supported" && compareVersion(v, ios.appStore) > 0)
       throw new Error(
         `IOS.${key} ${v} is newer than the App Store's ${ios.appStore}`,
       );
@@ -68,6 +78,17 @@ export function checkIos(ios = IOS) {
     throw new Error("IOS.supported is newer than IOS.onlinePlay");
   return ios;
 }
+
+// What the web says about the iPhone app while the version that plays online with
+// the web is in TestFlight and not yet in the App Store (onlinePlay newer than
+// appStore), else null. One plain sentence, no version numbers.
+export function onlineNote(ios = IOS) {
+  return ios.onlinePlay !== null &&
+    compareVersion(ios.onlinePlay, ios.appStore) > 0
+    ? "On iPhone, the version that plays online with the web is in TestFlight, not yet on the App Store."
+    : null;
+}
+export const ONLINE_NOTE = onlineNote();
 
 // The file: the iPhone app's three versions and what the web is, from this build's
 // release (src/site/release.js: the web's version, its newest engine and the older ones

@@ -1,5 +1,8 @@
-// The built court. All playing marks are actual shapes on the acrylic. Pins are
-// engine items, boards are engine obstacles; neither is part of this paint.
+// The built court. Its floor is a foam mat (engine 1.10.0's `foam`, shown as Foam: a
+// soft 25 mm EVA mat laid over the hall's floor): matte, in the court's two colours,
+// laid as metre tiles whose seams show, and nothing on it shines. All playing marks are
+// actual shapes printed on the mat. Pins are engine items, boards are engine
+// obstacles; neither is part of this paint.
 import { projectPoly } from "./camera.js";
 import { groundRect, polyPath } from "./scenery.js";
 import { setOf } from "./palette.js";
@@ -15,6 +18,11 @@ export const COURT_GROUND = {
 };
 const BLUE = "#2d6383";
 const LINE = COURT_GROUND.line;
+// the mat's tiles: a metre square, their seams a shade darker than either colour
+// and 12 mm across, so they fade out with distance rather than stay a hard line
+const TILE = 1;
+const SEAM = 0.012;
+const SEAM_INK = "rgba(14,34,40,.22)";
 
 function fill(ctx, cam, points, colour) {
   const p = projectPoly(
@@ -120,13 +128,24 @@ function number(ctx, cam, y, sign) {
   rect(0.04, 0.48, 0.13, 0.55);
 }
 
+// The mat's seams over the whole enclosure, laid from the pitch's centre so a tile's
+// edge runs down each sideline and across each baseline.
+function seams(ctx, cam) {
+  for (let x = -3.5; x <= 3.5 + 1e-9; x += TILE)
+    groundRect(ctx, cam, x - SEAM / 2, -3.5, x + SEAM / 2, 11.5, SEAM_INK);
+  for (let y = -3; y <= 11 + 1e-9; y += TILE)
+    groundRect(ctx, cam, -3.5, y - SEAM / 2, 3.5, y + SEAM / 2, SEAM_INK);
+}
+
 function floor(ctx, cam, k, B, G, scene) {
   const turned = scene.pitchFrame === "B";
   groundRect(ctx, cam, -3.5, -3.5, 3.5, 11.5, "#6e9e94");
   groundRect(ctx, cam, -2.5, 0, 2.5, 4, turned ? BLUE : COURT_GROUND.pitch);
   groundRect(ctx, cam, -2.5, 4, 2.5, 8, turned ? COURT_GROUND.pitch : BLUE);
+  // the centre grouping bands, printed on the mat a shade deeper: matte, never a
+  // sheen
   for (const y of [3.45, 4.09])
-    groundRect(ctx, cam, -2.5, y, 2.5, y + 0.46, "rgba(247,246,209,.12)");
+    groundRect(ctx, cam, -2.5, y, 2.5, y + 0.46, "rgba(14,34,40,.10)");
   for (const [a, b] of [
     [-1.1, 0],
     [8, 9.1],
@@ -137,6 +156,7 @@ function floor(ctx, cam, k, B, G, scene) {
     const far = a < 0 ? a : b;
     groundRect(ctx, cam, -2.52, far - 0.02, 2.52, far + 0.02, LINE);
   }
+  seams(ctx, cam);
   number(ctx, cam, -2.32, 1);
   number(ctx, cam, 10.32, -1);
   ctx.fillStyle = LINE;

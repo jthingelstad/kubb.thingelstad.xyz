@@ -33,8 +33,8 @@ local scenes = {}
 
 scenes.DEFAULT = "day"
 
-scenes.SURFACES = { "grass", "sand", "snow", "grid", "acrylic", "regolith" }
-scenes.surfaceName = { grass = "Grass", sand = "Sand", snow = "Snow", grid = "Grid", acrylic = "Acrylic", regolith = "Regolith" }
+scenes.SURFACES = { "grass", "sand", "snow", "grid", "foam", "regolith" }
+scenes.surfaceName = { grass = "Grass", sand = "Sand", snow = "Snow", grid = "Grid", foam = "Foam", regolith = "Regolith" }
 scenes.SETS = { "classic", "usa", "sweden", "minnesota", "wisconsin", "nasa" }
 scenes.setName = { classic = "Classic", usa = "USA", sweden = "Sweden", minnesota = "Minnesota",
 	wisconsin = "Wisconsin", nasa = "NASA" }
@@ -44,10 +44,12 @@ scenes.list = {
 	{ id = "day", group = "everyday", name = "Park", surfaces = { "grass" }, surface = "grass", sets = { "classic" }, set = "classic",
 		dark = false, ring = false, mono = false,
 		ground = { slope = 0.01, relief = 0.012, scale = 1.2, fine = 0.3, fineScale = 0.35, patch = 1, patchScale = 1.5 } },
-	-- The sea is beyond Team B. The bearing (degrees from +x) points inland.
+	-- Loose sand, the same everywhere (the owner, 2026-12-01: "Beach is just loose sand
+	-- consistent everywhere. The water should be ignored."): its seeded fall and relief, no
+	-- patches of packed sand, and its wind from any direction as in every other scene.
 	{ id = "beach", group = "everyday", name = "Beach", surfaces = { "sand" }, surface = "sand", sets = { "classic" }, set = "classic",
-		dark = false, ring = false, mono = false, windBearing = -90,
-		ground = { slope = 0.015, relief = 0.015, scale = 0.9, fine = 0.4, fineScale = 0.3, patch = 1, patchScale = 1.2 } },
+		dark = false, ring = false, mono = false,
+		ground = { slope = 0.015, relief = 0.015, scale = 0.9, fine = 0.4, fineScale = 0.3, patch = 0 } },
 	-- the night scene: a campsite after dark
 	{ id = "night", group = "everyday", name = "Camping", surfaces = { "grass" }, surface = "grass", sets = { "classic" },
 		set = "classic", dark = true, ring = false, mono = false,
@@ -57,10 +59,14 @@ scenes.list = {
 	-- the USA set's colouring. No championship's name or logo anywhere
 	{ id = "tournament", group = "demanding", name = "Tournament", surfaces = { "grass" }, surface = "grass", sets = { "usa" },
 		set = "usa", dark = false, ring = false, mono = false,
-		ground = { slope = 0.005, relief = 0.005, scale = 1.5, fine = 0.25, fineScale = 0.4, patch = 0.5, patchScale = 2 } },
-	-- A purpose-built indoor court. The boards' inside faces leave 1 m beside
-	-- the sidelines and 3.5 m behind either baseline (including the throwing box).
-	{ id = "court", group = "demanding", name = "Court", surfaces = { "acrylic" }, surface = "acrylic", sets = { "classic" },
+		-- a manicured tournament field: exactly flat (the owner, 2026-12-01: "tournament is the
+		-- one that should be flat because it is a tournament field that is manicured"); its
+		-- turf keeps its thicker and thinner patches
+		ground = { slope = 0, relief = 0, patch = 0.5, patchScale = 2 } },
+	-- A purpose-built indoor court: a 25 mm foam mat over the floor (1.10.0), flat and
+	-- even. The boards' inside faces leave 1 m beside the sidelines and 3.5 m behind
+	-- either baseline (including the throwing box).
+	{ id = "court", group = "demanding", name = "Court", surfaces = { "foam" }, surface = "foam", sets = { "classic" },
 		set = "classic", dark = false, ring = false, mono = false, still = true,
 		ground = { slope = 0, relief = 0, patch = 0, obstacles = {
 			{ id = "board1", kind = "board", x = -3.525, y = 4, z = 0.15, hx = 0.025, hy = 7.55, hz = 0.15 },
@@ -72,8 +78,10 @@ scenes.list = {
 	{ id = "snow", group = "demanding", name = "Snow", surfaces = { "snow" }, surface = "snow", sets = { "minnesota" },
 		set = "minnesota", dark = false, ring = false, mono = false,
 		ground = { slope = 0.01, relief = 0.012, scale = 1.0, fine = 0.35, fineScale = 0.3, patch = 1, patchScale = 1.2 } },
-	-- "This IS the Playdate": the plain black and white view of any pitch, for every game
-	{ id = "bw", group = "unreal", name = "Black & White", surfaces = { "grass", "sand", "snow" }, surface = "grass",
+	-- "This IS the Playdate": the plain black and white view, for every game. A scene, its
+	-- surface and its set are one unit (Jamie, 2026-12-01), so it plays grass alone, on
+	-- Park's pitch (scenes.groundOf)
+	{ id = "bw", group = "unreal", name = "Black & White", surfaces = { "grass" }, surface = "grass",
 		sets = { "classic" }, set = "classic", dark = false, ring = false, mono = true },
 	-- a dark neon grid on an electronic floor, "intentionally flat and electronic, maybe
 	-- even magnetic" (the grid surface, core/world), where "when something hits the floor

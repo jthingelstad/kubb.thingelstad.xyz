@@ -178,11 +178,14 @@ test("the shown names are the engine's catalogue, in its order", () => {
       "mars",
     ].map((id) => [id, sceneName(id)]),
   );
-  // Black & White is the only one with a choice (its surface), Techno the only ring
+  // no scene leaves a choice (engine 1.10.0: a scene, its surface and its set are one
+  // unit; Black & White plays grass); Techno is the only ring
   assert.deepEqual(
     cat.scenes.filter((s) => s.choices.length).map((s) => s.id),
-    ["bw"],
+    [],
   );
+  assert.deepEqual(cat.scenes.find((s) => s.id === "bw").surfaces, ["grass"]);
+  assert.deepEqual(cat.scenes.find((s) => s.id === "court").surfaces, ["foam"]);
   assert.deepEqual(
     cat.scenes.filter((s) => s.ring).map((s) => s.id),
     ["neon"],
@@ -684,14 +687,14 @@ test("the verdict's spoken line ends with where the throw came to rest", () => {
 
 // ---------- the options card's rows ----------
 
-test("the card's rows are the engine's for each scene: Surface only for Black & White, Kid first", () => {
+test("the card's rows are the engine's for each scene: no Surface row anywhere, Kid first", () => {
   const cat = engine.call("scenes", {});
   for (const s of cat.scenes) {
     const card = optionRows(s.id);
     const keys = card.rows.map(([k]) => k);
     assert.equal(keys[0], "scene", s.id);
     assert.equal(keys.includes("set"), false, "no Kubbs row");
-    assert.equal(keys.includes("surface"), s.id === "bw", s.id);
+    assert.equal(keys.includes("surface"), false, s.id);
     const computer = card.rows.find(([k]) => k === "computer");
     assert.deepEqual(
       computer[2].map(([v]) => v),
@@ -705,7 +708,8 @@ test("the card's rows are the engine's for each scene: Surface only for Black & 
 });
 
 test("kept options go through the scene; a kept Kid computer stays Kid", () => {
-  // a sand surface kept from before 0.14 on Park comes back as grass; Black & White keeps it
+  // a sand surface kept from before 0.14 on Park comes back as grass, and on Black &
+  // White too (engine 1.10.0: grass alone); the Court is foam
   assert.deepEqual(
     throughScene({ surface: "sand", set: "usa" }, optionRows("day")),
     {
@@ -714,7 +718,11 @@ test("kept options go through the scene; a kept Kid computer stays Kid", () => {
     },
   );
   assert.deepEqual(throughScene({ surface: "sand" }, optionRows("bw")), {
-    surface: "sand",
+    surface: "grass",
+    set: "classic",
+  });
+  assert.deepEqual(throughScene({ surface: "acrylic" }, optionRows("court")), {
+    surface: "foam",
     set: "classic",
   });
   assert.deepEqual(throughScene({ surface: "grass" }, optionRows("snow")), {

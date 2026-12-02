@@ -13,8 +13,8 @@
 //   neon       Techno      grid                      src/render/neon.js
 //   minnesota  Minnesota   snow, the Minnesota set   src/render/minnesota.js
 //   tournament Tournament  grass, the USA set        src/render/tournament.js
-//   bw         Black & White  grass, sand or snow    src/render/mono.js
-// 1.8 adds Court and Mars. Snow keeps the Minnesota set and winter art.
+//   bw         Black & White  grass                  src/render/mono.js
+// 1.8 adds Court (the foam mat since 1.10) and Mars. Snow keeps the Minnesota set and winter art.
 //
 // A scene is data plus a few hooks drawWorld calls (src/render/world.js; night.js
 // is the first and says what each one does):

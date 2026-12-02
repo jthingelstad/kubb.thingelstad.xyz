@@ -25,8 +25,8 @@ browser tab's freshness, never cached.
 ```json
 {
   "schema": 1,
-  "ios": { "appStore": "1.1.0", "onlinePlay": "1.1.0", "supported": null },
-  "web": { "version": "1.10.0", "engines": ["1.7.0", "1.5.0", "1.4.2"] }
+  "ios": { "appStore": "1.4.0", "onlinePlay": "1.7.0", "supported": null },
+  "web": { "version": "1.21.0", "engines": ["1.10.0"] }
 }
 ```
 
@@ -44,10 +44,21 @@ cannot read, or whose `schema` is not one it knows, as no file at all: nothing c
 | `web.engines`    | Every engine the web carries, newest first, as full versions (`vendor/engine.json`).                                                                                                               |
 
 The `ios` values are set by a person, in `IOS` in `src/site/versions.mjs`, and nowhere
-else; the `web` values are read from the build. Neither `onlinePlay` nor `supported` may
-be newer than `appStore` (`checkIos`; the build fails otherwise), so a player is never told
-to update to a version they cannot get. `tests/site/versions.test.mjs` holds the shape,
-and `validate:site` holds the built file to the source.
+else; the `web` values are read from the build. `supported` may not be newer than
+`appStore` (`checkIos`; the build fails otherwise), so no build is shut out for a version
+the store lacks. `tests/site/versions.test.mjs` holds the shape, and `validate:site` holds
+the built file to the source.
+
+`onlinePlay` may be newer than `appStore` while the version that plays online with the
+web is in TestFlight and not yet in the App Store (the owner, 2026-12-01, with web 1.21.0
+on engine 1.10 alone: `appStore` 1.4.0, on engine 1.8, and `onlinePlay` 1.7.0, the first
+iPhone version on 1.10). While it is, the web says so in plain words wherever it tells
+someone about the iPhone app (`ONLINE_NOTE`): after a pitch's update line ("On iPhone,
+the version that plays online with the web is in TestFlight, not yet on the App Store.")
+and in /ios/'s "Test new versions". The iPhone app's reader takes a floor newer than the
+App Store's as a file it cannot read, so its builds keep what they last read and send
+nobody to a store that cannot help yet. Set `appStore` the day Apple releases 1.7.0 and
+the note goes by itself.
 
 ### What the owner edits
 
@@ -59,10 +70,10 @@ most every few hours).
    never before (a build in review is not in the store). Every older build from 1.2.0 on
    shows "A new version is out" with UPDATE.
 2. **Old builds should update to play online**: set `onlinePlay` to the oldest version that
-   still shares an engine with the web, typically when an engine is dropped (the version
-   whose build carries the oldest engine left in `docs/ENGINES.md` "The iPhone builds
-   people have"). Builds older than it, from 1.2.0 on, keep the computer and practice and
-   get one card in place of online play.
+   still shares an engine with the web, typically when an engine is dropped (since
+   2026-12-01 the web carries the newest engine alone: docs/ENGINES.md). Builds older than
+   it, from 1.2.0 on, keep the computer and practice and get one card in place of online
+   play, once the App Store has that version (above).
 3. **Old builds should not be played at all**: set `supported`. Off (null) by default and
    meant to stay off: App Review's guidelines do not let an app stop working arbitrarily,
    so set it only for a reason a player would accept, and put it back to null when the
@@ -82,6 +93,7 @@ is named as at fault:
   if START is pressed anyway;
 - everyone else: "A player here needs to update Throwing Wood before this pitch can
   start." ("Some players here need ..." for several);
+- both of those followed by `ONLINE_NOTE` while it is set (above);
 - the player whose page is the one behind: "This pitch needs the newest version of the
   game. Reload the page to update." (an iPhone from 1.2.0: "Update Throwing Wood to keep
   playing with friends." with UPDATE);

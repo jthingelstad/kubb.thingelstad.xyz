@@ -597,14 +597,12 @@ end
 local Session = {}
 Session.__index = Session
 
--- All worlds and both views of a match share its ground. Only the immutable
--- seeded arrays may also be shared with another match or a replay.
-local function newGround(s, wear)
+-- The match's pitch (session.groundFor): from its seed, its scene and its surface, the
+-- same for every world and both views, and the same at the last throw as at the first
+-- (since 1.10.0 nothing a throw does changes it). Practice plays seed 0's.
+local function newGround(s)
 	local o = s.opts
-	local base = session.groundFor(s.seed or 0, o.scene, o.surface)
-	local G, why = tw.ground.owned(base, wear)
-	assert(not why, why)
-	return G
+	return session.groundFor(s.seed or 0, o.scene, o.surface)
 end
 
 function Session:groundOf()
@@ -776,8 +774,8 @@ function Session:advance()
 	local scene = scenes.get(opts.scene)
 	if not scene.still and (wind.levels[opts.wind] or 0) > 0 then
 		local turn = m.game.turn
-		local dir, speed = wind.turn(rngFor(self, 2, turn), opts.wind, scene.windBearing)
-		local d, sp = wind.gust(rngFor(self, 3, self.throws), dir, speed, scene.windBearing)
+		local dir, speed = wind.turn(rngFor(self, 2, turn), opts.wind)
+		local d, sp = wind.gust(rngFor(self, 3, self.throws), dir, speed)
 		local wx, wy = wind.vector(d, sp, setup.side)
 		ts.windX, ts.windY, ts.windText = wx, wy, wind.text(sp)
 		self.windInfo = { x = wx, y = wy, speed = sp, text = ts.windText }
@@ -1198,7 +1196,6 @@ function Session:view()
 		camera = ts.aimCam,
 		dial = throw.dial(ts, true),
 		surface = ts.surface, set = ts.set,
-		groundRevision = ts.ground and ts.ground.wearRevision,
 		-- the scene to draw ("day" when the match names none)
 		scene = self.opts.scene or tw.shared.lobby.OPTION_DEFAULTS.scene,
 	}
@@ -1398,17 +1395,13 @@ local function practiceCheckpoint(s)
 	return json.encode { items = ts.items, surface = ts.surface, set = ts.set, scene = s.opts.scene,
 		level = throw.levelFor(ts), throw = s.opts.throw,
 		drill = ts.drill, drillSeq = ts.drillSeq, baton = ts.practiceBaton,
-		throws = s.throws, wear = tw.ground.pack(s.ground) }
+		throws = s.throws }
 end
 
 function session.restorePractice(text)
 	local c = json.decode(text)
 	local s = session.new { mode = "practice", surface = c.surface, set = c.set, scene = c.scene, level = c.level,
 		throw = c.throw }
-	if c.wear ~= nil then
-		s.ground = newGround(s, c.wear)
-		s.ts.ground = s.ground
-	end
 	local ts = s.ts
 	ts.items, ts.drillSeq, ts.practiceBaton = c.items, c.drillSeq, c.baton
 	s.throws, ts.throws = c.throws, c.throws
@@ -1619,7 +1612,7 @@ end
 function Session:togoFire(a)
 	local side = a.side
 	local setup = cmatch.togoSetup(self.m, side)
-	local ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = tw.ground.fork(self.ground), set = self.opts.set, meter = session.meterOf(self.opts) }
+	local ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self.ground, set = self.opts.set, meter = session.meterOf(self.opts) }
 	ts.throwLevel = setup.thrower.throw
 	throw.prepare(ts, setup)
 	ts.level = setup.thrower.level
@@ -1653,11 +1646,10 @@ end
 -- Both batons are in: throw both, judge them, and start turn 1 (or throw again).
 function Session:togoResolve()
 	local tg = self.togo
-	local lasts, e, res, trials = {}, {}, {}, {}
+	local lasts, e, res = {}, {}, {}
 	local view = session.viewSide or self:togoSide()
 	for _, side in ipairs { "A", "B" } do
 		local ts, rec, gap, toppled, b = self:togoFire(tg.acts[side])
-		trials[side] = ts.ground
 		lasts[side] = ts.last
 		e[side] = { gap = gap, toppled = toppled }
 		local mm = togo.mm(gap)
@@ -1671,7 +1663,6 @@ function Session:togoResolve()
 		end
 		res[side] = r
 	end
-	for _, side in ipairs { "A", "B" } do tw.ground.merge(self.ground, trials[side]) end
 	local v = togo.decide(e)
 	local rounds = tg.round
 	-- the king shown: the one that fell (so its fall is seen), else the winner's
@@ -2398,7 +2389,6 @@ function Session:snapshotTable()
 		engine = session.engineTag,
 		opts = self.opts,
 		save = save.pack(self.m, nil),
-		wear = tw.ground.pack(self.ground),
 		throws = self.throws,
 		finish = self.finish,
 		resignPending = self.resignPending,
@@ -2443,7 +2433,7 @@ function session.restore(text, control, opts)
 	s.opts = d.opts
 	s.opts.cpu = s.opts.cpu or {}
 	s.seed = I(d.opts.seed)
-	s.ground = newGround(s, d.wear)
+	s.ground = newGround(s)
 	s.throws = I(d.throws)
 	s.finish = d.finish
 	s.resignPending = d.resignPending

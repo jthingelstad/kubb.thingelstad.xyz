@@ -64,7 +64,7 @@ async function floor(page, sel, { coarse = false } = {}) {
 }
 
 browserTest(
-  "Play the computer: the name row, Throw, Scene tiles, Computer level, Opening, Raising, Wind, Throw to go (and Surface where the scene leaves one); no Kubbs; HOME quiet at the left, START go at the right",
+  "Play the computer: the name row, Throw, Scene tiles, Computer level, Opening, Raising, Wind, Throw to go; no Surface or Kubbs; HOME quiet at the left, START go at the right",
   async () => {
     const page = await open(env, "/p/abcdefgh?solo=1", "portrait", {
       prefs: { ...PREFS, solo: { set: "usa", wind: "light" } },
@@ -88,25 +88,19 @@ browserTest(
         "solo-opt-wind",
         "solo-opt-togo",
       ]);
-      // Black & White leaves the ground to the player: a Surface row under the Scene
+      // Black & White is grass alone (engine 1.10.0: a scene, its surface and its set
+      // are one unit): no Surface row there either
       await page.click("[data-test=scene-tile-bw]");
       assert.deepEqual(await rows(), [
         "solo-you",
         "solo-opt-throw",
         "solo-opt-scene",
-        "solo-opt-surface",
         "solo-opt-computer",
         "solo-opt-opening",
         "solo-opt-raising",
         "solo-opt-wind",
         "solo-opt-togo",
       ]);
-      assert.deepEqual(
-        await page.$$eval("[data-test=solo-opt-surface] [data-value]", (bs) =>
-          bs.map((b) => b.dataset.value),
-        ),
-        ["grass", "sand", "snow"],
-      );
       await page.click("[data-test=scene-tile-day]");
       assert.equal(await page.locator("[data-test=solo-opt-set]").count(), 0);
       // the foot: HOME quiet first, START the one go, last

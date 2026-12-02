@@ -42,10 +42,10 @@ test("a page built before the set has a set of one", () => {
 });
 
 test("the build names one bundle per carried engine; the newest keeps its name", async () => {
-  // this checkout carries 1.9 and 1.8 (docs/ENGINES.md)
+  // this checkout carries 1.10 alone (docs/ENGINES.md)
   assert.deepEqual(
     carriedEngines().map((e) => e.mm),
-    ["1.9", "1.8"],
+    ["1.10"],
   );
   const asked = [];
   const asset = async (from, name) => {
@@ -139,12 +139,12 @@ test("room calls go to the engine they name; the page plays on the newest", asyn
 
   useRoomEngine(newest);
   assert.equal(useOlderEngine(older), "0.6");
-  assert.equal(ENGINE, "1.9");
+  assert.equal(ENGINE, "1.10");
   assert.equal(roomEngine(), newest);
   assert.equal(roomEngine("0.6"), older);
-  assert.equal(roomCall("constants").ENGINE, "1.9");
+  assert.equal(roomCall("constants").ENGINE, "1.10");
   assert.equal(roomCall("constants", {}, "0.6").ENGINE, "0.6");
   assert.equal(engineConstants("0.6").ENGINE, "0.6");
-  assert.equal(engineConstants().ENGINE, "1.9");
+  assert.equal(engineConstants().ENGINE, "1.10");
   assert.throws(() => roomCall("constants", {}, "0.5"), /no engine 0\.5/);
 });

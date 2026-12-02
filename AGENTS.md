@@ -16,31 +16,24 @@ game is the sibling checkout `../playdate-kubb` and its `docs/DESIGN.md` and
 - **`vendor/engine/` is never edited.** It is kubb-engine (`../kubb-engine`) at the tag
   in `vendor/engine.json`, byte for byte. Change how the game plays in kubb-engine,
   release a tag, then `npm run vendor:sync -- --tag vX.Y.Z` (`vendor:check` holds it to
-  the engine's manifest). **The site carries its own engine and those of the iPhone builds people
-  have, and no others** (the owner, 2026-11-22: "Web will support the CURRENT App Store
-  release and the CURRENT Test Flight Dev and Beta releases. At most the web will support
-  those three versions and whatever version it is running natively."; the Playdate is
-  bundled with its own and never counts). Which engines those builds carry is the table in
-  `docs/ENGINES.md` "The iPhone builds people have": read it before a move to a new minor,
-  `--keep` an engine a row names, `--drop` only one no row names. The web 1.20.0 matrix is 1.9.1 for new matches and 1.8.1 for current App Store and TestFlight builds.
-  Web 1.20.0 dropped 1.7 and 1.5 (the owner, 2026-12-01: "drop 1.7 and 1.5 and move the web to 1.9.1 in one release");
-  web 1.18.0 dropped 1.4. There is no 1.6.
-  Engines 1.5 and later check a shared match move by move (`applyFrom`, `rebuild`, the
-  blind throw to go: docs/MULTIPLAYER.md "Checked move by move"), and a match on 1.4 is
-  checked for its senders only ("On a mixed pitch" there); 1.0 was dropped on 2026-11-28
-  with `node tools/vendor.mjs drop 1.0` (web 1.9.0; the owner: "now that 1.1 is in the App
-  Store I would like to deprecate 1.0 out of the web side"), 0.18 with the move to 1.0, 0.16 with the
-  move to 0.18 (the web never carried 0.17), 0.15 with the move to 0.16 and 0.13 with
-  the move to 0.15 (all 2026-11-22; the web never carried 0.14), and 0.9, 0.8 and 0.7 on
-  2026-11-21, so a client on one of them (the iPhone's 1.0.0, a build on 0.18) cannot share a pitch
-  with the web and
-  is told to update, and a kept match of one says it can no longer be replayed
-  (`docs/ENGINES.md`). The supported
-  set is written in one place, `vendor/engine.json` (the newest and `older`), read by the build, the registry and the reels' `REEL_ENGINES`; carrying an
-  older minor again would be its own decision, vendored into `vendor/engines/<mm>/`. A
-  new minor is vendored with `--keep` or `--drop`, never by accident. The bridge says
-  `pitch.`, the engine's own spelling since 0.13. Never write in the kubb-engine or
-  playdate-kubb checkouts from here. wasmoon stays pinned at exactly 1.16.0.
+  the engine's manifest). **The site carries the newest engine alone** (the owner,
+  2026-12-01: "No person other than me has played any of these. Just drop backward
+  compatibility and playing saved games as a requirement until we get further along."):
+  a new minor is vendored with `--drop`, and any older minor is dropped with
+  `node tools/vendor.mjs drop <mm>`, so `older` in `vendor/engine.json` is empty. This
+  suspends the rule of 2026-11-22 that the site carries the engines of the iPhone builds
+  people have, and the builds table that went with it (`docs/ENGINES.md`). Web 1.21.0 is
+  1.10.0 alone; it dropped 1.9 and 1.8. A saved game, kept replay, shared link or reel
+  from an older engine need not work, but fails cleanly with one plain sentence, never a
+  crash; a client on another minor (an iPhone build before 1.7.0) cannot share a pitch
+  with the web and is told to update (`docs/ENGINES.md`, `docs/VERSIONS.md`). The
+  supported set is written in one place, `vendor/engine.json` (the newest and `older`),
+  read by the build, the registry and the reels' `REEL_ENGINES`; the machinery for
+  several engines still works with an empty `older` and stays tested. Engines 1.5 and
+  later check a shared match move by move (`applyFrom`, `rebuild`, the blind throw to
+  go: docs/MULTIPLAYER.md "Checked move by move"). The bridge says `pitch.`, the
+  engine's own spelling since 0.13. Never write in the kubb-engine or playdate-kubb
+  checkouts from here. wasmoon stays pinned at exactly 1.16.0.
 - **This repository is public.** Keep email addresses, device serials, home-directory
   paths and secrets out of files and commits. Write
   the AWS account as `<account>` in Markdown. The one address it carries is the support
@@ -279,9 +272,9 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.20.0 (1.9.1)`, at the foot of
+the full version of the newest engine the site carries, `1.21.0 (1.10.0)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
-engines are carried (1.8.1 in web 1.20.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
+engines are carried (none since web 1.21.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.
 The app's version never goes on the room wire, the rider or a kept match, replay, embed,
 share or reel: those name only the engine a match was played on.
@@ -925,7 +918,7 @@ labels are plain words.
   engine's Playdate "BASE 5" (`railCount` in `src/game/hud.js`).
 - MENU (a word in the header's plate since the 1.0 design) is a two by two grid,
   SETTINGS, SCORE SHEET, HOW TO THROW and FEEDBACK, then Raising (a match by hand), View
-  (watching), Scene and Black & White's Surface (practice), BACK TO THE MATCH, RESIGN and HOME. Its rows
+  (watching), Scene (practice), BACK TO THE MATCH, RESIGN and HOME. Its rows
   and Settings' say what they set and show their value as a segmented bar: Your name (the
   name row), Sound (On/Off, once a SOUND: ON button), Meter, Meter side. docs/CLIENT.md
   "Match flow" and "The 1.0 system".
@@ -933,9 +926,9 @@ labels are plain words.
   name, throw, meter, meter side, sound) are one set of rows (`src/ui/settings.js`), the Settings
   card, from MENU's SETTINGS in every mode and on `/settings/`, linked from the web game's
   page, closing with DONE at the bottom right;
-  never asked per match. Game settings (Computer level, surface, opening, raising, wind,
-  kubb set, scene, who can join) are on the solo card, the practice MENU (scene, and
-  Black & White's surface) and the lobby only. Turn and throw settings (stand, spin; arc, tilt) are on the
+  never asked per match. Game settings (Computer level, scene, opening, raising, wind,
+  who can join; a scene brings its own surface, kubb set and sounds) are on the solo
+  card, the practice MENU (scene) and the lobby only. Turn and throw settings (stand, spin; arc, tilt) are on the
   throw controls. Your name is the device's generated name, picked in the name row
   wherever it is shown (Settings, the solo card's and the lobby's You row): "Names"
   below. docs/CLIENT.md "Settings".
@@ -986,18 +979,21 @@ labels are plain words.
   `src/game/plan-sliders.js`, docs/SYSTEM.md "The drive".
 - **Scenes, first** (Jamie, 2026-11-20: "i absolutely adore the two new scenes! lets make it
   real"; 2026-11-21: "a Scene should have an allowed set of surfaces and pitch types").
-  Since engine 0.14 the scenes are the engine's (its docs/notes/scenes.md): seven, Park
-  (`day`), Beach, Camping (`night`), Techno (`neon`, the `grid` floor), Minnesota,
-  Tournament and Black & White (`bw`, grass, sand or snow), each deciding its surface and
-  kubb set. Every options card (the solo card, the lobby, practice's MENU) builds its
-  rows from `pitch.optionRows({ scene })`: the Scene first as picture tiles drawn by the
-  game (`src/ui/scene-tiles.js`, `Game.sceneThumb`; three a row on a phone, four on a wide
-  card), a Surface row only where the scene leaves one, no Kubbs row, then Computer level
-  (Kid first), Opening, Raising, Wind. Every `newMatch`, `newPractice` and `setOptions`
+  Since engine 0.14 the scenes are the engine's (its docs/notes/scenes.md): nine since
+  1.8, Park (`day`), Beach, Camping (`night`), Tournament, Court (the `foam` mat since
+  1.10), Snow, Black & White (`bw`, grass), Techno (`neon`, the `grid` floor) and Mars,
+  each deciding its surface and kubb set: a scene, its surface, its set and its sounds
+  are one unit (the owner, 2026-12-01; `SCENE_SOUNDS` in `src/game/sound.js`). Every
+  options card (the solo card, the lobby, practice's MENU) builds its rows from
+  `pitch.optionRows({ scene })`: the Scene first as picture tiles drawn by the game
+  (`src/ui/scene-tiles.js`, `Game.sceneThumb`; three a row on a phone, four on a wide
+  card), no Surface or Kubbs row, then Computer level (Kid first), Opening, Raising,
+  Wind. Every `newMatch`, `newPractice` and `setOptions`
   names the scene, and the page draws what the view says (`scene`, `surface`, `set`). The
   shown names are the engine's; the stored ids never change. Every surface draws a match
   through one `Stage` (`src/render/scenes.js`): play, replay, embed and the reel; the
-  share card takes the scene's ground. An id the web does not draw is Park. Techno rings
+  share card takes the scene's ground. The pitch is fixed for a match (engine 1.10.0):
+  `ground()` is fetched once a match and nothing draws wear. An id the web does not draw is Park. Techno rings
   where pieces strike its floor, from the engine's ground impacts (`setImpacts`); a piece
   spinning faster than the frames is drawn as a spin. `?scene=` picks one off a pitch,
   never on one. Batons stay plain. docs/SCENES.md.
