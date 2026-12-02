@@ -5,7 +5,8 @@
 //   GET /health                  "ok <VERSION>"
 //   GET /ws?pitch=<code>         WebSocket upgrade, to the pitch's PitchDO by name
 //   GET /open                    the open games list (JSON, CORS for the site origins)
-//   GET|POST /dev/pitch?pitch=   dev only: a pitch's stats, or ?op=wipe (needs DEV_KEY)
+//   GET|POST /dev/pitch?pitch=   local only: a pitch's stats, or ?op=wipe (needs DEV_KEY,
+//                                which only `wrangler dev`'s .dev.vars sets)
 import { PITCH_CODE } from "../core.mjs";
 import {
   allowed,

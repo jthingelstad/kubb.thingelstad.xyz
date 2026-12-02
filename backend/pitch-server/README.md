@@ -52,25 +52,24 @@ pitch's SQLite: no log line, `/dev` view or push carries one.
 Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 `wrangler.jsonc` has no `PUSH_URL`, so `npm run dev` never pushes to AWS):
 
-| Name                     | Meaning                                                                            |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| `VERSION`                | shown by `/health` and `/dev/pitch`; change it with each deploy                    |
-| `ALLOWED_ORIGINS`        | comma separated; an origin without a port matches any port (`http://localhost`)    |
-| `PUSH_URL`               | the AWS receiver; unset, nothing is pushed and the outbox waits                    |
-| `COMMIT_ORDER`           | `relay-first` (the core's default) or `write-first`                                |
-| `DEV_WRITE_FIRST_PREFIX` | dev only: codes starting with it run write first, to compare the two on one deploy |
-| `PUSH_DEV`               | dev only: `1` marks every push `dev: true` ("The AWS receiver", below)             |
-| `UNKNOWN_PITCH`          | `open` (default) or `refuse`                                                       |
-| `LOG`                    | `1` on both deployed Workers: the everyday log lines are written ("Operate")       |
-| `OBSERVERS_MAX`          | the cap on observers a pitch (the core's default is 20)                            |
-| `ACTS_PER_MINUTE`        | stored actions a minute for a whole pitch (core default 120) ...                   |
-| `ACTS_BURST`             | ... after a burst of this many (240)                                               |
-| `STARTS_PER_HOUR`        | matches started an hour on a pitch (30) ...                                        |
-| `STARTS_BURST`           | ... after a burst of this many (10)                                                |
-| `ACTS_MAX`               | actions one match may log (3000)                                                   |
-| `SOCKETS_MAX`            | open sockets on one pitch (64)                                                     |
-| `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                          |
-| `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)              |
+| Name                     | Meaning                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `VERSION`                | shown by `/health` and `/dev/pitch`; change it with each deploy                 |
+| `ALLOWED_ORIGINS`        | comma separated; an origin without a port matches any port (`http://localhost`) |
+| `PUSH_URL`               | the AWS receiver; unset, nothing is pushed and the outbox waits                 |
+| `COMMIT_ORDER`           | `relay-first` (the core's default) or `write-first`                             |
+| `DEV_WRITE_FIRST_PREFIX` | local only: codes starting with it run write first, to compare the two          |
+| `UNKNOWN_PITCH`          | `open` (default) or `refuse`                                                    |
+| `LOG`                    | `1` on the deployed Worker: the everyday log lines are written ("Operate")      |
+| `OBSERVERS_MAX`          | the cap on observers a pitch (the core's default is 20)                         |
+| `ACTS_PER_MINUTE`        | stored actions a minute for a whole pitch (core default 120) ...                |
+| `ACTS_BURST`             | ... after a burst of this many (240)                                            |
+| `STARTS_PER_HOUR`        | matches started an hour on a pitch (30) ...                                     |
+| `STARTS_BURST`           | ... after a burst of this many (10)                                             |
+| `ACTS_MAX`               | actions one match may log (3000)                                                |
+| `SOCKETS_MAX`            | open sockets on one pitch (64)                                                  |
+| `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                       |
+| `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)           |
 
 None of these is set on either Worker today: the defaults are the ones above, each a
 positive integer when set (anything else keeps the default). PROTOCOL.md section 9 says
@@ -86,27 +85,27 @@ Rate limiting bindings (`bindings.rateLimit` in `cloudflare.config.ts`, `ratelim
 
 Cloudflare counts them at each of its locations and approximately, and lets a period of
 10 or 60 seconds only. A `namespace` is the counter's id and must be unique in the
-account: production 1001 and 1002, dev 2001 and 2002. Change a limit in
+account: production 1001 and 1002 (`wrangler.jsonc`'s local counters say 2001 and 2002).
+Change a limit in
 `cloudflare.config.ts` (and `wrangler.jsonc`, to keep them alike) and deploy. Without a
 binding, without the header (`wrangler dev`, the tests), or when the binding fails, a
 request is let through. Many players can share one address (a school, a phone network),
 so the limits are set for a crowd, not a person.
 
-Secrets (`cf deploy --secrets-file .dev.vars`; `.dev.vars` is gitignored and is also
-what `wrangler dev` reads). They live in 1Password (vault `Otto`); the committed
-templates `.dev.vars.tpl` (both) and `.prod.vars.tpl` (`PUSH_SECRET` only) name the
-items, and `op inject` renders the gitignored files from them. AWS Secrets Manager's
-`throwing-wood/push-secret-dev` and `throwing-wood/push-secret-production` each supply
-their own Worker's `PUSH_SECRET`. The corresponding 1Password items named in those
-templates must mirror their own key (`docs/PITCH-SERVER.md`, "Signing keys").
+Secrets (`cf deploy --secrets-file <file>`). The deployed Worker's `PUSH_SECRET` is AWS
+Secrets Manager's `throwing-wood/push-secret-production`; the committed template
+`.prod.vars.tpl` names the 1Password item (vault `Otto`) that mirrors it, and `op inject`
+renders the gitignored file from it (`docs/PITCH-SERVER.md`, "Signing keys").
+`.dev.vars` (gitignored) is what `wrangler dev` reads on this machine: copy
+`.dev.vars.tpl` and set any local value (no 1Password item; the dev Worker's were for
+the cloud dev Worker, removed on 2026-12-02).
 
-| Name          | Meaning                                                     |
-| ------------- | ----------------------------------------------------------- |
-| `PUSH_SECRET` | the HMAC key shared with the AWS receiver; unset, no pushes |
-| `DEV_KEY`     | the bearer key for `/dev/pitch`; dev only                   |
+| Name          | Meaning                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `PUSH_SECRET` | the HMAC key shared with the AWS receiver; unset, no pushes                             |
+| `DEV_KEY`     | the bearer key for `/dev/pitch`; local only (`.dev.vars`), never on the deployed Worker |
 
-A new dev key is `openssl rand -hex 24`, saved in the 1Password item
-`Pitch Server Dev Key - throwing-wood`.
+A new local key is `openssl rand -hex 24`.
 
 ## Deploy with nobody there
 
@@ -118,15 +117,13 @@ For an authorized deploy, run the script from this directory on any machine wher
 `cloud-engineer` AWS profile works (Otto, or a development Mac with it set up):
 
 ```sh
-sh deploy.sh dev
 sh deploy.sh production
 ```
 
 When `PUSH_SECRET` is not in the environment, the script reads it from Secrets Manager,
-`throwing-wood/push-secret-<mode>`, as `AWS_PROFILE` (default `cloud-engineer`) in
-`AWS_REGION` (default `us-east-1`); a dev deploy reads `DEV_KEY` from
-`throwing-wood/pitch-dev-key` the same way. A value already in the environment is used
-as it is. Cloudflare is `CLOUDFLARE_API_TOKEN` when it is set, else this machine's `cf`
+`throwing-wood/push-secret-production`, as `AWS_PROFILE` (default `cloud-engineer`) in
+`AWS_REGION` (default `us-east-1`). A value already in the environment is used as it
+is. Any other mode is refused (the `dev` mode went with the dev Worker on 2026-12-02). Cloudflare is `CLOUDFLARE_API_TOKEN` when it is set, else this machine's `cf`
 login.
 
 The script stops before `cf deploy` on a value that is empty, an unresolved
@@ -140,32 +137,23 @@ anything on the owner's machines as of 2026-12-01, and it is no longer needed.
 
 ## Deploy by hand, from 1Password
 
-The older way, for a person at the machine. The 1Password items mirror the secrets
-above; when they differ, Secrets Manager is right (a dev deploy with `deploy.sh` sets the
-Secrets Manager dev key, so render `.dev.vars` again when the remote key changes).
+The older way, for a person at the machine. The 1Password item mirrors the secret
+above; when they differ, Secrets Manager is right.
+
+`cloudflare.config.ts` holds the one Worker, `throwingwood-pitches` (on workers.dev
+only: no route, no zone): `ALLOWED_ORIGINS` without the localhost entries, no
+`DEV_WRITE_FIRST_PREFIX`, and a secrets file with `PUSH_SECRET` only, so `/dev/pitch`
+answers 404 there. Bump its `version` with each deploy:
 
 ```sh
 npm ci
-op inject -i .dev.vars.tpl -o .dev.vars && chmod 600 .dev.vars
-npx cf deploy --secrets-file .dev.vars </dev/null
-```
-
-It deploys the dev Worker, `throwingwood-pitches-dev` (on workers.dev only: no route, no
-zone), and prints the version id. `</dev/null` keeps it from ever asking a question.
-Bump its `version` in `cloudflare.config.ts` with each deploy.
-
-`cloudflare.config.ts` holds both Workers, picked by `--mode`. Production is
-`throwingwood-pitches`: the same code and `PUSH_URL`, `ALLOWED_ORIGINS` without the
-localhost entries, no `DEV_WRITE_FIRST_PREFIX`, and a secrets file with `PUSH_SECRET` only,
-so `/dev/pitch` answers 404 there:
-
-```sh
 op inject -i .prod.vars.tpl -o .prod.vars && chmod 600 .prod.vars  # gitignored
 npx cf deploy --mode production --secrets-file .prod.vars </dev/null
 ```
 
-`cf` cannot read a process substitution (`<(op inject ...)`), so it gets a real file;
-delete it after if you like. Any other mode is refused. Production is live since
+It prints the version id; `</dev/null` keeps it from ever asking a question. `cf`
+cannot read a process substitution (`<(op inject ...)`), so it gets a real file; delete
+it after if you like. No mode, or any other, is refused. Production is live since
 2026-11-21, on workers.dev only: a route or custom domain for it is a later step. The first deploy creates both Durable Object classes with
 SQLite storage; a class is never renamed or removed without a migration.
 
@@ -178,7 +166,7 @@ Roll back by deploying the previous commit.
 
 ## Operate
 
-- Logs: Workers Logs is on for both Workers (`observability` in `cloudflare.config.ts`),
+- Logs: Workers Logs is on for the Worker (`observability` in `cloudflare.config.ts`),
   with the automatic line for every request turned off (`invocationLogs: false`): that
   would be a line a socket message, each with a pitch link's code in its URL. What is
   kept is what the code writes (`src/log.mjs`), one object a line, so every field can be
@@ -188,7 +176,7 @@ Roll back by deploying the previous commit.
   | ---------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
   | `join`, `leave`  | a socket opened or closed on a pitch                              | `pitch`, `sockets` (on it now)                                                     |
   | `refused`        | a connection refused (426, 400, 403, 429, 503)                    | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`) |
-  | `wipe`           | a pitch was wiped (idle 48 hours, or the dev op)                  | `pitch`                                                                            |
+  | `wipe`           | a pitch was wiped (idle 48 hours, or the local dev op)            | `pitch`                                                                            |
   | `push-failed`    | AWS did not take a push: the first try and every tenth            | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`                            |
   | `push-recovered` | a push got through after failing                                  | `pitch`, `k`, `topic`, `tries`                                                     |
   | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries | `pitch`, `k`, `topic`, `status`, `tries`                                           |
@@ -198,8 +186,8 @@ Roll back by deploying the previous commit.
   | `alarm-failed`   | the alarm could not be set or cleared                             | `pitch`, `message`                                                                 |
 
   The failures (`push-failed`, `push-dropped`, `keep-too-long`, `outbox-full`,
-  `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (both deployed
-  Workers; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
+  `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
+  Worker; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
   line has a name, a member id or a frame. `npx wrangler tail throwingwood-pitches` shows
   them live. Cloudflare keeps them 3 days on the free plan (7 from 2026-12-01).
 
@@ -234,18 +222,15 @@ push, keyed `<pitch>:<made>:<k>`, retried until a 2xx. `test/receiver.mjs` is a 
 stand-in: it checks the signature and the key exactly as the real one must.
 
 The real one is `backend/api/` (its contract `backend/api/API.md`), the Lambda function
-`throwing-wood-api` in the `throwing-wood-pitches` stack. The dev Worker pushes to it
-since 2026-11-21 (`dev-3`). Its signing keys and `PUSH_URL`
-steps are `docs/PITCH-SERVER.md` section 12. `--scenario match` proves the chain: it
-plays one short match to its end, waits for the outbox to empty and, with
-`--replay <the function URL>`, for the api to serve the kept replay.
-
-Since `dev-6` the dev Worker marks every push `dev: true` (`PUSH_DEV`), and the api keeps
-a marked push's start and actions under `games/dev/` for 14 days and nothing else
-(backend/api/API.md "Dev pushes"): its pitches are never live pitches' pages, replays or
-reels. So `--replay` against the dev Worker finds no kept replay by design; the chain's
-records are under `games/dev/pitch/<code>/`. No browser test, default build or CI run
-opens a pitch on the dev Worker (AGENTS.md "Build and check").
+`throwing-wood-api` in the `throwing-wood-pitches` stack. Its signing key and `PUSH_URL`
+steps are `docs/PITCH-SERVER.md` section 12. `--scenario match` proves the chain on
+this machine: against `npm run dev` (the pitch server and the api's local stand-in,
+`tools/pitch-dev.mjs`) it plays one short match to its end, waits for the outbox to
+empty and, with `--replay <the local api's base URL>`, for the api to serve the kept
+replay. A
+pitch played on the production Worker is recorded with the live games, so the driver
+is not pointed there. (Until 2026-12-02 a dev Worker in the cloud served for this; it
+was removed with its signing key, its bearer key and the api's `dev` scope.)
 
 ## Test
 

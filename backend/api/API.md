@@ -421,7 +421,7 @@ already covers it.
 
 The pitch server's contract (PROTOCOL.md "Pushes to AWS"): `POST` with
 
-- `x-pitch-scope: production` or `dev`, selecting the Worker's own key;
+- `x-pitch-scope: production`, naming the production Worker's own key;
 - `x-pitch-signature: sha256=<hex>`, the HMAC-SHA256 of the raw body under that key;
 - `idempotency-key: <pitch>:<made>:<k>`;
 - the body `{ "v": 1, "pitch", "made", "k", "topic", "sent", "body" }`, `topic` one of
@@ -430,10 +430,11 @@ The pitch server's contract (PROTOCOL.md "Pushes to AWS"): `POST` with
 
 The function checks the signature over the raw bytes, in constant time, before it
 parses anything. A wrong or missing signature is `401 bad-signature` and nothing is
-kept. A dev signature requires `dev: true` inside the signed envelope. A production
-signature requires the marker to be absent. A mismatch is refused before any write.
-Only the staged migration accepts an absent scope with the previous shared key
-(`docs/PITCH-SERVER.md`, "Signing keys"). The push log records the accepted scope.
+kept. `production` is the only scope taken: a push with any other scope, or with none,
+is `401 bad-signature` before its key is read. The dev Worker's `dev` scope and the
+unscoped shared key were retired on 2026-12-02 (`docs/PITCH-SERVER.md`, "Signing
+keys"), and an envelope that still carries the dev Worker's `"dev"` field is
+`400 bad-message`. The push log records the scope.
 
 Each key expires after five minutes even on uninterrupted successful requests.
 Concurrent requests share the refresh. A missing or unreadable key returns
@@ -469,19 +470,15 @@ Every push that was taken answers `200 { "ok": true }`; one already had adds
   sealed pitch, and the half item goes. A half for a match the replay already holds,
   or one older, is not kept.
 
-### Dev pushes
+### Dev pushes (retired)
 
-The dev Worker (`throwingwood-pitches-dev`, `PUSH_DEV` in
-`backend/pitch-server/cloudflare.config.ts`) marks every push `"dev": true` inside the
-signed envelope; the production Worker sends no such field, byte for byte as before. A
-marked push is test play: its `start` and `act` are kept under
-`games/dev/pitch/<code>/<made>/<n>-<seq>.json.gz` (expired after 14 days by the games
-bucket's lifecycle rule), and nothing else is written: no `open`, no state, no final,
-no kept replay. So a dev pitch is never a live pitch's page, preview, replay or reel,
-whatever its code, and the pull tools leave it out unless asked (`tools/games.mjs pull
---dev`). Any other value of `dev` is refused (400). (2026-11-22: before this the dev
-Worker's pushes went in with live play's; a QA pass's four pitches are there for good,
-listed in `tools/games.mjs` `TEST_PITCHES`.)
+Until 2026-12-02 a dev Worker marked every push `"dev": true`, and this function kept a
+marked push's `start` and `act` under `games/dev/pitch/` (expired after 14 days by the
+games bucket's lifecycle rule) and nothing else. The dev Worker is deleted and the
+`dev` scope is refused. `games/dev/` held nothing on 2026-12-02; its lifecycle rule can
+go in a later change to the bucket.
+(2026-11-22: before the mark the dev Worker's pushes went in with live play's; a QA
+pass's four pitches are there for good, listed in `tools/games.mjs` `TEST_PITCHES`.)
 
 ## Records
 
@@ -520,7 +517,7 @@ message }`, with the line itself as the object `message`, so a query reads its f
 | `event`   | When                                   | Fields                                                                                                                                                                                                                                    |
 | --------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `request` | every call, once, as it is answered    | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate") |
-| `push`    | every push that was signed and read    | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`, `skipped`), `dev` when it is the dev Worker's                                                                                                       |
+| `push`    | every push that was signed and read    | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                             |
 | `product` | a thing a player did that we count     | `action` and that action's few fields: below                                                                                                                                                                                              |
 | `error`   | something of ours failed (level ERROR) | `error` (where), `name`, `message`                                                                                                                                                                                                        |
 
@@ -554,8 +551,7 @@ list. Adding a field is a decision made there.
 `unknown`). `people` are the people seated and `computers` the computers playing: each
 computer player in a team, and one more when a whole side is the computer's. `level` is
 the level those computers play at (`mixed` when they play at several, absent when no
-computer plays; a match that names none plays at `club`). A push sent again counts nothing twice, and the dev Worker's pushes count as
-no play at all. What these lines cannot count: practice (never sent), a match against the
+computer plays; a match that names none plays at `club`). A push sent again counts nothing twice. What these lines cannot count: practice (never sent), a match against the
 computer on the iPhone unless it is shared, and page views (Tinylytics has those).
 
 The reel function (the site stack's `ReelsLogs` group, 30 days, the same format) writes

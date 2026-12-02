@@ -22,12 +22,9 @@ async function stage(t) {
 set -eu
 test "$1" = cf && test "$2" = deploy || exit 1
 shift 2
-if [ "$1" = --mode ]; then
-  test "$2" = production && test "$PUSH_SECRET" = "$EXPECT_PUSH" && test -z "\${DEV_KEY:-}" || exit 1
-  shift 2
-else
-  test "$PUSH_SECRET" = "$EXPECT_PUSH" && test "$DEV_KEY" = "$EXPECT_DEV" || exit 1
-fi
+test "$1" = --mode && test "$2" = production || exit 1
+test "$PUSH_SECRET" = "$EXPECT_PUSH" && test -z "\${DEV_KEY:-}" || exit 1
+shift 2
 test "$1" = --secrets-file && test "$#" -eq 2 || exit 1
 case "$(ls -l "$2")" in -rw-------*) ;; *) exit 1 ;; esac
 cat "$2" > bindings
@@ -45,8 +42,6 @@ test "$1 $2 $3" = "secretsmanager get-secret-value --secret-id" || exit 1
 test "$5 $6 $7 $8" = "--query SecretString --output text" || exit 1
 case "$4" in
 throwing-wood/push-secret-production) v=mock-fetched-production ;;
-throwing-wood/push-secret-dev) v=mock-fetched-dev ;;
-throwing-wood/pitch-dev-key) v=mock-fetched-bearer ;;
 *) exit 1 ;;
 esac
 case "\${STUB_AWS:-ok}" in
@@ -81,9 +76,10 @@ const expected = "PUSH_SECRET=${PUSH_SECRET}\n";
 const quiet = (res) =>
   assert.doesNotMatch(res.stderr + res.stdout, /mock-|\{\{resolve/);
 
-test("Worker deploy passes only supplied mode-specific bindings through to cf", async (t) => {
+test("Worker deploy passes only the supplied production binding through to cf", async (t) => {
   const { dir, run, read, clear } = await stage(t);
-  // A configured cf login needs no token. Supplied values never call aws.
+  // A configured cf login needs no token. Supplied values never call aws, and a
+  // DEV_KEY in the environment never reaches the deployed Worker.
   const prod = run("production", {
     PUSH_SECRET: "mock-production",
     DEV_KEY: "unused",
@@ -94,34 +90,35 @@ test("Worker deploy passes only supplied mode-specific bindings through to cf", 
   assert.equal(await read("bindings"), expected);
   assert.equal(await read("aws.log"), "");
   await clear();
-  const dev = run("dev", {
-    PUSH_SECRET: "mock-dev",
-    DEV_KEY: "mock-bearer",
+  const token = run("production", {
+    PUSH_SECRET: "mock-production",
     CLOUDFLARE_API_TOKEN: "mock-token",
-    EXPECT_PUSH: "mock-dev",
-    EXPECT_DEV: "mock-bearer",
+    EXPECT_PUSH: "mock-production",
   });
-  assert.equal(dev.status, 0, dev.stderr);
-  quiet(dev);
-  assert.equal(await read("bindings"), expected + "DEV_KEY=${DEV_KEY}\n");
-  assert.equal(await read("aws.log"), "");
+  assert.equal(token.status, 0, token.stderr);
+  quiet(token);
   await clear();
   for (const env of [
     { PUSH_SECRET: "" },
-    { PUSH_SECRET: "mock-dev", DEV_KEY: "" },
-    { PUSH_SECRET: "{{resolve:mock}}", DEV_KEY: "mock-bearer" },
-    { PUSH_SECRET: "mock-dev", DEV_KEY: "{{resolve:mock}}" },
+    { PUSH_SECRET: "{{resolve:mock}}" },
     {
-      PUSH_SECRET: "mock-dev",
-      DEV_KEY: "mock-bearer",
+      PUSH_SECRET: "mock-production",
       CLOUDFLARE_API_TOKEN: "{{resolve:mock}}",
     },
   ]) {
-    const res = run("dev", env);
+    const res = run("production", env);
     assert.equal(res.status, 1, JSON.stringify(env));
     assert.match(res.stderr, /^deploy:/);
     quiet(res);
     assert.equal(await read("aws.log"), "");
+  }
+  // the dev mode, and any other, is refused before anything is read or deployed
+  for (const mode of ["dev", "", "staging"]) {
+    const res = run(mode, { PUSH_SECRET: "mock-production" });
+    assert.equal(res.status, 2, mode);
+    assert.match(res.stderr, /usage: deploy.sh production/);
+    assert.equal(await read("aws.log"), "");
+    assert.equal(await read("bindings"), "");
   }
   assert.deepEqual((await readdir(dir)).sort(), ["aws", "deploy.sh", "npx"]);
 });
@@ -140,58 +137,28 @@ test("Worker deploy reads an absent binding from Secrets Manager", async (t) => 
   );
   await clear();
 
-  const dev = run("dev", {
+  const other = run("production", {
     AWS_PROFILE: "mock-profile",
     AWS_REGION: "mock-region",
-    EXPECT_PUSH: "mock-fetched-dev",
-    EXPECT_DEV: "mock-fetched-bearer",
+    EXPECT_PUSH: "mock-fetched-production",
   });
-  assert.equal(dev.status, 0, dev.stderr);
-  quiet(dev);
-  assert.equal(await read("bindings"), expected + "DEV_KEY=${DEV_KEY}\n");
-  assert.deepEqual(
-    (await read("aws.log"))
-      .trim()
-      .split("\n")
-      .map((l) => l.split(" ").slice(0, 2).join(" ") + " " + l.split(" ")[5]),
-    [
-      "mock-profile mock-region throwing-wood/push-secret-dev",
-      "mock-profile mock-region throwing-wood/pitch-dev-key",
-    ],
+  assert.equal(other.status, 0, other.stderr);
+  quiet(other);
+  assert.match(
+    await read("aws.log"),
+    /^mock-profile mock-region .*push-secret-production/,
   );
   await clear();
 
-  // One supplied, the other read.
-  const mixed = run("dev", {
-    PUSH_SECRET: "mock-dev",
-    EXPECT_PUSH: "mock-dev",
-    EXPECT_DEV: "mock-fetched-bearer",
-  });
-  assert.equal(mixed.status, 0, mixed.stderr);
-  quiet(mixed);
-  assert.match(await read("aws.log"), /pitch-dev-key/);
-  assert.doesNotMatch(await read("aws.log"), /push-secret/);
-  await clear();
-
   // An empty or failed read is refused before cf runs.
-  for (const [mode, stub] of [
-    ["production", "empty"],
-    ["production", "fail"],
-    ["dev", "empty"],
-    ["dev", "fail"],
-  ]) {
-    const res = run(mode, { STUB_AWS: stub });
-    assert.equal(res.status, 1, `${mode} ${stub}`);
+  for (const stub of ["empty", "fail"]) {
+    const res = run("production", { STUB_AWS: stub });
+    assert.equal(res.status, 1, stub);
     assert.match(res.stderr, /^deploy:/);
     quiet(res);
     assert.equal(await read("bindings"), "");
     await clear();
   }
-  // A supplied PUSH_SECRET with a failed dev key read is refused too.
-  const noKey = run("dev", { PUSH_SECRET: "mock-dev", STUB_AWS: "fail" });
-  assert.equal(noKey.status, 1);
-  quiet(noKey);
-  await clear();
 
   assert.deepEqual((await readdir(dir)).sort(), ["aws", "deploy.sh", "npx"]);
 });

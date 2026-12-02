@@ -52,14 +52,13 @@ export function createPushReceiver({
     if (raw.length > limits.pushBytes)
       throw new ApiError("too-big", "That push is too big.");
     const header = req.headers["x-pitch-signature"];
-    const requested = req.headers["x-pitch-scope"];
-    if (
-      requested !== undefined &&
-      requested !== "production" &&
-      requested !== "dev"
-    )
+    // the production Worker names its key (`x-pitch-scope: production`); the dev
+    // Worker's scope and the unscoped shared key are retired (API.md "Pushes")
+    const scope = req.headers["x-pitch-scope"];
+    if (scope === undefined)
+      throw new ApiError("bad-signature", "A push names its signing scope.");
+    if (scope !== "production")
       throw new ApiError("bad-signature", "Unknown signing scope.");
-    const scope = requested ?? "legacy";
     const key = await secret({ scope });
     if (!key) throw new ApiError("unavailable", "Pushes are not taken here.");
     if (!signatureValid(raw, header, key))
@@ -69,24 +68,7 @@ export function createPushReceiver({
       req.headers["idempotency-key"],
       limits,
     );
-    if (scope !== "legacy" && p.dev !== (scope === "dev"))
-      throw new ApiError("bad-signature", "Wrong signing scope.");
     let recorded = null;
-    if (p.dev) {
-      // the dev Worker's: its start and actions under games/dev/ (a short lifecycle,
-      // infra/pitches.json), and nothing else: no preview, no state, no kept replay, so a
-      // dev pitch is never a live pitch's page, replay or reel (API.md "Dev pushes")
-      if (p.topic === "start" || p.topic === "act") {
-        if (!recordPush)
-          throw new ApiError("unavailable", "Pushes are not recorded here.");
-        recorded = await recordPush({ key: pushKey(p), raw });
-      } else recorded = "skipped";
-      log(pushLine(p, scope, { dev: true, recorded }));
-      return {
-        ok: true,
-        ...(recorded === "had" ? { duplicate: true } : {}),
-      };
-    }
     if (p.topic === "open") {
       // not a match: nothing for the games bucket, only the link's preview (48 hours)
       recorded = (await store.putOpen(p.pitch, {

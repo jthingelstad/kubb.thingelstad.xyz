@@ -33,10 +33,9 @@ export const refusedForGood = (status) =>
 
 // The text that is sent and signed. `sent` is when this attempt went (the receiver may
 // refuse one far from its own clock: it is inside the signature, so it cannot be moved).
-// `dev`: the dev Worker's mark (env PUSH_DEV, cloudflare.config.ts), so the receiver keeps
-// its pushes apart from real play; a production push carries no such field, byte for
-// byte as before.
-export function envelope({ pitch, made, k, topic, body, sent, dev = false }) {
+// (Until 2026-12-02 a dev Worker also marked its pushes `dev: true`; it is gone, and the
+// receiver refuses the mark.)
+export function envelope({ pitch, made, k, topic, body, sent }) {
   return JSON.stringify({
     v: PUSH.version,
     pitch,
@@ -44,7 +43,6 @@ export function envelope({ pitch, made, k, topic, body, sent, dev = false }) {
     k,
     topic,
     sent,
-    ...(dev ? { dev: true } : {}),
     body,
   });
 }
@@ -87,16 +85,16 @@ export async function pushRequest({
   topic,
   body,
   sent,
-  dev = false,
 }) {
-  const text = envelope({ pitch, made, k, topic, body, sent, dev });
+  const text = envelope({ pitch, made, k, topic, body, sent });
   return {
     url,
     init: {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        "x-pitch-scope": dev ? "dev" : "production",
+        // the receiver takes this scope only (backend/api/API.md "Pushes")
+        "x-pitch-scope": "production",
         "x-pitch-signature": `sha256=${await sign(secret, text)}`,
         "idempotency-key": idempotencyKey(pitch, made, k),
       },

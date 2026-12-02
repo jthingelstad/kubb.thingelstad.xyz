@@ -22,11 +22,9 @@ export const TINYLYTICS_SITE = "gXy1ayRzgXUVfn_G3nvb";
 // docs/PITCH-SERVER.md section 11), kept as this one value: the deploy build gives it
 // to the page and the CSP allows it (src/site/csp.mjs).
 export const PITCH_URL = "wss://throwingwood-pitches.throwingwood.workers.dev";
-// The dev Worker: only a build asked for it by name (KUBB_DEV_WORKER=true,
-// tools/build.mjs pitchUrl) talks to it; every other non-production build talks to the
-// server on this machine (LOCAL_PITCH_URL), which `npm run dev` runs.
-export const DEV_PITCH_URL =
-  "wss://throwingwood-pitches-dev.throwingwood.workers.dev";
+// Every other build talks to the server on this machine (LOCAL_PITCH_URL), which
+// `npm run dev` runs (tools/build.mjs pitchUrl). There is no cloud dev Worker since
+// 2026-12-02.
 export const LOCAL_PITCH_URL = "ws://127.0.0.1:8797"; // wrangler dev, backend/pitch-server
 // The api function (backend/api/API.md): on the site's own origin, where CloudFront
 // sends /api/* to it, so the page's `connect-src 'self'` covers it. `npm run dev`'s

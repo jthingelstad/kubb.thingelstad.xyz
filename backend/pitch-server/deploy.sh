@@ -2,16 +2,14 @@
 # Deploys the pitch server Worker with nobody at the machine: no 1Password, no prompt.
 #
 #   sh deploy.sh production
-#   sh deploy.sh dev
+#
+# (The `dev` mode and its Worker were removed on 2026-12-02: production is the only one.)
 #
 # Where the secrets come from, and where they never go:
 #
-# - PUSH_SECRET, the selected Worker's signing key: from the environment when it is
-#   set there; else read from AWS Secrets Manager (`throwing-wood/push-secret-<mode>`)
-#   as AWS_PROFILE (default cloud-engineer) in AWS_REGION (default us-east-1).
-# - DEV_KEY (dev only), the bearer key for /dev/pitch: the same way, from
-#   `throwing-wood/pitch-dev-key`. A dev deploy without it is refused, since it would
-#   take the key off the dev Worker.
+# - PUSH_SECRET, the Worker's signing key: from the environment when it is set there;
+#   else read from AWS Secrets Manager (`throwing-wood/push-secret-production`) as
+#   AWS_PROFILE (default cloud-engineer) in AWS_REGION (default us-east-1).
 # - Cloudflare: CLOUDFLARE_API_TOKEN when it is set, else the `cf` login on this machine.
 #
 # A value read from Secrets Manager stays in this process's environment. The aws call's
@@ -25,9 +23,9 @@ set -eu
 
 mode="${1:-}"
 case "$mode" in
-production | dev) ;;
+production) ;;
 *)
-  echo "usage: deploy.sh production|dev" >&2
+  echo "usage: deploy.sh production" >&2
   exit 2
   ;;
 esac
@@ -69,10 +67,7 @@ take() {
   export "$1"
 }
 
-take PUSH_SECRET "throwing-wood/push-secret-$mode"
-if [ "$mode" = dev ]; then
-  take DEV_KEY throwing-wood/pitch-dev-key
-fi
+take PUSH_SECRET throwing-wood/push-secret-production
 if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && ! resolved "$CLOUDFLARE_API_TOKEN"; then
   echo "deploy: unresolved CLOUDFLARE_API_TOKEN" >&2
   exit 1
@@ -84,10 +79,6 @@ vars="$(mktemp ./.prod.vars.unattended.XXXXXX)"
 trap 'rm -f "$vars"' EXIT INT TERM
 chmod 600 "$vars"
 printf '%s\n' 'PUSH_SECRET=${PUSH_SECRET}' >"$vars"
-if [ "$mode" = production ]; then
-  unset DEV_KEY
-  npx cf deploy --mode production --secrets-file "$vars" </dev/null
-else
-  printf '%s\n' 'DEV_KEY=${DEV_KEY}' >>"$vars"
-  npx cf deploy --secrets-file "$vars" </dev/null
-fi
+# never a DEV_KEY on the deployed Worker: /dev/pitch answers 404 there
+unset DEV_KEY
+npx cf deploy --mode production --secrets-file "$vars" </dev/null

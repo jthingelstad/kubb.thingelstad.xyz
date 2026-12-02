@@ -3,7 +3,7 @@
   // `cf deploy`, which reads cloudflare.config.ts and not this file: keep the two alike,
   // but leave PUSH_URL out here, so a local server never pushes to AWS.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "throwingwood-pitches-dev",
+  "name": "throwingwood-pitches-local",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
@@ -15,7 +15,8 @@
     ],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PitchDO", "LobbyDO"] }],
-  // The per-address limits, as cloudflare.config.ts has them. Only a request that
+  // The per-address limits, as cloudflare.config.ts has them (local counters of their
+  // own, never the deployed Worker's namespaces 1001 and 1002). Only a request that
   // carries CF-Connecting-IP is counted, so local pages and most tests are not.
   "ratelimits": [
     {
@@ -31,7 +32,7 @@
   ],
   "vars": {
     "VERSION": "dev",
-    // Pitch codes starting with this play write-first (dev only; see cloudflare.config.ts).
+    // Pitch codes starting with this play write-first, to measure both orders (local only).
     "DEV_WRITE_FIRST_PREFIX": "wf",
     "ALLOWED_ORIGINS": "https://throwingwood.com,https://app.throwingwood.com,http://localhost,http://127.0.0.1",
   },
