@@ -375,9 +375,10 @@ table's `pitch#` keys. The delivery stack lets `main` update `throwing-wood-api`
 
 ### Signing keys
 
-The pitches stack generates a separate key for each Worker. Use the resolver invocation for
-that mode in `backend/pitch-server/README.md`, "Deploy with nobody there". It supplies
-the signing key and any additional authorized credentials to the deploy process. The templates for a manual deploy
+The pitches stack generates a separate key for each Worker. `backend/pitch-server/deploy.sh`
+reads the key for its mode from Secrets Manager as `cloud-engineer` (and, for dev, the
+dev key), unless it is already in the environment: `backend/pitch-server/README.md`,
+"Deploy with nobody there". The templates for a manual deploy
 have separate 1Password items, which must mirror their respective Secrets Manager
 values. Provision those mirrors only if using the manual route.
 
