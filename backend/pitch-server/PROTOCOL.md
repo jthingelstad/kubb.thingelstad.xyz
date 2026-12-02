@@ -470,8 +470,9 @@ member id, with or without its key, is refused `replaced` with
 `why: "kicked"`, for the pitch's life (the pitch's `kicked` list, at most 64; past it the
 oldest is forgotten). A member is its key's holder, so the refusal is of that identity.
 Since version 11 the kick binds the member's place too (section 3, "From one place"),
-when that place is not the host's own (nor, once the host has passed while it was away,
-the place of the host it passed from): a new member id from there is refused the same
+when that place is not the host's own (nor the place of the host it passed from while
+that host was away, section 4's `hostHome`, with the host-inheritance change of version
+11): a new member id from there is refused the same
 way (`replaced`, `why: "kicked"`) for the pitch's life (`kickedPlaces`, at most 64), while
 members already on the pitch from there stay and may come back. So someone from
 elsewhere who is taken off cannot come straight back under a new member id; a person on
