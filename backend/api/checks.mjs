@@ -73,10 +73,11 @@ export const REPORT_KINDS = Object.freeze(["throw", "feedback"]);
 
 // A refusal: `code` names it on the wire, `status` is its HTTP status.
 export class ApiError extends Error {
-  constructor(code, message, status = statusOf(code)) {
+  constructor(code, message, status = statusOf(code), headers = {}) {
     super(message);
     this.code = code;
     this.status = status;
+    this.headers = headers; // sent with the refusal (a push's `retry-after`)
   }
 }
 

@@ -70,3 +70,19 @@ test("past the day's bytes a push is not made either", () => {
   );
   assert.equal(h.notes[0].what, "push-capped");
 });
+
+test("a 429's retry-after: whole seconds up to 30 hours, else the usual backoff", async () => {
+  const { retryAfterMs } =
+    await import("../../backend/pitch-server/src/push.mjs");
+  assert.equal(retryAfterMs(429, "21600"), 21_600_000);
+  assert.equal(retryAfterMs(429, " 60 "), 60_000);
+  for (const [status, h] of [
+    [503, "60"],
+    [429, null],
+    [429, "0"],
+    [429, "1.5"],
+    [429, "Wed, 03 Dec 2026 00:00:00 GMT"],
+    [429, String(31 * 3600)],
+  ])
+    assert.equal(retryAfterMs(status, h), null, `${status} ${h}`);
+});

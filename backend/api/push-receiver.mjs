@@ -11,6 +11,8 @@ import {
 } from "./push.mjs";
 import { overFacts, startFacts } from "./product.mjs";
 
+const DAY_MS = 24 * 3600 * 1000;
+
 export function createPushReceiver({
   store,
   recordPush,
@@ -74,11 +76,20 @@ export function createPushReceiver({
       log(pushLine(p, scope, { kept: false, why: "cap" }));
       return { ok: true, kept: false, why: "cap" };
     }
-    if (room === "later")
+    if (room === "later") {
+      // when the count starts again: the next UTC day, spread over its first ten
+      // minutes so the pitches that were turned away do not all come back at once
+      const t = now();
+      const next = Math.ceil((t + 1) / DAY_MS) * DAY_MS;
+      const wait =
+        Math.ceil((next - t) / 1000) + Math.floor(Math.random() * 600);
       throw new ApiError(
         "too-many",
-        "Enough pushes have come in today. Try again later.",
+        "Enough pushes have come in today. Try again tomorrow.",
+        429,
+        { "retry-after": String(wait) },
       );
+    }
     let recorded = null;
     if (p.topic === "open") {
       // not a match: nothing for the games bucket, only the link's preview (48 hours)
@@ -137,8 +148,9 @@ export function createPushReceiver({
 
   // One more push of `bytes` on the UTC day's counter (games#<day> | pushes), within
   // pushesPerDay and pushBytesPerDay: "ok", or past them "full" (taken and not kept: the
-  // pitch drops it) or, for a match's end, "later" (429: the pitch tries it again, so a
-  // real match's last record waits for room rather than going). A match's end has
+  // pitch drops it) or, for a match's end, "later" (429 with `retry-after` the start of
+  // the next UTC day: the pitch tries it again then, without spending a try, so a real
+  // match's last record waits for room rather than going). A match's end has
   // pushFinalReserve more room than the rest. A counter that cannot be written lets the
   // push in: a lost record is worse than one over the count.
   async function withinDay(p, bytes) {
