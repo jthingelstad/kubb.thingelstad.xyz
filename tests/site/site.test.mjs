@@ -1291,12 +1291,27 @@ test("/pitchside/support/: how to reach Jamie, by email, and nothing not live", 
   assert.doesNotMatch(html, /leaves it only when you share/);
 });
 
-test("/pitchside/privacy/: the app sends nothing, and the website is kept apart", () => {
+test("/pitchside/privacy/: scoring stays on the phone, the counts, and the website kept apart", () => {
   const html = mainOf(pitchsidePage("/pitchside/privacy/"));
-  assert.match(html, /the app sends nothing to me/);
+  // Pitchside's anonymous counts (its docs/ANALYTICS.md, 2026-12-02): the page never
+  // again says the app sends nothing or uses no internet
+  assert.match(html, /scoring stays on your phone/);
+  assert.match(html, /only anonymous counts of the screens and buttons used/);
   assert.match(
     html,
-    /Pitchside itself does not use the internet\. There is no account, no sign-in, no ads, no analytics and no tracking\./,
+    /Scoring needs no internet, and there is no account, no sign-in, no ads and no tracking\./,
+  );
+  assert.match(
+    html,
+    /The one thing Pitchside sends is anonymous counts, to Tinylytics/,
+  );
+  assert.match(
+    html,
+    /never a team or player name, an event, a place, a score, a note or a file/,
+  );
+  assert.doesNotMatch(
+    html,
+    /sends nothing to me|does not use the internet|no analytics/,
   );
   // Pitchside PR #15: each finished game's file is copied to the scorer's own
   // iCloud Drive (HomeView's Games footer); the page must never again say a game
@@ -1325,10 +1340,8 @@ test("/pitchside/privacy/: the app sends nothing, and the website is kept apart"
     html,
     /This website, throwingwood\.com, is not the app\. It counts visits, and it has its own <a href="\/privacy\/">privacy page<\/a>\./,
   );
-  assert.doesNotMatch(
-    html,
-    /Tinylytics|Buttondown|Amazon Web Services|Cloudflare/,
-  );
+  // the app's own counter is named above; the website's services are the website's page
+  assert.doesNotMatch(html, /Buttondown|Amazon Web Services|Cloudflare/);
 });
 
 // The deploy build's counter (Tinylytics) is never on a pitch's page: /p/<code> carries
@@ -1399,4 +1412,26 @@ test("while the App Store's app cannot play the web online, /ios/ says so", () =
   });
   if (ONLINE_NOTE) assert.match(html, /data-test="online-note"/);
   else assert.doesNotMatch(html, /data-test="online-note"/);
+});
+
+// The apps' anonymous counts (throwingwood-ios docs/ANALYTICS.md, 2026-12-02): /privacy/
+// says what they send and never again that the iPhone app counts nothing.
+test("/privacy/: the apps' anonymous counts", () => {
+  const privacy = PAGES.find((p) => p.path === "/privacy/").render({
+    tinylytics: true,
+    config: {},
+    assets: { main: "/assets/main.js", css: null },
+  });
+  assert.doesNotMatch(privacy, /neither do the iPhone app/);
+  assert.match(privacy, /id="app-counts"/);
+  assert.match(
+    privacy,
+    /The apps for iPhone, iPad, Apple TV and Apple Vision Pro count/,
+  );
+  assert.match(
+    privacy,
+    /Never your name, a team, a pitch’s link, a score or anything you type\./,
+  );
+  assert.match(privacy, /Nothing ties the counts to you or your device\./);
+  assert.match(privacy, /with Tinylytics/);
 });

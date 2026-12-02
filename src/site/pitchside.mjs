@@ -22,8 +22,9 @@
 //   HomeView ReferenceGamesView (read only, never in your stats), ScoreSheetView's
 //   credit card (Scored by, and two links, "Archive file" to the game's file on
 //   GitHub and "Video" to YouTube, which open outside the app; Pitchside PR #16).
-// - What it keeps (the privacy page): Pitchside has no network code at all (no
-//   URLSession or any other, no analytics; docs/DISTRIBUTION.md "Data that leaves
+// - What it keeps (the privacy page): Pitchside's one request is anonymous counts of
+//   screens and actions from a fixed list, to Tinylytics (Pitchside docs/ANALYTICS.md,
+//   2026-12-02); scoring stays on the phone (docs/DISTRIBUTION.md "Data that leaves
 //   the device"); games and the roster are files in the app's own folder
 //   (PitchsideKit GameStore.standard(), Application Support/Pitchside: games/ and
 //   roster.json). Each finished game scored on the phone is also copied, as its
@@ -145,7 +146,7 @@ function pitchside({ tinylytics, config = {} }) {
     </div>
     <div class="help__one" id="privacy">
       <h2 class="display">Privacy</h2>
-      <p>No account. Nothing is sent to us. Your games stay on your phone, and each finished one is copied to your own iCloud Drive.</p>
+      <p>No account. No game, name or score is sent to us. Your games stay on your phone, and each finished one is copied to your own iCloud Drive.</p>
       <p><a class="more" href="/pitchside/privacy/">Pitchside privacy</a></p>
     </div>
   </div>
@@ -225,11 +226,12 @@ function support({ tinylytics, config = {} }) {
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Pitchside privacy</h1>
-  <p class="lede">Kubb: Pitchside is a hobby project. There is no company behind it, just me, Jamie Thingelstad. This page is about the Pitchside app on your iPhone. The short of it: the app sends nothing to me. Your games stay with you, on your phone and in your own iCloud Drive.</p>
+  <p class="lede">Kubb: Pitchside is a hobby project. There is no company behind it, just me, Jamie Thingelstad. This page is about the Pitchside app on your iPhone. The short of it: scoring stays on your phone. The app sends me no game, name or score, only anonymous counts of the screens and buttons used. Your games stay with you, on your phone and in your own iCloud Drive.</p>
 </section>
 <section class="frame prose" aria-labelledby="sent">
   <h2 class="display" id="sent">What the app sends</h2>
-  <p>Nothing to me. Pitchside itself does not use the internet. There is no account, no sign-in, no ads, no analytics and no tracking. It never talks to my servers or anyone else’s. I cannot see your games.</p>
+  <p>No game, name or score. Scoring needs no internet, and there is no account, no sign-in, no ads and no tracking. I cannot see your games.</p>
+  <p>The one thing Pitchside sends is anonymous counts, to Tinylytics, a small, privacy-minded counter: how often its tabs and the scorer are opened, and how often a game is started, finished or shared, a file opened or a score sheet PDF made. Only those fixed names and how many of each, with the app’s version, never a team or player name, an event, a place, a score, a note or a file. Each day the app makes up a new random number, kept only while it runs, so Tinylytics can tell roughly how many phones used it that day; Tinylytics does not keep it, and nothing ties the counts to you or your phone.</p>
 </section>
 <section class="frame prose" aria-labelledby="kept">
   <h2 class="display" id="kept">What stays on your phone</h2>
@@ -261,13 +263,13 @@ function privacy({ tinylytics, config = {} }) {
   <h2 class="display" id="ask">Questions</h2>
   <p>The <a href="/pitchside/support/">support page</a> says how to reach me.</p>
   <p>If Pitchside ever starts sending or keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 26 November 2026.</p>
+  <p class="foot__small">Last updated 2 December 2026.</p>
 </section>`;
   return page({
     path: "/pitchside/privacy/",
     title: `Privacy · ${PITCHSIDE_NAME}`,
     description:
-      "Kubb: Pitchside sends nothing to us. No account, no analytics. Games stay on your iPhone, and each finished one is copied to your own iCloud Drive.",
+      "Kubb: Pitchside sends us no game, name or score, only anonymous counts of screens and buttons. No account. Games stay on your iPhone, and each finished one is copied to your own iCloud Drive.",
     body,
     tinylytics,
     release: config.release?.text,

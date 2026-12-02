@@ -758,6 +758,10 @@ is `TINYLYTICS_SITE` in `src/site/site.mjs`; while it is `null` no script is add
 on a game's own page, `/p/<code>` (`game` in `src/site/pages.mjs`, since web 1.8.0): its
 address carries the pitch's code, its invite, and a counter would send it on; the embed
 counts nothing either, and `/privacy/` says both (a site test pins it).
+The Apple apps send anonymous counts of screens and actions of their own (throwingwood-ios
+and Pitchside docs/ANALYTICS.md, from 2026-12-02): `/privacy/` "Counting in the apps" and
+`/pitchside/privacy/` say what goes, and change in step with those lists (site tests pin
+both). The web adds no code for them.
 
 The test hooks (`window.__kubb`, `?pitchserver=`, `?api=`, the `testTogo` pref) exist on
 127.0.0.1 and localhost only (`testing` in `src/main.js`); `?test=1` turns nothing on
