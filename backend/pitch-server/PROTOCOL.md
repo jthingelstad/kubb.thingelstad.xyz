@@ -466,7 +466,7 @@ startsBurst`.
 
 | `code`           | When                                                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, or a field of the wrong shape                                                      |
+| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, a field of the wrong shape, or one nested past 32 deep (section 9)                 |
 | `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast)                                |
 | `rate`           | over the message or cast rate (said once until it slows), or a `start` past the pitch's budget of matches (`re: "start"`) |
 | `not-joined`     | anything but `ping` or `join` before joining                                                                              |
@@ -616,6 +616,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | `meta`                | 16 KB as JSON                                                                                    |
 | `me`                  | 512 B as JSON                                                                                    |
 | cast                  | 2 KB                                                                                             |
+| nesting               | 32 objects and arrays deep: the document, `meta`, an action, `me` and a cast's `d`               |
 | messages a connection | 30 a second, a burst of 60                                                                       |
 | casts a connection    | 16 a second, a burst of 24                                                                       |
 | resume by actions     | 64 behind at most                                                                                |
