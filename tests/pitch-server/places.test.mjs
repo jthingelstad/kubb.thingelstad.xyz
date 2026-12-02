@@ -99,24 +99,19 @@ test("a kick in the host's own place binds the member id only: other guests from
   assert.equal(h.from("n", HOME).join("n", "niece").t, "joined");
 });
 
-// The host it passed from (`hostHome`) comes with the host-inheritance change; this
-// runs once both are in the core.
-test(
-  "a kick by the host that took over binds no place of the house it took over from",
-  { skip: !("hostHome" in new Harness().state) && "needs hostHome" },
-  () => {
-    const h = new Harness();
-    h.from("tv", HOME).join("tv", "apple-tv");
-    h.from("p", AWAY).join("p", "phone");
-    h.from("g", HOME).join("g", "guest");
-    h.close("tv");
-    h.tick(LIMITS.hostGraceMs);
-    assert.equal(h.state.host, id("phone"));
-    h.send("p", { t: "kick", member: id("guest") });
-    assert.deepEqual(h.state.kickedPlaces, []);
-    assert.equal(h.from("l", HOME).join("l", "late-guest").t, "joined");
-  },
-);
+// The host it passed from is `hostHome`, from the host-inheritance change.
+test("a kick by the host that took over binds no place of the house it took over from", () => {
+  const h = new Harness();
+  h.from("tv", HOME).join("tv", "apple-tv");
+  h.from("p", AWAY).join("p", "phone");
+  h.from("g", HOME).join("g", "guest");
+  h.close("tv");
+  h.tick(LIMITS.hostGraceMs);
+  assert.equal(h.state.host, id("phone"));
+  h.send("p", { t: "kick", member: id("guest") });
+  assert.deepEqual(h.state.kickedPlaces, []);
+  assert.equal(h.from("l", HOME).join("l", "late-guest").t, "joined");
+});
 
 test("with no place known (local, the tests) nothing is counted or bound", () => {
   const h = new Harness();
