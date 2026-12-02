@@ -69,7 +69,7 @@ test("revision 1 is refused: a join that does not say revision 2 is told to upda
   const h = new Harness();
   for (const extra of [{ rev: undefined }, { rev: null }, { rev: 1 }])
     for (const role of ["player", "observer"]) {
-      const e = h.join("old", "anna", { ...extra, role });
+      const e = h.join(`old-${role}-${extra.rev}`, "anna", { ...extra, role });
       assert.deepEqual(
         [e.t, e.code, e.rev],
         ["error", "update", REVISION],

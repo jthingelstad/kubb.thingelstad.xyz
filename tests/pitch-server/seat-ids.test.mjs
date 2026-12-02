@@ -28,9 +28,9 @@ function bertPushedOut({ doc }) {
   assert.ok(!h.state.members.has(id("bert")), "bert gave up his place");
   h.send("x", { t: "leave" });
   for (let i = 1; i <= LIMITS.kickedMax + 2; i++) {
-    // paced under the message rate
-    h.join("x", `stranger-${i}`, {}, { dt: 100 });
-    h.send("x", { t: "leave" }, { dt: 100 });
+    // a socket each: one socket takes a few joins only (joinBurst, section 9)
+    h.join(`x${i}`, `stranger-${i}`, {}, { dt: 100 });
+    h.send(`x${i}`, { t: "leave" }, { dt: 100 });
   }
   assert.equal(h.state.retired.length, LIMITS.kickedMax);
   return h;
