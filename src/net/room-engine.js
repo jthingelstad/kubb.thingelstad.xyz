@@ -3,15 +3,14 @@
 // kubb-engine, the same calls the iPhone app makes, so the two clients cannot drift.
 // src/net/lobby.js, seats.js and sync.js are thin wrappers over these calls.
 //
-// A page can hold more than one engine (src/engine/registry.js, docs/ENGINES.md):
-// each is registered here under its major.minor, and a call goes to the one it
-// names, or to the newest (the one the page plays on) when it names none.
+// The page carries one engine, the newest (docs/ENGINES.md): it is registered here
+// under its major.minor. A call that names another major.minor throws, as one for
+// an engine the page does not carry always has.
 //
-//   useRoomEngine(engine)        once, with the page's newest engine (src/main.js
+//   useRoomEngine(engine)        once, with the page's engine (src/main.js
 //                                makeEngine); lobby.js's constants are read from it
-//   addRoomEngine(engine)        another carried engine, once it is loaded
 //   roomCall(name, args, mm?)    kubbCall("pitch.<name>", JSON args) -> its `value`,
-//                                on engine mm (a major.minor), the newest by default
+//                                on engine mm (a major.minor), the page's by default
 //   roomEngine(mm?)              that engine, or null
 //   roomMinor(version)           the major.minor a call for a match of `version`
 //                                goes to: its own when registered, else the newest
@@ -32,13 +31,6 @@ const minorOf = (engine) =>
 export function setRoomEngine(e) {
   newest = minorOf(e);
   engines.set(newest, e);
-}
-
-// Another engine the page carries, beside the newest.
-export function addRoomEngine(e) {
-  const mm = minorOf(e);
-  if (!engines.has(mm)) engines.set(mm, e);
-  return mm;
 }
 
 export const roomEngine = (mm = newest) => engines.get(mm) ?? null;

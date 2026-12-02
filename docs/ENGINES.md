@@ -57,10 +57,15 @@ and the reels' `REEL_ENGINES`.
 | `node tools/vendor.mjs drop 1.9`              | Stops carrying an older engine.                                                                               |
 | `npm run vendor:check`                        | Every pinned engine against its own manifest and bundle hash, and nothing unpinned under `vendor/engines/`.   |
 
-The machinery for several engines (the registry, `--keep`, the per-engine Lua bundles,
-`REEL_ENGINES` lists, the lobby's negotiation) still works with an empty `older`, and
-`tests/engine/vendor.test.mjs`, `tests/net/engines-replay.test.mjs` and
-`tests/reel/engines.test.mjs` keep it tested against a second engine made at test time.
+The page plays and looks back on its one engine: since 2026-12-02 it registers no second
+room engine (`useOlderEngine` is gone), reads no score sheet from an older one, and its
+menu has no "Also plays" line. The rest of the machinery for several engines (the
+registry's map, `--keep`, the per-engine Lua bundles, `REEL_ENGINES` lists, the lobby's
+negotiation) still works with an empty `older`, and `tests/engine/vendor.test.mjs`,
+`tests/net/engines-replay.test.mjs` and `tests/reel/engines.test.mjs` keep it tested
+against a second engine made at test time. `REEL_ENGINES` and `/version.json`'s `also`
+and `detail` keep their shape: the api and reel functions and the iPhone and TV apps read
+them.
 
 ## Playing together
 

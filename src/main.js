@@ -42,7 +42,6 @@ import {
   MATCH_OPTIONS,
   engineConstants,
   OPTION_DEFAULTS,
-  useOlderEngine,
   useRoomEngine,
 } from "./net/lobby.js";
 import { watchFreshness } from "./net/freshness.js";
@@ -222,11 +221,10 @@ const engines = makeRegistry({
     }),
 });
 // the room's logic (a shared pitch's document, seats, staying in step) is the
-// engine's too: src/net/lobby.js, seats.js and sync.js call it, on the newest
-// unless a call names another
-engines.onLoad((engine, mm) =>
-  mm === engines.newest ? useRoomEngine(engine) : useOlderEngine(engine),
-);
+// engine's too: src/net/lobby.js, seats.js and sync.js call it
+engines.onLoad((engine, mm) => {
+  if (mm === engines.newest) useRoomEngine(engine);
+});
 
 // The Tournament's live neighbours (src/game/neighbours.js): their worker, and the
 // bundle it loads, the newest engine's, as the page's own engine does.
@@ -443,11 +441,8 @@ async function boot() {
     report,
     // watching: WIDE VIEW or THROWER'S VIEW (startWatch sets it)
     view: null,
-    // the release label at the foot of the menu, "0.2.0 (0.8.1)", and its detail
-    // ("Also plays 0.7.4") when the page carries an older engine
-    release: config.release?.text
-      ? { text: config.release.text, detail: config.release.detail ?? null }
-      : null,
+    // the release label at the foot of the menu, "0.2.0 (0.8.1)"
+    release: config.release?.text ? { text: config.release.text } : null,
   });
 
   // A new deploy while this tab is open: say so, never reload on our own. On a

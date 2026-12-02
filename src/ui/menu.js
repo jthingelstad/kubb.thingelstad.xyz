@@ -2,8 +2,7 @@
 // by two grid of plain buttons (Settings, Score sheet, How to throw, Feedback), then
 // Raising (a match that raises by hand, for the side this browser plays), BACK TO
 // THE MATCH as the one go button, and RESIGN and HOME quiet; at its foot, small, the
-// release label (src/site/release.js): "0.2.0 (0.8.1)", and "Also plays 0.7.4"
-// under it when the page carries an older engine. Settings opens the device's
+// release label (src/site/release.js): "0.2.0 (0.8.1)". Settings opens the device's
 // settings as a card of their own over the pitch (src/ui/settings.js
 // settingsCard), DONE at its bottom right back to the menu. Watching, the View row;
 // on the practice pitch, that pitch's own Surface and Scene (the practice menu was
@@ -100,7 +99,7 @@ export class Menu {
       const inMatch = game.mode === "match" && n && n.kind !== "over";
       const plays = game.localSide != null || !!game.seat?.sides?.length;
       const canResign = inMatch && game.localSide !== null && this.hooks.resign;
-      // the release label, "0.2.0 (0.8.1)", and its detail ("Also plays 0.7.4")
+      // the release label, "0.2.0 (0.8.1)"
       const r = this.hooks.release;
       const release = typeof r === "string" ? { text: r } : r?.text ? r : null;
       const act = (fn) => () => {
@@ -202,13 +201,6 @@ export class Menu {
               "p.menu-version",
               { "data-test": "menu-version" },
               h("span", { "data-test": "menu-version-label" }, release.text),
-              release.detail
-                ? h(
-                    "span.menu-version__also",
-                    { "data-test": "menu-version-also" },
-                    release.detail,
-                  )
-                : null,
             )
           : null,
       ];

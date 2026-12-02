@@ -83,7 +83,6 @@ import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
-import { openSheet } from "../ui/sheet.js";
 import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
@@ -2798,44 +2797,10 @@ export class Pitch {
     this.note("replay", data.n);
   }
 
-  // SCORE SHEET (the winner card, MENU): the match on screen. A finished match from an
-  // older engine the site carries is read from that engine, set to the match's last
-  // snapshot (docs/ENGINES.md); everything else, a replay playing included, from the
-  // Game's.
+  // SCORE SHEET (the winner card, MENU): the match on screen, from the Game's engine
+  // (the page carries one engine, docs/ENGINES.md).
   openSheet() {
-    const m =
-      this.mode === "sealed"
-        ? this.sealed
-        : this.mode === "match" && this.overSnap
-          ? {
-              engine: this.match?.engine,
-              n: this.local.n,
-              snap: this.overSnap,
-              over: true,
-            }
-          : null;
-    const mm = majorMinor(m?.engine);
-    const engines = this.engines;
-    const own =
-      m &&
-      typeof m.snap === "string" &&
-      (this.mode === "sealed" || m.over) &&
-      engines?.has(mm) &&
-      mm !== engines.newest &&
-      // a match played here on its own engine: the Game's engine is already it
-      engines.loaded(mm) !== this.game.engine;
-    if (!own) return this.sheet?.();
-    const mode = this.mode;
-    return withEngineFor(engines, mm, null, (engine) => {
-      // the engine may have loaded after something else began on it: WATCH REPLAY
-      // pressed while it loaded is playing by now, and a restore would end its replay
-      const still =
-        this.mode === mode &&
-        (mode === "sealed" ? this.sealed === m : this.local.n === m.n);
-      if (!still) return this.sheet?.();
-      engine.restoreChecked(m.snap);
-      return openSheet(this.ui, { game: this.game, engine });
-    });
+    return this.sheet?.();
   }
 
   // EMBED: the HTML that shows this pitch's match on another site.
