@@ -35,7 +35,10 @@ says), the landing page's two sentences on kubb, "You will be" over the device's
 generated name with SHUFFLE (a pick is sent at once, as in the lobby), JOIN THE GAME
 (the lobby), and the quiet JUST WATCH (the same link with `?observe=1`,
 docs/OBSERVER.md) and HOW TO THROW (the how-to, then the welcome again). The page has
-joined the pitch underneath, so the host sees the name. The host who made the pitch
+joined the pitch underneath, so the host sees the name (on the Watching line while the
+card is up: a player with no side). JUST WATCH sends `leave` for that player member before
+it opens the link as an observer, so the visitor stays one member (`Pitch.switchRole`;
+JOIN THIS PITCH does the same the other way); JOIN THE GAME keeps the member it is. The host who made the pitch
 (`room.isHost()` at `v` 0) goes straight to the lobby, and a device that has played
 before never sees it; the first visit's automatic HOW TO THROW is not shown on a pitch
 link to a new device (the welcome offers it). Arriving mid-match, the match takes the
@@ -581,7 +584,8 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
 - **Late arrival**: a browser that arrives during a match gets the whole match in its
   `joined` (the snapshot after the last action) and adopts it at once, watches, and is
   told so for a few seconds ("THE MATCH IS UNDER WAY: YOU ARE WATCHING. PICK A SIDE FOR
-  THE NEXT ONE."). It can pick a team in the lobby after the match. A member with no side
+  THE NEXT ONE."), unless the match is already over: one that arrives after the end sees
+  the winner card with no such line (`renderNet`). It can pick a team in the lobby after the match. A member with no side
   watches with the watcher's view: the wide view and the free camera (docs/OBSERVER.md).
 - **Observers** (`/p/<code>?observe=1`, WATCH on the open games list): join with
   `role: "observer"` under a member id of their own. They never take a side, the computer

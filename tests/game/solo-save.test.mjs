@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   saveOf,
   readSave,
+  keptSave,
   keepSave,
   clearSave,
   matchId,
@@ -14,8 +15,10 @@ import {
   dropPending,
   pendingRecords,
   RESUME_WORDS,
+  OLD_SAVE_WORDS,
   SAVE_VERSION,
 } from "../../src/game/solo-save.js";
+import { OLD_REPLAY } from "../../src/replay/player.js";
 
 const memory = () => {
   const m = new Map();
@@ -107,6 +110,43 @@ test("only a whole save on this engine is offered; anything else is dropped", ()
   assert.equal(readSave("0.15", store), null, "a hash short");
   keepSave({ ...saveOf(game(), "0.15"), id: "other" }, { claim: true }, store);
   assert.equal(readSave("0.15", store), null, "an id that is not its start's");
+});
+
+// QA play-through 2026-12-02: a match kept on engine 1.10, opened on a page that
+// carries 1.11 alone, went without a word. A whole save on an older engine is told
+// apart from a broken one, so the page can say so once; either way it is dropped.
+test("a whole save on an older engine is refused as old; a broken one is not", () => {
+  const store = memory();
+  keepSave(saveOf(game(), "1.10"), { claim: true }, store);
+  assert.deepEqual(keptSave(["1.11"], store), { save: null, old: true });
+  assert.equal(store.get("soloMatch"), null, "dropped");
+  assert.deepEqual(
+    keptSave(["1.11"], store),
+    { save: null, old: false },
+    "told once: the slot is empty now",
+  );
+  // the same match on a carried engine is offered, not old
+  keepSave(saveOf(game(), "1.11"), { claim: true }, store);
+  assert.equal(keptSave(["1.11"], store).save?.engine, "1.11");
+  assert.equal(keptSave(["1.11"], store).old, false);
+  // broken saves on an older engine are dropped without a word
+  keepSave({ ...saveOf(game(), "1.10"), hashes: [] }, { claim: true }, store);
+  assert.deepEqual(keptSave(["1.11"], store), { save: null, old: false });
+  keepSave({ ...saveOf(game(), "1.10"), id: "x" }, { claim: true }, store);
+  assert.deepEqual(keptSave(["1.11"], store), { save: null, old: false });
+  // a save from a newer engine than the page (a rolled-back page) is not "older"
+  keepSave(saveOf(game(), "1.12"), { claim: true }, store);
+  assert.deepEqual(keptSave(["1.11"], store), { save: null, old: false });
+  // "0.9" is older than "0.10"
+  keepSave(saveOf(game(), "0.9"), { claim: true }, store);
+  assert.equal(keptSave(["0.10"], store).old, true);
+});
+
+test("the old save's words are the old replay's, said of a match to continue", () => {
+  assert.equal(
+    OLD_SAVE_WORDS.text,
+    OLD_REPLAY.replace("replayed", "continued"),
+  );
 });
 
 test("records waiting: by id, the try counted before each send", () => {

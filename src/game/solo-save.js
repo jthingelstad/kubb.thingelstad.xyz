@@ -24,6 +24,7 @@
 // load (`tries` is counted before each send, so a send cut off by leaving the page
 // counts), then dropped with a warning.
 import { prefs } from "./prefs.js";
+import { compareMinor, majorMinor } from "../engine/registry.js";
 
 export const SAVE_KEY = "soloMatch";
 export const PENDING_KEY = "soloPending";
@@ -99,27 +100,39 @@ export function clearSave(id = null, store = prefs) {
   return true;
 }
 
-// The kept match if it can be offered: this version's, on an engine this page carries
-// (`engines`, a major.minor or a list of them: a match kept on 1.4 goes on on 1.4,
-// docs/ENGINES.md), whole (as many hashes as actions, a snapshot, an id). Anything else
-// is dropped.
-export function readSave(engines, store = prefs) {
+// The kept match, { save, old }. `save` if it can be offered: this version's, on an
+// engine this page carries (`engines`, a major.minor or a list of them: a match kept on
+// 1.4 goes on on 1.4, docs/ENGINES.md), whole (as many hashes as actions, a snapshot,
+// an id). Anything else is dropped, and `old` says whether it was a whole match made on
+// an engine older than every one this page carries (the site carries the newest engine
+// alone, AGENTS.md): that one is refused cleanly, never silently (OLD_SAVE_WORDS, told
+// once by main.js startSolo); a broken save goes without a word, as before.
+export function keptSave(engines, store = prefs) {
   const s = store.get(SAVE_KEY, null);
-  if (!s) return null;
-  const ok =
+  if (!s) return { save: null, old: false };
+  const carried = [].concat(engines).filter((e) => majorMinor(e) === e);
+  const whole =
     s.v === SAVE_VERSION &&
-    [].concat(engines).includes(s.engine) &&
     typeof s.start === "string" &&
     typeof s.snap === "string" &&
     Array.isArray(s.actions) &&
     Array.isArray(s.hashes) &&
     s.actions.length === s.hashes.length &&
     s.id === matchId(s.start);
-  if (!ok) {
-    clearSave(null, store);
-    return null;
-  }
-  return s;
+  if (whole && carried.includes(s.engine)) return { save: s, old: false };
+  clearSave(null, store);
+  const mm = majorMinor(s.engine);
+  const old =
+    whole &&
+    mm === s.engine &&
+    carried.length > 0 &&
+    carried.every((e) => compareMinor(mm, e) < 0);
+  return { save: null, old };
+}
+
+// The kept match if it can be offered (keptSave's `save`), or null.
+export function readSave(engines, store = prefs) {
+  return keptSave(engines, store).save;
 }
 
 // ---------- records waiting to be sent ----------
@@ -160,6 +173,16 @@ export const RESUME_WORDS = {
   },
   resume: "RESUME",
   fresh: "NEW MATCH",
+};
+
+// A kept match made on an older engine than the page carries (keptSave's `old`), told
+// once on the way to the normal start: the old replay's sentence (OLD_REPLAY in
+// src/replay/player.js), said of a match to continue.
+export const OLD_SAVE_WORDS = {
+  kicker: "PLAY THE COMPUTER",
+  title: "Cannot continue this match",
+  text: "This match was made on an older version of the game and can no longer be continued.",
+  ok: "OK",
 };
 
 // A match in another tab, told once when it finds the slot taken by a newer one.

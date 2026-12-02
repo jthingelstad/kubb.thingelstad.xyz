@@ -56,6 +56,7 @@ import { startStamp } from "./game/clock.js";
 import {
   saveOf,
   keepSave,
+  keptSave,
   readSave,
   clearSave,
   matchId,
@@ -65,6 +66,7 @@ import {
   RECORD_TRIES,
   RESUME_WORDS,
   YIELD_WORDS,
+  OLD_SAVE_WORDS,
 } from "./game/solo-save.js";
 import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { resendGame } from "./net/record.js";
@@ -623,7 +625,31 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   if (recording) resendPending();
   // a match in progress kept on this device: RESUME or NEW MATCH (PLAY NOW too); never
   // one being played in another tab
-  const save = readSave(engines.carried());
+  const { save, old } = keptSave(engines.carried());
+  // one made on an older engine than the page carries: told once, plainly, then the
+  // normal start (the save is gone, so a reload does not tell it again)
+  if (old) {
+    const kept = soloSaved(asked ? { scene: asked } : null);
+    game.newPractice({ surface: kept.surface, ...sceneOpt(kept.scene) });
+    let close;
+    close = cards.notice({
+      kicker: OLD_SAVE_WORDS.kicker,
+      title: OLD_SAVE_WORDS.title,
+      text: OLD_SAVE_WORDS.text,
+      actions: [
+        [
+          OLD_SAVE_WORDS.ok,
+          () => {
+            close();
+            begin();
+          },
+          "go",
+        ],
+      ],
+      test: "solo-old",
+    });
+    return;
+  }
   if (!save) return begin();
   matchHeld(save.id).then((held) => {
     if (held) return begin();

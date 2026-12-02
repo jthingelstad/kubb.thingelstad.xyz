@@ -13,8 +13,8 @@ the engine's.
 | Page                | What it is                                                                                                                                                                                                                                                                                          |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                 |
-| `/settings/`        | The device's settings alone (your name in its name row, meter, meter side, sound): the same rows as MENU's, from Settings on the web game's page, with DONE back to it. The engine is loaded for the names only.                                                                                    |
-| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as seven picture tiles; the engine's rows for it: Surface for Black & White only, Computer level with Kid first, opening, raising, wind; remembered), then START.                                                |
+| `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it. The engine is loaded for the names only.                                                                     |
+| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level with Kid first, opening, raising, wind, throw to go (left out in a Kid match); remembered), then START.                 |
 | `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below). |
 | `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                      |
 | `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                   |
@@ -67,8 +67,8 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/net/pitch-client.js`, `src/net/aim.js`                                                  | The pitch server's client (`backend/pitch-server/PROTOCOL.md`) and the aim on the wire (docs/MULTIPLAYER.md).                                                                                                                                                |
 | `src/net/api.js`                                                                             | `apiCall`: the HTTPS api (`backend/api/API.md`) that replays, reels, shares, reports and records go through.                                                                                                                                                 |
 | `src/game/stand-pad.js`                                                                      | STAND: where the thrower stands, the plate's map to the ground and back and its words (pure), and `StandPad`, its DOM and pointer ("Standing", below).                                                                                                       |
-| `src/ui/settings.js`                                                                         | The device's settings rows (Your name, Meter, Meter side, Sound), shared by MENU and the `/settings/` page ("Settings", below).                                                                                                                              |
-| `src/ui/menu.js`                                                                             | `Menu`: the grid (SETTINGS, which opens the device's rows from `src/ui/settings.js`, SCORE SHEET, HOW TO THROW, FEEDBACK), Raising, View when watching, Scene (and Surface where the scene leaves one) in practice, then back, resign, home ("Match flow").  |
+| `src/ui/settings.js`                                                                         | The device's settings rows (Your name, Throw, Sound, Throw control, Throw side), shared by MENU and the `/settings/` page ("Settings", below).                                                                                                               |
+| `src/ui/menu.js`                                                                             | `Menu`: the grid (SETTINGS, which opens the device's rows from `src/ui/settings.js`, SCORE SHEET, HOW TO THROW, FEEDBACK), Raising, View when watching, Scene in practice, then back, resign, home ("Match flow").                                           |
 | `src/ui/scene-tiles.js`                                                                      | The Scene as picture tiles (the solo card, the lobby, practice's MENU), from the engine's Scene row.                                                                                                                                                         |
 | `src/ui/report.js`, `src/net/report.js`                                                      | The report card, and what a report carries and how it is sent (below, and `backend/api/API.md`).                                                                                                                                                             |
 | `src/ui/sheet.js`                                                                            | The score sheet card (below).                                                                                                                                                                                                                                |
@@ -178,7 +178,7 @@ wide canvas a finger grabs the linear meter's knob across its channel only, and 
 of its body is throw zone (a tap aims, a drag strokes): `linearFirst` and `inLinearZone`
 in `src/game/layout.js`, "A phone on its side" below.
 
-- **The dial** (lower right on a wide screen, lower left with MENU, Meter side, Left; lower
+- **The dial** (lower right on a wide screen, lower left with Settings, Throw side, Left; lower
   centre on a tall one): drag is the arm, letting go is the release. Pointing and
   throwing work touching only the dial.
 - **The target**: drag the circle, tap the pitch, or the arrow keys. A finger aims as on
@@ -307,12 +307,22 @@ when there is one, and a ring where the thrower stands.
 - The pitch's own "stance" press (on the thrower where it is drawn) is still in the press
   order, and only matters in a view where the thrower is on screen.
 
-**The meter is the player's choice** (MENU, Meter: Clock or Linear; the `meter` pref, this
-device's, the clock by default). Jamie, 2026-11-19: "I'm considering a player preference
+**The meter is the player's choice** (Settings, Throw control: Clock, Linear or Direct; the
+`meter` pref, this device's, the clock by default; "Meter" in older notes). Jamie, 2026-11-19: "I'm considering a player preference
 for a circular meter (clock) versus a linear meter ... The logic is the same to me. Just a
 choice if you want to spin your thumb or crank -- or use a different hand to flick." Tyler
 strongly prefers the circle, so the dial stays and stays the default.
 
+- **Direct** (web 1.19.0) draws no meter at all: the throw is the gesture itself, with
+  mouse or touch. Touch a target (or the held wood at the side, which keeps the current
+  target), draw back, then swipe forward and lift; a deeper draw sends the wood
+  farther, a release mark shows the planned arc and a dashed ribbon the likely flight
+  before anything is hit. `src/game/direct.js` (pure: the stroke, its plan and release,
+  and `directSamples`, which hands the stroke to the engine as its own touch input, so the
+  engine judges it as it judges any throw) and `src/render/direct.js` (the grip, the marks
+  and the ribbon; ink and paper on Black & White). Throw side moves its grip; the note under
+  Settings' Throw control and the meter's spoken label say what to do, and the rules page
+  describes it.
 - **The linear meter** (`src/render/linear.js`) is the dial unrolled into a straight track
   at the right edge of the screen: the knob's home in the middle is the clock's 6, the
   backswing runs down from it (toward the player) and the forward swing up (toward the
@@ -487,8 +497,8 @@ engine changes in kind: both still send `arm` in degrees through the dial feed.
   drawn.
 
 **Left or right** (Jamie, 2026-11-19, about the linear meter: "Can you flick anywhere?
-Left and right handed folks may want it on one side or the other."). MENU, Meter side, Left or
-Right (the `meterSide` pref, the right by default; `game.setMeterSide`). The linear meter
+Left and right handed folks may want it on one side or the other."). Settings, Throw side
+("Meter side" in older notes), Left or Right (the `meterSide` pref, the right by default; `game.setMeterSide`). The linear meter
 sits at that edge on every canvas, mirrored: its lane toward the screen's centre and its
 prompt tab hanging toward it (`linearGeometry(rect, side)` returns `side`, `laneLeft`,
 `chanX`, `divX` and `tabDir`). On a wide canvas the clock goes lower left, and with a
@@ -911,7 +921,7 @@ docs/ENGINES.md).
   an api address); Raising (By hand, Automatic) in a match that raises by hand, for the
   side this browser plays: Automatic is the raise panel's REST OF GAME, By hand its BY
   HAND (`Game.setRaise`; `Game.matchRaising` says the match's option); View when
-  watching, and on the practice pitch that pitch's own Scene and, for Black & White, Surface (the practice
+  watching, and on the practice pitch that pitch's own Scene (the practice
   menu was not drawn: its rows stay under the grid); BACK TO THE MATCH as the one go
   button (BACK TO THE PITCH in practice), RESIGN and HOME quiet, and the release label at
   its foot. RESIGN against the computer ends the match at once (web 1.5.2; the owner,
@@ -933,13 +943,15 @@ docs/ENGINES.md).
   options are never in it.
 - **Settings** (the owner's settings sheet, 2026-11-20: each setting lives where its
   scope says). Device settings are kept on the device and never asked per match: your
-  name (prefs `name`, `src/game/player-name.js`; a generated name, "Names" below), the meter
-  (`meter`), its side (`meterSide`) and the sound (`muted`). They are one set of rows,
+  name (prefs `name`, `src/game/player-name.js`; a generated name, "Names" below), the throw
+  (`throw`), the throw control (`meter`: Clock, Linear or Direct, shown as Throw control),
+  its side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
   writes the same prefs there; the page loads the engine for the name row only). Game settings (Computer level,
-  surface, opening, raising, wind, kubb set, scene, and online who can join) live on the
-  match options only: the solo card, the practice MENU (surface and scene) and the lobby.
+  scene, opening, raising, wind, throw to go, and online who can join; a scene brings its
+  own surface, kubb set and sounds) live on the match options only: the solo card, the
+  practice MENU (scene) and the lobby.
   Turn and throw settings (stand, spin; arc, tilt) live on the throw controls and the
   engine keeps their scope. The solo card and the lobby show your name as one row, You,
   holding the name row (`youRow` in `src/ui/settings.js`): a pick there is the device's
@@ -967,8 +979,11 @@ docs/ENGINES.md).
   (`neon`, the `grid` floor) and Mars (`mars`).
   Every options card is scene first and builds its rows from `pitch.optionRows({ scene
 })` (`optionRows` in `src/net/lobby.js`): the Scene as picture tiles with the engine's
-  names (`src/ui/scene-tiles.js`), no Surface or Kubbs row (no scene leaves a choice), then Computer level, Opening, Raising and Wind (`ROW_ORDER` in `src/ui/cards.js`:
-  the engine's rows, the design's order). Picking a scene takes its rows and defaults
+  names (`src/ui/scene-tiles.js`), no Surface or Kubbs row (no scene leaves a choice), then Computer level, Opening, Raising, Wind and Throw to go (`ROW_ORDER` in `src/ui/cards.js`:
+  the engine's rows, the design's order). Throw to go is left out while the match would be a
+  Kid match (`togoUsed`: the engine never throws for who goes first there, and its rows do
+  not say so; on the solo card while Kid is picked, in the lobby while Kid is picked and a
+  computer plays). Picking a scene takes its rows and defaults
   (`throughScene`). The solo card (prefs `solo`, watching the computer takes it), the
   lobby (the host's tiles; a guest reads the name) and MENU on the practice pitch (prefs
   `practiceScene`; a change starts the practice again in it) all use it. Every
@@ -1353,7 +1368,14 @@ off, or start a new one.") with NEW MATCH and RESUME (go). RESUME adopts the sna
 through the engine's strict door with the match's own trail in place and its hash
 checked before the view is entered (`Game.resumeMatch`, `adopt`), so the match is still
 recorded once, whole, when it ends; a save that is refused, on another engine
-major.minor or not whole is dropped and the card is the options card. A kept match that
+major.minor or not whole is dropped and the card is the options card. A whole save made
+on an engine older than every one the page carries is told once first, the old replay's
+sentence said of a match to continue (`OLD_SAVE_WORDS`, `keptSave` in
+`src/game/solo-save.js`; the owner's rule that old data is refused cleanly, never
+silently): "Cannot continue this match", "This match was made on an older version of the
+game and can no longer be continued.", and OK opens the normal start (PLAY NOW's first
+match or the options card). The save is dropped as it is read, so a reload does not tell
+it again. A kept match that
 is over (the page went during its last throw) is never offered: the next load shows its
 winner card, which records it. Storage that is blocked or full skips the save and play
 goes on.
@@ -1557,7 +1579,7 @@ played through the same action path.
 
 ## Version and freshness
 
-Two versions: the web game's own (`version` in `package.json`, 1.22.0) and the version of
+Two versions: the web game's own (`version` in `package.json`, 1.22.1) and the version of
 each kubb-engine it vendors (`vendor/engine/engine.json`, and `vendor/engines/<mm>/` for
 any older one it still plays, none since web 1.21.0; read in Lua as `engineVersion`).
 The game file's "Scored by" is "Throwing Wood web <web version>" (`setClient`); records,
@@ -1571,7 +1593,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
 - **The label** (`src/site/release.js`): every app shows its own version with the Kubb
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
-  carries: `1.22.0 (1.11.0)`. Nothing but that engine's version is in the parentheses: an
+  carries: `1.22.1 (1.11.0)`. Nothing but that engine's version is in the parentheses: an
   older engine the page still plays is only in the detail, `Also plays ...` (none while the
   site carries the newest engine alone, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
@@ -1579,7 +1601,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   `releaseOf`) reads the version from `package.json`, the web commit from `GITHUB_SHA` in
   CI or `git rev-parse HEAD`, and the engines from the vendored set; it puts the release
   in the game pages' config (`config.release`) and writes it as `/version.json`.
-- **Shown** small, in the shared type tokens: "Version 1.22.0 (1.11.0)" at the foot of
+- **Shown** small, in the shared type tokens: "Version 1.22.1 (1.11.0)" at the foot of
   every reading page (beside the link to the engine page), and the label at the foot of
   MENU in the game, with "Also plays ..." under it only while an older engine is carried.
 - **Exact identity** is the web commit: freshness (below) compares it, and a feedback
@@ -1632,14 +1654,14 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   DONE back to the menu, the practice pitch's Scene only in practice, Raising
   in a match by hand; the solo card's name row is the match's name, and a pick in MENU's
   Settings is the next card's; the lobby's "You are" row and the room hears a pick.
-  `tests/render/scenes-0.15.test.mjs` is the seven scenes and the fallback, the Kid line,
+  `tests/render/scenes-0.15.test.mjs` is every scene and the fallback, the Kid line,
   the spin threshold, rings timed from impacts (and impacts changing no hash), the Kid
   words and flags, the spoken rest, and the cards' rows from the engine per scene.
   `tests/game/player-name.test.mjs` is the first run, the typed name replaced, saveName,
   the display check, the "II" rule and `prefsDevice`.
 - `tests/game/design-client.test.mjs` (Playwright): Play the computer's order (the name
-  row, Scene, Computer level, Opening, Raising, Wind; Black & White adds Surface after
-  the Scene; no Kubbs, and a kept set plays Classic), HOME quiet at the left and START go at the right; the header's words,
+  row, Throw, Scene, Computer level, Opening, Raising, Wind, Throw to go; no Surface or
+  Kubbs row on any scene, Black & White included, and a kept set plays Classic), HOME quiet at the left and START go at the right; the header's words,
   numbers, colours and spoken label, MENU in its plate, and hidden under a dimming card;
   the winner card's buttons; and on each card nothing under 14 px, every control 44 px
   tall (48 on a touchscreen) and one go.
@@ -1681,9 +1703,9 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   POWER ON and ARC ON by touch (portrait) and mouse, and a tap there still moves the
   circle; a finger's drag from the circle or from elsewhere on the pitch moves it half the
   finger's travel; a touch outside the clock's ring throws on a portrait phone, and a tap out there
-  still moves the circle; with Meter side, Left the
+  still moves the circle; with Throw side, Left the
   linear meter (portrait and desktop) and the clock (desktop) lay out clear of the plan's
-  sliders and buttons, the rail, MENU and the practice tray and throw, and the menu's Meter side switches
+  sliders and buttons, the rail, MENU and the practice tray and throw, and Settings' Throw side switches
   and remembers. `tests/render/linear.test.mjs` is the meter's geometry (both sides),
   `tests/render/dial.test.mjs` the dial's (its finger track too), and `layout.test.mjs`
   checks both sides and the finger track's room, and on a phone on its side that the

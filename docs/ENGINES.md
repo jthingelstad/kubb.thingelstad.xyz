@@ -85,7 +85,7 @@ place it can be opened fails kindly, with one sentence and nothing broken around
 | A highlight reel already made                  | Plays: it is a stored MP4 under `reels/`; nothing runs the engine.                                                       |
 | A new reel of an old match                     | The api answers `why: "engine"` (not in `REEL_ENGINES`); the reel card says so.                                          |
 | Sharing an old match against the computer      | The share check refuses `why: "engine"`: "This match was played on another version of the game, so it cannot be shared." |
-| A kept unfinished solo match                   | Dropped on load without a word (`readSave` keeps only a save on a carried engine).                                       |
+| A kept unfinished solo match                   | Card "Cannot continue this match", the sentence ending "continued"; OK, the normal start (`keptSave`).                   |
 
 A kept match whose snapshot holds a name the game did not make is refused the same way,
 with "This match has a name the game did not make, so it cannot be shown."

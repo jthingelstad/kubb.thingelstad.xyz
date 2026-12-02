@@ -2908,6 +2908,71 @@ browserTest("a match against the computer survives a reload", async () => {
   }
 });
 
+// QA play-through 2026-12-02: a match kept on an older engine than the page carries
+// was dropped without a word and the options card opened as if the device had never
+// played. It is told once, in the old replay's words said of a match to continue, and
+// OK opens the normal start; the save is gone, so a reload goes straight there.
+browserTest(
+  "a kept match from an older engine is told once, then the normal start",
+  async () => {
+    const start = JSON.stringify({
+      v: 1,
+      opts: {
+        seed: 7,
+        start: { year: 2026, month: 12, day: 1, hour: 20, min: 5 },
+      },
+    });
+    const save = {
+      v: 1,
+      id: "7@2026-12-1T20:5",
+      over: false,
+      engine: "1.10",
+      start,
+      actions: [{ type: "throw" }],
+      hashes: ["h1"],
+      snap: "{}",
+      turn: 2,
+      scene: "day",
+    };
+    const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
+      prefs: { throwsMade: 5, solo: { scene: "day", computer: "club" } },
+      init: (s) => {
+        if (sessionStorage.getItem("qa-old")) return;
+        sessionStorage.setItem("qa-old", "1");
+        localStorage.setItem("kubb:soloMatch", JSON.stringify(s));
+      },
+      initArg: save,
+    });
+    try {
+      await page.waitForSelector("[data-test=solo-old]");
+      assert.equal(await page.locator("[data-test=resume]").count(), 0);
+      assert.equal(await page.locator("[data-test=options]").count(), 0);
+      const text = await page.textContent("[data-test=solo-old]");
+      assert.ok(
+        text.includes(
+          "This match was made on an older version of the game and can no longer be continued.",
+        ),
+        text,
+      );
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("kubb:soloMatch")),
+        "null",
+        "the old save is dropped",
+      );
+      await page.click("[data-test=solo-old] [data-default]");
+      await page.waitForSelector("[data-test=options]");
+      // told once: a reload is the normal start
+      await page.reload();
+      await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+      await page.waitForSelector("[data-test=options]");
+      assert.equal(await page.locator("[data-test=solo-old]").count(), 0);
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);
+
 browserTest(
   "blocked storage never stops a match against the computer",
   async () => {

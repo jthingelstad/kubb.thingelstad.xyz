@@ -1,6 +1,18 @@
 [
   {
     "part": "web",
+    "version": "1.22.1",
+    "date": "2026-12-02",
+    "engine": "1.11.0",
+    "notes": [
+      "A match against the computer kept from an earlier version now says plainly that it can no longer be continued, then starts afresh, instead of vanishing without a word.",
+      "On a pitch, JUST WATCH lists you once among the watchers, and a finished match no longer says it is under way.",
+      "A Kid match no longer offers Throw to go, which a Kid match never uses.",
+      "The privacy page now says that a match against the computer is kept on your device while you play it."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.22.0",
     "date": "2026-12-02",
     "engine": "1.11.0",

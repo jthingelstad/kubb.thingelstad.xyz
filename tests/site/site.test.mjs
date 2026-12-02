@@ -642,8 +642,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.22.0 on 1.11.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.22.0 (1.11.0)");
+  // this checkout: 1.22.1 on 1.11.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.22.1 (1.11.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -754,6 +754,29 @@ test("/support/: how to reach Jamie, the one page with an address, nothing not l
   const words = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
   assert.ok(words.includes("<h1"), "the page's own words");
   assert.doesNotMatch(words, /App Store|TestFlight|coming|soon|20\d\d/i);
+});
+
+// QA play-through 2026-12-02: /privacy/ did not say that a match against the computer is
+// kept on the device while it is played (src/game/solo-save.js), nor that the reading
+// pages' footer photo is loaded from avatars.micro.blog. Both are said, and the photo is
+// on the reading pages only, never on a game's own page.
+test("/privacy/: the match kept on the device and the footer photo's host", () => {
+  const privacy = PAGES.find((p) => p.path === "/privacy/").render({
+    config: {},
+  });
+  assert.match(
+    privacy,
+    /A match you play against the computer is kept on your device while you play it/,
+  );
+  assert.match(privacy, /Your browser loads it from Micro\.blog/);
+  assert.ok(privacy.includes("https://avatars.micro.blog/"), "its own footer");
+  for (const path of ["/pitch/", "/practice/", "/embed/"])
+    assert.ok(
+      !PAGES.find((p) => p.path === path)
+        .render({ config: {}, assets: { main: "/assets/main.js" } })
+        .includes("avatars.micro.blog"),
+      path,
+    );
 });
 
 test("/: the one landing page, PLAY NOW its one go button, the web game under #play", () => {

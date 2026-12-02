@@ -573,17 +573,28 @@ export class Pitch {
     }
   }
 
-  // JUST WATCH: the same link as an observer (docs/OBSERVER.md).
+  // JUST WATCH: the same link as an observer (docs/OBSERVER.md). The page joined as a
+  // player behind the welcome (to say who invited it); that member leaves the pitch
+  // first, so the visitor is one member, the observer, and not also a player left
+  // behind away (QA play-through 2026-12-02: "Plucky Poplar, Plucky Poplar II").
   justWatch() {
-    const u = new URL(location.href);
-    u.searchParams.set("observe", "1");
-    location.href = u.toString();
+    this.switchRole(true);
   }
 
-  // JOIN THIS PITCH (an observer): the same link without ?observe=1, the lobby.
+  // JOIN THIS PITCH (an observer): the same link without ?observe=1, the lobby. The
+  // observer member leaves first, as above.
   joinPitch() {
+    this.switchRole(false);
+  }
+
+  // The same link as an observer or not: this page's member leaves the pitch for good
+  // (`leave`, PROTOCOL.md: the member is forgotten), then the page loads as the other.
+  switchRole(observe) {
+    this.welcoming = false;
+    this.room?.leave();
     const u = new URL(location.href);
-    u.searchParams.delete("observe");
+    if (observe) u.searchParams.set("observe", "1");
+    else u.searchParams.delete("observe");
     location.href = u.toString();
   }
 
@@ -2012,7 +2023,8 @@ export class Pitch {
     this.note("start", m.n, m.seq);
     if (!this.refused) this.speak(mm);
     if (this.refused) this.showVersion(this.refused);
-    else if (!this.game.localSide) {
+    else if (!this.game.localSide && this.arrivedOver !== m.n) {
+      // a watcher arriving at a match under way; never at one that is over
       this.watchNoteUntil = Date.now() + tune.watchNoteMs;
     }
     this.afterEnter();
@@ -2994,7 +3006,12 @@ export class Pitch {
         text = "RECONNECTING";
       else if ((text = this.awayLine())) {
         // someone whose turn it is is away (awayLine)
-      } else if (Date.now() < this.watchNoteUntil)
+      } else if (
+        Date.now() < this.watchNoteUntil &&
+        // a match that is over is not under way (QA play-through 2026-12-02: a
+        // fresh device opening a resigned pitch had the line over the winner card)
+        this.game.need?.kind !== "over"
+      )
         text = this.observe
           ? "YOU ARE WATCHING THIS MATCH."
           : "THE MATCH IS UNDER WAY: YOU ARE WATCHING. PICK A SIDE FOR THE NEXT ONE.";

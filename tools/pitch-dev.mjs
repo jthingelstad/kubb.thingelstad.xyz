@@ -25,7 +25,8 @@
 // Reels are not rendered here (`reel` answers unavailable) unless a test passes its own
 // `startReel({ room, v, tag })` (createApi's option; a test's only notes the job, with
 // `reelEngines` to say which it renders). Shares are checked in this process by the
-// reel function's own check when `shareChecker: true` (or from the command line).
+// reel function's own check when `shareChecker: true` (or from the command line), on
+// this checkout's engines (`reelEngines` defaults to them then).
 
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -61,8 +62,11 @@ export async function startPitchServer({
   const records = memoryRecords();
   let checkShare = null;
   if (shareChecker === true) {
-    const { devShareChecker } = await import("./reels-dev.mjs");
+    const { devShareChecker, devReelEngines } = await import("./reels-dev.mjs");
     checkShare = devShareChecker({ log });
+    // the engines the check plays, as REEL_ENGINES on AWS: without them the api
+    // answers every share `unavailable` (QA play-through 2026-12-02, npm run dev)
+    if (!reelEngines.length) reelEngines = devReelEngines();
   } else if (typeof shareChecker === "function") checkShare = shareChecker;
   const api = createApi({
     store,
