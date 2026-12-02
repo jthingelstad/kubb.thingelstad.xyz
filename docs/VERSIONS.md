@@ -5,9 +5,9 @@ message to users to upgrade? If not we should make sure that Throwing Wood is ab
 users to update so we can push old Kubb Engines out ASAP."
 
 A match belongs to the engine major.minor it started on, and a pitch plays on the newest
-engine every member carries (docs/ENGINES.md). An engine can go from the web only once no
-iPhone build people play still needs it, and an iPhone build already in people's hands
-says only what it said the day it shipped. So the site says, in one small public file,
+engine every member carries (docs/ENGINES.md). Since 2026-12-01 the web carries the newest
+engine alone, so an iPhone build on an older engine cannot play online with it, and an
+iPhone build already in people's hands says only what it said the day it shipped. So the site says, in one small public file,
 which versions are current, and the iPhone app from 1.2.0 reads it and tells its player,
 calmly, when to update. The web is current on every load; a tab left open is told by
 freshness (docs/CLIENT.md "Version and freshness").
@@ -50,7 +50,7 @@ the store lacks. `tests/site/versions.test.mjs` holds the shape, and `validate:s
 the built file to the source.
 
 `onlinePlay` may be newer than `appStore` while the version that plays online with the
-web is in TestFlight and not yet in the App Store (the owner, 2026-12-01, with web 1.21.0
+web is in TestFlight and not yet in the App Store (the owner, 2026-12-01; web 1.22.0 is
 on the newest engine alone: `appStore` 1.4.0, on engine 1.8, and `onlinePlay` 1.7.0, the
 first iPhone version on 1.11). While it is, the web says so in plain words wherever it tells
 someone about the iPhone app (`ONLINE_NOTE`): after a pitch's update line ("On iPhone,

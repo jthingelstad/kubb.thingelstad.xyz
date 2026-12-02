@@ -1,6 +1,7 @@
-// The api function on AWS: a Lambda function URL (payload format 2.0). CloudFront sends
-// https://throwingwood.com/api/* here; the pitch server pushes to the URL itself
-// (<url>/push). The logic is core.mjs; this file is the adapters.
+// The api functions on AWS: Lambda function URLs (payload format 2.0). CloudFront sends
+// https://throwingwood.com/api/* to throwing-wood-site-api (API_ROUTES site); the pitch
+// server pushes to throwing-wood-api's URL itself (<url>/push). The logic is core.mjs;
+// this file is the adapters.
 //
 // Environment:
 //   API_ROUTES       site or push for the two functions, absent for a combined deployment

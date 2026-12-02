@@ -12,10 +12,10 @@ It is on: `"pitchesStack": true` in `infra/deployment.json` since 2026-11-21 (do
 
 ## Addresses
 
-| Who                       | Address                                                                |
-| ------------------------- | ---------------------------------------------------------------------- |
-| The web and iPhone apps   | `https://throwingwood.com/api/<call>` (CloudFront, the site's web ACL) |
-| The pitch server's pushes | `<ApiUrl>push`, the function URL (a pitches stack output)              |
+| Who                       | Address                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| The web and iPhone apps   | `https://throwingwood.com/api/<call>` (CloudFront, the site's web ACL, to `throwing-wood-site-api`) |
+| The pitch server's pushes | `<ApiUrl>push`, the function URL of `throwing-wood-api` (a pitches stack output)                    |
 
 Every shipped client uses the first row: the web's `API_URL` is `/api` on its own origin
 (`src/site/site.mjs`), and the iPhone app's production base is
@@ -382,8 +382,9 @@ function reads it at run time with its role's exact-ARN grant (`ORIGIN_KEY_ARN`)
 while the gate is on. Its value is in CloudFront's distribution config, where those who
 may read that config can see it.
 
-It is off unless configured: `ORIGIN_GATE` is the pitches stack's `OriginGate` (`off`
-by default), and a function without it holds to nothing. While off, the `request` line
+It is on (`"apiOriginGate": true` in `infra/deployment.json`). It is off unless
+configured: `ORIGIN_GATE` is the pitches stack's `OriginGate` (`off` by default), and a
+function without it holds to nothing. While off, the `request` line
 of every app call says whether the header came (`edge`, never its value). It rolls out
 in an order with no outage whichever stack goes first:
 
@@ -595,13 +596,19 @@ on `/api/*`, the site's shared `edge` web ACL. Until the origin gate is on, a ca
 learns the function URL can reach `report`, `game`, `reel` and `share` without
 CloudFront; the same checks and caps apply there.
 
-## Moving the client routes to their own function
+## The client routes' own function
 
-The pitches template adds `throwing-wood-site-api` for CloudFront. Its role can
-read the edge key, store browser games and reports, serve replays and start
-reels. Its router serves the five client calls. The Worker keeps its existing
+The pitches template adds `throwing-wood-site-api` for CloudFront (`API_ROUTES` `site`),
+and CloudFront's `/api/*` goes to it: with the origin gate on, `tools/infra.mjs` points
+the site stack's api origin at its URL (`pitches.siteDomain` in `infra/deployment.json`).
+Its role can read the edge key, store browser games and reports, serve replays and
+start reels. Its router serves the five client calls. The Worker keeps its existing
 `ApiUrl` and signing keys. Both functions write to the existing API log group.
-Each reserves five concurrent executions.
+Each reserves five concurrent executions. `throwing-wood-api` has no `API_ROUTES`, so it
+still answers the client calls on its own URL too (behind the origin gate) until the
+combined handler is retired.
+
+How the move was made:
 
 Apply the merged templates from Otto with the repository's deployment profile.
 Plan and apply `pitches` to create the client origin, then `delivery` to allow

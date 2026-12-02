@@ -60,8 +60,8 @@ its only module state is a cache of the rough's texture points per surface.
 
 | Field        | What                                                                                                                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `surface`    | `'grass'`, `'sand'` or `'snow'`.                                                                                                                                                                       |
-| `set`        | `'classic'`, `'usa'`, `'sweden'`, `'minnesota'` or `'wisconsin'`.                                                                                                                                      |
+| `surface`    | `'grass'`, `'sand'`, `'snow'`, `'grid'`, `'foam'` or `'regolith'`.                                                                                                                                     |
+| `set`        | `'classic'`, `'usa'`, `'sweden'`, `'minnesota'`, `'wisconsin'` or `'nasa'`.                                                                                                                            |
 | `items`      | `world.bodies` as the session sends them: `{ id, kind, x, y, z, qw, qx, qy, qz, toppled, team }`, `kind` one of `kubb`, `king`, `baton`, `stake`. When no stakes are given, the pitch's six are drawn. |
 | `advantageY` | The advantage line's y, or null.                                                                                                                                                                       |
 | `marker`     | `{ x, y, r }`: the target circle and its cross.                                                                                                                                                        |

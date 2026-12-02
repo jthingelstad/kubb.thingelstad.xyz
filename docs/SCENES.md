@@ -10,7 +10,7 @@ sounds, like sets, is part of the plan"). Engine 1.11 lists nine scenes in three
 | --------- | ------------------------- | ---------------------- | --------------------------------------------------------------------- |
 | Everyday  | Park (`day`)              | Grass, Classic         | A grassy pitch.                                                       |
 | Everyday  | Beach (`beach`)           | Sand, Classic          | Surf and umbrellas past loose sand, the same everywhere.              |
-| Everyday  | Camping (`night`)         | Grass, glowing Classic | A moonlit clearing with ridges over buried roots.                     |
+| Everyday  | Camping (`night`)         | Grass, glowing Classic | A moonlit clearing by a campfire, on a flat grass pitch.              |
 | Demanding | Tournament (`tournament`) | Grass, USA             | Numbered flat pitches on mown grass, with live neighbouring matches.  |
 | Demanding | Court (`court`)           | Foam, Classic          | A matte foam mat in two colours, distance bands and low boards.       |
 | Demanding | Snow (`snow`)             | Snow, Minnesota        | A winter park with snowbanks, birches and snow spray.                 |
