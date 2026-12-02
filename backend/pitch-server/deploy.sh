@@ -81,4 +81,6 @@ chmod 600 "$vars"
 printf '%s\n' 'PUSH_SECRET=${PUSH_SECRET}' >"$vars"
 # never a DEV_KEY on the deployed Worker: /dev/pitch answers 404 there
 unset DEV_KEY
-npx cf deploy --mode production --secrets-file "$vars" </dev/null
+# --no: the pinned `cf` in node_modules (npm ci) or nothing. With stdin not a terminal,
+# a bare npx would fetch cf's newest release from the registry and hand it the secret.
+npx --no cf deploy --mode production --secrets-file "$vars" </dev/null
