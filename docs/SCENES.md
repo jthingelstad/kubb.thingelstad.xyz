@@ -363,11 +363,13 @@ slope 0): Real Pitch is each surface's own contact and, on Park, Camping, the To
 Snow, Black & White and Mars, its patches of harder and softer ground (`hard`, `thick`),
 which give the ground its contours of tone on the plane (a flat pitch with no patches,
 the Court, Techno and Beach, has no mesh). Only Tournament grass adds regular mowing
-stripes to those contours. The height mesh and the slope term in the tone are still in
-`src/render/terrain.js`, drawing zeros (a follow-up may delete them). Beach is loose sand, the same everywhere: the sea and the
+stripes to those contours. `src/render/terrain.js` reads only `hard` and `thick`: its
+contours lie on the plane z = 0, its `height` is 0 everywhere, and a tap's ground is the
+plane's (the height mesh and the slope term in the tone went in the clean-up of 2026-12-02,
+every scene's ground pixel for pixel as before). Beach is loose sand, the same everywhere: the sea and the
 wet strip past the far baseline are scenery. Snow's falling snow and the puffs and sprays
-where pieces land are drawing only. The sampled heights also carry the lines, target
-ring, thrower's mark and shadows. Team B's view half-turns the fixed pitch by `(-x,
+where pieces land are drawing only. The lines, target ring, thrower's mark and shadows
+lie on the plane. Team B's view half-turns the fixed pitch by `(-x,
 8-y)`; moving pieces and the camera arrive in their own display frame. The observer's
 wide view and reels keep Team A's frame.
 

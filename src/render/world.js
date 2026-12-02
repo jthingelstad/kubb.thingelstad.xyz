@@ -727,7 +727,6 @@ function paintTerrainLines(
         cam,
         [a + wx, c + wx, c - wx, a - wx],
         [b + wy, d + wy, d - wy, b - wy],
-        terrain,
       );
       if (poly.length >= 6) polyPath(ctx, poly);
       const from = project(cam, a, b, terrain.height(a, b)),
@@ -749,7 +748,7 @@ function paintTerrainLines(
 
 // ---------- marks on the ground and in the air ----------
 
-function groundCircle(cam, x, y, r, n = 48, terrain) {
+function groundCircle(cam, x, y, r, n = 48) {
   const xs = [],
     ys = [];
   for (let i = 0; i < n; i++) {
@@ -757,7 +756,7 @@ function groundCircle(cam, x, y, r, n = 48, terrain) {
     xs.push(x + r * Math.cos(a));
     ys.push(y + r * Math.sin(a));
   }
-  return groundPolygon(cam, xs, ys, terrain);
+  return groundPolygon(cam, xs, ys);
 }
 
 function strokeTwice(ctx, kx, path, edge, color, width) {
@@ -775,7 +774,7 @@ function strokeTwice(ctx, kx, path, edge, color, width) {
 
 function drawKeepOut(ctx, cam, kx, keepOut, terrain) {
   for (const c of keepOut) {
-    const p = groundCircle(cam, c.x, c.y, c.r, 48, terrain);
+    const p = groundCircle(cam, c.x, c.y, c.r, 48);
     if (p.length < 6) continue;
     ctx.fillStyle = AIM.keepOut;
     ctx.beginPath();
@@ -805,7 +804,7 @@ function drawFootprints(ctx, cam, kx, footprints, terrain) {
       xs.push(fp.x + u * c - v * s);
       ys.push(fp.y + u * s + v * c);
     }
-    const p = groundPolygon(cam, xs, ys, terrain);
+    const p = groundPolygon(cam, xs, ys);
     if (p.length < 6) continue;
     const path = () => {
       ctx.beginPath();
@@ -837,7 +836,7 @@ function drawFootprints(ctx, cam, kx, footprints, terrain) {
 
 function drawThrower(ctx, cam, kx, t, terrain) {
   // a ring where the thrower stands and an arrow down the pitch
-  const ring = groundCircle(cam, t.x, t.y, 0.2, 32, terrain);
+  const ring = groundCircle(cam, t.x, t.y, 0.2, 32);
   if (ring.length >= 6) {
     strokeTwice(
       ctx,
@@ -858,7 +857,6 @@ function drawThrower(ctx, cam, kx, t, terrain) {
     cam,
     [t.x, t.x - 0.12, t.x + 0.12],
     [t.y + 0.42 * f, t.y + 0.24 * f, t.y + 0.24 * f],
-    terrain,
   );
   if (head.length >= 6) {
     ctx.fillStyle = AIM.thrower;
@@ -873,7 +871,7 @@ function drawThrower(ctx, cam, kx, t, terrain) {
 }
 
 function drawMarker(ctx, cam, kx, m, terrain) {
-  const p = groundCircle(cam, m.x, m.y, m.r, 48, terrain);
+  const p = groundCircle(cam, m.x, m.y, m.r, 48);
   if (p.length < 6) return;
   ctx.fillStyle = "rgba(255, 246, 200, 0.18)";
   ctx.beginPath();
@@ -2008,7 +2006,7 @@ export function drawWorld(ctx, view, camera, scene) {
       (kind === "kubb" || kind === "king") &&
       z - (terrain?.height(x, y) ?? 0) <= s.h[2] + 0.012;
     const o = shadowOutline(s, lt, terrain, nearFire ? fire : null);
-    const p = groundPolygon(cam, o.xs, o.ys, terrain);
+    const p = groundPolygon(cam, o.xs, o.ys);
     if (p.length >= 6) polyPath(ctx, p);
   }
   ctx.fill("nonzero");

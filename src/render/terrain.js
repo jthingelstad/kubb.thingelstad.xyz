@@ -6,15 +6,11 @@ import { hash, polyPath } from "./scenery.js";
 const views = new WeakMap();
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 
-function material(thick, hard, slopeX, slopeY) {
+function material(thick, hard) {
   // Thicker hard/soft patches change the tone of the ground. Crossing these
   // levels on a triangle gives a continuous contour, rather than painting the
   // sampling grid itself (its sample spacing is not a feature of the field).
-  return clamp(
-    (0.1 * thick - 0.065 * hard - 0.13 * slopeX + 0.07 * slopeY) / 4,
-    -3.99,
-    3.99,
-  );
+  return clamp((0.1 * thick - 0.065 * hard) / 4, -3.99, 3.99);
 }
 
 // Split one coloured triangle at each crossed integer tone. All the resulting
@@ -73,22 +69,6 @@ export function terrainView(pitch, side = "A") {
   if (cached[frame]) return cached[frame];
   const turn = frame === "B";
   const { nx, ny, x0, y0, step } = pitch;
-  const height = (x, y) => {
-    if (pitch.flat) return 0;
-    const u = clamp(((turn ? -x : x) - x0) / step, 0, nx - 1),
-      v = clamp(((turn ? 8 - y : y) - y0) / step, 0, ny - 1);
-    const i = Math.min(Math.floor(u), nx - 2),
-      j = Math.min(Math.floor(v), ny - 2);
-    const k = j * nx + i,
-      a = u - i,
-      b = v - j,
-      h = pitch.h;
-    return (
-      ((1 - b) * ((1 - a) * h[k] + a * h[k + 1]) +
-        b * ((1 - a) * h[k + nx] + a * h[k + nx + 1])) *
-      0.001
-    );
-  };
   const obstacles = (pitch.obstacles ?? [])
     .filter((o) => o.kind === "rock" || o.kind === "board")
     .map((o) => ({ ...o, x: turn ? -o.x : o.x, y: turn ? 8 - o.y : o.y }));
@@ -96,12 +76,12 @@ export function terrainView(pitch, side = "A") {
     cells = [],
     marks = [],
     edges = [];
-  // Since engine 1.11.0 every pitch is flat (h, slopeX and slopeY all 0), but a
-  // scene's material patches (hard, thick) still vary: a flat pitch with patches keeps
-  // its contours of tone, drawn on the plane. One with none (the Court, Techno, Beach)
-  // has no mesh at all.
+  // Since engine 1.11.0 every pitch is flat (h, slopeX and slopeY all 0, never
+  // read here), but a scene's material patches (hard, thick) still vary: a pitch
+  // with patches keeps its contours of tone, drawn on the plane. One with none
+  // (the Court, Techno, Beach) has no cells at all.
   const patched = (a) => Array.isArray(a) && a.some((v) => v !== 0);
-  if (!pitch.flat || patched(pitch.hard) || patched(pitch.thick)) {
+  if (patched(pitch.hard) || patched(pitch.thick)) {
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
         const k = j * nx + i,
@@ -110,13 +90,8 @@ export function terrainView(pitch, side = "A") {
         vertices.push([
           turn ? -x : x,
           turn ? 8 - y : y,
-          pitch.h[k] * 0.001,
-          material(
-            pitch.thick[k],
-            pitch.hard[k],
-            pitch.slopeX[k],
-            pitch.slopeY[k],
-          ),
+          0,
+          material(pitch.thick[k], pitch.hard[k]),
         ]);
       }
     for (let j = 0; j < ny - 1; j++)
@@ -144,19 +119,13 @@ export function terrainView(pitch, side = "A") {
             const u = turn ? -x - dx : x + dx,
               v = turn ? 8 - y - dy : y + dy,
               w = (0.017 + 0.027 * hash(seed + 2)) * (turn ? -1 : 1);
-            marks.push([
-              u,
-              v,
-              height(u, v),
-              u + w,
-              v + w * 0.2,
-              height(u + w, v + w * 0.2),
-            ]);
+            marks.push([u, v, 0, u + w, v + w * 0.2, 0]);
           }
       }
   }
   return (cached[frame] = {
-    height,
+    // The ground is the plane z = 0 everywhere (engine 1.11.0).
+    height: () => 0,
     bottom: (pitch.bottom ?? 0) / 1000,
     step,
     obstacles,
@@ -266,30 +235,11 @@ export function drawTerrain(ctx, cam, B, ground, view) {
   }
 }
 
-export function groundPolygon(cam, xs, ys, terrain) {
-  return projectPoly(
-    cam,
-    xs,
-    ys,
-    terrain ? xs.map((x, i) => terrain.height(x, ys[i])) : null,
-  );
+export function groundPolygon(cam, xs, ys) {
+  return projectPoly(cam, xs, ys, null);
 }
 
-// A tap selects the ground that was actually drawn under it. Start with the
-// plane intersection then intersect that same ray with the inferred height.
-// The camera looks steeply down on the playable aiming region.
-export function groundUnder(view, cam, x, y, terrain) {
-  const flat = unprojectView(view, cam, x, y);
-  if (!flat || !terrain?.cells.length || cam.pz === 0) return flat;
-  let at = flat;
-  for (let i = 0; i < 6; i++) {
-    const t = 1 - terrain.height(at.x, at.y) / cam.pz;
-    const next = {
-      x: cam.px + (flat.x - cam.px) * t,
-      y: cam.py + (flat.y - cam.py) * t,
-    };
-    if (Math.abs(at.x - next.x) + Math.abs(at.y - next.y) < 1e-6) return next;
-    at = next;
-  }
-  return at;
+// A tap selects the ground drawn under it: the plane z = 0.
+export function groundUnder(view, cam, x, y) {
+  return unprojectView(view, cam, x, y);
 }
