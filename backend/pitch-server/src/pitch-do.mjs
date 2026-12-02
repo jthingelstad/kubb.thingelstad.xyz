@@ -208,10 +208,12 @@ export class PitchDO extends DurableObject {
       return new Response("bad pitch", { status: 400 });
     if (url.pathname === "/dev") return this.dev(request, url, code);
     if (!this.state) this.build(code, {}, []);
+    // the place it comes from, as this pitch names it (never the address itself);
+    // worked out before the room is counted, so nothing awaits between the count and
+    // the accept (concurrent upgrades would otherwise all pass room())
+    const addr = await placeHash(request, this.env.PUSH_SECRET, code);
     const refused = (await this.makes(request)) ?? this.room();
     if (refused) return refused;
-    // the place it comes from, as this pitch names it (never the address itself)
-    const addr = await placeHash(request, this.env.PUSH_SECRET, code);
     const [client, server] = Object.values(new WebSocketPair());
     const conn = newConn();
     this.ctx.acceptWebSocket(server);
