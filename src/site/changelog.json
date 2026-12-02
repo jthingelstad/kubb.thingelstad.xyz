@@ -1,6 +1,27 @@
 [
   {
     "part": "web",
+    "version": "1.22.0",
+    "date": "2026-12-02",
+    "engine": "1.11.0",
+    "notes": [
+      "Every pitch is now flat. Each ground still plays its own way: sand stops the wood, the foam mat damps it, snow lets it slide and grass grips.",
+      "Kubbs stand straight up on the pitch.",
+      "Matches made on earlier versions, yesterday's included, can no longer be replayed here."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.11.0",
+    "date": "2026-12-02",
+    "throws": "changed",
+    "notes": [
+      "Every pitch is flat. How a ground treats wood is what makes it play differently, with patches of harder and softer ground where a scene has them.",
+      "Kubbs and the king stand plumb, and a throw takes less work to compute."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.21.0",
     "date": "2026-12-02",
     "engine": "1.10.0",

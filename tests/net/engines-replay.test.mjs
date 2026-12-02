@@ -115,8 +115,8 @@ test("the tools' engines: each carried engine of a vendor folder, made once", as
     engineForMatch(engines, "0.7", { only: "0.5" }),
     /carries no engine 0\.5/,
   );
-  // this checkout's own vendor/: 1.10 alone (docs/ENGINES.md)
-  assert.deepEqual(checkoutEngines().carried(), ["1.10"]);
+  // this checkout's own vendor/: 1.11 alone (docs/ENGINES.md)
+  assert.deepEqual(checkoutEngines().carried(), ["1.11"]);
 });
 
 test("the engine a record says played it", () => {

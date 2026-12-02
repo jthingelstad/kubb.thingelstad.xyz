@@ -159,35 +159,31 @@ test("only Tournament grass has metre-wide mowing passes on the plane and the sa
   }
 });
 
-test("supplied Mars stakes rise from the same ground as the fallback stakes at both ends", async () => {
+test("every pitch is flat (engine 1.11.0): Mars's stakes stand on z = 0 at both ends, its rocks and patches kept", async () => {
   const engine = await Engine.create({ sources: bundleLua() });
   try {
     engine.newMatch({ scene: "mars", seed: 77 });
     const pitch = engine.ground();
+    assert.equal(pitch.flat, true);
+    for (const k of ["h", "slopeX", "slopeY"])
+      assert.ok(
+        pitch[k].every((v) => v === 0),
+        `${k} is all zeros`,
+      );
+    // the material's patches and the rocks remain to draw
+    assert.ok(
+      pitch.hard.some((v) => v !== 0) || pitch.thick.some((v) => v !== 0),
+    );
+    assert.ok(pitch.obstacles.some((o) => o.kind === "rock"));
     for (const side of ["A", "B"]) {
       engine.setView(side);
       const stakes = engine.view().items.filter((it) => it.kind === "stake");
       assert.equal(stakes.length, 6);
       const terrain = terrainView(pitch, side);
-      const [{ stake, h }] = stakes
-        .map((stake) => ({ stake, h: terrain.height(stake.x, stake.y) }))
-        .sort((a, b) => Math.abs(b.h) - Math.abs(a.h));
-      const { x, y, z } = stake;
-      assert.ok(Math.abs(h) > 0.015, "a visibly displaced stake");
-      const cam = lookAt([x, y - 0.7, h + 0.14], [x, y, h + z], 320);
-      const sampleZ = (h > 0 ? 2 * z : 0) + h / 2;
-      const sample = (items) => draw(pitch, side, cam, items)(x, y, sampleZ);
-      const without = stakes.filter((it) => it.id !== stake.id);
-      assert.notDeepEqual(
-        sample([]),
-        sample(without),
-        "the raised fallback crosses the probe",
-      );
-      assert.deepEqual(
-        sample(stakes),
-        sample([]),
-        "the supplied stake crosses the same probe",
-      );
+      // a flat pitch with patches keeps its tone contours on the plane
+      assert.ok(terrain.cells.length > 0);
+      assert.ok(terrain.vertices.every((v) => v[2] === 0));
+      for (const s of stakes) assert.equal(terrain.height(s.x, s.y), 0);
     }
   } finally {
     engine.lua.global.close();

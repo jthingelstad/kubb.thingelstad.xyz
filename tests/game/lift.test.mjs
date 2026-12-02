@@ -228,8 +228,8 @@ test("the engine's own raises in the wide view: the world frame, drawn with the 
   }
 });
 
-// Engine 1.0.0's seat: a standing kubb leans up to 3 degrees in the turf (sand), and each
-// settled entry says where (`seat`). The clip ends on it, so the next throw's first frame
+// Engine 1.0.0's seat (each settled entry says where a raised kubb stands, `seat`); since
+// engine 1.11.0 the pitch is flat and a standing kubb is plumb, so every seat is. The clip ends on it, so the next throw's first frame
 // has the kubb where the clip left it; the kubbs raised before it in the list stand at
 // their seats among its others.
 const turned = (a, b) =>
@@ -309,7 +309,7 @@ for (const version of [undefined])
           }
         });
       }
-      assert.ok(leaning > 0, "a kubb that leans, on sand");
+      assert.equal(leaning, 0, "every kubb plumb on the flat pitch (1.11.0)");
     }
   });
 

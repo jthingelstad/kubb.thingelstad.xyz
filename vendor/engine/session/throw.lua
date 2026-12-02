@@ -115,9 +115,9 @@ end
 
 -- surface: the world's (a name), for a standing kubb's seat (world.seat, 1.0): the pose
 -- a client draws is the one the throw's world will build, so nothing jumps when it does.
--- gv (1.8.0): the pitch as the throw's world will have it (tw.ground.view), or nil: the
--- plane. On the pitch a piece set down stands on the ground under it (world.restZ).
-local function newItem(p, surface, gv)
+-- pitch (1.8.0; flat since 1.11.0): whether the throw's world is on the pitch (world.new's
+-- w.pitch), where a kubb or the king set down stands plumb, with no seat lean.
+local function newItem(p, surface, pitch)
 	local qw, qx, qy, qz = p.qw, p.qx, p.qy, p.qz
 	if not qw then
 		local yaw = (p.yaw or 0) / 2
@@ -125,15 +125,11 @@ local function newItem(p, surface, gv)
 	end
 	local seated = false
 	if surface then
-		qw, qx, qy, qz, seated = phys.seat(surface, p.kind, p.x or 0, p.y or 0, qw, qx, qy, qz, gv)
+		qw, qx, qy, qz, seated = phys.seat(surface, p.kind, p.x or 0, p.y or 0, qw, qx, qy, qz, pitch)
 	end
 	local z
 	if p.z and not seated then
 		z = p.z
-	elseif gv then
-		local b = body.new(p.kind, p.id)
-		body.setPose(b, p.x or 0, p.y or 0, 0, qw, qx, qy, qz)
-		z = phys.restZ(b, gv)
 	else
 		z = restZ(p.kind, qw, qx, qy, qz)
 	end
@@ -161,54 +157,50 @@ end
 -- its pitch did): a kubb or the king standing stands again at its spot and turn, seated on
 -- the new ground; anything else keeps its pose and is set at the new ground's height.
 function throw.resettle(s)
-	local gv = throw.groundView(s)
+	local pitch = throw.onPitch(s)
 	for i, it in ipairs(s.items) do
 		local qw, qx, qy, qz = it.qw, it.qx, it.qy, it.qz
 		if not it.toppled and (it.kind == "kubb" or it.kind == "king") then
 			-- its turn about the vertical, from the pose it stood in
 			local yaw = math.atan(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
 			local p = { id = it.id, kind = it.kind, x = it.x, y = it.y, yaw = yaw }
-			local n = newItem(p, s.surface, gv)
+			local n = newItem(p, s.surface, pitch)
 			for _, k in ipairs { "base", "role", "half", "debris" } do n[k] = it[k] end
 			s.items[i] = n
 		else
 			local b = body.new(it.kind, it.id)
 			body.setPose(b, it.x or 0, it.y or 0, 0, qw, qx, qy, qz)
-			it.z = gv and phys.restZ(b, gv) or -body.lowestZ(b)
+			it.z = -body.lowestZ(b)
 		end
 	end
 end
 
 function throw.standUp(s)
 	local items = {}
-	for i, p in ipairs(s.layout) do items[i] = newItem(p, s.surface, throw.groundView(s)) end
+	for i, p in ipairs(s.layout) do items[i] = newItem(p, s.surface, throw.onPitch(s)) end
 	s.items = items
 	s.practiceBaton = 0
 end
 
-local function itemsFrom(pieces, debris, surface, gv)
+local function itemsFrom(pieces, debris, surface, pitch)
 	local items = {}
-	for i, p in ipairs(pieces) do items[i] = newItem(p, surface, gv) end
-	for _, p in ipairs(debris or {}) do items[#items + 1] = newItem(p, nil, gv) end
+	for i, p in ipairs(pieces) do items[i] = newItem(p, surface, pitch) end
+	for _, p in ipairs(debris or {}) do items[#items + 1] = newItem(p, nil, pitch) end
 	return items
 end
 
--- (1.8.0) The throw's pitch in the frame its world is built in (the side throwing; practice
--- throws as side A), or nil: the plane.
-function throw.groundView(s)
-	return throw.groundViewOf(s.ground, s.surface, s.side)
+-- (1.8.0; 1.11.0) Whether the throw's world is on the pitch (world.new's w.pitch: the tune
+-- has one and the throw's ground is not false), where the pieces stand plumb.
+function throw.onPitch(s)
+	return throw.onPitchOf(s.ground)
 end
--- G (a pitch, or nil: the surface's default, as world.new takes it) seen from side's frame,
--- or nil where the world would be the plane (world.new)
-function throw.groundViewOf(G, surface, side)
-	if phys.tune.ground <= 0 then return nil end
-	G = G or tw.ground.get(0, nil, surface or throw.tune.surface)
-	if G.flat and (G.shape.patch or 0) == 0 then return nil end
-	return tw.ground.view(G, side or "A")
+-- G: a pitch, nil (the surface's default, as world.new takes it) or false (the plane)
+function throw.onPitchOf(G)
+	return phys.tune.ground > 0 and G ~= false
 end
 
 function throw.setPieces(s, pieces, debris)
-	s.items = itemsFrom(pieces, debris, s.surface, throw.groundView(s))
+	s.items = itemsFrom(pieces, debris, s.surface, throw.onPitch(s))
 end
 
 local function itemById(s, id)
@@ -1232,7 +1224,7 @@ end
 -- touching a throw's state: the pitch as it stands while nothing is set up to throw
 -- (raising, punishment kubbs, the end).
 function throw.itemsOf(pieces, debris, surface, G, side)
-	return throw.items { items = itemsFrom(pieces, debris, surface, throw.groundViewOf(G, surface, side)) }
+	return throw.items { items = itemsFrom(pieces, debris, surface, throw.onPitchOf(G)) }
 end
 
 local function anchorOf(w, pb, wt, piece)

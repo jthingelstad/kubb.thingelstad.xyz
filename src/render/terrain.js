@@ -96,7 +96,12 @@ export function terrainView(pitch, side = "A") {
     cells = [],
     marks = [],
     edges = [];
-  if (!pitch.flat) {
+  // Since engine 1.11.0 every pitch is flat (h, slopeX and slopeY all 0), but a
+  // scene's material patches (hard, thick) still vary: a flat pitch with patches keeps
+  // its contours of tone, drawn on the plane. One with none (the Court, Techno, Beach)
+  // has no mesh at all.
+  const patched = (a) => Array.isArray(a) && a.some((v) => v !== 0);
+  if (!pitch.flat || patched(pitch.hard) || patched(pitch.thick)) {
     for (let j = 0; j < ny; j++)
       for (let i = 0; i < nx; i++) {
         const k = j * nx + i,

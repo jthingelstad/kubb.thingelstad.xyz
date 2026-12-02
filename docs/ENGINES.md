@@ -29,9 +29,10 @@ So with each new minor:
   needs to update ("Playing together"), and `onlinePlay` in `src/site/versions.mjs` names
   the first iPhone version on the web's engine (docs/VERSIONS.md).
 
-Web 1.21.0 (2026-12-02) carries 1.10.0 alone. It dropped 1.9 (1.9.1) and 1.8 (1.8.1),
+Web 1.22.0 (2026-12-02) carries 1.11.0 alone (every pitch flat). It dropped 1.10.0,
+which web 1.21.0 had carried alone for the same night; 1.21.0 dropped 1.9 (1.9.1) and 1.8 (1.8.1),
 which the App Store's 1.4.0 and the TestFlight builds up to 1.6.0 carry: those builds can
-no longer play online with the web. The first iPhone version on 1.10 is 1.7.0.
+no longer play online with the web. The first iPhone version on 1.11 is 1.7.0.
 
 ## Vendoring
 
@@ -58,7 +59,7 @@ The machinery for several engines (the registry, `--keep`, the per-engine Lua bu
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`pitch.engineFor`; the engine's `docs/PITCH.md` "The room's engine"). The page announces
-`me = { engine: "1.10+engines", engines: ["1.10"] }`. A player whose client carries no
+`me = { engine: "1.11+engines", engines: ["1.11"] }`. A player whose client carries no
 engine in common (an iPhone build on 1.9 or 1.8, an old tab) leaves the pitch unable to
 start, and the lobby says so kindly, naming nobody as at fault (`Pitch.blockedText`,
 `src/net/pitch.js`; the words in `src/net/update-words.js`; docs/VERSIONS.md "What a
@@ -109,5 +110,7 @@ pitch negotiating 1.8 with the App Store's build, a raise watched on 1.8. With t
 changing ground went `src/render/terrain-detail.js`, its contour tests and the Beach
 test that the sand a throw left was drawn. The snapshot fixtures
 (`tests/fixtures/snap-*.json`) were moved to 1.10's form: the engine tag and no `wear`.
+With 1.10 (web 1.22.0) went `vendor/engine` at 1.10.0; the fixtures were moved to 1.11
+again (the kept replay played afresh, the snapshots retagged).
 The older engines removed before (1.7, 1.5, 1.4, 1.0, 0.18 and earlier) are in this
 file's history.

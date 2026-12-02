@@ -43,32 +43,31 @@ scenes.list = {
 	-- what there has always been: a grassy park in daylight
 	{ id = "day", group = "everyday", name = "Park", surfaces = { "grass" }, surface = "grass", sets = { "classic" }, set = "classic",
 		dark = false, ring = false, mono = false,
-		ground = { slope = 0.01, relief = 0.012, scale = 1.2, fine = 0.3, fineScale = 0.35, patch = 1, patchScale = 1.5 } },
+		ground = { patch = 1, patchScale = 1.5 } },
 	-- Loose sand, the same everywhere (the owner, 2026-12-01: "Beach is just loose sand
-	-- consistent everywhere. The water should be ignored."): its seeded fall and relief, no
-	-- patches of packed sand, and its wind from any direction as in every other scene.
+	-- consistent everywhere. The water should be ignored."): no patches of packed sand, and
+	-- its wind from any direction as in every other scene.
 	{ id = "beach", group = "everyday", name = "Beach", surfaces = { "sand" }, surface = "sand", sets = { "classic" }, set = "classic",
 		dark = false, ring = false, mono = false,
-		ground = { slope = 0.015, relief = 0.015, scale = 0.9, fine = 0.4, fineScale = 0.3, patch = 0 } },
+		ground = { patch = 0 } },
 	-- the night scene: a campsite after dark
 	{ id = "night", group = "everyday", name = "Camping", surfaces = { "grass" }, surface = "grass", sets = { "classic" },
 		set = "classic", dark = true, ring = false, mono = false,
-		ground = { roots = true, slope = 0.02, relief = 0.025, scale = 1.0, fine = 0.35, fineScale = 0.35, patch = 1.3, patchScale = 1.2 } },
+		ground = { patch = 1.3, patchScale = 1.2 } },
 	-- a kubb tournament: a grid of pitches all live (the neighbouring pitches are the
 	-- session's neighbours.* calls, 0.15.1: docs/notes/tournament.md), the one scene with
 	-- the USA set's colouring. No championship's name or logo anywhere
 	{ id = "tournament", group = "demanding", name = "Tournament", surfaces = { "grass" }, surface = "grass", sets = { "usa" },
 		set = "usa", dark = false, ring = false, mono = false,
-		-- a manicured tournament field: exactly flat (the owner, 2026-12-01: "tournament is the
-		-- one that should be flat because it is a tournament field that is manicured"); its
-		-- turf keeps its thicker and thinner patches
-		ground = { slope = 0, relief = 0, patch = 0.5, patchScale = 2 } },
-	-- A purpose-built indoor court: a 25 mm foam mat over the floor (1.10.0), flat and
-	-- even. The boards' inside faces leave 1 m beside the sidelines and 3.5 m behind
+		-- a manicured tournament field (the owner, 2026-12-01: "a tournament field that is
+		-- manicured"): its turf's thicker and thinner patches vary half as much as the Park's
+		ground = { patch = 0.5, patchScale = 2 } },
+	-- A purpose-built indoor court: a 25 mm foam mat over the floor (1.10.0), the same
+	-- everywhere. The boards' inside faces leave 1 m beside the sidelines and 3.5 m behind
 	-- either baseline (including the throwing box).
 	{ id = "court", group = "demanding", name = "Court", surfaces = { "foam" }, surface = "foam", sets = { "classic" },
 		set = "classic", dark = false, ring = false, mono = false, still = true,
-		ground = { slope = 0, relief = 0, patch = 0, obstacles = {
+		ground = { patch = 0, obstacles = {
 			{ id = "board1", kind = "board", x = -3.525, y = 4, z = 0.15, hx = 0.025, hy = 7.55, hz = 0.15 },
 			{ id = "board2", kind = "board", x = 3.525, y = 4, z = 0.15, hx = 0.025, hy = 7.55, hz = 0.15 },
 			{ id = "board3", kind = "board", x = 0, y = -3.525, z = 0.15, hx = 3.5, hy = 0.025, hz = 0.15 },
@@ -77,7 +76,7 @@ scenes.list = {
 	-- Snow keeps the Minnesota-painted set.
 	{ id = "snow", group = "demanding", name = "Snow", surfaces = { "snow" }, surface = "snow", sets = { "minnesota" },
 		set = "minnesota", dark = false, ring = false, mono = false,
-		ground = { slope = 0.01, relief = 0.012, scale = 1.0, fine = 0.35, fineScale = 0.3, patch = 1, patchScale = 1.2 } },
+		ground = { patch = 1, patchScale = 1.2 } },
 	-- "This IS the Playdate": the plain black and white view, for every game. A scene, its
 	-- surface and its set are one unit (Jamie, 2026-12-01), so it plays grass alone, on
 	-- Park's pitch (scenes.groundOf)
@@ -88,10 +87,10 @@ scenes.list = {
 	-- it should give a visual ring on impact"
 	{ id = "neon", group = "unreal", name = "Techno", surfaces = { "grid" }, surface = "grid", sets = { "classic" }, set = "classic",
 		dark = true, ring = true, mono = false,
-		ground = { slope = 0, relief = 0, patch = 0 } },
+		ground = { patch = 0 } },
 	{ id = "mars", group = "unreal", name = "Mars", surfaces = { "regolith" }, surface = "regolith", sets = { "nasa" }, set = "nasa",
 		dark = false, ring = false, mono = false, still = true, law = { g = 3.71, drag = 0 },
-		ground = { slope = 0.008, relief = 0.014, scale = 1.3, fine = 0.3, fineScale = 0.35, patch = 1, patchScale = 1.2 } },
+		ground = { patch = 1, patchScale = 1.2 } },
 }
 
 scenes.byId = {}
@@ -128,9 +127,10 @@ function scenes.choices(id)
 	return out
 end
 
--- The pitch's shape for a scene and the surface it plays (1.8.0, core/ground): the scene's
--- own, or when the scene allows more than one surface (Black & White) or names none, the
--- shape of the first scene whose default surface it is.
+-- The pitch's shape for a scene and the surface it plays (1.8.0, core/ground; flat since
+-- 1.11.0, so its patches' share and scale and what stands on it): the scene's own, or
+-- when the scene allows more than one surface (Black & White) or names none, the shape of
+-- the first scene whose default surface it is.
 function scenes.groundOf(id, surface)
 	local e = scenes.get(id)
 	if e.ground and #e.surfaces == 1 and e.surface == (surface or e.surface) then return e.ground end
