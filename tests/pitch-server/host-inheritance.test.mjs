@@ -245,3 +245,19 @@ test("the TV sleeps mid-match: a phone hosts meanwhile, the TV hosts again and p
   });
   assert.equal(okOf(h.take("tv2"))?.re, "set");
 });
+
+test("the host it passed from never gives up its place to a full pitch", () => {
+  const h = new Harness();
+  h.join("tv", "apple-tv");
+  h.join("a", "anna");
+  h.close("tv", { dt: 1 });
+  h.tick(G);
+  assert.equal(h.state.hostHome, id("apple-tv"));
+  // fill the player places: those who come and go give way, the TV never does
+  for (let i = 0; i < LIMITS.players + 4; i++) {
+    h.join(`f${i}`, `filler-${i}`, {}, { dt: 10 });
+    if (i % 2) h.close(`f${i}`, { dt: 10 });
+  }
+  assert.ok(h.state.members.has(id("apple-tv")));
+  assert.equal(h.join("tv2", "apple-tv").host, id("apple-tv"));
+});
