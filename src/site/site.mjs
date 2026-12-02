@@ -85,10 +85,18 @@ export const TESTFLIGHT_URL = "https://testflight.apple.com/join/rTx8uTn1";
 export const APP_STORE_URL =
   "https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990";
 export const APP_STORE_BADGE = "/landing/app-store-badge.svg";
+// The app's App Store id (public; the number in APP_STORE_URL): Safari's Smart App
+// Banner on /, /ios/ and /rules/ (`appBanner` in src/site/layout.mjs), and on a pitch's
+// page with the pitch's link as its argument (backend/pages/pitch.mjs, which keeps its
+// own copy; tests/pages holds the two equal).
+export const APP_STORE_ID = "6836326990";
 
 // Pitchside's public channels. Throwing Wood's App Store and beta links are separate.
 export const PITCHSIDE_APP_STORE_URL =
   "https://apps.apple.com/us/app/kubb-pitchside/id6838913656";
+// Pitchside's App Store id (the number in PITCHSIDE_APP_STORE_URL): its own banner,
+// on /pitchside/ alone.
+export const PITCHSIDE_APP_STORE_ID = "6838913656";
 export const PITCHSIDE_TESTFLIGHT_URL =
   "https://testflight.apple.com/join/AeRahDVe";
 export const PITCHSIDE_REPO = "https://github.com/jthingelstad/pitchside";

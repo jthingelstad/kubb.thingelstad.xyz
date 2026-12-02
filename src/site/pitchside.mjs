@@ -49,6 +49,7 @@ import { esc, page } from "./layout.mjs";
 import { img } from "./landing.mjs";
 import {
   APP_STORE_BADGE,
+  PITCHSIDE_APP_STORE_ID,
   PITCHSIDE_APP_STORE_URL,
   PITCHSIDE_TESTFLIGHT_URL,
   PITCHSIDE_REPO,
@@ -162,6 +163,8 @@ function pitchside({ tinylytics, config = {} }) {
       "Kubb: Pitchside keeps score of real kubb on your iPhone. Tap the kubbs that fell. Get a Planet Kubb score sheet, play by play and stats. Fourteen real games to start. No account.",
     body,
     tinylytics,
+    // Pitchside's own banner: a different app from the game's
+    app: PITCHSIDE_APP_STORE_URL ? PITCHSIDE_APP_STORE_ID : null,
     release: config.release?.text,
     share: PITCHSIDE_SHARE,
   });

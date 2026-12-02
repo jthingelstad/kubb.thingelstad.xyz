@@ -1,7 +1,13 @@
 // Every page of the site: the path it is served at, the file it is built to,
 // and its HTML. The game pages take the build's runtime config and assets.
 import { esc, gamePage, page } from "./layout.mjs";
-import { GAME_READY, SITE_TITLE, SUPPORT_EMAIL } from "./site.mjs";
+import {
+  APP_STORE_ID,
+  APP_STORE_URL,
+  GAME_READY,
+  SITE_TITLE,
+  SUPPORT_EMAIL,
+} from "./site.mjs";
 import { LANDING_PAGES } from "./landing.mjs";
 import { PITCHSIDE_PAGES } from "./pitchside.mjs";
 import { CHANGELOG_PAGES } from "./changelog.mjs";
@@ -125,6 +131,7 @@ function rules({ tinylytics, config = {} }) {
       "How to play kubb in five short cards, and how to throw on the web with a finger or a mouse.",
     body,
     tinylytics,
+    app: APP_STORE_URL ? APP_STORE_ID : null,
     release: config.release?.text,
   });
 }

@@ -26,7 +26,7 @@ browser tab's freshness, never cached.
 {
   "schema": 1,
   "ios": { "appStore": "1.4.0", "onlinePlay": "1.8.0", "supported": null },
-  "web": { "version": "1.23.0", "engines": ["1.12.0"] }
+  "web": { "version": "1.24.0", "engines": ["1.12.0"] }
 }
 ```
 

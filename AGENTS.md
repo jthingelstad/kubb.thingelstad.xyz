@@ -98,7 +98,18 @@ is the second way in, on /ios/ only: a "Test new versions" section with a plain 
 TestFlight" button (`iosBeta`), gone when the link is emptied. With `APP_STORE_URL` emptied
 the pages fall back to the TestFlight wording in the badge's place. `/ios/`
 has `#privacy` and `#support` (`storeSections`), each a pointer to its page and never a
-second copy of the words. Every claim on `/engine/` has a source in the engine's
+second copy of the words. Safari's Smart App Banner (the owner, 2026-12-02: "add it
+now") is a meta tag Safari draws itself, no script and nothing for the CSP
+(`appBanner` in `src/site/layout.mjs`, `APP_STORE_ID` in `src/site/site.mjs`): the
+plain app id on `/`, `/ios/` and `/rules/`, Pitchside's own id on `/pitchside/` alone,
+and on a pitch's page `/p/<code>` the app id with the pitch's link
+(`https://throwingwood.com/p/<code>`, no query) as `app-argument`, which Safari hands to
+the app's `onOpenURL` on Open. That one is written by the pitch pages function
+(`appBannerTag` in `backend/pages/pitch.mjs`), only for a pitch that is there (made, in
+play or over): the static game page also serves every solo match and new pitch at a
+fresh code, so it carries none, and it goes live with `npm run infra:apply -- site`,
+not with a merge. Never on the embed, the privacy and support pages or the other game
+pages (a site test pins each). Every claim on `/engine/` has a source in the engine's
 docs or tests; keep it that way. The pages announce nothing that is not live: no dates,
 no store, no features in progress.
 
@@ -270,7 +281,7 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.23.0 (1.12.0)`, at the foot of
+the full version of the newest engine the site carries, `1.24.0 (1.12.0)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
 engines are carried (none since web 1.21.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.

@@ -24,7 +24,9 @@ import {
   NEWSLETTER_REFER,
   NEWSLETTER_URL,
   PITCH_URL,
+  APP_STORE_ID,
   APP_STORE_URL,
+  PITCHSIDE_APP_STORE_ID,
   SUPPORT_EMAIL,
   SUPPORT_PAGES,
   PITCHSIDE_APP_STORE_URL,
@@ -68,6 +70,7 @@ import {
   pitchsideStore,
 } from "../../src/site/pitchside.mjs";
 import { STEPS as HOWTO_STEPS } from "../../src/ui/howto.js";
+import { ONLINE_NOTE } from "../../src/site/versions.mjs";
 
 const json = async (file) => JSON.parse(await fs.readFile(file, "utf8"));
 const viewer = await loadViewerRequest();
@@ -642,8 +645,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.23.0 on 1.12.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.23.0 (1.12.0)");
+  // this checkout: 1.24.0 on 1.12.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.24.0 (1.12.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1346,4 +1349,54 @@ test("analytics: on the reading pages and practice, never on a pitch's page", ()
     render("/privacy/"),
     /A game’s own page, the link to a pitch or a match, counts nothing/,
   );
+});
+
+// Safari's Smart App Banner (Apple's "Promoting apps with Smart App Banners"): a meta
+// tag Safari draws itself. The game's app on /, /ios/ and /rules/ (a pitch's page gets
+// its own from the pages function, tests/pages); Pitchside's on /pitchside/ alone.
+// Never on the embed, the game pages as built, the privacy or support pages.
+test("the app banner: the game's on /, /ios/ and /rules/, Pitchside's on /pitchside/", () => {
+  const render = (path) =>
+    PAGES.find((p) => p.path === path).render({
+      tinylytics: false,
+      config: {},
+      assets: { main: "/assets/main.js", css: null },
+    });
+  const banners = (html) =>
+    [...html.matchAll(/<meta name="apple-itunes-app" content="([^"]*)">/g)].map(
+      (m) => m[1],
+    );
+  assert.ok(APP_STORE_URL.endsWith(`/id${APP_STORE_ID}`));
+  assert.ok(PITCHSIDE_APP_STORE_URL.endsWith(`/id${PITCHSIDE_APP_STORE_ID}`));
+  for (const path of ["/", "/ios/", "/rules/"])
+    assert.deepEqual(banners(render(path)), ["app-id=6836326990"], path);
+  assert.deepEqual(banners(render("/pitchside/")), ["app-id=6838913656"]);
+  const without = PAGES.map((p) => p.path).filter(
+    (path) => !["/", "/ios/", "/rules/", "/pitchside/"].includes(path),
+  );
+  for (const path of [
+    "/embed/",
+    "/pitch/",
+    "/practice/",
+    "/privacy/",
+    "/support/",
+    "/pitchside/privacy/",
+    "/pitchside/support/",
+  ])
+    assert.ok(without.includes(path), path);
+  for (const path of without) assert.deepEqual(banners(render(path)), [], path);
+  // the banner sends nothing of the page's: no script and no new origin for the CSP
+  assert.doesNotMatch(contentSecurityPolicy(), /apple/);
+});
+
+// The banner cannot say which version plays online with the web, so the page does:
+// while that version is in TestFlight only, /ios/ says so in its TestFlight section.
+// (/ names no TestFlight: the App Store is its one way in, a test above.)
+test("while the App Store's app cannot play the web online, /ios/ says so", () => {
+  const html = PAGES.find((p) => p.path === "/ios/").render({
+    tinylytics: false,
+    config: {},
+  });
+  if (ONLINE_NOTE) assert.match(html, /data-test="online-note"/);
+  else assert.doesNotMatch(html, /data-test="online-note"/);
 });
