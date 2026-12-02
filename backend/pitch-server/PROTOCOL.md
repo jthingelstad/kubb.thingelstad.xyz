@@ -251,7 +251,10 @@ listing; the clients' own rules give it the computer and absent players' turns.
 An observer's join to a pitch nobody has used, or (not yet a member) to one on which no
 player is connected, is refused `no-pitch`, and leaves nothing behind (section 3a, "Who may
 watch"). A member the host took off is refused `replaced` with `why: "kicked"`; a member
-joined without its key, `bad-key`; a join without `rev: 2`, `update`. Answered
+joined without its key, `bad-key`; a join without `rev: 2`, `update`. A connection
+joins a few times at most (`joinBurst` 4, then one in 10 s; section 9): past that a join
+is answered `error rate` (`re: "join"`). Honest clients join once a socket, twice after
+`bad-key`. Answered
 `joined`; the others get `member`. A client given the whole match (`match.full`) gets the
 match's log right after it (section 7a).
 
@@ -259,6 +262,10 @@ match's log right after it (section 7a).
 
 `{ "t": "me", "me": { "level": "club" } }`: merged as in join, the name checked as in
 join. Everyone (the sender too) gets `member`, with the member as the pitch keeps it.
+Past `meRate` (2 a second, a burst of 4, per connection; section 9) the fields are still
+merged and kept at once, but the `member` frame waits until one is due and then goes
+once, with the fields as they are by then: a burst of `me` reaches the others as one
+frame, a moment late, and is never refused or lost.
 
 ### set: a lobby write
 
@@ -267,6 +274,9 @@ join. Everyone (the sender too) gets `member`, with the member as the pitch keep
 ```
 
 Compare-and-set: written as version `base + 1` only when the pitch's version is `base`.
+At most `setRate` writes a second from one connection (4, a burst of 12; section 9): past
+it a `set` is answered `error rate` (`re: "set"`, its `id`) and nothing is written, as a
+write refused.
 A document whose `teamNames`, `computers` (a computer seat's `name`, engine 0.17) or
 `match.players` holds a name that fails the names check is refused `bad-name` (section
 6a).
@@ -424,7 +434,11 @@ the list within 15 minutes. Poll it every 30 s or so while the list is on screen
 
 `{ "t": "resync" }`: answered `state`, the whole pitch. Send it on a hash that
 disagrees, a jump in `s`, or a refusal this client cannot explain. A revision 2 client
-gets the match's log after it (section 7a).
+gets the match's log after it (section 7a). A connection gets at most `resyncRate`
+`state` frames a second (1, a burst of 3; section 9). A resync past that is neither
+refused nor dropped (every client takes no stamped frame until its `state` comes): it is
+owed, and one `state`, the pitch as it is then, goes as soon as one is due, however many
+resyncs came meanwhile.
 
 ### kick: take a member off (revision 2)
 
@@ -485,30 +499,30 @@ socket after it. Closing without `leave` keeps the member, marked away.
   pages that follow (section 7a), or `null` when the pitch cannot send them now.
 
 `limits` in `joined`: `players, observers, messageBytes, docBytes, metaBytes, snapBytes,
-actionBytes, meBytes, castBytes, msgRate, msgBurst, castRate, castBurst, observerCastMs,
-resumeMax, seatsMax, hostGraceMs, actsMax, actsPerMinute, actsBurst, startsPerHour,
-startsBurst`.
+actionBytes, meBytes, castBytes, msgRate, msgBurst, castRate, castBurst, resyncRate,
+resyncBurst, meRate, meBurst, observerCastMs, resumeMax, seatsMax, hostGraceMs, actsMax,
+actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 
 ### Error codes
 
-| `code`           | When                                                                                                                      |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, a field of the wrong shape, or one nested past 32 deep (section 9)                 |
-| `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast)                                |
-| `rate`           | over the message or cast rate (said once until it slows), or a `start` past the pitch's budget of matches (`re: "start"`) |
-| `not-joined`     | anything but `ping` or `join` before joining                                                                              |
-| `bad-member`     | not a member id                                                                                                           |
-| `bad-role`       | the member is on the pitch with the other role                                                                            |
-| `already-joined` | this connection is another member                                                                                         |
-| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                      |
-| `full`           | that role is full and nobody is away                                                                                      |
-| `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)   |
-| `bad-key`        | a join for a member without its key (section 3a)                                                                          |
-| `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); carries `rev`, the revision it needs      |
-| `observer`       | an observer tried to act, write or cast                                                                                   |
-| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                         |
-| `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                      |
-| `bad-match`      | `start` with a match number that is not the next one                                                                      |
+| `code`           | When                                                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, a field of the wrong shape, or one nested past 32 deep (section 9)                                                                           |
+| `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast)                                                                                          |
+| `rate`           | over the message or cast rate (said once until it slows), a `start` past the pitch's budget of matches (`re: "start"`), a `set` or `join` past its rate (`re: "set"`, `re: "join"`) |
+| `not-joined`     | anything but `ping` or `join` before joining                                                                                                                                        |
+| `bad-member`     | not a member id                                                                                                                                                                     |
+| `bad-role`       | the member is on the pitch with the other role                                                                                                                                      |
+| `already-joined` | this connection is another member                                                                                                                                                   |
+| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                                                                                |
+| `full`           | that role is full and nobody is away                                                                                                                                                |
+| `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)                                                             |
+| `bad-key`        | a join for a member without its key (section 3a)                                                                                                                                    |
+| `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); carries `rev`, the revision it needs                                                                |
+| `observer`       | an observer tried to act, write or cast                                                                                                                                             |
+| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                                                                                   |
+| `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                |
+| `bad-match`      | `start` with a match number that is not the next one                                                                                                                                |
 
 ## 6a. Names
 
@@ -633,32 +647,36 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 
 ## 9. Limits
 
-| Limit                 | Value                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| players / observers   | 16 / 20 (option)                                                                                 |
-| one message           | 128 KB (UTF-8)                                                                                   |
-| lobby document        | 64 KB as JSON                                                                                    |
-| snapshot              | 64 KB                                                                                            |
-| action                | 4 KB as JSON                                                                                     |
-| `meta`                | 16 KB as JSON                                                                                    |
-| `me`                  | 512 B as JSON                                                                                    |
-| cast                  | 2 KB                                                                                             |
-| nesting               | 32 objects and arrays deep: the document, `meta`, an action, `me` and a cast's `d`               |
-| messages a connection | 30 a second, a burst of 60                                                                       |
-| casts a connection    | 16 a second, a burst of 24                                                                       |
-| resume by actions     | 64 behind at most                                                                                |
-| actions a match       | 3000                                                                                             |
-| actions a pitch       | 120 a minute, a burst of 240 (option)                                                            |
-| matches a pitch       | 30 an hour, a burst of 10 (option)                                                               |
-| sockets a pitch       | 64 (option)                                                                                      |
-| a log page            | 96 KB as JSON (revision 2)                                                                       |
-| log a pitch sends     | 16 MB a minute (revision 2)                                                                      |
-| members taken off     | 64 remembered (revision 2)                                                                       |
-| from one address      | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new) |
-| open listing seats    | 1 to 12                                                                                          |
-| host grace            | 15 s                                                                                             |
-| open listing refresh  | every 5 minutes while listed                                                                     |
-| a pitch nobody is on  | wiped 48 hours after its last change                                                             |
+| Limit                                    | Value                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| players / observers                      | 16 / 20 (option)                                                                                 |
+| one message                              | 128 KB (UTF-8)                                                                                   |
+| lobby document                           | 64 KB as JSON                                                                                    |
+| snapshot                                 | 64 KB                                                                                            |
+| action                                   | 4 KB as JSON                                                                                     |
+| `meta`                                   | 16 KB as JSON                                                                                    |
+| `me`                                     | 512 B as JSON                                                                                    |
+| cast                                     | 2 KB                                                                                             |
+| nesting                                  | 32 objects and arrays deep: the document, `meta`, an action, `me` and a cast's `d`               |
+| messages a connection                    | 30 a second, a burst of 60                                                                       |
+| casts a connection                       | 16 a second, a burst of 24                                                                       |
+| `state` frames a connection              | 1 a second, a burst of 3: a resync past it is owed and answered once when due                    |
+| `member` frames from a connection's `me` | 2 a second, a burst of 4: past it kept, and told once when due                                   |
+| joins a connection                       | a burst of 4, then 1 in 10 s (`rate`)                                                            |
+| lobby writes a connection                | 4 a second, a burst of 12 (`rate`)                                                               |
+| resume by actions                        | 64 behind at most                                                                                |
+| actions a match                          | 3000                                                                                             |
+| actions a pitch                          | 120 a minute, a burst of 240 (option)                                                            |
+| matches a pitch                          | 30 an hour, a burst of 10 (option)                                                               |
+| sockets a pitch                          | 64 (option)                                                                                      |
+| a log page                               | 96 KB as JSON (revision 2)                                                                       |
+| log a pitch sends                        | 16 MB a minute (revision 2)                                                                      |
+| members taken off                        | 64 remembered (revision 2)                                                                       |
+| from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new) |
+| open listing seats                       | 1 to 12                                                                                          |
+| host grace                               | 15 s                                                                                             |
+| open listing refresh                     | every 5 minutes while listed                                                                     |
+| a pitch nobody is on                     | wiped 48 hours after its last change                                                             |
 
 The per-pitch budgets count what is stored, from every member together: an action
 refused, or resent and answered `dup`, costs nothing, nor does a start answered `no`.
@@ -673,7 +691,16 @@ The per-address limits are Cloudflare's rate limiting, counted at each Cloudflar
 location and approximately (README.md "Configuration").
 
 Rates and the thinning are kept in memory only: they start afresh when the pitch wakes,
-which happens only after it has been idle longer than any of their windows. The
+which happens only after it has been idle longer than any of their windows. An owed
+`state` or `member` frame is in memory too; the alarm wakes the pitch for it, so it is
+lost only with its socket (a deploy drops every socket, and the client's join brings
+the pitch whole).
+
+Why the four per-connection rates (the security review of 2026-12-02): a `state` is up to
+about 130 KB and a `member` frame goes to every member, so a few members asking 30 times a
+second pulled hundreds of megabytes a minute from one pitch and slowed everyone's frames.
+Past these rates a member gets one `state` a second and the others one `member` frame in
+half a second from it. The
 per-pitch budgets are kept in the `pitch` record, so a wake does not refill them.
 
 ## 10. For the Durable Object
@@ -892,3 +919,10 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     whose `act` is refused `why: "sender"` (it has nobody to stand in for) takes it as any
     refusal. Do not offer TAKE OFF on the member the host passed from: it is refused
     `bad-member`.
+14. **The state and member rates** (version 11 of the Worker; section 9). Nothing to
+    change: a `resync` is always answered, at most once a second per connection, so one
+    sent soon after another may take up to a second; a burst of `me` reaches the others as
+    one `member` frame. A lobby write past 4 a second is refused `error rate` (`re: "set"`)
+    as a write that did not land, and a join past a few on one socket `error rate`
+    (`re: "join"`): try again after the backoff. A client may pace its own `resync` to one
+    a second and coalesce its `me`.

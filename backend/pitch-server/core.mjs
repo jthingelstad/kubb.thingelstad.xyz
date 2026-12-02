@@ -58,6 +58,19 @@ export const LIMITS = Object.freeze({
   msgBurst: 60, // ... after a burst of this many
   castRate: 16, // casts a second for one connection (aim at up to 15 Hz) ...
   castBurst: 24, // ... after a burst of this many
+  // The frames that cost the pitch far more than they cost the sender, each per
+  // connection (PROTOCOL.md section 9). Honest clients are far under every one: a client
+  // asks for the whole pitch on a gap, a hash that differs or a refusal; sends `me` when
+  // its seat, the host or the members change; joins once a socket (twice after
+  // `bad-key`); and writes the lobby when a person taps.
+  resyncRate: 1, // `state` frames a second (a `state` is up to about 130 KB) ...
+  resyncBurst: 3, // ... after a burst of this many; a resync past it waits, never dropped
+  meRate: 2, // `member` frames a second from one connection's `me` (each goes to all) ...
+  meBurst: 4, // ... after a burst of this many; a `me` past it is kept and told later
+  joinRate: 0.1, // joins on one connection a second (a `joined` and a `member` each) ...
+  joinBurst: 4, // ... after a burst of this many; refused `rate` past it
+  setRate: 4, // lobby writes a second (each relays up to 64 KB to everyone) ...
+  setBurst: 12, // ... after a burst of this many; refused `rate` past it
   observerCastMs: 100, // observers: one cast per sender per this, on average ...
   observerCastGapMs: 50, // ... and never two from one sender closer than this
   resumeMax: 64, // a resume further behind than this many actions gets the state
@@ -250,8 +263,14 @@ function connState(st, conn, now) {
       member: null,
       msg: bucket(L.msgBurst, now),
       cast: bucket(L.castBurst, now),
+      resync: bucket(L.resyncBurst, now),
+      me: bucket(L.meBurst, now),
+      join: bucket(L.joinBurst, now),
+      set: bucket(L.setBurst, now),
       msgWarned: false,
       castWarned: false,
+      owedState: false, // a resync past resyncRate: its `state` goes when one is due
+      owedMe: false, // a `me` past meRate: its `member` frame goes when one is due
     };
     st.conns.set(conn, c);
   }
@@ -389,9 +408,9 @@ function dispatch(cx, conn, c, msg, bytes) {
   const who = { id: c.member, m };
   switch (msg.t) {
     case "me":
-      return onMe(cx, who, msg);
+      return onMe(cx, c, who, msg);
     case "set":
-      return onSet(cx, conn, who, msg);
+      return onSet(cx, conn, c, who, msg);
     case "start":
       return onStart(cx, conn, who, msg);
     case "act":
@@ -401,7 +420,7 @@ function dispatch(cx, conn, c, msg, bytes) {
     case "open":
       return onOpen(cx, who, msg);
     case "resync":
-      return onResync(cx, conn);
+      return onResync(cx, conn, c);
     case "kick":
       return onKick(cx, who, msg);
     case "leave":
@@ -445,6 +464,10 @@ function publicLimits(L) {
     "msgBurst",
     "castRate",
     "castBurst",
+    "resyncRate",
+    "resyncBurst",
+    "meRate",
+    "meBurst",
     "observerCastMs",
     "resumeMax",
     "seatsMax",
@@ -595,8 +618,61 @@ function sendWhole(cx, conn, frame) {
   for (const p of pages ?? []) send(cx, conn, p);
 }
 
-function onResync(cx, conn) {
+// A resync past the connection's resyncRate is not dropped (every client waits for its
+// `state` and takes no stamped frame until it comes) and not answered at once: it is
+// owed, and the one `state` goes when the connection's bucket has room (settle, woken by
+// the alarm), however many resyncs came meanwhile.
+function onResync(cx, conn, c) {
+  const L = cx.st.opts.limits;
+  if (!take(c.resync, L.resyncRate, L.resyncBurst, cx.now)) {
+    c.owedState = true;
+    return;
+  }
+  c.owedState = false;
   sendWhole(cx, conn, stateFrame(cx.st, cx.now));
+}
+
+// What each connection is owed (a `state`, its member's `member` frame), sent now if its
+// bucket has room.
+function payOwed(cx) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  for (const [conn, c] of st.conns) {
+    if (!c.owedState && !c.owedMe) continue;
+    const m = c.member ? st.members.get(c.member) : null;
+    if (!m || m.conn !== conn) {
+      c.owedState = c.owedMe = false;
+      continue;
+    }
+    if (c.owedMe && take(c.me, L.meRate, L.meBurst, now)) {
+      c.owedMe = false;
+      tellMe(cx, c.member, m);
+    }
+    if (c.owedState && take(c.resync, L.resyncRate, L.resyncBurst, now)) {
+      c.owedState = false;
+      sendWhole(cx, conn, stateFrame(st, now));
+    }
+  }
+}
+
+// When the first owed frame may go: the earliest a bucket of an owing connection has a
+// whole token again. Null when nothing is owed.
+function owedAt(st) {
+  const L = st.opts.limits;
+  const ready = (b, rate) =>
+    b.t + Math.ceil((Math.max(0, 1 - b.tokens) / rate) * 1000);
+  let at = null;
+  for (const c of st.conns.values()) {
+    if (c.owedState) {
+      const t = ready(c.resync, L.resyncRate);
+      if (at === null || t < at) at = t;
+    }
+    if (c.owedMe) {
+      const t = ready(c.me, L.meRate);
+      if (at === null || t < at) at = t;
+    }
+  }
+  return at;
 }
 
 // ---------- revision 2: member keys ----------
@@ -831,6 +907,10 @@ function noteHost(cx) {
 function onJoin(cx, conn, c, msg) {
   const { st, now } = cx;
   const L = st.opts.limits;
+  // A join answers `joined` (the whole pitch, as large as a `state`) and tells everyone:
+  // a few on one connection, then refused (section 9). Honest clients join once a socket.
+  if (!take(c.join, L.joinRate, L.joinBurst, now))
+    throw new PitchError("rate", "Too many joins on this connection.");
   // Revision 2 only (PROTOCOL.md section 3a): a join that says nothing, or 1, comes from
   // a build older than member keys and is refused before anything else, with what to do.
   if (
@@ -1015,12 +1095,25 @@ function onJoin(cx, conn, c, msg) {
   sendWhole(cx, conn, frame);
 }
 
-function onMe(cx, who, msg) {
-  who.m.me = mergeMe(who.m.me, msg.me ?? {}, cx.st.opts.limits);
+// `me` goes to everyone. Past the connection's meRate it is still merged and kept at
+// once, and its `member` frame (with the fields as they are then) goes when one is due:
+// several `me` in a burst reach the others as one.
+function onMe(cx, c, who, msg) {
+  const L = cx.st.opts.limits;
+  who.m.me = mergeMe(who.m.me, msg.me ?? {}, L);
   cx.dirty.members = true;
+  if (!take(c.me, L.meRate, L.meBurst, cx.now)) {
+    c.owedMe = true;
+    return;
+  }
+  c.owedMe = false;
+  tellMe(cx, who.id, who.m);
+}
+
+function tellMe(cx, id, m) {
   send(cx, joinedConns(cx.st), {
     t: "member",
-    member: memberView(who.id, who.m),
+    member: memberView(id, m),
     host: cx.st.host,
     ...stamp(cx),
   });
@@ -1191,8 +1284,16 @@ function writeDoc(cx, who, msg) {
   cx.dirty.doc = true;
 }
 
-function onSet(cx, conn, who, msg) {
+function onSet(cx, conn, c, who, msg) {
   checkDocWrite(cx, who, msg);
+  // Refused as `start` past its budget is (section 9): every client takes a lobby write
+  // refused with an error as one that did not land.
+  const L = cx.st.opts.limits;
+  if (!take(c.set, L.setRate, L.setBurst, cx.now))
+    throw new PitchError(
+      "rate",
+      "Too many lobby writes. Wait a moment and try again.",
+    );
   // While a match is played the lobby is the host's alone (sending everyone back to
   // the lobby, or reseating the match, is not another player's to do). `not-host` is
   // what every client already takes as a write refused: the web says "The pitch did
@@ -1636,6 +1737,7 @@ function settle(cx) {
   const { st, now } = cx;
   if (succeed(cx))
     send(cx, joinedConns(st), { t: "host", host: st.host, ...stamp(cx) });
+  payOwed(cx);
 
   const entry = listingEntry(st);
   const L = st.opts.limits;
@@ -1669,6 +1771,8 @@ function nextAlarm(st, now) {
     if (at > now) due.push(at);
   }
   if (st.listing.entry) due.push(st.listing.at + L.listRefreshMs);
+  const owed = owedAt(st);
+  if (owed !== null) due.push(Math.max(owed, now + 1));
   if (!st.fresh && !anyoneOn(st) && st.outbox.size === 0)
     due.push(st.touched + L.idleMs);
   return due.length ? Math.min(...due) : null;

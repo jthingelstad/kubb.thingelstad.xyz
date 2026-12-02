@@ -711,6 +711,12 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   `host` frames, as already done, and add it to the match's `hosts`); a sideless host's
   action can be refused `why: "sender"` (taken as any refusal); TAKE OFF is refused
   `bad-member` for the member the host passed from, so do not offer it there.
+- The per-connection rates of version 11 of the Worker (PROTOCOL.md section 9 and its
+  section 12, item 14): nothing to change. A `resync` is always answered, at most once a
+  second per connection, so a second one soon after the first may wait up to a second
+  for its `state`; a burst of `me` reaches the others as one `member` frame; a lobby
+  write past 4 a second is refused `error rate` (`re: "set"`), as any write that did not
+  land.
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |
