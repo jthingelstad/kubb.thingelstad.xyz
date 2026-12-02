@@ -36,8 +36,8 @@
   },
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
-    "engines": "1.9,1.8,1.7,1.5",
-    "codeKey": "reels/5aded56959eed839ca5acca136164dc05bfbbcb3f065e6b06e1907dcfc8cb1eb.zip",
+    "engines": "1.10",
+    "codeKey": "reels/01cc9f66d2a5a810a555d739006893c7376ec9be5de10ab57787732f6d6cccb6.zip",
     "layerKey": "reels/ffmpeg-f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1.zip"
   },
   "pitches": {
