@@ -6,7 +6,8 @@
     "engine": "1.12.0",
     "notes": [
       "In Safari on an iPhone or iPad, the home page, the iPhone page and How to play now offer the Throwing Wood app in a bar at the top, or open it if you have it. Close the bar and it stays closed.",
-      "The Pitchside page offers Pitchside the same way."
+      "The Pitchside page offers Pitchside the same way.",
+      "A pitch's own page does too, and opening the app from it lands on that pitch."
     ]
   },
   {
