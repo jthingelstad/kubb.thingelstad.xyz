@@ -22,10 +22,10 @@ game is the sibling checkout `../playdate-kubb` and its `docs/DESIGN.md` and
   a new minor is vendored with `--drop`, and any older minor is dropped with
   `node tools/vendor.mjs drop <mm>`, so `older` in `vendor/engine.json` is empty. This
   suspends the rule of 2026-11-22 that the site carries the engines of the iPhone builds
-  people have, and the builds table that went with it (`docs/ENGINES.md`). Web 1.22.0 is
-  1.11.0 alone; 1.21.0 dropped 1.9 and 1.8, and 1.22.0 dropped 1.10. A saved game, kept replay, shared link or reel
+  people have, and the builds table that went with it (`docs/ENGINES.md`). Web 1.23.0 is
+  1.12.0 alone; 1.21.0 dropped 1.9 and 1.8, 1.22.0 dropped 1.10, and 1.23.0 dropped 1.11. A saved game, kept replay, shared link or reel
   from an older engine need not work, but fails cleanly with one plain sentence, never a
-  crash; a client on another minor (an iPhone build before 1.7.0) cannot share a pitch
+  crash; a client on another minor (an iPhone build on 1.11 or older, 1.7.0 among them) cannot share a pitch
   with the web and is told to update (`docs/ENGINES.md`, `docs/VERSIONS.md`). The
   supported set is written in one place, `vendor/engine.json` (the newest and `older`),
   read by the build, the registry and the reels' `REEL_ENGINES`; the machinery for
@@ -270,7 +270,7 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.22.1 (1.11.0)`, at the foot of
+the full version of the newest engine the site carries, `1.23.0 (1.12.0)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
 engines are carried (none since web 1.21.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.

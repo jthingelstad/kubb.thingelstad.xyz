@@ -45,7 +45,9 @@ togo.tune = {
 	-- under a person's at the same spot on the meter of the same standing.
 	markerShort = 1.4,                        -- m: a person's starting circle
 	arc = true,                               -- a person's baton starts on togo.arc()
-	short = { kid = 1.4, beginner = 1.25, club = 1.25, pro = 1.4 }, -- m: the computer's aim by level
+	-- (1.12.0: beginner 1.25 -> 1.8 once its baton took the hand with its tilt apart, whose
+	-- steadier tilt sends its long batons into the king more often)
+	short = { kid = 1.4, beginner = 1.8, club = 1.25, pro = 1.4 }, -- m: the computer's aim by level
 }
 
 -- The release a baton to go is thrown at (degrees): the baton's arc at the far knot
@@ -107,20 +109,29 @@ end
 -- tumbleRate, tilt, legal, plan, swing, launch) for the throw to go from setup `s` (a
 -- match setup for its side: core/match togoSetup), seeded by r, at `level` (the thrower's
 -- level, autothrow's when nil): from the middle of its baseline at togo.target(level),
--- on the ground, the level's arc, with its swing's mistakes and nerves as any baton of
--- that level (autothrow.tune.swingScale, its nerves). scale multiplies the mistakes as
--- choose's does. Always draws the same number of values from r.
+-- on the ground, the level's arc, with its swing's mistakes, nerves and tilt as any baton
+-- of that level (autothrow.batonHand: since 1.12.0 the hand with its tilt apart, as
+-- autothrow.choose's batons have had since 1.7.0; before, the core's swingScale and the
+-- shake's tilt, which made a third of beginner's batons to go helicopters). scale
+-- multiplies the mistakes as choose's does. Always draws the same number of values from r.
 function togo.cpuThrow(s, r, level, scale)
 	local at = tw.autothrow
 	local lname = level or (s.thrower and s.thrower.level) or at.tune.level
 	if not plan.levels[lname] then lname = at.tune.level end
-	scale = (scale or 1) * (at.tune.swingScale[lname] or 1)
+	local handScale, lv, apart = at.batonHand(lname)
+	scale = (scale or 1) * handScale
 	local tx, ty = togo.target(lname)
-	local q = { level = at.cpuLevel(lname), surface = s.surface, law = s.law, projectile = "baton", aimZ = 0,
+	local q = { level = lv, surface = s.surface, law = s.law, projectile = "baton", aimZ = 0,
 		px = 0, py = s.lineY or 0, tx = tx, ty = ty, release = togo.arc() }
 	local sol = plan.solve(q, {})
 	local sw = at.swing(sol, r, scale, {})
-	local L = plan.launch(sol, sw, { projectile = "baton", tilt = 0, nerves = scale > 0 and r or nil }, {})
+	local handTilt = nil
+	if apart then
+		handTilt = at.handTilt(r, lname, sw.pull)
+		if scale <= 0 then handTilt = 0 end
+	end
+	local L = plan.launch(sol, sw, { projectile = "baton", tilt = 0, nerves = scale > 0 and r or nil,
+		handTilt = handTilt }, {})
 	return { x = q.px, y = q.py, swivel = L.swivel, loftDeg = L.loft, speed = L.speed, tumbleRate = L.tumble,
 		tilt = L.tilt, legal = L.legal, plan = sol, swing = sw, launch = L, on = nil, tx = tx, ty = ty, tip = L.tip }
 end

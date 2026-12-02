@@ -153,9 +153,9 @@ function throw.defaultLayout()
 	return l
 end
 
--- (1.8.0) The pieces set on the ground the throw now has (a practice's surface changed, so
--- its pitch did): a kubb or the king standing stands again at its spot and turn, seated on
--- the new ground; anything else keeps its pose and is set at the new ground's height.
+-- (1.8.0; flat since 1.11.0) The pieces set on the pitch the throw now has (a practice's
+-- surface changed, so its pitch did): a kubb or the king standing stands again plumb at its
+-- spot and turn; anything else keeps its pose and rests on the plane.
 function throw.resettle(s)
 	local pitch = throw.onPitch(s)
 	for i, it in ipairs(s.items) do
@@ -617,7 +617,7 @@ function throw.prepare(s, setup)
 	s.side = setup.side
 	throw.setPieces(s, setup.pieces, setup.debris)
 	-- A watched raise ends on the same body that is about to enter the next
-	-- throw. Its centre includes support across the whole wooden footprint.
+	-- throw (1.11.0: plumb on the plane, its centre at its half height).
 	if setup.settled and s.ground then
 		for _, entry in ipairs(setup.settled.list) do
 			local it = itemById(s, entry.id)
