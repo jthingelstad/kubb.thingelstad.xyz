@@ -236,17 +236,15 @@ no account id in Markdown).
 preview`, the browser tests, CI) gives it the pitch server on this machine
   (`LOCAL_PITCH_URL`, ws://127.0.0.1:8797, which `npm run dev` runs), and its api is the
   page's own origin (`/api`): the local stand-in under `npm run dev`, nothing under a
-  bare preview (404). The preview's CSP lets a page reach only this machine and the dev
-  Worker, so no page served here can post a record, report or share to the live api.
-  The cloud dev Worker is only for a deliberate test across two devices, asked for by
-  name (`KUBB_DEV_WORKER=true npm run build`); it marks everything it pushes and the api
-  keeps that apart, under `games/dev/`, for 14 days (backend/api/API.md "Dev pushes").
-  **A test never opens a pitch on the cloud dev Worker**: the browser tests refuse any
-  pitch server or api that is not on 127.0.0.1 or localhost before a page is opened
-  (`assertLocal`, `assertLocalBuild` in `tests/game/browser.mjs`; `KUBB_E2E_PITCH` too).
-  (2026-11-22: the default was the dev Worker, which then pushed into the live games; a
-  QA run's pages, rebuilt by the browser tests into the `dist/` a running `npm run dev`
-  served, played four pitches there.)
+  bare preview (404). The preview's CSP lets a page reach only this machine, so no page
+  served here can post a record, report or share to the live api. There is no pitch
+  server in the cloud but production (the dev Worker was removed on 2026-12-02, the
+  owner: "Remove it."). **A test never opens a pitch on a server in the cloud**: the
+  browser tests refuse any pitch server or api that is not on 127.0.0.1 or localhost
+  before a page is opened (`assertLocal`, `assertLocalBuild` in `tests/game/browser.mjs`;
+  `KUBB_E2E_PITCH` too). (2026-11-22: the default was the dev Worker, which then pushed
+  into the live games; a QA run's pages, rebuilt by the browser tests into the `dist/` a
+  running `npm run dev` served, played four pitches there.)
 - `npm run build` writes `dist/`: `public/`, the client bundled by esbuild from
   `src/main.js` into `dist/assets/` (hashed names, source maps), wasmoon's `glue.wasm` and
   the Lua sources (`tools/lua-bundle.mjs` writes `build/lua-sources-<major.minor>.json`, one
@@ -343,20 +341,20 @@ of a live resource. A site check holds new templates and tools to it.
   no Cloudflare APIs (`backend/pitch-server/core.mjs`, its wire protocol
   `backend/pitch-server/PROTOCOL.md`, tests in `tests/pitch-server/`), and the Worker with
   `PitchDO` and `LobbyDO` over it (`backend/pitch-server/src/`, its Workers-pool tests in
-  `backend/pitch-server/test/`, run by the `check` job; production Worker
-  `throwingwood-pitches`, dev `throwingwood-pitches-dev`, not deployed by a merge:
-  `backend/pitch-server/deploy.sh production` or `dev`, which needs no 1Password and no
-  person: it reads that Worker's scoped `PUSH_SECRET` (and the dev `DEV_KEY`) from
-  Secrets Manager as `cloud-engineer` into its own environment unless they are already
-  set there, and hands `cf deploy` a file of references only, so no secret is written
-  to disk (`backend/pitch-server/README.md`). The older way
-  renders `.dev.vars` and `.prod.vars` from the committed templates with 1Password
-  (`op inject`); those files are gitignored and never committed. The AWS function the pitch server pushes to and
+  `backend/pitch-server/test/`, run by the `check` job; the Worker
+  `throwingwood-pitches`, the only one since 2026-12-02, not deployed by a merge:
+  `backend/pitch-server/deploy.sh production`, which needs no 1Password and no person: it
+  reads the Worker's scoped `PUSH_SECRET` from Secrets Manager as `cloud-engineer` into
+  its own environment unless it is already set there, and hands `cf deploy` a file of
+  references only, so no secret is written to disk (`backend/pitch-server/README.md`).
+  The older way renders `.prod.vars` from the committed template with 1Password
+  (`op inject`); that file, and the local `.dev.vars`, are gitignored and never
+  committed. The AWS function the pitch server pushes to and
   the apps call over HTTPS is `throwing-wood-api` (`backend/api/`, contract
   `backend/api/API.md`, tests in `tests/api/`).
 - `infra/pitches.json` (stack `throwing-wood-pitches`, created 2026-11-21): that function,
-  its URL, role, logs and push secret, the dev Worker's key, and its own table and private
-  games bucket, behind
+  its URL, role, logs and push secret, and its own table and private games bucket,
+  behind
   `"pitchesStack"` in `infra/deployment.json` (on). The old WebSocket rooms stack, its
   table and its games bucket were deleted on 2026-11-21 with every old stored game
   (`docs/PITCH-SERVER.md` section 12); `docs/ROOMS.md` is kept as the record.
@@ -447,9 +445,9 @@ recorded to improve the the game. we don't need to record iPhone against compute
 iPhone app records no match against the computer unless the player shares it.
 
 - `npm run games:pull` (as `cloud-engineer`) fetches new records; `--room <code>`,
-  `--since <date>`. Test play is left out unless `--dev`: the dev Worker's pushes
-  (`games/dev/`, kept 14 days; no default build, test or CI run reaches the dev Worker:
-  "Build and check") and the known test pitches that predate that prefix
+  `--since <date>`. Test play is left out unless `--dev`: the retired dev Worker's pushes
+  (`games/dev/`, kept 14 days and no longer written since 2026-12-02) and the known test
+  pitches that predate that prefix
   (`TEST_PITCHES` in `tools/games.mjs`: `qatrnmtgx`, `qawn6mk9tp`, `qawnbszxah`,
   `qawnyk9xtg`, a QA pass's matches of 2026-11-22, left where they are on the owner's
   word). Only the deploy build's pages and the production Worker write real records.

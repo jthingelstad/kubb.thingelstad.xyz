@@ -5,7 +5,7 @@
 //
 // The lines that say something went wrong are always written. The rest (who came and
 // went, a pitch wiped, a connection refused) are written only when the Worker's LOG is
-// "1", which the deployed Workers set and `wrangler dev` and the tests do not.
+// "1", which the deployed Worker sets and `wrangler dev` and the tests do not.
 //
 // Nothing is logged on the relay path (a frame in, frames out): a line there would cost
 // every throw, and the api's `push` lines already count the actions.

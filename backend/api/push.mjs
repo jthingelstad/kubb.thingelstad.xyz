@@ -48,7 +48,7 @@ const isHash = (h) =>
   (typeof h === "number" && Number.isFinite(h));
 
 // The envelope, checked against its own key and the idempotency-key header. Returns
-// { pitch, made, k, topic, dev, sent, body } with `body` checked for its topic. Throws a
+// { pitch, made, k, topic, sent, body } with `body` checked for its topic. Throws a
 // bad-message ApiError: a signed push this function cannot read is a bug in one of the
 // two, and the pitch keeps retrying it until a fixed receiver takes it.
 export function readPush(text, idempotencyKey, limits = LIMITS) {
@@ -62,11 +62,9 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
   const { pitch, made, k, topic, body } = env;
   // when the pitch sent this attempt: only for the log's delay figures
   const sent = int(env.sent, 1) ? env.sent : null;
-  // the dev Worker marks everything it pushes (`dev: true`): kept apart, never as play
-  // (API.md "Dev pushes"); a production push has no such field
-  if (env.dev !== undefined && env.dev !== true)
-    bad("`dev` is true or absent.");
-  const dev = env.dev === true;
+  // the retired dev Worker marked its pushes `dev: true`; the production Worker never
+  // has, and no push is taken with the field now
+  if (env.dev !== undefined) bad("A push has no `dev` field.");
   if (typeof pitch !== "string" || !PITCH_CODE.test(pitch))
     bad("`pitch` is not a pitch code.");
   if (!int(made, 1)) bad("`made` must be the pitch's epoch ms.");
@@ -81,7 +79,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
     const host = body.host ?? null;
     if (host !== null && (typeof host !== "string" || host.length > 40))
       bad("`body.host` must be a name or null.");
-    return { pitch, made, k, topic, dev, sent, body: { pitch, host } };
+    return { pitch, made, k, topic, sent, body: { pitch, host } };
   }
   if (!int(body.n, 1)) bad("`body.n` must be the match number.");
   if (topic === "start") {
@@ -95,7 +93,6 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       made,
       k,
       topic,
-      dev,
       sent,
       body: { ...body, meta: body.meta ?? {} },
     };
@@ -107,7 +104,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
     if (!isObject(body.a)) bad("`body.a` must be the action.");
     if (!isHash(body.h)) bad("`body.h` must be the hash after the action.");
     checkSnap(body.snap, limits);
-    return { pitch, made, k, topic, dev, sent, body };
+    return { pitch, made, k, topic, sent, body };
   }
   if (topic === "keep") {
     if (k !== `keep:${body.n}`) bad("A keep's key is keep:<n>.");
@@ -124,7 +121,6 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       made,
       k,
       topic,
-      dev,
       sent,
       body: { ...body, meta: body.meta ?? {} },
     };
@@ -281,7 +277,7 @@ export const halfKey = ({ made, n }) =>
 // The S3 key a recorded push is kept under, so a retried push lands on the same object:
 //   games/pitch/<code>/<made, 13 digits>/<n, 4 digits>-<seq, 6 digits>.json.gz
 // (a start is seq 0). "pitch" cannot be a pitch code (codes are 8 to 24 characters).
-export function pushKey({ pitch, made, topic, body, dev = false }) {
+export function pushKey({ pitch, made, topic, body }) {
   const seq = topic === "start" ? 0 : body.seq;
-  return `games/${dev ? "dev/" : ""}pitch/${pitch}/${String(made).padStart(13, "0")}/${String(body.n).padStart(4, "0")}-${String(seq).padStart(6, "0")}.json.gz`;
+  return `games/pitch/${pitch}/${String(made).padStart(13, "0")}/${String(body.n).padStart(4, "0")}-${String(seq).padStart(6, "0")}.json.gz`;
 }

@@ -35,9 +35,10 @@ export const VIEWPORTS = {
 };
 
 // The browser tests play only against servers on this machine: a pitch server or api
-// anywhere else (the dev Worker in the cloud pushes into the live games bucket) is
-// refused before a page is opened. 2026-11-22: a QA run's pages opened four pitches on
-// the dev Worker, whose starts and actions are now in the recorded games for good.
+// anywhere else (the production Worker pushes into the live games bucket) is refused
+// before a page is opened. 2026-11-22: a QA run's pages opened four pitches on the
+// cloud dev Worker (removed 2026-12-02), whose starts and actions are now in the
+// recorded games for good.
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 export function assertLocal(address, what = "server") {
   if (address == null || address === "") return;
@@ -52,7 +53,7 @@ export function assertLocal(address, what = "server") {
   if (!LOCAL_HOSTS.has(host))
     throw new Error(
       `The browser tests play only against servers on this machine; this ${what} is ${address}. ` +
-        'A pitch on the cloud dev Worker is recorded with the live games (AGENTS.md "Recorded games").',
+        'A pitch on a server in the cloud is recorded with the live games (AGENTS.md "Recorded games").',
     );
 }
 

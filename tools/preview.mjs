@@ -2,7 +2,7 @@
 // request goes through infra/viewer-request.js (the same file the
 // distribution runs, so /p/<code> serves the game page), a missing file gets
 // 404.html with status 404, and pages carry the site's CSP with a local pitch server
-// and api (tools/pitch-dev.mjs, `wrangler dev`) and the dev Worker allowed. `/api/*`
+// and api (tools/pitch-dev.mjs, `wrangler dev`) allowed. `/api/*`
 // goes on to `api` when given (`npm run dev`'s local api), as CloudFront sends it to
 // the api function.
 //
@@ -17,7 +17,6 @@ import {
   contentSecurityPolicy,
   embedSecurityPolicy,
 } from "../src/site/csp.mjs";
-import { DEV_PITCH_URL, httpOrigin } from "../src/site/site.mjs";
 
 // The viewer request function, run as CloudFront runs it.
 export async function loadViewerRequest() {
@@ -45,8 +44,6 @@ export function cloudfrontRequest(url) {
 // (tools/pitch-dev.mjs on a free port, passed to the page as ?pitchserver= and ?api=).
 const CONNECT = [
   "'self'",
-  DEV_PITCH_URL,
-  httpOrigin(DEV_PITCH_URL),
   "ws://127.0.0.1:*",
   "ws://localhost:*",
   "http://127.0.0.1:*",

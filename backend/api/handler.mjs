@@ -8,8 +8,8 @@
 //   GAMES_BUCKET     the pitches stack's private games bucket: recorded pushes,
 //                    one-device matches, reports
 //   ALLOWED_ORIGINS  comma separated; an origin without a port allows any port
-//   PUSH_PROD_SECRET_ARN, PUSH_DEV_SECRET_ARN  separate Worker signing keys
-//   PUSH_SECRET_ARN  the previous shared key, present only during migration
+//   PUSH_PROD_SECRET_ARN  the production Worker's signing key (scope `production`, the
+//                    only scope taken since the dev Worker and the shared key went)
 //   REELS_FUNCTION, REEL_ENGINES   the highlight reel function's ARN and the engine
 //                    major.minors it renders; without both, reels and shares are unavailable
 //   ORIGIN_GATE      "on": every call but push must carry CloudFront's origin key
@@ -74,18 +74,15 @@ export function cachedSecret({
   };
 }
 
-// Each scope has an independent cache and authority. The old stack supplies only
-// PUSH_SECRET_ARN; the migration removes it once both updated Workers are active.
+// The signing key for a push's scope. Only `production` has one: the dev Worker and
+// the shared legacy key were retired on 2026-12-02 (docs/PITCH-SERVER.md "Signing
+// keys"), so any other scope, or none, finds no key here and the receiver refuses it.
 export function pushSecrets(env, read = secretsManagerReader) {
-  const keys = new Map();
-  for (const [scope, arn] of [
-    ["production", env.PUSH_PROD_SECRET_ARN],
-    ["dev", env.PUSH_DEV_SECRET_ARN],
-    ["legacy", env.PUSH_SECRET_ARN],
-  ]) {
-    if (arn) keys.set(scope, cachedSecret({ read: read(arn) }));
-  }
-  return ({ scope }) => keys.get(scope)?.() ?? null;
+  const production = env.PUSH_PROD_SECRET_ARN
+    ? cachedSecret({ read: read(env.PUSH_PROD_SECRET_ARN) })
+    : null;
+  return ({ scope }) =>
+    scope === "production" && production ? production() : null;
 }
 
 export function secretsManagerReader(secretId) {

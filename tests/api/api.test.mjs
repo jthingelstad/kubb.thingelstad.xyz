@@ -211,6 +211,7 @@ function envelope(
     k,
     headers: {
       "content-type": "application/json",
+      "x-pitch-scope": "production",
       "x-pitch-signature": sign(raw, secret),
       "idempotency-key": `${pitch}:${made}:${k}`,
     },
@@ -412,51 +413,55 @@ test("rotation stops an old signer on its next push after expiry", async () => {
   assert.equal((await h.store.getState(CODE)).n, 2);
 });
 
-test("only a Worker's signing key authorizes its envelope, through each migration stage", async () => {
+// 2026-12-02: the dev Worker and the shared legacy key are retired. Only the
+// production Worker's scoped key is taken; any other scope, or none, is refused before
+// a key is read, and the old keys authorize nothing even where they are configured.
+test("only the production Worker's scoped key authorizes a push", async () => {
   const read = (id) => async () => "test-key-" + id;
-  const scoped = { PUSH_PROD_SECRET_ARN: "prod", PUSH_DEV_SECRET_ARN: "dev" };
-  const legacy = { PUSH_SECRET_ARN: "old" };
+  const config = {
+    PUSH_PROD_SECRET_ARN: "prod",
+    // what the stack held before the removal: no longer read by the function
+    PUSH_DEV_SECRET_ARN: "dev",
+    PUSH_SECRET_ARN: "old",
+  };
   const send = (h, scope, key, dev) => {
     const env = start(1, { secret: "test-key-" + key, dev });
-    if (scope !== undefined) env.headers["x-pitch-scope"] = scope;
+    if (scope === undefined) delete env.headers["x-pitch-scope"];
+    else env.headers["x-pitch-scope"] = scope;
     return h.push(env);
   };
-  // A code-only deploy still serves both old Workers. While migrating, both new
-  // Workers can also use their new keys before the old binding is removed.
-  for (const config of [legacy, { ...legacy, ...scoped }]) {
-    const h = harness("memory", { secret: pushSecrets(config, read) });
-    assert.equal((await send(h, undefined, "old", true)).status, 200);
-    assert.equal((await send(h, undefined, "old")).status, 200);
-    if (config.PUSH_DEV_SECRET_ARN) {
-      assert.equal((await send(h, "dev", "dev", true)).status, 200);
-      assert.equal((await send(h, "production", "prod")).status, 200);
-    }
-  }
-
-  const h = harness("memory", { secret: pushSecrets(scoped, read) });
+  const h = harness("memory", { secret: pushSecrets(config, read) });
   for (const [scope, key, dev] of [
+    [undefined, "old", undefined],
+    [undefined, "old", true],
+    [undefined, "prod", undefined],
+    ["dev", "dev", true],
     ["dev", "dev", undefined],
+    ["dev", "prod", undefined],
     ["production", "dev", undefined],
-    ["production", "prod", true],
-    ["dev", "prod", true],
-    ["dev", "old", true],
     ["production", "old", undefined],
     ["legacy", "old", undefined],
-    ["unexpected", "old", true],
+    ["unexpected", "prod", undefined],
   ])
-    assert.equal((await send(h, scope, key, dev)).status, 401);
-  assert.equal((await send(h, undefined, "old")).status, 503);
-  assert.equal((await send(h, undefined, "old", true)).status, 503);
+    assert.equal(
+      (await send(h, scope, key, dev)).status,
+      401,
+      `${scope} ${key}`,
+    );
+  // a production signature over the retired dev mark is a message this function
+  // cannot read, and is not taken
+  assert.equal((await send(h, "production", "prod", true)).status, 400);
   assert.equal(h.records.kept.size, 0);
-  assert.equal(await h.store.getState(CODE), null);
-  assert.equal((await send(h, "dev", "dev", true)).status, 200);
   assert.equal(await h.store.getState(CODE), null);
   assert.equal((await send(h, "production", "prod")).status, 200);
   assert.ok(await h.store.getState(CODE));
   assert.deepEqual(
     h.logs.filter((l) => l.event === "push").map((l) => l.scope),
-    ["dev", "production"],
+    ["production"],
   );
+  // without the production key configured, nothing is taken
+  const none = harness("memory", { secret: pushSecrets({}, read) });
+  assert.equal((await send(none, "production", "prod")).status, 503);
 });
 
 // ---------- what a push must be ----------
@@ -470,6 +475,7 @@ test("a signed push this function cannot read is a 400, so the pitch keeps it un
     return {
       raw,
       headers: {
+        "x-pitch-scope": "production",
         "x-pitch-signature": sign(raw, SECRET),
         "idempotency-key": key,
       },
@@ -750,45 +756,39 @@ for (const kind of STORES)
     assert.equal(got.replay.log.length, 1);
   });
 
-// 2026-11-22: the dev Worker pushed into the same bucket and table as live play, so a
-// QA run's pitches are in the recorded games. It marks every push `dev: true`, and the
-// api keeps a dev push's start and actions under games/dev/ only: no preview, no state,
-// no final, no kept replay, so it is never a live pitch's page, replay or reel.
+// The dev Worker's pushes (`dev: true`) were kept apart under games/dev/ until it was
+// retired on 2026-12-02. A marked push is refused now, and S3 takes live play's
+// prefix only.
 for (const kind of STORES)
-  test(`${kind}: a dev push is kept apart, under games/dev/, and nothing else`, async () => {
+  test(`${kind}: a push marked dev is refused, and nothing is kept`, async () => {
     const h = harness(kind);
-    const opts = { dev: true };
-    const pushes = [
-      envelope("open", { host: "Calm Cedar" }, opts),
-      start(1, opts),
-      act(1, 1, { over: true, snap: IN_PLAY, ...opts }),
-      keep(1, REPLAY.log, opts),
-    ];
-    for (const p of pushes) assert.equal((await h.push(p)).status, 200);
-    const made = String(MADE).padStart(13, "0");
-    assert.deepEqual(
-      [...h.records.kept.keys()],
-      [
-        `games/dev/pitch/${CODE}/${made}/0001-000000.json.gz`,
-        `games/dev/pitch/${CODE}/${made}/0001-000001.json.gz`,
-      ],
-    );
+    for (const dev of [true, "yes"]) {
+      const opts = { dev };
+      for (const p of [
+        envelope("open", { host: "Calm Cedar" }, opts),
+        start(1, opts),
+        act(1, 1, { over: true, snap: IN_PLAY, ...opts }),
+        keep(1, REPLAY.log, opts),
+      ])
+        assert.equal((await h.push(p)).status, 400);
+    }
+    assert.equal(h.records.kept.size, 0);
     assert.equal(await h.store.getState(CODE), null, "no state");
-    const r = await h.replay();
-    assert.equal(r.replay ?? null, null, "no kept replay");
-    assert.equal(r.state ?? null, null, "no state to read");
-    assert.ok(h.logs.every((l) => !l.push || l.dev === true));
-    // a mark that is not `true` is refused, so a typo is never taken as real play
-    const bad = start(2, { dev: "yes" });
-    assert.equal((await h.push(bad)).status, 400);
-    // and S3 takes the dev key, under its own prefix only
+    assert.ok(!h.logs.some((l) => l.event === "push"));
     const sent = [];
     const record = s3Pushes({
       bucket: "games",
       client: { send: async (cmd) => sent.push(cmd.input) },
     });
-    const key = `games/dev/pitch/${CODE}/${made}/0001-000000.json.gz`;
-    assert.equal(await record({ key, raw: pushes[1].raw }), "kept");
+    const made = String(MADE).padStart(13, "0");
+    const key = `games/pitch/${CODE}/${made}/0001-000000.json.gz`;
+    assert.equal(await record({ key, raw: start(1).raw }), "kept");
+    await assert.rejects(
+      record({
+        key: `games/dev/pitch/${CODE}/${made}/0001-000000.json.gz`,
+        raw: "{}",
+      }),
+    );
     await assert.rejects(record({ key: "games/browser/x.json.gz", raw: "{}" }));
   });
 
@@ -1541,7 +1541,7 @@ test("the log: a push line says how late it came; a match is counted once, never
   assert.equal(pushes.length, 6 + acts.length);
   assert.deepEqual(pushes[0], {
     event: "push",
-    scope: "legacy",
+    scope: "production",
     push: "open",
     topic: "open",
     pitch: CODE,
@@ -1606,11 +1606,8 @@ test("the log: a start whose state could not be folded is still counted, once", 
   );
 });
 
-test("the log: a dev push is marked and counts as no play; reports and games are counted", async () => {
+test("the log: reports and games are counted", async () => {
   const h = harness();
-  await h.push(start(1, { dev: true }));
-  assert.deepEqual(products(h.logs), []);
-  assert.equal(of(h.logs, "push")[0].dev, true);
   await h.post("/report", {
     r: { mode: "solo", kind: "feedback", text: "Fun!", client: "ios" },
   });

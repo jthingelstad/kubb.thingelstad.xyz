@@ -121,10 +121,9 @@ test("the list: newest 20 live entries of the last day, no names", () => {
   assert.equal(out[1].age, 1000);
 });
 
-// 2026-11-22: the dev Worker's pushes went in with live play's. It marks each one
-// (`dev: true`, env PUSH_DEV); the production Worker's envelope is byte for byte as
-// before, with no such field.
-test("the dev Worker marks its pushes; a production push carries no mark", async () => {
+// Every push names the production scope, the only one the receiver takes, and carries
+// no dev mark (the dev Worker that marked its pushes was removed on 2026-12-02).
+test("a push names the production scope and carries no dev mark", async () => {
   const base = {
     url: "https://receiver.example/push",
     secret: "s3cret",
@@ -140,18 +139,11 @@ test("the dev Worker marks its pushes; a production push carries no mark", async
     prod.init.body,
     '{"v":1,"pitch":"k7mpq2rstw","made":123,"k":"act:1:4","topic":"act","sent":999,"body":{"n":1,"seq":4}}',
   );
-  const marked = await pushRequest({ ...base, dev: true });
   assert.equal(prod.init.headers["x-pitch-scope"], "production");
-  assert.equal(marked.init.headers["x-pitch-scope"], "dev");
-  const dev = JSON.parse(marked.init.body);
-  assert.equal(dev.dev, true);
-  assert.notEqual(
-    (await pushRequest({ ...base, dev: true })).init.headers[
-      "x-pitch-signature"
-    ],
-    prod.init.headers["x-pitch-signature"],
-    "the mark is inside the signature",
-  );
+  // an old caller's dev flag changes nothing
+  const flagged = await pushRequest({ ...base, dev: true });
+  assert.equal(flagged.init.body, prod.init.body);
+  assert.equal(flagged.init.headers["x-pitch-scope"], "production");
 });
 
 test("pushes are signed with HMAC-SHA256 over the exact body", async () => {

@@ -25,9 +25,7 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       GamesBucket: "AWS::S3::Bucket",
       GamesBucketPolicy: "AWS::S3::BucketPolicy",
       PushSecret: "AWS::SecretsManager::Secret",
-      DevPushSecret: "AWS::SecretsManager::Secret",
       ProdPushSecret: "AWS::SecretsManager::Secret",
-      DevKey: "AWS::SecretsManager::Secret",
       ApiLogGroup: "AWS::Logs::LogGroup",
       ApiRole: "AWS::IAM::Role",
       ApiFunction: "AWS::Lambda::Function",
@@ -48,19 +46,16 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
   assert.ok(!("SecretString" in R.OriginKey.Properties));
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
   assert.equal(R.PushSecret.Properties.Name, "throwing-wood/push-secret");
-  for (const [id, mode] of [
-    ["DevPushSecret", "dev"],
-    ["ProdPushSecret", "production"],
-  ]) {
-    assert.equal(R[id].Properties.Name, "throwing-wood/push-secret-" + mode);
-    assert.ok(R[id].Properties.GenerateSecretString);
-    assert.ok(!("SecretString" in R[id].Properties));
-  }
-  // the dev Worker's key, generated here so a deploy needs no person
-  // (backend/pitch-server/deploy.sh); no role is given it, least of all the api's
-  assert.equal(R.DevKey.Properties.Name, "throwing-wood/pitch-dev-key");
-  assert.ok(R.DevKey.Properties.GenerateSecretString);
-  assert.ok(!JSON.stringify(R.ApiRole).includes("DevKey"));
+  assert.equal(
+    R.ProdPushSecret.Properties.Name,
+    "throwing-wood/push-secret-production",
+  );
+  assert.ok(R.ProdPushSecret.Properties.GenerateSecretString);
+  assert.ok(!("SecretString" in R.ProdPushSecret.Properties));
+  // the dev Worker and its keys were removed on 2026-12-02 (docs/PITCH-SERVER.md
+  // "Signing keys"): no dev signing key, no dev bearer key
+  for (const id of ["DevPushSecret", "DevKey"]) assert.equal(R[id], undefined);
+  assert.doesNotMatch(JSON.stringify(pitches), /push-secret-dev|pitch-dev-key/);
   assert.equal(
     R.ApiLogGroup.Properties.LogGroupName,
     "/aws/lambda/throwing-wood-api",
@@ -112,7 +107,8 @@ test("the pitches table and games bucket", () => {
     Rules: [{ ObjectOwnership: "BucketOwnerEnforced" }],
   });
   assert.equal(bucket.Properties.VersioningConfiguration, undefined);
-  // kept for good, but for the dev Worker's pushes (games/dev/), test play, 14 days
+  // kept for good, but for the retired dev Worker's pushes (games/dev/), test play,
+  // 14 days: no longer written, kept until what is there has expired
   assert.deepEqual(bucket.Properties.LifecycleConfiguration, {
     Rules: [
       {
@@ -149,7 +145,7 @@ test("the client function runs behind the edge and can only archive client recor
   const policy = R.SiteApiRole.Properties.Policies[0].PolicyDocument.Statement;
   assert.doesNotMatch(
     JSON.stringify(policy),
-    /PushSecret|DevKey|games\/pitch|games\/dev/,
+    /PushSecret|games\/pitch|games\/dev/,
   );
   assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
@@ -194,28 +190,17 @@ test("the api role: exactly its grants, no wildcard resource", () => {
     by.RecordGames.Resource.map((r) => r["Fn::Sub"]),
     [
       "${GamesBucket.Arn}/games/pitch/*",
-      "${GamesBucket.Arn}/games/dev/pitch/*",
       "${GamesBucket.Arn}/games/browser/*",
       "${GamesBucket.Arn}/reports/*",
     ],
   );
   assert.equal(by.PushSecret.Action, "secretsmanager:GetSecretValue");
-  const legacySigning = {
-    "Fn::If": [
-      "AcceptLegacyPushes",
-      { Ref: "PushSecret" },
-      { Ref: "AWS::NoValue" },
-    ],
-  };
+  // legacy signing is retired: off is its only value, and only the production
+  // Worker's key is granted (never the shared legacy key)
   assert.equal(pitches.Parameters.LegacyPushSigning.Default, "off");
-  assert.deepEqual(pitches.Conditions.AcceptLegacyPushes, {
-    "Fn::Equals": [{ Ref: "LegacyPushSigning" }, "on"],
-  });
-  assert.deepEqual(by.PushSecret.Resource, [
-    { Ref: "ProdPushSecret" },
-    { Ref: "DevPushSecret" },
-    legacySigning,
-  ]);
+  assert.deepEqual(pitches.Parameters.LegacyPushSigning.AllowedValues, ["off"]);
+  assert.equal(pitches.Conditions.AcceptLegacyPushes, undefined);
+  assert.deepEqual(by.PushSecret.Resource, { Ref: "ProdPushSecret" });
   assert.deepEqual(by.Logs.Action, [
     "logs:CreateLogStream",
     "logs:PutLogEvents",
@@ -228,9 +213,9 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   const env = R.ApiFunction.Properties.Environment.Variables;
   assert.deepEqual(env.TABLE, { Ref: "PitchesTable" });
   assert.deepEqual(env.GAMES_BUCKET, { Ref: "GamesBucket" });
-  assert.deepEqual(env.PUSH_SECRET_ARN, legacySigning);
+  assert.equal(env.PUSH_SECRET_ARN, undefined);
+  assert.equal(env.PUSH_DEV_SECRET_ARN, undefined);
   assert.deepEqual(env.PUSH_PROD_SECRET_ARN, { Ref: "ProdPushSecret" });
-  assert.deepEqual(env.PUSH_DEV_SECRET_ARN, { Ref: "DevPushSecret" });
   assert.deepEqual(env.ORIGIN_KEY_ARN, { Ref: "OriginKey" });
   assert.deepEqual(env.ORIGIN_GATE, { Ref: "OriginGate" });
 });
