@@ -148,7 +148,7 @@ answers 404 there. Bump its `version` with each deploy:
 ```sh
 npm ci
 op inject -i .prod.vars.tpl -o .prod.vars && chmod 600 .prod.vars  # gitignored
-npx cf deploy --mode production --secrets-file .prod.vars </dev/null
+npx --no cf deploy --mode production --secrets-file .prod.vars </dev/null
 ```
 
 It prints the version id; `</dev/null` keeps it from ever asking a question. `cf`

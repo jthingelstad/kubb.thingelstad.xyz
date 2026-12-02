@@ -20,8 +20,9 @@ async function stage(t) {
     path.join(dir, "npx"),
     `#!/bin/sh
 set -eu
-test "$1" = cf && test "$2" = deploy || exit 1
-shift 2
+# --no first: never an unpinned cf fetched from the registry
+test "$1" = --no && test "$2" = cf && test "$3" = deploy || exit 1
+shift 3
 test "$1" = --mode && test "$2" = production || exit 1
 test "$PUSH_SECRET" = "$EXPECT_PUSH" && test -z "\${DEV_KEY:-}" || exit 1
 shift 2
