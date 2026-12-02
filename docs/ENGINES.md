@@ -75,12 +75,19 @@ Anyone still on iPhone 1.0.0 (build 260) can no longer share a pitch with the we
 told to update ("Playing together"), and a kept match made on 1.0 can no longer be
 replayed here ("Looking back at a match").
 
-| Web 1.19.1 engine | Used for                                                                      |
+| Web 1.20.0 engine | Used for                                                                      |
 | ----------------- | ----------------------------------------------------------------------------- |
-| 1.9.0             | New matches on the web and shared 1.9 pitches with iPhone builds 393 and 409. |
+| 1.9.1             | New matches on the web and shared 1.9 pitches with iPhone builds 393 and 409. |
 | 1.8.1             | Existing 1.8 matches and shared pitches with iPhone builds 359 and 371.       |
-| 1.7.0             | Existing 1.7 matches and pitches with clients that share 1.7.                 |
-| 1.5.0             | Existing 1.5 matches and pitches with clients that share 1.5.                 |
+
+**No row names 1.7 or 1.5 any more, so the site dropped them** (web 1.20.0, 2026-12-01;
+the owner: "drop 1.7 and 1.5 and move the web to 1.9.1 in one release"). Every row is
+on 1.8.1 or 1.9.1. Anyone still on iPhone 1.3.0 (build 319, on 1.7) or 1.2.0 (build
+306, on 1.5) can no longer share a pitch with the web and is told to update ("Playing
+together"), and a kept match made on 1.7 or 1.5 can no longer be replayed here
+("Looking back at a match"). The same release moved 1.9 to the patch 1.9.1, which the
+iPhone's Dev builds 393 and 409 already carry: no hash changed (its golden corpus is
+1.9.0's), and it adds `groundDelta`, which the web does not call yet.
 
 Web 1.18.0 keeps 1.8.1 for the App Store and external TestFlight build.
 It drops 1.4 from the web's four-engine set. An older client that shares only
@@ -88,11 +95,22 @@ It drops 1.4 from the web's four-engine set. An older client that shares only
 it has the sheet, but can no longer replay the throws.
 
 The site selects the newest minor all seated players carry. The chosen engine owns
-the scene options, physics and replay for that match. A 1.7 Minnesota match still
-runs on 1.7. A new 1.9 Beach match keeps the effect of impacts on the sand. The 1.8 release sync used
+the scene options, physics and replay for that match. A new 1.9 Beach match keeps the effect of impacts on the sand. The 1.8 release sync used
 `vendor:sync -- --tag v1.8.0 --keep` to carry 1.7 beside the new engine, then
 `vendor:sync -- --tag v1.8.1` to replace the 1.8 patch. The patch preserves every throw hash.
 
+- 1.9 came with web 1.18.0 (2026-11-30) and moved to the patch 1.9.1 with web 1.20.0
+  (2026-12-01; `vendor:sync -- --tag v1.9.1`, no `--keep` or `--drop`, since a patch
+  replaces its minor). 1.9.1 adds `groundDelta`, the ground rectangles that changed since
+  the last read, for a client that feature-detects it; the complete `ground` call is
+  unchanged and no hash changed, so it shares every match with 1.9.0.
+- 1.7 (1.7.0) and 1.5 (1.5.0) were dropped on 2026-12-01 with
+  `node tools/vendor.mjs drop 1.7` and `node tools/vendor.mjs drop 1.5` (web 1.20.0),
+  once no row named either (the owner: "drop 1.7 and 1.5 and move the web to 1.9.1 in
+  one release"). A pitch with a player on iPhone
+  1.3.0 or 1.2.0 now has no engine in common and START is off, and a kept or shared
+  match made on 1.7 or 1.5 can no longer be replayed; a highlight reel already made of one
+  still plays.
 - 1.7 came with web 1.10.0 (2026-11-29). Its throws changed (`throws: "changed"`: the faithful pieces, a weighed tournament
   set, switched on by the pointer tune; the computer's tilt apart from its shake, so its
   batons rarely helicopter), so 1.7 shares no match with 1.5 and its golden corpus is its
@@ -147,7 +165,7 @@ runs on 1.7. A new 1.9 Beach match keeps the effect of impacts on the sand. The 
   web never carried 0.14), and 0.9 (0.9.0), 0.8 (0.8.2) and 0.7 (0.7.4) were carried
   until 2026-11-21 and were dropped then.
 - The supported set is written in one place: `vendor/engine.json`, its top-level `tag`
-  (the newest) and `older` (by major.minor; 1.4 today). The build, the registry and
+  (the newest) and `older` (by major.minor; 1.8 today). The build, the registry and
   the reels' `REEL_ENGINES` read it; there is no other list. This page says why.
 - Carrying an older minor again, or keeping one when a new minor arrives, is a decision
   made when the newer one is vendored, never an accident: `vendor:sync` stops on a new
@@ -155,8 +173,8 @@ runs on 1.7. A new 1.9 Beach match keeps the effect of impacts on the sand. The 
   `--drop`. The default answer is `--drop`.
 - One engine per major.minor. A patch replaces its minor's engine.
 
-The version label a player sees names the newest: `1.13.0 (1.8.1)`, with "Also plays
-1.7.0, 1.5.0 and 1.4.2" under it in MENU while older engines are carried (docs/CLIENT.md
+The version label a player sees names the newest: `1.20.0 (1.9.1)`, with "Also plays
+1.8.1" under it in MENU while older engines are carried (docs/CLIENT.md
 "Version and freshness"). A match names its own engine, never the app's version.
 
 Engine 0.13 renamed the shared pitch's directory `room/` to `pitch/`; the bridge
@@ -193,12 +211,12 @@ writes one entry per carried engine; four in web 1.12.0). `src/main.js` loads th
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`room.engineFor` on the newest; the engine's `docs/PITCH.md` "The room's engine"). With
-1.8, 1.7, 1.5 and 1.4 carried, a pitch of current web pages plays 1.8. With an iPhone
-on 1.7, 1.5 or 1.4, the pitch plays the newest minor everyone carries. A pitch with a client on none of them (the iPhone's 1.0.0, on 1.0 alone, since
-2026-11-28) plays nothing:
+1.9 and 1.8 carried, a pitch of current web pages plays 1.9. With an iPhone on 1.8, the
+pitch plays 1.8. A pitch with a client on neither (the iPhone's 1.3.0 and 1.2.0, on 1.7
+and 1.5, since 2026-12-01; its 1.1.0 and 1.0.0 before them) plays nothing:
 
 - **What the page says.** It joins announcing what it carries,
-  `me = { engine: "1.8+engines", engines: ["1.8", "1.7", "1.5", "1.4"] }` (`room.announce`).
+  `me = { engine: "1.9+engines", engines: ["1.9", "1.8"] }` (`room.announce`).
 - **A player on an older client** (the iPhone's 1.0.0, a build on 0.9, an old tab) leaves the players
   with no engine in common. The lobby says so kindly on both sides, naming nobody as at
   fault, and START is off (`Pitch.blockedText`, `src/net/pitch.js`, the words in
@@ -267,6 +285,13 @@ with "This match has a name the game did not make, so it cannot be shown."
   `tests/engine/`); an old match's sentence in every place above is
   `tests/game/engines-client.test.mjs`; the machinery for several engines, with a second
   made at test time, is `tests/net/engines-replay.test.mjs` and `tests/reel/engines.test.mjs`.
+
+Removed with 1.7 and 1.5 (2026-12-01): `vendor/engines/1.7` and `1.5`, their kept
+replay fixtures `tests/fixtures/replay-north-south-1.7.json` and `-1.5.json`, the
+browser tests of a throw to go on a pitch on 1.7 and on 1.5, the score sheet tests of a
+shared 1.7 and 1.5 match (now one on 1.8), the test of a mixed lobby that could still
+start Minnesota on 1.7, the reel test that a scene changed no throw on 1.7, and the
+Beach test of an engine without terrain (every carried engine has terrain now).
 
 Removed with 1.0 (2026-11-28): `vendor/engines/1.0`, its kept replay fixture
 `tests/fixtures/replay-north-south-1.0.json`, and the browser test of a pitch on 1.0 (no

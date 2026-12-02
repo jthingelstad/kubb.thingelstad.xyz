@@ -248,9 +248,11 @@ const plumb = (it) =>
   (Math.acos(Math.min(1, 1 - 2 * (it.qx * it.qx + it.qy * it.qy))) * 180) /
   Math.PI;
 
-for (const version of ["1.7", undefined])
-  test(`a watched raise matches the seat and next throw on ${version ?? "the terrain engine"}`, async () => {
-    for (const camera of version ? ["turn", "wide"] : ["turn", "wide", "B"]) {
+// Every carried engine (1.8 and the newest) has terrain: each settled entry says its
+// centre height (`restZ`) as well as its seat.
+for (const version of ["1.8", undefined])
+  test(`a watched raise matches the seat and next throw on ${version ?? "the newest engine"}`, async () => {
+    for (const camera of ["turn", "wide", "B"]) {
       const e = await autoMatch({
         wide: camera === "wide",
         scene: "beach",
@@ -264,23 +266,15 @@ for (const version of ["1.7", undefined])
         const clips = settledClips(st, { around: v.items });
         clips.forEach((c, k) => {
           const x = st.list[k];
-          if (!x.seat && version) return;
           const end = c.items(1).find((it) => it.id === x.id);
           if (x.seat)
             assert.ok(turned(end, x.seat) < EQ, `${x.id} ends on its seat`);
-          if (version) {
-            assert.ok(
-              plumb(end) <= 3 + 1e-6,
-              "legacy seat is at most three degrees from plumb",
-            );
-          } else {
-            assert.ok(
-              Number.isFinite(x.restZ),
-              "the terrain engine supplies the centre height",
-            );
-            assert.equal(end.groundRelative, false);
-            assert.equal(end.z, x.restZ);
-          }
+          assert.ok(
+            Number.isFinite(x.restZ),
+            "the terrain engine supplies the centre height",
+          );
+          assert.equal(end.groundRelative, false);
+          assert.equal(end.z, x.restZ);
           if (plumb(end) > 0.5) leaning++;
           // it starts plumb as the tip leaves it, and leans in as it slides home
           const top = c.items(tune.tipOf + 1e-6).find((it) => it.id === x.id);
@@ -289,7 +283,7 @@ for (const version of ["1.7", undefined])
           const reduced = settledClips(st, { around: v.items, reduced: true });
           const r = reduced[k].items(0.6).find((it) => it.id === x.id);
           if (x.seat) assert.ok(turned(r, x.seat) < EQ);
-          if (!version) assert.equal(r.z, x.restZ);
+          assert.equal(r.z, x.restZ);
           // the earlier kubbs of the list stand at their seats among its others
           st.list.slice(0, k).forEach((o) => {
             if (o.kind !== "raise" || !o.seat || o.side !== x.side) return;

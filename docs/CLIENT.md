@@ -1571,7 +1571,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
   carries: `1.12.3 (1.8.1)`. Nothing but that engine's version is in the parentheses: an
-  older engine the page still plays is only in the detail, `Also plays ...` (1.7.0, 1.5.0 and 1.4.2 in web 1.12.0,
+  older engine the page still plays is only in the detail, `Also plays ...` (1.8.1 in web 1.20.0,
   for the iPhone builds, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
   (`text` the label, `detail` the older engines or null). The build (`tools/build.mjs`

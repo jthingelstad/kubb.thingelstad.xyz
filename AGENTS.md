@@ -22,8 +22,9 @@ game is the sibling checkout `../playdate-kubb` and its `docs/DESIGN.md` and
   those three versions and whatever version it is running natively."; the Playdate is
   bundled with its own and never counts). Which engines those builds carry is the table in
   `docs/ENGINES.md` "The iPhone builds people have": read it before a move to a new minor,
-  `--keep` an engine a row names, `--drop` only one no row names. The web 1.18.0 matrix is 1.9.0 for new matches, 1.8.1 for current App Store and TestFlight builds,
-  and 1.7.0 and 1.5.0 for compatible pitches and replays. Web 1.18.0 dropped 1.4. There is no 1.6.
+  `--keep` an engine a row names, `--drop` only one no row names. The web 1.20.0 matrix is 1.9.1 for new matches and 1.8.1 for current App Store and TestFlight builds.
+  Web 1.20.0 dropped 1.7 and 1.5 (the owner, 2026-12-01: "drop 1.7 and 1.5 and move the web to 1.9.1 in one release");
+  web 1.18.0 dropped 1.4. There is no 1.6.
   Engines 1.5 and later check a shared match move by move (`applyFrom`, `rebuild`, the
   blind throw to go: docs/MULTIPLAYER.md "Checked move by move"), and a match on 1.4 is
   checked for its senders only ("On a mixed pitch" there); 1.0 was dropped on 2026-11-28
@@ -278,9 +279,9 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.15.0 (1.8.1)`, at the foot of
+the full version of the newest engine the site carries, `1.20.0 (1.9.1)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
-engines are carried (1.7.0, 1.5.0 and 1.4.2 in web 1.12.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
+engines are carried (1.8.1 in web 1.20.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.
 The app's version never goes on the room wire, the rider or a kept match, replay, embed,
 share or reel: those name only the engine a match was played on.

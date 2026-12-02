@@ -85,16 +85,11 @@ test("the engine's golden corpus, every hash, under this wasmoon", async () => {
         await playInWorker(dir),
       ]),
     );
-  // 1.9.0 includes a match on deformable Beach. 1.8.1 has 33 matches, 1334 actions,
-  // including grass wear, Court and Mars.
-  // 1.7.0's own corpus (its golden hashes moved: the faithful pieces and the computer's
-  // hand): 29 matches, 1162 actions; 1.5.0's: 29 matches, 1173 actions, a match applied
-  // again through applyFrom with the live check and rebuilt (m28) and the blind throw to go
-  // (m29) among them.
+  // 1.9 (34 matches, 1353 actions) includes a match on deformable Beach; the patch
+  // 1.9.1 keeps 1.9.0's corpus hash for hash. 1.8.1 has 33 matches, 1334 actions,
+  // including grass wear, Court and Mars. 1.7.0 and 1.5.0 were dropped on 2026-12-01.
   assert.deepEqual(played, [
     [manifest.version, 1353],
     ["1.8.1", 1334],
-    ["1.7.0", 1162],
-    ["1.5.0", 1173],
   ]);
 });

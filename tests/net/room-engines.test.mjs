@@ -1,9 +1,10 @@
-// The room's engine through the web's wrappers (src/net/lobby.js, sync.js) with the four
+// The room's engine through the web's wrappers (src/net/lobby.js, sync.js) with the two
 // engines this checkout carries for new and existing matches
 // (docs/ENGINES.md). The rules are kubb-engine's
 // (pitch/engines.lua and its tests); what these pin is the web's side of the rule: a
-// page announces all four, a pitch with a 1.8 player plays 1.8, a player on an older client
-// (the iPhone's 1.0.0 since 1.0 was dropped, or a build on 0.9) leaves the pitch with no
+// page announces both, a pitch with a 1.8 player plays 1.8, a player on an older client
+// (the iPhone's 1.2.0 or 1.3.0 since 1.5 and 1.7 were dropped, its 1.0.0 or 1.1.0, or a
+// build on 0.9) leaves the pitch with no
 // engine in common, so START cannot run, and a match on an engine this page does not
 // carry is never this page's to play.
 import { test } from "node:test";
@@ -40,13 +41,11 @@ import { senderMay } from "../../src/net/seats.js";
 import { roomMinor } from "../../src/net/room-engine.js";
 
 const engines = carriedEngines();
-const [newest, eighteen, seventeen, fifteen] = await Promise.all(
+const [newest, eighteen] = await Promise.all(
   engines.map(({ dir }) => Engine.create({ sources: bundleLua(dir) })),
 );
 useRoomEngine(newest);
 useOlderEngine(eighteen);
-useOlderEngine(seventeen);
-useOlderEngine(fifteen);
 
 const APP_VERSION = JSON.parse(
   readFileSync(new URL("../../package.json", import.meta.url)),
@@ -58,35 +57,38 @@ const page = announce(engines.map((e) => e.mm));
 const iphone10 = { engine: "1.0+engines", engines: ["1.0"] };
 // its 1.1.0 builds (the App Store's, the TestFlight Beta's): 1.4, carrying 1.0 beside it
 const iphone14 = { engine: "1.4+engines", engines: ["1.4", "1.0"] };
-// its 1.2.0 build 306 (TestFlight Dev): 1.5, carrying 1.4 and 1.0 beside it
+// its 1.2.0 build 306: 1.5, carrying 1.4 and 1.0 beside it (1.5 dropped 2026-12-01)
 const iphone15 = { engine: "1.5+engines", engines: ["1.5", "1.4", "1.0"] };
+// its 1.3.0 build 319: 1.7, carrying 1.5 and 1.4 beside it (1.7 dropped 2026-12-01)
+const iphone17 = { engine: "1.7+engines", engines: ["1.7", "1.5", "1.4"] };
 // the iPhone app on engine 0.9, carrying 0.8 and 0.7 beside it
 const iphone09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 const member = (id, me) => ({ id, connected: true, me });
 
-test("this checkout carries 1.9, 1.8, 1.7 and 1.5", () => {
+test("this checkout carries 1.9 and 1.8", () => {
   assert.equal(ENGINE, "1.9");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["1.9", "1.8", "1.7", "1.5"],
+    ["1.9", "1.8"],
   );
   assert.equal(newest.version, engines[0].version);
-  assert.equal(fifteen.version, "1.5.0");
   assert.equal(eighteen.version, "1.8.1");
-  assert.equal(roomMinor("1.4.1"), ENGINE);
-  assert.equal(roomMinor("1.5.0"), "1.5");
+  assert.equal(roomMinor("1.8.1"), "1.8");
   // a match of any other engine is looked up on the newest (and refused to play)
+  assert.equal(roomMinor("1.7.0"), ENGINE);
+  assert.equal(roomMinor("1.5.0"), ENGINE);
+  assert.equal(roomMinor("1.4.1"), ENGINE);
   assert.equal(roomMinor("1.0.0"), ENGINE);
   assert.equal(roomMinor("0.9.0"), ENGINE);
   assert.equal(roomMinor(null), ENGINE);
-  // what a page says of itself: all four, and no app version
+  // what a page says of itself: both, and no app version
   assert.deepEqual(page, {
     engine: "1.9+engines",
-    engines: ["1.9", "1.8", "1.7", "1.5"],
+    engines: ["1.9", "1.8"],
   });
-  assert.deepEqual(carriedBy(page), ["1.9", "1.8", "1.7", "1.5"]);
-  // what a shared match on each offers: 1.5's checks on 1.5 and 1.7, 1.7's sliced
-  // throws on 1.7 and newer, none before 1.5 (features)
+  assert.deepEqual(carriedBy(page), ["1.9", "1.8"]);
+  // what a shared match on each offers: 1.5's checks, 1.7's sliced throws and 1.8's
+  // ground on both (features)
   const checks = [
     "applyFrom",
     "reasons",
@@ -94,25 +96,26 @@ test("this checkout carries 1.9, 1.8, 1.7 and 1.5", () => {
     "snapshotEngine",
     "togoBlind",
   ];
-  assert.deepEqual(seventeen.features.sort(), [...checks, "slices"].sort());
   assert.deepEqual(
     eighteen.features.sort(),
     [...checks, "slices", "ground"].sort(),
   );
-  assert.deepEqual(fifteen.features.sort(), checks);
   assert.ok(newest.has("snapshotTransfer"));
   assert.equal(eighteen.has("snapshotTransfer"), false);
-  for (const mm of ["1.9", "1.8", "1.7", "1.5"]) {
+  for (const mm of ["1.9", "1.8"]) {
     assert.equal(pitchFeatures(mm).togoBlind, true);
     assert.equal(pitchFeatures(mm).engine, mm);
   }
-  assert.deepEqual(pitchFeatures("1.4"), {});
+  for (const mm of ["1.7", "1.5", "1.4"])
+    assert.deepEqual(pitchFeatures(mm), {});
 });
 
-test("a pitch with the iPhone app on 1.5 (1.2.0, TestFlight Dev) plays 1.5", () => {
-  const phone = [member("a", page), member("b", iphone15)];
-  assert.equal(roomEngineFor(doc, phone, "a").engine, "1.5");
-  assert.equal(roomEngineFor(doc, phone, "b").engine, "1.5");
+test("a pitch with the iPhone app on 1.7 or 1.5 has no engine in common since they were dropped", () => {
+  for (const iphone of [iphone17, iphone15]) {
+    const phone = [member("a", page), member("b", iphone)];
+    assert.equal(roomEngineFor(doc, phone, "a").engine, null);
+    assert.equal(roomEngineFor(doc, phone, "b").engine, null);
+  }
 });
 
 test("a pitch negotiates 1.8 with the current App Store builds", () => {
@@ -141,7 +144,7 @@ test("pitch.decide with verify says rebuild where it said adopt", () => {
 });
 
 test("the sender is checked against the acting team", () => {
-  const mm = "1.5";
+  const mm = "1.8";
   const ctx = {
     players: { A: [{ id: "a" }, { id: "a2" }], B: [{ id: "b" }] },
     cpu: null,
@@ -329,42 +332,16 @@ test("a side's team name is the document's own key, kept by the engine's reducer
   );
 });
 
-test("a mixed lobby can start Minnesota on 1.7 and must replace it on 1.8", () => {
-  const oldDoc = setOptions(doc, { scene: "minnesota" }, "1.7");
-  const rows = (card) =>
-    card.rows.find(([key]) => key === "scene")[2].map(([id]) => id);
-  assert.ok(rows(optionRows("minnesota", "1.7")).includes("minnesota"));
-  const modern = optionRows("minnesota", "1.8");
-  assert.ok(rows(modern).includes("snow"));
-  assert.ok(!rows(modern).includes("minnesota"));
-  const mixed = [member("a", page), member("b", announce(["1.7"]))];
-  const current = [member("a", page), member("b", page)];
-  const check = (members, d) => {
-    const mm = roomEngineFor(d, members, "a").engine;
-    const lu = lineup(d, members);
-    return startCheck(lu.players, speakAs(members, mm), "a", mm, d);
-  };
-  assert.equal(check(mixed, oldDoc).ok, true);
-  const refused = check(current, oldDoc);
-  assert.equal(refused.ok, false);
-  assert.equal(refused.why, "scene");
-  assert.equal(refused.text, modern.unavailable);
-  assert.equal(
-    check(current, setOptions(oldDoc, { scene: "snow" }, "1.8")).ok,
-    true,
-  );
-});
-
 test("a host reads and writes the picked scene through the engine negotiated for the lobby", async (t) => {
-  const mm = "1.7";
+  const mm = "1.8";
   const newer = t.mock.method(newest, "call"),
-    older = t.mock.method(seventeen, "call");
+    older = t.mock.method(eighteen, "call");
   const day = setOptions(null, { scene: "day" }, mm);
   let stored = day;
   const host = {
     room: { isHost: () => true },
     roomEngine: () => ({ engine: mm }),
-    engineOf: async () => seventeen,
+    engineOf: async () => eighteen,
     write: (fn) => {
       const d = fn(stored);
       if (d) stored = d;
@@ -372,8 +349,8 @@ test("a host reads and writes the picked scene through the engine negotiated for
   };
   newer.mock.resetCalls();
   older.mock.resetCalls();
-  await Pitch.prototype.setOption.call(host, "scene", "minnesota");
-  assert.equal(stored.settings.scene, "minnesota");
+  await Pitch.prototype.setOption.call(host, "scene", "snow");
+  assert.equal(stored.settings.scene, "snow");
   assert.equal(stored.options.surface, "snow");
   const seen = (mock) => mock.mock.calls.map((c) => c.arguments[0]);
   assert.deepEqual(seen(older), ["pitch.optionsOf", "pitch.setOptions"]);
@@ -383,8 +360,8 @@ test("a host reads and writes the picked scene through the engine negotiated for
   stored = day;
   host.engineOf = async () => {
     host.roomEngine = () => ({ engine: engines[0].mm });
-    return seventeen;
+    return eighteen;
   };
-  await Pitch.prototype.setOption.call(host, "scene", "minnesota");
+  await Pitch.prototype.setOption.call(host, "scene", "snow");
   assert.equal(stored, day);
 });

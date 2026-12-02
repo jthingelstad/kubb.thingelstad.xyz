@@ -1,6 +1,6 @@
 {
   "name": "kubb-engine",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "extractedFrom": {
     "repository": "jthingelstad/playdate-kubb",
     "path": "source/core",
@@ -33,7 +33,7 @@
     "core/flight.lua": "9a1ddf1015e1660a70f4a28e876216c7bc756ba8d750e6f411c0727b1364bea6",
     "core/frame.lua": "3f9e4493c4b0663e90fb12ddd29a94b686d5f724f6d4c67cf2c886221dde8487",
     "core/gamefile.lua": "3a8d69a88db443f8de0a72dfca116dad1690efb0f11a5f5460ca8ce6fdd8b1e8",
-    "core/ground.lua": "3943eb18148e6bccaa0a40ec682ba949cebb867eb433ea0b6833f8db041eaf62",
+    "core/ground.lua": "d0cf0d3dcf426c2abba278a4de65f1bd31bae61b73798e956b1c29d5a6c27a6b",
     "core/history.lua": "348c26b776c431e467e35ea0263031045bb844f3df75b6a5a95636ac97c07565",
     "core/howto.lua": "06dea483b7090ac9701a092ff6c07289ff285e029583ac48dddc972f5001af88",
     "core/howtoplay.lua": "55bdc5519a010fe79ac94d9ce41f4a998f69bb2741154bd253f20a2a17d39feb",
@@ -73,7 +73,7 @@
     "pitch/lobby.lua": "00b486ee299de561c803d62d54ed5fa8c4708271c5bc4c3210878f70c510bf1c",
     "pitch/seats.lua": "dd3629e79b005681fe73ee2924b29f0599c7787aee77caf699a952199ea0af37",
     "pitch/sync.lua": "ceb479dbce1465e1986fde6beb7591ba884b6488d2b200c96b5e395c4a507686",
-    "session/api.lua": "745baa87147cd9a2a2994ae09e583b9fd55aeb7d73f4dd22a8d20738e6c1a083",
+    "session/api.lua": "16b065066135f9beda396e7fca03733e82485cc97649f11653bd62d4f970037d",
     "session/check.lua": "eb1e0b153ea80a41b85d9780ff405bcd0115838dcef5f71625714599928e8c88",
     "session/json.lua": "8d0668bd82f2b3537fff0d76e986d813fc94104560ebcf2ae66416bf2f79185c",
     "session/namecheck.lua": "87f2e2e1d09cc374c69a93709f042ee5c4aeaef607c8eaa2b6ca350a0e8e0843",
@@ -96,9 +96,9 @@
     "tune/faithfulplan.lua": "0dcfb04aa10b8b88ccbe6f4757c8fd762cacb61fcf6b991d5da3c4e012936e34",
     "tune/pointer.lua": "fe1a75e087b19468be814fd60983e59bc77f5af75247e47b7447e42f2b24d987",
     "tune/touch.lua": "b7c3f2851c4c386cc39a76d891cf273d703ac231fe51c235db5d1bc404915221",
-    "version.lua": "18d6f7673d669f97ab3fcabad0939536de71936135495e6ff8332c928c847851"
+    "version.lua": "5f9c7fe3e2b8a1985a99b8698bf75b528a11bada72489fc59e3ac9b8604ece16"
   },
   "bundle": {
-    "sha256": "fc9a6fccede4a415e71d646cf2efacaefc4440e9c43edbf5ad20a176bc38ab09"
+    "sha256": "530728bf6d7a7e161bcbe738abcace90106ce347d67f088cb194539df2ffa78f"
   }
 }

@@ -593,10 +593,10 @@ local function describeRect(V, x0, y0, step, nx, ny)
 	return { x0 = x0, y0 = y0, step = step, nx = nx, ny = ny, h = h, slopeX = sx, slopeY = sy }
 end
 
-local function describeFootprints(G, V)
+local function describeFootprints(G, sample)
 	local details = {}
 	for i, p in ipairs(G.footprints) do
-		details[i] = describeRect(V, p.x0, p.y0, PRINT_STEP, p.nx, p.ny)
+		details[i] = sample("print:" .. i, p.x0, p.y0, PRINT_STEP, p.nx, p.ny)
 	end
 	return details
 end
@@ -604,7 +604,7 @@ end
 -- A worn node supports the four bilinear cells beside it. Join each row of
 -- affected cells into runs, then stack runs of equal width into rectangles.
 -- Untouched gaps between distant throws never require fine samples.
-local function describeWear(G, V)
+local function describeWear(G, sample)
 	local stride, touched = HNX - 1, {}
 	local rim = G.sandLayer and 1 or 0
 	for index in pairs(G.wear) do
@@ -636,7 +636,8 @@ local function describeWear(G, V)
 	end
 	local details = {}
 	for i, r in ipairs(rects) do
-		details[i] = describeRect(V, X0 + r.x0 * H_STEP, Y0 + r.y0 * H_STEP, H_STEP,
+		local key = r.x0 .. ":" .. r.x1 .. ":" .. r.y0 .. ":" .. r.y1
+		details[i] = sample(key, X0 + r.x0 * H_STEP, Y0 + r.y0 * H_STEP, H_STEP,
 			r.x1 - r.x0 + 1, r.y1 - r.y0 + 1)
 	end
 	return details
@@ -647,13 +648,7 @@ end
 -- along y from y0, each row x0 .. x1: heights in mm, the slope's two parts in mm a metre,
 -- hardness and thickness in hundredths (-100 .. 100). Integers, so it is small as JSON
 -- and the same on every client.
-function ground.describe(G, step)
-	step = step or 0.25
-	local V = ground.view(G, "A")
-	local fineWear = G.wearRevision and step > H_STEP
-	-- A changed coarse vertex would spread a narrow depression across its
-	-- entire coarse cell. The nested grid alone supplies that displacement.
-	local coarse = fineWear and G.base.views.A or V
+local function describeGrid(V, coarse, step)
 	local nx = floor((X1 - X0) / step + 0.5) + 1
 	local ny = floor((Y1 - Y0) / step + 0.5) + 1
 	local h, sx, sy, hard, thick = {}, {}, {}, {}, {}
@@ -669,10 +664,52 @@ function ground.describe(G, step)
 			hard[i], thick[i] = round(hd * 100), round(th * 100)
 		end
 	end
+	return { nx = nx, ny = ny, h = h, slopeX = sx, slopeY = sy, hard = hard, thick = thick }
+end
+
+local function describe(G, step, previous, cache)
+	local V = ground.view(G, "A")
+	local fineWear = G.wearRevision and step > H_STEP
+	-- A changed coarse vertex would spread a narrow depression across its
+	-- entire coarse cell. The nested grid alone supplies that displacement.
+	local coarse = fineWear and G.base.views.A or V
+	local grid = previous and previous.grid or describeGrid(V, coarse, step)
+	local changed = {}
+	if cache then
+		cache.owner, cache.grid, cache.wear, cache.rects = G, grid, {}, {}
+		for index, level in pairs(G.wear or {}) do
+			cache.wear[index] = level
+			if previous and previous.wear[index] ~= level then
+				local x = X0 + (index - 1) % HNX * H_STEP
+				local y = Y0 + ((index - 1) // HNX) * H_STEP
+				changed[#changed + 1] = { x, y }
+			end
+		end
+	end
+
+	local function sample(key, x, y, spacing, nx, ny)
+		local old = previous and previous.rects[key]
+		if old then
+			-- A changed node can alter its four neighbours (the sand rim).
+			-- Height and slope then read nearby nodes, including at a knot.
+			local pad = H_STEP * 2 + 1e-9
+			local x1, y1 = x + (nx - 1) * spacing, y + (ny - 1) * spacing
+			for _, point in ipairs(changed) do
+				if point[1] >= x - pad and point[1] <= x1 + pad
+					and point[2] >= y - pad and point[2] <= y1 + pad then
+					old = nil
+					break
+				end
+			end
+		end
+		local rect = old or describeRect(V, x, y, spacing, nx, ny)
+		if cache then cache.rects[key] = rect end
+		return rect
+	end
 	local detail
-	if G.footprints then detail = describeFootprints(G, V) end
+	if G.footprints then detail = describeFootprints(G, sample) end
 	if fineWear then
-		local wear = describeWear(G, V)
+		local wear = describeWear(G, sample)
 		if detail then
 			-- A fine footprint wins where the client sees overlapping patches.
 			for _, rect in ipairs(wear) do detail[#detail + 1] = rect end
@@ -683,13 +720,25 @@ function ground.describe(G, step)
 	return {
 		seed = G.seed, scene = G.scene, surface = G.surface, flat = G.flat, obstacles = G.obstacles,
 		detail = detail,
-		x0 = X0, y0 = Y0, step = step, nx = nx, ny = ny,
+		x0 = X0, y0 = Y0, step = step, nx = grid.nx, ny = grid.ny,
 		-- The local detail can lie between coarse vertices. Round its bounds
 		-- outwards so that they enclose every point of the continuous field.
 		top = detail and ceil(G.top * 1000) or round(G.top * 1000),
 		bottom = detail and floor(G.bottom * 1000) or round(G.bottom * 1000),
-		h = h, slopeX = sx, slopeY = sy, hard = hard, thick = thick,
+		h = grid.h, slopeX = grid.slopeX, slopeY = grid.slopeY, hard = grid.hard, thick = grid.thick,
 	}
+end
+
+function ground.describe(G, step)
+	return describe(G, step or 0.25)
+end
+
+-- At the default spacing the coarse grid always describes the immutable pitch.
+-- Reuse detail rectangles only for consecutive reads of that same ground owner.
+function ground.describeCached(G, previous)
+	local cache = {}
+	cache.pitch = describe(G, 0.25, previous and previous.owner == G and previous or nil, cache)
+	return cache
 end
 
 tw.ground = ground

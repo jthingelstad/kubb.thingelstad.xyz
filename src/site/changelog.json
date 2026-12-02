@@ -1,6 +1,25 @@
 [
   {
     "part": "web",
+    "version": "1.20.0",
+    "date": "2026-12-01",
+    "engine": "1.9.1",
+    "notes": [
+      "The web now plays with iPhone 1.4.0 and newer. If a friend still has an older iPhone test build, the pitch tells them to update.",
+      "Matches made on the 1.7 and 1.5 games can no longer be replayed here. A highlight reel already made still plays."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.9.1",
+    "date": "2026-12-01",
+    "throws": "same",
+    "notes": [
+      "A game can redraw only the patches of ground a throw changed. Every throw lands as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.19.1",
     "date": "2026-12-01",
     "engine": "1.9.0",
