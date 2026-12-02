@@ -114,32 +114,29 @@ Before the first scoped deploy, apply the pitches stack as described in
 `docs/PITCH-SERVER.md`, "Signing keys". Install the Worker dependencies with `npm ci`
 in this directory. Bump its `version` in `cloudflare.config.ts` for each release.
 
-For an authorized deploy on Otto, use the AWS Secrets Manager skill's `asm-exec`
-resolver. It resolves only the chosen Worker's references into the deploy process.
-With a configured Cloudflare login, production uses:
+For an authorized deploy, run the script from this directory on any machine where the
+`cloud-engineer` AWS profile works (Otto, or a development Mac with it set up):
 
 ```sh
-AWS_PROFILE=cloud-engineer AWS_REGION=us-east-1 \
-PUSH_SECRET='{{resolve:secretsmanager:throwing-wood/push-secret-production:SecretString}}' \
-python3 "$HOME/.codex/skills/aws-secrets-manager/references/asm-exec" -- sh deploy.sh production
+sh deploy.sh dev
+sh deploy.sh production
 ```
 
-The dev Worker also requires its bearer key:
+When `PUSH_SECRET` is not in the environment, the script reads it from Secrets Manager,
+`throwing-wood/push-secret-<mode>`, as `AWS_PROFILE` (default `cloud-engineer`) in
+`AWS_REGION` (default `us-east-1`); a dev deploy reads `DEV_KEY` from
+`throwing-wood/pitch-dev-key` the same way. A value already in the environment is used
+as it is. Cloudflare is `CLOUDFLARE_API_TOKEN` when it is set, else this machine's `cf`
+login.
 
-```sh
-AWS_PROFILE=cloud-engineer AWS_REGION=us-east-1 \
-PUSH_SECRET='{{resolve:secretsmanager:throwing-wood/push-secret-dev:SecretString}}' \
-DEV_KEY='{{resolve:secretsmanager:throwing-wood/pitch-dev-key:SecretString}}' \
-python3 "$HOME/.codex/skills/aws-secrets-manager/references/asm-exec" -- sh deploy.sh dev
-```
+The script stops before `cf deploy` on a value that is empty, an unresolved
+`{{resolve:...}}` reference, or a read that fails, so none of them can replace a working
+Worker secret. A value read stays in the script's own environment: the aws call's
+stderr is discarded, nothing prints a value, and `cf deploy` gets a temporary file
+(mode 600, removed on exit) of variable references only.
 
-When using the deployment token, add
-`CLOUDFLARE_API_TOKEN='{{resolve:secretsmanager:throwing-wood/cloudflare-deploy-token:SecretString}}'`
-to the environment for the same resolver invocation. A preconfigured authorized
-environment can run `sh deploy.sh production` or `sh deploy.sh dev` directly.
-The script stops on a missing required binding or an unresolved reference, uses no
-AWS CLI calls, and hands `cf deploy` a temporary file containing variable references
-only. Its output and files contain no credential values.
+The `asm-exec` resolver route this section used to give (2026-11-29) does not resolve
+anything on the owner's machines as of 2026-12-01, and it is no longer needed.
 
 ## Deploy by hand, from 1Password
 
