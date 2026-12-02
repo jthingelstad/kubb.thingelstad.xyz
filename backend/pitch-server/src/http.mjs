@@ -101,22 +101,28 @@ export function placeOf(ip) {
 }
 
 // A pitch's own name for the place a connection comes from (PROTOCOL.md section 3,
-// "From one place"): HMAC-SHA256 of placeOf(CF-Connecting-IP) keyed by the pitch's
-// random salt, 16 hex characters. Never the address itself; another pitch names the same
-// place otherwise. Null with no address (local, the tests).
-export async function placeHash(request, salt) {
+// "From one place"): HMAC-SHA256, keyed by the Worker's secret, of the pitch's code and
+// placeOf(CF-Connecting-IP), 16 hex characters. Never the address itself; another pitch
+// names the same place otherwise; nothing stored names it without the secret, and the
+// same pitch names it the same after any sleep. Null with no address (local, the tests)
+// or no secret.
+export async function placeHash(request, secret, code) {
   const place = placeOf(request.headers.get("CF-Connecting-IP"));
-  if (!place || typeof salt !== "string" || !salt) return null;
+  if (!place || typeof secret !== "string" || !secret) return null;
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
-    enc.encode(salt),
+    enc.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
   const mac = new Uint8Array(
-    await crypto.subtle.sign("HMAC", key, enc.encode(place)),
+    await crypto.subtle.sign(
+      "HMAC",
+      key,
+      enc.encode(`throwingwood place\n${code}\n${place}`),
+    ),
   );
   return Array.from(mac.slice(0, 8), (b) =>
     b.toString(16).padStart(2, "0"),

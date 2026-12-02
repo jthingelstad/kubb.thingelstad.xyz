@@ -92,8 +92,11 @@ key (section 3a).
 **From one place** (version 11 of the Worker). The object names the place each socket
 comes from: the address Cloudflare gives the request (`CF-Connecting-IP`; an IPv6
 address's /64, since one home or phone network is a /64 and its low bits change at
-will), hashed with the pitch's own random salt (HMAC-SHA256, 16 hex characters), so the
-same place has another name on every pitch and the address itself is kept nowhere. A
+will), as HMAC-SHA256 under the Worker's `PUSH_SECRET` of the pitch's code and that
+address (16 hex characters), so the same place has another name on every pitch, the same
+name on one pitch however often it sleeps, the address itself is kept nowhere, and
+nothing stored names it without the secret (a rotation of the secret renames every
+place). A
 place may have at most `membersPerPlace` (8) members on a pitch, players and observers
 together (a household behind one router, with room to spare): a new member past it is
 refused `full`. A member already on the pitch comes back from anywhere. A place's name
@@ -783,17 +786,17 @@ snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
 is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                                                           | Written                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, open, listing, alarmAt, touched, budget, kicked, retired, addrSalt, kickedPlaces }` | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                           | each lobby write                                     |
-| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name)        | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                               | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                                                     | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                  | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                                                               | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                              | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                                                         | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                                                    | Written                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }`    | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                    | each lobby write                                     |
+| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name) | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                        | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                                              | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                           | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                                                        | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                       | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                                                  | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 

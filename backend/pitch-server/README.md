@@ -16,7 +16,9 @@ socket an old join opened is told `update` and closed (4003) when the object wak
 live only in the `members` record and the `pitch` record's `retired` list, in the
 pitch's SQLite: no log line, `/dev` view or push carries one. Since version 11 the same
 holds for the place a member comes from (PROTOCOL.md section 3, "From one place"): an
-HMAC of its address (an IPv6 /64) under the pitch's own salt, never the address.
+HMAC, under the Worker's `PUSH_SECRET`, of the pitch's code and its address (an
+IPv6 /64), never the address. A rotation of `PUSH_SECRET` renames every place, so the
+places a kick bound are forgotten then.
 
 Version 11 (2026-12-02) hardens the server against the security review of that night,
 with nothing new on the wire: while a match runs the host passes only to a player of it,
