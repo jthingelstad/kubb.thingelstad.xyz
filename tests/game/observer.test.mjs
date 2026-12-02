@@ -10,6 +10,7 @@ import { chromium } from "playwright";
 import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
+import { LIMITS } from "../../backend/pitch-server/core.mjs";
 
 let available = false;
 try {
@@ -334,29 +335,22 @@ browserTest(
     assert.equal((await pst(obs)).mayAct, false);
     assert.equal((await pst(obs)).pending, 0, "the observer wrote nothing");
 
-    // a third arrives after the observer, then the host goes: the observer is first in
-    // line, but the server hands the host to a player, never an observer
+    // a third arrives after the observer, then the host goes: mid-match the server hands
+    // the host only to a player of the match (PROTOCOL.md section 4), never an observer
+    // nor a member who plays no side, so with none connected the match waits, its host
+    // away
     const late = await join(code, "Faithful Fir", {});
     await waitFor(late, () => window.__kubb.pitch.state().mode === "match");
     await inStep([host, obs, late]);
+    const away = (await pst(host)).you;
     await host.context().close();
-    await waitFor(
-      late,
-      () => {
-        const s = window.__kubb.pitch.state();
-        return s.host === s.you;
-      },
-      null,
-      30000,
-    );
+    await new Promise((r) => setTimeout(r, LIMITS.hostGraceMs + 2000));
     const after = await pst(obs);
-    assert.notEqual(after.host, after.you, "the observer never hosts");
-    assert.equal(after.host, (await pst(late)).you, "the player hosts");
-    assert.equal(rooms.pitch(code).host, after.host, "as the server has it");
-    // the new host runs the computer; the observer stays in step
     const l = await pst(late);
-    assert.equal(l.control.cpu, true);
-    await waitFor(obs, () => window.__kubb.pitch.state().status === "open");
+    assert.notEqual(after.host, after.you, "the observer never hosts");
+    assert.notEqual(l.host, l.you, "nor the member who plays no side");
+    assert.equal(rooms.pitch(code).host, away, "the host it was, away");
+    assert.equal(l.control.cpu, false);
     await inStep([late, obs], 30000);
     assert.equal((await pst(obs)).observing, true);
     assert.deepEqual(obs.errors, []);
