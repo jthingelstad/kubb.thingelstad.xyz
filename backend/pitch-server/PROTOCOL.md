@@ -668,6 +668,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | actions a match                          | 3000                                                                                             |
 | actions a pitch                          | 120 a minute, a burst of 240 (option)                                                            |
 | matches a pitch                          | 30 an hour, a burst of 10 (option)                                                               |
+| pushes a pitch makes                     | 10 000 `start` and `act` pushes and 256 MiB of them a day (a match's end always goes; "Pushes")  |
 | sockets a pitch                          | 64 (option)                                                                                      |
 | a log page                               | 96 KB as JSON (revision 2)                                                                       |
 | log a pitch sends                        | 16 MB a minute (revision 2)                                                                      |
@@ -794,7 +795,18 @@ used again starts its keys over). Keys: `start:<n>`, `act:<n>:<seq>`, `keep:<n>`
 object retries an unconfirmed push itself, with backoff, until it is taken or given up
 ("On the wire to AWS"); while any push is pending the pitch is never wiped.
 
-`start` and `act` are the recorded game (every match is recorded). `keep` is the kept
+`start` and `act` are the recorded game (every match is recorded). A pitch makes at most
+`pushesPerDay` (10 000) of them and `pushBytesPerDay` (256 MiB, measured as the `body`'s
+JSON) a day, each a bucket that fills over 24 hours and is kept in the `pitch` record's
+`budget`. Past either a `start` or an `act` is played, stored and relayed as ever, but
+not pushed: its record is not kept, and the pitch logs `push-capped` (the first and every
+hundredth). The `act` with `over` and the `keep` always go, and take nothing from the
+budget: there is one of each a match, and matches have their own budget (section 9).
+A real match is at most a few hundred actions of about 5 to 20 KB; a pitch played all
+evening some thousands. The api has a day's cap of its own over every pitch together
+(backend/api/API.md "The day's caps"): past it a push is answered
+`200 { ok: true, kept: false, why: "cap" }`, which is taken (the push leaves the outbox),
+and a match's end, past a reserve, `429`, which is tried again. `keep` is the kept
 replay, built by the pitch from its own log (no client uploads it): `{ ...meta, h0, log }`
 is the engine's replay when `meta` carries the match's `setup` and `engine`. It has no
 member ids. A `keep` whose replay, measured as the receiver measures it (`replayBytes`:
