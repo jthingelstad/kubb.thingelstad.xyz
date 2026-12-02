@@ -485,3 +485,45 @@ browserTest(
     }
   },
 );
+
+// QA play-through 2026-12-02: the Throw to go row did nothing in a Kid match (the
+// engine skips the throw to go there). In the lobby it is left out while the match
+// would be a Kid one: Kid on the row of a side the computer plays; with people on both
+// sides and no seat, Kid touches nothing and the row is back.
+browserTest(
+  "the lobby has no Throw to go row while the match is a Kid match",
+  async () => {
+    const code = makePitchCode();
+    const host = await join(code, "Happy Hazel");
+    let guest = null;
+    const togoRow = () => host.locator("[data-test=lobby-opt-togo]").count();
+    try {
+      await host.click("[data-test=join-A]");
+      await waitFor(host, () =>
+        /Throw to go\s*On/.test(
+          document.querySelector(".lobby-options")?.textContent || "",
+        ),
+      );
+      assert.equal(await togoRow(), 1, "against a Club computer");
+      await host.click("[data-test=lobby-opt-computer] [data-value=kid]");
+      await waitFor(
+        host,
+        () => !document.querySelector("[data-test=lobby-opt-togo]"),
+      );
+      assert.equal(await togoRow(), 0, "a Kid match: no row");
+      // a person takes the other side: no computer plays, Kid touches nothing
+      guest = await join(code, "Gentle Ginkgo", "portrait");
+      await guest.click("[data-test=join-B]");
+      await waitFor(
+        host,
+        () => !!document.querySelector("[data-test=lobby-opt-togo]"),
+      );
+      assert.equal(await togoRow(), 1, "people on both sides: the row is back");
+      assert.deepEqual(host.errors, []);
+      assert.deepEqual(guest.errors, []);
+    } finally {
+      await host.context().close();
+      await guest?.context().close();
+    }
+  },
+);

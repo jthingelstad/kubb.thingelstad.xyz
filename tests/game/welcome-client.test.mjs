@@ -53,6 +53,11 @@ async function arrive(code, prefs, kind = "desktop") {
   await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
   return page;
 }
+// The pitch's members as the server has them: [role, connected], sorted.
+const members = (code) =>
+  [...rooms.pitch(code).members.values()]
+    .map((m) => [m.role, Boolean(m.conn)])
+    .sort();
 const visible = (page, t) => page.isVisible(`[data-test=${t}]`);
 const text = (page, t) => page.textContent(`[data-test=${t}]`);
 
@@ -150,6 +155,12 @@ browserTest(
         picked,
         { timeout: 10000 },
       );
+      // one visitor, one member: the player that joined behind the welcome is the one
+      // that took the side
+      assert.deepEqual(members(code), [
+        ["player", true],
+        ["player", true],
+      ]);
       assert.deepEqual([...host.errors, ...guest.errors], []);
     } finally {
       await host.context().close();
@@ -180,6 +191,46 @@ browserTest(
         await fresh.evaluate(() => window.__kubb.pitch?.observe),
         true,
       );
+      // QA play-through 2026-12-02: the player member that joined behind the welcome
+      // stayed on, away, beside the observer ("Plucky Poplar, Plucky Poplar II"). It
+      // leaves first: the pitch has the host, the returning player and one observer,
+      // all connected, and the host's Watching line names the visitor once.
+      await fresh.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+        null,
+        { timeout: 10000 },
+      );
+      assert.deepEqual(members(code), [
+        ["observer", true],
+        ["player", true],
+        ["player", true],
+      ]);
+      const watcher = await fresh.evaluate(() => window.__kubb.game.playerName);
+      await host.waitForFunction(
+        (n) =>
+          document
+            .querySelector("[data-test=watchers]")
+            ?.textContent.includes(n),
+        watcher,
+        { timeout: 10000 },
+      );
+      const line = await text(host, "watchers");
+      assert.equal(line.split(watcher).length - 1, 1, line);
+      assert.ok(!line.includes(`${watcher} II`), line);
+      // and back: JOIN THIS PITCH leaves the observer member before joining as a player
+      await fresh.evaluate(() => window.__kubb.pitch.joinPitch());
+      await fresh.waitForURL((u) => !u.searchParams.has("observe"));
+      await fresh.waitForSelector("body[data-ready='1']");
+      await fresh.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+        null,
+        { timeout: 10000 },
+      );
+      assert.deepEqual(members(code), [
+        ["player", true],
+        ["player", true],
+        ["player", true],
+      ]);
       assert.deepEqual([...host.errors, ...back.errors], []);
     } finally {
       await host.context().close();

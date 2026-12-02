@@ -134,7 +134,10 @@ function rules({ tinylytics, config = {} }) {
 // listing links here, so it covers both the website and the app. Keep it in step
 // with what the game keeps: AGENTS.md "Recorded games", "Reports", "Replays",
 // "Analytics", "The site" (the newsletter) and throwingwood-ios
-// docs/DISTRIBUTION.md.
+// docs/DISTRIBUTION.md; the match against the computer kept on the device
+// (src/game/solo-save.js, throwingwood-ios docs/MATCH.md), and the footer's photo,
+// the shared owner's avatar from avatars.micro.blog (src/site/layout.mjs footer, the
+// CSP's img-src), shown on every page but the game's own.
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Privacy</h1>
@@ -142,7 +145,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="yours">
   <h2 class="display" id="yours">What stays with you</h2>
-  <p>Your settings, such as sound, haptics and how you throw, stay in your browser or on your phone. So does a random number that lets you rejoin a pitch after a refresh; it is not tied to who you are. Practice stays on your device unless you choose to send feedback from it.</p>
+  <p>Your settings, such as sound, haptics and how you throw, stay in your browser or on your phone. So does a random number that lets you rejoin a pitch after a refresh; it is not tied to who you are. Practice stays on your device unless you choose to send feedback from it. A match you play against the computer is kept on your device while you play it, so you can carry on where you left off.</p>
 </section>
 <section class="frame prose" aria-labelledby="pitch">
   <h2 class="display" id="pitch">Playing a match</h2>
@@ -158,6 +161,7 @@ function privacy({ tinylytics, config = {} }) {
   <h2 class="display" id="visits">Visiting the website</h2>
   <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do the iPhone app and embedded replays.</p>
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
+  <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
@@ -174,7 +178,7 @@ function privacy({ tinylytics, config = {} }) {
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
   <p>If you want a match taken out of the records, or have a question, <a href="https://www.thingelstad.com/contact/">get in touch</a>. Send the pitch’s link if you have it, and I’ll remove its records.</p>
   <p>If the game starts keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 28 November 2026.</p>
+  <p class="foot__small">Last updated 2 December 2026.</p>
 </section>`;
   return page({
     path: "/privacy/",

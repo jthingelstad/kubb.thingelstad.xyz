@@ -566,3 +566,44 @@ browserTest(
     await page.context().close();
   },
 );
+
+// QA play-through 2026-12-02: a fresh device opening a resigned pitch had "THE MATCH IS
+// UNDER WAY: YOU ARE WATCHING…" over the winner card. A match that is over is not
+// under way: neither a member with no side nor an observer arriving after the end is
+// told it is (renderNet). A match still in play keeps the line (the WATCH test above).
+browserTest(
+  "a finished pitch opened afresh: the winner card and no under-way line",
+  async () => {
+    const code = makePitchCode();
+    const host = await join(code, "Happy Hazel");
+    const pages = [host];
+    try {
+      await host.waitForSelector("[data-test=lobby]");
+      await host.click("[data-test=join-A]");
+      await waitFor(host, () => window.__kubb.pitch.state().side === "A");
+      await host.click("[data-test=lobby-start]");
+      await waitFor(host, () => window.__kubb.pitch.state().mode === "match");
+      await myThrow(host);
+      await host.evaluate(() => window.__kubb.game.resign("A"));
+      await host.waitForSelector("[data-test=winner]", { timeout: 20000 });
+      for (const query of ["", "&observe=1"]) {
+        const late = await join(code, "Lively Linden", { query });
+        pages.push(late);
+        await late.waitForSelector("[data-test=winner]", { timeout: 20000 });
+        // the line would be up for its first 7 s: watch it for 2
+        const lines = new Set();
+        for (let i = 0; i < 20; i++) {
+          lines.add(await late.textContent("[data-test=net]"));
+          await late.waitForTimeout(100);
+        }
+        assert.ok(
+          [...lines].every((t) => !/UNDER WAY|YOU ARE WATCHING/.test(t)),
+          `${query || "member"}: ${[...lines].join(" | ")}`,
+        );
+      }
+      for (const p of pages) assert.deepEqual(p.errors, []);
+    } finally {
+      for (const p of pages) await p.context().close();
+    }
+  },
+);

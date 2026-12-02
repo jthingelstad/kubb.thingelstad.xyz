@@ -399,7 +399,13 @@ export class Cards {
       },
     });
     const rowsBox = h("div.opt-rows");
+    // the Throw to go row, hidden while it would do nothing (a Kid match: togoUsed)
+    let togoEl = null;
+    const showTogo = () => {
+      if (togoEl) togoEl.hidden = !togoUsed(values);
+    };
     const drawRows = () => {
+      togoEl = null;
       rowsBox.replaceChildren(
         ...card.rows
           .filter(([k]) => k !== "scene" && k !== "set")
@@ -413,16 +419,20 @@ export class Cards {
               labelledBy: id,
               onPick: (v) => {
                 values[key] = v;
+                if (key === "computer") showTogo();
               },
             });
-            return h(
+            const el = h(
               "div.opt",
               { "data-test": `solo-opt-${key}` },
               h("span.opt-label", { id }, ROW_LABEL[key] ?? label),
               seg.el,
             );
+            if (key === "togo") togoEl = el;
+            return el;
           }),
       );
+      showTogo();
     };
     drawRows();
     const start = () => {
@@ -640,6 +650,16 @@ export const soloKept = (saved) =>
 // level" as the iPhone app and the lobby say it (the engine's label is "Computer").
 export const ROW_ORDER = ["computer", "opening", "raising", "wind", "togo"];
 export const ROW_LABEL = { computer: "Computer level" };
+
+// Whether the Throw to go row does anything for these options. The engine never
+// throws for who goes first in a Kid match (its session.matchOptions keeps `togo`
+// only when `rules` is not "kid", and a match is a Kid match when the computer is
+// Kid and a computer plays), and its option rows do not say so, so the cards ask
+// here and leave the row out (QA play-through 2026-12-02: the row did nothing in a
+// Kid match). computerPlays: false on a pitch where people take both sides and no
+// seat plays, which the Kid level does not touch.
+export const togoUsed = (options, computerPlays = true) =>
+  !(computerPlays && options?.computer === "kid");
 
 // SHARE on the winner card of a finished pitch (the 1.0 design: "one SHARE button
 // that opens link, reel and embed"): the pitch's link with COPY LINK, MAKE A

@@ -148,3 +148,35 @@ browserTest(
     }
   },
 );
+
+// QA play-through 2026-12-02: with Kid picked the solo card still showed Throw to go,
+// which did nothing (the engine skips it in a Kid match). The row hides while Kid is
+// picked and comes back with any other level, its value kept.
+browserTest("the solo card hides Throw to go while Kid is picked", async () => {
+  const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
+    prefs: { solo: { scene: "day", computer: "club" }, throwsMade: 5 },
+  });
+  const shown = () => page.isVisible("[data-test=solo-opt-togo]");
+  try {
+    await page.waitForSelector("[data-test=options]");
+    assert.equal(await shown(), true, "Club: the row");
+    await page.click("[data-test=solo-opt-computer] [data-value=kid]");
+    assert.equal(await shown(), false, "Kid: no row");
+    await page.click("[data-test=solo-opt-computer] [data-value=pro]");
+    assert.equal(await shown(), true, "Pro: the row again");
+    assert.equal(
+      await page.getAttribute(
+        "[data-test=solo-opt-togo] [aria-checked=true]",
+        "data-value",
+      ),
+      "on",
+    );
+    // a scene change draws the rows again: still hidden while Kid is picked
+    await page.click("[data-test=solo-opt-computer] [data-value=kid]");
+    await page.click("[data-test=solo-opt-scene] [data-value=beach]");
+    assert.equal(await shown(), false, "another scene, still Kid");
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});

@@ -53,7 +53,7 @@ An observer:
   turn" (`src/ui/handoff-words.js`);
 - between matches sees its own card instead of the lobby: who is on each team, who is
   watching, WATCH THE LAST MATCH when there is one, JOIN THIS PITCH (the same link
-  without `?observe=1`, the lobby) and HOME. No name box, no team buttons, no options, no
+  without `?observe=1`, the lobby; the observer member leaves the pitch first) and HOME. No name box, no team buttons, no options, no
   START;
 - at a pitch with no player connected, or refused `no-pitch` (the pitch server always
   refuses an observer at a pitch nobody has used, a wiped one included), leaves at once,

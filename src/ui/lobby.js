@@ -24,7 +24,7 @@ import { nameRow } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { sceneId, takesScene } from "../render/scenes.js";
 import { sceneTiles } from "./scene-tiles.js";
-import { ROW_ORDER } from "./cards.js";
+import { ROW_ORDER, togoUsed } from "./cards.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
 
 // "Computer level", as the iPhone app and the solo card say it (the engine's label
@@ -574,6 +574,8 @@ export class Lobby {
           this.computerRow(computerRow, choices, options, isHost);
           continue;
         }
+        // no Throw to go row in a Kid match, where the engine skips it (togoUsed)
+        if (k === "togo" && !togoUsed(options, computerRow != null)) continue;
         this.optionsBox.append(
           h(
             "div.opt",

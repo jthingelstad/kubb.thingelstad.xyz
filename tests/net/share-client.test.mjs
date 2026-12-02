@@ -332,6 +332,21 @@ async function shown(s, msg, extra = {}) {
 
 let sharedCode = null;
 
+// QA play-through 2026-12-02: under `npm run dev` every share was answered "Matches
+// cannot be shared right now": the api stand-in (tools/pitch-dev.mjs, started with
+// `shareChecker: true`) had a check but no engines to check on. It takes this
+// checkout's, as REEL_ENGINES does on AWS, so sharing works locally.
+test("share (dev): the api stand-in as npm run dev starts it shares a match", async () => {
+  const dev = await serve({ shareChecker: true });
+  try {
+    const a = await askShare({ ...at(dev), message: message("Merry Myrtle") });
+    assert.equal(a.why, undefined, `refused: ${a.why}`);
+    assert.match(a.code, /^[2-9a-hjkmnp-z]{8,24}$/);
+  } finally {
+    useRoomEngine(engine); // the dev check hands the room calls its own engine
+  }
+});
+
 test("share (server): a match gets a code, and the same match again the same code", async () => {
   const one = await askShare({ ...at(server), message: message() });
   assert.match(one.code, /^[2-9a-hjkmnp-z]{8,24}$/);
