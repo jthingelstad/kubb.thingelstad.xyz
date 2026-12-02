@@ -501,8 +501,14 @@ side, the room's host and who is connected now (`ctx.connected` is an array of i
 
 **The host is the server's**: the pitch server names the host in every `joined` and
 `state` and moves it with `host` frames. When the host has been disconnected for 15 s the
-server hands it to the earliest-joined connected player; an observer is never host. The
-browser never claims.
+server hands it to the earliest-joined connected player; an observer is never host. While
+a match runs only a player of that match takes it (with none connected the match waits),
+and the host it passed from is host again as soon as it joins again with its key (since
+version 11 of the Worker, `backend/pitch-server/PROTOCOL.md` section 4). A host who plays
+no side (the Apple TV) may act only while some side is the computer's, holds a computer
+player or has none of its people connected; otherwise the pitch refuses its action
+`why: "sender"`, which no honest client meets, since the seats give the host a person's
+turn only when nobody of that team is connected. The browser never claims.
 
 The controller keeps the same context object until the members, host or match change.
 Seat and actor wrappers cache by context, need and member: repeated render-loop reads
@@ -699,6 +705,12 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   build since App Store build 359 joins with `rev: 2`); a build from before revision 2
   cannot join a pitch at all and is told to update. Every member has a key, so nobody
   who reads a member id can take that member's place.
+- The host's comings and goings (version 11 of the Worker, PROTOCOL.md section 4 and its
+  section 12, item 13): nothing new on the wire. The host may now change back to the
+  member it passed from when that member returns (read `host` from `member`, `left` and
+  `host` frames, as already done, and add it to the match's `hosts`); a sideless host's
+  action can be refused `why: "sender"` (taken as any refusal); TAKE OFF is refused
+  `bad-member` for the member the host passed from, so do not offer it there.
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |
