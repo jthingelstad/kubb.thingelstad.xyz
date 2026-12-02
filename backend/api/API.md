@@ -358,6 +358,13 @@ origin key while the gate is on), `not-found` 404, `method` 405, `too-big` 413,
 `too-many` 429 (a day's cap on `game` or `report`), `failed` 500, `unavailable` 503.
 The message is for a person; clients branch on `error`.
 
+Through CloudFront these arrive as the function wrote them: the distribution's error
+page (`/404.html`) replaces only a 404 (since the edge change of 2026-12-02; it replaced
+a 403 too, so an origin-gate refusal reached the apps as the site's HTML 404 page). An
+unknown `/api/` path, the function's one 404, still gets that page: CloudFront's error
+pages are the distribution's, not a behaviour's. `/api/*` responses carry the site's
+security headers (HSTS, `nosniff`, the Permissions-Policy) like every page.
+
 A 429 with no JSON of this function's comes from in front of it, when the function's 10
 concurrent runs are all in use. The clients read either as `too-many` and say to try
 again later.
@@ -408,9 +415,10 @@ change it only with the gate off.
 ## CORS
 
 A request with an `Origin` header is answered only when that origin is in the function's
-`ALLOWED_ORIGINS` (the pitches stack's `AllowedOrigins`, the same list the old
-WebSocket API checked: the site, `app.throwingwood.com`, and `http://localhost` and
-`http://127.0.0.1` on any port), with `access-control-allow-origin: <origin>` and
+`ALLOWED_ORIGINS` (the pitches stack's `AllowedOrigins`: the site and
+`app.throwingwood.com`; `http://localhost` and `http://127.0.0.1` were taken out on
+2026-12-02, since a local page talks only to the local api stand-in, which its CSP
+holds it to), with `access-control-allow-origin: <origin>` and
 `vary: origin`. Another origin gets `403 forbidden`. A request with no `Origin` (the
 iPhone app, curl) is answered as it is. `OPTIONS` answers the preflight (204, the call's
 method, `content-type`, a day's max age). `push` takes no CORS at all.

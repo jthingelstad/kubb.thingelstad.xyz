@@ -358,6 +358,38 @@ test("the site stack: edge web ACL, logs, no /ws route, and /api/*", async () =>
   );
 });
 
+test("the edge's headers: a Permissions-Policy everywhere, the api's errors its own", async () => {
+  const site = await json("infra/site.json");
+  const R = site.Resources;
+  const { PERMISSIONS_POLICY } = await import("../../infra/embed-response.mjs");
+  assert.deepEqual(
+    R.Headers.Properties.ResponseHeadersPolicyConfig.CustomHeadersConfig.Items,
+    [
+      {
+        Header: "Permissions-Policy",
+        Value: PERMISSIONS_POLICY,
+        Override: true,
+      },
+    ],
+  );
+  const code = R.EmbedResponseFunction.Properties.FunctionCode;
+  const handler = new Function(`${code}; return handler;`)();
+  const out = handler({ response: { statusCode: 200, headers: {} } }).headers;
+  assert.equal(out["permissions-policy"].value, PERMISSIONS_POLICY);
+  const config = R.Distribution.Properties.DistributionConfig;
+  // the site's 404 page only for a 404: a 403 (the api's origin gate, the WAF) keeps
+  // its own answer, so an api refusal reaches the apps as the api's JSON. The bucket
+  // answers a missing page 404 itself (CloudFrontListsWebsiteForTrue404s).
+  assert.deepEqual(
+    config.CustomErrorResponses.map((e) => e.ErrorCode),
+    [404],
+  );
+  const api = config.CacheBehaviors.map((b) => b["Fn::If"]?.[1] ?? b).find(
+    (b) => b.PathPattern === "/api/*",
+  );
+  assert.deepEqual(api.ResponseHeadersPolicyId, { Ref: "Headers" });
+});
+
 test("only /e/ may be framed; every other route keeps DENY and 'none'", async () => {
   const site = await json("infra/site.json");
   const R = site.Resources;
