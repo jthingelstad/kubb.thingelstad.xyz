@@ -71,6 +71,8 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `ACTS_BURST`             | ... after a burst of this many (240)                                            |
 | `STARTS_PER_HOUR`        | matches started an hour on a pitch (30) ...                                     |
 | `STARTS_BURST`           | ... after a burst of this many (10)                                             |
+| `PUSHES_PER_DAY`         | `start` and `act` pushes one pitch makes a day (10 000; PROTOCOL.md "Pushes")   |
+| `PUSH_BYTES_PER_DAY`     | ... and their bytes (268435456, 256 MiB)                                        |
 | `ACTS_MAX`               | actions one match may log (3000)                                                |
 | `SOCKETS_MAX`            | open sockets on one pitch (64)                                                  |
 | `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                       |
@@ -177,21 +179,22 @@ Roll back by deploying the previous commit.
   kept is what the code writes (`src/log.mjs`), one object a line, so every field can be
   filtered on in the dashboard's Workers Logs (Query Builder: `event = "push-failed"`):
 
-  | `event`          | When                                                              | Fields                                                                             |
-  | ---------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-  | `join`, `leave`  | a socket opened or closed on a pitch                              | `pitch`, `sockets` (on it now)                                                     |
-  | `refused`        | a connection refused (426, 400, 403, 429, 503)                    | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`) |
-  | `wipe`           | a pitch was wiped (idle 48 hours, or the local dev op)            | `pitch`                                                                            |
-  | `push-failed`    | AWS did not take a push: the first try and every tenth            | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`                            |
-  | `push-recovered` | a push got through after failing                                  | `pitch`, `k`, `topic`, `tries`                                                     |
-  | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries | `pitch`, `k`, `topic`, `status`, `tries`                                           |
-  | `keep-too-long`  | a match's kept replay over 256 KB, not pushed                     | `pitch`, `n`, `acts`, `bytes`                                                      |
-  | `outbox-full`    | the outbox at its bound: its oldest pushes dropped                | `pitch`, `dropped`, `held`                                                         |
-  | `listing-failed` | the open games list did not take a report                         | `pitch`, `message`                                                                 |
-  | `alarm-failed`   | the alarm could not be set or cleared                             | `pitch`, `message`                                                                 |
+  | `event`          | When                                                                                                                    | Fields                                                                             |
+  | ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+  | `join`, `leave`  | a socket opened or closed on a pitch                                                                                    | `pitch`, `sockets` (on it now)                                                     |
+  | `refused`        | a connection refused (426, 400, 403, 429, 503)                                                                          | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`) |
+  | `wipe`           | a pitch was wiped (idle 48 hours, or the local dev op)                                                                  | `pitch`                                                                            |
+  | `push-failed`    | AWS did not take a push: the first try and every tenth                                                                  | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`                            |
+  | `push-recovered` | a push got through after failing                                                                                        | `pitch`, `k`, `topic`, `tries`                                                     |
+  | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries                                                       | `pitch`, `k`, `topic`, `status`, `tries`                                           |
+  | `keep-too-long`  | a match's kept replay over 256 KB, not pushed                                                                           | `pitch`, `n`, `acts`, `bytes`                                                      |
+  | `outbox-full`    | the outbox at its bound: its oldest pushes dropped                                                                      | `pitch`, `dropped`, `held`                                                         |
+  | `push-capped`    | a `start` or `act` not pushed: the pitch's day of pushes is spent (PROTOCOL.md "Pushes"); the first and every hundredth | `pitch`, `k`, `capped` (since the pitch woke)                                      |
+  | `listing-failed` | the open games list did not take a report                                                                               | `pitch`, `message`                                                                 |
+  | `alarm-failed`   | the alarm could not be set or cleared                                                                                   | `pitch`, `message`                                                                 |
 
   The failures (`push-failed`, `push-dropped`, `keep-too-long`, `outbox-full`,
-  `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
+  `push-capped`, `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
   Worker; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
   line has a name, a member id or a frame. `npx wrangler tail throwingwood-pitches` shows
   them live. Cloudflare keeps them 3 days on the free plan (7 from 2026-12-01).

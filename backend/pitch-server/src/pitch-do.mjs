@@ -48,6 +48,8 @@ const LIMIT_VARS = {
   ACTS_BURST: "actsBurst",
   STARTS_PER_HOUR: "startsPerHour",
   STARTS_BURST: "startsBurst",
+  PUSHES_PER_DAY: "pushesPerDay",
+  PUSH_BYTES_PER_DAY: "pushBytesPerDay",
 };
 
 // The object's own limits, from the environment the same way.

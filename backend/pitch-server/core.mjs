@@ -89,6 +89,16 @@ export const LIMITS = Object.freeze({
   actsBurst: 240, // ... after a burst of this many
   startsPerHour: 30, // matches started an hour (one every two minutes) ...
   startsBurst: 10, // ... after a burst of this many
+  // What one pitch may have the api record, a day (PROTOCOL.md "Pushes"): its `start`
+  // and `act` pushes, by count and by bytes, each a bucket that fills over 24 hours.
+  // Past either the push is not made (the action is still played and relayed; only its
+  // record is not kept) and the pitch logs `push-capped`. A match's end (the `act` with
+  // `over`, and `keep`) is always pushed: there is one a match, and matches have their
+  // own budget. A real match is at most a few hundred actions of about 5 to 20 KB; a
+  // pitch played all evening is some thousands. Without these a pitch at the action
+  // budget had the api keep 172 800 pushes, about 11 GB, a day.
+  pushesPerDay: 10_000,
+  pushBytesPerDay: 256 * 1024 * 1024,
   // The pushes not yet taken by AWS, held in memory and in the outbox table. Over
   // either, the oldest `act` pushes go first (the kept replay and the state the api
   // folds come from later pushes), then the oldest of any other.
@@ -226,7 +236,9 @@ function blank(code, now, opts) {
     thin: new Map(), // sender member -> the time its next cast may reach observers
     outbox: new Map(), // k -> { k, topic, body, bytes }: pushes not yet confirmed delivered
     outboxBytes: 0,
-    budget: { acts: null, starts: null }, // the pitch's buckets, persisted
+    // the pitch's buckets, persisted: acts, starts, pushes and pushBytes
+    budget: { acts: null, starts: null },
+    capped: 0, // pushes not made since the pitch woke, for the log (memory only)
     kicked: [], // member ids the host took off: refused for the pitch's life, persisted
     // [id, key] of members with a key who left or gave up their place: their id is
     // still theirs, so a join with it needs that key (persisted, at most kickedMax)
@@ -1556,6 +1568,7 @@ function onAct(cx, conn, who, msg) {
 function queuePush(cx, k, topic, body) {
   const st = cx.st;
   const entry = { k, topic, body, bytes: jsonBytes(body) };
+  if (!withinPushBudget(cx, entry)) return;
   const had = st.outbox.get(k);
   if (had) st.outboxBytes -= had.bytes;
   st.outbox.set(k, entry);
@@ -1591,6 +1604,40 @@ function boundOutbox(cx, keep) {
   }
   if (dropped)
     cx.notes.push({ what: "outbox-full", dropped, held: st.outbox.size });
+}
+
+// The pitch's day of pushes (pushesPerDay, pushBytesPerDay): a `start` or an `act` that
+// does not end its match takes one push and its bytes; a match's end, `keep` and `open`
+// are never held back. Past either budget the push is not made: logged `push-capped`
+// on the first and every hundredth.
+function withinPushBudget(cx, e) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  if (!(e.topic === "start" || (e.topic === "act" && e.body?.over !== true)))
+    return true;
+  const day = 24 * 3600;
+  const count = st.budget.pushes ?? bucket(L.pushesPerDay, now);
+  const bytes = st.budget.pushBytes ?? bucket(L.pushBytesPerDay, now);
+  const fill = (b, burst) => {
+    b.tokens = Math.min(
+      burst,
+      b.tokens + (Math.max(0, now - b.t) / 1000) * (burst / day),
+    );
+    b.t = now;
+  };
+  fill(count, L.pushesPerDay);
+  fill(bytes, L.pushBytesPerDay);
+  st.budget.pushes = count;
+  st.budget.pushBytes = bytes;
+  cx.dirty.pitch = true;
+  if (count.tokens >= 1 && bytes.tokens >= e.bytes) {
+    count.tokens -= 1;
+    bytes.tokens -= e.bytes;
+    return true;
+  }
+  if (st.capped++ % 100 === 0)
+    cx.notes.push({ what: "push-capped", k: e.k, capped: st.capped });
+  return false;
 }
 
 const pushEffect = (st, e) => ({

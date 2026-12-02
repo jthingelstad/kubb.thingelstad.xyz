@@ -86,6 +86,34 @@ not been applied since they came in caps nothing.
 | `ReportsPerDay`     | 500     | a report is typed by a person; honest days are a handful                                                                            |
 | `ReportBytesPerDay` | 32 MiB  | 500 reports at the 64 KB limit                                                                                                      |
 
+The pitch server's pushes have a day's cap too, in the function itself (`LIMITS` in
+`checks.mjs`, so it holds from the deploy of the code with no stack change):
+`pushesPerDay` 100 000 and `pushBytesPerDay` 2 GiB (the signed bodies' bytes), every
+pitch together, counted on `games#<day> | pushes` (`n`, `b`) before the push is written.
+About 1000 real matches a day fit (a match is tens to a few hundred pushes of about 5 to
+20 KB). Past it:
+
+- a `start`, an `act` that does not end its match, or an `open` is answered
+  `200 { "ok": true, "kept": false, "why": "cap" }`: taken, so the pitch stops sending
+  it, and nothing is kept or folded;
+- a match's end (the `act` with `over`, and `keep`) has `pushFinalReserve` (a quarter)
+  more room, and past that is answered `429 too-many`, which the pitch tries again for
+  about 2 h 45 m, into the next UTC day: a real match's kept replay waits for room
+  rather than being lost.
+
+Each pitch also has its own day of pushes on the pitch server (10 000 and 256 MiB;
+PROTOCOL.md "Pushes"), so one pitch cannot spend the day's cap alone in under a day.
+Worst case with both, a day at the cap (us-east-1 on-demand prices, December 2026):
+2.5 GiB of push bodies (cap and reserve) written once to S3 (about 125 000 PUTs, $0.63,
+and 2.5 GiB kept for good, $0.06 a month for each such day) and folded into DynamoDB
+(the state item takes each snapshot, gzipped, so at most the bodies' bytes again, plus
+the final halves: under 6 million write units, about $3.50), and the refused pushes past
+it one failed conditional write each (at most what the function's 5 concurrent runs can
+answer, about 40 a second: 3.5 million, about $2.20) and their invocations (about $1).
+About $7 a day at most, against $200 to $350 a day and over 200 GB a day kept for good
+without it (the security review of 2026-12-02). A counter that cannot be written lets
+the push in and logs `error`, as for the other caps.
+
 Counted on `games#<day>` and `reports#<day>` (`n` and `b`, the stored text's bytes
 before gzip), conditionally, before the record is written; a refused shape counts
 nothing. Over a cap the answer is `429 { error: "too-many" }`: both clients read
@@ -460,7 +488,9 @@ it):
   the pitch stops sending it.
 
 Every push that was taken answers `200 { "ok": true }`; one already had adds
-`"duplicate": true`. Pushes may come in any order and any number of times:
+`"duplicate": true`. Past the day's cap ("The day's caps") a push is answered
+`200 { "ok": true, "kept": false, "why": "cap" }` and nothing is kept, or, for a match's
+end past its reserve, `429 too-many`. Pushes may come in any order and any number of times:
 
 - the state is folded by `(made, n, seq)`: a later `made` (the code wiped and opened
   again) or `n` (a rematch) starts it afresh, an older push changes nothing, a late
@@ -495,6 +525,7 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
 | `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |
 | `games#<day>`, `reports#<day>` | `count`           | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                              |
+| `games#<day>`                  | `pushes`          | the day's pushes from the pitch server: `n`, and `b` their signed bytes ("The day's caps"); 3 days                                                                                 |
 
 The pitch pages (`backend/pages/`) read `state`, then (unless a match is in play) `open`
 and `replay` together, a newer `open` winning over a retained finished match, then `reel`,
