@@ -111,11 +111,12 @@ that is not a credential, by a key the pitch mints for every member:
   or with another, is refused `bad-key` and changes nothing: the member is not replaced,
   not closed, and is not told. This holds after the member has left or given up its
   place (section 3): the id stays bound to the key (the pitch's `retired` list, at most
-  64), so nobody takes its seat in the document by taking its id. Past those 64 (anyone
-  on the pitch can fill the list by joining and leaving), an id that the lobby
-  document's `teams` or match header (`match.players`) names, or that has been host of
-  the current match, is still refused `bad-key` to a join that holds no key for it.
-  Comparing keys takes the same time wherever they differ. No member is without a key.
+  64), so nobody takes its seat in the document by taking its id. Past 64 (anyone on
+  the pitch can fill the list by joining and leaving) the oldest id with no place is
+  forgotten first: an id that the lobby document's `teams` or match header
+  (`match.players`) names, or that has been host of the current match, keeps its key, and
+  is refused `bad-key` to a join that holds none even if its key is gone. Comparing keys
+  takes the same time wherever they differ. No member is without a key.
 - **Revision 1 is gone** (the owner, 2026-12-01: "Just drop backward compatibility").
   A join that says nothing, or `rev: 1`, is refused before anything else with
   `{ "t": "error", "code": "update", "message", "rev": 2 }`: nothing is made or changed,

@@ -32,10 +32,7 @@ function bertPushedOut({ doc }) {
     h.join("x", `stranger-${i}`, {}, { dt: 100 });
     h.send("x", { t: "leave" }, { dt: 100 });
   }
-  assert.ok(
-    !h.state.retired.some(([r]) => r === id("bert")),
-    "his key is no longer remembered",
-  );
+  assert.equal(h.state.retired.length, LIMITS.kickedMax);
   return h;
 }
 
@@ -56,6 +53,11 @@ test("a match player's id cannot be taken once its key is forgotten", () => {
   h.send("t", act(1));
   assert.equal(h.take("t").find((f) => f.t === "error")?.code, "not-joined");
   assert.equal(h.state.match.seq, 0);
+  // and bert, back with his own key, has his id and his place in the match again
+  const b = h.join("b2", "bert");
+  assert.equal(b.t, "joined");
+  h.send("b2", act(1));
+  assert.equal(h.take("b2").find((f) => f.t === "ok")?.seq, 1);
 });
 
 test("a seated id in the lobby's teams cannot be taken either", () => {
@@ -65,8 +67,9 @@ test("a seated id in the lobby's teams cannot be taken either", () => {
   assert.equal(h.join("t", "bert", NOKEY).code, "bad-key");
 });
 
-test("an id with no place is still free to a new member", () => {
+test("an id with no place is forgotten first, and is then free to a new member", () => {
   const h = bertPushedOut({ doc: { teams: { A: [], B: [] } } });
+  assert.ok(!h.state.retired.some(([r]) => r === id("bert")));
   // bert is named nowhere: his old id joins as a new member, as before
   assert.equal(h.join("t", "bert", NOKEY).t, "joined");
 });

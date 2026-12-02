@@ -1030,7 +1030,12 @@ function retire(st, id, m) {
   if (!m?.key) return;
   st.retired = st.retired.filter(([r]) => r !== id);
   st.retired.push([id, m.key]);
-  if (st.retired.length > st.opts.limits.kickedMax) st.retired.shift();
+  if (st.retired.length <= st.opts.limits.kickedMax) return;
+  // over the bound: forget the oldest that has no place, so a seated member pushed out
+  // while away can still come back with its own key however many come and go
+  const placed = placedIds(st);
+  const i = st.retired.findIndex(([r]) => !placed.has(r));
+  st.retired.splice(i >= 0 ? i : 0, 1);
 }
 
 function onLeave(cx, conn, c, who) {
