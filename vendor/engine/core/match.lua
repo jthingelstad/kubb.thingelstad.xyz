@@ -367,11 +367,12 @@ end
 
 -- The pose a standing kubb at engine pose p takes in the next throw's world, its seat
 -- (world.seat, 1.0), in the engine's frame: { qw, qx, qy, qz }, or nil when it stands
--- plumb (the grid, the seat off, or no world loaded). Engine and side A's view are the
--- same frame; another view turns it with frame.quat.
-local function seatOf(g, p)
+-- plumb (the grid, the seat off, no world loaded, or on the pitch: pitch, world.tune.ground
+-- unless the match's ground is false, as world.new has it; 1.11.0). Engine and side A's view are the same frame; another
+-- view turns it with frame.quat.
+local function seatOf(g, p, pitch)
 	local world = tw.world
-	if not (world and world.seat and p and p.standing) then return nil end
+	if pitch or not (world and world.seat and p and p.standing) then return nil end
 	local a = p.angle or 0
 	local qw, qx, qy, qz, seated = world.seat(match.surfaceName(g), "kubb", p.x, p.y, math.cos(a / 2), 0, 0, math.sin(a / 2))
 	if not seated then return nil end
@@ -382,6 +383,7 @@ function match.settle(m)
 	local g = m.game
 	local raised, punished = 0, 0
 	local list = {}
+	local pitch = m.ground ~= false and tw.world and tw.world.tune.ground > 0
 	while true do
 		local n = g:need()
 		if n.kind == "raise" then
@@ -393,7 +395,7 @@ function match.settle(m)
 				standing = poseCopy(c.pose), displaced = c.displaced or false, crowded = c.crowded or false,
 				others = others, king = king }
 			list[#list].standing.standing = true
-			list[#list].seat = seatOf(g, list[#list].standing)
+			list[#list].seat = seatOf(g, list[#list].standing, pitch)
 		elseif n.kind == "punish" then
 			local id = n.kubb
 			local others, king = surroundings(g, n.side, id)
@@ -402,7 +404,7 @@ function match.settle(m)
 			local k = g.kubbs[id]
 			list[#list + 1] = { kind = "punish", id = id, side = n.side, pose = poseCopy(k and k.pose),
 				others = others, king = king }
-			list[#list].seat = seatOf(g, list[#list].pose)
+			list[#list].seat = seatOf(g, list[#list].pose, pitch)
 		else
 			break
 		end
@@ -539,11 +541,8 @@ function match.settleStanding(m, s)
 	local wt = tw.world and tw.world.tune
 	local surf = tw.world and tw.world.surfaces[s.surface or "grass"]
 	local seatDeg = (wt and wt.seatOn > 0 and surf and surf.seat or 0)
-	-- (1.8.0) on the pitch a kubb stands along the ground under it, not plumb, and on its
-	-- height: tilt and gap are measured from there (no seat lean: world.seat)
-	local gv = m.ground and wt and wt.ground > 0 and tw.ground.view(m.ground, side) or nil
-	if gv and m.ground.flat and (m.ground.shape.patch or 0) == 0 then gv = nil end
-	if gv then seatDeg = 0 end
+	-- (1.8.0) on the pitch a kubb set down stands plumb (no seat lean: world.seat)
+	if m.ground ~= false and wt and wt.ground > 0 then seatDeg = 0 end
 	local cosKubb = math.cos(math.rad(match.tune.settleDeg + seatDeg))
 	local wake = nil
 	for _, p in ipairs(s.pieces) do
@@ -554,16 +553,7 @@ function match.settleStanding(m, s)
 			local qw, qx, qy, qz = p.qw, p.qx, p.qy, p.qz
 			local r31, r32, r33 = 2 * (qx * qz - qw * qy), 2 * (qy * qz + qw * qx), 1 - 2 * (qx * qx + qy * qy)
 			local gap = p.z - (k.hx * math.abs(r31) + k.hy * math.abs(r32) + k.hz * math.abs(r33))
-			local up = r33
-			if gv then
-				local h, gx, gy = tw.ground.at(gv, p.x or 0, p.y or 0)
-				local il = 1 / math.sqrt(1 + gx * gx + gy * gy)
-				gap = gap - h
-				-- the long axis (column 3) against the ground's normal there
-				local r13, r23 = 2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx)
-				up = (-gx * r13 - gy * r23 + r33) * il
-			end
-			if math.abs(up) < cosTol or gap > gapTol then
+			if math.abs(r33) < cosTol or gap > gapTol then
 				wake = wake or {}
 				wake[#wake + 1] = p.id
 			end

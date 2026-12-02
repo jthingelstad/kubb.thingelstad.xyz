@@ -85,8 +85,8 @@ test("the engine's golden corpus, every hash, under this wasmoon", async () => {
         await playInWorker(dir),
       ]),
     );
-  // 1.10.0 (34 matches, 1196 actions), carried alone: the pitch does not change in a
-  // match, the Court is foam and the Tournament flat. 1.9 and 1.8 were dropped with web
-  // 1.21.0 (2026-12-02), 1.7 and 1.5 on 2026-12-01.
-  assert.deepEqual(played, [[manifest.version, 1196]]);
+  // 1.11.0 (34 matches, 1172 actions), carried alone: every pitch is flat, the
+  // pitch does not change in a match. 1.10 was dropped with web 1.22.0, 1.9 and 1.8
+  // with web 1.21.0 (2026-12-02), 1.7 and 1.5 on 2026-12-01.
+  assert.deepEqual(played, [[manifest.version, 1172]]);
 });

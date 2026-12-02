@@ -26,7 +26,7 @@ browser tab's freshness, never cached.
 {
   "schema": 1,
   "ios": { "appStore": "1.4.0", "onlinePlay": "1.7.0", "supported": null },
-  "web": { "version": "1.21.0", "engines": ["1.10.0"] }
+  "web": { "version": "1.22.0", "engines": ["1.11.0"] }
 }
 ```
 
@@ -51,8 +51,8 @@ the built file to the source.
 
 `onlinePlay` may be newer than `appStore` while the version that plays online with the
 web is in TestFlight and not yet in the App Store (the owner, 2026-12-01, with web 1.21.0
-on engine 1.10 alone: `appStore` 1.4.0, on engine 1.8, and `onlinePlay` 1.7.0, the first
-iPhone version on 1.10). While it is, the web says so in plain words wherever it tells
+on the newest engine alone: `appStore` 1.4.0, on engine 1.8, and `onlinePlay` 1.7.0, the
+first iPhone version on 1.11). While it is, the web says so in plain words wherever it tells
 someone about the iPhone app (`ONLINE_NOTE`): after a pitch's update line ("On iPhone,
 the version that plays online with the web is in TestFlight, not yet on the App Store.")
 and in /ios/'s "Test new versions". The iPhone app's reader takes a floor newer than the

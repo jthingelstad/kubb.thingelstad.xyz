@@ -153,7 +153,6 @@ function body.new(kind, id, shape)
 	end
 	-- (a rim baton's ground contacts: rimN points an end, slots 1 .. 2 rimN)
 	-- (a bevelled box's: its sixteen vertices)
-	if k.shape == 1 and not k.static then b.terrainKeys, b.terrainUse = {}, {} end
 	for i = 1, (b.rimN > 4) and 2 * b.rimN or ((b.bevel > 0) and 16 or 8) do
 		b.gStamp[i], b.gN[i], b.gT1[i], b.gT2[i], b.gDig[i], b.gBite[i] = -1, 0, 0, 0, 0, 0
 		b.gMf[i], b.gEf[i] = 1, 1   -- the ground texture's friction and bounce factors

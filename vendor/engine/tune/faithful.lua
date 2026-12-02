@@ -29,7 +29,7 @@ tune.body = {
 	bevel = 1,         -- a kubb's and the king's long edges chamfered (bevelSize, 7 mm)
 }
 tune.world = {
-	ground = 1,        -- (1.8.0) the pitch is a place: a height field of its own a match, and patches of
+	ground = 1,        -- (1.8.0) the pitch is a place: one a match, flat (1.11.0), with patches of
 	                   -- harder and softer ground in its material (core/ground; docs/notes/physics.md
 	                   -- "The pitch")
 	deadLanding = 0,   -- (1.8.0) no catch: a drilled kubb that lands nose first and spinning stops, skids,
