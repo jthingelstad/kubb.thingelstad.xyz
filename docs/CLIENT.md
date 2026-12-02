@@ -646,6 +646,37 @@ part of it (the verdict SLOW), and the throw leaves where the flick stops.
   a tap through it still aims.
 - **Drawing only.** Never fed to the engine, sent or recorded.
 
+**The king in the line** (web 1.25.0, engine 1.13.0; its docs/SESSION.md "The king out of
+the line" and docs/CLIENTS.md "1.13.0"). The iPhone QA of 2026-12-02 found a first-time
+player who only swung with the aim offered losing on the second baton of the match, "KING
+TOO EARLY: GAME OVER". Engine 1.13 offers a person a line clear of the king and says when
+the line as aimed is not: `aim.kingInLine`, true while the line from the stance to the
+circle passes within the king's reach on its way to a field kubb (and from the start of a
+turn whose offered aim could not avoid it, `need.setup.kingInLine`, which the aim already
+carries). While it is true the coach's chip leads with **The king is in the way** (the
+chip's capitals: THE KING IS IN THE WAY), in the SLOW lead's place, and it goes on the
+frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js`).
+
+- **Who and when.** This player's own aim only (the plan showing), on every meter, Direct
+  included, a Kid match too, over the nudge's ghost; never while watching (the computer's
+  throw, the Thrower's View, someone else's throw on a shared pitch), never in the wide
+  view. A learned device gets the chip with the words alone; a learner's stroke line stays
+  under them. While a slider's caption is up (walking STAND is how the king comes into the
+  line and goes out of it) the words stay, alone: the one exception to one voice at a time.
+- **Where.** The coach's place, but never on the king: the king is on the line, which an
+  upright screen draws straight up the middle over the clock's prompt, so where the chip
+  would meet the king as drawn (`Game.pieceBox`) it goes under it if that still clears the
+  prompt, else beside it on the side with more room (wrapping to fit, never onto the linear
+  meter), else over it. Placed again only when the king moves on the screen. No animation,
+  so reduced motion needs nothing of its own. No setting.
+- **The stance.** A stance not set may now stand off the target's axis (engine
+  `throw.autoStance`). The page draws the stance, the STAND plate, the minimap and the
+  camera from `aim.thrower` and the engine's camera, and Direct pins the offered stance as
+  it is (`setStance(thrower.x, thrower.y)`), so none of it changed.
+- Tested in `tests/game/coach.test.mjs`, `tests/engine/king-line.test.mjs` (the scripted
+  new player on Park and the Court, two turns a side: the king never falls early, no offered
+  line through it; the field on and off) and `tests/game/king-line-client.test.mjs`.
+
 **The dial feed.** While the dial is held, the engine is fed once per pointer sample with
 the time since the last one (and, when the pointer is held still, every 1/30 s), not once
 per display frame. A pointer that reports at half the frame rate (a busy page, a 120 Hz
@@ -1579,7 +1610,7 @@ played through the same action path.
 
 ## Version and freshness
 
-Two versions: the web game's own (`version` in `package.json`, 1.24.0) and the version of
+Two versions: the web game's own (`version` in `package.json`, 1.25.0) and the version of
 each kubb-engine it vendors (`vendor/engine/engine.json`, and `vendor/engines/<mm>/` for
 any older one it still plays, none since web 1.21.0; read in Lua as `engineVersion`).
 The game file's "Scored by" is "Throwing Wood web <web version>" (`setClient`); records,
@@ -1593,7 +1624,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
 - **The label** (`src/site/release.js`): every app shows its own version with the Kubb
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
-  carries: `1.24.0 (1.12.0)`. Nothing but that engine's version is in the parentheses: an
+  carries: `1.25.0 (1.13.0)`. Nothing but that engine's version is in the parentheses: an
   older engine the page still plays is only in the detail, `Also plays ...` (none while the
   site carries the newest engine alone, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
@@ -1601,7 +1632,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   `releaseOf`) reads the version from `package.json`, the web commit from `GITHUB_SHA` in
   CI or `git rev-parse HEAD`, and the engines from the vendored set; it puts the release
   in the game pages' config (`config.release`) and writes it as `/version.json`.
-- **Shown** small, in the shared type tokens: "Version 1.24.0 (1.12.0)" at the foot of
+- **Shown** small, in the shared type tokens: "Version 1.25.0 (1.13.0)" at the foot of
   every reading page (beside the link to the engine page), and the label at the foot of
   MENU in the game, with "Also plays ..." under it only while an older engine is carried.
 - **Exact identity** is the web commit: freshness (below) compares it, and a feedback

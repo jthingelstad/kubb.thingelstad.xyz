@@ -1,6 +1,28 @@
 [
   {
     "part": "web",
+    "version": "1.25.0",
+    "date": "2026-12-02",
+    "engine": "1.13.0",
+    "notes": [
+      "While the line from where you stand to the kubb you aim at passes the king, the game says \"The king is in the way\" over the meter. It goes as soon as you step or aim clear.",
+      "The aim the game offers you now keeps the king out of your line, so swinging with it no longer loses the match to an early king.",
+      "Matches made on earlier versions, this morning's included, can no longer be replayed here."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.0",
+    "date": "2026-12-02",
+    "throws": "changed",
+    "notes": [
+      "The aim the game offers keeps the king out of your line: a baton's circle starts on the nearest field kubb you can hit with the king clear, and where you stand moves along your line when it has to.",
+      "Your kubbs thrown in start half a metre to one side of the middle, not straight behind the king.",
+      "The game can now tell you when the line you are aiming passes the king. The computer plays as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.24.0",
     "date": "2026-12-02",
     "engine": "1.12.0",

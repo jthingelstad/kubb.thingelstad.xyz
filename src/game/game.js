@@ -138,7 +138,7 @@ import { loadName, saveName } from "./player-name.js";
 import { namesOf } from "./names.js";
 import { loadThrowLevel, loadThrow, saveThrow } from "./throw-level.js";
 import { NudgeTrigger, timeline, swingOf, captionFor } from "./nudge.js";
-import { coachFor, slowVerdict, shortDrive } from "./coach.js";
+import { coachFor, slowVerdict, shortDrive, withKing } from "./coach.js";
 import { holdEnd } from "./held-end.js";
 import { cuesOf } from "./sound.js";
 import { targetRing, onRing, zoneNarrows } from "./target-ring.js";
@@ -3192,6 +3192,9 @@ export class Game {
               short: this.coachShort,
               dial,
             });
+      // the king in the line (engine 1.13.0): this player's own aim only, on every
+      // meter, Direct included, and over the nudge too (coach.js withKing)
+      if (!watching) coach = withKing(coach, { king: !!aim.kingInLine, dial });
     }
     const res =
       this.result && this.result.age < tune.flagFor ? this.result : null;
@@ -3213,6 +3216,10 @@ export class Game {
       wide,
       caption: this.captionWanted(),
       coach,
+      // the king as drawn, for the words to keep off it (hud.js showCoach)
+      kingBox: coach?.king
+        ? this.pieceBox(this.items?.find((it) => it.kind === "king"))
+        : null,
     });
     // the Kid or advantage line's chip under the header: the verdict stands under it
     const adv = !wide && !!aim?.advText;
@@ -3779,6 +3786,26 @@ export class Game {
       this.shownTerrain()?.height(pt.x, pt.y) ?? 0,
     );
     return p ? { x: p[0], y: p[1] } : null;
+  }
+
+  // A standing piece's box on the screen (CSS px) under the displayed aim camera:
+  // its foot and its top, hw either side of its middle (the king: 0.3 m tall with its
+  // crown, 0.09 m across), or null.
+  pieceBox(pt, { hw = 0.06, h = 0.34 } = {}) {
+    const camera = this.aimCameraShown();
+    if (!pt || !camera) return null;
+    const xs = [];
+    const ys = [];
+    for (const dx of [-hw, hw])
+      for (const dy of [-hw, hw])
+        for (const z of [0, h]) {
+          const p = projectView(this.view, camera, pt.x + dx, pt.y + dy, z);
+          if (p) (xs.push(p[0]), ys.push(p[1]));
+        }
+    if (!xs.length) return null;
+    const x = Math.min(...xs);
+    const y = Math.min(...ys);
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
   }
 
   // The target's ring on the screen as the aim draws it (target-ring.js), or null.

@@ -25,8 +25,8 @@ browser tab's freshness, never cached.
 ```json
 {
   "schema": 1,
-  "ios": { "appStore": "1.4.0", "onlinePlay": "1.8.0", "supported": null },
-  "web": { "version": "1.24.0", "engines": ["1.12.0"] }
+  "ios": { "appStore": "1.4.0", "onlinePlay": "1.9.0", "supported": null },
+  "web": { "version": "1.25.0", "engines": ["1.13.0"] }
 }
 ```
 
@@ -50,14 +50,14 @@ the store lacks. `tests/site/versions.test.mjs` holds the shape, and `validate:s
 the built file to the source.
 
 `onlinePlay` may be newer than `appStore` while the version that plays online with the
-web is in TestFlight and not yet in the App Store (the owner, 2026-12-02; web 1.23.0 is
-on the newest engine alone: `appStore` 1.4.0, on engine 1.8, and `onlinePlay` 1.8.0, the
-first iPhone version on 1.12). While it is, the web says so in plain words wherever it tells
+web is in TestFlight and not yet in the App Store (the owner, 2026-12-02; web 1.25.0 is
+on the newest engine alone: `appStore` 1.4.0, on engine 1.8, and `onlinePlay` 1.9.0, the
+first iPhone version on 1.13, in TestFlight within the hour of this release). While it is, the web says so in plain words wherever it tells
 someone about the iPhone app (`ONLINE_NOTE`): after a pitch's update line ("On iPhone,
 the version that plays online with the web is in TestFlight, not yet on the App Store.")
 and in /ios/'s "Test new versions". The iPhone app's reader takes a floor newer than the
 App Store's as a file it cannot read, so its builds keep what they last read and send
-nobody to a store that cannot help yet. Set `appStore` the day Apple releases 1.7.0 and
+nobody to a store that cannot help yet. Set `appStore` the day Apple releases 1.9.0 and
 the note goes by itself.
 
 ### What the owner edits

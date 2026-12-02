@@ -9,6 +9,8 @@ import {
   shortDrive,
   LINES,
   tune,
+  withKing,
+  KING_LINE,
 } from "../../src/game/coach.js";
 
 const BAND = { powerLo: 112, powerHi: 128 };
@@ -110,4 +112,38 @@ test("after a drive that fell SHORT the next throw is coached to pull back far",
     coachFor({ throws: 9, slow: true, short: true, dial: {} }).lead,
     LINES.slow,
   );
+});
+
+// Engine 1.13.0's aim.kingInLine (the engine's docs/SESSION.md "The king out of the
+// line"): the coach's chip leads with the words while the line meets the king, for a
+// learner and a learned player alike, and has nothing of its own once the line is clear.
+test("the king in the line: the words lead the chip, and go when the line is clear", () => {
+  assert.equal(KING_LINE, "The king is in the way");
+  const dial = { phase: "idle", ...BAND };
+  // a learned player: no coach, then the words alone
+  assert.equal(withKing(null, { king: false, dial }), null);
+  assert.deepEqual(withKing(null, { king: true, dial }), {
+    stage: "rest",
+    lead: KING_LINE,
+    line: "",
+    king: true,
+  });
+  // a learner: the words lead the stroke's line
+  const learner = coachFor({ throws: 0, dial });
+  assert.deepEqual(withKing(learner, { king: true, dial }), {
+    stage: "rest",
+    lead: KING_LINE,
+    line: LINES.rest,
+    king: true,
+  });
+  // clear: the coach as it was, untouched
+  assert.equal(withKing(learner, { king: false, dial }), learner);
+  // a SLOW lead waits while the king is in the line: the aim comes first
+  const slow = coachFor({ throws: 9, slow: true, dial });
+  assert.equal(withKing(slow, { king: true, dial }).lead, KING_LINE);
+  assert.equal(withKing(slow, { king: false, dial }).lead, LINES.slow);
+  // the stage follows the stroke; alone (a caption speaking): the words only
+  const winding = { phase: "winding", back: 60, ...BAND };
+  assert.equal(withKing(null, { king: true, dial: winding }).stage, "winding");
+  assert.equal(withKing(learner, { king: true, dial, alone: true }).line, "");
 });

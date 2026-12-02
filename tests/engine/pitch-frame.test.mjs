@@ -42,7 +42,7 @@ const needPoses = (n) =>
 
 // The computer's throws, to replay as both sides' throws in a match of people (so
 // both sides raise and place punishment kubbs by hand).
-// On 1.12, seed 2 reaches both sides’ raises and a punishment in the same match (seed 8
+// On 1.12 and 1.13, seed 2 reaches both sides’ raises and a punishment in the same match (seed 8
 // did on 1.8 to 1.11).
 const SEED = 2;
 async function computerThrows() {
