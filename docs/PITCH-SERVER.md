@@ -160,8 +160,9 @@ The full contract, as built, is `backend/pitch-server/PROTOCOL.md`. What it does
   100 ms" could only give 7.5 Hz from 15 Hz aim). A cast marked `all` (a shout, the
   release) reaches them unthinned.
 - **The host** is the pitch's decision: kept 15 s while away, then passed to the
-  earliest-joined connected player. Observers are never host, so they no longer leave
-  and join again. There is no `claim`.
+  earliest-joined connected player (while a match runs, a player of that match), and back
+  to the host it passed from when that one returns (PROTOCOL.md section 4). Observers are
+  never host, so they no longer leave and join again. There is no `claim`.
 - **The kept replay** is built by the pitch from its own log when the `over` action
   lands, and pushed to AWS. No client uploads it (`keep` is gone).
 - **No engine on the server.** The pitch relays and keeps the log. It does not run the

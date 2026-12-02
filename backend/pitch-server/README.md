@@ -16,6 +16,11 @@ socket an old join opened is told `update` and closed (4003) when the object wak
 live only in the `members` record and the `pitch` record's `retired` list, in the
 pitch's SQLite: no log line, `/dev` view or push carries one.
 
+Version 11 (2026-12-02) hardens the server against the security review of that night,
+with nothing new on the wire: while a match runs the host passes only to a player of it,
+the host it passed from hosts again when it returns, and a host who plays no side acts
+only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
+
 | File                   | What it is                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------ |
 | `core.mjs`             | the pitch core: pure logic, no Cloudflare APIs (tested in `tests/pitch-server/`)           |

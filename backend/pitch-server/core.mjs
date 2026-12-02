@@ -200,6 +200,9 @@ function blank(code, now, opts) {
     s: 0,
     host: null,
     hostAway: null,
+    // the host the host passed from while it was away (never one who left): it hosts
+    // again when it is back (PROTOCOL.md section 4), and no host it passed to takes it off
+    hostHome: null,
     members: new Map(), // id -> { joined, since, role, me, conn }
     conns: new Map(), // conn -> { member, msg, cast, msgWarned, castWarned }
     doc: { v: 0, by: null, sid: null, value: null },
@@ -652,8 +655,8 @@ function matchPlayers(st) {
 const running = (st) => Boolean(st.match && !st.match.over);
 
 // The member ids the pitch's own records give a place: the lobby document's teams
-// (`doc.teams`: { A: [id], B: [id] }) and match header (matchPlayers), and every host of
-// the current match. Such an id is never handed to a join that holds no key for it,
+// (`doc.teams`: { A: [id], B: [id] }) and match header (matchPlayers), every host of
+// the current match, and the host the host passed from (`hostHome`). Such an id is never handed to a join that holds no key for it,
 // even once the `retired` list (bounded, and filled by anyone who joins and leaves) has
 // forgotten its key: that would give the joiner the seat and the actions of its owner.
 function placedIds(st) {
@@ -665,7 +668,34 @@ function placedIds(st) {
         for (const x of list)
           if (typeof x === "string" && MEMBER_ID.test(x)) ids.add(x);
   for (const x of st.match?.hosts ?? []) ids.add(x);
+  // the host the host passed from while it was away: it hosts again on its return
+  if (st.hostHome !== null) ids.add(st.hostHome);
   return ids;
+}
+
+// The host may act for a side only while none of that side's own people is connected
+// (the engine's docs/SECURITY.md, "Know who is connected": only the server knows). The
+// pitch does not look inside an action, so it cannot tell which side one is for; what it
+// can tell is whether the host may stand in for anyone at all: some side of the match is
+// the computer's (an empty side), holds a computer player (a seat: `cpu: true`, or an id
+// with a colon, which no member has), or has none of its people connected. A host who
+// plays the match is let through as a player is (its own side's actions are its own).
+function standInOpen(st) {
+  const players = st.doc.value?.match?.players;
+  if (!isObject(players)) return true;
+  for (const side of ["A", "B"]) {
+    const list = Array.isArray(players[side]) ? players[side] : [];
+    let people = 0;
+    let on = 0;
+    for (const p of list) {
+      if (p?.cpu === true || typeof p?.id !== "string" || !MEMBER_ID.test(p.id))
+        return true;
+      people++;
+      if (st.members.get(p.id)?.conn) on++;
+    }
+    if (people === 0 || on === 0) return true;
+  }
+  return false;
 }
 
 // ---------- members ----------
@@ -738,17 +768,24 @@ export function badNames(doc, meta = null) {
 }
 
 // The earliest-joined connected player other than the host: who the host passes to.
-// Observers never host.
+// Observers never host. While a match runs, only a player of that match (the header's
+// people, matchPlayers) may take it: a member who plays no side, a stranger from the open
+// games list among them, would otherwise hold the computer's throws, the lobby and the
+// kick. With none of them connected the match waits, its host away.
 function nextHost(st) {
+  const only = running(st) ? matchPlayers(st) : null;
   let best = null;
   for (const [id, m] of st.members)
     if (m.conn && m.role === "player" && id !== st.host)
-      if (!best || m.joined < best[1].joined) best = [id, m];
+      if (!only || only.has(id))
+        if (!best || m.joined < best[1].joined) best = [id, m];
   return best ? best[0] : null;
 }
 
 // The host passes on when it is gone (left: host null) or has been away hostGraceMs,
-// and someone may take it. True when the host changed.
+// and someone may take it; and comes back to the host it passed from (`hostHome`, a
+// host that went away without leaving, such as an Apple TV that sleeps) as soon as that
+// member is connected again. True when the host changed.
 function succeed(cx) {
   const { st, now } = cx;
   if (st.host !== null && !st.members.has(st.host)) {
@@ -756,12 +793,25 @@ function succeed(cx) {
     st.hostAway = null;
     cx.dirty.pitch = true;
   }
+  const home = st.hostHome === null ? null : st.members.get(st.hostHome);
+  if (home?.conn && home.role === "player") {
+    const back = st.host !== st.hostHome;
+    st.host = st.hostHome;
+    st.hostHome = null;
+    st.hostAway = null;
+    cx.dirty.pitch = true;
+    if (back) noteHost(cx);
+    return back;
+  }
   const due =
     st.host === null ||
     (st.hostAway !== null && now - st.hostAway >= st.opts.limits.hostGraceMs);
   if (!due) return false;
   const next = nextHost(st);
   if (!next) return false;
+  // passed from a host that is away, not gone: it is the one that hosts again on its
+  // return (the first such, through any number of hands)
+  if (st.host !== null && st.hostHome === null) st.hostHome = st.host;
   st.host = next;
   st.hostAway = null;
   cx.dirty.pitch = true;
@@ -993,6 +1043,14 @@ function onKick(cx, who, msg) {
       "bad-member",
       "The host is not taken off; leave the pitch instead.",
     );
+  // A host that took over from an away host never takes that host off: it gets the host
+  // back when it returns (section 4). Otherwise whoever inherited the host could keep it
+  // for good.
+  if (id === st.hostHome)
+    throw new PitchError(
+      "bad-member",
+      "The host this pitch passed from is not taken off; it hosts again when it is back.",
+    );
   const m = st.members.get(id);
   if (!m)
     throw new PitchError("bad-member", "That member is not on the pitch.");
@@ -1050,6 +1108,8 @@ function onLeave(cx, conn, c, who) {
     st.host = null;
     st.hostAway = null;
   }
+  // a host that left for good does not take the host back
+  if (st.hostHome === who.id) st.hostHome = null;
   succeed(cx);
   cx.out.push({ kind: "attach", conn, member: null, role: null });
   send(cx, joinedConns(st), {
@@ -1308,9 +1368,12 @@ function onAct(cx, conn, who, msg) {
       : M.over
         ? "over"
         : // only a player of this match, or the host (who throws for the computer and
-          // for players who have gone), commits its actions; whose turn it is stays
-          // the engine's, on the clients, from the relayed `m`
-          players && who.id !== st.host && !players.has(who.id)
+          // for players who have gone, so a host who plays no side only while it may
+          // stand in for someone: standInOpen), commits its actions; whose turn it is
+          // stays the engine's, on the clients, from the relayed `m`
+          players &&
+            !players.has(who.id) &&
+            !(who.id === st.host && standInOpen(st))
           ? "sender"
           : msg.seq !== M.seq + 1
             ? "seq"
@@ -1656,8 +1719,8 @@ function finish(cx) {
 //
 // Six records (PROTOCOL.md "Persisted records"), written whole except the log, which
 // only grows within a match and is cleared when the next one starts:
-//   pitch    { code, made, s, host, hostAway, open, listing, alarmAt, touched, budget,
-//              kicked, retired }
+//   pitch    { code, made, s, host, hostAway, hostHome, open, listing, alarmAt,
+//              touched, budget, kicked, retired }
 //   doc      { v, by, sid, text }                    text: the document as JSON
 //   members  [{ id, joined, since, role, me, on, key }]   on: connected when written;
 //                                                key: the member's key
@@ -1673,6 +1736,7 @@ const pitchRecord = (st) => ({
   s: st.s,
   host: st.host,
   hostAway: st.hostAway,
+  hostHome: st.hostHome,
   open: st.open,
   listing: st.listing,
   alarmAt: st.alarmAt,
@@ -1765,6 +1829,7 @@ export function rebuildPitch({
     s: P.s,
     host: P.host,
     hostAway: P.hostAway,
+    hostHome: typeof P.hostHome === "string" ? P.hostHome : null,
     open: P.open,
     listing: P.listing ?? { entry: null, at: null },
     // undefined (unknown) differs from any deadline, so finish() always sets it

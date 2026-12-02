@@ -33,7 +33,7 @@ const LIMITS = {
 const WORKERS = {
   production: {
     name: "throwingwood-pitches",
-    version: "10",
+    version: "11",
     origins: "https://throwingwood.com,https://app.throwingwood.com",
     namespaces: { connections: "1001", pitches: "1002" },
   },

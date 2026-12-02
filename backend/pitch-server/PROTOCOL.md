@@ -190,6 +190,21 @@ listing; the clients' own rules give it the computer and absent players' turns.
 - After that, the host passes to the earliest-joined connected player, and everyone
   gets `host`. With no player connected it waits, and passes to the next player who
   connects.
+- **While a match runs** (started, its last action not yet `over`) the host passes only
+  to a player of that match: the earliest-joined connected member the lobby document's
+  match header names (`doc.match.players`, section 5 `act`). A member who plays no side
+  (a stranger from the open games list, a watcher's phone) never takes it then: with no
+  player of the match connected the match waits, its host away, and the host passes as
+  above once one is back or the match is over. A header that names nobody leaves every
+  player eligible, as before.
+- **The host it passed from hosts again.** A host that went away without `leave` (an
+  Apple TV that sleeps, a phone in the background) and whose host passed on is the
+  pitch's `hostHome`: when it joins again with its key it is host again at once, and
+  everyone learns it from the `member` frame of its join (which carries `host`) or a
+  `host` frame. Only the first such host is remembered, through any number of hands. A
+  host that inherited it this way cannot `kick` that member (section 5 `kick`), and its
+  id keeps its key whatever comes and goes (section 3a). A `hostHome` that sends `leave`
+  is forgotten.
 - A host who sends `leave` passes it at once (`left` carries the new host, or `null`
   when no player is on).
 - Observers are never host. The pitch decides all this itself: there is no `claim`,
@@ -344,7 +359,14 @@ match's players (`doc.match.players`: `{ A: [{ id, cpu? }], B: [...] }`, as the 
 iPhone app write it at START; a computer seat's id has a colon and is no member's), an
 `act` from a member that is neither one of them nor the current host is refused with `why:
 "sender"`, after `no-match`, `match` and `over` and before `seq`. The host acts for the
-computer and for players who have gone. A header that names no players that way (a host
+computer and for players who have gone. A host that is not one of them (an Apple TV that
+hosts with no team) acts only while it may stand in for someone: while some side is the
+computer's (an empty side), holds a computer player (`cpu: true`, an id with a colon), or
+has none of its people connected (the engine's docs/SECURITY.md: refusing a host's action
+for a side whose player is connected is the server's job). Otherwise its `act` is refused
+`why: "sender"` too. The pitch does not look inside an action, so it cannot tell which
+side one is for: a host who plays the match is let through as any player is, and the
+engine's `applyFrom` takes a host's action for either side. A header that names no players that way (a host
 whose client writes none; the web and the iPhone app always write it) leaves every player
 able to act. Since a non-host
 cannot rewrite the lobby during the match, the list is the one START wrote (or the host
@@ -408,7 +430,8 @@ gets the match's log after it (section 7a).
 
 `{ "t": "kick", "member": "<id>" }`. The host only (`not-host`; an observer gets
 `observer`). The member must be on the pitch and not the host itself (`bad-member`: a
-host who wants out sends `leave`). Not answered. The member is gone as after `leave`
+host who wants out sends `leave`), nor the host this host took over from while it was
+away (`bad-member`: it hosts again when it is back, section 4). Not answered. The member is gone as after `leave`
 (everyone gets `left` with `kicked: true`), its socket gets `error replaced` with `why:
 "kicked"` and is closed with code 4001, reason `kicked`, and every later join with that
 member id, with or without its key, is refused `replaced` with
@@ -714,17 +737,17 @@ snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
 is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                         | Written                                              |
-| ----------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, open, listing, alarmAt, touched, budget, kicked, retired }` | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                         | each lobby write                                     |
-| `members`   | `[{ id, joined, since, role, me, on, key }]` (`on`: connected; `key`: the member's key)       | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                             | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                   | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                             | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                            | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                       | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                                   | Written                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, open, listing, alarmAt, touched, budget, kicked, retired }` | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                   | each lobby write                                     |
+| `members`   | `[{ id, joined, since, role, me, on, key }]` (`on`: connected; `key`: the member's key)                 | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                       | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                             | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                          | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                                       | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                      | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                                 | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 
@@ -801,15 +824,18 @@ Revision 1, and with it the table of what each kind of member received, was remo
 2026-12-01: every member has a key. What each attack of the 2026-11-28 security review now
 gets back:
 
-| Attack                                               | Answer                                  |
-| ---------------------------------------------------- | --------------------------------------- |
-| join with the host's id (read from the members list) | `error bad-key`; the host is untouched  |
-| join as a victim, then `leave`                       | `error bad-key`, then `not-joined`      |
-| join without `rev: 2` to be answered as before       | `error update`; nothing made or changed |
-| `set` with `started: false` or new seating mid-match | `error not-host` (re `set`)             |
-| `act` from a member who does not play the match      | `refused`, `why: "sender"`              |
-| announcing another engine to block START             | the host can `kick` it                  |
-| observer join on a code to learn whether it is live  | `no-pitch`, as for a pitch nobody plays |
+| Attack                                               | Answer                                       |
+| ---------------------------------------------------- | -------------------------------------------- |
+| join with the host's id (read from the members list) | `error bad-key`; the host is untouched       |
+| join as a victim, then `leave`                       | `error bad-key`, then `not-joined`           |
+| join without `rev: 2` to be answered as before       | `error update`; nothing made or changed      |
+| `set` with `started: false` or new seating mid-match | `error not-host` (re `set`)                  |
+| `act` from a member who does not play the match      | `refused`, `why: "sender"`                   |
+| announcing another engine to block START             | the host can `kick` it                       |
+| inherit the host from a TV that sleeps, mid-match    | the host passes only to a match player       |
+| as an inherited host, `kick` the host it came from   | `error bad-member`; it hosts again on return |
+| a host who plays no side acts while both sides play  | `refused`, `why: "sender"`                   |
+| observer join on a code to learn whether it is live  | `no-pitch`, as for a pitch nobody plays      |
 
 ## 12. What the iPhone app mirrors
 
@@ -860,3 +886,9 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     pitch takes a newer revision than this build speaks. It is final (add it to `final`):
     do not reconnect; say "Update to play online" with a way to the App Store. A socket
     closed with code 4003, reason `update`, is the same.
+13. **The host comes back** (version 11 of the Worker). Nothing to change: a host that went
+    away and returns with its key is host again, and its `joined` says so (`host` is its own
+    id); the others see it in the `member` frame of its join. A sideless host (the Apple TV)
+    whose `act` is refused `why: "sender"` (it has nobody to stand in for) takes it as any
+    refusal. Do not offer TAKE OFF on the member the host passed from: it is refused
+    `bad-member`.
