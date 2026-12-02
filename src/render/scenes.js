@@ -6,7 +6,7 @@
 // one's surfaces and kubb set when a client names a scene (`new`, the pitch's
 // setOptions). The web draws what the view says (`scene`, `surface`, `set`) and
 // builds its options cards from the engine's rows (`pitch.optionRows`). The
-// pre-1.8 catalogue is still needed for the older engines carried:
+// pre-1.8 catalogue (engine 1.11 lists all of it but `minnesota`, which it refuses):
 //   day        Park        grass                     the look as it always was
 //   beach      Beach       sand                      src/render/beach.js
 //   night      Camping     grass (the glowing set)   src/render/night.js
@@ -69,7 +69,7 @@ export function sceneOf(id, opts = {}) {
   return make ? make(opts) : DAY;
 }
 
-// The pre-1.8 catalogue, still carried for compatible saved pitches.
+// The pre-1.8 catalogue (engine 1.11 lists all of it but `minnesota`).
 export const SCENES = [
   "beach",
   "night",

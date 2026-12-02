@@ -14,7 +14,7 @@
 // - onlinePlay: the oldest version that may still play online. A build older than it
 //   plays the computer and practice as before, but online play shows one card: update
 //   to play online. Raise it when the web drops the last engine such a build carries
-//   (docs/ENGINES.md "The iPhone builds people have").
+//   (docs/ENGINES.md: the web carries the newest engine alone).
 // - supported: the oldest version that may be played at all, or null (the default):
 //   a build older than it shows one card on launch, update to keep playing, and nothing
 //   else. Off unless the owner sets it: an app must not stop working arbitrarily (App
@@ -24,9 +24,9 @@
 // Each is "major.minor.patch". supported is never newer than appStore (a test holds
 // it), so a player is never shut out for a version they cannot get. onlinePlay may be
 // newer than appStore only while the version that plays online with the web is in
-// TestFlight and not yet in the App Store (the owner, 2026-12-01, with web 1.21.0 on
-// engine 1.10 alone: the App Store's 1.4.0 carries engine 1.8, and the first iPhone
-// version on 1.10 is 1.7.0). While it is, ONLINE_NOTE says so, plainly, where the web
+// TestFlight and not yet in the App Store (the owner, 2026-12-01: web 1.22.0 is on
+// engine 1.11 alone, the App Store's 1.4.0 carries engine 1.8, and the first iPhone
+// version on 1.11 is 1.7.0). While it is, ONLINE_NOTE says so, plainly, where the web
 // tells someone about the iPhone app: a pitch's update line and /ios/'s TestFlight
 // section. The iPhone app's own reader (throwingwood-ios docs/ONLINE.md "Telling a
 // player to update") takes a floor newer than the App Store's as a file it cannot read,

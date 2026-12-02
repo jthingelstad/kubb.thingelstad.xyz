@@ -341,8 +341,9 @@ stack can later go whole:
 - `throwing-wood-api`: Node 24, arm64, 256 MB, 30 s, at most 10 at once, its code
   `api/<sha256>.zip` in the site stack's code bucket (`kubb-xyz-site-code-<account>`,
   which keeps its old name).
-- Its function URL, public (`AuthType NONE`): the pitch server pushes to it, and
-  CloudFront's `/api/*` sends the apps' calls to it.
+- Its function URL, public (`AuthType NONE`): the pitch server pushes to it. CloudFront's
+  `/api/*` sends the apps' calls to `throwing-wood-site-api`, the same code serving the
+  client routes only (`backend/api/API.md` "The client routes' own function").
 - `/aws/lambda/throwing-wood-api`, 30 days.
 - `ApiRole`, its execution role (a generated name), which may only:
   - `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` on the pitches table, for keys that

@@ -14,7 +14,8 @@ tunables, tests) and `docs/VERSIONING.md` (what a version number promises). This
 is the web's side: how the site loads the engine and the `Engine` wrapper's calls. A
 change to how the game plays is made in kubb-engine, released as a tag and vendored
 here (`npm run vendor:sync -- --tag vX.Y.Z`). The site can carry older minors beside
-the newest, each its own `Engine`: `docs/ENGINES.md`.
+the newest, each its own `Engine`, but carries none today (the newest engine only:
+`docs/ENGINES.md`).
 
 Everything returned to JavaScript is in **the thrower's view frame** (`core/frame`): the
 thrower stands at y = 0 on their own baseline, looking up the pitch toward +y (the far

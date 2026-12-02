@@ -98,8 +98,8 @@ drawWorld(ctx, view, camera, scene);
 // view   { width, height, dpr }            canvas size in CSS px
 // camera the core camera table above
 // scene  {
-//   surface: 'grass' | 'sand' | 'snow',
-//   set: 'classic' | 'usa' | 'sweden' | 'minnesota' | 'wisconsin',
+//   surface: 'grass' | 'sand' | 'snow' | 'grid' | 'foam' | 'regolith',
+//   set: 'classic' | 'usa' | 'sweden' | 'minnesota' | 'wisconsin' | 'nasa',
 //   items: [ { id, kind: 'kubb' | 'king' | 'baton' | 'stake',
 //              x, y, z, qw, qx, qy, qz,     // centre and orientation, metres; local z is the long axis
 //              team?: 'A' | 'B' } ],        // whose kubb (colour accent), when known

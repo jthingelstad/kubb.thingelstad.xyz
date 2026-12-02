@@ -296,7 +296,7 @@ function ios({ tinylytics, config = {} }) {
   <ul class="features">
     <li><h3>Play online</h3><p>Join a pitch with a link or a code. Phones and browsers meet in the same lobby.</p></li>
     <li><h3>Play the computer</h3><p>Play a full match against the computer. Stop partway and pick it up later.</p></li>
-    <li><h3>Practice</h3><p>Pick a surface, tap a kubb and throw. Nothing counts.</p></li>
+    <li><h3>Practice</h3><p>Pick a scene, tap a kubb and throw. Nothing counts.</p></li>
     <li><h3>Hear the wood</h3><p>Wood knocks when it hits. The king rings when he falls. Sound and the buzz each have their own switch.</p></li>
     <li><h3>Highlight reels</h3><p>Make a short video of a match’s best throws.</p></li>
     <li><h3>The score sheet</h3><p>Every match is written down in Planet Kubb Notation. Copy it at the end.</p></li>

@@ -255,8 +255,9 @@ calls over the same JSON bridge as the session (`kubbCall`). The engine's `docs/
 is their API; its 8,851 recorded vector steps cover the rules. There is no second
 JavaScript implementation. `useRoomEngine` reads the newest engine's constants once
 during boot; tools that use these wrappers initialize it too. A page can carry older
-engines beside it if we decide one is supported (`docs/ENGINES.md`: today 1.5, the
-newest, with 1.4, "Engine 1.4 on a mixed pitch" and "On a mixed pitch" below); their calls name the major.minor. A pitch plays on the room's engine, the
+engines beside it if we decide one is supported; today it carries the newest, 1.11,
+alone (`docs/ENGINES.md`). A carried older engine's calls name the major.minor ("Engine
+1.4 on a mixed pitch" and "On a mixed pitch" below describe how the page plays one). A pitch plays on the room's engine, the
 newest every player and the host carry; practice, solo and watch on the newest. A player
 on an older client leaves no engine in common: both the host and that player are told
 "This pitch needs the newest version of the game", and START is off.
@@ -282,13 +283,10 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-Web 1.12.1 and TestFlight Dev build 350 both carry 1.8, 1.7, 1.5 and 1.4
-(`docs/ENGINES.md`). A new pitch with current web players and build 350 plays on
-1.8. Before START, seating build 319 selects 1.7, seating build 306 selects 1.5, and seating
-App Store or TestFlight Beta build 294 selects 1.4 for everyone. A player whose
-only engine is 1.0 (App Store 1.0.0 until 2026-11-28) has no engine in common with the web, so START
-is off and that player is told to update. What follows of a 1.0 room is how the page
-plays one while it carried 1.0; the code still keys every control on the match's engine.
+No pitch is mixed today: the site carries 1.11 alone (`docs/ENGINES.md`), and a player
+on any other minor has no engine in common with the web, so START is off and that player
+is told to update. The code still keys every control on the match's engine, so what
+follows is how the page plays a 1.4 or 1.0 room when it carries that engine.
 1.4's controls are
 1.5's too, so a 1.4 match looks as a 1.5 one does but for the blind throw to go and
 engine 1.5's checks ("On a mixed pitch", below). The

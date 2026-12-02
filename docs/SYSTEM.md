@@ -366,9 +366,12 @@ phase):
     and `king` round it, entry by entry (`settledClips`). Nothing is taken from the
     throw need's items, compared or turned. (On 0.16 the list carried only its own kubbs,
     so the thrower's view drew them with the king alone.)
-  - **The seat** (since engine 1.0.0, web 1.0.0). A standing kubb leans a little in the
-    turf (up to 2 degrees on grass, 3 on sand, 1.5 on snow, none on Techno's grid; the
-    engine's docs/notes/physics.md "The seat"), and the items the page draws carry it.
+  - **The seat** (since engine 1.0.0, web 1.0.0). Without the engine's pitch
+    (`world.tune.ground` off) a standing kubb leans a little in the turf (up to 2 degrees
+    on grass, 3 on sand, 1.5 on snow, none on Techno's grid; the engine's
+    docs/notes/physics.md "The seat"), and the items the page draws carry it. The web has
+    the pitch on (engine 1.8 and later), where a kubb stands plumb, so every entry's
+    `seat` is absent today; the code below still handles one.
     Each entry's `seat` (`{ qw, qx, qy, qz }`, absent where it stands plumb) is the
     orientation it stands at in the next throw's world, in the entry's frame: the clip's
     kubb is plumb at the top of its tip and leans into its seat as it slides home
@@ -493,7 +496,7 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
   fading; a 1.4 CSS px core and two glows (7 px at 16%, 3.5 px at 30%) in the piece's
   side's light (A `#ffc94a`, B `#cf8bff`, the king `#ff5c9d`, a baton `#8fefff`); not
   drawn nearer the camera than 2.2 m. Reduced motion: held at 45% of the last radius,
-  fading. **Puffs** (Beach, Minnesota): strikes from 1.4 m/s, 0.55 s, three inked discs of
+  fading. **Puffs** (Beach, Snow): strikes from 1.4 m/s, 0.55 s, three inked discs of
   4.5 cm (times the strike's weight), never over 11 CSS px a disc.
 - **The spin** (`spinAmount` in `src/render/scenes.js`): a piece's turn since the frame
   shown before, split into its twist about the long axis and its swing; drawn as a spin
@@ -507,7 +510,7 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | header line    | `Turn 4 · baton 2 of 6`, `· 2 field kubbs`, `· at the king`; practice `Batons · 5 base kubbs`, `Kubbs · target 2.3 m` (shown in capitals)                                                                                                                                                                                                                                    |
 | header numbers | spoken `Kubbs standing: Mighty Maple 5, Computer 5` (field and base kubbs in each half)                                                                                                                                                                                                                                                                                      |
-| scene names    | the engine's (its Scene row and `scenes()`; `SCENE_NAMES` in `src/render/scenes.js` holds the same): Park, Beach, Camping, Techno, Minnesota, Tournament, Black & White (ids `day`, `beach`, `night`, `neon`, `minnesota`, `tournament`, `bw`)                                                                                                                               |
+| scene names    | the engine's (its Scene row and `scenes()`; `sceneName` in `src/render/scenes.js` holds the same): Park, Beach, Camping, Tournament, Court, Snow, Black & White, Techno, Mars (ids `day`, `beach`, `night`, `tournament`, `court`, `snow`, `bw`, `neon`, `mars`)                                                                                                             |
 | computer level | Kid, Beginner, Club, Pro (the engine's values; the row's label "Computer level")                                                                                                                                                                                                                                                                                             |
 | Kid match      | hand-off kicker `Kid match · throw from the cones`, the king shot `Kid match · the king from your line`, a raise `Kid match` (`KID_LINES`); flags KING BACK UP, OUT TWICE: PLACED, and a counted helicopter's own `1 DOWN` or `MISS`; STAND `MIDDLE, ON THE KID LINE`, `Stand anywhere from behind your line up to the Kid line.`; the rail `KID LINE  2.0 M` (the engine's) |
 | menu           | SETTINGS, SCORE SHEET, HOW TO THROW, FEEDBACK, Raising (By hand, Automatic), BACK TO THE MATCH, BACK TO THE PITCH, RESIGN, HOME                                                                                                                                                                                                                                              |
