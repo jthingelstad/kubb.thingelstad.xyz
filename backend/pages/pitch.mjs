@@ -17,6 +17,9 @@ import { NAMES } from "../pitch-server/names.mjs";
 
 export const ORIGIN = "https://throwingwood.com";
 export const SITE_NAME = "Kubb: Throwing Wood";
+// The iPhone app's App Store id (APP_STORE_ID in src/site/site.mjs), for Safari's
+// Smart App Banner on a pitch's page (appBannerTag).
+export const APP_STORE_ID = "6836326990";
 
 const ESCAPES = {
   "&": "&amp;",
@@ -463,6 +466,16 @@ export function embedState(s, code) {
   };
 }
 
+// Safari's Smart App Banner for a pitch's page (Apple's "Promoting apps with Smart App
+// Banners"): the app's id, and as its argument the pitch's own link, nothing else (no
+// query: the cache key has none, and the app joins from the plain link as from the
+// kiosk's QR code). Safari hands the argument to the app when the banner's Open is
+// tapped (the app's onOpenURL, which takes a pitch's link: throwingwood-ios PitchLink).
+// The static page (src/site/pages.mjs) carries no banner: it is also every solo match
+// and every new pitch at a fresh code, where the browser is the game.
+export const appBannerTag = (code) =>
+  `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}, app-argument=${ORIGIN}/p/${code}">`;
+
 const metaRe = (attr, key) =>
   new RegExp(`<meta ${attr}="${key}" content="[^"]*">`);
 
@@ -514,6 +527,14 @@ export function injectPreview(html, { code, s, path, embed = false }) {
       );
     }
   }
+  // A pitch that is there (made, in play or over) offers the app; a code with nothing
+  // on it is a solo match or a host's new pitch, and the embed is in another site's
+  // frame, where Safari shows no banner anyway.
+  if (!embed && CODE.test(code) && s && s.state !== "none")
+    out = out.replace(
+      /<meta name="viewport" [^>]*>/,
+      (tag) => `${tag}\n${appBannerTag(code)}`,
+    );
   if (embed)
     out = out.replace(
       "</head>",

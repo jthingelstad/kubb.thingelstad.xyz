@@ -5,8 +5,10 @@ import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import test from "node:test";
 import {
+  APP_STORE_ID,
   ORIGIN,
   SITE_NAME,
+  appBannerTag,
   cardOf,
   embedState,
   injectPreview,
@@ -93,6 +95,46 @@ const meta = (html, key) =>
 test("the function's site constants are the site's", () => {
   assert.equal(ORIGIN, site.ORIGIN);
   assert.equal(SITE_NAME, site.SITE_NAME);
+  assert.equal(APP_STORE_ID, site.APP_STORE_ID);
+});
+
+// Safari's Smart App Banner on a pitch's page: the app's id, and the pitch's own link
+// as its argument with nothing else in it. Only on /p/, only for a pitch that is there.
+test("a pitch's page offers the app, with the pitch's link as the argument", () => {
+  const code = "abcd2345";
+  const banners = (html) =>
+    [...html.matchAll(/<meta name="apple-itunes-app" content="([^"]*)">/g)].map(
+      (m) => m[1],
+    );
+  assert.deepEqual(banners(base), [], "the static page carries none");
+  for (const [k, s] of Object.entries(STATES)) {
+    const html = injectPreview(base, { code, s, path: `/p/${code}` });
+    if (k === "none") {
+      assert.deepEqual(banners(html), [], "a code with nothing on it");
+      continue;
+    }
+    assert.deepEqual(banners(html), [
+      `app-id=6836326990, app-argument=https://throwingwood.com/p/${code}`,
+    ]);
+    const arg = new URL(banners(html)[0].split("app-argument=")[1]);
+    assert.equal(arg.href, `${ORIGIN}/p/${code}`);
+    assert.equal(arg.search, "");
+    assert.equal(arg.hash, "");
+    // in the head, before anything Safari might have to wait on
+    assert.ok(html.indexOf("apple-itunes-app") < html.indexOf("</head>"));
+    // never on the embed
+    const embed = injectPreview(base, {
+      code,
+      s,
+      path: `/e/${code}`,
+      embed: true,
+    });
+    assert.deepEqual(banners(embed), [], `embed, ${k}`);
+  }
+  assert.equal(
+    appBannerTag(code),
+    `<meta name="apple-itunes-app" content="app-id=6836326990, app-argument=https://throwingwood.com/p/${code}">`,
+  );
 });
 
 test("each state's words", () => {

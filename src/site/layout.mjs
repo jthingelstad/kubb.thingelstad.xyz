@@ -33,14 +33,24 @@ export function analytics(enabled) {
   return `<script src="/js/analytics.js" data-host="${HOST}" data-src="${TINYLYTICS_SCRIPT}" data-site="${esc(TINYLYTICS_SITE)}" defer></script>`;
 }
 
-function head({ title, description, path, noindex, image, imageAlt }) {
+// Safari's Smart App Banner (Apple's "Promoting apps with Smart App Banners"): a meta
+// tag Safari on iPhone and iPad reads and draws itself, offering the app, or opening it
+// when it is installed. No script, no request by the page and nothing for the CSP.
+// `id` is an App Store id (APP_STORE_ID, PITCHSIDE_APP_STORE_ID); `argument` the URL
+// Safari hands the app when it opens it (a pitch's link, backend/pages/pitch.mjs).
+export function appBanner(id, argument = null) {
+  if (!id) return "";
+  return `<meta name="apple-itunes-app" content="app-id=${esc(id)}${argument ? `, app-argument=${esc(argument)}` : ""}">`;
+}
+
+function head({ title, description, path, noindex, image, imageAlt, app }) {
   const url = `${ORIGIN}${path}`;
   const imageUrl = `${ORIGIN}${image}`;
   return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
-${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta name="color-scheme" content="light">
+${noindex ? '<meta name="robots" content="noindex">\n' : ""}${app ? `${appBanner(app)}\n` : ""}<meta name="color-scheme" content="light">
 <meta name="theme-color" content="#4f9a3b">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -130,11 +140,13 @@ export function page({
   scripts = [],
   release = null,
   share = SHARE,
+  // an App Store id for Safari's Smart App Banner (appBanner), or none
+  app = null,
 }) {
   return `<!doctype html>
 <html lang="en">
 <head>
-${head({ title, description, path, noindex, ...share })}
+${head({ title, description, path, noindex, app, ...share })}
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
 <a class="skip" href="#main">Skip to the page</a>
