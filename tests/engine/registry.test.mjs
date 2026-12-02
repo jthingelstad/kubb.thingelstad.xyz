@@ -1,26 +1,17 @@
 // Carrying more than one engine on a page (docs/ENGINES.md): the page config's
 // engines map (src/site/config.js, tools/build.mjs), the registry that makes each
-// engine once (src/engine/registry.js), and room calls routed to a named engine
-// (src/net/room-engine.js, lobby.js). The second engine is the vendored one with only
-// its version changed, made in a temporary directory (engine-fixture.mjs).
+// engine once (src/engine/registry.js), and room calls on the page's one engine
+// (src/net/room-engine.js, lobby.js), refusing any other major.minor.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { Engine } from "../../src/engine/index.js";
 import { makeRegistry, compareMinor } from "../../src/engine/registry.js";
 import { withEngines } from "../../src/site/config.js";
-import {
-  ENGINE,
-  engineConstants,
-  useOlderEngine,
-  useRoomEngine,
-} from "../../src/net/lobby.js";
+import { ENGINE, engineConstants, useRoomEngine } from "../../src/net/lobby.js";
 import { roomCall, roomEngine } from "../../src/net/room-engine.js";
 import { bundleLua, carriedEngines } from "../../tools/lua-bundle.mjs";
 import { configEngines } from "../../tools/build.mjs";
-import { writeEngineTree } from "./engine-fixture.mjs";
 
 const fake = (version) => ({ version, call: () => ({ value: version }) });
 
@@ -129,22 +120,17 @@ test("a bundle that is another engine is refused, and a failed load can be tried
   assert.equal((await engines.loadEngine("0.7")).version, "0.7.4");
 });
 
-test("room calls go to the engine they name; the page plays on the newest", async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kubb-second-engine-"));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  writeEngineTree(dir, "0.6.9");
+test("room calls go to the page's one engine and refuse any other", async () => {
   const newest = await Engine.create({ sources: bundleLua() });
-  const older = await Engine.create({ sources: bundleLua(dir) });
-  assert.equal(older.version, "0.6.9");
-
-  useRoomEngine(newest);
-  assert.equal(useOlderEngine(older), "0.6");
-  assert.equal(ENGINE, "1.13");
-  assert.equal(roomEngine(), newest);
-  assert.equal(roomEngine("0.6"), older);
-  assert.equal(roomCall("constants").ENGINE, "1.13");
-  assert.equal(roomCall("constants", {}, "0.6").ENGINE, "0.6");
-  assert.equal(engineConstants("0.6").ENGINE, "0.6");
-  assert.equal(engineConstants().ENGINE, "1.13");
-  assert.throws(() => roomCall("constants", {}, "0.5"), /no engine 0\.5/);
+  try {
+    useRoomEngine(newest);
+    assert.equal(ENGINE, "1.13");
+    assert.equal(roomEngine(), newest);
+    assert.equal(roomEngine("0.6"), null);
+    assert.equal(roomCall("constants").ENGINE, "1.13");
+    assert.equal(engineConstants().ENGINE, "1.13");
+    assert.throws(() => roomCall("constants", {}, "0.6"), /no engine 0\.6/);
+  } finally {
+    newest.lua.global.close();
+  }
 });
