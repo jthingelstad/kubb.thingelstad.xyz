@@ -114,7 +114,7 @@ test("the same member on a second connection replaces the first", () => {
   h.close("a");
   assert.equal(h.state.members.get(id("anna")).conn, "a2");
   // a connection is one member
-  h.send("a2", { t: "join", member: id("someone-else") });
+  h.send("a2", { t: "join", member: id("someone-else"), rev: 2 });
   assert.equal(h.take("a2").at(-1).code, "already-joined");
 });
 

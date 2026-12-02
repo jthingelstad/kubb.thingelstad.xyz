@@ -623,6 +623,8 @@ export class Pitch {
       replaced: "This pitch is open in another tab or window of this browser.",
       kicked:
         "The host took you off this pitch. Start a pitch of your own, or watch the open games on the home page.",
+      update:
+        "This page is older than the pitch it is joining. Reload it to get the newest version of the game, then join again.",
     }[code];
     this.cards.notice({
       kicker: `PITCH ${this.code}`,
@@ -635,14 +637,18 @@ export class Pitch {
               ? "Open somewhere else"
               : code === "kicked"
                 ? "Taken off this pitch"
-                : "Could not join",
+                : code === "update"
+                  ? "Update to play online"
+                  : "Could not join",
       text:
         text ||
         `Something went wrong joining the pitch (${String(err?.message || err)}).`,
       actions: [
         code === "replaced"
           ? ["USE IT HERE", () => location.reload(), "go"]
-          : ["START A PITCH", () => (location.href = "/p/"), "go"],
+          : code === "update"
+            ? ["RELOAD", () => location.reload(), "go"]
+            : ["START A PITCH", () => (location.href = "/p/"), "go"],
         ["HOME", this.home],
       ],
       test: `join-${code}`,

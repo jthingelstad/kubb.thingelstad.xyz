@@ -26,6 +26,7 @@ export class Harness {
     this.notes = [];
     this.deliver = true;
     this.effects = [];
+    this.keys = new Map(); // member id -> the key its last join was given
     const r = rebuildPitch({ code, stored: null, conns: [], now, options });
     this.state = r.state;
     this.apply(r.effects);
@@ -134,14 +135,25 @@ export class Harness {
     return r.effects;
   }
 
+  // A join as every client sends it: `rev: 2`, with the key the pitch gave this member
+  // when it holds one (`extra` may override either, `key: null` to send none).
   join(conn, name, extra = {}, { dt = 0 } = {}) {
-    this.send(conn, { t: "join", member: id(name), ...extra }, { dt });
-    // the joined frame (or the error), taken out; a revision 2 join's `log` pages,
-    // which follow it, are left in the inbox
+    const member = extra.member ?? id(name);
+    const key = this.keys.get(member);
+    this.send(
+      conn,
+      { t: "join", member, rev: 2, ...(key ? { key } : {}), ...extra },
+      { dt },
+    );
+    // the joined frame (or the error), taken out; the `log` pages that follow it are
+    // left in the inbox
     const got = this.take(conn);
     const i = got.findLastIndex((f) => f.t === "joined" || f.t === "error");
     this.box(conn).push(...got.slice(i + 1));
-    return got[i];
+    const f = got[i];
+    if (f?.t === "joined" && typeof f.key === "string")
+      this.keys.set(f.you, f.key);
+    return f;
   }
 
   close(conn, { dt = 0 } = {}) {

@@ -619,30 +619,51 @@ test("pitch client, revision 2: the log is kept as played and arrives whole on a
   closeAll();
 });
 
-test("pitch client, revision 1: an old client joins, is given no key and no log", async () => {
+test("pitch client: a join that does not say revision 2 is told to update, and the client stops", async () => {
+  // the server: a raw socket that joins as a build before revision 2 did
   const code = makePitchCode();
-  const a = join(code, "hanna", { rev: 1 });
-  await a.ready;
-  assert.equal(a.key, null);
-  await a.start({
-    doc: { started: true },
-    n: 1,
-    h: "h0",
-    snap: "snap-0",
-    meta: {},
+  const ws = new WebSocket(socketUrl(server.url, code));
+  const frame = new Promise((resolve) => {
+    ws.onmessage = (e) => resolve(JSON.parse(e.data));
   });
-  const c = join(code, "carl", { rev: 1 });
-  let logs = 0;
-  c.on("log", () => logs++);
-  await c.ready;
-  assert.equal(c.match.n, 1);
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(logs, 0);
-  assert.equal(c.log, null);
-  // and anyone who reads its id still takes its place: the open attack on old builds
-  const evil = join(code, "hanna", { rev: 1 });
-  await evil.ready;
-  await until(() => a.status === "replaced", 2000, "replaced");
+  await new Promise((resolve) => (ws.onopen = resolve));
+  ws.send(JSON.stringify({ t: "join", member: "oldbuild-member-id" }));
+  const e = await frame;
+  ws.close();
+  assert.deepEqual([e.t, e.code, e.rev], ["error", "update", 2]);
+  // the client: `update` ends it, as a full pitch does, with no reconnecting
+  let sockets = 0;
+  class Refusing {
+    constructor() {
+      sockets++;
+      this.readyState = 0;
+      setTimeout(() => {
+        this.readyState = 1;
+        this.onopen?.();
+      });
+    }
+    send(text) {
+      if (JSON.parse(text).t !== "join") return;
+      setTimeout(() =>
+        this.onmessage?.({
+          data: JSON.stringify({
+            t: "error",
+            code: "update",
+            message: "Update.",
+            rev: 3,
+          }),
+        }),
+      );
+    }
+    close() {
+      this.readyState = 3;
+    }
+  }
+  const c = join(makePitchCode(), "hanna", { WebSocket: Refusing });
+  await assert.rejects(c.ready, (err) => err.code === "update");
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(c.status, "closed");
+  assert.equal(sockets, 1, "never tried again");
   closeAll();
 });
 

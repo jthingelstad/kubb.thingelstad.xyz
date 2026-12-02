@@ -682,8 +682,9 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   An app on an older list (the iPhone's App Store 1.0.0 knows only NICE!, OOH!, TOK!
   and UNLUCKY) shows nothing for the others.
 - Protocol revision 2 (2026-11-28, `backend/pitch-server/PROTOCOL.md` section 3a and its
-  numbered list in section 12, "What the iPhone app must mirror in this revision"): the
-  web joins with `rev: 2`; keeps the member key the pitch mints, with its member id, per
+  numbered list in section 12, "What the iPhone app mirrors"), the only revision the
+  pitch takes since 2026-12-01 (a join that does not say `rev: 2` is refused `update`):
+  the web joins with `rev: 2`; keeps the member key the pitch mints, with its member id, per
   pitch (`pitchIdentity` in `src/net/pitch-client.js`: localStorage
   `kubb.pitch.<code>`, an observer's in sessionStorage) and sends it on every join; takes
   a member id of its own for each pitch with a 12-character code (and makes 12-character
@@ -691,12 +692,11 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   this pitch" on `replaced` with `why: "kicked"`; says "Only the host changes the pitch
   during a match." for a lobby write refused `not-host`; and keeps the running match's
   start and log (`PitchClient.log`, from START and every `act`, or from the `log` pages
-  after a full join or resync) for engine 1.5's `rebuild`. The iPhone app mirrors all
-  of it. Until it does, a member an
-  App Store or TestFlight build makes has no key and can still be replaced by anyone who
-  reads its id; the four rules for every client (the host's lobby during a match, only
-  the match's players and the host act, the host's kick, watching only while a player is
-  connected) hold for it already.
+  after a full join or resync) for engine 1.5's `rebuild`; and takes `update` on a join as
+  final ("Update to play online", RELOAD). The iPhone app mirrors all of it (every
+  build since App Store build 359 joins with `rev: 2`); a build from before revision 2
+  cannot join a pitch at all and is told to update. Every member has a key, so nobody
+  who reads a member id can take that member's place.
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |
@@ -717,8 +717,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   (`refused`, the whole pitch); a jump in `s`; observers cannot cast and never become
   host; `replaced`; an observer refused at an unknown pitch; revision 2: the key kept per
   pitch and an impostor with the id joining as a member of its own, a kick, a non-host's
-  write refused mid-match, the log kept as played and received whole, and a revision 1
-  client given no key or log and still replaceable.
+  write refused mid-match, the log kept as played and received whole, and a join without
+  `rev: 2` refused `update`, which ends the client without reconnecting.
 - `tests/net/aim.test.mjs`: the sender's rate and release frame, the straight lines and
   the arm's short way, the offset and the render time, never across a throw or a sender,
   how long a throw waits for its aim.

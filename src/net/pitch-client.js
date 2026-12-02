@@ -66,6 +66,8 @@ const FINAL = new Set([
   "bad-message",
   "replaced",
   "bad-key",
+  // this client speaks a revision the pitch no longer takes: a new page is needed
+  "update",
 ]);
 /** The protocol revision this client speaks (PROTOCOL.md section 3a). */
 export const REVISION = 2;
@@ -227,11 +229,9 @@ export class PitchClient {
     WebSocket = globalThis.WebSocket,
     tune = {},
     now = () => Date.now(),
-    // revision 2: who this browser is on this pitch (pitchIdentity), or a key given
-    // with `member`; `rev: 1` speaks the old protocol (the tests of old clients)
+    // who this browser is on this pitch (pitchIdentity), or a key given with `member`
     identity = null,
     key = null,
-    rev = REVISION,
   }) {
     if (!PITCH_CODE.test(pitch ?? ""))
       throw new PitchError("bad-pitch", "That is not a pitch code.");
@@ -242,7 +242,6 @@ export class PitchClient {
     Object.assign(this, { url, pitch, member, role, WebSocket, now });
     this.identity = identity;
     this.key = key;
-    this.rev = rev;
     this.renewed = false; // a refused key has been given up for a new member id once
     this.kicked = false; // the host took this member off the pitch
     // The running match's start and log, for the engine's rebuild: { n, start: { snap,
@@ -377,10 +376,8 @@ export class PitchClient {
       me: this.me,
       create: this.role === "player",
     };
-    if (this.rev >= 2) {
-      m.rev = this.rev;
-      if (this.key) m.key = this.key;
-    }
+    m.rev = REVISION;
+    if (this.key) m.key = this.key;
     if (this.ever) m.v = this.v;
     if (this.at.n != null) {
       m.n = this.at.n;
@@ -623,12 +620,9 @@ export class PitchClient {
     this.ever = true;
     this.attempt = 0;
     this.you = m.you ?? this.member;
-    // revision 2: the member's key (null for a member an old client made), kept for
-    // every later join; a server before revision 2 sends none
-    if (this.rev >= 2 && m.rev >= 2) {
-      this.key = m.key ?? null;
-      this.identity?.save(this.member, this.key);
-    } else if (this.rev >= 2) this.identity?.save(this.member, null);
+    // the member's key, kept for every later join
+    this.key = typeof m.key === "string" ? m.key : null;
+    this.identity?.save(this.member, this.key);
     this.role = m.role ?? this.role;
     this.limits = m.limits ?? this.limits;
     this.setStatus("open");

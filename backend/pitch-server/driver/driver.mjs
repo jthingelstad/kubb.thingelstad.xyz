@@ -123,7 +123,15 @@ class Client {
     this.ws = new WebSocket(this.url(), { perMessageDeflate: false });
     const ready = new Promise((resolve, reject) => {
       this.ws.once("open", () => {
-        const j = { t: "join", member: this.member, role: this.role, me: {} };
+        // revision 2, the only one the pitch takes, with the member's key once given
+        const j = {
+          t: "join",
+          member: this.member,
+          role: this.role,
+          me: {},
+          rev: 2,
+        };
+        if (this.key) j.key = this.key;
         if (this.v) j.v = this.v;
         if (this.n !== null) Object.assign(j, { n: this.n, seq: this.head });
         this.send(j);
@@ -201,6 +209,7 @@ class Client {
       case "joined":
         this.s = f.s;
         this.v = f.v;
+        if (typeof f.key === "string") this.key = f.key;
         if (f.match) {
           if (this.n !== f.match.n) {
             this.n = f.match.n;

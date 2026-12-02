@@ -47,7 +47,11 @@ test("the first player opens the pitch, is host and gets the whole state", () =>
     [[id("anna"), "player", true, "Mighty Maple"]],
   );
   assert.ok(h.store.pitch && h.store.members && h.store.doc, "persisted");
-  assert.deepEqual(h.attached.get("a"), { member: id("anna"), role: "player" });
+  assert.deepEqual(h.attached.get("a"), {
+    member: id("anna"),
+    role: "player",
+    rev: 2,
+  });
 });
 
 test("the join that makes the pitch pushes `open` with its host's checked name, once", () => {
@@ -88,7 +92,7 @@ test("a second member is announced to the first, stamped", () => {
 
 test("an observer never opens a pitch nobody is on", () => {
   const h = new Harness();
-  h.send("o", { t: "join", member: id("olga"), role: "observer" });
+  h.send("o", { t: "join", member: id("olga"), role: "observer", rev: 2 });
   const e = h.take("o")[0];
   assert.equal(e.t, "error");
   assert.equal(e.code, "no-pitch");
@@ -97,7 +101,7 @@ test("an observer never opens a pitch nobody is on", () => {
 
 test("unknownPitch refuse: a dead code is no pitch unless the join creates it", () => {
   const h = new Harness({ options: { unknownPitch: "refuse" } });
-  h.send("a", { t: "join", member: id("anna") });
+  h.send("a", { t: "join", member: id("anna"), rev: 2 });
   assert.equal(h.take("a")[0].code, "no-pitch");
   assert.deepEqual(h.store, {});
   assert.equal(h.join("a", "anna", { create: true }).t, "joined");
@@ -370,8 +374,10 @@ test("resync sends the whole state", () => {
   const h = playing();
   h.send("a", act(1));
   h.send("b", { t: "resync" });
-  const st = h.take("b").at(-1);
-  assert.equal(st.t, "state");
+  // the state, then the match's log after it
+  const got = h.take("b");
+  const st = got.find((f) => f.t === "state");
+  assert.equal(got.at(-1).t, "log");
   assert.equal(st.match.full, true);
   assert.equal(st.match.snap, "snap-1-1");
   assert.equal(st.v, 1);
