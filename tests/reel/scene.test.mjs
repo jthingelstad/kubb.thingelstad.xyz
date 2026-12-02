@@ -82,10 +82,3 @@ test("a day match's reel is the day; an unlisted scene is the day", async () => 
   assert.equal(JSON.parse(out.replay).setup.scene, undefined);
   assert.equal(await reelScene(JSON.parse(out.replay)), "day");
 });
-
-test("on carried engine 1.7 changing the scene preserves every throw", async () => {
-  const legacy = bundleLua("1.7");
-  const park = await playSolo(soloSetup(2), legacy);
-  const camping = await playSolo(soloSetup(2, { scene: "night" }), legacy);
-  assert.deepEqual(camping.log, park.log);
-});

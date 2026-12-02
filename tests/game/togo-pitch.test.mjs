@@ -131,7 +131,7 @@ async function myTogo(page, ms = 20000) {
 
 const status = (page) => page.textContent("[data-test=status]");
 
-for (const mm of ["1.9", "1.8", "1.7", "1.5"])
+for (const mm of ["1.9", "1.8"])
   browserTest(
     `a pitch on ${mm}: throw to go on, both batons blind, one verdict, then the match in step`,
     async () => {

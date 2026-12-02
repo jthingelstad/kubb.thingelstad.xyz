@@ -889,7 +889,7 @@ export class Pitch {
     if (!this.room.isHost()) return;
     const mm = this.roomEngine().engine ?? ENGINE;
     // The options on screen belong to the negotiated engine. A new page can
-    // still host an old Minnesota match when a teammate carries only 1.7.
+    // still host a match on an older engine when a teammate carries only that one.
     // A common row can be picked while that engine is loading.
     try {
       if (!(await this.engineOf(mm))) return;

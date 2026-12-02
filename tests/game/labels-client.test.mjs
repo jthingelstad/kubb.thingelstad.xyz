@@ -130,11 +130,11 @@ browserTest("the menu's rows say what they set and show it", async () => {
     // and the older engines the site carries beside it.
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      "1.19.1 (1.9.0)",
+      "1.20.0 (1.9.1)",
     );
     assert.match(
       await page.textContent("[data-test=menu-version-also]"),
-      /Also plays 1\.8\.1, 1\.7\.0 and 1\.5\.0/,
+      /^\s*Also plays 1\.8\.1\s*$/,
     );
     assert.deepEqual(page.errors, []);
   } finally {

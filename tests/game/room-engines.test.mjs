@@ -193,12 +193,12 @@ browserTest(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
       );
-      // what a page says: the newest, marked, and the 1.8, 1.7 and 1.5 it carries beside it
+      // what a page says: the newest, marked, and the 1.8 it carries beside it
       await waitFor(
         guest,
         () =>
           window.__kubb.pitch.room.me.engine === "1.9+engines" &&
-          window.__kubb.pitch.room.me.engines.join() === "1.9,1.8,1.7,1.5",
+          window.__kubb.pitch.room.me.engines.join() === "1.9,1.8",
       );
       await freeze(watcher, IPHONE_09);
       await sawMember(host, "0.9+engines");
@@ -219,7 +219,7 @@ browserTest(
       );
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.carried()),
-        ["1.9", "1.8", "1.7", "1.5"],
+        ["1.9", "1.8"],
       );
       for (const p of [host, guest, watcher]) assert.deepEqual(p.errors, []);
     } finally {
