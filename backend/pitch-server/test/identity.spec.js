@@ -74,7 +74,22 @@ describe("PitchDO, revision 2", () => {
     for (const c of [a, back]) c.close();
   });
 
-  it("a kick binds the member's place, and one place has at most eight members", async () => {
+  it("a house on one Wi-Fi: fourteen members from one address join an invite-only pitch, and a kick there binds the id only", async () => {
+    const code = newCode();
+    const HOUSE = "203.0.113.50";
+    const tv = await join(code, "tv", R2, { ip: HOUSE });
+    const guests = [];
+    for (let i = 0; i < 13; i++)
+      guests.push(await join(code, `guest${i}`, R2, { ip: HOUSE }));
+    for (const c of guests) expect(c.joined.t).toBe("joined");
+    tv.send({ t: "kick", member: member("guest0") });
+    await waitUntil(() => guests[0].closed);
+    const late = await join(code, "late-guest", R2, { ip: HOUSE });
+    expect(late.joined.t).toBe("joined");
+    for (const c of [tv, late, ...guests]) c.close();
+  });
+
+  it("a kick from another place binds the member's place, and an open pitch has at most eight members a place", async () => {
     const code = newCode();
     const HOME = "203.0.113.9";
     const a = await join(code, "anna", R2, { ip: "198.51.100.4" });
@@ -94,7 +109,8 @@ describe("PitchDO, revision 2", () => {
       expect(rows).not.toContain(HOME);
       expect(rows).toMatch(/"kickedPlaces":\["[0-9a-f]{16}"\]/);
     });
-    // another place: eight members, then full
+    // an open pitch, another place: eight members, then full
+    a.send({ t: "open", open: { seats: 12, state: "waiting" } });
     const many = [];
     for (let i = 0; i < 8; i++)
       many.push(

@@ -1,8 +1,9 @@
 // From one place (PROTOCOL.md section 3): the object names the place each socket comes
-// from (a keyed hash of its address, an IPv6 /64), and the pitch caps the members one
-// place may have and refuses a new member from a place the host took a member off from.
-// Before this one address could hold every place on an open pitch, and a member the
-// host took off came straight back under a new member id.
+// from (a keyed hash of its address, an IPv6 /64). On an open pitch the members one place
+// may have are capped; on any pitch a new member from a place the host took a member off
+// from (not the host's own) is refused. Before this one address could hold every place on
+// an open pitch, and a member the host took off came straight back under a new member
+// id. An invite-only pitch played by a house on one Wi-Fi is never capped.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Harness, id } from "./harness.mjs";
@@ -12,9 +13,26 @@ import { placeHash, placeOf } from "../../backend/pitch-server/src/http.mjs";
 const HOME = "a1b2c3d4e5f60718";
 const AWAY = "0f1e2d3c4b5a6978";
 
-test("one place holds at most membersPerPlace members; a member already on comes back", () => {
+const OPEN = { t: "open", open: { seats: 12, state: "waiting" } };
+
+test("an invite-only pitch: fifteen members from one place all join", () => {
+  // a house on one Wi-Fi: the Apple TV hosting, six a side on their phones, one watching
+  const h = new Harness();
+  h.from("tv", HOME).join("tv", "apple-tv");
+  for (let i = 0; i < 12; i++)
+    assert.equal(h.from(`p${i}`, HOME).join(`p${i}`, `p-${i}`).t, "joined");
+  assert.equal(
+    h.from("o", HOME).join("o", "grandma", { role: "observer" }).t,
+    "joined",
+  );
+  assert.equal(h.from("late", HOME).join("late", "late-guest").t, "joined");
+  assert.equal(h.state.members.size, 15);
+});
+
+test("an open pitch: one place holds at most membersPerPlace members; a member already on comes back", () => {
   const h = new Harness();
   h.from("host", AWAY).join("host", "hana");
+  h.send("host", OPEN);
   for (let i = 0; i < LIMITS.membersPerPlace; i++)
     assert.equal(h.from(`p${i}`, HOME).join(`p${i}`, `p-${i}`).t, "joined");
   const e = h.from("more", HOME).join("more", "one-more");
@@ -41,7 +59,7 @@ test("one place holds at most membersPerPlace members; a member already on comes
   assert.ok(!seen.includes(HOME));
 });
 
-test("a kick binds the member's place: a new member id from there is refused for the pitch's life", () => {
+test("a kick from another place binds the member's place: a new member id from there is refused for the pitch's life", () => {
   const h = new Harness();
   h.from("host", AWAY).join("host", "hana");
   h.from("g", HOME).join("g", "griefer");
@@ -56,9 +74,35 @@ test("a kick binds the member's place: a new member id from there is refused for
   assert.equal(h.from("o", "9999888877776666").join("o", "other").t, "joined");
 });
 
+test("a kick in the host's own place binds the member id only: other guests from there still join", () => {
+  const h = new Harness();
+  h.from("tv", HOME).join("tv", "apple-tv");
+  h.from("a", HOME).join("a", "aunt");
+  h.from("k", HOME).join("k", "cousin");
+  h.send("tv", { t: "kick", member: id("cousin") });
+  assert.deepEqual(
+    h.state.kickedPlaces,
+    [],
+    "the host's own place is not bound",
+  );
+  // the cousin's id stays refused
+  assert.equal(h.from("k2", HOME).join("k2", "cousin").code, "replaced");
+  // a guest from the same house who arrives later joins, and so does one already on
+  assert.equal(h.from("u", HOME).join("u", "uncle").t, "joined");
+  h.close("a");
+  assert.equal(h.from("a2", HOME).join("a2", "aunt").t, "joined");
+  // on an open pitch too
+  h.send("tv", OPEN);
+  h.from("g", AWAY).join("g", "stranger");
+  h.from("g2", HOME).join("g2", "nephew");
+  h.send("tv", { t: "kick", member: id("nephew") });
+  assert.equal(h.from("n", HOME).join("n", "niece").t, "joined");
+});
+
 test("with no place known (local, the tests) nothing is counted or bound", () => {
   const h = new Harness();
   h.join("host", "hana");
+  h.send("host", OPEN);
   for (let i = 0; i < LIMITS.membersPerPlace + 2; i++)
     assert.equal(h.join(`p${i}`, `p-${i}`).t, "joined");
   h.send("host", { t: "kick", member: id("p-0") });

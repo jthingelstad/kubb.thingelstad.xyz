@@ -718,9 +718,11 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   write past 4 a second is refused `error rate` (`re: "set"`), as any write that did not
   land.
 - Places (version 11 of the Worker, PROTOCOL.md section 3 "From one place" and its
-  section 12, item 15): nothing to change. A ninth member from one address is refused
-  `full`; a new member id from the place of a member the host took off is refused
-  `replaced` with `why: "kicked"`.
+  section 12, item 15): nothing to change. On an open pitch a ninth member from one
+  address is refused `full` (an invite-only pitch has no such cap, so a house on one
+  Wi-Fi always gets in); a new member id from the place of a member the host took off
+  from another place is refused `replaced` with `why: "kicked"` (a kick in the host's own
+  place binds the member id only).
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |

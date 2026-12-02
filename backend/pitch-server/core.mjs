@@ -118,9 +118,11 @@ export const LIMITS = Object.freeze({
   // match's log is 20 to 60 KB; past the budget `log` is null and the client asks again.
   logBytesPerMinute: 16 * 1024 * 1024, // above the biggest log (3000 actions of 4 KB)
   kickedMax: 64, // members the host has taken off, remembered for the pitch's life
-  // Members one place (an address; an IPv6 /64) may have on a pitch, both roles together:
-  // a household behind one router with room to spare. Past it a new member from there is
-  // refused `full`. Only where the object knows the place (PROTOCOL.md section 3).
+  // Members one place (an address; an IPv6 /64) may have on an OPEN pitch (one its host
+  // lists on the open games list), both roles together; past it a new member from there
+  // is refused `full`. An invite-only pitch has no such cap: a house on one Wi-Fi, six a
+  // side on their own phones, an Apple TV hosting and people watching, is the main way
+  // the game is played. Only where the object knows the place (PROTOCOL.md section 3).
   membersPerPlace: 8,
   seatsMax: 12, // the most seats an open game may say it has
   hostGraceMs: 15_000, // how long the host may be away before the host passes on
@@ -1006,8 +1008,8 @@ function onJoin(cx, conn, c, msg) {
     );
   const me = mergeMe(m ? m.me : {}, msg.me, L);
 
-  // From one place (PROTOCOL.md section 3): a new member from where a member the host
-  // took off came from is refused as that member is, and one place has at most
+  // From one place (PROTOCOL.md section 3): a new member from a place a kick bound is
+  // refused as the member taken off is, and on an open pitch one place has at most
   // membersPerPlace members. A member already on the pitch comes back from anywhere.
   const place = c.addr ?? null;
   if (!m && place) {
@@ -1019,7 +1021,7 @@ function onJoin(cx, conn, c, msg) {
       );
     let here = 0;
     for (const x of st.members.values()) if (x.addr === place) here++;
-    if (here >= L.membersPerPlace)
+    if (st.open && here >= L.membersPerPlace)
       throw new PitchError(
         "full",
         `This pitch has all the members one place can have (${L.membersPerPlace}).`,
@@ -1198,8 +1200,18 @@ function onKick(cx, who, msg) {
     st.kicked.push(id);
     if (st.kicked.length > st.opts.limits.kickedMax) st.kicked.shift();
   }
-  // and the place it came from, so a new member id from there is refused too
-  if (m.addr && !st.kickedPlaces.includes(m.addr)) {
+  // and the place it came from, so a new member id from there is refused too, unless it
+  // is the host's own place (or that of the host it took over from, PROTOCOL.md section
+  // 4, when the pitch knows one): taking off one guest in your own house never stops
+  // the others, or one who arrives later, from joining from there. Then the kick binds
+  // the member id alone, as it always did.
+  const home = st.hostHome ? (st.members.get(st.hostHome)?.addr ?? null) : null;
+  if (
+    m.addr &&
+    m.addr !== who.m.addr &&
+    m.addr !== home &&
+    !st.kickedPlaces.includes(m.addr)
+  ) {
     st.kickedPlaces.push(m.addr);
     if (st.kickedPlaces.length > st.opts.limits.kickedMax)
       st.kickedPlaces.shift();
