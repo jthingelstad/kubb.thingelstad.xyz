@@ -47,6 +47,11 @@ export const LIMITS = Object.freeze({
   snapBytes: 64 * 1024, // one snapshot (opaque text)
   actionBytes: 4 * 1024, // one action (`a`), as JSON
   hashChars: 128, // a hash given as text
+  // How deep a client's JSON may nest (the lobby document, a start's `meta`, an action,
+  // `me`, a cast's `d`). Honest ones are under 12 deep; a document thousands deep fits
+  // in 64 KB and overflowed the stack when the pitch wrote a `joined` out again, and the
+  // iPhone app reads nothing past 512.
+  nestMax: 32,
   meBytes: 512, // a member's own fields, as JSON
   castBytes: 2 * 1024, // a whole `cast` message
   msgRate: 30, // messages a second for one connection ...
@@ -147,6 +152,29 @@ const isObject = (x) =>
 const isHash = (h, limits) =>
   (typeof h === "string" && h.length >= 1 && h.length <= limits.hashChars) ||
   (typeof h === "number" && Number.isFinite(h));
+// A JSON value nested deeper than `max` objects and arrays, found without recursion (a
+// value too deep to write out again must not be walked by a call per level either).
+export function tooDeep(value, max) {
+  const stack = [[value, 1]];
+  while (stack.length) {
+    const [v, d] = stack.pop();
+    if (v === null || typeof v !== "object") continue;
+    if (d > max) return true;
+    for (const x of Object.values(v))
+      if (x !== null && typeof x === "object") stack.push([x, d + 1]);
+  }
+  return false;
+}
+
+// Refused before anything measures or keeps it (PROTOCOL.md section 9, "nesting").
+function shallow(value, what, limits) {
+  if (tooDeep(value, limits.nestMax))
+    throw new PitchError(
+      "bad-message",
+      `${what} nests more than ${limits.nestMax} deep.`,
+    );
+}
+
 const optId = (id) =>
   id === undefined ||
   id === null ||
@@ -629,6 +657,7 @@ function mergeMe(me, fields, L) {
   if (fields === undefined) return me;
   if (!isObject(fields))
     throw new PitchError("bad-message", "`me` must be an object.");
+  shallow(fields, "`me`", L);
   const next = { ...me };
   for (const [k, v] of Object.entries(fields)) {
     if (v === null) delete next[k];
@@ -1035,6 +1064,8 @@ function checkDocWrite(cx, who, msg) {
     throw new PitchError("bad-message", "`base` must be a version.");
   if (msg.doc === undefined)
     throw new PitchError("bad-message", "`doc` is missing.");
+  shallow(msg.doc, "The document", L);
+  if (msg.t === "start") shallow(msg.meta, "`meta`", L);
   if (jsonBytes(msg.doc) > L.docBytes)
     throw new PitchError(
       "too-big",
@@ -1199,6 +1230,7 @@ function onAct(cx, conn, who, msg) {
     throw new PitchError("bad-message", "`n` and `seq` must be integers.");
   if (!isObject(msg.a))
     throw new PitchError("bad-message", "`a` must be the action.");
+  shallow(msg.a, "An action", L);
   if (jsonBytes(msg.a) > L.actionBytes)
     throw new PitchError(
       "too-big",
@@ -1443,6 +1475,7 @@ function onCast(cx, conn, c, who, msg, bytes) {
     return;
   }
   c.castWarned = false;
+  shallow(msg.d, "A cast", L);
   const frame = { t: "cast", m: who.id, s: st.s, ts: now, d: msg.d ?? null };
   send(cx, joinedConns(st, { role: "player", except: conn }), frame);
   const thinned = thinAllow(st.thin, who.id, now, L);
