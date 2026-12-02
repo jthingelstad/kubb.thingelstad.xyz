@@ -717,6 +717,10 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   for its `state`; a burst of `me` reaches the others as one `member` frame; a lobby
   write past 4 a second is refused `error rate` (`re: "set"`), as any write that did not
   land.
+- Places (version 11 of the Worker, PROTOCOL.md section 3 "From one place" and its
+  section 12, item 15): nothing to change. A ninth member from one address is refused
+  `full`; a new member id from the place of a member the host took off is refused
+  `replaced` with `why: "kicked"`.
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |

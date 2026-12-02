@@ -118,6 +118,10 @@ export const LIMITS = Object.freeze({
   // match's log is 20 to 60 KB; past the budget `log` is null and the client asks again.
   logBytesPerMinute: 16 * 1024 * 1024, // above the biggest log (3000 actions of 4 KB)
   kickedMax: 64, // members the host has taken off, remembered for the pitch's life
+  // Members one place (an address; an IPv6 /64) may have on a pitch, both roles together:
+  // a household behind one router with room to spare. Past it a new member from there is
+  // refused `full`. Only where the object knows the place (PROTOCOL.md section 3).
+  membersPerPlace: 8,
   seatsMax: 12, // the most seats an open game may say it has
   hostGraceMs: 15_000, // how long the host may be away before the host passes on
   listRefreshMs: 5 * 60 * 1000, // an open game's listing is pushed again this often
@@ -243,6 +247,12 @@ function blank(code, now, opts) {
     // [id, key] of members with a key who left or gave up their place: their id is
     // still theirs, so a join with it needs that key (persisted, at most kickedMax)
     retired: [],
+    // The pitch's own salt for naming the places its connections come from (the object
+    // hashes each address with it: src/http.mjs placeHash), and the places of members the
+    // host took off, refused a new member for the pitch's life (persisted, at most
+    // kickedMax). Never in a frame, a push or a log line.
+    addrSalt: mintKey(),
+    kickedPlaces: [],
     logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
   };
 }
@@ -354,8 +364,11 @@ export function step(st, event) {
   const now = event.now;
   if (!Number.isFinite(now)) throw new TypeError("event.now must be a time");
   const cx = context(st, now);
-  if (event.type === "frame") onFrame(cx, event.conn, event.text);
-  else if (event.type === "close") onClose(cx, event.conn);
+  if (event.type === "frame") {
+    if (typeof event.addr === "string" && event.addr)
+      connState(st, event.conn, now).addr = event.addr;
+    onFrame(cx, event.conn, event.text);
+  } else if (event.type === "close") onClose(cx, event.conn);
   else if (event.type === "pushed" || event.type === "dropped")
     onPushed(cx, event.k);
   else if (event.type === "tick") {
@@ -995,6 +1008,26 @@ function onJoin(cx, conn, c, msg) {
     );
   const me = mergeMe(m ? m.me : {}, msg.me, L);
 
+  // From one place (PROTOCOL.md section 3): a new member from where a member the host
+  // took off came from is refused as that member is, and one place has at most
+  // membersPerPlace members. A member already on the pitch comes back from anywhere.
+  const place = c.addr ?? null;
+  if (!m && place) {
+    if (st.kickedPlaces.includes(place))
+      throw new PitchError(
+        "replaced",
+        "The host took this member off the pitch.",
+        { why: "kicked" },
+      );
+    let here = 0;
+    for (const x of st.members.values()) if (x.addr === place) here++;
+    if (here >= L.membersPerPlace)
+      throw new PitchError(
+        "full",
+        `This pitch has all the members one place can have (${L.membersPerPlace}).`,
+      );
+  }
+
   const frames = [];
   if (!m) {
     const same = [...st.members.entries()].filter(([, x]) => x.role === role);
@@ -1033,6 +1066,7 @@ function onJoin(cx, conn, c, msg) {
   const old = m.conn;
   m.me = me;
   m.conn = conn;
+  if (place) m.addr = place;
   m.since = now;
   c.member = id;
   let opened = false;
@@ -1165,6 +1199,12 @@ function onKick(cx, who, msg) {
   if (!st.kicked.includes(id)) {
     st.kicked.push(id);
     if (st.kicked.length > st.opts.limits.kickedMax) st.kicked.shift();
+  }
+  // and the place it came from, so a new member id from there is refused too
+  if (m.addr && !st.kickedPlaces.includes(m.addr)) {
+    st.kickedPlaces.push(m.addr);
+    if (st.kickedPlaces.length > st.opts.limits.kickedMax)
+      st.kickedPlaces.shift();
   }
   cx.dirty.members = true;
   cx.dirty.pitch = true;
@@ -1896,6 +1936,8 @@ const pitchRecord = (st) => ({
   budget: st.budget,
   kicked: st.kicked,
   retired: st.retired,
+  addrSalt: st.addrSalt,
+  kickedPlaces: st.kickedPlaces,
 });
 
 const membersRecord = (st) =>
@@ -1907,6 +1949,7 @@ const membersRecord = (st) =>
     me: m.me,
     on: Boolean(m.conn),
     key: m.key,
+    ...(m.addr ? { addr: m.addr } : {}),
   }));
 
 function buildPersist(cx) {
@@ -1971,7 +2014,10 @@ export function rebuildPitch({
     throw new TypeError("not a pitch code");
   const st = blank(code, now, resolveOptions(options));
   const cx = context(st, now);
-  for (const k of conns) connState(st, k.conn, now);
+  for (const k of conns) {
+    const c = connState(st, k.conn, now);
+    if (typeof k.addr === "string" && k.addr) c.addr = k.addr;
+  }
   if (!stored?.pitch) return { state: st, effects: [] };
 
   const P = stored.pitch;
@@ -1990,7 +2036,11 @@ export function rebuildPitch({
     budget: P.budget ?? { acts: null, starts: null },
     kicked: Array.isArray(P.kicked) ? P.kicked : [],
     retired: Array.isArray(P.retired) ? P.retired : [],
+    kickedPlaces: Array.isArray(P.kickedPlaces) ? P.kickedPlaces : [],
   });
+  // a pitch saved before places were named keeps the salt blank() gave it, saved now
+  if (typeof P.addrSalt === "string" && P.addrSalt) st.addrSalt = P.addrSalt;
+  else cx.dirty.pitch = true;
   if (stored.doc)
     st.doc = {
       v: stored.doc.v,
@@ -2015,6 +2065,7 @@ export function rebuildPitch({
       me: checkedMe(r.me),
       conn: null,
       key: keyed ? r.key : mintKey(),
+      ...(typeof r.addr === "string" ? { addr: r.addr } : {}),
     });
     if (r.on) wasOn.push(r.id);
     else wasOff.add(r.id);

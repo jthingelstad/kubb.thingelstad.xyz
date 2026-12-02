@@ -20,9 +20,11 @@ export async function raw(path, init = {}) {
   return exports.default.fetch(`http://pitch.test${path}`, init);
 }
 
-export async function connect(code, { origin } = {}) {
+export async function connect(code, { origin, ip } = {}) {
   const headers = { Upgrade: "websocket" };
   if (origin) headers.Origin = origin;
+  // the address Cloudflare would give the request (none in the tests unless named)
+  if (ip) headers["CF-Connecting-IP"] = ip;
   const res = await raw(`/ws?pitch=${code}`, { headers });
   expect(res.status).toBe(101);
   const ws = res.webSocket;

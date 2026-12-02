@@ -89,6 +89,18 @@ The same member on a second connection replaces the first: the first gets
 `error replaced` and is closed with code 4001. A member is the same member only with its
 key (section 3a).
 
+**From one place** (version 11 of the Worker). The object names the place each socket
+comes from: the address Cloudflare gives the request (`CF-Connecting-IP`; an IPv6
+address's /64, since one home or phone network is a /64 and its low bits change at
+will), hashed with the pitch's own random salt (HMAC-SHA256, 16 hex characters), so the
+same place has another name on every pitch and the address itself is kept nowhere. A
+place may have at most `membersPerPlace` (8) members on a pitch, players and observers
+together (a household behind one router, with room to spare): a new member past it is
+refused `full`. A member already on the pitch comes back from anywhere. A place's name
+is in the `members` record and the `pitch` record only (section 10), like a key: never in
+a frame, a push or a log line. Where no address is known (`wrangler dev`'s 127.0.0.1,
+the tests) nothing is counted.
+
 ## 3a. Who a member is (revision 2)
 
 In revision 1 a member id was its only credential: the client picked it, nothing proved
@@ -450,9 +462,14 @@ away (`bad-member`: it hosts again when it is back, section 4). Not answered. Th
 "kicked"` and is closed with code 4001, reason `kicked`, and every later join with that
 member id, with or without its key, is refused `replaced` with
 `why: "kicked"`, for the pitch's life (the pitch's `kicked` list, at most 64; past it the
-oldest is forgotten). A member is its key's holder, so the refusal is of that identity. A
-person who clears their browser comes back as a new member, whom the host can take off
-again; there are no accounts.
+oldest is forgotten). A member is its key's holder, so the refusal is of that identity.
+Since version 11 the kick binds the member's place too (section 3, "From one place"): a
+new member id from that place is refused the same way (`replaced`, `why: "kicked"`) for
+the pitch's life (`kickedPlaces`, at most 64), while members already on the pitch from
+there stay and may come back. So someone taken off cannot come straight back under a new
+member id; a person on another network still can, and the host can take them off again.
+A household behind one address that has someone taken off can bring in no new member
+from there on that pitch: the host can make a new pitch.
 
 `replaced` and 4001 end a client's place, so it does not reconnect in a loop. The client
 reads `why` and says it was taken off (the web: "Taken off this pitch", "The host took
@@ -672,7 +689,8 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | sockets a pitch                          | 64 (option)                                                                                      |
 | a log page                               | 96 KB as JSON (revision 2)                                                                       |
 | log a pitch sends                        | 16 MB a minute (revision 2)                                                                      |
-| members taken off                        | 64 remembered (revision 2)                                                                       |
+| members taken off                        | 64 remembered (revision 2), and 64 places (version 11)                                           |
+| members from one place                   | 8, both roles (an address; an IPv6 /64), `full` past it (version 11)                             |
 | from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new) |
 | open listing seats                       | 1 to 12                                                                                          |
 | host grace                               | 15 s                                                                                             |
@@ -765,17 +783,17 @@ snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
 is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                                   | Written                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, open, listing, alarmAt, touched, budget, kicked, retired }` | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                   | each lobby write                                     |
-| `members`   | `[{ id, joined, since, role, me, on, key }]` (`on`: connected; `key`: the member's key)                 | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                       | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                             | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                          | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                                       | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                      | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                                 | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                                                           | Written                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, open, listing, alarmAt, touched, budget, kicked, retired, addrSalt, kickedPlaces }` | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                           | each lobby write                                     |
+| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name)        | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                               | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                                                     | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                  | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                                                               | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                              | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                                                         | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 
@@ -876,6 +894,8 @@ gets back:
 | inherit the host from a TV that sleeps, mid-match    | the host passes only to a match player       |
 | as an inherited host, `kick` the host it came from   | `error bad-member`; it hosts again on return |
 | a host who plays no side acts while both sides play  | `refused`, `why: "sender"`                   |
+| fill an open pitch's places from one address         | `full` past 8 members from one place         |
+| rejoin under a new member id after a kick            | `replaced`, `why: "kicked"`, from that place |
 | observer join on a code to learn whether it is live  | `no-pitch`, as for a pitch nobody plays      |
 
 ## 12. What the iPhone app mirrors
@@ -940,3 +960,7 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     as a write that did not land, and a join past a few on one socket `error rate`
     (`re: "join"`): try again after the backoff. A client may pace its own `resync` to one
     a second and coalesce its `me`.
+15. **From one place** (version 11 of the Worker; section 3). Nothing to change: a ninth
+    member from one address is refused `full`, and a new member id from the place of a
+    member the host took off is refused `replaced` with `why: "kicked"`, both answers
+    every client already ends on ("This pitch is full", "Taken off this pitch").
