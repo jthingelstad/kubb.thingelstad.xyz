@@ -58,6 +58,14 @@ function run(h, steps, dt = 0) {
   return out;
 }
 
+// Member keys are random: each harness's are named by their member before comparing.
+function named(h, x) {
+  const names = new Map([...h.keys].map(([m, k]) => [k, `key of ${m}`]));
+  return JSON.parse(
+    JSON.stringify(x, (_, v) => (names.has(v) ? names.get(v) : v)),
+  );
+}
+
 test("rebuilt after a sleep, the pitch behaves exactly as if it had stayed awake", () => {
   const awake = new Harness();
   const slept = new Harness();
@@ -68,8 +76,11 @@ test("rebuilt after a sleep, the pitch behaves exactly as if it had stayed awake
   const wake = slept.wake({ dt: 30_000 });
   assert.deepEqual(wake, [], "a clean sleep needs nothing on waking");
   assert.equal(slept.state.s, awake.state.s);
-  assert.deepEqual(run(slept, after, 10), run(awake, after, 10));
-  assert.deepEqual(slept.store, awake.store);
+  assert.deepEqual(
+    named(slept, run(slept, after, 10)),
+    named(awake, run(awake, after, 10)),
+  );
+  assert.deepEqual(named(slept, slept.store), named(awake, awake.store));
   assert.deepEqual(slept.pushes, awake.pushes);
   assert.deepEqual(slept.listings, awake.listings);
 });
@@ -295,13 +306,24 @@ test("a host back on a socket whose rejoin was never written keeps hosting after
   assert.equal(h.store.pitch.hostAway, h.now);
   h.send(
     "a",
-    { t: "join", member: id("anna"), n: 1, seq: 3 },
+    {
+      t: "join",
+      member: id("anna"),
+      rev: 2,
+      key: h.keys.get(id("anna")),
+      n: 1,
+      seq: 3,
+    },
     {
       dt: 10,
       stopAt: "persist",
     },
   );
-  assert.deepEqual(h.attached.get("a"), { member: id("anna"), role: "player" });
+  assert.deepEqual(h.attached.get("a"), {
+    member: id("anna"),
+    role: "player",
+    rev: 2,
+  });
   assert.notEqual(h.store.pitch.hostAway, null, "the return was never written");
   for (const c of ["a", "b", "o"]) h.take(c);
   // the object restarts after the old grace deadline would have run out

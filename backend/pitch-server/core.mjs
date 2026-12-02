@@ -30,9 +30,10 @@ export const ACT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const CLIENT_TAG = /^[a-z0-9.-]{1,32}$/;
 // A member's key (PROTOCOL.md section 3a): minted here, 32 of A-Z a-z 0-9 _ -, 192 bits.
 export const MEMBER_KEY = /^[A-Za-z0-9_-]{32}$/;
-// The protocol revision this pitch speaks: a join that says `rev: 2` gets a member key,
-// the match's log on a full resync and `why: "kicked"`. A join that says
-// nothing is revision 1, today's protocol, and is answered exactly as before.
+// The protocol revision this pitch speaks, and the only one it takes (PROTOCOL.md
+// section 3a): every join says `rev: 2` and every member gets a key. A join that says
+// nothing, or 1, is an old build's and is refused `update` (revision 1, where a member
+// id was its only credential, was removed on 2026-12-01).
 export const REVISION = 2;
 export const ROLES = Object.freeze(["player", "observer"]);
 export const OPEN_STATES = Object.freeze(["waiting", "playing", "over"]);
@@ -220,7 +221,6 @@ function connState(st, conn, now) {
       cast: bucket(L.castBurst, now),
       msgWarned: false,
       castWarned: false,
-      rev: 1, // the protocol revision its join said
     };
     st.conns.set(conn, c);
   }
@@ -370,7 +370,7 @@ function dispatch(cx, conn, c, msg, bytes) {
     case "open":
       return onOpen(cx, who, msg);
     case "resync":
-      return onResync(cx, conn, c);
+      return onResync(cx, conn);
     case "kick":
       return onKick(cx, who, msg);
     case "leave":
@@ -552,22 +552,20 @@ function logPages(cx) {
   }));
 }
 
-// Send a whole-pitch frame (`joined` or `state`) and, to a revision 2 connection given
-// the whole match, its log after it.
-function sendWhole(cx, conn, c, frame) {
+// Send a whole-pitch frame (`joined` or `state`) and, to a connection given the whole
+// match, its log after it.
+function sendWhole(cx, conn, frame) {
   // a resume (`full: false`) carries every host of the match instead: one may have
   // changed while this client was away, and its `host` frames are not replayed
-  if (c.rev >= 2 && frame.match?.full === false)
-    frame.match.hosts = [...cx.st.match.hosts];
-  const pages =
-    c.rev >= 2 && frame.match?.full === true ? logPages(cx) : undefined;
+  if (frame.match?.full === false) frame.match.hosts = [...cx.st.match.hosts];
+  const pages = frame.match?.full === true ? logPages(cx) : undefined;
   if (pages !== undefined) frame.match.log = pages ? pages.length : null;
   send(cx, conn, frame);
   for (const p of pages ?? []) send(cx, conn, p);
 }
 
-function onResync(cx, conn, c) {
-  sendWhole(cx, conn, c, stateFrame(cx.st, cx.now));
+function onResync(cx, conn) {
+  sendWhole(cx, conn, stateFrame(cx.st, cx.now));
 }
 
 // ---------- revision 2: member keys ----------
@@ -737,6 +735,20 @@ function noteHost(cx) {
 function onJoin(cx, conn, c, msg) {
   const { st, now } = cx;
   const L = st.opts.limits;
+  // Revision 2 only (PROTOCOL.md section 3a): a join that says nothing, or 1, comes from
+  // a build older than member keys and is refused before anything else, with what to do.
+  if (
+    msg.rev !== undefined &&
+    msg.rev !== null &&
+    !Number.isSafeInteger(msg.rev)
+  )
+    throw new PitchError("bad-message", "`rev` must be a revision number.");
+  if (!(msg.rev >= REVISION))
+    throw new PitchError(
+      "update",
+      "This version of the game is too old to play online. Update it to play.",
+      { rev: REVISION },
+    );
   const role = msg.role ?? "player";
   if (!ROLES.includes(role))
     throw new PitchError("bad-message", "`role` is player or observer.");
@@ -748,14 +760,6 @@ function onJoin(cx, conn, c, msg) {
       "already-joined",
       "This connection is already in the pitch as another member.",
     );
-  const rev =
-    msg.rev === undefined || msg.rev === null
-      ? 1
-      : Number.isSafeInteger(msg.rev) && msg.rev >= 1
-        ? Math.min(msg.rev, REVISION)
-        : null;
-  if (rev === null)
-    throw new PitchError("bad-message", "`rev` must be a revision number.");
   let m = st.members.get(id);
   // Who may watch: an observer who is not a member yet watches only while a player is
   // connected, and is otherwise answered exactly as at a code nobody has used, so a
@@ -773,10 +777,10 @@ function onJoin(cx, conn, c, msg) {
       "The host took this member off the pitch.",
       { why: "kicked" },
     );
-  // A member who has a key is joined only with it: the member id is not a credential.
-  // A member with none (joined by a revision 1 client) is joined as before.
+  // Every member has a key and is joined only with it: the member id is not a
+  // credential. So is a member that left or gave up its place (`retired`).
   const kept = m ? m.key : (st.retired.find(([r]) => r === id)?.[1] ?? null);
-  if (kept && !sameKey(msg.key, kept))
+  if (kept !== null && !sameKey(msg.key, kept))
     throw new PitchError(
       "bad-key",
       "That member is on this pitch with a key, and this is not it.",
@@ -825,9 +829,8 @@ function onJoin(cx, conn, c, msg) {
       role,
       me: {},
       conn: null,
-      // a member made by a revision 2 join gets a key (its own again when it left
-      // before); one made by revision 1, none
-      key: kept ?? (rev >= 2 ? mintKey() : null),
+      // its own key again when it left before, else a new one
+      key: kept ?? mintKey(),
     };
     st.members.set(id, m);
     if (kept) st.retired = st.retired.filter(([r]) => r !== id);
@@ -837,7 +840,6 @@ function onJoin(cx, conn, c, msg) {
   m.conn = conn;
   m.since = now;
   c.member = id;
-  c.rev = rev;
   let opened = false;
   if (st.fresh) {
     st.fresh = false;
@@ -855,7 +857,7 @@ function onJoin(cx, conn, c, msg) {
     conn,
     member: id,
     role,
-    ...(rev >= 2 ? { rev } : {}),
+    rev: REVISION,
   });
   // A pitch just made says so, with the name of the player who made it (the host),
   // so its link's preview is that pitch's from the first moment ("CHEERFUL CEDAR IS
@@ -903,13 +905,11 @@ function onJoin(cx, conn, c, msg) {
   };
   // A client that already holds this version of the document says so and is not sent it.
   if (!(msg.v === st.doc.v && st.doc.v > 0)) frame.doc = st.doc.value;
-  // Revision 2: the revision, and the member's key, to this socket only (null for a
-  // member made by a revision 1 join). Never in any other frame, record or push.
-  if (rev >= 2) {
-    frame.rev = REVISION;
-    frame.key = m.key ?? null;
-  }
-  sendWhole(cx, conn, c, frame);
+  // The revision, and the member's key, to this socket only. Never in any other frame,
+  // record or push.
+  frame.rev = REVISION;
+  frame.key = m.key;
+  sendWhole(cx, conn, frame);
 }
 
 function onMe(cx, who, msg) {
@@ -925,9 +925,8 @@ function onMe(cx, who, msg) {
 
 // The host takes a member off the pitch: gone as with `leave`, told `replaced` (with
 // `why: "kicked"`) and closed 4001 as every client already handles, and refused
-// whenever that member id joins again, for the pitch's life. A member with a key is
-// that key's holder, so the refusal is of that identity; a revision 1 member's id is
-// the only thing the pitch knows of it.
+// whenever that member id joins again, for the pitch's life. A member is its key's
+// holder, so the refusal is of that identity.
 function onKick(cx, who, msg) {
   const { st } = cx;
   if (who.m.role === "observer")
@@ -973,8 +972,8 @@ function onKick(cx, who, msg) {
   });
 }
 
-// A member with a key gone from the pitch (left, or gave up their place) keeps its id:
-// a later join with it needs the key, so nobody else takes its seat in the document.
+// A member gone from the pitch (left, or gave up their place) keeps its id: a later
+// join with it needs the key, so nobody else takes its seat in the document.
 function retire(st, id, m) {
   if (!m?.key) return;
   st.retired = st.retired.filter(([r]) => r !== id);
@@ -1600,7 +1599,7 @@ function finish(cx) {
 //              kicked, retired }
 //   doc      { v, by, sid, text }                    text: the document as JSON
 //   members  [{ id, joined, since, role, me, on, key }]   on: connected when written;
-//                                                key: the member's key, or null
+//                                                key: the member's key
 //   match    { n, meta, h0, at, snap0, hosts }       the current match's start
 //   head     { n, seq, h, snap, over }               where it stands
 //   act      { n, seq, id, m, a, h, s, ts, over, c? }  one per committed action
@@ -1630,7 +1629,7 @@ const membersRecord = (st) =>
     role: m.role,
     me: m.me,
     on: Boolean(m.conn),
-    key: m.key ?? null,
+    key: m.key,
   }));
 
 function buildPersist(cx) {
@@ -1724,6 +1723,12 @@ export function rebuildPitch({
   const wasOn = [];
   const wasOff = new Set();
   for (const r of stored.members ?? []) {
+    // A member a revision 1 join made before revision 1 was removed has no key. It gets
+    // one now that nobody holds, so its id can no longer be joined (`bad-key`): the
+    // client that made it takes a new member id, as on any `bad-key`. No member is
+    // without a key.
+    const keyed = typeof r.key === "string" && MEMBER_KEY.test(r.key);
+    if (!keyed) cx.dirty.members = true;
     st.members.set(r.id, {
       joined: r.joined,
       since: r.since,
@@ -1731,7 +1736,7 @@ export function rebuildPitch({
       // a name kept from before names were checked is dropped as a new one would be
       me: checkedMe(r.me),
       conn: null,
-      key: typeof r.key === "string" ? r.key : null,
+      key: keyed ? r.key : mintKey(),
     });
     if (r.on) wasOn.push(r.id);
     else wasOff.add(r.id);
@@ -1771,13 +1776,32 @@ export function rebuildPitch({
   }
   for (const k of conns) {
     const m = k.member ? st.members.get(k.member) : null;
+    // A socket a revision 1 join opened before revision 1 was removed (its attachment
+    // says no revision 2): told to update and closed. Its member is away, as any
+    // member whose socket is gone.
+    if (k.member && !(k.rev >= REVISION)) {
+      send(
+        cx,
+        k.conn,
+        err(
+          "update",
+          "This version of the game is too old to play online. Update it to play.",
+          { rev: REVISION },
+        ),
+      );
+      cx.out.push({ kind: "attach", conn: k.conn, member: null, role: null });
+      cx.out.push({
+        kind: "close",
+        conn: k.conn,
+        code: 4003,
+        reason: "update",
+      });
+      continue;
+    }
     if (m && !m.conn && m.role === k.role) {
       m.conn = k.conn;
       const kc = st.conns.get(k.conn);
       kc.member = k.member;
-      // the revision its join said, kept on the socket (revision 2)
-      if (Number.isSafeInteger(k.rev) && k.rev >= 1)
-        kc.rev = Math.min(k.rev, REVISION);
       // back on a socket the object attached before dying, ahead of the write
       // (relay-first): the records follow the socket, and a returning host keeps it
       if (wasOff.has(k.member)) {

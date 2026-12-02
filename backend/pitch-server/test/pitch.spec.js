@@ -197,10 +197,13 @@ describe("PitchDO", () => {
       await o.next((f) => f.t === "state");
       const c = await join(code, "cora", { n: 1, seq: 2, v: 2 });
       await settle();
+      // times, and the members' keys, which are random (`at`: the log's start time)
       const strip = (f) =>
         JSON.parse(
           JSON.stringify(f, (k, v) =>
-            ["ts", "joined", "since", "pitch"].includes(k) ? undefined : v,
+            ["ts", "joined", "since", "pitch", "at", "key"].includes(k)
+              ? undefined
+              : v,
           ),
         );
       const got = [a, b, o, c].map((x) => x.take().map(strip));

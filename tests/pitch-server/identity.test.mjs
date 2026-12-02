@@ -1,9 +1,9 @@
-// Revision 2 of the pitch protocol (PROTOCOL.md section 3a, "Who may watch", "The
-// log"): member keys, the host's lobby during a match, who may act, kick, the log on a
-// full resync, and the observer's answer at a pitch nobody is playing. Each attack of
-// the security review is played here against the core and shown refused for a member
-// with a key, and shown still open (as documented) for a member made by a revision 1
-// client, which is answered exactly as before.
+// Revision 2 of the pitch protocol, the only one the pitch takes (PROTOCOL.md section
+// 3a, "Who may watch", "The log"): member keys, the host's lobby during a match, who may
+// act, kick, the log on a full resync, and the observer's answer at a pitch nobody is
+// playing. Each attack of the security review is played here against the core and shown
+// refused. A join that does not say revision 2 is refused `update`; a member or socket
+// left from revision 1 cannot be joined or kept.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Harness, id, start, act } from "./harness.mjs";
@@ -16,6 +16,8 @@ import {
 } from "../../backend/pitch-server/core.mjs";
 
 const R2 = { rev: 2 };
+// The harness sends the key a member was given; an impostor sends none.
+const NOKEY = { key: null };
 const errorOf = (frames) => frames.find((f) => f.t === "error");
 
 // A pitch where anna (host) and bert joined on revision 2, and olga watches on it.
@@ -63,22 +65,32 @@ test("revision 2: a key is minted on the first join, to that socket only", () =>
   assert.equal(again.key, a.key);
 });
 
-test("revision 1: a join that says nothing gets exactly the old joined frame", () => {
+test("revision 1 is refused: a join that does not say revision 2 is told to update", () => {
   const h = new Harness();
-  const a = h.join("a", "anna");
-  assert.equal(a.t, "joined");
-  assert.ok(!("key" in a) && !("rev" in a), "no key, no revision");
-  assert.equal(h.state.members.get(id("anna")).key, null);
-  h.send("a", start(h.state.doc.v));
-  h.send("a", act(1));
-  const b = h.join("b", "bert", { n: null });
-  assert.equal(b.match.full, true);
-  assert.ok(!("log" in b.match), "no log count");
-  assert.deepEqual(
-    h.take("b").filter((f) => f.t === "log"),
-    [],
-    "and no log frames",
-  );
+  for (const extra of [{ rev: undefined }, { rev: null }, { rev: 1 }])
+    for (const role of ["player", "observer"]) {
+      const e = h.join("old", "anna", { ...extra, role });
+      assert.deepEqual(
+        [e.t, e.code, e.rev],
+        ["error", "update", REVISION],
+        JSON.stringify(extra),
+      );
+      assert.match(e.message, /update/i);
+    }
+  assert.deepEqual(h.store, {}, "nothing persisted, no pitch made");
+  assert.equal(h.state.members.size, 0);
+  assert.equal(h.pushes.length, 0, "no `open` pushed");
+  assert.deepEqual(h.closed, [], "the socket is not closed: the client stops");
+  // a revision that is not a number is a bad message; a later one is taken as 2
+  assert.equal(h.join("odd", "anna", { rev: "2" }).code, "bad-message");
+  const a = h.join("a", "anna", { rev: 3 });
+  assert.deepEqual([a.t, a.rev], ["joined", REVISION]);
+  assert.match(a.key, MEMBER_KEY);
+  // a member on the pitch is refused the same way when its client is too old, and
+  // keeps its place
+  const old = h.join("a2", "anna", { rev: 1 });
+  assert.equal(old.code, "update");
+  assert.equal(h.state.members.get(id("anna")).conn, "a");
 });
 
 test("attack 1 refused: an observer reads the host's id and joins as the host", () => {
@@ -89,8 +101,8 @@ test("attack 1 refused: an observer reads the host's id and joins as the host", 
     id("anna"),
     "the id is public: it is not a credential",
   );
-  // without the key, on either revision
-  for (const extra of [{}, R2, { ...R2, key: "A".repeat(32) }, { key: 5 }]) {
+  // without the key, or with another
+  for (const extra of [NOKEY, { key: "A".repeat(32) }, { key: 5 }]) {
     const e = h.join("evil", "anna", extra);
     assert.equal(e.t, "error");
     assert.equal(e.code, "bad-key");
@@ -117,18 +129,18 @@ test("attack 1 refused: an observer reads the host's id and joins as the host", 
 
 test("attack 1b refused: joining as a member and sending leave", () => {
   const { h } = twoWithKeys();
-  assert.equal(h.join("evil", "bert", R2).code, "bad-key");
+  assert.equal(h.join("evil", "bert", NOKEY).code, "bad-key");
   h.send("evil", { t: "leave" });
   assert.equal(errorOf(h.take("evil")).code, "not-joined");
   assert.ok(h.state.members.has(id("bert")));
 });
 
-test("a member with a key keeps its id after it leaves or gives up its place", () => {
+test("a member keeps its id after it leaves or gives up its place", () => {
   const { h, keys } = twoWithKeys();
   h.send("b", { t: "leave" });
   assert.ok(!h.state.members.has(id("bert")));
   // someone else may not take bert's id (and with it bert's seat in the document)
-  assert.equal(h.join("evil", "bert", R2).code, "bad-key");
+  assert.equal(h.join("evil", "bert", NOKEY).code, "bad-key");
   // bert comes back with the key: a new member, the same key
   const b = h.join("b2", "bert", { ...R2, key: keys.bert });
   assert.equal(b.t, "joined");
@@ -136,29 +148,66 @@ test("a member with a key keeps its id after it leaves or gives up its place", (
   // and it survives the object sleeping
   h.send("b2", { t: "leave" });
   h.wake();
-  assert.equal(h.join("evil2", "bert").code, "bad-key");
+  assert.equal(h.join("evil2", "bert", NOKEY).code, "bad-key");
 });
 
 test("keys survive the object sleeping and waking", () => {
   const { h, keys } = twoWithKeys();
   h.close("a");
   h.wake();
-  assert.equal(h.join("evil", "anna").code, "bad-key");
+  assert.equal(h.join("evil", "anna", NOKEY).code, "bad-key");
   assert.equal(h.join("a2", "anna", { ...R2, key: keys.anna }).t, "joined");
-  assert.equal(h.join("o2", "olga", { role: "observer" }).code, "bad-key");
+  assert.equal(
+    h.join("o2", "olga", { role: "observer", ...NOKEY }).code,
+    "bad-key",
+  );
 });
 
-test("still open for a member made by a revision 1 client: its id is its credential", () => {
-  // The owner's decision: old builds keep working, and a member they made can still be
-  // replaced by anyone who reads its id, until those builds age out.
-  const h = new Harness();
-  h.join("a", "anna"); // an old build
-  h.join("b", "bert", R2);
-  const e = h.join("evil", "anna", R2);
-  assert.equal(e.t, "joined");
-  assert.equal(e.key, null, "no key is minted for a member made without one");
-  assert.equal(h.closed.at(-1).conn, "a");
-  assert.equal(h.state.host, id("anna"));
+test("a member left from revision 1 has no key in storage: on waking it gets one nobody holds", () => {
+  // Before 2026-12-01 a join that said nothing made a member with no key, joined by its
+  // id alone. Such a member, still in a pitch's storage, can no longer be joined by
+  // anyone: its id is closed, and its client takes a new one as on any `bad-key`.
+  const { h } = twoWithKeys();
+  h.close("a");
+  h.store.members = h.store.members.map((m) =>
+    m.id === id("anna") ? { ...m, key: null } : m,
+  );
+  const effects = h.wake();
+  assert.ok(
+    effects.some(
+      (e) =>
+        e.kind === "persist" && e.members?.every((m) => MEMBER_KEY.test(m.key)),
+    ),
+    "every member is written back with a key",
+  );
+  assert.equal(h.state.host, id("anna"), "it keeps its place for now");
+  for (const extra of [NOKEY, { key: "B".repeat(32) }])
+    assert.equal(h.join("evil", "anna", extra).code, "bad-key");
+  assert.equal(h.state.members.get(id("anna")).conn, null);
+});
+
+test("a socket a revision 1 join opened is told to update and closed on waking", () => {
+  const { h } = twoWithKeys();
+  h.take("b");
+  // bert's socket as an old build left it: its attachment names no revision
+  h.attached.set("b", { member: id("bert"), role: "player" });
+  h.wake();
+  assert.deepEqual(h.closed.at(-1), {
+    kind: "close",
+    conn: "b",
+    code: 4003,
+    reason: "update",
+  });
+  const told = h.take("b");
+  assert.deepEqual([told[0].t, told[0].code], ["error", "update"]);
+  assert.equal(h.state.members.get(id("bert")).conn, null, "bert is away");
+  // anna's socket, attached by a revision 2 join, is kept
+  assert.equal(h.state.members.get(id("anna")).conn, "a");
+  assert.equal(
+    h.take("a").at(-1).member.connected,
+    false,
+    "and told bert went",
+  );
 });
 
 test("attack 2 refused: another player rewrites the lobby while a match is played", () => {
@@ -191,15 +240,6 @@ test("attack 2 refused: another player rewrites the lobby while a match is playe
   h.send("a", act(1, { over: true }));
   h.send("b", { t: "set", id: "w3", base: h.state.doc.v, doc: { lobby: 1 } });
   assert.equal(h.take("b").at(-1).t, "ok");
-});
-
-test("revision 1 clients are held to the same lobby rule", () => {
-  const h = new Harness();
-  h.join("a", "anna");
-  h.join("b", "bert");
-  h.send("a", start(h.state.doc.v));
-  h.send("b", { t: "set", id: "w", base: h.state.doc.v, doc: {} });
-  assert.equal(errorOf(h.take("b")).code, "not-host");
 });
 
 test("attack 3 refused: an action from a member who does not play the match", () => {
@@ -270,8 +310,8 @@ test("kick: the host takes a member off; it is told replaced and refused for goo
   );
   assert.equal(h.take("o").at(-1).t, "left");
   assert.ok(!h.state.members.has(id("bert")));
-  // back with the key, or without, on either revision: refused the same way
-  for (const extra of [{}, R2, { ...R2, key: keys.bert }]) {
+  // back with the key, or without: refused the same way
+  for (const extra of [NOKEY, { key: keys.bert }]) {
     const e = h.join("b2", "bert", extra);
     assert.deepEqual([e.code, e.why], ["replaced", "kicked"]);
     h.open.delete("b2");
@@ -299,16 +339,7 @@ test("kick: only the host, never the host itself, only a member", () => {
   assert.equal(h.take("o").at(-1).why, "kicked");
 });
 
-test("kick: a member made by a revision 1 client is refused by its id", () => {
-  const h = new Harness();
-  h.join("a", "anna", R2);
-  h.join("b", "bert"); // an old build
-  h.send("a", { t: "kick", member: id("bert") });
-  assert.equal(h.take("b").at(-1).code, "replaced", "an old build closes");
-  assert.equal(h.join("b2", "bert").code, "replaced");
-});
-
-test("the log: a revision 2 client given the whole match gets its start and log", () => {
+test("the log: a client given the whole match gets its start and log", () => {
   const h = new Harness();
   h.join("a", "anna", R2);
   h.join("b", "bert");
@@ -467,10 +498,10 @@ test("the review's probe: none of its attacks lands on members with keys", () =>
   )[0];
   assert.equal(j.host, "hostAAAAAAAA");
   // 3. it takes the host's id: refused, the host stays
-  let e = f("c4", { t: "join", member: j.host });
+  let e = f("c4", { t: "join", member: j.host, rev: 2 });
   assert.equal(to(e, "c4")[0].code, "bad-key");
   assert.ok(!e.some((x) => x.kind === "close"));
-  e = f("c4", { t: "join", member: "attackerZZZZ" }); // as itself
+  e = f("c4", { t: "join", member: "attackerZZZZ", rev: 2 }); // as itself
   // 4. it cannot start a match: not host
   e = f("c4", {
     t: "start",
@@ -515,7 +546,7 @@ test("the review's probe: none of its attacks lands on members with keys", () =>
   e = f("c2", { t: "set", id: "d1", base: st.doc.v, doc: { started: false } });
   assert.equal(to(e, "c2")[0].code, "not-host");
   // 8. joining as B and leaving: refused
-  e = f("c5", { t: "join", member: "playerBBBBBB" });
+  e = f("c5", { t: "join", member: "playerBBBBBB", rev: 2 });
   assert.equal(to(e, "c5")[0].code, "bad-key");
   f("c5", { t: "leave" });
   assert.ok(st.members.has("playerBBBBBB"));
@@ -527,7 +558,7 @@ test("the review's probe: none of its attacks lands on members with keys", () =>
   assert.match(host.key, MEMBER_KEY);
 });
 
-test("a revision 2 socket stays revision 2 when the object sleeps and wakes", () => {
+test("a socket still gets the log after the object sleeps and wakes", () => {
   const h = new Harness();
   h.join("a", "anna", R2);
   h.send("a", start(h.state.doc.v));
@@ -540,7 +571,7 @@ test("a revision 2 socket stays revision 2 when the object sleeps and wakes", ()
   assert.equal(got[1].t, "log");
 });
 
-test("a resume tells a revision 2 client every host of the match", () => {
+test("a resume tells the client every host of the match", () => {
   const h = new Harness();
   const a = h.join("a", "anna", R2);
   const b = h.join("b", "bert", R2);
@@ -556,10 +587,4 @@ test("a resume tells a revision 2 client every host of the match", () => {
   const back = h.join("b2", "bert", { ...R2, key: b.key, n: 1, seq: 1 });
   assert.equal(back.match.full, false);
   assert.deepEqual(back.match.hosts, [id("anna"), id("carl")]);
-  // an old client's resume is as before
-  const old = new Harness();
-  old.join("a", "anna");
-  old.send("a", start(old.state.doc.v));
-  old.close("a");
-  assert.ok(!("hosts" in old.join("a2", "anna", { n: 1, seq: 0 }).match));
 });

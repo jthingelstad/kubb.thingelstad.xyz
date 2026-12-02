@@ -1,6 +1,7 @@
-// PitchDO in the Workers pool, protocol revision 2 (PROTOCOL.md section 3a): a member's
-// key over a real socket, kept through an eviction; the host's kick closing the socket
-// 4001; the log after a full join; and an observer at a pitch nobody plays.
+// PitchDO in the Workers pool, protocol revision 2 (PROTOCOL.md section 3a), the only
+// one it takes: a join that does not say it told to update; a member's key over a real
+// socket, kept through an eviction; the host's kick closing the socket 4001; the log
+// after a full join; and an observer at a pitch nobody plays.
 import { env } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
@@ -16,8 +17,25 @@ import {
 
 const stub = (code) => env.PITCH.get(env.PITCH.idFromName(code));
 const R2 = { rev: 2 };
+const NOKEY = { key: null }; // an impostor holds no key
 
 describe("PitchDO, revision 2", () => {
+  it("refuses a join that does not say revision 2, and makes no pitch", async () => {
+    const code = newCode();
+    for (const rev of [undefined, 1]) {
+      const old = await join(code, "anna", { rev });
+      expect(old.joined).toMatchObject({ t: "error", code: "update", rev: 2 });
+      old.close();
+    }
+    const rec = await runInDurableObject(stub(code), (_i, state) =>
+      state.storage.sql.exec("SELECT count(*) AS n FROM records").one(),
+    );
+    expect(rec.n).toBe(0);
+    const a = await join(code, "anna", R2);
+    expect(a.joined.t).toBe("joined");
+    a.close();
+  });
+
   it("mints a key, refuses the member id without it, and keeps it through an eviction", async () => {
     const code = newCode();
     const a = await join(code, "anna", R2);
@@ -26,7 +44,7 @@ describe("PitchDO, revision 2", () => {
     const o = await join(code, "olga", { role: "observer", ...R2 });
     expect(o.joined.host).toBe(member("anna"));
 
-    const evil = await join(code, "anna");
+    const evil = await join(code, "anna", NOKEY);
     expect(evil.joined).toMatchObject({ t: "error", code: "bad-key" });
     expect(a.closed).toBeNull();
 
@@ -35,7 +53,7 @@ describe("PitchDO, revision 2", () => {
     await evictDurableObject(stub(code));
     const again = await join(code, "anna", { ...R2, key: a.joined.key });
     expect(again.joined).toMatchObject({ t: "joined", key: a.joined.key });
-    const evil2 = await join(code, "anna", R2);
+    const evil2 = await join(code, "anna", NOKEY);
     expect(evil2.joined.code).toBe("bad-key");
     for (const c of [o, again, evil, evil2]) c.close();
   });
@@ -56,7 +74,7 @@ describe("PitchDO, revision 2", () => {
     for (const c of [a, back]) c.close();
   });
 
-  it("a full join gets the log after it; an old client gets the same joined as before", async () => {
+  it("a full join gets the log after it", async () => {
     const code = newCode();
     const a = await join(code, "anna", R2);
     a.send(startMsg(1));
@@ -79,10 +97,6 @@ describe("PitchDO, revision 2", () => {
       [2, member("anna")],
       [3, member("anna")],
     ]);
-    const old = await join(code, "dora");
-    expect(old.joined.match.full).toBe(true);
-    expect(old.joined.match.log).toBeUndefined();
-    expect(old.joined.key).toBeUndefined();
     // the key is in the members record, never in a frame another member saw
     const rec = await runInDurableObject(stub(code), (_i, state) =>
       JSON.parse(
@@ -93,10 +107,8 @@ describe("PitchDO, revision 2", () => {
     );
     const anna = rec.find((m) => m.id === member("anna"));
     expect(anna.key).toBe(a.joined.key);
-    expect(JSON.stringify([c.joined, old.joined, page])).not.toContain(
-      a.joined.key,
-    );
-    for (const x of [a, c, old]) x.close();
+    expect(JSON.stringify([c.joined, page])).not.toContain(a.joined.key);
+    for (const x of [a, c]) x.close();
   });
 
   it("an observer at a pitch nobody is playing is answered as at an unused code", async () => {

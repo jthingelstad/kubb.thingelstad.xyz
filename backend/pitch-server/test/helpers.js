@@ -78,10 +78,18 @@ export async function connect(code, { origin } = {}) {
   return c;
 }
 
+// The keys the pitches gave, by code and member: a join sends `rev: 2` and the member's
+// key when one was given, as every client does (`extra` may override either).
+const keys = new Map();
+
 export async function join(code, name, extra = {}, opts = {}) {
   const c = await connect(code, opts);
-  c.send({ t: "join", member: member(name), ...extra });
+  const id = extra.member ?? member(name);
+  const key = keys.get(`${code} ${id}`);
+  c.send({ t: "join", member: id, rev: 2, ...(key ? { key } : {}), ...extra });
   c.joined = await c.next((f) => f.t === "joined" || f.t === "error");
+  if (c.joined.t === "joined" && typeof c.joined.key === "string")
+    keys.set(`${code} ${c.joined.you}`, c.joined.key);
   return c;
 }
 

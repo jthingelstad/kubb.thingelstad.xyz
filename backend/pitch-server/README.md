@@ -9,11 +9,12 @@ Revision 2 of the protocol (version 7 of the Worker, 2026-11-28; PROTOCOL.md sec
 every later one, the host's lobby while a match runs, `act` only from the match's players
 and the host, the host's `kick`, the match's start and log in `log` pages after a full
 join or resync, and an observer at a pitch with no player connected answered as at an
-unused code (the object counts such a connection against the new-pitches limit too). A
-client that says nothing is answered as before. Keys live only in the `members` record
-and the `pitch` record's `retired` list, in the pitch's SQLite: no log line, `/dev` view
-or push carries one. Deploy the Worker before relying on it: the web speaks revision 2
-from its next deploy and works against version 6 too (it gets no key and no log).
+unused code (the object counts such a connection against the new-pitches limit too).
+Since version 9 (2026-12-01) revision 2 is the only one: a join that does not say `rev: 2`
+is refused `update`, a member left in storage without a key gets one nobody holds, and a
+socket an old join opened is told `update` and closed (4003) when the object wakes. Keys
+live only in the `members` record and the `pitch` record's `retired` list, in the
+pitch's SQLite: no log line, `/dev` view or push carries one.
 
 | File                   | What it is                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------ |

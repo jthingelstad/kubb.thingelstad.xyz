@@ -8,12 +8,11 @@ what the server does. The Cloudflare Worker and Durable Objects that serve it ar
 the live server since 2026-11-21; the rooms server it replaced (`docs/ROOMS.md`) is
 deleted.
 
-This is **revision 2** of the protocol (2026-11-28). A client says which it speaks in its
-`join` (`rev: 2`); a client that says nothing speaks revision 1, the protocol as it was,
-and is answered exactly as before, with the four security rules every client is held to
-(section 3a, "Every client"). What revision 2 adds is marked "revision 2" where it
-appears; the changes in one list are section 12, "What the iPhone app must mirror in this
-revision".
+This is **revision 2** of the protocol (2026-11-28), and since 2026-12-01 the only one
+the pitch takes. Every `join` says `rev: 2`; a join that says nothing, or `rev: 1`, comes
+from a build older than member keys and is refused `update` (section 3a, "Revision 1 is
+gone"). What revision 2 brought is marked "revision 2" where it appears; what a client
+must do, in one list, is section 12, "What the iPhone app mirrors".
 
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
@@ -26,10 +25,12 @@ lists.
 One WebSocket per pitch: `wss://<host>/ws?pitch=<code>` (the apps use
 `wss://throwingwood-pitches.throwingwood.workers.dev`, the owner's call in section 11 of
 the spec). A code is 8 to 24 of
-`23456789abcdefghjkmnpqrstuvwxyz`. Clients make the codes: since revision 2 the web makes
-12 characters (about 59 bits), so a live pitch cannot be found by trying codes; the
-iPhone app's 10 (about 49 bits) and the web's older 8 and 10 are still taken (section
-3a, "Who may watch"). Every message both ways is one JSON object as one
+`23456789abcdefghjkmnpqrstuvwxyz`. Clients make the codes: since revision 2 the web and
+the iPhone app make 12 characters (about 59 bits), so a live pitch cannot be found by
+trying codes (section 3a, "Who may watch"). Shorter codes, which older builds made, are
+still taken: they are the addresses of kept replays and shared links too (the api, the
+site and the pitch pages take 8 to 24), no current client makes one, and a short code
+exposes only the pitch whose maker chose it. Every message both ways is one JSON object as one
 text frame, with a type `t`. There is no splitting into parts: a frame may be as large
 as the limits below (the iPhone's `maximumMessageSize` was raised from 32 KB to 256 KB
 for this; a join with the full state is larger than 32 KB).
@@ -85,19 +86,19 @@ When a role is full, the member of that role away longest gives up their place (
 the host) and the others get `left`. With nobody away, the join is refused `full`.
 
 The same member on a second connection replaces the first: the first gets
-`error replaced` and is closed with code 4001. A member with a key (section 3a) is the
-same member only with its key.
+`error replaced` and is closed with code 4001. A member is the same member only with its
+key (section 3a).
 
 ## 3a. Who a member is (revision 2)
 
-In revision 1 a member id is its only credential: the client picks it, nothing proves it,
-and every member and observer reads every id (the members list, `member`, `host`, `m`).
-So anyone on a pitch could join with another's id and take its place, the host's
+In revision 1 a member id was its only credential: the client picked it, nothing proved
+it, and every member and observer reads every id (the members list, `member`, `host`,
+`m`). So anyone on a pitch could join with another's id and take its place, the host's
 included, or join as it and send `leave`. Revision 2 makes the member id a public name
-that is not a credential, by a key the pitch mints:
+that is not a credential, by a key the pitch mints for every member:
 
-- **Minted on the first join.** A `join` with `rev: 2` that makes a new member gets a
-  `key` in its `joined`: 32 characters of `A-Z a-z 0-9 _ -` (192 random bits). It goes to
+- **Minted on the first join.** A `join` that makes a new member gets a `key` in its
+  `joined`: 32 characters of `A-Z a-z 0-9 _ -` (192 random bits). It goes to
   that socket only: never in a member view, `member`, `state`, `log`, a push to AWS, the
   open games list or a log line. The pitch keeps it in its members record (SQLite, in the
   pitch's own Durable Object) for as long as the pitch lives.
@@ -105,26 +106,27 @@ that is not a credential, by a key the pitch mints:
   for that pitch only (the web: localStorage `kubb.pitch.<code>` for a player, so every
   tab of the browser is the same member; sessionStorage `kubb.pitch.watch.<code>` for an
   observer), and sends it as `key` on every later join and reconnect. `joined` echoes it
-  (`key`) to a revision 2 client every time.
-- **A member with a key is joined only with it.** A join for that member id without the
-  key, or with another, on either revision, is refused `bad-key` and changes nothing: the
-  member is not replaced, not closed, and is not told. This holds after the member has
-  left or given up its place (section 3): the id stays bound to the key (the pitch's
-  `retired` list, at most 64), so nobody takes its seat in the document by taking its id.
-  Comparing keys takes the same time wherever they differ.
-- **Members made by revision 1 have no key.** A member made by a join that says nothing
-  (an App Store or TestFlight build of today, an old web page) gets `key: null` (when it
-  later joins with `rev: 2`) and is joined by its id alone, as in revision 1. No key is
-  ever minted for an existing member, so an impostor cannot lock such a member out by
-  minting one. The pitch tells the two kinds apart by whether the member it holds has a
-  key; nothing a join says can change that.
-- **What stays open, and for whom.** For a member made by a revision 1 client, all of
-  revision 1's identity attacks remain until those builds age out (the owner's decision,
-  2026-11-28: keep accepting old clients): anyone who reads its id (an observer of an
-  open game, any member) can join with it and take its place (it is told `replaced` and
-  closed 4001), its host role and seat with it, or send `leave` as it. For a member made
-  by a revision 2 client every one of them is refused `bad-key`. A pitch's rules for
-  everyone (below) hold whoever made the member.
+  (`key`) every time.
+- **A member is joined only with its key.** A join for that member id without the key,
+  or with another, is refused `bad-key` and changes nothing: the member is not replaced,
+  not closed, and is not told. This holds after the member has left or given up its
+  place (section 3): the id stays bound to the key (the pitch's `retired` list, at most
+  64), so nobody takes its seat in the document by taking its id. Comparing keys takes
+  the same time wherever they differ. No member is without a key.
+- **Revision 1 is gone** (the owner, 2026-12-01: "Just drop backward compatibility").
+  A join that says nothing, or `rev: 1`, is refused before anything else with
+  `{ "t": "error", "code": "update", "message", "rev": 2 }`: nothing is made or changed,
+  and the socket stays open for the client to stop on its own (the web and every iPhone
+  build since revision 2 send `rev: 2`, so only builds from before 2026-11-28 meet it).
+  A client shows it as "Update to play online". `rev` that is not an integer is
+  `bad-message`; a revision above 2 is taken as 2.
+- **What revision 1 left behind.** A member that a revision 1 join made before
+  2026-12-01, still in a pitch's storage, has no key: when the pitch wakes it is given one
+  that nobody holds, so its id can no longer be joined by anyone (`bad-key`; its client,
+  if it is a revision 2 one, takes a new member id as on any `bad-key`). A socket that a
+  revision 1 join opened (its attachment says no revision) is sent `error update` and
+  closed with code 4003, reason `update`, when the object wakes; its member is away. A
+  pitch nobody is on is wiped 48 hours after its last change, so these go on their own.
 - **A member id of its own on each pitch.** A revision 2 client should not use one id on
   every pitch: then a member id read on one pitch names the same device on the next, and
   someone could join a pitch under that id before its owner does (the owner, refused
@@ -138,10 +140,9 @@ that is not a credential, by a key the pitch mints:
   id of the socket it came on. With keys that is a member the pitch has authenticated,
   so the engine's `applyFrom` (engine 1.5) may take it as `from`.
 
-### Every client
+### The pitch's rules
 
-Four rules hold for every client, revision 1 included, because they close attacks
-without asking anything new of a client:
+Four rules close the other attacks of the security review:
 
 1. While a match runs (started and not over), only the host may `set` the lobby document
    (section 5 `set`).
@@ -214,11 +215,11 @@ listing; the clients' own rules give it the computer and absent players' turns.
 }
 ```
 
-- `rev` (revision 2): the revision this client speaks, an integer; absent is 1. A revision
-  above the pitch's is taken as the pitch's.
-- `key` (revision 2): the key the pitch gave this member on its first join (section 3a).
-  Left out on that first join. Read on either revision: a member with a key is joined
-  only with it.
+- `rev`: the revision this client speaks, an integer, and it must be 2 or more (a
+  revision above the pitch's is taken as the pitch's). Absent, null or 1 is refused
+  `update` (section 3a).
+- `key`: the key the pitch gave this member on its first join (section 3a). Left out on
+  that first join; a member is joined only with it.
 - `role`: `player` (the default) or `observer`.
 - `me`: merged into the member's fields (a `null` value removes a field). A `name` that
   fails the names check is dropped, never refused (section 6a).
@@ -231,9 +232,9 @@ listing; the clients' own rules give it the computer and absent players' turns.
 An observer's join to a pitch nobody has used, or (not yet a member) to one on which no
 player is connected, is refused `no-pitch`, and leaves nothing behind (section 3a, "Who may
 watch"). A member the host took off is refused `replaced` with `why: "kicked"`; a member
-with a key joined without it, `bad-key`. Answered `joined`; the others get `member`. A
-revision 2 client given the whole match (`match.full`) gets the match's log right after
-it (section 7a).
+joined without its key, `bad-key`; a join without `rev: 2`, `update`. Answered
+`joined`; the others get `member`. A client given the whole match (`match.full`) gets the
+match's log right after it (section 7a).
 
 ### me
 
@@ -259,10 +260,9 @@ the host may write: another player's `set` is answered `error not-host` (`re: "s
 `id`), as a write refused, and nothing is written or relayed. Every client already takes it
 so: the web's write fails and says "The pitch did not take that. Try again." (since
 revision 2's web, "Only the host changes the pitch during a match."), the iPhone app's
-`update` throws. Between matches every player writes, as before. This holds for every
-client, revision 1 included: no honest client writes the lobby mid-match from another
-seat (the web and the iPhone app write their own seat and the host's settings only in
-the lobby).
+`update` throws. Between matches every player writes, as before. No honest client writes
+the lobby mid-match from another seat (the web and the iPhone app write their own seat
+and the host's settings only in the lobby).
 
 ### start: a lobby write that starts the next match
 
@@ -340,8 +340,9 @@ match's players (`doc.match.players`: `{ A: [{ id, cpu? }], B: [...] }`, as the 
 iPhone app write it at START; a computer seat's id has a colon and is no member's), an
 `act` from a member that is neither one of them nor the current host is refused with `why:
 "sender"`, after `no-match`, `match` and `over` and before `seq`. The host acts for the
-computer and for players who have gone. A header that names no players that way (a client
-that writes none) leaves every player able to act, as in revision 1. Since a non-host
+computer and for players who have gone. A header that names no players that way (a host
+whose client writes none; the web and the iPhone app always write it) leaves every player
+able to act. Since a non-host
 cannot rewrite the lobby during the match, the list is the one START wrote (or the host
 since). The pitch does not know whose turn it is (that is the engine's, in the clients:
 its `applyFrom`, from engine 1.5, checks the relayed `m` against the turn), and does not
@@ -406,20 +407,15 @@ gets the match's log after it (section 7a).
 host who wants out sends `leave`). Not answered. The member is gone as after `leave`
 (everyone gets `left` with `kicked: true`), its socket gets `error replaced` with `why:
 "kicked"` and is closed with code 4001, reason `kicked`, and every later join with that
-member id, on either revision and with or without its key, is refused `replaced` with
+member id, with or without its key, is refused `replaced` with
 `why: "kicked"`, for the pitch's life (the pitch's `kicked` list, at most 64; past it the
-oldest is forgotten). A member with a key is that key's holder, so the refusal is of that
-identity; a revision 1 member's id is all the pitch knows of it. A person who clears their
-browser comes back as a new member, whom the host can take off again; there are no
-accounts.
+oldest is forgotten). A member is its key's holder, so the refusal is of that identity. A
+person who clears their browser comes back as a new member, whom the host can take off
+again; there are no accounts.
 
-`replaced` and 4001 are what every client already handles as the end of its place: the web
-before revision 2 shows "Open somewhere else", "This pitch is open in another tab or
-window of this browser", and stops; the App Store iPhone app (1.0.0) shows "Open somewhere
-else", "Your place has been opened on another connection.", and stops, and its rejoin is
-refused the same way, so neither reconnects in a loop. A revision 2 client reads `why`
-and says it was taken off (the web: "Taken off this pitch", "The host took you off this
-pitch.").
+`replaced` and 4001 end a client's place, so it does not reconnect in a loop. The client
+reads `why` and says it was taken off (the web: "Taken off this pitch", "The host took
+you off this pitch.").
 
 ### leave
 
@@ -431,7 +427,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 
 | `t`       | To                                          | Fields                                                                                                |
 | --------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `joined`  | the joiner                                  | `pitch, you, role, host, s, ts, members, limits, v, by, doc?, match`, and `rev, key` (revision 2)     |
+| `joined`  | the joiner                                  | `pitch, you, role, host, s, ts, members, limits, v, by, doc?, match, rev, key`                        |
 | `state`   | the asker (`resync`)                        | `s, ts, host, members, v, by, doc, match` (always full)                                               |
 | `member`  | everyone else (join), everyone (`me`, away) | `member, host, s, ts`                                                                                 |
 | `left`    | everyone left                               | `id, host, s, ts`, `kicked: true` after a kick                                                        |
@@ -445,8 +441,8 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `refused` | the actor                                   | `id, n, seq, why, head: { n, seq, h, over } \| null`                                                  |
 | `bye`     | the leaver                                  | `ts`                                                                                                  |
 | `pong`    | the asker                                   | `ts`                                                                                                  |
-| `log`     | a revision 2 joiner or asker (section 7a)   | `n, i, of, start?, acts`                                                                              |
-| `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick)                         |
+| `log`     | a joiner or asker given the whole match     | `n, i, of, start?, acts` (section 7a)                                                                 |
+| `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick, `rev` on `update`)      |
 
 `by` is the member id of the document's last writer (null before any write); `sid` the
 `id` of that write. `m` is the member id of the sender. `members` is sorted by `joined`.
@@ -454,13 +450,12 @@ socket after it. Closing without `leave` keeps the member, marked away.
 `match` in `joined` and `state` is `null` before the first start, or:
 
 - `{ n, seq, h, over, full: false, acts: [<act frames>] }`: resuming, the actions after
-  the client's `seq`, as they were first relayed (their own `s` and `ts`); to a revision 2
-  client also `hosts`, every member who has been host during the match (one may have
-  changed while it was away, and `host` frames are not replayed);
-- `{ n, seq, h, over, full: true, at, h0, meta, snap }`: the whole match: its start
-  info, the hash at the start, and the snapshot at the head. To a revision 2 client also
-  `log`: the number of `log` pages that follow (section 7a), or `null` when the pitch
-  cannot send them now.
+  the client's `seq`, as they were first relayed (their own `s` and `ts`), and `hosts`,
+  every member who has been host during the match (one may have changed while it was
+  away, and `host` frames are not replayed);
+- `{ n, seq, h, over, full: true, at, h0, meta, snap, log }`: the whole match: its start
+  info, the hash at the start, the snapshot at the head, and `log`, the number of `log`
+  pages that follow (section 7a), or `null` when the pitch cannot send them now.
 
 `limits` in `joined`: `players, observers, messageBytes, docBytes, metaBytes, snapBytes,
 actionBytes, meBytes, castBytes, msgRate, msgBurst, castRate, castBurst, observerCastMs,
@@ -481,7 +476,8 @@ startsBurst`.
 | `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                      |
 | `full`           | that role is full and nobody is away                                                                                      |
 | `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)   |
-| `bad-key`        | a join for a member that has a key, without it (section 3a)                                                               |
+| `bad-key`        | a join for a member without its key (section 3a)                                                                          |
+| `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); carries `rev`, the revision it needs      |
 | `observer`       | an observer tried to act, write or cast                                                                                   |
 | `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                         |
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                      |
@@ -542,11 +538,10 @@ Then compare `h` with your own hash at that `seq`: if it differs, `resync`.
 
 ## 7a. The log (revision 2)
 
-A client that is given the whole match (`full: true`, in `joined` or `state`) and speaks
-revision 2 gets what the engine's `rebuild` (engine 1.5) needs to make the match again
-from its start rather than take the head snapshot on trust: the match's start and its
-ordered log, each action with its sender. The head snapshot (`snap`) is still in the
-`match` view, as for revision 1.
+A client that is given the whole match (`full: true`, in `joined` or `state`) gets what
+the engine's `rebuild` (engine 1.5) needs to make the match again from its start rather
+than take the head snapshot on trust: the match's start and its ordered log, each action
+with its sender. The head snapshot (`snap`) is still in the `match` view.
 
 They come as `log` frames, sent straight after the `joined` or `state` and before any
 later frame, numbered `i` from 0 to `of - 1` (`match.log` in the frame before says how
@@ -595,7 +590,6 @@ many):
 - Not sent on a resume (`full: false`): a client that resumes held the match before and
   keeps its own log, from `start` and every `act` as it comes (the sender is `m`; its own
   actions are its own id), and takes the match's hosts from the resume's `hosts`.
-- Never sent to a revision 1 client.
 
 The members list in `joined` is always whole. Casts are never replayed.
 
@@ -662,7 +656,8 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   build the pitch from storage (in the constructor, inside `blockConcurrencyWhile`).
   `stored` is the records below as persisted (`pitch`, `doc`, `members`, `match`,
   `head`, `acts`, `outbox`; all absent for a new code); `conns` is
-  `ctx.getWebSockets()` as `{ conn, member, role, rev }` from each socket's attachment;
+  `ctx.getWebSockets()` as `{ conn, member, role, rev }` from each socket's attachment
+  (a member's socket whose `rev` is not 2 is told `update` and closed, section 3a);
   `alarm` is `await ctx.storage.getAlarm()` (null for none). The saved `alarmAt` can be
   ahead of the real alarm when the object died between a persist and its alarm effect,
   so the core compares the deadline it needs with the real one and returns an `alarm`
@@ -691,17 +686,17 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
 Carry them out in the order given, synchronously where the platform allows (SQLite in a
 Durable Object is synchronous), and serialize each `send` frame once.
 
-| `kind`    | Fields                                                                    | The object does                                                                                                                                 |
-| --------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                                  |
-| `close`   | `conn, code, reason`                                                      | close that socket                                                                                                                               |
-| `attach`  | `conn, member, role, rev?`                                                | `serializeAttachment({ conn, member, role, rev })` (`member: null` after a leave; `rev`, the join's revision, handed back in `conns` on waking) |
-| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                         |
-| `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                   |
-| `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                         |
-| `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                              |
-| `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                           |
-| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`); nothing else changes                                                                                   |
+| `kind`    | Fields                                                                    | The object does                                                                                                                            |
+| --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                             |
+| `close`   | `conn, code, reason`                                                      | close that socket                                                                                                                          |
+| `attach`  | `conn, member, role, rev?`                                                | `serializeAttachment({ conn, member, role, rev })` (`member: null` after a leave; `rev`, 2 after a join, handed back in `conns` on waking) |
+| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                    |
+| `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                              |
+| `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                    |
+| `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                         |
+| `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                      |
+| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`); nothing else changes                                                                              |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing` and `alarm` always come last.
@@ -712,19 +707,19 @@ All small but `head` (one snapshot), `match` (since revision 2 it keeps the firs
 snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `members` and `retired` (the `pitch` record) only, in the pitch's own SQLite: the object's
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
-is `[id, key]` of members with a key who left or gave up their place.
+is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                           | Written                                              |
-| ----------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, open, listing, alarmAt, touched, budget, kicked, retired }`   | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                           | each lobby write                                     |
-| `members`   | `[{ id, joined, since, role, me, on, key }]` (`on`: connected; `key`: the member's key or null) | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                               | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                     | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                  | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                               | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                              | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                         | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                         | Written                                              |
+| ----------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, open, listing, alarmAt, touched, budget, kicked, retired }` | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                         | each lobby write                                     |
+| `members`   | `[{ id, joined, since, role, me, on, key }]` (`on`: connected; `key`: the member's key)       | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                             | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                   | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                             | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                            | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                       | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 
@@ -796,36 +791,33 @@ object pushes nothing and the outbox fills to its bound, and such a pitch is nev
 idle-wiped (the core's rule). Pushes are not ordered across keys: a retried `start` can
 arrive after the first `act`.
 
-## 11. Revision 2 compatibility
+## 11. What each attack of the security review gets
 
-How the pitch tells the revisions apart, and what each kind of member gets:
+Revision 1, and with it the table of what each kind of member received, was removed on
+2026-12-01: every member has a key. What each attack of the 2026-11-28 security review now
+gets back:
 
-| Member made by    | Its key | Who can take its place             | What it receives                                                                         |
-| ----------------- | ------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| a revision 2 join | minted  | nobody without the key (`bad-key`) | `rev`, `key` in `joined`; `log` pages after a full join or resync                        |
-| a revision 1 join | none    | anyone with its id, as before      | exactly revision 1's frames; `replaced` (why `kicked`) and `not-host` as already handled |
+| Attack                                               | Answer                                  |
+| ---------------------------------------------------- | --------------------------------------- |
+| join with the host's id (read from the members list) | `error bad-key`; the host is untouched  |
+| join as a victim, then `leave`                       | `error bad-key`, then `not-joined`      |
+| join without `rev: 2` to be answered as before       | `error update`; nothing made or changed |
+| `set` with `started: false` or new seating mid-match | `error not-host` (re `set`)             |
+| `act` from a member who does not play the match      | `refused`, `why: "sender"`              |
+| announcing another engine to block START             | the host can `kick` it                  |
+| observer join on a code to learn whether it is live  | `no-pitch`, as for a pitch nobody plays |
 
-What each attack of the 2026-11-28 security review now gets back:
+## 12. What the iPhone app mirrors
 
-| Attack                                               | A member with a key                     | A member made by an old build                     |
-| ---------------------------------------------------- | --------------------------------------- | ------------------------------------------------- |
-| join with the host's id (read from the members list) | `error bad-key`; the host is untouched  | still takes the place (open until builds age out) |
-| join as a victim, then `leave`                       | `error bad-key`, then `not-joined`      | still removes it                                  |
-| `set` with `started: false` or new seating mid-match | `error not-host` (re `set`)             | `error not-host` (re `set`)                       |
-| `act` from a member who does not play the match      | `refused`, `why: "sender"`              | `refused`, `why: "sender"`                        |
-| announcing another engine to block START             | the host can `kick` it                  | the host can `kick` it                            |
-| observer join on a code to learn whether it is live  | `no-pitch`, as for a pitch nobody plays | the same                                          |
+The iPhone app is built to this file. Since revision 2 it:
 
-## 12. What the iPhone app must mirror in this revision
-
-The iPhone app is built to this file. To speak revision 2 it changes:
-
-1. **Join with `rev: 2`.** Every `join` carries `"rev": 2`.
-2. **Keep the key per pitch.** Read `key` from `joined`. When it is a string, keep it with
-   the member id for that pitch only (Keychain or UserDefaults keyed by the code; an
-   observer's separately from the player's), and send it as `key` on every later join and
-   reconnect, including after the app is relaunched. A `null` key means a member made
-   before (an old build's): keep sending no key.
+1. **Joins with `rev: 2`.** Every `join` carries `"rev": 2`; one that does not is refused
+   `update` (item 12).
+2. **Keeps the key per pitch.** Read `key` from `joined` and keep it with the member id
+   for that pitch only (Keychain or UserDefaults keyed by the code; an observer's
+   separately from the player's), and send it as `key` on every later join and
+   reconnect, including after the app is relaunched. Every member has a key: a `joined`
+   without a string `key` is not from this pitch server.
 3. **A member id of its own on each pitch.** Use a new random member id (8 to 40 of
    `A-Z a-z 0-9 _ -`) for each pitch whose code is 12 characters or more, and stop using the
    device-wide `DeviceMemberIDStore` id for them; keep the device id only for a shorter
@@ -860,5 +852,7 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
 11. **Observers at a pitch nobody plays.** An observer that is not yet a member is refused
     `no-pitch` when no player is connected; show "No game here", as for an unused code
     (the app already does). A reconnect of an observer that was already a member is let in.
-12. **Nothing else changes** for a client that keeps revision 1: it is answered as before,
-    except the four rules in section 3a "Every client", each of which it already handles.
+12. **`update` on a join.** `{ "t": "error", "code": "update", "rev": 2 }` means the
+    pitch takes a newer revision than this build speaks. It is final (add it to `final`):
+    do not reconnect; say "Update to play online" with a way to the App Store. A socket
+    closed with code 4003, reason `update`, is the same.
