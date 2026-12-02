@@ -908,9 +908,10 @@ function onJoin(cx, conn, c, msg) {
     const same = [...st.members.entries()].filter(([, x]) => x.role === role);
     const cap = role === "player" ? L.players : L.observers;
     if (same.length >= cap) {
-      // Full: the member of this role away longest gives up their place, never the host.
+      // Full: the member of this role away longest gives up their place, never the host
+      // nor the host it passed from (it hosts again when it is back: section 4).
       const away = same
-        .filter(([mid, x]) => !x.conn && mid !== st.host)
+        .filter(([mid, x]) => !x.conn && mid !== st.host && mid !== st.hostHome)
         .sort((a, b) => a[1].since - b[1].since)[0];
       if (!away)
         throw new PitchError(
@@ -1617,7 +1618,7 @@ export function listingEntry(st) {
     if (m.role === "player") {
       playerMembers++;
       if (m.conn) players++;
-      else if (id !== st.host) evictable = true;
+      else if (id !== st.host && id !== st.hostHome) evictable = true;
     } else if (m.conn) watchers++;
   }
   if (players === 0 || players >= o.seats) return null;

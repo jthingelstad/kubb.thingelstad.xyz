@@ -83,7 +83,7 @@ is the join time, made unique); `since` is when the member last connected or wen
 Its `name`, when it is not a generated name or a default, is dropped (section 6a).
 
 When a role is full, the member of that role away longest gives up their place (never
-the host) and the others get `left`. With nobody away, the join is refused `full`.
+the host, nor the host it passed from: section 4) and the others get `left`. With nobody away, the join is refused `full`.
 
 The same member on a second connection replaces the first: the first gets
 `error replaced` and is closed with code 4001. A member is the same member only with its
