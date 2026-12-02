@@ -32,7 +32,7 @@ for an engine a row still names, `--drop` only for one no row names.
 | --------------------------------- | ----------------- | ------ | ---------- |
 | App Store                         | 1.4.0 (build 359) | 1.8.1  | 2026-11-30 |
 | TestFlight Beta (outside testers) | 1.4.0 (build 359) | 1.8.1  | 2026-11-30 |
-| TestFlight Dev (internal)         | 1.6.0 (build 409) | 1.9.1  | 2026-12-01 |
+| TestFlight Dev (internal)         | 1.6.0 (build 410) | 1.9.1  | 2026-12-01 |
 
 Read from App Store Connect on 2026-11-28. 1.1.0 (build 294), submitted for App Review on
 2026-11-27, was approved: its review submission is complete and the version is ready for
@@ -68,6 +68,12 @@ and shares 1.9 pitches with the web's 1.9.0.
 Later on December 1, the Internal group received iPhone build 409.
 It adds the opt-in Direct throw and keeps engine 1.9.1 for new matches.
 It shares 1.9 pitches with the web's 1.9.0.
+
+At 10:39 p.m. Central on December 1, build 410 of 1.6.0 was uploaded from `6249abf` with
+`scripts/testflight.sh --external`, and App Store Connect listed it as valid. It is the
+first 1.6.0 build that outside testers can be given: 377 through 409 were internal only.
+It has not been assigned to the Beta group or submitted for Beta App Review, so the Beta
+row stays build 359 until that happens. Its engines are those of build 409.
 
 **No row names 1.0 any more, so the site dropped it** (web 1.9.0, 2026-11-28; the owner:
 "now that 1.1 is in the App Store I would like to deprecate 1.0 out of the web side").
