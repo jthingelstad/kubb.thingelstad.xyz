@@ -651,6 +651,23 @@ function matchPlayers(st) {
 
 const running = (st) => Boolean(st.match && !st.match.over);
 
+// The member ids the pitch's own records give a place: the lobby document's teams
+// (`doc.teams`: { A: [id], B: [id] }) and match header (matchPlayers), and every host of
+// the current match. Such an id is never handed to a join that holds no key for it,
+// even once the `retired` list (bounded, and filled by anyone who joins and leaves) has
+// forgotten its key: that would give the joiner the seat and the actions of its owner.
+function placedIds(st) {
+  const ids = new Set(matchPlayers(st) ?? []);
+  const teams = st.doc.value?.teams;
+  if (isObject(teams))
+    for (const list of Object.values(teams))
+      if (Array.isArray(list))
+        for (const x of list)
+          if (typeof x === "string" && MEMBER_ID.test(x)) ids.add(x);
+  for (const x of st.match?.hosts ?? []) ids.add(x);
+  return ids;
+}
+
 // ---------- members ----------
 
 function mergeMe(me, fields, L) {
@@ -810,6 +827,12 @@ function onJoin(cx, conn, c, msg) {
   // credential. So is a member that left or gave up its place (`retired`).
   const kept = m ? m.key : (st.retired.find(([r]) => r === id)?.[1] ?? null);
   if (kept !== null && !sameKey(msg.key, kept))
+    throw new PitchError(
+      "bad-key",
+      "That member is on this pitch with a key, and this is not it.",
+    );
+  // A key forgotten (its member left long ago) does not free a seat for someone else.
+  if (kept === null && placedIds(st).has(id))
     throw new PitchError(
       "bad-key",
       "That member is on this pitch with a key, and this is not it.",
