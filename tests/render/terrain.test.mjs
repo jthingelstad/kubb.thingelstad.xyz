@@ -1,5 +1,6 @@
-// The documented 1.8 read model. This fixture is only data; old engines can
-// continue to use their plane and never receive a call they do not understand.
+// The documented 1.8 read model, drawn on the plane: since engine 1.11.0 every
+// pitch is flat, so only the material patches, obstacles and the Tournament's
+// mowing are drawn from the samples. The fixture is only data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -23,21 +24,19 @@ const pitches = JSON.parse(
 const at = (a, b, epsilon = 1e-8) =>
   assert.ok(Math.abs(a - b) <= epsilon, `${a} vs ${b}`);
 
-test("sampled millimetres, both world frames and the pointer's inverse projection", () => {
+test("the plane in both world frames, mirrored obstacles and the pointer's inverse projection", () => {
   const { mars: p } = pitches,
     untouched = JSON.stringify(p);
   const A = terrainView(p, "A"),
     B = terrainView(p, "B");
   assert.equal(A, terrainView(p, "A"));
   assert.equal(B, terrainView(p, "B"));
-  for (let j = 0; j < p.ny; j++)
-    for (let i = 0; i < p.nx; i++) {
-      const x = p.x0 + i * p.step,
-        y = p.y0 + j * p.step,
-        z = p.h[j * p.nx + i] / 1000;
-      at(A.height(x, y), z);
-      at(B.height(-x, 8 - y), z);
-    }
+  // every vertex of the tone contours lies on the plane, whatever h says
+  assert.ok(A.cells.length > 0);
+  for (const side of [A, B]) {
+    assert.ok(side.vertices.every((v) => v[2] === 0));
+    assert.equal(side.height(1.2, 3.4), 0);
+  }
   for (const side of [A, B]) {
     const cam = lookAt([-0.4, -3.15, 1.65], [0, 5.5, 0.1], 350);
     const view = { width: 660, height: 440 };
@@ -46,17 +45,14 @@ test("sampled millimetres, both world frames and the pointer's inverse projectio
       [0.31, 4.32],
       [1.34, 7.14],
     ]) {
-      const screen = projectView(view, cam, x, y, side.height(x, y));
-      const target = groundUnder(view, cam, screen[0], screen[1], side);
+      const screen = projectView(view, cam, x, y, 0);
+      const target = groundUnder(view, cam, screen[0], screen[1]);
       at(target.x, x, 1e-5);
       at(target.y, y, 1e-5);
     }
   }
-  for (const [i, o] of A.obstacles.entries()) {
-    const b = B.obstacles[i];
-    assert.deepEqual(b, { ...o, x: -o.x, y: 8 - o.y });
-    at(B.height(b.x, b.y), A.height(o.x, o.y));
-  }
+  for (const [i, o] of A.obstacles.entries())
+    assert.deepEqual(B.obstacles[i], { ...o, x: -o.x, y: 8 - o.y });
   assert.equal(JSON.stringify(p), untouched);
   assert.equal(A.obstacles.length, 5);
 });
@@ -103,18 +99,21 @@ function draw(
   };
 }
 
-test("only Tournament grass has metre-wide mowing passes on the plane and the sampled terrain", () => {
+test("only Tournament grass has metre-wide mowing passes", () => {
   const samples = Array(18).fill(0);
+  // one sample a millimetre thicker: a patched pitch whose tone never crosses a level
+  const thick = samples.map((_, i) => (i === 0 ? 1 : 0));
   const uniform = {
     x0: -2.5,
     y0: 2,
     nx: 6,
     ny: 3,
     step: 1,
+    flat: true,
     h: samples,
     slopeX: samples,
     slopeY: samples,
-    thick: samples,
+    thick,
     hard: samples,
   };
   const cam = lookAt([0, -3, 3.4], [0, 3.4, 0], 260);
@@ -140,20 +139,17 @@ test("only Tournament grass has metre-wide mowing passes on the plane and the sa
       );
       // Avoid scenery, the firelight, the centre line and all shadows.
       if (["day", "beach", "tournament"].includes(scene)) {
-        for (const flat of [true, false]) {
-          const pixel = draw({ ...pitch, flat }, side, cam);
-          const y = side === "A" ? 2.7 : 5.3;
-          const colours = [-1.82, -0.82, 0.18].map((x) =>
-            pixel(x, y, 0).join(","),
-          );
-          assert.equal(new Set(colours).size, mown ? 2 : 1, [
-            scene,
-            surface,
-            side,
-            flat,
-          ]);
-          if (mown) assert.equal(colours[0], colours[2]);
-        }
+        const pixel = draw(pitch, side, cam);
+        const y = side === "A" ? 2.7 : 5.3;
+        const colours = [-1.82, -0.82, 0.18].map((x) =>
+          pixel(x, y, 0).join(","),
+        );
+        assert.equal(new Set(colours).size, mown ? 2 : 1, [
+          scene,
+          surface,
+          side,
+        ]);
+        if (mown) assert.equal(colours[0], colours[2]);
       }
     }
   }

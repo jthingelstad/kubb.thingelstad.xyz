@@ -3847,7 +3847,7 @@ export class Game {
   }
 
   ground(x, y, cam = this.aimCameraShown()) {
-    return cam ? groundUnder(this.view, cam, x, y, this.shownTerrain()) : null;
+    return cam ? groundUnder(this.view, cam, x, y) : null;
   }
 
   // Where a finger's aim drag puts the circle: the circle's screen point at
