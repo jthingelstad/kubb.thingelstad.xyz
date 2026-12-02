@@ -106,6 +106,23 @@ describe("PitchDO, revision 2", () => {
     for (const c of [a, again, ninth, ...many]) c.close();
   });
 
+  it("a place is named the same before and after the object sleeps, joined or not", async () => {
+    const code = newCode();
+    const HOME = "203.0.113.10";
+    // a socket opens on a fresh pitch and has not joined when the object is evicted
+    const early = await connect(code, { ip: HOME });
+    await evictDurableObject(stub(code));
+    const a = await join(code, "anna", R2, { ip: "198.51.100.5" });
+    early.send({ t: "join", member: member("early"), rev: 2 });
+    expect(await early.next((f) => f.t === "joined")).toBeTruthy();
+    a.send({ t: "kick", member: member("early") });
+    await waitUntil(() => early.closed);
+    // a new socket from the same place: the same name, so the kick holds
+    const again = await join(code, "early-two", R2, { ip: HOME });
+    expect(again.joined).toMatchObject({ code: "replaced", why: "kicked" });
+    for (const c of [a, again]) c.close();
+  });
+
   it("a full join gets the log after it", async () => {
     const code = newCode();
     const a = await join(code, "anna", R2);

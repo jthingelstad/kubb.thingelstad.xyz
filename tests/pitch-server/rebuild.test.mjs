@@ -58,11 +58,9 @@ function run(h, steps, dt = 0) {
   return out;
 }
 
-// Member keys and the pitch's salt for places are random: each harness's are named
-// before comparing.
+// Member keys are random: each harness's are named by their member before comparing.
 function named(h, x) {
   const names = new Map([...h.keys].map(([m, k]) => [k, `key of ${m}`]));
-  names.set(h.state.addrSalt, "the salt");
   return JSON.parse(
     JSON.stringify(x, (_, v) => (names.has(v) ? names.get(v) : v)),
   );

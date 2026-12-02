@@ -1,5 +1,5 @@
 // From one place (PROTOCOL.md section 3): the object names the place each socket comes
-// from (a salted hash of its address, an IPv6 /64), and the pitch caps the members one
+// from (a keyed hash of its address, an IPv6 /64), and the pitch caps the members one
 // place may have and refuses a new member from a place the host took a member off from.
 // Before this one address could hold every place on an open pitch, and a member the
 // host took off came straight back under a new member id.
@@ -48,10 +48,8 @@ test("a kick binds the member's place: a new member id from there is refused for
   h.send("host", { t: "kick", member: id("griefer") });
   const again = h.from("g2", HOME).join("g2", "griefer-new-id");
   assert.deepEqual([again.code, again.why], ["replaced", "kicked"]);
-  // kept through a sleep, with the salt
-  const salt = h.state.addrSalt;
+  // kept through a sleep
   h.wake({ dt: 60_000 });
-  assert.equal(h.state.addrSalt, salt);
   assert.deepEqual(h.store.pitch.kickedPlaces, [HOME]);
   assert.equal(h.from("g3", HOME).join("g3", "third-id").code, "replaced");
   // another place is not touched
@@ -96,11 +94,15 @@ test("the place: an IPv4 address, an IPv6 /64, never the address itself", async 
     new Request("https://x/ws", {
       headers: ip ? { "CF-Connecting-IP": ip } : {},
     });
-  const a = await placeHash(req("2001:db8:85a3:12::1"), "salt-one");
-  const b = await placeHash(req("2001:db8:85a3:12:ffff::2"), "salt-one");
-  const c = await placeHash(req("2001:db8:85a3:12::1"), "salt-two");
+  const K = "the-worker-secret";
+  const a = await placeHash(req("2001:db8:85a3:12::1"), K, "pitchone2345");
+  const b = await placeHash(req("2001:db8:85a3:12:ffff::2"), K, "pitchone2345");
+  const c = await placeHash(req("2001:db8:85a3:12::1"), K, "pitchtwo2345");
+  const d = await placeHash(req("2001:db8:85a3:12::1"), "x", "pitchone2345");
   assert.match(a, /^[0-9a-f]{16}$/);
   assert.equal(a, b, "one /64 is one place");
-  assert.notEqual(a, c, "another pitch's salt names it otherwise");
-  assert.equal(await placeHash(req(null), "salt-one"), null);
+  assert.notEqual(a, c, "another pitch names it otherwise");
+  assert.notEqual(a, d, "nobody without the secret names it");
+  assert.equal(await placeHash(req(null), K, "pitchone2345"), null);
+  assert.equal(await placeHash(req("203.0.113.7"), "", "pitchone2345"), null);
 });

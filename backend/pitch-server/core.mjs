@@ -247,11 +247,9 @@ function blank(code, now, opts) {
     // [id, key] of members with a key who left or gave up their place: their id is
     // still theirs, so a join with it needs that key (persisted, at most kickedMax)
     retired: [],
-    // The pitch's own salt for naming the places its connections come from (the object
-    // hashes each address with it: src/http.mjs placeHash), and the places of members the
-    // host took off, refused a new member for the pitch's life (persisted, at most
-    // kickedMax). Never in a frame, a push or a log line.
-    addrSalt: mintKey(),
+    // The places (src/pitch-do.mjs names them, PROTOCOL.md section 3) of members the host
+    // took off: refused a new member for the pitch's life (persisted, at most kickedMax).
+    // Never in a frame, a push or a log line.
     kickedPlaces: [],
     logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
   };
@@ -1936,7 +1934,6 @@ const pitchRecord = (st) => ({
   budget: st.budget,
   kicked: st.kicked,
   retired: st.retired,
-  addrSalt: st.addrSalt,
   kickedPlaces: st.kickedPlaces,
 });
 
@@ -2038,9 +2035,6 @@ export function rebuildPitch({
     retired: Array.isArray(P.retired) ? P.retired : [],
     kickedPlaces: Array.isArray(P.kickedPlaces) ? P.kickedPlaces : [],
   });
-  // a pitch saved before places were named keeps the salt blank() gave it, saved now
-  if (typeof P.addrSalt === "string" && P.addrSalt) st.addrSalt = P.addrSalt;
-  else cx.dirty.pitch = true;
   if (stored.doc)
     st.doc = {
       v: stored.doc.v,
