@@ -141,7 +141,7 @@ function rules({ tinylytics, config = {} }) {
 // listing links here, so it covers both the website and the app. Keep it in step
 // with what the game keeps: AGENTS.md "Recorded games", "Reports", "Replays",
 // "Analytics", "The site" (the newsletter) and throwingwood-ios
-// docs/DISTRIBUTION.md; the match against the computer kept on the device
+// docs/DISTRIBUTION.md and docs/ANALYTICS.md (the apps' anonymous counts, 2026-12-02); the match against the computer kept on the device
 // (src/game/solo-save.js, throwingwood-ios docs/MATCH.md), and the footer's photo,
 // the shared owner's avatar from avatars.micro.blog (src/site/layout.mjs footer, the
 // CSP's img-src), shown on every page but the game's own.
@@ -166,10 +166,15 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
-  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do the iPhone app and embedded replays.</p>
+  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do embedded replays.</p>
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
+</section>
+<section class="frame prose" aria-labelledby="app-counts">
+  <h2 class="display" id="app-counts">Counting in the apps</h2>
+  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro count how often their screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then they send those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and the app’s version. Never your name, a team, a pitch’s link, a score or anything you type. From a Kid match only its start and its end are counted.</p>
+  <p>Nothing ties the counts to you or your device. Each day the app makes up a new random number, kept only while it runs, so Tinylytics can tell roughly how many devices played that day; Tinylytics does not keep it. The counts are used only to see which parts of the game are played, and they are not used for advertising or tracking.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
   <h2 class="display" id="newsletter">The newsletter</h2>
@@ -178,7 +183,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
-  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States. The newsletter list is the one thing kept elsewhere, with Buttondown. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
+  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the apps’ screens and actions, with Tinylytics. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
   <p>The game doesn’t ask your age or anything about you. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
