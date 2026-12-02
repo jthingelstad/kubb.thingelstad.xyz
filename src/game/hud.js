@@ -511,8 +511,14 @@ export class Hud {
             ? captionOf(st.caption, kubb, p, aim.controls?.arc)
             : null;
       this.showCaption(cap, p);
-      // one voice at a time: a held slider's caption wins
-      this.showCoach(cap ? null : st.coach || null);
+      // one voice at a time: a held slider's caption wins, but for the king in the
+      // line (coach.js withKing), which stays over the prompt alone: walking STAND is
+      // how it comes and goes
+      const coach = st.coach || null;
+      this.showCoach(
+        cap ? (coach?.king ? { ...coach, line: "" } : null) : coach,
+        st.kingBox,
+      );
     } else {
       this.tray.setOpen(null);
       this.arc.cancel();
@@ -693,8 +699,21 @@ export class Hud {
   // meter's prompt, so the two read as one: centred over the clock's plate,
   // or over the linear meter's tab from the meter's inner edge. Its width
   // stops short of any plan control level with it. Placed once per layout.
-  showCoach(coach) {
+  // The king in the line (coach.js withKing) is always on the line from the stance
+  // to the target, which an upright screen's thrower's view draws straight up the
+  // middle, over the clock's prompt: `avoid`, the king as drawn (CSS px, Game.pieceBox),
+  // keeps the chip off it: under it where that still clears the prompt, else beside it
+  // on the side with more room (wrapping to fit), else over it. Placed again only when
+  // the king moves on the screen.
+  showCoach(coach, avoid = null) {
     this.coach.hidden = !coach;
+    // the king in the line (coach.js withKing): marked for a test and a style
+    const king = coach?.king ? "1" : "";
+    if (this.cache.get("coachKing") !== king) {
+      this.cache.set("coachKing", king);
+      if (king) this.coach.dataset.king = king;
+      else delete this.coach.dataset.king;
+    }
     if (!coach) return;
     this.text(this.coachLead, coach.lead || "");
     this.text(this.coachLine, coach.line);
@@ -703,7 +722,12 @@ export class Hud {
       this.coach.dataset.stage = coach.stage;
     }
     const L = this.cache.get("placeL");
-    const pk = this.cache.get("place");
+    const kb = coach.king && avoid ? avoid : null;
+    const pk = `${this.cache.get("place")}${
+      kb
+        ? `:${coach.line ? 1 : 0}:${[kb.x, kb.y, kb.width, kb.height].map((v) => Math.round(v / 4)).join(",")}`
+        : ""
+    }`;
     if (!L || this.cache.get("coachPlace") === pk) return;
     this.cache.set("coachPlace", pk);
     const linear = L.meter === "linear";
@@ -775,6 +799,55 @@ export class Hud {
       s.left = `${Math.ceil(anchor)}px`;
       s.right = "";
     }
+    if (!kb) return;
+    // the king as drawn, with a margin: is the chip on it?
+    const m = 6;
+    const k = {
+      left: kb.x - m,
+      right: kb.x + kb.width + m,
+      top: kb.y - m,
+      bottom: kb.y + kb.height + m,
+    };
+    const c = this.coach.firstElementChild.getBoundingClientRect();
+    if (
+      c.right <= k.left ||
+      c.left >= k.right ||
+      c.bottom <= k.top ||
+      c.top >= k.bottom
+    )
+      return;
+    // never onto the linear meter, which stands beside the band
+    const lo2 = linear && align === "left" ? Math.max(lo, anchor) : lo;
+    const hi2 = linear && align === "right" ? Math.min(hi, anchor) : hi;
+    const leftRoom = k.left - 2 - lo2;
+    const rightRoom = hi2 - (k.right + 2);
+    // under the king where it still clears the prompt (a few px of the margin over
+    // it), else beside it with room to read, else over it
+    const foot = L.H - parseFloat(s.bottom);
+    if (under == null && k.bottom + 2 + c.height <= foot + 4) {
+      s.bottom = `${L.H - (k.bottom + 2 + c.height)}px`;
+      return;
+    }
+    const side = (least) => {
+      if (Math.max(leftRoom, rightRoom) < least) return false;
+      if (rightRoom >= leftRoom) {
+        this.coach.dataset.align = "left";
+        const x0 = Math.ceil(k.right + 2);
+        s.width = `${Math.floor(Math.min(max, hi2 - x0))}px`;
+        s.left = `${x0}px`;
+        s.right = "";
+      } else {
+        this.coach.dataset.align = "right";
+        const r0 = Math.ceil(L.W - (k.left - 2));
+        s.width = `${Math.floor(Math.min(max, L.W - r0 - lo2))}px`;
+        s.left = "";
+        s.right = `${r0}px`;
+      }
+      return true;
+    };
+    if (side(120) || side(84)) return;
+    if (under == null) s.bottom = `${L.H - (k.top - 2)}px`;
+    else s.top = `${k.bottom + 2}px`;
   }
 
   // The tray at the screen's edge away from the meter (layout.js trayAt):

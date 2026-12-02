@@ -258,7 +258,7 @@ calls over the same JSON bridge as the session (`kubbCall`). The engine's `docs/
 is their API; its 8,851 recorded vector steps cover the rules. There is no second
 JavaScript implementation. `useRoomEngine` reads the newest engine's constants once
 during boot; tools that use these wrappers initialize it too. A page can carry older
-engines beside it if we decide one is supported; today it carries the newest, 1.12,
+engines beside it if we decide one is supported; today it carries the newest, 1.13,
 alone (`docs/ENGINES.md`). A carried older engine's calls name the major.minor ("Engine
 1.4 on a mixed pitch" and "On a mixed pitch" below describe how the page plays one). A pitch plays on the room's engine, the
 newest every player and the host carry; practice, solo and watch on the newest. A player
@@ -286,7 +286,7 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-No pitch is mixed today: the site carries 1.12 alone (`docs/ENGINES.md`), and a player
+No pitch is mixed today: the site carries 1.13 alone (`docs/ENGINES.md`), and a player
 on any other minor has no engine in common with the web, so START is off and that player
 is told to update. The code still keys every control on the match's engine, so what
 follows is how the page plays a 1.4 or 1.0 room when it carries that engine.

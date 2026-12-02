@@ -78,6 +78,14 @@ throw.tune = {
 	impactSpeed = 0.8,    -- m/s: a piece meeting the ground at least this fast is an impact
 	impactGap = 0.12,     -- s: a piece's touches within this of its last impact are that impact
 	impactMax = 64,       -- impacts kept a throw, at most
+	-- The king out of a person's line (2026-12-02; docs/SESSION.md "The king out of the
+	-- line"): the aim the engine offers a person in a match keeps the king out of the line
+	-- from the stance to a field kubb, and the kubbs thrown in land to one side of it.
+	kingAware = true,     -- false: the aim offered as before (a measuring switch)
+	kingMargin = 0.05,    -- m past the king's half width and a baton's half length: its reach (throw.kingReach)
+	inkastSpread = 0.25,  -- m: how far across the circle a person's kubb thrown in at the middle of the
+	                      -- power band comes to rest, at the 90th percentile (tools/kingtrap.lua, 1.12.0's
+	                      -- centre-line circle, 671 kubbs: median 0.13, 90th 0.27, 95th 0.35)
 }
 
 -- Ground impacts (kubbCall "setImpacts"): while true, throw.fire gathers where each piece
@@ -415,6 +423,121 @@ local function circleOn(s)
 	return plan.snap(s.markerX, s.markerY, s.snaps, #s.snaps, throw.tune.snapRadius)
 end
 
+-- ---------- the king out of the line ----------
+-- (2026-12-02) A baton thrown at a field kubb is never lined up through the king when
+-- another line exists: the stance may move along the line. The king's reach is how near
+-- the line from the stance to the target may pass the king's centre: its half width, a
+-- baton's half length (a tilted or turning baton sweeps that far either side of its line)
+-- and a margin. Only for a person's throw in a match (s.kingGuard, set by the session), at
+-- a standing field kubb: the computer chooses its own aim, and a base kubb's high arc
+-- passes over the king.
+
+function throw.kingReach()
+	local k = body.kinds
+	return k.king.hx + k.baton.length / 2 + throw.tune.kingMargin
+end
+
+local function kingOf(s)
+	for _, it in ipairs(s.items) do
+		if it.kind == "king" and not it.toppled then return it end
+	end
+	return nil
+end
+
+-- How near the segment from (px, py) to (tx, ty) passes (kx, ky).
+local function gapTo(px, py, tx, ty, kx, ky)
+	local dx, dy = tx - px, ty - py
+	local L2 = dx * dx + dy * dy
+	local f = L2 > 0 and ((kx - px) * dx + (ky - py) * dy) / L2 or 0
+	if f < 0 then f = 0 elseif f > 1 then f = 1 end
+	local cx, cy = px + f * dx - kx, py + f * dy - ky
+	return sqrt(cx * cx + cy * cy)
+end
+
+-- The standing field kubb a baton's circle at (tx, ty) is on, when the king is guarded
+-- for this throw; else nil.
+local function guardedOn(s, tx, ty)
+	if not (s.kingGuard and throw.tune.kingAware) or s.projectile == "kubb" or not s.snaps then return nil end
+	local on = plan.snap(tx, ty, s.snaps, #s.snaps, throw.tune.snapRadius)
+	if on and on.role == "field" and on.kind ~= "king" then return on end
+	return nil
+end
+
+-- The stance x on the line at y nearest plan.stance's that keeps the king out of the line
+-- to (tx, ty), or nil when none along the line does. Scanned outward 1 cm at a time,
+-- toward the target's side of the king first.
+local function clearX(s, tx, ty, y, king)
+	local hw = throw.tune.halfWidth
+	local x0 = max(-hw, min(hw, tx))
+	local R = throw.kingReach()
+	if gapTo(x0, y, tx, ty, king.x, king.y) >= R then return x0 end
+	local dir = (tx >= king.x) and 1 or -1
+	for i = 1, floor(200 * hw) do
+		local d = i * 0.01
+		for _, x in ipairs { x0 + dir * d, x0 - dir * d } do
+			if x >= -hw and x <= hw and gapTo(x, y, tx, ty, king.x, king.y) >= R then return x end
+		end
+	end
+	return nil
+end
+
+-- Where a stance not set stands for a circle at (tx, ty): plan.stance's, straight behind
+-- the target, unless that lines the king up with a guarded field kubb and another spot
+-- on the line does not (session/check holds a stance not set to this). Returns x, y.
+function throw.autoStance(s, tx, ty)
+	local o = plan.stance(tx, ty, s.lineY, forwardLimit(s), throw.tune.halfWidth, {})
+	local king = guardedOn(s, tx, ty) and kingOf(s)
+	if king then
+		local x = clearX(s, tx, ty, o.y, king)
+		if x then return x, o.y end
+	end
+	return o.x, o.y
+end
+
+-- The line from the stance to the circle passes within the king's reach, for a guarded
+-- throw at a field kubb (docs/SESSION.md: need.setup.kingInLine, aim.kingInLine).
+function throw.kingInLine(s)
+	if not guardedOn(s, s.markerX, s.markerY) then return false end
+	local king = kingOf(s)
+	if not king then return false end
+	return gapTo(s.playerX, s.playerY, s.markerX, s.markerY, king.x, king.y) < throw.kingReach()
+end
+
+-- Can a baton at this target keep the king out of its line: from the stance as walked when
+-- it is set, else from some spot on the line (clearX)?
+local function clearFor(s, it, king)
+	if it.role ~= "field" then return true end
+	if s.stanceSet then
+		return gapTo(s.playerX, s.playerY, it.x, it.y, king.x, king.y) >= throw.kingReach()
+	end
+	return clearX(s, it.x, it.y, forwardLimit(s), king) ~= nil
+end
+
+-- The side a person's kubbs are thrown in to by default (+1 right, -1 left, view frame):
+-- the side the field kubbs already standing in that half are on, so the group grows;
+-- else the side farther from the scene's obstacles (Mars's rocks); else the right.
+local function inkastSide(s, off, y)
+	local sum, n = 0, 0
+	for _, it in ipairs(s.items) do
+		if it.role == "field" and not it.toppled and it.half ~= s.side then sum, n = sum + it.x, n + 1 end
+	end
+	if n > 0 and abs(sum / n) >= 0.05 then return sum > 0 and 1 or -1 end
+	local obs = s.ground and s.ground.obstacles
+	if obs and #obs > 0 then
+		local function room(x)
+			local best = math.huge
+			for _, o in ipairs(obs) do
+				local ox, oy = tw.frame.point(s.side, o.x, o.y)
+				local dx, dy = ox - x, oy - y
+				best = min(best, sqrt(dx * dx + dy * dy) - max(o.hx, o.hy))
+			end
+			return best
+		end
+		if room(-off) > room(off) then return -1 end
+	end
+	return 1
+end
+
 -- The default release for the throw as it is planned now: a drill's, or a baton's
 -- for the distance from the stance to the circle (plan.arcFor; from 0.16 the lowered
 -- line, the drive close in).
@@ -427,8 +550,7 @@ end
 local function replan(s)
 	local kubb = s.projectile == "kubb"
 	if not s.stanceSet then
-		local o = plan.stance(s.markerX, s.markerY, s.lineY, forwardLimit(s), throw.tune.halfWidth, {})
-		s.playerX, s.playerY = o.x, o.y
+		s.playerX, s.playerY = throw.autoStance(s, s.markerX, s.markerY)
 	end
 	if not s.arcSet then s.release = throw.defaultArc(s) end
 	local q = {
@@ -509,13 +631,18 @@ local function retarget(s, keep)
 			end
 		end
 	end
+	-- the nearest target; for a guarded throw (the king out of the line) the nearest whose
+	-- line can keep the king out of it, and the nearest of all only when none can
 	local tg = s.targets
-	local best, bd = nil, math.huge
+	local king = (s.kingGuard and throw.tune.kingAware and s.projectile ~= "kubb") and kingOf(s) or nil
+	local best, bd, clear, cd = nil, math.huge, nil, math.huge
 	for i = 1, #tg do
 		local dx, dy = tg[i].x - s.playerX, tg[i].y - s.playerY
 		local d = dx * dx + dy * dy
 		if d < bd then best, bd = tg[i], d end
+		if king and d < cd and clearFor(s, tg[i], king) then clear, cd = tg[i], d end
 	end
+	if clear then best = clear end
 	if best then s.markerX, s.markerY, s.markerOnId, s.markerKind = best.x, best.y, best.id, kindOf(best) end
 	s.planDirty = true
 end
@@ -530,8 +657,18 @@ local function clearLast(s)
 end
 throw.clearLast = clearLast
 
-local function markerHome(s)
-	s.markerX, s.markerY, s.markerOnId = 0, s.lineY + drill.tune.markerStartY, nil
+-- The circle's starting place for kubbs thrown in: markerStartY out on the middle, or for
+-- a person's kubbs in a match (aside: the king out of the line) to one side of it, far
+-- enough that a baton's line from straight behind a kubb resting there misses the king's
+-- reach even when it rests inkastSpread across from the circle (0.495 m).
+local function markerHome(s, aside)
+	local y = s.lineY + drill.tune.markerStartY
+	local x = 0
+	if aside and throw.tune.kingAware then
+		local off = throw.kingReach() + throw.tune.inkastSpread
+		x = inkastSide(s, off, y) * off
+	end
+	s.markerX, s.markerY, s.markerOnId = x, y, nil
 	s.planDirty = true
 end
 
@@ -661,7 +798,7 @@ function throw.prepare(s, setup)
 	s.markerFixed = false
 	if setup.projectile == "kubb" then
 		if not (s.drill and s.markerSide == setup.side) then
-			markerHome(s)
+			markerHome(s, s.kingGuard)
 			s.keptSpin = nil
 		end
 		s.markerSide = setup.side
@@ -685,6 +822,8 @@ function throw.prepare(s, setup)
 	resetSwing(s)
 	s.camMix, s.planHeld, s.shF = 0, false, nil
 	replan(s)
+	-- the aim offered could not keep the king out of the line (need.setup.kingInLine)
+	s.kingInLineOffered = throw.kingInLine(s) or nil
 	aimCamera(s)
 end
 

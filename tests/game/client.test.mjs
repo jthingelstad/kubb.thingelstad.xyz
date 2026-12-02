@@ -922,7 +922,7 @@ browserTest(
 // The engine's own raises, not a staged one: the computer's throws of a seeded
 // match (both sides, played here in Node) are applied in the page to a pass and
 // play match that raises by hand, up to its nth raise, which the page then
-// draws. On 1.12, seed 3 gives South and North two legal ends on the first
+// draws. On 1.12 and 1.13, seed 3 gives South and North two legal ends on the first
 // and second raises. On the fourth South must use the first end (seed 16 on 1.11).
 const REAL_RAISE_SEED = 3;
 function realRaiseOptions(cpu, raising) {

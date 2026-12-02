@@ -118,25 +118,25 @@ test("only a whole save on this engine is offered; anything else is dropped", ()
 test("a whole save on an older engine is refused as old; a broken one is not", () => {
   const store = memory();
   keepSave(saveOf(game(), "1.10"), { claim: true }, store);
-  assert.deepEqual(keptSave(["1.12"], store), { save: null, old: true });
+  assert.deepEqual(keptSave(["1.13"], store), { save: null, old: true });
   assert.equal(store.get("soloMatch"), null, "dropped");
   assert.deepEqual(
-    keptSave(["1.12"], store),
+    keptSave(["1.13"], store),
     { save: null, old: false },
     "told once: the slot is empty now",
   );
   // the same match on a carried engine is offered, not old
-  keepSave(saveOf(game(), "1.12"), { claim: true }, store);
-  assert.equal(keptSave(["1.12"], store).save?.engine, "1.12");
-  assert.equal(keptSave(["1.12"], store).old, false);
+  keepSave(saveOf(game(), "1.13"), { claim: true }, store);
+  assert.equal(keptSave(["1.13"], store).save?.engine, "1.13");
+  assert.equal(keptSave(["1.13"], store).old, false);
   // broken saves on an older engine are dropped without a word
   keepSave({ ...saveOf(game(), "1.10"), hashes: [] }, { claim: true }, store);
-  assert.deepEqual(keptSave(["1.12"], store), { save: null, old: false });
+  assert.deepEqual(keptSave(["1.13"], store), { save: null, old: false });
   keepSave({ ...saveOf(game(), "1.10"), id: "x" }, { claim: true }, store);
-  assert.deepEqual(keptSave(["1.12"], store), { save: null, old: false });
+  assert.deepEqual(keptSave(["1.13"], store), { save: null, old: false });
   // a save from a newer engine than the page (a rolled-back page) is not "older"
-  keepSave(saveOf(game(), "1.13"), { claim: true }, store);
-  assert.deepEqual(keptSave(["1.12"], store), { save: null, old: false });
+  keepSave(saveOf(game(), "1.14"), { claim: true }, store);
+  assert.deepEqual(keptSave(["1.13"], store), { save: null, old: false });
   // "0.9" is older than "0.10"
   keepSave(saveOf(game(), "0.9"), { claim: true }, store);
   assert.equal(keptSave(["0.10"], store).old, true);

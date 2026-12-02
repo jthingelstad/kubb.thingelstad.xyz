@@ -70,3 +70,27 @@ export function coachFor({
   const lead = slow ? LINES.slow : short ? LINES.driveShort : null;
   return { stage, lead, line: LINES[stage] };
 }
+
+// The king in the line (engine 1.13.0, the engine's docs/SESSION.md "The king out
+// of the line"): while the line from this player's stance to the circle passes within
+// the king's reach on its way to a field kubb (aim.kingInLine; also true from the start
+// of a turn whose offered aim could not avoid it, need.setup.kingInLine), the coach's
+// chip leads with these words, for every player and every meter, Direct included: a
+// learned player gets the chip with the words alone. It is the aim's warning, so it
+// takes the lead's place (a SLOW or SHORT lead waits until the line is clear). alone:
+// only the words, no stroke line (a held slider's caption is speaking: hud.js).
+// Words only: nothing is changed, sent or recorded.
+export const KING_LINE = "The king is in the way";
+
+export function withKing(
+  coach,
+  { king = false, dial = {}, alone = false } = {},
+) {
+  if (!king) return coach;
+  return {
+    stage: coach?.stage ?? stageOf(dial),
+    lead: KING_LINE,
+    line: alone ? "" : (coach?.line ?? ""),
+    king: true,
+  };
+}

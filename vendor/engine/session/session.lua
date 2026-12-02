@@ -763,6 +763,8 @@ function Session:advance()
 	local ts = self.ts
 	-- the thrower's throw level (1.3.0), before the plan is made: the meter it is made on
 	ts.throwLevel = setup.thrower and setup.thrower.throw or nil
+	-- a person's throw: the aim offered keeps the king out of the line (throw.autoStance)
+	ts.kingGuard = (not cpuThrow(self, setup)) or nil
 	throw.prepare(ts, setup)
 	self.frameSide = setup.side -- the frame ts is in now (session/wide)
 	ts.level = setup.thrower and setup.thrower.level or nil
@@ -1059,6 +1061,9 @@ function Session:need()
 		local cpu = cpuThrow(self, setup)
 		local ps = plainSetup(setup)
 		if cpu and ps.thrower then ps.thrower.cpu = true end
+		-- (2026-12-02) the aim offered for a person's baton could not keep the king out of
+		-- the line to a field kubb: a client may say "the king is in the way"
+		ps.kingInLine = (not cpu and self.ts.kingInLineOffered) or nil
 		out = {
 			kind = "throw", side = setup.side, setup = ps, cpu = cpu,
 			["local"] = (cpu and self.control.cpu or (not cpu and self.control[setup.side])) and true or false,
@@ -1131,6 +1136,9 @@ function Session:aimView()
 		wind = ts.windText and { x = ts.windX, y = ts.windY, text = ts.windText } or nil,
 		mix = ts.camMix,
 		watching = ts.watching or (self.remoteSide and true) or false,
+		-- (2026-12-02) the line as aimed now passes within the king's reach on its way to
+		-- a field kubb (a person's baton in a match); absent otherwise
+		kingInLine = (self.kind == "match" and throw.kingInLine(ts)) or nil,
 	}
 end
 
@@ -1570,6 +1578,7 @@ function Session:togoPrepare()
 	self.setup = setup
 	local ts = self.ts
 	ts.throwLevel = setup.thrower.throw
+	ts.kingGuard = nil -- a baton to go is thrown at the king
 	throw.prepare(ts, setup)
 	self.frameSide = side
 	ts.level = setup.thrower.level
