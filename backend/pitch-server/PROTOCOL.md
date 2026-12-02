@@ -96,10 +96,13 @@ will), as HMAC-SHA256 under the Worker's `PUSH_SECRET` of the pitch's code and t
 address (16 hex characters), so the same place has another name on every pitch, the same
 name on one pitch however often it sleeps, the address itself is kept nowhere, and
 nothing stored names it without the secret (a rotation of the secret renames every
-place). A
-place may have at most `membersPerPlace` (8) members on a pitch, players and observers
-together (a household behind one router, with room to spare): a new member past it is
-refused `full`. A member already on the pitch comes back from anywhere. A place's name
+place). On an **open** pitch (one its host has put on the open games list with `open`)
+a place may have at most `membersPerPlace` (8) members, players and observers together:
+a new member past it is refused `full`, so one address cannot take every place in a game
+strangers are invited to. An **invite-only** pitch has no cap a place, only the role
+limits: a house on one Wi-Fi (six a side, each on their own phone, an Apple TV hosting,
+people watching: 13 members or more from one address) is the main way the game is
+played, and always gets in. A member already on the pitch comes back from anywhere. A place's name
 is in the `members` record and the `pitch` record only (section 10), like a key: never in
 a frame, a push or a log line. Where no address is known (`wrangler dev`'s 127.0.0.1,
 the tests) nothing is counted.
@@ -466,13 +469,17 @@ away (`bad-member`: it hosts again when it is back, section 4). Not answered. Th
 member id, with or without its key, is refused `replaced` with
 `why: "kicked"`, for the pitch's life (the pitch's `kicked` list, at most 64; past it the
 oldest is forgotten). A member is its key's holder, so the refusal is of that identity.
-Since version 11 the kick binds the member's place too (section 3, "From one place"): a
-new member id from that place is refused the same way (`replaced`, `why: "kicked"`) for
-the pitch's life (`kickedPlaces`, at most 64), while members already on the pitch from
-there stay and may come back. So someone taken off cannot come straight back under a new
-member id; a person on another network still can, and the host can take them off again.
-A household behind one address that has someone taken off can bring in no new member
-from there on that pitch: the host can make a new pitch.
+Since version 11 the kick binds the member's place too (section 3, "From one place"),
+when that place is not the host's own (nor, once the host has passed while it was away,
+the place of the host it passed from): a new member id from there is refused the same
+way (`replaced`, `why: "kicked"`) for the pitch's life (`kickedPlaces`, at most 64), while
+members already on the pitch from there stay and may come back. So someone from
+elsewhere who is taken off cannot come straight back under a new member id; a person on
+another network still can, and the host can take them off again. Taking off a guest in
+the host's own house binds that member id only, as before: the other guests, and one
+who arrives later from the same address, still join. A different house behind one
+address that has someone taken off can bring no new member from there onto that pitch;
+its members already on stay.
 
 `replaced` and 4001 end a client's place, so it does not reconnect in a loop. The client
 reads `why` and says it was taken off (the web: "Taken off this pitch", "The host took
@@ -667,38 +674,38 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 
 ## 9. Limits
 
-| Limit                                    | Value                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| players / observers                      | 16 / 20 (option)                                                                                 |
-| one message                              | 128 KB (UTF-8)                                                                                   |
-| lobby document                           | 64 KB as JSON                                                                                    |
-| snapshot                                 | 64 KB                                                                                            |
-| action                                   | 4 KB as JSON                                                                                     |
-| `meta`                                   | 16 KB as JSON                                                                                    |
-| `me`                                     | 512 B as JSON                                                                                    |
-| cast                                     | 2 KB                                                                                             |
-| nesting                                  | 32 objects and arrays deep: the document, `meta`, an action, `me` and a cast's `d`               |
-| messages a connection                    | 30 a second, a burst of 60                                                                       |
-| casts a connection                       | 16 a second, a burst of 24                                                                       |
-| `state` frames a connection              | 1 a second, a burst of 3: a resync past it is owed and answered once when due                    |
-| `member` frames from a connection's `me` | 2 a second, a burst of 4: past it kept, and told once when due                                   |
-| joins a connection                       | a burst of 4, then 1 in 10 s (`rate`)                                                            |
-| lobby writes a connection                | 4 a second, a burst of 12 (`rate`)                                                               |
-| resume by actions                        | 64 behind at most                                                                                |
-| actions a match                          | 3000                                                                                             |
-| actions a pitch                          | 120 a minute, a burst of 240 (option)                                                            |
-| matches a pitch                          | 30 an hour, a burst of 10 (option)                                                               |
-| pushes a pitch makes                     | 10 000 `start` and `act` pushes and 256 MiB of them a day (a match's end always goes; "Pushes")  |
-| sockets a pitch                          | 64 (option)                                                                                      |
-| a log page                               | 96 KB as JSON (revision 2)                                                                       |
-| log a pitch sends                        | 16 MB a minute (revision 2)                                                                      |
-| members taken off                        | 64 remembered (revision 2), and 64 places (version 11)                                           |
-| members from one place                   | 8, both roles (an address; an IPv6 /64), `full` past it (version 11)                             |
-| from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new) |
-| open listing seats                       | 1 to 12                                                                                          |
-| host grace                               | 15 s                                                                                             |
-| open listing refresh                     | every 5 minutes while listed                                                                     |
-| a pitch nobody is on                     | wiped 48 hours after its last change                                                             |
+| Limit                                    | Value                                                                                                     |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| players / observers                      | 16 / 20 (option)                                                                                          |
+| one message                              | 128 KB (UTF-8)                                                                                            |
+| lobby document                           | 64 KB as JSON                                                                                             |
+| snapshot                                 | 64 KB                                                                                                     |
+| action                                   | 4 KB as JSON                                                                                              |
+| `meta`                                   | 16 KB as JSON                                                                                             |
+| `me`                                     | 512 B as JSON                                                                                             |
+| cast                                     | 2 KB                                                                                                      |
+| nesting                                  | 32 objects and arrays deep: the document, `meta`, an action, `me` and a cast's `d`                        |
+| messages a connection                    | 30 a second, a burst of 60                                                                                |
+| casts a connection                       | 16 a second, a burst of 24                                                                                |
+| `state` frames a connection              | 1 a second, a burst of 3: a resync past it is owed and answered once when due                             |
+| `member` frames from a connection's `me` | 2 a second, a burst of 4: past it kept, and told once when due                                            |
+| joins a connection                       | a burst of 4, then 1 in 10 s (`rate`)                                                                     |
+| lobby writes a connection                | 4 a second, a burst of 12 (`rate`)                                                                        |
+| resume by actions                        | 64 behind at most                                                                                         |
+| actions a match                          | 3000                                                                                                      |
+| actions a pitch                          | 120 a minute, a burst of 240 (option)                                                                     |
+| matches a pitch                          | 30 an hour, a burst of 10 (option)                                                                        |
+| pushes a pitch makes                     | 10 000 `start` and `act` pushes and 256 MiB of them a day (a match's end always goes; "Pushes")           |
+| sockets a pitch                          | 64 (option)                                                                                               |
+| a log page                               | 96 KB as JSON (revision 2)                                                                                |
+| log a pitch sends                        | 16 MB a minute (revision 2)                                                                               |
+| members taken off                        | 64 remembered (revision 2), and 64 places (version 11)                                                    |
+| members from one place                   | on an open pitch 8, both roles (an address; an IPv6 /64), `full` past it; no cap invite-only (version 11) |
+| from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new)          |
+| open listing seats                       | 1 to 12                                                                                                   |
+| host grace                               | 15 s                                                                                                      |
+| open listing refresh                     | every 5 minutes while listed                                                                              |
+| a pitch nobody is on                     | wiped 48 hours after its last change                                                                      |
 
 The per-pitch budgets count what is stored, from every member together: an action
 refused, or resent and answered `dup`, costs nothing, nor does a start answered `no`.
@@ -963,7 +970,9 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     as a write that did not land, and a join past a few on one socket `error rate`
     (`re: "join"`): try again after the backoff. A client may pace its own `resync` to one
     a second and coalesce its `me`.
-15. **From one place** (version 11 of the Worker; section 3). Nothing to change: a ninth
-    member from one address is refused `full`, and a new member id from the place of a
-    member the host took off is refused `replaced` with `why: "kicked"`, both answers
-    every client already ends on ("This pitch is full", "Taken off this pitch").
+15. **From one place** (version 11 of the Worker; section 3). Nothing to change: on an open pitch a
+    ninth member from one address is refused `full`, and a new member id from the place
+    of a member the host took off from another place is refused `replaced` with
+    `why: "kicked"`, both answers every client already ends on ("This pitch is full",
+    "Taken off this pitch"). An invite-only pitch takes any number from one address, up
+    to the role limits.
