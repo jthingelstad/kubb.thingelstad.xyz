@@ -1787,6 +1787,10 @@ for (const kind of STORES)
     const late = await h.push(keep(3, REPLAY.log));
     assert.equal(late.status, 429);
     assert.equal(late.json.error, "too-many");
+    // told to come back when the day's count starts again (T0 is 18:00 UTC), spread
+    // over ten minutes
+    const wait = Number(late.headers["retry-after"]);
+    assert.ok(wait >= 6 * 3600 && wait < 6 * 3600 + 600, String(wait));
     // the next UTC day is a new count
     h.tick(24 * 3600 * 1000);
     assert.deepEqual((await h.push(m.acts[2])).json, { ok: true });

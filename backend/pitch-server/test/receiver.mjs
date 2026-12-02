@@ -2,8 +2,9 @@
 // Worker's outbound service: every fetch the Worker or the tests make lands here.
 //
 //   POST https://receiver.test/push      a push: checked like the real one must
-//   POST https://receiver.test/control   { fail: n, failPitch, failStatus } answers that pitch's next n
-//                                        pushes failStatus (503 when not given);
+//   POST https://receiver.test/control   { fail: n, failPitch, failStatus, retryAfter } answers that
+//                                        pitch's next n pushes failStatus (503 when not given),
+//                                        with that retry-after (seconds) when given;
 //                                        { delayMs, delayPitch } holds that pitch's answers
 //                                        (kept per pitch: the test files run side by side,
 //                                        and one file's control must not undo another's)
@@ -38,6 +39,7 @@ export async function receiver(request) {
       state.fails.set(c.failPitch, {
         left: c.fail ?? 0,
         status: c.failStatus ?? 503,
+        retryAfter: c.retryAfter ?? null,
       });
     if (c.delayPitch) state.delays.set(c.delayPitch, c.delayMs ?? 0);
     return json({ ok: true });
@@ -77,7 +79,9 @@ export async function receiver(request) {
   const f = state.fails.get(msg.pitch);
   if (f && f.left > 0) {
     f.left--;
-    return json({ error: "try later" }, f.status);
+    const res = json({ error: "try later" }, f.status);
+    if (f.retryAfter) res.headers.set("retry-after", String(f.retryAfter));
+    return res;
   }
   if (!state.taken.has(key)) state.taken.set(key, msg);
   return json({ ok: true });

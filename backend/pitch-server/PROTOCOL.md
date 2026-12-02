@@ -844,7 +844,9 @@ Worker's `dev: true` is refused; backend/api/API.md "Dev pushes (retired)"). Ver
 signature over the exact bytes received, before parsing, with a constant-time compare,
 and refuse any scope but `production`, or none, before storing anything.
 
-Any 2xx means taken, a duplicate included: answer 200 to a key already stored. A 4xx
+Any 2xx means taken, a duplicate included: answer 200 to a key already stored. A 429
+with a `retry-after` of whole seconds (at most 30 hours; the api's day's cap on a match's
+end) is tried again after that wait, which counts as no try. A 4xx
 other than 401, 408 and 429 is a refusal for good: the push is given up at once (logged
 `push-dropped`). Anything else (401, which a secret rotation can cause, 408, 429, a 5xx),
 a network error or no answer within 10 s is retried: after 1 s, then doubling to at most

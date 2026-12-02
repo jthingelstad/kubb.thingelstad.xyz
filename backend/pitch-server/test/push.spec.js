@@ -106,6 +106,41 @@ describe("pushes", () => {
     a.close();
   });
 
+  it("a 429 that says when to come back is tried then, and spends no try", async () => {
+    const code = newCode();
+    const a = await joinOpened(code, "anna");
+    // the api's day's cap on a match's end: 429, retry-after the next UTC day
+    await receiverPost("/control", {
+      fail: 3,
+      failPitch: code,
+      failStatus: 429,
+      retryAfter: 6 * 3600,
+    });
+    a.send(startMsg(1));
+    await a.next((f) => f.t === "ok" && f.re === "start");
+    a.send(actMsg(1, 1, { over: true }));
+    await a.next((f) => f.t === "ok" && f.re === "act");
+    await waitUntil(
+      async () =>
+        notOpen((await receiverGet(`/received?pitch=${code}`)).attempts)
+          .length >= 3,
+    );
+    await settle(100);
+    const box = await outbox(code);
+    expect(box.map((r) => r.k)).toEqual(["start:1", "act:1:1", "keep:1"]);
+    for (const r of box) {
+      expect(r.tries).toBe(0);
+      expect(r.due).toBeGreaterThan(Date.now() + 6 * 3600 * 1000 - 60_000);
+    }
+    // six hours on, they go again and are taken
+    await runInDurableObject(stub(code), (inst) => {
+      inst.clock = () => Date.now() + 6 * 3600 * 1000 + 1000;
+    });
+    expect(await runDurableObjectAlarm(stub(code))).toBe(true);
+    await waitUntil(async () => (await outbox(code)).length === 0);
+    a.close();
+  });
+
   it("send what is pending again when the object wakes", async () => {
     const code = newCode();
     const a = await joinOpened(code, "anna");

@@ -97,9 +97,10 @@ About 1000 real matches a day fit (a match is tens to a few hundred pushes of ab
   `200 { "ok": true, "kept": false, "why": "cap" }`: taken, so the pitch stops sending
   it, and nothing is kept or folded;
 - a match's end (the `act` with `over`, and `keep`) has `pushFinalReserve` (a quarter)
-  more room, and past that is answered `429 too-many`, which the pitch tries again for
-  about 2 h 45 m, into the next UTC day: a real match's kept replay waits for room
-  rather than being lost.
+  more room, and past that is answered `429 too-many` with `retry-after` the seconds to
+  the next UTC day (spread over its first ten minutes). The pitch tries it again then,
+  and such a wait spends none of its tries, so a real match's kept replay waits for the
+  next day's room rather than being lost.
 
 Each pitch also has its own day of pushes on the pitch server (10 000 and 256 MiB;
 PROTOCOL.md "Pushes"), so one pitch cannot spend the day's cap alone in under a day.

@@ -28,7 +28,13 @@ import { DurableObject } from "cloudflare:workers";
 import { PITCH_CODE, playerOn, rebuildPitch, step } from "../core.mjs";
 import { allowed } from "./http.mjs";
 import { say, short } from "./log.mjs";
-import { PUSH, pushRequest, refusedForGood, retryDelay } from "./push.mjs";
+import {
+  PUSH,
+  pushRequest,
+  refusedForGood,
+  retryAfterMs,
+  retryDelay,
+} from "./push.mjs";
 
 // Five small records as JSON (pitch, doc, members, match, head), the current match's
 // action log, and the outbox of pushes AWS has not confirmed, with their retry state.
@@ -166,7 +172,8 @@ export class PitchDO extends DurableObject {
       "SELECT k, topic, body, tries, due FROM outbox ORDER BY rowid",
     )) {
       out.outbox.push({ k: r.k, topic: r.topic, body: JSON.parse(r.body) });
-      if (r.tries > 0) this.retry.set(r.k, { tries: r.tries, due: r.due });
+      if (r.tries > 0 || r.due > 0)
+        this.retry.set(r.k, { tries: r.tries, due: r.due });
     }
     return out;
   }
@@ -446,6 +453,7 @@ export class PitchDO extends DurableObject {
 
   async attempt(e) {
     let status = 0;
+    let later = null; // a 429's retry-after
     // A timer of our own, cleared on the answer: AbortSignal.timeout's timer would run
     // on after the answer and keep the object awake (and in-flight) for its full span.
     const abort = new AbortController();
@@ -466,6 +474,7 @@ export class PitchDO extends DurableObject {
         signal: abort.signal,
       });
       status = res.status;
+      later = retryAfterMs(status, res.headers.get("retry-after"));
       await res.body?.cancel();
     } catch {
       status = 0; // no answer
@@ -495,6 +504,29 @@ export class PitchDO extends DurableObject {
       .exec("SELECT 1 AS x FROM outbox WHERE k = ?", e.k)
       .toArray().length;
     if (!still) return;
+    // told when to come back (the api's day's cap on a match's end): then, and it is
+    // not a try, so the push outlasts the rest of the day
+    if (later !== null) {
+      const tries = this.retry.get(e.k)?.tries ?? 0;
+      const due = this.clock() + later;
+      this.retry.set(e.k, { tries, due });
+      this.sql.exec(
+        "UPDATE outbox SET tries = ?, due = ? WHERE k = ?",
+        tries,
+        due,
+        e.k,
+      );
+      say(this.env, "push-failed", {
+        pitch: this.code,
+        k: e.k,
+        topic: e.topic,
+        status,
+        tries,
+        later: Math.round(later / 1000),
+      });
+      this.syncAlarm();
+      return;
+    }
     const tries = (this.retry.get(e.k)?.tries ?? 0) + 1;
     const max = objectLimit(this.env, "PUSH_TRIES_MAX", PUSH.triesMax);
     if (refusedForGood(status) || tries >= max) {
