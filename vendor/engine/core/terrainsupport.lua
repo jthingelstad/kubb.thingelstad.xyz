@@ -8,8 +8,6 @@ local ground = tw.ground
 local support = {}
 local abs, min, max, floor, ceil, sqrt = math.abs, math.min, math.max, math.floor, math.ceil, math.sqrt
 local coarse = ground.H_STEP
-local fine = ground.PRINT_STEP
-local divisions = floor(coarse / fine + 0.5)
 local bounds = ground.BOUNDS
 local x0, y0 = bounds.x0, bounds.y0
 local cols = floor((bounds.x1 - x0) / coarse + 0.5)
@@ -20,57 +18,31 @@ local roundoff = 1e-12
 -- The partial derivatives of a bilinear cell take their extrema at its corners.
 local function cacheTile(G, i, j, k)
 	local cache = G.support
-	local base = j * (cols + 1) + i + 1
-	local subdivision = G.footprintCells and G.footprintCells[base] and divisions or 1
-	local step = coarse / subdivision
 	local x, y = x0 + i * coarse, y0 + j * coarse
-	local hi, lx, hx, ly, hy = -math.huge, math.huge, -math.huge, math.huge, -math.huge
-	for a = 0, subdivision - 1 do
-		for b = 0, subdivision - 1 do
-			local xx, yy = x + a * step, y + b * step
-			local h00 = ground.at(G.views.A, xx, yy)
-			local h10 = ground.at(G.views.A, xx + step, yy)
-			local h01 = ground.at(G.views.A, xx, yy + step)
-			local h11 = ground.at(G.views.A, xx + step, yy + step)
-			hi = max(hi, h00, h10, h01, h11)
-			local dx, dx1 = (h10 - h00) / step,(h11 - h01) / step
-			local dy, dy1 = (h01 - h00) / step,(h11 - h10) / step
-			if subdivision == divisions then
-				local idx = (divisions * j + b) * (divisions * cols) + divisions * i + a + 1
-				cache.h[idx], cache.dx[idx], cache.dy[idx], cache.cross[idx] = h00, dx, dy,(dx1 - dx) / step
-			end
-			lx, hx, ly, hy = min(lx, dx, dx1), max(hx, dx, dx1), min(ly, dy, dy1), max(hy, dy, dy1)
-		end
-	end
-	cache.top[k], cache.xmin[k], cache.xmax[k], cache.ymin[k], cache.ymax[k] = hi, lx, hx, ly, hy
+	local h00 = ground.at(G.views.A, x, y)
+	local h10 = ground.at(G.views.A, x + coarse, y)
+	local h01 = ground.at(G.views.A, x, y + coarse)
+	local h11 = ground.at(G.views.A, x + coarse, y + coarse)
+	local dx, dx1 = (h10 - h00) / coarse, (h11 - h01) / coarse
+	local dy, dy1 = (h01 - h00) / coarse, (h11 - h10) / coarse
+	cache.top[k] = max(h00, h10, h01, h11)
+	cache.xmin[k], cache.xmax[k] = min(dx, dx1), max(dx, dx1)
+	cache.ymin[k], cache.ymax[k] = min(dy, dy1), max(dy, dy1)
 end
 
 -- The physical bilinear patch at an interior sample, in permanent pitch coordinates.
 -- With its mixed derivative the tangent limits on an entire line segment follow
--- from one lookup. Fine coefficients use the same absolute heights as ground.at.
+-- from one lookup.
 local function cellPolynomial(G, x, y)
 	local xx, yy = max(bounds.x0, min(bounds.x1, x)), max(bounds.y0, min(bounds.y1, y))
 	local i = min(cols - 1, floor((xx - x0) / coarse))
 	local j = min(rows - 1, floor((yy - y0) / coarse))
 	local k = j * (cols + 1) + i + 1
-	local h, dx, dy, cross, u, v
-	if G.footprintCells and G.footprintCells[k] then
-		local cache = G.support
-		i = min(divisions * cols - 1, max(divisions * i, min(divisions * (i + 1) - 1, floor((xx - x0) / fine))))
-		j = min(divisions * rows - 1, max(divisions * j, min(divisions * (j + 1) - 1, floor((yy - y0) / fine))))
-		local idx = j * divisions * cols + i + 1
-		local tx, ty = i // divisions, j // divisions
-		local tile = ty*cols + tx + 1
-		if not cache.top[tile] then cacheTile(G, tx, ty, tile) end
-		h, dx, dy, cross = cache.h[idx], cache.dx[idx], cache.dy[idx], cache.cross[idx]
-		u, v = xx - (x0 + i * fine), yy - (y0 + j * fine)
-	else
-		local H = G.H
-		h = H[k]
-		dx, dy = (H[k + 1] - h) / coarse,(H[k + cols + 1] - h) / coarse
-		cross = ((H[k + cols + 2] - H[k + cols + 1]) / coarse - dx) / coarse
-		u, v = xx - (x0 + i * coarse), yy - (y0 + j * coarse)
-	end
+	local H = G.H
+	local h = H[k]
+	local dx, dy = (H[k + 1] - h) / coarse,(H[k + cols + 1] - h) / coarse
+	local cross = ((H[k + cols + 2] - H[k + cols + 1]) / coarse - dx) / coarse
+	local u, v = xx - (x0 + i * coarse), yy - (y0 + j * coarse)
 	h = h + dx * u + dy * v + cross * u * v
 	dx, dy = dx + cross * v, dy + cross * u
 	if x ~= xx then dx, cross = 0, 0 end
@@ -95,7 +67,6 @@ local function boundsForBox(G, xl, xh, yl, yh)
 			ceiling = max(ceiling, cache.top[k])
 			lowX, highX = min(lowX, cache.xmin[k]), max(highX, cache.xmax[k])
 			lowY, highY = min(lowY, cache.ymin[k]), max(highY, cache.ymax[k])
-			if G.footprintCells and G.footprintCells[j * (cols + 1) + i + 1] then step = fine end
 		end
 	end
 	if xl < bounds.x0 or xh > bounds.x1 then lowX, highX = min(lowX, 0), max(highX, 0) end
@@ -176,13 +147,11 @@ local function emit(x, y, z, gx, gy, wood, kind, dx, dy)
 	local inv = 1 / sqrt(1 + gx * gx + gy * gy)
 	local sep = (z - h) * inv
 	if sep >= margin then return end
-	local ix = min(cols * divisions, max(0, floor((x - x0) / fine + roundoff)))
-	local iy = min(rows * divisions, max(0, floor((y - y0) / fine + roundoff)))
 	-- Along a physical grid line its varying coordinate names the physical
 	-- segment; a smooth witness belongs to its bilinear cell.
-	local k = min(rows - 1, iy // divisions) * (cols + 1) + min(cols - 1, ix // divisions) + 1
-	if not (view.G.footprintCells and view.G.footprintCells[k]) then ix, iy = ix - ix % divisions, iy - iy % divisions end
-	local key = 17 + ((iy * (cols * divisions + 1) + ix) * 4 + kind) * 64 + wood
+	local ix = min(cols, max(0, floor((x - x0) / coarse + roundoff)))
+	local iy = min(rows, max(0, floor((y - y0) / coarse + roundoff)))
+	local key = 17 + ((iy * (cols + 1) + ix) * 4 + kind) * 64 + wood
 	if flip then x, y, gx, gy = -x, 8 - y, -gx, -gy end
 	append(box, false, x, y, z, -gx * inv, -gy * inv, inv, sep, key)
 end

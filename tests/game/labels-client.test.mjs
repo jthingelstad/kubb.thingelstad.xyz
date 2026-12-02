@@ -127,14 +127,14 @@ browserTest("the menu's rows say what they set and show it", async () => {
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), false);
     await page.click("[data-test=settings-done]");
     // at the foot, small: the version label, the newest engine in the parentheses,
-    // and the older engines the site carries beside it.
+    // and no "Also plays" line, since the site carries the newest engine alone
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      "1.20.0 (1.9.1)",
+      "1.21.0 (1.10.0)",
     );
-    assert.match(
-      await page.textContent("[data-test=menu-version-also]"),
-      /^\s*Also plays 1\.8\.1\s*$/,
+    assert.equal(
+      await page.locator("[data-test=menu-version-also]").count(),
+      0,
     );
     assert.deepEqual(page.errors, []);
   } finally {

@@ -131,7 +131,7 @@ async function myTogo(page, ms = 20000) {
 
 const status = (page) => page.textContent("[data-test=status]");
 
-for (const mm of ["1.9", "1.8"])
+for (const mm of ["1.10"])
   browserTest(
     `a pitch on ${mm}: throw to go on, both batons blind, one verdict, then the match in step`,
     async () => {
@@ -141,7 +141,7 @@ for (const mm of ["1.9", "1.8"])
       });
       const guest = await join(code, "Gentle Ginkgo", "portrait");
       try {
-        if (mm !== "1.9") for (const p of [host, guest]) await only(p, [mm]);
+        if (mm !== "1.10") for (const p of [host, guest]) await only(p, [mm]);
         await host.click("[data-test=join-A]");
         await guest.click("[data-test=join-B]");
         // the host wrote the throw to go on; both read it

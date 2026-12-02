@@ -59,8 +59,8 @@ const replayOf = (engine) => ({
 test("the package carries one bundle per engine, newest first, the same bytes every time", async () => {
   assert.equal(reelEngines(vendorDir), "0.7,0.6");
   assert.deepEqual(devReelEngines(vendorDir), ["0.7", "0.6"]);
-  // this checkout: 1.9 and 1.8 (docs/ENGINES.md), REEL_ENGINES "1.9,1.8"
-  assert.equal(reelEngines(), "1.9,1.8");
+  // this checkout: 1.10 alone (docs/ENGINES.md), REEL_ENGINES "1.10"
+  assert.equal(reelEngines(), "1.10");
   assert.deepEqual(
     engineEntries().map((e) => e.name),
     carriedEngines().map((e) => `engines/${e.mm}.json`),

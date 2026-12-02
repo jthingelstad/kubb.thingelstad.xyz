@@ -25,11 +25,6 @@ const RAISING = [
   ["hand", "By hand"],
   ["auto", "Automatic"],
 ];
-const SURFACES = [
-  ["grass", "Grass"],
-  ["sand", "Sand"],
-  ["snow", "Snow"],
-];
 
 // The device rows' view of a Game and its Sound: read as each row is drawn, so the
 // Settings card, drawn again after a pick, shows the values as they now are.
@@ -79,7 +74,7 @@ function gameDevice(game, sound) {
 }
 
 export class Menu {
-  // hooks: { game, sound, howto, home, resign?, surface?, scene?, sheet?, report?, view?, release?: { text, detail }, mode }
+  // hooks: { game, sound, howto, home, resign?, scene?, sheet?, report?, view?, release?: { text, detail }, mode }
   // view: { get() -> "wide" | "thrower", set(v) }
   constructor(root, hooks) {
     this.hooks = hooks;
@@ -192,29 +187,12 @@ export class Menu {
               ),
             )
           : null,
-        // the practice pitch's own options, scene first (engine 0.14): the Scene
-        // as picture tiles, then a Surface row only where the scene leaves one
-        // (Black & White), from the engine's card (pitch.optionRows)
+        // the practice pitch's Scene as picture tiles (engine 0.14), from the
+        // engine's card (pitch.optionRows). A scene, its surface and its set are one
+        // unit (engine 1.10.0), so there is no Surface row.
         ...(game.mode === "practice" && this.hooks.scene
-          ? this.practiceRows(game, row, render)
-          : game.mode === "practice" && this.hooks.surface
-            ? [
-                row(
-                  "menu-surface",
-                  "Surface",
-                  seg(
-                    SURFACES,
-                    game.viewData?.surface || "grass",
-                    (v) => {
-                      this.hooks.surface(v);
-                      render();
-                    },
-                    "surface",
-                    "Surface",
-                  ),
-                ),
-              ]
-            : []),
+          ? this.practiceRows(game)
+          : []),
         button(
           game.mode === "match" ? "BACK TO THE MATCH" : "BACK TO THE PITCH",
           () => this.close(),
@@ -269,8 +247,8 @@ export class Menu {
 
   // Settings from the menu: the device's rows as a card of their own in the menu's
   // place, DONE (or Escape) back to the menu.
-  // Practice's Scene tiles and, where the scene leaves one, its Surface row.
-  practiceRows(game, row, render) {
+  // Practice's Scene tiles.
+  practiceRows(game) {
     const scene = sceneId(game.viewData?.scene);
     let card;
     try {
@@ -279,7 +257,6 @@ export class Menu {
       return [];
     }
     const sceneRow = card.rows.find(([k]) => k === "scene");
-    const surfaceRow = card.rows.find(([k]) => k === "surface");
     this.tiles?.stop();
     this.tiles = sceneTiles({
       choices: sceneRow[2],
@@ -289,10 +266,10 @@ export class Menu {
       test: "menu-scene-tile",
       onPick: (v) => {
         this.hooks.scene(v);
-        render();
+        this.render?.();
       },
     });
-    const out = [
+    return [
       h(
         "div.opt.opt-scene",
         { "data-test": "menu-scene" },
@@ -300,24 +277,6 @@ export class Menu {
         this.tiles.el,
       ),
     ];
-    if (surfaceRow && this.hooks.surface)
-      out.push(
-        row(
-          "menu-surface",
-          surfaceRow[1],
-          seg(
-            surfaceRow[2],
-            game.viewData?.surface || surfaceRow[2][0][0],
-            (v) => {
-              this.hooks.surface(v);
-              render();
-            },
-            "surface",
-            surfaceRow[1],
-          ),
-        ),
-      );
-    return out;
   }
 
   openSettings() {

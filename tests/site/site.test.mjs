@@ -642,9 +642,9 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.20.0 on 1.9.1, carrying 1.8 beside it (docs/ENGINES.md)
-  assert.equal(release.text, "1.20.0 (1.9.1)");
-  assert.equal(release.detail, "Also plays 1.8.1");
+  // this checkout: 1.21.0 on 1.10.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.21.0 (1.10.0)");
+  assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
   assert.equal(releaseOf("0.2.0", sha, two).detail, "Also plays 0.9.0");
@@ -1143,7 +1143,8 @@ test("robots.txt: crawlers stay off per-match addresses, link previews do not", 
 
 test("/engine/ says what is true of old matches", () => {
   // QA, 2026-11-22: it promised "last month's match still plays back just as it
-  // happened", untrue: the site carries only the engines it supports (today 1.4, and 1.0 for the iPhone app). Sources: the
+  // happened", untrue: the site carries only the engines it supports (since web
+  // 1.21.0 the newest alone: docs/ENGINES.md). Sources: the
   // engine's docs/VERSIONING.md "Playing together" (a match belongs to its
   // major.minor for its whole life) and "Carrying several engines" (the supported set
   // is the newest minor; a kept match from an engine no longer carried says it was
@@ -1153,16 +1154,13 @@ test("/engine/ says what is true of old matches", () => {
   assert.ok(!html.includes("still plays back"));
   assert.ok(!html.includes("Old matches still work"));
   assert.match(html, /can no longer be replayed/);
-  assert.match(
-    html,
-    /the newest version, and the older one the iPhone app still uses/,
-  );
+  assert.match(html, /The site plays the newest version only\./);
 });
 
 test("/engine/ counts the golden corpus the site vendors", () => {
   const html = PAGES.find((p) => p.path === "/engine/").render({});
-  assert.deepEqual(GOLDEN_COUNT, { matches: 34, hashes: 1353 });
-  assert.match(html, /We keep 1353 hashes from 34 test matches\./);
+  assert.deepEqual(GOLDEN_COUNT, { matches: 34, hashes: 1196 });
+  assert.match(html, /We keep 1196 hashes from 34 test matches\./);
 });
 
 const pitchsidePage = (path) =>

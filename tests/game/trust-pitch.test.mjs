@@ -115,14 +115,14 @@ const only = (page, carries) =>
 
 // A pitch with Happy Hazel (the host, Team A) and Gentle Ginkgo (Team B), its match
 // started and in step on `mm`'s engine, waiting for A's first throw.
-async function started(mm = "1.9") {
+async function started(mm = "1.10") {
   const code = makePitchCode();
   const host = await join(code, "Happy Hazel");
   const guest = await join(code, "Gentle Ginkgo", { kind: "portrait" });
-  if (mm !== "1.9") for (const p of [host, guest]) await only(p, [mm]);
+  if (mm !== "1.10") for (const p of [host, guest]) await only(p, [mm]);
   await host.click("[data-test=join-A]");
   await guest.click("[data-test=join-B]");
-  if (mm !== "1.9")
+  if (mm !== "1.10")
     await waitFor(
       host,
       (mm) => {

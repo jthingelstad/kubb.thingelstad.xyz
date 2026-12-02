@@ -6,9 +6,11 @@ import fs from "node:fs";
 import test from "node:test";
 import {
   IOS,
+  ONLINE_NOTE,
   VERSIONS_SCHEMA,
   checkIos,
   compareVersion,
+  onlineNote,
   versionsFile,
 } from "../../src/site/versions.mjs";
 import { releaseOf } from "../../tools/build.mjs";
@@ -52,20 +54,35 @@ test("the App Store's version is the one set by hand, never the repository's", (
     assert.equal(f.ios.appStore, IOS.appStore);
     assert.equal(f.web.version, version);
   }
-  // the values set today (the owner, 2026-11-28: 1.1.0 is in the App Store); the
+  // the values set today: 1.4.0 has been in the App Store since 2026-11-30; the
   // hard block is off unless the owner sets it
-  assert.equal(IOS.appStore, "1.1.0");
-  // the web dropped engine 1.0 with web 1.9.0: iPhone 1.0.0 (1.0 alone) can no longer
-  // share a pitch with it, 1.1.0 (1.4 and 1.0) still can
-  assert.equal(IOS.onlinePlay, "1.1.0");
+  assert.equal(IOS.appStore, "1.4.0");
+  // web 1.21.0 carries engine 1.10 alone (the owner, 2026-12-01): the first iPhone
+  // version on it is 1.7.0, in TestFlight, not yet in the App Store
+  assert.equal(IOS.onlinePlay, "1.7.0");
   assert.equal(IOS.supported, null);
+  assert.equal(
+    ONLINE_NOTE,
+    "On iPhone, the version that plays online with the web is in TestFlight, not yet on the App Store.",
+  );
   assert.ok(Object.isFrozen(IOS));
 });
 
-test("no version an app is sent to is newer than the store's", () => {
+test("no build is shut out for a version the store lacks; online play may wait on TestFlight, and says so", () => {
   assert.doesNotThrow(() => checkIos());
   const at = (o) => () => checkIos({ ...IOS, ...o });
-  assert.throws(at({ onlinePlay: "1.2.0", appStore: "1.1.0" }), /newer/);
+  // onlinePlay ahead of the store: allowed, with the note
+  assert.doesNotThrow(at({ onlinePlay: "1.2.0", appStore: "1.1.0" }));
+  assert.match(
+    onlineNote({ appStore: "1.1.0", onlinePlay: "1.2.0", supported: null }),
+    /TestFlight, not yet on the App Store/,
+  );
+  // once the store has it, or with no floor, no note
+  for (const onlinePlay of ["1.1.0", "1.0.0", null])
+    assert.equal(
+      onlineNote({ appStore: "1.1.0", onlinePlay, supported: null }),
+      null,
+    );
   assert.throws(at({ supported: "1.2.0", appStore: "1.1.0" }), /newer/);
   assert.throws(at({ supported: "1.1.0", onlinePlay: "1.0.0" }), /supported/);
   assert.throws(at({ appStore: "1.1" }), /not a version/);

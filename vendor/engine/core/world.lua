@@ -150,8 +150,6 @@ world.tune = {
 	                       -- the turf, up to its surface's `seat` (world.seat). 0: kubbs stand
 	                       -- plumb, as before 1.0. The owner, 2026-11-22: "yes turn on the kubbs
 	                       -- too stable"
-	grassStiffness = 0,     -- pressure per metre of indentation (Pa/m), zero for rigid ground
-	sandCraters = 0,       -- Beach: displace dry sand into raised rims
 	ground = 0,            -- 1 (1.8.0, built switched off; tune/faithful.lua): the pitch is a place (core/ground):
 	                       -- a height field the pieces stand on and meet along its own normal, and
 	                       -- patches of harder and softer ground (and thicker and thinner turf) that
@@ -180,6 +178,9 @@ world.tune = {
 --   digLever    m; rolling resistance lever (per unit dig) a dug-in body gets
 --   digTime     s; how fast that lever fades
 --   roll        m; rolling resistance lever for the round baton at all times
+--   boxRoll     (optional; foam) m: rolling resistance lever for a box (a kubb, the king)
+--               on a soft surface, its edge sunk into it, under the ground's push as the
+--               baton's roll is; absent, a box has only the dig's fading lever
 --   texture     (optional) what a flat plane leaves out (Jamie, 2026-11-14:
 --               "in a real game there is always random stuff because of the
 --               surface"). The ground is cut into `cell`-sized patches, each
@@ -244,7 +245,7 @@ world.surfaces = {
 		seatMu = 0.6,     -- (tune.seatHold) loose sand round a pressed base (an estimate; sand's own mu is 0.9)
 		texture = { cell = 0.2, muVar = 0.25, eVar = 0.4, digVar = 0.7, bump = 0.18, bumpSpeed = 0.6,
 			drag = 6, grip = 20, gripSpeed = 0.6 },
-		field = { muVar = 0.1, eVar = 0.3, digVar = 0.5, dragVar = 0.3 },   -- packed and loose sand
+		field = { muVar = 0, eVar = 0, digVar = 0, dragVar = 0 },   -- loose sand, the same everywhere (1.10.0)
 	},
 	-- snow (Jamie, 2026-11-14): packed snow is slick to a fast piece, but soft:
 	-- a steep landing plugs, almost nothing bounces, and a sliding piece ploughs
@@ -282,12 +283,17 @@ world.surfaces = {
 			drag = 0.6, grip = 60, gripSpeed = 0.7, hold = 6 },
 		field = { muVar = 0, eVar = 0, digVar = 0, dragVar = 0 },   -- a built floor: the same everywhere
 	},
-	-- Silica-textured acrylic on a rigid slab. Wood contact estimates, documented
-	-- in docs/notes/scenes.md: Coulomb friction, restitution and rolling resistance.
-	acrylic = {
-		name = "acrylic", mu = 0.65, e = 0.45, roll = 0.001,
-		dig = 0, digSpeed = 0, digRamp = 1, digLever = 0, digTime = 1,
-		rigid = true,
+	-- Foam (1.10.0; the owner, 2026-12-01: "assume a 1" foam pad is on the floor"): a soft,
+	-- low-rebound 25 mm EVA mat, the kind laid to protect the pieces and the floor, on a rigid
+	-- slab: flat, the same everywhere and elastic (it keeps no mark). A landing first spends
+	-- dustWork J/kg in the mat's hysteresis (the regolith's layer mechanism, dustRestitution)
+	-- and what is left comes back with restitution e; a baton's and a box's edge sink into it,
+	-- so both roll against a lever of several millimetres. The figures, how they were derived
+	-- and which are estimates: docs/notes/scenes.md "Court".
+	foam = {
+		name = "foam", mu = 0.9, e = 0.2, dustWork = 6.5, roll = 0.004, boxRoll = 0.004,
+		dig = 0, digSpeed = 0.3, digRamp = 1, digLever = 0, digTime = 0.1,
+		seat = 0, seatMu = 0,
 		texture = { cell = 1, muVar = 0, eVar = 0, digVar = 0, bump = 0, bumpSpeed = 1e9,
 			drag = 0, grip = 0, gripSpeed = 0 },
 		field = { muVar = 0, eVar = 0, digVar = 0, dragVar = 0 },
@@ -382,11 +388,6 @@ function world.new(opts)
 	local G = opts.ground
 	if world.tune.ground > 0 and G ~= false and opts.texture ~= false then
 		G = G or tw.ground.get(0, opts.scene, surf.name)
-		if not G.wear and (surf.name == "grass" and world.tune.grassStiffness > 0
-			or surf.name == "sand" and world.tune.sandCraters == 1) then
-			G = tw.ground.owned(G)
-		end
-		if G.sandLayer then w.sandRemainder = {} end
 		if not (G.flat and (G.shape.patch or 0) == 0) then
 			w.gv = tw.ground.view(G, opts.side)
 			w.gTop = w.gv.top
@@ -797,7 +798,6 @@ local K_GF <const> = 78      -- the step in which the bounce passes take the man
 local K_PS <const> = 79      -- the contact's gap (B's own surface is sep along -n from the point)
 local K_LW <const>, K_LW1 <const>, K_LW2 <const> = 80, 81, 82   -- (tune.islands) a pair contact's impulses
                                                                 -- before the bounce passes: its warm start
-local K_MARK <const> = 83   -- the original vertical depression at this step's contact point
 local MF_MAX <const> = 8     -- the most records a manifold takes (body.tune.rimPoints)
 
 local REC = {}   -- the records of this step's active contacts, 1 .. nRec (reused)
@@ -1507,8 +1507,8 @@ local function supported(b, nPair, slop, stableLine)
 	if k < (stableLine and 2 or 3) then return false end
 	local x, y = b.x, b.y
 	if stableLine then
-		-- On a sand ridge two loaded sites can span the centre. Allow a
-		-- line within the solver's positional resolution once motion is
+		-- On a ridge of the whole-box terrain two loaded sites can span the centre.
+		-- Allow a line within the solver's positional resolution once motion is
 		-- almost imperceptible. One site or two on the same side cannot.
 		for i = 1, k - 1 do
 			local ax, ay = SUPX[i] - x, SUPY[i] - y
@@ -1828,58 +1828,6 @@ end
 
 -- One run of the step's stages over the bodies SEL takes, for dt, stamped `stamp`
 -- (world.step: the whole step, or with tune.islands a substep of the island or the rest).
--- Resolve the short grass compression/unloading cycle in the existing impact
--- impulse. A point that actually pushed while closing receives a share of the
--- compression work: J * approach / (2*(1+e)) for a Newton normal impact.
--- The retained part of the peak depth changes future height and slope.
-local function compactGrass(V, r, x, y, stiffness)
-	local approach, impulse = -r[K_V0], r[K_LN]
-	if approach <= 0 or impulse <= 0 then return end
-	local a = r[K_A]
-	local area
-	if a.shape == 1 then
-		area = (4 * a.hx * a.hy - 2 * a.bevel^2) / (a.bevel > 0 and 8 or 4)
-	else
-		area = math.pi * a.r * a.r / max(1, a.rimN)
-	end
-	local depth2 = impulse * approach / ((1 + r[K_E]) * stiffness * area)
-	-- Reloading a depression p takes less travel to its old maximum: with
-	-- virgin slope k and unloading slope k/(1-f), the work to a deeper
-	-- compression d is k/2 * (d^2 - p^2/f), where f=5/7 is retained.
-	local nz = r[K_NZ]
-	local mark = r[K_MARK] * nz
-	local f = tw.ground.retained
-	if depth2 <= (1 - f) * (mark / f)^2 then return end
-	local peak = sqrt(depth2 + mark * mark / f) / nz
-	if peak >= 0.0014 then tw.ground.press(V, x, y, peak) end
-end
-
--- Katsuragi and Durian (2013), Eq. 8: pressure from normal entry speed
--- squared and from depth. Approximate mean squared speed over penetration
--- as half its incident value. The part of impact work dissipated by the
--- contact displaces a corresponding volume; the rigid solver supplies J.
-local function craterSand(w, r, x, y, dt, g)
-	local speed = -r[K_V0] - g*dt
-	-- The resting load does not excavate. Contacts below the solver’s
-	-- impact threshold are support, including a box rocking on its rim.
-	if speed <= RS_IN or r[K_LN] <= 0 then return end
-	local b = r[K_A]
-	local area, volume
-	if b.shape == 1 then
-		area = (4*b.hx*b.hy-2*b.bevel^2)/(b.bevel > 0 and 8 or 4)
-		volume = (4*b.hx*b.hy-2*b.bevel^2)*2*b.hz
-	else
-		area = math.pi*b.r*b.r/max(1,b.rimN)
-		volume = math.pi*b.r*b.r*2*(b.hl+b.r)
-	end
-	local density, mu = 1510, 0.726542528
-	local work = r[K_LN]*speed*(1-r[K_E])/2
-	local dynamic = 1.35*mu*density*speed*speed*area
-	local slope = 8*mu*sqrt(density*b.m/volume)*g*area
-	local depth = 2*work/(dynamic+sqrt(dynamic*dynamic+2*slope*work))
-	tw.ground.displaceSand(w.gv,x,y,area*depth,w.sandRemainder)
-end
-
 local function run(w, t, dt, stamp, P)
 	local invDt = 1 / dt
 	local surf = w.surface
@@ -1934,7 +1882,7 @@ local function run(w, t, dt, stamp, P)
 			pj.dead = nil
 		end
 	end
-	if inAir and t.deadLanding > 0 and not surf.rigid and not surf.dustWork then
+	if inAir and t.deadLanding > 0 and not surf.dustWork then
 		-- the drilled kubb's spin about its long axis as it flies, for the catch (tune.deadLanding)
 		local pj = w.projectile
 		if pj and pj.aeroK then
@@ -2244,10 +2192,6 @@ local function run(w, t, dt, stamp, P)
 			local i11, i12, i13, i22, i23, i33 = a.i11, a.i12, a.i13, a.i22, a.i23, a.i33
 			local avx, avy, avz, awx, awy, awz = a.vx, a.vy, a.vz, a.wx, a.wy, a.wz
 			local sep = cSep[i]
-			if i > nPair and GV and GV.G.wear and not GV.G.sandLayer and t.grassStiffness > 0 then
-				-- All contacts in this solve load the same starting surface.
-				r[K_MARK] = GV.G.wearLast > 0 and tw.ground.residual(GV, px, py) or 0
-			end
 			local bias, relax
 			if sep > 0 then
 				bias, relax = -sep * invDt, -sep * invDt
@@ -2313,14 +2257,7 @@ local function run(w, t, dt, stamp, P)
 					dig = a.gDig[k]
 					if a.gN[k] > 0 then bite = a.gBite[k] * biteFade end
 					local wf = warmF
-					if ISL then
-						if w.sandRemainder then
-							-- A longer step after an impact must not amplify its impulse.
-							wf = warmF * min(1, dt / a.dtPrev)
-						else
-							wf = warmF * dt / a.dtPrev
-						end
-					end
+					if ISL then wf = warmF * dt / a.dtPrev end
 					ln = a.gN[k] * wf
 					-- its friction, kept as the ground's x and y (the store), put back on this
 					-- step's tangents (its part along z: perpendicular to this step's n)
@@ -2409,14 +2346,7 @@ local function run(w, t, dt, stamp, P)
 					if a.gN[k] > 0 then bite = a.gBite[k] * biteFade end
 					-- (tune.islands: the impulses of a run of another length, scaled to this one)
 					local wf = warmF
-					if ISL then
-						if w.sandRemainder then
-							-- A longer step after an impact must not amplify its impulse.
-							wf = warmF * min(1, dt / a.dtPrev)
-						else
-							wf = warmF * dt / a.dtPrev
-						end
-					end
+					if ISL then wf = warmF * dt / a.dtPrev end
 					ln, l1, l2 = a.gN[k] * wf, a.gT1[k] * wf, a.gT2[k] * wf
 				else
 					-- a new contact: how steeply and how fast did it arrive?
@@ -2995,11 +2925,6 @@ local function run(w, t, dt, stamp, P)
 			end
 			a.gStamp[k], a.gN[k], a.gT1[k], a.gT2[k] = stamp, ln, l1, l2
 			a.groundImpulse = a.groundImpulse + ln
-			if GV and GV.G.sandLayer then
-				craterSand(w, r, cPx[idx], cPy[idx], dt, g)
-			elseif GV and GV.G.wear and t.grassStiffness > 0 then
-				compactGrass(GV, r, cPx[idx], cPy[idx], t.grassStiffness)
-			end
 			if w.onContact and a == proj and r[K_LNMAX] > 0 then
 				w.onContact(w.time, a, nil, r[K_LNMAX], ln)
 			end
@@ -3184,13 +3109,12 @@ local function run(w, t, dt, stamp, P)
 						b.wx, b.wy, b.wz = b.wx + kx, b.wy + ky, b.wz + kz
 					end
 				else
-					local lever = b.dig
-					-- The loose sand resists rolling under a sustained load
-					-- after the impact plug has faded. Use a 2 mm lever,
-					-- the vertical resolution of the permanent sand layer.
-					if w.sandRemainder and b.impact ~= stamp and lever == 0 then lever = 0.002 end
-					rollResist(b, lever, gi)
+					rollResist(b, b.dig, gi)
 				end
+				-- (foam) a box's edge sunk into a soft surface: a lever under the push as the
+				-- turf feels it (`load`), as the baton's roll above
+				local boxRoll = surf.boxRoll
+				if boxRoll and b.shape ~= 2 then rollResist(b, boxRoll, load) end
 				local tex = surf.texture
 				if tex then
 					local r33 = b.r33
@@ -3320,13 +3244,15 @@ local function run(w, t, dt, stamp, P)
 				-- Recheck support every step once slow long enough. A momentary
 				-- shift in load does not restart a resting box's quiet interval.
 				if ready and GV and groundBox then
-					-- A line of support needs far less motion than ordinary
+					-- Where the pitch carries whole-box support (Beach), a box can rest
+					-- on a line of support or on terrain inside its face that the reduced
+					-- manifold leaves out. A line needs far less motion than ordinary
 					-- sleep: below 1 mm/s and about 0.032 rad/s.
-					local sand = GV.G.sandLayer
-					local stableLine = sand and vx * vx + vy * vy + vz * vz < 1e-6
+					local whole = GV.G.support
+					local stableLine = whole and vx * vx + vy * vy + vz * vz < 1e-6
 						and wx * wx + wy * wy + wz * wz < 1e-3
 					ready = supported(b, nPair, slop, stableLine)
-					if not ready and sand then
+					if not ready and whole then
 						local support = tw.terrainSupport
 						ready = support.straddles(b, GV, slop) or support.encloses(b, GV, slop)
 							or support.encloses(b, GV, slop, true)
@@ -3378,7 +3304,7 @@ local function islandStep(w, t, P)
 			SPD[i] = 0
 		end
 	end
-	local island, rest, loadedSand = false, false, false
+	local island, rest = false, false
 	local fast = 0
 	for i = 1, nb do
 		local b = bodies[i]
@@ -3393,11 +3319,6 @@ local function islandStep(w, t, P)
 					if dx * dx + dy * dy + dz * dz < reach * reach
 						and (not c.fixture or nearFixture(c, dx, dy, dz, r + tm + s * dt)) then near = true break end
 				end
-			end
-			-- Once a slow box is loading the excavated sand, resolve the
-			-- changing support at two half steps before certifying its rest.
-			if w.sandRemainder and b.shape == 1 and b.sleepTime > 0 then
-				near, loadedSand = true, true
 			end
 			if near then
 				b.isle = ISLE; island = true
@@ -3419,7 +3340,6 @@ local function islandStep(w, t, P)
 			if m < n then n = m end
 			if n < 1 then n = 1 end
 		end
-		if loadedSand then n = max(n, 2) end
 		local h = dt / n
 		SEL = 1
 		collide.dt = h

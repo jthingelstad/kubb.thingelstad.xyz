@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { Engine, SLICE_MS } from "../../src/engine/index.js";
 import { bundleLua, carriedEngines } from "../../tools/lua-bundle.mjs";
 import "../net/room-engine.mjs";
-import { lineup, matchOptions, announce } from "../../src/net/lobby.js";
+import { ENGINE, lineup, matchOptions, announce } from "../../src/net/lobby.js";
 
 const START = { year: 2026, month: 11, day: 28, hour: 12, min: 0 };
 const newest = () => Engine.create({ sources: bundleLua() });
@@ -91,7 +91,7 @@ test("a sliced computer match ends every action on the unsliced hash", async () 
 test("applyFrom and rebuild sliced give the unsliced hashes", async () => {
   const src = await newest();
   if (!src.has("slices")) return;
-  const me = announce(["1.9"]);
+  const me = announce([ENGINE]);
   const members = [
     { id: "anna", connected: true, me },
     { id: "bo", connected: true, me },
@@ -102,7 +102,7 @@ test("applyFrom and rebuild sliced give the unsliced hashes", async () => {
       doc,
       lineup(doc, members),
       { seed: 5, start: START },
-      "1.9",
+      ENGINE,
     ),
     cpu: "both",
     maxTurns: 4,

@@ -69,9 +69,11 @@ browserTest(
 );
 
 browserTest(
-  "a deploy that drops an engine: reload to keep playing with friends",
+  "a deploy that moves to another engine: reload to keep playing with friends",
   async () => {
-    const r = await staleNotice((d) => ({ ...d, also: d.also.slice(0, -1) }));
+    // the site carries the newest engine alone (docs/ENGINES.md), so a deploy that
+    // changes what it plays moves that one engine to another minor
+    const r = await staleNotice((d) => ({ ...d, engine: "9.0.0", also: [] }));
     assert.equal(
       r.text,
       "A new version is out: reload to keep playing with friends",

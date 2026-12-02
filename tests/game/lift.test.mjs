@@ -248,9 +248,9 @@ const plumb = (it) =>
   (Math.acos(Math.min(1, 1 - 2 * (it.qx * it.qx + it.qy * it.qy))) * 180) /
   Math.PI;
 
-// Every carried engine (1.8 and the newest) has terrain: each settled entry says its
-// centre height (`restZ`) as well as its seat.
-for (const version of ["1.8", undefined])
+// The carried engine has terrain: each settled entry says its centre height
+// (`restZ`) as well as its seat.
+for (const version of [undefined])
   test(`a watched raise matches the seat and next throw on ${version ?? "the newest engine"}`, async () => {
     for (const camera of ["turn", "wide", "B"]) {
       const e = await autoMatch({

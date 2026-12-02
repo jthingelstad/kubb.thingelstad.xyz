@@ -15,6 +15,7 @@ import { chromium } from "playwright";
 import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
+import { ONLINE_NOTE } from "../../src/site/versions.mjs";
 
 let available = false;
 try {
@@ -193,16 +194,17 @@ browserTest(
         host,
         () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
       );
-      // what a page says: the newest, marked, and the 1.8 it carries beside it
+      // what a page says: the newest, marked, and nothing beside it (web 1.21.0
+      // carries the newest alone)
       await waitFor(
         guest,
         () =>
-          window.__kubb.pitch.room.me.engine === "1.9+engines" &&
-          window.__kubb.pitch.room.me.engines.join() === "1.9,1.8",
+          window.__kubb.pitch.room.me.engine === "1.10+engines" &&
+          window.__kubb.pitch.room.me.engines.join() === "1.10",
       );
       await freeze(watcher, IPHONE_09);
       await sawMember(host, "0.9+engines");
-      assert.equal(await roomEngine(host), "1.9");
+      assert.equal(await roomEngine(host), "1.10");
       assert.equal(await host.isHidden("[data-test=lobby-engine]"), true);
       // the options are drawn (the Computer row shows only while a side is empty)
       await host.waitForSelector("[data-test=lobby-opt-raising]");
@@ -211,15 +213,15 @@ browserTest(
       for (const p of [host, guest])
         await waitFor(p, () => !!window.__kubb.pitch.state().matchEngine);
       const [h, g] = await Promise.all([pst(host), pst(guest)]);
-      assert.equal(h.matchEngine, "1.9");
+      assert.equal(h.matchEngine, "1.10");
       const v = await host.evaluate(() => window.__kubb.engine.version);
       assert.deepEqual(
         [h.engine, g.engine, h.announced, g.announced],
-        [v, v, "1.9+engines", "1.9+engines"],
+        [v, v, "1.10+engines", "1.10+engines"],
       );
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.carried()),
-        ["1.9", "1.8"],
+        ["1.10"],
       );
       for (const p of [host, guest, watcher]) assert.deepEqual(p.errors, []);
     } finally {
@@ -249,17 +251,18 @@ browserTest(
       await only(guest, ["0.9", "0.8", "0.7"]);
       await sawMember(host, "0.9+engines");
       await host.waitForSelector("[data-test=lobby-engine]:not([hidden])");
-      // the host is told who, by the name the lobby shows (docs/VERSIONS.md)
+      // the host is told who, by the name the lobby shows (docs/VERSIONS.md), and,
+      // while the iPhone version that plays here is only in TestFlight, where it is
       assert.equal(
         await host.textContent("[data-test=lobby-engine]"),
-        "Lucky Larch needs to update Throwing Wood before this pitch can start.",
+        `Lucky Larch needs to update Throwing Wood before this pitch can start. ${ONLINE_NOTE}`,
       );
       // everyone else, kindly, that a player needs to update, naming nobody
       await sawMember(friend, "0.9+engines");
       await friend.waitForSelector("[data-test=lobby-engine]:not([hidden])");
       assert.equal(
         await friend.textContent("[data-test=lobby-engine]"),
-        "A player here needs to update Throwing Wood before this pitch can start.",
+        `A player here needs to update Throwing Wood before this pitch can start. ${ONLINE_NOTE}`,
       );
       assert.equal(
         await host.evaluate(

@@ -1,6 +1,30 @@
 [
   {
     "part": "web",
+    "version": "1.21.0",
+    "date": "2026-12-02",
+    "engine": "1.10.0",
+    "notes": [
+      "The pitch no longer wears as you play: no dents, craters or footprints. The ground at the first throw is the ground at the last.",
+      "The Court plays on a soft foam mat, drawn matte, and the wood lands on it with a duller thud. Techno has its own electronic sounds for a hit, the floor and the king.",
+      "Each scene is one pitch with its own ground and set, so Black & White plays on grass.",
+      "Matches made on older versions can no longer be replayed here. On iPhone, the version that plays online with the web is in TestFlight, not yet on the App Store."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.10.0",
+    "date": "2026-12-01",
+    "throws": "changed",
+    "notes": [
+      "The ground no longer changes during a match. Its slopes and bumps are set when the match starts and stay.",
+      "Beach is loose sand everywhere, and its wind can blow from any direction.",
+      "The Court is a soft foam mat, so wood lands and stops sooner. The Tournament field is perfectly flat.",
+      "Black & White plays on grass alone."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.20.0",
     "date": "2026-12-01",
     "engine": "1.9.1",

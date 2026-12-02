@@ -14,6 +14,7 @@ import fs from "node:fs";
 import { esc, page } from "./layout.mjs";
 import { heroScene } from "./art.mjs";
 import { signup } from "./newsletter.mjs";
+import { ONLINE_NOTE } from "./versions.mjs";
 import {
   APP_STORE_BADGE,
   APP_STORE_URL,
@@ -154,7 +155,7 @@ function landing({ tinylytics, config = {} }) {
     <ul class="ways__list">
       <li class="way card">
         <h3 class="way__title">Against the computer</h3>
-        <p>Play a full match against the computer, from Kid to Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on acrylic or snow, or choose Black &amp; White, Techno or Mars.</p>
+        <p>Play a full match against the computer, from Kid to Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on a foam court or in the snow, or choose Black &amp; White, Techno or Mars.</p>
         <p class="way__go"><a class="button" href="/p/?solo=1" data-pitch="?solo=1">Play the computer</a></p>
       </li>
       <li class="way card">
@@ -247,7 +248,7 @@ export function iosBeta(url = TESTFLIGHT_URL, appStore = APP_STORE_URL) {
   if (!url || !appStore) return "";
   return `<section class="frame prose" aria-labelledby="beta">
   <h2 class="display" id="beta">Test new versions</h2>
-  <p>New versions land in TestFlight first. Join the beta, throw the new stuff early and tell Jamie what feels wobbly.</p>
+  <p>New versions land in TestFlight first. Join the beta, throw the new stuff early and tell Jamie what feels wobbly.</p>${ONLINE_NOTE ? `\n  <p data-test="online-note">Playing online with friends on the web needs the newest version, which is in TestFlight and not yet on the App Store.</p>` : ""}
   <p><a class="button" href="${esc(url)}" rel="noopener" data-test="testflight">Join the TestFlight</a></p>
   <p class="actions__note">TestFlight is Apple’s app for trying apps early. Get it, then open the link on your iPhone or iPad.</p>
 </section>`;
@@ -546,7 +547,7 @@ function engine({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="versions">
   <h2 class="display" id="versions">Every match keeps its engine</h2>
   <p>A change that could move a throw gets a new engine version. A match belongs to the version it started on for its whole life: its play, its replay, its reel and its score sheet.</p>
-  <p>The site plays the newest version, and the older one the iPhone app still uses. A match made on any other says so, and that it can no longer be replayed. A highlight reel already made is a video, so it still plays.</p>
+  <p>The site plays the newest version only. A match made on an older one says so, and that it can no longer be replayed. A highlight reel already made is a video, so it still plays.</p>
 </section>
 <section class="frame prose" aria-labelledby="notation">
   <h2 class="display" id="notation">What the scorekeeper writes</h2>

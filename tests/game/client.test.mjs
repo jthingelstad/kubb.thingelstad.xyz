@@ -123,50 +123,68 @@ browserTest("practice loads with no console errors", async () => {
   await page.context().close();
 });
 
-browserTest("only the indoor Court reflects a wooden knock", async () => {
-  const page = await open(env, "/practice/?nohowto=1");
-  try {
-    const shots = await page.evaluate(async () => {
-      const result = [];
-      for (const scene of ["day", "court"]) {
-        const sound = new window.__kubb.sound.constructor();
-        const ctx = new OfflineAudioContext(1, 4096, 48000);
-        const impulse = ctx.createBuffer(1, 16, 48000);
-        impulse.getChannelData(0).fill(0.5);
-        sound.buffers = Array(9).fill(impulse);
-        sound.ctx = ctx;
-        sound.muted = false;
-        // A contact received in the completed recording after the playhead
-        // has passed it takes the same sound route as on-time playback.
-        window.__kubb.game.fillPlayback.call(
-          {
-            play: { pending: true, t: 0.1 },
-            stage: { watch() {} },
-            sound,
-            viewData: { scene },
-          },
-          { timeline: { touches: [{ t: 0.02, kind: "kubb", id: "k" }] } },
-        );
-        const samples = (await ctx.startRendering()).getChannelData(0);
-        const delay = 2016; // 42 ms at 48 kHz
-        result.push([
-          samples[4],
-          samples[delay - 1],
-          samples[delay + 4],
-          samples[delay + 32],
-        ]);
-      }
-      return result;
-    });
-    for (const [i, [direct, before, reflected, after]] of shots.entries()) {
-      assert.ok(Math.abs(direct - 0.36) < 1e-5);
-      assert.ok(Math.abs(before) < 1e-5 && Math.abs(after) < 1e-5);
-      assert.ok(Math.abs(reflected - (i === 1 ? direct * 0.17 : 0)) < 1e-5);
+browserTest(
+  "each scene's knock: the wood, the Court's foam thud, Techno's made with no file",
+  async () => {
+    const page = await open(env, "/practice/?nohowto=1");
+    try {
+      const shots = await page.evaluate(async () => {
+        const result = {};
+        for (const scene of ["day", "court", "neon"]) {
+          const sound = new window.__kubb.sound.constructor();
+          const ctx = new OfflineAudioContext(1, 9600, 48000);
+          const impulse = ctx.createBuffer(1, 16, 48000);
+          impulse.getChannelData(0).fill(0.5);
+          // Techno needs no recorded take
+          sound.buffers = scene === "neon" ? [] : Array(9).fill(impulse);
+          sound.ctx = ctx;
+          sound.muted = false;
+          // A contact received in the completed recording after the playhead
+          // has passed it takes the same sound route as on-time playback.
+          window.__kubb.game.fillPlayback.call(
+            {
+              play: { pending: true, t: 0.1 },
+              stage: { watch() {} },
+              sound,
+              viewData: { scene },
+            },
+            { timeline: { touches: [{ t: 0.02, kind: "kubb", id: "k" }] } },
+          );
+          const samples = (await ctx.startRendering()).getChannelData(0);
+          const peak = (from, to) => {
+            let m = 0;
+            for (let i = from; i < to; i++)
+              m = Math.max(m, Math.abs(samples[i]));
+            return m;
+          };
+          const delay = 2016; // 42 ms at 48 kHz
+          result[scene] = {
+            first: samples[4],
+            before: samples[delay - 1],
+            reflected: samples[delay + 4],
+            sounding: peak(0, 4800),
+            late: peak(7200, 9600), // from 150 ms
+          };
+        }
+        return result;
+      });
+      // the wood: the take as recorded, no reflection outdoors
+      const { day, court, neon } = shots;
+      assert.ok(Math.abs(day.first - 0.36) < 1e-5);
+      assert.ok(Math.abs(day.before) < 1e-5 && Math.abs(day.reflected) < 1e-5);
+      // the Court's foam mat: low-passed, so the strike's edge is gone; it still
+      // sounds, and is silent well within 150 ms
+      assert.ok(court.first < day.first / 2, `${court.first}`);
+      assert.ok(court.sounding > 0.01, `${court.sounding}`);
+      assert.ok(court.late < 1e-3, `${court.late}`);
+      // Techno: a synthesized zap with no take loaded, short
+      assert.ok(neon.sounding > 0.01, `${neon.sounding}`);
+      assert.ok(neon.late < 1e-3, `${neon.late}`);
+    } finally {
+      await page.context().close();
     }
-  } finally {
-    await page.context().close();
-  }
-});
+  },
+);
 
 browserTest(
   "a mouse swing on the dial throws and returns to aiming",
@@ -904,9 +922,9 @@ browserTest(
 // The engine's own raises, not a staged one: the computer's throws of a seeded
 // match (both sides, played here in Node) are applied in the page to a pass and
 // play match that raises by hand, up to its nth raise, which the page then
-// draws. On 1.8, seed 77 gives South and North two legal ends on the first
+// draws. On 1.10, seed 52 gives North and South two legal ends on the first
 // and second raises. On the fourth South must use the second end.
-const REAL_RAISE_SEED = 77;
+const REAL_RAISE_SEED = 52;
 function realRaiseOptions(cpu, raising) {
   return {
     seed: REAL_RAISE_SEED,
@@ -920,7 +938,7 @@ function realRaiseOptions(cpu, raising) {
     },
   };
 }
-async function realRaiseThrows(count = 40) {
+async function realRaiseThrows(count = 120) {
   const engine = await Engine.create({ sources: await bundleLua() });
   engine.newMatch(realRaiseOptions("both", "auto"));
   const acts = [];
