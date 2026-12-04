@@ -204,21 +204,17 @@ throw zone, and last a tap on the pitch. A press on the bar, its zone or beside 
 is the pull; with the display hidden (touch) it and a tap on the pitch wait as the summon,
 a pull down being the throw and anything else the aim (`Game.down`). The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
 a press outside it first closes an open plate. On a
-wide canvas a finger grabs the linear meter's knob across its channel only, and the rest
-of its body is throw zone (a tap aims, a drag strokes): `linearFirst` and `inLinearZone`
-in `src/game/layout.js`, "A phone on its side" below.
+wide canvas a finger grabs the bar's knob across its channel only, and the rest of its
+body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` in
+`src/game/layout.js`, "What the old meters left" below.
 
-- **The dial** (lower right on a wide screen, lower left with Settings, Throw side, Left; lower
-  centre on a tall one): drag is the arm, letting go is the release. Pointing and
-  throwing work touching only the dial.
 - **The target**: drag the circle, tap the pitch, or the arrow keys. A finger aims as on
   the iPhone (a tester, 2026-11-19: aiming is "very touchy and hard to place"): a tap
   places the circle, and a drag from the circle or from anywhere on the pitch moves it
   relatively at half the finger's travel (`tune.touchAim` 0.5, finger 2 : circle 1),
   measured under the camera of the press (`Game.relAim`), so it never jumps under the
   finger and the finger never hides it. A mouse drags the circle itself, as before. The
-  meter's presses come first: a tap in the linear meter's throw zone still aims and a
-  drag there strokes the meter; a drag on the clock's finger track still turns the arm.
+  throw's presses come first: a tap in the throw zone still aims and a pull there throws.
 - **Standing**: STAND in the plan, a drag on a picture of the line ("Standing", below).
   Or A/D and W/S, or STAND's arrow keys. There is no WALK.
 - **The plan**: the ARC and TILT (a baton) or SPIN (a kubb) sliders and STAND, each a
@@ -336,185 +332,38 @@ when there is one, and a ring where the thrower stands.
 - The pitch's own "stance" press (on the thrower where it is drawn) is still in the press
   order, and only matters in a view where the thrower is on screen.
 
-**The meter is the player's choice** (Settings, Throw control: Clock, Linear or Direct; the
-`meter` pref, this device's, the clock by default; "Meter" in older notes). Jamie, 2026-11-19: "I'm considering a player preference
-for a circular meter (clock) versus a linear meter ... The logic is the same to me. Just a
-choice if you want to spin your thumb or crank -- or use a different hand to flick." Tyler
-strongly prefers the circle, so the dial stays and stays the default.
+**What the old meters left** (Clock, Linear and Direct were the player's choice until web
+1.26.0; their drawing and strokes went in 1.26.1, and their history is in git). Still in
+use:
 
-- **The linear meter** (`src/render/linear.js`) is the dial unrolled into a straight track
-  at the right edge of the screen: the knob's home in the middle is the clock's 6, the
-  backswing runs down from it (toward the player) and the forward swing up (toward the
-  target). Grab the knob, draw back to the stripes (the power band), fling up through the
-  middle and let go on the solid mark (the release band). The body is two columns: the lane on the left carries the targets
-  and the live peak, and the channel carries the knob and the last throw's ghosts, so the
-  knob and the finger on it never hide a target. The prompt is a tab on its left at the
-  knob's home.
-- **The marks by pattern** (the 1.0 design, "Meter"): the power band is striped (its
-  colour in stripes on paper, the deep colour the same across the ring or the lane), the
-  release band solid, both with heavy ink end-marks; on the clock's finger track the power
-  band is dashed. Colour stays, but it is no longer the only signal, in every scene. The
-  overpowered zone is cross-hatched (it was hatched one way), so the stripes are the
-  power band's alone, as the coach's "the stripes" needs.
-- **The distance** (the 1.0 design): beside the prompt (WIND BACK, DRAW BACK, FLICK!) an
-  inverted tab with the throw's distance, from the plan's own distance (stance to circle,
-  the session's `plan.dist`): to the tenth under 5 m, "1.5 M", and to the nearest metre
-  from there, "8 M" (`metresWords` in `src/game/game.js`; until web 1.0.0 every distance
-  was whole, so 1.5 m read "2 M"), spoken "1.5 metres": on the clock the two centred over
-  it, on the linear meter at the prompt tab's free end (`tabRect` allows 7 of its heights
-  for the two). Only on this player's own throw.
-- **A watched turn** (the computer's, or another player's on a shared pitch): the meter at
-  half strength, its prompt a WATCH tab on the thrower's team colour, and no WATCH pill
-  over the pitch (the 1.0 design's computer's turn: "the header, a WATCH tab in the
-  computer's colour and the faded meter"). Round a card that dims the pitch the meter is
-  not drawn at all.
-- **The last throw's marks are ghosts, not targets** (a tester, 2026-11-19, of the hollow
-  ink rings that marked it: "the target dot is in the red"). Where the last throw's back
-  and stop were, both meters draw a faded ghost of the knob (and on the clock the outer
-  part of the arm): the knob's wood at 60% of its size and 45% opacity, edged in the
-  stem's brown and never in ink (`dial.js` `tune.ghost`, `ghostAlpha`, `ghostKnob`). It
-  reads as where the arm went; the power and release bands stay the strongest things on
-  the meter. On the linear meter they lie in the channel, under the stem and the knob.
-- **Red never covers the target.** The overpowered zone starts at the session's fixed
-  `overDeg` (150, 11 o'clock) or past the power band, whichever is further back
-  (`dial.js` `overFrom`, both meters), because the engine's overpower cost counts from
-  the band's far edge (`throwplan.lua`: `past = back - sol.powerHi`). A low arc at the far
-  baseline wants 154 to 170 degrees, which the fixed zone used to paint red.
-- **Room is the point.** The straight-through trial of 2026-11-18 was removed because,
-  in Jamie's words, "it was too cramped and visually looked janky": it had 150 px for
-  the whole backswing inside the dial's box (0.8 px a degree). The linear meter is the
-  height the screen can give it up to a cap (`layoutFor`'s `meter`, `linearBox`). The first
-  build took 60% of a tall screen (447 px of travel on 390 x 844); a tester, 2026-11-19:
-  "Make it 1/4 shorter", and Jamie agreed. It is 47% now (`linearH` 0.47, never under
-  `linearHMin` 390 px, never over `linearHMax` 450): 338 px of travel there, 0.94 px a
-  degree, 0.92 in a phone's browser with its bars showing, 1.05 with a mouse. Its foot
-  stays where the thumb is, so the quarter came off the top. Where the track would be shorter than
-  `minTravel` (320 px upright: a small phone's browser) or `wideMinTravel` (210 px on a wide
-  screen, below) the layout's `meter` is `"clock"` and the dial is drawn; the menu says so
-  under the choice. On a tall screen the plan splits either side of the throwing line, left
-  of the meter.
-- **A phone on its side keeps it** (Jamie, 2026-11-19, of the iPhone app: "Bug: On iPhone if
-  I turn on linear and then rotate it goes back to the circular swing."). The chosen meter
-  holds when the phone turns; it is never swapped for the clock because of rotation. On a
-  wide canvas the box takes the whole safe height at its edge, from `tune.linearTopWide`
-  (10 px) under the safe top to half a margin (7 px) over the safe bottom, at most
-  `linearHMax` (450), so a desktop window's box still stands on the bottom where it was; the
-  track needs `wideMinTravel` (210, `linear.js`) instead of the upright 320: 301 px on
-  844 x 390, 261 on 740 x 350. A shorter screen may have a shorter track (Jamie,
-  2026-11-20, asked whether to lower the floor for a 6.1-inch iPhone in Safari: "Yes lower
-  the linear track for that one. It doesn't have to be same size for all. Diff phone size
-  can change it."). The floor was 260, the iPhone app's, and Safari with its bars showing
-  gave a 6.1-inch phone on its side the clock. What Safari gives on its side, with the
-  page's `viewport-fit=cover` (heights from Playwright's device list, which records real
-  Safari; the side and home-indicator insets and the heights with the bars hidden are best
-  knowledge, not measured here; the SE's height with its bars is a guess):
-
-  | Phone (screen, points)   | Bars showing: viewport, track | Bars hidden: viewport, track |
-  | ------------------------ | ----------------------------- | ---------------------------- |
-  | 6.1-inch, 844 x 390      | 844 x 340 to 342, 230 to 232  | 844 x 390, 280               |
-  | 6.1-inch, 852 x 393      | 852 x 343, 233                | 852 x 393, 283               |
-  | 6.3-inch, 874 x 402      | 874 x 352, 243                | 874 x 402, 293               |
-  | 6.7-inch, 932 x 430      | 932 x 380, 270                | 932 x 430, 320               |
-  | 6.9-inch, 956 x 440      | 956 x 390, 281                | 956 x 440, 331               |
-  | 5.4-inch mini, 812 x 375 | 812 x 325 to 327, 215 to 217  | 812 x 375, 265               |
-  | SE, 667 x 375            | about 667 x 325, about 236    | 667 x 375, 286               |
-
-  The insets: 47 px a side on 844 x 390, 59 on 852 and 932, 62 on 874 and 956, 50 on the
-  mini, 20 or 21 at the bottom, none on the SE. So 210 keeps 20 px under the 6.1-inch
-  phone's 230 and the mini keeps the linear meter too, by 5 px: Safari a few px taller
-  there gives it the clock, as before. Every phone in the table keeps it, in every header
-  and on both sides. The box needs a canvas 299 px high with no insets (320 with a 6.1-inch
-  phone's); under that it is the clock, and so is the first 4-inch SE (568 x 320) in
-  practice, where the tray meets the rail. The short track is the same instrument at a
-  finer scale (0.64 px a degree at 230, 0.58 at 210, against 0.84 at 301): the arm is
-  degrees, so the flick's speed (degrees a second), the bands, the SLOW verdict, the
-  coach line and the nudge's ghost all follow it, and the knob, the tab and the grab are
-  the body's width, not its length. The narrowest target, the pro level's power band (8
-  degrees), is 4.7 px at the floor. The iPhone app is unchanged: every iPhone on its side
-  gives it at least 265 pt, over its 260. The other numbers are the iPhone app's
-  (`WideLayout`, `LinearMeter.layout`). Where the box comes up into the header row, the plates at that
-  top corner move in beside it, `tune.meterGap` (10 px) off its body: MENU, the practice
-  tray or the view tray, SKIP and the update note at the right, the rail, HOLLER
-  and the hollers at the left
-  (`meterRoom`; the game sets `--meter-r` and `--meter-l` for `game.css`; nothing moves in
-  the wide view, which draws no meter). The tray, the coach line and the nudge go as
-  below.
-
-**The finger and the meter apart** (2026-11-19). Jamie: "When you're touching the ring,
-you can't see where you are on the ring. So it would almost be helpful to be able to
-touch outside the ring so that you can see where the movement is. Think of the same thing
-for the other control. There's visual nudges there that help you know what to do, but you
-can't see them if you're touching them. So if you can have the control and the touch be
-slightly distant from each other, that could make that better." Nothing fed to the
-engine changes in kind: both still send `arm` in degrees through the dial feed.
-
-- **Stroke anywhere on the linear meter.** A drag that starts in the throw zone, the
-  canvas below `tune.zoneFrom` (0.6 of its height, `src/game/game.js`), drives the knob
-  exactly as a grab of the knob does: the press point is the knob's home and the arm is
-  `(y0 - y) / scale` at the meter's own scale, clamped. Targets are always in the far half
-  of the pitch, and on a phone held upright the centre line is at 0.54 of the height
-  (0.59 in the browser with its bars showing), so the zone is the near half, with nothing
-  to aim at; the meter becomes a gauge watched while the finger works below the pitch. On
-  a wide canvas the whole view is far half (the centre line is below the bottom edge), so
-  field kubbs can lie in the zone there; only a drag throws, so nothing is lost. With a
-  finger on a wide canvas the zone is the meter's half instead, top to bottom (the lower
-  40% of a phone on its side is about 156 px, too shallow for a whole draw back and flick;
-  the plan block and the minimap are on the other half), and the meter's body away from
-  the knob's channel is zone too (the whole-height body stands over the far baseline's
-  outer kubb); the knob's channel and 6 px past the body's outer edge (`chanOuter`) grab
-  at once. A mouse keeps the lower band and the body as before. The
-  press starts as a tap: released within `tapSlop` (10 px) it puts the circle there as any
-  tap does. Moved past it, it becomes the stroke: the engine is fed arm 0 for the press
-  first (`dialNext` holds the finger's arm until that frame), then where the finger is,
-  so the engine's arming rule (a press at 0, then back) holds as for a grab. Every
-  pointer, the mouse too. The plan's sliders, buttons and STAND, the knob and the meter's body,
-  the circle and the thrower all come first.
-- **A press on the target's ring always aims** (web 1.5.2; the owner, 2026-11-27, of the
-  iPhone app on an iPad: "On iPad I'm trying to move the drill target and when I tap it is
-  activating the throw instead. I can't find a tap target to move the drill location.").
-  The ring as it is drawn (the marker's ground circle through the aim camera), 10 px round
-  its line, and never under 44 px across (`src/game/target-ring.js`, the app's
-  `TargetRing`): a press there is the target's, a tap or a drag, before the linear meter's
-  body, its throw zone and the clock's outer reach; only the knob and the clock's ring come
-  first. And upright, while the ring's centre is in the throw zone (0.6 of the height or
-  lower: a close target, a thrown kubb's, a drill's on a tall tablet), the zone is only the
-  meter's half of the width (`zoneNarrows`, `inLinearZone`'s `narrow`), so a drag on the
-  other half moves the aim; the nudge's fingertip strokes on the meter's half then. The
-  app's numbers (`MeterLayout.start`, `after`, `zoneNarrows`).
-- **Touch beside the clock's ring.** On touch and pen a press may land on the ring as
-  before (within 1.25 radii of the centre, `grabSlop`) or outside it, out to 2.1 radii
-  (`dial.js` `touchReach`), and the arm is the angle about the centre at any radius, so a
-  finger can go round outside the rim and leave the marks and the knob in view. Where a
-  tap out there could aim (ground the circle can go to lies under the track: all of it on
-  a wide canvas), the press waits (`track`): let go within `tapSlop` it is the tap, and
-  the circle goes there; moved, it is the dial's, fed to the engine as the press where it
-  landed and then where the finger is. A press
-  on the ring is exactly as before (Tyler plays the circle on a phone). A mouse is as
-  before. On a touchscreen held upright (`layoutFor`'s `coarse`, from
-  `(pointer: coarse)`) the clock is 13% smaller (`tune.trackShrink` 0.87) and raised until
-  the finger track (1.1 to 1.55 radii, `st.track`) clears the bottom: on 390 x 844 the
-  radius goes from 101 to 88 px and the centre up 20 px. The track is drawn as a thin ink
-  rail on a paper casing along its middle, only where a finger goes (12 o'clock down the
-  back side, round 6 and up the forward side to `tune.trackPast`, 14 degrees, past the
-  release band), with an hour pip every 30 degrees and the two targets laid on it; it
-  stops short of the prompt plate. While a finger holds the dial from outside the ring
-  (`st.finger`, the pointer's place), a thin spoke runs from the knob out to a ring at the
-  finger. The plan then stands above the track (`plansFoot`), in two columns
-  either side of the throwing line. A phone on its side has no room for the track:
-  touches outside the ring work where there is screen (with the spoke), and no track is
-  drawn.
-
-**Left or right** (Jamie, 2026-11-19, about the linear meter: "Can you flick anywhere?
-Left and right handed folks may want it on one side or the other."). Settings, Throw side
-("Meter side" in older notes), Left or Right (the `meterSide` pref, the right by default; `game.setMeterSide`). The linear meter
-sits at that edge on every canvas, mirrored: its lane toward the screen's centre and its
-prompt tab hanging toward it (`linearGeometry(rect, side)` returns `side`, `laneLeft`,
-`chanX`, `divX` and `tabDir`). On a wide canvas the clock goes lower left, and with a
-mouse the minimap goes to the bottom right and the plan to the dial's inner side (a
-touchscreen's plan and minimap are at the other edge, below); on the left a wide
-canvas's linear meter whose box reaches the header row moves the rail in beside it. On a tall canvas the
-clock is centred and the side has no effect on it (the menu says so); the linear meter's
-plan splits across what the meter leaves.
+- **The bar's box** is the linear meter's: 47% of a tall screen (`linearH` 0.47, between
+  `linearHMin` 390 and `linearHMax` 450 px), its foot where the thumb is; on a wide canvas
+  the whole safe height at its edge, from `tune.linearTopWide` (10 px) under the safe top
+  to 7 px over the safe bottom, at most 450. Where the track would be shorter than
+  `minTravel` (320 px upright) or `wideMinTravel` (210 px wide, lower than the iPhone's 260
+  so a 6.1-inch phone's Safari with its bars showing keeps it) the layout's `meter` is
+  `"clock"`, and the display uses the clock's box. Where the box reaches the header row the
+  plates at that corner move in beside it, `tune.meterGap` (10 px) off its body
+  (`meterRoom`, `--meter-r` and `--meter-l` for `game.css`).
+- **The marks**: the power band striped, the release band solid, both end-marked; the
+  overpowered zone cross-hatched, starting at `overDeg` (150) or past the power band,
+  whichever is further back (`overFrom`), as the engine's overpower cost counts from the
+  band's far edge. The throw's distance sits on an inverted tab ("1.5 M" to the tenth
+  under 5 m, "8 M" beyond; `metresWords`). A watched turn shows the display faded with a
+  WATCH tab on the thrower's team colour.
+- **The throw zone and the press order**: below `tune.zoneFrom` (0.6 of a tall canvas's
+  height), or the meter's half with a finger on a wide canvas, a press is the pull; a
+  release within `tapSlop` (10 px) is a tap and aims. Beside the clock's box a touch counts
+  out to 2.1 radii (`touchReach`).
+- **A press on the target's ring always aims** (web 1.5.2; the owner, 2026-11-27): the ring
+  as drawn, 10 px round its line and never under 44 px across (`src/game/target-ring.js`,
+  the iPhone's `TargetRing`), before the bar's body and zone; only the knob comes first.
+  Upright, while the ring's centre is in the throw zone, the zone narrows to the meter's
+  half of the width (`zoneNarrows`), so a drag on the other half moves the aim.
+- **Throw side**: Settings, Throw side (the `meterSide` pref, right by default) puts the bar
+  at either edge, mirrored (`linearGeometry(rect, side)`); on a wide canvas the clock's box
+  goes lower left, and a box that reaches the header row on the left moves the rail in
+  beside it.
 
 **The tray** (the Throwing Wood 1.0 design, "Aim layout", the owner's choice of
 2026-11-21: "the set-up tray (ARC, TILT, STAND as three equal plates) stays visible at
