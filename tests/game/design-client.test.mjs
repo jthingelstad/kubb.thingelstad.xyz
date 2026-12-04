@@ -144,7 +144,6 @@ browserTest(
     try {
       await page.click("[data-test=start]");
       await page.waitForFunction(() => window.__kubb.game.mode === "match");
-      await page.click("[data-test=handoff-go]");
       await page.waitForFunction(
         () => document.querySelector("[data-test=rail-what]")?.textContent,
       );

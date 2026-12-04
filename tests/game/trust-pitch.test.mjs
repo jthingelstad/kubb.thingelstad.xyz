@@ -188,15 +188,10 @@ async function throwOnce(page) {
   );
 }
 
-// the hand-off card before A's first throw, if it is up
+// the hand-off before A's first throw is a cue that asks for no tap (web 1.33.0):
+// a moment for the match to settle
 async function clearCards(page) {
   await page.waitForTimeout(300);
-  for (let i = 0; i < 4; i++) {
-    const b = await page.$("[data-test=handoff] button, [data-test=togo-go]");
-    if (!b) return;
-    await b.click().catch(() => {});
-    await page.waitForTimeout(200);
-  }
 }
 
 browserTest(

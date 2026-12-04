@@ -115,10 +115,8 @@ async function throwOnce(page) {
   );
 }
 
-// This browser's baton to go: its card, then aiming.
+// This browser's baton to go: aiming at it (its cue asks for no tap, web 1.33.0).
 async function myTogo(page, ms = 20000) {
-  await page.waitForSelector("[data-test=togo]", { timeout: ms });
-  await page.click("[data-test=togo-go]");
   await waitFor(
     page,
     () =>
@@ -126,6 +124,8 @@ async function myTogo(page, ms = 20000) {
       window.__kubb.game.need?.kind === "togo" &&
       window.__kubb.game.seat.togo?.includes(window.__kubb.game.need.side) &&
       !window.__kubb.game.modal,
+    null,
+    ms,
   );
 }
 

@@ -91,8 +91,6 @@ for (const side of ["right", "left"])
       try {
         await page.click("[data-test=start]");
         await adoptFixture(page, ADVANTAGE);
-        const go = page.locator("[data-test=handoff-go]");
-        if (await go.count()) await go.click();
         await page.waitForFunction(() => {
           const g = window.__kubb.game;
           return g.phase === "aim" && !g.modal && g.mayAct();

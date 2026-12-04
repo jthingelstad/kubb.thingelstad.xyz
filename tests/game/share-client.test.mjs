@@ -47,7 +47,6 @@ browserTest(
       );
       await page.click("[data-test=start]");
       await page.waitForSelector("[data-test=handoff]");
-      await page.click("[data-test=handoff-go]");
       await page.waitForFunction(
         () => window.__kubb.game.need?.kind === "throw",
       );

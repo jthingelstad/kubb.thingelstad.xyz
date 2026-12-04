@@ -80,7 +80,7 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/game/nudge.js`                                                                          | The throw's nudge: when the ghost of the one throw shows (pure; the ghost is `render/throw-hud.js`, "The nudge", below).                                                                                                                                     |
 | `src/game/prefs.js`                                                                          | `prefs`: localStorage, wrapped so a blocked store only forgets.                                                                                                                                                                                              |
 | `src/game/draw.js`                                                                           | The renderer's functions the game uses, in one place.                                                                                                                                                                                                        |
-| `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle cards (naming who acts on a shared pitch), the winner, solo options, a plain notice, and the raise and punishment panels.                                                                                    |
+| `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle as status cues that ask for no tap (naming who acts on a shared pitch), the winner, solo options, a plain notice, and the raise and punishment panels.                                                       |
 | `src/ui/lobby.js`                                                                            | `Lobby`: the shared pitch's lobby card.                                                                                                                                                                                                                      |
 | `src/ui/watching.js`                                                                         | `WatchCard`: an observer's card between matches, in place of the lobby (docs/OBSERVER.md).                                                                                                                                                                   |
 | `src/ui/watch-view.js`                                                                       | `WatchView` (WIDE VIEW or THROWER'S VIEW, MENU's View, V) and `CamBar` (the hint, RESET VIEW) for anyone watching.                                                                                                                                           |
@@ -157,7 +157,7 @@ refused?, why }` on a refused action, nothing changed).
 A computer player in a team (engine 0.17, docs/MULTIPLAYER.md "Computer players") is the
 computer's throw like a computer side's: `need.cpu`, thrown in the browser whose seat has
 `cpu: true` (the host's) and reported by `onAction`; `seat.mayAct` never gives it to a
-person. The hand-off card adds "Bold Birch throws first · computer · Pro" when the turn
+person. The hand-off cue adds "Bold Birch throws first · computer · Pro" when the turn
 opens with one (`handoffCpu`, from `card.handoff.throwerCpu`).
 
 Solo is only this seam with no network: `seat = { sides: ["A"], cpu: true }`, the local
@@ -732,21 +732,26 @@ docs/ENGINES.md).
 
 ## Match flow
 
-- **The hand-off** (the 1.0 design): a short card at the foot of the screen, the header
-  whole over the dim: the title ("Your turn" for this browser's own turn, else the
-  name's: "Lucky Larch’s turn"), one line and one go button (THROW; WATCH for a turn it
-  only watches). No turn number (the header says it), no map (the minimap is the map),
-  no bases. The settle card before a raise or punishment by hand is the same card, its go
-  READY. The line says what the thrower faces, from the session's need, in plain words
+- **The hand-off** (the 1.0 design's, said rather than asked since web 1.33.0; the
+  owner, 2026-12-04: "too many of these confirmation style things you have to click on"):
+  a status cue (`Cards.cue`), a short plate in the verdict's box with the pitch live and
+  undimmed under it: the title ("Your turn" for this browser's own turn, else the name's:
+  "Lucky Larch’s turn") and one line. Nothing to tap: taps and keys go to the throw, the
+  first one takes the cue away at once, and otherwise it fades after 2.5 s. It is a
+  status region for screen readers, and the keyboard goes to the meter's stand-in. No
+  turn number (the header says it), no map (the minimap is the map), no bases. The
+  settle before a raise or punishment by hand, the pass inside a team ("Over to …") and
+  the throw to go are the same cue. Cards that still ask for a tap in a match: HOW TO
+  THROW on a first visit, MENU and its RESIGN, the winner card, and the notices for
+  something gone wrong (a pitch out of step, an engine it cannot play). The line says what the thrower faces, from the session's need, in plain words
   (`handoffLine` in `src/ui/handoff-words.js`, the words in one table, `HANDOFF_LINES`):
   a turn of batons "Six batons. Two field kubbs to clear first." (the field kubbs standing
   in the other half, from the engine's hand-off card), "Six batons. Aim for the base
   kubbs." with none, "Six batons. Go for the king." when every base kubb of the other
   side is down; an inkast "Throw three kubbs into the other half."; a raise by hand "Stand
   your kubbs up."; and, which the design's list did not cover, punishment kubbs "Place one
-  punishment kubb.". Counts are words up to ten. The pass card inside a team is as before.
-  Someone else's turn on a shared pitch is the same card as a banner at the top, the pitch
-  live under it, closing itself.
+  punishment kubb.". Counts are words up to ten. Someone else's turn on a shared pitch is
+  the same cue.
 - **The computer's turn** shows no card: the header, the meter faded with WATCH on the
   computer's colour.
 - **Raising by hand**: the kubb lying, its two ends numbered on the pitch. Tap or click
@@ -936,8 +941,8 @@ docs/ENGINES.md).
   as two numbers on the team colours, A marigold and B violet (the need's `standing`,
   field and base kubbs together: the engine gives no base-only count), with the spoken
   label "Kubbs standing: Mighty Maple 5, Computer 5", and MENU as a word inside the plate
-  (`hud.menuSlot`). Under a card that dims the pitch it is not shown (the hand-off's short
-  card excepted: there it stands whole over the dim). Its width is fixed for the layout
+  (`hud.menuSlot`). Under a card that dims the pitch it is not shown (a status cue dims
+  nothing). Its width is fixed for the layout
   (`layout.js` `headerBox`, `--rail-w`): a tall screen's safe width, a wide one's 40%
   (260 to 400 px); the minimap hangs under its right end, and the page's measured height
   (`--rail-h`, `railH`) moves both. Nothing of the aim's controls (the tray, SKIP, the

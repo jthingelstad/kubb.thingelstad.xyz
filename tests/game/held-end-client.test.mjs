@@ -50,7 +50,6 @@ async function throwOnce(page) {
 // piece drawn each animation frame, and the recording's first frame's camera.
 async function watchComputersThrow(page) {
   await page.click("[data-test=start]");
-  await page.click("[data-test=handoff-go]");
   for (let i = 0; i < 2; i++) {
     await waitPhase(page, "aim", 10000);
     await throwOnce(page);

@@ -17,7 +17,7 @@ export const WELCOME_WORDS = {
   brand: "KUBB: THROWING WOOD",
   invited: (host) => `${host} invited you to a game of kubb`,
   invitedNobody: "You’re invited to a game of kubb",
-  kubb: "Throw sticks of wood at blocks of wood. Knock them all over, then topple the king.",
+  kubb: "Throw batons at the other team’s kubbs. Knock them all down, then topple the king.",
   youWillBe: "You will be",
   join: "JOIN THE GAME",
   watch: "JUST WATCH",

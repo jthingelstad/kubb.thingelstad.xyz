@@ -166,10 +166,10 @@ body.game {
 }
 /* under a card that dims the pitch the header is not shown: dimmed, its words
    fell short of 4.5:1 (the design's accessibility list), and the card has its own
-   way out. A watched turn's banner leaves it. */
+   way out. A status cue leaves it. */
 #ui:has(
     > .scrim,
-    .card-layer > .scrim:not(.banner, .at-foot),
+    .card-layer > .scrim,
     .menu-scrim,
     .sheet-scrim,
     .report-scrim
@@ -177,16 +177,12 @@ body.game {
   .hud-rail {
   visibility: hidden;
 }
-/* the hand-off's short card at the foot: the header stands over its dim, whole */
-#ui:has(.card-layer > .scrim.at-foot) .hud-rail {
-  z-index: 5;
-}
 /* nothing of the aim's controls shows round a card that dims the pitch (the
    lobby or the options card over the practice pitch on a short window): the
    tray, SKIP, the coach and the caption go with the header */
 #ui:has(
     > .scrim,
-    .card-layer > .scrim:not(.banner),
+    .card-layer > .scrim,
     .menu-scrim,
     .sheet-scrim,
     .report-scrim
@@ -1159,11 +1155,11 @@ body.game {
   z-index: 5;
 }
 /* HOW TO THROW on a first visit opens over the first hand-off: it stands above the card
-   layer, and the hand-off's short card waits out of sight until the guide is closed */
+   layer, and the hand-off's cue is not shown under it */
 #ui .howto-scrim {
   z-index: 5;
 }
-#ui:has(> .howto-scrim) .card-layer > .scrim.at-foot {
+#ui:has(> .howto-scrim) .card-layer > .cue {
   visibility: hidden;
 }
 .panel-host > *,
@@ -1183,26 +1179,12 @@ body.game {
   touch-action: pan-y;
   pointer-events: auto;
 }
-/* a watched turn's hand-off: a banner at the top, the pitch live and undimmed */
 /* Black & White (the Playdate's look): the dim under a card is a 50% dither of
    black dots, never a grey */
-:root[data-scene="bw"] .scrim:not(.banner) {
+:root[data-scene="bw"] .scrim {
   background-color: transparent;
   background-image: repeating-conic-gradient(#000000 0 25%, transparent 0 50%);
   background-size: 4px 4px;
-}
-.scrim.banner {
-  inset: 0 0 auto 0;
-  background: none;
-  pointer-events: none;
-  overflow: visible;
-}
-.scrim.banner > * {
-  margin: 0 auto;
-  pointer-events: auto;
-}
-.scrim.banner .card.handoff {
-  padding: 10px 14px 12px;
 }
 .scrim > * {
   /* centred, and still scrolled from the top when taller than the screen */
@@ -1256,34 +1238,77 @@ body.game {
   word-break: break-word;
 }
 
-/* the hand-off (the 1.0 design): a short card at the foot of the screen, the
-   title, one line, one go button across it; the header shows over the dim */
-.scrim.at-foot {
-  justify-content: flex-end;
+/* a status cue (src/ui/cards.js cue): the hand-off, the pass, the settle and the
+   throw to go said on a short plate where the verdict stands (layout.js
+   verdictBox: off the header, the minimap, the tray and the meter, above what is
+   aimed at), the pitch live and undimmed under it; nothing on it takes a tap, and
+   it fades by itself (since web 1.33.0, the owner: no tap-to-continue cards in
+   play) */
+.card-layer > .cue {
+  position: absolute;
+  top: calc(var(--safe-top) + 74px);
+  left: calc(var(--safe-left) + 12px);
+  right: calc(var(--safe-right) + 12px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 300ms ease-in;
+  animation: cue-in 180ms ease-out;
 }
-.scrim.at-foot > * {
-  margin: 0 auto;
+.center-placed .card-layer > .cue {
+  top: var(--center-t);
+  left: var(--center-l);
+  right: auto;
+  width: var(--center-w);
 }
-.card.handoff.short {
-  width: min(420px, 100%);
+.card-layer > .cue.out {
+  opacity: 0;
 }
-.card .handoff-line {
-  margin: 2px 0 0;
-  font-size: 18px;
+.card-layer > .cue.out.quick {
+  transition-duration: 120ms;
+}
+@keyframes cue-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-layer > .cue {
+    animation: none;
+  }
+}
+.cue-card {
+  width: min(380px, 100%);
+  box-sizing: border-box;
+  padding: 10px 16px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+.cue-card h2 {
+  margin: 0 0 4px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1;
+}
+.cue-card p {
+  margin: 0;
+  font-size: 16px;
   line-height: 1.35;
 }
+.cue-card .kicker {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
 /* a turn that opens with a computer player (engine 0.17): who, and at what level */
-.card .handoff-cpu {
-  margin: 4px 0 0;
+.cue-card .handoff-cpu {
+  margin-top: 4px;
   color: var(--muted);
-  font-size: 16px;
   font-weight: 700;
-}
-.card.handoff.short .row {
-  margin-top: 12px;
-}
-.scrim.banner .card.handoff.short .row {
-  margin-top: 8px;
 }
 .winner .stats {
   font-weight: 800;
@@ -2183,7 +2208,7 @@ body.game {
   font-size: 20px;
   line-height: 1.1;
 }
-.card .whose.mine {
+.whose.mine {
   background: var(--accent);
   color: var(--on-accent);
 }
