@@ -78,6 +78,14 @@ import { flagFor, togoWords } from "./rulings.js";
 import { viewFit } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
 import {
+  blendCams,
+  pitchCamera,
+  planSwing,
+  smooth as easeSwing,
+  standsInFor,
+  tune as pitchTune,
+} from "./pitch-view.js";
+import {
   directGrip,
   directPaint,
   directPieceAt,
@@ -507,6 +515,12 @@ export class Game {
     this.observing = false;
     this.wideCam = null; // the engine's wide camera, the free camera's lens
     this.freeCam = new FreeCamera({ reduced: this.reducedMotion });
+    // The whole pitch in the thrower's view (a trial, ?view=pitch; pitch-view.js): the
+    // thrower's own aim and throws drawn through the page's camera, not the engine's.
+    this.pitchView = prefs.get("view", null) === "pitch";
+    this.pitchCam = {};
+    this.planCam = {}; // the pitch camera swung toward the side view
+    this.planMix = 0; // how far (0..1, before its ease)
     // A replay (src/replay/player.js) drives the Game from outside: the time it
     // runs at, frozen while paused, no engine cards, and its own step each tick.
     this.timeScale = 1;
@@ -721,6 +735,39 @@ export class Game {
   // it in the wide view, else the one given (the engine's).
   viewCam(c) {
     return this.observing && this.wide ? this.freeCam.camera(c) : c;
+  }
+
+  // The whole pitch shows in place of the engine's thrower's camera (pitch-view.js).
+  pitchOn() {
+    return this.pitchView && !this.wide;
+  }
+
+  setPitchView(on) {
+    this.pitchView = !!on;
+    this.resize?.();
+  }
+
+  // The camera a thrower's aim or throw is drawn and un-projected through: the pitch
+  // camera where the trial is on and the engine's camera is the thrower's own
+  // (pitch-view.js standsInFor), else the engine's.
+  // While ARC or TILT is open the engine swings its camera out to the side view
+  // (its shoulder camera); the pitch camera swings out to it and back the same way
+  // (planMix, eased in drawAim), so the side view is kept.
+  shownAim(c) {
+    if (!this.pitchOn() || !standsInFor(c)) return c;
+    const p = pitchCamera(this.W, this.H, this.pitchCam);
+    if (!(this.planMix > 0)) return p;
+    return blendCams(this.planCam, p, c, easeSwing(this.planMix));
+  }
+
+  // The pitch camera's swing toward the side view, a frame of dt s on.
+  swingPlan(dt) {
+    const to = this.pitchOn() && this.planWanted() ? 1 : 0;
+    const step = dt > 0 ? dt / planSwing : 1;
+    this.planMix =
+      to > this.planMix
+        ? Math.min(1, this.planMix + step)
+        : Math.max(0, this.planMix - step);
   }
 
   // What is shown now, the wide view or the thrower's: "wide" | "thrower".
@@ -3075,7 +3122,9 @@ export class Game {
       this.dialArm = null;
       this.dialNext = null;
     }
-    this.fit = worldFit(W, H, this.panX, this.farFrameY);
+    this.fit = this.pitchOn()
+      ? null
+      : worldFit(W, H, this.panX, this.farFrameY);
     if (this.engine) {
       this.applyWide();
       this.applySideView();
@@ -3146,7 +3195,7 @@ export class Game {
 
   // Pan a tall view after frame x fx (eased; frozen while dragging).
   pan(fx, dt, center = false) {
-    if (this.wide || !isTall(this.W, this.H)) {
+    if (this.wide || this.pitchOn() || !isTall(this.W, this.H)) {
       this.fit = null;
       return;
     }
@@ -3256,6 +3305,9 @@ export class Game {
       };
     if (this.stage.id === "snow" || this.stage.id === "minnesota")
       scene = { ...scene, weatherWind: this.weatherWind };
+    // the whole pitch (pitch-view.js) leaves out the tiniest grass tufts far off
+    if (camera?.kind === "pitch")
+      scene = { ...scene, tuftMin: pitchTune.tuftMin };
     this.nbDrawn = field ? { camera, field } : null;
     this.stage.draw(
       this.ctx,
@@ -3406,7 +3458,9 @@ export class Game {
     const direct = this.meter === "direct" && may && !aim.watching;
     const stroke =
       direct && this.ptr?.kind === "direct" ? this.ptr.stroke : null;
+    this.swingPlan(dt);
     if (stroke) camera = stroke.camera;
+    else camera = this.shownAim(camera);
     // the wide view leaves out the thrower's tools: the circle, the arc, the
     // dial and the minimap (the whole pitch is in view)
     const marker =
@@ -3609,7 +3663,10 @@ export class Game {
     // a tall view keeps the pan it had at the release
     this.pan(this.panX, 0);
     this.begin();
-    this.world(s.camera, {
+    // a throw is never watched from the side view
+    this.planMix = 0;
+    const shot = this.shownAim(s.camera);
+    this.world(shot, {
       surface: v.surface,
       set: v.set,
       items: s.items,
@@ -3643,7 +3700,7 @@ export class Game {
       if (!(b.realAt > 0)) continue;
       const pt = projectView(
         this.view,
-        this.viewCam(s.camera),
+        this.viewCam(shot),
         b.anchor.x,
         b.anchor.y,
         b.anchor.z,
@@ -3963,7 +4020,9 @@ export class Game {
     if (this.phase === "aim" && this.mayAct() && this.meter === "direct") {
       if (e.button !== 0 || this.frozen || this.zenPause > 0) return;
       const aim = this.out?.aim;
-      const camera = this.out?.camera;
+      // the camera the pitch is drawn through (the pitch camera with ?view=pitch), so the
+      // piece picked is the one under the finger and the stroke keeps that picture
+      const camera = this.shownAim(this.out?.camera);
       if (
         !camera ||
         !aim?.controls?.arc ||
@@ -3997,7 +4056,7 @@ export class Game {
         this.out.aim,
         fixedTarget,
       );
-      stroke.camera = camera;
+      stroke.camera = { ...camera };
       this.nudge.meterPressed();
     } else if (this.phase === "aim" && this.mayAct()) {
       this.nudge.input();
@@ -4141,7 +4200,7 @@ export class Game {
     let rel = null;
     if (touch && (kind === "target" || kind === "tap" || kind === "summon")) {
       const at = this.screenOf(this.out?.aim?.marker);
-      if (at) rel = { x: at.x, y: at.y, cam: this.out.camera };
+      if (at) rel = { x: at.x, y: at.y, cam: this.aimCameraShown() };
     }
     this.ptr = {
       id: e.pointerId,
@@ -4174,7 +4233,7 @@ export class Game {
   aimCameraShown() {
     return this.ptr?.kind === "direct"
       ? this.ptr.stroke.camera
-      : this.out?.camera;
+      : this.shownAim(this.out?.camera);
   }
 
   // A ground point's place on the screen (CSS px) under the displayed aim camera.
@@ -4232,7 +4291,7 @@ export class Game {
     return !!g && g.y > 0.5;
   }
 
-  ground(x, y, cam = this.out?.camera) {
+  ground(x, y, cam = this.aimCameraShown()) {
     return cam ? groundUnder(this.view, cam, x, y, this.shownTerrain()) : null;
   }
 

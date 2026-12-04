@@ -738,6 +738,30 @@ lying kubb from the defender's side, and high over the defender's baseline. Sinc
 0.17.0 the raise camera stands twice as far off (2.3 m back, 2.1 m up), so twice the
 ground shows round the kubb: its numbers in docs/SYSTEM.md "The raise view".
 
+### The whole pitch (a trial)
+
+`?view=pitch` turns on, for this device and in every mode, a thrower's view of the whole
+pitch (the owner, 2026-12-04: "on a computer, you should probably see the whole pitch";
+`?view=off` turns it off; the `view` pref). The engine's aim camera is the Playdate's
+long lens on the target half: the near pitch, the horizon and the Tournament's other
+pitches are off the screen, and a tap cannot aim at what is not shown. With the trial on,
+the thrower's own aim and throws are drawn through the page's camera,
+`src/game/pitch-view.js`: level, behind the middle of the thrower's baseline, its eyes,
+lens and principal point fitted to the canvas so the whole pitch, the far kubbs' tops and
+a band of land and sky beyond are in view, the pitch taking at least 60% of the height
+under the header. A wide canvas gets about a person's eyes (about 6 m back and 3 m up on
+a laptop), a tall one a crane's. It depends on the canvas alone, so it never moves while
+a player aims, stands or throws, and `view.fit` is the renderer's rule (no `worldFit`
+zoom or pan). Everything that maps a finger to the ground goes through the same camera
+(`Game.aimCameraShown`), so a tap on any part of the pitch aims there. The other side's
+throws (the engine's end camera), the raise and punishment scenes and the wide view keep
+their own cameras. While ARC or TILT is open the pitch camera swings out to the engine's side view
+(its shoulder camera) and back over the same 0.4 s, so the side view is kept. Drawing only: the engine, the aim and every hash are the same. The
+land to the horizon holds about three times the grass tufts, so tufts under 3 px are
+left out in this view (`tune.tuftMin`). Tests: `tests/game/pitch-view.test.mjs` (every
+canvas shape), `tests/game/pitch-view-client.test.mjs` (a click on a far corner aims
+there, a throw plays through the camera).
+
 ## The wide view
 
 Watching the computer is seen from one fixed place by default (Jamie, 2026-11-16: "It'd be

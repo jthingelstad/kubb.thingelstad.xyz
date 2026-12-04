@@ -78,6 +78,13 @@ const params = new URLSearchParams(location.search);
 const watching = params.get("watch") === "1";
 // /p/<code>?observe=1: watch a shared pitch without taking a seat (docs/OBSERVER.md)
 const observing = params.get("observe") === "1";
+// The whole pitch in the thrower's view (a trial, src/game/pitch-view.js): ?view=pitch
+// turns it on for this device in every mode, ?view=off turns it off again.
+{
+  const asked = params.get("view");
+  if (asked === "pitch") prefs.set("view", "pitch");
+  else if (asked === "off") prefs.set("view", null);
+}
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
 // pref) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
