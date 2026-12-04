@@ -7,7 +7,7 @@
 // bright solid mark, a small knob, and the words beside it with no plate.
 //
 // st is the dial's state as the timed release fills it (game.js timedDial): arm, back,
-// phase, powerLo/Hi, releaseLo/Hi, prompt, distance. mono: Black & White, where every
+// phase, powerLo/Hi, releaseLo/Hi, prompt, distance, promptFill. mono: Black & White, where every
 // pixel is black or white, so nothing is see-through there.
 import { FONT } from "./palette.js";
 import { armY } from "./linear.js";
@@ -153,7 +153,8 @@ export function drawThrowHud(ctx, g, st, { alpha = 1, mono = false } = {}) {
     ctx.strokeStyle = dark;
     ctx.lineWidth = 3.5;
     ctx.strokeText(text, tx, ty);
-    ctx.fillStyle = light;
+    // a watched turn's WATCH is on the thrower's team colour (st.promptFill)
+    ctx.fillStyle = mono ? light : st.promptFill || light;
     ctx.fillText(text, tx, ty);
   }
   ctx.restore();

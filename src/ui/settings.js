@@ -1,12 +1,11 @@
 // The device's settings, in one place (the owner's settings sheet, 2026-11-20):
 // your name (a generated one, picked with the name row: src/ui/name-row.js), the
-// meter and its side, and the sound. Each is kept on
+// throw's level, side and One key, and the sound. Each is kept on
 // this device and is never asked per match. The same rows are MENU's top half
 // (src/ui/menu.js, inside every mode) and the /settings/ page, reached from the
 // web game's page (openSettingsPage below). Match options (surface, scene, the
 // computer's level, ...) are not here: they live on the solo card, the practice
 // MENU and the lobby.
-import { throwControl } from "../game/direct.js";
 import { h, button } from "./dom.js";
 import {
   THROWS,
@@ -49,16 +48,16 @@ export function youRow(key, { names, name, setName = null, caption = null }) {
   };
 }
 
-// the throw's meter (src/game/game.js setMeter)
-export const METERS = [
-  ["clock", "Clock"],
-  ["linear", "Linear"],
-  ["direct", "Direct"],
-];
-// the screen edge the meter sits at (src/game/game.js setMeterSide)
+// Throw side (src/game/game.js setMeterSide): the screen edge the throw's bar sits at.
 export const SIDES = [
   ["left", "Left"],
   ["right", "Right"],
+];
+// One key (src/game/game.js setOneKey): the throw on a single key or switch, Space
+// three times (wind back, swing, throw), for anyone who cannot hold a key.
+export const ONE_KEY = [
+  ["off", "Off"],
+  ["on", "On"],
 ];
 export const SOUND = [
   ["on", "On"],
@@ -66,8 +65,8 @@ export const SOUND = [
 ];
 
 // The rows for a device:
-//   { names, name, setName(t), meter, setMeter(v), meterSide,
-//     setMeterSide(v), muted, setMuted(on), meterNote?, sideNote? }
+//   { names, name, setName(t), meterSide, setMeterSide(v), oneKey, setOneKey(on),
+//     muted, setMuted(on) }
 // render() draws them again after a pick.
 export function deviceRows(dev, render) {
   const name = nameRow({
@@ -133,24 +132,6 @@ export function deviceRows(dev, render) {
         )
       : null,
     row(
-      "menu-meter",
-      "Throw control",
-      seg(
-        METERS,
-        dev.meter,
-        (v) => {
-          dev.setMeter(v);
-          render();
-        },
-        "meter",
-        "Throw control",
-      ),
-      dev.meter === "direct"
-        ? "Touch a target or the held wood. Draw back, then swipe forward and lift."
-        : dev.meterNote,
-      "menu-meter-note",
-    ),
-    row(
       "menu-side",
       "Throw side",
       seg(
@@ -163,8 +144,22 @@ export function deviceRows(dev, render) {
         "meter-side",
         "Throw side",
       ),
-      dev.sideNote,
-      "menu-side-note",
+    ),
+    row(
+      "menu-one-key",
+      "One key",
+      seg(
+        ONE_KEY,
+        dev.oneKey ? "on" : "off",
+        (v) => {
+          dev.setOneKey(v === "on");
+          render();
+        },
+        "one-key",
+        "One key",
+      ),
+      "Throw with Space or a switch alone: press to wind back, press to swing, press to throw.",
+      "menu-one-key-note",
     ),
   ].filter(Boolean);
 }
@@ -179,15 +174,15 @@ export function prefsDevice(store = prefs, names) {
     setName(t) {
       this.name = saveName(store, names, t);
     },
-    meter: throwControl(store.get("meter")),
-    setMeter(v) {
-      this.meter = throwControl(v);
-      store.set("meter", this.meter);
-    },
     meterSide: store.get("meterSide", "right") === "left" ? "left" : "right",
     setMeterSide(v) {
       this.meterSide = v === "left" ? "left" : "right";
       store.set("meterSide", this.meterSide);
+    },
+    oneKey: !!store.get("oneKey", false),
+    setOneKey(on) {
+      this.oneKey = !!on;
+      store.set("oneKey", this.oneKey);
     },
     throwLevel: loadThrow(store),
     setThrowLevel(v) {

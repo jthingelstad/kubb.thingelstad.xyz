@@ -167,6 +167,25 @@ never waited on, and plays the other pitches' sounds that are due
 
 ## The throw
 
+**One throw since web 1.26.0** (the owner, 2026-12-03 and 12-04, after he and Tyler played
+it: the timed release everywhere; Clock, Linear and Direct are gone from Settings). Pull
+back for distance, let go to start the swing, tap to release: `src/game/timed.js` turns
+the three into the engine's ordinary touch samples (`timedSamples`, one tempo of
+400°/s for every throw level; the level only widens or narrows the engine's bars), so the
+engine is unchanged and the live check believes it. The display is a light heads-up bar
+on the linear meter's geometry (`src/render/throw-hud.js`, "Think more like a heads up
+display, something that's kind of transparent and light that appears when you start
+pulling down"): on touch it is hidden until a press anywhere on the pitch pulls down
+(`timedHidden`, the summon), and fades 1.2 to 1.6 s after the tap; with a mouse or keys it
+stands at its edge. A tap on the pitch still aims. Keys: hold Space (or Enter) to pull,
+let go to swing, press on the solid mark; Settings, One key makes each a single press.
+Standing has no control on touch: two fingers dragged on the pitch walk the stance
+(sideways along the line, up forward, `twoFingers`, `standBy`), and a sideways wheel or
+trackpad scroll walks it along the line; A/D and W/S still step. STAND's plate is hidden
+while the timed throw is on (`noStand`). Settings, Throw side moves the bar to either
+edge. The rest of this section describes the meters before 1.26.0 where it differs, and
+goes with the dead code in a follow-up.
+
 All by Pointer Events with pointer capture; the canvas has `touch-action: none` and the
 game page no text selection. A press is tried in this order: the meter (the clock's ring,
 the linear meter's knob, then its body, which takes the press and does nothing), the
@@ -1624,7 +1643,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
 - **The label** (`src/site/release.js`): every app shows its own version with the Kubb
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
-  carries: `1.25.1 (1.13.0)`. Nothing but that engine's version is in the parentheses: an
+  carries: `1.26.0 (1.13.0)`. Nothing but that engine's version is in the parentheses: an
   older engine the page still plays is only in the detail, `Also plays ...` (none while the
   site carries the newest engine alone, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
@@ -1632,7 +1651,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   `releaseOf`) reads the version from `package.json`, the web commit from `GITHUB_SHA` in
   CI or `git rev-parse HEAD`, and the engines from the vendored set; it puts the release
   in the game pages' config (`config.release`) and writes it as `/version.json`.
-- **Shown** small, in the shared type tokens: "Version 1.25.1 (1.13.0)" at the foot of
+- **Shown** small, in the shared type tokens: "Version 1.26.0 (1.13.0)" at the foot of
   every reading page (beside the link to the engine page), and the label at the foot of
   MENU in the game, with "Also plays ..." under it only while an older engine is carried.
 - **Exact identity** is the web commit: freshness (below) compares it, and a feedback

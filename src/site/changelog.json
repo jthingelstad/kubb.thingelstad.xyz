@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.26.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "One way to throw: pull back for distance, let go to swing, and tap on the solid mark. Clock, Linear and Direct are gone.",
+      "On a phone the throw is a light display that comes up when you pull down anywhere on the pitch, and goes when the throw is away.",
+      "Drag two fingers to move where you stand, or scroll sideways with a trackpad. One key in Settings throws with a single key or switch."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.25.1",
     "date": "2026-12-03",
     "engine": "1.13.0",

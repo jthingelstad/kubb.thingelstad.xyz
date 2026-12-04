@@ -84,3 +84,53 @@ test("the engine takes the samples unchanged: early goes low and right, late hig
   assert.equal(late.release, "HIGH");
   assert.equal(late.side, "PULLED LEFT");
 });
+
+// A shared pitch checks every throw move by move (engine 1.5's applyFrom, check):
+// the timed throw's samples are an honest touch swing, so another member's engine
+// takes the release it makes, on time, early or late, short or full.
+test("another member's live check takes a timed throw", async () => {
+  const { engine: thrower } = await import("../net/room-engine.mjs");
+  const { ENGINE, lineup, matchOptions, announce } =
+    await import("../../src/net/lobby.js");
+  const checker = await Engine.create({ sources: bundleLua() });
+  const me = announce([ENGINE]);
+  const members = [
+    { id: "anna", connected: true, me },
+    { id: "bo", connected: true, me },
+  ];
+  const doc = { v: 1, teams: { A: ["anna"], B: ["bo"] } };
+  const opts = matchOptions(
+    doc,
+    lineup(doc, members),
+    { seed: 11, start: { year: 2026, month: 12, day: 4, hour: 12, min: 0 } },
+    ENGINE,
+  );
+  for (const off of [-40, 0, 40]) {
+    for (const share of [0, 1]) {
+      thrower.newMatch(opts);
+      const snap = thrower.snapshot();
+      thrower.setControl({ sides: ["A"], cpu: false });
+      const plan = thrower.frame({ dt: 1 / 60 }).aim.plan;
+      const back = plan.powerLo + (plan.powerHi - plan.powerLo) * share;
+      let out = thrower.frame({
+        dt: 1 / 60,
+        touch: timedSamples({ back, stop: plan.release + off }),
+      });
+      for (let i = 0; i < 200 && !out.action; i++)
+        out = thrower.frame({ dt: 1 / 60 });
+      assert.ok(out.action, `a throw at ${off}, ${share}`);
+      checker.restore(snap);
+      const r = checker.applyFrom({
+        a: out.action,
+        from: "anna",
+        ctx: { host: "anna" },
+        check: true,
+      });
+      assert.equal(
+        r.ok,
+        true,
+        `checked at ${off}, ${share}: ${JSON.stringify(r)}`,
+      );
+    }
+  }
+});
