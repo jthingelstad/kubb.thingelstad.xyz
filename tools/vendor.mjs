@@ -15,13 +15,15 @@
 //       the newest's minor, an older engine when it is one the site carries. A newer
 //       minor replaces the newest and must say what happens to the one it replaces:
 //       --keep moves it to vendor/engines/<its major.minor>/ (the site goes on
-//       playing back its matches), --drop removes it. Without either it stops.
+//       playing back its matches) and pins it with `replaysUntil`, 28 days on
+//       (src/replay/window.js), --drop removes it. Without either it stops.
 //   node tools/vendor.mjs drop <major.minor>
 //       stops carrying an older engine
 //   node tools/vendor.mjs check
 //       fails unless every pinned engine matches: its Lua against its own manifest
 //       (engine.json), the manifest, LICENSE and the golden corpus against the pin,
-//       the bundle against the manifest's, and nothing else under vendor/engines/
+//       the bundle against the manifest's, and nothing else under vendor/engines/;
+//       warns of an older engine past its `replaysUntil`, which is to be dropped
 //
 // Each engine folder holds the engine's core/, pitch/ (room/ before engine 0.13),
 // session/, tune/, version.lua, engine.json and LICENSE, and its golden corpus
@@ -33,6 +35,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundleText, compareMinor, majorMinor } from "./lua-bundle.mjs";
+import { REPLAY_DAYS } from "../src/replay/window.js";
 
 const here = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPOSITORY = "jthingelstad/kubb-engine";
@@ -155,6 +158,20 @@ function extract(repo, tag, dest) {
   return { entry: { tag, commit, files }, luaFiles: lua.length };
 }
 
+// An engine a newer minor replaces is carried for REPLAY_DAYS more, so every match
+// played on it can be watched again for its whole replay window (src/replay/window.js;
+// docs/ENGINES.md). Its last day, YYYY-MM-DD (UTC), from the day it was replaced.
+export function replaysUntil(today) {
+  const t = new Date(today);
+  t.setUTCDate(t.getUTCDate() + REPLAY_DAYS);
+  return t.toISOString().slice(0, 10);
+}
+
+const withDate = (entry, before) =>
+  before?.replaysUntil
+    ? { ...entry, replaysUntil: before.replaysUntil }
+    : entry;
+
 // sync, as the command line runs it. Returns what it did, as lines.
 export function sync({
   root = here,
@@ -162,6 +179,7 @@ export function sync({
   tag,
   keep = false,
   drop = false,
+  today = new Date(),
 } = {}) {
   repo = path.resolve(repo);
   const paths = vendorPaths(root);
@@ -180,7 +198,7 @@ export function sync({
     did(paths.newest, made);
     for (const mm of Object.keys(pin.older)) {
       const old = extract(repo, pin.older[mm].tag, paths.older(mm));
-      pin.older[mm] = old.entry;
+      pin.older[mm] = withDate(old.entry, pin.older[mm]);
       did(paths.older(mm), old);
     }
     writePin(root, pin);
@@ -206,7 +224,7 @@ export function sync({
         `${tag} is an older engine the site carries: --keep and --drop are for a newer minor`,
       );
     const made = extract(repo, tag, paths.older(mm));
-    pin.older[mm] = made.entry;
+    pin.older[mm] = withDate(made.entry, pin.older[mm]);
     did(paths.older(mm), made);
   } else if (compareMinor(mm, newestMm) > 0) {
     if (!keep && !drop)
@@ -230,12 +248,16 @@ export function sync({
         throw new Error(`${path.relative(root, to)} is already there`);
       fs.mkdirSync(paths.olderDir, { recursive: true });
       fs.renameSync(paths.newest, to);
+      const until = replaysUntil(today);
       pin.older[newestMm] = {
         tag: pin.tag,
         commit: pin.commit,
         files: pin.files,
+        replaysUntil: until,
       };
-      said.push(`kept kubb-engine ${pin.tag} in ${path.relative(root, to)}`);
+      said.push(
+        `kept kubb-engine ${pin.tag} in ${path.relative(root, to)} for replays until ${until}`,
+      );
     } else {
       fs.rmSync(paths.newest, { recursive: true, force: true });
       said.push(`dropped kubb-engine ${pin.tag}`);
@@ -302,8 +324,9 @@ function checkEngine(dir, entry, label) {
   return bad;
 }
 
-// Every pin. Returns { problems: [...], said: [...] }.
-export function check({ root = here } = {}) {
+// Every pin. Returns { problems: [...], said: [...], due: [...] }; due: the older
+// engines past their replays' last day, to drop (`node tools/vendor.mjs drop <mm>`).
+export function check({ root = here, today = new Date() } = {}) {
   const paths = vendorPaths(root);
   const pin = readPin(root);
   const problems = [];
@@ -318,9 +341,15 @@ export function check({ root = here } = {}) {
       .reverse()
       .map((mm) => [`vendor/engines/${mm}`, paths.older(mm), pin.older[mm]]),
   ];
+  const due = [];
+  const day = new Date(today).toISOString().slice(0, 10);
   for (const mm of Object.keys(pin.older)) {
     if (!/^\d+\.\d+$/.test(mm) || minorOfTag(pin.older[mm].tag ?? "") !== mm)
       problems.push(`older engine ${mm} is pinned at ${pin.older[mm].tag}`);
+    const until = pin.older[mm].replaysUntil;
+    if (until !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(until))
+      problems.push(`older engine ${mm} has a bad replaysUntil, ${until}`);
+    else if (until && until < day) due.push(mm);
     if (compareMinor(mm, newestMm) >= 0)
       problems.push(
         `older engine ${mm} is not older than the newest, ${newestMm}`,
@@ -346,7 +375,7 @@ export function check({ root = here } = {}) {
       );
     }
   }
-  return { problems, said };
+  return { problems, said, due };
 }
 
 function main(argv) {
@@ -387,7 +416,7 @@ function main(argv) {
     console.error(`vendor: ${err.message}`);
     process.exit(1);
   }
-  const { problems, said } = check();
+  const { problems, said, due } = check();
   if (problems.length) {
     console.error(
       "the vendored engines do not match their pins (npm run vendor:sync):\n  " +
@@ -396,6 +425,11 @@ function main(argv) {
     process.exit(1);
   }
   for (const line of said) console.log(line);
+  // past its replays' last day: no match inside the window is on it any more
+  for (const mm of due)
+    console.warn(
+      `vendor: engine ${mm} has served its ${REPLAY_DAYS} days of replays: node tools/vendor.mjs drop ${mm}`,
+    );
 }
 
 if (

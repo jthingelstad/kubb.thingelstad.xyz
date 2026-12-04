@@ -4,9 +4,30 @@ A match belongs to the engine it was started on: its `match.engine` major.minor,
 whole life (the engine's `docs/VERSIONING.md`). A new minor can change how a throw goes,
 so a match from an older minor only plays as it was played on that minor's engine.
 
-## The rule: the newest engine only
+## The rule: play on the newest, replays for 28 days
 
-**The site carries one engine, the newest, and no other.** The owner, 2026-12-01, with
+**Every match is played on the newest engine; an engine a newer release replaces is
+carried 28 more days for replays only.** The owner, 2026-12-04: "I think we should allow
+replays for 28 days, so we have to keep every released engine for 28 days… and the
+history of the game (without a replay, just the stats and a valid link) can stay for 1
+year". So a finished match can be watched again for 28 days after it ends
+(`src/replay/window.js`; the api applies the window, backend/api/API.md "The replay
+window"), on its own engine, which the site still carries; after that its link shows
+the result, for a year.
+
+- A new minor is vendored with `--keep` (`npm run vendor:sync -- --tag vX.Y.0 --keep
+--repo ../kubb-engine`). The engine it replaces moves to `vendor/engines/<mm>/`, pinned
+  in `older` with `replaysUntil`, 28 days from the sync. `npm run vendor:check` warns once
+  that day has passed, and `node tools/vendor.mjs drop <mm>` then drops it.
+- An older engine the site carries is for looking back only: the page announces the
+  newest alone on a pitch (`Pitch.carries`), so a new match is never started on it, and a
+  kept unfinished match against the computer from it is not continued (`keptSave` is
+  given the newest). A match on it in play elsewhere (an iPhone that has not updated) can
+  be watched.
+- An iPhone build on an older minor still cannot share a pitch with the web ("Playing
+  together").
+
+Before 2026-12-04 the rule was the newest engine only, the owner, 2026-12-01, with
 engine 1.10.0: "No person other than me has played any of these. Just drop backward
 compatibility and playing saved games as a requirement until we get further along."
 
@@ -17,7 +38,7 @@ releases."). The table of the iPhone builds people have is no longer kept here; 
 Store Connect is the record of what each build carries. When the owner puts the rule
 back, the table comes back with it.
 
-So with each new minor:
+So, until 2026-12-04, with each new minor:
 
 - vendor it with `--drop` (`npm run vendor:sync -- --tag vX.Y.0 --drop --repo
 ../kubb-engine`), and drop any older minor still carried (`node tools/vendor.mjs drop
@@ -51,10 +72,10 @@ and the reels' `REEL_ENGINES`.
 | Command                                       | What it does                                                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `npm run vendor:sync -- --tag v1.13.1`        | A patch: moves the engine of that minor to the tag.                                                           |
-| `npm run vendor:sync -- --tag v1.14.0 --drop` | A new minor that replaces the newest.                                                                         |
-| `npm run vendor:sync -- --tag v1.14.0 --keep` | A new minor with the old one carried beside it in `vendor/engines/<mm>/` (not done while the rule stands).    |
+| `npm run vendor:sync -- --tag v1.14.0 --drop` | A new minor that replaces the newest and drops it (not done while the 28 days of replays stand).              |
+| `npm run vendor:sync -- --tag v1.14.0 --keep` | A new minor, the old one carried beside it in `vendor/engines/<mm>/` for replays until its `replaysUntil`.    |
 | `npm run vendor:sync`                         | Writes every pinned engine again at its own tag, and `backend/pitch-server/names-words.json` from the newest. |
-| `node tools/vendor.mjs drop 1.9`              | Stops carrying an older engine.                                                                               |
+| `node tools/vendor.mjs drop 1.9`              | Stops carrying an older engine (once `vendor:check` says its 28 days are over).                               |
 | `npm run vendor:check`                        | Every pinned engine against its own manifest and bundle hash, and nothing unpinned under `vendor/engines/`.   |
 
 The page plays and looks back on its one engine: since 2026-12-02 it registers no second
@@ -98,6 +119,19 @@ place it can be opened fails kindly, with one sentence and nothing broken around
 | A new reel of an old match                     | The api answers `why: "engine"` (not in `REEL_ENGINES`); the reel card says so.                                          |
 | Sharing an old match against the computer      | The share check refuses `why: "engine"`: "This match was played on another version of the game, so it cannot be shared." |
 | A kept unfinished solo match                   | Card "Cannot continue this match", the sentence ending "continued"; OK, the normal start (`keptSave`).                   |
+
+A match past its 28 days (`src/replay/window.js`) is not played either, whatever its
+engine: the api answers its result instead of its replay (backend/api/API.md "The replay
+window"), and each place says how it ended with `EXPIRED_REPLAY` ("A match can be
+watched again for 28 days after it ends. This one's replay has expired."):
+
+| Where                                  | What it does                                                                                                                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A shared match's page, a wiped pitch's | Card with the winner as its title ("Lucky Larch won"), the result line and the sentence; HIGHLIGHT REEL when one was made, JOIN THIS PITCH for a wiped pitch, HOME (`Pitch.showExpired`). |
+| A pitch's lobby                        | No WATCH THE LAST MATCH; the result line and the sentence under the link (`Lobby.setLast`).                                                                                               |
+| The embed, `/e/<code>`                 | Its quiet card: the result as the title and the sentence (the pages function's `expired`).                                                                                                |
+| The link's preview                     | The result, without "Watch the replay."; the reel's video while it lives.                                                                                                                 |
+| A new reel                             | The api answers `why: "expired"`; a reel already made is answered as before.                                                                                                              |
 
 A kept match whose snapshot holds a name the game did not make is refused the same way,
 with "This match has a name the game did not make, so it cannot be shown."

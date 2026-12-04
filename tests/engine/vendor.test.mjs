@@ -9,6 +9,7 @@ import {
   check,
   drop,
   readPin,
+  replaysUntil,
   sync,
   vendorPaths,
 } from "../../tools/vendor.mjs";
@@ -98,6 +99,29 @@ test("--keep moves the old minor beside the new one, and both are checked", (t) 
   );
   sync({ root, repo: repo.dir });
   assert.deepEqual(check({ root }).problems, []);
+});
+
+test("a kept engine is carried for 28 days of replays, then check says to drop it", (t) => {
+  const root = fresh(t);
+  sync({ root, repo: repo.dir, tag: "v0.7.4" });
+  const day = new Date(Date.UTC(2026, 11, 4, 18));
+  const said = sync({
+    root,
+    repo: repo.dir,
+    tag: "v0.8.0",
+    keep: true,
+    today: day,
+  });
+  assert.match(said.join("\n"), /for replays until 2027-01-01/);
+  assert.equal(readPin(root).older["0.7"].replaysUntil, "2027-01-01");
+  assert.equal(replaysUntil(day), "2027-01-01");
+  // writing the pins again keeps the date
+  sync({ root, repo: repo.dir });
+  assert.equal(readPin(root).older["0.7"].replaysUntil, "2027-01-01");
+  const on = (d) => check({ root, today: new Date(d) });
+  assert.deepEqual(on("2027-01-01T23:00:00Z").due, []);
+  assert.deepEqual(on("2027-01-02T00:00:00Z").due, ["0.7"]);
+  assert.deepEqual(on("2027-01-02T00:00:00Z").problems, []);
 });
 
 test("--drop replaces the newest without keeping it; drop stops carrying an older one", (t) => {

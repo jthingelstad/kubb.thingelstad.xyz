@@ -43,7 +43,14 @@ const CODES = {
 // readPitch): the state of its latest match and the kept replay of the last finished one.
 const M = 1_763_700_000_000;
 const R = JSON.parse(REPLAY);
-const KEPT = { v: M + 1000, made: M, n: R.n, snap: R.snap, hash: R.hash };
+// ended a minute ago, inside the replay window (src/replay/window.js)
+const KEPT = {
+  v: Date.now() - 60_000,
+  made: M,
+  n: R.n,
+  snap: R.snap,
+  hash: R.hash,
+};
 const state = (fields) => ({ v: 5, made: M, n: 1, seq: 1, ...fields });
 // No record says "waiting" any more (the pitch server pushes no lobby), but the embed
 // still has its card for a state that says so.

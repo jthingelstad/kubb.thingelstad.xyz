@@ -202,6 +202,12 @@ export class Lobby {
       "small",
       { "data-test": "lobby-replay", hidden: true },
     );
+    // the pitch's last finished match when its replay has expired (src/replay/window.js):
+    // its result and the sentence, in place of WATCH THE LAST MATCH
+    this.lastLine = h("p.lobby-last", {
+      "data-test": "lobby-last",
+      hidden: true,
+    });
     this.optionsBox = h("div.lobby-options", { "data-test": "lobby-options" });
     this.startBtn = button("START", () => hooks.start(), "go big", {
       "data-test": "lobby-start",
@@ -242,6 +248,7 @@ export class Lobby {
       h("div.watch-row", this.watchList, this.sitOut),
       h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
       this.games.el,
+      this.lastLine,
       this.optionsBox,
       this.seriesEl,
       this.engineNote,
@@ -296,6 +303,12 @@ export class Lobby {
   setGames(lines, watch) {
     this.gamesOn = this.games.set(lines, watch);
     this.replayBtn.hidden = !this.replayOn || this.gamesOn;
+  }
+
+  // The last match's result once its replay has expired, or null.
+  setLast(text) {
+    this.lastLine.textContent = text || "";
+    this.lastLine.hidden = !text;
   }
 
   say(text) {

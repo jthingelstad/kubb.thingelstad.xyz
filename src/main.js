@@ -832,7 +832,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   if (recording) resendPending();
   // a match in progress kept on this device: RESUME or NEW MATCH (PLAY NOW too); never
   // one being played in another tab
-  const { save, old } = keptSave(engines.carried());
+  // (the newest engine alone: an older one is carried for replays, not to play on)
+  const { save, old } = keptSave([engines.newest]);
   // one made on an older engine than the page carries: told once, plainly, then the
   // normal start (the save is gone, so a reload does not tell it again)
   if (old) {

@@ -12,7 +12,7 @@ import { chromium } from "playwright";
 import { serve, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { injectPreview, pitchState } from "../../backend/pages/pitch.mjs";
-import { OLD_REPLAY } from "../../src/replay/player.js";
+import { EXPIRED_REPLAY, OLD_REPLAY } from "../../src/replay/player.js";
 
 let available = false;
 try {
@@ -34,7 +34,11 @@ const CODES = {
   sealed: "sssskkkk", // a shared match of 0.9
   current: "ccccmmmm", // a finished pitch on the newest
   forged: "ffffmmmm", // a kept replay whose last snapshot's saved game holds typed text
+  expired: "eeeeqqqq", // a shared match that ended 29 days ago: past its replay window
+  lapsed: "ddddqqqq", // a finished pitch whose match ended 29 days ago
 };
+// 29 days ago: past the replay window (src/replay/window.js)
+const LAPSED = Date.now() - 29 * 24 * 3600 * 1000;
 
 let env, rooms;
 before(async () => {
@@ -42,6 +46,8 @@ before(async () => {
   rooms = await startPitchServer();
   const store = rooms.api.store;
   const exp = Math.floor(Date.now() / 1000) + 3600;
+  // the matches ended a minute ago, inside the replay window (src/replay/window.js)
+  const ENDED = Date.now() - 60_000;
   const { snap, hash, n } = REPLAY;
   const half = (engine) => {
     const { snap: _, ...rest } = { ...REPLAY, engine };
@@ -52,7 +58,7 @@ before(async () => {
     await store.putKept(code, {
       made: 1,
       n,
-      v: 9,
+      v: ENDED,
       data: half(engine),
       hash,
       exp,
@@ -69,7 +75,7 @@ before(async () => {
     await store.putKept(CODES.forged, {
       made: 1,
       n,
-      v: 9,
+      v: ENDED,
       data: half(REPLAY.engine),
       hash,
       exp,
@@ -87,7 +93,39 @@ before(async () => {
       rev: 1,
       exp,
     },
-    replay: { made: 9, n, v: 9, data: half("0.9"), snap, hash, exp },
+    replay: { made: 9, n, v: ENDED, data: half("0.9"), snap, hash, exp },
+  });
+  // past the window: a shared match on the newest engine, and a finished pitch
+  await store.keepShare(`fixture-${CODES.expired}`, CODES.expired, {
+    state: {
+      made: 9,
+      n,
+      seq: REPLAY.log.length,
+      over: true,
+      snap,
+      hash,
+      sealed: true,
+      rev: 1,
+      exp,
+    },
+    replay: {
+      made: 9,
+      n,
+      v: LAPSED,
+      data: half(REPLAY.engine),
+      snap,
+      hash,
+      exp,
+    },
+  });
+  await store.putFinal(CODES.lapsed, { made: 1, n, snap, exp });
+  await store.putKept(CODES.lapsed, {
+    made: 1,
+    n,
+    v: LAPSED,
+    data: half(REPLAY.engine),
+    hash,
+    exp,
   });
   env = await serve({
     build: true,
@@ -97,7 +135,14 @@ before(async () => {
         return injectPreview(html, {
           code,
           s: pitchState({
-            kept: { v: 5, made: 1, n, hash, snap },
+            kept: {
+              v: code === CODES.expired ? LAPSED : Date.now(),
+              made: 1,
+              n,
+              hash,
+              snap,
+            },
+            now: Date.now(),
           }),
           path: `/e/${code}`,
           embed: true,
@@ -257,6 +302,68 @@ browserTest(
     assert.notEqual(
       await page.evaluate(() => window.__kubb.pitch.mode),
       "replay",
+    );
+    assert.deepEqual(page.errors, []);
+    await ctx.close();
+  },
+);
+
+browserTest(
+  "a shared match past its 28 days: the result, the sentence, and HOME",
+  async () => {
+    const { page, ctx } = await open(`/p/${CODES.expired}?${rq()}&nohowto=1`);
+    await page.waitForSelector("[data-test=replay-expired]", {
+      timeout: 30000,
+    });
+    const text = await page.textContent("[data-test=replay-expired]");
+    assert.ok(text.includes(EXPIRED_REPLAY), text);
+    assert.match(text, / won| over/i);
+    assert.equal(
+      await page
+        .locator("[data-test=replay-expired] button:has-text('HOME')")
+        .count(),
+      1,
+    );
+    assert.equal(await page.evaluate(() => window.__kubb.pitch.mode), "gone");
+    assert.deepEqual(page.errors, []);
+    await ctx.close();
+  },
+);
+
+browserTest(
+  "a pitch whose last match is past its 28 days: the lobby says how it ended, no replay",
+  async () => {
+    const { page, ctx } = await open(`/p/${CODES.lapsed}?${rq()}&nohowto=1`);
+    await page.waitForSelector("[data-test=lobby]");
+    await page.waitForSelector("[data-test=lobby-last]:not([hidden])", {
+      timeout: 30000,
+    });
+    const text = await page.textContent("[data-test=lobby-last]");
+    assert.ok(text.endsWith(EXPIRED_REPLAY), text);
+    assert.equal(
+      await page.locator("[data-test=lobby-replay]:not([hidden])").count(),
+      0,
+    );
+    assert.deepEqual(page.errors, []);
+    await ctx.close();
+  },
+);
+
+browserTest(
+  "an embed of a match past its 28 days: the result and the sentence",
+  async () => {
+    const { page, ctx } = await open(
+      `/e/${CODES.expired}?api=${encodeURIComponent(rooms.apiUrl)}`,
+    );
+    await page.waitForSelector("[data-test=embed-card]");
+    assert.equal(
+      await page.getAttribute("[data-test=embed-card]", "data-state"),
+      "expired",
+    );
+    assert.ok(
+      (await page.textContent("[data-test=embed-card]")).includes(
+        EXPIRED_REPLAY,
+      ),
     );
     assert.deepEqual(page.errors, []);
     await ctx.close();

@@ -83,7 +83,7 @@ export const PRODUCT_FIELDS = Object.freeze({
   },
   // a kept replay was asked for (`replay`)
   replay: {
-    outcome: oneOf(["found", "none"]),
+    outcome: oneOf(["found", "expired", "none"]),
   },
 });
 

@@ -91,6 +91,8 @@ function replayOf(item) {
     n: item.n,
     sealed: !!item.sealed,
     data: withSnap(unzip(item.z), unzip(item.s)),
+    cpu: item.cpu ?? null,
+    level: item.level ?? null,
     exp: item.exp,
   };
 }

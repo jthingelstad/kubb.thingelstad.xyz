@@ -33,7 +33,7 @@ Anyone can watch instead of playing. A watcher sees the whole pitch from above t
 
 ## After the match
 
-- **The replay.** When a match on a pitch ends, anyone with its link can watch it again from the start, for a year.
+- **The replay.** When a match on a pitch ends, anyone with its link can watch it again from the start, for 28 days. After that the link still shows how the match ended, for a year.
 - **Highlight reels.** SHARE AND MAKE THE REEL turns a match's best throws into a short video to send around.
 - **Embeds.** A finished match's replay can be put on another website, to play there.
 - **The score sheet.** Every match is written down throw by throw in Planet Kubb Notation, the notation players use to score real games.

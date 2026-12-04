@@ -53,6 +53,7 @@ import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
 import { fakeDynamo } from "./fake-dynamo.mjs";
 import { ERROR_LIMITS } from "../../src/net/errors.js";
+import { REPLAY_MS } from "../../src/replay/window.js";
 
 const SECRET = "a-test-secret-and-nothing-more";
 const T0 = Date.UTC(2026, 10, 21, 18, 0, 0);
@@ -1445,6 +1446,88 @@ test("the pitch pages read the api's records: in play, over with its replay and 
     previewOf(s).description,
     /^Final: Lucky Larch \(club\) won, against Mighty Maple,/,
   );
+});
+
+// The replay window (src/replay/window.js; the owner, 2026-12-04): a kept replay plays
+// for 28 days after its match ended; then the api answers the result alone, no new reel
+// is started, a reel already made is still answered, and the pitch's link shows the
+// result. The records themselves stay a year.
+for (const kind of ["memory", "dynamo"])
+  test(`a replay past its 28 days: the result alone, no new reel, a made reel kept (${kind})`, async () => {
+    const h = harness(kind);
+    const m = matchPushes();
+    for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
+    const open = await h.replay();
+    assert.ok(open.replay);
+    assert.equal(open.expired, undefined);
+
+    // the last moment of the window still plays
+    h.tick(REPLAY_MS);
+    assert.ok((await h.replay()).replay);
+    h.tick(1);
+    const past = await h.replay();
+    assert.equal(past.replay, null);
+    assert.equal(past.expired, true);
+    assert.equal(past.at, T0);
+    assert.equal(past.n, 1);
+    assert.equal(past.sealed, false);
+    assert.deepEqual(past.result.teams, {
+      A: "Mighty Maple",
+      B: "Lucky Larch",
+    });
+    assert.ok(["A", "B"].includes(past.result.winner));
+    assert.ok(Number.isInteger(past.result.turn));
+    assert.ok(
+      h.logs.some(
+        (l) =>
+          l.event === "product" &&
+          l.action === "replay" &&
+          l.outcome === "expired",
+      ),
+    );
+    // no render is started for it
+    const before = h.started.length;
+    const r = (await h.post("/reel", { pitch: CODE })).json;
+    assert.equal(r.reel, null);
+    assert.equal(r.why, "expired");
+    assert.equal(h.started.length, before);
+
+    // the pitch's link: the result, no replay; still there within the year
+    if (kind === "dynamo") {
+      const s = pitchState({
+        ...(await readPitch(h.item, CODE)),
+        now: h.now(),
+      });
+      assert.equal(s.state, "over");
+      assert.equal(s.replay, false);
+      assert.equal(s.expired, true);
+      assert.doesNotMatch(previewOf(s).description, /Watch the replay/);
+    }
+  });
+
+test("a reel made inside the window is still answered after it", async () => {
+  const h = harness("dynamo");
+  const m = matchPushes();
+  for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
+  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
+  const { reel } = (await h.post("/reel", { pitch: CODE })).json;
+  const job = `${T0}-${reel.tag}`;
+  await reels.attemptReel(CODE, job);
+  const wide = `/reels/${CODE}/${job}/wide.mp4`;
+  await reels.finishReel(CODE, job, {
+    state: "done",
+    wide,
+    tall: "/t",
+    edit: "/e",
+  });
+  h.tick(REPLAY_MS + 1);
+  const done = (await h.post("/reel", { pitch: CODE })).json;
+  assert.equal(done.reel.state, "done");
+  assert.equal(done.reel.wide, wide);
+  const s = pitchState({ ...(await readPitch(h.item, CODE)), now: h.now() });
+  assert.equal(s.replay, false);
+  assert.deepEqual(s.reel, { wide });
+  assert.match(previewOf(s).description, /Watch the highlights\.$/);
 });
 
 // The renderer's side over the api's records (backend/reels/aws.mjs on pitch# keys): a

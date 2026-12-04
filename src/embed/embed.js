@@ -10,6 +10,7 @@
 //                                      site (watching joins the room, which an embed
 //                                      must not do)
 //   waiting, no match, no replay       a quiet card and the link to the pitch
+//   a replay past its 28 days          a quiet card: the result, the replay expired
 //
 // Always a small "Kubb: Throwing Wood ↗" link to /p/<code>, in a new tab. Nothing
 // here sends anything but the one read of the kept replay (src/replay/fetch.js):
@@ -20,6 +21,7 @@
 // static page, when the function is away) still plays a kept replay.
 import { h } from "../ui/dom.js";
 import {
+  EXPIRED_REPLAY,
   OLD_REPLAY,
   ReplayPlayer,
   problemText,
@@ -118,6 +120,10 @@ export async function startEmbed({
   // a rematch's lobby: the pitch is waiting, whatever the last match left kept
   if (s?.state === "waiting")
     return quiet("Waiting for players", null, "waiting");
+  // its kept replay is past the window (src/replay/window.js): the result and the
+  // sentence, nothing fetched
+  if (s?.state === "over" && s.expired === true)
+    return quiet(s.final ?? "A finished match", EXPIRED_REPLAY, "expired");
   // checked once the engine is here (the check is the engine's): fetched first, so a
   // pitch with nothing kept never loads it
   const fetched = apiUrl

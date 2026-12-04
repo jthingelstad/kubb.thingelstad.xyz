@@ -72,8 +72,10 @@ import { h, button } from "../ui/dom.js";
 import { HollerBar } from "../ui/holler.js";
 import { hollerOf, hollerCast } from "./hollers.js";
 import {
+  EXPIRED_REPLAY,
   NAMES_REPLAY,
   ReplayPlayer,
+  expiredWords,
   problemText,
   replayProblem,
 } from "../replay/player.js";
@@ -279,8 +281,10 @@ export class Pitch {
     this.names = game.names;
     const name = game.playerName;
     this.name = name;
-    // every engine this page can play, newest first (src/engine/registry.js)
-    this.carries = this.engines?.newest ? this.engines.carried() : [ENGINE];
+    // the engine this page plays a pitch on: the newest alone. An older engine the
+    // site carries is for looking back at its matches (docs/ENGINES.md), never for a
+    // new match, so it is not announced.
+    this.carries = [this.engines?.newest ?? ENGINE];
     this.buildHud();
     // A shared link is immutable. A player join itself can publish an opening,
     // so resolve a configured replay service before creating a socket.
@@ -445,9 +449,11 @@ export class Pitch {
     // An empty live pitch may still have a kept replay from an earlier game.
     if (room.v === 0 && !room.match) {
       // a finished pitch left empty for 48 hours is wiped while the api keeps its
-      // replay a year: the lobby still offers that match (lookForReplay). The api
-      // answers every well formed code, `replay: null` when it keeps none.
-      this.keptBefore = !!this.keptBeforeJoin?.replay;
+      // record a year: the lobby still offers that match (lookForReplay), or past
+      // its 28 days says how it ended. The api answers every well formed code,
+      // `replay: null` when it keeps none.
+      this.keptBefore =
+        !!this.keptBeforeJoin?.replay || this.keptBeforeJoin?.expired === true;
       const players = room.members.filter(
         (m) => m.connected && m.role !== "observer",
       );
@@ -505,6 +511,12 @@ export class Pitch {
     const r = replayFrom(a, (r) => this.keptCheck(r));
     this.lastReplay = r;
     this.lobby?.setReplay(!!r);
+    // past the replay window: the last match's result and the sentence instead
+    const w = !r && a?.expired ? expiredWords(a.result, a.at) : null;
+    this.lobby?.setLast?.(
+      w ? [w.line ?? w.title, EXPIRED_REPLAY].join(" ") : null,
+    );
+
     // the pitch's games, each with its own replay (src/replay/games.js)
     this.pitchGames = a ? gameLines(a, this.game.names) : this.pitchGames;
     this.lobby?.setGames?.(this.pitchGames ?? [], (n) => this.watchGame(n));
@@ -525,18 +537,18 @@ export class Pitch {
   // from the api by its number. A game with no replay says so.
   async watchGame(n) {
     if (this.lastReplay?.n === n) return this.watch(this.lastReplay);
-    const r = await fetchReplay({
-      ...this.apiOpts(),
-      code: this.code,
-      n,
-      check: (r) => this.keptCheck(r),
-    });
+    const a = await askReplay({ ...this.apiOpts(), code: this.code, n });
+    const r = replayFrom(a, (r) => this.keptCheck(r));
     if (this.mode !== "lobby" && this.mode !== "sealed") return;
     if (r?.n === n) return this.watch(r);
+    // past its 28 days (src/replay/window.js): how it ended, and the sentence
+    const w = a?.expired && a.n === n ? expiredWords(a.result, a.at) : null;
     const close = this.cards.notice({
       kicker: `PITCH ${this.code}`,
-      title: `No replay of game ${n}`,
-      text: "This pitch keeps no replay of that game.",
+      title: w ? `Game ${n}: ${w.title}` : `No replay of game ${n}`,
+      text: w
+        ? [w.line, EXPIRED_REPLAY].filter(Boolean).join(" ")
+        : "This pitch keeps no replay of that game.",
       actions: [["OK", () => (close(), this.lobby?.show()), "go"]],
       test: "no-game-replay",
     });
@@ -554,7 +566,7 @@ export class Pitch {
     clearInterval(this.aimTimer);
     const kept = this.keptBeforeJoin;
     if (this.mode !== "lobby") return;
-    if (!kept?.replay) return this.noGame();
+    if (!kept?.replay && !kept?.expired) return this.noGame();
     this.note(kept.sealed ? "sealed-code" : "kept-code");
     this.room?.leave();
     this.lobby?.hide();
@@ -734,6 +746,7 @@ export class Pitch {
     this.mode = "sealed";
     this.sealedJoin = join;
     this.holler?.hide(true);
+    if (this.keptBeforeJoin?.expired) return this.showExpired({ join });
     const r = replayFrom(this.keptBeforeJoin, (r) => this.keptCheck(r));
     if (this.mode !== "sealed") return;
     // a kept match that will not play here: an observer hears there is no game
@@ -800,6 +813,35 @@ export class Pitch {
     };
     this.game.useEngine(engine);
     this.adoptSnap(r.snap, r.n);
+  }
+
+  // A kept match past the replay window (src/replay/window.js; the api answers
+  // `expired` and the match's `result`, its names checked there): the result, the day
+  // it ended and one sentence, with its highlight reel when one was made (a video, which
+  // needs no engine). No engine is loaded and nothing is played.
+  showExpired({ join = false } = {}) {
+    const kept = this.keptBeforeJoin;
+    this.mode = "gone";
+    this.note("expired", kept.sealed ? "sealed" : "kept");
+    const words = expiredWords(kept.result, kept.at);
+    const n = Number.isInteger(kept.n) ? kept.n : null;
+    if (n !== null) this.arrivedOver = n;
+    // only a reel the page already knows is done (its og:video): an expired replay
+    // starts no render
+    const reel = n !== null && this.pageReel ? this.reelFor({ n }) : null;
+    this.cards.notice({
+      kicker: `PITCH ${this.code}`,
+      title: words.title,
+      text: [words.line, EXPIRED_REPLAY].filter(Boolean).join(" "),
+      actions: [
+        ...(reel ? [["HIGHLIGHT REEL", () => reel.open?.(), "go"]] : []),
+        ...(join
+          ? [["JOIN THIS PITCH", () => this.joinPitch(), reel ? "" : "go"]]
+          : []),
+        ["HOME", this.home, reel || join ? "" : "go"],
+      ],
+      test: "replay-expired",
+    });
   }
 
   sealedCard(need) {

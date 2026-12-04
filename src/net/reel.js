@@ -47,6 +47,7 @@ export const REEL_WORDS = Object.freeze({
     replay: "This match has no replay, so it cannot have a reel.",
     "too-many": "Too many reels asked for at once. Try again later.",
     moved: "This pitch has moved on to a newer match.",
+    expired: "This match's replay has expired, so it cannot have a reel.",
   },
 });
 

@@ -38,6 +38,7 @@ import {
   ref,
 } from "../../src/site/site.mjs";
 import { NEWSLETTER_PAGES, signup } from "../../src/site/newsletter.mjs";
+import { REPLAY_DAYS } from "../../src/replay/window.js";
 import {
   CRAWL_BLOCKED,
   PREVIEW_AGENTS,
@@ -885,8 +886,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.37.0 on 1.13.2, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.37.0 (1.13.2)");
+  // this checkout: 1.38.0 on 1.13.2, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.38.0 (1.13.2)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1000,8 +1001,17 @@ test("/support/: how to reach Jamie, the one page with an address, nothing not l
   });
   assert.match(html, /Matches are recorded to help make the game better\./);
   assert.match(privacy, /Matches are recorded to help make the game better\./);
-  assert.match(html, /anyone with its link can watch the replay for a year/);
-  assert.match(privacy, /its replay is kept for a year/);
+  // the replay window (src/replay/window.js): replays 28 days, the result a year
+  assert.match(
+    html,
+    new RegExp(
+      `anyone with its link can watch the replay for ${REPLAY_DAYS} days, and see how it ended for a year`,
+    ),
+  );
+  assert.match(
+    privacy,
+    new RegExp(`can watch its replay for ${REPLAY_DAYS} days, names included`),
+  );
   assert.match(html, /he will remove its records/);
   assert.match(privacy, /I’ll remove its records/);
   // nothing that is not live: its own words name no store, no beta and no date

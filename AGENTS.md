@@ -23,13 +23,16 @@ follow. This file is the working rules; how things work lives in `docs/` (map be
   Merging deploys (below).
 - **`vendor/engine/` is never edited.** It is kubb-engine at the tag in
   `vendor/engine.json`, byte for byte. Change how the game plays in kubb-engine, tag it,
-  then `npm run vendor:sync -- --tag vX.Y.Z --drop` (`vendor:check` holds it to the
+  then `npm run vendor:sync -- --tag vX.Y.Z --keep` (`vendor:check` holds it to the
   engine's manifest). Never write in the kubb-engine or playdate-kubb checkouts from here.
-- **The newest engine alone** (the owner, 2026-12-01): `older` in `vendor/engine.json` is
-  empty, and a new minor is synced with `--drop` (`node tools/vendor.mjs drop <mm>` drops
-  one). A save, replay, shared link or reel from an older engine fails with one plain
-  sentence, never a crash; a client on another minor is told to update
-  (`docs/ENGINES.md`, `docs/VERSIONS.md`). The machinery for several engines stays, tested.
+- **Play on the newest, replays for 28 days** (the owner, 2026-12-04): a new minor is
+  synced with `--keep`, and the engine it replaces stays in `older` for replays only until
+  its `replaysUntil`, 28 days on; `vendor:check` then says to drop it (`node
+tools/vendor.mjs drop <mm>`). A finished match replays for 28 days after it ends; then
+  its link shows the result for a year (`src/replay/window.js`, API.md "The replay
+  window"). A save, replay, shared link or reel from an engine no longer carried fails
+  with one plain sentence, never a crash; a client on another minor is told to update
+  (`docs/ENGINES.md`, `docs/VERSIONS.md`).
 - **Game logic is Lua, in kubb-engine.** This repository has no Lua. JavaScript draws,
   listens and talks to the network, and exchanges JSON strings with the engine in a few
   coarse calls a frame. Pitch rules are the engine's too: `src/net/lobby.js`, `seats.js`
@@ -210,8 +213,9 @@ host sends; locally a test reads `window.__kubbErrors`.
 ## Replays, embeds, share previews and reels
 
 - A finished pitch replays from its start on its own engine (`session/replay.lua`,
-  `src/replay/`); the pitch server pushes the log, the api keeps it a year, and nobody acts
-  in a replay. A match on an engine no longer carried says so in one sentence.
+  `src/replay/`); the pitch server pushes the log, the api keeps it a year and serves it
+  for 28 days, and nobody acts in a replay. After 28 days, or on an engine no longer
+  carried, the link says so in one sentence beside the result.
 - `/e/<code>` is the replay alone, the one framable path (`embedSecurityPolicy`, the embed
   response function); it never joins, acts, reports or counts.
 - A pitch's link previews that pitch (the pitch pages function, `pitchCardImage`): team
