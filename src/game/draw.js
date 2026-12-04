@@ -11,6 +11,7 @@ export {
   drawLinear,
   linearGeometry,
   armAtY,
+  armY,
   knobHit,
   bodyHit,
   tune as linearTune,
