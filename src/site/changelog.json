@@ -1,6 +1,13 @@
 [
   {
     "part": "web",
+    "version": "1.41.3",
+    "date": "2026-12-04",
+    "engine": "1.13.4",
+    "notes": ["SHUFFLE always gives you a new name."]
+  },
+  {
+    "part": "web",
     "version": "1.41.2",
     "date": "2026-12-04",
     "engine": "1.13.4",
