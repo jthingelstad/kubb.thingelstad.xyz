@@ -85,8 +85,10 @@ for (const side of ["right", "left"])
   browserTest(
     `upright, the throw at the ${side}: a press on the ring aims, anywhere else summons the throw`,
     async () => {
+      // the engine's aim camera (?view=off), where the advantage line's ring stands low
+      // in the throw zone; the whole pitch (the default since web 1.39.0) shows it higher
       const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "portrait", {
-        prefs: { meterSide: side, throwsMade: 9 },
+        prefs: { meterSide: side, throwsMade: 9, view: "off" },
       });
       try {
         await page.click("[data-test=start]");

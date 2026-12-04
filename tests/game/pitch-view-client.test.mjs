@@ -1,4 +1,4 @@
-// The whole pitch in the thrower's view (?view=pitch, src/game/pitch-view.js) in a real
+// The whole pitch in the thrower's view (the default since web 1.39.0, src/game/pitch-view.js) in a real
 // browser: practice drawn through the page's camera, a click anywhere on the pitch
 // aims there, a throw plays through the same camera, and ?view=off gives the engine's
 // camera back. Skipped with a notice when Chromium is not installed.
@@ -52,7 +52,7 @@ const shown = (page, x, y) =>
 browserTest(
   "practice shows the whole pitch, and a click on a far corner aims there",
   async () => {
-    const page = await open(env, "/practice/?nohowto=1&view=pitch", "desktop", {
+    const page = await open(env, "/practice/?nohowto=1", "desktop", {
       prefs: { meter: "clock" },
     });
     await waitPhase(page, "aim", 10000);
@@ -110,7 +110,7 @@ browserTest(
 );
 
 browserTest("opening ARC swings out to the side view and back", async () => {
-  const page = await open(env, "/practice/?nohowto=1&view=pitch", "desktop");
+  const page = await open(env, "/practice/?nohowto=1", "desktop");
   await waitPhase(page, "aim", 10000);
   const eyes = () =>
     page.evaluate(() => {
@@ -131,16 +131,32 @@ browserTest("opening ARC swings out to the side view and back", async () => {
   await page.context().close();
 });
 
-browserTest("?view=off gives the engine's camera back", async () => {
-  const page = await open(env, "/practice/?nohowto=1&view=off", "desktop", {
-    prefs: { view: "pitch" },
-  });
-  await waitPhase(page, "aim", 10000);
-  const s = await shown(page, 0, 8);
-  assert.equal(s.kind, null);
-  assert.equal(
-    await page.evaluate(() => localStorage.getItem("kubb:view")),
-    "null",
+browserTest(
+  "?view=off gives the engine's camera back, and it is kept",
+  async () => {
+    const page = await open(env, "/practice/?nohowto=1&view=off", "desktop");
+    await waitPhase(page, "aim", 10000);
+    const s = await shown(page, 0, 8);
+    assert.equal(s.kind, null);
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("kubb:view")),
+      '"off"',
+    );
+    await page.context().close();
+  },
+);
+
+// The default since web 1.39.0 (the owner, 2026-12-04): no query and no pref is the
+// whole pitch, and so is a device that kept the trial's "pitch".
+for (const prefs of [{}, { view: "pitch" }])
+  browserTest(
+    `the whole pitch is the default (${prefs.view ?? "no pref"})`,
+    async () => {
+      const page = await open(env, "/practice/?nohowto=1", "desktop", {
+        prefs,
+      });
+      await waitPhase(page, "aim", 10000);
+      assert.equal((await shown(page, 0, 8)).kind, "pitch");
+      await page.context().close();
+    },
   );
-  await page.context().close();
-});

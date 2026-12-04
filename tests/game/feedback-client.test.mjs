@@ -112,6 +112,7 @@ const verdictLayout = (page) =>
       H: g.H,
       far: g.screenOf({ x: 0, y: 8 }).y,
       tall: g.L.tall,
+      pitchView: g.pitchOn(),
     };
   });
 
@@ -132,6 +133,13 @@ const showVerdict = (page) =>
 
 const LAYOUTS = [
   ["the owner's Safari window, 402 x 665", null, {}, SAFARI],
+  // the engine's aim camera (?view=off; the whole pitch is the default since web 1.39.0)
+  [
+    "the owner's Safari window, 402 x 665, the engine's camera",
+    null,
+    { view: "off" },
+    SAFARI,
+  ],
   ["390 x 844, the clock", "portrait", {}],
   ["390 x 844, linear right", "portrait", { meter: "linear" }],
   [
@@ -179,8 +187,9 @@ browserTest(
         for (const p of L.plates)
           assert.ok(!meets(v, p), `${what}: a tray plate ${p} ${v}`);
       }
-      // upright the far baseline stands at 41% of the height
-      if (L.tall)
+      // upright, in the engine's aim camera, the far baseline stands at 41% of the
+      // height (the whole pitch is fitted by its own camera, pitch-view.js)
+      if (L.tall && !L.pitchView)
         assert.ok(
           Math.abs(L.far / L.H - 0.41) < 0.01,
           `${what}: far ${L.far / L.H}`,
