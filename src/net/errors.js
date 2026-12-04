@@ -7,6 +7,9 @@
 //   const reporter = new ErrorReporter({ on, base: config.apiUrl, context });
 //   reporter.listen(window);
 //
+// The page's own pitch code is taken out of the message and stack exactly (any code);
+// other code-shaped words of mixed letters and digits by their shape.
+//
 // What goes (`r` in the message, and nothing else; the server refuses any other field):
 // `kind: "error"`, `source` ("error" or "rejection"), `message` (the error's name and
 // message) and `stack` (its first STACK_LINES lines), both with every address cut to
@@ -215,13 +218,21 @@ export function ours({ message, stack, file }, origin) {
 }
 
 // The report's `r` for a read event and the page's context.
+// `context.codes` are this page's own pitch codes (its /p/<code>), taken out wherever
+// they stand, whatever letters or digits they are made of: the shape-based scrub
+// cannot know a code of letters alone or digits alone from a word or a number.
 export function errorReport(read, context = {}) {
-  const lines = scrubMessage(read.stack).split("\n").slice(0, STACK_LINES);
+  const codes = (Array.isArray(context.codes) ? context.codes : []).filter(
+    (c) => typeof c === "string" && /^[2-9a-hjkmnp-z]{8,24}$/.test(c),
+  );
+  const own = (text) =>
+    codes.reduce((t, c) => t.split(c).join("-"), String(text ?? ""));
+  const lines = scrubMessage(own(read.stack)).split("\n").slice(0, STACK_LINES);
   const r = {
     kind: "error",
     source: read.source,
     message:
-      clip(scrubMessage(read.message).trim(), ERROR_LIMITS.messageChars) ||
+      clip(scrubMessage(own(read.message)).trim(), ERROR_LIMITS.messageChars) ||
       "(no message)",
     client: "web",
   };
