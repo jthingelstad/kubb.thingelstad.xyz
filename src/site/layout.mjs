@@ -34,13 +34,6 @@ export function analytics(enabled) {
   return `<script src="/js/analytics.js" data-host="${HOST}" data-src="${TINYLYTICS_SCRIPT}" data-site="${esc(TINYLYTICS_SITE)}" defer></script>`;
 }
 
-// The launcher's count of the screen "/home" (public/js/home-count.js,
-// docs/ANALYTICS.md): the deploy build's counts config only, sent on that host only.
-export function homeCount(counts) {
-  if (!counts?.collector || !counts?.host) return "";
-  return `<script src="/js/home-count.js" data-host="${esc(counts.host)}" data-collector="${esc(counts.collector)}" defer></script>`;
-}
-
 // Safari's Smart App Banner (Apple's "Promoting apps with Smart App Banners"): a meta
 // tag Safari on iPhone and iPad reads and draws itself, offering the app, or opening it
 // when it is installed. No script, no request by the page and nothing for the CSP.
@@ -173,14 +166,12 @@ export function page({
   bodyClass = "",
   noindex = false,
   tinylytics = false,
-  // the game's anonymous counts (config.counts, the launcher's "/home"), or none
-  counts = null,
   scripts = [],
   release = null,
   share = SHARE,
   // an App Store id for Safari's Smart App Banner (appBanner), or none
   app = null,
-  // a page of the installed game (src/site/pwa.mjs): the launcher
+  // a page of the installed game (src/site/pwa.mjs)
   pwa = false,
   // schema.org structured data for the page (jsonLd), or none
   ld = null,
@@ -206,7 +197,7 @@ ${body}
 </main>
 ${footer(release, path)}
 ${scripts.map((src) => `<script src="${src}" defer></script>`).join("\n")}
-${analytics(tinylytics)}${homeCount(counts)}
+${analytics(tinylytics)}
 </body>
 </html>
 `;
@@ -234,6 +225,11 @@ export function gamePage({
   // a page of the installed game (src/site/pwa.mjs); never the embed, which is in
   // another site's frame
   pwa = false,
+  // what #ui holds from the first paint: the loading card, or the game's home screen
+  // (src/site/landing.mjs homeScreen), which is up before the client has loaded
+  first = LOADING,
+  // classic scripts beside the client (the home screen's start.js and open-games.js)
+  scripts = [],
 }) {
   // A JSON data block: "<" is escaped so no value can close the element.
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
@@ -247,7 +243,7 @@ ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 </head>
 <body class="${bodyClass}">
 <canvas id="pitch" aria-label="The pitch"></canvas>
-<div id="ui">${LOADING}</div>
+<div id="ui">${first}</div>
 <noscript>
   <style>.loading { display: none; }</style>
   <div class="noscript">
@@ -256,7 +252,7 @@ ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
     <p>Meanwhile, <a href="/rules/">read the rules</a> or go <a href="/">back to the start</a>.</p>
   </div>
 </noscript>
-${analytics(tinylytics)}
+${scripts.map((src) => `<script src="${src}" defer></script>`).join("\n")}${scripts.length ? "\n" : ""}${analytics(tinylytics)}
 </body>
 </html>
 `;

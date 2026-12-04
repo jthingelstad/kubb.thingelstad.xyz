@@ -72,10 +72,18 @@ test("only the launcher and the game's pages are the app; never the embed or a r
       );
     }
   }
-  // the launcher's line for a browser with no network starts hidden
-  const launcher = PAGES.find((p) => p.path === "/play/").render({ config });
+  // the game's home: its line for a browser with no network and its way to install
+  // start hidden, one install box holding the button and the iPhone's words
+  const launcher = PAGES.find((p) => p.path === "/play/").render({
+    config,
+    assets,
+  });
   assert.match(launcher, /data-offline hidden>You are offline/);
-  assert.match(launcher, /<div class="install" data-install hidden>/);
+  assert.equal(launcher.split("data-install ").length - 1, 1);
+  assert.match(
+    launcher,
+    /data-install hidden>\s*<button[^>]*data-install-button hidden>Install<\/button>\s*<p[^>]*data-install-ios hidden>/,
+  );
 });
 
 // public/js/pwa.js's world: the launcher's install box, a browser's agent and events.

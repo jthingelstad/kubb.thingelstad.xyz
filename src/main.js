@@ -2,6 +2,8 @@
 // /p/<code>) load it as a module: it shows the title while wasmoon and the
 // Lua load, then routes:
 //
+//   /                  the game's home (play.throwingwood.com; /play/ elsewhere): the
+//                      menu is the page's own, a computer's match plays behind it
 //   /practice/         the open practice pitch
 //   /settings/         the device's settings, from the web game's page
 //   /p/<code>?solo=1   a match against the computer on this pitch
@@ -132,9 +134,12 @@ const kidMatch = (game) => {
   }
 };
 
-// the page carries the loading card from its first paint (src/site/layout.mjs LOADING)
+// the page carries the loading card from its first paint (src/site/layout.mjs LOADING);
+// the game's home has none (its menu is up from the first paint), so a card that is
+// never shown stands in for it
 const loading =
   ui.querySelector("[data-test=loading]") ??
+  (config.mode === "home" ? h("div") : null) ??
   ui.appendChild(
     h(
       "div.loading",
@@ -281,7 +286,87 @@ async function bootSettings() {
   document.body.dataset.ready = "1";
 }
 
+// ---------- the game's home ----------
+
+// The game's home (play.throwingwood.com/; the owner, 2026-12-04: "That should take us
+// directly to the game ... it still looks like a website"): the menu is in the page from
+// its first paint (src/site/landing.mjs homeScreen), and behind it, as on the iPhone's
+// home, the computer plays the computer in the Park, Pro against Pro, raising by
+// itself, no wind, at most 40 turns, the next match starting by itself. Scenery only:
+// no sound, no HUD, no card, nothing kept or sent. Under Reduce Motion the pitch stands
+// still. A hidden tab plays nothing.
+export const homeTune = {
+  level: "pro",
+  scene: "day",
+  maxTurns: 40,
+  nextMs: 2200, // a finished match rests this long before the next is set out
+};
+
+async function bootHome() {
+  count.screen("/home");
+  let game = null;
+  try {
+    const engine = await makeEngine();
+    const cards = new Cards(ui);
+    game = new Game({
+      engine,
+      canvas,
+      ui,
+      sound: null,
+      cards,
+      neighbours: null,
+    });
+  } catch (err) {
+    // the menu works without it: the pitch behind simply stays empty
+    console.warn("The match behind the home screen did not start:", err);
+    document.body.dataset.ready = "1";
+    return;
+  }
+  game.noCards = true;
+  game.scenery = true;
+  game.seat = { sides: [], cpu: true };
+  game.localSide = null;
+  game.fastCpu = false;
+  game.onError = (err) => console.warn("The home screen's match stopped:", err);
+  let first = "A";
+  let timer = null;
+  const play = () => {
+    clearTimeout(timer);
+    timer = null;
+    const team = (name) => ({
+      name,
+      players: [{ name, level: homeTune.level }],
+    });
+    game.newMatch({
+      seed: Math.floor(Math.random() * 2 ** 31),
+      teams: { A: team("North"), B: team("South") },
+      cpu: "both",
+      ...(takesComputer() ? { computer: homeTune.level } : {}),
+      first,
+      raising: "auto",
+      wind: "off",
+      ...sceneOpt(homeTune.scene),
+      maxTurns: homeTune.maxTurns,
+      start: startStamp(new Date()),
+    });
+    first = first === "A" ? "B" : "A";
+  };
+  const still = !!game.reducedMotion?.matches;
+  if (still) game.newPractice(sceneOpt(homeTune.scene));
+  else {
+    game.onNeed = (need) => {
+      if (need.kind === "over") timer = setTimeout(play, homeTune.nextMs);
+    };
+    play();
+  }
+  game.start();
+  document.body.classList.add("home-live");
+  if (testing) window.__kubb = { config, engine: game.engine, game, counted };
+  document.body.dataset.ready = "1";
+}
+
 async function boot() {
+  if (config.mode === "home") return bootHome();
   if (config.mode === "embed") return bootEmbed();
   if (config.mode === "settings") return bootSettings();
   const engine = await makeEngine();
