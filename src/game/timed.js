@@ -10,10 +10,11 @@
 // negative, the forward swing positive.
 
 export const timedTune = {
-  // The sweep through the release, degrees a second, by the person's throw level.
-  // Sized in the Gym: 400 lands the reference rows of docs/reference/PLAY.md at timing
-  // sds of 25 / 45 / 90 ms; 300 plays easier and 500 harder.
-  sweep: { easy: 300, standard: 400, hard: 500 },
+  // The sweep through the release, degrees a second: one tempo for every throw level
+  // (the owner, 2026-12-04: "One tempo, the band changes"); Easy and Hard differ only in
+  // the engine's bars. Sized in the Gym: 400 lands the reference rows of
+  // docs/reference/PLAY.md at timing sds of 25 / 45 / 90 ms.
+  sweep: { easy: 400, standard: 400, hard: 400 },
   pullPerUnit: 400, // backswing degrees per short screen edge of pull
   maxBack: 175,
   minBack: 20, // a smaller pull lets the piece down instead of swinging

@@ -27,14 +27,15 @@ function stroke(back, level) {
   return s;
 }
 
-test("the pull is the power and letting go starts the sweep at the level's tempo", () => {
+test("the pull is the power and letting go starts the sweep at the one tempo", () => {
   const s = stroke(120, "standard");
   assert.equal(s.phase, "swing");
   assert.ok(Math.abs(s.back - 120) < 1e-9);
   assert.equal(s.swingAt, 0.8);
   assert.ok(Math.abs(timedArm(s, 1.2) - (-120 + 400 * 0.4)) < 1e-9);
-  assert.equal(stroke(120, "easy").sweep, 300);
-  assert.equal(stroke(120, "hard").sweep, 500);
+  // one tempo for every level: the engine's bars make Easy and Hard
+  assert.equal(stroke(120, "easy").sweep, 400);
+  assert.equal(stroke(120, "hard").sweep, 400);
 });
 
 test("easing the pull back lowers the power; a short pull starts nothing", () => {
