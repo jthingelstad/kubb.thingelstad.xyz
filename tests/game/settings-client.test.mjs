@@ -127,7 +127,6 @@ browserTest(
         return {
           name: game.playerName,
           level: game.level,
-          meter: game.meter,
           side: game.meterSide,
           muted: sound.muted,
         };
@@ -136,7 +135,6 @@ browserTest(
         name: picked,
         // the older choice is kept, never reset, though nothing sets it now
         level: "pro",
-        meter: "linear",
         side: "left",
         muted: true,
       });

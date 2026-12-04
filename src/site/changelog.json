@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.26.1",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "A screen reader describes the throw meter as the one throw: pull back, let go, and tap on the solid mark.",
+      "With a keyboard on a touchscreen, the throw shows on the same light display as a pull does."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.26.0",
     "date": "2026-12-04",
     "engine": "1.13.0",

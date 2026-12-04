@@ -775,7 +775,9 @@ distance, let go to swing, tap on the solid mark (`src/game/timed.js`), shown as
 heads-up bar (`src/render/throw-hud.js`) that a pull summons on touch; Clock, Linear and
 Direct are out of Settings, STAND's plate is hidden (two fingers or a sideways scroll walk
 the stance), and Settings has Throw side and One key. docs/CLIENT.md "The throw". What
-follows is the history of the meters it replaced; their code goes in a follow-up.
+follows is the history of the meters it replaced; their code went in web 1.26.1, all but
+their geometry (the clock's box where a screen has no room for the bar, and the press
+order: docs/CLIENT.md "The throw").
 
 The throw's meter is the player's choice (Jamie, 2026-11-19: "I'm considering a player
 preference for a circular meter (clock) versus a linear meter ... The logic is the same to
@@ -998,9 +1000,8 @@ labels are plain words.
   takes up to 30% of the track (`driveShare`), tinted and named DRIVE, the knee a heavy
   mark, and nothing under the knee once the floor is there (8 m). A drive reads `DRIVE
 −5°` on the plate and the slider ("Arc, 5 degrees down, drive"), its plate's picture
-  falls into a kubb, its caption is "A drive goes in low and hard, with no flip.", and a
-  drive the engine calls SHORT has the coach lead the next throw with "A DRIVE NEEDS MORE
-  POWER." The side view draws the engine's `aim.arc` as it is, down as well as up.
+  falls into a kubb, its caption is "A drive goes in low and hard, with no flip." (the
+  coach's "A DRIVE NEEDS MORE POWER." went with the old meters in web 1.26.0). The side view draws the engine's `aim.arc` as it is, down as well as up.
   `src/game/plan-sliders.js`, docs/SYSTEM.md "The drive".
 - **Scenes, first** (Jamie, 2026-11-20: "i absolutely adore the two new scenes! lets make it
   real"; 2026-11-21: "a Scene should have an allowed set of surfaces and pitch types").

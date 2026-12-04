@@ -50,7 +50,7 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/ui/welcome.js`                                                                          | The pitch link's welcome for a device new to the game (docs/MULTIPLAYER.md "The welcome").                                                                                                                                                                   |
 | `src/game/raise-touch.js`                                                                    | Pure: raising by touch, where the drawn kubb is, which end a tap or drag means, its tilt.                                                                                                                                                                    |
 | `src/game/sound.js`                                                                          | `Sound`: the knocks and the king's chord through Web Audio; unlock on the first pointer down; mute remembered.                                                                                                                                               |
-| `src/game/nudge.js`, `src/render/nudge.js`                                                   | The throw's nudge: when it shows and the ghost's throw (pure), and its drawing over the meter ("The nudge", below).                                                                                                                                          |
+| `src/game/nudge.js`                                                                          | The throw's nudge: when the ghost of the one throw shows (pure; the ghost is `render/throw-hud.js`, "The nudge", below).                                                                                                                                     |
 | `src/game/prefs.js`                                                                          | `prefs`: localStorage, wrapped so a blocked store only forgets.                                                                                                                                                                                              |
 | `src/game/draw.js`                                                                           | The renderer's functions the game uses, in one place.                                                                                                                                                                                                        |
 | `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle cards (naming who acts on a shared pitch), the winner, solo options, a plain notice, and the raise and punishment panels.                                                                                    |
@@ -189,15 +189,20 @@ Standing has no control on touch: two fingers dragged on the pitch walk the stan
 (sideways along the line, up forward, `twoFingers`, `standBy`), and a sideways wheel or
 trackpad scroll walks it along the line; A/D and W/S still step. STAND's plate is hidden
 while the timed throw is on (`noStand`). Settings, Throw side moves the bar to either
-edge. The rest of this section describes the meters before 1.26.0 where it differs, and
-goes with the dead code in a follow-up.
+edge. Since web 1.26.1 the clock's, the linear meter's and Direct's own drawing and
+strokes are gone from the code (the dial's drag and its feed, the touch pendulum trial,
+Direct's gesture, the old nudge's ghost knob and the coach's stroke lines). What stays of
+them is geometry: the layout still gives the bar its box where the screen has the room
+and the clock's box where it has not, and the press order below still tells the pull
+from the aim. The notes below on the meters' looks, words and strokes are their history.
 
 All by Pointer Events with pointer capture; the canvas has `touch-action: none` and the
-game page no text selection. A press is tried in this order: the meter (the clock's ring,
-the linear meter's knob, then its body, which takes the press and does nothing), the
-target circle (56 px round it on touch, 30 px with a mouse), the thrower, then
-the clock's finger track (touch), the linear meter's throw zone, and last a tap on the
-pitch. The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
+game page no text selection. A press is tried in this order: the bar's knob or the
+clock's ring, the target's ring, the bar's body, the target circle (56 px round it on
+touch, 30 px with a mouse), the thrower, then beside the clock's ring (touch) or the bar's
+throw zone, and last a tap on the pitch. A press on the bar, its zone or beside the clock
+is the pull; with the display hidden (touch) it and a tap on the pitch wait as the summon,
+a pull down being the throw and anything else the aim (`Game.down`). The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
 a press outside it first closes an open plate. On a
 wide canvas a finger grabs the linear meter's knob across its channel only, and the rest
 of its body is throw zone (a tap aims, a drag strokes): `linearFirst` and `inLinearZone`
@@ -246,8 +251,7 @@ are two sliders now, and PLAN VIEW is SIDE VIEW.
   DRIVE where it is tall enough, the knee a heavy mark. A plan under the knee reads
   `DRIVE 3°` or `DRIVE −5°` on the plate and the slider, "Arc, 5 degrees down, drive" to a
   screen reader, its plate's picture a line falling into a kubb, and its caption "A drive
-  goes in low and hard, with no flip." A drive that falls SHORT has the coach lead the
-  next throw with "A DRIVE NEEDS MORE POWER." A thrown kubb's ARC starts at the
+  goes in low and hard, with no flip." A thrown kubb's ARC starts at the
   knee and has no drive. Numbers in docs/SYSTEM.md "The drive".
 - **TILT** (a baton) or **SPIN** (a kubb) is horizontal, 0 in the middle with a long heavy
   mark, to 20 degrees either way for a baton's tilt and 3 for a kubb's spin.
@@ -338,16 +342,6 @@ for a circular meter (clock) versus a linear meter ... The logic is the same to 
 choice if you want to spin your thumb or crank -- or use a different hand to flick." Tyler
 strongly prefers the circle, so the dial stays and stays the default.
 
-- **Direct** (web 1.19.0) draws no meter at all: the throw is the gesture itself, with
-  mouse or touch. Touch a target (or the held wood at the side, which keeps the current
-  target), draw back, then swipe forward and lift; a deeper draw sends the wood
-  farther, a release mark shows the planned arc and a dashed ribbon the likely flight
-  before anything is hit. `src/game/direct.js` (pure: the stroke, its plan and release,
-  and `directSamples`, which hands the stroke to the engine as its own touch input, so the
-  engine judges it as it judges any throw) and `src/render/direct.js` (the grip, the marks
-  and the ribbon; ink and paper on Black & White). Throw side moves its grip; the note under
-  Settings' Throw control and the meter's spoken label say what to do, and the rules page
-  describes it.
 - **The linear meter** (`src/render/linear.js`) is the dial unrolled into a straight track
   at the right edge of the screen: the knob's home in the middle is the clock's 6, the
   backswing runs down from it (toward the player) and the forward swing up (toward the
@@ -386,13 +380,6 @@ strongly prefers the circle, so the dial stays and stays the default.
   (`dial.js` `overFrom`, both meters), because the engine's overpower cost counts from
   the band's far edge (`throwplan.lua`: `past = back - sol.powerHi`). A low arc at the far
   baseline wants 154 to 170 degrees, which the fixed zone used to paint red.
-- **It feeds the engine what the dial does**: the same `arm` in degrees
-  (`armAtY`: one scale both ways, because the flick's speed is degrees a second), through
-  the same feed below. So power, the flick's speed, the release and steadiness are judged
-  exactly as on the clock, a throw's action is the same on a shared pitch, and the choice
-  needs no engine release. A press on the knob is the arm at 6 wherever on the knob it
-  lands (the grab is relative); a press elsewhere on the body only keeps the press from
-  the pitch behind it.
 - **Room is the point.** The straight-through trial of 2026-11-18 was removed because,
   in Jamie's words, "it was too cramped and visually looked janky": it had 150 px for
   the whole backswing inside the dial's box (0.8 px a degree). The linear meter is the
@@ -453,10 +440,6 @@ strongly prefers the circle, so the dial stays and stays the default.
   the wide view, which draws no meter). The tray, the coach line and the nudge go as
   below.
 
-- **Not yet**: the meter in use is not recorded with the throw (that needs an engine
-  field), there is no steering from the stroke's straightness (an engine change too), and
-  the touch pendulum trial (below) keeps the clock.
-
 **The finger and the meter apart** (2026-11-19). Jamie: "When you're touching the ring,
 you can't see where you are on the ring. So it would almost be helpful to be able to
 touch outside the ring so that you can see where the movement is. Think of the same thing
@@ -485,7 +468,7 @@ engine changes in kind: both still send `arm` in degrees through the dial feed.
   first (`dialNext` holds the finger's arm until that frame), then where the finger is,
   so the engine's arming rule (a press at 0, then back) holds as for a grab. Every
   pointer, the mouse too. The plan's sliders, buttons and STAND, the knob and the meter's body,
-  the circle and the thrower all come first, and `?throw=swipe` keeps the clock.
+  the circle and the thrower all come first.
 - **A press on the target's ring always aims** (web 1.5.2; the owner, 2026-11-27, of the
   iPhone app on an iPad: "On iPad I'm trying to move the drill target and when I tap it is
   activating the throw instead. I can't find a tap target to move the drill location.").
@@ -599,77 +582,32 @@ a short screen only the newest holler shows.
 **The nudge** (2026-11-19). Jamie: "A couple of users have had a lot of confusion on how
 to throw. It would be awesome if we see the user not making progress on a throw to
 animate a nudge in the screen on what to do. Have the UI show it not a separate how to
-page." When a player is stuck, a ghost of the knob makes one good throw on the real meter,
-in place, and a ghost fingertip shows where the finger goes. `src/game/nudge.js` is the
-pure part (the trigger and the timeline, every number in its `tune`), `src/render/nudge.js`
-draws it from the meters' own geometry, and `Game.nudgeFor` and `drawNudgeOn` are the
-hooks, right after `drawMeter`. The HOW TO THROW card is unchanged.
+page." `src/game/nudge.js` is the trigger (every number in its `tune`); since web 1.26.0
+what it shows is the ghost of the one throw on the display (`drawThrowGhost`, `ghostAt`
+in `src/render/throw-hud.js`: a fingertip pulls to the stripes, lets go and taps on the
+solid mark; a still picture under reduced motion). `Game.nudgeFor` and `drawGhostOn` are
+the hooks.
 
 - **When.** Only while it is this player's own throw: the aim, `mayAct()`, no card or
-  menu (`modal`, `cards.open`), no pointer down, the dial idle, no plan view; never
-  watching, in the wide view, a replay or the embed (`driver`), the computer's or another
-  player's turn, or the `?throw=swipe` trial. Its waits count only that time. A device
-  that has made fewer than `learnedAt` (3) throws (the `throwsMade` pref, capped at 9) is
-  nudged after `wait` (8 s) in the aim without a press on the meter (taps that move the
-  circle do not count). A learned one is nudged after `fumbles` (2) presses on the meter
-  in a row that made no throw (a press let go unarmed, a release in the dead zone, a
-  press on the linear meter's body), `fumbleDelay` (0.8 s) after the last, or after
-  `idle` (30 s) with no input of any kind. Two fumbles bring it on a new device too. A
-  throw clears the fumbles. Whether a press threw is the engine's answer on the frame
-  after it ends (`nudgeEnd`).
-- **Stops** at once (a `fadeOut` of 0.15 s) on a press on the meter, the finger track or
-  the throw zone; a tap in the zone that stays a tap keeps it away `tapResume` (1.5 s).
-  While nothing changes it loops: pressed at home (0.4 s: the fingertip comes down, a ring
-  closes in), drawn back to the middle of the power band (0.9 s, eased), a beat (0.25 s),
-  the flick to the middle of the release band (0.25 s), let go (0.35 s: a ring opens out,
-  the ghost fades), a second's rest.
-- **Where.** The ghost knob and arm are dashed ink over a light paper fill; the real knob
-  stays home under it. On the clock with the finger track the fingertip rides the track at
-  the ghost's angle; otherwise it is on the ghost knob (a mouse pointer with a mouse). On
-  the linear meter on touch it is in the throw zone on the meter's inner side, clear of
-  the prompt tab and the plan (between their columns on a tall screen; on a wide one in
-  the meter's half, halfway from the centre line to the tab, level with the knob's home,
-  its flick's top under the header row's foot), moving down and up with the ghost knob; a mouse's pointer rides
-  the ghost knob, which a mouse grabs. The plate follows the ghost in its
-  own words: WIND BACK, then FLICK! from the beat on (DRAW BACK, FLING! on the linear
-  meter). With `prefers-reduced-motion: reduce` it is a still picture: the ghost at the
-  back with an orange arrow for the draw back and a blue one for the flick.
-- **Drawing only.** The ghost's arm is never fed to the engine, sent or recorded.
-- **Tests.** `tests/game/nudge.test.mjs` (the trigger and the timeline) and
-  `tests/game/nudge-client.test.mjs` (Playwright: the wait on a fresh device for both
-  meters, portrait and desktop and Side Left, a press stops it, learned after 3 throws,
-  two fumbles, watching and the menu hold it off, reduced motion). They shorten the
-  waits through `window.__kubb.game.nudge.tune`, which exists only on test hosts;
-  `game.nudgeFreeze` holds the timeline at a time and `game.nudgeState()` reads it.
-  `KUBB_NUDGE_SHOTS=build/shots-nudge` saves screenshots of three moments.
+  menu, no pointer down, no pull or swing held, the engine's dial idle, no plan view;
+  never watching, in the wide view, a replay or the embed. Its waits count only that
+  time. A device with fewer than `learnedAt` (3) throws (the `throwsMade` pref, capped at 9) is nudged after `wait` (8 s) without a pull; a learned one after `fumbles` (2) taps
+  in a row that made no throw, `fumbleDelay` (0.8 s) after the last, or after `idle`
+  (30 s) with no input of any kind. A throw clears the fumbles. Whether a tap threw is
+  the engine's answer on the frame after it (`nudgeEnd`).
+- **Stops** at once (a `fadeOut` of 0.15 s) when a pull begins.
+- **Drawing only.** The ghost is never fed to the engine, sent or recorded.
+- **Tests.** `tests/game/nudge.test.mjs` (the trigger) and
+  `tests/game/nudge-client.test.mjs` (Playwright). They shorten the waits through
+  `window.__kubb.game.nudge.tune`, which exists only on test hosts; `game.nudgeFreeze`
+  holds the ghost at a time and `game.nudgeState()` reads it.
 
-**The coach line** (2026-11-19). A tester: "Does it matter how quickly or slowly I track
-my finger". It does, but only one way, and the meter now says so in place (Jamie: "Have
-the UI show it not a separate how to page"). A line of words sits just over the meter's
-prompt and follows the stroke: PULL BACK TO THE STRIPES at rest, NO RUSH GOING BACK
-while drawing back short of the power band, and NOW FLICK FAST AND STOP ON THE SOLID MARK
-from the band on (the 1.0 design names the marks by their shape, not their colour: the
-owner's decision of 2026-11-21, with the iPhone's Coach.swift). It is one inverted ink
-chip, the SLOW lead on its own line inside it, never pills of their own. That is the engine: the
-pull back sets the power at any speed, a flick slower than `fullFlickDps` delivers only
-part of it (the verdict SLOW), and the throw leaves where the flick stops.
-`src/game/coach.js` is the pure part (`coachFor`, `stageOf`, `slowVerdict`; tested in
-`tests/game/coach.test.mjs`); `Hud.showCoach` places it.
-
-- **When.** On a device with fewer than 3 throws (the nudge's `throwsMade` count), and on
-  the throw after one of this player's own the engine called SLOW, whatever the count;
-  that throw's line is led by SLOW FLICK. FLICK FASTER. in the SLOW chip's ink. Only on
-  this player's own aim (the plan showing), never while watching, in the wide view, while
-  the nudge's ghost plays the same stroke, or while a slider's caption is up (one voice at
-  a time).
-- **Where.** Centred over the clock's prompt plate (moved over, not squeezed, by an open
-  plate beside it), or over the linear meter's tab from the meter's inner edge, 8 px above
-  it, at most 280 px wide and short of any plate level with it, so it never covers the
-  tray, the minimap or MENU. Beside a wide canvas's linear meter (the tray is always at the
-  far edge now) it hangs 8 px under the tab instead, in the meter's half (`planClear` short of the centre line), as on the iPhone:
-  over the tab it would meet the verdicts and the header on a short screen. It takes no presses:
-  a tap through it still aims.
-- **Drawing only.** Never fed to the engine, sent or recorded.
+**The coach chip.** It once followed the clock's and the linear meter's stroke (PULL BACK
+TO THE STRIPES, a SLOW flick's lead); since web 1.26.0 the one throw teaches on its own
+display, and the chip carries only the king in the line. `src/game/coach.js` (`withKing`,
+`stageOf`; tested in `tests/game/coach.test.mjs`); `Hud.showCoach` places it over the
+bar's tab from its inner edge (over the clock's box where the screen has no room for the
+bar), never on the king, and it takes no presses.
 
 **The king in the line** (web 1.25.0, engine 1.13.0; its docs/SESSION.md "The king out of
 the line" and docs/CLIENTS.md "1.13.0"). The iPhone QA of 2026-12-02 found a first-time
@@ -678,15 +616,14 @@ TOO EARLY: GAME OVER". Engine 1.13 offers a person a line clear of the king and 
 the line as aimed is not: `aim.kingInLine`, true while the line from the stance to the
 circle passes within the king's reach on its way to a field kubb (and from the start of a
 turn whose offered aim could not avoid it, `need.setup.kingInLine`, which the aim already
-carries). While it is true the coach's chip leads with **The king is in the way** (the
-chip's capitals: THE KING IS IN THE WAY), in the SLOW lead's place, and it goes on the
+carries). While it is true the coach's chip shows **The king is in the way** (the
+chip's capitals: THE KING IS IN THE WAY), and it goes on the
 frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js`).
 
-- **Who and when.** This player's own aim only (the plan showing), on every meter, Direct
-  included, a Kid match too, over the nudge's ghost; never while watching (the computer's
-  throw, the Thrower's View, someone else's throw on a shared pitch), never in the wide
-  view. A learned device gets the chip with the words alone; a learner's stroke line stays
-  under them. While a slider's caption is up (walking STAND is how the king comes into the
+- **Who and when.** This player's own aim only (the plan showing), a Kid match too, over
+  the nudge's ghost; never while watching (the computer's throw, the Thrower's View,
+  someone else's throw on a shared pitch), never in the wide view. The chip has the words
+  alone. While a slider's caption is up (walking STAND is how the king comes into the
   line and goes out of it) the words stay, alone: the one exception to one voice at a time.
 - **Where.** The coach's place, but never on the king: the king is on the line, which an
   upright screen draws straight up the middle over the clock's prompt, so where the chip
@@ -696,17 +633,10 @@ frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js
   so reduced motion needs nothing of its own. No setting.
 - **The stance.** A stance not set may now stand off the target's axis (engine
   `throw.autoStance`). The page draws the stance, the STAND plate, the minimap and the
-  camera from `aim.thrower` and the engine's camera, and Direct pins the offered stance as
-  it is (`setStance(thrower.x, thrower.y)`), so none of it changed.
+  camera from `aim.thrower` and the engine's camera, so none of it changed.
 - Tested in `tests/game/coach.test.mjs`, `tests/engine/king-line.test.mjs` (the scripted
   new player on Park and the Court, two turns a side: the king never falls early, no offered
   line through it; the field on and off) and `tests/game/king-line-client.test.mjs`.
-
-**The dial feed.** While the dial is held, the engine is fed once per pointer sample with
-the time since the last one (and, when the pointer is held still, every 1/30 s), not once
-per display frame. A pointer that reports at half the frame rate (a busy page, a 120 Hz
-screen) would otherwise read as a stop-start, shaky swing; the core's swing speeds are
-delta over dt, so a varying dt is honest.
 
 ## Framing
 
@@ -1024,8 +954,7 @@ docs/ENGINES.md).
 - **Settings** (the owner's settings sheet, 2026-11-20: each setting lives where its
   scope says). Device settings are kept on the device and never asked per match: your
   name (prefs `name`, `src/game/player-name.js`; a generated name, "Names" below), the throw
-  (`throw`), the throw control (`meter`: Clock, Linear or Direct, shown as Throw control),
-  its side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
+  (`throw`), One key (`oneKey`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
   writes the same prefs there; the page loads the engine for the name row only). Game settings (Computer level,
@@ -1643,19 +1572,6 @@ flick of about 1000 deg/s read SLOW, so the engine's `pointer` tune (`tune/point
 
 The Playwright mouse and CDP touch need two animation frames a step (a round trip each),
 so `client.test.mjs` doubles the flick speed to make up for the 30 Hz stepping.
-
-### Trying the touch pendulum
-
-Open `/practice/?throw=swipe` on a phone. The switch lasts for this tab. Start
-on the wooden knob or in the lower half, pull down to wind, then flick up and lift.
-In the trial the dial sits higher on touchscreens so the full downstroke fits below
-its knob, and its face takes the press ahead of scenery behind it. The dial shows the
-arm and its power and release bands. Return slowly to let down. The target
-and STAND keep their drag controls. A mouse or trackpad always uses the
-dial. The browser sends raw pointer positions in short-edge units and monotonic
-seconds (including coalesced samples) to the engine. Its `session/touch.lua`
-resamples at 120 Hz and maps them to the crank. Old and new human throws are
-played through the same action path.
 
 ## Version and freshness
 

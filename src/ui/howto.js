@@ -82,7 +82,7 @@ export function showHowto(root, game = null, onDone = null) {
   let t0 = performance.now();
   // the bar at the side it is on (Settings, Throw side): its prompt hangs inward
   const left = game?.meterSide === "left";
-  const touch = !!(game?.coarse || game?.touchPrompts);
+  const touch = !!game?.coarse;
   const [cw, ch] = [180, 250];
   const canvas = h("canvas.howto-dial.linear", { width: cw, height: ch });
   const title = h("h3.display");

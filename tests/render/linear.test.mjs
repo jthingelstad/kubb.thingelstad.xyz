@@ -7,7 +7,6 @@ import assert from "node:assert/strict";
 import {
   linearGeometry,
   armY,
-  armAtY,
   knobHit,
   bodyHit,
   tabRect,
@@ -38,14 +37,10 @@ test("the track is inside its box, home in the middle, back below", () => {
   );
 });
 
-test("armAtY undoes armY, one scale both ways, and stops at the ends", () => {
+test("armY: one scale both ways", () => {
   const g = linearGeometry(BOX);
-  for (const a of [-180, -150, -120, -30, -1, 0, 12, 90, 135, 180])
-    close(armAtY(g, armY(g, a)), a, 1e-9);
   close(armY(g, 0) - armY(g, 30), armY(g, -30) - armY(g, 0));
   close(armY(g, 0) - armY(g, 30), 30 * g.scale);
-  assert.equal(armAtY(g, g.yB + 500), -tune.range);
-  assert.equal(armAtY(g, g.yF - 500), tune.range);
 });
 
 test("a press grabs the knob at home; the rest of the body only keeps it", () => {
