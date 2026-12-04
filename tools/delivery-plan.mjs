@@ -23,6 +23,8 @@ const mime = {
   ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".wav": "audio/wav",
+  // the gameplay clips on the reading pages (public/landing/video/)
+  ".mp4": "video/mp4",
   // Browsers refuse to stream-compile WebAssembly served as anything else.
   ".wasm": "application/wasm",
 };

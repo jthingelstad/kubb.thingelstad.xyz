@@ -79,6 +79,18 @@ export function img(name, alt, { eager = false, cls = "shot" } = {}) {
   return `<img class="${cls}" src="${src}" width="${width}" height="${height}" alt="${esc(alt)}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 }
 
+// A gameplay clip (public/landing/video/<name>.mp4, with its poster <name>.webp beside
+// it): nothing is fetched but the poster until a reader presses play (preload "none"),
+// so a page of nine clips weighs nine pictures. The alt words label the player and,
+// for a browser that plays no video, the link to the file.
+export function clip(alt, src) {
+  const poster = src.replace(/\.mp4$/, ".webp");
+  const { width, height } = webpSize(
+    fs.readFileSync(new URL(poster.slice(1), PUBLIC)),
+  );
+  return `<figure class="clip"><video class="shot clip__video" src="${esc(src)}" poster="${esc(poster)}" width="${width}" height="${height}" controls playsinline preload="none" aria-label="${esc(alt)}"><a href="${esc(src)}">${esc(alt)} (MP4)</a></video></figure>`;
+}
+
 const external = (href, text) =>
   `<a href="${esc(href)}" rel="noopener">${text}</a>`;
 
@@ -214,6 +226,19 @@ function realSection() {
       ).join("\n      ")}
     </ul>
   </div>
+</section>`;
+}
+
+// See it play (Jamie, 2026-12-04: "the marketing site would be really better with some
+// of videos of the game"): the highlights of a match against the computer at the
+// Tournament, rendered by the reel renderer (tools/reel/render.mjs) from a match played
+// in that scene, title and end cards cut. Only its poster loads until it is played.
+function watchSection() {
+  return `<section class="frame watch" aria-labelledby="watch">
+  <h2 class="display" id="watch">See it play</h2>
+  <p class="section__lede">Half a minute of a match against the computer, every throw worked out by the engine. Each of the nine scenes has its own clip.</p>
+  ${clip("Highlights of a match against the computer in the Tournament scene, about half a minute.", "/landing/video/tournament.mp4")}
+  <p><a class="more" href="/scenes/">Watch all nine scenes</a></p>
 </section>`;
 }
 
@@ -405,6 +430,7 @@ function landing({ tinylytics, config = {} }) {
   </div>
 </section>
 ${realSection()}
+${watchSection()}
 ${playSection(config)}
 ${platforms(config)}
 ${scenesSection()}
