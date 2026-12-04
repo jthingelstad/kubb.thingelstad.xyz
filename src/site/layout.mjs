@@ -115,14 +115,20 @@ export const NAV = [
 // Support is the support page, /support/ (src/site/pages.mjs): the site's one
 // support text, where the App Store listing's Support URL points too.
 export const footNav = () => [
+  { href: "/kubb/", label: "What is kubb" },
   { href: "/rules/", label: "Rules" },
+  { href: "/throw/", label: "The throw" },
+  { href: "/play-together/", label: "Play together" },
+  { href: "/scenes/", label: "Scenes" },
   { href: "/engine/", label: "The engine" },
   { href: "/changelog/", label: "What’s new" },
   { href: "/love/", label: "Kubb sites we love" },
   { href: "/pitchside/", label: "Pitchside" },
   { href: NEWSLETTER_URL, label: "Newsletter", external: true },
+  { href: "/faq/", label: "Questions" },
   { href: "/support/", label: "Support" },
   { href: "/privacy/", label: "Privacy" },
+  { href: "/press/", label: "Press kit" },
 ];
 // an entry is the current page only when it opens the page itself, not a section
 const current = (href, path) => (href === path ? ' aria-current="page"' : "");

@@ -1267,3 +1267,35 @@ main > section.intro + section {
     margin-right: 0.25em;
   }
 }
+
+/* The Markdown pages (content/*.md, src/site/markdown.mjs): every block to the measure. */
+.article > * {
+  max-width: var(--jt-measure);
+}
+.article h2 {
+  margin-top: 2.2rem;
+}
+.article > :first-child {
+  margin-top: 0;
+}
+.article h3 {
+  margin: 1.6rem 0 0.4rem;
+}
+.article ul,
+.article ol {
+  padding-left: 1.4rem;
+}
+.article li + li {
+  margin-top: 0.4rem;
+}
+.article dt {
+  font-weight: 700;
+  margin-top: 0.9rem;
+}
+.article dd {
+  margin: 0.2rem 0 0;
+}
+.controls thead + tbody tr:first-child th,
+.controls thead + tbody tr:first-child td {
+  border-top: 2px solid var(--ink);
+}

@@ -4,7 +4,8 @@
 // request: Prettier and validate:site read every Markdown file, and the builds run.
 // A push to main never asks: it always runs the whole check before it deploys.
 //
-// Docs only means every changed path is a Markdown file outside vendor/ that no test
+// Docs only means every changed path is a Markdown file outside vendor/ and content/
+// (the reading pages' words) that no test
 // reads (READ_BY_TESTS; tests/site/docs-only.test.mjs finds a test that reads one
 // not listed). Anything else, a JSON record, a page, a deletion of a test, is not.
 //
@@ -21,6 +22,8 @@ export const isDocsOnly = (files) =>
     (f) =>
       f.endsWith(".md") &&
       !f.startsWith("vendor/") &&
+      // the reading pages' words (src/site/markdown.mjs): pages, never docs
+      !f.startsWith("content/") &&
       !READ_BY_TESTS.includes(f),
   );
 

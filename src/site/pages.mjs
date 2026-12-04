@@ -4,13 +4,13 @@ import { esc, gamePage, page } from "./layout.mjs";
 import {
   APP_STORE_ID,
   APP_STORE_URL,
-  GAME_READY,
   SITE_TITLE,
   SUPPORT_EMAIL,
 } from "./site.mjs";
 import { LANDING_PAGES } from "./landing.mjs";
 import { PITCHSIDE_PAGES } from "./pitchside.mjs";
 import { CHANGELOG_PAGES } from "./changelog.mjs";
+import { MARKDOWN_PAGES, fragment } from "./markdown.mjs";
 
 // HOW TO PLAY, the Playdate game's six cards (playdate-kubb
 // source/core/howtoplay.lua), in sentence case. The sixth card (the score
@@ -91,43 +91,18 @@ function rules({ tinylytics, config = {} }) {
     <li>The meter is wider, so more throws go where you aim.</li>
   </ul>
 </section>
+<section class="frame prose article" aria-labelledby="the-rules-in-full">
+${fragment("rules-in-full", config)}
+</section>
 <section class="frame prose" aria-labelledby="throw">
-  <h2 class="display" id="throw">Throwing on the web</h2>
-  ${GAME_READY ? "" : `<p class="notice">The game is still being built; this is how its throw is designed to work.</p>`}
-  <p>Every throw is the same three moves, with a finger, a mouse or the keyboard.</p>
-  <ol class="throw-steps">
-    <li><strong>Pull back for distance.</strong> Press anywhere on the pitch and pull down. A light bar comes up with the knob. Pull to the stripes. How far you pull is how far it goes, and the bar shows the distance.</li>
-    <li><strong>Let go to swing.</strong> The knob swings up the bar at a steady pace.</li>
-    <li><strong>Tap on the solid mark.</strong> Tap anywhere as the knob crosses the solid mark. Early or late, the throw goes where your timing sent it.</li>
-  </ol>
-  <p>With the keyboard, hold Space to pull back, let go to swing and press Space on the solid mark. One key in Settings makes each a single press, for a switch or anyone who cannot hold a key. Throw side in Settings moves the bar to the hand you use.</p>
-  <table class="controls">
-    <caption class="label">Before the throw</caption>
-    <tbody>
-      <tr><th scope="row">Tap or drag the pitch, or the arrow keys</th><td>Aim. The circle is where the throw should land. A tap puts it there. A drag moves it at half your finger’s speed, so you can see it.</td></tr>
-      <tr><th scope="row">ARC, or R and F</th><td>A higher arc drops in steeper. A lower arc drives in harder: close to a kubb ARC goes down into DRIVE, where the baton leaves your hand low and hard and does not flip.</td></tr>
-      <tr><th scope="row">TILT, or Q and E</th><td>Tilt leans the baton to steer it through a group. For a kubb it is SPIN, which keeps it steady in the air.</td></tr>
-      <tr><th scope="row">ARC open, or hold Shift</th><td>The side view: the camera out over your shoulder, with the arc drawn. Sliding TILT shows it too.</td></tr>
-      <tr><th scope="row">Drag two fingers, scroll sideways, or A and D, W and S</th><td>Where you stand. Sideways moves you along your line; up steps forward and down steps back. When there is an advantage line, you can go up to it.</td></tr>
-    </tbody>
-  </table>
-  <table class="controls">
-    <caption class="label">In a match</caption>
-    <tbody>
-      <tr><th scope="row">Touch the kubb</th><td>Raise a kubb. Touch it near the end it should stand on, or drag it up toward that end.</td></tr>
-      <tr><th scope="row">AUTO, AUTO ALL</th><td>Let the game raise this kubb, or the rest of this turn’s. MENU, Raising does it for the rest of the game.</td></tr>
-      <tr><th scope="row">Drag or tap, then PLACE IT</th><td>Put a punishment kubb in the defenders’ half, clear of the stakes and the king.</td></tr>
-      <tr><th scope="row">SKIP, or Space</th><td>Skip to the end of a throw.</td></tr>
-      <tr><th scope="row">MENU, FEEDBACK</th><td>Tell us a throw looked wrong, or anything else.</td></tr>
-    </tbody>
-  </table>
-  <p>Or just throw: the circle starts on a good target.</p>
+  <h2 class="display" id="throw">How to throw</h2>
+  <p>Pull back for distance, let go to swing, and tap on the solid mark. <a href="/throw/">How the throw works</a> has the whole of it: the keyboard, aim, arc and tilt, and what the physics does after you let go. New to kubb? Start with <a href="/kubb/">What is kubb?</a></p>
 </section>`;
   return page({
     path: "/rules/",
     title: `How to play Kubb · ${SITE_TITLE}`,
     description:
-      "How to play kubb in five short cards, and how to throw on the web with a finger or a mouse.",
+      "How to play kubb: the rules in five short cards, then in full, from the 2-4-6 opening to the king shot. And a gentler Kid match.",
     body,
     tinylytics,
     app: APP_STORE_URL ? APP_STORE_ID : null,
@@ -297,7 +272,7 @@ const GAME_PAGES = {
   settings: {
     path: "/settings/",
     title: `Settings · ${SITE_TITLE}`,
-    description: "Your name, the meter and the sound, kept in this browser.",
+    description: "Your name, your throw and the sound, kept in this browser.",
   },
 };
 
@@ -427,6 +402,7 @@ export const PAGES = [
     render: support,
     sources: ["src/site"],
   },
+  ...MARKDOWN_PAGES,
   ...CHANGELOG_PAGES,
   ...PITCHSIDE_PAGES,
   {

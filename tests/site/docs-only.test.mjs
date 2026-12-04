@@ -15,6 +15,7 @@ test("only Markdown no test reads is docs only", () => {
     ["src/site/changelog.json"],
     ["vendor/engine/docs/RULES.md"],
     ["docs/ENGINES.md", "tests/site/site.test.mjs"],
+    ["content/faq.md"],
   ])
     assert.equal(isDocsOnly(files), false, files.join(", "));
 });
