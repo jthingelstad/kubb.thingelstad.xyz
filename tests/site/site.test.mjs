@@ -576,7 +576,11 @@ test("only /e/ may be framed; every other route keeps DENY and 'none'", async ()
   );
   assert.equal(
     out["strict-transport-security"].value,
-    `max-age=${policy("Headers").StrictTransportSecurity.AccessControlMaxAgeSec}`,
+    `max-age=${policy("Headers").StrictTransportSecurity.AccessControlMaxAgeSec}; includeSubDomains`,
+  );
+  assert.equal(
+    policy("Headers").StrictTransportSecurity.IncludeSubdomains,
+    true,
   );
   assert.match(embedSecurityPolicy(), /frame-ancestors \*$/);
   // the embed's policy is the site's in every other directive but form-action

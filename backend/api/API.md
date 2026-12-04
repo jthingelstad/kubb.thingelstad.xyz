@@ -655,9 +655,10 @@ the site stack's api origin at its URL (`pitches.siteDomain` in `infra/deploymen
 Its role can read the edge key, store browser games and reports, serve replays and
 start reels. Its router serves the five client calls. The Worker keeps its existing
 `ApiUrl` and signing keys. Both functions write to the existing API log group.
-Each reserves five concurrent executions. `throwing-wood-api` has no `API_ROUTES`, so it
-still answers the client calls on its own URL too (behind the origin gate) until the
-combined handler is retired.
+Each reserves five concurrent executions. `throwing-wood-api` is `API_ROUTES` `push` since
+2026-12-04 (the security scan: its logs showed no client call on its own URL after
+2026-12-02, only pushes and a scanner's refused tries): it answers the Worker's pushes
+alone, and its role lost the browser games, reports and edge key grants.
 
 How the move was made:
 
