@@ -51,6 +51,7 @@ import {
   drawLinear,
   linearGeometry,
   armAtY,
+  armY,
   linearTune,
   drawNudge,
   fingerAt,
@@ -2594,7 +2595,8 @@ export class Game {
     this.timed = !!on;
     this.timedLast = null;
     this.summon = null;
-    this.meter = "clock";
+    // the timed throw shows the bar where the screen has room for it (layout.js)
+    this.meter = on ? "linear" : "clock";
     if (this.W) this.resize();
   }
 
@@ -2619,6 +2621,7 @@ export class Game {
   // Summon the clock above a press at (x, y): its centre 1.35 radii above the
   // finger, so the pull down uncovers it, kept on the screen.
   summonAt(x, y) {
+    if (this.L.meter === "linear") return this.summonBar(x, y);
     const g = dialGeometry(this.L.dial);
     const s = this.L.safe;
     const pad = 8;
@@ -2635,6 +2638,36 @@ export class Game {
       Math.max(floor, y - r * 1.35),
     );
     this.summon = { dx: cx - g.cx, dy: cy - g.cy };
+  }
+
+  // Summon the bar (Jamie, 2026-12-04: "the bar to show the throw and release
+  // visually looks better as a linear bar"): its knob's home under the press, so
+  // the pull draws the knob down under the finger, and the bar kept on the screen,
+  // its prompt toward the middle.
+  summonBar(x, y) {
+    const side = x > this.W / 2 ? "right" : "left";
+    const d = this.L.dial;
+    const g = linearGeometry(d, side);
+    const s = this.L.safe;
+    const pad = 8;
+    let dx = x - g.cx;
+    let dy = y - g.y0;
+    dx = Math.max(
+      s.left + pad - d.x,
+      Math.min(this.W - s.right - pad - (d.x + d.width), dx),
+    );
+    dy = Math.max(
+      s.top + pad - d.y,
+      Math.min(this.H - s.bottom - pad - (d.y + d.height), dy),
+    );
+    this.summon = { dx, dy, side };
+  }
+
+  // The side the meter's body is drawn at: the summoned bar's, else the player's.
+  meterSideNow() {
+    return (
+      (this.summon && this.hiddenOn() && this.summon.side) || this.L.meterSide
+    );
   }
 
   // The hidden meter, aiming or in the flight: the summoned clock while it is
@@ -2675,7 +2708,9 @@ export class Game {
     const y = this.H - this.L.safe.bottom - h / 2 - 12;
     this.ctx.save();
     this.ctx.globalAlpha = words ? 1 : 0.85;
-    plate(this.ctx, this.W / 2, y, h, text, true);
+    // at the foot's right, clear of the tray at the left
+    const right = this.W - this.L.safe.right - 12;
+    plate(this.ctx, right, y, h, text, true, right);
     this.ctx.restore();
   }
 
@@ -2728,9 +2763,9 @@ export class Game {
     const prompt = LINEAR_WORDS[st.prompt] || st.prompt;
     return drawLinear(
       this.ctx,
-      this.L.dial,
+      this.meterRect(),
       { ...st, prompt },
-      this.L.meterSide,
+      this.meterSideNow(),
     );
   }
 
@@ -2797,8 +2832,19 @@ export class Game {
 
   drawTimedSweep() {
     const { from, to } = this.timedSweep;
-    const g = dialGeometry(this.meterRect());
     const ctx = this.ctx;
+    if (this.L.meter === "linear") {
+      // the stretch of the bar the knob crossed since the last frame
+      const b = linearGeometry(this.meterRect(), this.meterSideNow());
+      const y0 = armY(b, to);
+      const y1 = armY(b, from);
+      ctx.save();
+      ctx.fillStyle = "rgba(22, 19, 15, 0.28)";
+      ctx.fillRect(b.chanX, y0, b.chanW, Math.max(1, y1 - y0));
+      ctx.restore();
+      return;
+    }
+    const g = dialGeometry(this.meterRect());
     const a = (deg) => Math.PI / 2 - (deg * Math.PI) / 180;
     ctx.save();
     ctx.beginPath();
@@ -3924,6 +3970,8 @@ export class Game {
         (kind === "dial" ||
           kind === "swipe" ||
           kind === "track" ||
+          kind === "zone" ||
+          kind === "none" ||
           (kind === "tap" && y >= this.H * 0.55))
       )
         kind = "summon";
@@ -3934,6 +3982,8 @@ export class Game {
         (kind === "dial" ||
           kind === "swipe" ||
           kind === "track" ||
+          kind === "zone" ||
+          kind === "none" ||
           (touch && kind === "tap" && y >= this.H * 0.6))
       ) {
         kind = "timed";
