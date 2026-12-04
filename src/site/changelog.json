@@ -1,6 +1,25 @@
 [
   {
     "part": "web",
+    "version": "1.34.0",
+    "date": "2026-12-04",
+    "engine": "1.13.2",
+    "notes": [
+      "When the computer or another player throws, the camera now cuts between angles like a broadcast: from the sideline, from your end and from behind the kubbs.",
+      "Reduced motion keeps the calm view from your own baseline."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.2",
+    "date": "2026-12-04",
+    "throws": "same",
+    "notes": [
+      "New cameras for watching the other side throw, and a director that cuts between them. Every throw plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.33.0",
     "date": "2026-12-04",
     "engine": "1.13.0",

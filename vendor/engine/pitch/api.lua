@@ -39,6 +39,7 @@ function R.constants()
 		REPLAY_VERSION = lobby.REPLAY_VERSION, CLIENT = sync.CLIENT, WITH_BYTES = sync.WITH_BYTES,
 		ENGINE = lobby.ENGINE, SEAT_LEVELS = { table.unpack(lobby.SEAT_LEVELS) },
 		THROW_LEVELS = { table.unpack(tw.plan.THROW_LEVELS) },   -- a person's (me.throw), since 1.3
+		SERIES = { table.unpack(lobby.SERIES) },   -- best of (since 1.13.1)
 	}
 end
 
@@ -46,7 +47,7 @@ end
 function R.cleanOptions(a) return lobby.cleanOptions(a.options) end
 function R.optionsOf(a) return lobby.optionsOf(a.doc) end
 function R.optionLabel(a) return lobby.optionLabel(a.key, a.value) end
-function R.optionRows(a) return lobby.optionRows(a.scene) end
+function R.optionRows(a) return lobby.optionRows(a.scene, a.pitch == true) end
 function R.cleanName(a) return lobby.cleanName(a.name) end
 function R.lobbyOf(a) return lobby.lobbyOf(a.doc) end
 function R.sideOf(a) return lobby.sideOf(a.doc, a.id) end
@@ -74,7 +75,9 @@ function R.commitAction(a)
 end
 function R.replayOf(a) return lobby.replayOf(a.match) end
 function R.isReplay(a) return lobby.isReplay(a.replay) end
-function R.backToLobby(a) return lobby.backToLobby(a.doc, a.n) end
+function R.backToLobby(a) return lobby.backToLobby(a.doc, a.n, a.win, a.again == true) end
+-- best of and play again (since 1.13.1)
+function R.seriesOf(a) return lobby.seriesOf(a.doc, a.win) end
 function R.mayPlay(a) return lobby.mayPlay(a.engine, a.match, js.truthy(a.lenient)) end
 -- several engines in one pitch (pitch/engines.lua, since 0.8.1)
 function R.engineFor(a) return engines.engineFor(a.doc, a.members, a.host, a.me, a.carries) end
@@ -102,7 +105,7 @@ end
 -- lists is one every player has.
 function R.features()
 	return object { applyFrom = true, rebuild = true, togoBlind = true, reasons = true, snapshotEngine = true,
-		decideVerify = true, engine = lobby.ENGINE }
+		decideVerify = true, series = true, engine = lobby.ENGINE }
 end
 function R.rider(a) return sync.rider(a.n, a.seq, a.action, a.bytes, a.client, a.engine) end
 function R.asciiSize(a) return js.asciiSize(a.value) end
