@@ -353,7 +353,7 @@ Both clients show exactly these words; a change here is a change to both
 | `too-many`                                                | Too many reels asked for at once. Try again later.                                                                            |
 | `replay`                                                  | This match has no replay, so it cannot have a reel.                                                                           |
 | `moved` (a newer match kept, or the server's why)         | This pitch has moved on to a newer match.                                                                                     |
-| `expired` (the replay is past its 28 days)                | This match's replay has expired, so it cannot have a reel.                                                                    |
+| `expired` (the replay is past its 28 days)                | This match is no longer available for replay, so it cannot have a reel.                                                       |
 | The reel is `failed` on the server (final)                | The reel could not be made. Not this time. (no TRY AGAIN)                                                                     |
 | The request could not start a render (the error `failed`) | The reel could not be made. (TRY AGAIN once, then the final words above)                                                      |
 | No connection                                             | No connection. (TRY AGAIN as often as pressed; while it renders, added under the wait text and asking goes on)                |

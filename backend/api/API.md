@@ -194,8 +194,8 @@ engine's word lists as the pitch's link card checks it (a name the game did not 
 and `result` itself null when the snapshot cannot be read. The records are not shortened:
 the state, the kept replay and its backup still live a year (Records), so the window is
 the api's to apply, and the page's link shows the result for that year. A client shows
-the result and says the replay has expired ("A match can be watched again for 28 days
-after it ends. This one's replay has expired."); it never plays one.
+the winner and one sentence, "This match is no longer available for replay."; it never
+plays one.
 
 ### reel
 

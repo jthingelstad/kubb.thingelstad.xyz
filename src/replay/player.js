@@ -38,7 +38,6 @@ import { prefs } from "../game/prefs.js";
 import { openSheet, knownLines } from "../ui/sheet.js";
 import { fetchReplay } from "./fetch.js";
 import { engineFor, majorMinor } from "../engine/registry.js";
-import { REPLAY_DAYS } from "./window.js";
 
 export const replayTune = {
   throwAfter: 1.2, // s a person stands before their throw is played
@@ -82,43 +81,21 @@ export function replayProblem(r, { engines = null, engine = null } = {}) {
   }
 }
 
-// A kept match past the replay window (src/replay/window.js): its link shows the
-// result and this sentence, and plays nothing (docs/ENGINES.md "Looking back at a
-// match").
-export const EXPIRED_REPLAY = `A match can be watched again for ${REPLAY_DAYS} days after it ends. This one's replay has expired.`;
+// A kept match past the replay window (src/replay/window.js): its link says this and
+// plays nothing (docs/ENGINES.md "Looking back at a match"; the owner, 2026-12-04: "just
+// say 'This match is no longer available for replay.' We don't need all the details.").
+export const EXPIRED_REPLAY = "This match is no longer available for replay.";
+// the same, in a pitch's lobby, of the pitch's last match
+export const EXPIRED_LAST = "The last match is no longer available for replay.";
 
-const turnsText = (n) => `${n} ${n === 1 ? "turn" : "turns"}`;
-
-// The result of a match whose replay has expired, as the api answers it (backend/api
-// API.md "replay": `result`, names checked there) and the epoch ms it ended:
-// { title, line }. "Mighty Maple won" / "Mighty Maple beat Lucky Larch in 9 turns, on
-// 4 December 2026."
-export function expiredWords(result, at, locale = undefined) {
-  const day =
-    typeof at === "number" && Number.isFinite(at) && at > 0
-      ? new Date(at).toLocaleDateString(locale, {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
-      : null;
-  const on = day ? `, on ${day}` : "";
+// The title of a match whose replay has expired, from the api's `result` (backend/api
+// API.md "replay", names checked there): "Lucky Larch won", else "Match over".
+export function expiredTitle(result) {
   const t = result?.teams;
-  if (!t || typeof t.A !== "string" || typeof t.B !== "string")
-    return { title: "Match over", line: day ? `Played on ${day}.` : null };
-  const turn = Number.isInteger(result.turn) ? result.turn : null;
-  const w =
-    result.winner === "A" || result.winner === "B" ? result.winner : null;
-  if (!w)
-    return {
-      title: "Match over",
-      line: `${t.A} against ${t.B}${turn ? `, over after ${turnsText(turn)}` : ""}${on}.`,
-    };
-  const lost = w === "A" ? "B" : "A";
-  return {
-    title: `${t[w]} won`,
-    line: `${t[w]} beat ${t[lost]}${turn ? ` in ${turnsText(turn)}` : ""}${on}.`,
-  };
+  const w = result?.winner;
+  return (w === "A" || w === "B") && typeof t?.[w] === "string"
+    ? `${t[w]} won`
+    : "Match over";
 }
 
 export const problemText = (why) =>
