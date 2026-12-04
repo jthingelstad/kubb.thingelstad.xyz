@@ -1138,9 +1138,10 @@ previews as the pitch; the page opens game n's replay once the lobby is up
 
 - **The lobby and the watch card** list the pitch's games once it has two, in place of
   WATCH THE LAST MATCH: "Game 2 · Lucky Larch won · 18 turns" with WATCH and SHARE (its
-  link) each (`src/ui/games-list.js`). A game's replay carries its own link, embed and
-  score sheet; the highlight reel is offered for the pitch's newest game only until reels
-  are kept per game.
+  link) each (`src/ui/games-list.js`). A game's replay carries its own link, embed,
+  score sheet and highlight reel: the reel card asks `reel` with the game's `n`
+  (`backend/api/API.md` "reel"), links `/p/<code>#<n>` and saves
+  `throwing-wood-<code>-<n>-tall.mp4`.
 - **Your online games** (Jamie, 2026-12-04: on each device, nothing sent): every game
   this browser plays a side in is kept in `kubb:onlineGames` (`src/net/history.js`, at
   most 200, newest first) when it starts, with its result when it ends: the pitch code

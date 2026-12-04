@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.41.0",
+    "date": "2026-12-04",
+    "engine": "1.13.4",
+    "notes": [
+      "Every game on a pitch can have its own highlight reel, from that game's replay."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.40.0",
     "date": "2026-12-04",
     "engine": "1.13.4",

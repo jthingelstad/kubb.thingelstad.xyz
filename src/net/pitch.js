@@ -2898,7 +2898,7 @@ export class Pitch {
       close: () => this.endReplay(),
       embed: () => this.showEmbed(data.n),
       link: this.linkFor(data.n),
-      reel: this.isLastGame(data.n) ? this.reelFor(data) : null,
+      reel: this.reelFor(data),
       engine,
     });
     this.replay.start();
@@ -2917,17 +2917,10 @@ export class Pitch {
     openEmbed(this.ui, { game: this.game, code: this.code, n });
   }
 
-  // Whether game n is the pitch's newest finished game (the api's list, else the kept
-  // replay): its reel is the pitch's one (backend/api/API.md "reel") until reels are
-  // kept per game.
-  isLastGame(n) {
-    const ns = (this.pitchGames ?? []).map((g) => g.n);
-    if (this.lastReplay?.n) ns.push(this.lastReplay.n);
-    return !ns.length || n >= Math.max(...ns);
-  }
-
   // MAKE A HIGHLIGHT REEL: one Reel a finished match, shared by its winner card and
-  // its replay, so their buttons say the same. `m`: { n, hash } of the match. The
+  // its replay, so their buttons say the same. Each game of a pitch has its own reel
+  // (the owner, 2026-12-04: reels are per game, never across a pitch), asked for by
+  // its number. `m`: { n, hash } of the match. The
   // replay in hand only decides that the button is shown: before asking, the card reads
   // the api's kept replay afresh (src/net/reel.js). The page's own word that a reel is done is
   // given only to the match this browser found finished on arriving: the page was
@@ -2951,6 +2944,7 @@ export class Pitch {
       game: this.game,
       code: this.code,
       url: this.apiUrl,
+      n: Number.isInteger(m.n) && m.n > 0 ? m.n : null,
       match: { n: m.n, hash: m.hash ?? null },
       known: m.n === this.arrivedOver ? this.pageReel : null,
       fetch: this.fetch ?? null,
