@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.27.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "The game has its own address, play.throwingwood.com, and the website stays at throwingwood.com.",
+      "Your name and settings come with you the first time you open the new address.",
+      "Links to a pitch work as before, and still open the iPhone app."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.26.1",
     "date": "2026-12-04",
     "engine": "1.13.0",
