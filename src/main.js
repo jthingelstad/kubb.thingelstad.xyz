@@ -452,6 +452,19 @@ function timedTrial(game, tray) {
   });
   tray.append(timed);
   pick(true);
+  // the hidden meter (a mock, 2026-12-04): on by default; SHOWN keeps the clock up
+  const hide = (on) => {
+    game.setTimedHidden(on);
+    hidden.textContent = on ? "HIDDEN" : "SHOWN";
+    hidden.setAttribute("aria-pressed", String(on));
+  };
+  const hidden = button("HIDDEN", () => hide(!game.timedHidden), "small", {
+    "aria-pressed": "true",
+    "aria-label": "Meter hidden until you pull (off: always shown)",
+    "data-test": "timed-hidden",
+  });
+  tray.append(hidden);
+  hide(true);
 }
 
 // ---------- a match against the computer ----------

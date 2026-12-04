@@ -57,6 +57,7 @@ import {
   projectView,
   project,
 } from "./draw.js";
+import { plate } from "../render/dial.js";
 import { groundUnder, terrainView } from "../render/terrain.js";
 import { playbackProjectileIds, Stage } from "../render/scenes.js";
 import {
@@ -419,6 +420,13 @@ export class Game {
     this.timedSwing = null; // a stroke let go and sweeping, waiting for the tap
     this.timedPrevArm = null;
     this.timedSweep = null;
+    // the hidden meter (a mock behind the same trial): nothing of the throw is drawn
+    // while aiming; a press low on the screen that pulls down summons the clock above
+    // the finger, and it goes again once the throw is away (timedVisible)
+    this.timedHidden = false;
+    this.summon = null; // { dx, dy }: the summoned clock's offset from its home
+    this.timedVisible = false;
+    this.timedAlpha = 1;
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -2585,8 +2593,75 @@ export class Game {
     this.timedSwing = null;
     this.timed = !!on;
     this.timedLast = null;
+    this.summon = null;
     this.meter = "clock";
     if (this.W) this.resize();
+  }
+
+  setTimedHidden(on) {
+    this.timedHidden = !!on;
+    this.summon = null;
+    this.timedLast = null;
+  }
+
+  hiddenOn() {
+    return this.timedOn() && this.timedHidden;
+  }
+
+  // Where the clock is drawn: its home, or where a press summoned it.
+  meterRect() {
+    const d = this.L.dial;
+    return this.summon && this.hiddenOn()
+      ? { ...d, x: d.x + this.summon.dx, y: d.y + this.summon.dy }
+      : d;
+  }
+
+  // Summon the clock above a press at (x, y): its centre 1.35 radii above the
+  // finger, so the pull down uncovers it, kept on the screen.
+  summonAt(x, y) {
+    const g = dialGeometry(this.L.dial);
+    const s = this.L.safe;
+    const pad = 8;
+    const r = g.r;
+    const cx = Math.max(
+      s.left + r + pad,
+      Math.min(this.W - s.right - r - pad, x),
+    );
+    // never over the target: the clock and its prompt stay under the circle
+    const mark = this.screenOf(this.out?.aim?.marker);
+    const floor = Math.max(s.top + r * 1.7 + pad, mark ? mark.y + r * 1.6 : 0);
+    const cy = Math.min(
+      this.H - s.bottom - r * 1.1,
+      Math.max(floor, y - r * 1.35),
+    );
+    this.summon = { dx: cx - g.cx, dy: cy - g.cy };
+  }
+
+  // With the meter hidden: a small plate at the foot says what to do (until the
+  // device has thrown a few times), the last throw's timing, or the distance.
+  drawSummonHint(st) {
+    const last = this.timedLast;
+    const now = performance.now();
+    const words =
+      last?.words && now - last.at < 3000
+        ? last.words
+        : this.nudge.throws < 3
+          ? "PRESS LOW, PULL DOWN"
+          : null;
+    const text = [words, st.distance].filter(Boolean).join(" · ");
+    this.meterShown = {
+      prompt: words,
+      distance: st.distance || null,
+      faded: false,
+      hidden: true,
+    };
+    if (!text) return;
+    const h = 26;
+    const y = this.H - this.L.safe.bottom - h / 2 - 12;
+    this.ctx.save();
+    this.ctx.globalAlpha = words ? 1 : 0.85;
+    plate(this.ctx, this.W / 2, y, h, text, true);
+    this.ctx.restore();
   }
 
   timedOn() {
@@ -2631,7 +2706,10 @@ export class Game {
       promptFill: st.promptFill || null,
     };
     if (this.L.meter !== "linear")
-      return drawDial(this.ctx, this.L.dial, { ...st, track: this.L.track });
+      return drawDial(this.ctx, this.meterRect(), {
+        ...st,
+        track: this.summon && this.hiddenOn() ? false : this.L.track,
+      });
     const prompt = LINEAR_WORDS[st.prompt] || st.prompt;
     return drawLinear(
       this.ctx,
@@ -2676,6 +2754,8 @@ export class Game {
         st.back = stroke.back;
         st.grabbed = true;
         st.prompt = timedPrompt(stroke, st);
+        this.timedVisible = true;
+        this.timedAlpha = 1;
         return;
       }
     }
@@ -2683,7 +2763,12 @@ export class Game {
     this.timedSweep = null;
     const last = this.timedLast;
     // the tap's arm stays where the tap stopped it while the throw is worked out
-    if (last?.stop != null && performance.now() - last.at < 1200) {
+    const since = last ? performance.now() - last.at : Infinity;
+    // hidden: the clock stays while the tap's arm is held, then fades away
+    this.timedVisible = last?.stop != null && since < 1600;
+    this.timedAlpha = since < 1200 ? 1 : Math.max(0, (1600 - since) / 400);
+    if (!this.timedVisible && this.hiddenOn()) this.summon = null;
+    if (last?.stop != null && since < 1200) {
       st.phase = "swinging";
       st.arm = last.stop;
       st.crank = last.stop;
@@ -2697,7 +2782,7 @@ export class Game {
 
   drawTimedSweep() {
     const { from, to } = this.timedSweep;
-    const g = dialGeometry(this.L.dial);
+    const g = dialGeometry(this.meterRect());
     const ctx = this.ctx;
     const a = (deg) => Math.PI / 2 - (deg * Math.PI) / 180;
     ctx.save();
@@ -3287,8 +3372,18 @@ export class Game {
         );
       } else {
         if (this.timedOn() && !watching) this.timedDial(st);
-        this.drawMeter(st);
-        if (this.timedOn() && this.timedSweep) this.drawTimedSweep();
+        if (this.hiddenOn() && !watching && !this.timedVisible)
+          this.drawSummonHint(st);
+        else {
+          const fade = this.hiddenOn() && this.timedAlpha < 1;
+          if (fade) {
+            this.ctx.save();
+            this.ctx.globalAlpha = this.timedAlpha;
+          }
+          this.drawMeter(st);
+          if (this.timedOn() && this.timedSweep) this.drawTimedSweep();
+          if (fade) this.ctx.restore();
+        }
       }
       if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
@@ -3810,9 +3905,20 @@ export class Game {
       )
         kind = "zone";
       else kind = "tap";
+      // the hidden meter: a press low on the screen (or where the clock's home is)
+      // waits to see whether it pulls down (the throw, summoning the clock) or is a
+      // tap (the aim, as anywhere); higher up a press aims as ever
+      if (
+        this.hiddenOn() &&
+        (kind === "dial" ||
+          kind === "swipe" ||
+          kind === "track" ||
+          (kind === "tap" && y >= this.H * 0.55))
+      )
+        kind = "summon";
       // the timed release: a press on the clock, beside it, or low on a touchscreen
       // (where there is nothing to aim at) is the pull; a tap higher up still aims
-      if (
+      else if (
         this.timedOn() &&
         (kind === "dial" ||
           kind === "swipe" ||
@@ -3876,7 +3982,7 @@ export class Game {
     // never hides it (relAim). Kept: the circle's screen point and the camera
     // at the press. A mouse drags the circle itself, as before.
     let rel = null;
-    if (touch && (kind === "target" || kind === "tap")) {
+    if (touch && (kind === "target" || kind === "tap" || kind === "summon")) {
       const at = this.screenOf(this.out?.aim?.marker);
       if (at) rel = { x: at.x, y: at.y, cam: this.out.camera };
     }
@@ -3894,6 +4000,7 @@ export class Game {
       rel,
       raiseShape,
       stroke,
+      t0: e.timeStamp / 1000,
     };
     try {
       this.canvas.setPointerCapture(e.pointerId);
@@ -4000,6 +4107,31 @@ export class Game {
         trackTimed(p.stroke, this.pos(sample).y);
       trackTimed(p.stroke, this.pos(e).y);
       return;
+    }
+    if (p.kind === "summon") {
+      const { x, y } = this.pos(e);
+      const dx = x - p.x0;
+      const dy = y - p.y0;
+      if (Math.hypot(dx, dy) <= tune.tapSlop) return;
+      if (dy > Math.abs(dx) * 0.6 && this.phase === "aim" && this.mayAct()) {
+        // a pull down: the throw, the clock summoned over the press
+        p.kind = "timed";
+        p.moved = true;
+        p.stroke = beginTimed(
+          p.y0,
+          p.t0,
+          Math.min(this.W, this.H),
+          this.throwLevel,
+        );
+        this.summonAt(p.x0, p.y0);
+        this.timedLast = null;
+        this.planOff();
+        this.nudge.meterPressed();
+        trackTimed(p.stroke, y);
+        return;
+      }
+      // any other drag nudges the aim, as a drag on the pitch does
+      p.kind = "tap";
     }
     if (p.kind === "direct") {
       for (const sample of e.getCoalescedEvents?.() || [])
@@ -4121,7 +4253,7 @@ export class Game {
       if (g && (p.moved || !p.rel || this.aimable(p.x, p.y)))
         this.aimResult(this.engine.setTarget(g.x, g.y, true));
     } else if (
-      ["tap", "zone", "track"].includes(p.kind) &&
+      ["tap", "zone", "track", "summon"].includes(p.kind) &&
       !p.moved &&
       !cancelled
     ) {
