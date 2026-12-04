@@ -97,12 +97,15 @@ async function watchComputersThrow(page) {
   );
 }
 
+// With motion this is the end camera the player keeps with ?cam=off (the `cam` pref
+// "off"); by default the engine's TV camera watches instead (below).
 for (const reduced of [false, true])
   browserTest(
     `the computer's throw from our end, ${reduced ? "reduced motion: one camera held" : "with motion: the camera turns with it"}`,
     async () => {
       const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
         context: { reducedMotion: reduced ? "reduce" : "no-preference" },
+        prefs: reduced ? {} : { cam: "off" },
       });
       try {
         const { first, frames } = await watchComputersThrow(page);
@@ -126,3 +129,40 @@ for (const reduced of [false, true])
       }
     },
   );
+
+// The default since web 1.31.0 (engine 1.13.2's watch cameras, setView's `watch`): the
+// computer's throw is watched through the TV camera, which moves with the throw; reduced
+// motion (above, with no pref) keeps the end camera held.
+browserTest("the computer's throw by default: the TV camera", async () => {
+  const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
+    context: { reducedMotion: "no-preference" },
+  });
+  try {
+    const { frames: all } = await watchComputersThrow(page);
+    // a throw still being computed (engine 1.7.0's slices) keeps the end camera until
+    // its recording is there; from then on the watch camera
+    const first = all.findIndex((f) => f.kind === "watch");
+    assert.ok(first >= 0, "the watch camera is drawn");
+    const frames = all.slice(first);
+    console.log();
+    assert.ok(frames.length > 10, `${frames.length} frames drawn`);
+    assert.ok(
+      all.slice(0, first).every((f) => f.kind === "end"),
+      "before it, the end camera",
+    );
+    assert.ok(
+      frames.every((f) => f.kind === "watch"),
+      `the watch camera: ${[...new Set(frames.map((f) => f.kind))]}`,
+    );
+    const shots = new Set(frames.map((f) => JSON.parse(f.cam).shot));
+    assert.ok(
+      [...shots].every((s) => ["near", "side", "target"].includes(s)),
+      [...shots].join(" "),
+    );
+    assert.ok(shots.size <= 2, "at most one cut");
+    assert.ok(new Set(frames.map((f) => f.cam)).size > 5, "it moves");
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});

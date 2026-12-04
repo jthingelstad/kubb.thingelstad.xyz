@@ -645,27 +645,24 @@ after the throw rests (`tune.flagFor`), and stands under the header upright or i
 header's row on a wide screen, clear of the target, the tray, the minimap and the meter
 (`layout.js` `verdictBox`; docs/SYSTEM.md "The verdict").
 
-### Watching the other side throw (a trial)
+### Watching the other side throw
 
-`?cam=near`, `?cam=side` or `?cam=target` picks, for this device, a camera of the page's
-own for the other side's throws (the owner, 2026-12-04: the end camera is "too far back",
-with "a wide angle ... that seems strange", and "we should not be seeing first person
-through the computer ... let's do something that's more visually interesting";
-`?cam=off` goes back; the `cam` pref). It stands in for the engine's end camera (kind
-`"end"`) while a recording plays, `src/game/watch-cam.js`: `near` is the player's end a
-step in and to the side with a 40 degree lens that follows the baton and settles on the
-hit; `side` a broadcast camera on the sideline nearer the landing, level with the baton
-and moving with it, then holding on the hit; `target` low behind the kubbs it is thrown
-at, looking back up the pitch at the thrower. Each is a pure function of the shown time
-and the projectile's track, sampled once a recording from the engine's `showAt` (so in
-the viewer's frame as the engine turns it; this page never flips the pitch), and the
-recording's landing and first hit. A throw still being computed, the throw to go, the
-wide view and reduced motion keep the engine's camera. `?cam=tv` is a director (the
-owner, 2026-12-04: "a televised view"): each throw gets a shot list from the three,
-picked from its launch (so a replay cuts the same way), and a throw that strikes
-something cuts once, 0.22 s before the strike, so the slow motion plays on the second
-angle; a miss is never seen from behind the target, nor a kubb thrown in. Drawing only.
-Tests: `tests/game/watch-cam.test.mjs`.
+The other side's throws are watched through the engine's watch cameras (engine 1.13.2,
+`setView`'s `watch`, its docs/SESSION.md "A view from one side"; the owner, 2026-12-04:
+the end camera is "too far back", with "a wide angle ... that seems strange", and "we
+should not be seeing first person through the computer ... let's do something that's
+more visually interesting"). Since web 1.34.0 the director, `tv`, is the default (the
+owner, 2026-12-04: "TV is great!"): each throw gets a shot list from three angles (`near`,
+the player's end a step in with a 40 degree lens; `side`, a broadcast camera tracking
+along the sideline; `target`, low behind the kubbs looking back at the thrower), and a
+throw that strikes something cuts once, a moment before the strike, so the slow motion
+plays on the second angle. `?cam=near`, `?cam=side` or `?cam=target` holds one angle on
+this device, `?cam=off` keeps the end camera and `?cam=tv` goes back to the default (the
+`cam` pref, null for the default). `Game.applySideView` passes it with the side and box,
+and passes none under reduced motion (the held end camera, held-end.js, stays the calm
+view; a change of the setting is followed). The camera comes in `showAt` with kind
+`"watch"` and is drawn as any. The trial that came first (web PR 260) drew these from
+`src/game/watch-cam.js`; the engine's are its numbers, and the file is gone.
 
 ### Sliced throws
 

@@ -120,6 +120,14 @@ lobby.MATCH_OPTIONS = {
 	{ "computer", "Computer", { { "kid", "Kid" }, { "beginner", "Beginner" }, { "club", "Club" }, { "pro", "Pro" } } },
 }
 
+-- (1.13.1) a shared pitch's own row, not a match option: one game at a time, or a series
+-- of best of 3, 5 or 7 (below, "best of and play again"). optionRows adds it to a
+-- pitch's card; the solo cards never show it.
+lobby.SERIES = { 3, 5, 7 }
+local GAMES_ROW = { "games", "Games", { { "1", "One game" }, { "3", "Best of 3" }, { "5", "Best of 5" },
+	{ "7", "Best of 7" } } }
+lobby.GAMES_ROW = GAMES_ROW
+
 local OPTION_VALUES = {}
 for _, row in ipairs(lobby.MATCH_OPTIONS) do
 	local vs = {}
@@ -252,6 +260,9 @@ local function cleanSettings(st)
 end
 
 function lobby.optionLabel(key, value)
+	if same(key, GAMES_ROW[1]) then
+		for _, c in ipairs(GAMES_ROW[3]) do if same(c[1], value) then return c[2] end end
+	end
 	for _, row in ipairs(lobby.MATCH_OPTIONS) do
 		if same(row[1], key) then
 			for _, c in ipairs(row[3]) do if same(c[1], value) then return c[2] end end
@@ -318,7 +329,43 @@ end
 -- ---------- the document ----------
 
 local KNOWN = { v = true, teams = true, options = true, open = true, started = true, n = true, match = true,
-	settings = true, computers = true }
+	settings = true, computers = true, series = true, again = true }
+
+-- ---------- best of and play again (since 1.13.1) ----------
+--
+-- A pitch plays one game at a time, as often as its players like (PLAY AGAIN), or a
+-- series: best of 3, 5 or 7, each game its own match (its own n, log and replay). The
+-- document's top-level `series` is there only for a series:
+--   series: { of: 3, games: [ { n: 4, win: "A" }, ... ] }
+-- `games` holds each finished game's match number and winning side, in order, written
+-- by backToLobby. A side that wins (of + 1) / 2 games wins the series; the next START
+-- begins a new one of the same length. A change of team clears `games` (a series is
+-- between two lineups). `again: true` (between matches only) asks the host's client to
+-- start the next match at once with the same teams (PLAY AGAIN, any player's).
+-- A document without either reads, cleans and writes exactly as before.
+
+local function cleanSeries(sr)
+	if not js.isObject(sr) then return nil end
+	local of = get(sr, "of")
+	if not js.isInteger(of) or not includes(lobby.SERIES, js.int(of)) then return nil end
+	of = js.int(of)
+	local need = (of + 1) // 2
+	local games, wins, last = {}, { A = 0, B = 0 }, 0
+	local list = get(sr, "games")
+	if js.isArray(list) then
+		for _, g in ipairs(list) do
+			local n, win = get(g, "n"), get(g, "win")
+			-- a game after the series is decided, out of order or malformed: dropped
+			if wins.A >= need or wins.B >= need then break end
+			if js.isObject(g) and js.isInteger(n) and js.int(n) > last and includes(lobby.SIDES, win) then
+				last = js.int(n)
+				games[#games + 1] = object { n = last, win = win }
+				wins[win] = wins[win] + 1
+			end
+		end
+	end
+	return object { of = of, games = games }
+end
 
 -- ---------- computer seats (since 0.17) ----------
 --
@@ -394,7 +441,50 @@ function lobby.lobbyOf(doc)
 	l.n = js.isInteger(n) and js.int(n) or 0
 	local m = get(d, "match")
 	l.match = (truthy(m) and js.isTable(m)) and m or NULL
+	l.series = cleanSeries(get(d, "series"))
+	l.again = (not l.started and get(d, "again") == true) or nil
 	return l
+end
+
+-- A series' standing, or nil on a pitch of one game at a time: { of, need, played,
+-- wins = { A, B }, winner = "A" | "B" | null, game, first }. `win` (optional) is the
+-- result of the match the document holds, counted as if backToLobby had recorded it, so
+-- the winner card shows the series with the game just won. `game`: while a match runs,
+-- the game it is (with `win`, the game just won); between matches, the next game (1
+-- again once the series is decided: the next START begins a new one). `first`: the side
+-- that opens the game: the one in play while a match runs, the next one with `win` or
+-- between matches. The opening alternates (Jamie, 2026-12-04): Team A opens the odd
+-- games, Team B the even ones.
+function lobby.seriesOf(doc, win)
+	local l = lobby.lobbyOf(doc)
+	local sr = l.series
+	if not sr then return nil end
+	local need = (sr.of + 1) // 2
+	local wins = object { A = 0, B = 0 }
+	for _, g in ipairs(sr.games) do wins[g.win] = wins[g.win] + 1 end
+	local played = #sr.games
+	local decided = wins.A >= need or wins.B >= need
+	local counted = l.started and includes(lobby.SIDES, win) and not decided
+	if counted then
+		wins[win] = wins[win] + 1
+		played = played + 1
+		decided = wins.A >= need or wins.B >= need
+	end
+	local winner = (wins.A >= need) and "A" or ((wins.B >= need) and "B" or NULL)
+	local game
+	if counted then game = played
+	elseif l.started then game = played + 1
+	else game = decided and 1 or played + 1 end
+	local nextGame = l.started and (game + (counted and 1 or 0)) or game
+	if decided then nextGame = 1 end
+	local first = (nextGame % 2 == 0) and "B" or "A"
+	return object { of = sr.of, need = need, played = played, wins = wins, winner = winner, game = game,
+		first = first }
+end
+
+-- A change of team ends a series' run of games (the length stays).
+local function newSeries(l)
+	if l.series and #l.series.games > 0 then l.series.games = {} end
 end
 
 -- Which side a member is on in the lobby, or nil (watching).
@@ -426,6 +516,7 @@ function lobby.joinTeam(doc, id, side)
 	if not on and not was then return nil end
 	for _, s in ipairs(lobby.SIDES) do l.teams[s] = without(l.teams[s], id) end
 	if on then l.teams[side][#l.teams[side] + 1] = id end
+	newSeries(l)
 	return l
 end
 
@@ -455,6 +546,16 @@ function lobby.setOptions(doc, options)
 	for _, k in ipairs(OPTION_KEYS) do
 		if next[k] ~= l.options[k] then changed = true end
 	end
+	-- the series' length (1.13.1): "1" one game at a time, "3", "5" or "7" best of; a new
+	-- length starts the series afresh
+	local games = truthy(options) and get(options, "games") or nil
+	local of = nil
+	for _, c in ipairs(GAMES_ROW[3]) do if c[1] == games then of = math.tointeger(tonumber(games)) end end
+	local had_of = l.series and l.series.of or 1
+	if of and of ~= had_of then
+		changed = true
+		l.series = (of > 1) and object { of = of, games = {} } or nil
+	end
 	if truthy(doc) and not changed then return nil end
 	l.options = next
 	l.settings = cleanSettings(st)
@@ -477,6 +578,8 @@ function lobby.optionsOf(doc)
 		out.scene, out.surface, out.set = scenes.resolve(st.scene, out.surface, out.set)
 	end
 	if scenes.get(st.scene).still then out.wind = "off" end
+	-- (1.13.1) the series' length, as the Games row says it: "1", "3", "5" or "7"
+	out.games = l.series and tostring(l.series.of) or "1"
 	return out
 end
 
@@ -484,8 +587,9 @@ end
 -- form, the Scene row first; a Surface row (or a Kubbs row) only where the scene allows
 -- more than one, with only the values it allows. { scene, rows, defaults = { surface,
 -- set } }: the scene as the engine reads it (an id it does not list is "day") and its
--- defaults, for a card that changes scene.
-function lobby.optionRows(scene)
+-- defaults, for a card that changes scene. `pitch` true (1.13.1): a shared pitch's card,
+-- which ends with the Games row (one game at a time, or best of 3, 5 or 7).
+function lobby.optionRows(scene, pitch)
 	local e = scenes.get(scene)
 	local allowed = { surface = e.surfaces, set = e.sets, wind = e.still and { "off" } or nil }
 	local rows = {}
@@ -500,6 +604,11 @@ function lobby.optionRows(scene)
 			end
 			rows[#rows + 1] = { key, row[2], choices }
 		end
+	end
+	if pitch == true then
+		local choices = {}
+		for i, c in ipairs(GAMES_ROW[3]) do choices[i] = { c[1], c[2] } end
+		rows[#rows + 1] = { GAMES_ROW[1], GAMES_ROW[2], choices }
 	end
 	local unavailable = scenes.unavailable(scene)
 	if unavailable then
@@ -548,6 +657,7 @@ function lobby.pruneTeams(doc, present)
 		if #t ~= #l.teams[s] then changed = true end
 		l.teams[s] = t
 	end
+	if changed then newSeries(l) end
 	return changed and l or nil
 end
 
@@ -601,6 +711,7 @@ function lobby.addComputer(doc, side, level, seed, name)
 	l.computers = l.computers or object {}
 	l.computers[id] = object { level = level, name = name }
 	l.teams[side][#l.teams[side] + 1] = id
+	newSeries(l)
 	return l
 end
 
@@ -630,6 +741,7 @@ function lobby.moveComputer(doc, id, side, index)
 	if js.isInteger(index) and js.int(index) >= 0 and js.int(index) < #list then pos = js.int(index) + 1 end
 	table.insert(list, pos, id)
 	if from == side and pos == at then return nil end
+	if from ~= side then newSeries(l) end
 	return l
 end
 
@@ -640,6 +752,7 @@ function lobby.removeComputer(doc, id)
 	for _, s in ipairs(lobby.SIDES) do l.teams[s] = without(l.teams[s], id) end
 	l.computers[id] = nil
 	if seatCount(l) == 0 then l.computers = nil end
+	newSeries(l)
 	return l
 end
 
@@ -717,6 +830,9 @@ function lobby.matchOptions(doc, lu, seed, start)
 		cpu = truthy(cpu) and cpu or {},
 		first = "A",
 	}
+	-- a series' later game (1.13.1): the opening alternates, B opens the even games
+	local sr = lobby.seriesOf(l)
+	if sr and not l.started then o.first = sr.first end
 	for _, k in ipairs(OPTION_KEYS) do o[k] = l.options[k] end
 	-- the engine's own: only when set, so a pitch without them starts the match it always did
 	for _, k in ipairs(OWN_KEYS) do o[k] = l.settings and l.settings[k] or nil end
@@ -737,6 +853,11 @@ function lobby.startMatch(doc, a)
 	local n = l.n + 1
 	l.started = true
 	l.n = n
+	-- (1.13.1) the host has started: PLAY AGAIN is answered, and a decided series gives
+	-- way to a new one of the same length
+	l.again = nil
+	local sr = lobby.seriesOf(l)
+	if sr and sr.winner ~= NULL then l.series.games = {} end
 	local function strip(list)
 		local out = {}
 		for i, p in ipairs(list) do
@@ -872,11 +993,19 @@ end
 
 -- REMATCH: back to the lobby with the same teams (the old match is dropped from the
 -- document; its replay was kept by the pitch when it ended).
-function lobby.backToLobby(doc, n)
+function lobby.backToLobby(doc, n, win, again)
 	local l = lobby.lobbyOf(doc)
 	if not l.started or (n ~= nil and not js.isNull(n) and not same(l.n, n)) then return nil end
+	-- (1.13.1) the game's winner, counted in a series once (the client's own engine says
+	-- who won; docs/SECURITY.md); `again`: PLAY AGAIN, the host's client starts the next
+	local sr = lobby.seriesOf(l)
+	if sr and sr.winner == NULL and includes(lobby.SIDES, win) then
+		local gs = l.series.games
+		if #gs == 0 or gs[#gs].n < l.n then gs[#gs + 1] = object { n = l.n, win = win } end
+	end
 	l.started = false
 	l.match = NULL
+	if again == true then l.again = true end
 	return l
 end
 

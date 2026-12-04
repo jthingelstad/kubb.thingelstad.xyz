@@ -451,9 +451,15 @@ export class Engine {
   }
   // A view from one side (engine 1.4.0, docs/SESSION.md "A view from one side"): every
   // output in that side's frame, the other side's throws from its end; null turns it
-  // off. The wide view wins while it is on.
-  setView(side, box) {
-    return this.call("setView", side ? (box ? { side, box } : { side }) : {});
+  // off. The wide view wins while it is on. watch (engine 1.13.2): the camera the other
+  // side's throws are watched through, "tv", "near", "side" or "target"; null, the end
+  // camera.
+  setView(side, box, watch = null) {
+    if (!side) return this.call("setView", {});
+    const a = { side };
+    if (box) a.box = box;
+    if (watch) a.watch = watch;
+    return this.call("setView", a);
   }
 
   // ---- aiming ----
