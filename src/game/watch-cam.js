@@ -27,9 +27,10 @@
 import { frameBounds } from "../render/camera.js";
 import { lookAt } from "./../render/freecam.js";
 
-export const MODES = ["near", "side", "target"];
+export const MODES = ["near", "side", "target", "tv"];
 
 export const tune = {
+  sampleDt: 0.05, // s between the track's samples (asked of the engine once a recording)
   smooth: 0.18, // s of path the followed point is averaged over (the head lags a little)
   settle: 0.45, // s after the first hit over which the look eases onto the hit
   near: { back: 0.4, side: 0.9, height: 1.55, hfov: 40 },
@@ -42,66 +43,39 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const smooth = (s) => (s <= 0 ? 0 : s >= 1 ? 1 : s * s * (3 - 2 * s));
 const lerp = (a, b, k) => a + (b - a) * k;
 
-// The thrown body's track: { start, frames, poses, scale, dt, x0, y0, z0 } or null.
-function trackOf(rec) {
-  if (!rec || rec.kind === "togo" || !Array.isArray(rec.bodies)) return null;
-  if (rec._watchTrack !== undefined) return rec._watchTrack;
-  const pid = rec.projectile?.id;
-  const b =
-    rec.bodies.find((x) => x.thrown) || rec.bodies.find((x) => x.id === pid);
+// The thrown body's track in the viewer's frame, sampled once per recording from the
+// engine (`sample(t)`: the projectile's [x, y, z] as showAt draws it, or null; the engine
+// turns the pitch, never this page): { dt, pts, dur } or null.
+const tracks = new WeakMap();
+function trackOf(rec, sample) {
+  if (!rec || rec.kind === "togo" || typeof sample !== "function") return null;
+  if (tracks.has(rec)) return tracks.get(rec);
+  const dur = rec.duration;
   let tr = null;
-  let poses = b?.poses;
-  if (typeof poses === "string") {
-    try {
-      poses = JSON.parse(poses);
-    } catch {
-      poses = null;
+  if (Number.isFinite(dur) && dur > 0) {
+    const dt = tune.sampleDt;
+    const pts = [];
+    for (let t = 0; t < dur + dt; t += dt) {
+      const p = sample(Math.min(t, dur));
+      if (!p) break;
+      pts.push(p);
     }
+    if (pts.length >= 2) tr = { dt, pts, dur };
   }
-  if (b && Array.isArray(poses) && poses.length >= 7) {
-    const it = (rec.items || []).find((x) => x.id === b.id);
-    const s = rec.poseScale || 1e5;
-    tr = {
-      start: b.start || 0,
-      frames: Math.floor(poses.length / 7),
-      poses,
-      scale: s,
-      dt: rec.frameDt || 1 / 60,
-      x0: it ? it.x : poses[0] / s,
-      y0: it ? it.y : poses[1] / s,
-      z0: it ? it.z : poses[2] / s,
-    };
-  }
-  Object.defineProperty(rec, "_watchTrack", { value: tr, enumerable: false });
+  tracks.set(rec, tr);
   return tr;
 }
 
-// A point of the thrower's frame in the viewer's (the half turn, core/frame "B"): a
-// recording's poses and launch are the thrower's (a client draws from showAt), its
-// landing and timeline already the viewer's (session/wide.lua recording).
-const PITCH = 8;
-const turned = (x, y) => [-x, PITCH - y];
-
-// The thrown body at t s, in the viewer's frame: [x, y, z].
+// The thrown body at t s: [x, y, z].
 function at(tr, t) {
-  const [x, y] = turned(...atRaw(tr, t));
-  return [x, y, atRaw(tr, t)[2]];
-}
-
-function atRaw(tr, t) {
-  const f = t / tr.dt - tr.start;
-  if (f < 0) return [tr.x0, tr.y0, tr.z0];
-  const n = tr.frames - 1;
+  const f = Math.max(0, t / tr.dt);
+  const n = tr.pts.length - 1;
   const i = Math.min(n, Math.floor(f));
   const j = Math.min(n, i + 1);
   const k = Math.min(1, f - i);
-  const p = tr.poses,
-    s = tr.scale;
-  return [
-    lerp(p[7 * i], p[7 * j], k) / s,
-    lerp(p[7 * i + 1], p[7 * j + 1], k) / s,
-    lerp(p[7 * i + 2], p[7 * j + 2], k) / s,
-  ];
+  const a = tr.pts[i],
+    b = tr.pts[j];
+  return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 }
 
 // The followed point: the body averaged over the last tune.smooth s (a head that keeps up
@@ -123,8 +97,7 @@ function followed(tr, t) {
 // Where the throw is going: the first hit, else where it came to rest.
 function goalOf(rec, tr) {
   const h = rec.timeline?.firstHit;
-  const dur = rec.duration ?? tr.frames * tr.dt;
-  const rest = at(tr, dur);
+  const rest = at(tr, tr.dur);
   if (h && Number.isFinite(h.x))
     return { x: h.x, y: h.y, z: h.z ?? 0.1, t: h.t, rest };
   const c = rec.timeline?.firstContact;
@@ -133,7 +106,7 @@ function goalOf(rec, tr) {
     x: land?.x ?? rest[0],
     y: land?.y ?? rest[1],
     z: 0.1,
-    t: c?.t ?? rec.landing?.T ?? dur,
+    t: c?.t ?? rec.landing?.T ?? tr.dur,
     rest,
   };
 }
@@ -154,19 +127,74 @@ function lookPoint(tr, goal, t) {
   const p = followed(tr, t);
   const k = smooth((t - goal.t) / tune.settle);
   if (k <= 0) return p;
-  // after the hit: between the hit and where the body rests, kept a kubb's height up
-  const hx = (goal.x + goal.rest[0]) / 2,
-    hy = (goal.y + goal.rest[1]) / 2;
+  // after the hit: the hit, drawn toward where the body rests by at most a metre (a
+  // baton that runs off the pitch is not chased onto empty grass), a kubb's height up
+  let rx = goal.rest[0] - goal.x,
+    ry = goal.rest[1] - goal.y;
+  const rn = Math.hypot(rx, ry);
+  const reach = Math.min(1, rn / 2);
+  if (rn > 1e-6) {
+    rx = (rx / rn) * reach;
+    ry = (ry / rn) * reach;
+  }
+  const hx = goal.x + rx,
+    hy = goal.y + ry;
   return [lerp(p[0], hx, k), lerp(p[1], hy, k), lerp(p[2], 0.15, k)];
 }
 
+// The director (?cam=tv; the owner, 2026-12-04: "can we dynamically pick different
+// views throughout the game so the player is more seeing a televised view"): each throw
+// gets a shot list, picked from the throw itself (so a replay cuts the same way), and a
+// throw that strikes something cuts once, a moment before the strike, so the slow motion
+// round the hit plays on the second angle. A miss stays on the sideline (from behind the
+// target there would be nothing to see); a kubb thrown in never goes behind the target
+// (it is aimed at the ground, not at a kubb).
+export const shots = {
+  baton: [
+    ["side"],
+    ["near", "target"],
+    ["side", "target"],
+    ["target"],
+    ["side", "near"],
+    ["near"],
+  ],
+  miss: [["side"], ["near"], ["side"]],
+  kubb: [["near"], ["side"], ["near", "side"]],
+};
+export const cutLead = 0.22; // s before the strike the cut comes
+export const cutMin = 0.45; // s: a flight shorter than this is one shot
+
+function pickOf(rec, n) {
+  const l = rec.launch || {};
+  const v = [l.speed, l.loft, l.swivel, l.x, l.tilt, rec.duration];
+  let h = 2166136261;
+  for (const x of v) {
+    const q = Math.round((Number(x) || 0) * 1e4);
+    h = Math.imul(h ^ (q & 0xffff), 16777619);
+    h = Math.imul(h ^ (q >>> 16), 16777619);
+  }
+  return (h >>> 0) % n;
+}
+
+function directed(rec, goal, t) {
+  const kubb = rec.projectile?.kind && rec.projectile.kind !== "baton";
+  const hit = !!rec.timeline?.firstHit;
+  const list = kubb ? shots.kubb : hit ? shots.baton : shots.miss;
+  const plan = list[pickOf(rec, list.length)];
+  if (plan.length < 2 || goal.t < cutMin) return plan[0];
+  return t < goal.t - cutLead ? plan[0] : plan[1];
+}
+
 // The camera standing in for the engine's end camera at playback time t, or null (keep
-// the engine's). mode: one of MODES. rec: the recording (the viewer's frame). W, H: CSS px.
-export function watchCamera(mode, rec, t, W, H, into = {}) {
+// the engine's). mode: one of MODES. rec: the recording (its landing and timeline in the
+// viewer's frame, session/wide.lua). sample(t): the projectile at t in the viewer's
+// frame, from the engine's showAt. W, H: CSS px.
+export function watchCamera(mode, rec, t, W, H, into = {}, sample = null) {
   if (!MODES.includes(mode)) return null;
-  const tr = trackOf(rec);
+  const tr = trackOf(rec, sample);
   if (!tr) return null;
   const goal = goalOf(rec, tr);
+  if (mode === "tv") mode = directed(rec, goal, t);
   const [lx, ly] = at(tr, 0);
   const look = lookPoint(tr, goal, t);
   let c;
