@@ -15,7 +15,8 @@ async function stage(t) {
     await readFile("backend/pitch-server/deploy.sh"),
   );
   // Checks the bindings in its environment against EXPECT_*, that the secrets file is
-  // mode 600, and keeps a copy of the file.
+  // mode 600, and keeps a copy of the file. Logs each Worker's deploy in order: the
+  // owner of the objects (production) with the secret, then `pitch` with none.
   await writeFile(
     path.join(dir, "npx"),
     `#!/bin/sh
@@ -23,8 +24,16 @@ set -eu
 # --no first: never an unpinned cf fetched from the registry
 test "$1" = --no && test "$2" = cf && test "$3" = deploy || exit 1
 shift 3
-test "$1" = --mode && test "$2" = production || exit 1
-test "$PUSH_SECRET" = "$EXPECT_PUSH" && test -z "\${DEV_KEY:-}" || exit 1
+test "$1" = --mode || exit 1
+test -z "\${DEV_KEY:-}" || exit 1
+if test "$2" = pitch; then
+  test "$#" -eq 2 && test -z "\${PUSH_SECRET+set}" || exit 1
+  echo pitch >> deploys
+  exit 0
+fi
+test "$2" = production || exit 1
+test "$PUSH_SECRET" = "$EXPECT_PUSH" || exit 1
+echo production >> deploys
 shift 2
 test "$1" = --secrets-file && test "$#" -eq 2 || exit 1
 case "$(ls -l "$2")" in -rw-------*) ;; *) exit 1 ;; esac
@@ -68,6 +77,7 @@ esac
   };
   const clear = async () => {
     await rm(path.join(dir, "bindings"), { force: true });
+    await rm(path.join(dir, "deploys"), { force: true });
     await rm(path.join(dir, "aws.log"), { force: true });
   };
   return { dir, run, read, clear };
@@ -89,6 +99,7 @@ test("Worker deploy passes only the supplied production binding through to cf", 
   assert.equal(prod.status, 0, prod.stderr);
   quiet(prod);
   assert.equal(await read("bindings"), expected);
+  assert.equal(await read("deploys"), "production\npitch\n");
   assert.equal(await read("aws.log"), "");
   await clear();
   const token = run("production", {
@@ -112,6 +123,7 @@ test("Worker deploy passes only the supplied production binding through to cf", 
     assert.match(res.stderr, /^deploy:/);
     quiet(res);
     assert.equal(await read("aws.log"), "");
+    assert.equal(await read("deploys"), "");
   }
   // the dev mode, and any other, is refused before anything is read or deployed
   for (const mode of ["dev", "", "staging"]) {

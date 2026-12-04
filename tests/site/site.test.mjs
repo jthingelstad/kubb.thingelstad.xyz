@@ -462,6 +462,8 @@ test("infra/site.json carries the viewer request function and the CSP", async ()
   assert.deepEqual(PITCH_ORIGINS, [
     "wss://throwingwood-pitches.throwingwood.workers.dev",
     "https://throwingwood-pitches.throwingwood.workers.dev",
+    "wss://pitch.throwingwood.workers.dev",
+    "https://pitch.throwingwood.workers.dev",
   ]);
   for (const policy of [csp, embedSecurityPolicy()]) {
     const connect = policy

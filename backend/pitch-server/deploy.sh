@@ -1,5 +1,8 @@
 #!/bin/sh
-# Deploys the pitch server Worker with nobody at the machine: no 1Password, no prompt.
+# Deploys the pitch server's two Workers with nobody at the machine: no 1Password, no
+# prompt. First `throwingwood-pitches`, which owns the objects and gets PUSH_SECRET, then
+# `pitch`, the same code on pitch.throwingwood.workers.dev bound to those objects, with no
+# secret (cloudflare.config.ts, README.md "Two addresses").
 #
 #   sh deploy.sh production
 #
@@ -17,7 +20,7 @@
 # holds references only (`PUSH_SECRET=${PUSH_SECRET}`), which cf expands from the
 # environment. A supplied value that is empty or an unresolved `{{resolve:...}}`
 # reference is refused, as is an empty or failed read: neither may replace a working
-# Worker secret. Bump the Worker's `version` in cloudflare.config.ts first.
+# Worker secret. Bump `VERSION` in cloudflare.config.ts first.
 set +x
 set -eu
 
@@ -84,3 +87,9 @@ unset DEV_KEY
 # --no: the pinned `cf` in node_modules (npm ci) or nothing. With stdin not a terminal,
 # a bare npx would fetch cf's newest release from the registry and hand it the secret.
 npx --no cf deploy --mode production --secrets-file "$vars" </dev/null
+# The second address. It binds the objects the first deploy just put in place, and it
+# is given no secret: not in a file, not in its environment.
+(
+  unset PUSH_SECRET
+  npx --no cf deploy --mode pitch </dev/null
+)

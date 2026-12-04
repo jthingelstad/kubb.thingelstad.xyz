@@ -8,9 +8,19 @@
 // sounds and workers the client may make, and Tinylytics. The api function is
 // /api/* on this origin, so 'self' covers it. No inline scripts: pages carry
 // their settings as a JSON data block, which is not script.
-import { ORIGIN, PITCH_URL, PLAY_ORIGIN, httpOrigin } from "./site.mjs";
+import {
+  NEXT_PITCH_URL,
+  ORIGIN,
+  PITCH_URL,
+  PLAY_ORIGIN,
+  httpOrigin,
+} from "./site.mjs";
 
-export const PITCH_ORIGINS = [new URL(PITCH_URL).origin, httpOrigin(PITCH_URL)];
+// The address the page uses and, while the pitch server moves, the one it moves to.
+export const PITCH_ORIGINS = [PITCH_URL, NEXT_PITCH_URL].flatMap((url) => [
+  new URL(url).origin,
+  httpOrigin(url),
+]);
 
 export const PRODUCTION_CONNECT = [
   "'self'",

@@ -5,7 +5,7 @@ The live multiplayer server since 2026-11-21. It replaced the rooms server in
 stack and stored games were deleted the same day (section 12). The parts: the pitch core
 (`backend/pitch-server/core.mjs`, its wire protocol in
 `backend/pitch-server/PROTOCOL.md`), the Worker with `PitchDO` and `LobbyDO`
-(`backend/pitch-server/src/`, the Worker `throwingwood-pitches`; deploying and operating
+(`backend/pitch-server/src/`, the Workers `throwingwood-pitches` and `pitch`; deploying and operating
 it: `backend/pitch-server/README.md`; the dev Worker beside it was removed on 2026-12-02),
 and the AWS api it pushes to (`backend/api/`, stack `throwing-wood-pitches`).
 
@@ -302,7 +302,10 @@ Each step is its own pull request.
 Decided on 2026-11-21:
 
 - The apps connect to the workers.dev name,
-  `wss://throwingwood-pitches.throwingwood.workers.dev`.
+  `wss://throwingwood-pitches.throwingwood.workers.dev`. On 2026-12-04 the owner
+  moved it to the shorter `wss://pitch.throwingwood.workers.dev`, the Worker `pitch`,
+  bound to the same objects; the old name keeps answering for the builds that carry
+  it (backend/pitch-server/README.md "Two addresses").
 - No Turnstile.
 - A dead code opens an empty pitch (the core's `unknownPitch` stays `open`). An observer
   never opens one.

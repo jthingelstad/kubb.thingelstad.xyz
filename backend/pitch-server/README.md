@@ -121,11 +121,35 @@ the cloud dev Worker, removed on 2026-12-02).
 
 A new local key is `openssl rand -hex 24`.
 
+## Two addresses
+
+Since 2026-12-04 the pitch server answers on two addresses, one server behind both
+(the owner, 2026-12-04: the shorter name):
+
+- `wss://pitch.throwingwood.workers.dev`, the Worker `pitch`: the address everything
+  new uses.
+- `wss://throwingwood-pitches.throwingwood.workers.dev`, the Worker
+  `throwingwood-pitches`: the address the apps up to 1.11 carry, kept while those
+  builds are in people's hands.
+
+`throwingwood-pitches` owns both Durable Object classes, so every pitch, the open games
+list and every push live there, with `PUSH_SECRET`. `pitch` runs the same code with no
+objects of its own: its `PITCH` and `LOBBY` bindings name `throwingwood-pitches`'s
+namespaces, so a pitch opened on one address is the same pitch on the other, and players
+on either play together. Its rate limiters share the owner's namespace ids, so one
+address is counted once across both. `deploy.sh` deploys both from the same commit, the
+owner first. `/health` answers `ok <VERSION>` on each.
+
+Retiring the old address, once no build that carries it is in use, takes two steps: a
+transfer of both classes to `pitch` (`exports.durableObject` with `state:
+"expecting-transfer"` there, then `state: "transferred"` here; the storage moves with
+them), then deleting `throwingwood-pitches`, on the owner's word.
+
 ## Deploy with nobody there
 
 Before the first scoped deploy, apply the pitches stack as described in
 `docs/PITCH-SERVER.md`, "Signing keys". Install the Worker dependencies with `npm ci`
-in this directory. Bump its `version` in `cloudflare.config.ts` for each release.
+in this directory. Bump `VERSION` in `cloudflare.config.ts` for each release.
 
 For an authorized deploy, run the script from this directory on any machine where the
 `cloud-engineer` AWS profile works (Otto, or a development Mac with it set up):
@@ -154,15 +178,16 @@ anything on the owner's machines as of 2026-12-01, and it is no longer needed.
 The older way, for a person at the machine. The 1Password item mirrors the secret
 above; when they differ, Secrets Manager is right.
 
-`cloudflare.config.ts` holds the one Worker, `throwingwood-pitches` (on workers.dev
-only: no route, no zone): `ALLOWED_ORIGINS` without the localhost entries, no
+`cloudflare.config.ts` holds the two Workers, `throwingwood-pitches` and `pitch` ("Two
+addresses"; on workers.dev only: no route, no zone): `ALLOWED_ORIGINS` without the localhost entries, no
 `DEV_WRITE_FIRST_PREFIX`, and a secrets file with `PUSH_SECRET` only, so `/dev/pitch`
-answers 404 there. Bump its `version` with each deploy:
+answers 404 there. Bump `VERSION` with each deploy:
 
 ```sh
 npm ci
 op inject -i .prod.vars.tpl -o .prod.vars && chmod 600 .prod.vars  # gitignored
 npx --no cf deploy --mode production --secrets-file .prod.vars </dev/null
+npx --no cf deploy --mode pitch </dev/null
 ```
 
 It prints the version id; `</dev/null` keeps it from ever asking a question. `cf`
@@ -204,7 +229,8 @@ Roll back by deploying the previous commit.
   `push-capped`, `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
   Worker; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
   line has a name, a member id or a frame. `npx wrangler tail throwingwood-pitches` shows
-  them live. Cloudflare keeps them 3 days on the free plan (7 from 2026-12-01).
+  them live (the objects' lines, and the old address's); `npx wrangler tail pitch` the
+  new address's own (`refused` at the door). Cloudflare keeps them 3 days on the free plan (7 from 2026-12-01).
 
   Since 2026-11-24 the owner's otto-ops job `send-cloudflare-to-cloudwatch` copies them
   every 10 minutes, about 10 minutes behind, into the CloudWatch log group
