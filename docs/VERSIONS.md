@@ -25,7 +25,7 @@ browser tab's freshness, never cached.
 ```json
 {
   "schema": 1,
-  "ios": { "appStore": "1.4.0", "onlinePlay": "1.9.0", "supported": null },
+  "ios": { "appStore": "1.9.0", "onlinePlay": "1.9.0", "supported": null },
   "web": { "version": "1.25.0", "engines": ["1.13.0"] }
 }
 ```
@@ -58,7 +58,8 @@ the version that plays online with the web is in TestFlight, not yet on the App 
 and in /ios/'s "Test new versions". The iPhone app's reader takes a floor newer than the
 App Store's as a file it cannot read, so its builds keep what they last read and send
 nobody to a store that cannot help yet. Set `appStore` the day Apple releases 1.9.0 and
-the note goes by itself.
+the note goes by itself: Apple released it on 2026-12-03, `appStore` is 1.9.0 and there
+is no note.
 
 ### What the owner edits
 

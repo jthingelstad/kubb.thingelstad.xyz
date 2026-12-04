@@ -1,6 +1,29 @@
 [
   {
     "part": "web",
+    "version": "1.25.1",
+    "date": "2026-12-03",
+    "engine": "1.13.0",
+    "notes": [
+      "The iPhone app that plays online with the web is in the App Store now, so the site no longer sends you to TestFlight for it."
+    ]
+  },
+  {
+    "part": "iphone",
+    "version": "1.9.0",
+    "channel": "app-store",
+    "date": "2026-12-03",
+    "build": 481,
+    "engine": "1.13.0",
+    "notes": [
+      "Play online with the web again: share a pitch's link and a friend joins from a phone or a browser.",
+      "The aim the game offers keeps the king out of your line, and the game tells you when the king is in the way.",
+      "Each of the nine scenes is one place with its own ground, kubb set and sounds, and every pitch is flat.",
+      "Direct joins Clock and Linear in Settings. A match saved by an earlier version cannot be continued."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.25.0",
     "date": "2026-12-02",
     "engine": "1.13.0",
