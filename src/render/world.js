@@ -31,12 +31,7 @@ import {
   setOf,
 } from "./palette.js";
 import { terrainView, drawTerrain, groundPolygon } from "./terrain.js";
-import {
-  campfire,
-  drawCampfire,
-  drawFirelight,
-  fireShadow,
-} from "./campfire.js";
+import { campfire, drawCampfire, drawFirelight } from "./campfire.js";
 import { standAt, cone } from "./scenery.js";
 
 // The teams' paint on the pieces: the day's, kept here, since a scene's skin may
@@ -304,16 +299,10 @@ export function solid(item, cam) {
   };
 }
 
-function shadowOutline(s, lt = DAYLIGHT, terrain = null, fire = null) {
+function shadowOutline(s, lt = DAYLIGHT, terrain = null) {
   const pts = [];
   for (let k = 0; k < 8; k++) {
     let z = s.W[3 * k + 2];
-    if (fire) {
-      pts.push(
-        ...fireShadow(s.W[3 * k], s.W[3 * k + 1], z, fire.light, terrain),
-      );
-      continue;
-    }
     if (terrain) {
       const x = s.W[3 * k],
         y = s.W[3 * k + 1];
@@ -2001,11 +1990,7 @@ export function drawWorld(ctx, view, camera, scene) {
   for (const s of solids) {
     const { kind, x, y, z } = s.item;
     if (kind === "stake" || kind === "campfire") continue;
-    const nearFire =
-      fire &&
-      (kind === "kubb" || kind === "king") &&
-      z - (terrain?.height(x, y) ?? 0) <= s.h[2] + 0.012;
-    const o = shadowOutline(s, lt, terrain, nearFire ? fire : null);
+    const o = shadowOutline(s, lt, terrain);
     const p = groundPolygon(cam, o.xs, o.ys);
     if (p.length >= 6) polyPath(ctx, p);
   }

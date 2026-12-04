@@ -1,12 +1,15 @@
 // Camping's debarked logs occupy a fixed site, 1.3 m outside the left sideline.
+// The fire is decoration (Jamie, 2026-12-04): it lights nothing that moves. Its light
+// is a fixed point for the baked warm wash on the ground and the near pines' warm
+// side, and no piece casts a shadow from it; only the flame itself flickers.
 import { projectPoly } from "./camera.js";
 import { polyPath } from "./scenery.js";
 
 export function campfire(side, terrain, time) {
   const x = side === "B" ? 3.8 : -3.8;
-  const sway = 0.055 * Math.sin(time * 3.1) + 0.025 * Math.sin(time * 5.3);
-  const y = 4 + (side === "B" ? -sway : sway);
   const base = terrain?.height(x, 4) ?? 0;
+  const sway = 0.055 * Math.sin(time * 3.1) + 0.025 * Math.sin(time * 5.3);
+  const tipY = 4 + (side === "B" ? -sway : sway);
   return {
     kind: "campfire",
     x,
@@ -16,33 +19,14 @@ export function campfire(side, terrain, time) {
     hy: 0.45,
     hz: 0.45,
     base,
-    light: [
-      x,
-      y,
-      (terrain?.height(x, y) ?? 0) + 0.85 + 0.045 * Math.sin(time * 4.3),
+    // where the warm wash and the pines' warm side are centred: never moves
+    light: [x, 4, base + 0.85],
+    // the flame's tip, swaying and flickering (drawn only, lighting nothing)
+    tip: [
+      tipY,
+      (terrain?.height(x, tipY) ?? 0) + 0.85 + 0.045 * Math.sin(time * 4.3),
     ],
   };
-}
-
-// Continue the ray from the flame through a corner down to the sampled ground.
-export function fireShadow(x, y, z, light, terrain) {
-  const dx = x - light[0],
-    dy = y - light[1],
-    dz = z - light[2];
-  const floor = terrain?.height(x, y) ?? 0;
-  if (z <= floor || dz >= 0) return [x, y];
-  let t = (z - floor) / -dz;
-  if (terrain?.cells.length) {
-    let lo = 0,
-      hi = (z - terrain.bottom) / -dz;
-    for (let i = 0; i < 10; i++) {
-      t = (lo + hi) / 2;
-      if (z + t * dz > terrain.height(x + t * dx, y + t * dy)) lo = t;
-      else hi = t;
-    }
-    t = (lo + hi) / 2;
-  }
-  return [x + t * dx, y + t * dy];
 }
 
 const logFaces = [
@@ -119,8 +103,8 @@ export function drawCampfire(ctx, cam, fire) {
     face(
       flame.map(([w, h]) => [
         fire.x + cam.rx * w * width,
-        4 + cam.ry * w * width + (fire.light[1] - 4) * h * height,
-        root + (fire.light[2] - root) * h * height,
+        4 + cam.ry * w * width + (fire.tip[0] - 4) * h * height,
+        root + (fire.tip[1] - root) * h * height,
       ]),
       color,
     );

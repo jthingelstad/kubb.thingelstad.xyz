@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.41.1",
+    "date": "2026-12-04",
+    "engine": "1.13.4",
+    "notes": [
+      "Camping's campfire no longer throws moving light and shadows across the pitch: the clearing keeps a steady warm glow, and the kubbs cast the night's own shadows."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.0",
     "date": "2026-12-04",
     "engine": "1.13.4",
