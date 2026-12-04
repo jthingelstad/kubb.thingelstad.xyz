@@ -89,6 +89,17 @@ import {
   throwControl,
   trackDirect,
 } from "./direct.js";
+import {
+  beginTimed,
+  timedArm,
+  timedLate,
+  timedOff,
+  timedPrompt,
+  timedRelease,
+  timedSamples,
+  timedWords,
+  trackTimed,
+} from "./timed.js";
 
 import {
   layoutFor,
@@ -400,6 +411,10 @@ export class Game {
     this.nameWatch = new Set();
     // the throw's meter, this device's: the clock or the linear one (MENU)
     this.meter = throwControl(prefs.get("meter"));
+    // the timed release, a practice-only trial (src/game/timed.js): off unless the
+    // practice page turns it on (?trial=timed); it draws the clock and keeps no pref
+    this.timed = false;
+    this.timedLast = null;
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -1920,7 +1935,8 @@ export class Game {
     this.standDrag = null;
     this.dialArm = null;
     this.dialNext = null;
-    if (["dial", "swipe", "direct"].includes(this.ptr?.kind)) this.ptr = null;
+    if (["dial", "swipe", "direct", "timed"].includes(this.ptr?.kind))
+      this.ptr = null;
     this.touchSamples.length = 0;
     this.result = null;
   }
@@ -2556,6 +2572,21 @@ export class Game {
     if (this.W) this.resize();
   }
 
+  // The timed release trial (practice only): on, the clock is drawn and driven by
+  // pull, push and lift; off, the ordinary clock, to compare.
+  setTimed(on) {
+    this.cancelSwipe();
+    if (this.ptr?.kind === "timed") this.ptr = null;
+    this.timed = !!on;
+    this.timedLast = null;
+    this.meter = "clock";
+    if (this.W) this.resize();
+  }
+
+  timedOn() {
+    return this.timed && this.mode === "practice";
+  }
+
   // What the header row holds beside MENU ("practice", "watch" or null):
   // a linear meter that moves the row in must leave it room (layoutFor).
   setHeader(header) {
@@ -2602,6 +2633,38 @@ export class Game {
       { ...st, prompt },
       this.L.meterSide,
     );
+  }
+
+  // The clock while the timed release is held: the pull, then the sweep, drawn
+  // from the stroke (the engine hears nothing until the lift).
+  timedDial(st) {
+    const p = this.ptr;
+    const now = performance.now() / 1000;
+    if (p?.kind === "timed") {
+      if (timedLate(p.stroke, now)) {
+        this.timedLast = {
+          words: timedWords({ why: "late" }),
+          at: performance.now(),
+        };
+        if (this.canvas.hasPointerCapture?.(p.id))
+          this.canvas.releasePointerCapture(p.id);
+        this.ptr = null;
+      } else {
+        const arm = timedArm(p.stroke, now);
+        st.phase = p.stroke.phase === "swing" ? "swinging" : "winding";
+        st.arm = arm;
+        st.crank = arm;
+        st.back = p.stroke.back;
+        st.grabbed = true;
+        st.prompt = timedPrompt(p.stroke, st);
+        return;
+      }
+    }
+    const last = this.timedLast;
+    if (last?.words && performance.now() - last.at < 3000)
+      st.prompt = last.words;
+    else if (st.prompt === "PULL DOWN ↓" || st.prompt === "WIND BACK")
+      st.prompt = "PULL, PUSH, LET GO";
   }
 
   // ---------- the nudge (src/game/nudge.js) ----------
@@ -3127,7 +3190,7 @@ export class Game {
             ? [this.ptr.x, this.ptr.y]
             : null,
       };
-      const nudge = this.nudgeFor(dt, st, may && !watching);
+      const nudge = this.nudgeFor(dt, st, may && !watching && !this.timedOn());
       if (this.touchPrompts && !watching && this.L.meter !== "linear") {
         if (st.prompt === "WIND BACK") st.prompt = "PULL DOWN ↓";
         if (st.prompt === "FLICK!") st.prompt = "FLICK UP!";
@@ -3179,12 +3242,15 @@ export class Game {
           guide,
           paint,
         );
-      } else this.drawMeter(st);
+      } else {
+        if (this.timedOn() && !watching) this.timedDial(st);
+        this.drawMeter(st);
+      }
       if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
       // the nudge's ghost, which shows the same stroke
       coach =
-        watching || direct || this.nudgeShown
+        watching || direct || this.nudgeShown || this.timedOn()
           ? null
           : coachFor({
               throws: this.nudge.throws,
@@ -3691,6 +3757,26 @@ export class Game {
       )
         kind = "zone";
       else kind = "tap";
+      // the timed release: a press on the clock, beside it, or low on a touchscreen
+      // (where there is nothing to aim at) is the pull; a tap higher up still aims
+      if (
+        this.timedOn() &&
+        (kind === "dial" ||
+          kind === "swipe" ||
+          kind === "track" ||
+          (touch && kind === "tap" && y >= this.H * 0.6))
+      ) {
+        kind = "timed";
+        stroke = beginTimed(
+          y,
+          e.timeStamp / 1000,
+          Math.min(this.W, this.H),
+          this.throwLevel,
+        );
+        this.timedLast = null;
+        this.planOff();
+        this.nudge.meterPressed();
+      }
       if (kind === "swipe") {
         this.sampleTouch(e, "down");
         this.planOff();
@@ -3856,6 +3942,12 @@ export class Game {
     }
     const p = this.ptr;
     if (!p || p.id !== e.pointerId) return;
+    if (p.kind === "timed") {
+      for (const sample of e.getCoalescedEvents?.() || [])
+        trackTimed(p.stroke, this.pos(sample).y, sample.timeStamp / 1000);
+      trackTimed(p.stroke, this.pos(e).y, e.timeStamp / 1000);
+      return;
+    }
     if (p.kind === "direct") {
       for (const sample of e.getCoalescedEvents?.() || [])
         this.directMove(p, sample);
@@ -3944,6 +4036,9 @@ export class Game {
         }
       }
     }
+    if (p.kind === "timed" && !cancelled && !this.modal) {
+      if (this.phase === "aim" && this.mayAct()) this.timedLift(p.stroke, e);
+    }
     if (p.kind === "swipe") {
       if (cancelled) this.cancelSwipe();
       else this.sampleTouch(e, "up");
@@ -4003,6 +4098,24 @@ export class Game {
       y: y / unit,
       t: e.timeStamp / 1000,
     });
+  }
+
+  // The lift: the throw as touch samples, fed on the next frame as a swipe's are.
+  timedLift(stroke, e) {
+    const t = e.timeStamp / 1000;
+    const r = timedRelease(stroke, t);
+    const plan = this.out?.aim?.plan;
+    const off = r.why ? null : timedOff(stroke, r.stop, plan);
+    this.timedLast = {
+      words: timedWords(r, off),
+      off,
+      back: stroke.back,
+      stop: r.stop,
+      at: performance.now(),
+    };
+    if (r.why) return;
+    this.touchSamples.push(...timedSamples(r));
+    this.nudgeEnd = true;
   }
 
   directMove(p, e) {
