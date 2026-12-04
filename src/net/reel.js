@@ -323,8 +323,12 @@ export async function askKept({ url, code, fetch }) {
     query: { pitch: code },
     ...(fetch ? { fetch } : {}),
   });
-  const r = a?.replay;
-  if (!r || typeof r !== "object" || !Number.isInteger(a.v) || a.v < 1)
-    return null;
+  if (!Number.isInteger(a?.v) || a.v < 1) return null;
+  // past the replay window (src/replay/window.js) the answer has no replay but names
+  // the match it keeps: a reel made inside the window is still this match's
+  if (a.expired === true)
+    return { kept: a.v, n: Number.isInteger(a.n) ? a.n : null, hash: null };
+  const r = a.replay;
+  if (!r || typeof r !== "object") return null;
   return { kept: a.v, n: r.n ?? null, hash: r.hash ?? null };
 }
