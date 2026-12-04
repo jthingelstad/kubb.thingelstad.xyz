@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
 import {
+  openPlate,
   serve,
   open,
   state,
@@ -107,6 +108,28 @@ browserTest(
     await page.context().close();
   },
 );
+
+browserTest("opening ARC swings out to the side view and back", async () => {
+  const page = await open(env, "/practice/?nohowto=1&view=pitch", "desktop");
+  await waitPhase(page, "aim", 10000);
+  const eyes = () =>
+    page.evaluate(() => {
+      const c = window.__kubb.game.aimCameraShown();
+      return { kind: c.kind, px: c.px };
+    });
+  assert.equal((await eyes()).px, 0);
+  await openPlate(page, "arc");
+  await page.waitForTimeout(900);
+  const out = await eyes();
+  assert.equal(out.kind, "pitch");
+  // the engine's shoulder camera stands 2.6 m to the thrower's right
+  assert.ok(out.px > 1.5, `the side view: eyes at x ${out.px}`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(900);
+  assert.equal((await eyes()).px, 0);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
 
 browserTest("?view=off gives the engine's camera back", async () => {
   const page = await open(env, "/practice/?nohowto=1&view=off", "desktop", {
