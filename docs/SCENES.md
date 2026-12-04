@@ -8,14 +8,14 @@ sounds, like sets, is part of the plan"). Engine 1.13 lists nine scenes in three
 
 | Row       | Scene                     | Ground and set         | What the player sees                                                  |
 | --------- | ------------------------- | ---------------------- | --------------------------------------------------------------------- |
-| Everyday  | Park (`day`)              | Grass, Classic         | A grassy pitch.                                                       |
+| Everyday  | Park (`day`)              | Grass, Classic         | A park on a summer day: clouds, a kite, trees, a bench and a picnic.  |
 | Everyday  | Beach (`beach`)           | Sand, Classic          | Surf and umbrellas past loose sand, the same everywhere.              |
-| Everyday  | Camping (`night`)         | Grass, glowing Classic | A moonlit clearing by a campfire, on a flat grass pitch.              |
+| Everyday  | Camping (`night`)         | Grass, glowing Classic | A moonlit clearing in the pines by a campfire, on a flat grass pitch. |
 | Demanding | Tournament (`tournament`) | Grass, USA             | Numbered flat pitches on mown grass, with live neighbouring matches.  |
 | Demanding | Court (`court`)           | Foam, Classic          | A matte foam mat in two colours, distance bands and low boards.       |
 | Demanding | Snow (`snow`)             | Snow, Minnesota        | A winter park with snowbanks, birches and snow spray.                 |
 | Unreal    | Black & White (`bw`)      | Grass, Classic         | Black ink, white ground and dithered shadows.                         |
-| Unreal    | Techno (`neon`)           | Grid, neon Classic     | A dark floor with coloured lights and a ring at each impact.          |
+| Unreal    | Techno (`neon`)           | Grid, neon Classic     | A dark arena floor: a wire ridge, a red and blue wall, light pylons.  |
 | Unreal    | Mars (`mars`)             | Regolith, NASA         | A red pitch with rocks, long shadows and a rover following the throw. |
 
 Camping and Techno draw their own sets over the engine's Classic (the glowing set, the
@@ -49,9 +49,10 @@ stage.tick(dt); // between throws
 stage.draw(ctx, view, camera, scene, time); // drawWorld in the scene
 ```
 
-With the day, `stage.draw` is exactly `drawWorld`'s picture: a recording of four
-pictures is pinned by hash (`tests/render/scene-day.test.mjs`), for no scene, the day
-by name and any unknown id.
+`drawWorld` with no look is the pinned picture: a recording of four pictures is pinned
+by hash (`tests/render/scene-day.test.mjs`). Since web 1.36.0 a Stage draws the day, and
+any id this client does not draw, as Park (`src/render/park.js`): that pinned picture with
+Park's scenery round it; `stage.useLook(null)` still draws the bare picture.
 
 The share image of a pitch (`/og/`, `pitchCardImage` in `src/site/art.mjs`) is a
 drawing from above of its own, on the scene's ground (`CARD_GROUNDS`).
@@ -122,6 +123,40 @@ the camera than the pitch's middle is left out, so the wide view never has a tre
 between it and the pitch. (The Tournament had people too, players and watchers, until web
 0.17.0: the owner, 2026-11-22, "Tournament mode should not have people. Just pitches
 with live play.")
+
+## Park, Techno and Camping's scenery (web 1.36.0)
+
+The owner, 2026-12-04: "Park is too empty. Techno really needs more scenery to go with
+the look." (the review, Claude Doc "Throwing Wood: making the nine scenes fuller"). All of
+it is drawing only, outside the field, its variety from the renderer's own `hash`, and still
+under reduced motion (pinned in `tests/render/scene-day.test.mjs`).
+
+- **Park** (`src/render/park.js`, colours `PARK` in `palette.js`): a summer sky (drawn only
+  over the horizon) with seven flat clouds drifting 0.35 degrees a second, a kite, and a
+  small flock of birds every 46 s; a tree line of round-canopy trees 65 to 140 m off
+  (`oaks` in `scenery.js`, one batch of four fills), four big shade trees nearer, and outside
+  the sidelines a bench, a bin, a lamp post, a picnic blanket with a cooler and an open
+  kubb box, a second bench and a worn path across the far left corner. No people.
+- **Techno** (`src/render/arena.js`): a wireframe ridge of low mountains on a ring 260 m
+  out, magenta at its crest to blue; a wall of light 0.42 m high round the floor
+  (x ±6.5, y -4.5 to 12.5), red along Team A's half and blue along Team B's (turned with
+  Team B's frame), left out only within 3 m of the camera; a pylon of light at each corner
+  with rings that pulse and a ring going out on the floor; light trails running out along
+  the far grid. All light is two strokes, wide and faint under thin and bright, with
+  `lighter`; no canvas shadow blur.
+- **Camping** (`src/render/woods.js`): three rows of pine silhouettes past the clearing's
+  rim on a dark floor of their own, so the edge reads as a wood and not a cliff; the
+  nearest row lit warm on the side facing the campfire within 8 m of it. A pine taller
+  than the frame (`tallest`, 200 of its 240 units: a low watch camera beside the rim) is
+  left out, so the rows behind it read as the wood.
+
+The watch cameras (engine 1.13.2's side, near and target angles, the TV director's) sit
+low and see past the sidelines: Park's benches, bin and lamp stand 4.5 to 7 m off the
+pitch's side so they read as surroundings there, not as a wall at the edge of the frame.
+
+Cost (`@napi-rs/canvas`, a level camera showing the most scenery, 1280x768): each adds
+about a millisecond or less a frame over the scene without it; the aiming camera, which
+looks down, about nothing.
 
 The Tournament's neighbours are data drawn by one function, `drawNeighbours(ctx, cam,
 kx, B, pitches)` (`NEIGHBOURS`, or a scene's own `neighbours`): each pitch's place and

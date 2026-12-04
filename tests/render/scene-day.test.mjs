@@ -11,6 +11,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { drawWorld } from "../../src/render/world.js";
+import { makePark } from "../../src/render/park.js";
 import {
   sceneOf,
   sceneFromQuery,
@@ -238,11 +239,13 @@ test("the night and the neon draw without failing, and differ from the day", () 
 });
 
 // Every surface draws a match through one Stage: the scene id is all it is
-// given, and an id this client does not know is the day.
-function drawStaged(id) {
+// given, and an id this client does not know is the day, drawn in the Park
+// (src/render/park.js): the pinned picture with Park's scenery round it.
+function drawStaged(id, bare = false) {
   const all = [];
   const stage = new Stage({ reduced: false });
   stage.use(id);
+  if (bare) stage.useLook(null);
   for (const p of PICTURES) {
     const { ctx, log } = recorder();
     stage.draw(ctx, p.view, p.cam, p.scene, 1.5);
@@ -251,9 +254,14 @@ function drawStaged(id) {
   return crypto.createHash("sha256").update(all.join("\n--\n")).digest("hex");
 }
 
-test("a Stage draws the match's scene; the day and an unknown id are the day", () => {
-  for (const id of [undefined, null, "", "day", "dusk", "NIGHT", "night2", 7])
-    assert.equal(drawStaged(id), PINNED, String(id));
+test("a Stage draws the match's scene; the day and an unknown id are the Park", () => {
+  const park = drawAll({ look: makePark(), time: 1.5 });
+  assert.notEqual(park, PINNED, "the Park has scenery round the pinned pitch");
+  for (const id of [undefined, null, "", "day", "dusk", "NIGHT", "night2", 7]) {
+    assert.equal(drawStaged(id), park, String(id));
+    // no look at all: the pinned picture
+    assert.equal(drawStaged(id, true), PINNED, String(id));
+  }
   // engine 0.14's catalogue, every scene but the day drawn here
   assert.deepEqual(SCENES, [
     "beach",
@@ -310,5 +318,37 @@ test("a scene's type is 7:1 or better on its paper and on its accent plates", as
     assert.ok(contrast(c["--muted"], c["--paper"]) >= 7, "muted on paper");
     assert.ok(contrast(c["--on-accent"], c["--accent"]) >= 7, "on the accent");
     assert.ok(contrast(skin.ui.ink, skin.ui.paper) >= 7, "canvas type");
+  }
+});
+
+// The scenery round Park, Techno and Camping (src/render/park.js, arena.js,
+// woods.js) moves with the time (clouds, kite, birds, pylons, trails); under
+// prefers-reduced-motion it stands still.
+// A level camera that shows the horizon, the sky and the far scenery.
+function drawLevel(look, time) {
+  const { ctx, log } = recorder();
+  drawWorld(
+    ctx,
+    { width: 1280, height: 768, dpr: 1 },
+    lookAt(0, -4, 1.6, 0, 40, 1.2, 600),
+    { surface: "grass", set: "classic", items: FIELD, look, time },
+  );
+  return crypto.createHash("sha256").update(log.join("\n")).digest("hex");
+}
+
+test("the Park, Techno and Camping scenery is still with reduced motion", () => {
+  for (const make of [
+    makePark,
+    (o) => sceneOf("neon", o),
+    (o) => sceneOf("night", o),
+  ]) {
+    const still = make({ reduced: true });
+    assert.equal(drawLevel(still, 1.5), drawLevel(still, 31.25), still.id);
+    const moving = make({ reduced: false });
+    assert.notEqual(
+      drawLevel(moving, 1.5),
+      drawLevel(moving, 31.25),
+      moving.id,
+    );
   }
 });

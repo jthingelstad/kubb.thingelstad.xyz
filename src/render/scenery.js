@@ -292,3 +292,75 @@ export function cone(ctx, at, kx, c) {
   ctx.closePath();
   ctx.fill();
 }
+
+// A round-canopy tree (an oak or a lime, Park's): a short trunk under a crown of
+// overlapping rounds, inked as one outline (the ink drawn a line wider under the
+// leaves), a lit side up and to the left. `seed` varies the crown.
+//   oak(ctx, at, h, kx, c, seed)      one tree
+//   oaks(ctx, trees, kx, c)           many ([{ at, h, seed }], far to near) in four
+//                                     fills: a tree line costs what one tree does
+function oakCrown(x, y, s, seed, out) {
+  const cy = y - s * 0.66,
+    R = s * 0.3;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + hash(seed * 17 + i) * 1.2;
+    const d = R * (0.45 + hash(seed * 29 + i) * 0.2);
+    out.push(
+      x + Math.cos(a) * d * 1.15,
+      cy + Math.sin(a) * d * 0.75,
+      R * (0.62 + hash(seed * 41 + i) * 0.22),
+    );
+  }
+  out.push(x, cy - R * 0.25, R * 0.7);
+}
+function oakTrunk(ctx, x, y, s) {
+  const tw = s * 0.055;
+  ctx.moveTo(x - tw * 1.3, y);
+  ctx.lineTo(x - tw, y - s * 0.42);
+  ctx.lineTo(x + tw, y - s * 0.42);
+  ctx.lineTo(x + tw * 1.3, y);
+  ctx.closePath();
+}
+function rounds(ctx, R, grow, k = 1, dx = 0, dy = 0) {
+  for (let i = 0; i < R.length; i += 3) {
+    const r = R[i + 2] * k + grow,
+      x = R[i] + R[i + 2] * dx,
+      y = R[i + 1] + R[i + 2] * dy;
+    ctx.moveTo(x + r, y);
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+}
+export function oaks(ctx, trees, kx, c) {
+  const R = [];
+  let w = 0;
+  ctx.beginPath();
+  for (const { at, h, seed } of trees) {
+    const s = at.s * h;
+    if (s * kx < 3) continue;
+    w = Math.max(w, inkFor(s, kx));
+    oakTrunk(ctx, at.x, at.y, s);
+    oakCrown(at.x, at.y, s, seed, R);
+  }
+  if (!R.length) return;
+  ctx.fillStyle = c.trunk;
+  ctx.fill();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = c.ink;
+  ctx.lineWidth = w;
+  ctx.stroke();
+  ctx.fillStyle = c.ink;
+  ctx.beginPath();
+  rounds(ctx, R, w / 2);
+  ctx.fill();
+  ctx.fillStyle = c.leaf;
+  ctx.beginPath();
+  rounds(ctx, R, 0);
+  ctx.fill();
+  ctx.fillStyle = c.lit;
+  ctx.beginPath();
+  rounds(ctx, R, 0, 0.55, -0.18, -0.22);
+  ctx.fill();
+}
+export function oak(ctx, at, h, kx, c, seed = 1) {
+  oaks(ctx, [{ at, h, seed }], kx, c);
+}
