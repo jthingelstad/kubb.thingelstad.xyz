@@ -7,7 +7,7 @@
 //   version:  "0.1.0",            package.json's version
 //   commit:   "abc123..." | null, the commit the build was made from
 //   mode:     "pitch" | "practice",
-//   pitchUrl: "wss://throwingwood-pitches.throwingwood.workers.dev" (the deploy build)
+//   pitchUrl: "wss://pitch.throwingwood.workers.dev" (the deploy build)
 //             | "ws://127.0.0.1:8797" (npm run dev) | null,
 //             the pitch server's origin (src/net/pitch-client.js adds /ws?pitch=, the
 //             open games list its https form and /open); src/site/site.mjs
