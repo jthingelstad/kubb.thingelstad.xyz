@@ -16,7 +16,6 @@ import {
   adoptFixture,
   state,
   waitPhase,
-  dialGeometry,
   dragSlider,
   openPlate,
   nextFrame,
@@ -351,7 +350,7 @@ browserTest(
 // focused, the arrows step it, and Escape gives the focus back to the plate.
 const plates = (page) =>
   page.evaluate(() =>
-    ["arc", "side", "stand"].map((k) => {
+    ["arc", "side"].map((k) => {
       const el = document.querySelector(`[data-test=plate-${k}]`);
       const t = el.querySelector(".plate-toggle");
       return {
@@ -372,11 +371,17 @@ browserTest(
       let p = await plates(page);
       assert.deepEqual(
         p.map((x) => x.head),
-        ["ARC 22°", "TILT 0", "STAND"],
+        ["ARC 22°", "TILT 0"],
       );
       assert.deepEqual(
         p.map((x) => x.label),
-        ["Arc, 22 degrees", "Tilt, none", "Stand, middle, on the line"],
+        ["Arc, 22 degrees", "Tilt, none"],
+      );
+      // STAND has no plate since web 1.26.0: two fingers or a sideways scroll walk it
+      assert.equal(
+        await page.isVisible("[data-test=plate-stand]"),
+        false,
+        "no STAND plate",
       );
       assert.ok(p.every((x) => !x.open && x.expanded === "false"));
       assert.equal(
@@ -388,14 +393,14 @@ browserTest(
       p = await plates(page);
       assert.deepEqual(
         p.map((x) => x.open),
-        [true, false, false],
+        [true, false],
       );
       assert.equal(p[0].expanded, "true");
       await page.click("[data-test=side-plate]");
       p = await plates(page);
       assert.deepEqual(
         p.map((x) => x.open),
-        [false, true, false],
+        [false, true],
       );
       assert.equal(await sideViewWanted(page), false, "ARC closed with it");
       // Escape
@@ -405,8 +410,8 @@ browserTest(
         "Escape closes",
       );
       // a tap outside the tray (on the pitch: it still aims)
-      await page.click("[data-test=stand-plate]");
-      assert.equal((await plates(page))[2].open, true);
+      await page.click("[data-test=side-plate]");
+      assert.equal((await plates(page))[1].open, true);
       const before = (await state(page)).marker;
       await page.touchscreen.tap(250, 300);
       await nextFrame(page);
@@ -460,7 +465,7 @@ browserTest(
       );
       assert.equal((await plates(page))[0].open, false);
       assert.equal(await sideViewWanted(page), false);
-      // the tray's order after the header: ARC, TILT, STAND, then the minimap
+      // the tray's order after the header: ARC, TILT, then the minimap
       const order = await page.evaluate(() =>
         [...document.querySelectorAll("#ui [tabindex='0'], #ui button")]
           .filter(
@@ -474,8 +479,8 @@ browserTest(
       assert.ok(at("prompt-proxy") < at("meter-proxy"), order.join(" "));
       assert.ok(at("meter-proxy") < at("arc-plate"), order.join(" "));
       assert.ok(at("arc-plate") < at("side-plate"), order.join(" "));
-      assert.ok(at("side-plate") < at("stand-plate"), order.join(" "));
-      assert.ok(at("stand-plate") < at("map-proxy"), order.join(" "));
+      assert.ok(at("side-plate") < at("map-proxy"), order.join(" "));
+      assert.equal(at("stand-plate"), -1, "no STAND plate");
       // R/F still set the arc without opening anything
       const r1 = (await state(page)).plan.release;
       await page
@@ -569,15 +574,10 @@ browserTest(
 );
 
 for (const [kind, prefs, name] of [
-  ["desktop", {}, "a wide screen, the clock on the right"],
-  ["desktop", { meterSide: "left" }, "a wide screen, the clock on the left"],
-  ["portrait", {}, "a tall phone with the clock"],
-  ["portrait", { meter: "linear" }, "a tall phone, linear on the right"],
-  [
-    "portrait",
-    { meter: "linear", meterSide: "left" },
-    "a tall phone, linear on the left",
-  ],
+  ["desktop", {}, "a wide screen, the bar on the right"],
+  ["desktop", { meterSide: "left" }, "a wide screen, the bar on the left"],
+  ["portrait", {}, "a tall phone, the bar on the right"],
+  ["portrait", { meterSide: "left" }, "a tall phone, the bar on the left"],
   ["landscape", {}, "a phone on its side"],
   [
     "landscape",
@@ -592,18 +592,8 @@ for (const [kind, prefs, name] of [
       await waitPhase(page, "aim", 10000);
       await nextFrame(page);
       const L = await page.evaluate(() => window.__kubb.game.L);
-      let meter;
-      if (L.meter === "linear") meter = L.dial;
-      else {
-        const g = await dialGeometry(page);
-        // the face and the prompt plate over it
-        meter = {
-          x: g.cx - g.r,
-          y: g.cy - g.r * 1.45,
-          width: 2 * g.r,
-          height: g.r * 2.45,
-        };
-      }
+      // the throw's bar (on touch where a pull brings it up)
+      const meter = L.dial;
       const box = (sel) =>
         page.evaluate((sel) => {
           return [...document.querySelectorAll(sel)].map((el) => {
@@ -620,8 +610,10 @@ for (const [kind, prefs, name] of [
       const W = await page.evaluate(() => innerWidth);
       const H = await page.evaluate(() => innerHeight);
       const header = (await box("[data-test=rail]"))[0];
-      const closed = await box("[data-test=plans] > .plate");
-      assert.equal(closed.length, 3);
+      const closed = (await box("[data-test=plans] > .plate")).filter(
+        (b) => b.width > 0,
+      );
+      assert.equal(closed.length, 2, "ARC and TILT; STAND has no plate");
       // the column is where layout.js puts it, its plates the size it plans
       const t = L.tray;
       const col = (await box("[data-test=plans]"))[0];
@@ -651,7 +643,7 @@ for (const [kind, prefs, name] of [
       for (const b of closed) clear(b, `${b.name} closed`);
       // each open in turn: clear of the same, its control at least 44 px across
       // its drag, the minimap where it was
-      for (const k of ["arc", "side", "stand"]) {
+      for (const k of ["arc", "side"]) {
         await openPlate(page, k);
         const [b] = await box(`[data-test=plate-${k}]`);
         clear(b, `${k} open`);
@@ -659,16 +651,11 @@ for (const [kind, prefs, name] of [
         if (k === "arc") assert.ok(body.width >= 44, `ARC ${body.width} wide`);
         if (k === "side")
           assert.ok(body.height >= 44, `TILT ${body.height} tall`);
-        if (k === "stand")
-          assert.ok(
-            body.width >= 44 && body.height >= 44,
-            `STAND ${body.width} x ${body.height}`,
-          );
         const L2 = await page.evaluate(() => window.__kubb.game.L);
         assert.deepEqual(L2.minimap, map, "the minimap does not move");
         // held, its caption keeps clear too (a QA note, 2026-11-22: on an upright
         // phone with the clock the ARC caption lay across the minimap)
-        if (k !== "stand") {
+        {
           const release = await dragSlider(page, k, [0.5, 0.6], {
             touch: kind !== "desktop",
             keep: true,

@@ -804,8 +804,21 @@ export class Game {
 
   // ---------- the seam ----------
 
+  // The timed throw feeds the engine only at the tap (timedSamples), so while it is
+  // pulled and swinging its arm is the client's: sent in the engine's own words
+  // (swing.lua's phases), so a watcher's display follows the pull and the swing.
   aimState() {
-    return this.engine.aimState();
+    const st = this.engine.aimState();
+    const stroke =
+      (this.ptr?.kind === "timed" ? this.ptr.stroke : null) ||
+      this.keyPull?.stroke ||
+      this.timedSwing;
+    if (stroke && st) {
+      st.arm = timedArm(stroke, performance.now() / 1000);
+      st.phase = stroke.phase === "swing" ? "swinging" : "winding";
+      st.back = stroke.back;
+    }
+    return st;
   }
 
   showRemoteAim(state) {

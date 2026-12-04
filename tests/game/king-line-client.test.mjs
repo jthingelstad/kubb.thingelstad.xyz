@@ -2,25 +2,17 @@
 // src/game/coach.js withKing, Hud.showCoach): a baton at a field kubb past the king,
 // from a match played in Node as the page plays it (tests/game/king-line.mjs), adopted
 // here. The words are not there while the offered aim is clear, come when STAND walks the
-// thrower onto the king's line, stay over the meter's prompt clear of the king, the
-// target, the meter, the minimap and the tray, and go the moment the line is clear: on the
-// clock and the linear meter, by mouse and by finger, with Direct, for a learner, for a
-// Kid match and with reduced motion; never on a throw this page only watches.
+// thrower onto the king's line (two fingers, or a sideways scroll, since web 1.26.0), stay
+// clear of the king, the target, the bar, the minimap and the tray, and go the moment the
+// line is clear: by mouse and by finger, for a learner, for a Kid match and with reduced
+// motion; never on a throw this page only watches.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import {
-  serve,
-  open,
-  adoptFixture,
-  dialGeometry,
-  nextFrame,
-  openPlate,
-} from "./browser.mjs";
+import { serve, open, adoptFixture, nextFrame } from "./browser.mjs";
 import { fieldBaton, stanceThroughKing } from "./king-line.mjs";
-import { KING_LINE, LINES } from "../../src/game/coach.js";
-import { standSpan, fractionOf } from "../../src/game/stand-pad.js";
+import { KING_LINE } from "../../src/game/coach.js";
 
 let available = false;
 try {
@@ -130,61 +122,97 @@ const shown = (page) =>
     };
   });
 
-// Walk the thrower with STAND (its plate in the tray, src/game/stand-pad.js) to
-// ground (x, y), by mouse or finger.
+const stanceY = (page) =>
+  page.evaluate(() => window.__kubb.game.out.aim.thrower.y);
+
+// Walk the thrower to ground (x, y) as a player does since web 1.26.0 (STAND has no
+// plate): two fingers dragged on the pitch, or a sideways scroll and W/S with a mouse
+// (src/game/game.js twoFingers, standBy, wheel). A few strokes, each from where the
+// engine put the stance, so its clamps and the screen's scale are its own.
 async function standTo(page, x, y, { touch = false } = {}) {
-  await openPlate(page, "stand");
-  const s = await shown(page);
-  const f = fractionOf(standSpan(s.aim), x, y);
-  const r = await page.evaluate(() => {
-    const b = document
-      .querySelector("[data-test=stand] .stand-run")
-      .getBoundingClientRect();
-    return { x: b.left, y: b.top, w: b.width, h: b.height };
-  });
-  const p = [r.x + r.w * f.fx, r.y + r.h * f.fy];
-  const from = [p[0] + (f.fx < 0.5 ? 12 : -12), p[1]];
-  if (!touch) {
-    await page.mouse.move(...from);
-    await page.mouse.down();
+  for (let i = 0; i < 4; i++) {
+    const m = await page.evaluate(
+      ([x, y]) => {
+        const g = window.__kubb.game;
+        const a = g.out.aim;
+        const t = a.thrower;
+        const hw = a.halfWidth ?? 2.5;
+        const lineY = a.lineY ?? 0;
+        const fwd = Math.max(lineY, a.forwardY ?? lineY);
+        const limit = a.projectile === "kubb" && a.kidY == null ? lineY : fwd;
+        // stand-pad.js standSpan, as game.js standBy reads it
+        const depth = limit + 0.6 - (lineY - (a.backMax ?? 3));
+        const r = g.canvas.getBoundingClientRect();
+        return {
+          dx: ((x - t.x) / (2 * hw)) * g.W,
+          dy: g.out.aim.thrower.y === y ? 0 : (-(y - t.y) / depth) * g.H,
+          left: r.left,
+          top: r.top,
+          W: g.W,
+          H: g.H,
+          off: Math.hypot(x - t.x, y - t.y),
+        };
+      },
+      [x, y],
+    );
+    if (m.off < 0.05) break;
+    if (!touch) {
+      await page.mouse.move(m.left + m.W * 0.3, m.top + m.H * 0.3);
+      await page.mouse.wheel(m.dx, 0);
+      // a mouse has no depth to scroll: W and S step forward and back
+      const key = y > (await stanceY(page)) ? "w" : "s";
+      for (let k = 0; k < 400; k++) {
+        const now = await stanceY(page);
+        if (Math.abs(now - y) < 0.04 || (key === "w") !== y > now) break;
+        await page.keyboard.down(key);
+        await nextFrame(page);
+        await page.keyboard.up(key);
+      }
+    } else {
+      const cdp = await page.context().newCDPSession(page);
+      const f1 = [m.left + m.W * 0.3, m.top + m.H * 0.3];
+      const f2 = [m.left + m.W * 0.6, m.top + m.H * 0.3];
+      const tp = (d, e) => [
+        { x: f1[0] + d, y: f1[1] + e, id: 1, radiusX: 8, radiusY: 8, force: 1 },
+        { x: f2[0] + d, y: f2[1] + e, id: 2, radiusX: 8, radiusY: 8, force: 1 },
+      ];
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [tp(0, 0)[0]],
+      });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: tp(0, 0),
+      });
+      await nextFrame(page);
+      for (let k = 1; k <= 6; k++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: tp((m.dx * k) / 6, (m.dy * k) / 6),
+        });
+        await nextFrame(page);
+      }
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+      await cdp.detach();
+    }
     await nextFrame(page);
-    await page.mouse.move(...p, { steps: 4 });
     await nextFrame(page);
-    await page.mouse.up();
-  } else {
-    const cdp = await page.context().newCDPSession(page);
-    const tp = ([px, py]) => [
-      { x: px, y: py, id: 3, radiusX: 8, radiusY: 8, force: 1 },
-    ];
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: tp(from),
-    });
-    await nextFrame(page);
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchMove",
-      touchPoints: tp(p),
-    });
-    await nextFrame(page);
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-    await cdp.detach();
   }
-  await nextFrame(page);
   await nextFrame(page);
 }
 
-// The meter as drawn: the clock's ring, or the linear meter's box.
+// The meter as drawn: the bar's box where it shows (with a mouse; on touch it is
+// hidden until a pull).
 async function meterBox(page, L) {
-  if (L.meter === "linear") return L.dial;
-  const g = await dialGeometry(page);
-  return { x: g.cx - g.r, y: g.cy - g.r, width: 2 * g.r, height: 2 * g.r };
+  const hidden = await page.evaluate(() => window.__kubb.game.hiddenOn());
+  return hidden ? null : L.dial;
 }
 
 // The words on, where they must be, then off once the line is clear.
-async function onAndOff(page, { touch = false, direct = false } = {}) {
+async function onAndOff(page, { touch = false } = {}) {
   const before = await shown(page);
   assert.equal(before.engine, false, "the offered aim keeps the king clear");
   assert.equal(before.king, false, "no words while the line is clear");
@@ -204,8 +232,8 @@ async function onAndOff(page, { touch = false, direct = false } = {}) {
   );
   // where the thrower stands is what the engine reports (the page never makes one)
   assert.ok(Math.abs(on.aim.thrower.x - x) < 0.15, "the stance walked");
-  if (!direct) {
-    const meter = await meterBox(page, on.L);
+  const meter = await meterBox(page, on.L);
+  if (meter) {
     assert.ok(
       !overlaps(on.chip, meter),
       `clear of the meter: ${JSON.stringify([on.chip, meter, on.kingBox])}`,
@@ -234,20 +262,14 @@ async function onAndOff(page, { touch = false, direct = false } = {}) {
 }
 
 for (const [kind, prefs, touch, name] of [
-  ["desktop", {}, false, "a wide screen, the clock, by mouse"],
+  ["desktop", {}, false, "a wide screen, by mouse"],
   [
     "desktop",
-    { meter: "linear", meterSide: "left" },
+    { meterSide: "left" },
     false,
-    "a wide screen, the linear meter at the left",
+    "a wide screen, the bar at the left",
   ],
-  ["portrait", {}, true, "an upright phone, the clock, by finger"],
-  [
-    "portrait",
-    { meter: "linear" },
-    true,
-    "an upright phone, the linear meter, by finger",
-  ],
+  ["portrait", {}, true, "an upright phone, by finger"],
   ["landscape", {}, true, "a phone on its side, by finger"],
 ])
   browserTest(`the king in the line: on and off, ${name}`, async () => {
@@ -262,39 +284,18 @@ for (const [kind, prefs, touch, name] of [
     }
   });
 
-browserTest("the king in the line: Direct shows the words too", async () => {
-  const page = await at("desktop", { prefs: { meter: "direct" } });
-  try {
-    await onAndOff(page, { direct: true });
-    assert.deepEqual(page.errors, []);
-  } finally {
-    await page.context().close();
-  }
-});
-
 browserTest(
-  "the king in the line: a learner's chip leads with the words over the stroke's line",
+  "the king in the line: a learner sees the words alone, the throw teaching itself",
   async () => {
     const page = await at("portrait", { prefs: { throwsMade: 0 } });
     try {
       const before = await shown(page);
-      assert.equal(before.line, LINES.rest, "coached as before");
-      assert.equal(before.lead, null);
+      assert.equal(before.shown, false, "the bar's hint teaches: no chip");
       const x = stanceThroughKing(before.aim, before.kingAt);
       await standTo(page, x, before.aim.lineY, { touch: true });
-      // the STAND caption is speaking: the words stay, alone
-      let on = await shown(page);
+      const on = await shown(page);
       assert.equal(on.lead, KING_LINE);
-      // once the caption has gone the stroke's line is back under the words
-      await page.waitForFunction(
-        () => document.querySelector("[data-test=plan-caption]").hidden,
-        null,
-        { timeout: 5000 },
-      );
-      await nextFrame(page);
-      on = await shown(page);
-      assert.equal(on.lead, KING_LINE);
-      assert.equal(on.line, LINES.rest);
+      assert.equal(on.line, null);
       assert.deepEqual(page.errors, []);
     } finally {
       await page.context().close();

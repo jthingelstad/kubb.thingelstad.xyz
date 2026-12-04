@@ -11,7 +11,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
 import { serve, open, adoptFixture } from "./browser.mjs";
-import { tune as linearTune } from "../../src/render/linear.js";
 
 let available = false;
 try {
@@ -84,10 +83,10 @@ const press = (page, x, y, path = []) =>
 
 for (const side of ["right", "left"])
   browserTest(
-    `upright, the linear meter at the ${side}: a press on the ring aims, the zone narrows to the meter's half`,
+    `upright, the throw at the ${side}: a press on the ring aims, anywhere else summons the throw`,
     async () => {
       const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "portrait", {
-        prefs: { meter: "linear", meterSide: side, throwsMade: 9 },
+        prefs: { meterSide: side, throwsMade: 9 },
       });
       try {
         await page.click("[data-test=start]");
@@ -143,45 +142,15 @@ for (const side of ["right", "left"])
         assert.equal(drag.kind, "target");
         assert.equal(drag.moved, true, "the circle moved");
         assert.equal(drag.playing, false);
-        // the zone is the meter's half while the ring is in it: low on the other half
-        // is a press on the pitch (a tap aims, a drag moves the aim), low on the
-        // meter's half (off the ring) strokes
+        // off the ring, anywhere on the pitch, a press is the throw's summon since web
+        // 1.26.0 (a pull throws, a tap still aims): low on either half, by the knob too
         const low = at.H - 6;
-        const far = side === "right" ? at.W * 0.1 : at.W * 0.9;
-        const near = side === "right" ? at.W * 0.5 + 4 : at.W * 0.5 - 4;
-        assert.equal(
-          (await press(page, far, low)).kind,
-          "tap",
-          "the other half",
-        );
-        assert.equal(
-          (await press(page, near, low)).kind,
-          "zone",
-          "the meter's half",
-        );
-        // the knob, at home, still strokes wherever the ring is
-        const k = await page.evaluate(() => {
-          const g = window.__kubb.game;
-          const c = document.getElementById("pitch");
-          const gl = g.linearG();
-          c.dispatchEvent(
-            new PointerEvent("pointerdown", {
-              clientX: gl.cx,
-              clientY: gl.y0,
-              pointerId: 9,
-              pointerType: "touch",
-              isPrimary: true,
-              bubbles: true,
-              cancelable: true,
-              buttons: 1,
-            }),
+        for (const x of [at.W * 0.1, at.W * 0.5, at.W * 0.9, at.knob.x])
+          assert.equal(
+            (await press(page, x, low)).kind,
+            "summon",
+            `(${x}, low)`,
           );
-          const kind = g.ptr?.kind;
-          g.releaseAll();
-          return kind;
-        });
-        assert.equal(k, "dial", "the knob");
-        assert.ok(linearTune.grabTouch > 0);
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();
