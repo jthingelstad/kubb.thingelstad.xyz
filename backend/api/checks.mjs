@@ -35,6 +35,16 @@ export const LIMITS = Object.freeze({
   gameBytesPerDay: null,
   reportsPerDay: null,
   reportBytesPerDay: null,
+  // The pitch server's pushes a UTC day, every pitch together, and their bytes as
+  // signed (API.md "The day's caps"). Past them a push is taken and not kept
+  // (`kept: false, why: "cap"`, so the pitch stops sending it), except a match's end
+  // (`keep`, and the `act` with `over`), which has `pushFinalReserve` more room and past
+  // that is answered 429, so the pitch tries it again later (for about 2 h 45 m, into the
+  // next day). Each pitch has its own day of pushes too (the pitch server's
+  // pushesPerDay and pushBytesPerDay: 10 000 and 256 MiB).
+  pushesPerDay: 100_000,
+  pushBytesPerDay: 2 * 1024 * 1024 * 1024,
+  pushFinalReserve: 0.25,
   shareWaitMs: 20_000, // how long the function waits for the renderer's check
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
 });
@@ -63,10 +73,11 @@ export const REPORT_KINDS = Object.freeze(["throw", "feedback"]);
 
 // A refusal: `code` names it on the wire, `status` is its HTTP status.
 export class ApiError extends Error {
-  constructor(code, message, status = statusOf(code)) {
+  constructor(code, message, status = statusOf(code), headers = {}) {
     super(message);
     this.code = code;
     this.status = status;
+    this.headers = headers; // sent with the refusal (a push's `retry-after`)
   }
 }
 

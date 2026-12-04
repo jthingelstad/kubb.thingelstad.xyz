@@ -258,7 +258,7 @@ calls over the same JSON bridge as the session (`kubbCall`). The engine's `docs/
 is their API; its 8,851 recorded vector steps cover the rules. There is no second
 JavaScript implementation. `useRoomEngine` reads the newest engine's constants once
 during boot; tools that use these wrappers initialize it too. A page can carry older
-engines beside it if we decide one is supported; today it carries the newest, 1.11,
+engines beside it if we decide one is supported; today it carries the newest, 1.13,
 alone (`docs/ENGINES.md`). A carried older engine's calls name the major.minor ("Engine
 1.4 on a mixed pitch" and "On a mixed pitch" below describe how the page plays one). A pitch plays on the room's engine, the
 newest every player and the host carry; practice, solo and watch on the newest. A player
@@ -286,7 +286,7 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-No pitch is mixed today: the site carries 1.11 alone (`docs/ENGINES.md`), and a player
+No pitch is mixed today: the site carries 1.13 alone (`docs/ENGINES.md`), and a player
 on any other minor has no engine in common with the web, so START is off and that player
 is told to update. The code still keys every control on the match's engine, so what
 follows is how the page plays a 1.4 or 1.0 room when it carries that engine.
@@ -501,8 +501,14 @@ side, the room's host and who is connected now (`ctx.connected` is an array of i
 
 **The host is the server's**: the pitch server names the host in every `joined` and
 `state` and moves it with `host` frames. When the host has been disconnected for 15 s the
-server hands it to the earliest-joined connected player; an observer is never host. The
-browser never claims.
+server hands it to the earliest-joined connected player; an observer is never host. While
+a match runs only a player of that match takes it (with none connected the match waits),
+and the host it passed from is host again as soon as it joins again with its key (since
+version 11 of the Worker, `backend/pitch-server/PROTOCOL.md` section 4). A host who plays
+no side (the Apple TV) may act only while some side is the computer's, holds a computer
+player or has none of its people connected; otherwise the pitch refuses its action
+`why: "sender"`, which no honest client meets, since the seats give the host a person's
+turn only when nobody of that team is connected. The browser never claims.
 
 The controller keeps the same context object until the members, host or match change.
 Seat and actor wrappers cache by context, need and member: repeated render-loop reads
@@ -699,6 +705,24 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   build since App Store build 359 joins with `rev: 2`); a build from before revision 2
   cannot join a pitch at all and is told to update. Every member has a key, so nobody
   who reads a member id can take that member's place.
+- The host's comings and goings (version 11 of the Worker, PROTOCOL.md section 4 and its
+  section 12, item 13): nothing new on the wire. The host may now change back to the
+  member it passed from when that member returns (read `host` from `member`, `left` and
+  `host` frames, as already done, and add it to the match's `hosts`); a sideless host's
+  action can be refused `why: "sender"` (taken as any refusal); TAKE OFF is refused
+  `bad-member` for the member the host passed from, so do not offer it there.
+- The per-connection rates of version 11 of the Worker (PROTOCOL.md section 9 and its
+  section 12, item 14): nothing to change. A `resync` is always answered, at most once a
+  second per connection, so a second one soon after the first may wait up to a second
+  for its `state`; a burst of `me` reaches the others as one `member` frame; a lobby
+  write past 4 a second is refused `error rate` (`re: "set"`), as any write that did not
+  land.
+- Places (version 11 of the Worker, PROTOCOL.md section 3 "From one place" and its
+  section 12, item 15): nothing to change. On an open pitch a ninth member from one
+  address is refused `full` (an invite-only pitch has no such cap, so a house on one
+  Wi-Fi always gets in); a new member id from the place of a member the host took off
+  from another place is refused `replaced` with `why: "kicked"` (a kick in the host's own
+  place binds the member id only).
 
   | Group  | Phrases                                                                                    |
   | ------ | ------------------------------------------------------------------------------------------ |

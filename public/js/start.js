@@ -18,8 +18,12 @@
     }
     return out;
   }
+  // A link keeps the host the page wrote it with: the game's own host
+  // (play.throwingwood.com) where it is live, else this one.
   function point(link) {
-    link.href = "/p/" + code() + (link.dataset.pitch || "");
+    var at = new URL(link.getAttribute("href"), location.href);
+    var base = at.origin === location.origin ? "" : at.origin;
+    link.href = base + "/p/" + code() + (link.dataset.pitch || "");
   }
   var links = document.querySelectorAll("a[data-pitch]");
   for (var i = 0; i < links.length; i++) {

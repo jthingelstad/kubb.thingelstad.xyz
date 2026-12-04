@@ -26,6 +26,16 @@ export const PUSH = Object.freeze({
   triesMax: 40,
 });
 
+// A 429 that says when to come back (`retry-after` in seconds; the api's day's cap on a
+// match's end, backend/api/API.md "The day's caps"): the wait in ms, at most a day and
+// a quarter, or null. Such a wait is not a try.
+export function retryAfterMs(status, header) {
+  if (status !== 429 || typeof header !== "string") return null;
+  const s = Number(header.trim());
+  if (!Number.isInteger(s) || s < 1 || s > 30 * 3600) return null;
+  return s * 1000;
+}
+
 // A refusal that trying again cannot change: a 4xx, except 401 (the signature: the
 // receiver may be part way through a secret rotation), 408 and 429 (try later).
 export const refusedForGood = (status) =>

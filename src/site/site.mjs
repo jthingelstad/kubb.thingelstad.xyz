@@ -3,6 +3,26 @@ import fs from "node:fs";
 
 export const ORIGIN = "https://throwingwood.com";
 export const HOST = new URL(ORIGIN).hostname;
+
+// The game's own host (the owner, 2026-12-04: "should we have play.throwingwood.com
+// for the game and pwa?"): the game's pages, its launcher at / and later the PWA. The
+// reading pages stay on ORIGIN, and the public pitch link stays ORIGIN/p/<code>
+// (infra/viewer-request.js sends a browser on). PLAY_LIVE is "playHost" in
+// infra/deployment.json, the one switch: the site stack's PlayHost (the host's
+// certificate, alias, DNS records and redirects) and the deploy build's links to it.
+export const PLAY_ORIGIN = "https://play.throwingwood.com";
+export const PLAY_HOST = new URL(PLAY_ORIGIN).hostname;
+export const PLAY_LIVE =
+  JSON.parse(
+    fs.readFileSync(
+      new URL("../../infra/deployment.json", import.meta.url),
+      "utf8",
+    ),
+  ).playHost === true;
+// Where the game's links on the reading pages point: the game's host in the deploy
+// build once it is live, else this host (every local build, the preview, the tests).
+export const gameBase = (production) =>
+  production && PLAY_LIVE ? PLAY_ORIGIN : "";
 export const SITE_NAME = "Kubb: Throwing Wood";
 export const SITE_TITLE = "Kubb: Throwing Wood";
 
@@ -85,10 +105,18 @@ export const TESTFLIGHT_URL = "https://testflight.apple.com/join/rTx8uTn1";
 export const APP_STORE_URL =
   "https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990";
 export const APP_STORE_BADGE = "/landing/app-store-badge.svg";
+// The app's App Store id (public; the number in APP_STORE_URL): Safari's Smart App
+// Banner on /, /ios/ and /rules/ (`appBanner` in src/site/layout.mjs), and on a pitch's
+// page with the pitch's link as its argument (backend/pages/pitch.mjs, which keeps its
+// own copy; tests/pages holds the two equal).
+export const APP_STORE_ID = "6836326990";
 
 // Pitchside's public channels. Throwing Wood's App Store and beta links are separate.
 export const PITCHSIDE_APP_STORE_URL =
   "https://apps.apple.com/us/app/kubb-pitchside/id6838913656";
+// Pitchside's App Store id (the number in PITCHSIDE_APP_STORE_URL): its own banner,
+// on /pitchside/ alone.
+export const PITCHSIDE_APP_STORE_ID = "6838913656";
 export const PITCHSIDE_TESTFLIGHT_URL =
   "https://testflight.apple.com/join/AeRahDVe";
 export const PITCHSIDE_REPO = "https://github.com/jthingelstad/pitchside";

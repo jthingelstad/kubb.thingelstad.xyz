@@ -1,6 +1,115 @@
 [
   {
     "part": "web",
+    "version": "1.27.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "The game has its own address, play.throwingwood.com, and the website stays at throwingwood.com.",
+      "Your name and settings come with you the first time you open the new address.",
+      "Links to a pitch work as before, and still open the iPhone app."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.26.1",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "A screen reader describes the throw meter as the one throw: pull back, let go, and tap on the solid mark.",
+      "With a keyboard on a touchscreen, the throw shows on the same light display as a pull does."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.26.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "One way to throw: pull back for distance, let go to swing, and tap on the solid mark. Clock, Linear and Direct are gone.",
+      "On a phone the throw is a light display that comes up when you pull down anywhere on the pitch, and goes when the throw is away.",
+      "Drag two fingers to move where you stand, or scroll sideways with a trackpad. One key in Settings throws with a single key or switch."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.25.1",
+    "date": "2026-12-03",
+    "engine": "1.13.0",
+    "notes": [
+      "The iPhone app that plays online with the web is in the App Store now, so the site no longer sends you to TestFlight for it."
+    ]
+  },
+  {
+    "part": "iphone",
+    "version": "1.9.0",
+    "channel": "app-store",
+    "date": "2026-12-03",
+    "build": 481,
+    "engine": "1.13.0",
+    "notes": [
+      "Play online with the web again: share a pitch's link and a friend joins from a phone or a browser.",
+      "The aim the game offers keeps the king out of your line, and the game tells you when the king is in the way.",
+      "Each of the nine scenes is one place with its own ground, kubb set and sounds, and every pitch is flat.",
+      "Direct joins Clock and Linear in Settings. A match saved by an earlier version cannot be continued."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.25.0",
+    "date": "2026-12-02",
+    "engine": "1.13.0",
+    "notes": [
+      "While the line from where you stand to the kubb you aim at passes the king, the game says \"The king is in the way\" over the meter. It goes as soon as you step or aim clear.",
+      "The aim the game offers you now keeps the king out of your line, so swinging with it no longer loses the match to an early king.",
+      "Matches made on earlier versions, this morning's included, can no longer be replayed here."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.0",
+    "date": "2026-12-02",
+    "throws": "changed",
+    "notes": [
+      "The aim the game offers keeps the king out of your line: a baton's circle starts on the nearest field kubb you can hit with the king clear, and where you stand moves along your line when it has to.",
+      "Your kubbs thrown in start half a metre to one side of the middle, not straight behind the king.",
+      "The game can now tell you when the line you are aiming passes the king. The computer plays as before."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.24.0",
+    "date": "2026-12-02",
+    "engine": "1.12.0",
+    "notes": [
+      "In Safari on an iPhone or iPad, the home page, the iPhone page and How to play now offer the Throwing Wood app in a bar at the top, or open it if you have it. Close the bar and it stays closed.",
+      "The Pitchside page offers Pitchside the same way.",
+      "A pitch's own page does too, and opening the app from it lands on that pitch."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.23.0",
+    "date": "2026-12-02",
+    "engine": "1.12.0",
+    "notes": [
+      "The computer's Throw to go is tidier: it throws that baton the way it throws every other one.",
+      "A spun drilled kubb now finishes nearer the mark it was aimed at, most of all on Mars.",
+      "Matches made on earlier versions, this morning's included, can no longer be replayed here."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.12.0",
+    "date": "2026-12-02",
+    "throws": "changed",
+    "notes": [
+      "A drilled kubb thrown with spin is aimed for that spin, so it rests on its mark on average. On Mars it lands within about ten centimetres instead of half a metre.",
+      "The computer's baton to go uses the computer's current hand. A beginner computer no longer throws it as a helicopter a third of the time."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.22.1",
     "date": "2026-12-02",
     "engine": "1.11.0",

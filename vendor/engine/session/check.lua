@@ -484,8 +484,12 @@ local function personThrow(s, a)
 		return fail("the stance is off the ground the rules allow")
 	end
 	if not stance.set then
+		-- straight behind the target, or where the aim offered stands to keep the king out
+		-- of the line to a field kubb (throw.autoStance, 2026-12-02)
 		local o = plan.stance(target.x, target.y, lineY, fwd, tt.halfWidth, {})
-		if abs(o.x - stance.x) > EPS or abs(o.y - stance.y) > EPS then
+		local ax, ay = throw.autoStance(ts, target.x, target.y)
+		if (abs(o.x - stance.x) > EPS or abs(o.y - stance.y) > EPS)
+			and (abs(ax - stance.x) > EPS or abs(ay - stance.y) > EPS) then
 			return fail("a stance not set stands straight behind the target")
 		end
 	end

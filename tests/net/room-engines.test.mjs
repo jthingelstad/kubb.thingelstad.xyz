@@ -70,11 +70,11 @@ const iphone19 = {
 const iphone09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 const member = (id, me) => ({ id, connected: true, me });
 
-test("this checkout carries 1.11 alone", () => {
-  assert.equal(ENGINE, "1.11");
+test("this checkout carries 1.13 alone", () => {
+  assert.equal(ENGINE, "1.13");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["1.11"],
+    ["1.13"],
   );
   assert.equal(newest.version, engines[0].version);
   // a match of any other engine is looked up on the newest (and refused to play)
@@ -82,10 +82,10 @@ test("this checkout carries 1.11 alone", () => {
     assert.equal(roomMinor(v), ENGINE, v);
   // what a page says of itself: its one engine, and no app version
   assert.deepEqual(page, {
-    engine: "1.11+engines",
-    engines: ["1.11"],
+    engine: "1.13+engines",
+    engines: ["1.13"],
   });
-  assert.deepEqual(carriedBy(page), ["1.11"]);
+  assert.deepEqual(carriedBy(page), ["1.13"]);
   // what a shared match offers: 1.5's checks, 1.7's sliced throws, 1.8's ground and
   // 1.9's transfer
   for (const f of [
@@ -101,8 +101,8 @@ test("this checkout carries 1.11 alone", () => {
     assert.ok(newest.has(f), f);
   // the pitch is fixed for the match (engine 1.10.0): no groundDelta
   assert.equal(newest.has("groundDelta"), false);
-  assert.equal(pitchFeatures("1.11").togoBlind, true);
-  assert.equal(pitchFeatures("1.11").engine, "1.11");
+  assert.equal(pitchFeatures("1.13").togoBlind, true);
+  assert.equal(pitchFeatures("1.13").engine, "1.13");
   for (const mm of ["1.9", "1.8", "1.7", "1.5", "1.4"])
     assert.deepEqual(pitchFeatures(mm), {});
 });
@@ -346,7 +346,7 @@ test("a host reads and writes the picked scene through the engine negotiated for
   // A pick delayed by an engine load cannot change a renegotiated catalogue.
   stored = day;
   host.engineOf = async () => {
-    host.roomEngine = () => ({ engine: "1.12" });
+    host.roomEngine = () => ({ engine: "1.14" });
     return newest;
   };
   await Pitch.prototype.setOption.call(host, "scene", "snow");

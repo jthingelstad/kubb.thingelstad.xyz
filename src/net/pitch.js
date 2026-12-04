@@ -5,6 +5,7 @@
 // takes the pitch's snapshot when this browser is out of step. The rules of who acts and
 // the lobby document's reducers are the engine's (vendor/engine/room/), through
 // src/net/seats.js and lobby.js.
+import { linkOrigin } from "../site/config.js";
 import { startStamp } from "../game/clock.js";
 import {
   connect,
@@ -962,7 +963,7 @@ export class Pitch {
   }
 
   async share() {
-    const url = location.origin + location.pathname;
+    const url = linkOrigin() + location.pathname;
     const btn = this.lobby.shareBtn;
     try {
       if (navigator.share) {

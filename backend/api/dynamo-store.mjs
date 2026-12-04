@@ -118,7 +118,12 @@ export function dynamoStore({ client, table, now = Date.now }) {
   // One more record of `bytes` on a day's counter, unless `cap` are counted already or
   // it would take the day past `bytesCap` bytes (either null: no such cap). DynamoDB's
   // conditions do no arithmetic, so the bytes left are worked out here.
-  async function countDayBytes(pk, { cap, bytesCap, bytes }, exp) {
+  async function countDayBytes(
+    pk,
+    { cap, bytesCap, bytes },
+    exp,
+    sk = "count",
+  ) {
     if (bytesCap != null && bytes > bytesCap) return false;
     const parts = [];
     const values = { ":one": 1, ":bytes": bytes, ":exp": exp };
@@ -134,7 +139,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
       await client.send(
         new UpdateCommand({
           TableName: table,
-          Key: { pk, sk: "count" },
+          Key: { pk, sk },
           UpdateExpression: "ADD #n :one, #b :bytes SET #exp = :exp",
           ...(parts.length
             ? {
@@ -522,5 +527,8 @@ export function dynamoStore({ client, table, now = Date.now }) {
     // kind "game" or "report": games#<day>, reports#<day>
     countRecord: (kind, day, caps, exp) =>
       countDayBytes(`${kind}s#${day}`, caps, exp),
+    // the pitch server's pushes: games#<day> | pushes (the role's games# keys already)
+    countPushes: (day, caps, exp) =>
+      countDayBytes(`games#${day}`, caps, exp, "pushes"),
   };
 }

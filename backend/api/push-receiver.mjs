@@ -11,6 +11,8 @@ import {
 } from "./push.mjs";
 import { overFacts, startFacts } from "./product.mjs";
 
+const DAY_MS = 24 * 3600 * 1000;
+
 export function createPushReceiver({
   store,
   recordPush,
@@ -68,6 +70,26 @@ export function createPushReceiver({
       req.headers["idempotency-key"],
       limits,
     );
+    // the day's pushes, every pitch together (API.md "The day's caps")
+    const room = await withinDay(p, raw.length);
+    if (room === "full") {
+      log(pushLine(p, scope, { kept: false, why: "cap" }));
+      return { ok: true, kept: false, why: "cap" };
+    }
+    if (room === "later") {
+      // when the count starts again: the next UTC day, spread over its first ten
+      // minutes so the pitches that were turned away do not all come back at once
+      const t = now();
+      const next = Math.ceil((t + 1) / DAY_MS) * DAY_MS;
+      const wait =
+        Math.ceil((next - t) / 1000) + Math.floor(Math.random() * 600);
+      throw new ApiError(
+        "too-many",
+        "Enough pushes have come in today. Try again tomorrow.",
+        429,
+        { "retry-after": String(wait) },
+      );
+    }
     let recorded = null;
     if (p.topic === "open") {
       // not a match: nothing for the games bucket, only the link's preview (48 hours)
@@ -122,6 +144,43 @@ export function createPushReceiver({
       ok: true,
       ...(recorded === "had" ? { duplicate: true } : {}),
     };
+  }
+
+  // One more push of `bytes` on the UTC day's counter (games#<day> | pushes), within
+  // pushesPerDay and pushBytesPerDay: "ok", or past them "full" (taken and not kept: the
+  // pitch drops it) or, for a match's end, "later" (429 with `retry-after` the start of
+  // the next UTC day: the pitch tries it again then, without spending a try, so a real
+  // match's last record waits for room rather than going). A match's end has
+  // pushFinalReserve more room than the rest. A counter that cannot be written lets the
+  // push in: a lost record is worse than one over the count.
+  async function withinDay(p, bytes) {
+    const cap = limits.pushesPerDay ?? null;
+    const bytesCap = limits.pushBytesPerDay ?? null;
+    if ((cap == null && bytesCap == null) || !store.countPushes) return "ok";
+    const final =
+      p.topic === "keep" || (p.topic === "act" && p.body.over === true);
+    const more = (x) =>
+      x == null || !final
+        ? x
+        : Math.floor(x * (1 + (limits.pushFinalReserve ?? 0)));
+    const day = new Date(now()).toISOString().slice(0, 10);
+    try {
+      const ok = await store.countPushes(
+        day,
+        { cap: more(cap), bytesCap: more(bytesCap), bytes },
+        expiry(limits.reelCountTtl),
+      );
+      if (ok) return "ok";
+    } catch (error) {
+      log({
+        event: "error",
+        error: "push count",
+        name: error?.name,
+        message: error?.message,
+      });
+      return "ok";
+    }
+    return final ? "later" : "full";
   }
 
   // The pitch's state with this push folded in, written only when it changes; a

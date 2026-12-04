@@ -4,7 +4,7 @@ A scene is how a match looks, and since Kubb Engine 0.14 also where it is played
 engine owns the scenes (its docs/SESSION.md "Scenes", docs/notes/scenes.md) and decides
 each one's surface, kubb set and physical conditions. A scene, its surface and its set
 are one unit (the owner, 2026-12-01; engine 1.10.0), and so are its sounds ("Unique
-sounds, like sets, is part of the plan"). Engine 1.11 lists nine scenes in three rows.
+sounds, like sets, is part of the plan"). Engine 1.13 lists nine scenes in three rows.
 
 | Row       | Scene                     | Ground and set         | What the player sees                                                  |
 | --------- | ------------------------- | ---------------------- | --------------------------------------------------------------------- |

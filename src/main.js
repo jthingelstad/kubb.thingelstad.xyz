@@ -12,8 +12,7 @@
 //                      driving the same Game through its seam
 //   /e/<code>          the embed: the pitch's replay, read only, in another
 //                      site's frame (src/embed/embed.js)
-import { swipeEnabled } from "../public/js/throw-mode.js";
-import { readConfig, pitchCode } from "./site/config.js";
+import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
@@ -70,14 +69,26 @@ import {
 } from "./game/solo-save.js";
 import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { resendGame } from "./net/record.js";
+import { takeOldStorage } from "./net/handoff.js";
 
 const config = readConfig();
+// On play.throwingwood.com, the first time: the settings this browser kept on
+// throwingwood.com (src/net/handoff.js), before anything here reads them. Never in
+// another site's frame (the embed keeps nothing).
+if (config.mode !== "embed") await takeOldStorage();
 const ui = document.getElementById("ui");
 const canvas = document.getElementById("pitch");
 const params = new URLSearchParams(location.search);
 const watching = params.get("watch") === "1";
 // /p/<code>?observe=1: watch a shared pitch without taking a seat (docs/OBSERVER.md)
 const observing = params.get("observe") === "1";
+// The whole pitch in the thrower's view (a trial, src/game/pitch-view.js): ?view=pitch
+// turns it on for this device in every mode, ?view=off turns it off again.
+{
+  const asked = params.get("view");
+  if (asked === "pitch") prefs.set("view", "pitch");
+  else if (asked === "off") prefs.set("view", null);
+}
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
 // pref) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
@@ -115,14 +126,14 @@ function fail(err) {
     h(
       "div.row",
       button("RELOAD", () => location.reload(), "go"),
-      h("a.btn.quiet", { href: "/#play" }, "HOME"),
+      h("a.btn.quiet", { href: homeOf(config) }, "HOME"),
     ),
   );
   ui.append(h("div.scrim", box));
 }
 
 const home = () => {
-  location.href = "/#play";
+  location.href = homeOf(config);
 };
 
 // Every engine the site carries, each made the first time it is asked for
@@ -217,7 +228,6 @@ async function boot() {
     ui,
     sound,
     cards,
-    swipeEnabled,
     neighbours,
   });
   game.onError = fail;

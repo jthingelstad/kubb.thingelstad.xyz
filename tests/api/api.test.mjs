@@ -1754,6 +1754,79 @@ for (const kind of STORES)
     assert.equal(h.records.kept.size, 5);
   });
 
+for (const kind of STORES)
+  test(`${kind}: the day's pushes: past the cap taken and not kept, a match's end has room more and then waits (429)`, async () => {
+    const m = matchPushes();
+    const h = harness(kind, {
+      limits: {
+        ...LIMITS,
+        pushesPerDay: 3,
+        pushBytesPerDay: 10 * 1024 * 1024,
+        pushFinalReserve: 1, // a match's end: 6 in all
+      },
+    });
+    assert.equal((await h.push(m.start)).status, 200);
+    assert.equal((await h.push(m.acts[0])).status, 200);
+    assert.equal((await h.push(m.acts[1])).status, 200);
+    assert.equal(h.records.kept.size, 3);
+    // past the cap: taken (2xx, so the pitch stops sending it) and not kept
+    const capped = await h.push(m.acts[2]);
+    assert.equal(capped.status, 200);
+    assert.deepEqual(capped.json, { ok: true, kept: false, why: "cap" });
+    assert.equal(h.records.kept.size, 3, "nothing written to the games bucket");
+    assert.equal((await h.store.getState(CODE)).seq, 2, "nor folded");
+    assert.equal(of(h.logs, "push").at(-1).why, "cap");
+    // a match's end has the reserve: its last act and its keep are kept
+    const last = m.acts.at(-1);
+    assert.deepEqual((await h.push(last)).json, { ok: true });
+    assert.deepEqual((await h.push(m.keep)).json, { ok: true });
+    const r = await h.replay();
+    assert.equal(r.replay.snap, REPLAY.snap, "the kept replay is whole");
+    assert.equal((await h.push(keep(2, REPLAY.log))).status, 200);
+    // past the reserve too: 429, which the pitch tries again later
+    const late = await h.push(keep(3, REPLAY.log));
+    assert.equal(late.status, 429);
+    assert.equal(late.json.error, "too-many");
+    // told to come back when the day's count starts again (T0 is 18:00 UTC), spread
+    // over ten minutes
+    const wait = Number(late.headers["retry-after"]);
+    assert.ok(wait >= 6 * 3600 && wait < 6 * 3600 + 600, String(wait));
+    // the next UTC day is a new count
+    h.tick(24 * 3600 * 1000);
+    assert.deepEqual((await h.push(m.acts[2])).json, { ok: true });
+    if (h.fake) {
+      const day = new Date(h.now()).toISOString().slice(0, 10);
+      const c = await h.item(`games#${day}`, "pushes", ["n", "b", "exp"]);
+      assert.equal(c.n, 1);
+      assert.equal(c.b, m.acts[2].raw.length);
+    }
+  });
+
+for (const kind of STORES)
+  test(`${kind}: the day's push bytes: one push past them is not kept`, async () => {
+    const m = matchPushes();
+    const h = harness(kind, {
+      limits: {
+        ...LIMITS,
+        pushesPerDay: 1000,
+        pushBytesPerDay: m.start.raw.length + m.acts[0].raw.length,
+      },
+    });
+    assert.deepEqual((await h.push(m.start)).json, { ok: true });
+    assert.deepEqual((await h.push(m.acts[0])).json, { ok: true });
+    assert.equal((await h.push(m.acts[1])).json.why, "cap");
+  });
+
+test("the day's pushes: a counter that fails lets the push in, logged", async () => {
+  const h = harness("memory");
+  h.store.countPushes = async () => {
+    throw new Error("throttled");
+  };
+  assert.deepEqual((await h.push(start())).json, { ok: true });
+  assert.equal(h.records.kept.size, 1);
+  assert.equal(of(h.logs, "error")[0].error, "push count");
+});
+
 test("the day's caps: off by default and when the environment sets none; a counter that fails lets the record in", async () => {
   assert.deepEqual(capsFromEnv({}), {
     gamesPerDay: null,

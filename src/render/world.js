@@ -557,6 +557,9 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
   ctx.lineWidth = 1.1 / kx;
   ctx.beginPath();
   const grass = (scene.surface || "grass") === "grass";
+  // the smallest tuft drawn, CSS px tall (a view of the whole pitch and the land
+  // beyond it passes a larger one: thousands of specks a pixel tall are only cost)
+  const tuftMin = scene.tuftMin ?? 1.2;
   for (let i = 0; i < pts.length; i += 3) {
     const x = pts[i],
       y = pts[i + 1],
@@ -578,7 +581,7 @@ function drawGround(ctx, cam, B, scene, G, kx, lk, terrain, fire) {
     const s = cam.f / d; // frame px per metre
     if (grass) {
       const h = (0.035 + r * 0.03) * s;
-      if (h * kx < 1.2) continue;
+      if (h * kx < tuftMin) continue;
       const w = h * 0.45;
       ctx.moveTo(p[0] - w, p[1] - h * 0.8);
       ctx.lineTo(p[0], p[1]);

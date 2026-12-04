@@ -299,6 +299,18 @@ local function apartLevel(lv, kn, kt)
 	o.tumbleSd = (lv.tumbleSd or 0) * kt
 	return o
 end
+autothrow.apartLevel = apartLevel
+
+-- The hand a baton of level lname is thrown with (core/togo's baton to go reads it as
+-- choose does): the level's swing scale and its level table, tune.apart's when the tilt is
+-- apart (tune.tiltApart), else the core's swingScale and the level as it is.
+function autothrow.batonHand(lname)
+	local t = autothrow.tune
+	local apart = t.tiltApart == 1 and t.apart or nil
+	local lv = autothrow.cpuLevel(lname)
+	if not apart then return t.swingScale[lname] or 1, lv, nil end
+	return apart.swingScale[lname] or 1, apartLevel(lv, apart.nerves[lname] or 1, apart.tumble[lname] or 1), apart
+end
 
 -- The hand's own sideways tilt (tune.tiltApart on), signed degrees, drawn from r: three
 -- values every call. pull is the swing's (+1 / -1), the side a helicopter goes.

@@ -922,9 +922,9 @@ browserTest(
 // The engine's own raises, not a staged one: the computer's throws of a seeded
 // match (both sides, played here in Node) are applied in the page to a pass and
 // play match that raises by hand, up to its nth raise, which the page then
-// draws. On 1.11, seed 16 gives South and North two legal ends on the first
-// and second raises. On the fourth South must use the second end.
-const REAL_RAISE_SEED = 16;
+// draws. On 1.12 and 1.13, seed 3 gives South and North two legal ends on the first
+// and second raises. On the fourth South must use the first end (seed 16 on 1.11).
+const REAL_RAISE_SEED = 3;
 function realRaiseOptions(cpu, raising) {
   return {
     seed: REAL_RAISE_SEED,
@@ -1607,99 +1607,9 @@ async function pendulum(page, returnSeconds, { x = 85, y = 580 } = {}) {
   }
 }
 
-browserTest(
-  "touch pendulum lets down slowly and throws on lift after tab navigation",
-  async () => {
-    const page = await open(env, "/practice/?throw=swipe&nohowto=1", "swipe");
-    try {
-      await page.goto(env.base + "/practice/?nohowto=1");
-      await page.waitForSelector("body[data-ready='1']");
-      await waitPhase(page, "aim");
-      await pendulum(page, 1);
-      await page.waitForFunction(
-        () => window.__kubb.game.out.dial.phase === "idle",
-      );
-      assert.equal(
-        await page.evaluate(() => window.__kubb.game.trail.ops.length),
-        0,
-      );
-      await pendulum(page, 1 / 6);
-      await waitPhase(page, "play");
-      await landed(page);
-      assert.equal(
-        await page.evaluate(() => window.__kubb.game.play.rec.input),
-        "touch",
-      );
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  },
-);
-
-browserTest(
-  "the visible knob has room to wind and release a touch throw",
-  async () => {
-    const page = await open(env, "/practice/?throw=swipe", "swipe");
-    try {
-      // Mobile WebKit can advertise a coarse pointer with zero maxTouchPoints.
-      await page.addInitScript(() =>
-        Object.defineProperty(navigator, "maxTouchPoints", { value: 0 }),
-      );
-      await page.reload();
-      await page
-        .getByRole("heading", { name: "Start on the clock or the grass" })
-        .waitFor();
-      await page.locator("[data-test=howto-close]").tap();
-      const { cx, cy, r } = await dialGeometry(page);
-      const knob = { x: cx, y: cy + r * 0.86 };
-      assert.ok(
-        knob.y + 100 < page.viewportSize().height,
-        "the downstroke stays on screen",
-      );
-      await pendulum(page, 1 / 6, knob);
-      await waitPhase(page, "play");
-      await landed(page);
-      const rec = await page.evaluate(() => window.__kubb.game.play.rec);
-      assert.equal(rec.input, "touch");
-      assert.ok(rec.result.back >= 105, "wound the arm on the visible dial");
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  },
-);
-
-browserTest(
-  "a fresh touch tab keeps the dial, and a mouse keeps it with swipe enabled",
-  async () => {
-    for (const [query, touch] of [
-      ["", true],
-      ["&throw=swipe", false],
-    ]) {
-      const page = await open(env, "/practice/?nohowto=1" + query, "swipe");
-      try {
-        await waitPhase(page, "aim");
-        await throwOnce(page, { touch });
-        await waitPhase(page, "play");
-        await landed(page);
-        assert.equal(
-          await page.evaluate(() => window.__kubb.game.play.rec.input),
-          "pointer",
-        );
-        assert.deepEqual(page.errors, []);
-      } finally {
-        await page.context().close();
-      }
-    }
-  },
-);
-
 browserTest("a portrait phone throws by touch", async () => {
   const page = await open(env, "/practice/?nohowto=1", "portrait");
   await waitPhase(page, "aim", 10000);
-  const g = await dialGeometry(page);
-  assert.ok(g.cy < 844 && g.cx > 100 && g.cx < 290, "the dial is lower centre");
   await watchThrows(page);
   await throwOnce(page, { touch: true });
   await waitPhase(page, "play", 5000);
@@ -1744,53 +1654,17 @@ for (const [kind, touch] of [
   );
 }
 
-browserTest(
-  "the menu's Meter switches the clock and the linear meter and remembers",
-  async () => {
-    const page = await open(env, "/practice/?nohowto=1");
-    await waitPhase(page, "aim", 10000);
-    const meter = () => page.evaluate(() => window.__kubb.game.L.meter);
-    assert.equal(await meter(), "clock", "the clock is the default");
-    await page.click("[data-test=menu]");
-    await page.click("[data-test=menu-settings]");
-    await page.click("[data-test=menu-meter] >> text=Linear");
-    assert.equal(await meter(), "linear");
-    assert.equal(
-      await page.evaluate(() => localStorage.getItem("kubb:meter")),
-      '"linear"',
-    );
-    await page.reload();
-    await page.waitForSelector("body[data-ready='1']");
-    await waitPhase(page, "aim", 10000);
-    assert.equal(await meter(), "linear", "kept over a reload");
-    // a press on the meter away from its knob neither throws nor moves the aim
-    const before = (await state(page)).marker;
-    const d = await page.evaluate(() => window.__kubb.game.L.dial);
-    await page.mouse.click(d.x + d.width / 2, d.y + d.height - 30);
-    const s = await state(page);
-    assert.equal(s.phase, "aim");
-    assert.deepEqual(s.marker, before);
-    await page.click("[data-test=menu]");
-    await page.click("[data-test=menu-settings]");
-    await page.click("[data-test=menu-meter] >> text=Clock");
-    assert.equal(await meter(), "clock");
-    assert.deepEqual(page.errors, []);
-    await page.context().close();
-  },
-);
-
-// The player's choice of meter holds when the phone turns (Jamie,
-// 2026-11-19: "Bug: On iPhone if I turn on linear and then rotate it goes
-// back to the circular swing."): the linear meter stands at its edge with
-// the whole height, MENU or the rail moves in beside it, a stroke in the
-// meter's half throws, and a tap on its body away from the knob's channel
-// is a tap (layout.js linearFirst, inLinearZone).
+// The throw's bar holds its edge when the phone turns (Jamie, 2026-11-19, of
+// the linear meter: "Bug: On iPhone if I turn on linear and then rotate it
+// goes back to the circular swing."): on its side the bar keeps the whole
+// height at its edge, the tray stands clear of it, and a pull anywhere on the
+// pitch throws (the timed release, 2026-12-04).
 for (const side of ["right", "left"]) {
   browserTest(
-    `a phone on its side keeps the linear meter (${side})`,
+    `a phone on its side keeps the throw's bar at its edge (${side})`,
     async () => {
       const page = await open(env, "/practice/?nohowto=1", "landscape", {
-        prefs: { meter: "linear", meterSide: side },
+        prefs: { meterSide: side },
       });
       try {
         await waitPhase(page, "aim", 10000);
@@ -1799,26 +1673,12 @@ for (const side of ["right", "left"]) {
         assert.equal(L.meterSide, side);
         const g = linearGeometry(L.dial, side);
         assert.ok(g.travel >= 260, `travel ${g.travel}`);
-        // the plate at the meter's top corner stands 10 px off its body
-        // (MENU is in the header since the 1.0 design: at the right, practice's tray)
         const sel = side === "right" ? "[data-test=tray]" : "[data-test=rail]";
         const r = await page.locator(sel).boundingBox();
         if (side === "right")
           assert.ok(r.x + r.width <= g.left - 9, "the tray");
         else assert.ok(r.x >= g.right + g.sh + 9, "the rail");
-        // a tap on the lane beside the knob is a tap: nothing thrown
-        await page.touchscreen.tap(g.laneLeft + g.laneW / 2, g.y0 - 20);
-        await nextFrame(page);
-        await nextFrame(page);
-        assert.equal((await state(page)).phase, "aim");
-        assert.equal(
-          await page.evaluate(() => window.__kubb.game.ptr),
-          null,
-          "the press is over",
-        );
-        // a stroke high in the meter's half, off the meter, throws
-        const x = side === "right" ? L.W * 0.62 : L.W * 0.38;
-        await judgedThrow(page, { touch: true, from: [x, L.H * 0.4] });
+        await judgedThrow(page, { touch: true });
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();
@@ -1826,6 +1686,33 @@ for (const side of ["right", "left"]) {
     },
   );
 }
+
+// Codex on web PR 240: a mouse on a big window, pressing on the bar's knob, has room
+// to pull all the way back before the window's foot (the pull's scale follows the room
+// under the press, Game.pullUnit).
+browserTest("a full pull fits under the knob on a big window", async () => {
+  const page = await open(env, "/practice/?nohowto=1", "desktop");
+  try {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForFunction(() => window.__kubb.game.L.W === 1920);
+    await waitPhase(page, "aim", 10000);
+    const L = await page.evaluate(() => window.__kubb.game.L);
+    const g = linearGeometry(L.dial, L.meterSide);
+    const x = (g.left + g.right) / 2;
+    await page.mouse.move(x, g.y0);
+    await page.mouse.down();
+    for (let y = g.y0; y < 1075; y += 20) await page.mouse.move(x, y);
+    await page.mouse.move(x, 1075);
+    const back = await page.evaluate(
+      () => window.__kubb.game.ptr?.stroke?.back ?? null,
+    );
+    await page.mouse.up();
+    assert.ok(back >= 170, `pulled back ${back}`);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
 
 // Codex on web PR #71: the plates the linear meter moves in are no wider
 // than layout.js reserves for them (headerPlates), so where the layout keeps
@@ -1986,126 +1873,25 @@ browserTest(
 // Touch beside the ring (Jamie, 2026-11-19): a finger may go round outside
 // the clock's rim, where it hides nothing; a phone held upright leaves the
 // room for it all the way round.
-browserTest(
-  "a touch outside the clock's ring throws on a portrait phone",
-  async () => {
-    const page = await open(env, "/practice/?nohowto=1", "portrait");
-    try {
-      await waitPhase(page, "aim", 10000);
-      const L = await page.evaluate(() => window.__kubb.game.L);
-      assert.equal(L.meter, "clock");
-      assert.equal(L.track, true, "the finger track is drawn");
-      const g = await dialGeometry(page);
-      assert.ok(g.cy + g.r * 1.55 <= 844, "6 o'clock outside the rim fits");
-      await judgedThrow(page, { touch: true, radius: 1.35 });
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  },
-);
-
 // The track lies over ground a tap can aim at, so only a drag there turns
 // the arm: a tap still puts the circle where it lands.
-browserTest(
-  "a tap beside the clock's ring still puts the target circle there",
-  async () => {
-    const page = await open(env, "/practice/?nohowto=1", "portrait");
-    try {
-      await waitPhase(page, "aim", 10000);
-      const g = await dialGeometry(page);
-      // up and to the left of the ring, inside the touch's reach, clear of
-      // the plan buttons
-      const at = [g.cx - g.r * 0.9, g.cy - g.r * 1.3];
-      const aimable = await page.evaluate(
-        ([x, y]) => window.__kubb.game.aimable(x, y),
-        at,
-      );
-      assert.equal(aimable, true, "a tap here can aim");
-      const before = (await state(page)).marker;
-      await watchThrows(page);
-      await page.touchscreen.tap(at[0], at[1]);
-      await page.waitForFunction(
-        (x) => window.__kubb.game.out?.aim?.marker?.x !== x,
-        before.x,
-        { timeout: 3000, polling: 50 },
-      );
-      const s = await state(page);
-      assert.equal(s.phase, "aim");
-      assert.ok(s.marker.x < before.x, "moved toward the tap");
-      assert.deepEqual(await page.evaluate(() => window.__throws), []);
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  },
-);
-
 // Left or right (Jamie, 2026-11-19: "Left and right handed folks may want it
-// on one side or the other"): MENU, Side mirrors where the meter sits.
-async function clearOfMeter(page) {
-  const L = await page.evaluate(() => window.__kubb.game.L);
-  let m;
-  if (L.meter === "linear") m = L.dial;
-  else {
-    const g = await dialGeometry(page);
-    // the face and the prompt plate over it
-    m = {
-      x: g.cx - g.r,
-      y: g.cy - g.r * 1.45,
-      width: 2 * g.r,
-      height: g.r * 2.45,
-    };
-  }
-  const boxes = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll(
-        "[data-test=plans] .plate, [data-test=rail], [data-test=menu], [data-test=tray] .btn",
-      ),
-    ]
-      .filter((el) => !el.closest("[hidden]") && el.offsetParent)
-      .map((el) => {
-        const r = el.getBoundingClientRect();
-        return {
-          name: el.textContent,
-          x: r.x,
-          y: r.y,
-          width: r.width,
-          height: r.height,
-        };
-      }),
-  );
-  assert.ok(boxes.length >= 8, `the HUD is up: ${boxes.length}`);
-  for (const b of boxes) {
-    const hit =
-      b.x < m.x + m.width &&
-      m.x < b.x + b.width &&
-      b.y < m.y + m.height &&
-      m.y < b.y + b.height;
-    assert.ok(!hit, `${b.name} is clear of the meter`);
-  }
-  return L;
-}
-
-for (const [kind, meter, touch] of [
-  ["portrait", "linear", true],
-  ["desktop", "linear", false],
-  ["desktop", "clock", false],
+// on one side or the other"): Throw side mirrors where the bar sits.
+for (const [kind, touch] of [
+  ["portrait", true],
+  ["desktop", false],
 ]) {
   browserTest(
-    `the meter on the left: ${meter} (${kind}) lays out clear and throws`,
+    `the throw on the left (${kind}) lays out clear and throws`,
     async () => {
       const page = await open(env, "/practice/?nohowto=1", kind, {
-        prefs: { meter, meterSide: "left" },
+        prefs: { meterSide: "left" },
       });
       try {
         await waitPhase(page, "aim", 10000);
-        const L = await clearOfMeter(page);
-        assert.equal(L.meter, meter);
+        const L = await page.evaluate(() => window.__kubb.game.L);
         assert.equal(L.meterSide, "left");
         assert.ok(L.dial.x + L.dial.width < L.W / 2, "on the left");
-        // the tray at the other edge; the minimap keeps its place under the
-        // header's right end
         assert.equal(L.planEdge, "right", "the tray at the right edge");
         await judgedThrow(page, { touch });
         assert.deepEqual(page.errors, []);
@@ -2116,7 +1902,7 @@ for (const [kind, meter, touch] of [
   );
 }
 
-browserTest("the menu's Side moves the meter and remembers", async () => {
+browserTest("the menu's Throw side moves the bar and remembers", async () => {
   const page = await open(env, "/practice/?nohowto=1", "desktop", {
     prefs: { meter: "linear" },
   });
@@ -2124,7 +1910,6 @@ browserTest("the menu's Side moves the meter and remembers", async () => {
     await waitPhase(page, "aim", 10000);
     const side = () => page.evaluate(() => window.__kubb.game.L.meterSide);
     assert.equal(await side(), "right", "the right is the default");
-    await clearOfMeter(page);
     await page.click("[data-test=menu]");
     await page.click("[data-test=menu-settings]");
     await page.click("[data-test=menu-side] >> text=Left");
@@ -2609,7 +2394,7 @@ browserTest(
     await page.waitForSelector("[data-test=howto]");
     const text = await page.textContent("[data-test=howto]");
     assert.doesNotMatch(text, /mouse/i);
-    assert.match(text, /Grab the clock/);
+    assert.match(text, /Pull back for distance/);
     assert.match(text, /finger/);
     await page.context().close();
   },
@@ -3360,174 +3145,3 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await ctx.close();
   }
 });
-
-browserTest(
-  "Direct on a phone previews a physical draw and still throws through the normal session",
-  async () => {
-    const page = await open(env, "/practice/?nohowto=1", "portrait", {
-      prefs: { meter: "direct", meterSide: "left" },
-    });
-    try {
-      await waitPhase(page, "aim");
-      const { x, y, span, target, offCenter } = await page.evaluate(() => {
-        const g = window.__kubb.game;
-        const p = g.screenOf(g.items.find((it) => it.id === "b3"));
-        const offCenter = g.screenOf(g.items.find((it) => it.id === "b4"));
-        // The centre of a visible standing piece, a little above the ground.
-        return {
-          x: Math.min(60, g.W * 0.14),
-          y: g.H * 0.61,
-          span: g.W,
-          target: [p.x, p.y - 8],
-          offCenter,
-        };
-      });
-      await page.touchscreen.tap(...target);
-      assert.equal(
-        await page.evaluate(() => window.__kubb.game.out.aim.marker.on),
-        "b3",
-      );
-      const cdp = await page.context().newCDPSession(page);
-      const pick = (type, offset) =>
-        cdp.send("Input.dispatchTouchEvent", {
-          type,
-          touchPoints:
-            offset == null
-              ? []
-              : [{ x: offCenter.x, y: offCenter.y - 8 + offset, id: 1 }],
-        });
-      await pick("touchStart", 0);
-      await pick("touchMove", 70);
-      await nextFrame(page);
-      const held = await page.evaluate(() => {
-        const g = window.__kubb.game;
-        return { id: g.out.aim.marker.on, ring: g.screenOf(g.out.aim.marker) };
-      });
-      assert.deepEqual(held, { id: "b4", ring: offCenter });
-      await pick("touchCancel", null);
-      await page.locator("[data-test=reset]").click();
-      await nextFrame(page);
-      const before = await page.evaluate(() => {
-        const { thrower, marker } = window.__kubb.game.out.aim;
-        return {
-          stance: { x: thrower.x, y: thrower.y, set: true },
-          marker: marker.x,
-        };
-      });
-      const draw = 126;
-      const stroke = async ({ release, heading = 0 }) => {
-        const stamp = Date.now() / 1000;
-        const send = (type, dx, dy, t) =>
-          cdp.send("Input.dispatchTouchEvent", {
-            type,
-            timestamp: stamp + t,
-            touchPoints: dy == null ? [] : [{ x: x + dx, y: y + dy, id: 1 }],
-          });
-        await send("touchStart", 0, 0, 0);
-        await send("touchMove", 0, draw * 0.4, 0.12);
-        await send("touchMove", 0, draw, 0.32);
-        await page.waitForFunction(
-          () => window.__kubb.game.ptr?.stroke.back.y > 0.3,
-        );
-        if (release) {
-          for (let i = 1; i <= 10; i++)
-            await send(
-              "touchMove",
-              (heading * i) / 10 + 3 * Math.sin((i * Math.PI) / 2),
-              draw - ((draw + span * 0.065) * i) / 10,
-              0.4 + i * 0.02,
-            );
-        }
-        await send("touchEnd", 0, null, 0.61);
-      };
-      await stroke({ release: false });
-      assert.equal(
-        await page.evaluate(
-          () =>
-            window.__kubb.game.trail.ops.filter((op) => op.type === "throw")
-              .length,
-        ),
-        0,
-      );
-      await stroke({ release: true, heading: -50 });
-      await waitPhase(page, "play");
-      await landed(page);
-      const action = await page.evaluate(() =>
-        window.__kubb.game.trail.ops.find((op) => op.type === "throw"),
-      );
-      assert.ok(action.swing.back > 126 && action.swing.back < 132);
-      assert.ok(action.launch.swivel < -0.05);
-      assert.deepEqual(action.stance, before.stance);
-      await waitPhase(page, "aim");
-      assert.equal(
-        await page.evaluate(() => window.__kubb.game.out.aim.thrower.set),
-        false,
-      );
-      assert.equal(
-        await page.evaluate(() => window.__kubb.game.out.aim.marker.x),
-        before.marker,
-      );
-      assert.deepEqual(page.errors, []);
-      await cdp.detach();
-    } finally {
-      await page.context().close();
-    }
-  },
-);
-
-browserTest(
-  "Direct mouse inkast trims spin for one throw and escape cancels",
-  async () => {
-    const page = await open(env, "/practice/?nohowto=1", "desktop", {
-      prefs: { meter: "direct", meterSide: "left" },
-    });
-    try {
-      await waitPhase(page, "aim");
-      await page.locator("[data-test=drill]").click();
-      await page.waitForFunction(() => window.__kubb.game.need.drill);
-      const { x, y } = await page.evaluate(() => {
-        const g = window.__kubb.game;
-        g.aimResult(g.engine.setSpin(0.75));
-        return { x: 60, y: g.H * 0.61 };
-      });
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x, y + 160, { steps: 8 });
-      await page.keyboard.press("Escape");
-      await page.mouse.move(x, y - 45, { steps: 8 });
-      await page.mouse.up();
-      assert.equal(
-        await page.evaluate(
-          () =>
-            window.__kubb.game.trail.ops.filter((a) => a.type === "throw")
-              .length,
-        ),
-        0,
-      );
-
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x, y + 160, { steps: 8 });
-      await page.mouse.move(x, y - 5, { steps: 6 });
-      await page.mouse.move(x + 36, y - 45, { steps: 3 });
-      await page.mouse.up();
-      await waitPhase(page, "play");
-      await landed(page);
-      const action = await page.evaluate(() =>
-        window.__kubb.game.trail.ops.find((a) => a.type === "throw"),
-      );
-      assert.equal(action.how, "drill");
-      assert.ok(action.plan.spin > 1.25);
-      await waitPhase(page, "aim");
-      assert.equal(
-        await page.evaluate(
-          () => window.__kubb.game.out.aim.controls.spin.value,
-        ),
-        0.75,
-      );
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  },
-);

@@ -199,19 +199,9 @@ straight. On the web the **dial is the control**:
   weird label."; docs/CLIENT.md "The plan's sliders"). Point and throw still works: touch nothing but the dial and the
   defaults are a sensible throw.
 
-Direct is an opt-in setting for a mouse or finger. Touch a visible standing piece
-with a baton or the ground with an inkast, or start on the wooden grip to keep the
-existing aim. Pull back to build power and watch the dashed flight preview. Swipe up
-and lift near the release guide for the planned arc. Earlier finishes go lower and
-later finishes higher. An angled stroke steers within a narrow range, while a final
-lean tilts a baton or a late bend trims a kubb’s spin for that throw.
-
-The path and preview are client input and feedback. The session receives the translated
-longitudinal samples and existing plan controls and produces the same checked actions used
-by Clock and Linear. The player’s browser remembers the original spin when
-it reopens that exact match state. Another device taking over mid-inkast starts
-with the spin recorded in the last action. Clock is the default. The older touch prototype remains available
-with `?throw=swipe`.
+Since web 1.26.0 there is one throw, the timed release: pull back for distance, let go to
+swing, tap on the solid mark (docs/CLIENT.md "The throw"). Clock, Linear and Direct, and the
+touch pendulum prototype, are gone.
 
 ## 6. Look
 

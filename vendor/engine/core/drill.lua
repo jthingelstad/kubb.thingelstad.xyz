@@ -231,12 +231,20 @@ local function aimTable(surface)
 	return t
 end
 
+-- The spin a table is read at: a signed table (t.signed, 1.12.0: its spins run from left to
+-- right, each measured that way round, since the solver is not exactly mirror-symmetric) by
+-- the spin itself; the core's by its size, the roll taking the spin's sign.
+local function spinKey(t, spin)
+	if t.signed then return spin or 0 end
+	return abs(spin or 0)
+end
+
 function drill.slideFor(loftDeg, surface, spin, R)
 	-- An uncalibrated host aims at first contact on regolith.
 	local t = aimTable(surface)
 	if surface == "regolith" and t == drill.tune then return 0 end
 	local tabs = t.slide[surface or "grass"] or t.slide.grass
-	local k, fk = between(t.slideSpins, abs(spin or 0))
+	local k, fk = between(t.slideSpins, spinKey(t, spin))
 	local i, fi = between(t.slideLofts, loftDeg)
 	local j, fj = between(t.slideR, R or drill.tune.slideRefM)
 	local slide = lerp(slideIn(tabs[k], i, fi, j, fj), slideIn(tabs[k + 1], i, fi, j, fj), fk)
@@ -245,16 +253,18 @@ function drill.slideFor(loftDeg, surface, spin, R)
 end
 
 -- How far a clean drill rests to the right of its line (m, + = right of the throw):
--- tune.roll, read as slideFor reads tune.slide, with the spin's sign. A kubb that
--- lands dead (world.tune deadLanding) rolls a face or two the way it was spun.
+-- tune.roll, read as slideFor reads tune.slide, with the spin's sign (a signed table
+-- holds each way round as measured). A kubb that lands dead (world.tune deadLanding)
+-- rolls a face or two the way it was spun.
 function drill.rollFor(loftDeg, surface, spin, R)
 	local t = aimTable(surface)
 	if surface == "regolith" and t == drill.tune then return 0 end
 	local tabs = t.roll[surface or "grass"] or t.roll.grass
-	local k, fk = between(t.slideSpins, abs(spin or 0))
+	local k, fk = between(t.slideSpins, spinKey(t, spin))
 	local i, fi = between(t.slideLofts, loftDeg)
 	local j, fj = between(t.slideR, R or drill.tune.slideRefM)
 	local m = lerp(slideIn(tabs[k], i, fi, j, fj), slideIn(tabs[k + 1], i, fi, j, fj), fk)
+	if t.signed then return m end
 	return (spin or 0) < 0 and -m or m
 end
 

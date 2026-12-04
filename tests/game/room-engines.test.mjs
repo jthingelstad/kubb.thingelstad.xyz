@@ -199,12 +199,12 @@ browserTest(
       await waitFor(
         guest,
         () =>
-          window.__kubb.pitch.room.me.engine === "1.11+engines" &&
-          window.__kubb.pitch.room.me.engines.join() === "1.11",
+          window.__kubb.pitch.room.me.engine === "1.13+engines" &&
+          window.__kubb.pitch.room.me.engines.join() === "1.13",
       );
       await freeze(watcher, IPHONE_09);
       await sawMember(host, "0.9+engines");
-      assert.equal(await roomEngine(host), "1.11");
+      assert.equal(await roomEngine(host), "1.13");
       assert.equal(await host.isHidden("[data-test=lobby-engine]"), true);
       // the options are drawn (the Computer row shows only while a side is empty)
       await host.waitForSelector("[data-test=lobby-opt-raising]");
@@ -213,15 +213,15 @@ browserTest(
       for (const p of [host, guest])
         await waitFor(p, () => !!window.__kubb.pitch.state().matchEngine);
       const [h, g] = await Promise.all([pst(host), pst(guest)]);
-      assert.equal(h.matchEngine, "1.11");
+      assert.equal(h.matchEngine, "1.13");
       const v = await host.evaluate(() => window.__kubb.engine.version);
       assert.deepEqual(
         [h.engine, g.engine, h.announced, g.announced],
-        [v, v, "1.11+engines", "1.11+engines"],
+        [v, v, "1.13+engines", "1.13+engines"],
       );
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.carried()),
-        ["1.11"],
+        ["1.13"],
       );
       for (const p of [host, guest, watcher]) assert.deepEqual(p.errors, []);
     } finally {
@@ -255,14 +255,14 @@ browserTest(
       // while the iPhone version that plays here is only in TestFlight, where it is
       assert.equal(
         await host.textContent("[data-test=lobby-engine]"),
-        `Lucky Larch needs to update Throwing Wood before this pitch can start. ${ONLINE_NOTE}`,
+        `Lucky Larch needs to update Throwing Wood before this pitch can start.${ONLINE_NOTE ? ` ${ONLINE_NOTE}` : ""}`,
       );
       // everyone else, kindly, that a player needs to update, naming nobody
       await sawMember(friend, "0.9+engines");
       await friend.waitForSelector("[data-test=lobby-engine]:not([hidden])");
       assert.equal(
         await friend.textContent("[data-test=lobby-engine]"),
-        `A player here needs to update Throwing Wood before this pitch can start. ${ONLINE_NOTE}`,
+        `A player here needs to update Throwing Wood before this pitch can start.${ONLINE_NOTE ? ` ${ONLINE_NOTE}` : ""}`,
       );
       assert.equal(
         await host.evaluate(
@@ -359,15 +359,24 @@ browserTest(
     const other = await join(code, "Lucky Larch");
     try {
       // a match of an engine no page here carries, against the computer, started on
-      // the local pitch server by the host's page as a newer client would
-      await host.evaluate(async () => {
+      // the local pitch server by the host's page as a newer client would, with the
+      // other page on the host's side: mid-match the host passes only to a player of the
+      // match (PROTOCOL.md section 4)
+      const otherId = await other.evaluate(() => window.__kubb.pitch.you);
+      await host.evaluate(async (otherId) => {
         const { pitch, engine: e } = window.__kubb;
         e.newMatch({ seed: 6, cpu: "B" });
-        const players = { A: [{ id: pitch.you, name: "Happy Hazel" }], B: [] };
+        const players = {
+          A: [
+            { id: pitch.you, name: "Happy Hazel" },
+            { id: otherId, name: "Lucky Larch" },
+          ],
+          B: [],
+        };
         const r = await pitch.room.start({
           doc: {
             v: 1,
-            teams: { A: [pitch.you], B: [] },
+            teams: { A: [pitch.you, otherId], B: [] },
             started: true,
             n: 1,
             match: { n: 1, players, cpu: "B", host: pitch.you, engine: "0.14" },
@@ -378,7 +387,7 @@ browserTest(
           meta: { v: 1, engine: "0.14", players, cpu: "B" },
         });
         if (!r) throw new Error("the start was refused");
-      });
+      }, otherId);
       await other.waitForSelector("[data-test=engine-differs]");
       assert.equal(
         await other.locator("[data-test=host-refused]").count(),

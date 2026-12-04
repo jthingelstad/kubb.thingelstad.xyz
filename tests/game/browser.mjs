@@ -270,14 +270,41 @@ export function sweep({
   return arms;
 }
 
-// Drive the dial with the mouse (or touch, via CDP touch events), a frame
-// at a time: press at the first arm, move through the rest, let go.
-export async function swing(
-  page,
-  arms,
-  { touch = false, radius = 0.7, from = null } = {},
-) {
-  const pts = await pointsFor(page, arms, radius, from);
+// The throw (the timed release, src/game/timed.js; the one throw since web 1.26.0),
+// from a swing's arm angles: the deepest backswing is the pull and the last angle the
+// release. The pull is made with the mouse (or touch, via CDP touch events) a frame at a
+// time: a press on the bar's knob (on touch, low on the screen, which summons the bar),
+// drawn down, let go, which starts the sweep. The tap is then given the moment the sweep
+// reaches the release exactly (the page's own timedTap), so a test's throw does not
+// depend on how fast the browser runs. A swing that never comes forward is a pull let go
+// and tapped at once: early, nothing thrown.
+export async function swing(page, arms, { touch = false } = {}) {
+  const back = Math.max(0, -Math.min(...arms));
+  const stop = arms[arms.length - 1];
+  const p = await page.evaluate((back) => {
+    const g = window.__kubb.game;
+    const r = g.canvas.getBoundingClientRect();
+    let x, y;
+    if (g.hiddenOn()) {
+      x = g.W * 0.7;
+      y = g.H * 0.62;
+    } else if (g.L.meter === "linear") {
+      const L = g.linearG();
+      x = L.cx;
+      y = L.y0;
+    } else {
+      const d = g.L.dial;
+      x = d.x + d.width / 2;
+      y = d.y + d.height / 2;
+    }
+    // the pull's scale from the room under the press (Game.pullUnit)
+    const dy = (back / 400) * g.pullUnit(y); // timedTune.pullPerUnit
+    return { x: x + r.left, y: y + r.top, dy };
+  }, back);
+  const steps = 12;
+  const pts = [[p.x, p.y]];
+  // on touch a first small move down turns the press into the pull (the summon)
+  for (let i = 1; i <= steps; i++) pts.push([p.x, p.y + (p.dy * i) / steps]);
   if (!touch) {
     await page.mouse.move(pts[0][0], pts[0][1]);
     await page.mouse.down();
@@ -293,10 +320,10 @@ export async function swing(
       type: "touchStart",
       touchPoints: tp(pts[0]),
     });
-    for (const p of pts.slice(1)) {
+    for (const q of pts.slice(1)) {
       await cdp.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        touchPoints: tp(p),
+        touchPoints: tp(q),
       });
       await nextFrame(page);
     }
@@ -306,50 +333,25 @@ export async function swing(
     });
     await cdp.detach();
   }
+  await tapAt(page, stop);
 }
 
-// The same swing from inside the page: one pointer event each animation
-// frame, as a browser delivers a real drag (coalesced to the frame). The
-// Playwright mouse above needs two frames a step (a round trip each), so
-// this is the one the swing-feel numbers use.
-export async function swingInPage(
-  page,
-  arms,
-  { radius = 0.7, type = "mouse" } = {},
-) {
-  const pts = await pointsFor(page, arms, radius);
-  await page.evaluate(
-    ({ pts, type }) =>
-      new Promise((done) => {
-        const c = document.getElementById("pitch");
-        const ev = (name, [x, y]) =>
-          c.dispatchEvent(
-            new PointerEvent(name, {
-              clientX: x,
-              clientY: y,
-              pointerId: 7,
-              pointerType: type,
-              isPrimary: true,
-              bubbles: true,
-              cancelable: true,
-              buttons: name === "pointerup" ? 0 : 1,
-            }),
-          );
-        ev("pointerdown", pts[0]);
-        let i = 1;
-        const step = () => {
-          if (i < pts.length) {
-            ev("pointermove", pts[i++]);
-            requestAnimationFrame(step);
-          } else {
-            ev("pointerup", pts[pts.length - 1]);
-            done();
-          }
-        };
-        requestAnimationFrame(step);
-      }),
-    { pts, type },
-  );
+// The tap at the moment the sweep reaches `stop` degrees.
+export async function tapAt(page, stop) {
+  return page.evaluate((stop) => {
+    const g = window.__kubb.game;
+    const s = g.timedSwing;
+    if (!s) return false;
+    g.timedSwing = null;
+    g.timedTap(s, s.swingAt + (stop + s.back) / s.sweep);
+    return true;
+  }, stop);
+}
+
+// The same throw for callers that drove the old meter from inside the page (the
+// swing-feel runs): the timed release has no swing to feel, so it is swing().
+export async function swingInPage(page, arms, { type = "mouse" } = {}) {
+  return swing(page, arms, { touch: type === "touch" });
 }
 
 export const nextFrame = (page) =>

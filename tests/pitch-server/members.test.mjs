@@ -40,8 +40,11 @@ test("the host away: kept through the grace, then passed to the earliest player"
   assert.deepEqual([f.t, f.host], ["host", id("bert")]);
   assert.equal(h.take("o").at(-1).host, id("bert"));
   assert.equal(h.store.pitch.host, id("bert"));
-  // anna comes back: not host again
-  assert.equal(h.join("a", "anna").host, id("bert"));
+  // anna comes back with her key: host again (section 4), and everyone is told
+  h.take("b");
+  assert.equal(h.join("a", "anna").host, id("anna"));
+  assert.equal(h.take("b").at(-1).host, id("anna"));
+  assert.equal(h.state.hostHome, null);
 });
 
 test("the host back within the grace stays host", () => {

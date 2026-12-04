@@ -35,14 +35,14 @@ function gameDevice(game, sound) {
       return game.playerName;
     },
     setName: (t) => game.setPlayerName(t),
-    get meter() {
-      return game.meter;
-    },
-    setMeter: (v) => game.setMeter(v),
     get meterSide() {
       return game.meterSide;
     },
     setMeterSide: (v) => game.setMeterSide(v),
+    get oneKey() {
+      return game.oneKey;
+    },
+    setOneKey: (on) => game.setOneKey(on),
     get throwLevel() {
       return game.throwLevel;
     },
@@ -56,20 +56,6 @@ function gameDevice(game, sound) {
           sound.setMuted(on);
         }
       : null,
-    // chosen, but this screen has not the height for it (layout.js)
-    get meterNote() {
-      return game.meter === "linear" && game.L?.meter !== "linear"
-        ? "This screen is too short for the linear meter, so the clock is shown."
-        : null;
-    },
-    // a tall screen's clock is in the middle: the side is the linear meter's there
-    get sideNote() {
-      return game.L?.tall &&
-        game.meter !== "direct" &&
-        game.L?.meter !== "linear"
-        ? "On a screen held upright the clock stays in the middle; the side moves the linear meter."
-        : null;
-    },
   };
 }
 

@@ -593,7 +593,10 @@ export function createApi({
       if (error instanceof ApiError)
         return withHeaders(
           json(error.status, { error: error.code, message: error.message }),
-          error.code === "forbidden" ? {} : extra,
+          {
+            ...(error.code === "forbidden" ? {} : extra),
+            ...error.headers,
+          },
         );
       failed("unhandled", error);
       return withHeaders(

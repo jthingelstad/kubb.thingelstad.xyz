@@ -3,16 +3,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import test from "node:test";
+import vm from "node:vm";
 import zlib from "node:zlib";
 import { loadViewerRequest, cloudfrontRequest } from "../../tools/preview.mjs";
 import { cacheControl, prepareObject } from "../../tools/delivery-plan.mjs";
-import { expectedTemplate } from "../../tools/site-template.mjs";
+import { expectedTemplate, withPlayHost } from "../../tools/site-template.mjs";
 import { zipOne } from "../../tools/api-bundle.mjs";
 import {
   PITCH_ORIGINS,
   PLAYDATE_SITE,
   contentSecurityPolicy,
   embedSecurityPolicy,
+  handoffSecurityPolicy,
 } from "../../src/site/csp.mjs";
 import { contentHash, zipFiles } from "../../tools/pages-bundle.mjs";
 import { pitchCode } from "../../src/site/config.js";
@@ -24,7 +26,9 @@ import {
   NEWSLETTER_REFER,
   NEWSLETTER_URL,
   PITCH_URL,
+  APP_STORE_ID,
   APP_STORE_URL,
+  PITCHSIDE_APP_STORE_ID,
   SUPPORT_EMAIL,
   SUPPORT_PAGES,
   PITCHSIDE_APP_STORE_URL,
@@ -68,6 +72,7 @@ import {
   pitchsideStore,
 } from "../../src/site/pitchside.mjs";
 import { STEPS as HOWTO_STEPS } from "../../src/ui/howto.js";
+import { ONLINE_NOTE } from "../../src/site/versions.mjs";
 
 const json = async (file) => JSON.parse(await fs.readFile(file, "utf8"));
 const viewer = await loadViewerRequest();
@@ -159,28 +164,134 @@ test("the old address and www move to throwingwood.com, path and query kept", ()
   );
 });
 
-test("the certificate, aliases and records cover throwingwood.com, www and the old address", async () => {
-  const R = (await json("infra/site.json")).Resources;
+test("the certificate, aliases and records cover throwingwood.com, www and the old address, and play. with PlayHost", async () => {
+  const site = await json("infra/site.json");
+  const R = site.Resources;
   const names = [
     "throwingwood.com",
     "www.throwingwood.com",
     "kubb.thingelstad.xyz",
   ];
-  assert.deepEqual(R.Distribution.Properties.DistributionConfig.Aliases, names);
+  const play = "play.throwingwood.com";
+  // off by default: one host, as before; on adds the game's host everywhere
+  assert.equal(site.Parameters.PlayHost.Default, "off");
+  assert.deepEqual(site.Conditions.HasPlay, {
+    "Fn::Equals": [{ Ref: "PlayHost" }, "on"],
+  });
+  const either = (value) => {
+    assert.equal(value["Fn::If"][0], "HasPlay");
+    return { on: value["Fn::If"][1], off: value["Fn::If"][2] };
+  };
+  const aliases = either(R.Distribution.Properties.DistributionConfig.Aliases);
+  assert.deepEqual(aliases.off, names);
+  assert.deepEqual(aliases.on, [...names, play]);
   const cert = R.Certificate.Properties;
-  assert.deepEqual([cert.DomainName, ...cert.SubjectAlternativeNames], names);
+  const sans = either(cert.SubjectAlternativeNames);
+  assert.deepEqual([cert.DomainName, ...sans.off], names);
+  assert.deepEqual([cert.DomainName, ...sans.on], [...names, play]);
+  const valid = either(cert.DomainValidationOptions);
   assert.deepEqual(
-    cert.DomainValidationOptions.map((o) => o.DomainName),
+    valid.off.map((o) => o.DomainName),
     names,
   );
-  const records = Object.values(R)
-    .filter((r) => r.Type === "AWS::Route53::RecordSet")
-    .map((r) => `${r.Properties.Name} ${r.Properties.Type}`)
-    .sort();
   assert.deepEqual(
-    records,
+    valid.on.map((o) => o.DomainName),
+    [...names, play],
+  );
+  assert.deepEqual(valid.on.at(-1).HostedZoneId, {
+    "Fn::ImportValue": "projects-dns-zone-throwingwood-com",
+  });
+  const records = (condition) =>
+    Object.values(R)
+      .filter(
+        (r) =>
+          r.Type === "AWS::Route53::RecordSet" && r.Condition === condition,
+      )
+      .map((r) => `${r.Properties.Name} ${r.Properties.Type}`)
+      .sort();
+  assert.deepEqual(
+    records(undefined),
     names.flatMap((n) => [`${n}. A`, `${n}. AAAA`]).sort(),
   );
+  assert.deepEqual(records("HasPlay"), [`${play}. A`, `${play}. AAAA`]);
+  // the viewer request function: the file as it is, or with the game's host named
+  const code = either(R.ViewerRequestFunction.Properties.FunctionCode);
+  assert.equal(code.off, await fs.readFile("infra/viewer-request.js", "utf8"));
+  assert.equal(code.on, withPlayHost(code.off));
+  assert.ok(code.on.includes(`var PLAY = "${play}";`));
+  assert.ok(code.on.length < 10240, "CloudFront Functions' 10 KB");
+});
+
+test("with the game's own host: the game moves to play., the reading pages stay", async () => {
+  const fn = vm.runInNewContext(
+    `${withPlayHost(await fs.readFile("infra/viewer-request.js", "utf8"))}\nhandler;`,
+    {},
+  );
+  const at = (address) => fn({ request: cloudfrontRequest(new URL(address)) });
+  const moved = (address, to) => {
+    const r = at(address);
+    assert.equal(r.statusCode, 301, address);
+    assert.equal(r.headers.location.value, to, address);
+  };
+  const served = (address, uri) => {
+    const r = at(address);
+    assert.equal(r.statusCode, undefined, address);
+    assert.equal(r.uri, uri, address);
+  };
+  const SITE = "https://throwingwood.com";
+  const PLAY = "https://play.throwingwood.com";
+  // the game's pages on throwingwood.com go to play., path and query kept: the public
+  // pitch link stays throwingwood.com/p/<code>
+  moved(`${SITE}/p/abcd2345`, `${PLAY}/p/abcd2345`);
+  moved(`${SITE}/p/abcd2345?observe=1`, `${PLAY}/p/abcd2345?observe=1`);
+  moved(`${SITE}/p/?solo=1`, `${PLAY}/p/?solo=1`);
+  moved(`${SITE}/p`, `${PLAY}/p`);
+  moved(`${SITE}/e/abcd2345`, `${PLAY}/e/abcd2345`);
+  moved(`${SITE}/practice/`, `${PLAY}/practice/`);
+  moved(`${SITE}/practice`, `${PLAY}/practice`);
+  moved(`${SITE}/settings/`, `${PLAY}/settings/`);
+  moved(`${SITE}/pitch/`, `${PLAY}/pitch/`);
+  moved(`${SITE}/embed/`, `${PLAY}/embed/`);
+  moved(`${SITE}/play/`, `${PLAY}/`);
+  // the reading pages, the files, the share images and the score reader stay
+  served(`${SITE}/`, "/index.html");
+  served(`${SITE}/ios/`, "/ios/index.html");
+  served(`${SITE}/playdate/`, "/playdate/index.html");
+  served(`${SITE}/pitchside/`, "/pitchside/index.html");
+  served(`${SITE}/pitchside/stats/`, "/pitchside/stats/index.html");
+  served(`${SITE}/handoff/`, "/handoff/index.html");
+  served(`${SITE}/og/abcd2345.png`, "/share/kubb.png");
+  served(`${SITE}/versions.json`, "/versions.json");
+  served(`${SITE}/assets/main-abc.js`, "/assets/main-abc.js");
+  // on play.: / is the launcher, the game's pages and every file are served
+  served(`${PLAY}/`, "/play/index.html");
+  served(`${PLAY}/p/abcd2345`, "/pitch/index.html");
+  served(`${PLAY}/e/abcd2345`, "/embed/index.html");
+  served(`${PLAY}/practice/`, "/practice/index.html");
+  served(`${PLAY}/settings/`, "/settings/index.html");
+  served(`${PLAY}/pitchside/stats/`, "/pitchside/stats/index.html");
+  served(`${PLAY}/og/abcd2345.png`, "/share/kubb.png");
+  served(`${PLAY}/assets/main-abc.js`, "/assets/main-abc.js");
+  served(`${PLAY}/game.css`, "/game.css");
+  served(
+    `${PLAY}/.well-known/apple-app-site-association`,
+    "/.well-known/apple-app-site-association",
+  );
+  assert.equal(at(`${PLAY}/p/`).statusCode, 302);
+  assert.match(at(`${PLAY}/p/`).headers.location.value, /^\/p\/[a-z2-9]{12}$/);
+  // and the reading pages on play. go home
+  moved(`${PLAY}/rules/`, `${SITE}/rules/`);
+  moved(`${PLAY}/ios/?ref=x`, `${SITE}/ios/?ref=x`);
+  moved(`${PLAY}/pitchside/`, `${SITE}/pitchside/`);
+  moved(`${PLAY}/handoff/`, `${SITE}/handoff/`);
+  moved(`${PLAY}/play/`, "/");
+  // the moved hosts and the preview are as they were
+  moved(`https://www.throwingwood.com/p/abcd2345`, `${SITE}/p/abcd2345`);
+  served("http://127.0.0.1:4322/p/abcd2345", "/pitch/index.html");
+  served("http://127.0.0.1:4322/practice/", "/practice/index.html");
+  // and the file the preview runs names no host: one host, as before
+  assert.equal(request(`${SITE}/practice/`).uri, "/practice/index.html");
+  assert.equal(request(`${SITE}/p/abcd2345`).uri, "/pitch/index.html");
 });
 
 test("/p and /p/ go on to a new pitch, keeping the query", () => {
@@ -444,7 +555,55 @@ test("only /e/ may be framed; every other route keeps DENY and 'none'", async ()
       b,
     ]),
   );
-  assert.deepEqual(Object.keys(behaviors).sort(), ["/e/*", "/og/*", "/p/*"]);
+  assert.deepEqual(Object.keys(behaviors).sort(), [
+    "/e/*",
+    "/handoff/*",
+    "/og/*",
+    "/p/*",
+  ]);
+  // /handoff/ (the game's host takes a browser's settings from it once): the bucket's
+  // page, the embed's response function, whose policy there lets only play. frame it
+  const handoff = behaviors["/handoff/*"];
+  delete behaviors["/handoff/*"];
+  assert.equal(handoff.TargetOriginId, "website");
+  assert.equal(handoff.ResponseHeadersPolicyId, undefined);
+  assert.deepEqual(handoff.AllowedMethods, ["GET", "HEAD"]);
+  assert.equal(
+    handoff.FunctionAssociations[0].FunctionARN["Fn::GetAtt"][0],
+    "ViewerRequestFunction",
+  );
+  assert.equal(
+    handoff.FunctionAssociations[1].FunctionARN["Fn::GetAtt"][0],
+    "EmbedResponseFunction",
+  );
+  const framed = handler({
+    request: { uri: "/handoff/index.html" },
+    response: {
+      statusCode: 200,
+      headers: { "x-frame-options": { value: "DENY" } },
+    },
+  }).headers;
+  assert.equal(framed["x-frame-options"], undefined);
+  assert.equal(
+    framed["content-security-policy"].value,
+    handoffSecurityPolicy(),
+  );
+  assert.match(
+    handoffSecurityPolicy(),
+    /frame-ancestors https:\/\/play\.throwingwood\.com$/,
+  );
+  assert.equal(
+    handler({
+      request: { uri: "/embed/index.html" },
+      response: { statusCode: 200, headers: {} },
+    }).headers["content-security-policy"].value,
+    embedSecurityPolicy(),
+  );
+  // every page may frame throwingwood.com's /handoff/ and nothing else outside
+  assert.match(
+    contentSecurityPolicy(),
+    /frame-src 'self' https:\/\/throwingwood\.com;/,
+  );
   for (const [path, b] of Object.entries(behaviors)) {
     if (path === "/e/*") {
       assert.equal(b.ResponseHeadersPolicyId, undefined);
@@ -674,8 +833,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.22.1 on 1.11.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.22.1 (1.11.0)");
+  // this checkout: 1.27.0 on 1.13.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.27.0 (1.13.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1214,8 +1373,8 @@ test("/engine/ says what is true of old matches", () => {
 
 test("/engine/ counts the golden corpus the site vendors", () => {
   const html = PAGES.find((p) => p.path === "/engine/").render({});
-  assert.deepEqual(GOLDEN_COUNT, { matches: 34, hashes: 1172 });
-  assert.match(html, /We keep 1172 hashes from 34 test matches\./);
+  assert.deepEqual(GOLDEN_COUNT, { matches: 34, hashes: 1289 });
+  assert.match(html, /We keep 1289 hashes from 34 test matches\./);
 });
 
 const pitchsidePage = (path) =>
@@ -1320,12 +1479,27 @@ test("/pitchside/support/: how to reach Jamie, by email, and nothing not live", 
   assert.doesNotMatch(html, /leaves it only when you share/);
 });
 
-test("/pitchside/privacy/: the app sends nothing, and the website is kept apart", () => {
+test("/pitchside/privacy/: scoring stays on the phone, the counts, and the website kept apart", () => {
   const html = mainOf(pitchsidePage("/pitchside/privacy/"));
-  assert.match(html, /the app sends nothing to me/);
+  // Pitchside's anonymous counts (its docs/ANALYTICS.md, 2026-12-02): the page never
+  // again says the app sends nothing or uses no internet
+  assert.match(html, /scoring stays on your phone/);
+  assert.match(html, /only anonymous counts of the screens and buttons used/);
   assert.match(
     html,
-    /Pitchside itself does not use the internet\. There is no account, no sign-in, no ads, no analytics and no tracking\./,
+    /Scoring needs no internet, and there is no account, no sign-in, no ads and no tracking\./,
+  );
+  assert.match(
+    html,
+    /The one thing Pitchside sends is anonymous counts, to Tinylytics/,
+  );
+  assert.match(
+    html,
+    /never a team or player name, an event, a place, a score, a note or a file/,
+  );
+  assert.doesNotMatch(
+    html,
+    /sends nothing to me|does not use the internet|no analytics/,
   );
   // Pitchside PR #15: each finished game's file is copied to the scorer's own
   // iCloud Drive (HomeView's Games footer); the page must never again say a game
@@ -1354,10 +1528,8 @@ test("/pitchside/privacy/: the app sends nothing, and the website is kept apart"
     html,
     /This website, throwingwood\.com, is not the app\. It counts visits, and it has its own <a href="\/privacy\/">privacy page<\/a>\./,
   );
-  assert.doesNotMatch(
-    html,
-    /Tinylytics|Buttondown|Amazon Web Services|Cloudflare/,
-  );
+  // the app's own counter is named above; the website's services are the website's page
+  assert.doesNotMatch(html, /Buttondown|Amazon Web Services|Cloudflare/);
 });
 
 // The deploy build's counter (Tinylytics) is never on a pitch's page: /p/<code> carries
@@ -1378,4 +1550,76 @@ test("analytics: on the reading pages and practice, never on a pitch's page", ()
     render("/privacy/"),
     /A game’s own page, the link to a pitch or a match, counts nothing/,
   );
+});
+
+// Safari's Smart App Banner (Apple's "Promoting apps with Smart App Banners"): a meta
+// tag Safari draws itself. The game's app on /, /ios/ and /rules/ (a pitch's page gets
+// its own from the pages function, tests/pages); Pitchside's on /pitchside/ alone.
+// Never on the embed, the game pages as built, the privacy or support pages.
+test("the app banner: the game's on /, /ios/ and /rules/, Pitchside's on /pitchside/", () => {
+  const render = (path) =>
+    PAGES.find((p) => p.path === path).render({
+      tinylytics: false,
+      config: {},
+      assets: { main: "/assets/main.js", css: null },
+    });
+  const banners = (html) =>
+    [...html.matchAll(/<meta name="apple-itunes-app" content="([^"]*)">/g)].map(
+      (m) => m[1],
+    );
+  assert.ok(APP_STORE_URL.endsWith(`/id${APP_STORE_ID}`));
+  assert.ok(PITCHSIDE_APP_STORE_URL.endsWith(`/id${PITCHSIDE_APP_STORE_ID}`));
+  for (const path of ["/", "/ios/", "/rules/"])
+    assert.deepEqual(banners(render(path)), ["app-id=6836326990"], path);
+  assert.deepEqual(banners(render("/pitchside/")), ["app-id=6838913656"]);
+  const without = PAGES.map((p) => p.path).filter(
+    (path) => !["/", "/ios/", "/rules/", "/pitchside/"].includes(path),
+  );
+  for (const path of [
+    "/embed/",
+    "/pitch/",
+    "/practice/",
+    "/privacy/",
+    "/support/",
+    "/pitchside/privacy/",
+    "/pitchside/support/",
+  ])
+    assert.ok(without.includes(path), path);
+  for (const path of without) assert.deepEqual(banners(render(path)), [], path);
+  // the banner sends nothing of the page's: no script and no new origin for the CSP
+  assert.doesNotMatch(contentSecurityPolicy(), /apple/);
+});
+
+// The banner cannot say which version plays online with the web, so the page does:
+// while that version is in TestFlight only, /ios/ says so in its TestFlight section.
+// (/ names no TestFlight: the App Store is its one way in, a test above.)
+test("while the App Store's app cannot play the web online, /ios/ says so", () => {
+  const html = PAGES.find((p) => p.path === "/ios/").render({
+    tinylytics: false,
+    config: {},
+  });
+  if (ONLINE_NOTE) assert.match(html, /data-test="online-note"/);
+  else assert.doesNotMatch(html, /data-test="online-note"/);
+});
+
+// The apps' anonymous counts (throwingwood-ios docs/ANALYTICS.md, 2026-12-02): /privacy/
+// says what they send and never again that the iPhone app counts nothing.
+test("/privacy/: the apps' anonymous counts", () => {
+  const privacy = PAGES.find((p) => p.path === "/privacy/").render({
+    tinylytics: true,
+    config: {},
+    assets: { main: "/assets/main.js", css: null },
+  });
+  assert.doesNotMatch(privacy, /neither do the iPhone app/);
+  assert.match(privacy, /id="app-counts"/);
+  assert.match(
+    privacy,
+    /The apps for iPhone, iPad, Apple TV and Apple Vision Pro count/,
+  );
+  assert.match(
+    privacy,
+    /Never your name, a team, a pitch’s link, a score or anything you type\./,
+  );
+  assert.match(privacy, /Nothing ties the counts to you or your device\./);
+  assert.match(privacy, /with Tinylytics/);
 });

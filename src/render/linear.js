@@ -1,7 +1,7 @@
-// The linear meter: the throw dial unrolled into a straight track, for a
-// player who would sooner draw back and fling than circle a clock (a
-// preference: MENU, Meter). It shows and takes exactly what the dial does:
-// the same arm in degrees goes to the engine, so the two throw alike.
+// The linear meter: the throw dial unrolled into a straight track. Since web 1.26.0
+// the timed release is the one throw: its heads-up display (render/throw-hud.js) is
+// drawn on this geometry, the layout sizes the bar's box from it (layout.js), and How
+// to throw draws its picture with drawLinear (src/ui/howto.js).
 //
 // The clock's 6 is the middle of the track, the knob's home. The backswing
 // (the clock's left side) runs down from it, toward the player; the forward
@@ -121,14 +121,9 @@ export function linearGeometry(rect, side = "right") {
   };
 }
 
-// The y of an arm angle (degrees), and the arm at a y, kept on the track.
+// The y of an arm angle (degrees).
 export function armY(g, arm) {
   return g.y0 - arm * g.scale;
-}
-
-export function armAtY(g, y) {
-  const a = (g.y0 - y) / g.scale;
-  return Math.max(-tune.range, Math.min(tune.range, a));
 }
 
 // Is a press at (px, py) on the knob at its home? `reach` is how far up or

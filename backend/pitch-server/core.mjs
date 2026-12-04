@@ -58,6 +58,19 @@ export const LIMITS = Object.freeze({
   msgBurst: 60, // ... after a burst of this many
   castRate: 16, // casts a second for one connection (aim at up to 15 Hz) ...
   castBurst: 24, // ... after a burst of this many
+  // The frames that cost the pitch far more than they cost the sender, each per
+  // connection (PROTOCOL.md section 9). Honest clients are far under every one: a client
+  // asks for the whole pitch on a gap, a hash that differs or a refusal; sends `me` when
+  // its seat, the host or the members change; joins once a socket (twice after
+  // `bad-key`); and writes the lobby when a person taps.
+  resyncRate: 1, // `state` frames a second (a `state` is up to about 130 KB) ...
+  resyncBurst: 3, // ... after a burst of this many; a resync past it waits, never dropped
+  meRate: 2, // `member` frames a second from one connection's `me` (each goes to all) ...
+  meBurst: 4, // ... after a burst of this many; a `me` past it is kept and told later
+  joinRate: 0.1, // joins on one connection a second (a `joined` and a `member` each) ...
+  joinBurst: 4, // ... after a burst of this many; refused `rate` past it
+  setRate: 4, // lobby writes a second (each relays up to 64 KB to everyone) ...
+  setBurst: 12, // ... after a burst of this many; refused `rate` past it
   observerCastMs: 100, // observers: one cast per sender per this, on average ...
   observerCastGapMs: 50, // ... and never two from one sender closer than this
   resumeMax: 64, // a resume further behind than this many actions gets the state
@@ -76,6 +89,16 @@ export const LIMITS = Object.freeze({
   actsBurst: 240, // ... after a burst of this many
   startsPerHour: 30, // matches started an hour (one every two minutes) ...
   startsBurst: 10, // ... after a burst of this many
+  // What one pitch may have the api record, a day (PROTOCOL.md "Pushes"): its `start`
+  // and `act` pushes, by count and by bytes, each a bucket that fills over 24 hours.
+  // Past either the push is not made (the action is still played and relayed; only its
+  // record is not kept) and the pitch logs `push-capped`. A match's end (the `act` with
+  // `over`, and `keep`) is always pushed: there is one a match, and matches have their
+  // own budget. A real match is at most a few hundred actions of about 5 to 20 KB; a
+  // pitch played all evening is some thousands. Without these a pitch at the action
+  // budget had the api keep 172 800 pushes, about 11 GB, a day.
+  pushesPerDay: 10_000,
+  pushBytesPerDay: 256 * 1024 * 1024,
   // The pushes not yet taken by AWS, held in memory and in the outbox table. Over
   // either, the oldest `act` pushes go first (the kept replay and the state the api
   // folds come from later pushes), then the oldest of any other.
@@ -95,6 +118,12 @@ export const LIMITS = Object.freeze({
   // match's log is 20 to 60 KB; past the budget `log` is null and the client asks again.
   logBytesPerMinute: 16 * 1024 * 1024, // above the biggest log (3000 actions of 4 KB)
   kickedMax: 64, // members the host has taken off, remembered for the pitch's life
+  // Members one place (an address; an IPv6 /64) may have on an OPEN pitch (one its host
+  // lists on the open games list), both roles together; past it a new member from there
+  // is refused `full`. An invite-only pitch has no such cap: a house on one Wi-Fi, six a
+  // side on their own phones, an Apple TV hosting and people watching, is the main way
+  // the game is played. Only where the object knows the place (PROTOCOL.md section 3).
+  membersPerPlace: 8,
   seatsMax: 12, // the most seats an open game may say it has
   hostGraceMs: 15_000, // how long the host may be away before the host passes on
   listRefreshMs: 5 * 60 * 1000, // an open game's listing is pushed again this often
@@ -200,6 +229,9 @@ function blank(code, now, opts) {
     s: 0,
     host: null,
     hostAway: null,
+    // the host the host passed from while it was away (never one who left): it hosts
+    // again when it is back (PROTOCOL.md section 4), and no host it passed to takes it off
+    hostHome: null,
     members: new Map(), // id -> { joined, since, role, me, conn }
     conns: new Map(), // conn -> { member, msg, cast, msgWarned, castWarned }
     doc: { v: 0, by: null, sid: null, value: null },
@@ -210,11 +242,17 @@ function blank(code, now, opts) {
     thin: new Map(), // sender member -> the time its next cast may reach observers
     outbox: new Map(), // k -> { k, topic, body, bytes }: pushes not yet confirmed delivered
     outboxBytes: 0,
-    budget: { acts: null, starts: null }, // the pitch's buckets, persisted
+    // the pitch's buckets, persisted: acts, starts, pushes and pushBytes
+    budget: { acts: null, starts: null },
+    capped: 0, // pushes not made since the pitch woke, for the log (memory only)
     kicked: [], // member ids the host took off: refused for the pitch's life, persisted
     // [id, key] of members with a key who left or gave up their place: their id is
     // still theirs, so a join with it needs that key (persisted, at most kickedMax)
     retired: [],
+    // The places (src/pitch-do.mjs names them, PROTOCOL.md section 3) of members the host
+    // took off: refused a new member for the pitch's life (persisted, at most kickedMax).
+    // Never in a frame, a push or a log line.
+    kickedPlaces: [],
     logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
   };
 }
@@ -247,8 +285,14 @@ function connState(st, conn, now) {
       member: null,
       msg: bucket(L.msgBurst, now),
       cast: bucket(L.castBurst, now),
+      resync: bucket(L.resyncBurst, now),
+      me: bucket(L.meBurst, now),
+      join: bucket(L.joinBurst, now),
+      set: bucket(L.setBurst, now),
       msgWarned: false,
       castWarned: false,
+      owedState: false, // a resync past resyncRate: its `state` goes when one is due
+      owedMe: false, // a `me` past meRate: its `member` frame goes when one is due
     };
     st.conns.set(conn, c);
   }
@@ -320,8 +364,11 @@ export function step(st, event) {
   const now = event.now;
   if (!Number.isFinite(now)) throw new TypeError("event.now must be a time");
   const cx = context(st, now);
-  if (event.type === "frame") onFrame(cx, event.conn, event.text);
-  else if (event.type === "close") onClose(cx, event.conn);
+  if (event.type === "frame") {
+    if (typeof event.addr === "string" && event.addr)
+      connState(st, event.conn, now).addr = event.addr;
+    onFrame(cx, event.conn, event.text);
+  } else if (event.type === "close") onClose(cx, event.conn);
   else if (event.type === "pushed" || event.type === "dropped")
     onPushed(cx, event.k);
   else if (event.type === "tick") {
@@ -386,9 +433,9 @@ function dispatch(cx, conn, c, msg, bytes) {
   const who = { id: c.member, m };
   switch (msg.t) {
     case "me":
-      return onMe(cx, who, msg);
+      return onMe(cx, c, who, msg);
     case "set":
-      return onSet(cx, conn, who, msg);
+      return onSet(cx, conn, c, who, msg);
     case "start":
       return onStart(cx, conn, who, msg);
     case "act":
@@ -398,7 +445,7 @@ function dispatch(cx, conn, c, msg, bytes) {
     case "open":
       return onOpen(cx, who, msg);
     case "resync":
-      return onResync(cx, conn);
+      return onResync(cx, conn, c);
     case "kick":
       return onKick(cx, who, msg);
     case "leave":
@@ -442,6 +489,10 @@ function publicLimits(L) {
     "msgBurst",
     "castRate",
     "castBurst",
+    "resyncRate",
+    "resyncBurst",
+    "meRate",
+    "meBurst",
     "observerCastMs",
     "resumeMax",
     "seatsMax",
@@ -592,8 +643,61 @@ function sendWhole(cx, conn, frame) {
   for (const p of pages ?? []) send(cx, conn, p);
 }
 
-function onResync(cx, conn) {
+// A resync past the connection's resyncRate is not dropped (every client waits for its
+// `state` and takes no stamped frame until it comes) and not answered at once: it is
+// owed, and the one `state` goes when the connection's bucket has room (settle, woken by
+// the alarm), however many resyncs came meanwhile.
+function onResync(cx, conn, c) {
+  const L = cx.st.opts.limits;
+  if (!take(c.resync, L.resyncRate, L.resyncBurst, cx.now)) {
+    c.owedState = true;
+    return;
+  }
+  c.owedState = false;
   sendWhole(cx, conn, stateFrame(cx.st, cx.now));
+}
+
+// What each connection is owed (a `state`, its member's `member` frame), sent now if its
+// bucket has room.
+function payOwed(cx) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  for (const [conn, c] of st.conns) {
+    if (!c.owedState && !c.owedMe) continue;
+    const m = c.member ? st.members.get(c.member) : null;
+    if (!m || m.conn !== conn) {
+      c.owedState = c.owedMe = false;
+      continue;
+    }
+    if (c.owedMe && take(c.me, L.meRate, L.meBurst, now)) {
+      c.owedMe = false;
+      tellMe(cx, c.member, m);
+    }
+    if (c.owedState && take(c.resync, L.resyncRate, L.resyncBurst, now)) {
+      c.owedState = false;
+      sendWhole(cx, conn, stateFrame(st, now));
+    }
+  }
+}
+
+// When the first owed frame may go: the earliest a bucket of an owing connection has a
+// whole token again. Null when nothing is owed.
+function owedAt(st) {
+  const L = st.opts.limits;
+  const ready = (b, rate) =>
+    b.t + Math.ceil((Math.max(0, 1 - b.tokens) / rate) * 1000);
+  let at = null;
+  for (const c of st.conns.values()) {
+    if (c.owedState) {
+      const t = ready(c.resync, L.resyncRate);
+      if (at === null || t < at) at = t;
+    }
+    if (c.owedMe) {
+      const t = ready(c.me, L.meRate);
+      if (at === null || t < at) at = t;
+    }
+  }
+  return at;
 }
 
 // ---------- revision 2: member keys ----------
@@ -652,8 +756,8 @@ function matchPlayers(st) {
 const running = (st) => Boolean(st.match && !st.match.over);
 
 // The member ids the pitch's own records give a place: the lobby document's teams
-// (`doc.teams`: { A: [id], B: [id] }) and match header (matchPlayers), and every host of
-// the current match. Such an id is never handed to a join that holds no key for it,
+// (`doc.teams`: { A: [id], B: [id] }) and match header (matchPlayers), every host of
+// the current match, and the host the host passed from (`hostHome`). Such an id is never handed to a join that holds no key for it,
 // even once the `retired` list (bounded, and filled by anyone who joins and leaves) has
 // forgotten its key: that would give the joiner the seat and the actions of its owner.
 function placedIds(st) {
@@ -665,7 +769,34 @@ function placedIds(st) {
         for (const x of list)
           if (typeof x === "string" && MEMBER_ID.test(x)) ids.add(x);
   for (const x of st.match?.hosts ?? []) ids.add(x);
+  // the host the host passed from while it was away: it hosts again on its return
+  if (st.hostHome !== null) ids.add(st.hostHome);
   return ids;
+}
+
+// The host may act for a side only while none of that side's own people is connected
+// (the engine's docs/SECURITY.md, "Know who is connected": only the server knows). The
+// pitch does not look inside an action, so it cannot tell which side one is for; what it
+// can tell is whether the host may stand in for anyone at all: some side of the match is
+// the computer's (an empty side), holds a computer player (a seat: `cpu: true`, or an id
+// with a colon, which no member has), or has none of its people connected. A host who
+// plays the match is let through as a player is (its own side's actions are its own).
+function standInOpen(st) {
+  const players = st.doc.value?.match?.players;
+  if (!isObject(players)) return true;
+  for (const side of ["A", "B"]) {
+    const list = Array.isArray(players[side]) ? players[side] : [];
+    let people = 0;
+    let on = 0;
+    for (const p of list) {
+      if (p?.cpu === true || typeof p?.id !== "string" || !MEMBER_ID.test(p.id))
+        return true;
+      people++;
+      if (st.members.get(p.id)?.conn) on++;
+    }
+    if (people === 0 || on === 0) return true;
+  }
+  return false;
 }
 
 // ---------- members ----------
@@ -738,17 +869,24 @@ export function badNames(doc, meta = null) {
 }
 
 // The earliest-joined connected player other than the host: who the host passes to.
-// Observers never host.
+// Observers never host. While a match runs, only a player of that match (the header's
+// people, matchPlayers) may take it: a member who plays no side, a stranger from the open
+// games list among them, would otherwise hold the computer's throws, the lobby and the
+// kick. With none of them connected the match waits, its host away.
 function nextHost(st) {
+  const only = running(st) ? matchPlayers(st) : null;
   let best = null;
   for (const [id, m] of st.members)
     if (m.conn && m.role === "player" && id !== st.host)
-      if (!best || m.joined < best[1].joined) best = [id, m];
+      if (!only || only.has(id))
+        if (!best || m.joined < best[1].joined) best = [id, m];
   return best ? best[0] : null;
 }
 
 // The host passes on when it is gone (left: host null) or has been away hostGraceMs,
-// and someone may take it. True when the host changed.
+// and someone may take it; and comes back to the host it passed from (`hostHome`, a
+// host that went away without leaving, such as an Apple TV that sleeps) as soon as that
+// member is connected again. True when the host changed.
 function succeed(cx) {
   const { st, now } = cx;
   if (st.host !== null && !st.members.has(st.host)) {
@@ -756,12 +894,25 @@ function succeed(cx) {
     st.hostAway = null;
     cx.dirty.pitch = true;
   }
+  const home = st.hostHome === null ? null : st.members.get(st.hostHome);
+  if (home?.conn && home.role === "player") {
+    const back = st.host !== st.hostHome;
+    st.host = st.hostHome;
+    st.hostHome = null;
+    st.hostAway = null;
+    cx.dirty.pitch = true;
+    if (back) noteHost(cx);
+    return back;
+  }
   const due =
     st.host === null ||
     (st.hostAway !== null && now - st.hostAway >= st.opts.limits.hostGraceMs);
   if (!due) return false;
   const next = nextHost(st);
   if (!next) return false;
+  // passed from a host that is away, not gone: it is the one that hosts again on its
+  // return (the first such, through any number of hands)
+  if (st.host !== null && st.hostHome === null) st.hostHome = st.host;
   st.host = next;
   st.hostAway = null;
   cx.dirty.pitch = true;
@@ -781,6 +932,10 @@ function noteHost(cx) {
 function onJoin(cx, conn, c, msg) {
   const { st, now } = cx;
   const L = st.opts.limits;
+  // A join answers `joined` (the whole pitch, as large as a `state`) and tells everyone:
+  // a few on one connection, then refused (section 9). Honest clients join once a socket.
+  if (!take(c.join, L.joinRate, L.joinBurst, now))
+    throw new PitchError("rate", "Too many joins on this connection.");
   // Revision 2 only (PROTOCOL.md section 3a): a join that says nothing, or 1, comes from
   // a build older than member keys and is refused before anything else, with what to do.
   if (
@@ -853,14 +1008,35 @@ function onJoin(cx, conn, c, msg) {
     );
   const me = mergeMe(m ? m.me : {}, msg.me, L);
 
+  // From one place (PROTOCOL.md section 3): a new member from a place a kick bound is
+  // refused as the member taken off is, and on an open pitch one place has at most
+  // membersPerPlace members. A member already on the pitch comes back from anywhere.
+  const place = c.addr ?? null;
+  if (!m && place) {
+    if (st.kickedPlaces.includes(place))
+      throw new PitchError(
+        "replaced",
+        "The host took this member off the pitch.",
+        { why: "kicked" },
+      );
+    let here = 0;
+    for (const x of st.members.values()) if (x.addr === place) here++;
+    if (st.open && here >= L.membersPerPlace)
+      throw new PitchError(
+        "full",
+        `This pitch has all the members one place can have (${L.membersPerPlace}).`,
+      );
+  }
+
   const frames = [];
   if (!m) {
     const same = [...st.members.entries()].filter(([, x]) => x.role === role);
     const cap = role === "player" ? L.players : L.observers;
     if (same.length >= cap) {
-      // Full: the member of this role away longest gives up their place, never the host.
+      // Full: the member of this role away longest gives up their place, never the host
+      // nor the host it passed from (it hosts again when it is back: section 4).
       const away = same
-        .filter(([mid, x]) => !x.conn && mid !== st.host)
+        .filter(([mid, x]) => !x.conn && mid !== st.host && mid !== st.hostHome)
         .sort((a, b) => a[1].since - b[1].since)[0];
       if (!away)
         throw new PitchError(
@@ -890,6 +1066,7 @@ function onJoin(cx, conn, c, msg) {
   const old = m.conn;
   m.me = me;
   m.conn = conn;
+  if (place) m.addr = place;
   m.since = now;
   c.member = id;
   let opened = false;
@@ -964,12 +1141,25 @@ function onJoin(cx, conn, c, msg) {
   sendWhole(cx, conn, frame);
 }
 
-function onMe(cx, who, msg) {
-  who.m.me = mergeMe(who.m.me, msg.me ?? {}, cx.st.opts.limits);
+// `me` goes to everyone. Past the connection's meRate it is still merged and kept at
+// once, and its `member` frame (with the fields as they are then) goes when one is due:
+// several `me` in a burst reach the others as one.
+function onMe(cx, c, who, msg) {
+  const L = cx.st.opts.limits;
+  who.m.me = mergeMe(who.m.me, msg.me ?? {}, L);
   cx.dirty.members = true;
+  if (!take(c.me, L.meRate, L.meBurst, cx.now)) {
+    c.owedMe = true;
+    return;
+  }
+  c.owedMe = false;
+  tellMe(cx, who.id, who.m);
+}
+
+function tellMe(cx, id, m) {
   send(cx, joinedConns(cx.st), {
     t: "member",
-    member: memberView(who.id, who.m),
+    member: memberView(id, m),
     host: cx.st.host,
     ...stamp(cx),
   });
@@ -993,6 +1183,14 @@ function onKick(cx, who, msg) {
       "bad-member",
       "The host is not taken off; leave the pitch instead.",
     );
+  // A host that took over from an away host never takes that host off: it gets the host
+  // back when it returns (section 4). Otherwise whoever inherited the host could keep it
+  // for good.
+  if (id === st.hostHome)
+    throw new PitchError(
+      "bad-member",
+      "The host this pitch passed from is not taken off; it hosts again when it is back.",
+    );
   const m = st.members.get(id);
   if (!m)
     throw new PitchError("bad-member", "That member is not on the pitch.");
@@ -1001,6 +1199,22 @@ function onKick(cx, who, msg) {
   if (!st.kicked.includes(id)) {
     st.kicked.push(id);
     if (st.kicked.length > st.opts.limits.kickedMax) st.kicked.shift();
+  }
+  // and the place it came from, so a new member id from there is refused too, unless it
+  // is the host's own place, or that of the host it took over from (`hostHome`,
+  // PROTOCOL.md section 4): taking off one guest in your own house never stops the others, or one who
+  // arrives later, from joining from there. Then the kick binds the member id alone, as
+  // it always did.
+  const home = st.hostHome ? (st.members.get(st.hostHome)?.addr ?? null) : null;
+  if (
+    m.addr &&
+    m.addr !== who.m.addr &&
+    m.addr !== home &&
+    !st.kickedPlaces.includes(m.addr)
+  ) {
+    st.kickedPlaces.push(m.addr);
+    if (st.kickedPlaces.length > st.opts.limits.kickedMax)
+      st.kickedPlaces.shift();
   }
   cx.dirty.members = true;
   cx.dirty.pitch = true;
@@ -1050,6 +1264,8 @@ function onLeave(cx, conn, c, who) {
     st.host = null;
     st.hostAway = null;
   }
+  // a host that left for good does not take the host back
+  if (st.hostHome === who.id) st.hostHome = null;
   succeed(cx);
   cx.out.push({ kind: "attach", conn, member: null, role: null });
   send(cx, joinedConns(st), {
@@ -1130,8 +1346,16 @@ function writeDoc(cx, who, msg) {
   cx.dirty.doc = true;
 }
 
-function onSet(cx, conn, who, msg) {
+function onSet(cx, conn, c, who, msg) {
   checkDocWrite(cx, who, msg);
+  // Refused as `start` past its budget is (section 9): every client takes a lobby write
+  // refused with an error as one that did not land.
+  const L = cx.st.opts.limits;
+  if (!take(c.set, L.setRate, L.setBurst, cx.now))
+    throw new PitchError(
+      "rate",
+      "Too many lobby writes. Wait a moment and try again.",
+    );
   // While a match is played the lobby is the host's alone (sending everyone back to
   // the lobby, or reseating the match, is not another player's to do). `not-host` is
   // what every client already takes as a write refused: the web says "The pitch did
@@ -1308,9 +1532,12 @@ function onAct(cx, conn, who, msg) {
       : M.over
         ? "over"
         : // only a player of this match, or the host (who throws for the computer and
-          // for players who have gone), commits its actions; whose turn it is stays
-          // the engine's, on the clients, from the relayed `m`
-          players && who.id !== st.host && !players.has(who.id)
+          // for players who have gone, so a host who plays no side only while it may
+          // stand in for someone: standInOpen), commits its actions; whose turn it is
+          // stays the engine's, on the clients, from the relayed `m`
+          players &&
+            !players.has(who.id) &&
+            !(who.id === st.host && standInOpen(st))
           ? "sender"
           : msg.seq !== M.seq + 1
             ? "seq"
@@ -1391,6 +1618,7 @@ function onAct(cx, conn, who, msg) {
 function queuePush(cx, k, topic, body) {
   const st = cx.st;
   const entry = { k, topic, body, bytes: jsonBytes(body) };
+  if (!withinPushBudget(cx, entry)) return;
   const had = st.outbox.get(k);
   if (had) st.outboxBytes -= had.bytes;
   st.outbox.set(k, entry);
@@ -1426,6 +1654,40 @@ function boundOutbox(cx, keep) {
   }
   if (dropped)
     cx.notes.push({ what: "outbox-full", dropped, held: st.outbox.size });
+}
+
+// The pitch's day of pushes (pushesPerDay, pushBytesPerDay): a `start` or an `act` that
+// does not end its match takes one push and its bytes; a match's end, `keep` and `open`
+// are never held back. Past either budget the push is not made: logged `push-capped`
+// on the first and every hundredth.
+function withinPushBudget(cx, e) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  if (!(e.topic === "start" || (e.topic === "act" && e.body?.over !== true)))
+    return true;
+  const day = 24 * 3600;
+  const count = st.budget.pushes ?? bucket(L.pushesPerDay, now);
+  const bytes = st.budget.pushBytes ?? bucket(L.pushBytesPerDay, now);
+  const fill = (b, burst) => {
+    b.tokens = Math.min(
+      burst,
+      b.tokens + (Math.max(0, now - b.t) / 1000) * (burst / day),
+    );
+    b.t = now;
+  };
+  fill(count, L.pushesPerDay);
+  fill(bytes, L.pushBytesPerDay);
+  st.budget.pushes = count;
+  st.budget.pushBytes = bytes;
+  cx.dirty.pitch = true;
+  if (count.tokens >= 1 && bytes.tokens >= e.bytes) {
+    count.tokens -= 1;
+    bytes.tokens -= e.bytes;
+    return true;
+  }
+  if (st.capped++ % 100 === 0)
+    cx.notes.push({ what: "push-capped", k: e.k, capped: st.capped });
+  return false;
 }
 
 const pushEffect = (st, e) => ({
@@ -1554,7 +1816,7 @@ export function listingEntry(st) {
     if (m.role === "player") {
       playerMembers++;
       if (m.conn) players++;
-      else if (id !== st.host) evictable = true;
+      else if (id !== st.host && id !== st.hostHome) evictable = true;
     } else if (m.conn) watchers++;
   }
   if (players === 0 || players >= o.seats) return null;
@@ -1572,6 +1834,7 @@ function settle(cx) {
   const { st, now } = cx;
   if (succeed(cx))
     send(cx, joinedConns(st), { t: "host", host: st.host, ...stamp(cx) });
+  payOwed(cx);
 
   const entry = listingEntry(st);
   const L = st.opts.limits;
@@ -1605,6 +1868,8 @@ function nextAlarm(st, now) {
     if (at > now) due.push(at);
   }
   if (st.listing.entry) due.push(st.listing.at + L.listRefreshMs);
+  const owed = owedAt(st);
+  if (owed !== null) due.push(Math.max(owed, now + 1));
   if (!st.fresh && !anyoneOn(st) && st.outbox.size === 0)
     due.push(st.touched + L.idleMs);
   return due.length ? Math.min(...due) : null;
@@ -1656,8 +1921,8 @@ function finish(cx) {
 //
 // Six records (PROTOCOL.md "Persisted records"), written whole except the log, which
 // only grows within a match and is cleared when the next one starts:
-//   pitch    { code, made, s, host, hostAway, open, listing, alarmAt, touched, budget,
-//              kicked, retired }
+//   pitch    { code, made, s, host, hostAway, hostHome, open, listing, alarmAt,
+//              touched, budget, kicked, retired }
 //   doc      { v, by, sid, text }                    text: the document as JSON
 //   members  [{ id, joined, since, role, me, on, key }]   on: connected when written;
 //                                                key: the member's key
@@ -1673,6 +1938,7 @@ const pitchRecord = (st) => ({
   s: st.s,
   host: st.host,
   hostAway: st.hostAway,
+  hostHome: st.hostHome,
   open: st.open,
   listing: st.listing,
   alarmAt: st.alarmAt,
@@ -1680,6 +1946,7 @@ const pitchRecord = (st) => ({
   budget: st.budget,
   kicked: st.kicked,
   retired: st.retired,
+  kickedPlaces: st.kickedPlaces,
 });
 
 const membersRecord = (st) =>
@@ -1691,6 +1958,7 @@ const membersRecord = (st) =>
     me: m.me,
     on: Boolean(m.conn),
     key: m.key,
+    ...(m.addr ? { addr: m.addr } : {}),
   }));
 
 function buildPersist(cx) {
@@ -1755,7 +2023,10 @@ export function rebuildPitch({
     throw new TypeError("not a pitch code");
   const st = blank(code, now, resolveOptions(options));
   const cx = context(st, now);
-  for (const k of conns) connState(st, k.conn, now);
+  for (const k of conns) {
+    const c = connState(st, k.conn, now);
+    if (typeof k.addr === "string" && k.addr) c.addr = k.addr;
+  }
   if (!stored?.pitch) return { state: st, effects: [] };
 
   const P = stored.pitch;
@@ -1765,6 +2036,7 @@ export function rebuildPitch({
     s: P.s,
     host: P.host,
     hostAway: P.hostAway,
+    hostHome: typeof P.hostHome === "string" ? P.hostHome : null,
     open: P.open,
     listing: P.listing ?? { entry: null, at: null },
     // undefined (unknown) differs from any deadline, so finish() always sets it
@@ -1773,6 +2045,7 @@ export function rebuildPitch({
     budget: P.budget ?? { acts: null, starts: null },
     kicked: Array.isArray(P.kicked) ? P.kicked : [],
     retired: Array.isArray(P.retired) ? P.retired : [],
+    kickedPlaces: Array.isArray(P.kickedPlaces) ? P.kickedPlaces : [],
   });
   if (stored.doc)
     st.doc = {
@@ -1798,6 +2071,7 @@ export function rebuildPitch({
       me: checkedMe(r.me),
       conn: null,
       key: keyed ? r.key : mintKey(),
+      ...(typeof r.addr === "string" ? { addr: r.addr } : {}),
     });
     if (r.on) wasOn.push(r.id);
     else wasOff.add(r.id);

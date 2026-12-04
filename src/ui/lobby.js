@@ -5,6 +5,7 @@
 // or invite only), the host's match options and START. Built once; update(state)
 // changes only what changed, so picking a name is never interrupted by someone else
 // joining.
+import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
 import {
@@ -189,7 +190,10 @@ export class Lobby {
     this.shareBtn = button("SHARE THE LINK", () => hooks.share(), "small", {
       "data-test": "share",
     });
-    this.linkText = h("span.link-text", location.host + location.pathname);
+    this.linkText = h(
+      "span.link-text",
+      new URL(linkOrigin()).host + location.pathname,
+    );
     // the pitch's last finished match, when the room keeps its replay
     this.replayBtn = button(
       "WATCH THE LAST MATCH",

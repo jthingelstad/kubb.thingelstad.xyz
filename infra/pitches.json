@@ -14,7 +14,7 @@
     },
     "AllowedOrigins": {
       "Type": "String",
-      "Default": "https://throwingwood.com,https://app.throwingwood.com",
+      "Default": "https://throwingwood.com,https://play.throwingwood.com",
       "Description": "Comma separated Origin allow-list for the apps' calls; an origin without a port allows any port. Local pages use the local api stand-in, never this function"
     },
     "ReelsFunctionArn": {

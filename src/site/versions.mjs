@@ -24,17 +24,18 @@
 // Each is "major.minor.patch". supported is never newer than appStore (a test holds
 // it), so a player is never shut out for a version they cannot get. onlinePlay may be
 // newer than appStore only while the version that plays online with the web is in
-// TestFlight and not yet in the App Store (the owner, 2026-12-01: web 1.22.0 is on
-// engine 1.11 alone, the App Store's 1.4.0 carries engine 1.8, and the first iPhone
-// version on 1.11 is 1.7.0). While it is, ONLINE_NOTE says so, plainly, where the web
+// TestFlight and not yet in the App Store (the owner, 2026-12-02: web 1.25.0 is on
+// engine 1.13 alone, the App Store's 1.4.0 carries engine 1.8, and the first iPhone
+// version on 1.13 is 1.9.0, in TestFlight within the hour of this release). While it is, ONLINE_NOTE says so, plainly, where the web
 // tells someone about the iPhone app: a pitch's update line and /ios/'s TestFlight
 // section. The iPhone app's own reader (throwingwood-ios docs/ONLINE.md "Telling a
 // player to update") takes a floor newer than the App Store's as a file it cannot read,
 // so its builds change nothing and send nobody to a store that cannot help them. Set
-// appStore to 1.7.0 (or later) the day Apple releases it, and the note goes.
+// appStore to 1.9.0 (or later) the day Apple releases it, and the note goes. Apple
+// released iPhone 1.9.0 on 2026-12-03, so it is set and ONLINE_NOTE is null.
 export const IOS = Object.freeze({
-  appStore: "1.4.0",
-  onlinePlay: "1.7.0",
+  appStore: "1.9.0",
+  onlinePlay: "1.9.0",
   supported: null,
 });
 

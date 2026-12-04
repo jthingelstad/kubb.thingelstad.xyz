@@ -124,7 +124,7 @@ test("the pitches table and games bucket", () => {
   assert.deepEqual(tls.Condition, { Bool: { "aws:SecureTransport": "false" } });
   assert.equal(
     pitches.Parameters.AllowedOrigins.Default,
-    "https://throwingwood.com,https://app.throwingwood.com",
+    "https://throwingwood.com,https://play.throwingwood.com",
   );
 });
 

@@ -387,9 +387,11 @@ end
 -- throw needs, as plan.spread reads it) with the swing's pull added (a mean shake's
 -- plan.tune.lateralDeg), so a longer throw from the side counts against a lane.
 local function lineHit(range, lname, lt, t)
-	local lv = autothrow.cpuLevel(lname)
+	-- the hand the baton is thrown with (autothrow.batonHand: tune.apart's scale and nerves
+	-- while the tilt is apart, since 1.12.0; the core's swingScale before)
+	local sc, lv = autothrow.batonHand(lname)
 	local nd = plan.nervesSd(lv, plan.backFor(range), 0, 1, false)
-	local pd = plan.tune.lateralDeg * t.shakeMax * 0.5 * (t.swingScale[lname] or 1) * (lv.shakeGain or 1)
+	local pd = plan.tune.lateralDeg * t.shakeMax * 0.5 * sc * (lv.shakeGain or 1)
 	local sd = math.tan(math.rad(math.sqrt(nd * nd + pd * pd))) * range
 	if sd < 1e-6 then return 1 end
 	return erf(lt.hitHalf / (sd * 1.4142135623730951))

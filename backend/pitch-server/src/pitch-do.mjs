@@ -26,9 +26,15 @@
 // and the lobby call are held until the change they report is durable.
 import { DurableObject } from "cloudflare:workers";
 import { PITCH_CODE, playerOn, rebuildPitch, step } from "../core.mjs";
-import { allowed } from "./http.mjs";
+import { allowed, placeHash } from "./http.mjs";
 import { say, short } from "./log.mjs";
-import { PUSH, pushRequest, refusedForGood, retryDelay } from "./push.mjs";
+import {
+  PUSH,
+  pushRequest,
+  refusedForGood,
+  retryAfterMs,
+  retryDelay,
+} from "./push.mjs";
 
 // Five small records as JSON (pitch, doc, members, match, head), the current match's
 // action log, and the outbox of pushes AWS has not confirmed, with their retry state.
@@ -48,6 +54,8 @@ const LIMIT_VARS = {
   ACTS_BURST: "actsBurst",
   STARTS_PER_HOUR: "startsPerHour",
   STARTS_BURST: "startsBurst",
+  PUSHES_PER_DAY: "pushesPerDay",
+  PUSH_BYTES_PER_DAY: "pushBytesPerDay",
 };
 
 // The object's own limits, from the environment the same way.
@@ -143,6 +151,7 @@ export class PitchDO extends DurableObject {
         member: at.member ?? null,
         role: at.role ?? null,
         rev: at.rev ?? 1,
+        addr: at.addr ?? null,
       });
     }
     this.woke = { stored: Boolean(stored.pitch), sockets: conns.length };
@@ -164,7 +173,8 @@ export class PitchDO extends DurableObject {
       "SELECT k, topic, body, tries, due FROM outbox ORDER BY rowid",
     )) {
       out.outbox.push({ k: r.k, topic: r.topic, body: JSON.parse(r.body) });
-      if (r.tries > 0) this.retry.set(r.k, { tries: r.tries, due: r.due });
+      if (r.tries > 0 || r.due > 0)
+        this.retry.set(r.k, { tries: r.tries, due: r.due });
     }
     return out;
   }
@@ -198,6 +208,10 @@ export class PitchDO extends DurableObject {
       return new Response("bad pitch", { status: 400 });
     if (url.pathname === "/dev") return this.dev(request, url, code);
     if (!this.state) this.build(code, {}, []);
+    // the place it comes from, as this pitch names it (never the address itself);
+    // worked out before the room is counted, so nothing awaits between the count and
+    // the accept (concurrent upgrades would otherwise all pass room())
+    const addr = await placeHash(request, this.env.PUSH_SECRET, code);
     const refused = (await this.makes(request)) ?? this.room();
     if (refused) return refused;
     const [client, server] = Object.values(new WebSocketPair());
@@ -209,6 +223,7 @@ export class PitchDO extends DurableObject {
       role: null,
       code,
       at: this.clock(),
+      addr,
     });
     this.sockets.set(conn, server);
     say(this.env, "join", { pitch: code, sockets: this.sockets.size });
@@ -268,7 +283,12 @@ export class PitchDO extends DurableObject {
     const at = ws.deserializeAttachment();
     if (!at?.conn || !this.state) return;
     if (!this.sockets.has(at.conn)) this.sockets.set(at.conn, ws);
-    this.handle({ type: "frame", conn: at.conn, text: message });
+    this.handle({
+      type: "frame",
+      conn: at.conn,
+      text: message,
+      addr: at.addr ?? null,
+    });
   }
 
   async webSocketClose(ws, code, reason) {
@@ -444,6 +464,7 @@ export class PitchDO extends DurableObject {
 
   async attempt(e) {
     let status = 0;
+    let later = null; // a 429's retry-after
     // A timer of our own, cleared on the answer: AbortSignal.timeout's timer would run
     // on after the answer and keep the object awake (and in-flight) for its full span.
     const abort = new AbortController();
@@ -464,6 +485,7 @@ export class PitchDO extends DurableObject {
         signal: abort.signal,
       });
       status = res.status;
+      later = retryAfterMs(status, res.headers.get("retry-after"));
       await res.body?.cancel();
     } catch {
       status = 0; // no answer
@@ -493,6 +515,29 @@ export class PitchDO extends DurableObject {
       .exec("SELECT 1 AS x FROM outbox WHERE k = ?", e.k)
       .toArray().length;
     if (!still) return;
+    // told when to come back (the api's day's cap on a match's end): then, and it is
+    // not a try, so the push outlasts the rest of the day
+    if (later !== null) {
+      const tries = this.retry.get(e.k)?.tries ?? 0;
+      const due = this.clock() + later;
+      this.retry.set(e.k, { tries, due });
+      this.sql.exec(
+        "UPDATE outbox SET tries = ?, due = ? WHERE k = ?",
+        tries,
+        due,
+        e.k,
+      );
+      say(this.env, "push-failed", {
+        pitch: this.code,
+        k: e.k,
+        topic: e.topic,
+        status,
+        tries,
+        later: Math.round(later / 1000),
+      });
+      this.syncAlarm();
+      return;
+    }
     const tries = (this.retry.get(e.k)?.tries ?? 0) + 1;
     const max = objectLimit(this.env, "PUSH_TRIES_MAX", PUSH.triesMax);
     if (refusedForGood(status) || tries >= max) {

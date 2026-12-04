@@ -171,18 +171,24 @@ export function memoryStore({ now = Date.now } = {}) {
     async countShare(day, cap, exp) {
       return count(`shares#${day}`, cap, exp);
     },
-    async countRecord(kind, day, { cap, bytesCap, bytes }, exp) {
-      const k = `${kind}s#${day}|count`;
-      const had = items.get(k);
-      const n = had?.n ?? 0;
-      const b = had?.b ?? 0;
-      if (bytesCap != null && bytes > bytesCap) return false;
-      if (had && cap != null && n >= cap) return false;
-      if (had && bytesCap != null && b > bytesCap - bytes) return false;
-      items.set(k, { n: n + 1, b: b + bytes, exp });
-      return true;
+    async countPushes(day, caps, exp) {
+      return countBytes(`games#${day}|pushes`, caps, exp);
+    },
+    async countRecord(kind, day, caps, exp) {
+      return countBytes(`${kind}s#${day}|count`, caps, exp);
     },
   };
+
+  function countBytes(k, { cap, bytesCap, bytes }, exp) {
+    const had = items.get(k);
+    const n = had?.n ?? 0;
+    const b = had?.b ?? 0;
+    if (bytesCap != null && bytes > bytesCap) return false;
+    if (had && cap != null && n >= cap) return false;
+    if (had && bytesCap != null && b > bytesCap - bytes) return false;
+    items.set(k, { n: n + 1, b: b + bytes, exp });
+    return true;
+  }
 
   function count(pk, cap, exp) {
     const had = items.get(`${pk}|count`);

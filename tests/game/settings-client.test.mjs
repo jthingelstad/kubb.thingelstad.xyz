@@ -113,7 +113,6 @@ browserTest(
       const picked = await text(page, "settings-name-text");
       assert.equal(picked.split(" ")[1], word);
       assert.equal(await pref(page, "name"), picked);
-      await pick(page, "menu-meter", "linear");
       await pick(page, "menu-side", "left");
       await pick(page, "mute", "off");
       await page.click("[data-test=settings-done]");
@@ -128,7 +127,6 @@ browserTest(
         return {
           name: game.playerName,
           level: game.level,
-          meter: game.meter,
           side: game.meterSide,
           muted: sound.muted,
         };
@@ -137,7 +135,6 @@ browserTest(
         name: picked,
         // the older choice is kept, never reset, though nothing sets it now
         level: "pro",
-        meter: "linear",
         side: "left",
         muted: true,
       });
@@ -261,13 +258,13 @@ browserTest(
   "a segmented bar is one Tab stop: the arrow keys move the choice inside it, Home and End too",
   async () => {
     const page = await open(env, "/settings/", "desktop", {
-      prefs: { name: "Brave Birch", meter: "clock" },
+      prefs: { name: "Brave Birch" },
     });
     try {
-      await page.waitForSelector("[data-test=menu-meter] .seg");
-      const bar = "[data-test=menu-meter] .seg";
+      await page.waitForSelector("[data-test=menu-throw] .seg");
+      const bar = "[data-test=menu-throw] .seg";
       assert.equal(await page.getAttribute(bar, "role"), "radiogroup");
-      assert.equal(await page.getAttribute(bar, "aria-label"), "Throw control");
+      assert.equal(await page.getAttribute(bar, "aria-label"), "Throw");
       // the chosen part alone takes Tab; the others are out of the Tab order
       const tabs = await page.$$eval(`${bar} .seg-btn`, (bs) =>
         bs.map((b) => [
@@ -277,21 +274,21 @@ browserTest(
         ]),
       );
       assert.deepEqual(tabs, [
-        ["clock", 0, "true"],
-        ["linear", -1, "false"],
-        ["direct", -1, "false"],
+        ["easy", -1, "false"],
+        ["standard", 0, "true"],
+        ["hard", -1, "false"],
       ]);
-      // from the bar before, one Tab lands on the chosen part, the next leaves the bar
+      // the bar after it is one Tab stop away: Shift+Tab from it lands on the chosen part
       await page.focus("[data-test=mute] .seg-btn[aria-checked=true]");
-      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
       assert.equal(
         await page.evaluate(() => document.activeElement.dataset.value),
-        "clock",
+        "standard",
       );
       // the arrow keys pick, and the focus follows the choice (the rows are drawn
       // again after a pick)
       await page.keyboard.press("ArrowRight");
-      assert.equal(await pref(page, "meter"), "linear");
+      assert.equal(await pref(page, "throw"), "hard");
       assert.equal(
         await page
           .evaluate(() => [
@@ -299,22 +296,20 @@ browserTest(
             document.activeElement.getAttribute("aria-checked"),
           ])
           .then((v) => v.join()),
-        "linear,true",
+        "hard,true",
       );
-      await page.keyboard.press("ArrowRight");
-      assert.equal(await pref(page, "meter"), "direct");
       await page.keyboard.press("ArrowRight"); // round to the first
-      assert.equal(await pref(page, "meter"), "clock");
+      assert.equal(await pref(page, "throw"), "easy");
       await page.keyboard.press("End");
-      assert.equal(await pref(page, "meter"), "direct");
+      assert.equal(await pref(page, "throw"), "hard");
       await page.keyboard.press("Home");
-      assert.equal(await pref(page, "meter"), "clock");
+      assert.equal(await pref(page, "throw"), "easy");
       await page.keyboard.press("ArrowLeft");
-      assert.equal(await pref(page, "meter"), "direct");
+      assert.equal(await pref(page, "throw"), "hard");
       await page.keyboard.press("Tab");
       assert.notEqual(
         await page.evaluate(() =>
-          document.activeElement.closest("[data-test=menu-meter]") ? 1 : 0,
+          document.activeElement.closest("[data-test=menu-throw]") ? 1 : 0,
         ),
         1,
         "Tab leaves the bar",
@@ -398,7 +393,7 @@ browserTest(
         "BACK TO THE PITCH",
       );
       await practice.click("[data-test=menu-settings]");
-      for (const t of ["settings-name", "menu-meter", "menu-side", "mute"])
+      for (const t of ["settings-name", "menu-side", "menu-one-key", "mute"])
         assert.ok(await has(practice, t), `Settings has ${t}`);
       assert.equal(
         await practice.textContent("[data-test=settings-name-text]"),

@@ -1,7 +1,13 @@
 // Every page of the site: the path it is served at, the file it is built to,
 // and its HTML. The game pages take the build's runtime config and assets.
 import { esc, gamePage, page } from "./layout.mjs";
-import { GAME_READY, SITE_TITLE, SUPPORT_EMAIL } from "./site.mjs";
+import {
+  APP_STORE_ID,
+  APP_STORE_URL,
+  GAME_READY,
+  SITE_TITLE,
+  SUPPORT_EMAIL,
+} from "./site.mjs";
 import { LANDING_PAGES } from "./landing.mjs";
 import { PITCHSIDE_PAGES } from "./pitchside.mjs";
 import { CHANGELOG_PAGES } from "./changelog.mjs";
@@ -88,14 +94,13 @@ function rules({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="throw">
   <h2 class="display" id="throw">Throwing on the web</h2>
   ${GAME_READY ? "" : `<p class="notice">The game is still being built; this is how its throw is designed to work.</p>`}
-  <p>Choose Clock, Linear or Direct in Settings under Throw control. Clock and Linear draw a meter beside the pitch. Throw side moves the meter or Direct grip to the hand you use.</p>
+  <p>Every throw is the same three moves, with a finger, a mouse or the keyboard.</p>
   <ol class="throw-steps">
-    <li><strong>Pull back to the stripes.</strong> On the clock, drag the knob from the bottom up the left side. On the track, drag the knob down. Go at any speed. How far back you go is the power.</li>
-    <li><strong>Flick through and let go on the solid mark.</strong> Swing quickly back through the bottom and up, and let go on the solid mark. Where you let go is the arc. A slow flick throws short.</li>
-    <li><strong>Or change your mind.</strong> Bring the knob back to the bottom slowly and nothing is thrown.</li>
+    <li><strong>Pull back for distance.</strong> Press anywhere on the pitch and pull down. A light bar comes up with the knob. Pull to the stripes. How far you pull is how far it goes, and the bar shows the distance.</li>
+    <li><strong>Let go to swing.</strong> The knob swings up the bar at a steady pace.</li>
+    <li><strong>Tap on the solid mark.</strong> Tap anywhere as the knob crosses the solid mark. Early or late, the throw goes where your timing sent it.</li>
   </ol>
-  <p>Your finger does not have to cover the meter. You can drag outside the clock’s ring, or stroke anywhere low on the screen with the track. For your first few throws, and after a slow one, the meter tells you what to do next. Your last throw’s marks stay on it as faint knobs.</p>
-  <p>With Direct, touch a target, draw back, then swipe forward and lift. You can also start on the wood at the side to keep the current target. A deeper draw sends the wood farther. The release mark shows the planned arc. The dashed ribbon previews the flight before impact.</p>
+  <p>With the keyboard, hold Space to pull back, let go to swing and press Space on the solid mark. One key in Settings makes each a single press, for a switch or anyone who cannot hold a key. Throw side in Settings moves the bar to the hand you use.</p>
   <table class="controls">
     <caption class="label">Before the throw</caption>
     <tbody>
@@ -103,7 +108,7 @@ function rules({ tinylytics, config = {} }) {
       <tr><th scope="row">ARC, or R and F</th><td>A higher arc drops in steeper. A lower arc drives in harder: close to a kubb ARC goes down into DRIVE, where the baton leaves your hand low and hard and does not flip.</td></tr>
       <tr><th scope="row">TILT, or Q and E</th><td>Tilt leans the baton to steer it through a group. For a kubb it is SPIN, which keeps it steady in the air.</td></tr>
       <tr><th scope="row">ARC open, or hold Shift</th><td>The side view: the camera out over your shoulder, with the arc drawn. Sliding TILT shows it too.</td></tr>
-      <tr><th scope="row">STAND, or A and D, W and S</th><td>Where you stand. Drag the ring along your line or back from it. When there is an advantage line, you can go up to it.</td></tr>
+      <tr><th scope="row">Drag two fingers, scroll sideways, or A and D, W and S</th><td>Where you stand. Sideways moves you along your line; up steps forward and down steps back. When there is an advantage line, you can go up to it.</td></tr>
     </tbody>
   </table>
   <table class="controls">
@@ -125,6 +130,7 @@ function rules({ tinylytics, config = {} }) {
       "How to play kubb in five short cards, and how to throw on the web with a finger or a mouse.",
     body,
     tinylytics,
+    app: APP_STORE_URL ? APP_STORE_ID : null,
     release: config.release?.text,
   });
 }
@@ -134,7 +140,7 @@ function rules({ tinylytics, config = {} }) {
 // listing links here, so it covers both the website and the app. Keep it in step
 // with what the game keeps: AGENTS.md "Recorded games", "Reports", "Replays",
 // "Analytics", "The site" (the newsletter) and throwingwood-ios
-// docs/DISTRIBUTION.md; the match against the computer kept on the device
+// docs/DISTRIBUTION.md and docs/ANALYTICS.md (the apps' anonymous counts, 2026-12-02); the match against the computer kept on the device
 // (src/game/solo-save.js, throwingwood-ios docs/MATCH.md), and the footer's photo,
 // the shared owner's avatar from avatars.micro.blog (src/site/layout.mjs footer, the
 // CSP's img-src), shown on every page but the game's own.
@@ -159,10 +165,15 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
-  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do the iPhone app and embedded replays.</p>
+  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do embedded replays.</p>
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
+</section>
+<section class="frame prose" aria-labelledby="app-counts">
+  <h2 class="display" id="app-counts">Counting in the apps</h2>
+  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro count how often their screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then they send those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and the app’s version. Never your name, a team, a pitch’s link, a score or anything you type. From a Kid match only its start and its end are counted.</p>
+  <p>Nothing ties the counts to you or your device. Each day the app makes up a new random number, kept only while it runs, so Tinylytics can tell roughly how many devices played that day; Tinylytics does not keep it. The counts are used only to see which parts of the game are played, and they are not used for advertising or tracking.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
   <h2 class="display" id="newsletter">The newsletter</h2>
@@ -171,7 +182,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
-  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States. The newsletter list is the one thing kept elsewhere, with Buttondown. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
+  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the apps’ screens and actions, with Tinylytics. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
   <p>The game doesn’t ask your age or anything about you. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
@@ -329,8 +340,37 @@ function embed({ config, assets }) {
   });
 }
 
+// /handoff/ (throwingwood.com): the page the game's own host frames once, out of sight,
+// to take the settings a browser kept here (src/net/handoff.js, public/js/handoff.js).
+// Its viewer response function lets only play.throwingwood.com frame it
+// (infra/embed-response.mjs). Nothing to read: a line for anyone who opens it.
+function handoff({ config }) {
+  return page({
+    path: "/handoff/",
+    title: `Settings · ${SITE_TITLE}`,
+    description:
+      "Brings the settings this browser kept on throwingwood.com to the game.",
+    noindex: true,
+    body: `<section class="frame intro">
+  <h1 class="display">Nothing to see here</h1>
+  <p class="lede">This page hands your settings to the game. <a href="/#play">Play kubb</a></p>
+</section>`,
+    tinylytics: false,
+    release: config.release?.text,
+    scripts: ["/js/handoff.js"],
+  });
+}
+
 export const PAGES = [
   ...LANDING_PAGES,
+  {
+    path: "/handoff/",
+    file: "handoff/index.html",
+    render: handoff,
+    noindex: true,
+    analytics: false,
+    sources: ["src/site"],
+  },
   {
     path: "/rules/",
     file: "rules/index.html",

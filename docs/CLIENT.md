@@ -23,7 +23,14 @@ the engine's.
 list): in step at once, mid-match or not, it never acts or hosts and has its own card
 between matches. docs/OBSERVER.md.
 
+With the game on its own host (`"playHost"`, AGENTS.md "Hosting") these pages are
+play.throwingwood.com's, and throwingwood.com sends a browser there; the pitch link people
+share stays `https://throwingwood.com/p/<code>`. The first time a browser opens a game page
+on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
+(`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
+
 A failure to start shows a plain error card with RELOAD and HOME. HOME, on every card, is
+`config.home`: play.'s launcher, `/`, where the game has its own host, else
 the landing page's `/#play` (`/` is the landing page and the web game's page in one since
 the 1.0 design; `/web/` answers 301 there for links from before). PLAY NOW there opens `/p/<code>?solo=1&play=1`:
 with no kept match options (`soloKept`) the match starts at once on `FIRST_MATCH` (Park, a
@@ -50,7 +57,7 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/ui/welcome.js`                                                                          | The pitch link's welcome for a device new to the game (docs/MULTIPLAYER.md "The welcome").                                                                                                                                                                   |
 | `src/game/raise-touch.js`                                                                    | Pure: raising by touch, where the drawn kubb is, which end a tap or drag means, its tilt.                                                                                                                                                                    |
 | `src/game/sound.js`                                                                          | `Sound`: the knocks and the king's chord through Web Audio; unlock on the first pointer down; mute remembered.                                                                                                                                               |
-| `src/game/nudge.js`, `src/render/nudge.js`                                                   | The throw's nudge: when it shows and the ghost's throw (pure), and its drawing over the meter ("The nudge", below).                                                                                                                                          |
+| `src/game/nudge.js`                                                                          | The throw's nudge: when the ghost of the one throw shows (pure; the ghost is `render/throw-hud.js`, "The nudge", below).                                                                                                                                     |
 | `src/game/prefs.js`                                                                          | `prefs`: localStorage, wrapped so a blocked store only forgets.                                                                                                                                                                                              |
 | `src/game/draw.js`                                                                           | The renderer's functions the game uses, in one place.                                                                                                                                                                                                        |
 | `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle cards (naming who acts on a shared pitch), the winner, solo options, a plain notice, and the raise and punishment panels.                                                                                    |
@@ -167,28 +174,54 @@ never waited on, and plays the other pitches' sounds that are due
 
 ## The throw
 
-All by Pointer Events with pointer capture; the canvas has `touch-action: none` and the
-game page no text selection. A press is tried in this order: the meter (the clock's ring,
-the linear meter's knob, then its body, which takes the press and does nothing), the
-target circle (56 px round it on touch, 30 px with a mouse), the thrower, then
-the clock's finger track (touch), the linear meter's throw zone, and last a tap on the
-pitch. The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
-a press outside it first closes an open plate. On a
-wide canvas a finger grabs the linear meter's knob across its channel only, and the rest
-of its body is throw zone (a tap aims, a drag strokes): `linearFirst` and `inLinearZone`
-in `src/game/layout.js`, "A phone on its side" below.
+**One throw since web 1.26.0** (the owner, 2026-12-03 and 12-04, after he and Tyler played
+it: the timed release everywhere; Clock, Linear and Direct are gone from Settings). Pull
+back for distance, let go to start the swing, tap to release: `src/game/timed.js` turns
+the three into the engine's ordinary touch samples (`timedSamples`, one tempo of
+400°/s for every throw level; the level only widens or narrows the engine's bars), so the
+engine is unchanged and the live check believes it. The display is a light heads-up bar
+on the linear meter's geometry (`src/render/throw-hud.js`, "Think more like a heads up
+display, something that's kind of transparent and light that appears when you start
+pulling down"): on touch it is hidden until a press anywhere on the pitch pulls down
+(`timedHidden`, the summon), comes up beside the finger toward the screen's middle
+(`hudTune.offset`, 64 px: "it appears right under your finger"), never under it, and fades
+1.2 to 1.6 s after the tap; with a mouse or keys it
+stands at its edge. A tap on the pitch still aims. Keys: hold Space (or Enter) to pull,
+let go to swing, press on the solid mark; Settings, One key makes each a single press.
+A stuck player (the nudge's trigger, `src/game/nudge.js`: a new device after 8 s, any after
+30 s idle or two fumbles) is shown a ghost of the gesture on the display
+(`drawThrowGhost`, `ghostAt`: a fingertip pulls to the stripes, lets go, taps on the
+solid mark; a still picture under reduced motion), drawing only, until the next press.
+Standing has no control on touch: two fingers dragged on the pitch walk the stance
+(sideways along the line, up forward, `twoFingers`, `standBy`), and a sideways wheel or
+trackpad scroll walks it along the line; A/D and W/S still step. STAND's plate is hidden
+while the timed throw is on (`noStand`). Settings, Throw side moves the bar to either
+edge. Since web 1.26.1 the clock's, the linear meter's and Direct's own drawing and
+strokes are gone from the code (the dial's drag and its feed, the touch pendulum trial,
+Direct's gesture, the old nudge's ghost knob and the coach's stroke lines). What stays of
+them is geometry: the layout still gives the bar its box where the screen has the room
+and the clock's box where it has not, and the press order below still tells the pull
+from the aim. The notes below on the meters' looks, words and strokes are their history.
 
-- **The dial** (lower right on a wide screen, lower left with Settings, Throw side, Left; lower
-  centre on a tall one): drag is the arm, letting go is the release. Pointing and
-  throwing work touching only the dial.
+All by Pointer Events with pointer capture; the canvas has `touch-action: none` and the
+game page no text selection. A press is tried in this order: the bar's knob or the
+clock's ring, the target's ring, the bar's body, the target circle (56 px round it on
+touch, 30 px with a mouse), the thrower, then beside the clock's ring (touch) or the bar's
+throw zone, and last a tap on the pitch. A press on the bar, its zone or beside the clock
+is the pull; with the display hidden (touch) it and a tap on the pitch wait as the summon,
+a pull down being the throw and anything else the aim (`Game.down`). The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
+a press outside it first closes an open plate. On a
+wide canvas a finger grabs the bar's knob across its channel only, and the rest of its
+body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` in
+`src/game/layout.js`, "What the old meters left" below.
+
 - **The target**: drag the circle, tap the pitch, or the arrow keys. A finger aims as on
   the iPhone (a tester, 2026-11-19: aiming is "very touchy and hard to place"): a tap
   places the circle, and a drag from the circle or from anywhere on the pitch moves it
   relatively at half the finger's travel (`tune.touchAim` 0.5, finger 2 : circle 1),
   measured under the camera of the press (`Game.relAim`), so it never jumps under the
   finger and the finger never hides it. A mouse drags the circle itself, as before. The
-  meter's presses come first: a tap in the linear meter's throw zone still aims and a
-  drag there strokes the meter; a drag on the clock's finger track still turns the arm.
+  throw's presses come first: a tap in the throw zone still aims and a pull there throws.
 - **Standing**: STAND in the plan, a drag on a picture of the line ("Standing", below).
   Or A/D and W/S, or STAND's arrow keys. There is no WALK.
 - **The plan**: the ARC and TILT (a baton) or SPIN (a kubb) sliders and STAND, each a
@@ -221,8 +254,7 @@ are two sliders now, and PLAN VIEW is SIDE VIEW.
   DRIVE where it is tall enough, the knee a heavy mark. A plan under the knee reads
   `DRIVE 3°` or `DRIVE −5°` on the plate and the slider, "Arc, 5 degrees down, drive" to a
   screen reader, its plate's picture a line falling into a kubb, and its caption "A drive
-  goes in low and hard, with no flip." A drive that falls SHORT has the coach lead the
-  next throw with "A DRIVE NEEDS MORE POWER." A thrown kubb's ARC starts at the
+  goes in low and hard, with no flip." A thrown kubb's ARC starts at the
   knee and has no drive. Numbers in docs/SYSTEM.md "The drive".
 - **TILT** (a baton) or **SPIN** (a kubb) is horizontal, 0 in the middle with a long heavy
   mark, to 20 degrees either way for a baton's tilt and 3 for a kubb's spin.
@@ -307,206 +339,38 @@ when there is one, and a ring where the thrower stands.
 - The pitch's own "stance" press (on the thrower where it is drawn) is still in the press
   order, and only matters in a view where the thrower is on screen.
 
-**The meter is the player's choice** (Settings, Throw control: Clock, Linear or Direct; the
-`meter` pref, this device's, the clock by default; "Meter" in older notes). Jamie, 2026-11-19: "I'm considering a player preference
-for a circular meter (clock) versus a linear meter ... The logic is the same to me. Just a
-choice if you want to spin your thumb or crank -- or use a different hand to flick." Tyler
-strongly prefers the circle, so the dial stays and stays the default.
+**What the old meters left** (Clock, Linear and Direct were the player's choice until web
+1.26.0; their drawing and strokes went in 1.26.1, and their history is in git). Still in
+use:
 
-- **Direct** (web 1.19.0) draws no meter at all: the throw is the gesture itself, with
-  mouse or touch. Touch a target (or the held wood at the side, which keeps the current
-  target), draw back, then swipe forward and lift; a deeper draw sends the wood
-  farther, a release mark shows the planned arc and a dashed ribbon the likely flight
-  before anything is hit. `src/game/direct.js` (pure: the stroke, its plan and release,
-  and `directSamples`, which hands the stroke to the engine as its own touch input, so the
-  engine judges it as it judges any throw) and `src/render/direct.js` (the grip, the marks
-  and the ribbon; ink and paper on Black & White). Throw side moves its grip; the note under
-  Settings' Throw control and the meter's spoken label say what to do, and the rules page
-  describes it.
-- **The linear meter** (`src/render/linear.js`) is the dial unrolled into a straight track
-  at the right edge of the screen: the knob's home in the middle is the clock's 6, the
-  backswing runs down from it (toward the player) and the forward swing up (toward the
-  target). Grab the knob, draw back to the stripes (the power band), fling up through the
-  middle and let go on the solid mark (the release band). The body is two columns: the lane on the left carries the targets
-  and the live peak, and the channel carries the knob and the last throw's ghosts, so the
-  knob and the finger on it never hide a target. The prompt is a tab on its left at the
-  knob's home.
-- **The marks by pattern** (the 1.0 design, "Meter"): the power band is striped (its
-  colour in stripes on paper, the deep colour the same across the ring or the lane), the
-  release band solid, both with heavy ink end-marks; on the clock's finger track the power
-  band is dashed. Colour stays, but it is no longer the only signal, in every scene. The
-  overpowered zone is cross-hatched (it was hatched one way), so the stripes are the
-  power band's alone, as the coach's "the stripes" needs.
-- **The distance** (the 1.0 design): beside the prompt (WIND BACK, DRAW BACK, FLICK!) an
-  inverted tab with the throw's distance, from the plan's own distance (stance to circle,
-  the session's `plan.dist`): to the tenth under 5 m, "1.5 M", and to the nearest metre
-  from there, "8 M" (`metresWords` in `src/game/game.js`; until web 1.0.0 every distance
-  was whole, so 1.5 m read "2 M"), spoken "1.5 metres": on the clock the two centred over
-  it, on the linear meter at the prompt tab's free end (`tabRect` allows 7 of its heights
-  for the two). Only on this player's own throw.
-- **A watched turn** (the computer's, or another player's on a shared pitch): the meter at
-  half strength, its prompt a WATCH tab on the thrower's team colour, and no WATCH pill
-  over the pitch (the 1.0 design's computer's turn: "the header, a WATCH tab in the
-  computer's colour and the faded meter"). Round a card that dims the pitch the meter is
-  not drawn at all.
-- **The last throw's marks are ghosts, not targets** (a tester, 2026-11-19, of the hollow
-  ink rings that marked it: "the target dot is in the red"). Where the last throw's back
-  and stop were, both meters draw a faded ghost of the knob (and on the clock the outer
-  part of the arm): the knob's wood at 60% of its size and 45% opacity, edged in the
-  stem's brown and never in ink (`dial.js` `tune.ghost`, `ghostAlpha`, `ghostKnob`). It
-  reads as where the arm went; the power and release bands stay the strongest things on
-  the meter. On the linear meter they lie in the channel, under the stem and the knob.
-- **Red never covers the target.** The overpowered zone starts at the session's fixed
-  `overDeg` (150, 11 o'clock) or past the power band, whichever is further back
-  (`dial.js` `overFrom`, both meters), because the engine's overpower cost counts from
-  the band's far edge (`throwplan.lua`: `past = back - sol.powerHi`). A low arc at the far
-  baseline wants 154 to 170 degrees, which the fixed zone used to paint red.
-- **It feeds the engine what the dial does**: the same `arm` in degrees
-  (`armAtY`: one scale both ways, because the flick's speed is degrees a second), through
-  the same feed below. So power, the flick's speed, the release and steadiness are judged
-  exactly as on the clock, a throw's action is the same on a shared pitch, and the choice
-  needs no engine release. A press on the knob is the arm at 6 wherever on the knob it
-  lands (the grab is relative); a press elsewhere on the body only keeps the press from
-  the pitch behind it.
-- **Room is the point.** The straight-through trial of 2026-11-18 was removed because,
-  in Jamie's words, "it was too cramped and visually looked janky": it had 150 px for
-  the whole backswing inside the dial's box (0.8 px a degree). The linear meter is the
-  height the screen can give it up to a cap (`layoutFor`'s `meter`, `linearBox`). The first
-  build took 60% of a tall screen (447 px of travel on 390 x 844); a tester, 2026-11-19:
-  "Make it 1/4 shorter", and Jamie agreed. It is 47% now (`linearH` 0.47, never under
-  `linearHMin` 390 px, never over `linearHMax` 450): 338 px of travel there, 0.94 px a
-  degree, 0.92 in a phone's browser with its bars showing, 1.05 with a mouse. Its foot
-  stays where the thumb is, so the quarter came off the top. Where the track would be shorter than
-  `minTravel` (320 px upright: a small phone's browser) or `wideMinTravel` (210 px on a wide
-  screen, below) the layout's `meter` is `"clock"` and the dial is drawn; the menu says so
-  under the choice. On a tall screen the plan splits either side of the throwing line, left
-  of the meter.
-- **A phone on its side keeps it** (Jamie, 2026-11-19, of the iPhone app: "Bug: On iPhone if
-  I turn on linear and then rotate it goes back to the circular swing."). The chosen meter
-  holds when the phone turns; it is never swapped for the clock because of rotation. On a
-  wide canvas the box takes the whole safe height at its edge, from `tune.linearTopWide`
-  (10 px) under the safe top to half a margin (7 px) over the safe bottom, at most
-  `linearHMax` (450), so a desktop window's box still stands on the bottom where it was; the
-  track needs `wideMinTravel` (210, `linear.js`) instead of the upright 320: 301 px on
-  844 x 390, 261 on 740 x 350. A shorter screen may have a shorter track (Jamie,
-  2026-11-20, asked whether to lower the floor for a 6.1-inch iPhone in Safari: "Yes lower
-  the linear track for that one. It doesn't have to be same size for all. Diff phone size
-  can change it."). The floor was 260, the iPhone app's, and Safari with its bars showing
-  gave a 6.1-inch phone on its side the clock. What Safari gives on its side, with the
-  page's `viewport-fit=cover` (heights from Playwright's device list, which records real
-  Safari; the side and home-indicator insets and the heights with the bars hidden are best
-  knowledge, not measured here; the SE's height with its bars is a guess):
-
-  | Phone (screen, points)   | Bars showing: viewport, track | Bars hidden: viewport, track |
-  | ------------------------ | ----------------------------- | ---------------------------- |
-  | 6.1-inch, 844 x 390      | 844 x 340 to 342, 230 to 232  | 844 x 390, 280               |
-  | 6.1-inch, 852 x 393      | 852 x 343, 233                | 852 x 393, 283               |
-  | 6.3-inch, 874 x 402      | 874 x 352, 243                | 874 x 402, 293               |
-  | 6.7-inch, 932 x 430      | 932 x 380, 270                | 932 x 430, 320               |
-  | 6.9-inch, 956 x 440      | 956 x 390, 281                | 956 x 440, 331               |
-  | 5.4-inch mini, 812 x 375 | 812 x 325 to 327, 215 to 217  | 812 x 375, 265               |
-  | SE, 667 x 375            | about 667 x 325, about 236    | 667 x 375, 286               |
-
-  The insets: 47 px a side on 844 x 390, 59 on 852 and 932, 62 on 874 and 956, 50 on the
-  mini, 20 or 21 at the bottom, none on the SE. So 210 keeps 20 px under the 6.1-inch
-  phone's 230 and the mini keeps the linear meter too, by 5 px: Safari a few px taller
-  there gives it the clock, as before. Every phone in the table keeps it, in every header
-  and on both sides. The box needs a canvas 299 px high with no insets (320 with a 6.1-inch
-  phone's); under that it is the clock, and so is the first 4-inch SE (568 x 320) in
-  practice, where the tray meets the rail. The short track is the same instrument at a
-  finer scale (0.64 px a degree at 230, 0.58 at 210, against 0.84 at 301): the arm is
-  degrees, so the flick's speed (degrees a second), the bands, the SLOW verdict, the
-  coach line and the nudge's ghost all follow it, and the knob, the tab and the grab are
-  the body's width, not its length. The narrowest target, the pro level's power band (8
-  degrees), is 4.7 px at the floor. The iPhone app is unchanged: every iPhone on its side
-  gives it at least 265 pt, over its 260. The other numbers are the iPhone app's
-  (`WideLayout`, `LinearMeter.layout`). Where the box comes up into the header row, the plates at that
-  top corner move in beside it, `tune.meterGap` (10 px) off its body: MENU, the practice
-  tray or the view tray, SKIP and the update note at the right, the rail, HOLLER
-  and the hollers at the left
-  (`meterRoom`; the game sets `--meter-r` and `--meter-l` for `game.css`; nothing moves in
-  the wide view, which draws no meter). The tray, the coach line and the nudge go as
-  below.
-
-- **Not yet**: the meter in use is not recorded with the throw (that needs an engine
-  field), there is no steering from the stroke's straightness (an engine change too), and
-  the touch pendulum trial (below) keeps the clock.
-
-**The finger and the meter apart** (2026-11-19). Jamie: "When you're touching the ring,
-you can't see where you are on the ring. So it would almost be helpful to be able to
-touch outside the ring so that you can see where the movement is. Think of the same thing
-for the other control. There's visual nudges there that help you know what to do, but you
-can't see them if you're touching them. So if you can have the control and the touch be
-slightly distant from each other, that could make that better." Nothing fed to the
-engine changes in kind: both still send `arm` in degrees through the dial feed.
-
-- **Stroke anywhere on the linear meter.** A drag that starts in the throw zone, the
-  canvas below `tune.zoneFrom` (0.6 of its height, `src/game/game.js`), drives the knob
-  exactly as a grab of the knob does: the press point is the knob's home and the arm is
-  `(y0 - y) / scale` at the meter's own scale, clamped. Targets are always in the far half
-  of the pitch, and on a phone held upright the centre line is at 0.54 of the height
-  (0.59 in the browser with its bars showing), so the zone is the near half, with nothing
-  to aim at; the meter becomes a gauge watched while the finger works below the pitch. On
-  a wide canvas the whole view is far half (the centre line is below the bottom edge), so
-  field kubbs can lie in the zone there; only a drag throws, so nothing is lost. With a
-  finger on a wide canvas the zone is the meter's half instead, top to bottom (the lower
-  40% of a phone on its side is about 156 px, too shallow for a whole draw back and flick;
-  the plan block and the minimap are on the other half), and the meter's body away from
-  the knob's channel is zone too (the whole-height body stands over the far baseline's
-  outer kubb); the knob's channel and 6 px past the body's outer edge (`chanOuter`) grab
-  at once. A mouse keeps the lower band and the body as before. The
-  press starts as a tap: released within `tapSlop` (10 px) it puts the circle there as any
-  tap does. Moved past it, it becomes the stroke: the engine is fed arm 0 for the press
-  first (`dialNext` holds the finger's arm until that frame), then where the finger is,
-  so the engine's arming rule (a press at 0, then back) holds as for a grab. Every
-  pointer, the mouse too. The plan's sliders, buttons and STAND, the knob and the meter's body,
-  the circle and the thrower all come first, and `?throw=swipe` keeps the clock.
-- **A press on the target's ring always aims** (web 1.5.2; the owner, 2026-11-27, of the
-  iPhone app on an iPad: "On iPad I'm trying to move the drill target and when I tap it is
-  activating the throw instead. I can't find a tap target to move the drill location.").
-  The ring as it is drawn (the marker's ground circle through the aim camera), 10 px round
-  its line, and never under 44 px across (`src/game/target-ring.js`, the app's
-  `TargetRing`): a press there is the target's, a tap or a drag, before the linear meter's
-  body, its throw zone and the clock's outer reach; only the knob and the clock's ring come
-  first. And upright, while the ring's centre is in the throw zone (0.6 of the height or
-  lower: a close target, a thrown kubb's, a drill's on a tall tablet), the zone is only the
-  meter's half of the width (`zoneNarrows`, `inLinearZone`'s `narrow`), so a drag on the
-  other half moves the aim; the nudge's fingertip strokes on the meter's half then. The
-  app's numbers (`MeterLayout.start`, `after`, `zoneNarrows`).
-- **Touch beside the clock's ring.** On touch and pen a press may land on the ring as
-  before (within 1.25 radii of the centre, `grabSlop`) or outside it, out to 2.1 radii
-  (`dial.js` `touchReach`), and the arm is the angle about the centre at any radius, so a
-  finger can go round outside the rim and leave the marks and the knob in view. Where a
-  tap out there could aim (ground the circle can go to lies under the track: all of it on
-  a wide canvas), the press waits (`track`): let go within `tapSlop` it is the tap, and
-  the circle goes there; moved, it is the dial's, fed to the engine as the press where it
-  landed and then where the finger is. A press
-  on the ring is exactly as before (Tyler plays the circle on a phone). A mouse is as
-  before. On a touchscreen held upright (`layoutFor`'s `coarse`, from
-  `(pointer: coarse)`) the clock is 13% smaller (`tune.trackShrink` 0.87) and raised until
-  the finger track (1.1 to 1.55 radii, `st.track`) clears the bottom: on 390 x 844 the
-  radius goes from 101 to 88 px and the centre up 20 px. The track is drawn as a thin ink
-  rail on a paper casing along its middle, only where a finger goes (12 o'clock down the
-  back side, round 6 and up the forward side to `tune.trackPast`, 14 degrees, past the
-  release band), with an hour pip every 30 degrees and the two targets laid on it; it
-  stops short of the prompt plate. While a finger holds the dial from outside the ring
-  (`st.finger`, the pointer's place), a thin spoke runs from the knob out to a ring at the
-  finger. The plan then stands above the track (`plansFoot`), in two columns
-  either side of the throwing line. A phone on its side has no room for the track:
-  touches outside the ring work where there is screen (with the spoke), and no track is
-  drawn.
-
-**Left or right** (Jamie, 2026-11-19, about the linear meter: "Can you flick anywhere?
-Left and right handed folks may want it on one side or the other."). Settings, Throw side
-("Meter side" in older notes), Left or Right (the `meterSide` pref, the right by default; `game.setMeterSide`). The linear meter
-sits at that edge on every canvas, mirrored: its lane toward the screen's centre and its
-prompt tab hanging toward it (`linearGeometry(rect, side)` returns `side`, `laneLeft`,
-`chanX`, `divX` and `tabDir`). On a wide canvas the clock goes lower left, and with a
-mouse the minimap goes to the bottom right and the plan to the dial's inner side (a
-touchscreen's plan and minimap are at the other edge, below); on the left a wide
-canvas's linear meter whose box reaches the header row moves the rail in beside it. On a tall canvas the
-clock is centred and the side has no effect on it (the menu says so); the linear meter's
-plan splits across what the meter leaves.
+- **The bar's box** is the linear meter's: 47% of a tall screen (`linearH` 0.47, between
+  `linearHMin` 390 and `linearHMax` 450 px), its foot where the thumb is; on a wide canvas
+  the whole safe height at its edge, from `tune.linearTopWide` (10 px) under the safe top
+  to 7 px over the safe bottom, at most 450. Where the track would be shorter than
+  `minTravel` (320 px upright) or `wideMinTravel` (210 px wide, lower than the iPhone's 260
+  so a 6.1-inch phone's Safari with its bars showing keeps it) the layout's `meter` is
+  `"clock"`, and the display uses the clock's box. Where the box reaches the header row the
+  plates at that corner move in beside it, `tune.meterGap` (10 px) off its body
+  (`meterRoom`, `--meter-r` and `--meter-l` for `game.css`).
+- **The marks**: the power band striped, the release band solid, both end-marked; the
+  overpowered zone cross-hatched, starting at `overDeg` (150) or past the power band,
+  whichever is further back (`overFrom`), as the engine's overpower cost counts from the
+  band's far edge. The throw's distance sits on an inverted tab ("1.5 M" to the tenth
+  under 5 m, "8 M" beyond; `metresWords`). A watched turn shows the display faded with a
+  WATCH tab on the thrower's team colour.
+- **The throw zone and the press order**: below `tune.zoneFrom` (0.6 of a tall canvas's
+  height), or the meter's half with a finger on a wide canvas, a press is the pull; a
+  release within `tapSlop` (10 px) is a tap and aims. Beside the clock's box a touch counts
+  out to 2.1 radii (`touchReach`).
+- **A press on the target's ring always aims** (web 1.5.2; the owner, 2026-11-27): the ring
+  as drawn, 10 px round its line and never under 44 px across (`src/game/target-ring.js`,
+  the iPhone's `TargetRing`), before the bar's body and zone; only the knob comes first.
+  Upright, while the ring's centre is in the throw zone, the zone narrows to the meter's
+  half of the width (`zoneNarrows`), so a drag on the other half moves the aim.
+- **Throw side**: Settings, Throw side (the `meterSide` pref, right by default) puts the bar
+  at either edge, mirrored (`linearGeometry(rect, side)`); on a wide canvas the clock's box
+  goes lower left, and a box that reaches the header row on the left moves the rail in
+  beside it.
 
 **The tray** (the Throwing Wood 1.0 design, "Aim layout", the owner's choice of
 2026-11-21: "the set-up tray (ARC, TILT, STAND as three equal plates) stays visible at
@@ -574,83 +438,61 @@ a short screen only the newest holler shows.
 **The nudge** (2026-11-19). Jamie: "A couple of users have had a lot of confusion on how
 to throw. It would be awesome if we see the user not making progress on a throw to
 animate a nudge in the screen on what to do. Have the UI show it not a separate how to
-page." When a player is stuck, a ghost of the knob makes one good throw on the real meter,
-in place, and a ghost fingertip shows where the finger goes. `src/game/nudge.js` is the
-pure part (the trigger and the timeline, every number in its `tune`), `src/render/nudge.js`
-draws it from the meters' own geometry, and `Game.nudgeFor` and `drawNudgeOn` are the
-hooks, right after `drawMeter`. The HOW TO THROW card is unchanged.
+page." `src/game/nudge.js` is the trigger (every number in its `tune`); since web 1.26.0
+what it shows is the ghost of the one throw on the display (`drawThrowGhost`, `ghostAt`
+in `src/render/throw-hud.js`: a fingertip pulls to the stripes, lets go and taps on the
+solid mark; a still picture under reduced motion). `Game.nudgeFor` and `drawGhostOn` are
+the hooks.
 
 - **When.** Only while it is this player's own throw: the aim, `mayAct()`, no card or
-  menu (`modal`, `cards.open`), no pointer down, the dial idle, no plan view; never
-  watching, in the wide view, a replay or the embed (`driver`), the computer's or another
-  player's turn, or the `?throw=swipe` trial. Its waits count only that time. A device
-  that has made fewer than `learnedAt` (3) throws (the `throwsMade` pref, capped at 9) is
-  nudged after `wait` (8 s) in the aim without a press on the meter (taps that move the
-  circle do not count). A learned one is nudged after `fumbles` (2) presses on the meter
-  in a row that made no throw (a press let go unarmed, a release in the dead zone, a
-  press on the linear meter's body), `fumbleDelay` (0.8 s) after the last, or after
-  `idle` (30 s) with no input of any kind. Two fumbles bring it on a new device too. A
-  throw clears the fumbles. Whether a press threw is the engine's answer on the frame
-  after it ends (`nudgeEnd`).
-- **Stops** at once (a `fadeOut` of 0.15 s) on a press on the meter, the finger track or
-  the throw zone; a tap in the zone that stays a tap keeps it away `tapResume` (1.5 s).
-  While nothing changes it loops: pressed at home (0.4 s: the fingertip comes down, a ring
-  closes in), drawn back to the middle of the power band (0.9 s, eased), a beat (0.25 s),
-  the flick to the middle of the release band (0.25 s), let go (0.35 s: a ring opens out,
-  the ghost fades), a second's rest.
-- **Where.** The ghost knob and arm are dashed ink over a light paper fill; the real knob
-  stays home under it. On the clock with the finger track the fingertip rides the track at
-  the ghost's angle; otherwise it is on the ghost knob (a mouse pointer with a mouse). On
-  the linear meter on touch it is in the throw zone on the meter's inner side, clear of
-  the prompt tab and the plan (between their columns on a tall screen; on a wide one in
-  the meter's half, halfway from the centre line to the tab, level with the knob's home,
-  its flick's top under the header row's foot), moving down and up with the ghost knob; a mouse's pointer rides
-  the ghost knob, which a mouse grabs. The plate follows the ghost in its
-  own words: WIND BACK, then FLICK! from the beat on (DRAW BACK, FLING! on the linear
-  meter). With `prefers-reduced-motion: reduce` it is a still picture: the ghost at the
-  back with an orange arrow for the draw back and a blue one for the flick.
-- **Drawing only.** The ghost's arm is never fed to the engine, sent or recorded.
-- **Tests.** `tests/game/nudge.test.mjs` (the trigger and the timeline) and
-  `tests/game/nudge-client.test.mjs` (Playwright: the wait on a fresh device for both
-  meters, portrait and desktop and Side Left, a press stops it, learned after 3 throws,
-  two fumbles, watching and the menu hold it off, reduced motion). They shorten the
-  waits through `window.__kubb.game.nudge.tune`, which exists only on test hosts;
-  `game.nudgeFreeze` holds the timeline at a time and `game.nudgeState()` reads it.
-  `KUBB_NUDGE_SHOTS=build/shots-nudge` saves screenshots of three moments.
+  menu, no pointer down, no pull or swing held, the engine's dial idle, no plan view;
+  never watching, in the wide view, a replay or the embed. Its waits count only that
+  time. A device with fewer than `learnedAt` (3) throws (the `throwsMade` pref, capped at 9) is nudged after `wait` (8 s) without a pull; a learned one after `fumbles` (2) taps
+  in a row that made no throw, `fumbleDelay` (0.8 s) after the last, or after `idle`
+  (30 s) with no input of any kind. A throw clears the fumbles. Whether a tap threw is
+  the engine's answer on the frame after it (`nudgeEnd`).
+- **Stops** at once (a `fadeOut` of 0.15 s) when a pull begins.
+- **Drawing only.** The ghost is never fed to the engine, sent or recorded.
+- **Tests.** `tests/game/nudge.test.mjs` (the trigger) and
+  `tests/game/nudge-client.test.mjs` (Playwright). They shorten the waits through
+  `window.__kubb.game.nudge.tune`, which exists only on test hosts; `game.nudgeFreeze`
+  holds the ghost at a time and `game.nudgeState()` reads it.
 
-**The coach line** (2026-11-19). A tester: "Does it matter how quickly or slowly I track
-my finger". It does, but only one way, and the meter now says so in place (Jamie: "Have
-the UI show it not a separate how to page"). A line of words sits just over the meter's
-prompt and follows the stroke: PULL BACK TO THE STRIPES at rest, NO RUSH GOING BACK
-while drawing back short of the power band, and NOW FLICK FAST AND STOP ON THE SOLID MARK
-from the band on (the 1.0 design names the marks by their shape, not their colour: the
-owner's decision of 2026-11-21, with the iPhone's Coach.swift). It is one inverted ink
-chip, the SLOW lead on its own line inside it, never pills of their own. That is the engine: the
-pull back sets the power at any speed, a flick slower than `fullFlickDps` delivers only
-part of it (the verdict SLOW), and the throw leaves where the flick stops.
-`src/game/coach.js` is the pure part (`coachFor`, `stageOf`, `slowVerdict`; tested in
-`tests/game/coach.test.mjs`); `Hud.showCoach` places it.
+**The coach chip.** It once followed the clock's and the linear meter's stroke (PULL BACK
+TO THE STRIPES, a SLOW flick's lead); since web 1.26.0 the one throw teaches on its own
+display, and the chip carries only the king in the line. `src/game/coach.js` (`withKing`,
+`stageOf`; tested in `tests/game/coach.test.mjs`); `Hud.showCoach` places it over the
+bar's tab from its inner edge (over the clock's box where the screen has no room for the
+bar), never on the king, and it takes no presses.
 
-- **When.** On a device with fewer than 3 throws (the nudge's `throwsMade` count), and on
-  the throw after one of this player's own the engine called SLOW, whatever the count;
-  that throw's line is led by SLOW FLICK. FLICK FASTER. in the SLOW chip's ink. Only on
-  this player's own aim (the plan showing), never while watching, in the wide view, while
-  the nudge's ghost plays the same stroke, or while a slider's caption is up (one voice at
-  a time).
-- **Where.** Centred over the clock's prompt plate (moved over, not squeezed, by an open
-  plate beside it), or over the linear meter's tab from the meter's inner edge, 8 px above
-  it, at most 280 px wide and short of any plate level with it, so it never covers the
-  tray, the minimap or MENU. Beside a wide canvas's linear meter (the tray is always at the
-  far edge now) it hangs 8 px under the tab instead, in the meter's half (`planClear` short of the centre line), as on the iPhone:
-  over the tab it would meet the verdicts and the header on a short screen. It takes no presses:
-  a tap through it still aims.
-- **Drawing only.** Never fed to the engine, sent or recorded.
+**The king in the line** (web 1.25.0, engine 1.13.0; its docs/SESSION.md "The king out of
+the line" and docs/CLIENTS.md "1.13.0"). The iPhone QA of 2026-12-02 found a first-time
+player who only swung with the aim offered losing on the second baton of the match, "KING
+TOO EARLY: GAME OVER". Engine 1.13 offers a person a line clear of the king and says when
+the line as aimed is not: `aim.kingInLine`, true while the line from the stance to the
+circle passes within the king's reach on its way to a field kubb (and from the start of a
+turn whose offered aim could not avoid it, `need.setup.kingInLine`, which the aim already
+carries). While it is true the coach's chip shows **The king is in the way** (the
+chip's capitals: THE KING IS IN THE WAY), and it goes on the
+frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js`).
 
-**The dial feed.** While the dial is held, the engine is fed once per pointer sample with
-the time since the last one (and, when the pointer is held still, every 1/30 s), not once
-per display frame. A pointer that reports at half the frame rate (a busy page, a 120 Hz
-screen) would otherwise read as a stop-start, shaky swing; the core's swing speeds are
-delta over dt, so a varying dt is honest.
+- **Who and when.** This player's own aim only (the plan showing), a Kid match too, over
+  the nudge's ghost; never while watching (the computer's throw, the Thrower's View,
+  someone else's throw on a shared pitch), never in the wide view. The chip has the words
+  alone. While a slider's caption is up (walking STAND is how the king comes into the
+  line and goes out of it) the words stay, alone: the one exception to one voice at a time.
+- **Where.** The coach's place, but never on the king: the king is on the line, which an
+  upright screen draws straight up the middle over the clock's prompt, so where the chip
+  would meet the king as drawn (`Game.pieceBox`) it goes under it if that still clears the
+  prompt, else beside it on the side with more room (wrapping to fit, never onto the linear
+  meter), else over it. Placed again only when the king moves on the screen. No animation,
+  so reduced motion needs nothing of its own. No setting.
+- **The stance.** A stance not set may now stand off the target's axis (engine
+  `throw.autoStance`). The page draws the stance, the STAND plate, the minimap and the
+  camera from `aim.thrower` and the engine's camera, so none of it changed.
+- Tested in `tests/game/coach.test.mjs`, `tests/engine/king-line.test.mjs` (the scripted
+  new player on Park and the Court, two turns a side: the king never falls early, no offered
+  line through it; the field on and off) and `tests/game/king-line-client.test.mjs`.
 
 ## Framing
 
@@ -681,6 +523,30 @@ The raise and punishment cameras are the client's own (`src/game/scenes.js`): ac
 lying kubb from the defender's side, and high over the defender's baseline. Since web
 0.17.0 the raise camera stands twice as far off (2.3 m back, 2.1 m up), so twice the
 ground shows round the kubb: its numbers in docs/SYSTEM.md "The raise view".
+
+### The whole pitch (a trial)
+
+`?view=pitch` turns on, for this device and in every mode, a thrower's view of the whole
+pitch (the owner, 2026-12-04: "on a computer, you should probably see the whole pitch";
+`?view=off` turns it off; the `view` pref). The engine's aim camera is the Playdate's
+long lens on the target half: the near pitch, the horizon and the Tournament's other
+pitches are off the screen, and a tap cannot aim at what is not shown. With the trial on,
+the thrower's own aim and throws are drawn through the page's camera,
+`src/game/pitch-view.js`: level, behind the middle of the thrower's baseline, its eyes,
+lens and principal point fitted to the canvas so the whole pitch, the far kubbs' tops and
+a band of land and sky beyond are in view, the pitch taking at least 60% of the height
+under the header. A wide canvas gets about a person's eyes (about 6 m back and 3 m up on
+a laptop), a tall one a crane's. It depends on the canvas alone, so it never moves while
+a player aims, stands or throws, and `view.fit` is the renderer's rule (no `worldFit`
+zoom or pan). Everything that maps a finger to the ground goes through the same camera
+(`Game.aimCameraShown`), so a tap on any part of the pitch aims there. The other side's
+throws (the engine's end camera), the raise and punishment scenes and the wide view keep
+their own cameras. While ARC or TILT is open the pitch camera swings out to the engine's side view
+(its shoulder camera) and back over the same 0.4 s, so the side view is kept. Drawing only: the engine, the aim and every hash are the same. The
+land to the horizon holds about three times the grass tufts, so tufts under 3 px are
+left out in this view (`tune.tuftMin`). Tests: `tests/game/pitch-view.test.mjs` (every
+canvas shape), `tests/game/pitch-view-client.test.mjs` (a click on a far corner aims
+there, a throw plays through the camera).
 
 ## The wide view
 
@@ -944,8 +810,7 @@ docs/ENGINES.md).
 - **Settings** (the owner's settings sheet, 2026-11-20: each setting lives where its
   scope says). Device settings are kept on the device and never asked per match: your
   name (prefs `name`, `src/game/player-name.js`; a generated name, "Names" below), the throw
-  (`throw`), the throw control (`meter`: Clock, Linear or Direct, shown as Throw control),
-  its side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
+  (`throw`), One key (`oneKey`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
   writes the same prefs there; the page loads the engine for the name row only). Game settings (Computer level,
@@ -1564,22 +1429,9 @@ flick of about 1000 deg/s read SLOW, so the engine's `pointer` tune (`tune/point
 The Playwright mouse and CDP touch need two animation frames a step (a round trip each),
 so `client.test.mjs` doubles the flick speed to make up for the 30 Hz stepping.
 
-### Trying the touch pendulum
-
-Open `/practice/?throw=swipe` on a phone. The switch lasts for this tab. Start
-on the wooden knob or in the lower half, pull down to wind, then flick up and lift.
-In the trial the dial sits higher on touchscreens so the full downstroke fits below
-its knob, and its face takes the press ahead of scenery behind it. The dial shows the
-arm and its power and release bands. Return slowly to let down. The target
-and STAND keep their drag controls. A mouse or trackpad always uses the
-dial. The browser sends raw pointer positions in short-edge units and monotonic
-seconds (including coalesced samples) to the engine. Its `session/touch.lua`
-resamples at 120 Hz and maps them to the crank. Old and new human throws are
-played through the same action path.
-
 ## Version and freshness
 
-Two versions: the web game's own (`version` in `package.json`, 1.22.1) and the version of
+Two versions: the web game's own (`version` in `package.json`, 1.25.0) and the version of
 each kubb-engine it vendors (`vendor/engine/engine.json`, and `vendor/engines/<mm>/` for
 any older one it still plays, none since web 1.21.0; read in Lua as `engineVersion`).
 The game file's "Scored by" is "Throwing Wood web <web version>" (`setClient`); records,
@@ -1593,7 +1445,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
 - **The label** (`src/site/release.js`): every app shows its own version with the Kubb
   Engine's beside it, `<app version> (<engine version>)` (Jamie, 2026-11-20). On the web
   that is `package.json`'s version and the full version of the newest engine the page
-  carries: `1.22.1 (1.11.0)`. Nothing but that engine's version is in the parentheses: an
+  carries: `1.26.0 (1.13.0)`. Nothing but that engine's version is in the parentheses: an
   older engine the page still plays is only in the detail, `Also plays ...` (none while the
   site carries the newest engine alone, `docs/ENGINES.md`), and the
   web commit never shows. The release is `{ version, web, engine, also, text, detail }`
@@ -1601,7 +1453,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   `releaseOf`) reads the version from `package.json`, the web commit from `GITHUB_SHA` in
   CI or `git rev-parse HEAD`, and the engines from the vendored set; it puts the release
   in the game pages' config (`config.release`) and writes it as `/version.json`.
-- **Shown** small, in the shared type tokens: "Version 1.22.1 (1.11.0)" at the foot of
+- **Shown** small, in the shared type tokens: "Version 1.26.0 (1.13.0)" at the foot of
   every reading page (beside the link to the engine page), and the label at the foot of
   MENU in the game, with "Also plays ..." under it only while an older engine is carried.
 - **Exact identity** is the web commit: freshness (below) compares it, and a feedback

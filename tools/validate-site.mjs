@@ -20,6 +20,8 @@ import {
   PITCHSIDE_TESTFLIGHT_URL,
   TESTFLIGHT_URL,
   TINYLYTICS_SITE,
+  PLAY_ORIGIN,
+  gameBase,
 } from "../src/site/site.mjs";
 import { IOS, versionsFile } from "../src/site/versions.mjs";
 
@@ -83,7 +85,12 @@ for (const page of PAGES) {
   // External links on reading pages open nothing that can reach back.
   if (!page.game)
     for (const [tag] of html.matchAll(/<a\b[^>]*href="https?:[^"]*"[^>]*>/g))
-      if (!/rel="me|class="u-url/.test(tag) && !tag.includes("thingelstad"))
+      if (
+        !/rel="me|class="u-url/.test(tag) &&
+        !tag.includes("thingelstad") &&
+        // the game's own host is this site's
+        !tag.includes(`href="${PLAY_ORIGIN}/`)
+      )
         assert.match(
           tag,
           /rel="noopener"/,
@@ -164,9 +171,15 @@ assert.ok(
   !/<canvas|id="kubb-config"|id="ui"/.test(landing),
   "/ is a reading page, not the game",
 );
-assert.match(
-  landing.slice(0, landing.indexOf("</section>")),
-  /<a class="button button--start" href="\/p\/\?solo=1&amp;play=1" data-pitch="\?solo=1&amp;play=1"/,
+// The game's links go to its own host where it is live (gameBase: the deploy build with
+// "playHost"), else to this one.
+const base = gameBase(process.env.KUBB_PRODUCTION === "true");
+assert.ok(
+  landing
+    .slice(0, landing.indexOf("</section>"))
+    .includes(
+      `<a class="button button--start" href="${base}/p/?solo=1&amp;play=1" data-pitch="?solo=1&amp;play=1"`,
+    ),
   "/ plays from its hero: PLAY NOW",
 );
 assert.equal(
@@ -174,23 +187,35 @@ assert.equal(
   1,
   "/ has one go button",
 );
-const play = landing.slice(landing.indexOf('id="play"'));
-for (const mark of [
-  'data-pitch=""',
-  'data-pitch="?solo=1"',
-  'data-pitch="?watch=1"',
-  'href="/practice/"',
-  'href="/settings/"',
-  "data-access",
+// and /play/, the game's launcher (play.throwingwood.com's root), has the same ways in
+const launcher = await read("play/index.html");
+for (const [name, html] of [
+  ["/#play", landing.slice(landing.indexOf('id="play"'))],
+  ["/play/", launcher],
 ])
-  assert.ok(play.includes(mark), `/#play has ${mark}`);
+  for (const mark of [
+    'data-pitch=""',
+    'data-pitch="?solo=1"',
+    'data-pitch="?watch=1"',
+    `href="${base}/practice/"`,
+    `href="${base}/settings/"`,
+    "data-access",
+    `data-game="${base}"`,
+  ])
+    assert.ok(html.includes(mark), `${name} has ${mark}`);
+assert.ok(launcher.includes('src="/js/start.js"'), "/play/ runs start.js");
+assert.ok(
+  !/<canvas|id="kubb-config"|id="ui"/.test(launcher),
+  "/play/ is a page, not the game",
+);
 assert.ok(landing.includes('src="/js/start.js"'), "/ runs start.js");
 assert.ok(!keys.has("web/index.html"), "/web/ is no page of its own");
 assert.ok(resolves("/web/"), "/web/ redirects to a page");
 // /engine/ plays too
-assert.match(
-  await read("engine/index.html"),
-  /<a class="button button--start" href="\/p\/\?solo=1&amp;play=1"/,
+assert.ok(
+  (await read("engine/index.html")).includes(
+    `<a class="button button--start" href="${base}/p/?solo=1&amp;play=1"`,
+  ),
   "/engine/ has PLAY NOW",
 );
 // /ios/ shows a TestFlight button only when there is a link to put on it, and

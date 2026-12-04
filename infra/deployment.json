@@ -10,12 +10,13 @@
   "reelRenderer": true,
   "pitchesStack": true,
   "apiOriginGate": true,
+  "playHost": true,
   "githubRepositoryId": "1459352238",
   "siteBucket": "kubb-xyz-site-web-999153317627",
   "codeBucket": "kubb-xyz-site-code-999153317627",
   "distributionId": "E3T39LIDR2ADLL",
   "cloudfrontDomain": "dijxvf6kipkda.cloudfront.net",
-  "certificateArn": "arn:aws:acm:us-east-1:999153317627:certificate/bf22f820-2176-41b4-8d9b-c7ed734ff984",
+  "certificateArn": "arn:aws:acm:us-east-1:999153317627:certificate/028dae33-cc13-4e0f-83d6-c2909960da5f",
   "deploymentRoleArn": "arn:aws:iam::999153317627:role/kubb-xyz-delivery-DeploymentRole-CbBWWX2vhgqG",
   "stackTags": {
     "Application": "Thingelstad",
@@ -30,14 +31,14 @@
     }
   },
   "pages": {
-    "codeKey": "pages/847b5d0c7c402d18f25eeb0dcce111d7f12ac7605b5c99734d374eee1f671bbb.zip",
+    "codeKey": "pages/8644515fcbde6378ce35fa0bf5491cf5552c4d8c151d9127858b1eec790be842.zip",
     "endpointDomain": "7t0zxpdy22vtgxb5.btq.lambda-web.us-east-1.on.aws",
-    "revisionId": "rev-vhvzz"
+    "revisionId": "rev-ef7d5"
   },
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
-    "engines": "1.11",
-    "codeKey": "reels/1da57135b7c2fe94f35dbdb572d66f9ca6eaf129d3aae159858b41bad5099de2.zip",
+    "engines": "1.13",
+    "codeKey": "reels/176b99f59a623cb6a04aeebdfd449db05230ef679ba9b54ca3c7b7330bfe1eeb.zip",
     "layerKey": "reels/ffmpeg-f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1.zip"
   },
   "pitches": {
@@ -50,6 +51,6 @@
     "tableName": "throwing-wood-pitches-PitchesTable-1NHQM3KZSNXUO",
     "gamesBucket": "throwing-wood-pitches-games-999153317627",
     "originKeyArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/api-origin-key-XmzO2C",
-    "codeKey": "api/d7f2e86560b041c6b5ddd09e3b53f76a3a99c59c3adfabd9bd828bbb1e6eaf4d.zip"
+    "codeKey": "api/7b8696f5fb7f123a3773ee226f122e7ea12633ca2f888d7b39fe92a8c1fb9faa.zip"
   }
 }
