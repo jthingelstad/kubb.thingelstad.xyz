@@ -13,6 +13,7 @@
 // answered 2xx and are not ordered across keys.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { NAMES } from "../pitch-server/names.mjs";
 import {
   ApiError,
   LIMITS,
@@ -267,6 +268,33 @@ export function keptReplay(body, limits = LIMITS) {
 export function withSnap(text, snap) {
   const body = text.trim().slice(1, -1).trim();
   return `{${body ? `${body},` : ""}"snap":${asciiJson(snap)}}`;
+}
+
+// match n's own replay item (dynamo-store.mjs), one a match number
+export const gameKey = (n) => `game#${String(n).padStart(4, "0")}`;
+
+// One finished match as a pitch's list of games shows it (`games` in the replay
+// answer, API.md): its number, when it ended, the winning side, its turns and the
+// sides' names, read from its final snapshot. Nothing else: no member ids.
+export function gameLine({ n, v, snap }) {
+  let g = null;
+  try {
+    g = JSON.parse(snap)?.save?.game;
+  } catch {}
+  // a generated name, as the pitch's link shows it (backend/pages), else null
+  const side = (k) => {
+    const t = g?.teams?.[k];
+    const players = Array.isArray(t?.players) ? t.players.length : 1;
+    const s = typeof t?.name === "string" ? t.name.trim() : "";
+    return s && NAMES.teamPasses(s, players) ? s : null;
+  };
+  return {
+    n,
+    v,
+    winner: g?.winner === "A" || g?.winner === "B" ? g.winner : null,
+    turn: Number.isInteger(g?.turn) ? g.turn : null,
+    names: { A: side("A"), B: side("B") },
+  };
 }
 
 // The table key of a replay's half item: one a match, so a later match's pushes never drop one still being put

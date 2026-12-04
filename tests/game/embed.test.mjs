@@ -118,14 +118,14 @@ after(async () => {
 // matches network schemes only, so about:blank is refused, and Chrome keeps a
 // public origin from framing loopback) with the embed's snippet in it, below a
 // spacer when `below`, so the frame starts out of view.
-async function host(code, { below = false } = {}) {
+async function host(code, { below = false, hash = "" } = {}) {
   const ctx = await env.browser.newContext({
     viewport: { width: 1000, height: 700 },
   });
   const page = await ctx.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
-  const src = `${env.base}/e/${code}?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`;
+  const src = `${env.base}/e/${code}?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}${hash}`;
   hosted = `<!doctype html><body style="margin:0">
 ${below ? '<div style="height:2000px">above</div>' : ""}
 <iframe id="kubb" src="${src}" title="A match of Kubb: Throwing Wood" width="100%" style="aspect-ratio: 16 / 10; border: 0;" loading="lazy" allow=""></iframe>
@@ -199,6 +199,23 @@ browserTest(
     await ctx.close();
   },
 );
+
+// /e/<code>#<n> (src/replay/games.js): that game of the pitch, whatever the pitch's
+// latest match is, and its link names the game; a game with no replay is quiet.
+browserTest("one game of a pitch plays by its number", async () => {
+  const one = await host(CODES.older, { hash: `#${R.n}` });
+  await one.frame.waitForSelector("[data-test=replay-bar]");
+  assert.equal(
+    await one.frame.getAttribute("[data-test=embed-link]", "href"),
+    `/p/${CODES.older}#${R.n}`,
+  );
+  assert.deepEqual(one.page.errors, []);
+  await one.ctx.close();
+  const none = await host(CODES.older, { hash: `#${R.n + 1}` });
+  await none.frame.waitForSelector("[data-test=embed-card]");
+  assert.equal(await none.frame.getAttribute("body", "data-embed"), "none");
+  await none.ctx.close();
+});
 
 browserTest(
   "it holds when scrolled away and plays when half in view",

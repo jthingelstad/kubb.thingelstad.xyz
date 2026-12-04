@@ -4,6 +4,8 @@
 // answers the calls the pitch makes on its lobby (src/ui/lobby.js), so Pitch drives
 // either the same way.
 import { h, button, clear } from "./dom.js";
+import { GamesList } from "./games-list.js";
+import { linkOrigin } from "../site/config.js";
 import { lobbyOf } from "../net/lobby.js";
 
 export class WatchCard {
@@ -28,6 +30,10 @@ export class WatchCard {
       "small",
       { "data-test": "lobby-replay", hidden: true },
     );
+    // the pitch's games, from two (src/ui/games-list.js)
+    this.games = new GamesList({
+      link: (n) => `${linkOrigin()}/p/${code}#${n}`,
+    });
     this.el = h(
       "div.card.options.lobby.watch-card",
       { "data-test": "watch-card" },
@@ -37,6 +43,7 @@ export class WatchCard {
       this.teamsBox,
       h("div.watch-row", this.watchList),
       this.note,
+      this.games.el,
       h(
         "div.row",
         this.replayBtn,
@@ -66,7 +73,15 @@ export class WatchCard {
   }
 
   setReplay(on) {
-    this.replayBtn.hidden = !on;
+    this.replayOn = on;
+    this.replayBtn.hidden = !on || this.gamesOn;
+  }
+
+  // the pitch's games (src/replay/games.js): listed from two, in place of WATCH THE
+  // LAST MATCH
+  setGames(lines, watch) {
+    this.gamesOn = this.games.set(lines, watch);
+    this.replayBtn.hidden = !this.replayOn || this.gamesOn;
   }
 
   say(text) {

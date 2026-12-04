@@ -4,7 +4,19 @@
 // and replays as text rather than gzipped).
 
 import { REEL_TRIES } from "../reels/tag.mjs";
-import { halfKey, withSnap } from "./push.mjs";
+import { gameKey, gameLine, halfKey, withSnap } from "./push.mjs";
+
+function replayOf(r) {
+  if (!r || !r.v || !r.s || !r.z) return null;
+  return {
+    v: r.v,
+    made: r.made,
+    n: r.n,
+    sealed: !!r.sealed,
+    data: withSnap(r.z, r.s),
+    exp: r.exp,
+  };
+}
 
 export function memoryStore({ now = Date.now } = {}) {
   const items = new Map();
@@ -23,12 +35,14 @@ export function memoryStore({ now = Date.now } = {}) {
   function half(code, { made, n }, fields, ok) {
     const pk = `pitch#${code}`;
     const sk = halfKey({ made, n });
+    // whole already: its own game item, the replay being this very match, or a
+    // sealed pitch (a later match's replay does not cover it: dynamo-store.mjs covered)
+    const own = get(pk, gameKey(n));
     const covering = get(pk, "replay");
     if (
-      covering &&
-      (covering.sealed ||
-        covering.made > made ||
-        (covering.made === made && covering.n >= n))
+      (own && own.made >= made) ||
+      (covering &&
+        (covering.sealed || (covering.made === made && covering.n === n)))
     )
       return false;
     const had = get(pk, sk);
@@ -53,6 +67,22 @@ export function memoryStore({ now = Date.now } = {}) {
             (r.made === made && (r.n < n || (r.n === n && r.v < h.v)))))
       )
         put(pk, "replay", { ...h });
+      const g = get(pk, gameKey(n));
+      if (!g || g.made <= made) put(pk, gameKey(n), { ...h });
+      const had = get(pk, "games");
+      if (!had || had.made <= made) {
+        const keep = had && had.made === made ? had.list : [];
+        const line = gameLine({ n, v: h.v, snap: h.s });
+        const list = [...keep.filter((x) => x.n !== n), line].sort(
+          (a, b) => a.n - b.n,
+        );
+        put(pk, "games", {
+          made,
+          list,
+          c: (had?.c ?? 0) + 1,
+          exp: Math.max(h.exp, had?.exp ?? 0),
+        });
+      }
       del(pk, sk);
     }
     return wrote;
@@ -94,16 +124,16 @@ export function memoryStore({ now = Date.now } = {}) {
       );
     },
     async getReplay(code) {
-      const r = get(`pitch#${code}`, "replay");
-      if (!r || !r.v || !r.s || !r.z) return null;
-      return {
-        v: r.v,
-        made: r.made,
-        n: r.n,
-        sealed: !!r.sealed,
-        data: withSnap(r.z, r.s),
-        exp: r.exp,
-      };
+      return replayOf(get(`pitch#${code}`, "replay"));
+    },
+    async getGames(code) {
+      return get(`pitch#${code}`, "games")?.list ?? [];
+    },
+    async getGame(code, n) {
+      const game = replayOf(get(`pitch#${code}`, gameKey(n)));
+      if (game) return game;
+      const last = replayOf(get(`pitch#${code}`, "replay"));
+      return last?.n === n ? last : null;
     },
 
     async getReel(code) {

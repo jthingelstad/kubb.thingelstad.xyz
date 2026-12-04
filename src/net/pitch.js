@@ -78,7 +78,14 @@ import {
   replayProblem,
 } from "../replay/player.js";
 import { NamesRefused } from "../engine/index.js";
-import { fetchReplay, lookupReplay, replayFrom } from "../replay/fetch.js";
+import {
+  askReplay,
+  fetchReplay,
+  lookupReplay,
+  replayFrom,
+} from "../replay/fetch.js";
+import { gameInHash, gameLines } from "../replay/games.js";
+import { gameEnded, gameStarted } from "./history.js";
 import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
@@ -494,13 +501,45 @@ export class Pitch {
     if (this.mode !== "lobby" || !this.apiUrl) return;
     // a wiped pitch's kept match is offered before the new pitch has a document
     if (!this.keptBefore && (!doc || lobbyOf(doc).n < 1)) return;
+    const a = await askReplay({ ...this.apiOpts(), code: this.code });
+    const r = replayFrom(a, (r) => this.keptCheck(r));
+    this.lastReplay = r;
+    this.lobby?.setReplay(!!r);
+    // the pitch's games, each with its own replay (src/replay/games.js)
+    this.pitchGames = a ? gameLines(a, this.game.names) : this.pitchGames;
+    this.lobby?.setGames?.(this.pitchGames ?? [], (n) => this.watchGame(n));
+    this.openHashGame();
+  }
+
+  // `/p/<code>#<n>`: game n's replay, once, on arriving (Jamie, 2026-12-04). A
+  // later change of the fragment (a game's link opened on this page) does the same.
+  openHashGame() {
+    const n = gameInHash(location.hash);
+    if (!n || this.hashGameDone === location.hash) return;
+    if (this.mode !== "lobby") return;
+    this.hashGameDone = location.hash;
+    this.watchGame(n);
+  }
+
+  // One game of the pitch, played again here: the last one from hand, any other read
+  // from the api by its number. A game with no replay says so.
+  async watchGame(n) {
+    if (this.lastReplay?.n === n) return this.watch(this.lastReplay);
     const r = await fetchReplay({
       ...this.apiOpts(),
       code: this.code,
+      n,
       check: (r) => this.keptCheck(r),
     });
-    this.lastReplay = r;
-    this.lobby?.setReplay(!!r);
+    if (this.mode !== "lobby" && this.mode !== "sealed") return;
+    if (r?.n === n) return this.watch(r);
+    const close = this.cards.notice({
+      kicker: `PITCH ${this.code}`,
+      title: `No replay of game ${n}`,
+      text: "This pitch keeps no replay of that game.",
+      actions: [["OK", () => (close(), this.lobby?.show()), "go"]],
+      test: "no-game-replay",
+    });
   }
 
   // An observer found no game on the pitch: no player connected, or the join refused
@@ -2112,12 +2151,34 @@ export class Pitch {
     }
   }
 
+  // Your online games (src/net/history.js): a game this device plays a side in, kept
+  // on the device with its link; a reload keeps the same line.
+  keepGame(m, mm) {
+    const side = this.sideHere();
+    if (!side || this.refused) return;
+    let sr = null;
+    try {
+      sr = seriesOf(this.room?.doc, null, mm);
+    } catch {
+      sr = null;
+    }
+    gameStarted({
+      code: this.code,
+      n: m.n,
+      side,
+      names: { A: this.sideName(m, "A"), B: this.sideName(m, "B") },
+      of: sr?.of ?? 1,
+      game: sr?.game ?? null,
+    });
+  }
+
   countMatch(m, mm) {
     if (this.countedMatch === m.n) return;
     this.countedMatch = m.n;
     const kid = this.kidHere(mm);
     counter().setKid(kid);
     counter().screen("/online/match");
+    this.keepGame(m, mm);
     if (!m.fresh || !this.sideHere() || this.refused) return;
     if (kid) return counter().action("match_started_kid");
     counter().action("match_started_online");
@@ -2598,6 +2659,14 @@ export class Pitch {
     const arrived = this.arrivedOver === this.local.n;
     const data = this.replayHere();
     const m = { ...this.match, n: this.local.n, hash: this.head?.h ?? null };
+    if (this.sideHere() && !this.refused) {
+      const won = need.winner?.winner;
+      gameEnded({
+        code: this.code,
+        n: m.n,
+        winner: won === "A" || won === "B" ? won : null,
+      });
+    }
     // the winner card of a match this device played in, once a match
     // (never an arrival at a match already over: a reload of its result is no finish)
     if (
@@ -2695,8 +2764,8 @@ export class Pitch {
       // a match whose replay is not to be had (yet) has none
       replay: data ? () => this.watch(data) : null,
       // a finished match on another site (src/embed/embed.js): with its replay only
-      embed: data ? () => this.showEmbed() : null,
-      link: this.link,
+      embed: data ? () => this.showEmbed(m.n) : null,
+      link: this.linkFor(m.n),
       // a highlight reel of it (docs/REEL.md): with its replay only
       reel: data ? this.reelFor(m) : null,
       first: arrived,
@@ -2788,9 +2857,9 @@ export class Pitch {
       home: this.home,
       menu: this.menu,
       close: () => this.endReplay(),
-      embed: () => this.showEmbed(),
-      link: this.link,
-      reel: this.reelFor(data),
+      embed: () => this.showEmbed(data.n),
+      link: this.linkFor(data.n),
+      reel: this.isLastGame(data.n) ? this.reelFor(data) : null,
       engine,
     });
     this.replay.start();
@@ -2804,8 +2873,18 @@ export class Pitch {
   }
 
   // EMBED: the HTML that shows this pitch's match on another site.
-  showEmbed() {
-    openEmbed(this.ui, { game: this.game, code: this.code });
+  // n: one game of the pitch (its replay's embed), else the pitch's last
+  showEmbed(n = null) {
+    openEmbed(this.ui, { game: this.game, code: this.code, n });
+  }
+
+  // Whether game n is the pitch's newest finished game (the api's list, else the kept
+  // replay): its reel is the pitch's one (backend/api/API.md "reel") until reels are
+  // kept per game.
+  isLastGame(n) {
+    const ns = (this.pitchGames ?? []).map((g) => g.n);
+    if (this.lastReplay?.n) ns.push(this.lastReplay.n);
+    return !ns.length || n >= Math.max(...ns);
   }
 
   // MAKE A HIGHLIGHT REEL: one Reel a finished match, shared by its winner card and
@@ -2817,6 +2896,11 @@ export class Pitch {
   // The pitch's address, as its share card and reel card give it.
   get link() {
     return `${EMBED_ORIGIN}/p/${this.code}`;
+  }
+
+  // One game's address: the pitch's with `#<n>` (src/replay/games.js).
+  linkFor(n) {
+    return n ? `${this.link}#${n}` : this.link;
   }
 
   reelFor(m) {

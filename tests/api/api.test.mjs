@@ -700,6 +700,7 @@ for (const kind of STORES)
       v: 0,
       at: null,
       sealed: false,
+      games: [],
       replay: null,
     });
     await h.push(k);
@@ -791,6 +792,61 @@ for (const kind of STORES)
     assert.deepEqual(await h.replay(), second);
   });
 
+for (const kind of STORES)
+  test(`${kind}: each match keeps its own replay, served by its number`, async () => {
+    const h = harness(kind);
+    const game = async (n) =>
+      (
+        await h.call("GET", "/replay", {
+          query: `pitch=${CODE}&n=${n}`,
+        })
+      ).json;
+    const one = matchPushes({ n: 1 });
+    for (const p of [one.start, ...one.acts, one.keep]) await h.push(p);
+    const first = await h.replay();
+    assert.deepEqual(await game(1), first);
+    const line1 = {
+      n: 1,
+      v: first.v,
+      winner: "B",
+      turn: 18,
+      names: { A: "Mighty Maple", B: "Lucky Larch" },
+    };
+    assert.deepEqual(first.games, [line1]);
+    assert.deepEqual(await game(2), {
+      pitch: CODE,
+      v: 0,
+      at: null,
+      sealed: false,
+      games: [line1],
+      replay: null,
+    });
+    h.tick(60_000);
+    await h.push(start(2));
+    await h.push(keep(2, REPLAY.log.slice(0, 2), { at: T0 + 60_000 }));
+    await h.push(act(2, 2, { over: true, snap: REPLAY.snap }));
+    const second = await h.replay();
+    assert.equal(second.replay.n, 2);
+    // the last is game 2; game 1 is still there under its number, and both listed
+    assert.deepEqual(
+      second.games.map((g) => [g.n, g.v]),
+      [
+        [1, first.v],
+        [2, T0 + 60_000],
+      ],
+    );
+    assert.deepEqual(await game(2), second);
+    assert.deepEqual((await game(1)).replay, first.replay);
+    assert.deepEqual((await game(1)).games, second.games);
+    for (const bad of ["0", "x", "10000", "1.5"])
+      assert.equal(
+        (await h.call("GET", "/replay", { query: `pitch=${CODE}&n=${bad}` }))
+          .status,
+        400,
+        bad,
+      );
+  });
+
 // Codex on PR #97: pushes of matches in a row cross. Match 1's last action, then match
 // 2's, then match 1's late keep: match 1's replay is whole, and stays when match 2's keep
 // is too long to keep. Then match 2 is never whole, and nothing of match 1 is left over.
@@ -824,6 +880,36 @@ for (const kind of STORES)
       duplicate: true,
     });
     assert.deepEqual(await h.replay(), first);
+  });
+
+// Codex on PR 269: match 2 made whole before match 1's keep arrives; match 1 still
+// gets its own replay and its line, and the pitch's last stays match 2.
+for (const kind of STORES)
+  test(`${kind}: an earlier game made whole after a later one keeps its own replay`, async () => {
+    const h = harness(kind);
+    const one = matchPushes({ n: 1 });
+    await h.push(one.start);
+    for (const p of one.acts) await h.push(p);
+    await h.push(start(2));
+    await h.push(act(2, 1, { over: true, snap: REPLAY.snap }));
+    await h.push(keep(2, REPLAY.log.slice(0, 1), { at: T0 + 60_000 }));
+    assert.equal((await h.replay()).replay.n, 2);
+    assert.deepEqual((await h.push(one.keep)).json, { ok: true });
+    const last = await h.replay();
+    assert.equal(last.replay.n, 2, "the last stays the later match");
+    assert.deepEqual(
+      last.games.map((g) => g.n),
+      [1, 2],
+    );
+    const game1 = (
+      await h.call("GET", "/replay", { query: `pitch=${CODE}&n=1` })
+    ).json;
+    assert.equal(game1.replay.n, 1);
+    // match 1's keep again: whole already
+    assert.deepEqual((await h.push(one.keep)).json, {
+      ok: true,
+      duplicate: true,
+    });
   });
 
 for (const kind of STORES)
@@ -956,6 +1042,7 @@ test("routes: the /api prefix, 404, 405, and JSON with no-store", async () => {
     v: 0,
     at: null,
     sealed: false,
+    games: [],
     replay: null,
   });
   assert.equal(

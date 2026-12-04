@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.37.0",
+    "date": "2026-12-04",
+    "engine": "1.13.2",
+    "notes": [
+      "Every game on a pitch now keeps its own replay and link, so PLAY AGAIN and a best of 3 no longer replace the games before.",
+      "The lobby lists a pitch's games, each with WATCH and SHARE.",
+      "Your online games, from PLAY ONLINE on the game's home, lists every game you played on a pitch in this browser, with its link. The list stays on your device."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.36.0",
     "date": "2026-12-04",
     "engine": "1.13.2",

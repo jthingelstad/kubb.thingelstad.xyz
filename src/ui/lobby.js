@@ -8,6 +8,7 @@
 import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
+import { GamesList } from "./games-list.js";
 import {
   MATCH_OPTIONS,
   SEAT_LEVELS,
@@ -225,6 +226,10 @@ export class Lobby {
       "data-test": "lobby-series",
     });
 
+    // the pitch's games, from two (src/ui/games-list.js)
+    this.games = new GamesList({
+      link: (n) => `${linkOrigin()}/p/${code}#${n}`,
+    });
     this.el = h(
       "div.card.options.lobby",
       { "data-test": "lobby" },
@@ -236,6 +241,7 @@ export class Lobby {
       this.said,
       h("div.watch-row", this.watchList, this.sitOut),
       h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
+      this.games.el,
       this.optionsBox,
       this.seriesEl,
       this.engineNote,
@@ -281,7 +287,15 @@ export class Lobby {
 
   // Show WATCH THE LAST MATCH or not.
   setReplay(on) {
-    this.replayBtn.hidden = !on;
+    this.replayOn = on;
+    this.replayBtn.hidden = !on || this.gamesOn;
+  }
+
+  // the pitch's games (src/replay/games.js): listed from two, in place of WATCH THE
+  // LAST MATCH
+  setGames(lines, watch) {
+    this.gamesOn = this.games.set(lines, watch);
+    this.replayBtn.hidden = !this.replayOn || this.gamesOn;
   }
 
   say(text) {
