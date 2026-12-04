@@ -587,6 +587,33 @@ export const MINNESOTA = {
   cone: { cone: "#ff6a2b", band: "#ffffff", ink: INK },
 };
 
+// Park (src/render/park.js): a corner of a park on a summer weekend. The day's
+// grass and pieces, a summer sky with flat clouds, round-canopy trees and a few park
+// things round the pitch.
+export const PARK = {
+  sky: { top: "#5ea9e0", low: "#d6ecf4" },
+  cloud: { face: "#ffffff", shade: "#dbe9f2" },
+  oak: { leaf: "#3f7f35", lit: "#559a43", trunk: "#6b4a33", ink: INK },
+  oakFar: { leaf: "#4a8642", lit: "#5c9a52", trunk: "#6b4a33", ink: INK },
+  pine: { leaf: "#2f6447", trunk: "#5a4030", ink: INK },
+  path: "#c9b98f",
+  pathEdge: "#b3a37a",
+  bench: { wood: "#b5793f", iron: "#2d2a26" },
+  blanket: ["#d9473b", "#f6efe0"],
+  cooler: { body: "#2f7fc4", lid: "#f6efe0" },
+  crate: { wood: "#d9b37a", kubb: "#efd8a8" },
+  bin: { body: "#2f6b3e", lid: "#24522f" },
+  lamp: { pole: "#2d2a26", glass: "#f6efc8" },
+  kite: {
+    a: "#e8463a",
+    b: "#f2c418",
+    tail: "#e8463a",
+    line: "rgba(22, 19, 15, 0.45)",
+  },
+  bird: "#2d2a26",
+  shadow: "rgba(22, 19, 15, 0.22)",
+};
+
 // Numbered pitches on mown grass, with a canopy beyond the neighbouring row.
 export const TOURNAMENT = {
   sky: { top: "#86c3e6", low: "#e2f2f7" },

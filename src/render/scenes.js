@@ -46,6 +46,7 @@ import { makeBeach } from "./beach.js";
 import { makeMinnesota } from "./minnesota.js";
 import { makeTournament } from "./tournament.js";
 import { makeMono } from "./mono.js";
+import { makePark } from "./park.js";
 import { useSkin } from "./palette.js";
 import { drawWorld } from "./world.js";
 import { Stardust } from "./stardust.js";
@@ -201,18 +202,24 @@ export class Stage {
     this.reduced = reduced;
     this.skin = skin;
     this.id = "day";
-    this.look = null;
+    // the day is Park: drawWorld's bare picture with Park's scenery round it
+    // (src/render/park.js); useLook(null) draws the bare picture alone
+    this.look = makePark({ reduced });
     this.fx = null;
   }
   use(id) {
     const want = SWITCHED.has(id) ? id : "day";
-    if (want === this.id) return false;
-    this.useLook(lookOf(want, { reduced: this.reduced }));
+    if (want === this.id && (want !== "day" || this.look)) return false;
+    this.useLook(
+      want === "day"
+        ? makePark({ reduced: this.reduced })
+        : lookOf(want, { reduced: this.reduced }),
+    );
     return true;
   }
   useLook(look) {
     this.look = look && look.id !== "day" ? look : null;
-    this.id = this.look ? this.look.id : "day";
+    this.id = !this.look || this.look.id === "park" ? "day" : this.look.id;
     // a scene brings its own effects (makeFx), or the stardust's numbers
     this.fx = this.look?.makeFx
       ? this.look.makeFx()
@@ -271,7 +278,8 @@ export class Stage {
       return s ? { ...it, spin: s.spin, from: s.from } : it;
     });
   }
-  // With the day, exactly drawWorld's picture (tests/render/scene-day.test.mjs).
+  // With no look (useLook(null)), exactly drawWorld's picture
+  // (tests/render/scene-day.test.mjs); the day is that picture in the Park.
   draw(ctx, view, camera, scene, time = 0) {
     const items = this.spun(scene.items);
     const sc = items === scene.items ? scene : { ...scene, items };
