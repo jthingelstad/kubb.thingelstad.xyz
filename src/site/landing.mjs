@@ -14,6 +14,7 @@ import fs from "node:fs";
 import { esc, page } from "./layout.mjs";
 import { heroScene } from "./art.mjs";
 import { signup } from "./newsletter.mjs";
+import { homeData, iosData } from "./structured.mjs";
 import { ONLINE_NOTE } from "./versions.mjs";
 import {
   APP_STORE_BADGE,
@@ -227,6 +228,7 @@ ${signup({ size: "big" })}`;
     bodyClass: "landing",
     tinylytics,
     app: APP_STORE_URL ? APP_STORE_ID : null,
+    ld: homeData(config.gameBase),
     release: config.release?.text,
     scripts: [
       "/js/start.js",
@@ -334,6 +336,7 @@ ${signup()}`;
     description: `Kubb: Throwing Wood for iPhone and iPad${APP_STORE_URL ? ", free on the App Store" : ", in beta on TestFlight"}. Throw with your thumb and play friends on the web.`,
     body,
     tinylytics,
+    ld: iosData(),
     app: APP_STORE_URL ? APP_STORE_ID : null,
     release: config.release?.text,
   });
