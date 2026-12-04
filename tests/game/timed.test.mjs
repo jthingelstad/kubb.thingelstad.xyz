@@ -1,5 +1,5 @@
-// The timed release trial (src/game/timed.js): the pull, the push that starts the
-// sweep, the lift that sets the release, and the touch samples the engine takes
+// The timed release trial (src/game/timed.js): the pull, the let-go that starts the
+// sweep, the tap that sets the release, and the touch samples the engine takes
 // unchanged (session/touch.lua) on the newest engine.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -7,6 +7,7 @@ import { Engine } from "../../src/engine/index.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
 import {
   beginTimed,
+  startTimed,
   timedArm,
   timedOff,
   timedRelease,
@@ -18,50 +19,44 @@ import {
 const unit = 390;
 const pull = (back) => (back / timedTune.pullPerUnit) * unit;
 
-// press at y 500, pull to `back` in ten steps, hold, then push 8 px a frame
+// press at y 500, pull to `back` in ten steps, then let go at 0.8 s
 function stroke(back, level) {
   const s = beginTimed(500, 0, unit, level);
-  for (let i = 1; i <= 10; i++)
-    trackTimed(s, 500 + (pull(back) * i) / 10, i / 60);
-  trackTimed(s, 500 + pull(back), 0.5); // held (no move) until 0.5 s, then the push
-  for (let i = 1; i <= 4; i++)
-    trackTimed(s, 500 + pull(back) - 8 * i, 0.8 + i / 120);
+  for (let i = 1; i <= 10; i++) trackTimed(s, 500 + (pull(back) * i) / 10);
+  startTimed(s, 0.8);
   return s;
 }
 
-test("the pull is the power, a quick push starts the sweep at the level's tempo", () => {
+test("the pull is the power and letting go starts the sweep at the level's tempo", () => {
   const s = stroke(120, "standard");
   assert.equal(s.phase, "swing");
-  assert.ok(Math.abs(s.back - 120) < 1e-9, "the pull before the push");
-  assert.ok(
-    s.swingAt > 0.75 && s.swingAt < 0.81,
-    "the sweep starts at the push",
-  );
-  const t = s.swingAt + 0.4;
-  assert.ok(Math.abs(timedArm(s, t) - (-120 + 400 * 0.4)) < 1e-9);
+  assert.ok(Math.abs(s.back - 120) < 1e-9);
+  assert.equal(s.swingAt, 0.8);
+  assert.ok(Math.abs(timedArm(s, 1.2) - (-120 + 400 * 0.4)) < 1e-9);
   assert.equal(stroke(120, "easy").sweep, 300);
   assert.equal(stroke(120, "hard").sweep, 500);
 });
 
-test("a slow drift forward eases the pull and starts nothing", () => {
+test("easing the pull back lowers the power; a short pull starts nothing", () => {
   const s = beginTimed(500, 0, unit);
-  trackTimed(s, 500 + pull(130), 0.1);
-  for (let i = 1; i <= 20; i++)
-    trackTimed(s, 500 + pull(130) - i, 0.1 + i / 10);
-  assert.equal(s.phase, "pull");
-  assert.ok(s.back < 130 && s.back > 100);
-  assert.deepEqual(timedRelease(s, 3), { why: "pull" });
+  trackTimed(s, 500 + pull(130));
+  trackTimed(s, 500 + pull(110));
+  assert.ok(Math.abs(s.back - 110) < 1e-9);
+  const short = beginTimed(500, 0, unit);
+  trackTimed(short, 500 + pull(10));
+  assert.equal(startTimed(short, 1), false);
+  assert.deepEqual(timedRelease(short, 2), { why: "pull" });
 });
 
-test("the lift's moment is the release; too late lets the throw down", () => {
+test("the tap's moment is the release; too late lets the throw down", () => {
   const s = stroke(120, "standard");
-  const r = timedRelease(s, s.swingAt + 0.4);
+  const r = timedRelease(s, 1.2);
   assert.ok(Math.abs(r.stop - 40) < 1e-9);
   assert.equal(r.back, s.back);
   const off = timedOff(s, r.stop, { releaseLo: 30, releaseHi: 40 });
   assert.ok(Math.abs(off - 12.5) < 1e-9, "5 degrees late at 400 a second");
-  assert.deepEqual(timedRelease(s, s.swingAt + 2), { why: "late" });
-  assert.deepEqual(timedRelease(s, s.swingAt + 0.1), { why: "early" });
+  assert.deepEqual(timedRelease(s, 2.8), { why: "late" });
+  assert.deepEqual(timedRelease(s, 0.9), { why: "early" });
 });
 
 test("the engine takes the samples unchanged: early goes low and right, late high and left", async () => {

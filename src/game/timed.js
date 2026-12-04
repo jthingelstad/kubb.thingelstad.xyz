@@ -1,9 +1,10 @@
 // The timed release (a practice-only trial, 2026-12-03; the throwingwood repository's
-// trials/timed-release). Pull length is the power, a forward push starts the swing at a
-// fixed tempo, and the moment the finger lifts is the release. Nothing new reaches the
-// engine: the stroke becomes the same touch samples a finger on the clock would make
+// trials/timed-release). Round 2 (Jamie, 2026-12-04: "pull back for distance and then
+// release to start the throw and tap again to release"): the pull is the power, letting
+// go starts the swing at a fixed tempo, and a tap is the release. Nothing new reaches
+// the engine: the stroke becomes the same touch samples a finger on the clock would make
 // (session/touch.lua), a clean full flick from the pulled backswing to the arm angle the
-// sweep had reached at the lift. So the release's error is the player's timing alone.
+// sweep had reached at the tap. So the release's error is the player's timing alone.
 //
 // Arm degrees as the dial draws them (render/dial.js): 0 at 6 o'clock, the backswing
 // negative, the forward swing positive.
@@ -15,11 +16,7 @@ export const timedTune = {
   sweep: { easy: 300, standard: 400, hard: 500 },
   pullPerUnit: 400, // backswing degrees per short screen edge of pull
   maxBack: 175,
-  minBack: 20, // a smaller pull cannot start a swing
-  // A push: the finger forward by pushUnits (short edges) at pushSpeed (short edges
-  // a second) or faster. A slower drift forward only eases the pull.
-  pushUnits: 0.035,
-  pushSpeed: 0.3,
+  minBack: 20, // a smaller pull lets the piece down instead of swinging
   cap: 180, // the sweep past 12 o'clock: the throw is let down (too late)
   flickDps: 1300, // the synthesized forward stroke: a steady full flick
   hz: 120, // synthesized samples a second
@@ -36,45 +33,27 @@ export function beginTimed(y, t, unit, level) {
     back: 0,
     phase: "pull",
     sweep: sweepFor(level),
-    last: null,
-    push: null,
     swingAt: null,
   };
 }
 
-export function trackTimed(stroke, y, t) {
-  if (stroke.phase !== "pull") return; // the swing runs on its own
-  const { pullPerUnit, maxBack, minBack, pushUnits, pushSpeed } = timedTune;
-  const back = Math.max(
+// The pull follows the finger, pausing and easing back allowed.
+export function trackTimed(stroke, y) {
+  if (stroke.phase !== "pull") return;
+  const { pullPerUnit, maxBack } = timedTune;
+  stroke.back = Math.max(
     0,
     Math.min(maxBack, ((y - stroke.y0) / stroke.unit) * pullPerUnit),
   );
-  const prev = stroke.last;
-  // samples that share a time (coalesced) keep the state the last speed set
-  if (prev && t <= prev.t) {
-    if (!stroke.push) stroke.back = back;
-  } else {
-    stroke.last = { back, t };
-    // forward speed, short edges a second; a finger held still sends nothing, so
-    // the motion after a pause began at most a frame or two before its first event
-    const dt = prev ? Math.min(t - prev.t, 1 / 30) : 1;
-    const speed = prev ? (prev.back - back) / pullPerUnit / dt : 0;
-    if (speed < pushSpeed) {
-      // pulling, holding or easing slowly: the pull follows the finger
-      stroke.back = back;
-      stroke.push = null;
-    } else if (!stroke.push) stroke.push = { back: prev.back, t: t - dt };
-  }
-  const push = stroke.push;
-  if (
-    push &&
-    (push.back - back) / pullPerUnit >= pushUnits &&
-    push.back >= minBack
-  ) {
-    stroke.phase = "swing";
-    stroke.back = push.back;
-    stroke.swingAt = push.t; // the swing starts where the push did
-  }
+}
+
+// Letting go of the pull: the swing starts, or a short pull is let down.
+export function startTimed(stroke, t) {
+  if (stroke.phase !== "pull") return false;
+  if (stroke.back < timedTune.minBack) return false;
+  stroke.phase = "swing";
+  stroke.swingAt = t;
+  return true;
 }
 
 // The arm at time t: wound back while pulling, then sweeping forward.
@@ -86,7 +65,7 @@ export function timedArm(stroke, t) {
 export const timedLate = (stroke, t) =>
   stroke.phase === "swing" && timedArm(stroke, t) > timedTune.cap;
 
-// The lift: { back, stop } to throw, or { why } when nothing is thrown.
+// The tap: { back, stop } to throw, or { why } when nothing is thrown.
 export function timedRelease(stroke, t) {
   if (stroke.phase !== "swing") return { why: "pull" };
   const stop = timedArm(stroke, t);
@@ -127,18 +106,18 @@ export function timedSamples({ back, stop }) {
   return out;
 }
 
-// The words over the meter while the stroke is held.
+// The words over the meter while the stroke is held or swinging.
 export function timedPrompt(stroke, dial) {
-  if (stroke.phase === "swing") return "LET GO ON THE SOLID MARK!";
+  if (stroke.phase === "swing") return "TAP ON THE SOLID MARK!";
   if (dial?.powerLo != null && stroke.back >= dial.powerLo) {
-    return stroke.back > dial.powerHi + 6 ? "EASE OFF ↑" : "PUSH UP!";
+    return stroke.back > dial.powerHi + 6 ? "EASE OFF ↑" : "LET GO TO SWING!";
   }
   return "PULL DOWN ↓";
 }
 
 export function timedWords(r, off) {
-  if (r.why === "pull") return "PUSH UP TO SWING";
-  if (r.why === "late") return "TOO LATE: LET GO SOONER";
+  if (r.why === "pull") return "PULL FURTHER, THEN LET GO";
+  if (r.why === "late") return "TOO LATE: TAP SOONER";
   if (r.why === "early") return "TOO EARLY";
   if (off == null) return null;
   const ms = Math.round(Math.abs(off));
