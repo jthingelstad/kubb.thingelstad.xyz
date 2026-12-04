@@ -82,7 +82,7 @@ console.log(`http://127.0.0.1:${port}/`);
 
 let timer;
 let running = Promise.resolve();
-const watchers = ["src", "public", "lua", "vendor"]
+const watchers = ["src", "content", "public", "lua", "vendor"]
   .filter((dir) => fs.existsSync(dir))
   .map((dir) =>
     fs.watch(dir, { recursive: true }, () => {
