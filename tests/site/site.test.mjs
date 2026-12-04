@@ -455,13 +455,8 @@ test("infra/site.json carries the viewer request function and the CSP", async ()
   // connect-src: 'self' (the api at /api/*), the pitch server's WebSocket and its https
   // origin (the open games list), Tinylytics; no longer the old rooms WebSocket through
   // throwingwood.com/ws or its execute-api fallback
-  assert.equal(
-    PITCH_URL,
-    "wss://throwingwood-pitches.throwingwood.workers.dev",
-  );
+  assert.equal(PITCH_URL, "wss://pitch.throwingwood.workers.dev");
   assert.deepEqual(PITCH_ORIGINS, [
-    "wss://throwingwood-pitches.throwingwood.workers.dev",
-    "https://throwingwood-pitches.throwingwood.workers.dev",
     "wss://pitch.throwingwood.workers.dev",
     "https://pitch.throwingwood.workers.dev",
   ]);

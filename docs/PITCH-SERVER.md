@@ -304,7 +304,7 @@ Decided on 2026-11-21:
 - The apps connect to the workers.dev name,
   `wss://throwingwood-pitches.throwingwood.workers.dev`. On 2026-12-04 the owner
   moved it to the shorter `wss://pitch.throwingwood.workers.dev`, the Worker `pitch`,
-  bound to the same objects; the old name keeps answering for the builds that carry
+  bound to the same objects, which the web uses; the old name keeps answering for the builds that carry
   it (backend/pitch-server/README.md "Two addresses").
 - No Turnstile.
 - A dead code opens an empty pitch (the core's `unknownPitch` stays `open`). An observer

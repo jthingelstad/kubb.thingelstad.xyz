@@ -38,14 +38,13 @@ export const TINYLYTICS_SCRIPT = "https://tinylytics.app/js/script.js";
 export const TINYLYTICS_SITE = "gXy1ayRzgXUVfn_G3nvb";
 
 // The pitch server (backend/pitch-server, docs/PITCH-SERVER.md): live play on a link.
-// Its production address is the Worker's workers.dev name (the owner, 2026-11-21;
-// docs/PITCH-SERVER.md section 11), kept as this one value: the deploy build gives it
-// to the page and the CSP allows it (src/site/csp.mjs).
-export const PITCH_URL = "wss://throwingwood-pitches.throwingwood.workers.dev";
-// The address it moves to (the owner, 2026-12-04): the Worker `pitch`, the same server
-// on the same pitches (backend/pitch-server/README.md "Two addresses"). The CSP allows
-// it beside PITCH_URL first, so the page can switch once the site stack is applied.
-export const NEXT_PITCH_URL = "wss://pitch.throwingwood.workers.dev";
+// Its production address is the Worker `pitch` on workers.dev,
+// pitch.throwingwood.workers.dev (the owner, 2026-12-04; before it,
+// throwingwood-pitches.throwingwood.workers.dev, which still answers for the apps that
+// carry it and reaches the same pitches: backend/pitch-server/README.md "Two
+// addresses"), kept as this one value: the deploy build gives it to the page and the
+// CSP allows it (src/site/csp.mjs).
+export const PITCH_URL = "wss://pitch.throwingwood.workers.dev";
 // Every other build talks to the server on this machine (LOCAL_PITCH_URL), which
 // `npm run dev` runs (tools/build.mjs pitchUrl). There is no cloud dev Worker since
 // 2026-12-02.
