@@ -639,10 +639,11 @@ through the computer ... let's do something that's more visually interesting";
 step in and to the side with a 40 degree lens that follows the baton and settles on the
 hit; `side` a broadcast camera on the sideline nearer the landing, level with the baton
 and moving with it, then holding on the hit; `target` low behind the kubbs it is thrown
-at, looking back up the pitch at the thrower. Each is a pure function of the recording's
-track and the shown time (the track's poses and launch are the thrower's frame, turned
-here; its landing and timeline are already the viewer's). A throw still being computed,
-the throw to go, the wide view and reduced motion keep the engine's camera. Drawing only.
+at, looking back up the pitch at the thrower. Each is a pure function of the shown time
+and the projectile's track, sampled once a recording from the engine's `showAt` (so in
+the viewer's frame as the engine turns it; this page never flips the pitch), and the
+recording's landing and first hit. A throw still being computed, the throw to go, the
+wide view and reduced motion keep the engine's camera. Drawing only.
 Tests: `tests/game/watch-cam.test.mjs`.
 
 ### Sliced throws

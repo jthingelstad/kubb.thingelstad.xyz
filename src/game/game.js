@@ -725,9 +725,24 @@ export class Game {
     if (!this.watchMode || this.wide || this.reduced || c?.kind !== "end")
       return c;
     if (!p || p.pending) return c;
+    // the projectile as the engine draws it, in this viewer's frame
+    const rec = p.rec;
+    const sample = (t) => {
+      const s = this.engine.showAt(t);
+      const id = s?.projectileIds?.[0] ?? rec.projectile?.id;
+      const it = s?.items?.find((i) => i.id === id);
+      return it ? [it.x, it.y, it.z] : null;
+    };
     return (
-      watchCamera(this.watchMode, p.rec, p.t, this.W, this.H, this.watchCam) ??
-      c
+      watchCamera(
+        this.watchMode,
+        rec,
+        p.t,
+        this.W,
+        this.H,
+        this.watchCam,
+        sample,
+      ) ?? c
     );
   }
 

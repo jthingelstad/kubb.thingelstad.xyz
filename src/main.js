@@ -99,7 +99,7 @@ const observing = params.get("observe") === "1";
 // target picks the camera for this device, ?cam=off goes back to the engine's.
 {
   const asked = params.get("cam");
-  if (["near", "side", "target"].includes(asked)) prefs.set("cam", asked);
+  if (["near", "side", "target", "tv"].includes(asked)) prefs.set("cam", asked);
   else if (asked === "off") prefs.set("cam", null);
 }
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
