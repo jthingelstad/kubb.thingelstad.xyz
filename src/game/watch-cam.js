@@ -1,4 +1,4 @@
-// Watching the other side throw (a trial, ?cam=near|side|target; the owner, 2026-12-04:
+// Watching the other side throw (a trial, ?cam=near|side|target|tv; the owner, 2026-12-04:
 // "the view when you're watching the computer throw or the other player throw is too far
 // back ... a wide angle to the camera that seems strange ... you really can't see the
 // movement ... we should not be seeing first person through the computer ... let's do
