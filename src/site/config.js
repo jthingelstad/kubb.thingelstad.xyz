@@ -23,6 +23,10 @@
 //   release:  { version: "0.1.0", web, engine, text }, the release this
 //             page is (src/site/release.js); /version.json is the deployed one
 //   sounds:   "/sounds/",         knock-1.wav to knock-9.wav
+//   gameBase: "https://play.throwingwood.com" | "", where the game's pages are: its own
+//             host in the deploy build once it is live ("playHost"), else this one
+//   home:     "/" | "/#play", where the game's HOME goes: the launcher at the game's
+//             host's root, or the home page's ways to start (older pages: "/#play")
 //   neighboursUrl: "/assets/neighbours-<hash>.js", the worker the Tournament's live
 //             neighbours run in (src/engine/neighbours-worker.js); a page built
 //             without it draws the still ones
@@ -67,3 +71,18 @@ export function pitchCode(pathname = location.pathname) {
   const match = pathname.match(/^\/p\/([2-9a-hjkmnp-z]{8,24})\/?$/);
   return match ? match[1] : null;
 }
+
+// Where the game's HOME goes (config.home; a page built before it had one: /#play).
+export const homeOf = (config = {}) =>
+  typeof config.home === "string" && config.home.startsWith("/")
+    ? config.home
+    : "/#play";
+
+// The origin people are given for a pitch's link: on the game's own host
+// (play.throwingwood.com) the public one, https://throwingwood.com, which the iPhone app
+// opens as a universal link and which sends a browser on to the game; anywhere else
+// (the preview, the tests) this page's own.
+export const GAME_HOST = "play.throwingwood.com";
+export const PUBLIC_ORIGIN = "https://throwingwood.com";
+export const linkOrigin = (loc = globalThis.location) =>
+  loc.hostname === GAME_HOST ? PUBLIC_ORIGIN : loc.origin;

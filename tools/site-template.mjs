@@ -12,14 +12,27 @@ import { fileURLToPath } from "node:url";
 import { format } from "prettier";
 import { contentSecurityPolicy } from "../src/site/csp.mjs";
 import { embedResponseCode } from "../infra/embed-response.mjs";
+import { PLAY_HOST } from "../src/site/site.mjs";
 
 const TEMPLATE = new URL("../infra/site.json", import.meta.url);
 const FUNCTION = new URL("../infra/viewer-request.js", import.meta.url);
 
+// The viewer request function with the game's host named (PLAY in
+// infra/viewer-request.js, empty in the file the preview runs).
+export const PLAY_LINE = 'var PLAY = "";';
+export function withPlayHost(code, host = PLAY_HOST) {
+  if (code.split(PLAY_LINE).length !== 2)
+    throw new Error(`infra/viewer-request.js must say ${PLAY_LINE} once`);
+  return code.replace(PLAY_LINE, `var PLAY = ${JSON.stringify(host)};`);
+}
+
 export async function expectedTemplate() {
   const template = JSON.parse(await fs.readFile(TEMPLATE, "utf8"));
-  template.Resources.ViewerRequestFunction.Properties.FunctionCode =
-    await fs.readFile(FUNCTION, "utf8");
+  const code = await fs.readFile(FUNCTION, "utf8");
+  // the site stack's PlayHost picks one: the game on its own host, or one host
+  template.Resources.ViewerRequestFunction.Properties.FunctionCode = {
+    "Fn::If": ["HasPlay", withPlayHost(code), code],
+  };
   template.Resources.Headers.Properties.ResponseHeadersPolicyConfig.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy =
     contentSecurityPolicy();
   template.Resources.EmbedResponseFunction.Properties.FunctionCode =

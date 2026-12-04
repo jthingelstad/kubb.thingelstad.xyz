@@ -23,7 +23,14 @@ the engine's.
 list): in step at once, mid-match or not, it never acts or hosts and has its own card
 between matches. docs/OBSERVER.md.
 
+With the game on its own host (`"playHost"`, AGENTS.md "Hosting") these pages are
+play.throwingwood.com's, and throwingwood.com sends a browser there; the pitch link people
+share stays `https://throwingwood.com/p/<code>`. The first time a browser opens a game page
+on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
+(`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
+
 A failure to start shows a plain error card with RELOAD and HOME. HOME, on every card, is
+`config.home`: play.'s launcher, `/`, where the game has its own host, else
 the landing page's `/#play` (`/` is the landing page and the web game's page in one since
 the 1.0 design; `/web/` answers 301 there for links from before). PLAY NOW there opens `/p/<code>?solo=1&play=1`:
 with no kept match options (`soloKept`) the match starts at once on `FIRST_MATCH` (Park, a

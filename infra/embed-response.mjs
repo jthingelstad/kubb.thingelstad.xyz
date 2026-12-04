@@ -8,11 +8,20 @@
 // function and not a second policy: the account's response headers policies are
 // all in use (a quota of 20), and a function sets the same headers whichever
 // origin answers, the pages function or the bucket behind it.
-import { embedSecurityPolicy } from "../src/site/csp.mjs";
+//
+// It also answers /handoff/ (the one page play.throwingwood.com frames, to take a
+// browser's saved settings from throwingwood.com once: src/site/handoff.mjs): the same
+// headers, with frame-ancestors the game's host alone.
+import {
+  embedSecurityPolicy,
+  handoffSecurityPolicy,
+} from "../src/site/csp.mjs";
 
-export function embedHeaders() {
+export const HANDOFF_PATH = "/handoff/";
+
+export function embedHeaders(policy = embedSecurityPolicy()) {
   return {
-    "content-security-policy": embedSecurityPolicy(),
+    "content-security-policy": policy,
     "strict-transport-security": "max-age=31536000",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
@@ -20,15 +29,20 @@ export function embedHeaders() {
 }
 
 export function embedResponseCode() {
-  return `// The embed's response headers (/e/*, viewer response). Written by
+  return `// The embed's response headers (/e/*, and /handoff/*, viewer response). Written by
 // tools/site-template.mjs from infra/embed-response.mjs and src/site/csp.mjs:
 // edit those, never this copy.
 var HEADERS = ${JSON.stringify(embedHeaders(), null, 2)};
+var HANDOFF_PATH = ${JSON.stringify(HANDOFF_PATH)};
+var HANDOFF_POLICY = ${JSON.stringify(handoffSecurityPolicy())};
 
 function handler(event) {
   var headers = event.response.headers;
+  var uri = (event.request && event.request.uri) || "";
   delete headers["x-frame-options"];
   for (var name in HEADERS) headers[name] = { value: HEADERS[name] };
+  if (uri.indexOf(HANDOFF_PATH) === 0)
+    headers["content-security-policy"] = { value: HANDOFF_POLICY };
   return event.response;
 }
 `;

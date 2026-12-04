@@ -8,7 +8,7 @@
 // sounds and workers the client may make, and Tinylytics. The api function is
 // /api/* on this origin, so 'self' covers it. No inline scripts: pages carry
 // their settings as a JSON data block, which is not script.
-import { PITCH_URL, httpOrigin } from "./site.mjs";
+import { ORIGIN, PITCH_URL, PLAY_ORIGIN, httpOrigin } from "./site.mjs";
 
 export const PITCH_ORIGINS = [new URL(PITCH_URL).origin, httpOrigin(PITCH_URL)];
 
@@ -25,6 +25,12 @@ export const PRODUCTION_CONNECT = [
 // preview for /embed/index.html. Every other route is never framed.
 export const FRAME_NEVER = "'none'";
 export const FRAME_ANYONE = "*";
+
+// The game's own host (PLAY_ORIGIN in src/site/site.mjs) frames one page of
+// throwingwood.com, /handoff/, once a browser, to take the settings it kept there
+// (src/site/handoff.mjs, src/net/handoff.js): frame-src allows that origin on every
+// page, and /handoff/'s own policy lets only the game's host frame it.
+export const FRAME_SOURCES = ["'self'", ORIGIN];
 
 // The /playdate/ page shows the Playdate game's reel, its poster and a few
 // screens straight from the Playdate games site, where they are kept (the
@@ -58,6 +64,7 @@ export function contentSecurityPolicy(
     `connect-src ${connect.join(" ")}`,
     `media-src 'self' data: blob:${media}`,
     "worker-src 'self' blob:",
+    `frame-src ${FRAME_SOURCES.join(" ")}`,
     "object-src 'none'",
     "base-uri 'self'",
     `form-action ${formAction.join(" ")}`,
@@ -68,6 +75,15 @@ export function contentSecurityPolicy(
 export function embedSecurityPolicy(connect = PRODUCTION_CONNECT) {
   return contentSecurityPolicy(connect, {
     frameAncestors: FRAME_ANYONE,
+    formAction: FORM_SELF,
+    mediaSites: [],
+  });
+}
+
+// /handoff/: the embed's policy with frame-ancestors the game's host alone.
+export function handoffSecurityPolicy(connect = PRODUCTION_CONNECT) {
+  return contentSecurityPolicy(connect, {
+    frameAncestors: PLAY_ORIGIN,
     formAction: FORM_SELF,
     mediaSites: [],
   });

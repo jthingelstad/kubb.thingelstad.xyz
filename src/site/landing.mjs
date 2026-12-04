@@ -85,8 +85,10 @@ const external = (href, text) =>
 // kept match options, and to open the options card on one that has played
 // (src/main.js startSolo, src/ui/cards.js soloKept).
 export const PLAY_NOW = "?solo=1&play=1";
-export const playNow = () =>
-  `<a class="button button--start" href="/p/${esc(PLAY_NOW)}" data-pitch="${esc(PLAY_NOW)}" data-test="play-now">Play now</a>`;
+// base: where the game is (config.gameBase: the game's host in the deploy build once
+// it is live, else "" for this host; gameBase in src/site/site.mjs).
+export const playNow = (base = "") =>
+  `<a class="button button--start" href="${esc(base)}/p/${esc(PLAY_NOW)}" data-pitch="${esc(PLAY_NOW)}" data-test="play-now">Play now</a>`;
 
 // The iPhone app's way in, wherever a page offers it: Apple's badge while
 // APP_STORE_URL is set (src/site/site.mjs, the one switch), without it the
@@ -110,14 +112,54 @@ const BUILDING = GAME_READY
 
 // The list of open games (public/js/open-games.js reads the pitch server's
 // GET /open): only when this build has a pitch server.
-function openGames(pitchUrl) {
+function openGames(pitchUrl, base = "") {
   if (!pitchUrl) return "";
-  return `<div class="open-games" aria-labelledby="open-games" role="region" data-pitchserver="${esc(pitchUrl)}" hidden>
+  return `<div class="open-games" aria-labelledby="open-games" role="region" data-pitchserver="${esc(pitchUrl)}" data-game="${esc(base)}" hidden>
       <h3 class="display" id="open-games">Open games</h3>
       <p>These pitches are open to anyone. Join one and pick a side, or watch a match.</p>
       <ul class="open-list" data-open-list></ul>
       <p class="open-status" data-open-status role="status">Looking for open games...</p>
     </div>`;
+}
+
+// The ways to start (the 1.0 design's "Three ways to start" and the open games): the
+// home page's #play, and the whole of the game's launcher (/play/, play.throwingwood.com's
+// root). Its links go to the game's host where it is live (config.gameBase).
+function playSection(config = {}) {
+  const base = esc(config.gameBase || "");
+  return `<section class="band band--baton" id="play" aria-labelledby="ways">
+  <div class="frame">
+    <h2 class="display" id="ways">Three ways to start</h2>
+    <ul class="ways__list">
+      <li class="way card">
+        <h3 class="way__title">Against the computer</h3>
+        <p>Play a full match against the computer, from Kid to Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on a foam court or in the snow, or choose Black &amp; White, Techno or Mars.</p>
+        <p class="way__go"><a class="button" href="${base}/p/?solo=1" data-pitch="?solo=1">Play the computer</a></p>
+      </li>
+      <li class="way card">
+        <h3 class="way__title">With friends</h3>
+        <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. Each plays on their own screen. The computer plays any empty side.</p>
+        <fieldset class="access" data-access hidden>
+          <legend class="label">Who can join</legend>
+          <div class="access__bar">
+            <label><input type="radio" name="access" value="invite" checked><span>Invite only</span></label>
+            <label><input type="radio" name="access" value="open"><span>Open</span></label>
+          </div>
+          <p class="access__note">Invite only is for people with the link. Open puts it in the list below for anyone.</p>
+        </fieldset>
+        <p class="way__go"><a class="button" href="${base}/p/" data-pitch="" data-start>Start a pitch</a></p>
+      </li>
+      <li class="way card">
+        <h3 class="way__title">Just throw</h3>
+        <p>Throw batons on the practice pitch. Nothing counts.</p>
+        <p class="way__go"><a class="button" href="${base}/practice/">Practice</a></p>
+      </li>
+    </ul>
+    <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the computer</a> play itself, match after match. Your name, the meter and the sound are in <a href="${base}/settings/">Settings</a>.</p>
+    ${openGames(config.pitchUrl, base)}
+    <p class="ways__more">Matches are recorded to help make the game better. Practice is not recorded. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
+  </div>
+</section>`;
 }
 
 // The home of the game, and since the 1.0 design its one landing page: the web
@@ -138,7 +180,7 @@ function landing({ tinylytics, config = {} }) {
       <p class="lede">Throw sticks of wood at blocks of wood. Knock them all over, then topple the king. That is kubb, the lawn game from Sweden. Some folks call it Viking chess.</p>
       <div class="actions">
         <div class="actions__row">
-          ${playNow()}
+          ${playNow(config.gameBase)}
           ${storeLink()}
         </div>
         <p class="actions__note">It runs in your browser. No sign-up and nothing to download.</p>
@@ -150,39 +192,7 @@ function landing({ tinylytics, config = {} }) {
     </figure>
   </div>
 </section>
-<section class="band band--baton" id="play" aria-labelledby="ways">
-  <div class="frame">
-    <h2 class="display" id="ways">Three ways to start</h2>
-    <ul class="ways__list">
-      <li class="way card">
-        <h3 class="way__title">Against the computer</h3>
-        <p>Play a full match against the computer, from Kid to Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on a foam court or in the snow, or choose Black &amp; White, Techno or Mars.</p>
-        <p class="way__go"><a class="button" href="/p/?solo=1" data-pitch="?solo=1">Play the computer</a></p>
-      </li>
-      <li class="way card">
-        <h3 class="way__title">With friends</h3>
-        <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. Each plays on their own screen. The computer plays any empty side.</p>
-        <fieldset class="access" data-access hidden>
-          <legend class="label">Who can join</legend>
-          <div class="access__bar">
-            <label><input type="radio" name="access" value="invite" checked><span>Invite only</span></label>
-            <label><input type="radio" name="access" value="open"><span>Open</span></label>
-          </div>
-          <p class="access__note">Invite only is for people with the link. Open puts it in the list below for anyone.</p>
-        </fieldset>
-        <p class="way__go"><a class="button" href="/p/" data-pitch="" data-start>Start a pitch</a></p>
-      </li>
-      <li class="way card">
-        <h3 class="way__title">Just throw</h3>
-        <p>Throw batons on the practice pitch. Nothing counts.</p>
-        <p class="way__go"><a class="button" href="/practice/">Practice</a></p>
-      </li>
-    </ul>
-    <p class="ways__more">Or sit back and <a href="/p/?watch=1" data-pitch="?watch=1">watch the computer</a> play itself, match after match. Your name, the meter and the sound are in <a href="/settings/">Settings</a>.</p>
-    ${openGames(config.pitchUrl)}
-    <p class="ways__more">Matches are recorded to help make the game better. Practice is not recorded. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
-  </div>
-</section>
+${playSection(config)}
 <section class="frame feel" aria-labelledby="feel">
   <h2 class="display" id="feel">Throw by feel</h2>
   <ol class="feel__steps">
@@ -498,7 +508,7 @@ function engine({ tinylytics, config = {} }) {
   <div class="frame hero__inner">
     <h1 class="display">The Kubb Engine</h1>
     <p class="lede">A baton clips a corner. One kubb tips into the next. KLAK. The engine is the code that decides where the wood goes.</p>
-    <p class="actions">${playNow()}</p>
+    <p class="actions">${playNow(config.gameBase)}</p>
   </div>
   ${heroScene()}
 </section>
@@ -632,8 +642,42 @@ function love({ tinylytics, config = {} }) {
   });
 }
 
+// The game's launcher (the owner, 2026-12-04: "should we have play.throwingwood.com for
+// the game and pwa?"): /play/, which play.throwingwood.com serves at its root
+// (infra/viewer-request.js); throwingwood.com/play/ sends a browser there. The ways to
+// start and the open games, nothing else: the reading pages stay on throwingwood.com.
+function launcher({ tinylytics, config = {} }) {
+  const body = `<section class="frame intro">
+  <h1 class="display">Play kubb</h1>
+  <p class="lede">Throw sticks of wood at blocks of wood. Knock them all over, then topple the king. <a class="more" href="/rules/">How to play</a></p>
+</section>
+${playSection(config)}`;
+  return page({
+    path: "/play/",
+    title: `Play · ${SITE_TITLE}`,
+    description:
+      "Play kubb in your browser: against the computer, with friends on a link, or on the practice pitch.",
+    body,
+    bodyClass: "landing launcher",
+    noindex: true,
+    tinylytics,
+    release: config.release?.text,
+    scripts: [
+      "/js/start.js",
+      ...(config.pitchUrl ? ["/js/open-games.js"] : []),
+    ],
+  });
+}
+
 export const LANDING_PAGES = [
   { path: "/", file: "index.html", render: landing, sources: ["src/site"] },
+  {
+    path: "/play/",
+    file: "play/index.html",
+    render: launcher,
+    noindex: true,
+    sources: ["src/site"],
+  },
   { path: "/ios/", file: "ios/index.html", render: ios, sources: ["src/site"] },
   {
     path: "/playdate/",

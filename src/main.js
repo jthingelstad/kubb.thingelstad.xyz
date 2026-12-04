@@ -12,7 +12,7 @@
 //                      driving the same Game through its seam
 //   /e/<code>          the embed: the pitch's replay, read only, in another
 //                      site's frame (src/embed/embed.js)
-import { readConfig, pitchCode } from "./site/config.js";
+import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
@@ -69,8 +69,13 @@ import {
 } from "./game/solo-save.js";
 import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { resendGame } from "./net/record.js";
+import { takeOldStorage } from "./net/handoff.js";
 
 const config = readConfig();
+// On play.throwingwood.com, the first time: the settings this browser kept on
+// throwingwood.com (src/net/handoff.js), before anything here reads them. Never in
+// another site's frame (the embed keeps nothing).
+if (config.mode !== "embed") await takeOldStorage();
 const ui = document.getElementById("ui");
 const canvas = document.getElementById("pitch");
 const params = new URLSearchParams(location.search);
@@ -121,14 +126,14 @@ function fail(err) {
     h(
       "div.row",
       button("RELOAD", () => location.reload(), "go"),
-      h("a.btn.quiet", { href: "/#play" }, "HOME"),
+      h("a.btn.quiet", { href: homeOf(config) }, "HOME"),
     ),
   );
   ui.append(h("div.scrim", box));
 }
 
 const home = () => {
-  location.href = "/#play";
+  location.href = homeOf(config);
 };
 
 // Every engine the site carries, each made the first time it is asked for

@@ -13,6 +13,21 @@
 //   /x/         /x/index.html
 //   /x          301 to /x/, keeping the query
 //
+// The game on its own host (play.throwingwood.com, the owner, 2026-12-04: "should we
+// have play.throwingwood.com for the game and pwa?"). PLAY names that host; it is
+// empty in this file, which the preview runs, and tools/site-template.mjs writes the
+// function twice into infra/site.json, with PLAY set and without, chosen by the site
+// stack's PlayHost parameter ("playHost" in infra/deployment.json). With PLAY set:
+//   on throwingwood.com, the game's pages (GAME_PAGE below: /p/, /e/, /practice/,
+//   /settings/, /pitch/, /embed/, /play/) answer 301 to the same path and query on
+//   PLAY, /play/ to its root;
+//   on PLAY, / is the launcher (/play/index.html), the game's pages and every file
+//   are served as they are, and any other page answers 301 to throwingwood.com.
+// Files (a last segment with a dot: assets, /og/<code>.png, versions.json, the app
+// association) and /pitchside/stats/ (the game's score sheet opens it on its own
+// origin, src/pitchside/handoff.js) are served on both. The public pitch link stays
+// https://throwingwood.com/p/<code>: the iPhone app opens it before any redirect.
+//
 // The site's address is https://throwingwood.com (since 2026-11-17). The
 // old address and www answer every route here with a 301 to the same path
 // and query there, so links and embeds already shared keep working. Any
@@ -22,6 +37,10 @@ var MOVED_HOSTS = {
   "kubb.thingelstad.xyz": true,
   "www.throwingwood.com": true,
 };
+var SITE_HOST = "throwingwood.com";
+var PLAY = "";
+var GAME_PAGE = /^\/(p|e|practice|settings|pitch|embed|play)(\/|$)/;
+var BOTH_PAGE = /^\/pitchside\/stats(\/|$)/;
 
 // A code is 8 to 24 characters from the alphabet below, the pitch code's
 // own rule (PITCH_CODE in backend/api/checks.mjs); the pages and this function make 12
@@ -65,6 +84,29 @@ function handler(event) {
       headers: { location: { value: HOME + uri + (query ? "?" + query : "") } },
     };
   if (uri === "/.well-known/apple-app-site-association") return request;
+  if (PLAY && (host === SITE_HOST || host === PLAY)) {
+    var isFile = uri.split("/").pop().indexOf(".") !== -1;
+    var page = !isFile && !BOTH_PAGE.test(uri);
+    var gamePage = page && GAME_PAGE.test(uri);
+    var moveTo = null;
+    if (host === SITE_HOST && gamePage)
+      moveTo = "https://" + PLAY + (/^\/play(\/|$)/.test(uri) ? "/" : uri);
+    else if (host === PLAY && page && uri !== "/" && !gamePage)
+      moveTo = HOME + uri;
+    else if (host === PLAY && /^\/play(\/|$)/.test(uri)) moveTo = "/";
+    if (moveTo)
+      return {
+        statusCode: 301,
+        statusDescription: "Moved Permanently",
+        headers: {
+          location: { value: moveTo + (query ? "?" + query : "") },
+        },
+      };
+    if (host === PLAY && uri === "/") {
+      request.uri = "/play/index.html";
+      return request;
+    }
+  }
   if (uri === "/web" || uri === "/web/" || uri === "/web/index.html")
     return {
       statusCode: 301,

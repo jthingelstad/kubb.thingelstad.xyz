@@ -3,6 +3,26 @@ import fs from "node:fs";
 
 export const ORIGIN = "https://throwingwood.com";
 export const HOST = new URL(ORIGIN).hostname;
+
+// The game's own host (the owner, 2026-12-04: "should we have play.throwingwood.com
+// for the game and pwa?"): the game's pages, its launcher at / and later the PWA. The
+// reading pages stay on ORIGIN, and the public pitch link stays ORIGIN/p/<code>
+// (infra/viewer-request.js sends a browser on). PLAY_LIVE is "playHost" in
+// infra/deployment.json, the one switch: the site stack's PlayHost (the host's
+// certificate, alias, DNS records and redirects) and the deploy build's links to it.
+export const PLAY_ORIGIN = "https://play.throwingwood.com";
+export const PLAY_HOST = new URL(PLAY_ORIGIN).hostname;
+export const PLAY_LIVE =
+  JSON.parse(
+    fs.readFileSync(
+      new URL("../../infra/deployment.json", import.meta.url),
+      "utf8",
+    ),
+  ).playHost === true;
+// Where the game's links on the reading pages point: the game's host in the deploy
+// build once it is live, else this host (every local build, the preview, the tests).
+export const gameBase = (production) =>
+  production && PLAY_LIVE ? PLAY_ORIGIN : "";
 export const SITE_NAME = "Kubb: Throwing Wood";
 export const SITE_TITLE = "Kubb: Throwing Wood";
 
