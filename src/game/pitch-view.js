@@ -1,6 +1,6 @@
-// The whole pitch in the thrower's view (the default since web 1.39.0, ?view=off for the
-// engine's; the owner, 2026-12-04: "on a computer, you should probably see the whole
-// pitch. That feels like it would make a lot more sense and be more grounded to the
+// The whole pitch in the thrower's view (the default since web 1.39.0 on a computer and a
+// tablet, on a phone since 1.41.2 only with ?view=pitch; ?view=off for the engine's;
+// the owner, 2026-12-04: "on a computer, you should probably see the whole pitch. That feels like it would make a lot more sense and be more grounded to the
 // player"). The engine's aim camera is the
 // Playdate's: a long lens (about 25 degrees) on a 400 x 240 frame, looking at the target
 // half, with the near pitch and the horizon off the screen. A browser, a phone and an
@@ -19,6 +19,32 @@
 
 import { frameBounds } from "../render/camera.js";
 import { lookAt } from "../render/freecam.js";
+
+// A phone (the owner, 2026-12-04, after a match played in Safari on an iPhone against
+// the app: "it didn't look like it was laid out properly for an iPhone"): a touchscreen
+// whose screen's short side is under `phoneUnder` CSS px. There the default is the
+// engine's aim camera, as the iPhone app shows; the whole pitch drew the far kubbs a few
+// px tall on a 393 x 659 Safari window. Read from the screen, not the window, so a turned
+// phone or Safari's bars change nothing, and an iPad (768 and up) keeps the whole pitch.
+export const phoneUnder = 500;
+
+export function isPhone({ coarse, width, height }) {
+  return (
+    !!coarse &&
+    Math.min(width, height) > 0 &&
+    Math.min(width, height) < phoneUnder
+  );
+}
+
+export function phoneScreen(win = globalThis) {
+  const scr = win?.screen;
+  if (!scr) return false;
+  return isPhone({
+    coarse: !!win.matchMedia?.("(pointer: coarse)").matches,
+    width: scr.width,
+    height: scr.height,
+  });
+}
 
 export const tune = {
   // where the eyes stand: between backMin and backMax m behind the baseline and low and

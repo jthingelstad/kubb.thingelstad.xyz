@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.41.2",
+    "date": "2026-12-04",
+    "engine": "1.13.4",
+    "notes": [
+      "On a phone the throw opens on the closer view, as in the iPhone app; computers and tablets still show the whole pitch.",
+      "In Safari on an iPhone, an empty outlined box no longer sits beside the pitch, and a pinch or a double tap no longer zooms the game."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.1",
     "date": "2026-12-04",
     "engine": "1.13.4",

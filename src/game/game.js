@@ -72,6 +72,7 @@ import { viewFit } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
 import {
   blendCams,
+  phoneScreen,
   pitchCamera,
   planSwing,
   smooth as easeSwing,
@@ -476,8 +477,15 @@ export class Game {
     this.freeCam = new FreeCamera({ reduced: this.reducedMotion });
     // The whole pitch in the thrower's view (pitch-view.js; the default since web 1.39.0,
     // ?view=off for the engine's aim camera): the thrower's own aim and throws drawn
-    // through the page's camera, not the engine's.
-    this.pitchView = prefs.get("view", null) !== "off";
+    // through the page's camera, not the engine's. On a phone the default is the
+    // engine's aim camera, as the iPhone app shows (web 1.41.2, QA 2026-12-04: on an
+    // iPhone in Safari the whole pitch drew the far kubbs a few px tall); ?view=pitch
+    // asks for the whole pitch there too (`phoneScreen`).
+    const view = prefs.get("view", null);
+    // ("pitch", the trial's own value from before 1.39.0, is the default: only an asked
+    // ?view=pitch, kept as "whole", holds the whole pitch on a phone)
+    this.pitchView = view === "off" ? false : view === "whole" ? true : null;
+    this.phone = phoneScreen();
     this.pitchCam = {};
     // Watching the other side throw (engine 1.13.2's watch cameras, setView's `watch`;
     // since web 1.34.0 the director, "tv", by default: the owner, 2026-12-04, "TV is
@@ -705,7 +713,8 @@ export class Game {
 
   // The whole pitch shows in place of the engine's thrower's camera (pitch-view.js).
   pitchOn() {
-    return this.pitchView && !this.wide;
+    const on = this.pitchView ?? !this.phone;
+    return on && !this.wide;
   }
 
   setPitchView(on) {
@@ -3625,6 +3634,14 @@ export class Game {
     this.listen(window, "blur", () => this.releaseAll());
     this.listen(window, "resize", () => this.resize());
     this.listen(window, "orientationchange", () => this.resize());
+    // Safari on an iPhone zooms the page on a pinch or a double tap that starts on
+    // the DOM over the canvas (the header, the tray, a cue), and a zoomed page puts
+    // every control off where the game drew it (QA 2026-12-04). game.css's
+    // touch-action stops it where Safari honours that; WebKit's own gesture event
+    // stops the pinch everywhere else on the game's pages.
+    this.listen(document, "gesturestart", (e) => e.preventDefault(), {
+      passive: false,
+    });
   }
 
   pos(e) {

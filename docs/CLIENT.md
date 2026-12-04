@@ -546,11 +546,18 @@ ground shows round the kubb: its numbers in docs/SYSTEM.md "The raise view".
 
 ### The whole pitch
 
-The thrower's view shows the whole pitch, in every mode and on every device (a trial
-behind `?view=pitch` from the owner's word of 2026-12-04, "on a computer, you should
-probably see the whole pitch"; the default since web 1.39.0, his word the same day).
-`?view=off` keeps the engine's aim camera on this device (the `view` pref `"off"`) and
-`?view=pitch` goes back to the default. The engine's aim camera is the Playdate's
+The thrower's view shows the whole pitch, in every mode, on a computer and a tablet (a
+trial behind `?view=pitch` from the owner's word of 2026-12-04, "on a computer, you should
+probably see the whole pitch"; the default since web 1.39.0, his word the same day). **A
+phone opens on the engine's aim camera**, as the iPhone app does (web 1.41.2, the owner's
+pick of 2026-12-04 after a match played in Safari on an iPhone against the app: on a
+393 x 659 window the whole pitch drew the far kubbs a few px tall and the two players saw
+different games). A phone is a touchscreen whose screen's short side is under 500 CSS px
+(`phoneScreen`, `isPhone` in `pitch-view.js`), read from the screen so a turned phone or
+Safari's bars change nothing; an iPad keeps the whole pitch. `?view=off` keeps the
+engine's aim camera on this device (the `view` pref `"off"`), `?view=pitch` the whole
+pitch, a phone too (`"whole"`; the trial's old `"pitch"` counts as no choice), and
+`?view=auto` goes back to the device's default. The engine's aim camera is the Playdate's
 long lens on the target half: the near pitch, the horizon and the Tournament's other
 pitches are off the screen, and a tap cannot aim at what is not shown. Here
 the thrower's own aim and throws are drawn through the page's camera,
@@ -739,7 +746,9 @@ docs/ENGINES.md).
   undimmed under it: the title ("Your turn" for this browser's own turn, else the name's:
   "Lucky Larch’s turn") and one line. Nothing to tap: taps and keys go to the throw, the
   first one takes the cue away at once, and otherwise it fades after 2.5 s. It is a
-  status region for screen readers, and the keyboard goes to the meter's stand-in. No
+  status region for screen readers, and the keyboard goes to the meter's stand-in (not on
+  a touchscreen whose keys have not been used, where the bar is hidden and the stand-in's
+  focus ring drew an empty box at its home: web 1.41.2, `nextControl`). No
   turn number (the header says it), no map (the minimap is the map), no bases. The
   settle before a raise or punishment by hand, the pass inside a team ("Over to …") and
   the throw to go are the same cue. Cards that still ask for a tap in a match: HOW TO

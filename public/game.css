@@ -42,6 +42,9 @@ body.game {
   -webkit-tap-highlight-color: transparent;
   position: fixed;
   inset: 0;
+  /* pan for the cards and sheets that scroll, never a pinch or a double tap's zoom
+     (Safari on an iPhone, QA 2026-12-04; game.js stops WebKit's gesturestart too) */
+  touch-action: pan-x pan-y;
 }
 #pitch {
   touch-action: none;

@@ -938,6 +938,22 @@ function slots(autos, confirm) {
 // to throw. Only when the focus was on the card (it is now on nothing): a press on the
 // pitch or a pointer elsewhere keeps its own. Two frames: the panel is built by the
 // game's next frame.
+// On a touchscreen whose keyboard has not been used (an iPhone in Safari, QA
+// 2026-12-04) the meter's stand-in is not focused: the throw's bar is hidden there until
+// a pull summons it, so its focus ring drew an empty outlined box at the bar's home,
+// and nothing on a phone reads the focus. A key pressed on the page brings it back.
+let keysUsed = false;
+if (globalThis.addEventListener)
+  globalThis.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Shift" && e.key !== "Meta") keysUsed = true;
+    },
+    true,
+  );
+const touchOnly = () =>
+  !keysUsed && !!globalThis.matchMedia?.("(pointer: coarse)").matches;
+
 export function nextControl(root, doc = globalThis.document) {
   if (!doc) return;
   const lost = () => {
@@ -956,7 +972,10 @@ export function nextControl(root, doc = globalThis.document) {
       ...(root ?? doc).querySelectorAll(".panel-host .panel button"),
     ].find((b) => !b.disabled);
     const target =
-      panel ?? [...doc.querySelectorAll("[data-test=meter-proxy]")].find(shown);
+      panel ??
+      (touchOnly()
+        ? null
+        : [...doc.querySelectorAll("[data-test=meter-proxy]")].find(shown));
     if (!target) return false;
     target.focus({ preventScroll: true });
     return true;

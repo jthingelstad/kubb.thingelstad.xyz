@@ -710,7 +710,9 @@ export class Hud {
   // on the side with more room (wrapping to fit), else over it. Placed again only when
   // the king moves on the screen.
   showCoach(coach, avoid = null) {
-    this.coach.hidden = !coach;
+    // set only when it changes: written every frame it was an attribute change a
+    // frame for the browser's style pass (QA 2026-12-04, iPhone Safari)
+    if (this.coach.hidden !== !coach) this.coach.hidden = !coach;
     // the king in the line (coach.js withKing): marked for a test and a style
     const king = coach?.king ? "1" : "";
     if (this.cache.get("coachKing") !== king) {
