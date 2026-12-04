@@ -25,7 +25,7 @@
 //
 // Only the deploy build on the game's own host sends (config.errors, set by
 // tools/build.mjs); on 127.0.0.1 and localhost a test reads what would have gone in
-// `onReport`. The pure parts (the limits, the lists, scrubText) are the server's too.
+// `onReport`. The pure parts (the limits, the lists, the scrubbing) are the server's too.
 
 export const ERROR_LIMITS = Object.freeze({
   bytes: 8 * 1024, // a whole error report, as ASCII JSON
@@ -102,13 +102,22 @@ export function scrubText(text) {
     .replace(/\/(p|e)\/[A-Za-z0-9]{4,40}/g, "/$1/-");
 }
 
-// A message also loses anything shaped like a pitch's code (8 to 24 of the code's
-// letters and digits, with at least one of each), wherever it stands.
+// The message and the stack (whose first line repeats the message) also lose anything
+// shaped like a pitch's code (8 to 24 of the code's letters and digits, with at least
+// one of each) outside an address; an address keeps its path (the game's script names,
+// already without a code).
 export function scrubMessage(text) {
-  return scrubText(text).replace(
-    /\b(?=[2-9a-hjkmnp-z]*[2-9])(?=[2-9a-hjkmnp-z]*[a-hjkmnp-z])[2-9a-hjkmnp-z]{8,24}\b/g,
-    "-",
-  );
+  return scrubText(text)
+    .split(/(\b(?:https?|blob|wss?):\/\/[^\s'"()<>]+)/i)
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part.replace(
+            /\b(?=[2-9a-hjkmnp-z]*[2-9])(?=[2-9a-hjkmnp-z]*[a-hjkmnp-z])[2-9a-hjkmnp-z]{8,24}\b/g,
+            "-",
+          ),
+    )
+    .join("");
 }
 
 // The first line of a stack that names a place (file:line:col), or "".
@@ -207,7 +216,7 @@ export function ours({ message, stack, file }, origin) {
 
 // The report's `r` for a read event and the page's context.
 export function errorReport(read, context = {}) {
-  const lines = scrubText(read.stack).split("\n").slice(0, STACK_LINES);
+  const lines = scrubMessage(read.stack).split("\n").slice(0, STACK_LINES);
   const r = {
     kind: "error",
     source: read.source,
