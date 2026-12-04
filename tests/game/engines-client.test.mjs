@@ -12,7 +12,11 @@ import { chromium } from "playwright";
 import { serve, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { injectPreview, pitchState } from "../../backend/pages/pitch.mjs";
-import { EXPIRED_REPLAY, OLD_REPLAY } from "../../src/replay/player.js";
+import {
+  EXPIRED_LAST,
+  EXPIRED_REPLAY,
+  OLD_REPLAY,
+} from "../../src/replay/player.js";
 
 let available = false;
 try {
@@ -339,7 +343,7 @@ browserTest(
       timeout: 30000,
     });
     const text = await page.textContent("[data-test=lobby-last]");
-    assert.ok(text.endsWith(EXPIRED_REPLAY), text);
+    assert.equal(text, EXPIRED_LAST);
     assert.equal(
       await page.locator("[data-test=lobby-replay]:not([hidden])").count(),
       0,

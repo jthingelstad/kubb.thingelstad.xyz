@@ -124,16 +124,16 @@ place it can be opened fails kindly, with one sentence and nothing broken around
 
 A match past its 28 days (`src/replay/window.js`) is not played either, whatever its
 engine: the api answers its result instead of its replay (backend/api/API.md "The replay
-window"), and each place says how it ended with `EXPIRED_REPLAY` ("A match can be
-watched again for 28 days after it ends. This one's replay has expired."):
+window"), and each place says so in one sentence, `EXPIRED_REPLAY`: "This match is no
+longer available for replay." (the owner, 2026-12-04: "We don't need all the details."):
 
-| Where                                  | What it does                                                                                                                                                                              |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A shared match's page, a wiped pitch's | Card with the winner as its title ("Lucky Larch won"), the result line and the sentence; HIGHLIGHT REEL when one was made, JOIN THIS PITCH for a wiped pitch, HOME (`Pitch.showExpired`). |
-| A pitch's lobby                        | No WATCH THE LAST MATCH; the result line and the sentence under the link (`Lobby.setLast`).                                                                                               |
-| The embed, `/e/<code>`                 | Its quiet card: the result as the title and the sentence (the pages function's `expired`).                                                                                                |
-| The link's preview                     | The result, without "Watch the replay."; the reel's video while it lives.                                                                                                                 |
-| A new reel                             | The api answers `why: "expired"`; a reel already made is answered as before.                                                                                                              |
+| Where                                  | What it does                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A shared match's page, a wiped pitch's | Card with the winner as its title ("Lucky Larch won") and the sentence; HIGHLIGHT REEL when one was made, JOIN THIS PITCH for a wiped pitch, HOME (`Pitch.showExpired`). |
+| A pitch's lobby                        | No WATCH THE LAST MATCH; "The last match is no longer available for replay." under the link (`Lobby.setLast`).                                                           |
+| The embed, `/e/<code>`                 | Its quiet card: the result as the title and the sentence (the pages function's `expired`).                                                                               |
+| The link's preview                     | The result, without "Watch the replay."; the reel's video while it lives.                                                                                                |
+| A new reel                             | The api answers `why: "expired"`; a reel already made is answered as before.                                                                                             |
 
 A kept match whose snapshot holds a name the game did not make is refused the same way,
 with "This match has a name the game did not make, so it cannot be shown."

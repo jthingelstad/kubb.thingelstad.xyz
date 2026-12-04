@@ -72,10 +72,11 @@ import { h, button } from "../ui/dom.js";
 import { HollerBar } from "../ui/holler.js";
 import { hollerOf, hollerCast } from "./hollers.js";
 import {
+  EXPIRED_LAST,
   EXPIRED_REPLAY,
   NAMES_REPLAY,
   ReplayPlayer,
-  expiredWords,
+  expiredTitle,
   problemText,
   replayProblem,
 } from "../replay/player.js";
@@ -512,10 +513,7 @@ export class Pitch {
     this.lastReplay = r;
     this.lobby?.setReplay(!!r);
     // past the replay window: the last match's result and the sentence instead
-    const w = !r && a?.expired ? expiredWords(a.result, a.at) : null;
-    this.lobby?.setLast?.(
-      w ? [w.line ?? w.title, EXPIRED_REPLAY].join(" ") : null,
-    );
+    this.lobby?.setLast?.(!r && a?.expired ? EXPIRED_LAST : null);
 
     // the pitch's games, each with its own replay (src/replay/games.js)
     this.pitchGames = a ? gameLines(a, this.game.names) : this.pitchGames;
@@ -542,13 +540,13 @@ export class Pitch {
     if (this.mode !== "lobby" && this.mode !== "sealed") return;
     if (r?.n === n) return this.watch(r);
     // past its 28 days (src/replay/window.js): how it ended, and the sentence
-    const w = a?.expired && a.n === n ? expiredWords(a.result, a.at) : null;
+    const gone = a?.expired === true && a.n === n;
     const close = this.cards.notice({
       kicker: `PITCH ${this.code}`,
-      title: w ? `Game ${n}: ${w.title}` : `No replay of game ${n}`,
-      text: w
-        ? [w.line, EXPIRED_REPLAY].filter(Boolean).join(" ")
-        : "This pitch keeps no replay of that game.",
+      title: gone
+        ? `Game ${n}: ${expiredTitle(a.result)}`
+        : `No replay of game ${n}`,
+      text: gone ? EXPIRED_REPLAY : "This pitch keeps no replay of that game.",
       actions: [["OK", () => (close(), this.lobby?.show()), "go"]],
       test: "no-game-replay",
     });
@@ -823,7 +821,6 @@ export class Pitch {
     const kept = this.keptBeforeJoin;
     this.mode = "gone";
     this.note("expired", kept.sealed ? "sealed" : "kept");
-    const words = expiredWords(kept.result, kept.at);
     const n = Number.isInteger(kept.n) ? kept.n : null;
     if (n !== null) this.arrivedOver = n;
     // only a reel the page already knows is done (its og:video): an expired replay
@@ -831,8 +828,8 @@ export class Pitch {
     const reel = n !== null && this.pageReel ? this.reelFor({ n }) : null;
     this.cards.notice({
       kicker: `PITCH ${this.code}`,
-      title: words.title,
-      text: [words.line, EXPIRED_REPLAY].filter(Boolean).join(" "),
+      title: expiredTitle(kept.result),
+      text: EXPIRED_REPLAY,
       actions: [
         ...(reel ? [["HIGHLIGHT REEL", () => reel.open?.(), "go"]] : []),
         ...(join
