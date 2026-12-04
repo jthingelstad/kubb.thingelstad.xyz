@@ -121,7 +121,11 @@ const KEEP = Symbol("keep the stack's value");
 async function converge(name, file, parameters = {}, capabilities = []) {
   const existing = await stack(name);
   const type = existing ? "UPDATE" : "CREATE";
-  const TemplateBody = await fs.readFile(`infra/${file}.json`, "utf8");
+  // Sent minified: CloudFormation takes at most 51,200 bytes inline, and the
+  // site template's indentation alone pushes it past that.
+  const TemplateBody = JSON.stringify(
+    JSON.parse(await fs.readFile(`infra/${file}.json`, "utf8")),
+  );
   if (mode === "plan" && !existing) {
     // No change set: one for a stack that does not exist yet would leave it behind.
     console.log(`${name} (CREATE, from the template; nothing sent):`);
