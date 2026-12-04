@@ -108,7 +108,8 @@ test("the pitches table and games bucket", () => {
   });
   assert.equal(bucket.Properties.VersioningConfiguration, undefined);
   // kept for good, but for the retired dev Worker's pushes (games/dev/), test play,
-  // 14 days: no longer written, kept until what is there has expired
+  // 14 days: no longer written, kept until what is there has expired; and the kept
+  // replays' backups (replays/), a year and a day, as long as the table keeps a replay
   assert.deepEqual(bucket.Properties.LifecycleConfiguration, {
     Rules: [
       {
@@ -116,6 +117,12 @@ test("the pitches table and games bucket", () => {
         Status: "Enabled",
         Prefix: "games/dev/",
         ExpirationInDays: 14,
+      },
+      {
+        Id: "ReplayBackupsExpire",
+        Status: "Enabled",
+        Prefix: "replays/",
+        ExpirationInDays: 366,
       },
     ],
   });
@@ -150,6 +157,7 @@ test("the client function runs behind the edge and can only archive client recor
   assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
     { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+    { "Fn::Sub": "${GamesBucket.Arn}/replays/*" },
   ]);
   assert.deepEqual(R.SiteApiUrl.Properties.TargetFunctionArn, {
     Ref: "SiteApiFunction",
@@ -192,6 +200,7 @@ test("the api role: exactly its grants, no wildcard resource", () => {
       "${GamesBucket.Arn}/games/pitch/*",
       "${GamesBucket.Arn}/games/browser/*",
       "${GamesBucket.Arn}/reports/*",
+      "${GamesBucket.Arn}/replays/*",
     ],
   );
   assert.equal(by.PushSecret.Action, "secretsmanager:GetSecretValue");
@@ -278,7 +287,7 @@ test("alerts: no budget and no alarm at all; the games bucket keeps games and re
   const rules = R.GamesBucket.Properties.LifecycleConfiguration.Rules;
   assert.deepEqual(
     rules.map((r) => r.Prefix),
-    ["games/dev/"],
+    ["games/dev/", "replays/"],
   );
 });
 

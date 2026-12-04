@@ -28,6 +28,8 @@
 //   recordPush({ key, raw }) -> "kept" | "had"   the signed push as it came, gzipped, to
 //                           the games bucket under `key`, only when nothing is there
 //   keepReport({ t, report }), recordGame({ t, game })   as the rooms function kept them
+//   backupReplay({ code, made, n, v, hash, data }) -> "kept" | "had"   a kept replay's
+//                           backup in the games bucket, a year (records.mjs)
 //   startReel({ room, v, tag })                 asks the renderer (asynchronous invoke)
 //   checkShare(g) -> { ok, why?, document, replay }      the renderer's check (waited for);
 //                           throws a ShareBusy when it could not be had in time
@@ -87,6 +89,7 @@ export function createApi({
   recordPush = null,
   keepReport = null,
   recordGame = null,
+  backupReplay = null,
   startReel = null,
   checkShare = null,
   reelEngines = [],
@@ -122,6 +125,7 @@ export function createApi({
   const receivePush = createPushReceiver({
     store,
     recordPush,
+    backupReplay,
     secret,
     limits,
     now,
@@ -491,6 +495,23 @@ export function createApi({
       }
       if (!won) throw new ApiError("failed", "The share could not be kept.");
       return answer(won.code, undefined, true);
+    }
+    // the backup after the share is kept, under the code it was kept with; a backup that
+    // fails is logged and the share still answers (it is kept, and a second try would
+    // find it and back up nothing)
+    if (backupReplay) {
+      try {
+        await backupReplay({
+          code,
+          made: t,
+          n,
+          v: t,
+          hash: r.hash ?? null,
+          data: out.replay,
+        });
+      } catch (error) {
+        failed("share backup", error);
+      }
     }
     return answer(code);
   }

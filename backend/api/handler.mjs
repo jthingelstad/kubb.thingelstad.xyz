@@ -7,7 +7,7 @@
 //   API_ROUTES       site or push for the two functions, absent for a combined deployment
 //   TABLE            the pitches table (stack throwing-wood-pitches)
 //   GAMES_BUCKET     the pitches stack's private games bucket: recorded pushes,
-//                    one-device matches, reports
+//                    one-device matches, reports, kept replays' backups
 //   ALLOWED_ORIGINS  comma separated; an origin without a port allows any port
 //   PUSH_PROD_SECRET_ARN  the production Worker's signing key (scope `production`, the
 //                    only scope taken since the dev Worker and the shared key went)
@@ -28,7 +28,7 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { LIMITS, capsFromEnv, parseOrigins } from "./checks.mjs";
 import { ShareBusy, createApi } from "./core.mjs";
 import { dynamoStore } from "./dynamo-store.mjs";
-import { s3Games, s3Pushes, s3Reports } from "./records.mjs";
+import { s3Games, s3Pushes, s3Replays, s3Reports } from "./records.mjs";
 import { logLine } from "../log.mjs";
 import { parseEngines } from "../reels/tag.mjs";
 
@@ -213,6 +213,7 @@ export function handler(event) {
         recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
         keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
         recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
+        backupReplay: s3 ? s3Replays({ client: s3, bucket }) : null,
         startReel: reels
           ? lambdaReelStarter({
               client: new LambdaClient({ maxAttempts: 2 }),
