@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import {
+  HANDOFF_CLEARED,
   HANDOFF_DONE,
   HANDOFF_FROM,
   HANDOFF_HOST,
@@ -76,6 +77,7 @@ test("only the game's keys are handed, and never the mark", () => {
   assert.ok(handedKey("kubb.member"));
   assert.ok(handedKey("kubb.pitch.abcd2345"));
   assert.ok(!handedKey(HANDOFF_DONE));
+  assert.ok(!handedKey(HANDOFF_CLEARED));
   assert.ok(!handedKey("other"));
   assert.ok(!handedKey(7));
 });
@@ -148,8 +150,42 @@ test("the first time on the game's host: the keys come over, once", async () => 
   assert.ok(!p.frames[0].removed);
   await new Promise((r) => setTimeout(r, 30));
   assert.ok(p.frames[0].removed);
+  assert.ok(s.getItem(HANDOFF_CLEARED));
   assert.equal(p.listeners.size, 0);
   // and never again
+  assert.equal(
+    await takeOldStorage({
+      host: HANDOFF_HOST,
+      storage: s,
+      doc: p.doc,
+      win: p.win,
+    }),
+    "done",
+  );
+  assert.equal(p.frames.length, 1);
+});
+
+test("taken before the answer existed: framed once more, unawaited, to clear the old copy", async () => {
+  const p = page();
+  const s = storage({ [HANDOFF_DONE]: "1", "kubb.member": "m-new" });
+  const how = await takeOldStorage({
+    host: HANDOFF_HOST,
+    storage: s,
+    doc: p.doc,
+    win: p.win,
+    waitMs: 5000,
+    lingerMs: 0,
+  });
+  // the page goes on at once; the frame asks in the background
+  assert.equal(how, "done");
+  assert.equal(p.frames.length, 1);
+  p.post({ kubbHandoff: 1, keys: { "kubb.member": "m-old" } });
+  // this host's own member id is kept, and the old copy is told to go
+  assert.equal(s.getItem("kubb.member"), "m-new");
+  assert.deepEqual(p.frames[0].contentWindow.posts, [
+    { data: { kubbHandoff: 1, taken: true }, target: HANDOFF_FROM },
+  ]);
+  assert.ok(s.getItem(HANDOFF_CLEARED));
   assert.equal(
     await takeOldStorage({
       host: HANDOFF_HOST,
