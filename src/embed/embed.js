@@ -56,13 +56,15 @@ export function readPitch(doc = document) {
 export async function startEmbed({
   ui,
   code,
+  n = null,
   apiUrl,
   makeGame,
   fetch = fetchReplay,
   engines = null,
 }) {
   document.body.dataset.mode = "embed";
-  const pitchUrl = code ? `/p/${code}` : "/";
+  // `/e/<code>#<n>`: game n of the pitch (src/replay/games.js), else its last
+  const pitchUrl = code ? `/p/${code}${n ? `#${n}` : ""}` : "/";
   ui.append(
     h(
       "a.embed-link",
@@ -99,6 +101,14 @@ export async function startEmbed({
   };
 
   if (!code) return quiet("No match here");
+  // one game: finished, whatever the pitch is doing now
+  if (n) {
+    const game = apiUrl
+      ? await fetch({ url: apiUrl, code, n, check: null })
+      : null;
+    if (game?.n !== n) return quiet("No match here", null, "none");
+    return playEmbed(game);
+  }
   if (s?.state === "playing")
     return quiet(
       "Match in progress",
@@ -125,44 +135,54 @@ export async function startEmbed({
     return quiet("No match here", null, "none");
   }
 
-  // a match made on an engine the site no longer carries: one sentence, and the link
-  // to the pitch (docs/ENGINES.md)
-  const title = s?.state === "over" && s.final ? s.final : "A finished match";
-  if (engines?.newest && replayProblem(data, { engines }) === "old")
-    return quiet(title, OLD_REPLAY, "old");
-  const game = await makeGame();
-  if (!isReplay(data)) {
-    game.stop?.();
-    if (s?.state === "over" && s.final) return quiet(s.final, null, "over");
-    return quiet("No match here", null, "none");
+  return playEmbed(data);
+
+  // the replay in hand, played: none of the pitch's state block is read for a game
+  // asked for by its number
+  async function playEmbed(data) {
+    // a match made on an engine the site no longer carries: one sentence, and the link
+    // to the pitch (docs/ENGINES.md)
+    const title =
+      !n && s?.state === "over" && s.final ? s.final : "A finished match";
+    if (engines?.newest && replayProblem(data, { engines }) === "old")
+      return quiet(title, OLD_REPLAY, "old");
+    const game = await makeGame();
+    if (!isReplay(data)) {
+      game.stop?.();
+      if (!n && s?.state === "over" && s.final)
+        return quiet(s.final, null, "over");
+      return quiet("No match here", null, "none");
+    }
+    const problem = replayProblem(data, { engines, engine: game.engine });
+    if (problem) {
+      game.stop?.();
+      return quiet(title, problemText(problem), problem);
+    }
+    // the match's own engine when the site carries it (docs/ENGINES.md)
+    const engine = await engineFor(engines, data.engine, game.engine);
+    const player = new ReplayPlayer({
+      game,
+      root: ui,
+      data,
+      embedded: true,
+      engine,
+    });
+    player.start();
+    // still until it is seen: the observer says at once whether it is
+    player.hold(true);
+    const watch = new IntersectionObserver(
+      (entries) => {
+        const e = entries[entries.length - 1];
+        player.hold(
+          !(
+            e.isIntersecting && e.intersectionRatio >= embedTune.visible - 0.01
+          ),
+        );
+      },
+      { threshold: [0, embedTune.visible, 1] },
+    );
+    watch.observe(document.documentElement);
+    document.body.dataset.embed = "replay";
+    return { state: "replay", game, player, watch };
   }
-  const problem = replayProblem(data, { engines, engine: game.engine });
-  if (problem) {
-    game.stop?.();
-    return quiet(title, problemText(problem), problem);
-  }
-  // the match's own engine when the site carries it (docs/ENGINES.md)
-  const engine = await engineFor(engines, data.engine, game.engine);
-  const player = new ReplayPlayer({
-    game,
-    root: ui,
-    data,
-    embedded: true,
-    engine,
-  });
-  player.start();
-  // still until it is seen: the observer says at once whether it is
-  player.hold(true);
-  const watch = new IntersectionObserver(
-    (entries) => {
-      const e = entries[entries.length - 1];
-      player.hold(
-        !(e.isIntersecting && e.intersectionRatio >= embedTune.visible - 0.01),
-      );
-    },
-    { threshold: [0, embedTune.visible, 1] },
-  );
-  watch.observe(document.documentElement);
-  document.body.dataset.embed = "replay";
-  return { state: "replay", game, player, watch };
 }

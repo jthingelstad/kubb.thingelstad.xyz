@@ -17,6 +17,16 @@
 //                         the last finished match whose two halves are both in, copied
 //                         from its half item by whichever push brought the second: so a rematch's
 //                         first half never hides the last match's replay. A year.
+//   pitch#<code>  game#<n>  { made, n, v, z, s, hash, cpu?, level?, exp }
+//                         match n's own replay, written beside `replay` when it is made
+//                         whole, so a series' or a rematch's earlier games keep their
+//                         link (`replay?pitch=&n=`). A pitch made again under its code
+//                         replaces an older `made`'s game n, never a newer. A year.
+//   pitch#<code>  games   { made, list, c, exp }
+//                         the pitch's finished matches, one line each (push.mjs
+//                         gameLine: n, v, winner, turn, names), by n; written with
+//                         each game item, `c` counting the writes. A later `made`
+//                         starts it afresh. A year from the last.
 //   pitch#<code>  open    { made, host, exp }
 //                         the pitch was made, by `host` (a generated player name, or
 //                         null): the link's preview before any match ("CHEERFUL CEDAR IS
@@ -43,7 +53,7 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { REEL_TRIES } from "../reels/tag.mjs";
-import { halfKey, withSnap } from "./push.mjs";
+import { gameKey, gameLine, halfKey, withSnap } from "./push.mjs";
 
 const lost = (error) => error?.name === "ConditionalCheckFailedException";
 const refused = (error) =>
@@ -71,6 +81,18 @@ function stateItem(code, s) {
   for (const k of ["names", "cpu", "level"]) if (s[k] != null) item[k] = s[k];
   if (s.sealed) item.sealed = true;
   return item;
+}
+
+function replayOf(item) {
+  if (!item || !item.v || !item.z || !item.s) return null;
+  return {
+    v: item.v,
+    made: item.made,
+    n: item.n,
+    sealed: !!item.sealed,
+    data: withSnap(unzip(item.z), unzip(item.s)),
+    exp: item.exp,
+  };
 }
 
 export function dynamoStore({ client, table, now = Date.now }) {
@@ -244,21 +266,80 @@ export function dynamoStore({ client, table, now = Date.now }) {
     } catch (error) {
       if (!lost(error)) throw error;
     }
+    try {
+      await client.send(
+        new PutCommand({
+          TableName: table,
+          Item: { ...fields, sk: gameKey(match.n) },
+          ConditionExpression:
+            "attribute_not_exists(pk) OR #exp < :now OR #made <= :made",
+          ExpressionAttributeNames: { "#exp": "exp", "#made": "made" },
+          ExpressionAttributeValues: { ":now": seconds(), ":made": match.made },
+        }),
+      );
+    } catch (error) {
+      if (!lost(error)) throw error;
+    }
+    await listGame(
+      code,
+      match.made,
+      gameLine({ n: match.n, v: h.v, snap: unzip(h.s) }),
+      h.exp,
+    );
     await client.send(new DeleteCommand({ TableName: table, Key: { pk, sk } }));
   }
 
-  // Whether the replay item already holds match (made, n) or a later one: a half for it
-  // is then not kept (a push sent again after its replay was made whole).
+  // One more line on the pitch's list of games (its own n replaced), read then written
+  // on the count it was read at; a few tries when two pushes cross.
+  async function listGame(code, made, line, exp) {
+    const pk = `pitch#${code}`;
+    for (let tries = 0; tries < 4; tries++) {
+      const had = await get(pk, "games");
+      if (had && had.made > made) return;
+      const keep = had && had.made === made ? had.list : [];
+      const list = [...keep.filter((x) => x.n !== line.n), line].sort(
+        (a, b) => a.n - b.n,
+      );
+      try {
+        await client.send(
+          new PutCommand({
+            TableName: table,
+            Item: {
+              pk,
+              sk: "games",
+              made,
+              list,
+              c: (had?.c ?? 0) + 1,
+              exp: Math.max(exp, had?.exp ?? 0),
+            },
+            ConditionExpression: had
+              ? "#c = :c"
+              : "attribute_not_exists(pk) OR #exp < :now",
+            ExpressionAttributeNames: had ? { "#c": "c" } : { "#exp": "exp" },
+            ExpressionAttributeValues: had
+              ? { ":c": had.c }
+              : { ":now": seconds() },
+          }),
+        );
+        return;
+      } catch (error) {
+        if (!lost(error)) throw error;
+      }
+    }
+  }
+
+  // Whether match (made, n) is whole already, so a half for it is not kept (a push
+  // sent again after it was made whole): its own game item holds it (or a later
+  // pitch's game n), or the pitch's replay is this very match, or the pitch is sealed.
+  // A later match's replay does not cover it: pushes of matches in a row may cross,
+  // and each game keeps its own replay (Codex on PR 269).
   async function covered(code, { made, n }) {
-    const r = await get(`pitch#${code}`, "replay", [
-      "made",
-      "n",
-      "sealed",
-      "exp",
-    ]);
-    return (
-      !!r && (!!r.sealed || r.made > made || (r.made === made && r.n >= n))
-    );
+    const pk = `pitch#${code}`;
+    const fields = ["made", "n", "sealed", "exp"];
+    const g = await get(pk, gameKey(n), fields);
+    if (g && g.made >= made) return true;
+    const r = await get(pk, "replay", fields);
+    return !!r && (!!r.sealed || (r.made === made && r.n === n));
   }
 
   // A half written (or found written: a push sent again), then the replay made whole if
@@ -361,16 +442,21 @@ export function dynamoStore({ client, table, now = Date.now }) {
       ),
 
     async getReplay(code) {
-      const item = await get(`pitch#${code}`, "replay");
-      if (!item || !item.v || !item.z || !item.s) return null;
-      return {
-        v: item.v,
-        made: item.made,
-        n: item.n,
-        sealed: !!item.sealed,
-        data: withSnap(unzip(item.z), unzip(item.s)),
-        exp: item.exp,
-      };
+      return replayOf(await get(`pitch#${code}`, "replay"));
+    },
+
+    // the pitch's finished matches, one line each, by n ([] when none is listed)
+    async getGames(code) {
+      return (await get(`pitch#${code}`, "games"))?.list ?? [];
+    },
+
+    // match n's own replay (`game#<n>`), or the pitch's `replay` when that is match n
+    // (a shared match, or one kept before games had items of their own)
+    async getGame(code, n) {
+      const game = replayOf(await get(`pitch#${code}`, gameKey(n)));
+      if (game) return game;
+      const last = replayOf(await get(`pitch#${code}`, "replay"));
+      return last?.n === n ? last : null;
     },
 
     // Highlight reels: the reel item's fields are its own, which is what lets the reel

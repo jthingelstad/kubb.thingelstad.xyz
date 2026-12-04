@@ -12,13 +12,13 @@ export const EMBED_ORIGIN = "https://play.throwingwood.com";
 export const SITE_ORIGIN = "https://throwingwood.com";
 
 // The snippet: full width, 16:10, loaded when it scrolls near, asking for nothing.
-export function embedSnippet(code) {
-  return `<iframe src="${EMBED_ORIGIN}/e/${code}" title="A match of Kubb: Throwing Wood" width="100%" style="aspect-ratio: 16 / 10; border: 0;" loading="lazy" allow=""></iframe>`;
+export function embedSnippet(code, n = null) {
+  return `<iframe src="${EMBED_ORIGIN}/e/${code}${n ? `#${n}` : ""}" title="A match of Kubb: Throwing Wood" width="100%" style="aspect-ratio: 16 / 10; border: 0;" loading="lazy" allow=""></iframe>`;
 }
 
-// opts: { game?, code }
-export function openEmbed(root, { game = null, code }) {
-  const snippet = embedSnippet(code);
+// opts: { game?, code, n? } (n: one game of the pitch, src/replay/games.js)
+export function openEmbed(root, { game = null, code, n = null }) {
+  const snippet = embedSnippet(code, n);
   if (game) game.modal++;
   const text = h(
     "textarea.embed-text",

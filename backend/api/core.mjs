@@ -18,6 +18,10 @@
 //                           half; false the same way. Whichever half
 //                           comes second makes the replay whole; until then the last
 //                           match's replay is still the one served
+//               getGames(code) -> [{ n, v, winner, turn, names }]   the pitch's
+//                           finished matches, by n (push.mjs gameLine)
+//               getGame(code, n) -> the same, for match n (its own item, or the
+//                           pitch's replay when that is match n)
 //               getReplay(code) -> { v, made, n, data, sealed, exp } | null   only a
 //                           replay with both halves (kept and its final snapshot)
 //               getReel, putReel, dropReel, countReel        highlight reels, as before
@@ -247,11 +251,22 @@ export function createApi({
     return x;
   };
 
+  // `n`: one match's replay (a series' or a rematch's earlier game), else the last
+  const gameOf = (x) => {
+    if (x == null) return null;
+    if (!/^[1-9][0-9]{0,3}$/.test(x))
+      throw new ApiError("bad-message", "`n` must be a match number.");
+    return Number(x);
+  };
+
   async function replay(req) {
     const code = codeOf(req.query.get("pitch"));
+    const n = gameOf(req.query.get("n"));
     let item = null;
+    let games = [];
     try {
-      item = await store.getReplay(code);
+      item = n ? await store.getGame(code, n) : await store.getReplay(code);
+      games = await store.getGames(code);
     } catch (error) {
       failed("replay", error);
       throw new ApiError("unavailable", "The replay could not be read.");
@@ -262,6 +277,7 @@ export function createApi({
       v: item?.v ?? 0,
       at: item?.v ?? null,
       sealed: !!item?.sealed,
+      games,
     });
     return raw(
       200,

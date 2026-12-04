@@ -34,7 +34,7 @@ A trailing slash is ignored. Every answer is JSON with `cache-control: no-store`
 | `push`   | POST   | a signed envelope (below); only the pitch server          |
 | `report` | POST   | `{ "r": <report> }`                                       |
 | `game`   | POST   | `{ "g": <match played on one device> }`                   |
-| `replay` | GET    | `?pitch=<code>`                                           |
+| `replay` | GET    | `?pitch=<code>`, or `?pitch=<code>&n=<match>`             |
 | `reel`   | POST   | `{ "pitch": <code>, "v"?: <kept replay version> }`        |
 | `share`  | POST   | `{ "g": { "client"?, "engine", "start", "log", "end" } }` |
 
@@ -153,7 +153,15 @@ the match ended. `sealed` is true for a shared match against the computer: such 
 never plays again. A replay is served only once both its halves are in (the pitch
 server's `keep` and the snapshot from the action that ended the match); while a
 rematch's halves arrive, the last whole replay is still the one served. If the store
-cannot be read, the api answers 503 (`unavailable`). The client can retry the read
+cannot be read, the api answers 503 (`unavailable`).
+
+With `n` (a match number, 1 to 9999; anything else is `400 bad-message`) the answer is
+that match's replay, in the same shape: every match on a pitch keeps its own once it is
+whole, so a series' or a rematch's earlier games keep a link
+(`/p/<code>?g=<n>`) after the next ends. When that match has no replay of its own (a
+shared match, or one kept before 2026-12-04) the pitch's last replay is served if it is
+match `n`; otherwise `replay` is `null` and `v` 0. A pitch made again under its code
+replaces an older pitch's match `n`. The client can retry the read
 before opening a live connection.
 
 ### reel
@@ -526,7 +534,8 @@ end past its reserve, `429 too-many`. Pushes may come in any order and any numbe
   the pushes of matches in a row may cross); the one that comes second makes the
   `replay` item whole, never over a later match's, the same match kept later, or a
   sealed pitch, and the half item goes. A half for a match the replay already holds,
-  or one older, is not kept.
+  or one older, is not kept. The match's own `game#<n>` item is written then too
+  (never over a later `made`'s), whatever became of `replay`.
 
 ### Dev pushes (retired)
 
@@ -548,6 +557,7 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 48 hours, the latest `made`                                                                                 |
 | `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
 | `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end                                                                                                                        |
+| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields, written with `replay`; the latest `made`'s; a year from its end                                                      |
 | `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
 | `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
 | `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |

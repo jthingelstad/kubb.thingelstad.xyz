@@ -947,7 +947,17 @@ export function homeScreen(config = {}) {
         <a class="btn quiet" href="#" data-test="home-back">Back</a>
         <a class="btn go" href="/p/" data-pitch="" data-start data-test="home-start">Start a pitch</a>
       </div>
+      <a class="btn quiet" href="#games" data-test="home-games">Your online games</a>
       ${openGames(config.pitchUrl, "")}
+    </section>
+    <section class="home-panel home-online home-games" id="games" aria-labelledby="games-title" tabindex="-1" data-your-games>
+      <h2 class="home-panel__title" id="games-title">Your online games</h2>
+      <p>The games you played on a pitch in this browser, newest first. Each has its own link to watch it again or share it. The list stays on this device.</p>
+      <ol class="your-games" data-your-games-list data-test="your-games"></ol>
+      <p class="your-games-status" data-your-games-status role="status">No online games yet.</p>
+      <div class="home-row">
+        <a class="btn quiet" href="#online" data-test="games-back">Back</a>
+      </div>
     </section>
   </div>
 </div>`;

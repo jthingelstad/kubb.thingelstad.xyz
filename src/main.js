@@ -48,6 +48,8 @@ import { watchFreshness } from "./net/freshness.js";
 import { showUpdate } from "./ui/update.js";
 import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
+import { gameInHash } from "./replay/games.js";
+import { showOnlineGames } from "./ui/online-games.js";
 import {
   sceneFromQuery,
   sceneId,
@@ -251,6 +253,7 @@ async function bootEmbed() {
   const made = await startEmbed({
     ui,
     code: embedCode(),
+    n: gameInHash(location.hash),
     apiUrl: apiUrl(),
     engines,
     makeGame: async () => {
@@ -305,6 +308,9 @@ export const homeTune = {
 
 async function bootHome() {
   count.screen("/home");
+  // Your online games (#games): from the device's list at once, the names judged
+  // again once the engine is here
+  showOnlineGames(document);
   let game = null;
   try {
     const engine = await makeEngine();
@@ -323,6 +329,11 @@ async function bootHome() {
     document.body.dataset.ready = "1";
     return;
   }
+  showOnlineGames(document, { names: game.names });
+  addEventListener("hashchange", () => {
+    if (location.hash === "#games")
+      showOnlineGames(document, { names: game.names });
+  });
   game.noCards = true;
   game.scenery = true;
   game.seat = { sides: [], cpu: true };

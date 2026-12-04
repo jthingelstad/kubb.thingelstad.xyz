@@ -3133,3 +3133,51 @@ body.home #ui > :not(.home-screen) {
     gap: 10px;
   }
 }
+
+/* A pitch's games (src/ui/games-list.js): each with WATCH and SHARE */
+.pitch-games {
+  margin-top: 12px;
+}
+.pitch-games-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.pitch-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.pitch-game-words {
+  flex: 1 1 12em;
+}
+
+/* Your online games (#games, src/ui/online-games.js) */
+.your-games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.your-game {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.your-game-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.your-game-title {
+  font-weight: 700;
+}
+.your-game-line {
+  font-size: 14px;
+}

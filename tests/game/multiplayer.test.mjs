@@ -48,7 +48,7 @@ async function join(
   code,
   name,
   kind = "desktop",
-  { lobby = true, query = "" } = {},
+  { lobby = true, query = "", hash = "" } = {},
 ) {
   const ctx = await env.browser.newContext(VIEWPORTS[kind]);
   await played(ctx);
@@ -64,7 +64,7 @@ async function join(
     if (m.type() === "error") page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
-  const url = `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}${query}`;
+  const url = `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}${query}${hash}`;
   await page.goto(url);
   await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
   if (lobby) {
@@ -719,6 +719,104 @@ browserTest("a finished pitch plays its match again", async () => {
     await p.context().close();
   }
 });
+
+// Every game on a pitch keeps its own replay (Jamie, 2026-12-04): two games, the
+// lobby lists both, /p/<code>#1 opens the first game's replay after the second has
+// ended, and the player's home lists both under Your online games, each with its link.
+browserTest(
+  "each game on a pitch has its own replay and link, and the player's home lists them",
+  async () => {
+    const code = makePitchCode();
+    const solo = await join(code, "Agreeable Ash");
+    await solo.click("[data-test=join-B]");
+    await waitFor(solo, () =>
+      document.querySelector(".team-a")?.textContent.includes("computer"),
+    );
+    for (const n of [1, 2]) {
+      await solo.click("[data-test=lobby-start]");
+      await waitFor(
+        solo,
+        (n) =>
+          window.__kubb.pitch.state().mode === "match" &&
+          window.__kubb.pitch.local?.n === n,
+        n,
+      );
+      await settle(solo);
+      await solo.evaluate(() => window.__kubb.game.resign("B"));
+      await waitFor(solo, () => !!document.querySelector("[data-test=winner]"));
+      const deadline = Date.now() + 20000;
+      while (!(await rooms.api.store.getGame(code, n))) {
+        if (Date.now() > deadline) throw new Error(`no replay of game ${n}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await solo.click("[data-test=winner-lobby]");
+      await waitFor(solo, () => !!document.querySelector("[data-test=lobby]"));
+    }
+    // the lobby lists both games, in place of WATCH THE LAST MATCH
+    await waitFor(
+      solo,
+      () =>
+        document.querySelectorAll("[data-test=pitch-game]").length === 2 &&
+        !document.querySelector("[data-test=pitch-games]").hidden,
+    );
+    assert.equal(
+      await solo.locator("[data-test=lobby-replay]").isHidden(),
+      true,
+    );
+    assert.match(
+      await solo.textContent("[data-test=pitch-game][data-n='1']"),
+      /^Game 1 · .+ won/,
+    );
+
+    // game 1's link: its replay, after game 2 ended
+    const late = await join(code, "Eager Elm", "desktop", {
+      lobby: false,
+      hash: "#1",
+    });
+    await late.waitForSelector("[data-test=replay-bar]", { timeout: 20000 });
+    assert.ok(
+      await late.evaluate(() =>
+        window.__kubb.pitch.log.some((e) => e[1] === "replay" && e[2] === 1),
+      ),
+      "game 1's replay",
+    );
+    // its share link is game 1's
+    assert.ok(
+      (await late.evaluate(() => window.__kubb.pitch.replay.link)).endsWith(
+        `/p/${code}#1`,
+      ),
+    );
+
+    // Your online games, on this device's home: both games, newest first
+    const home = await solo.context().newPage();
+    await home.goto(`${env.base}/play/#games`);
+    await home.waitForSelector("[data-test=your-game]");
+    const rows = await home.evaluate(() =>
+      [...document.querySelectorAll("[data-test=your-game]")].map((li) => ({
+        code: li.dataset.code,
+        n: li.dataset.n,
+        href: li
+          .querySelector("[data-test=your-game-watch]")
+          .getAttribute("href"),
+        text: li.textContent,
+      })),
+    );
+    assert.deepEqual(
+      rows.map((r) => [r.code, r.n, r.href]),
+      [
+        [code, "2", `/p/${code}#2`],
+        [code, "1", `/p/${code}#1`],
+      ],
+    );
+    assert.match(rows[0].text, /You lost/);
+
+    for (const p of [solo, late, home]) {
+      assert.deepEqual(p.errors ?? [], []);
+    }
+    await solo.context().close();
+    await late.context().close();
+  },
+);
 
 // A browser that arrives after the end, with every player gone, has no log of its own:
 // the pitch gives it the finished match, and its replay is the one the api keeps.

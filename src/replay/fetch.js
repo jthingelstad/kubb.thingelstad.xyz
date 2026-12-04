@@ -14,8 +14,15 @@
 import { apiCall } from "../net/api.js";
 import { isReplay } from "../net/lobby.js";
 
-export async function fetchReplay({ url, code, check = isReplay, fetch }) {
-  return replayFrom(await askReplay({ url, code, fetch }), check);
+// `n`: one game of the pitch (src/replay/games.js), else its last.
+export async function fetchReplay({
+  url,
+  code,
+  n = null,
+  check = isReplay,
+  fetch,
+}) {
+  return replayFrom(await askReplay({ url, code, n, fetch }), check);
 }
 
 export function replayFrom(a, check = isReplay) {
@@ -29,18 +36,18 @@ export function replayFrom(a, check = isReplay) {
   };
 }
 
-// The answer itself ({ pitch, v, at, sealed, replay }), or null when it could not be
+// The answer itself ({ pitch, v, at, sealed, games, replay }), or null when it could not be
 // had. Never throws.
-export async function askReplay({ url, code, fetch }) {
-  return lookupReplay({ url, code, fetch }).catch(() => null);
+export async function askReplay({ url, code, n = null, fetch }) {
+  return lookupReplay({ url, code, n, fetch }).catch(() => null);
 }
 
 // Pitch admission needs the refusal as well as a successful empty replay.
-export function lookupReplay({ url, code, fetch }) {
+export function lookupReplay({ url, code, n = null, fetch }) {
   return apiCall({
     base: url,
     call: "replay",
-    query: { pitch: code },
+    query: n ? { pitch: code, n: String(n) } : { pitch: code },
     ...(fetch ? { fetch } : {}),
   });
 }

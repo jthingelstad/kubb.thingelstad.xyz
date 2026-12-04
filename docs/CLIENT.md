@@ -1120,6 +1120,32 @@ data, ... })` fetches a replay by its pitch code and plays it. It needs nothing 
   match's own last snapshot instead, with "This replay may differ from the match as
   played."
 
+### A pitch's games and Your online games
+
+Every match on a pitch is a game of its own with its own replay (Jamie, 2026-12-04:
+"play again should create another game record on that same pitch"; reels and stats
+are per game, never across a pitch). The api keeps each game's replay and lists the
+pitch's finished games on every replay answer (`games`; `GET /api/replay?pitch=<code>&n=<n>`
+for one game, `backend/api/API.md` "replay"). A game's link is the pitch's with its
+number as the fragment, `https://play.throwingwood.com/p/<code>#<n>` (Jamie's
+convention; `src/replay/games.js`). A fragment never reaches a server, so a game's link
+previews as the pitch; the page opens game n's replay once the lobby is up
+(`Pitch.openHashGame`), and the embed takes `/e/<code>#<n>` the same way.
+
+- **The lobby and the watch card** list the pitch's games once it has two, in place of
+  WATCH THE LAST MATCH: "Game 2 · Lucky Larch won · 18 turns" with WATCH and SHARE (its
+  link) each (`src/ui/games-list.js`). A game's replay carries its own link, embed and
+  score sheet; the highlight reel is offered for the pitch's newest game only until reels
+  are kept per game.
+- **Your online games** (Jamie, 2026-12-04: on each device, nothing sent): every game
+  this browser plays a side in is kept in `kubb:onlineGames` (`src/net/history.js`, at
+  most 200, newest first) when it starts, with its result when it ends: the pitch code
+  and game number, both sides' names as shown, the side played, a series' length and
+  place, the winner. The game's home lists them under YOUR ONLINE GAMES (`#games`, from
+  the online card; `src/ui/online-games.js`), each with WATCH (its link) and SHARE. The
+  names are judged again by the engine when shown. Under newest engine only, a game from
+  an older engine is listed but its replay says it can no longer be replayed.
+
 ## The embed
 
 `/e/<code>` (`src/site/pages.mjs` `embed`, mode `embed`; `bootEmbed` in `src/main.js`,
