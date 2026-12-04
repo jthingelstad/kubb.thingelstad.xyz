@@ -1404,3 +1404,13 @@ main > section.intro + section {
 .together .features {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
 }
+
+/* A gameplay clip on a reading page (src/site/markdown.mjs clip()): framed like the
+   captures, its poster shown until play. */
+.clip {
+  margin: 1rem 0 1.2rem;
+}
+.clip__video {
+  aspect-ratio: 16 / 9;
+  height: auto;
+}

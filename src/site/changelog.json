@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.32.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "Watch the game: the home page has half a minute of highlights, and each of the nine scenes has its own clip of a match played on its ground."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.31.0",
     "date": "2026-12-04",
     "engine": "1.13.0",

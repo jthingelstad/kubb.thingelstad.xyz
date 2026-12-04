@@ -3,7 +3,8 @@
 // site uses: ## and ### headings (each with an id from its words), paragraphs, - and 1.
 // lists, | tables (a header row of empty cells means no header), definition lists (a
 // term, then lines that start with ": "), an image alone on its line, **bold** and
-// [links](href). Nothing else is read as Markdown, and raw HTML is escaped, never passed
+// [links](href), and a gameplay clip, an "image" whose file is an MP4 under
+// /landing/video/ (clip()). Nothing else is read as Markdown, and raw HTML is escaped, never passed
 // through. The words live in content/ so they outlive the build (the web-structure
 // review, 2026-12-04, Option A); this file is the whole renderer, with no dependency.
 //
@@ -12,7 +13,7 @@
 // host where it is live (config.gameBase), else the home page's ways to start.
 import fs from "node:fs";
 import { esc, page } from "./layout.mjs";
-import { webpSize } from "./landing.mjs";
+import { clip, webpSize } from "./landing.mjs";
 import { signup } from "./newsletter.mjs";
 import { PLAY_ORIGIN, SITE_TITLE } from "./site.mjs";
 
@@ -134,6 +135,10 @@ export function render(body, words = {}) {
       }
       const im = first.match(/^!\[([^\]]+)\]\((\/[^)\s]+\.webp)\)$/);
       if (im && lines.length === 1) return image(im[1], im[2]);
+      const mv = first.match(
+        /^!\[([^\]]+)\]\((\/landing\/video\/[a-z0-9-]+\.mp4)\)$/,
+      );
+      if (mv && lines.length === 1) return clip(mv[1], mv[2]);
       if (lines.every((l) => l.startsWith("|"))) return table(lines);
       if (lines.every((l) => /^-\s/.test(l))) return list(lines, false);
       if (lines.every((l) => /^\d+\.\s/.test(l))) return list(lines, true);
