@@ -370,18 +370,123 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   }
   for (const p of [host, guest, late])
     await waitFor(p, () => !!document.querySelector("[data-test=winner]"));
-  assert.equal(await guest.locator("[data-test=rematch]").count(), 0);
-  assert.equal(await late.locator("[data-test=rematch]").count(), 0);
-  await host.click("[data-test=rematch]");
+  // (engine 1.13.1) every player has PLAY AGAIN and LOBBY, not only the host
+  for (const p of [host, guest, late]) {
+    assert.equal(
+      await p.locator("[data-test=rematch]").textContent(),
+      "PLAY AGAIN",
+    );
+    assert.equal(await p.locator("[data-test=winner-lobby]").count(), 1);
+  }
+  // LOBBY, from a guest: everyone back to the lobby with the same teams, nothing started
+  await guest.click("[data-test=winner-lobby]");
   for (const p of [host, guest, late])
     await waitFor(p, () => !!document.querySelector("[data-test=lobby]"));
   const back = await pst(guest);
   assert.equal(back.mode, "lobby");
   assert.equal(back.side, "B", "the same teams for the rematch");
+  await host.waitForTimeout(500);
+  assert.equal((await pst(host)).mode, "lobby", "LOBBY starts nothing");
   assert.deepEqual(guest.errors, []);
 
   for (const p of [host, guest, late]) await p.context().close();
 });
+
+// `who` resigns `side`'s match on its own turn and both browsers reach the winner card.
+async function resign(who, side, pages) {
+  await waitFor(who, () => window.__kubb.game.mayAct());
+  await who.evaluate(() => {
+    const g = window.__kubb.game;
+    if (g.phase === "play") g.skip();
+  });
+  await waitFor(who, () => window.__kubb.game.phase !== "play");
+  await who.evaluate((s) => window.__kubb.game.resign(s), side);
+  for (const p of pages)
+    await waitFor(
+      p,
+      () => !!document.querySelector("[data-test=winner]"),
+      null,
+      30000,
+    );
+}
+
+const matchN = (p, n) =>
+  waitFor(
+    p,
+    (k) => {
+      const s = window.__kubb.pitch.state();
+      return s.mode === "match" && s.local.n === k;
+    },
+    n,
+  );
+
+browserTest(
+  "best of 3: NEXT GAME is any player's, the opening alternates, then a new series",
+  async () => {
+    const code = makePitchCode();
+    const host = await join(code, "Mighty Maple");
+    const guest = await join(code, "Plucky Pine");
+    const both = [host, guest];
+    await host.click("[data-test=join-A]");
+    await guest.click("[data-test=join-B]");
+    await host.evaluate(async () => {
+      await window.__kubb.pitch.setOption("togo", "off");
+      await window.__kubb.pitch.setOption("games", "3");
+    });
+    await waitFor(guest, () => window.__kubb.pitch.room.doc?.series?.of === 3);
+    // the guest reads the Games row's value
+    await waitFor(guest, () =>
+      document
+        .querySelector("[data-test=lobby-opt-games]")
+        ?.textContent.includes("Best of 3"),
+    );
+    await host.click("[data-test=lobby-start]");
+    for (const p of both) await matchN(p, 1);
+    // game 1, A opens: the host resigns it, B wins
+    await resign(host, "A", both);
+    assert.equal(
+      await guest.locator("[data-test=winner-series]").textContent(),
+      "Game 1 of 3. Plucky Pine leads 1–0",
+    );
+    assert.equal(
+      await guest.locator("[data-test=rematch]").textContent(),
+      "NEXT GAME",
+    );
+    // the guest's NEXT GAME: the host's browser starts game 2, which B opens
+    await guest.click("[data-test=rematch]");
+    for (const p of both) await matchN(p, 2);
+    const doc = await host.evaluate(() => window.__kubb.pitch.room.doc);
+    assert.deepEqual(doc.series.games, [{ n: 1, win: "B" }]);
+    assert.equal(doc.again, undefined, "START answers PLAY AGAIN");
+    await waitFor(host, () => window.__kubb.game.need?.side === "B");
+    await resign(guest, "B", both);
+    assert.equal(
+      await host.locator("[data-test=winner-series]").textContent(),
+      "Game 2 of 3. Level at 1–1",
+    );
+    // the host's NEXT GAME: game 3, A opens again
+    await host.click("[data-test=rematch]");
+    for (const p of both) await matchN(p, 3);
+    await waitFor(host, () => window.__kubb.game.need?.side === "A");
+    await resign(host, "A", both);
+    assert.equal(
+      await host.locator("[data-test=winner-series]").textContent(),
+      "Plucky Pine wins the series 2–1",
+    );
+    assert.equal(
+      await host.locator("[data-test=rematch]").textContent(),
+      "PLAY AGAIN",
+    );
+    // PLAY AGAIN from the guest: a new series
+    await guest.click("[data-test=rematch]");
+    for (const p of both) await matchN(p, 4);
+    const next = await guest.evaluate(() => window.__kubb.pitch.room.doc);
+    assert.deepEqual(next.series, { of: 3, games: [] });
+    assert.deepEqual(guest.errors, []);
+    assert.deepEqual(host.errors, []);
+    for (const p of both) await p.context().close();
+  },
+);
 
 browserTest("one person against the computer through the room", async () => {
   const code = makePitchCode();
@@ -456,7 +561,7 @@ browserTest("a finished pitch plays its match again", async () => {
     return s.pending === 0 && s.docHash === s.hash;
   });
   const played = await pst(solo);
-  // the player: REMATCH leads, WATCH REPLAY beside it
+  // the player: PLAY AGAIN leads, WATCH REPLAY beside it
   await waitFor(
     solo,
     () => !!document.querySelector("[data-test=watch-replay]"),
@@ -577,8 +682,9 @@ browserTest("a finished pitch plays its match again", async () => {
     "SEND FEEDBACK is back",
   );
 
-  // REMATCH: the lobby offers the last match
-  await solo.click("[data-test=rematch]");
+  // LOBBY (PLAY AGAIN would start the next match at once): the lobby offers the last
+  // match
+  await solo.click("[data-test=winner-lobby]");
   await waitFor(solo, () => !!document.querySelector("[data-test=lobby]"));
   await waitFor(
     solo,

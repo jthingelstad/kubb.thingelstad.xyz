@@ -219,6 +219,11 @@ export class Lobby {
       "data-test": "lobby-engine",
     });
     this.status = h("span.lobby-status");
+    // a best-of series' standing between its games (engine 1.13.1)
+    this.seriesEl = h("p.lobby-series", {
+      hidden: true,
+      "data-test": "lobby-series",
+    });
 
     this.el = h(
       "div.card.options.lobby",
@@ -232,6 +237,7 @@ export class Lobby {
       h("div.watch-row", this.watchList, this.sitOut),
       h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
       this.optionsBox,
+      this.seriesEl,
       this.engineNote,
       this.note,
       h(
@@ -521,7 +527,8 @@ export class Lobby {
       this.scene = scened ? sceneId(options.scene) : "day";
       let rows, unavailable;
       try {
-        const card = optionRows(this.scene, mm);
+        // a shared pitch's card: the Games row too (engine 1.13.1)
+        const card = optionRows(this.scene, mm, true);
         rows = card.rows;
         unavailable = card.unavailable;
       } catch {
@@ -607,6 +614,8 @@ export class Lobby {
     // anyone on a team, a seat too: START with no person is the engine's to refuse,
     // in its own words (startCheck's `text`)
     const players = shown.A.length + shown.B.length;
+    this.seriesEl.hidden = !st.series;
+    this.seriesEl.textContent = st.series ?? "";
     this.startBtn.hidden = !isHost;
     this.startBtn.disabled = players === 0 || st.status !== "open";
     this.waiting.hidden = isHost;

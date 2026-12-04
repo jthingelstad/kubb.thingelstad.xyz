@@ -818,7 +818,9 @@ docs/ENGINES.md).
   one confirming action at the right (PLACE IT, go; raising by hand, END 1 and END 2, out
   of sight until focused). `slots` in `src/ui/cards.js`.
 - **The winner** (the 1.0 design): REMATCH as the one go button across the card (back to
-  the options; on a shared pitch the host's only, back to the lobby with the same teams;
+  the options; on a shared pitch PLAY AGAIN or, in a best-of series, NEXT GAME, every
+  player's, which starts the next match with the same teams, with LOBBY beside the plain
+  buttons and the series' standing under the winner: docs/MULTIPLAYER.md "Best of";
   WATCH REPLAY leads instead for a browser that arrived after the end), then WATCH REPLAY
   and SCORE SHEET plain side by side, one SHARE, and HOME quiet at the foot. SHARE on a
   match against the computer is the share card (src/ui/share.js), which makes the link and
