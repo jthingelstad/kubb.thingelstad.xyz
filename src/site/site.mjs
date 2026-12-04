@@ -42,6 +42,10 @@ export const TINYLYTICS_SITE = "gXy1ayRzgXUVfn_G3nvb";
 // docs/PITCH-SERVER.md section 11), kept as this one value: the deploy build gives it
 // to the page and the CSP allows it (src/site/csp.mjs).
 export const PITCH_URL = "wss://throwingwood-pitches.throwingwood.workers.dev";
+// The address it moves to (the owner, 2026-12-04): the Worker `pitch`, the same server
+// on the same pitches (backend/pitch-server/README.md "Two addresses"). The CSP allows
+// it beside PITCH_URL first, so the page can switch once the site stack is applied.
+export const NEXT_PITCH_URL = "wss://pitch.throwingwood.workers.dev";
 // Every other build talks to the server on this machine (LOCAL_PITCH_URL), which
 // `npm run dev` runs (tools/build.mjs pitchUrl). There is no cloud dev Worker since
 // 2026-12-02.

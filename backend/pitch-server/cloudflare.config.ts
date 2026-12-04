@@ -4,13 +4,26 @@ import { bindings, defineConfig, exports } from "cf/config";
 // `wrangler dev` and the tests read wrangler.jsonc: keep the two alike (but wrangler.jsonc
 // has no PUSH_URL, so a local server never pushes to AWS).
 //
-// One Worker, `throwingwood-pitches`, deployed with `cf deploy --mode production`
-// (README.md "Deploy with nobody there" and "Deploy by hand, from 1Password"): the
-// site's origins only, and a secrets file with `PUSH_SECRET` alone (never a `DEV_KEY`).
-// It is on workers.dev only: no routes, no custom domains, no other bindings than the
-// two objects and the two rate limiters. No mode, or any other, is refused, so a typo
-// never deploys a second Worker. (A dev Worker, the config's default until 2026-12-02,
-// was removed then; local development is `wrangler dev`, which reads wrangler.jsonc.)
+// Two Workers, one pitch server (README.md "Two addresses"), both deployed by
+// deploy.sh from the same commit:
+//
+// - `production`: the Worker `throwingwood-pitches`, which owns both Durable Object
+//   classes (every live pitch and the open games list) and holds PUSH_SECRET. Its
+//   address, throwingwood-pitches.throwingwood.workers.dev, is the one the apps up to
+//   1.11 carry, so it keeps answering until those builds are gone.
+// - `pitch`: the Worker `pitch`, the address everything new uses,
+//   pitch.throwingwood.workers.dev (the owner, 2026-12-04). The same code, with no
+//   objects of its own: its PITCH and LOBBY bindings are the production Worker's
+//   namespaces, so both addresses reach the same pitches, and a player on either
+//   address plays with a player on the other. It never pushes (pushes are the
+//   objects' work) and is given no secret.
+//
+// Both are on workers.dev only: no routes, no custom domains, no other bindings than
+// the two objects and the two rate limiters, which share their counters (the same
+// namespace ids), so the limits are per address whichever host is used. Any other mode
+// is refused, so a typo never deploys a third Worker. (A dev Worker, the config's
+// default until 2026-12-02, was removed then; local development is `wrangler dev`,
+// which reads wrangler.jsonc.)
 //
 // Secrets come from a gitignored file: `cf deploy --secrets-file <file>` (README.md
 // "Configuration"). It pushes to the AWS receiver, the pitches stack's function URL
@@ -21,8 +34,8 @@ const PUSH_URL =
 // Per-address limits (src/worker.mjs admit, src/pitch-do.mjs makes): Workers rate
 // limiting bindings keyed by CF-Connecting-IP, counted per Cloudflare location and
 // approximately (README.md "Configuration"). A `namespace` is the counter's id in the
-// account and must be unique in it. The period is 10 or
-// 60 seconds. Honest use is far under both: a page connects once and again after a
+// account: bindings with the same id share counters, in any Worker, which is how the
+// two Workers below count one address together. The period is 10 or 60 seconds. Honest use is far under both: a page connects once and again after a
 // drop (backoff from 0.3 s up to 10 s), so even a room of players behind one address
 // reconnecting after a deploy is one connection each.
 const LIMITS = {
@@ -30,21 +43,24 @@ const LIMITS = {
   pitches: 30, // new pitches a minute from one address
 };
 
+// The Worker that owns the objects. Never renamed: the objects' storage is its.
+const HOST = "throwingwood-pitches";
+
 const WORKERS = {
-  production: {
-    name: "throwingwood-pitches",
-    version: "13",
-    origins: "https://throwingwood.com,https://play.throwingwood.com",
-    namespaces: { connections: "1001", pitches: "1002" },
-  },
+  production: { name: HOST, owner: true },
+  pitch: { name: "pitch", owner: false },
 } as const;
+// Bump with each deploy; both Workers carry the same code and the same number.
+const VERSION = "14";
+const ORIGINS = "https://throwingwood.com,https://play.throwingwood.com";
+const NAMESPACES = { connections: "1001", pitches: "1002" };
 
 export default defineConfig(({ mode }) => {
-  if (mode !== "production")
+  if (mode !== "production" && mode !== "pitch")
     throw new Error(
-      `unknown mode "${mode}": deploy with --mode production (the dev Worker is gone)`,
+      `unknown mode "${mode}": deploy with deploy.sh, which runs --mode production then --mode pitch`,
     );
-  const w = WORKERS.production;
+  const w = WORKERS[mode];
   return {
     worker: {
       name: w.name,
@@ -62,30 +78,36 @@ export default defineConfig(({ mode }) => {
           invocationLogs: false,
         },
       },
-      exports: {
-        PitchDO: exports.durableObject({ storage: "sqlite" }),
-        LobbyDO: exports.durableObject({ storage: "sqlite" }),
-      },
+      // Only the owner defines the classes; `pitch` binds to its namespaces below.
+      ...(w.owner
+        ? {
+            exports: {
+              PitchDO: exports.durableObject({ storage: "sqlite" }),
+              LobbyDO: exports.durableObject({ storage: "sqlite" }),
+            },
+          }
+        : {}),
       env: {
-        VERSION: bindings.text(w.version),
-        ALLOWED_ORIGINS: bindings.text(w.origins),
-        PUSH_URL: bindings.text(PUSH_URL),
+        VERSION: bindings.text(VERSION),
+        ALLOWED_ORIGINS: bindings.text(ORIGINS),
+        // the objects push, and they run on the owner with the owner's env
+        ...(w.owner ? { PUSH_URL: bindings.text(PUSH_URL) } : {}),
         // the lines that are not failures are written too (src/log.mjs)
         LOG: bindings.text("1"),
         CONNECT_LIMIT: bindings.rateLimit({
-          namespace: w.namespaces.connections,
+          namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },
         }),
         PITCHES_LIMIT: bindings.rateLimit({
-          namespace: w.namespaces.pitches,
+          namespace: NAMESPACES.pitches,
           simple: { limit: LIMITS.pitches, period: 60 },
         }),
         PITCH: bindings.durableObject({
-          worker: w.name,
+          worker: HOST,
           exportName: "PitchDO",
         }),
         LOBBY: bindings.durableObject({
-          worker: w.name,
+          worker: HOST,
           exportName: "LobbyDO",
         }),
       },
