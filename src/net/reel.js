@@ -52,9 +52,10 @@ export const REEL_WORDS = Object.freeze({
   },
 });
 
-// The files a player saves: throwing-wood-<code>-tall.mp4 and -wide.mp4.
-export const reelFileName = (code, format) =>
-  `throwing-wood-${code}-${format}.mp4`;
+// The files a player saves: throwing-wood-<code>-tall.mp4 and -wide.mp4, with the game's
+// number for one game of a pitch (throwing-wood-<code>-2-tall.mp4).
+export const reelFileName = (code, format, n = null) =>
+  `throwing-wood-${code}${n ? `-${n}` : ""}-${format}.mp4`;
 
 // A reel's files as the reel function writes them (backend/reels/tag.mjs reelPaths). The
 // version is the kept replay's, the epoch ms its match ended: 13 digits, as the pages
@@ -284,11 +285,12 @@ export function reelView(s) {
 // POST /api/reel (src/net/api.js). Resolves the answer { pitch, v, reel, why? };
 // rejects an ApiError whose code is the function's (failed, bad-pitch), too-many, or
 // timeout, closed, unavailable.
-export function askReel({ url, code, v, fetch }) {
+// `n`: one game of the pitch, its own reel (backend/api/API.md "reel").
+export function askReel({ url, code, n = null, v, fetch }) {
   return apiCall({
     base: url,
     call: "reel",
-    body: { pitch: code, ...(v != null ? { v } : {}) },
+    body: { pitch: code, ...(n ? { n } : {}), ...(v != null ? { v } : {}) },
     ...(fetch ? { fetch } : {}),
   });
 }
@@ -317,11 +319,12 @@ export async function reelRequest(s, at, match) {
 // Which match the pitch keeps, read without starting anything: GET /api/replay
 // (backend/api/API.md). Resolves { kept: its version, n, hash } or null when it keeps
 // none; rejects as askReel does, so no connection is not "no replay".
-export async function askKept({ url, code, fetch }) {
+// `n`: one game of the pitch, read by its number.
+export async function askKept({ url, code, n = null, fetch }) {
   const a = await apiCall({
     base: url,
     call: "replay",
-    query: { pitch: code },
+    query: { pitch: code, ...(n ? { n: String(n) } : {}) },
     ...(fetch ? { fetch } : {}),
   });
   if (!Number.isInteger(a?.v) || a.v < 1) return null;

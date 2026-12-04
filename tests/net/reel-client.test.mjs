@@ -50,6 +50,11 @@ const rendering = answer({
 test("reel: the file names and paths are the design's", () => {
   assert.equal(reelFileName(CODE, "tall"), `throwing-wood-${CODE}-tall.mp4`);
   assert.equal(reelFileName(CODE, "wide"), `throwing-wood-${CODE}-wide.mp4`);
+  // one game of a pitch: its number in the name
+  assert.equal(
+    reelFileName(CODE, "tall", 2),
+    `throwing-wood-${CODE}-2-tall.mp4`,
+  );
   const p = reelPaths(CODE, 14, "r1-0.7");
   assert.deepEqual(reelPath(p.tall, CODE), { v: 14, format: "tall" });
   assert.equal(reelPath(p.tall, "zzzzzzzz22"), null);
@@ -448,4 +453,28 @@ test("reel: a match past its replay window still opens a reel made inside it", a
   assert.equal(s2.phase, "refused");
   assert.equal(reelView(s2).text, REEL_WORDS.why.expired);
   assert.equal(started.length, before);
+});
+
+test("reel: one game of a pitch is asked for by its number", async () => {
+  const asked = [];
+  const fetch = async (url, init) => {
+    asked.push([url, init.body ?? null]);
+    return {
+      ok: true,
+      json: async () =>
+        url.includes("/replay")
+          ? { v: 9, replay: { n: 1, hash: "h1" } }
+          : { pitch: CODE, v: 9, reel: null, why: "busy" },
+    };
+  };
+  const at = { url: "http://127.0.0.1:1/api", code: CODE, n: 1, fetch };
+  assert.deepEqual(await askKept(at), { kept: 9, n: 1, hash: "h1" });
+  await askReel({ ...at, v: 9 });
+  assert.deepEqual(asked, [
+    [`http://127.0.0.1:1/api/replay?pitch=${CODE}&n=1`, null],
+    [
+      "http://127.0.0.1:1/api/reel",
+      JSON.stringify({ pitch: CODE, n: 1, v: 9 }),
+    ],
+  ]);
 });

@@ -51,18 +51,20 @@ export class Reel {
   // room's kept replay is this match (read afresh before every ask that could start a
   // render); known: the page's own word that the reel is done (reelFromPage); link:
   // show the pitch's link and COPY LINK in every state (a match just shared, whose link
-  // is new); fetch: for tests.
+  // is new); n: one game of the pitch, whose own reel this is (/p/<code>#<n>; null: the
+  // pitch's, as a shared match against the computer has); fetch: for tests.
   constructor({
     root,
     game = null,
     code,
     url,
+    n = null,
     match = null,
     known = null,
     link = false,
     fetch = null,
   }) {
-    Object.assign(this, { root, game, code, url, match, link });
+    Object.assign(this, { root, game, code, url, n, match, link });
     this.ws = fetch ? { fetch } : {};
     this.state = reelStart(known);
     this.buttons = new Set();
@@ -153,7 +155,7 @@ export class Reel {
   }
 
   at() {
-    return { url: this.url, code: this.code, ...this.ws };
+    return { url: this.url, code: this.code, n: this.n, ...this.ws };
   }
 
   // ---------- the card ----------
@@ -303,14 +305,14 @@ export class Reel {
         `a.btn${format === "tall" ? ".go" : ""}`,
         {
           href: files[format],
-          download: reelFileName(this.code, format),
+          download: reelFileName(this.code, format, this.n),
           "data-test": `reel-download-${format}`,
           ...(format === "tall" ? { "data-default": true } : {}),
         },
         `DOWNLOAD ${format.toUpperCase()}`,
       );
     const out = [download("tall"), download("wide")];
-    const name = reelFileName(this.code, "tall");
+    const name = reelFileName(this.code, "tall", this.n);
     if (canShareVideo(name)) {
       // the tall file, fetched once the card opens so SHARE can hand it over at once
       let file = null;
@@ -343,7 +345,7 @@ export class Reel {
   }
 
   pageLink() {
-    return `${EMBED_ORIGIN}/p/${this.code}`;
+    return `${EMBED_ORIGIN}/p/${this.code}${this.n ? `#${this.n}` : ""}`;
   }
 
   copyButton(status) {
