@@ -1727,3 +1727,20 @@ test("security.txt names the support page, never an address, and is current", as
   const build = await fs.readFile("tools/build.mjs", "utf8");
   assert.ok(build.includes("securityTxt(ORIGIN)"), "the build writes it");
 });
+
+// web error reports (2026-12-04): /privacy/ says what goes and how long it is kept
+test("/privacy/: the game's error reports", () => {
+  const privacy = PAGES.find((p) => p.path === "/privacy/").render({
+    tinylytics: false,
+    config: {},
+  });
+  assert.match(
+    privacy,
+    /runs into an error of its own, it tells the game server/,
+  );
+  assert.match(
+    privacy,
+    /Never your name, a pitch’s link, the page’s address or anything you type/,
+  );
+  assert.match(privacy, /kept for 30 days/);
+});

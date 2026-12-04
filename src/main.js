@@ -14,6 +14,8 @@
 //                      driving the same Game through its seam
 //   /e/<code>          the embed: the pitch's replay, read only, in another
 //                      site's frame (src/embed/embed.js)
+// first, so an error while the other modules load is reported too (src/net/errors.js)
+import "./net/errors-boot.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";

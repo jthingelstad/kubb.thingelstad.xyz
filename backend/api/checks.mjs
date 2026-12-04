@@ -4,6 +4,19 @@
 
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { PAINT_LIMITS, paintProblem } from "../../src/net/paint.js";
+import {
+  COMMIT_TAG,
+  ERROR_BROWSERS,
+  ERROR_FIELDS,
+  ERROR_LIMITS,
+  ERROR_MODES,
+  ERROR_OSES,
+  ERROR_SOURCES,
+  VERSION_TAG,
+  firstFrame,
+  scrubMessage,
+  scrubText,
+} from "../../src/net/errors.js";
 
 export const LIMITS = Object.freeze({
   bodyBytes: 300 * 1024, // a whole request body from a player (not a push)
@@ -47,6 +60,15 @@ export const LIMITS = Object.freeze({
   pushFinalReserve: 0.25,
   shareWaitMs: 20_000, // how long the function waits for the renderer's check
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
+  // The web game's error reports (kind "error"; src/net/errors.js, the one source of
+  // their shape): a whole one, its message and its stack. Logged, never stored. The
+  // day's caps are here, not the stack's parameters, so they hold from the code's deploy,
+  // counted on reports#<day> | errors (a key the role's grant already covers).
+  errorBytes: ERROR_LIMITS.bytes,
+  errorMessageChars: ERROR_LIMITS.messageChars,
+  errorStackChars: ERROR_LIMITS.stackChars,
+  errorsPerDay: 2000,
+  errorBytesPerDay: 8 * 1024 * 1024,
 });
 
 // The header CloudFront adds to every request it forwards to the api origin, carrying
@@ -69,7 +91,9 @@ export const REPORT_MODES = Object.freeze([
   "pitch",
 ]);
 // A report with no `kind` is a throw report: clients built before feedback send none.
+// An error report (`kind: "error"`) is checked on its own (checkErrorReport).
 export const REPORT_KINDS = Object.freeze(["throw", "feedback"]);
+export const ERROR_KIND = "error";
 
 // A refusal: `code` names it on the wire, `status` is its HTTP status.
 export class ApiError extends Error {
@@ -178,6 +202,62 @@ export function checkReport(msg, bytes, limits = LIMITS) {
   }
   checkTags(r);
   return { ...r, kind };
+}
+
+// An error report from the web game: { r: { kind: "error", source, message, stack?,
+// version?, commit?, engine?, client?, mode?, os?, browser?, installed? } } and no other
+// field (src/net/errors.js says what each is). Returns what is logged: the same fields,
+// the message and stack scrubbed again (no query, fragment or pitch code), and `sig`, a
+// short hash of the source, the message and the stack's first frame, so one error's
+// reports group together.
+export function checkErrorReport(msg, bytes, limits = LIMITS) {
+  if (bytes > limits.errorBytes)
+    fail(
+      "too-big",
+      `An error report is limited to ${limits.errorBytes} bytes.`,
+    );
+  const r = msg?.r;
+  if (!isObject(r) || r.kind !== ERROR_KIND)
+    fail("bad-message", "`r` must be an error report.");
+  for (const k of Object.keys(r))
+    if (!ERROR_FIELDS.includes(k))
+      fail("bad-message", `An error report carries no \`${k}\`.`);
+  if (!ERROR_SOURCES.includes(r.source))
+    fail("bad-message", "The error's `source` is not one the game has.");
+  if (typeof r.message !== "string" || !r.message.trim())
+    fail("bad-message", "`message` must be text.");
+  if ([...r.message].length > limits.errorMessageChars)
+    fail(
+      "too-big",
+      `\`message\` is limited to ${limits.errorMessageChars} characters.`,
+    );
+  if (r.stack !== undefined) {
+    if (typeof r.stack !== "string")
+      fail("bad-message", "`stack` must be text.");
+    if ([...r.stack].length > limits.errorStackChars)
+      fail(
+        "too-big",
+        `\`stack\` is limited to ${limits.errorStackChars} characters.`,
+      );
+  }
+  const tag = (k, ok) => {
+    if (r[k] !== undefined && !ok(r[k]))
+      fail("bad-message", `The error's \`${k}\` is not one the game has.`);
+  };
+  tag("version", (v) => typeof v === "string" && VERSION_TAG.test(v));
+  tag("commit", (v) => typeof v === "string" && COMMIT_TAG.test(v));
+  tag("mode", (v) => ERROR_MODES.includes(v));
+  tag("os", (v) => ERROR_OSES.includes(v));
+  tag("browser", (v) => ERROR_BROWSERS.includes(v));
+  tag("installed", (v) => typeof v === "boolean");
+  checkTags(r);
+  const out = { ...r, message: scrubMessage(r.message) };
+  if (r.stack !== undefined) out.stack = scrubText(r.stack);
+  out.sig = createHash("sha256")
+    .update(`${out.source}|${out.message}|${firstFrame(out.stack)}`)
+    .digest("hex")
+    .slice(0, 12);
+  return out;
 }
 
 // A recorded one-device match: { g: { mode, start, actions, hashes?, file?, client?, engine?, ... } }.

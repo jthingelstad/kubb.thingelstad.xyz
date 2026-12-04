@@ -527,6 +527,9 @@ export function dynamoStore({ client, table, now = Date.now }) {
     // kind "game" or "report": games#<day>, reports#<day>
     countRecord: (kind, day, caps, exp) =>
       countDayBytes(`${kind}s#${day}`, caps, exp),
+    // the web game's error reports: reports#<day> | errors (the role's reports# keys)
+    countErrors: (day, caps, exp) =>
+      countDayBytes(`reports#${day}`, caps, exp, "errors"),
     // the pitch server's pushes: games#<day> | pushes (the role's games# keys already)
     countPushes: (day, caps, exp) =>
       countDayBytes(`games#${day}`, caps, exp, "pushes"),

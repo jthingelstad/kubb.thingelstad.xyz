@@ -144,6 +144,7 @@ function privacy({ tinylytics, config = {} }) {
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
+  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against the computer) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>
@@ -310,8 +311,8 @@ function embed({ config, assets }) {
     title: `A pitch · ${SITE_TITLE}`,
     description:
       "A match of Kubb: Throwing Wood, played again. Open the link to see the pitch.",
-    // counts nothing: its viewers are another site's readers
-    config: { ...config, mode: "embed", counts: null },
+    // counts and reports nothing: its viewers are another site's readers
+    config: { ...config, mode: "embed", counts: null, errors: null },
     script: assets.main,
     styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
     noindex: true,

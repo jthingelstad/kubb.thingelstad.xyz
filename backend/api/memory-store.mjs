@@ -174,6 +174,9 @@ export function memoryStore({ now = Date.now } = {}) {
     async countPushes(day, caps, exp) {
       return countBytes(`games#${day}|pushes`, caps, exp);
     },
+    async countErrors(day, caps, exp) {
+      return countBytes(`reports#${day}|errors`, caps, exp);
+    },
     async countRecord(kind, day, caps, exp) {
       return countBytes(`${kind}s#${day}|count`, caps, exp);
     },
