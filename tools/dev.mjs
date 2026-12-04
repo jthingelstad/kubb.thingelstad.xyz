@@ -1,5 +1,5 @@
 // Work on the game locally: build dist/, serve it on 127.0.0.1:4322 as the preview does,
-// rebuild on every change under src/, public/, lua/ and vendor/, and run the pitch
+// rebuild on every change under src/, content/, public/, lua/ and vendor/, and run the pitch
 // server and the api on this machine. Ctrl-C stops all of it.
 //
 // The pitch server is the real one: `wrangler dev` from backend/pitch-server/ on
