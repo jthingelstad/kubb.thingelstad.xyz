@@ -605,7 +605,7 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   code with nothing kept says "No game here". docs/OBSERVER.md.
 - **Someone leaves**: their throws fall to a connected teammate, else the host.
 - **The host goes**: the server hands the host on after 15 s (above). The new host runs
-  the computer from then on and gets REMATCH.
+  the computer from then on and answers PLAY AGAIN.
 - **Every socket drops at once** (a deploy, a network change): every browser shows
   RECONNECTING, comes back within a second or so at a random time, resumes from its last
   action, and its actions in flight are sent again and answered once.
@@ -614,9 +614,24 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   server offers PLAY THE COMPUTER.
 - **The end**: the action that ends the match goes with `over: true`; there is nothing
   else to send. Everyone gets the winner card at once (it never waits on `ok`), with
-  WATCH REPLAY played from the actions this browser holds. REMATCH is the host's: back to
-  the lobby with the same teams (`started: false`, the header dropped); the others read
-  who can start one. HOME for everyone. The pitch server pushes the log, `meta` and the
+  WATCH REPLAY played from the actions this browser holds. PLAY AGAIN is every player's
+  (engine 1.13.1; before, the host's REMATCH): it writes `backToLobby` with the match's
+  winner and `again: true`, and the host's browser, seeing `again` between matches,
+  starts the next match with the same teams and options at once (`startAgain`, once a
+  match number). LOBBY, every player's too, goes back to the lobby without starting, to
+  change teams or options. An observer reads that the players can play again. HOME for
+  everyone.
+- **Best of** (engine 1.13.1, the engine's docs/PITCH.md "Best of and play again"): the
+  lobby's Games row (the host's: One game, Best of 3, 5 or 7; the host's last pick is
+  kept for its next pitch) makes the pitch a series. Each game is its own match. The
+  winner card names the standing with the game just won ("Game 2 of 3. Mighty Maple
+  leads 2–0", "Mighty Maple wins the series 2–1") and its go button says NEXT GAME until
+  a side has won, then PLAY AGAIN, which starts a new series. Between games the lobby says
+  the standing and who opens the next game: the opening alternates, Team A the odd
+  games and Team B the even ones, unless the throw to go is on. A change of team starts the series afresh. The document's `series` counts
+  each game from the winner the player who pressed saw; a 1.13.0 iPhone app keeps the
+  keys, plays each game as a match and its REMATCH counts no result.
+- **The record**: the pitch server pushes the log, `meta` and the
   final snapshot to the api, which keeps the replay (API.md); the page looks for it there
   (`GET /api/replay`) for the reel, the embed and anyone who arrives later. Someone who
   arrives at a finished pitch gets the winner card with the teams and WATCH REPLAY as its
@@ -763,8 +778,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   watches the same throw (applied, not adopted) and ends on the same hash; the turn
   passes and the guest throws, the host watches it; a third browser arrives mid-match,
   adopts and watches; a shout arrives; the guest's socket drops and it comes back in
-  step; a resignation gives everyone the winner card and the host's REMATCH takes all
-  three back to the lobby with the same teams; a finished pitch plays its match again
+  step; a resignation gives everyone the winner card with PLAY AGAIN and LOBBY for every
+  player, and a guest's LOBBY takes all three back to the lobby with the same teams; a finished pitch plays its match again
   from the api's kept replay. Skipped with a notice without Playwright's Chromium.
   `KUBB_MP_SHOTS=build/mp-shots` also saves screenshots.
 - `tests/game/pitch-e2e.test.mjs`: two players and an observer in three browsers

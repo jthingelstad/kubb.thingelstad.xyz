@@ -193,11 +193,15 @@ export class Cards {
   // reel: a highlight reel, src/ui/reel.js; link: the pitch's address), or for a
   // match against the computer `shareMatch`, the share card (src/ui/share.js),
   // which makes the link and the reel. home: null leaves HOME out (an embed).
+  // series: a best-of series' standing, a line under the winner (a pitch, engine
+  // 1.13.1); lobby: a LOBBY button beside the others (back to the pitch's lobby).
   winner(
     need,
     {
       rematch,
       again = "REMATCH",
+      lobby = null,
+      series = null,
       home,
       note = null,
       stop = null,
@@ -270,6 +274,8 @@ export class Cards {
         button("SCORE SHEET", sheet, "", { "data-test": "winner-sheet" }),
       );
     if (stopBtn) pair.push(stopBtn);
+    if (lobby)
+      pair.push(button("LOBBY", lobby, "", { "data-test": "winner-lobby" }));
     if (back)
       pair.push(
         button("BACK TO THE PITCH", back, "", {
@@ -281,6 +287,7 @@ export class Cards {
       { "data-test": "winner" },
       h("p.kicker", need.short || "GAME"),
       h("h2.display", `${w.winnerName || ""} wins`),
+      series ? h("p.series", { "data-test": "winner-series" }, series) : null,
       teams ? h("p.teams-line", { "data-test": "winner-teams" }, teams) : null,
       h("p", need.how || ""),
       h("p.stats", stats.join("  ·  ")),
@@ -656,7 +663,15 @@ export const soloKept = (saved) =>
 // The rows under the Scene tiles, in the design's order: the engine's rows (its
 // labels and values) but Computer level first, as the design put it; "Computer
 // level" as the iPhone app and the lobby say it (the engine's label is "Computer").
-export const ROW_ORDER = ["computer", "opening", "raising", "wind", "togo"];
+// (games: a shared pitch's Games row, engine 1.13.1, first after the Scene)
+export const ROW_ORDER = [
+  "games",
+  "computer",
+  "opening",
+  "raising",
+  "wind",
+  "togo",
+];
 export const ROW_LABEL = { computer: "Computer level" };
 
 // Whether the Throw to go row does anything for these options. The engine never
