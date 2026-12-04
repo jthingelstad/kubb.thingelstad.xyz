@@ -12,8 +12,10 @@ follow. This file is the working rules; how things work lives in `docs/` (map be
 
 ## Rules
 
-- **This repository is public.** No email addresses, device serials, home-directory paths,
-  account ids or secrets in files or commits; write the AWS account as `<account>`. The one
+- **This repository is public.** No email addresses, device serials, home-directory paths
+  or secrets in files or commits. The AWS account id stays only where the deploy needs it,
+  the generated `infra/deployment.json` (its ARNs and bucket names; the owner, 2026-12-04:
+  AWS does not treat it as secret); in prose write `<account>`. The one
   address is the game's support address, `SUPPORT_EMAIL` in `src/site/site.mjs`, shown only
   on `/support/` and `/pitchside/support/` (`validate:site` holds this).
 - **Pull requests only.** `main` takes a pull request with a passing `check` on an

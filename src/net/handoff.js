@@ -11,6 +11,13 @@
 // It runs before anything reads prefs (src/main.js), waits at most `waitMs`, and marks
 // the browser done whatever the answer, so it never runs again: a browser that has
 // played here since, or never played there, loses nothing.
+//
+// Once every key came across (none refused for a full storage), the page tells the frame
+// so ({ kubbHandoff: 1, taken: true }, to throwingwood.com alone), and the frame removes
+// its "kubb." keys there: the member id, each pitch's member key and the blind throw's
+// salts are this host's now, and throwingwood.com, which no longer runs the game, does not
+// keep a second copy beside a third-party script (the security scan of 2026-12-04). Its
+// "kubb:" prefs stay. The frame is removed a moment later, so the answer is delivered.
 
 export const HANDOFF_FROM = "https://throwingwood.com";
 export const HANDOFF_PATH = "/handoff/";
@@ -18,6 +25,8 @@ export const HANDOFF_HOST = "play.throwingwood.com";
 // The mark, a prefs key (src/game/prefs.js: "kubb:" and JSON).
 export const HANDOFF_DONE = "kubb:handoff";
 export const HANDOFF_WAIT_MS = 1500;
+// How long the frame stays after the answer, for the page's reply to reach it.
+export const HANDOFF_LINGER_MS = 2000;
 
 // The keys a page here keeps: prefs ("kubb:"), the member id, each pitch's member key
 // and the blind throw's salt ("kubb.").
@@ -43,6 +52,21 @@ export function takeKeys(storage, keys) {
   return n;
 }
 
+// Whether every handed key in `keys` is in `storage` now: only then may the old copy go.
+export function tookAll(storage, keys) {
+  if (!keys || typeof keys !== "object" || Array.isArray(keys)) return false;
+  try {
+    return Object.entries(keys).every(
+      ([key, value]) =>
+        !handedKey(key) ||
+        typeof value !== "string" ||
+        storage.getItem(key) !== null,
+    );
+  } catch {
+    return false;
+  }
+}
+
 // The browser's localStorage, or null where reading it throws (storage blocked).
 function localStore() {
   try {
@@ -60,6 +84,7 @@ export function takeOldStorage({
   doc = globalThis.document,
   win = globalThis.window,
   waitMs = HANDOFF_WAIT_MS,
+  lingerMs = HANDOFF_LINGER_MS,
 } = {}) {
   if (host !== HANDOFF_HOST || !doc || !win)
     return Promise.resolve("elsewhere");
@@ -74,10 +99,11 @@ export function takeOldStorage({
   return new Promise((resolve) => {
     const frame = doc.createElement("iframe");
     let timer = null;
-    const finish = (how) => {
+    const finish = (how, linger = 0) => {
       win.removeEventListener("message", onMessage);
       clearTimeout(timer);
-      frame.remove();
+      if (linger > 0) setTimeout(() => frame.remove(), linger);
+      else frame.remove();
       try {
         storage.setItem(HANDOFF_DONE, JSON.stringify(Date.now()));
       } catch {
@@ -91,7 +117,17 @@ export function takeOldStorage({
       const data = event.data;
       if (!data || data.kubbHandoff !== 1) return;
       takeKeys(storage, data.keys);
-      finish("taken");
+      if (tookAll(storage, data.keys)) {
+        try {
+          event.source.postMessage(
+            { kubbHandoff: 1, taken: true },
+            HANDOFF_FROM,
+          );
+        } catch {
+          // the old copy stays; nothing here depends on it
+        }
+        finish("taken", lingerMs);
+      } else finish("taken");
     };
     win.addEventListener("message", onMessage);
     frame.src = HANDOFF_FROM + HANDOFF_PATH;

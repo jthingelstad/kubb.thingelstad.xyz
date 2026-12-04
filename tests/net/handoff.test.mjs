@@ -10,6 +10,7 @@ import {
   HANDOFF_HOST,
   handedKey,
   takeKeys,
+  tookAll,
   takeOldStorage,
 } from "../../src/net/handoff.js";
 import { ORIGIN, PLAY_HOST } from "../../src/site/site.mjs";
@@ -40,7 +41,12 @@ function page() {
   const doc = {
     createElement: () => {
       const frame = {
-        contentWindow: {},
+        contentWindow: {
+          posts: [],
+          postMessage(data, target) {
+            this.posts.push({ data, target });
+          },
+        },
         style: {},
         setAttribute() {},
         removed: false,
@@ -115,6 +121,7 @@ test("the first time on the game's host: the keys come over, once", async () => 
     doc: p.doc,
     win: p.win,
     waitMs: 5000,
+    lingerMs: 10,
   });
   assert.equal(p.frames[0].src, "https://throwingwood.com/handoff/");
   // another origin, another window or another message is not the answer
@@ -133,6 +140,13 @@ test("the first time on the game's host: the keys come over, once", async () => 
   assert.equal(s.getItem("kubb:name"), '"Lucky Larch"');
   assert.equal(s.getItem("kubb:muted"), "false");
   assert.ok(s.getItem(HANDOFF_DONE));
+  // every key is here: the frame is told so, to throwingwood.com alone, and stays a
+  // moment for the answer to reach it
+  assert.deepEqual(p.frames[0].contentWindow.posts, [
+    { data: { kubbHandoff: 1, taken: true }, target: HANDOFF_FROM },
+  ]);
+  assert.ok(!p.frames[0].removed);
+  await new Promise((r) => setTimeout(r, 30));
   assert.ok(p.frames[0].removed);
   assert.equal(p.listeners.size, 0);
   // and never again
@@ -146,6 +160,32 @@ test("the first time on the game's host: the keys come over, once", async () => 
     "done",
   );
   assert.equal(p.frames.length, 1);
+});
+
+test("a key refused for a full storage: the old copy is not told to go", async () => {
+  const p = page();
+  const s = storage();
+  s.setItem = (k, v) => {
+    if (k === "kubb.member") throw new Error("QuotaExceededError");
+    s.map.set(k, String(v));
+  };
+  const keys = { "kubb:name": '"Lucky Larch"', "kubb.member": "m-1" };
+  assert.ok(!tookAll(s, keys));
+  const going = takeOldStorage({
+    host: HANDOFF_HOST,
+    storage: s,
+    doc: p.doc,
+    win: p.win,
+    waitMs: 5000,
+  });
+  p.post({ kubbHandoff: 1, keys });
+  assert.equal(await going, "taken");
+  assert.deepEqual(p.frames[0].contentWindow.posts, []);
+  assert.ok(p.frames[0].removed);
+  assert.ok(!tookAll(s, null));
+  assert.ok(
+    tookAll(storage({ "kubb.member": "m-2" }), { "kubb.member": "m-1" }),
+  );
 });
 
 test("no answer in time: the game goes on, and does not wait again", async () => {
@@ -169,28 +209,47 @@ test("throwingwood.com/handoff/ posts the game's keys to the game's host alone, 
   const code = await fs.readFile("public/js/handoff.js", "utf8");
   const run = (framed) => {
     const posts = [];
-    const win = {};
+    const listeners = [];
+    const win = { addEventListener: (type, fn) => listeners.push(fn) };
     win.parent = framed
       ? { postMessage: (data, target) => posts.push({ data, target }) }
       : win;
-    vm.runInNewContext(code, {
-      window: win,
-      localStorage: storage({
-        "kubb:name": '"Lucky Larch"',
-        "kubb.member": "m-1",
-        other: "x",
-      }),
+    const local = storage({
+      "kubb:name": '"Lucky Larch"',
+      "kubb.member": "m-1",
+      other: "x",
     });
-    return posts;
+    vm.runInNewContext(code, { window: win, localStorage: local });
+    const answer = (data, origin, source = win.parent) =>
+      listeners.forEach((fn) => fn({ data, origin, source }));
+    return Object.assign(posts, { local, answer });
   };
-  assert.deepEqual(run(false), []);
-  const [post] = run(true);
+  assert.deepEqual([...run(false)], []);
+  const posts = run(true);
+  const [post] = posts;
   assert.equal(post.target, "https://play.throwingwood.com");
   // made in another realm: compared as JSON
   assert.deepEqual(JSON.parse(JSON.stringify(post.data)), {
     kubbHandoff: 1,
     keys: { "kubb:name": '"Lucky Larch"', "kubb.member": "m-1" },
   });
+  // the answer from anyone else, or anything but "taken", changes nothing
+  posts.answer({ kubbHandoff: 1, taken: true }, "https://x.example");
+  posts.answer(
+    { kubbHandoff: 1, taken: true },
+    "https://play.throwingwood.com",
+    {},
+  );
+  posts.answer({ kubbHandoff: 1 }, "https://play.throwingwood.com");
+  assert.equal(posts.local.getItem("kubb.member"), "m-1");
+  // the game's host kept them: the member id goes from here, the prefs stay
+  posts.answer(
+    { kubbHandoff: 1, taken: true },
+    "https://play.throwingwood.com",
+  );
+  assert.equal(posts.local.getItem("kubb.member"), null);
+  assert.equal(posts.local.getItem("kubb:name"), '"Lucky Larch"');
+  assert.equal(posts.local.getItem("other"), "x");
 });
 
 test("blocked storage, whose getter throws, never stops the page", async () => {

@@ -1,7 +1,7 @@
 // Build dist/: the files in public/, the game client bundled from src/main.js,
 // wasmoon's WebAssembly Lua VM, the Lua sources (tools/lua-bundle.mjs), the
 // pages from src/site/, and the files written from them (sitemap.xml,
-// robots.txt, llms.txt, revision.json, version.json).
+// robots.txt, llms.txt, .well-known/security.txt, revision.json, version.json).
 //
 // version.json is the release (src/site/release.js): the web game's version
 // (package.json), the web commit (GITHUB_SHA in CI, else git rev-parse HEAD)
@@ -33,6 +33,7 @@ import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
 import { associationKey } from "./delivery-plan.mjs";
 import { robotsTxt, playRobotsTxt, PLAY_ROBOTS } from "../src/site/robots.mjs";
+import { SECURITY_TXT_PATH, securityTxt } from "../src/site/security-txt.mjs";
 import {
   API_URL,
   APP_STORE_URL,
@@ -232,6 +233,10 @@ export async function buildSite({
   );
   await fs.writeFile("dist/robots.txt", robotsTxt(ORIGIN));
   await fs.writeFile("dist" + PLAY_ROBOTS, playRobotsTxt());
+  await fs.mkdir(path.dirname(path.join("dist", SECURITY_TXT_PATH)), {
+    recursive: true,
+  });
+  await fs.writeFile(path.join("dist", SECURITY_TXT_PATH), securityTxt(ORIGIN));
   await fs.writeFile(
     "dist/llms.txt",
     `# ${SITE_TITLE}

@@ -1648,3 +1648,26 @@ test("/privacy/: the apps' anonymous counts", () => {
   assert.match(privacy, /Nothing ties the counts to you or your device\./);
   assert.match(privacy, /with Tinylytics/);
 });
+
+test("security.txt names the support page, never an address, and is current", async () => {
+  const { SECURITY_TXT_PATH, securityTxt } =
+    await import("../../src/site/security-txt.mjs");
+  assert.equal(SECURITY_TXT_PATH, ".well-known/security.txt");
+  const now = Date.UTC(2026, 11, 4);
+  const text = securityTxt("https://throwingwood.com", now);
+  const fields = Object.fromEntries(
+    text
+      .trim()
+      .split("\n")
+      .map((line) => line.split(/: (.*)/s).slice(0, 2)),
+  );
+  assert.equal(fields.Contact, "https://throwingwood.com/support/");
+  assert.equal(
+    fields.Canonical,
+    "https://throwingwood.com/.well-known/security.txt",
+  );
+  assert.equal(fields.Expires, "2027-12-04T00:00:00Z");
+  assert.ok(!text.includes("@"), "no address");
+  const build = await fs.readFile("tools/build.mjs", "utf8");
+  assert.ok(build.includes("securityTxt(ORIGIN)"), "the build writes it");
+});

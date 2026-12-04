@@ -19,6 +19,9 @@ holds for the place a member comes from (PROTOCOL.md section 3, "From one place"
 HMAC, under the Worker's `PUSH_SECRET`, of the pitch's code and its address (an
 IPv6 /64), never the address. A rotation of `PUSH_SECRET` renames every place, so the
 places a kick bound are forgotten then.
+Since version 13 (2026-12-04) `ALLOWED_ORIGINS` is the site and the game's host alone,
+`https://throwingwood.com` and `https://play.throwingwood.com`: `app.throwingwood.com`,
+which no client sends (the iPhone app sends no `Origin`), was taken out.
 
 Version 11 (2026-12-02) hardens the server against the security review of that night,
 with nothing new on the wire: while a match runs the host passes only to a player of it,
