@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.29.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "Add the game to your home screen or install it from your browser, and it opens like an app.",
+      "Once you have opened it, you can play the computer, watch it or practice with no connection.",
+      "A pitch with friends still needs the internet, and the game says so when you are offline."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.28.1",
     "date": "2026-12-04",
     "engine": "1.13.0",

@@ -14,6 +14,7 @@ import {
   NEWSLETTER_URL,
   ref,
 } from "./site.mjs";
+import { pwaHead } from "./pwa.mjs";
 
 const ESCAPES = {
   "&": "&amp;",
@@ -71,6 +72,7 @@ function head({
   app,
   origin = ORIGIN,
   ld = null,
+  pwa = false,
 }) {
   const url = `${origin}${path}`;
   const imageUrl = `${ORIGIN}${image}`;
@@ -82,7 +84,7 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ""}${app ? `${appBanner
 <meta name="theme-color" content="#4f9a3b">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/shared/tokens.css">
+${pwa ? `${pwaHead()}\n` : ""}<link rel="stylesheet" href="/shared/tokens.css">
 <link rel="stylesheet" href="/style.css">
 <link rel="preload" href="/fonts/LondrinaSolid-Black.woff2" as="font" type="font/woff2" crossorigin>
 ${noindex ? "" : `<link rel="canonical" href="${url}">\n`}<meta property="og:type" content="website">
@@ -178,13 +180,15 @@ export function page({
   share = SHARE,
   // an App Store id for Safari's Smart App Banner (appBanner), or none
   app = null,
+  // a page of the installed game (src/site/pwa.mjs): the launcher
+  pwa = false,
   // schema.org structured data for the page (jsonLd), or none
   ld = null,
 }) {
   return `<!doctype html>
 <html lang="en">
 <head>
-${head({ title, description, path, noindex, app, ld, ...share })}
+${head({ title, description, path, noindex, app, ld, pwa, ...share })}
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
 <a class="skip" href="#main">Skip to the page</a>
@@ -227,13 +231,16 @@ export function gamePage({
   tinylytics = false,
   bodyClass = "game",
   origin = ORIGIN,
+  // a page of the installed game (src/site/pwa.mjs); never the embed, which is in
+  // another site's frame
+  pwa = false,
 }) {
   // A JSON data block: "<" is escaped so no value can close the element.
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="en" class="game-html">
 <head>
-${head({ title, description, path, noindex, origin, ...SHARE })}
+${head({ title, description, path, noindex, origin, pwa, ...SHARE })}
 ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="application/json" id="kubb-config">${json}</script>
 <script type="module" src="${script}"></script>

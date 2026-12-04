@@ -1,7 +1,8 @@
 // Build dist/: the files in public/, the game client bundled from src/main.js,
 // wasmoon's WebAssembly Lua VM, the Lua sources (tools/lua-bundle.mjs), the
 // pages from src/site/, and the files written from them (sitemap.xml,
-// robots.txt, llms.txt, .well-known/security.txt, revision.json, version.json).
+// robots.txt, llms.txt, .well-known/security.txt, revision.json, version.json, and the installed game's
+// manifest.webmanifest and sw.js: src/site/pwa.mjs).
 //
 // version.json is the release (src/site/release.js): the web game's version
 // (package.json), the web commit (GITHUB_SHA in CI, else git rev-parse HEAD)
@@ -31,6 +32,13 @@ import { PAGES } from "../src/site/pages.mjs";
 import { makeRelease } from "../src/site/release.js";
 import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
+import {
+  MANIFEST_PATH,
+  SW_PATH,
+  manifest,
+  precacheFiles,
+  swSource,
+} from "../src/site/pwa.mjs";
 import { associationKey } from "./delivery-plan.mjs";
 import { robotsTxt, playRobotsTxt, PLAY_ROBOTS } from "../src/site/robots.mjs";
 import { SECURITY_TXT_PATH, securityTxt } from "../src/site/security-txt.mjs";
@@ -222,6 +230,21 @@ export async function buildSite({
       page.render({ tinylytics: production, config, assets }),
     );
   }
+
+  // The installed game (src/site/pwa.mjs): its manifest, then the service worker,
+  // whose version hashes the pages and every file it caches, so it is written last.
+  await fs.writeFile(
+    `dist${MANIFEST_PATH}`,
+    JSON.stringify(manifest({ gameBase: config.gameBase }), null, 2) + "\n",
+  );
+  await fs.writeFile(
+    `dist${SW_PATH}`,
+    swSource({
+      gameBase: config.gameBase,
+      files: precacheFiles({ config, assets }),
+      main: assets.main,
+    }),
+  );
 
   // The game's indexed page (practice) leaves the sitemap once the game has its own
   // host: throwingwood.com/practice/ answers 301, and play.throwingwood.com's robots.txt

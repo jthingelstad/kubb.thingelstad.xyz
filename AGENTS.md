@@ -233,6 +233,10 @@ Where the detail is (read the section before changing the part):
 - Settings by scope: device settings in Settings; game options on the solo card, the
   practice menu and the lobby (scene first, from `pitch.optionRows`); turn and throw
   settings on the throw controls.
+- **Installed and offline**: play.throwingwood.com is a PWA (`src/site/pwa.mjs`, the
+  worker `src/sw/service-worker.js`, registered on the game's host only). Practice, solo
+  and watch play offline; a shared pitch says it needs the internet. One cache per
+  build, replaced by the next deploy's worker: docs/CLIENT.md "Installed and offline".
 - The whole-pitch thrower's view is a trial behind `?view=pitch`.
 - Pitch lines are thin on purpose (`src/render/world.js` `tune.lineWidth`, 1.2 cm).
 

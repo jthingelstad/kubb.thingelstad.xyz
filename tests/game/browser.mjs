@@ -120,9 +120,13 @@ export async function serve({
   return {
     base,
     browser,
+    // the folder served, and the server itself (a test of the installed game edits a
+    // file there, or stops the server to be offline)
+    root,
+    server,
     async close() {
       await browser.close();
-      await new Promise((r) => server.close(r));
+      if (server.listening) await new Promise((r) => server.close(r));
       if (root !== "dist") await fs.rm(root, { recursive: true, force: true });
     },
   };

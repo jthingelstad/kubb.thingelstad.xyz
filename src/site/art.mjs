@@ -193,6 +193,22 @@ ${king(84, 146, 136)}
 </svg>`;
 }
 
+// The installed game's maskable icon (src/site/pwa.mjs): the same drawing inside the
+// middle 80 percent, the safe zone a launcher's mask never cuts, on the icon's paper
+// and grass carried out to the edges.
+export function maskableIcon(size = 512) {
+  // iconImage's ground line (y 143 to 149) and grass (from 146), scaled by 0.8 about
+  // the middle, carried edge to edge
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 180 180">
+<rect width="180" height="180" fill="${C.paper}"/>
+<rect x="0" y="134.8" width="180" height="45.2" fill="${C.grass}"/>
+<rect x="0" y="132.4" width="180" height="4.8" fill="${C.ink}"/>
+<g transform="translate(18 18) scale(0.8)">
+${king(84, 146, 136)}
+</g>
+</svg>`;
+}
+
 // ---------- a pitch's share image ----------
 
 // One pitch's share image (1200 x 630; Jamie, 2026-11-16: "can we get the share

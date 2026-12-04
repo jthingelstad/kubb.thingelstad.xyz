@@ -82,7 +82,8 @@ function localStore() {
 }
 
 // The hand-off itself. Resolves to "elsewhere" (not the game's host), "done" (already
-// taken), "taken" (an answer came) or "none" (no answer in time).
+// taken), "offline" (no network: not asked, not marked), "taken" (an answer came) or
+// "none" (no answer in time).
 export function takeOldStorage({
   host = globalThis.location?.hostname,
   storage,
@@ -90,10 +91,14 @@ export function takeOldStorage({
   win = globalThis.window,
   waitMs = HANDOFF_WAIT_MS,
   lingerMs = HANDOFF_LINGER_MS,
+  offline = globalThis.navigator?.onLine === false,
 } = {}) {
   if (host !== HANDOFF_HOST || !doc || !win)
     return Promise.resolve("elsewhere");
   // read only here, on the game's host: blocked storage throws on the getter itself
+  // offline (the installed game opened with no network): the frame cannot answer, and
+  // the mark waits for a visit that can ask
+  if (offline) return Promise.resolve("offline");
   if (storage === undefined) storage = localStore();
   if (!storage) return Promise.resolve("elsewhere");
   let done, cleared;

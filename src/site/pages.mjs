@@ -295,6 +295,7 @@ function game(mode) {
       // (src/net/counts.js, docs/ANALYTICS.md), names from a fixed list and never the
       // page's address, which on /p/<code> carries the pitch's code (web 1.8.0)
       tinylytics: false,
+      pwa: true,
     });
 }
 

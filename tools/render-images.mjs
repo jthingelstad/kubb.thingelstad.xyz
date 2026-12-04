@@ -1,7 +1,9 @@
 // Render the site's images from the drawings in src/site/art.mjs: the share
 // image (public/share/kubb.png, 1200 x 630), Pitchside's share image
 // (public/share/pitchside.png, 1200 x 630), the favicon (public/favicon.png,
-// 64 x 64) and the apple-touch-icon (public/apple-touch-icon.png, 180 x 180).
+// 64 x 64), the apple-touch-icon (public/apple-touch-icon.png, 180 x 180) and the
+// installed game's icons (public/icons/: 192 and 512, and a maskable 512;
+// src/site/pwa.mjs).
 //
 //   npm run images
 //
@@ -12,6 +14,7 @@ import fs from "node:fs/promises";
 import { chromium } from "playwright";
 import {
   iconImage,
+  maskableIcon,
   pitchsideShareImage,
   shareImage,
 } from "../src/site/art.mjs";
@@ -32,6 +35,9 @@ try {
     ["public/share/pitchside.png", pitchsideShareImage(), [1200, 630]],
     ["public/apple-touch-icon.png", iconImage(180), [180, 180]],
     ["public/favicon.png", iconImage(64), [64, 64]],
+    ["public/icons/icon-192.png", iconImage(192), [192, 192]],
+    ["public/icons/icon-512.png", iconImage(512), [512, 512]],
+    ["public/icons/maskable-512.png", maskableIcon(512), [512, 512]],
   ]) {
     const page = await browser.newPage({
       viewport: { width: size[0], height: size[1] },

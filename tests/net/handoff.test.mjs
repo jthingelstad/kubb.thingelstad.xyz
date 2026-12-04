@@ -330,3 +330,20 @@ test("a pitch's link names this page's origin: play.throwingwood.com on the game
     "http://127.0.0.1:4322",
   );
 });
+
+test("offline, nothing is asked and nothing is marked: a visit online asks", async () => {
+  const p = page();
+  const s = storage();
+  assert.equal(
+    await takeOldStorage({
+      host: HANDOFF_HOST,
+      storage: s,
+      doc: p.doc,
+      win: p.win,
+      offline: true,
+    }),
+    "offline",
+  );
+  assert.equal(p.frames.length, 0);
+  assert.equal(s.getItem("kubb:handoff"), null);
+});

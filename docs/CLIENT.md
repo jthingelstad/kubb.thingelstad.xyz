@@ -1432,6 +1432,67 @@ flick of about 1000 deg/s read SLOW, so the engine's `pointer` tune (`tune/point
 The Playwright mouse and CDP touch need two animation frames a step (a round trip each),
 so `client.test.mjs` doubles the flick speed to make up for the 30 Hz stepping.
 
+## Installed and offline
+
+play.throwingwood.com is an installable web app that plays with no network (the
+owner, 2026-12-04: "Now we can setup the PWA including for offline play"). The game's
+host alone is the app; throwingwood.com's reading pages are not.
+
+- **The manifest** (`/manifest.webmanifest`, `manifest()` in `src/site/pwa.mjs`): id and
+  scope `/`, the launcher as `start_url` (`/` on the game's host, `/play/` in a local
+  build), standalone, any orientation, the pages' green as the theme and the paper as
+  the background, icons at 192 and 512 and a maskable 512 (`public/icons/`, drawn by
+  `npm run images` from `src/site/art.mjs`). It is also what a Trusted Web Activity for
+  Google Play would be built from; nothing for Play is here yet.
+- **The head** (`pwaHead`): the launcher and the game pages (`/practice/`, `/pitch/`,
+  `/settings/`) name the manifest and carry Safari's Home Screen tags (title "Throwing
+  Wood", standalone). The embed never does: it is in another site's frame.
+- **Registering** (`public/js/pwa.js`): `/sw.js` on play.throwingwood.com only. On
+  127.0.0.1 and localhost only when the `testSw` pref is `"on"`, so a local build being
+  worked on is never served from a cache. The same script shows the launcher's offline
+  line (`[data-offline]`) while the browser says it has no network.
+- **The worker** (`src/sw/service-worker.js`, written to `dist/sw.js` by the build with
+  its `BUILD` filled in by `swSource`): one cache per build, `kubb-<version>`, where the
+  version hashes every page and file it caches. Install fetches the four pages
+  (`precachePages`) and every file they load (`precacheFiles`: the client, its CSS, the
+  neighbours' worker, the wasm, each carried engine's Lua bundle, the styles, fonts,
+  sounds, icons and the launcher's scripts; about 3 MB) and fails whole if one fails,
+  or if a game page is not this build's (it must name `BUILD.main`, the client it
+  caches: during a deploy, or before CloudFront's copies are invalidated, an older page
+  can answer); the browser installs it on a later visit. The deploy publishes `sw.js`
+  last, with the markers (`MARKERS` in `tools/delivery-plan.mjs`).
+  It takes over at once (`skipWaiting`, `clients.claim`) and deletes every older
+  `kubb-` cache.
+  - A page: the network first, so a device online always gets the deployed game; the
+    cached page if the network fails or takes longer than 4 seconds (`NETWORK_MS`).
+    `/p/<code>` falls back to the pitch page. A page not cached gets a short "You are
+    offline" page with a link to the launcher.
+  - A cached file: from the cache. A hashed `/assets/` file not cached (a page newer
+    than the worker) is fetched and kept.
+  - Never from the cache: `/api/`, `version.json` (so `src/net/freshness.js` still
+    sees a deploy), `versions.json`, `revision.json`, `sw.js` itself, other origins
+    (the pitch server), range requests.
+- **Updating.** Every deploy writes a new `sw.js` (`cacheControl` gives it a page's
+  `max-age=0`); the browser finds it on the next visit, installs it whole, and it
+  replaces the older cache. A tab still open on the older build keeps working: the
+  older hashed assets stay published (`tools/deploy.mjs`), and freshness offers the
+  reload as before.
+- **Offline play.** Practice, a match against the computer (`?solo=1`) and watching the
+  computer (`?watch=1`) play from the cache; a finished match's record waits in
+  `pending` and is sent on a later visit (`src/game/solo-save.js`). A shared pitch or
+  observing one with `navigator.onLine` false shows "You are offline" with PLAY THE
+  COMPUTER, PRACTICE and TRY AGAIN (`offlinePitch` in `src/main.js`). The settings hand-off (`src/net/handoff.js`) neither
+  asks nor marks itself done while offline.
+- **Installing** (the owner, 2026-12-04: "Quiet install button on launcher"): the
+  launcher alone has a way in (`[data-install]`, `public/js/pwa.js`). Where the browser
+  offers to install (`beforeinstallprompt`: Chrome, Edge, Android) an INSTALL button
+  asks it, once, and stands in for the browser's own banner; on iPhone and iPad, which
+  never offer, the line "tap Share, then Add to Home Screen". Nothing once installed
+  (`display-mode: standalone`), and nothing in a match.
+- Tests: `tests/site/pwa.test.mjs` (the manifest, which pages name it, how the files
+  are served, the built worker's list) and `tests/game/offline-client.test.mjs` (in
+  Chromium: install, the server stopped, each mode offline, a new build's cache).
+
 ## Version and freshness
 
 Two versions: the web game's own (`version` in `package.json`, 1.25.0) and the version of
