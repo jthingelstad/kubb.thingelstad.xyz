@@ -105,11 +105,17 @@ export const SHARE = {
 // version. Play is the landing page's own section (the web game's page, /web/,
 // was folded into / and answers 301 to /#play). `page` is the page an entry
 // opens, for validate:site and aria-current.
+// Since 2026-12-04 the header sells the game (Jamie: show the platforms, bring the
+// scenes out of the footer, highlight the engine, more ways to sign up): the ways to
+// start, every platform (/'s #platforms, which links each one's page), the scenes, the
+// rules, the engine and the newsletter's block on /.
 export const NAV = [
   { href: "/#play", page: "/", label: "Play" },
-  { href: "/ios/", label: "iPhone" },
-  { href: "/playdate/", label: "Playdate" },
+  { href: "/#platforms", page: "/", label: "Platforms" },
+  { href: "/scenes/", label: "Scenes" },
   { href: "/rules/", label: "How to play" },
+  { href: "/engine/", label: "Engine" },
+  { href: "/#news", page: "/", label: "News" },
 ];
 // Pitchside is the scorekeeper's page, /pitchside/ (src/site/pitchside.mjs):
 // in the footer only, not on the home page, while the app is not in the store.
@@ -117,6 +123,8 @@ export const NAV = [
 // Support is the support page, /support/ (src/site/pages.mjs): the site's one
 // support text, where the App Store listing's Support URL points too.
 export const footNav = () => [
+  { href: "/ios/", label: "iPhone, iPad, TV and Vision Pro" },
+  { href: "/playdate/", label: "Playdate" },
   { href: "/kubb/", label: "What is kubb" },
   { href: "/rules/", label: "Rules" },
   { href: "/throw/", label: "The throw" },
@@ -150,9 +158,9 @@ export function footer(release = null, path = "") {
       )}</ul>${release ? `<p class="foot__release" data-release>Version ${esc(release)}</p>` : ""}</nav>
     <p>Made by
       <a class="h-card" href="${OWNER.url}" rel="me author"><img class="u-photo" src="${OWNER.avatar}" alt="" width="28" height="28"><span class="p-name">${esc(OWNER.name)}</span><data class="u-url" value="${OWNER.url}"></data><data class="p-note" value="${esc(OWNER.note)}"></data></a>.
-      Throw wood in your browser, on iPhone and iPad, or on <a href="/playdate/">Playdate</a>. Jamie’s other projects are on <a href="${ref("https://thingelstad.xyz/", "footer")}">Things I’ve built</a>.
+      Throw wood in your browser, on iPhone, iPad, Apple TV and Apple Vision Pro, or on <a href="/playdate/">Playdate</a>. Jamie’s other projects are on <a href="${ref("https://thingelstad.xyz/", "footer")}">Things I’ve built</a>.
     </p>
-    <p class="foot__small">Playdate is a trademark of Panic Inc. This game is not made by Panic. iPhone and iPad are trademarks of Apple Inc., and App Store is its service mark. The display type is Londrina Solid, under the <a href="/fonts/OFL-LondrinaSolid.txt">SIL Open Font License</a>.</p>
+    <p class="foot__small">Playdate is a trademark of Panic Inc. This game is not made by Panic. iPhone, iPad, Apple TV and Apple Vision Pro are trademarks of Apple Inc., and App Store is its service mark. The display type is Londrina Solid, under the <a href="/fonts/OFL-LondrinaSolid.txt">SIL Open Font License</a>.</p>
   </div>
 </footer>`;
 }

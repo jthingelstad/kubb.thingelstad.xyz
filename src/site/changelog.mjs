@@ -20,6 +20,7 @@
 // request that raises package.json's version adds the web's entry; tests/site/
 // changelog.test.mjs holds the newest web, engine and Playdate entries to what the
 // site ships. AGENTS.md "What's new".
+import { signup } from "./newsletter.mjs";
 import fs from "node:fs";
 import { esc, page } from "./layout.mjs";
 import { SITE_TITLE } from "./site.mjs";
@@ -182,7 +183,8 @@ function changelog({ tinylytics, config = {} }) {
   </ul>
   <div class="chips" data-filter hidden><span class="label">Show</span><button type="button" class="chip" data-part="" aria-pressed="true">Everything</button>${filter}</div>
 </section>
-${days}`;
+${days}
+${signup()}`;
   return page({
     path: "/changelog/",
     title: `What’s new · ${SITE_TITLE}`,

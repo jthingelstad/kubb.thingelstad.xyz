@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.31.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "A new home page: what makes the game real, every screen it plays on, the nine scenes and where kubb comes from.",
+      "What is kubb now tells the game's history and its tournaments, with sources.",
+      "The newsletter sign-up is on every page about the game."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.30.0",
     "date": "2026-12-04",
     "engine": "1.13.0",

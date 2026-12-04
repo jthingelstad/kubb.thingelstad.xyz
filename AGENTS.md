@@ -146,9 +146,11 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
 
 ## The site
 
-`/` is the one landing page and the web game's page (PLAY NOW, then `#play`: Play the
-computer, Start a pitch, Practice, Watch the computer, Settings, open games, the apps, the
-newsletter). It is a reading page, never the game or its lobby (a site check holds that).
+`/` is the one landing page and the web game's page, and its job is to sell the game (PLAY
+NOW; Real physics, Real throws, Real pitch; `#play`: Play the computer, Start a pitch,
+Practice, Watch the computer, Settings, open games; `#platforms`, the six screens, Apple TV
+and Vision Pro "In beta" until `APPLE_TV_IN_STORE` and `VISION_IN_STORE` say otherwise; the
+nine scenes; friends; kubb itself; the newsletter, which is on every page about the game). It is a reading page, never the game or its lobby (a site check holds that).
 The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (with its own
 `support/`, `privacy/` and `stats/`), `/rules/`, `/privacy/`, `/support/`, `/changelog/`,
 `/settings/` (`src/site/`). Rules that pages keep:

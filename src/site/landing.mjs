@@ -20,12 +20,14 @@ import {
   APP_STORE_BADGE,
   APP_STORE_ID,
   APP_STORE_URL,
+  APPLE_TV_IN_STORE,
   ENGINE_REPO,
   GAME_READY,
   IOS_REPO,
   PLAYDATE_REPO,
   SITE_TITLE,
   TESTFLIGHT_URL,
+  VISION_IN_STORE,
   WEB_REPO,
 } from "./site.mjs";
 
@@ -163,68 +165,257 @@ function playSection(config = {}) {
 </section>`;
 }
 
+// The three things that make it kubb and not a dice game (Jamie, 2026-12-04: "The Kubb
+// engine needs to be highlighted with 'Real Physics, Real Throws, Real Pitch' as primary
+// value props"). Every claim is one the engine's pages already make: /engine/ for the
+// checks, /throw/ for the throw, /rules/ and /scenes/ for the pitch.
+export const REAL = [
+  {
+    id: "physics",
+    title: "Real physics",
+    words: [
+      "Every baton and kubb is a solid piece of wood at its real size. The Kubb Engine works out how each one flies, lands, tumbles and knocks into the next.",
+      "It was checked against 150 tournament games scored throw by throw, and against video of real throws.",
+    ],
+    more: ["/engine/", "The Kubb Engine"],
+  },
+  {
+    id: "throws",
+    title: "Real throws",
+    words: [
+      "No dice and no hidden misses. Pull back for distance, let go, and tap on time. What your hand does is what the baton does.",
+      "Easy, Standard or Hard only changes how wide the timing marks are. A good throw is all yours.",
+    ],
+    more: ["/throw/", "How the throw works"],
+  },
+  {
+    id: "pitch",
+    title: "Real pitch",
+    words: [
+      "A full 5 by 8 metre pitch and the U.S. National Kubb Championship rules, from the 2-4-6 opening to the king shot.",
+      "The ground matters too. Sand grabs the wood, snow lets it slide, and on Mars it hangs in the air.",
+    ],
+    more: ["/rules/", "How to play"],
+  },
+];
+
+function realSection() {
+  return `<section class="band band--wood real" aria-labelledby="real">
+  <div class="frame">
+    <h2 class="display" id="real">Real physics. Real throws. Real pitch.</h2>
+    <p class="section__lede">This is kubb the way it is played on grass, not a game of chance with kubb painted on.</p>
+    <ul class="cards real__list">
+      ${REAL.map(
+        (r) => `<li class="card real__one" id="real-${r.id}">
+        <h3 class="card__title">${esc(r.title)}</h3>
+        ${r.words.map((w) => `<p>${esc(w)}</p>`).join("\n        ")}
+        <p><a class="more" href="${r.more[0]}">${esc(r.more[1])}</a></p>
+      </li>`,
+      ).join("\n      ")}
+    </ul>
+  </div>
+</section>`;
+}
+
+// Line drawings of each device, in the ink of the page: drawn here, not pictures of
+// Apple's or Panic's hardware. Decorative (aria-hidden): the card's heading names it.
+const ICON = {
+  web: '<rect x="6" y="10" width="52" height="38" rx="4"/><path d="M6 19h52"/><circle cx="12" cy="14.5" r="1.4"/><circle cx="17" cy="14.5" r="1.4"/><path d="M24 54h16M32 48v6"/>',
+  iphone:
+    '<rect x="20" y="6" width="24" height="52" rx="6"/><path d="M29 11h6"/>',
+  ipad: '<rect x="12" y="6" width="40" height="52" rx="5"/><circle cx="32" cy="53" r="1.6"/>',
+  tv: '<rect x="4" y="10" width="56" height="34" rx="3"/><path d="M22 54h20M32 44v10"/>',
+  vision:
+    '<path d="M8 26c0-6 5-9 12-9h24c7 0 12 3 12 9v6c0 6-5 10-11 10-4 0-6-2-8-4-2-2-3-3-5-3s-3 1-5 3c-2 2-4 4-8 4-6 0-11-4-11-10z"/>',
+  playdate:
+    '<rect x="10" y="10" width="40" height="44" rx="5"/><rect x="16" y="16" width="28" height="18" rx="1"/><path d="M50 26h6v8h-6"/><circle cx="22" cy="44" r="3"/><circle cx="38" cy="44" r="2"/><circle cx="44" cy="40" r="2"/>',
+};
+const icon = (name) =>
+  `<svg class="platform__icon" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+
+// Every screen the game is on (Jamie, 2026-12-04: the site "doesn't do an adequate job
+// of showing the different 'platforms' (Web, iPhone, iPad, TV, Vision Pro, Playdate)").
+// Each card says what is true of the build people can get today: the TV's and the
+// headset's words are their App Store listings' (throwingwood-ios docs/store/LISTING.md),
+// and until App Review releases them they say "In beta" and point at /ios/, where the
+// TestFlight is (the TestFlight link itself stays on /ios/ alone).
+export function platforms(config = {}, inStore = {}) {
+  const tv = inStore.tv ?? APPLE_TV_IN_STORE;
+  const vision = inStore.vision ?? VISION_IN_STORE;
+  const status = (live, href) =>
+    live
+      ? storeLink()
+      : `<a class="button" href="${href}">In beta: how to try it</a>`;
+  const list = [
+    {
+      id: "web",
+      title: "Web",
+      words:
+        "Any up-to-date browser on a computer, a phone or a tablet, with a mouse, a finger or the keyboard. Install it from the game's page and it plays offline.",
+      go: `<a class="button" href="${esc(config.gameBase || "")}/p/?solo=1" data-pitch="?solo=1">Play in your browser</a>`,
+    },
+    {
+      id: "iphone",
+      title: "iPhone",
+      words:
+        "Throw with your thumb. The app joins the same pitches as a browser, so a phone and a laptop can play one match.",
+      go: storeLink(),
+    },
+    {
+      id: "ipad",
+      title: "iPad",
+      words:
+        "The same free app, with more room for the pitch. Play the computer, practice, or play friends online.",
+      go: storeLink(),
+    },
+    {
+      id: "tv",
+      title: "Apple TV",
+      words:
+        "The room's screen for a match. Start a pitch on the TV, everyone throws from their own phone, and the TV shows every throw.",
+      go: status(tv, "/ios/#tv"),
+      beta: !tv,
+    },
+    {
+      id: "vision",
+      title: "Apple Vision Pro",
+      words:
+        "A life-size pitch on your floor, your throwing spot at your feet. Swing underhand and let go. Or play the same match on a table.",
+      go: status(vision, "/ios/#vision"),
+      beta: !vision,
+    },
+    {
+      id: "playdate",
+      title: "Playdate",
+      words:
+        "Where the game began: kubb in black and white on the little yellow handheld, and the crank is your arm. A free test build.",
+      go: `<a class="button" href="/playdate/">The Playdate game</a>`,
+    },
+  ];
+  return `<section class="frame platforms" id="platforms" aria-labelledby="platforms-title">
+  <h2 class="display" id="platforms-title">Play on every screen you have</h2>
+  <p class="section__lede">One game and one engine on six kinds of screen. A throw lands in the same place on a phone and in a browser, so they can share a match.</p>
+  <ul class="platform__list">
+    ${list
+      .map(
+        (p) => `<li class="card platform" id="on-${p.id}">
+      ${icon(p.id)}
+      <h3 class="card__title">${esc(p.title)}${p.beta ? ` <span class="platform__tag">In beta</span>` : ""}</h3>
+      <p>${esc(p.words)}</p>
+      <p class="platform__go">${p.go}</p>
+    </li>`,
+      )
+      .join("\n    ")}
+  </ul>
+</section>`;
+}
+
+// The nine scenes, up front (Jamie, 2026-12-04: "The scenes page is great but it is
+// buried in the bottom links"): the pictures /scenes/ shows, each a link to its part
+// there, in its order.
+export const SCENE_TILES = [
+  ["day", "Park"],
+  ["beach", "Beach"],
+  ["night", "Camping"],
+  ["tournament", "Tournament"],
+  ["court", "Court"],
+  ["snow", "Snow"],
+  ["bw", "Black & White"],
+  ["neon", "Techno"],
+  ["mars", "Mars"],
+];
+const sceneAnchor = (name) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+function scenesSection() {
+  return `<section class="band band--baton" aria-labelledby="scenes-title">
+  <div class="frame">
+    <h2 class="display" id="scenes-title">Nine places to throw</h2>
+    <p class="section__lede">A park, a beach, a campsite at night, a tournament, an indoor court, the snow, and three that could never be real. Each has its own ground, its own kubb set and its own sounds.</p>
+    <ul class="scene-grid">
+      ${SCENE_TILES.map(
+        ([file, name]) =>
+          `<li><a class="scene-tile" href="/scenes/#${sceneAnchor(name)}">${img(`scene-${file}`, `The ${name} scene`, { cls: "shot scene-tile__shot" })}<span class="scene-tile__name">${esc(name)}</span></a></li>`,
+      ).join("\n      ")}
+    </ul>
+    <p><a class="more" href="/scenes/">See all nine scenes</a></p>
+  </div>
+</section>`;
+}
+
+function togetherSection() {
+  return `<section class="frame together" aria-labelledby="together">
+  <h2 class="display" id="together">Better with friends</h2>
+  <ul class="features">
+    <li><h3>A pitch on a link</h3><p>Start a pitch and send the link. Friends open it and pick a side. No accounts and nothing to install.</p></li>
+    <li><h3>Up to six a side</h3><p>Everyone throws on their own screen, wherever they are. The computer can fill any seat, at its own level.</p></li>
+    <li><h3>Watch and holler</h3><p>See every throw as it happens, send a cheer or a groan with one tap, or just watch.</p></li>
+    <li><h3>Replays and reels</h3><p>Every match on a pitch can be watched again for a year, and its best throws made into a short video.</p></li>
+  </ul>
+  <p><a class="more" href="/play-together/">Playing with friends</a></p>
+</section>`;
+}
+
+// What kubb is and where it comes from, short (Jamie, 2026-12-04: "do some research on
+// Kubb to fill out the context"). Each fact is on /kubb/ with its source.
+function kubbSection() {
+  return `<section class="frame prose kubb-about" aria-labelledby="about-kubb">
+  <h2 class="display" id="about-kubb">The game behind the game</h2>
+  <p>Kubb is a lawn game from Sweden. Two teams throw wooden batons at each other’s kubbs, then at the king in the middle. It is simple enough for a family picnic and deep enough for a tournament.</p>
+  <p>People like to call it Viking chess, and the story goes that the Vikings played it on the island of Gotland. Nobody has found proof of that, but Gotland has held the Kubb World Championship every summer since 1995. In the U.S. the national championship began in Eau Claire, Wisconsin, in 2007 with 15 teams. In 2024 it had 144.</p>
+  <p><a class="more" href="/kubb/">What is kubb?</a> <a class="more" href="/love/">Kubb sites we love</a></p>
+  <p>Playing on real grass? <a class="more" href="/pitchside/">Keep score with Kubb: Pitchside</a> on your iPhone.</p>
+</section>`;
+}
+
 // The home of the game, and since the 1.0 design its one landing page: the web
 // game's page (/web/) is folded in as "Three ways to start" and the open games,
-// under the id `play` that /web/ now redirects to (infra/viewer-request.js). The
-// words are short and plain (Jamie, 2026-11-20: "Keep the language simple and
-// short. 5th grade level. it is a game. This is fun."); they are the site's own
-// from before, where the build list gives none. PLAY NOW is the page's one
+// under the id `play` that /web/ now redirects to (infra/viewer-request.js). Its job
+// is to sell the game (Jamie, 2026-12-04: "it's job is to sell the game and get people
+// to try it and/or install it"): the hero, then what makes it real, the ways to start,
+// every platform, the scenes, friends, kubb itself and the newsletter. The words are
+// short and plain (Jamie, 2026-11-20: "Keep the language simple and short"), batons and
+// kubbs, never sticks and blocks (Jamie, 2026-12-04). PLAY NOW is the page's one
 // marigold button; every other button is plain.
 //
 // The newsletter block stays (the owner, 2026-11-21: "Keep the block"), last
-// before the footer, its button plain.
+// before the footer, its button plain; the hero points at it too.
 function landing({ tinylytics, config = {} }) {
   const body = `<section class="hero hero--landing">
   <div class="frame hero__inner hero__split">
     <div class="hero__text">
       <h1 class="hero__title"><span class="hero__kubb">Kubb</span> <span class="hero__band">Throwing Wood</span></h1>
-      <p class="lede">Throw sticks of wood at blocks of wood. Knock them all over, then topple the king. That is kubb, the lawn game from Sweden. Some folks call it Viking chess.</p>
+      <p class="lede">Throw batons at the other team’s kubbs. Knock them all down, then topple the king. The lawn game from Sweden that some call Viking chess, with real physics, on every screen you have.</p>
       <div class="actions">
         <div class="actions__row">
           ${playNow(config.gameBase)}
           ${storeLink()}
         </div>
-        <p class="actions__note">It runs in your browser. No sign-up and nothing to download.</p>
+        <p class="actions__note">Free. It runs in your browser, with no sign-up and nothing to download. Also on <a href="#platforms">iPad, Apple TV, Vision Pro and Playdate</a>.</p>
+        <p class="actions__note"><a href="#news">Get the news</a> when there is something new to throw.</p>
       </div>
       ${BUILDING}
     </div>
     <figure class="hero__shot">
-      ${img("web-hit", "A baton hits a kubb on the far baseline with a TOK! burst. The throwing meter is at the right.", { eager: true })}
+      ${img("web-hit", "A baton hits a kubb on the far baseline with a TOK! burst and the kubb tips over. The timing bar at the right reads RIGHT ON TIME.", { eager: true })}
     </figure>
   </div>
 </section>
+${realSection()}
 ${playSection(config)}
-<section class="frame feel" aria-labelledby="feel">
-  <h2 class="display" id="feel">Throw by feel</h2>
-  <ol class="feel__steps">
-    <li><span class="feel__n" aria-hidden="true">1</span><p><strong>Pull back for distance.</strong> No dice here.</p></li>
-    <li><span class="feel__n" aria-hidden="true">2</span><p><strong>Let go, then tap on time.</strong> The baton flips end over end.</p></li>
-    <li><span class="feel__n" aria-hidden="true">3</span><p><strong>Real physics does the rest.</strong> TOK!</p></li>
-  </ol>
-  <p>You play by the U.S. National Kubb Championship rules. <a class="more" href="/rules/">How to play kubb</a></p>
-  <p>New to kubb? <a class="more" href="/kubb/">What is kubb?</a> Curious how a throw works? <a class="more" href="/throw/">How the throw works</a></p>
-  <p>Playing on grass? <a class="more" href="/pitchside/">Keep score with Kubb: Pitchside</a> on your iPhone.</p>
-</section>
-<section class="band band--wood" aria-label="On iPhone and Playdate">
-  <div class="frame screens">
-    <div class="screens__one" id="app">
-      <h2 class="display">On iPhone and iPad</h2>
-      <p>Throw with your thumb. Your phone can join the same pitch as a browser.</p>
-      <p class="screens__go">${storeLink()} <a class="button" href="/ios/">The iPhone app</a></p>
-    </div>
-    <div class="screens__one" id="playdate">
-      <h2 class="display">On Playdate</h2>
-      <p>This is where the game began. You throw by turning the crank.</p>
-      <p class="screens__go"><a class="button" href="/playdate/">The Playdate game</a></p>
-    </div>
-  </div>
-</section>
+${platforms(config)}
+${scenesSection()}
+${togetherSection()}
+${kubbSection()}
 ${signup({ size: "big" })}`;
   return page({
     path: "/",
     title: SITE_TITLE,
     description:
-      "Kubb, the lawn game, in your browser, on iPhone and iPad, and on Playdate. Start a pitch and send friends the link.",
+      "Kubb, the lawn game, with real physics. Free in your browser, on iPhone and iPad, Apple TV, Apple Vision Pro and Playdate. Play the computer or send friends a link.",
     body,
     bodyClass: "landing",
     tinylytics,
@@ -291,13 +482,45 @@ export function storeSections() {
 </section>`;
 }
 
+// /ios/'s Apple TV and Apple Vision Pro, the same App Store record as the iPhone app.
+// Their words are their App Store listings' (throwingwood-ios docs/store/LISTING.md,
+// tvOS and visionOS 1.9.0). Until App Review releases one (APPLE_TV_IN_STORE,
+// VISION_IN_STORE) its section says it is in beta and points at the TestFlight
+// section below; once released, at the App Store.
+export function appleTvVision(inStore = {}, testflight = TESTFLIGHT_URL) {
+  const tv = inStore.tv ?? APPLE_TV_IN_STORE;
+  const vision = inStore.vision ?? VISION_IN_STORE;
+  const way = (live) =>
+    live
+      ? `<p class="actions">${storeLink()}</p>`
+      : testflight
+        ? `<p data-test="beta-note">It is in beta. Join the TestFlight below to try it now.</p>`
+        : `<p data-test="beta-note">It is in beta, by invitation for now.</p>`;
+  return `<section class="band band--baton" aria-label="Apple TV and Apple Vision Pro">
+  <div class="frame screens">
+    <div class="screens__one" id="tv">
+      <h2 class="display">On Apple TV</h2>
+      <p>Put a kubb pitch on the big screen. Start a pitch with the remote, and everyone throws from their own phone, in the app or the browser. The TV shows every throw to the room.</p>
+      <p>Left alone, the TV plays the computer against the computer, scene after scene, with a code in the corner. Scan it with a phone, pick a team, and the match starts by itself, with the computer on any empty side.</p>
+      ${way(tv)}
+    </div>
+    <div class="screens__one" id="vision">
+      <h2 class="display">On Apple Vision Pro</h2>
+      <p>Kubb at life size in your room. A real 5 by 8 metre pitch lies on your floor, with your throwing spot at your feet. Pinch the baton at your hip, swing underhand and open your fingers.</p>
+      <p>Play the computer from Kid to Pro, or practise. Short of floor? Tabletop puts the same match on a table.</p>
+      ${way(vision)}
+    </div>
+  </div>
+</section>`;
+}
+
 function ios({ tinylytics, config = {} }) {
   const body = `<section class="hero">
   <div class="frame hero__inner hero__split">
     <div class="hero__text">
       ${APP_STORE_URL ? "" : `<p class="label kicker">In beta on TestFlight</p>`}
       <h1 class="display">On iPhone and iPad</h1>
-      <p class="lede">Kubb in the palm of your hand. Wind up with your thumb and feel the meter tick. On an iPad the pitch is just bigger.</p>
+      <p class="lede">Kubb in the palm of your hand. Wind up with your thumb and feel the meter tick. On an iPad the pitch is just bigger. There is also an app for <a href="#tv">Apple TV</a> and one for <a href="#vision">Apple Vision Pro</a>.</p>
       ${iosJoin()}
     </div>
     <div class="phones">
@@ -324,6 +547,7 @@ function ios({ tinylytics, config = {} }) {
     <p><a class="more" href="/engine/">How the engine keeps them together</a></p>
   </div>
 </section>
+${appleTvVision()}
 ${iosBeta()}
 <section class="frame prose" aria-labelledby="source">
   <h2 class="display" id="source">Open source</h2>
@@ -333,7 +557,7 @@ ${storeSections()}
 ${signup()}`;
   return page({
     path: "/ios/",
-    title: `iPhone and iPad · ${SITE_TITLE}`,
+    title: `iPhone, iPad, Apple TV and Vision Pro · ${SITE_TITLE}`,
     description: `Kubb: Throwing Wood for iPhone and iPad${APP_STORE_URL ? ", free on the App Store" : ", in beta on TestFlight"}. Throw with your thumb and play friends on the web.`,
     body,
     tinylytics,
@@ -419,7 +643,7 @@ function playdate({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="what">
   <h2 class="display" id="what">What it is</h2>
-  <p>Kubb is a lawn game played with blocks of wood. You throw batons at the other side’s kubbs. Knock them all down, then topple the king to win.</p>
+  <p>Kubb is a lawn game from Sweden. You throw batons at the other side’s kubbs. Knock them all down, then topple the king to win.</p>
   <p>Here it plays on the Playdate’s tiny black and white screen. The pitch is 5 meters by 8, seen from behind the thrower. Every baton and kubb is its real size, and real physics decides what falls. A baton can tumble, skid, or knock one kubb into the next. Throw it sideways like a helicopter and it does not count.</p>
   <p>You play by the U.S. National Kubb Championship rules, with a 2-4-6 start. Every finished match is written down in Planet Kubb Notation, and you can read it back as a score sheet.</p>
 </section>

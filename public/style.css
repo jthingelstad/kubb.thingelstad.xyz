@@ -1315,3 +1315,92 @@ main > section.intro + section {
 .install__ios {
   margin: 0.4rem 0 0;
 }
+
+/* The home page's selling sections (2026-12-04): Real physics, Real throws, Real
+   pitch on wood; the six platforms as cards with a line drawing each; the nine scenes
+   as a grid of pictures, each a link to its part of /scenes/. */
+.real {
+  padding-bottom: clamp(1.5rem, 4vw, 2.5rem);
+}
+.real__list {
+  margin-top: 1.4rem;
+}
+.real__one {
+  display: flex;
+  flex-direction: column;
+}
+.real__one p:last-child {
+  margin-top: auto;
+}
+.platform__list {
+  list-style: none;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 1.5rem;
+}
+.platform {
+  display: flex;
+  flex-direction: column;
+  padding: 1.1rem 1.2rem 0.6rem;
+}
+.platform__icon {
+  display: block;
+  margin: 0 0 0.4rem;
+  color: var(--ink);
+}
+.platform .card__title {
+  flex-wrap: wrap;
+}
+.platform__tag {
+  font-size: var(--jt-size-label);
+  font-weight: 700;
+  letter-spacing: var(--jt-tracking-label);
+  text-transform: uppercase;
+  padding: 0.1rem 0.5rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--wood);
+}
+.platform .platform__go {
+  margin: auto 0 0.6rem;
+  padding-top: 0.4rem;
+}
+.scene-grid {
+  list-style: none;
+  margin: 1.4rem 0 1.2rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 1.4rem;
+}
+.scene-tile {
+  display: block;
+  color: var(--ink);
+  text-decoration: none;
+}
+.scene-tile__shot {
+  aspect-ratio: 5 / 3;
+  object-fit: cover;
+}
+.scene-tile__name {
+  display: block;
+  margin-top: 0.5rem;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 1.35rem;
+}
+.scene-tile:hover .scene-tile__name,
+.scene-tile:focus-visible .scene-tile__name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.kubb-about .more + .more {
+  margin-left: 1rem;
+}
+
+.together .features {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+}
