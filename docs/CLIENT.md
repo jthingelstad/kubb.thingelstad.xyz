@@ -730,7 +730,8 @@ a player aims, stands or throws, and `view.fit` is the renderer's rule (no `worl
 zoom or pan). Everything that maps a finger to the ground goes through the same camera
 (`Game.aimCameraShown`), so a tap on any part of the pitch aims there. The other side's
 throws (the engine's end camera), the raise and punishment scenes and the wide view keep
-their own cameras. Drawing only: the engine, the aim and every hash are the same. The
+their own cameras. While ARC or TILT is open the pitch camera swings out to the engine's side view
+(its shoulder camera) and back over the same 0.4 s, so the side view is kept. Drawing only: the engine, the aim and every hash are the same. The
 land to the horizon holds about three times the grass tufts, so tufts under 3 px are
 left out in this view (`tune.tuftMin`). Tests: `tests/game/pitch-view.test.mjs` (every
 canvas shape), `tests/game/pitch-view-client.test.mjs` (a click on a far corner aims

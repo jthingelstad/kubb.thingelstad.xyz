@@ -153,6 +153,34 @@ export function pitchCamera(W, H, into = {}) {
   return c;
 }
 
+// The camera `e` of the way from a to b (core/camera's blend: the lens by ratio, the
+// principal point, the eyes and the look point straight), written into `into`. The
+// side view (the engine's shoulder camera while ARC or TILT is open) swings out from the
+// pitch camera and back this way.
+export function blendCams(into, a, b, e) {
+  const k = e <= 0 ? 0 : e >= 1 ? 1 : e;
+  const m = (p, q) => p + (q - p) * k;
+  const c = lookAt(
+    into,
+    m(a.px, b.px),
+    m(a.py, b.py),
+    m(a.pz, b.pz),
+    m(a.lx, b.lx),
+    m(a.ly, b.ly),
+    m(a.lz, b.lz),
+  );
+  c.f = a.f * (b.f / a.f) ** k;
+  c.cx = m(a.cx, b.cx);
+  c.cy = m(a.cy, b.cy);
+  c.kind = "pitch";
+  c.key = null;
+  return c;
+}
+
+// The side view's swing (s, the engine's shoulder.time) and its ease (camera.smooth).
+export const planSwing = 0.4;
+export const smooth = (s) => (s <= 0 ? 0 : s >= 1 ? 1 : s * s * (3 - 2 * s));
+
 // Is this engine camera one the pitch camera stands in for? The thrower's own aim and
 // throw (the aim, follow and impact cameras carry no kind); never the end camera (the
 // other side's throws, the throw to go's), the raise's or one already the pitch's.
