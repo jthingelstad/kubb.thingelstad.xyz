@@ -44,6 +44,7 @@ import {
   NEWSLETTER_URL,
   ORIGIN,
   SITE_TITLE,
+  gameBase,
 } from "../src/site/site.mjs";
 
 const git = (...args) => {
@@ -202,6 +203,12 @@ export async function buildSite({
     engines,
     release,
     sounds: "/sounds/",
+    // the game's own host where it is live (play.throwingwood.com, the deploy build
+    // with "playHost"), else "": the reading pages' links to the game
+    gameBase: gameBase(production),
+    // the game's HOME: the launcher at the game's host's root where it is live, else
+    // the home page's ways to start
+    home: gameBase(production) ? "/" : "/#play",
   };
 
   for (const page of PAGES) {

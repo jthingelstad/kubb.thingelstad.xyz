@@ -10,6 +10,7 @@
   "reelRenderer": true,
   "pitchesStack": true,
   "apiOriginGate": true,
+  "playHost": false,
   "githubRepositoryId": "1459352238",
   "siteBucket": "kubb-xyz-site-web-999153317627",
   "codeBucket": "kubb-xyz-site-code-999153317627",

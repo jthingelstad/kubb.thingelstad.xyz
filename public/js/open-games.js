@@ -8,6 +8,8 @@
   var section = document.querySelector("[data-pitchserver]");
   if (!section || typeof fetch !== "function") return;
   var server = section.getAttribute("data-pitchserver");
+  // where the game is: the game's own host where it is live, else this one
+  var game = section.getAttribute("data-game") || "";
   // Only when testing (127.0.0.1 or localhost), the ?pitchserver= and ?api= overrides,
   // as the game takes them (src/main.js); the JOIN links carry them on.
   var carry = "";
@@ -68,10 +70,11 @@
       );
       var acts = el("span", "open-game__acts");
       var a = el("a", "button open-game__join", "Join");
-      a.href = "/p/" + g.pitch + (carry ? "?" + carry : "");
+      a.href = game + "/p/" + g.pitch + (carry ? "?" + carry : "");
       acts.appendChild(a);
       var w = el("a", "button open-game__watch", "Watch");
-      w.href = "/p/" + g.pitch + "?observe=1" + (carry ? "&" + carry : "");
+      w.href =
+        game + "/p/" + g.pitch + "?observe=1" + (carry ? "&" + carry : "");
       w.setAttribute("data-watch", "");
       acts.appendChild(w);
       li.appendChild(acts);

@@ -3,16 +3,18 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import test from "node:test";
+import vm from "node:vm";
 import zlib from "node:zlib";
 import { loadViewerRequest, cloudfrontRequest } from "../../tools/preview.mjs";
 import { cacheControl, prepareObject } from "../../tools/delivery-plan.mjs";
-import { expectedTemplate } from "../../tools/site-template.mjs";
+import { expectedTemplate, withPlayHost } from "../../tools/site-template.mjs";
 import { zipOne } from "../../tools/api-bundle.mjs";
 import {
   PITCH_ORIGINS,
   PLAYDATE_SITE,
   contentSecurityPolicy,
   embedSecurityPolicy,
+  handoffSecurityPolicy,
 } from "../../src/site/csp.mjs";
 import { contentHash, zipFiles } from "../../tools/pages-bundle.mjs";
 import { pitchCode } from "../../src/site/config.js";
@@ -162,28 +164,134 @@ test("the old address and www move to throwingwood.com, path and query kept", ()
   );
 });
 
-test("the certificate, aliases and records cover throwingwood.com, www and the old address", async () => {
-  const R = (await json("infra/site.json")).Resources;
+test("the certificate, aliases and records cover throwingwood.com, www and the old address, and play. with PlayHost", async () => {
+  const site = await json("infra/site.json");
+  const R = site.Resources;
   const names = [
     "throwingwood.com",
     "www.throwingwood.com",
     "kubb.thingelstad.xyz",
   ];
-  assert.deepEqual(R.Distribution.Properties.DistributionConfig.Aliases, names);
+  const play = "play.throwingwood.com";
+  // off by default: one host, as before; on adds the game's host everywhere
+  assert.equal(site.Parameters.PlayHost.Default, "off");
+  assert.deepEqual(site.Conditions.HasPlay, {
+    "Fn::Equals": [{ Ref: "PlayHost" }, "on"],
+  });
+  const either = (value) => {
+    assert.equal(value["Fn::If"][0], "HasPlay");
+    return { on: value["Fn::If"][1], off: value["Fn::If"][2] };
+  };
+  const aliases = either(R.Distribution.Properties.DistributionConfig.Aliases);
+  assert.deepEqual(aliases.off, names);
+  assert.deepEqual(aliases.on, [...names, play]);
   const cert = R.Certificate.Properties;
-  assert.deepEqual([cert.DomainName, ...cert.SubjectAlternativeNames], names);
+  const sans = either(cert.SubjectAlternativeNames);
+  assert.deepEqual([cert.DomainName, ...sans.off], names);
+  assert.deepEqual([cert.DomainName, ...sans.on], [...names, play]);
+  const valid = either(cert.DomainValidationOptions);
   assert.deepEqual(
-    cert.DomainValidationOptions.map((o) => o.DomainName),
+    valid.off.map((o) => o.DomainName),
     names,
   );
-  const records = Object.values(R)
-    .filter((r) => r.Type === "AWS::Route53::RecordSet")
-    .map((r) => `${r.Properties.Name} ${r.Properties.Type}`)
-    .sort();
   assert.deepEqual(
-    records,
+    valid.on.map((o) => o.DomainName),
+    [...names, play],
+  );
+  assert.deepEqual(valid.on.at(-1).HostedZoneId, {
+    "Fn::ImportValue": "projects-dns-zone-throwingwood-com",
+  });
+  const records = (condition) =>
+    Object.values(R)
+      .filter(
+        (r) =>
+          r.Type === "AWS::Route53::RecordSet" && r.Condition === condition,
+      )
+      .map((r) => `${r.Properties.Name} ${r.Properties.Type}`)
+      .sort();
+  assert.deepEqual(
+    records(undefined),
     names.flatMap((n) => [`${n}. A`, `${n}. AAAA`]).sort(),
   );
+  assert.deepEqual(records("HasPlay"), [`${play}. A`, `${play}. AAAA`]);
+  // the viewer request function: the file as it is, or with the game's host named
+  const code = either(R.ViewerRequestFunction.Properties.FunctionCode);
+  assert.equal(code.off, await fs.readFile("infra/viewer-request.js", "utf8"));
+  assert.equal(code.on, withPlayHost(code.off));
+  assert.ok(code.on.includes(`var PLAY = "${play}";`));
+  assert.ok(code.on.length < 10240, "CloudFront Functions' 10 KB");
+});
+
+test("with the game's own host: the game moves to play., the reading pages stay", async () => {
+  const fn = vm.runInNewContext(
+    `${withPlayHost(await fs.readFile("infra/viewer-request.js", "utf8"))}\nhandler;`,
+    {},
+  );
+  const at = (address) => fn({ request: cloudfrontRequest(new URL(address)) });
+  const moved = (address, to) => {
+    const r = at(address);
+    assert.equal(r.statusCode, 301, address);
+    assert.equal(r.headers.location.value, to, address);
+  };
+  const served = (address, uri) => {
+    const r = at(address);
+    assert.equal(r.statusCode, undefined, address);
+    assert.equal(r.uri, uri, address);
+  };
+  const SITE = "https://throwingwood.com";
+  const PLAY = "https://play.throwingwood.com";
+  // the game's pages on throwingwood.com go to play., path and query kept: the public
+  // pitch link stays throwingwood.com/p/<code>
+  moved(`${SITE}/p/abcd2345`, `${PLAY}/p/abcd2345`);
+  moved(`${SITE}/p/abcd2345?observe=1`, `${PLAY}/p/abcd2345?observe=1`);
+  moved(`${SITE}/p/?solo=1`, `${PLAY}/p/?solo=1`);
+  moved(`${SITE}/p`, `${PLAY}/p`);
+  moved(`${SITE}/e/abcd2345`, `${PLAY}/e/abcd2345`);
+  moved(`${SITE}/practice/`, `${PLAY}/practice/`);
+  moved(`${SITE}/practice`, `${PLAY}/practice`);
+  moved(`${SITE}/settings/`, `${PLAY}/settings/`);
+  moved(`${SITE}/pitch/`, `${PLAY}/pitch/`);
+  moved(`${SITE}/embed/`, `${PLAY}/embed/`);
+  moved(`${SITE}/play/`, `${PLAY}/`);
+  // the reading pages, the files, the share images and the score reader stay
+  served(`${SITE}/`, "/index.html");
+  served(`${SITE}/ios/`, "/ios/index.html");
+  served(`${SITE}/playdate/`, "/playdate/index.html");
+  served(`${SITE}/pitchside/`, "/pitchside/index.html");
+  served(`${SITE}/pitchside/stats/`, "/pitchside/stats/index.html");
+  served(`${SITE}/handoff/`, "/handoff/index.html");
+  served(`${SITE}/og/abcd2345.png`, "/share/kubb.png");
+  served(`${SITE}/versions.json`, "/versions.json");
+  served(`${SITE}/assets/main-abc.js`, "/assets/main-abc.js");
+  // on play.: / is the launcher, the game's pages and every file are served
+  served(`${PLAY}/`, "/play/index.html");
+  served(`${PLAY}/p/abcd2345`, "/pitch/index.html");
+  served(`${PLAY}/e/abcd2345`, "/embed/index.html");
+  served(`${PLAY}/practice/`, "/practice/index.html");
+  served(`${PLAY}/settings/`, "/settings/index.html");
+  served(`${PLAY}/pitchside/stats/`, "/pitchside/stats/index.html");
+  served(`${PLAY}/og/abcd2345.png`, "/share/kubb.png");
+  served(`${PLAY}/assets/main-abc.js`, "/assets/main-abc.js");
+  served(`${PLAY}/game.css`, "/game.css");
+  served(
+    `${PLAY}/.well-known/apple-app-site-association`,
+    "/.well-known/apple-app-site-association",
+  );
+  assert.equal(at(`${PLAY}/p/`).statusCode, 302);
+  assert.match(at(`${PLAY}/p/`).headers.location.value, /^\/p\/[a-z2-9]{12}$/);
+  // and the reading pages on play. go home
+  moved(`${PLAY}/rules/`, `${SITE}/rules/`);
+  moved(`${PLAY}/ios/?ref=x`, `${SITE}/ios/?ref=x`);
+  moved(`${PLAY}/pitchside/`, `${SITE}/pitchside/`);
+  moved(`${PLAY}/handoff/`, `${SITE}/handoff/`);
+  moved(`${PLAY}/play/`, "/");
+  // the moved hosts and the preview are as they were
+  moved(`https://www.throwingwood.com/p/abcd2345`, `${SITE}/p/abcd2345`);
+  served("http://127.0.0.1:4322/p/abcd2345", "/pitch/index.html");
+  served("http://127.0.0.1:4322/practice/", "/practice/index.html");
+  // and the file the preview runs names no host: one host, as before
+  assert.equal(request(`${SITE}/practice/`).uri, "/practice/index.html");
+  assert.equal(request(`${SITE}/p/abcd2345`).uri, "/pitch/index.html");
 });
 
 test("/p and /p/ go on to a new pitch, keeping the query", () => {
@@ -415,7 +523,55 @@ test("only /e/ may be framed; every other route keeps DENY and 'none'", async ()
       b,
     ]),
   );
-  assert.deepEqual(Object.keys(behaviors).sort(), ["/e/*", "/og/*", "/p/*"]);
+  assert.deepEqual(Object.keys(behaviors).sort(), [
+    "/e/*",
+    "/handoff/*",
+    "/og/*",
+    "/p/*",
+  ]);
+  // /handoff/ (the game's host takes a browser's settings from it once): the bucket's
+  // page, the embed's response function, whose policy there lets only play. frame it
+  const handoff = behaviors["/handoff/*"];
+  delete behaviors["/handoff/*"];
+  assert.equal(handoff.TargetOriginId, "website");
+  assert.equal(handoff.ResponseHeadersPolicyId, undefined);
+  assert.deepEqual(handoff.AllowedMethods, ["GET", "HEAD"]);
+  assert.equal(
+    handoff.FunctionAssociations[0].FunctionARN["Fn::GetAtt"][0],
+    "ViewerRequestFunction",
+  );
+  assert.equal(
+    handoff.FunctionAssociations[1].FunctionARN["Fn::GetAtt"][0],
+    "EmbedResponseFunction",
+  );
+  const framed = handler({
+    request: { uri: "/handoff/index.html" },
+    response: {
+      statusCode: 200,
+      headers: { "x-frame-options": { value: "DENY" } },
+    },
+  }).headers;
+  assert.equal(framed["x-frame-options"], undefined);
+  assert.equal(
+    framed["content-security-policy"].value,
+    handoffSecurityPolicy(),
+  );
+  assert.match(
+    handoffSecurityPolicy(),
+    /frame-ancestors https:\/\/play\.throwingwood\.com$/,
+  );
+  assert.equal(
+    handler({
+      request: { uri: "/embed/index.html" },
+      response: { statusCode: 200, headers: {} },
+    }).headers["content-security-policy"].value,
+    embedSecurityPolicy(),
+  );
+  // every page may frame throwingwood.com's /handoff/ and nothing else outside
+  assert.match(
+    contentSecurityPolicy(),
+    /frame-src 'self' https:\/\/throwingwood\.com;/,
+  );
   for (const [path, b] of Object.entries(behaviors)) {
     if (path === "/e/*") {
       assert.equal(b.ResponseHeadersPolicyId, undefined);

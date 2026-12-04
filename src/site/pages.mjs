@@ -340,8 +340,37 @@ function embed({ config, assets }) {
   });
 }
 
+// /handoff/ (throwingwood.com): the page the game's own host frames once, out of sight,
+// to take the settings a browser kept here (src/net/handoff.js, public/js/handoff.js).
+// Its viewer response function lets only play.throwingwood.com frame it
+// (infra/embed-response.mjs). Nothing to read: a line for anyone who opens it.
+function handoff({ config }) {
+  return page({
+    path: "/handoff/",
+    title: `Settings · ${SITE_TITLE}`,
+    description:
+      "Brings the settings this browser kept on throwingwood.com to the game.",
+    noindex: true,
+    body: `<section class="frame intro">
+  <h1 class="display">Nothing to see here</h1>
+  <p class="lede">This page hands your settings to the game. <a href="/#play">Play kubb</a></p>
+</section>`,
+    tinylytics: false,
+    release: config.release?.text,
+    scripts: ["/js/handoff.js"],
+  });
+}
+
 export const PAGES = [
   ...LANDING_PAGES,
+  {
+    path: "/handoff/",
+    file: "handoff/index.html",
+    render: handoff,
+    noindex: true,
+    analytics: false,
+    sources: ["src/site"],
+  },
   {
     path: "/rules/",
     file: "rules/index.html",

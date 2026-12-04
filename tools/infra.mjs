@@ -31,6 +31,11 @@
 // delivery. Each apply rewrites infra/deployment.json from the live stack outputs.
 // Infrastructure never changes through the delivery role.
 //
+// With "playHost": true in infra/deployment.json the site stack's PlayHost puts the game
+// on play.throwingwood.com too (AGENTS.md "Hosting"): the name on the certificate, the
+// distribution's aliases and the throwingwood.com zone, and the viewer request
+// function's redirects between the two hosts.
+//
 // The api origin gate (backend/api/API.md "The origin gate") rolls out in two steps so
 // that no order of applies is an outage: the pitches stack makes the origin key and
 // hands the site stack its ARN, and CloudFront then sends it on /api/* (the site's
@@ -350,6 +355,9 @@ if (selected.includes("site")) {
         // on once the gate is, since the gate needs it
         ApiOriginKeyArn:
           cutover && pitches.originKeyArn ? pitches.originKeyArn : "",
+        // the game on play.throwingwood.com: its certificate name, alias, DNS records
+        // and the viewer request function's redirects (infra/viewer-request.js)
+        PlayHost: config.playHost === true ? "on" : "off",
       },
       ["CAPABILITY_IAM"],
     ),

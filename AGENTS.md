@@ -117,6 +117,19 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   function `throwing-wood-api`, its table and private games bucket); `kubb-xyz-delivery`
   (the GitHub OIDC role `main` deploys with). Never edit their records in the console.
   The old kubb.thingelstad.xyz and www answer 301 to throwingwood.com.
+- **The game on its own host**, play.throwingwood.com (the owner, 2026-12-04; before the
+  PWA): one switch, `"playHost"` in `infra/deployment.json`. On, the site stack's
+  `PlayHost` adds the name to the certificate, aliases and zone, and the viewer request
+  function (`PLAY`, written in by `tools/site-template.mjs`) sends the game's pages
+  (`/p/`, `/e/`, `/practice/`, `/settings/`, `/pitch/`, `/embed/`) there; play.'s `/` is
+  the launcher (`/play/`), its reading pages go home, and files, `/og/`, `/api/*` and
+  `/pitchside/stats/` are served on both. The public pitch link stays
+  `https://throwingwood.com/p/<code>` (`linkOrigin`; the apps open it as a universal
+  link). A browser's `kubb:` and `kubb.` keys come over once through a hidden frame of
+  throwingwood.com's `/handoff/` (`src/net/handoff.js`). The pitch server stays on
+  workers.dev (a delegated Cloudflare subzone is Enterprise only; the zone stays on Route
+  53). Turning it on: apply pitches, deploy the pitch server, `"playHost": true`, apply
+  site, merge.
 - Live play is the pitch server on Cloudflare Durable Objects (`docs/PITCH-SERVER.md`,
   wire `backend/pitch-server/PROTOCOL.md`); everything else is AWS (`backend/api/API.md`).
   The api has day caps and an origin gate (API.md), no CloudWatch alarms and no budget, by
