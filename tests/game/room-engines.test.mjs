@@ -255,14 +255,14 @@ browserTest(
       // while the iPhone version that plays here is only in TestFlight, where it is
       assert.equal(
         await host.textContent("[data-test=lobby-engine]"),
-        `Lucky Larch needs to update Throwing Wood before this pitch can start. ${ONLINE_NOTE}`,
+        `Lucky Larch needs to update Throwing Wood before this pitch can start.${ONLINE_NOTE ? ` ${ONLINE_NOTE}` : ""}`,
       );
       // everyone else, kindly, that a player needs to update, naming nobody
       await sawMember(friend, "0.9+engines");
       await friend.waitForSelector("[data-test=lobby-engine]:not([hidden])");
       assert.equal(
         await friend.textContent("[data-test=lobby-engine]"),
-        `A player here needs to update Throwing Wood before this pitch can start. ${ONLINE_NOTE}`,
+        `A player here needs to update Throwing Wood before this pitch can start.${ONLINE_NOTE ? ` ${ONLINE_NOTE}` : ""}`,
       );
       assert.equal(
         await host.evaluate(
