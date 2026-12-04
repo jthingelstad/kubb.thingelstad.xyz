@@ -2637,6 +2637,21 @@ export class Game {
     this.summon = { dx: cx - g.cx, dy: cy - g.cy };
   }
 
+  // The hidden meter, aiming or in the flight: the summoned clock while it is
+  // held, swinging or holding the tap's arm (fading at the end), else the plate.
+  drawTimedMeter(st) {
+    this.timedDial(st);
+    if (!this.timedVisible) return this.drawSummonHint(st);
+    const fade = this.timedAlpha < 1;
+    if (fade) {
+      this.ctx.save();
+      this.ctx.globalAlpha = this.timedAlpha;
+    }
+    this.drawMeter(st);
+    if (this.timedSweep) this.drawTimedSweep();
+    if (fade) this.ctx.restore();
+  }
+
   // With the meter hidden: a small plate at the foot says what to do (until the
   // device has thrown a few times), the last throw's timing, or the distance.
   drawSummonHint(st) {
@@ -3371,18 +3386,11 @@ export class Game {
           paint,
         );
       } else {
-        if (this.timedOn() && !watching) this.timedDial(st);
-        if (this.hiddenOn() && !watching && !this.timedVisible)
-          this.drawSummonHint(st);
+        if (this.hiddenOn() && !watching) this.drawTimedMeter(st);
         else {
-          const fade = this.hiddenOn() && this.timedAlpha < 1;
-          if (fade) {
-            this.ctx.save();
-            this.ctx.globalAlpha = this.timedAlpha;
-          }
+          if (this.timedOn() && !watching) this.timedDial(st);
           this.drawMeter(st);
           if (this.timedOn() && this.timedSweep) this.drawTimedSweep();
-          if (fade) this.ctx.restore();
         }
       }
       if (nudge) this.drawNudgeOn(nudge, st);
@@ -3488,8 +3496,11 @@ export class Game {
         kidY: kidLineOf(this.out?.aim),
         wind: this.out?.aim?.wind || null,
       });
-      if (s.dial && this.meter !== "direct")
-        this.drawMeter({ ...s.dial, prompt: null });
+      if (s.dial && this.meter !== "direct") {
+        // the hidden meter holds the tap's arm, then fades, through the flight too
+        if (this.hiddenOn()) this.drawTimedMeter({ ...s.dial, prompt: null });
+        else this.drawMeter({ ...s.dial, prompt: null });
+      }
     }
     // the bursts at their anchors, in real time (smaller over the whole pitch)
     const size = wide
