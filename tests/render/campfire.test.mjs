@@ -4,10 +4,10 @@ import { createCanvas } from "@napi-rs/canvas";
 import { Stage } from "../../src/render/scenes.js";
 import { setSpriteMaker } from "../../src/render/glow.js";
 import { lookAt } from "../../src/game/scenes.js";
-import { campfire, fireShadow } from "../../src/render/campfire.js";
+import { campfire } from "../../src/render/campfire.js";
 import { terrainView } from "../../src/render/terrain.js";
 
-test("both players see the same flame and intercept the same sloping floor", () => {
+test("the fire lights nothing that moves: its light is fixed, and both ends see it mirrored", () => {
   const pitch = {
     flat: false,
     x0: -5,
@@ -24,19 +24,59 @@ test("both players see the same flame and intercept the same sloping floor", () 
   };
   const a = terrainView(pitch, "A"),
     b = terrainView(pitch, "B");
+  const mirror = ([x, y, z]) => [-x, 8 - y, z];
+  // the same light at every moment (Jamie 2026-12-04: the fire is decoration)
+  for (const t of [0, 0.3, 1.7, 12.25]) {
+    assert.deepEqual(campfire("A", a, t).light, campfire("A", a, 0).light);
+    assert.deepEqual(campfire("B", null, t).light, [3.8, 4, 0.85]);
+  }
   const light = campfire("A", a, 0.3).light,
     turned = campfire("B", b, 0.3).light;
-  const mirror = ([x, y, z]) => [-x, 8 - y, z];
   assert.ok(turned.every((v, i) => Math.abs(v - mirror(light)[i]) < 1e-12));
-  const goal = [1.25, 7, a.height(1.25, 7)];
-  const corner = goal.map((p, i) => light[i] + 0.84 * (p - light[i]));
-  const hit = fireShadow(...corner, light, a),
-    reverse = fireShadow(...mirror(corner), turned, b);
-  assert.ok(Math.hypot(hit[0] - goal[0], hit[1] - goal[1]) < 0.002);
-  assert.ok(Math.hypot(hit[0] + reverse[0], hit[1] + reverse[1] - 8) < 1e-9);
-  const flat = campfire("B", null, 0);
-  assert.deepEqual(flat.light, [3.8, 4, 0.85]);
-  assert.deepEqual(fireShadow(0, 4, 0, flat.light, null), [0, 4]);
+  // only the flame's tip moves
+  assert.notDeepEqual(campfire("A", null, 0).tip, campfire("A", null, 0.3).tip);
+});
+
+test("a kubb by the fire casts the night's shadow, the same at every moment", () => {
+  setSpriteMaker(createCanvas);
+  const stage = new Stage({ reduced: false });
+  stage.use("night");
+  const size = { width: 400, height: 240 };
+  const cam = lookAt([-1, -3, 2.2], [-2.6, 4, 0.1], 300);
+  const ctx = createCanvas(size.width, size.height).getContext("2d");
+  const kubb = {
+    kind: "kubb",
+    x: -2.6,
+    y: 4,
+    z: 0.15,
+    hx: 0.035,
+    hy: 0.035,
+    hz: 0.15,
+    qw: 1,
+    qx: 0,
+    qy: 0,
+    qz: 0,
+  };
+  function shadow(time) {
+    stage.draw(
+      ctx,
+      size,
+      cam,
+      {
+        surface: "grass",
+        set: "classic",
+        items: [kubb],
+        pitch: { flat: true, obstacles: [] },
+      },
+      time,
+    );
+    // the lower half, away from the flame: the ground, the kubb and its shadow
+    return ctx.getImageData(0, size.height / 2, size.width, size.height / 2)
+      .data;
+  }
+  const first = shadow(0);
+  for (const t of [0.4, 1.1])
+    assert.ok(Buffer.from(shadow(t)).equals(Buffer.from(first)));
 });
 
 test("the flame stays steady with reduced motion and nearby wood occludes it", () => {

@@ -146,7 +146,10 @@ under reduced motion (pinned in `tests/render/scene-day.test.mjs`).
   `lighter`; no canvas shadow blur.
 - **Camping** (`src/render/woods.js`): three rows of pine silhouettes past the clearing's
   rim on a dark floor of their own, so the edge reads as a wood and not a cliff; the
-  nearest row lit warm on the side facing the campfire within 8 m of it. A pine taller
+  nearest row lit warm on the side facing the campfire within 8 m of it. The fire is
+  decoration (Jamie, 2026-12-04; web 1.41.1): its light is a fixed point
+  (`campfire().light`) for that warm side and the ground's baked warm wash, no piece casts
+  a shadow from it, and only the flame's tip (`tip`) sways. A pine taller
   than the frame (`tallest`, 200 of its 240 units: a low watch camera beside the rim) is
   left out, so the rows behind it read as the wood.
 
