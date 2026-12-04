@@ -111,8 +111,14 @@ export const lobbyOf = (doc) => roomCall("lobbyOf", { doc });
 // { scene, rows, defaults: { surface, set } }, rows in MATCH_OPTIONS' form, the
 // Scene row first, a Surface row only where the scene leaves one, no Kubbs row
 // while no scene allows two sets. An unknown scene reads as the day.
-export const optionRows = (scene, mm) =>
-  roomCall("optionRows", { scene: scene ?? "day" }, mm);
+// `pitch` true (engine 1.13.1): a shared pitch's card, ending with the Games row (one
+// game at a time, or best of 3, 5 or 7); an older engine ignores it.
+export const optionRows = (scene, mm, pitch = false) =>
+  roomCall(
+    "optionRows",
+    pitch ? { scene: scene ?? "day", pitch: true } : { scene: scene ?? "day" },
+    mm,
+  );
 
 // Every match option the room holds, defaults filled in: the five in `options` and,
 // since engine 0.9, the computer's level and the scene from the document's top-level
@@ -294,8 +300,28 @@ export const commitAction = (doc, { n, seq, snap, hash, action, over }, mm) =>
 export const replayOf = (match) => roomCall("replayOf", { match });
 export const isReplay = (replay) => roomCall("isReplay", { replay });
 
-// REMATCH: back to the lobby with the same teams.
-export const backToLobby = (doc, n) => write("backToLobby", { doc, n });
+// Back to the lobby with the same teams. Since engine 1.13.1 `win` (the side this
+// browser's engine saw win match `n`) counts the game in a series, and `again` (PLAY
+// AGAIN, NEXT GAME) asks the host's browser to start the next match at once. An older
+// engine ignores both.
+export const backToLobby = (doc, n, win = null, again = false) =>
+  write(
+    "backToLobby",
+    again ? { doc, n, win, again: true } : win ? { doc, n, win } : { doc, n },
+  );
+
+// A best-of series' standing (engine 1.13.1, the engine's docs/PITCH.md "Best of and
+// play again"): { of, need, played, wins: { A, B }, winner, game, first }, or null on a
+// pitch of one game at a time or an engine without series. `win` counts the result of the
+// match the document holds (the winner card's).
+export function seriesOf(doc, win = null, mm = roomEngineMinor()) {
+  try {
+    return roomCall("seriesOf", win ? { doc, win } : { doc }, mm) ?? null;
+  } catch (e) {
+    if (!/unknown call/.test(String(e?.message ?? e))) throw e;
+    return null;
+  }
+}
 
 // May a member whose engine is `engine` (major.minor) play `match`? On engine `mm`, the
 // match's own. { ok, why: null | "unknown" | "differs", engine, match }.
