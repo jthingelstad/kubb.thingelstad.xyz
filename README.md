@@ -12,7 +12,7 @@ Playdate is a trademark of Panic Inc. This game is not made by Panic.
 
 ## Run it
 
-Node 24 (`.nvmrc`). Lua 5.4 for the game logic's tests.
+Node 24 (`.nvmrc`). The game logic is the vendored engine's Lua, tested in kubb-engine.
 
 ```sh
 npm ci
