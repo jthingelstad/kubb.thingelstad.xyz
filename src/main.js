@@ -151,7 +151,38 @@ function fail(err) {
     h(
       "div.row",
       button("RELOAD", () => location.reload(), "go"),
-      h("a.btn.quiet", { href: homeOf(config) }, "HOME"),
+      button("TRY AGAIN", () => location.reload(), "quiet", {
+        "data-test": "offline-retry",
+      }),
+    ),
+  );
+  ui.append(h("div.scrim", box));
+}
+
+// A shared pitch (or watching one) with no network: the installed game opened offline
+// (docs/CLIENT.md "Installed and offline"). The match against the computer and
+// practice play from the cache; a pitch needs the pitch server. TRY AGAIN reloads (no
+// reload of its own on "online": Chromium fires it on a page that loads offline).
+function offlinePitch() {
+  const box = h(
+    "div.card",
+    { role: "alert", "data-test": "offline" },
+    h("h2.display", "You are offline"),
+    h(
+      "p",
+      "A pitch with friends needs the internet. You can still play the computer or practice.",
+    ),
+    h(
+      "div.row",
+      h(
+        "a.btn.go",
+        { href: `${location.pathname}?solo=1` },
+        "PLAY THE COMPUTER",
+      ),
+      h("a.btn", { href: "/practice/" }, "PRACTICE"),
+      button("TRY AGAIN", () => location.reload(), "quiet", {
+        "data-test": "offline-retry",
+      }),
     ),
   );
   ui.append(h("div.scrim", box));
@@ -375,6 +406,8 @@ async function boot() {
     };
     if (mode === "solo") startSolo(game, cards, { ...env, menu, asked });
     else startWatch(game, cards, { ...env, menu, asked });
+  } else if (navigator.onLine === false) {
+    offlinePitch();
   } else {
     pitch = startPitch({
       game,

@@ -654,6 +654,12 @@ function launcher({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Play kubb</h1>
   <p class="lede">Throw sticks of wood at blocks of wood. Knock them all over, then topple the king. <a class="more" href="/rules/">How to play</a></p>
+  <p class="notice offline-note" data-offline hidden>You are offline. You can still play the computer, watch it or practice. A pitch with friends needs the internet.</p>
+  <div class="install" data-install hidden>
+    <p class="install__note">Install the game to open it like an app, even with no connection.</p>
+    <p class="install__go"><button class="button" type="button" data-install-button hidden>Install</button></p>
+    <p class="install__ios" data-install-ios hidden>On iPhone or iPad, tap Share, then Add to Home Screen.</p>
+  </div>
 </section>
 ${playSection(config)}`;
   return page({
@@ -666,6 +672,8 @@ ${playSection(config)}`;
     noindex: true,
     // the game's host: counted with the apps (its "/home"), never the website's counter
     counts: config.counts ?? null,
+    // the installed game's start (src/site/pwa.mjs)
+    pwa: true,
     release: config.release?.text,
     scripts: [
       "/js/start.js",

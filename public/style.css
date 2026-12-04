@@ -189,6 +189,11 @@ h2.display {
   letter-spacing: var(--jt-tracking-label);
   text-transform: uppercase;
 }
+.install[hidden],
+.install [hidden],
+.notice[hidden] {
+  display: none;
+}
 .notice {
   display: inline-block;
   margin: 1.2rem 0 0;
@@ -1298,4 +1303,15 @@ main > section.intro + section {
 .controls thead + tbody tr:first-child th,
 .controls thead + tbody tr:first-child td {
   border-top: 2px solid var(--ink);
+}
+
+/* The launcher's way to install the game (public/js/pwa.js): only where the browser
+   offers it, or the words for Safari on iPhone and iPad. */
+.install {
+  margin: 1.2rem 0 0;
+}
+.install__note,
+.install__go,
+.install__ios {
+  margin: 0.4rem 0 0;
 }

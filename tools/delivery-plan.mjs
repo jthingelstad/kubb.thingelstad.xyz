@@ -13,6 +13,8 @@ const mime = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  // the installed game's manifest (src/site/pwa.mjs)
+  ".webmanifest": "application/manifest+json",
   ".map": "application/json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
   ".xml": "application/xml; charset=utf-8",
@@ -34,7 +36,9 @@ const NEVER = "no-store, max-age=0";
 
 // Published last, after every page, so no browser is told of a release whose
 // pages are not up yet (tools/deploy.mjs).
-export const MARKERS = ["revision.json", "version.json"];
+// sw.js (the installed game's worker, src/site/pwa.mjs) goes with them: a browser that
+// finds the new worker caches the new pages, and the worker refuses an older one.
+export const MARKERS = ["sw.js", "revision.json", "version.json"];
 
 // versions.json says what is current for the apps (docs/VERSIONS.md): briefly, so a
 // change reaches them within minutes and a launch rarely waits on the origin.
@@ -47,8 +51,12 @@ export function cacheControl(key) {
   if (key.startsWith("assets/")) return HASHED;
   if (key.startsWith("fonts/") || key.startsWith("shared/fonts/"))
     return "public, max-age=2592000";
+  // sw.js (the installed game's worker, src/site/pwa.mjs) is a .js: a page's, so the
+  // browser finds a deploy's new worker on its next visit
   if (
-    [".html", ".txt", ".xml", ".css", ".js"].includes(path.extname(key)) ||
+    [".html", ".txt", ".xml", ".css", ".js", ".webmanifest"].includes(
+      path.extname(key),
+    ) ||
     key === "revision.json"
   )
     return PAGE;
