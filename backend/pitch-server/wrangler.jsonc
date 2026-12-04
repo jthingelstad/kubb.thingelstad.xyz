@@ -34,7 +34,7 @@
     "VERSION": "dev",
     // Pitch codes starting with this play write-first, to measure both orders (local only).
     "DEV_WRITE_FIRST_PREFIX": "wf",
-    "ALLOWED_ORIGINS": "https://throwingwood.com,https://play.throwingwood.com,https://app.throwingwood.com,http://localhost,http://127.0.0.1",
+    "ALLOWED_ORIGINS": "https://throwingwood.com,https://play.throwingwood.com,http://localhost,http://127.0.0.1",
   },
   "observability": { "enabled": false },
 }

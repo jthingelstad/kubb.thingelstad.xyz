@@ -24,7 +24,6 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       PitchesTable: "AWS::DynamoDB::Table",
       GamesBucket: "AWS::S3::Bucket",
       GamesBucketPolicy: "AWS::S3::BucketPolicy",
-      PushSecret: "AWS::SecretsManager::Secret",
       ProdPushSecret: "AWS::SecretsManager::Secret",
       ApiLogGroup: "AWS::Logs::LogGroup",
       ApiRole: "AWS::IAM::Role",
@@ -45,7 +44,9 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
   assert.ok(R.OriginKey.Properties.GenerateSecretString);
   assert.ok(!("SecretString" in R.OriginKey.Properties));
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
-  assert.equal(R.PushSecret.Properties.Name, "throwing-wood/push-secret");
+  // the shared push secret, unused since 2026-12-02, was deleted on 2026-12-04
+  assert.equal(R.PushSecret, undefined);
+  assert.equal(pitches.Outputs.PushSecretArn, undefined);
   assert.equal(
     R.ProdPushSecret.Properties.Name,
     "throwing-wood/push-secret-production",
@@ -66,9 +67,6 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
   });
   for (const o of Object.values(pitches.Outputs))
     if (o.Export) assert.match(o.Export.Name, /^throwing-wood-/);
-  // the secret is generated, never a parameter
-  assert.ok(R.PushSecret.Properties.GenerateSecretString);
-  assert.ok(!("SecretString" in R.PushSecret.Properties));
   assert.doesNotMatch(JSON.stringify(pitches), /—|kubb-xyz/);
 });
 
