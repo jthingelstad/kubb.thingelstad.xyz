@@ -4164,6 +4164,8 @@ export class Game {
 
   cancelSwipe() {
     this.cancelDirect();
+    // a timed swing let go and sweeping belongs to the input being cancelled
+    this.timedSwing = null;
     if (this.ptr?.kind === "swipe" || this.touchSamples.length) {
       if (this.ptr?.kind === "swipe") this.ptr = null;
       this.touchSamples = [{ phase: "cancel" }];
