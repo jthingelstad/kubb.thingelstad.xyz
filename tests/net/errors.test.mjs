@@ -204,6 +204,18 @@ test("scrubbed: queries, fragments and pitch codes never leave", () => {
   );
   assert.ok(r2.stack.startsWith("Error: no pitch -"), r2.stack);
   assert.ok(!JSON.stringify(r2).includes(code));
+  // the page's own code, whatever it is made of, goes exactly
+  for (const own of ["aaaaaaaaaa", "2345678923"]) {
+    const r3 = errorReport(
+      readEvent({
+        type: "unhandledrejection",
+        reason: new Error(`no pitch ${own}`),
+      }),
+      { codes: [own] },
+    );
+    assert.ok(!JSON.stringify(r3).includes(own), JSON.stringify(r3));
+    assert.equal(r3.message, "Error: no pitch -");
+  }
   // an address keeps its path: the game's script names are not codes
   assert.equal(
     scrubMessage(`at f (${ORIGIN}/assets/main-WJ2TM5K2.js:1:2)`),

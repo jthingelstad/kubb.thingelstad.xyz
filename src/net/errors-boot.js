@@ -2,7 +2,7 @@
 // runs: src/main.js imports this first, so an error while the game's other modules load
 // is caught too. On 127.0.0.1 and localhost nothing is sent and a test reads what would
 // have gone in `window.__kubbErrors`.
-import { readConfig } from "../site/config.js";
+import { pitchCode, readConfig } from "../site/config.js";
 import { ErrorReporter, errorsEnabled, modeOf, platformOf } from "./errors.js";
 
 try {
@@ -23,6 +23,8 @@ try {
       mode: modeOf(config.mode, location.search),
       ...platformOf(navigator.userAgent, navigator.maxTouchPoints ?? 0),
       installed,
+      // this page's pitch code, taken out of anything sent (errors.js errorReport)
+      codes: [pitchCode(location.pathname)].filter(Boolean),
     },
     onReport: caught ? (r) => caught.push(r) : null,
   }).listen(window);
