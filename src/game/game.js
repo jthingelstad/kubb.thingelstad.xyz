@@ -417,6 +417,8 @@ export class Game {
     this.timed = false;
     this.timedLast = null;
     this.timedSwing = null; // a stroke let go and sweeping, waiting for the tap
+    this.timedPrevArm = null;
+    this.timedSweep = null;
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -2659,6 +2661,15 @@ export class Game {
         this.timedSwing = null;
       } else {
         const arm = timedArm(stroke, now);
+        // the ground the arm swept since the last frame, drawn as a wedge, so a
+        // slow display (30 frames a second in Low Power Mode) still shows it cross
+        // the release band
+        const prev = this.timedPrevArm;
+        this.timedSweep =
+          stroke.phase === "swing" && prev != null && prev < arm
+            ? { from: Math.max(prev, arm - 40), to: arm }
+            : null;
+        this.timedPrevArm = stroke.phase === "swing" ? arm : null;
         st.phase = stroke.phase === "swing" ? "swinging" : "winding";
         st.arm = arm;
         st.crank = arm;
@@ -2668,11 +2679,35 @@ export class Game {
         return;
       }
     }
+    this.timedPrevArm = null;
+    this.timedSweep = null;
     const last = this.timedLast;
+    // the tap's arm stays where the tap stopped it while the throw is worked out
+    if (last?.stop != null && performance.now() - last.at < 1200) {
+      st.phase = "swinging";
+      st.arm = last.stop;
+      st.crank = last.stop;
+      st.back = last.back;
+    }
     if (last?.words && performance.now() - last.at < 3000)
       st.prompt = last.words;
     else if (st.prompt === "PULL DOWN ↓" || st.prompt === "WIND BACK")
       st.prompt = "PULL, LET GO, TAP";
+  }
+
+  drawTimedSweep() {
+    const { from, to } = this.timedSweep;
+    const g = dialGeometry(this.L.dial);
+    const ctx = this.ctx;
+    const a = (deg) => Math.PI / 2 - (deg * Math.PI) / 180;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(g.cx, g.cy);
+    ctx.arc(g.cx, g.cy, g.r * 0.92, a(from), a(to), true);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(22, 19, 15, 0.28)";
+    ctx.fill();
+    ctx.restore();
   }
 
   // ---------- the nudge (src/game/nudge.js) ----------
@@ -3253,6 +3288,7 @@ export class Game {
       } else {
         if (this.timedOn() && !watching) this.timedDial(st);
         this.drawMeter(st);
+        if (this.timedOn() && this.timedSweep) this.drawTimedSweep();
       }
       if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
