@@ -882,7 +882,7 @@ test("the version label: package.json's version and the newest engine's, never t
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
   // this checkout: 1.29.0 on 1.13.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.29.0 (1.13.0)");
+  assert.equal(release.text, "1.30.0 (1.13.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1620,9 +1620,10 @@ test("analytics: the website's on the reading pages, the game's counts on the ga
   ])
     assert.doesNotMatch(render(path), /\/js\/analytics\.js/, path);
   assert.doesNotMatch(render("/pitchside/stats/"), /analytics/);
-  // the launcher's "/home" and the game's config carry the apps' collector
-  assert.match(render("/play/", { counts }), /\/js\/home-count\.js/);
-  assert.doesNotMatch(render("/play/"), /home-count/);
+  // the game's home ("/home", counted by the client) and the game's config carry the
+  // apps' collector
+  assert.ok(render("/play/", { counts }).includes(COUNTS_COLLECTOR));
+  assert.doesNotMatch(render("/play/", { counts }), /home-count/);
   assert.ok(render("/pitch/", { counts }).includes(COUNTS_COLLECTOR));
   for (const p of PAGES)
     assert.ok(!(p.counts && p.analytics !== false), `${p.path}: both counters`);

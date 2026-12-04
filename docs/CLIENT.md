@@ -32,8 +32,25 @@ takes the 301. The first time a browser opens a game page
 on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
 (`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
 
+**The game's home** (web 1.30.0; the owner, 2026-12-04: "it still looks like a website.
+That should take us directly to the game ... like I was loading the game in any other
+platform"): play.throwingwood.com/ (built as `/play/`) is a game page, the iPhone's home in
+the browser, not a reading page. The menu is the page's own HTML (`homeScreen` in
+`src/site/landing.mjs`), so it is up at the first paint and its links work before the
+client has loaded: the title card with the Settings gear at the top; PLAY ONLINE, PRACTICE
+and PLAY THE COMPUTER (the go button) on a card at the foot, WATCH THE COMPUTER, the
+install button (or the iPhone's Share line) and the version under them. PLAY ONLINE opens
+the online card in the foot card's place by CSS `:target` alone (`#online`): who can
+join, START A PITCH, the open games, BACK. Behind it `bootHome` (`src/main.js`) plays the
+computer against the computer, as the iPhone's home does (`homeTune`: Pro against Pro, the
+Park, raising by itself, no wind, at most 40 turns, the next match 2.2 s after one ends).
+It is scenery: `game.scenery` draws no minimap, meter, aim circle or arc, `noCards`
+shows no card, the page hides the HUD (`body.home`), no sound, nothing recorded or kept,
+and the canvas takes no touches; under Reduce Motion the pitch stands still. The screen
+counts as `/home`. The reading pages stay on throwingwood.com.
+
 A failure to start shows a plain error card with RELOAD and HOME. HOME, on every card, is
-`config.home`: play.'s launcher, `/`, where the game has its own host, else
+`config.home`: play.'s home, `/`, where the game has its own host, else
 the landing page's `/#play` (`/` is the landing page and the web game's page in one since
 the 1.0 design; `/web/` answers 301 there for links from before). PLAY NOW there opens `/p/<code>?solo=1&play=1`:
 with no kept match options (`soloKept`) the match starts at once on `FIRST_MATCH` (Park, a
@@ -1449,14 +1466,14 @@ host alone is the app; throwingwood.com's reading pages are not.
   Wood", standalone). The embed never does: it is in another site's frame.
 - **Registering** (`public/js/pwa.js`): `/sw.js` on play.throwingwood.com only. On
   127.0.0.1 and localhost only when the `testSw` pref is `"on"`, so a local build being
-  worked on is never served from a cache. The same script shows the launcher's offline
+  worked on is never served from a cache. The same script shows the home's offline
   line (`[data-offline]`) while the browser says it has no network.
 - **The worker** (`src/sw/service-worker.js`, written to `dist/sw.js` by the build with
   its `BUILD` filled in by `swSource`): one cache per build, `kubb-<version>`, where the
   version hashes every page and file it caches. Install fetches the four pages
   (`precachePages`) and every file they load (`precacheFiles`: the client, its CSS, the
   neighbours' worker, the wasm, each carried engine's Lua bundle, the styles, fonts,
-  sounds, icons and the launcher's scripts; about 3 MB) and fails whole if one fails,
+  sounds, icons and the home's scripts; about 3 MB) and fails whole if one fails,
   or if a game page is not this build's (it must name `BUILD.main`, the client it
   caches: during a deploy, or before CloudFront's copies are invalidated, an older page
   can answer); the browser installs it on a later visit. The deploy publishes `sw.js`
@@ -1484,7 +1501,7 @@ host alone is the app; throwingwood.com's reading pages are not.
   COMPUTER, PRACTICE and TRY AGAIN (`offlinePitch` in `src/main.js`). The settings hand-off (`src/net/handoff.js`) neither
   asks nor marks itself done while offline.
 - **Installing** (the owner, 2026-12-04: "Quiet install button on launcher"): the
-  launcher alone has a way in (`[data-install]`, `public/js/pwa.js`). Where the browser
+  game's home alone has a way in (`[data-install]`, `public/js/pwa.js`). Where the browser
   offers to install (`beforeinstallprompt`: Chrome, Edge, Android) an INSTALL button
   asks it, once, and stands in for the browser's own banner; on iPhone and iPad, which
   never offer, the line "tap Share, then Add to Home Screen". Nothing once installed

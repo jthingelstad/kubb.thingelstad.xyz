@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.30.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "The game now opens straight into its own home screen, with the computer playing a match behind the menu.",
+      "Play online, practice or play the computer from the first screen, and install the game from it."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.29.0",
     "date": "2026-12-04",
     "engine": "1.13.0",

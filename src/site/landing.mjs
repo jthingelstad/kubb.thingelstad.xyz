@@ -11,7 +11,7 @@
 // public/landing/ as WebP; img() reads each one's size from the file, so the
 // page holds its place before it loads.
 import fs from "node:fs";
-import { esc, page } from "./layout.mjs";
+import { esc, gamePage, page } from "./layout.mjs";
 import { heroScene } from "./art.mjs";
 import { signup } from "./newsletter.mjs";
 import { homeData, iosData } from "./structured.mjs";
@@ -646,35 +646,81 @@ function love({ tinylytics, config = {} }) {
   });
 }
 
-// The game's launcher (the owner, 2026-12-04: "should we have play.throwingwood.com for
-// the game and pwa?"): /play/, which play.throwingwood.com serves at its root
-// (infra/viewer-request.js); throwingwood.com/play/ sends a browser there. The ways to
-// start and the open games, nothing else: the reading pages stay on throwingwood.com.
-function launcher({ tinylytics, config = {} }) {
-  const body = `<section class="frame intro">
-  <h1 class="display">Play kubb</h1>
-  <p class="lede">Throw sticks of wood at blocks of wood. Knock them all over, then topple the king. <a class="more" href="/rules/">How to play</a></p>
-  <p class="notice offline-note" data-offline hidden>You are offline. You can still play the computer, watch it or practice. A pitch with friends needs the internet.</p>
-  <div class="install" data-install hidden>
-    <p class="install__note">Install the game to open it like an app, even with no connection.</p>
-    <p class="install__go"><button class="button" type="button" data-install-button hidden>Install</button></p>
-    <p class="install__ios" data-install-ios hidden>On iPhone or iPad, tap Share, then Add to Home Screen.</p>
+// The game's home (the owner, 2026-12-04: "should we have play.throwingwood.com for the
+// game and pwa?", then "it still looks like a website. That should take us directly to
+// the game ... like I was loading the game in any other platform"): /play/, which
+// play.throwingwood.com serves at its root (infra/viewer-request.js); throwingwood.com/play/
+// sends a browser there. It is a game page, the iPhone's home in the browser: the title
+// card at the top, PLAY ONLINE, PRACTICE and PLAY THE COMPUTER at the foot, a match of
+// the computer against itself behind (src/main.js bootHome). The menu is the page's own
+// HTML, so it is up at the first paint and its links work before (or without) the
+// client. PLAY ONLINE opens the online card in place (#online, by CSS :target alone):
+// START A PITCH with who can join, and the open games. The reading pages stay on
+// throwingwood.com; nothing here is the website's.
+const GEAR = `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>`;
+
+export function homeScreen(config = {}) {
+  const release = config.release?.text;
+  return `<div class="home-screen" data-test="home">
+  <header class="home-title">
+    <h1 class="home-name"><span class="home-kubb">Kubb</span><span class="home-wood">Throwing Wood</span></h1>
+    <a class="home-gear" href="/settings/" aria-label="Settings" data-test="home-settings">${GEAR}</a>
+  </header>
+  <div class="home-foot">
+    <p class="home-offline" data-offline hidden>You are offline. You can still play the computer, watch it or practice. A pitch with friends needs the internet.</p>
+    <section class="home-panel home-main" aria-label="Play">
+      <div class="home-pair">
+        <a class="btn" href="#online" data-test="home-online">Play online</a>
+        <a class="btn" href="/practice/" data-test="home-practice">Practice</a>
+      </div>
+      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play the computer</a>
+      <div class="home-more">
+        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the computer</a>
+        <div class="home-install" data-install hidden>
+          <button class="btn quiet" type="button" data-install-button hidden>Install</button>
+          <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>
+        </div>
+      </div>
+      ${release ? `<p class="home-version">Throwing Wood ${esc(release)}</p>` : ""}
+    </section>
+    <section class="home-panel home-online" id="online" aria-labelledby="online-title" tabindex="-1">
+      <h2 class="home-panel__title" id="online-title">Play online</h2>
+      <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. The computer plays any empty side.</p>
+      <fieldset class="access" data-access hidden>
+        <legend class="label">Who can join</legend>
+        <div class="access__bar">
+          <label><input type="radio" name="access" value="invite" checked><span>Invite only</span></label>
+          <label><input type="radio" name="access" value="open"><span>Open</span></label>
+        </div>
+      </fieldset>
+      <div class="home-row">
+        <a class="btn quiet" href="#" data-test="home-back">Back</a>
+        <a class="btn go" href="/p/" data-pitch="" data-start data-test="home-start">Start a pitch</a>
+      </div>
+      ${openGames(config.pitchUrl, "")}
+    </section>
   </div>
-</section>
-${playSection(config)}`;
-  return page({
+</div>`;
+}
+
+function launcher({ config = {}, assets = {} }) {
+  return gamePage({
     path: "/play/",
-    title: `Play · ${SITE_TITLE}`,
+    title: SITE_TITLE,
     description:
       "Play kubb in your browser: against the computer, with friends on a link, or on the practice pitch.",
-    body,
-    bodyClass: "landing launcher",
+    // the client's home (src/main.js bootHome): the match behind the menu; the game's
+    // host counts it with the apps as "/home", never with the website's counter
+    config: { ...config, mode: "home" },
+    script: assets.main,
+    styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
     noindex: true,
-    // the game's host: counted with the apps (its "/home"), never the website's counter
-    counts: config.counts ?? null,
+    tinylytics: false,
+    bodyClass: "game home",
+    origin: config.gameBase || undefined,
     // the installed game's start (src/site/pwa.mjs)
     pwa: true,
-    release: config.release?.text,
+    first: homeScreen(config),
     scripts: [
       "/js/start.js",
       ...(config.pitchUrl ? ["/js/open-games.js"] : []),
@@ -692,6 +738,8 @@ export const LANDING_PAGES = [
     // the game's host: the apps' counts, not the website's (docs/ANALYTICS.md)
     analytics: false,
     counts: true,
+    // the game's home, a game page
+    game: true,
     sources: ["src/site"],
   },
   { path: "/ios/", file: "ios/index.html", render: ios, sources: ["src/site"] },

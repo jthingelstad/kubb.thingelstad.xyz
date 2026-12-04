@@ -70,7 +70,7 @@ export function pwaHead() {
 }
 
 // What the worker caches beside the pages: the game page's client, engine and wasm,
-// the styles and fonts, the sounds, the launcher's scripts, the icons and manifest.
+// the styles and fonts, the sounds, the home screen's scripts, the icons and manifest.
 // Every name is a file in dist/ (the build checks).
 export function precacheFiles({ config, assets, dist = "dist" }) {
   const files = new Set([
@@ -89,8 +89,6 @@ export function precacheFiles({ config, assets, dist = "dist" }) {
     REGISTER_SCRIPT,
     "/js/start.js",
     "/js/open-games.js",
-    // the launcher's anonymous count (the deploy build's, docs/ANALYTICS.md)
-    "/js/home-count.js",
     ...ICONS.map((i) => i.src),
   ]);
   for (const name of fs.readdirSync(`${dist}/shared/fonts`))

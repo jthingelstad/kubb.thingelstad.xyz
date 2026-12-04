@@ -124,7 +124,7 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   `PlayHost` adds the name to the certificate, aliases and zone, and the viewer request
   function (`PLAY`, written in by `tools/site-template.mjs`) sends the game's pages
   (`/p/`, `/e/`, `/practice/`, `/settings/`, `/pitch/`, `/embed/`) there; play.'s `/` is
-  the launcher (`/play/`), its reading pages go home, and files, `/og/`, `/api/*` and
+  the game's home (`/play/`, a game page: the menu over a computer match, docs/CLIENT.md), its reading pages go home, and files, `/og/`, `/api/*` and
   `/pitchside/stats/` are served on both. A pitch's link is play.'s,
   `https://play.throwingwood.com/p/<code>` (the owner, 2026-12-04; `linkOrigin`,
   `EMBED_ORIGIN`, the pages function's `PLAY_ORIGIN`, the reel's end card), play.'s
