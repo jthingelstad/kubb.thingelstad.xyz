@@ -224,6 +224,7 @@ browserTest(
     await myThrow(host);
     await watchAim(watcher);
     await slowThrow(host);
+    await waitFor(host, () => window.__kubb.game.phase !== "aim");
     [h, g, o] = await inStep([host, guest, watcher]);
     assert.equal(h.local.seq, 1);
     assert.ok(h.aimSent >= 5, `the host sent ${h.aimSent} aim samples`);
