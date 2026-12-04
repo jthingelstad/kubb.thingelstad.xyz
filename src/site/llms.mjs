@@ -35,7 +35,7 @@ ${
 
 - [Play in your browser](${play}): a full match against the computer at Kid, Beginner, Club or Pro, in nine scenes; a pitch with friends on a link, up to six a side, where the computer can fill an empty side; the practice pitch, where nothing counts; or the computer playing itself.
 - [The practice pitch](${gameOrigin}/practice/): throw batons, no match around it.
-- A pitch is shared by its link, at ${ORIGIN}/p/<code>. Those pages are one group's game and are not indexed.
+- A pitch is shared by its link, at ${gameOrigin}/p/<code>. Those pages are one group's game and are not indexed.
 - The throw in the browser: press on the pitch and pull back for distance, let go to start the swing, then tap as the knob crosses the solid mark. The keyboard works too (Space).
 
 `
@@ -49,7 +49,12 @@ A Kid match is gentler for both sides: three base kubbs a side, a line two metre
 ## Pages
 
 - [Home](${ORIGIN}/): what the game is, the ways to start, and the newsletter.
-- [How to play](${ORIGIN}/rules/): the rules of kubb in five short cards, a Kid match, and how to throw on the web.
+- [What is kubb?](${ORIGIN}/kubb/): the game in a minute, what you need, where it is played, and the words players use.
+- [How to play](${ORIGIN}/rules/): the rules of kubb in five short cards, then in full, and a Kid match.
+- [How the throw works](${ORIGIN}/throw/): pull, let go, tap; Easy, Standard and Hard; aim, arc and tilt; and the physics after you let go.
+- [Playing with friends](${ORIGIN}/play-together/): a pitch on a link, computer players, watching, replays, highlight reels and embeds.
+- [The nine scenes](${ORIGIN}/scenes/): Park, Beach, Camping, Tournament, Court, Snow, Black & White, Techno and Mars, and how each ground changes the wood.
+- [Questions](${ORIGIN}/faq/): is it free, which rules, phones and browsers together, Kid matches, the computer's levels, who makes it.
 - [iPhone and iPad](${ORIGIN}/ios/): the app, ${store}. A phone and a browser can share one match. New versions can be tested early on TestFlight.
 - [Playdate](${ORIGIN}/playdate/): the Playdate game, where it began, thrown with the crank. A free test build, not in a store.
 - [The Kubb Engine](${ORIGIN}/engine/): the one engine every game runs, and how it was checked against 150 scored tournament games, video of real play and a second physics program.
@@ -59,6 +64,7 @@ A Kid match is gentler for both sides: three base kubbs a side, a line two metre
 - [Support](${ORIGIN}/support/): how to reach ${OWNER.name}, who makes the game, and quick answers.
 - [Privacy](${ORIGIN}/privacy/): what the game keeps, on the web and on iPhone.
 - [Newsletter](${NEWSLETTER_URL}): news when there is something new to throw, sent by Buttondown.
+- [Press kit](${ORIGIN}/press/): the game in a line and a paragraph, the facts, and pictures.
 
 ## Related
 

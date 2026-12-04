@@ -6,6 +6,7 @@ import { llmsTxt } from "../../src/site/llms.mjs";
 import { homeData, iosData } from "../../src/site/structured.mjs";
 import { jsonLd } from "../../src/site/layout.mjs";
 import { PAGES, RULES } from "../../src/site/pages.mjs";
+import { MARKDOWN_PAGES } from "../../src/site/markdown.mjs";
 import { APP_STORE_URL, ORIGIN, PLAY_ORIGIN } from "../../src/site/site.mjs";
 
 const render = (path, config = {}) =>
@@ -43,6 +44,12 @@ test("llms.txt: every page it links is a page of the site, and indexed", () => {
     assert.ok(page, `${path} is a page`);
     assert.ok(!page.noindex || page.game, `${path} is indexed`);
   }
+});
+
+test("llms.txt: names every Markdown page", () => {
+  const txt = llmsTxt();
+  for (const { path } of MARKDOWN_PAGES)
+    assert.ok(txt.includes(`](${ORIGIN}${path})`), path);
 });
 
 test("structured data: the home page's game and the iPhone app", () => {

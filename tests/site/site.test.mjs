@@ -100,11 +100,12 @@ test("the game page paints its loading card before the client arrives", () => {
   );
 });
 
-test("the rules page and HOW TO THROW name the controls the game has", () => {
+test("the throw page and HOW TO THROW name the controls the game has", () => {
   // the 1.0 design: SIDE VIEW is no longer a button (ARC open is the side view), the
   // menu's button is FEEDBACK, the meter's rows are in Settings, and ARC, TILT and
-  // STAND are plates of the tray at the screen's edge, not sliders beside the meter
-  const rules = PAGES.find((p) => p.path === "/rules/").render({ config: {} });
+  // STAND are plates of the tray at the screen's edge, not sliders beside the meter.
+  // The controls are on /throw/ (content/throw.md) since web 1.28.0.
+  const rules = PAGES.find((p) => p.path === "/throw/").render({ config: {} });
   for (const gone of ["SIDE VIEW", "SEND FEEDBACK", "MENU, Meter"])
     assert.ok(!rules.includes(gone), `rules: ${gone}`);
   assert.match(rules, /ARC open, or hold Shift/);
@@ -878,8 +879,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.27.1 on 1.13.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.27.1 (1.13.0)");
+  // this checkout: 1.28.0 on 1.13.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.28.0 (1.13.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -908,20 +909,26 @@ test("the landing site: / is the game and its web game, each nav entry a page", 
       ["How to play", "/rules/"],
     ],
   );
-  // the footer: Rules, The engine, What’s new, Kubb sites we love, Pitchside, Newsletter (Buttondown's
-  // own page), Support (the support page), Privacy, then the version; the
+  // the footer: the reading pages, Newsletter (Buttondown's own page), Questions,
+  // Support (the support page), Privacy and the press kit, then the version; the
   // current page marked
   assert.deepEqual(
     footNav().map((n) => n.label),
     [
+      "What is kubb",
       "Rules",
+      "The throw",
+      "Play together",
+      "Scenes",
       "The engine",
       "What’s new",
       "Kubb sites we love",
       "Pitchside",
       "Newsletter",
+      "Questions",
       "Support",
       "Privacy",
+      "Press kit",
     ],
   );
   const foot = footer("0.8.0 (0.9.0)", "/love/");

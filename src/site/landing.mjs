@@ -156,7 +156,7 @@ function playSection(config = {}) {
         <p class="way__go"><a class="button" href="${base}/practice/">Practice</a></p>
       </li>
     </ul>
-    <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the computer</a> play itself, match after match. Your name, the meter and the sound are in <a href="${base}/settings/">Settings</a>.</p>
+    <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the computer</a> play itself, match after match. Your name, your throw and the sound are in <a href="${base}/settings/">Settings</a>.</p>
     ${openGames(config.pitchUrl, base)}
     <p class="ways__more">Matches are recorded to help make the game better. Practice is not recorded. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
   </div>
@@ -202,6 +202,7 @@ ${playSection(config)}
     <li><span class="feel__n" aria-hidden="true">3</span><p><strong>Real physics does the rest.</strong> TOK!</p></li>
   </ol>
   <p>You play by the U.S. National Kubb Championship rules. <a class="more" href="/rules/">How to play kubb</a></p>
+  <p>New to kubb? <a class="more" href="/kubb/">What is kubb?</a> Curious how a throw works? <a class="more" href="/throw/">How the throw works</a></p>
   <p>Playing on grass? <a class="more" href="/pitchside/">Keep score with Kubb: Pitchside</a> on your iPhone.</p>
 </section>
 <section class="band band--wood" aria-label="On iPhone and Playdate">
