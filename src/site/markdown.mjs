@@ -168,8 +168,10 @@ function markdownPage(file) {
     path: meta.path,
     file: `${meta.path.slice(1)}index.html`,
     sources: [`content/${file}`],
-    render: ({ tinylytics, config = {} }) =>
-      page({
+    // the words are read again at each build, so `npm run dev` shows an edit at once
+    render: ({ tinylytics, config = {} }) => {
+      const { meta, body } = read(file);
+      return page({
         path: meta.path,
         title: `${meta.tab} · ${SITE_TITLE}`,
         description: meta.description,
@@ -182,7 +184,8 @@ ${render(body, wordsFor(config))}
 </section>`,
         tinylytics,
         release: config.release?.text,
-      }),
+      });
+    },
   };
 }
 
