@@ -566,16 +566,13 @@ export class Hud {
         .trim();
       return l.charAt(0).toUpperCase() + l.slice(1);
     };
-    const kind = L.meter === "linear" ? "Linear meter" : "Clock meter";
     const words = {
       prompt: m.prompt
         ? `${sentence(m.prompt)}${m.distance ? `, ${spokenMetres(m.distance)}` : ""}`
         : "",
-      meter: m.direct
-        ? "Direct throw. Touch a target or the held wood, draw back, swipe forward, and lift."
-        : st.watching
-          ? `${kind}, shown for watching only.`
-          : `${kind}. Draw back to the stripes, then flick and let go on the solid mark.`,
+      meter: st.watching
+        ? "Throw meter, shown for watching only."
+        : "Throw meter. Pull back into the stripes, let go to swing, and tap as the knob crosses the solid mark.",
       map: mapSummary(st, m.distance ? spokenMetres(m.distance) : null),
     };
     for (const [k, el] of [

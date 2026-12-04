@@ -40,25 +40,17 @@
 import { GameLoop } from "./game-loop.js";
 import { stampOn } from "./clock.js";
 import {
-  drawDial,
   drawMinimap,
   drawBurst,
   burstLength,
   dialGeometry,
-  armAt,
   hitTest,
   trackHit,
-  drawLinear,
   linearGeometry,
-  armAtY,
-  armY,
   linearTune,
-  drawNudge,
-  fingerAt,
   projectView,
   project,
 } from "./draw.js";
-import { plate } from "../render/dial.js";
 import {
   drawThrowHud,
   drawThrowGhost,
@@ -85,26 +77,6 @@ import {
   standsInFor,
   tune as pitchTune,
 } from "./pitch-view.js";
-import {
-  directGrip,
-  directPaint,
-  directPieceAt,
-  drawDirect,
-  drawDirectFlight,
-  drawDirectInkast,
-} from "../render/direct.js";
-import {
-  beginDirect,
-  directFlight,
-  directPlan,
-  directRelease,
-  readDirectNeutral,
-  keepDirectNeutral,
-  directSamples,
-  directTarget,
-  throwControl,
-  trackDirect,
-} from "./direct.js";
 import {
   beginTimed,
   startTimed,
@@ -158,7 +130,6 @@ import {
   sideStepAt,
   sideStepOf,
   valueAt,
-  isDrive,
 } from "./plan-sliders.js";
 import { standSpan, groundAt } from "./stand-pad.js";
 import { prefs } from "./prefs.js";
@@ -166,8 +137,8 @@ import { pacing } from "./pacing.js";
 import { loadName, saveName } from "./player-name.js";
 import { namesOf } from "./names.js";
 import { loadThrowLevel, loadThrow, saveThrow } from "./throw-level.js";
-import { NudgeTrigger, timeline, swingOf, captionFor } from "./nudge.js";
-import { coachFor, slowVerdict, shortDrive, withKing } from "./coach.js";
+import { NudgeTrigger } from "./nudge.js";
+import { withKing } from "./coach.js";
 import { holdEnd } from "./held-end.js";
 import { cuesOf } from "./sound.js";
 import { targetRing, onRing, zoneNarrows } from "./target-ring.js";
@@ -251,7 +222,6 @@ export const tune = {
   keyMove: 1, // the move and walk axes from keys
   keyPullDps: 120, // the throw's wind back from a held key, degrees a second
   standPeek: 1, // s STAND's caption stays up after it is let go
-  holdFeed: 1 / 30 - 0.002, // s: a held pointer's arm is fed again after this
   hiddenEvery: 1, // s between steps of an unattended game in a hidden tab
   hiddenCatchUp: 90, // s of missed time one such step makes up, at most
   wideMinPx: 6, // CSS px: the wide view only where its smallest base kubb is this tall
@@ -262,14 +232,6 @@ export const tune = {
 };
 
 const ZERO = { dx: 0, dy: 0 };
-
-// The engine's prompts are the crank's; on the linear meter they read as
-// its own motion.
-const LINEAR_WORDS = {
-  "WIND BACK": "DRAW BACK",
-  "FLICK!": "FLING!",
-  "CRANK DOWN": "BACK TO MIDDLE",
-};
 
 // Whether an engine plays the computer's turn at once (engine 1.4's `cpuPlay`): the
 // computer's skip and a resignation against it that takes at once.
@@ -316,7 +278,6 @@ export class Game {
     canvas,
     ui,
     sound = null,
-    swipeEnabled = false,
     seat = { sides: ["A"], cpu: true },
     onAction = null,
     cards = null,
@@ -376,23 +337,11 @@ export class Game {
     // caption stays up `tune.standPeek` after it is let go
     this.standDrag = null;
     this.standPeekUntil = 0;
-    this.swipeEnabled = swipeEnabled;
-    this.swipeLayout =
-      swipeEnabled &&
-      (matchMedia("(any-pointer: coarse)").matches ||
-        navigator.maxTouchPoints > 0);
-    this.touchPrompts =
-      this.swipeLayout && matchMedia("(pointer: coarse)").matches;
+    // the timed throw's tap, as touch samples for the next engine frame (timedTap)
     this.touchSamples = [];
     this.ptr = null; // the pointer that is pressed: { id, kind, x, y, ... }
-    this.dialArm = null;
-    this.dialNext = null; // a stroke's arm waiting for its press (at 0) to be fed
-    this.dialAcc = 0;
-    this.dialFresh = false;
     this.remote = null;
     this.result = null; // the last throw's flag, verdicts, rest text
-    this.coachSlow = false; // this player's last throw was SLOW (coach.js)
-    this.coachShort = false; // ... was a drive that fell SHORT (coach.js)
     this.shownCards = new Set();
     this.listeners = [];
     this.panX = 200;
@@ -433,12 +382,8 @@ export class Game {
     // pull back for distance, let go to start the swing, tap to release, on one bar
     // (the linear meter's, render/linear.js; the clock where a screen has no room for
     // it, layout.js). Clock, Linear and Direct are gone: a kept `meter` pref is not read.
-    this.meter = "linear";
-    this.timed = true;
     this.timedLast = null;
     this.timedSwing = null; // a stroke let go and sweeping, waiting for the tap
-    this.timedPrevArm = null;
-    this.timedSweep = null;
     // On touch the bar is hidden while aiming (the owner: "On touch I'd like the
     // throwing controls to not be on screen all the time"): a press low on the screen
     // that pulls down summons it under the finger, and it goes once the throw is away
@@ -552,7 +497,6 @@ export class Game {
   // ---------- starting ----------
 
   newPractice(opts = {}) {
-    this.directNeutral = null;
     this.mode = "practice";
     this.nbSeed = null;
     const t = { level: this.level, throw: this.throwLevel };
@@ -568,7 +512,6 @@ export class Game {
   }
 
   newMatch(opts) {
-    this.directNeutral = null;
     this.mode = "match";
     this.nbSeed = null;
     this.forgetBlind();
@@ -605,7 +548,6 @@ export class Game {
       }
       this.engineWide = false;
     }
-    this.directNeutral = null;
     this.cancelSwipe();
     this.engine = engine;
     engine?.setImpacts?.(true);
@@ -1108,7 +1050,6 @@ export class Game {
   // that runs on entering (a match that is over records itself) sees the whole match.
   adopt(snapshotText, trail = null) {
     this.engine.restoreChecked(snapshotText);
-    this.directNeutral = readDirectNeutral(prefs, this.engine.hash().hash);
     this.mode = "match";
     this.nbSeed = null;
     try {
@@ -1179,8 +1120,6 @@ export class Game {
     t.actions.push(action);
     const hash = this.engine.hash().hash;
     t.hashes.push(hash);
-    if (action.type === "throw" && this.directNeutral)
-      keepDirectNeutral(prefs, hash, this.directNeutral);
     t.before = t.now;
     t.now = snap;
     this.onTracked?.();
@@ -1415,31 +1354,8 @@ export class Game {
       dial: view.dial,
     };
     this.remote = null;
-    this.dialArm = null;
-    this.dialNext = null;
     this.cancelSwipe();
     const n = this.need;
-    const neutral = this.directNeutral;
-    if (neutral) {
-      const sameTurn =
-        n.kind === "throw" &&
-        n.side === neutral.side &&
-        n.turn === neutral.turn;
-      if (sameTurn && this.mayAct()) {
-        if (neutral.spin != null && view.aim?.controls?.spin)
-          this.aimResult(this.engine.setSpin(neutral.spin));
-        if (neutral.marker)
-          this.aimResult(
-            this.engine.setTarget(
-              neutral.marker.x,
-              neutral.marker.y,
-              !!neutral.marker.on,
-            ),
-          );
-        if (neutral.autoStance) this.aimResult(this.engine.setStance());
-      }
-      if (!sameTurn || this.mayAct()) this.directNeutral = null;
-    }
     if (n.kind !== "raise") this.liftSkip = false;
     // the last throw set up: the pitch's frame between throws (pitchFrame)
     if (n.kind === "throw" && n.side) this.lastThrower = n.side;
@@ -1630,7 +1546,6 @@ export class Game {
     if (this.modal || !may || paused) this.cancelSwipe();
     if (!this.modal && may && !paused) {
       if (this.touchSamples.length) input.touch = this.touchSamples.splice(0);
-      if (this.ptr?.kind === "dial") input.arm = this.dialArm;
       this.applySlide();
       this.applyStand();
       input.plan = this.planWanted();
@@ -1638,82 +1553,18 @@ export class Game {
       const w = this.keyAxes("KeyA", "KeyD", "KeyS", "KeyW");
       if (m.dx || m.dy) input.move = m;
       if (w.dx || w.dy) input.walk = w;
-      if (this.ptr?.kind === "direct" || this.directPending) {
-        input.plan = false;
-        // The press owns its target and plan until lift or cancellation.
-        delete input.move;
-        delete input.walk;
-      }
     }
-    // While the dial is held, the engine is fed once per pointer sample
-    // (with the time since the last), not once per display frame: a pointer
-    // that reports at half the frame rate (a busy page, a 120 Hz screen)
-    // would otherwise read as a stop-start, shaky swing. A pointer held still
-    // sends nothing, so after `holdFeed` the same arm is fed again: the stop.
     let out;
-    let fed = false; // the engine was fed with no arm: a press's end is judged
+    let fed = false; // the engine was fed: a press's end is judged
     // the aim as it stood before this frame, for the release's own cast (onRelease):
-    // on a dial or swipe frame, and on the frame after the finger lifted from the clock
-    // or the meter (nudgeEnd), which is the one that throws
-    if (this.directPending) {
-      const { stroke, plan } = this.directPending;
-      this.directPending = null;
-      const { controls, marker, thrower } = stroke.aim;
-      if (plan.heading) {
-        const target = directTarget(stroke, plan.heading);
-        if (!thrower.set)
-          this.aimResult(this.engine.setStance(thrower.x, thrower.y));
-        this.aimResult(this.engine.setTarget(target.x, target.y, false));
-      }
-      if (plan.stop !== controls.arc.value || plan.stop < 1)
-        this.aimResult(this.engine.setArc(plan.stop));
-      if (
-        plan.heading ||
-        (controls.spin && plan.spin !== controls.spin.value)
-      ) {
-        this.directNeutral = {
-          side: this.need.side,
-          turn: this.need.turn,
-          spin: controls.spin?.value,
-          marker: plan.heading ? marker : null,
-          autoStance: plan.heading && !thrower.set,
-        };
-      }
-      if (controls.spin) {
-        if (plan.spin !== controls.spin.value)
-          this.aimResult(this.engine.setSpin(plan.spin));
-      } else if (controls.tilt && plan.tilt !== controls.tilt.value) {
-        this.aimResult(this.engine.setTilt(plan.tilt));
-      }
-      input.touch = directSamples(stroke, plan);
-    }
+    // on the frame after the timed throw's tap (nudgeEnd), which is the one that throws
     const pre =
-      this.onRelease &&
-      may &&
-      !paused &&
-      (input.arm != null || input.touch || this.directPending || this.nudgeEnd)
+      this.onRelease && may && !paused && (input.touch || this.nudgeEnd)
         ? this.engine.aimState()
         : null;
     if (paused) out = { ...this.out, event: undefined };
     else if (this.modal && may) out = this.out;
-    else if (input.arm != null) {
-      this.dialAcc += dt;
-      if (this.dialFresh || this.dialAcc >= tune.holdFeed) {
-        out = this.engine.frame(
-          { ...input, dt: this.dialAcc, at: this.stamp() },
-          this.releaseSliced(),
-        );
-        this.dialAcc = 0;
-        this.dialFresh = false;
-        // a stroke's press was fed at 0: now where the finger is
-        if (this.dialNext != null) {
-          this.dialArm = this.dialNext;
-          this.dialNext = null;
-          this.dialFresh = true;
-        }
-      } else out = { ...this.out, event: undefined };
-    } else {
-      this.dialAcc = 0;
+    else {
       out = this.engine.frame(
         { ...input, at: this.stamp() },
         this.releaseSliced(),
@@ -1722,15 +1573,13 @@ export class Game {
     }
     if (out.event === "release" && out.held && !out.action) {
       // a blind throw to go (engine 1.5.0): the baton is held until it is sealed
-      if (may && (this.nudgeEnd || this.ptr?.kind === "dial"))
-        this.nudgeThrown();
+      if (may && this.nudgeEnd) this.nudgeThrown();
       if (may) this.onRelease?.(pre);
       this.sealHeld(out.held);
       return;
     }
     if (out.event === "release" && out.action) {
-      if (may && (this.nudgeEnd || this.ptr?.kind === "dial"))
-        this.nudgeThrown();
+      if (may && this.nudgeEnd) this.nudgeThrown();
       if (may) this.onRelease?.(pre);
       // engine 1.7.0's sliced throw: the release came back with its action and no
       // recording; the playback starts now from what is computed, and the action is
@@ -1815,7 +1664,6 @@ export class Game {
   standAt(fx, fy, phase) {
     this.aimInput();
     if (phase === "down") {
-      this.cancelDirect();
       if (this.phase !== "aim" || !this.mayAct() || this.modal) return false;
       this.sound?.unlock();
       this.nudge.input();
@@ -1850,7 +1698,6 @@ export class Game {
 
   // STAND's arrow keys: a step along the line (dx) or up and back (dy), m.
   standStep(dx, dy) {
-    this.cancelDirect();
     this.aimInput();
     if (this.phase !== "aim" || !this.mayAct() || this.modal) return;
     this.nudge.input();
@@ -1871,7 +1718,6 @@ export class Game {
   // `fine` a tick (an arrow key on a slider) where the engine has ticks (0.9 on,
   // `aim.controls`); an older engine steps.
   planStep(what, step, fine = false) {
-    this.cancelDirect();
     this.aimInput();
     if (this.phase !== "aim" || !this.mayAct()) return;
     this.nudge.input();
@@ -1917,7 +1763,6 @@ export class Game {
   // A plate opened or closed in the tray (key: "arc", "side", "stand" or
   // null): ARC open is the side view, until it closes.
   plateOpened(key) {
-    if (key) this.cancelDirect();
     this.aimInput();
     this.sound?.unlock();
     this.nudge.input();
@@ -1939,7 +1784,6 @@ export class Game {
   planSlide(what, f, phase) {
     this.aimInput();
     if (phase === "down") {
-      this.cancelDirect();
       if (this.phase !== "aim" || !this.mayAct() || this.modal) return false;
       this.sound?.unlock();
       this.nudge.input();
@@ -1998,15 +1842,12 @@ export class Game {
     rec ??= { timeline: {}, duration: Infinity };
     const tl = rec.timeline || {};
     const pid = rec.projectile && rec.projectile.id;
-    const aim = this.out?.aim;
     this.play = {
       rec,
       pending,
       local,
       // the computer's throw (solo: played at the speed button's pace)
       cpu: !local && !!this.need?.cpu,
-      // a drive (engine 0.16, ARC under its knee): its SHORT verdict is coached
-      drive: !!local && isDrive(aim?.plan, aim?.controls?.arc),
       t: 0,
       done: false,
       hold: 0,
@@ -2024,10 +1865,7 @@ export class Game {
     this.planOff();
     this.slide = null;
     this.standDrag = null;
-    this.dialArm = null;
-    this.dialNext = null;
-    if (["dial", "swipe", "direct", "timed"].includes(this.ptr?.kind))
-      this.ptr = null;
+    if (this.ptr?.kind === "timed") this.ptr = null;
     this.timedSwing = null;
     this.touchSamples.length = 0;
     this.result = null;
@@ -2160,21 +1998,8 @@ export class Game {
               ? r.verdicts
               : null,
           restText: tg ? tg.rest : r.restText,
-          directInkast:
-            this.meter === "direct" &&
-            this.mode === "practice" &&
-            r.restX != null
-              ? {
-                  first: { x: r.landX, y: r.landY },
-                  rest: { x: r.restX, y: r.restY },
-                }
-              : null,
           age: 0,
         };
-        if (p.local) {
-          this.coachSlow = slowVerdict(r.verdicts);
-          this.coachShort = shortDrive(r.verdicts, p.drive);
-        }
       } else {
         p.t += dt * (s.speed || 1);
         // a throw in flight: the picture never runs ahead of what is computed; past it
@@ -2536,8 +2361,6 @@ export class Game {
     this.standDrag = null;
     this.raiseDrag = null;
     this.raiseSel = null;
-    this.dialArm = null;
-    this.dialNext = null;
     this.ptr = null;
     this.touchSamples.length = 0;
     this.cancelSwipe();
@@ -2670,10 +2493,10 @@ export class Game {
   }
 
   hiddenOn() {
-    return this.timedOn() && this.timedHidden;
+    return this.timedHidden;
   }
 
-  // Where the clock is drawn: its home, or where a press summoned it.
+  // Where the throw's bar is drawn: its home, or where a press summoned it.
   meterRect() {
     const d = this.L.dial;
     return this.summon && this.hiddenOn()
@@ -2681,36 +2504,12 @@ export class Game {
       : d;
   }
 
-  // Summon the clock above a press at (x, y): its centre 1.35 radii above the
-  // finger, so the pull down uncovers it, kept on the screen.
-  summonAt(x, y) {
-    // the heads-up display is the bar's, whatever the screen's room (throw-hud.js)
-    if (this.L.meter === "linear" || this.hiddenOn())
-      return this.summonBar(x, y);
-    const g = dialGeometry(this.L.dial);
-    const s = this.L.safe;
-    const pad = 8;
-    const r = g.r;
-    const cx = Math.max(
-      s.left + r + pad,
-      Math.min(this.W - s.right - r - pad, x),
-    );
-    // never over the target: the clock and its prompt stay under the circle
-    const mark = this.screenOf(this.out?.aim?.marker);
-    const floor = Math.max(s.top + r * 1.7 + pad, mark ? mark.y + r * 1.6 : 0);
-    const cy = Math.min(
-      this.H - s.bottom - r * 1.1,
-      Math.max(floor, y - r * 1.35),
-    );
-    this.summon = { dx: cx - g.cx, dy: cy - g.cy };
-  }
-
   // Summon the bar (Jamie, 2026-12-04: "the bar to show the throw and release
   // visually looks better as a linear bar"): its knob's home level with the press and
   // beside it, toward the screen's middle (hudTune.offset: "it appears right under
   // your finger"), so the pull draws the knob down beside the finger, never under it,
   // and the bar kept on the screen, its prompt toward the middle.
-  summonBar(x, y) {
+  summonAt(x, y) {
     this.summon = this.barAt(x, y);
   }
 
@@ -2753,18 +2552,8 @@ export class Game {
       return this.drawHudMeter(st, this.timedVisible ? this.timedAlpha : 1);
     }
     if (!this.timedVisible) return this.drawSummonHint(st);
-    const fade = this.timedAlpha < 1;
-    if (fade) {
-      this.ctx.save();
-      this.ctx.globalAlpha = this.timedAlpha;
-    }
-    if (this.summon) {
-      if (fade) this.ctx.restore();
-      return this.drawHudMeter(st);
-    }
-    this.drawMeter(st);
-    if (this.timedSweep) this.drawTimedSweep();
-    if (fade) this.ctx.restore();
+    // summoned over the press, or at its home (the keys on a touchscreen)
+    this.drawHudMeter(st);
   }
 
   // The summoned throw as a heads-up display (render/throw-hud.js): light marks over
@@ -2834,9 +2623,6 @@ export class Game {
     );
     return Math.min(short, (room * pullPerUnit) / maxBack);
   }
-  timedOn() {
-    return this.timed;
-  }
 
   // What the header row holds beside MENU ("practice", "watch" or null):
   // a linear meter that moves the row in must leave it room (layoutFor).
@@ -2861,35 +2647,7 @@ export class Game {
 
   // ---------- drawing ----------
 
-  // The meter on the screen: the linear one where the player chose it and it
-  // has room (layout.js), else the clock.
-  drawMeter(st) {
-    // what the meter says, for the HUD's stand-ins (a screen reader, the
-    // keyboard's Tab order) and for tests (window.__kubb.game.meterShown)
-    this.meterShown = {
-      prompt:
-        this.L.meter === "linear"
-          ? LINEAR_WORDS[st.prompt] || st.prompt || null
-          : st.prompt || null,
-      distance: st.distance || null,
-      faded: !!st.faded,
-      promptFill: st.promptFill || null,
-    };
-    if (this.L.meter !== "linear")
-      return drawDial(this.ctx, this.meterRect(), {
-        ...st,
-        track: this.summon && this.hiddenOn() ? false : this.L.track,
-      });
-    const prompt = LINEAR_WORDS[st.prompt] || st.prompt;
-    return drawLinear(
-      this.ctx,
-      this.meterRect(),
-      { ...st, prompt },
-      this.meterSideNow(),
-    );
-  }
-
-  // The clock while the timed release is held or sweeping: the pull, then the
+  // The throw's display while the timed release is held or sweeping: the pull, then the
   // sweep, drawn from the stroke (the engine hears nothing until the tap).
   timedDial(st) {
     const p = this.ptr?.kind === "timed" ? this.ptr : null;
@@ -2910,15 +2668,6 @@ export class Game {
         this.timedSwing = null;
       } else {
         const arm = timedArm(stroke, now);
-        // the ground the arm swept since the last frame, drawn as a wedge, so a
-        // slow display (30 frames a second in Low Power Mode) still shows it cross
-        // the release band
-        const prev = this.timedPrevArm;
-        this.timedSweep =
-          stroke.phase === "swing" && prev != null && prev < arm
-            ? { from: Math.max(prev, arm - 40), to: arm }
-            : null;
-        this.timedPrevArm = stroke.phase === "swing" ? arm : null;
         st.phase = stroke.phase === "swing" ? "swinging" : "winding";
         st.arm = arm;
         st.crank = arm;
@@ -2930,8 +2679,6 @@ export class Game {
         return;
       }
     }
-    this.timedPrevArm = null;
-    this.timedSweep = null;
     const last = this.timedLast;
     // the tap's arm stays where the tap stopped it while the throw is worked out
     const since = last ? performance.now() - last.at : Infinity;
@@ -2951,39 +2698,12 @@ export class Game {
       st.prompt = "PULL, LET GO, TAP";
   }
 
-  drawTimedSweep() {
-    const { from, to } = this.timedSweep;
-    const ctx = this.ctx;
-    if (this.L.meter === "linear") {
-      // the stretch of the bar the knob crossed since the last frame
-      const b = linearGeometry(this.meterRect(), this.meterSideNow());
-      const y0 = armY(b, to);
-      const y1 = armY(b, from);
-      ctx.save();
-      ctx.fillStyle = "rgba(22, 19, 15, 0.28)";
-      ctx.fillRect(b.chanX, y0, b.chanW, Math.max(1, y1 - y0));
-      ctx.restore();
-      return;
-    }
-    const g = dialGeometry(this.meterRect());
-    const a = (deg) => Math.PI / 2 - (deg * Math.PI) / 180;
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(g.cx, g.cy);
-    ctx.arc(g.cx, g.cy, g.r * 0.92, a(from), a(to), true);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(22, 19, 15, 0.28)";
-    ctx.fill();
-    ctx.restore();
-  }
-
   // ---------- the nudge (src/game/nudge.js) ----------
 
-  // Step the nudge's trigger and say what to draw: null, or the timeline's
-  // frame. It may show only while this player's own throw waits with
-  // nothing over the pitch and nothing held (a slider through the side view
-  // it brings, STAND by its own drag). Its caption goes on the plate
-  // (st.prompt) when the plate has the engine's idle words.
+  // Step the nudge's trigger and say whether the one throw's idle ghost shows
+  // (render/throw-hud.js drawThrowGhost): null, or { t, alpha }. It may show only
+  // while this player's own throw waits with nothing over the pitch and nothing held
+  // (a slider through the side view it brings, STAND by its own drag).
   nudgeFor(dt, st, mine) {
     const eligible =
       mine &&
@@ -2994,8 +2714,6 @@ export class Game {
       !this.driver &&
       !this.frozen &&
       !this.unattended &&
-      !this.swipeEnabled &&
-      this.meter !== "direct" &&
       !this.ptr &&
       !this.nudgeEnd &&
       !this.planWanted() &&
@@ -3007,41 +2725,7 @@ export class Game {
     const s = this.nudge.step(dt, eligible);
     this.nudgeShown = null;
     if (!s.show) return null;
-    // the one throw's ghost (render/throw-hud.js drawThrowGhost)
-    if (this.timedOn())
-      return { timed: true, t: this.nudgeFreeze ?? s.t, alpha: s.alpha };
-    const swing = swingOf(st);
-    const reduced = !!this.reducedMotion?.matches;
-    const t = this.nudgeFreeze ?? s.t;
-    const f = timeline(t, swing, { reduced });
-    const frame = { ...f, alpha: f.alpha * s.alpha };
-    if (!(frame.alpha > 0)) return { frame, swing, caption: null };
-    const caption = captionFor(f.step);
-    if (caption && this.nudge.showing && st.prompt === "WIND BACK")
-      st.prompt = caption;
-    return { frame, swing, caption };
-  }
-
-  drawNudgeOn({ frame, swing }, st) {
-    const linear = this.L.meter === "linear";
-    const caption = linear ? LINEAR_WORDS[st.prompt] || st.prompt : st.prompt;
-    const opts = {
-      swing,
-      finger: this.coarse ? "touch" : "mouse",
-      zoneFrom: tune.zoneFrom,
-      // the target's ring in the upright zone: the zone is the meter's half, and the
-      // fingertip strokes there (target-ring.js zoneNarrows)
-      narrow: zoneNarrows(this.L, this.targetRing(), tune.zoneFrom),
-      // the header row's foot: the fingertip stays under it on a wide canvas
-      ceiling: this.L.safe.top + layoutTune.railH + layoutTune.margin * 1.5,
-      caption,
-    };
-    drawNudge(this.ctx, this.L, frame, opts);
-    this.nudgeShown = {
-      ...frame,
-      caption: st.prompt,
-      finger: fingerAt(this.L, frame, opts),
-    };
+    return { t: this.nudgeFreeze ?? s.t, alpha: s.alpha };
   }
 
   // The one throw's idle ghost: on touch where a thumb on the player's side would pull
@@ -3105,8 +2789,6 @@ export class Game {
     this.canvas.height = Math.round(H * dpr);
     const cs = getComputedStyle(document.documentElement);
     const inset = (n) => parseFloat(cs.getPropertyValue(n)) || 0;
-    const was = this.L?.meter;
-    const wasSide = this.L?.meterSide;
     this.L = layoutFor(
       W,
       H,
@@ -3116,8 +2798,9 @@ export class Game {
         bottom: inset("--safe-bottom"),
         left: inset("--safe-left"),
       },
-      this.swipeLayout && this.meter !== "direct",
-      this.meter,
+      false,
+      // the one throw's bar where it has the room (layout.js), else the clock's box
+      "linear",
       {
         side: this.meterSide,
         coarse: this.coarse,
@@ -3125,17 +2808,6 @@ export class Game {
         railH: this.railH,
       },
     );
-    // a held knob is let go when the meter under it changes (a phone turned
-    // on its side mid-swing): its place on one is no angle on the other
-    if (
-      was &&
-      (was !== this.L.meter || wasSide !== this.L.meterSide) &&
-      this.ptr?.kind === "dial"
-    ) {
-      this.ptr = null;
-      this.dialArm = null;
-      this.dialNext = null;
-    }
     this.fit = this.pitchOn()
       ? null
       : worldFit(W, H, this.panX, this.farFrameY);
@@ -3469,24 +3141,18 @@ export class Game {
     if (this.quiet) return;
     const v = this.viewData || {};
     const wide = !!this.wide;
-    const direct = this.meter === "direct" && may && !aim.watching;
-    const stroke =
-      direct && this.ptr?.kind === "direct" ? this.ptr.stroke : null;
     this.swingPlan(dt);
-    if (stroke) camera = stroke.camera;
-    else camera = this.shownAim(camera);
+    camera = this.shownAim(camera);
     // the wide view leaves out the thrower's tools: the circle, the arc, the
     // dial and the minimap (the whole pitch is in view)
     const marker =
       !wide && aim.marker && aim.marker.shown !== false ? aim.marker : null;
     // Keep the pitch under the contact while the session works out its new
     // aim and stance. Resume the regular camera when the contact is over.
-    if (!stroke) {
-      if (marker) {
-        const p = project(camera, marker.x, marker.y, 0);
-        this.pan(p ? p[0] : 200, dt);
-      } else this.pan(200, dt, true);
-    }
+    if (marker) {
+      const p = project(camera, marker.x, marker.y, 0);
+      this.pan(p ? p[0] : 200, dt);
+    } else this.pan(200, dt, true);
     this.begin();
     // The engine gives wind in the thrower's local axes. Its stance supplies
     // their orientation in the current camera's pitch frame.
@@ -3494,9 +3160,8 @@ export class Game {
     this.weatherWind = aim.wind
       ? { x: facing * (aim.wind.x ?? 0), y: facing * (aim.wind.y ?? 0) }
       : null;
-    const guide = stroke ? directPlan(stroke) : null;
     const arc =
-      !wide && (!direct || this.planWanted()) && Array.isArray(aim.arc)
+      !wide && Array.isArray(aim.arc)
         ? aim.arc.map((q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]))
         : null;
     this.world(camera, {
@@ -3523,20 +3188,8 @@ export class Game {
       this.meterShown = null;
     } else if (!wide) {
       this.drawMap(aim, this.viewData?.minimap?.pieces || this.items);
-      const st = {
-        ...dial,
-        grabbed: this.ptr?.kind === "dial" || this.ptr?.kind === "swipe",
-        // a finger holding the clock from beside the ring (the track)
-        finger:
-          this.ptr?.kind === "dial" && this.ptr.outside
-            ? [this.ptr.x, this.ptr.y]
-            : null,
-      };
+      const st = { ...dial, grabbed: false };
       const nudge = this.nudgeFor(dt, st, may && !watching);
-      if (this.touchPrompts && !watching && this.L.meter !== "linear") {
-        if (st.prompt === "WIND BACK") st.prompt = "PULL DOWN ↓";
-        if (st.prompt === "FLICK!") st.prompt = "FLICK UP!";
-      }
       if (watching && !st.prompt) st.prompt = "WATCH";
       if (watching) {
         // a turn this player watches (the computer's, or someone else's on
@@ -3550,64 +3203,15 @@ export class Game {
           st.promptInk = team.text;
         }
       } else st.distance = distanceWords(aim);
-      if (direct) {
-        const paint = directPaint(v.scene);
-        this.meterShown = {
-          distance: st.distance,
-          prompt: "Touch, draw, swipe",
-          faded: false,
-          direct: true,
-        };
-        const inkast =
-          this.result?.age < tune.flagFor && this.result.directInkast;
-        if (inkast && !stroke) {
-          drawDirectInkast(
-            this.ctx,
-            this.screenOf(inkast.first),
-            this.screenOf(inkast.rest),
-            paint,
-          );
-        }
-        drawDirectFlight(
-          this.ctx,
-          this.view,
-          camera,
-          stroke && directFlight(stroke, guide),
-          paint,
-        );
-        drawDirect(
-          this.ctx,
-          this.L,
-          this.meterSide,
-          aim.projectile === "kubb",
-          stroke,
-          guide,
-          paint,
-        );
-      } else {
-        // the one throw's heads-up display (render/throw-hud.js): this player's
-        // own, or the computer's and another player's swing as the engine draws it
-        if (this.timedOn() && !watching)
-          this.drawTimedMeter(st, { ghost: !!nudge?.timed });
-        else if (this.timedOn()) this.drawHudMeter(st, st.faded ? 0.55 : 1);
-        else this.drawMeter(st);
-      }
-      if (nudge?.timed) this.drawGhostOn(nudge, st);
-      else if (nudge) this.drawNudgeOn(nudge, st);
-      // the coach is words for the thrower: not while watching, nor over
-      // the nudge's ghost, which shows the same stroke
-      coach =
-        watching || direct || this.nudgeShown || this.timedOn()
-          ? null
-          : coachFor({
-              throws: this.nudge.throws,
-              slow: this.coachSlow,
-              short: this.coachShort,
-              dial,
-            });
-      // the king in the line (engine 1.13.0): this player's own aim only, on every
-      // meter, Direct included, and over the nudge too (coach.js withKing)
-      if (!watching) coach = withKing(coach, { king: !!aim.kingInLine, dial });
+      // the one throw's heads-up display (render/throw-hud.js): this player's
+      // own, or the computer's and another player's swing as the engine draws it
+      if (!watching) this.drawTimedMeter(st, { ghost: !!nudge });
+      else this.drawHudMeter(st, st.faded ? 0.55 : 1);
+      if (nudge) this.drawGhostOn(nudge, st);
+      // the throw's display teaches itself: the coach's chip is only the king in the
+      // line (engine 1.13.0), this player's own aim only, over the ghost too
+      // (coach.js withKing)
+      if (!watching) coach = withKing(null, { king: !!aim.kingInLine, dial });
     }
     const res =
       this.result && this.result.age < tune.flagFor ? this.result : null;
@@ -3629,7 +3233,7 @@ export class Game {
       wide,
       caption: this.captionWanted(),
       coach,
-      noStand: this.timedOn(),
+      noStand: true,
       // the king as drawn, for the words to keep off it (hud.js showCoach)
       kingBox: coach?.king
         ? this.pieceBox(this.items?.find((it) => it.kind === "king"))
@@ -3700,11 +3304,8 @@ export class Game {
         kidY: kidLineOf(this.out?.aim),
         wind: this.out?.aim?.wind || null,
       });
-      if (s.dial && this.meter !== "direct") {
-        // the hidden meter holds the tap's arm, then fades, through the flight too
-        if (this.timedOn()) this.drawTimedMeter({ ...s.dial, prompt: null });
-        else this.drawMeter({ ...s.dial, prompt: null });
-      }
+      // the hidden meter holds the tap's arm, then fades, through the flight too
+      if (s.dial) this.drawTimedMeter({ ...s.dial, prompt: null });
     }
     // the bursts at their anchors, in real time (smaller over the whole pitch)
     const size = wide
@@ -3946,11 +3547,6 @@ export class Game {
 
   bindInput() {
     const c = this.canvas;
-    if (this.swipeLayout) {
-      this.listen(c, "pointerover", (e) => {
-        this.touchPrompts = e.pointerType === "touch";
-      });
-    }
     this.listen(c, "pointerdown", (e) => this.down(e));
     this.listen(c, "pointermove", (e) => this.move(e));
     this.listen(c, "pointerup", (e) => this.up(e, false));
@@ -3994,7 +3590,7 @@ export class Game {
     }
     // a second finger: where the thrower stands, by two fingers swiped left or right
     if (this.ptr && this.twoFingers(e)) return;
-    if (this.modal || this.ptr || this.directPending) return;
+    if (this.modal || this.ptr) return;
     // a watched raise: a tap skips to its end
     if (this.phase === "lift" && !this.freeOn()) {
       e.preventDefault();
@@ -4027,134 +3623,57 @@ export class Game {
     }
     const touch = e.pointerType !== "mouse";
     let kind = null;
-    let grab = 0;
-    let outside = false;
     let raiseShape = null;
     let stroke = null;
-    if (this.phase === "aim" && this.mayAct() && this.meter === "direct") {
-      if (e.button !== 0 || this.frozen || this.zenPause > 0) return;
-      const aim = this.out?.aim;
-      // the camera the pitch is drawn through (the pitch camera with ?view=pitch), so the
-      // piece picked is the one under the finger and the stroke keeps that picture
-      const camera = this.shownAim(this.out?.camera);
-      if (
-        !camera ||
-        !aim?.controls?.arc ||
-        !aim.plan ||
-        !aim.marker ||
-        !aim.thrower
-      )
-        return;
-      const fixedTarget = this.need.kind === "togo";
-      const grip = directGrip(this.W, this.H, this.meterSide, this.L.safe);
-      const onGrip = Math.abs(x - grip.x) <= 26 && Math.abs(y - grip.y) <= 32;
-      if (!onGrip && !fixedTarget) {
-        const piece =
-          aim.projectile === "baton"
-            ? directPieceAt(this.view, camera, this.items, x, y)
-            : null;
-        const spot = piece || this.ground(x, y);
-        if (!spot || (!piece && !this.aimable(x, y))) return;
-        this.aimResult(this.engine.setTarget(spot.x, spot.y, !!piece));
-      }
-      kind = "direct";
-      this.planOff();
-      this.slide = null;
-      this.standDrag = null;
-      stroke = beginDirect(
-        x,
-        y,
-        e.timeStamp / 1000,
-        this.W,
-        this.H,
-        this.out.aim,
-        fixedTarget,
-      );
-      stroke.camera = { ...camera };
-      this.nudge.meterPressed();
-    } else if (this.phase === "aim" && this.mayAct()) {
+    if (this.phase === "aim" && this.mayAct()) {
       this.nudge.input();
       const linear = this.L.meter === "linear";
       const g = linear ? this.linearG() : dialGeometry(this.L.dial);
       const aim = this.out?.aim || {};
-      const swipe = !linear && this.swipeEnabled && e.pointerType === "touch";
-      // The painted control is in front of the pitch. Its face keeps the
-      // press even where the projected stance or target lies underneath it.
-      // The linear meter is grabbed by its knob, which is home: the press is
-      // the arm at 6 wherever on the knob it lands, and the rest of the body
-      // only keeps the press from the pitch.
-      // On a wide canvas a finger grabs the knob across its channel only, and
-      // the rest of the body is throw zone (layout.js linearFirst).
+      // The throw's bar at its home (or the clock's box, where a screen has no room for
+      // the bar: layout.js) is in front of the pitch: a press on it, beside the clock's
+      // ring, or in the bar's throw zone is the pull, even where the projected stance or
+      // target lies underneath it. On a wide canvas a finger takes only the bar's
+      // channel; the rest of its body is throw zone (layout.js linearFirst).
       const onLinear = linear
         ? linearFirst(this.L, g, x, y, {
             touch,
             reach: touch ? linearTune.grabTouch : linearTune.grabMouse,
           })
         : null;
-      const onDial = linear
-        ? onLinear === "dial"
-        : swipe
-          ? Math.hypot(x - g.cx, y - g.cy) <= g.r
-          : hitTest(g, x, y);
+      const onDial = linear ? onLinear === "dial" : hitTest(g, x, y);
       // the target's ring (target-ring.js): a press on it is the aim's, whatever the
-      // linear meter's body, its zone or the clock's outer reach would make of it; only
-      // the knob and the clock's ring come before it (the owner, 2026-11-27)
+      // bar's body, its zone or the clock's outer reach would make of it; only the
+      // knob and the clock's ring come before it (the owner, 2026-11-27)
       const ring = this.targetRing();
-      if (onDial) kind = swipe ? "swipe" : "dial";
+      let pull = false;
+      if (onDial) pull = true;
       else if (onRing(ring, x, y)) kind = "target";
-      else if (onLinear) kind = onLinear;
+      else if (onLinear) pull = true;
       else if (
         this.near(aim.marker, x, y, touch ? tune.grabTouch : tune.grabMouse)
       )
         kind = "target";
       else if (this.near(aim.thrower, x, y, touch ? 44 : 26)) kind = "stance";
-      else if (swipe && y >= this.H / 2) kind = "swipe";
-      // a finger beside the clock's ring, where it hides nothing: the arm is
-      // the angle about the centre as on the ring (touch only)
-      // Where a tap could aim (the far half of the pitch lies under the
-      // track on a wide canvas) the press waits to see which it is: a tap
-      // still aims, a drag turns the arm (move).
-      else if (!linear && !swipe && touch && trackHit(g, x, y)) {
-        kind = this.aimable(x, y) ? "track" : "dial";
-        outside = true;
-      }
-      // the linear meter's throw zone: a tap there aims as any tap does; a
-      // drag becomes the stroke (move)
       else if (
-        linear &&
-        inLinearZone(this.L, x, y, {
-          touch,
-          zoneFrom: tune.zoneFrom,
-          narrow: zoneNarrows(this.L, ring, tune.zoneFrom),
-        })
+        (!linear && touch && trackHit(g, x, y)) ||
+        (linear &&
+          inLinearZone(this.L, x, y, {
+            touch,
+            zoneFrom: tune.zoneFrom,
+            narrow: zoneNarrows(this.L, ring, tune.zoneFrom),
+          }))
       )
-        kind = "zone";
+        pull = true;
       else kind = "tap";
       // the hidden meter: a press anywhere on the pitch (the owner, 2026-12-04: "when
       // you start pulling down, then it just kind of automatically starts doing that")
       // waits to see whether it pulls down (the throw, the heads-up display summoned
       // over the press) or is a tap or another drag (the aim, as ever)
-      if (
-        this.hiddenOn() &&
-        (kind === "dial" ||
-          kind === "swipe" ||
-          kind === "track" ||
-          kind === "zone" ||
-          kind === "none" ||
-          kind === "tap")
-      )
-        kind = "summon";
-      // the timed release: a press on the clock, beside it, or low on a touchscreen
+      if (this.hiddenOn() && (pull || kind === "tap")) kind = "summon";
+      // the timed release: a press on the bar, beside it, or low on a touchscreen
       // (where there is nothing to aim at) is the pull; a tap higher up still aims
-      else if (
-        this.timedOn() &&
-        (kind === "dial" ||
-          kind === "swipe" ||
-          kind === "track" ||
-          kind === "zone" ||
-          kind === "none" ||
-          (touch && kind === "tap" && y >= this.H * 0.6))
-      ) {
+      else if (pull || (touch && kind === "tap" && y >= this.H * 0.6)) {
         kind = "timed";
         stroke = beginTimed(
           y,
@@ -4165,23 +3684,6 @@ export class Game {
         this.timedLast = null;
         this.planOff();
         this.nudge.meterPressed();
-      }
-      if (kind === "swipe") {
-        this.sampleTouch(e, "down");
-        this.planOff();
-      }
-      // the nudge stops on any press on the meter, the finger track or the
-      // throw zone
-      if (kind === "dial" || kind === "swipe") this.nudge.meterPressed();
-      else if (kind === "none") this.nudge.meterPressed();
-      else if (kind === "zone" || kind === "track") this.nudge.zonePressed();
-      if (kind === "dial") {
-        if (linear) grab = y - g.y0;
-        this.dialArm = linear ? 0 : armAt(g, x, y);
-        this.dialNext = null;
-        this.dialFresh = true;
-        this.dialAcc = 0;
-        this.planOff();
       }
     } else if (this.phase === "raise" || this.phase === "punish") {
       kind = this.phase;
@@ -4224,9 +3726,6 @@ export class Game {
       x,
       y,
       moved: false,
-      grab,
-      outside,
-      meter: this.phase === "aim" && kind === "none",
       rel,
       raiseShape,
       stroke,
@@ -4245,9 +3744,7 @@ export class Game {
   }
 
   aimCameraShown() {
-    return this.ptr?.kind === "direct"
-      ? this.ptr.stroke.camera
-      : this.shownAim(this.out?.camera);
+    return this.shownAim(this.out?.camera);
   }
 
   // A ground point's place on the screen (CSS px) under the displayed aim camera.
@@ -4359,65 +3856,11 @@ export class Game {
       // any other drag nudges the aim, as a drag on the pitch does
       p.kind = "tap";
     }
-    if (p.kind === "direct") {
-      for (const sample of e.getCoalescedEvents?.() || [])
-        this.directMove(p, sample);
-      this.directMove(p, e);
-      return;
-    }
-    if (p.kind === "swipe") {
-      const samples = e.getCoalescedEvents?.() || [];
-      for (const sample of samples) this.sampleTouch(sample);
-      // Some browsers omit the dispatched event from the coalesced list.
-      const last = samples.at(-1);
-      if (
-        !last ||
-        last.timeStamp !== e.timeStamp ||
-        last.clientX !== e.clientX ||
-        last.clientY !== e.clientY
-      )
-        this.sampleTouch(e);
-      return;
-    }
-    // The dial uses the latest event once a frame.
     const { x, y } = this.pos(e);
     p.x = x;
     p.y = y;
     if (Math.hypot(x - p.x0, y - p.y0) > tune.tapSlop) p.moved = true;
-    if (p.kind === "zone" && p.moved) {
-      // the stroke: from here on the press drives the knob relatively, as a
-      // grab of the knob does (the press point is the knob's home). The
-      // engine is fed the press, arm 0, first, then where the finger is
-      // (aimFrame), so a stroke down arms the swing as a grab does.
-      const g = this.linearG();
-      p.kind = "dial";
-      p.grab = p.y0 - g.y0;
-      this.nudge.meterPressed();
-      this.dialArm = 0;
-      this.dialNext = armAtY(g, y - p.grab);
-      this.dialFresh = true;
-      this.dialAcc = 0;
-      this.planOff();
-    } else if (p.kind === "track" && p.moved) {
-      // a drag beside the ring after all: the engine is fed the press where
-      // it landed, then where the finger is, as a press on the ring is
-      const g = dialGeometry(this.L.dial);
-      p.kind = "dial";
-      this.nudge.meterPressed();
-      this.dialArm = armAt(g, p.x0, p.y0);
-      this.dialNext = armAt(g, x, y);
-      this.dialFresh = true;
-      this.dialAcc = 0;
-      this.planOff();
-    } else if (p.kind === "dial") {
-      const arm =
-        this.L.meter === "linear"
-          ? armAtY(this.linearG(), y - p.grab)
-          : armAt(dialGeometry(this.L.dial), x, y);
-      if (this.dialNext != null) this.dialNext = arm;
-      else this.dialArm = arm;
-      this.dialFresh = true;
-    } else if (p.kind === "tap" && p.moved && p.rel) {
+    if (p.kind === "tap" && p.moved && p.rel) {
       // a finger's drag anywhere on the pitch moves the circle (relAim)
       p.kind = "target";
       const g = this.relAim(p);
@@ -4445,16 +3888,6 @@ export class Game {
       return;
     }
     if (!p || p.id !== e.pointerId) return;
-    if (p.kind === "direct") {
-      if (!cancelled && !this.modal && this.phase === "aim" && this.mayAct()) {
-        this.directMove(p, e);
-        const plan = directRelease(p.stroke, e.timeStamp / 1000);
-        if (plan) {
-          this.directPending = { stroke: p.stroke, plan };
-          this.nudgeEnd = true;
-        }
-      }
-    }
     // the timed release: letting go of the pull starts the swing
     if (p.kind === "timed" && !cancelled && !this.modal) {
       if (this.phase === "aim" && this.mayAct()) {
@@ -4468,29 +3901,13 @@ export class Game {
           };
       }
     }
-    if (p.kind === "swipe") {
-      if (cancelled) this.cancelSwipe();
-      else this.sampleTouch(e, "up");
-    }
     this.ptr = null;
-    if (p.kind === "dial") {
-      this.dialArm = null; // the release
-      this.dialNext = null;
-      // the next engine frame says whether it threw (aimFrame)
-      if (this.phase === "aim") this.nudgeEnd = true;
-    } else if (p.meter) {
-      // the linear meter's body away from its knob: never a throw
-      this.nudge.pressEnded(false);
-    } else if (p.kind === "target" && !cancelled) {
+    if (p.kind === "target" && !cancelled) {
       // a finger's tap on the circle places it there, as any tap does
       const g = p.rel && p.moved ? this.relAim(p) : this.ground(p.x, p.y);
       if (g && (p.moved || !p.rel || this.aimable(p.x, p.y)))
         this.aimResult(this.engine.setTarget(g.x, g.y, true));
-    } else if (
-      ["tap", "zone", "track", "summon"].includes(p.kind) &&
-      !p.moved &&
-      !cancelled
-    ) {
+    } else if (["tap", "summon"].includes(p.kind) && !p.moved && !cancelled) {
       // a tap on the pitch puts the circle there
       const g = this.ground(p.x, p.y);
       if (this.aimable(p.x, p.y))
@@ -4518,18 +3935,7 @@ export class Game {
     if (r && r.aim) this.out = { ...this.out, aim: r.aim, camera: r.camera };
   }
 
-  sampleTouch(e, phase) {
-    const { x, y } = this.pos(e);
-    const unit = Math.min(this.W, this.H);
-    this.touchSamples.push({
-      phase,
-      x: x / unit,
-      y: y / unit,
-      t: e.timeStamp / 1000,
-    });
-  }
-
-  // The tap: the throw as touch samples, fed on the next frame as a swipe's are.
+  // The tap: the throw as touch samples, fed to the engine on the next frame.
   timedTap(stroke, t) {
     const r = timedRelease(stroke, t);
     const plan = this.out?.aim?.plan;
@@ -4546,33 +3952,12 @@ export class Game {
     this.nudgeEnd = true;
   }
 
-  directMove(p, e) {
-    const { x, y } = this.pos(e);
-    trackDirect(p.stroke, x, y, e.timeStamp / 1000);
-  }
-
-  cancelDirect() {
-    if (this.ptr?.kind === "direct") {
-      const { id } = this.ptr;
-      this.ptr = null;
-      if (this.canvas.hasPointerCapture(id))
-        this.canvas.releasePointerCapture(id);
-    }
-    if (this.directPending) {
-      this.directPending = null;
-      this.nudgeEnd = false;
-    }
-  }
-
+  // The throw being made here is let go of: a timed swing let go and sweeping, the
+  // keys' pull, and a tap's samples not yet fed (the engine hears a cancel).
   cancelSwipe() {
-    this.cancelDirect();
-    // a timed swing let go and sweeping belongs to the input being cancelled
     this.timedSwing = null;
     this.keyPull = null;
-    if (this.ptr?.kind === "swipe" || this.touchSamples.length) {
-      if (this.ptr?.kind === "swipe") this.ptr = null;
-      this.touchSamples = [{ phase: "cancel" }];
-    }
+    if (this.touchSamples.length) this.touchSamples = [{ phase: "cancel" }];
   }
 
   // The wheel over the pitch: the free camera's closer and farther, and nothing else.
@@ -4583,7 +3968,6 @@ export class Game {
   // screen's width the whole line. With the timed release (src/game/timed.js).
   standWanted() {
     return (
-      this.timedOn() &&
       this.phase === "aim" &&
       !this.modal &&
       this.mayAct() &&
@@ -4609,12 +3993,7 @@ export class Game {
     if (e.pointerType !== "touch" || e.pointerId === this.ptr.id) return false;
     if (!this.standWanted()) return false;
     const first = this.ptr;
-    if (
-      !["timed", "summon", "tap", "zone", "track", "dial", "none"].includes(
-        first.kind,
-      )
-    )
-      return false;
+    if (!["timed", "summon", "tap"].includes(first.kind)) return false;
     e.preventDefault();
     const { x, y } = this.pos(e);
     const at = new Map([
@@ -4663,8 +4042,6 @@ export class Game {
     this.slide = null;
     if (this.ptr) {
       this.ptr = null;
-      this.dialArm = null;
-      this.dialNext = null;
     }
   }
 
@@ -4747,14 +4124,6 @@ export class Game {
     // the throw from the keyboard: Space (or Enter) held winds back, let go swings,
     // pressed again is the tap; with One key the wind back ends on a press too
     if ((code === "Space" || code === "Enter") && this.keyThrow(e)) return;
-    if (
-      code === "Escape" &&
-      (this.ptr?.kind === "direct" || this.directPending)
-    ) {
-      this.cancelSwipe();
-      e.preventDefault();
-      return;
-    }
     // a watched raise: a key skips to its end
     if (
       this.phase === "lift" &&

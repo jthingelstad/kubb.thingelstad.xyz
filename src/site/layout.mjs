@@ -163,7 +163,6 @@ ${head({ title, description, path, noindex, app, ...share })}
 ${body}
 </main>
 ${footer(release, path)}
-<script type="module" src="/js/throw-mode.js"></script>
 ${scripts.map((src) => `<script src="${src}" defer></script>`).join("\n")}
 ${analytics(tinylytics)}
 </body>

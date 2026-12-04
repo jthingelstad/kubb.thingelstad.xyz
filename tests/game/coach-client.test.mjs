@@ -1,8 +1,6 @@
-// The throw's coach line in a real browser (src/game/coach.js, Hud.showCoach;
-// a tester, 2026-11-19: "Does it matter how quickly or slowly I track my
-// finger"): shown to a new device and after a SLOW flick, over the meter's
-// prompt, clear of the plan, the minimap and MENU, and gone for a learned
-// device.
+// The throw's coach chip in a real browser (src/game/coach.js, Hud.showCoach): the
+// one throw teaches on its own display, so a new device sees no chip, only the
+// throw's own words.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -72,10 +70,6 @@ for (const [kind, words, name] of [
         assert.equal(c.shown, false, "no coach chip");
         const shown = await page.evaluate(() => window.__kubb.game.meterShown);
         assert.equal(shown.prompt, words);
-        // a SLOW flick has no meaning for the timed release: still no chip
-        await page.evaluate(() => (window.__kubb.game.coachSlow = true));
-        await nextFrame(page);
-        assert.equal((await coach(page)).shown, false);
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();

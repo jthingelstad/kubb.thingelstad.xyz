@@ -12,7 +12,6 @@
 //                      driving the same Game through its seam
 //   /e/<code>          the embed: the pitch's replay, read only, in another
 //                      site's frame (src/embed/embed.js)
-import { swipeEnabled } from "../public/js/throw-mode.js";
 import { readConfig, pitchCode } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
@@ -224,7 +223,6 @@ async function boot() {
     ui,
     sound,
     cards,
-    swipeEnabled,
     neighbours,
   });
   game.onError = fail;
