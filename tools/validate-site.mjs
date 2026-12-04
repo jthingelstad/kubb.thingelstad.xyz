@@ -99,13 +99,15 @@ for (const page of PAGES) {
   // No inline script: the CSP allows none. A JSON data block is not script.
   for (const [tag] of html.matchAll(/<script\b[^>]*>/g))
     assert.ok(
-      /\bsrc="/.test(tag) || /type="application\/json"/.test(tag),
+      /\bsrc="/.test(tag) || /type="application\/(ld\+)?json"/.test(tag),
       `${page.file}: inline script ${tag}`,
     );
   for (const tag of ["<title>", 'name="description"', 'property="og:image"'])
     assert.ok(html.includes(tag), `${page.file}: no ${tag}`);
   assert.ok(html.includes('rel="me"'), `${page.file}: no rel=me`);
 
+  // where the page is canonical: the game's pages on the game's host once it is live
+  let canonicalOrigin = ORIGIN;
   if (page.game) {
     assert.match(html, /<canvas id="pitch"/, `${page.file}: canvas#pitch`);
     assert.match(html, /<div id="ui">/, `${page.file}: div#ui`);
@@ -126,6 +128,7 @@ for (const page of PAGES) {
       "sounds",
     ])
       assert.ok(key in config, `${page.file}: config has no ${key}`);
+    if (config.gameBase) canonicalOrigin = config.gameBase;
     assert.ok(keys.has(config.wasmUrl.slice(1)), `${page.file}: wasm`);
     if (config.luaUrl)
       assert.ok(keys.has(config.luaUrl.slice(1)), `${page.file}: Lua`);
@@ -140,7 +143,7 @@ for (const page of PAGES) {
   }
   assert.match(
     html,
-    new RegExp(`<link rel="canonical" href="${ORIGIN}${page.path}">`),
+    new RegExp(`<link rel="canonical" href="${canonicalOrigin}${page.path}">`),
     `canonical for ${page.path}`,
   );
   const image = html.match(/property="og:image" content="([^"]+)"/)[1];
@@ -350,7 +353,12 @@ const locs = [
 ].map((m) => m[1]);
 assert.deepEqual(
   locs,
-  PAGES.filter((p) => !p.noindex).map((p) => `${ORIGIN}${p.path}`),
+  // the game's indexed page (practice) leaves it once the game has its own host
+  PAGES.filter(
+    (p) =>
+      !p.noindex &&
+      !(p.game && gameBase(process.env.KUBB_PRODUCTION === "true")),
+  ).map((p) => `${ORIGIN}${p.path}`),
 );
 assert.match(
   await read("llms.txt"),

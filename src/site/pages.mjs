@@ -313,6 +313,9 @@ function game(mode) {
       styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
       // A pitch is one person's link: never indexed. Practice is a page.
       noindex: mode !== "practice",
+      // canonical on the game's host once it is live (throwingwood.com/practice/ sends
+      // a browser there)
+      origin: config.gameBase || undefined,
       // and never counted: /p/<code> carries the pitch's code, its invite, in the
       // page's address, which a counter would send on (web 1.8.0; the embed counts
       // nothing either). /privacy/ "Analytics" says so.

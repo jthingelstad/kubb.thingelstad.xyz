@@ -34,17 +34,12 @@ import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
 import { associationKey } from "./delivery-plan.mjs";
 import { robotsTxt, playRobotsTxt, PLAY_ROBOTS } from "../src/site/robots.mjs";
 import { SECURITY_TXT_PATH, securityTxt } from "../src/site/security-txt.mjs";
+import { llmsTxt } from "../src/site/llms.mjs";
 import {
   API_URL,
-  APP_STORE_URL,
-  PITCHSIDE_APP_STORE_URL,
-  PITCHSIDE_TESTFLIGHT_URL,
   LOCAL_PITCH_URL,
-  GAME_READY,
   PITCH_URL,
-  NEWSLETTER_URL,
   ORIGIN,
-  SITE_TITLE,
   gameBase,
 } from "../src/site/site.mjs";
 
@@ -221,7 +216,12 @@ export async function buildSite({
     );
   }
 
-  const indexed = PAGES.filter((page) => !page.noindex);
+  // The game's indexed page (practice) leaves the sitemap once the game has its own
+  // host: throwingwood.com/practice/ answers 301, and play.throwingwood.com's robots.txt
+  // keeps every crawler off (robots.mjs PLAY_ROBOTS).
+  const indexed = PAGES.filter(
+    (page) => !page.noindex && !(page.game && config.gameBase),
+  );
   await fs.writeFile(
     "dist/sitemap.xml",
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexed
@@ -239,31 +239,7 @@ export async function buildSite({
   await fs.writeFile(path.join("dist", SECURITY_TXT_PATH), securityTxt(ORIGIN));
   await fs.writeFile(
     "dist/llms.txt",
-    `# ${SITE_TITLE}
-
-> Kubb is the lawn game where you throw sticks of wood at blocks of wood. Knock them all over, then topple the king. Kubb: Throwing Wood plays by the U.S. National Kubb Championship rules. You can play it in your browser, on iPhone and iPad (free on the App Store) and on Playdate (in development). All three run one engine, the Kubb Engine. ${GAME_READY ? "On the web you can start a pitch and send the link to friends. You can also play or watch the computer, or practice." : "The game is still being built. The pages are up, but a pitch does not play yet."}
-
-## Pages
-
-- [Home](${ORIGIN}/): the game, and the web game itself: play the computer, start a pitch, practice, watch the computer, or join an open game.
-- [iPhone and iPad](${ORIGIN}/ios/): the app, free on the [App Store](${APP_STORE_URL}). New versions can be tested early on TestFlight.
-- [Playdate](${ORIGIN}/playdate/): the Playdate game, thrown with the crank. Still in development.
-- [The Kubb Engine](${ORIGIN}/engine/): the one engine all three run, and how it was checked against real tournament games and video.
-- [Kubb sites we love](${ORIGIN}/love/): USA Kubb, the Kubb World Championship, Minnesota Kubb, Planet Kubb and JP's Backyard Games.
-- [How to play](${ORIGIN}/rules/): the rules of kubb in five short cards, and how to throw on the web.
-- [Practice](${ORIGIN}/practice/): the practice pitch.
-- [Kubb: Pitchside](${ORIGIN}/pitchside/): an iPhone app for keeping score of real games of kubb, played on grass. It comes with fourteen real games from the Planet Kubb archive, and keeps each finished game on the phone and in the scorer's own iCloud Drive; nothing is sent to us. On the [App Store](${PITCHSIDE_APP_STORE_URL}), with a [public beta on TestFlight](${PITCHSIDE_TESTFLIGHT_URL}). Its [support](${ORIGIN}/pitchside/support/) and [privacy](${ORIGIN}/pitchside/privacy/) pages are its own.
-- [Support](${ORIGIN}/support/): how to reach Jamie, who makes the game, and quick answers.
-- [Privacy](${ORIGIN}/privacy/): what the game keeps, on the web and on iPhone.
-- [Newsletter](${NEWSLETTER_URL}): news when there is something new to throw, sent by Buttondown. The sign-up form is at the end of the home page.
-
-A pitch at /p/<code> is one group's game, reached by its link; those pages are not indexed.
-
-## Related
-
-- [Kubb: Throwing Wood on Jamie's Playdate games site](https://playdate.thingelstad.xyz/throwing-wood/)
-- [The Kubb Engine's source](https://github.com/jthingelstad/kubb-engine)
-`,
+    llmsTxt({ gameOrigin: config.gameBase || ORIGIN }),
   );
   await fs.writeFile(
     "dist/revision.json",

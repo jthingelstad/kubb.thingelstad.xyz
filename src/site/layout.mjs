@@ -43,8 +43,29 @@ export function appBanner(id, argument = null) {
   return `<meta name="apple-itunes-app" content="app-id=${esc(id)}${argument ? `, app-argument=${esc(argument)}` : ""}">`;
 }
 
-function head({ title, description, path, noindex, image, imageAlt, app }) {
-  const url = `${ORIGIN}${path}`;
+// Structured data (schema.org JSON-LD): a data block like the game page's config, not
+// script, so the CSP's no-inline-script rule holds. "<" is escaped so no value can
+// close the element.
+export function jsonLd(data) {
+  if (!data) return "";
+  const json = JSON.stringify(data).replace(/</g, "\\u003c");
+  return `<script type="application/ld+json">${json}</script>\n`;
+}
+
+// origin: the host the page is canonical on (the game's pages: the game's host once it
+// is live, config.gameBase); ld: the page's structured data, or none.
+function head({
+  title,
+  description,
+  path,
+  noindex,
+  image,
+  imageAlt,
+  app,
+  origin = ORIGIN,
+  ld = null,
+}) {
+  const url = `${origin}${path}`;
   const imageUrl = `${ORIGIN}${image}`;
   return `<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -67,7 +88,7 @@ ${noindex ? "" : `<meta property="og:url" content="${url}">\n`}<meta property="o
 <meta property="og:image:alt" content="${esc(imageAlt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${imageUrl}">
-${OWNER.relMe.map((href) => `<link rel="me" href="${href}">`).join("\n")}`;
+${jsonLd(ld)}${OWNER.relMe.map((href) => `<link rel="me" href="${href}">`).join("\n")}`;
 }
 
 // The share card every page has, unless it names its own (/pitchside/'s, PITCHSIDE_SHARE).
@@ -142,11 +163,13 @@ export function page({
   share = SHARE,
   // an App Store id for Safari's Smart App Banner (appBanner), or none
   app = null,
+  // schema.org structured data for the page (jsonLd), or none
+  ld = null,
 }) {
   return `<!doctype html>
 <html lang="en">
 <head>
-${head({ title, description, path, noindex, app, ...share })}
+${head({ title, description, path, noindex, app, ld, ...share })}
 </head>
 <body${bodyClass ? ` class="${bodyClass}"` : ""}>
 <a class="skip" href="#main">Skip to the page</a>
@@ -188,13 +211,14 @@ export function gamePage({
   noindex = false,
   tinylytics = false,
   bodyClass = "game",
+  origin = ORIGIN,
 }) {
   // A JSON data block: "<" is escaped so no value can close the element.
   const json = JSON.stringify(config).replace(/</g, "\\u003c");
   return `<!doctype html>
 <html lang="en" class="game-html">
 <head>
-${head({ title, description, path, noindex, ...SHARE })}
+${head({ title, description, path, noindex, origin, ...SHARE })}
 ${styles.map((href) => `<link rel="stylesheet" href="${href}">`).join("\n")}
 <script type="application/json" id="kubb-config">${json}</script>
 <script type="module" src="${script}"></script>
