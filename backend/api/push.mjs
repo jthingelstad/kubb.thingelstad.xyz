@@ -272,6 +272,10 @@ export function withSnap(text, snap) {
 
 // match n's own replay item (dynamo-store.mjs), one a match number
 export const gameKey = (n) => `game#${String(n).padStart(4, "0")}`;
+// The reel item of one game of a pitch: `reel#<n>`, or the pitch's `reel` (its newest
+// game's, and every reel made before games had reels of their own) when n is null.
+export const reelKey = (n) =>
+  n ? `reel#${String(n).padStart(4, "0")}` : "reel";
 
 // One finished match as a pitch's list of games shows it (`games` in the replay
 // answer, API.md): its number, when it ended, the winning side, its turns and the

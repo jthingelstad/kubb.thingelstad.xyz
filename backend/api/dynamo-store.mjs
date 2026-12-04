@@ -33,6 +33,7 @@
 //                         WAITING FOR PLAYERS"). The latest `made` wins. 48 hours.
 //   pitch#<code>  reel    { v, tag, job, state, at, tries, tall?, wide?, edit?, seconds?,
 //                           done?, why?, exp }   the replay's highlight reel
+//   pitch#<code>  reel#<n>  the same, for game n when it is not the pitch's newest
 //   reels#<day>   count   { n, exp }    highlight reels started that UTC day
 //   share#<sha256> share  { code, exp } the code a shared match is kept under
 //   shares#<day>  count   { n, exp }    shares checked that UTC day
@@ -53,7 +54,7 @@ import {
 } from "@aws-sdk/lib-dynamodb";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { REEL_TRIES } from "../reels/tag.mjs";
-import { gameKey, gameLine, halfKey, withSnap } from "./push.mjs";
+import { gameKey, gameLine, halfKey, reelKey, withSnap } from "./push.mjs";
 
 const lost = (error) => error?.name === "ConditionalCheckFailedException";
 const refused = (error) =>
@@ -463,20 +464,25 @@ export function dynamoStore({ client, table, now = Date.now }) {
 
     // Highlight reels: the reel item's fields are its own, which is what lets the reel
     // function's role update only them (infra/site.json, ReelsRole).
-    async getReel(code) {
-      const item = await get(`pitch#${code}`, "reel");
+    // `n`: one game's own reel item (`reel#<n>`), else the pitch's `reel`.
+    async getReel(code, { n = null } = {}) {
+      const item = await get(`pitch#${code}`, reelKey(n));
       if (!item) return null;
       const { pk, sk, ...reel } = item;
       return reel;
     },
-    async putReel(code, { v, tag, job, at, exp, tries = 0 }, { staleBefore }) {
+    async putReel(
+      code,
+      { v, tag, job, at, exp, tries = 0 },
+      { staleBefore, n = null },
+    ) {
       try {
         await client.send(
           new PutCommand({
             TableName: table,
             Item: {
               pk: `pitch#${code}`,
-              sk: "reel",
+              sk: reelKey(n),
               v,
               tag,
               job,
@@ -517,8 +523,8 @@ export function dynamoStore({ client, table, now = Date.now }) {
         throw error;
       }
     },
-    async dropReel(code, job, { at = null } = {}) {
-      const Key = { pk: `pitch#${code}`, sk: "reel" };
+    async dropReel(code, job, { at = null, n = null } = {}) {
+      const Key = { pk: `pitch#${code}`, sk: reelKey(n) };
       try {
         if (at != null) {
           await client.send(

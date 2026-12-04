@@ -252,6 +252,7 @@ const standingOf = (c) =>
 export async function renderReel({
   replay,
   code,
+  game = null, // the game of the pitch, for the end card's link (/p/<code>#<n>)
   out,
   formats = ["tall", "wide"],
   sources,
@@ -271,7 +272,7 @@ export async function renderReel({
   const edit = pickHighlights(scan);
   // nothing to show: no encoder is started on nothing
   if (!edit.moments?.length) throw new NoHighlights();
-  const address = `play.throwingwood.com/p/${code}`;
+  const address = `play.throwingwood.com/p/${code}${game ? `#${game}` : ""}`;
   const qr = endCardCode(address, { log });
   const frames = planFrames(edit);
   const facts = new Map(scan.throws.map((t) => [t.i, t]));

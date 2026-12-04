@@ -1251,6 +1251,104 @@ for (const kind of STORES)
     );
   });
 
+// A reel per game (the owner, 2026-12-04: reels and stats are per game, never across a
+// pitch): the newest game's reel is the pitch's `reel` item, as before; an earlier
+// game's is its own `reel#<n>`, started with `n` so the reel function reads `game#<n>`.
+for (const kind of STORES)
+  test(`${kind}: reel: each game of a pitch has its own`, async () => {
+    const h = harness(kind);
+    const one = matchPushes({ n: 1 });
+    for (const p of [one.start, ...one.acts, one.keep]) await h.push(p);
+    // game 1 is the newest: asking with n=1 is asking for the pitch's reel
+    const first = await h.post("/reel", { pitch: CODE, n: 1 });
+    assert.equal(first.json.v, T0);
+    assert.equal(first.json.reel.state, "rendering");
+    const tag = first.json.reel.tag;
+    assert.deepEqual(h.started, [{ room: CODE, v: T0, tag }]);
+    assert.equal(
+      (await h.post("/reel", { pitch: CODE })).json.reel.state,
+      "rendering",
+    );
+    assert.equal(h.started.length, 1);
+    h.tick(60_000);
+    await h.push(start(2));
+    await h.push(keep(2, REPLAY.log.slice(0, 2), { at: T0 + 60_000 }));
+    await h.push(act(2, 2, { over: true, snap: REPLAY.snap }));
+    // game 2 is the newest now: the pitch's reel is its
+    const second = await h.post("/reel", { pitch: CODE });
+    assert.equal(second.json.v, T0 + 60_000);
+    assert.deepEqual(h.started[1], { room: CODE, v: T0 + 60_000, tag });
+    assert.equal(
+      (await h.post("/reel", { pitch: CODE, n: 2 })).json.v,
+      T0 + 60_000,
+    );
+    assert.equal(h.started.length, 2, "n=2 is the same reel");
+    // game 1 is asked for by its number: its own item and render
+    const again = await h.post("/reel", { pitch: CODE, n: 1, v: T0 });
+    assert.equal(again.json.v, T0);
+    assert.equal(again.json.reel.state, "rendering");
+    assert.deepEqual(h.started[2], { room: CODE, v: T0, tag, n: 1 });
+    assert.equal(
+      (await h.post("/reel", { pitch: CODE, n: 1 })).json.reel.state,
+      "rendering",
+    );
+    assert.equal(h.started.length, 3, "asked again: none more");
+    assert.equal(
+      (await h.post("/reel", { pitch: CODE, n: 1, v: T0 + 60_000 })).json.why,
+      "moved",
+    );
+    assert.deepEqual((await h.post("/reel", { pitch: CODE, n: 3 })).json, {
+      pitch: CODE,
+      v: 0,
+      reel: null,
+      why: "replay",
+    });
+    for (const bad of [0, "x", 10000, 1.5])
+      assert.equal(
+        (await h.post("/reel", { pitch: CODE, n: bad })).status,
+        400,
+        String(bad),
+      );
+  });
+
+test("the reel function renders an earlier game from its own replay and reel item", async () => {
+  const h = harness("dynamo");
+  const one = matchPushes({ n: 1 });
+  for (const p of [one.start, ...one.acts, one.keep]) await h.push(p);
+  const firstReplay = (await h.replay()).replay;
+  h.tick(60_000);
+  await h.push(start(2));
+  await h.push(keep(2, REPLAY.log.slice(0, 2), { at: T0 + 60_000 }));
+  await h.push(act(2, 2, { over: true, snap: REPLAY.snap }));
+  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
+  assert.equal((await reels.getReplay(CODE)).v, T0 + 60_000);
+  const kept = await reels.getReplay(CODE, 1);
+  assert.equal(kept.v, T0);
+  assert.equal(kept.data, JSON.stringify(firstReplay));
+  const { reel } = (await h.post("/reel", { pitch: CODE, n: 1 })).json;
+  const job = `${T0}-${reel.tag}`;
+  // the pitch's own reel item is not this render's
+  assert.equal(await reels.attemptReel(CODE, job), null);
+  assert.deepEqual(await reels.attemptReel(CODE, job, 1), { tries: 1 });
+  const paths = {
+    wide: `/reels/${CODE}/${job}/wide.mp4`,
+    tall: `/reels/${CODE}/${job}/tall.mp4`,
+    edit: `/reels/${CODE}/${job}/edit.json`,
+  };
+  assert.equal(
+    await reels.finishReel(CODE, job, { state: "done", ...paths }, 1),
+    true,
+  );
+  const done = (await h.post("/reel", { pitch: CODE, n: 1 })).json.reel;
+  assert.equal(done.state, "done");
+  assert.equal(done.wide, paths.wide);
+  // game 2's reel is not made by it
+  assert.equal(
+    (await h.post("/reel", { pitch: CODE })).json.reel.state,
+    "rendering",
+  );
+});
+
 // A checked share as the renderer answers it: the fixture played against the computer.
 function checkedShare() {
   const r = structuredClone(REPLAY);

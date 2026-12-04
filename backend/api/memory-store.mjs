@@ -4,7 +4,7 @@
 // and replays as text rather than gzipped).
 
 import { REEL_TRIES } from "../reels/tag.mjs";
-import { gameKey, gameLine, halfKey, withSnap } from "./push.mjs";
+import { gameKey, gameLine, halfKey, reelKey, withSnap } from "./push.mjs";
 
 function replayOf(r) {
   if (!r || !r.v || !r.s || !r.z) return null;
@@ -138,12 +138,16 @@ export function memoryStore({ now = Date.now } = {}) {
       return last?.n === n ? last : null;
     },
 
-    async getReel(code) {
-      const r = get(`pitch#${code}`, "reel");
+    async getReel(code, { n = null } = {}) {
+      const r = get(`pitch#${code}`, reelKey(n));
       return r ? { ...r } : null;
     },
-    async putReel(code, { v, tag, job, at, exp, tries = 0 }, { staleBefore }) {
-      const had = get(`pitch#${code}`, "reel");
+    async putReel(
+      code,
+      { v, tag, job, at, exp, tries = 0 },
+      { staleBefore, n = null },
+    ) {
+      const had = get(`pitch#${code}`, reelKey(n));
       const may =
         !had ||
         had.v < v ||
@@ -154,7 +158,7 @@ export function memoryStore({ now = Date.now } = {}) {
           had.tries === tries &&
           had.tries < REEL_TRIES);
       if (!may) return false;
-      put(`pitch#${code}`, "reel", {
+      put(`pitch#${code}`, reelKey(n), {
         v,
         tag,
         job,
@@ -165,11 +169,11 @@ export function memoryStore({ now = Date.now } = {}) {
       });
       return true;
     },
-    async dropReel(code, job, { at = null } = {}) {
-      const had = items.get(`pitch#${code}|reel`);
+    async dropReel(code, job, { at = null, n = null } = {}) {
+      const had = items.get(`pitch#${code}|${reelKey(n)}`);
       if (!had || had.job !== job) return;
       if (at != null) had.at = at;
-      else del(`pitch#${code}`, "reel");
+      else del(`pitch#${code}`, reelKey(n));
     },
     async countReel(day, cap, exp) {
       return count(`reels#${day}`, cap, exp);

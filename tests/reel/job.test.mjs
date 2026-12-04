@@ -292,3 +292,46 @@ test("a job never renders past its tries, whatever invokes it", async () => {
   assert.deepEqual(third, { state: "failed", why: "render" });
   assert.equal(renders, 2);
 });
+
+test("an earlier game of a pitch: its own replay and reel item, and the end card links it", async () => {
+  const h = await setup({ replay: { ...REPLAY, n: 3 } });
+  const exp = T0 / 1000 + 3600;
+  // game 1, kept under its own number, v 2
+  await h.store.putReplay(
+    ROOM,
+    { v: 2, t: T0, data: JSON.stringify(REPLAY), exp },
+    1,
+  );
+  await h.store.putReel(
+    ROOM,
+    { v: 2, tag: "r1-0.7", job: "2-r1-0.7", at: T0, exp },
+    { staleBefore: 0, n: 1 },
+  );
+  const games = [];
+  const render = async ({ out, game }) => {
+    games.push(game);
+    const files = {};
+    for (const f of ["tall", "wide", "edit"]) {
+      files[f] = `${out}/${f}`;
+      fs.writeFileSync(files[f], f);
+    }
+    return { files, edit: { seconds: 10 } };
+  };
+  const out = await h.run({
+    input: { room: ROOM, v: 2, tag: "r1-0.7", n: 1 },
+    render,
+  });
+  assert.equal(out.state, "done");
+  assert.equal(h.uploads[0].key, `reels/${ROOM}/2-r1-0.7/tall.mp4`);
+  assert.equal((await h.store.getReel(ROOM, { n: 1 })).state, "done");
+  assert.equal((await h.store.getReel(ROOM)).state, "rendering");
+  // the pitch's newest (game 3): its own number on the end card
+  assert.equal((await h.run({ render })).state, "done");
+  assert.deepEqual(games, [1, 3]);
+  // a game number out of shape is refused before anything is read
+  for (const n of [0, 1.5, "1", 10000])
+    assert.equal(
+      (await h.run({ input: { room: ROOM, v: 2, tag: "r1-0.7", n } })).why,
+      "input",
+    );
+});

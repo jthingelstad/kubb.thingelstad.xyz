@@ -337,6 +337,9 @@ export function createApi({
   async function reel(req, msg) {
     const code = codeOf(msg?.pitch);
     const meant = msg.v;
+    // `n`: one game of the pitch (its own reel). The newest game's reel is the pitch's
+    // `reel` item, as before games had reels; an earlier game's is `reel#<n>`.
+    const game = gameOf(msg?.n == null ? null : String(msg.n));
     if (meant !== undefined && (!Number.isSafeInteger(meant) || meant < 1))
       throw new ApiError("bad-message", "`v` must be a kept replay version.");
     // `started` only for the request that began a render: the dashboards count those
@@ -349,9 +352,13 @@ export function createApi({
     };
     if (!startReel) return answer({ v: 0, reel: null, why: "unavailable" });
     let kept, item;
+    let own = null; // the game whose own reel item this is, or null for the pitch's
     try {
-      kept = await store.getReplay(code);
-      item = kept ? await store.getReel(code) : null;
+      const newest = await store.getReplay(code);
+      kept = game ? await store.getGame(code, game) : newest;
+      if (game && kept && !(newest && newest.n === game && newest.v === kept.v))
+        own = game;
+      item = kept ? await store.getReel(code, { n: own }) : null;
     } catch (error) {
       failed("reel read", error);
       throw new ApiError("failed", "The reel could not be read.");
@@ -403,9 +410,9 @@ export function createApi({
           exp: kept.exp,
           tries: takeover?.tries ?? 0,
         },
-        { staleBefore },
+        { staleBefore, n: own },
       );
-      if (!won) item = await store.getReel(code);
+      if (!won) item = await store.getReel(code, { n: own });
       else {
         const day = new Date(t).toISOString().slice(0, 10);
         counted = await store.countReel(
@@ -413,12 +420,12 @@ export function createApi({
           limits.reelsPerDay,
           expiry(limits.reelCountTtl),
         );
-        if (!counted) await store.dropReel(code, job, undo);
+        if (!counted) await store.dropReel(code, job, { ...undo, n: own });
       }
     } catch (error) {
       failed("reel write", error);
       if (won && !counted)
-        await store.dropReel(code, job, undo).catch(() => {});
+        await store.dropReel(code, job, { ...undo, n: own }).catch(() => {});
       throw new ApiError("failed", "The reel could not be asked for.");
     }
     if (won && !counted) return answer({ v: kept.v, reel: null, why: "busy" });
@@ -429,10 +436,15 @@ export function createApi({
         ...(item && item.job === job ? {} : { why: "busy" }),
       });
     try {
-      await startReel({ room: code, v: kept.v, tag });
+      await startReel({
+        room: code,
+        v: kept.v,
+        tag,
+        ...(own ? { n: own } : {}),
+      });
     } catch (error) {
       failed("reel start", error);
-      await store.dropReel(code, job, undo).catch(() => {});
+      await store.dropReel(code, job, { ...undo, n: own }).catch(() => {});
       throw new ApiError("failed", "The reel could not be started.");
     }
     return answer(
