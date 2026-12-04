@@ -63,6 +63,13 @@ var PITCH_ROUTES = [
 function handler(event) {
   var request = event.request;
   var uri = request.uri;
+  // A path opening with two slashes, or a slash and a backslash (a browser reads it as
+  // two), is never ours, and the slash redirect below would answer //example.com/x with
+  // a link to another site: one slash, before any rule reads it.
+  if (/^\/[\/\\\t\n\r]/.test(uri)) {
+    uri = "/" + uri.replace(/^[\/\\\t\n\r]+/, "");
+    request.uri = uri;
+  }
   var query = Object.keys(request.querystring)
     .map(function (k) {
       var v = request.querystring[k];

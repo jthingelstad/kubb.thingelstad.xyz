@@ -9,10 +9,13 @@
     "drive": "node driver/driver.mjs"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.9.0",
+    "@cloudflare/vitest-plugin": "1.10.3",
     "cf": "1.0.0-rc.2",
     "vitest": "4.1.12",
-    "wrangler": "4.166.0",
-    "ws": "8.23.0"
+    "wrangler": "4.171.0",
+    "ws": "8.23.1"
+  },
+  "overrides": {
+    "ws": "$ws"
   }
 }

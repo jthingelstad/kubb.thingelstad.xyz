@@ -306,6 +306,47 @@ test("/p and /p/ go on to a new pitch, keeping the query", () => {
   }
 });
 
+test("no address redirects to another site", async () => {
+  // https://throwingwood.com//example.com/x answered 301 to //example.com/x/, a link a
+  // browser follows to example.com; /\example.com/x the same (a browser reads "/\" as
+  // "//"). The function sees the path as CloudFront hands it over, so build it by hand.
+  const raw = (fn, uri, host = "throwingwood.com") =>
+    fn({
+      request: { uri, querystring: {}, headers: { host: { value: host } } },
+    });
+  const off = viewer;
+  const on = vm.runInNewContext(
+    `${withPlayHost(await fs.readFile("infra/viewer-request.js", "utf8"))}\nhandler;`,
+    {},
+  );
+  for (const fn of [off, on])
+    for (const host of ["throwingwood.com", "play.throwingwood.com"])
+      for (const uri of [
+        "//example.com/x",
+        "///example.com/x",
+        "/\\example.com/x",
+        "/\\/example.com/x",
+        "/\t/example.com/x",
+        "//example.com",
+        "//p/abcd2345",
+      ]) {
+        const r = raw(fn, uri, host);
+        const location = r.headers?.location?.value;
+        if (location === undefined) {
+          assert.match(r.uri, /^\/[^/\\]/, `${host}${uri}`);
+          continue;
+        }
+        const to = new URL(location, `https://${host}/`);
+        assert.ok(
+          to.hostname.endsWith("throwingwood.com"),
+          `${host}${JSON.stringify(uri)} -> ${location}`,
+        );
+      }
+  // the ordinary pages are as they were
+  assert.equal(raw(off, "/rules").headers.location.value, "/rules/");
+  assert.equal(raw(off, "/rules/").uri, "/rules/index.html");
+});
+
 test("an embed and a share image at any code, each with the code as ?pitch=", () => {
   for (const [address, uri, code] of [
     ["/p/abcd2345", "/pitch/index.html", "abcd2345"],
