@@ -34,7 +34,7 @@ const decode = ({ data, width, height }) =>
   jsQR(data, width, height, { inversionAttempts: "dontInvert" })?.data ?? null;
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const link = (code) => `https://throwingwood.com/p/${code}`;
+const link = (code) => `https://play.throwingwood.com/p/${code}`;
 const SHORT = "7hq4mz2kpa"; // the browser's codes are 10 characters
 const LONGEST = ALPHABET.repeat(2).slice(0, 24); // the rooms take 8 to 24
 
@@ -71,7 +71,7 @@ for (const format of ["tall", "wide"])
       const canvas = createCanvas(W, H);
       const ctx = canvas.getContext("2d");
       const L = O.layoutFor(format, W, H);
-      const address = `throwingwood.com/p/${code}`;
+      const address = `play.throwingwood.com/p/${code}`;
       const qr = endCardCode(address);
       assert.ok(qr);
       // a pitch-coloured frame under it, as the reel has
@@ -92,7 +92,7 @@ const card = (qr) => ({
   winner: "A",
   teams: { A: "North", B: "South" },
   line: "Took the king in 9 turns",
-  address: `throwingwood.com/p/${SHORT}`,
+  address: `play.throwingwood.com/p/${SHORT}`,
   qr,
 });
 function drawn(format, draw) {

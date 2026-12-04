@@ -13,7 +13,7 @@ import {
   takeOldStorage,
 } from "../../src/net/handoff.js";
 import { ORIGIN, PLAY_HOST } from "../../src/site/site.mjs";
-import { GAME_HOST, PUBLIC_ORIGIN, linkOrigin } from "../../src/site/config.js";
+import { linkOrigin } from "../../src/site/config.js";
 
 function storage(init = {}) {
   const map = new Map(Object.entries(init));
@@ -222,15 +222,13 @@ test("blocked storage, whose getter throws, never stops the page", async () => {
   }
 });
 
-test("a pitch's link names throwingwood.com on the game's host, this page's origin elsewhere", () => {
-  assert.equal(GAME_HOST, PLAY_HOST);
-  assert.equal(PUBLIC_ORIGIN, ORIGIN);
+test("a pitch's link names this page's origin: play.throwingwood.com on the game's host", () => {
   assert.equal(
     linkOrigin({
       hostname: "play.throwingwood.com",
       origin: "https://play.throwingwood.com",
     }),
-    "https://throwingwood.com",
+    "https://play.throwingwood.com",
   );
   assert.equal(
     linkOrigin({ hostname: "127.0.0.1", origin: "http://127.0.0.1:4322" }),

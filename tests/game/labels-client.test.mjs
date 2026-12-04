@@ -130,7 +130,7 @@ browserTest("the menu's rows say what they set and show it", async () => {
     // and no "Also plays" line, since the site carries the newest engine alone
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      "1.27.0 (1.13.0)",
+      "1.27.1 (1.13.0)",
     );
     assert.equal(
       await page.locator("[data-test=menu-version-also]").count(),

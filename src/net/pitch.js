@@ -78,7 +78,7 @@ import {
 } from "../replay/player.js";
 import { NamesRefused } from "../engine/index.js";
 import { fetchReplay, lookupReplay, replayFrom } from "../replay/fetch.js";
-import { openEmbed, EMBED_ORIGIN } from "../ui/embed.js";
+import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
@@ -260,7 +260,8 @@ export class Pitch {
     this.pageReel = reelFromPage(
       document.querySelector('meta[property="og:video"]')?.content,
       this.code,
-      [EMBED_ORIGIN, location.origin],
+      // a page written before the links moved names the site
+      [EMBED_ORIGIN, SITE_ORIGIN, location.origin],
     );
     const kept = prefs.get("pitchOptions", {});
     game.newPractice(previewOptions(kept));

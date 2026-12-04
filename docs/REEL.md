@@ -144,7 +144,7 @@ PNG per format. Both formats are H.264 High, yuv420p, 30 fps, AAC sound and fast
   - a title card: KUBB: THROWING WOOD, HIGHLIGHTS and the team plates;
   - a caption per moment in plain words, with a TURN kicker;
   - STANDING, the kubbs left in each half;
-  - an end card: the winner, how, and `throwingwood.com/p/<code>` with its QR code
+  - an end card: the winner, how, and `play.throwingwood.com/p/<code>` with its QR code
     (below).
 
   In the tall frame all text stays inside 14% to 80% of the height and left of 84% of
@@ -159,8 +159,8 @@ PNG per format. Both formats are H.264 High, yuv420p, 30 fps, AAC sound and fast
 The last 3.6 s of every reel (`endSeconds`; it fades in over its first 0.6 s, so it
 stands whole for 3 s), drawn by `endCard` in `overlay.mjs`: KUBB: THROWING WOOD, the
 winner and WINS, how it was won, WATCH THE WHOLE MATCH and the address
-`throwingwood.com/p/<code>`, and beside it a QR code of the same link as a viewer would
-type it, `https://throwingwood.com/p/<code>` (the owner, 2026-11-20: "the final frame
+`play.throwingwood.com/p/<code>`, and beside it a QR code of the same link as a viewer would
+type it, `https://play.throwingwood.com/p/<code>` (the owner, 2026-11-20: "the final frame
 shows a URL… we should add a QR code there… it may be easier for folks").
 
 - **The encoder** is `backend/reels/qr.mjs`, written here (byte mode, versions 1 to
@@ -298,7 +298,7 @@ else in it assumes two people:
 - **The title card** says the computer's level under its plate (COMPUTER, CLUB): a win
   against the pro computer is not one against the beginner.
 
-The end card's `throwingwood.com/p/<code>` stays: a shared match gets a code like any
+The end card's `play.throwingwood.com/p/<code>` stays: a shared match gets a code like any
 pitch, and its link shows the replay as the end card's WATCH THE WHOLE MATCH promises.
 
 ## What a player sees
@@ -311,7 +311,7 @@ pitch, and its link shows the replay as the end card's WATCH THE WHOLE MATCH pro
   opens a card before anything is sent (the words are in "Sharing a match against the
   computer" below). The player sees the name the reel will show, can change it, and
   sends it. Nothing goes until they press SHARE AND MAKE THE REEL. The match then has a
-  link, `throwingwood.com/p/<code>`, and is from then on a finished pitch like any other:
+  link, `play.throwingwood.com/p/<code>`, and is from then on a finished pitch like any other:
   its page shows the result, WATCH REPLAY, EMBED and the reel. A match shared once keeps
   its code: asking again gives the same link.
 - **Asking.** The button becomes MAKING YOUR REEL with a slow bar and "About a minute.
@@ -322,7 +322,7 @@ pitch, and its link shows the replay as the end card's WATCH THE WHOLE MATCH pro
   - DOWNLOAD TALL and DOWNLOAD WIDE save `throwing-wood-<code>-tall.mp4` and
     `-wide.mp4`.
   - SHARE, where the browser can share files, hands the tall file to the phone's share
-    sheet. COPY LINK copies `throwingwood.com/p/<code>`. The iPhone's SHARE always
+    sheet. COPY LINK copies `play.throwingwood.com/p/<code>`. The iPhone's SHARE always
     has the file (below).
   - Anyone who opens the pitch later sees WATCH THE REEL in place of MAKE.
 - **No kept replay** (a match from before replays, or one whose keep failed): no
@@ -376,7 +376,7 @@ start.
 | Card buttons                         | SHARE AND MAKE THE REEL, NOT NOW; after sending TRY AGAIN, BACK                                                                                |
 | `name` (the server refused the name) | Pick a name for your side.                                                                                                                     |
 | While it is checked                  | CHECKING THE MATCH, the slow bar, then "This takes a few seconds."                                                                             |
-| The link, once shared                | The link: https://throwingwood.com/p/<code>                                                                                                    |
+| The link, once shared                | The link: https://play.throwingwood.com/p/<code>                                                                                               |
 | `engine`                             | This match was played on another version of the game, so it cannot be shared.                                                                  |
 | `does-not-replay`                    | This match did not pass the check, so it cannot be shared.                                                                                     |
 | `too-long` (known here too)          | This match is too long to share.                                                                                                               |
@@ -804,7 +804,7 @@ the server's, so nothing is lost. No push notification.
 **The video.** When the reel is `done` the app downloads the tall MP4 (about 5 MB) to
 Caches and shows it playing, muted, looping. SHARE opens the share sheet with the file
 itself, so it goes to Messages, Photos (Save Video), TikTok, YouTube or Files as a video
-and not a link. COPY LINK copies `throwingwood.com/p/<code>`. Saving to Photos through
+and not a link. COPY LINK copies `play.throwingwood.com/p/<code>`. Saving to Photos through
 the sheet needs the add-only photo library usage string in the app.
 
 **What stays on the phone.** The finished match (start and log, step 1 below) until the next

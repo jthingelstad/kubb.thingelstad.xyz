@@ -24,8 +24,11 @@ list): in step at once, mid-match or not, it never acts or hosts and has its own
 between matches. docs/OBSERVER.md.
 
 With the game on its own host (`"playHost"`, AGENTS.md "Hosting") these pages are
-play.throwingwood.com's, and throwingwood.com sends a browser there; the pitch link people
-share stays `https://throwingwood.com/p/<code>`. The first time a browser opens a game page
+play.throwingwood.com's, and throwingwood.com sends a browser there. A pitch's link, its
+replay and its embed are play.'s too, `https://play.throwingwood.com/p/<code>` (the owner,
+2026-12-04: "the replay URLs feel like they should be on the play URL"), and play.'s
+robots.txt keeps every crawler off the whole host; a link made before, on throwingwood.com,
+takes the 301. The first time a browser opens a game page
 on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
 (`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
 
@@ -1139,7 +1142,7 @@ tested without a browser.
   are links with `download` (`throwing-wood-<code>-tall.mp4`, `-wide.mp4`); SHARE where
   `navigator.canShare({ files })` takes a video hands over the tall file (fetched when
   the card opens, so the share sheet opens on the press); COPY LINK copies
-  `https://throwingwood.com/p/<code>`.
+  `https://play.throwingwood.com/p/<code>`.
 - **On load.** The pages function writes `og:video` (the wide file) into `/p/<code>`
   when the reel is done beside this match's kept replay (`backend/pages/pitch.mjs`).
   `reelFromPage` reads it, and only for the match the browser found finished on
@@ -1197,7 +1200,7 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   (each action with its hash, and the last snapshot, against `LOG_BUDGET`), the card says
   "This match is too long to share." without sending. Short of that the server decides.
 - **Answers.** `shared` with a code: the share card closes and the reel card opens for
-  that code (`Reel` with `link`: the link `https://throwingwood.com/p/<code>` and COPY
+  that code (`Reel` with `link`: the link `https://play.throwingwood.com/p/<code>` and COPY
   LINK in every state), and it asks for the reel at once, as a press would: SHARE AND
   MAKE THE REEL was the request. Closed while checking, the reel is asked for all the
   same and the button shows how it goes. From then on the button opens the reel card; the

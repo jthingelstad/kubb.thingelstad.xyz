@@ -271,7 +271,7 @@ export async function renderReel({
   const edit = pickHighlights(scan);
   // nothing to show: no encoder is started on nothing
   if (!edit.moments?.length) throw new NoHighlights();
-  const address = `throwingwood.com/p/${code}`;
+  const address = `play.throwingwood.com/p/${code}`;
   const qr = endCardCode(address, { log });
   const frames = planFrames(edit);
   const facts = new Map(scan.throws.map((t) => [t.i, t]));

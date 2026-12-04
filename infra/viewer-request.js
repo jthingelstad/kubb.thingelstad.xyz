@@ -25,8 +25,10 @@
 //   are served as they are, and any other page answers 301 to throwingwood.com.
 // Files (a last segment with a dot: assets, /og/<code>.png, versions.json, the app
 // association) and /pitchside/stats/ (the game's score sheet opens it on its own
-// origin, src/pitchside/handoff.js) are served on both. The public pitch link stays
-// https://throwingwood.com/p/<code>: the iPhone app opens it before any redirect.
+// origin, src/pitchside/handoff.js) are served on both, but for play.'s /robots.txt,
+// which is /robots-play.txt (src/site/robots.mjs). A pitch's link is
+// https://play.throwingwood.com/p/<code> (the owner, 2026-12-04); one made before, on
+// throwingwood.com, takes the 301 above.
 //
 // The site's address is https://throwingwood.com (since 2026-11-17). The
 // old address and www answer every route here with a 301 to the same path
@@ -109,6 +111,10 @@ function handler(event) {
           location: { value: moveTo + (query ? "?" + query : "") },
         },
       };
+    if (host === PLAY && uri === "/robots.txt") {
+      request.uri = "/robots-play.txt";
+      return request;
+    }
     if (host === PLAY && uri === "/") {
       request.uri = "/play/index.html";
       return request;

@@ -32,7 +32,7 @@ import { makeRelease } from "../src/site/release.js";
 import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
 import { associationKey } from "./delivery-plan.mjs";
-import { robotsTxt } from "../src/site/robots.mjs";
+import { robotsTxt, playRobotsTxt, PLAY_ROBOTS } from "../src/site/robots.mjs";
 import {
   API_URL,
   APP_STORE_URL,
@@ -231,6 +231,7 @@ export async function buildSite({
       .join("\n")}\n</urlset>\n`,
   );
   await fs.writeFile("dist/robots.txt", robotsTxt(ORIGIN));
+  await fs.writeFile("dist" + PLAY_ROBOTS, playRobotsTxt());
   await fs.writeFile(
     "dist/llms.txt",
     `# ${SITE_TITLE}
