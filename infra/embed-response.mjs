@@ -17,6 +17,14 @@ import {
   handoffSecurityPolicy,
 } from "../src/site/csp.mjs";
 
+// The powerful browser features no page of the site uses, turned off for it and for
+// anything it frames (the security review of 2026-12-02). The game uses sound, the
+// clipboard (COPY) and the share sheet, which no entry here touches. The site's response
+// headers policy (Headers in infra/site.json) carries the same value; tests/site holds
+// the two together.
+export const PERMISSIONS_POLICY =
+  "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()";
+
 export const HANDOFF_PATH = "/handoff/";
 
 export function embedHeaders(policy = embedSecurityPolicy()) {
@@ -25,6 +33,7 @@ export function embedHeaders(policy = embedSecurityPolicy()) {
     "strict-transport-security": "max-age=31536000",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
+    "permissions-policy": PERMISSIONS_POLICY,
   };
 }
 
