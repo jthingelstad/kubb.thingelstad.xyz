@@ -24,6 +24,7 @@ import { drawGlow } from "./glow.js";
 import { Stardust } from "./stardust.js";
 import { Impacts } from "./impacts.js";
 import { horizon } from "./scenery.js";
+import { drawArena, drawRidge } from "./arena.js";
 
 export const tune = {
   near: 0.15, // m, in front of the camera
@@ -723,10 +724,14 @@ export function makeNeon({ reduced = false } = {}) {
     },
     clearing: NO_ROUGH,
     makeFx: () => new NeonFx({ reduced }),
-    sky: null,
+    // the arena round the grid (src/render/arena.js): the ridge on the horizon,
+    // then the wall, the pylons and the trails
+    sky: (ctx, cam, kx, B) => drawRidge(ctx, cam, kx, B),
     rough: drawFloor,
     lightGround: null,
     lines: drawLines,
+    scenery: (ctx, cam, kx, B, G, scene) =>
+      drawArena(ctx, cam, kx, B, scene, reduced),
     beforePieces: (ctx, cam, kx, shown, projs, set, scene) => {
       scene?.fx?.drawFloor?.(ctx, cam, kx);
       drawHalos(ctx, cam, kx, shown);

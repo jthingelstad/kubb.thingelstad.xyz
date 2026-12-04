@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.36.0",
+    "date": "2026-12-04",
+    "engine": "1.13.2",
+    "notes": [
+      "Park is a park now: a summer sky with clouds and a kite, a line of trees, shade trees, a bench, a picnic blanket and a path.",
+      "Techno has an arena: a glowing ridge on the horizon, a red and blue wall of light round the floor, and light pylons at its corners.",
+      "Camping's clearing is ringed by pines, lit on the side that faces the fire."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.35.0",
     "date": "2026-12-04",
     "engine": "1.13.2",

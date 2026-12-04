@@ -19,6 +19,7 @@
 import { project, projectPoly } from "./camera.js";
 import { NIGHT } from "./palette.js";
 import { drawGlow, newCanvas } from "./glow.js";
+import { drawWoods } from "./woods.js";
 
 // ---------- numbers ----------
 
@@ -924,6 +925,17 @@ export function makeNight({ reduced = false } = {}) {
     sky: (ctx, cam, kx, B, G, scene) =>
       drawSky(ctx, cam, kx, B, G, scene, reduced),
     rough: drawRough,
+    // the pines round the clearing's rim (src/render/woods.js)
+    scenery: (ctx, cam, kx, B, G, scene) =>
+      drawWoods(
+        ctx,
+        cam,
+        kx,
+        B,
+        tune.clearing,
+        scene,
+        reduced ? 0 : scene?.time || 0,
+      ),
     // the moon's pool: a full-frame stamp cost a throttled frame 8 ms; the
     // clearing's dark edge does most of its work, so it is off
     lightGround: tune.vignette ? drawLightGround : null,
