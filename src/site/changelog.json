@@ -1,6 +1,27 @@
 [
   {
     "part": "web",
+    "version": "1.40.0",
+    "date": "2026-12-04",
+    "engine": "1.13.4",
+    "notes": [
+      "The Court is a sports hall now, with a live court playing either side of yours, nets between them, benches and club banners.",
+      "The Tournament has more shade tents and a line of club flags; the Beach a lifeguard's chair, a sandcastle and gulls.",
+      "Snow has a warming hut and a sled, and Mars a lander, a dome, a dust devil and Earth low in the sky.",
+      "Black & White gains low dithered hills and clouds drawn in ink."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.4",
+    "date": "2026-12-04",
+    "throws": "same",
+    "notes": [
+      "The courts beside yours on the Court keep their batons and kubbs inside their own boards. Every throw on your pitch plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.39.0",
     "date": "2026-12-04",
     "engine": "1.13.2",

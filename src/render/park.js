@@ -27,6 +27,7 @@ import {
   oaks,
   pine,
   polyPath,
+  skyPoint,
   standAt,
 } from "./scenery.js";
 
@@ -78,7 +79,7 @@ const TREES = (() => {
 })();
 
 // The park things, outside the sidelines (Team A's frame: the thrower looks up +y).
-const THINGS = [
+export const THINGS = [
   { kind: "bench", x: -7, y: 9 },
   { kind: "bin", x: -7.1, y: 11.2 },
   { kind: "lamp", x: -9.4, y: 15.4 },
@@ -86,7 +87,7 @@ const THINGS = [
   { kind: "cooler", x: 4.75, y: 10.05 },
   { kind: "crate", x: 5.75, y: 11.1 },
 ];
-const BLANKET = { x0: 4.5, y0: 10.0, x1: 6.3, y1: 11.4 };
+export const BLANKET = { x0: 4.5, y0: 10.0, x1: 6.3, y1: 11.4 };
 
 // The worn path: a strip of bare ground across the far left corner, never on the
 // pitch (its nearest point is about 5 m off the far left corner).
@@ -129,19 +130,6 @@ const CLOUDS = (() => {
   }
   return out;
 })();
-
-// A direction from the camera as a point on the frame, or null behind it.
-function skyPoint(cam, azDeg, elDeg) {
-  const az = azDeg * deg,
-    el = elDeg * deg,
-    far = 5000;
-  return project(
-    cam,
-    cam.px - Math.sin(az) * Math.cos(el) * far,
-    cam.py + Math.cos(az) * Math.cos(el) * far,
-    cam.pz + Math.sin(el) * far,
-  );
-}
 
 function cloud(ctx, cam, c, az) {
   const p = skyPoint(cam, az, c.el);

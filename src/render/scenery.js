@@ -106,6 +106,20 @@ export function skyGradient(ctx, cam, B, top, low) {
   return hz;
 }
 
+// A direction from the camera, azimuth from +y toward -x and elevation in degrees, as
+// a point on the frame, or null behind it (the sky's things: clouds, birds, a planet).
+export function skyPoint(cam, azDeg, elDeg) {
+  const az = (azDeg * Math.PI) / 180,
+    el = (elDeg * Math.PI) / 180,
+    far = 5000;
+  return project(
+    cam,
+    cam.px - Math.sin(az) * Math.cos(el) * far,
+    cam.py + Math.cos(az) * Math.cos(el) * far,
+    cam.pz + Math.sin(el) * far,
+  );
+}
+
 // The depth along the camera of the pitch's middle: things nearer the camera than
 // it are left out (in the wide view they would stand between the camera and the
 // pitch), so whatever is drawn is behind what the pitch shows.

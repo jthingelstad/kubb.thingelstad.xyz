@@ -20,6 +20,7 @@ import {
   middleDepth,
   polyPath,
   skyGradient,
+  skyPoint,
   standAt,
 } from "./scenery.js";
 
@@ -44,6 +45,11 @@ export const tune = {
     { x: -5.4, y: 2.6, w: 0.8, l: 1.6, c: 2 },
   ],
   sail: { x: -14, y: 42, h: 4 },
+  // since web 1.40.0: a lifeguard's chair past the far left corner, a sandcastle by
+  // the right sideline, and gulls wheeling over the water (still with reduced motion)
+  lifeguard: { x: -7.4, y: 10.3, h: 2.6 },
+  castle: { x: 4.3, y: 5.4 },
+  gulls: 4,
   grassFrom: 3.4, // m from the middle, either side: the dune grass
 };
 
@@ -253,14 +259,215 @@ function sail(ctx, cam, kx, B) {
   );
 }
 
-function drawThings(ctx, cam, kx, B) {
+// The lifeguard's chair: four splayed white legs, a seat high up with a red back, and
+// a striped shade over it.
+function lifeguard(ctx, at, kx) {
+  const s = at.s,
+    H = tune.lifeguard.h * s;
+  if (H * kx < 6) return;
+  const w = inkFor(H, kx);
+  const { x, y } = at;
+  const seat = y - H * 0.62;
+  inked(
+    ctx,
+    () => {
+      for (const [a, b] of [
+        [-0.55, -0.32],
+        [0.55, 0.32],
+        [-0.3, -0.2],
+        [0.3, 0.2],
+      ]) {
+        ctx.moveTo(x + a * s, y);
+        ctx.lineTo(x + b * s, seat);
+      }
+      // the rungs
+      for (const v of [0.25, 0.45]) {
+        const yy = y - H * 0.62 * v;
+        const half = (0.55 - (0.55 - 0.32) * v) * s;
+        ctx.moveTo(x - half, yy);
+        ctx.lineTo(x + half, yy);
+      }
+    },
+    null,
+    "#16130f",
+    w * 1.9,
+  );
+  inked(
+    ctx,
+    () => {
+      for (const [a, b] of [
+        [-0.55, -0.32],
+        [0.55, 0.32],
+        [-0.3, -0.2],
+        [0.3, 0.2],
+      ]) {
+        ctx.moveTo(x + a * s, y);
+        ctx.lineTo(x + b * s, seat);
+      }
+    },
+    null,
+    BEACH.pole,
+    w * 0.9,
+  );
+  inked(
+    ctx,
+    () => ctx.rect(x - s * 0.42, seat - s * 0.06, s * 0.84, s * 0.1),
+    BEACH.pole,
+    "#16130f",
+    w,
+  );
+  inked(
+    ctx,
+    () => ctx.rect(x - s * 0.3, seat - s * 0.6, s * 0.6, s * 0.52),
+    BEACH.hull,
+    "#16130f",
+    w,
+  );
+  // the shade, on a pole behind the seat
+  inked(
+    ctx,
+    () => ctx.rect(x - s * 0.02, seat - s * 1.05, s * 0.04, s * 0.45),
+    BEACH.pole,
+    "#16130f",
+    w * 0.6,
+  );
+  const top = seat - s * 1.05;
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = i % 2 ? "#ffffff" : BEACH.hull;
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.55 + i * s * 0.275, top + s * 0.12);
+    ctx.lineTo(x - s * 0.55 + (i + 1) * s * 0.275, top + s * 0.12);
+    ctx.lineTo(x, top - s * 0.16);
+    ctx.closePath();
+    ctx.fill();
+  }
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(x - s * 0.55, top + s * 0.12);
+      ctx.lineTo(x + s * 0.55, top + s * 0.12);
+      ctx.lineTo(x, top - s * 0.16);
+      ctx.closePath();
+    },
+    null,
+    "#16130f",
+    w,
+  );
+}
+
+// A sandcastle: a keep and two towers with battlements and a little flag.
+function castle(ctx, at, kx) {
+  const s = at.s;
+  if (s * 0.5 * kx < 5) return;
+  const w = inkFor(s * 0.5, kx);
+  const { x, y } = at;
+  const sand = BEACH.puff[0],
+    shade = BEACH.puff[1];
+  const tower = (cx, wide, tall) =>
+    inked(
+      ctx,
+      () => {
+        const l = x + cx * s - (wide / 2) * s,
+          r = l + wide * s,
+          t = y - tall * s;
+        ctx.moveTo(l, y);
+        ctx.lineTo(l, t);
+        const n = 3;
+        for (let i = 0; i < n; i++) {
+          const a = l + ((r - l) * i) / n,
+            b = l + ((r - l) * (i + 0.5)) / n,
+            c = l + ((r - l) * (i + 1)) / n;
+          ctx.lineTo(a, t - s * 0.05);
+          ctx.lineTo(b, t - s * 0.05);
+          ctx.lineTo(b, t);
+          ctx.lineTo(c, t);
+        }
+        ctx.lineTo(r, y);
+        ctx.closePath();
+      },
+      sand,
+      "#16130f",
+      w,
+    );
+  inked(
+    ctx,
+    () => ctx.ellipse(x, y, s * 0.45, s * 0.08, 0, 0, Math.PI * 2),
+    shade,
+    null,
+    0,
+  );
+  tower(-0.24, 0.16, 0.32);
+  tower(0.24, 0.16, 0.32);
+  tower(0, 0.3, 0.22);
+  ctx.strokeStyle = "#16130f";
+  ctx.lineWidth = w * 0.6;
+  ctx.beginPath();
+  ctx.moveTo(x - 0.24 * s, y - 0.37 * s);
+  ctx.lineTo(x - 0.24 * s, y - 0.55 * s);
+  ctx.stroke();
+  ctx.fillStyle = BEACH.hull;
+  ctx.beginPath();
+  ctx.moveTo(x - 0.24 * s, y - 0.55 * s);
+  ctx.lineTo(x - 0.1 * s, y - 0.5 * s);
+  ctx.lineTo(x - 0.24 * s, y - 0.45 * s);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Gulls wheeling slowly over the water past the far end: each a white M with an ink
+// edge, on a wide circle of its own.
+function gulls(ctx, cam, kx, t) {
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (let i = 0; i < tune.gulls; i++) {
+    const speed = 0.05 + hash(i * 7 + 1) * 0.04;
+    const a = t * speed + hash(i * 3 + 2) * 6.28;
+    const az = -40 + hash(i * 5 + 3) * 70 + Math.cos(a) * 9;
+    const el = 5 + hash(i * 11 + 4) * 5 + Math.sin(a) * 1.4;
+    const p = skyPoint(cam, az, el);
+    if (!p) continue;
+    const r = 0.42 * deg * cam.f;
+    const flap = Math.sin(t * 5 + i * 2) * 0.25;
+    const path = () => {
+      ctx.beginPath();
+      ctx.moveTo(p[0] - r, p[1] - r * (0.15 + flap));
+      ctx.quadraticCurveTo(p[0] - r * 0.5, p[1] - r * 0.55, p[0], p[1]);
+      ctx.quadraticCurveTo(
+        p[0] + r * 0.5,
+        p[1] - r * 0.55,
+        p[0] + r,
+        p[1] - r * (0.15 + flap),
+      );
+    };
+    path();
+    ctx.strokeStyle = "#4b5a63";
+    ctx.lineWidth = Math.max(2.2, r * kx * 0.35) / kx;
+    ctx.stroke();
+    path();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1, r * kx * 0.18) / kx;
+    ctx.stroke();
+  }
+}
+
+function drawThings(ctx, cam, kx, B, G, scene, reduced) {
   const nearest = middleDepth(cam);
+  gulls(ctx, cam, kx, reduced ? 0 : scene?.time || 0);
   sail(ctx, cam, kx, B);
   for (const t of tune.towels) towel(ctx, cam, t);
   tufts(ctx, cam, kx, B, nearest);
-  for (const u of farToNear(cam, tune.umbrellas)) {
+  const L = tune.lifeguard,
+    C = tune.castle;
+  for (const u of farToNear(cam, [
+    ...tune.umbrellas,
+    { ...L, kind: "lifeguard" },
+    { ...C, kind: "castle" },
+  ])) {
     const at = standAt(cam, u.x, u.y, B, nearest, 3);
-    if (at) umbrella(ctx, at, u, kx);
+    if (!at) continue;
+    if (u.kind === "lifeguard") lifeguard(ctx, at, kx);
+    else if (u.kind === "castle") castle(ctx, at, kx);
+    else umbrella(ctx, at, u, kx);
   }
 }
 
@@ -282,7 +489,8 @@ export function makeBeach({ reduced = false } = {}) {
     cone: BEACH.cone,
     sky: drawSky,
     beyond: drawSea,
-    scenery: drawThings,
+    scenery: (ctx, cam, kx, B, G, scene) =>
+      drawThings(ctx, cam, kx, B, G, scene, reduced),
     makeFx: () =>
       new Impacts({ style: "puff", reduced, colors: { puff: BEACH.puff } }),
     afterPieces: (ctx, cam, kx, B, scene) => scene.fx?.draw(ctx, cam, kx),

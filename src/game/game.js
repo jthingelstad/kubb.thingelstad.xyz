@@ -62,6 +62,7 @@ import { playbackProjectileIds, Stage } from "../render/scenes.js";
 import {
   Neighbours,
   neighboursWanted,
+  NEIGHBOUR_SCENES,
   pitchFrameOf,
   tune as neighboursTune,
 } from "./neighbours.js";
@@ -3013,7 +3014,7 @@ export class Game {
       this.stage.use(this.shownScene ?? this.viewData?.scene);
     // the live neighbours, turned with the pitch while it is in Team B's frame
     const field =
-      this.nb && this.stage.id === "tournament"
+      this.nb && NEIGHBOUR_SCENES[this.stage.id]
         ? this.nb.field(this.pitchFrame() === "B")
         : null;
     if (field) scene = { ...scene, neighbours: field };
@@ -3022,7 +3023,8 @@ export class Game {
       pitch ||
       this.stage.id === "beach" ||
       this.stage.id === "night" ||
-      this.stage.id === "tournament"
+      this.stage.id === "tournament" ||
+      this.stage.id === "court"
     )
       scene = {
         ...scene,
@@ -3065,10 +3067,18 @@ export class Game {
     });
     if (!want) return this.endNeighbours();
     if (this.nbSeed == null) this.nbSeed = this.seedNow();
-    const key = String(this.nbSeed);
+    const key = `${scene}:${this.nbSeed}`;
     if (!this.nb) this.nb = new Neighbours(this.nbOpts);
     if (this.nb.key !== key)
-      this.nb.open({ seed: this.nbSeed, layout: neighboursTune.layout }, key);
+      this.nb.open(
+        {
+          seed: this.nbSeed,
+          ...(scene === "tournament"
+            ? { scene, layout: neighboursTune.layout }
+            : NEIGHBOUR_SCENES[scene]),
+        },
+        key,
+      );
     this.nb.tick(this.modal > 0 || this.quiet ? 0 : dt);
     this.neighbourSounds();
     if (this.nb.failed) {

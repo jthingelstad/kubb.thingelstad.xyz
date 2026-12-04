@@ -83,7 +83,17 @@ export function playRecording(items, rec, t) {
   return out;
 }
 
-// Should the field be live? Only in the Tournament scene, in a match or practice (a
+// The scenes with live neighbours and how the engine lays them out: the Tournament's
+// ring of 8 round the pitch, and the Court's court either side (engine 1.13.3's "row"
+// of 2, each inside its own boards; the owner, 2026-12-04: "both live just like in
+// tournament… it has the feel of an indoor Kubb court then"). The thrower's camera sees
+// the Court's along its sides and the watch cameras across them.
+export const NEIGHBOUR_SCENES = {
+  tournament: { scene: "tournament", layout: "grid" },
+  court: { scene: "court", layout: "row", count: 2 },
+};
+
+// Should the field be live? Only in the Tournament and the Court, in a match or practice (a
 // replay and watching are matches here), never with reduced motion, never once the
 // worker has failed, and never started under a card (once open, a card only stops
 // its clock).
@@ -97,7 +107,7 @@ export function neighboursWanted({
   open = false,
 } = {}) {
   if (!available || failed || reduced) return false;
-  if (scene !== "tournament") return false;
+  if (!NEIGHBOUR_SCENES[scene]) return false;
   if (mode !== "match" && mode !== "practice") return false;
   return open || !modal;
 }

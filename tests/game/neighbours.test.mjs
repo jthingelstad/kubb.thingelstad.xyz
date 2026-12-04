@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  NEIGHBOUR_SCENES,
   Neighbours,
   neighboursWanted,
   Field,
@@ -13,9 +14,14 @@ import {
   tune,
 } from "../../src/game/neighbours.js";
 
-test("live only in the Tournament, in a match or practice, without reduced motion", () => {
+test("live only in the Tournament and the Court, in a match or practice, without reduced motion", () => {
   const base = { scene: "tournament", mode: "match" };
   assert.equal(neighboursWanted(base), true);
+  assert.equal(neighboursWanted({ ...base, scene: "court" }), true);
+  assert.equal(
+    neighboursWanted({ ...base, scene: "court", reduced: true }),
+    false,
+  );
   assert.equal(neighboursWanted({ ...base, mode: "practice" }), true);
   for (const scene of [
     "day",
@@ -24,6 +30,8 @@ test("live only in the Tournament, in a match or practice, without reduced motio
     "neon",
     "minnesota",
     "bw",
+    "snow",
+    "mars",
     null,
   ])
     assert.equal(neighboursWanted({ ...base, scene }), false, scene);
@@ -285,4 +293,24 @@ test("a fresh pitch's pieces rise one after another on setup", () => {
 test("riseOf turns from lying to standing, eased", () => {
   assert.ok(upOf(riseOf(lyingKubb, standingKubb, 0)) < 0.01);
   assert.ok(upOf(riseOf(lyingKubb, standingKubb, 1)) > 0.999);
+});
+
+test("the Court opens the engine's row of two, a court either side", () => {
+  assert.deepEqual(NEIGHBOUR_SCENES.court, {
+    scene: "court",
+    layout: "row",
+    count: 2,
+  });
+  const sent = [];
+  const nb = new Neighbours({
+    workerUrl: "w",
+    luaUrl: "l",
+    wasmUrl: "x",
+    makeWorker: () => ({ postMessage: (m) => sent.push(m) }),
+    now: () => 0,
+  });
+  nb.open({ seed: 5, ...NEIGHBOUR_SCENES.court }, "court:5");
+  assert.equal(sent[0].args.scene, "court");
+  assert.equal(sent[0].args.layout, "row");
+  assert.equal(sent[0].args.count, 2);
 });
