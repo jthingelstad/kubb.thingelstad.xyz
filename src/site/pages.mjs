@@ -11,6 +11,7 @@ import { LANDING_PAGES } from "./landing.mjs";
 import { PITCHSIDE_PAGES } from "./pitchside.mjs";
 import { CHANGELOG_PAGES } from "./changelog.mjs";
 import { MARKDOWN_PAGES, fragment } from "./markdown.mjs";
+import { signup } from "./newsletter.mjs";
 
 // HOW TO PLAY, the Playdate game's six cards (playdate-kubb
 // source/core/howtoplay.lua), in sentence case. The sixth card (the score
@@ -97,7 +98,8 @@ ${fragment("rules-in-full", config)}
 <section class="frame prose" aria-labelledby="throw">
   <h2 class="display" id="throw">How to throw</h2>
   <p>Pull back for distance, let go to swing, and tap on the solid mark. <a href="/throw/">How the throw works</a> has the whole of it: the keyboard, aim, arc and tilt, and what the physics does after you let go. New to kubb? Start with <a href="/kubb/">What is kubb?</a></p>
-</section>`;
+</section>
+${signup()}`;
   return page({
     path: "/rules/",
     title: `How to play Kubb · ${SITE_TITLE}`,

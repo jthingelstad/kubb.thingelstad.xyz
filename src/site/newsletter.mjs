@@ -1,7 +1,9 @@
 // The newsletter sign-up, written once: big at the end of / (the owner kept the
 // block there with the 1.0 design, 2026-11-21: "Keep the block"), small at the
-// foot of /ios/, /playdate/ and /engine/ (NEWSLETTER_PAGES), and "Newsletter" in
-// the footer. Not on the game pages, /rules/, /privacy/ or /love/.
+// foot of every other page that sells or explains the game (NEWSLETTER_PAGES; Jamie,
+// 2026-12-04: "we need more ways to get people to sign up for email updates"), NEWS
+// in the header (to /'s block) and "Newsletter" in the footer. Not on the game pages,
+// the launcher, /privacy/, /support/, the 404 or Pitchside's pages (another app).
 //
 // A plain form that posts to Buttondown (NEWSLETTER_ACTION in src/site/site.mjs)
 // and lands on Buttondown's own page in the same tab. No script: it works with
@@ -11,7 +13,20 @@
 import { esc } from "./layout.mjs";
 import { NEWSLETTER_ACTION, NEWSLETTER_REFER } from "./site.mjs";
 
-export const NEWSLETTER_PAGES = ["/", "/ios/", "/playdate/", "/engine/"];
+export const NEWSLETTER_PAGES = [
+  "/",
+  "/ios/",
+  "/playdate/",
+  "/engine/",
+  "/rules/",
+  "/changelog/",
+  "/kubb/",
+  "/throw/",
+  "/play-together/",
+  "/scenes/",
+  "/faq/",
+  "/press/",
+];
 
 const LEDE = {
   big: "Sign up and we’ll tell you when there is something new to throw. No spam. Just kubb.",

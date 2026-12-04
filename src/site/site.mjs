@@ -107,6 +107,13 @@ export const TESTFLIGHT_URL = "https://testflight.apple.com/join/rTx8uTn1";
 // the TestFlight wording.
 export const APP_STORE_URL =
   "https://apps.apple.com/us/app/kubb-throwing-wood/id6836326990";
+// Apple TV and Apple Vision Pro are platforms of the same App Store record as the
+// iPhone app (APP_STORE_URL), but App Review releases each on its own. false: the
+// platform is in beta, and the home page's card points at its section on /ios/; true:
+// it is in the App Store, and the card carries Apple's badge. Flip each the day Apple
+// releases it.
+export const APPLE_TV_IN_STORE = false;
+export const VISION_IN_STORE = false;
 export const APP_STORE_BADGE = "/landing/app-store-badge.svg";
 // The app's App Store id (public; the number in APP_STORE_URL): Safari's Smart App
 // Banner on /, /ios/ and /rules/ (`appBanner` in src/site/layout.mjs), and on a pitch's

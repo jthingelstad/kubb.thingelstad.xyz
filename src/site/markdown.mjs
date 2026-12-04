@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import { esc, page } from "./layout.mjs";
 import { webpSize } from "./landing.mjs";
+import { signup } from "./newsletter.mjs";
 import { PLAY_ORIGIN, SITE_TITLE } from "./site.mjs";
 
 const CONTENT = new URL("../../content/", import.meta.url);
@@ -181,7 +182,8 @@ function markdownPage(file) {
 </section>
 <section class="frame prose article">
 ${render(body, wordsFor(config))}
-</section>`,
+</section>
+${signup()}`,
         tinylytics,
         release: config.release?.text,
       });

@@ -20,7 +20,7 @@ Kubb is the lawn game from Sweden where two teams throw wooden batons at each ot
 | --------------- | -------------------------------------------------------------------------------- |
 | Name            | Kubb: Throwing Wood                                                              |
 | Made by         | Jamie Thingelstad                                                                |
-| Plays on        | the web, iPhone and iPad, and Playdate                                           |
+| Plays on        | the web, iPhone and iPad, and Playdate; Apple TV and Apple Vision Pro in beta    |
 | Price           | Free; no accounts, no ads                                                        |
 | Rules           | U.S. National Kubb Championship, 2-4-6 opening                                   |
 | Players         | One player against the computer, or up to six a side online                      |
