@@ -78,9 +78,11 @@ and the reels' `REEL_ENGINES`.
 | `node tools/vendor.mjs drop 1.9`              | Stops carrying an older engine (once `vendor:check` says its 28 days are over).                               |
 | `npm run vendor:check`                        | Every pinned engine against its own manifest and bundle hash, and nothing unpinned under `vendor/engines/`.   |
 
-The page plays and looks back on its one engine: since 2026-12-02 it registers no second
-room engine (`useOlderEngine` is gone), reads no score sheet from an older one, and its
-menu has no "Also plays" line. The rest of the machinery for several engines (the
+The page plays on the newest alone. Since 2026-12-02 it registers no second room engine
+(`useOlderEngine` is gone) and its menu has no "Also plays" line; an older engine kept
+for its 28 days of replays is loaded through the registry only when one of its matches
+is looked back at (`engineFor` in `startReplay`, `Pitch.showSealed`, the embed), and the
+Game draws and reads the score sheet from it while that match is on screen. The rest of the machinery for several engines (the
 registry's map, `--keep`, the per-engine Lua bundles, `REEL_ENGINES` lists, the lobby's
 negotiation) still works with an empty `older`, and `tests/engine/vendor.test.mjs`,
 `tests/net/engines-replay.test.mjs` and `tests/reel/engines.test.mjs` keep it tested
