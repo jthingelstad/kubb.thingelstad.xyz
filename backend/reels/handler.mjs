@@ -123,10 +123,11 @@ export async function handler(event) {
         s3: new S3Client({}),
         bucket: process.env.SITE_BUCKET,
       }),
-      render: ({ replay, code, out, sources }) =>
+      render: ({ replay, code, game, out, sources }) =>
         renderReel({
           replay,
           code,
+          game,
           out,
           sources,
           assets: assets.assets,

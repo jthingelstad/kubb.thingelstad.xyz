@@ -400,6 +400,13 @@ A reel is keyed by **pitch code, replay version and reel version**:
 
 - `v` is the kept replay's document version. A rematch is a new key. A shared match
   against the computer has `v` 1.
+- **Each game of a pitch has its own reel** (the owner, 2026-12-04). Every
+  game keeps its own replay (`game#<n>`), and a game's `v` is its own, so its files are
+  its own too. The newest game's reel item is the pitch's `reel`; an earlier game's is
+  `reel#<n>`, and the reel function reads `game#<n>` for it (`backend/api/API.md`
+  "reel"). The end card's link names the game (`/p/<code>#<n>`) when the pitch has had
+  more than one. The role needs nothing new: it reads `v`, `z`, `s` and `exp` of any
+  `pitch#` item and updates only the reel fields, whatever the item's sort key.
 - `reel` is a short tag of the renderer (its cameras, overlays and engine major.minor),
   so a new look renders again only when asked, never in bulk.
 

@@ -29,14 +29,14 @@ A trailing slash is ignored. Every answer is JSON with `cache-control: no-store`
 
 ## Calls
 
-| Call     | Method | Body or query                                             |
-| -------- | ------ | --------------------------------------------------------- |
-| `push`   | POST   | a signed envelope (below); only the pitch server          |
-| `report` | POST   | `{ "r": <report> }`                                       |
-| `game`   | POST   | `{ "g": <match played on one device> }`                   |
-| `replay` | GET    | `?pitch=<code>`, or `?pitch=<code>&n=<match>`             |
-| `reel`   | POST   | `{ "pitch": <code>, "v"?: <kept replay version> }`        |
-| `share`  | POST   | `{ "g": { "client"?, "engine", "start", "log", "end" } }` |
+| Call     | Method | Body or query                                                    |
+| -------- | ------ | ---------------------------------------------------------------- |
+| `push`   | POST   | a signed envelope (below); only the pitch server                 |
+| `report` | POST   | `{ "r": <report> }`                                              |
+| `game`   | POST   | `{ "g": <match played on one device> }`                          |
+| `replay` | GET    | `?pitch=<code>`, or `?pitch=<code>&n=<match>`                    |
+| `reel`   | POST   | `{ "pitch": <code>, "n"?: <game>, "v"?: <kept replay version> }` |
+| `share`  | POST   | `{ "g": { "client"?, "engine", "start", "log", "end" } }`        |
 
 A request body from an app is at most 300 KB (`413 too-big` over it); each call has its
 own, smaller limit below. The shapes are the old rooms messages' with the `t` field
@@ -215,7 +215,17 @@ The request:
 | Field   | Required | What it is                                                                                                    |
 | ------- | -------- | ------------------------------------------------------------------------------------------------------------- |
 | `pitch` | yes      | the pitch's code                                                                                              |
+| `n`     | no       | one game of the pitch, its number (1 to 9999): that game's own reel. Left out, the pitch's newest game's      |
 | `v`     | no       | the kept replay's version the asker means, as `replay` answers it: a positive integer or left out, never null |
+
+**Each game its own reel** (the owner, 2026-12-04: reels are per game, never across a
+pitch). With `n`, the request is about game n and its kept replay (`replay` with the same
+`n` answers its `v`): a later game played since does not make it `moved`, and its reel is
+its own. The newest game's reel is the pitch's `reel` item, as it was before games had
+reels, so `n` naming the newest game and no `n` are the same reel. An earlier game's is
+`reel#<n>`, and its render is started with `n` so the reel function reads that game's own
+`game#<n>`. A game with no replay of its own is `replay`. A reel whose game was the newest
+when it was made and is not now is made again when asked for by its number, once.
 
 Send `v` with every request. A pitch that has kept a newer match since (a rematch) is
 then answered `moved`, and a card left open over an old match never starts the newer
@@ -256,7 +266,8 @@ treat every other `failed` alike. A state a client does not know it reads as
 `rendering`.
 
 Refusals (`{ error, message }`, "Refusals" below): `bad-pitch` for a `pitch` that is
-not a code, `bad-message` for a `v` that is not a positive integer, and `failed` (500)
+not a code, `bad-message` for a `v` that is not a positive integer or an `n` that is not
+a game number, and `failed` (500)
 when the records could not be read or written or the render could not be started.
 After `failed` nothing is left started, so asking again really starts again; the web
 offers TRY AGAIN once.
@@ -593,6 +604,7 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end (served 28 days: "The replay window")                                                                                  |
 | `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                |
 | `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
+| `pitch#<code>`                 | `reel#<n>`        | an earlier game's own highlight reel (`n` 4 digits), the same fields, made from `game#<n>`; gone with it                                                                           |
 | `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
 | `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |
 | `games#<day>`, `reports#<day>` | `count`           | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                              |

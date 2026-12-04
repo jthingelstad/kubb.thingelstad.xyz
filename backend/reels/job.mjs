@@ -2,11 +2,13 @@
 // the reel function on AWS (handler.mjs: DynamoDB + S3) and the tests (a memory store
 // + files). docs/REEL.md, backend/api/API.md.
 //
-//   store   getReplay(code) -> { v, data, exp } | null        the kept replay (JSON text)
-//           attemptReel(code, job) -> { tries } | null   one more try of this very render,
+//   store   getReplay(code, n) -> { v, data, exp } | null     the kept replay (JSON text)
+//           attemptReel(code, job, n) -> { tries } | null   one more try of this very render,
 //                       only while the reel item carries `job` and says "rendering"
-//           finishReel(code, job, fields) -> bool        sets the reel item's outcome,
+//           finishReel(code, job, fields, n) -> bool     sets the reel item's outcome,
 //                       only while it still carries `job`
+//   `n` (input.n): one earlier game of the pitch, its own replay and reel item
+//   (`game#<n>`, `reel#<n>`); absent, the pitch's newest (`replay`, `reel`).
 //   upload(key, file, contentType)                       one file to the site bucket
 //   render({ replay, code, out, engine, sources }) -> { files: { tall, wide, edit }, edit }
 //                       engine and sources: the carried engine the match was played on
@@ -68,6 +70,7 @@ export async function runReel({
   log = logLine,
 }) {
   const { room, v, tag } = input ?? {};
+  const n = input?.n ?? null;
   const lookup = carriedLookup({ carried, engine, sources });
   // the engine the tag names, when this renderer carries it
   const own = REEL_TAG.test(tag ?? "") ? lookup(tagEngine(tag)) : null;
@@ -75,6 +78,7 @@ export async function runReel({
     log({
       event: "reel",
       reel: room,
+      ...(n ? { n } : {}),
       v,
       tag,
       engine: own?.engine ?? null,
@@ -87,20 +91,21 @@ export async function runReel({
     !Number.isInteger(v) ||
     v < 1 ||
     typeof tag !== "string" ||
-    !REEL_TAG.test(tag)
+    !REEL_TAG.test(tag) ||
+    (n !== null && (!Number.isInteger(n) || n < 1 || n > 9999))
   ) {
     say("refused", { why: "input" });
     return { state: "refused", why: "input" };
   }
   const job = reelJob(v, tag);
-  const tried = await store.attemptReel(room, job);
+  const tried = await store.attemptReel(room, job, n);
   if (!tried) {
     // done already, failed, or a newer request took the item over
     say("skipped");
     return { state: "skipped" };
   }
   const fail = async (why) => {
-    await store.finishReel(room, job, { state: "failed", why, done: now() });
+    await store.finishReel(room, job, { state: "failed", why, done: now() }, n);
     say("failed", { why, tries: tried.tries });
     return { state: "failed", why };
   };
@@ -110,7 +115,7 @@ export async function runReel({
 
   let out = null;
   try {
-    const kept = await store.getReplay(room);
+    const kept = await store.getReplay(room, n);
     if (!kept || kept.v !== v) return await fail("replay");
     const replay = JSON.parse(kept.data);
     const played = majorMinor(replay?.engine);
@@ -129,6 +134,9 @@ export async function runReel({
     const result = await render({
       replay,
       code: room,
+      // the end card links this game (/p/<code>#<n>) when the pitch has had more than one
+      game:
+        n ?? (Number.isInteger(replay?.n) && replay.n > 1 ? replay.n : null),
       out,
       engine: own.engine,
       sources: own.sources,
@@ -138,12 +146,12 @@ export async function runReel({
       await upload(keys[f], result.files[f], REEL_TYPES[f]);
     const paths = reelPaths(room, v, tag);
     const seconds = Math.round((result.edit?.seconds ?? 0) * 10) / 10;
-    const mine = await store.finishReel(room, job, {
-      state: "done",
-      ...paths,
-      seconds,
-      done: now(),
-    });
+    const mine = await store.finishReel(
+      room,
+      job,
+      { state: "done", ...paths, seconds, done: now() },
+      n,
+    );
     say("done", { seconds, kept: mine });
     return { state: "done", ...paths, seconds };
   } catch (error) {
