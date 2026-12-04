@@ -63,6 +63,22 @@ marked by name); one from an older client is still accepted as it is. Answer `{ 
 reports and `ReportBytesPerDay` bytes a UTC day are kept, all devices together ("The
 day's caps"); past them `429 too-many`.
 
+**An error report** (`kind: "error"`, the web game's own uncaught errors and unhandled
+rejections; `src/net/errors.js` builds it and is the one source of its shape) carries
+exactly these fields and no other (any other is `400 bad-message`): `source` (`error` or
+`rejection`), `message` (1 to 300 characters), optional `stack` (at most 3000), `version`
+(the web's, `1.30.0`), `commit` (7 to 40 hex), `engine`, `client`, `mode` (`home`,
+`practice`, `solo`, `watch`, `pitch`, `observe`, `settings`, `embed`, `other`; the embed sends none today), `os`
+(`ios`, `android`, `mac`, `windows`, `chromeos`, `linux`, `other`), `browser` (`safari`,
+`chrome`, `firefox`, `edge`, `samsung`, `other`) and `installed` (a boolean). At most 8 KB.
+Its `mode` is optional and no game goes with it. The function scrubs the message and stack again
+(every address cut to its path, a pitch's code taken out), writes one `client-error` line
+to the log ("Logs") and stores nothing. Its own day's caps are in the code (`LIMITS`
+`errorsPerDay` 2000 and `errorBytesPerDay` 8 MiB, the logged text's bytes), counted on
+`reports#<day> | errors`, apart from the typed reports; past them `429 too-many`, which
+the game ignores. The game sends each distinct error once a page, at most 5 a page and 20
+a day a device, and never retries.
+
 ### game
 
 `g`: `mode` (`solo` or `watch`), `start` (the first snapshot), `actions` (at most 4000),
@@ -116,7 +132,7 @@ without it (the security review of 2026-12-02). A counter that cannot be written
 the push in and logs `error`, as for the other caps.
 
 Counted on `games#<day>` and `reports#<day>` (`n` and `b`, the stored text's bytes
-before gzip), conditionally, before the record is written; a refused shape counts
+before gzip; error reports on `reports#<day> | errors`, their logged text's bytes), conditionally, before the record is written; a refused shape counts
 nothing. Over a cap the answer is `429 { error: "too-many" }`: both clients read
 `too-many` already ("Too many sent at once. Try again in a moment." on the feedback
 card), and a match the web could not send stays on the device as any failed send does,
@@ -564,14 +580,15 @@ format: each line the code writes is one record, `{ timestamp, level, requestId,
 message }`, with the line itself as the object `message`, so a query reads its fields as
 `message.event`, `message.route` and so on. Lambda's own lines are records too (the
 `platform.report` one has the duration and memory). The lines are written by `logLine`
-(`backend/log.mjs`). Four kinds, told apart by `event`:
+(`backend/log.mjs`). Five kinds, told apart by `event`:
 
-| `event`   | When                                   | Fields                                                                                                                                                                                                                                    |
-| --------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request` | every call, once, as it is answered    | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate") |
-| `push`    | every push that was signed and read    | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                             |
-| `product` | a thing a player did that we count     | `action` and that action's few fields: below                                                                                                                                                                                              |
-| `error`   | something of ours failed (level ERROR) | `error` (where), `name`, `message`                                                                                                                                                                                                        |
+| `event`        | When                                                           | Fields                                                                                                                                                                                                                                                                                                                                               |
+| -------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`      | every call, once, as it is answered                            | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                            |
+| `push`         | every push that was signed and read                            | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                                                                                                                                        |
+| `product`      | a thing a player did that we count                             | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                         |
+| `error`        | something of ours failed (level ERROR)                         | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                   |
+| `client-error` | the web game hit an uncaught error (an error report, "report") | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit`, `engine` (the full version), `front`, `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
 
 A push's `lag` is the milliseconds from the pitch server's send to this function (the
 network, and a cold start), and `wait` from the thing itself (the action's `ts`, the

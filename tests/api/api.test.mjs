@@ -52,6 +52,7 @@ import { bundleLua } from "../../tools/lua-bundle.mjs";
 import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
 import { fakeDynamo } from "./fake-dynamo.mjs";
+import { ERROR_LIMITS } from "../../src/net/errors.js";
 
 const SECRET = "a-test-secret-and-nothing-more";
 const T0 = Date.UTC(2026, 10, 21, 18, 0, 0);
@@ -2014,4 +2015,120 @@ test("share codes come from crypto.randomInt", () => {
     newPitchCode((n) => n - 1),
     "zzzzzzzzzz",
   );
+});
+
+// ---------- the web game's error reports (kind "error") ----------
+
+const ERROR_REPORT = {
+  kind: "error",
+  source: "error",
+  message: "TypeError: x is undefined",
+  stack:
+    "TypeError: x is undefined\n    at f (https://play.throwingwood.com/assets/main-AB12.js:12:34)",
+  version: "1.30.0",
+  commit: "16c1be7",
+  engine: "1.13.0",
+  client: "web",
+  mode: "solo",
+  os: "ios",
+  browser: "safari",
+  installed: false,
+};
+const clientErrors = (logs) => logs.filter((l) => l.event === "client-error");
+
+for (const kind of STORES)
+  test(`${kind}: an error report is logged, never stored, and capped a day`, async () => {
+    const h = harness(kind, {
+      limits: { ...LIMITS, errorsPerDay: 2, errorBytesPerDay: 1 << 20 },
+    });
+    const ok = await h.post("/report", { r: ERROR_REPORT });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(ok.json, { ok: true });
+    assert.equal(h.records.kept.size, 0, "nothing stored");
+    const [line] = clientErrors(h.logs);
+    assert.equal(line.source, "error");
+    assert.equal(line.message, ERROR_REPORT.message);
+    assert.equal(line.front, "web");
+    assert.equal(line.engine, "1.13.0");
+    assert.equal(line.mode, "solo");
+    assert.match(line.sig, /^[0-9a-f]{12}$/);
+    assert.equal("kind" in line || "client" in line, false);
+    // no product line: an error is not something a player did
+    assert.equal(products(h.logs).length, 0);
+    assert.equal((await h.post("/report", { r: ERROR_REPORT })).status, 200);
+    const over = await h.post("/report", { r: ERROR_REPORT });
+    assert.equal(over.status, 429);
+    assert.equal(over.json.error, "too-many");
+    // a separate count from the typed reports
+    assert.equal(
+      (
+        await h.post("/report", {
+          r: { mode: "solo", kind: "feedback", text: "Fun!" },
+        })
+      ).status,
+      200,
+    );
+    h.tick(24 * 3600 * 1000);
+    assert.equal((await h.post("/report", { r: ERROR_REPORT })).status, 200);
+  });
+
+test("an error report: only its own fields, in their shapes, and scrubbed again", async () => {
+  const h = harness();
+  const bad = async (r, status = 400) =>
+    assert.equal(
+      (await h.post("/report", { r })).status,
+      status,
+      JSON.stringify(r),
+    );
+  await bad({ ...ERROR_REPORT, name: "Mighty Maple" });
+  await bad({ ...ERROR_REPORT, pitch: CODE });
+  await bad({ ...ERROR_REPORT, ua: "Mozilla/5.0" });
+  await bad({ ...ERROR_REPORT, source: "console" });
+  await bad({ ...ERROR_REPORT, message: "  " });
+  await bad({ ...ERROR_REPORT, message: 7 });
+  await bad({ ...ERROR_REPORT, stack: ["a"] });
+  await bad({ ...ERROR_REPORT, os: "iOS 18.1" });
+  await bad({ ...ERROR_REPORT, browser: "Safari 18" });
+  await bad({ ...ERROR_REPORT, mode: "lobby" });
+  await bad({ ...ERROR_REPORT, version: "1.30.0 (1.13.0)" });
+  await bad({ ...ERROR_REPORT, commit: "nothex!" });
+  await bad({ ...ERROR_REPORT, installed: "yes" });
+  await bad({ ...ERROR_REPORT, client: "Web Browser" });
+  await bad(
+    { ...ERROR_REPORT, message: "x".repeat(LIMITS.errorMessageChars + 1) },
+    413,
+  );
+  await bad(
+    { ...ERROR_REPORT, stack: "x".repeat(LIMITS.errorStackChars + 1) },
+    413,
+  );
+  await bad({ ...ERROR_REPORT, stack: "x".repeat(LIMITS.errorBytes) }, 413);
+  assert.equal(clientErrors(h.logs).length, 0, "nothing refused is logged");
+  // the least it takes
+  assert.equal(
+    (
+      await h.post("/report", {
+        r: { kind: "error", source: "rejection", message: "no" },
+      })
+    ).status,
+    200,
+  );
+  // a query, a fragment and a pitch's code that got past an older client are cut here
+  await h.post("/report", {
+    r: {
+      ...ERROR_REPORT,
+      message: `Pitch ${CODE} at https://play.throwingwood.com/p/${CODE}?solo=1`,
+      stack: `at g (https://play.throwingwood.com/p/${CODE}?watch=1#x:3:4)`,
+    },
+  });
+  const line = clientErrors(h.logs).at(-1);
+  assert.ok(!JSON.stringify(line).includes(CODE), JSON.stringify(line));
+  assert.ok(!JSON.stringify(line).includes("solo=1"));
+  assert.equal(line.stack, "at g (https://play.throwingwood.com/p/-:3:4)");
+});
+
+test("the function's error limits are the client's", () => {
+  assert.equal(LIMITS.errorBytes, ERROR_LIMITS.bytes);
+  assert.equal(LIMITS.errorMessageChars, ERROR_LIMITS.messageChars);
+  assert.equal(LIMITS.errorStackChars, ERROR_LIMITS.stackChars);
 });

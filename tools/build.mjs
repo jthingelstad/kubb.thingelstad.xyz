@@ -220,6 +220,9 @@ export async function buildSite({
     counts: gameBase(production)
       ? { collector: COUNTS_COLLECTOR, host: PLAY_HOST }
       : null,
+    // the game's error reports (src/net/errors.js, API.md "report"): the deploy build
+    // on the game's own host only, else null (every local build and test)
+    errors: gameBase(production) ? { host: PLAY_HOST } : null,
   };
 
   for (const page of PAGES) {
