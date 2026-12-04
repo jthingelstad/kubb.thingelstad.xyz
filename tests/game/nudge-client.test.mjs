@@ -1,9 +1,9 @@
-// The throw's nudge in a real browser (src/game/nudge.js, src/render/nudge.js) was a
-// ghost throw on the clock or the linear meter for a stuck player. Since web 1.26.0
-// the one throw (the timed release) teaches on its own display instead: the hint at the
-// foot on touch, the bar's prompt with a mouse. The ghost never starts, however long a
-// new device waits, and a timed throw still counts toward learning (throwsMade), which
-// is what puts the hint away.
+// The throw's nudge in a real browser (src/game/nudge.js's trigger): a stuck player is
+// shown a ghost of the one throw (render/throw-hud.js drawThrowGhost; the owner,
+// 2026-12-04: "it will be really important to give the user a hint, similar to what we
+// did before if no activity is happening"): a fingertip pulls the knob to the stripes,
+// lets go and taps on the solid mark. A press stops it, and a timed throw counts toward
+// learning (throwsMade).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -43,28 +43,38 @@ for (const [kind, touch] of [
   ["desktop", false],
 ]) {
   browserTest(
-    `a new device waits with no ghost, and its throws count (${kind})`,
+    `a new device is shown the throw's ghost, a press stops it, and its throws count (${kind})`,
     async () => {
       const page = await open(env, "/practice/?nohowto=1", kind, {
         prefs: { throwsMade: 0 },
       });
       try {
         await waitPhase(page, "aim", 10000);
-        // the waits shortened far below a second: still nothing
+        // the wait shortened: the ghost comes, and goes through the whole gesture
         await page.evaluate(() =>
-          Object.assign(window.__kubb.game.nudge.tune, {
-            wait: 0.1,
-            idle: 0.1,
-          }),
+          Object.assign(window.__kubb.game.nudge.tune, { wait: 0.3 }),
         );
-        await page.waitForTimeout(800);
-        await nextFrame(page);
-        const st = await page.evaluate(() => ({
-          nudge: window.__kubb.game.nudgeState().showing,
-          prompt: window.__kubb.game.meterShown?.prompt,
-        }));
-        assert.equal(st.nudge, false, "no ghost throw");
-        assert.ok(st.prompt, "the throw's own words");
+        await page.waitForFunction(
+          () => window.__kubb.game.nudgeState().showing,
+          null,
+          { timeout: 5000 },
+        );
+        const steps = [];
+        for (const t of [0.2, 1.2, 1.8, 2.3, 2.8]) {
+          await page.evaluate((t) => (window.__kubb.game.nudgeFreeze = t), t);
+          await nextFrame(page);
+          await nextFrame(page);
+          steps.push(
+            await page.evaluate(() => window.__kubb.game.nudgeState().frame),
+          );
+        }
+        assert.deepEqual(
+          steps.map((f) => f.step),
+          ["pull", "pull", "let", "tap", "done"],
+        );
+        assert.ok(steps[2].arm < -60, "pulled to the stripes");
+        assert.ok(steps[4].arm > 30, "swung up to the solid mark");
+        await page.evaluate(() => (window.__kubb.game.nudgeFreeze = null));
         // a throw counts toward learning
         const p = (await state(page)).plan;
         await swing(

@@ -176,9 +176,15 @@ engine is unchanged and the live check believes it. The display is a light heads
 on the linear meter's geometry (`src/render/throw-hud.js`, "Think more like a heads up
 display, something that's kind of transparent and light that appears when you start
 pulling down"): on touch it is hidden until a press anywhere on the pitch pulls down
-(`timedHidden`, the summon), and fades 1.2 to 1.6 s after the tap; with a mouse or keys it
+(`timedHidden`, the summon), comes up beside the finger toward the screen's middle
+(`hudTune.offset`, 64 px: "it appears right under your finger"), never under it, and fades
+1.2 to 1.6 s after the tap; with a mouse or keys it
 stands at its edge. A tap on the pitch still aims. Keys: hold Space (or Enter) to pull,
 let go to swing, press on the solid mark; Settings, One key makes each a single press.
+A stuck player (the nudge's trigger, `src/game/nudge.js`: a new device after 8 s, any after
+30 s idle or two fumbles) is shown a ghost of the gesture on the display
+(`drawThrowGhost`, `ghostAt`: a fingertip pulls to the stripes, lets go, taps on the
+solid mark; a still picture under reduced motion), drawing only, until the next press.
 Standing has no control on touch: two fingers dragged on the pitch walk the stance
 (sideways along the line, up forward, `twoFingers`, `standBy`), and a sideways wheel or
 trackpad scroll walks it along the line; A/D and W/S still step. STAND's plate is hidden

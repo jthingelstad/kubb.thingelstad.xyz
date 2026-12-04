@@ -59,7 +59,12 @@ import {
   project,
 } from "./draw.js";
 import { plate } from "../render/dial.js";
-import { drawThrowHud, hudTune } from "../render/throw-hud.js";
+import {
+  drawThrowHud,
+  drawThrowGhost,
+  ghostAt,
+  hudTune,
+} from "../render/throw-hud.js";
 import { groundUnder, terrainView } from "../render/terrain.js";
 import { playbackProjectileIds, Stage } from "../render/scenes.js";
 import {
@@ -2654,16 +2659,23 @@ export class Game {
   }
 
   // Summon the bar (Jamie, 2026-12-04: "the bar to show the throw and release
-  // visually looks better as a linear bar"): its knob's home under the press, so
-  // the pull draws the knob down under the finger, and the bar kept on the screen,
-  // its prompt toward the middle.
+  // visually looks better as a linear bar"): its knob's home level with the press and
+  // beside it, toward the screen's middle (hudTune.offset: "it appears right under
+  // your finger"), so the pull draws the knob down beside the finger, never under it,
+  // and the bar kept on the screen, its prompt toward the middle.
   summonBar(x, y) {
+    this.summon = this.barAt(x, y);
+  }
+
+  // Where a press at (x, y) summons the bar: { dx, dy, side } from its home box.
+  barAt(x, y) {
     const side = x > this.W / 2 ? "right" : "left";
     const d = this.L.dial;
     const g = linearGeometry(d, side);
     const s = this.L.safe;
     const pad = 8;
-    let dx = x - g.cx;
+    const beside = side === "right" ? -hudTune.offset : hudTune.offset;
+    let dx = x + beside - g.cx;
     let dy = y - g.y0;
     dx = Math.max(
       s.left + pad - d.x,
@@ -2673,7 +2685,7 @@ export class Game {
       s.top + pad - d.y,
       Math.min(this.H - s.bottom - pad - (d.y + d.height), dy),
     );
-    this.summon = { dx, dy, side };
+    return { dx, dy, side };
   }
 
   // The side the meter's body is drawn at: the summoned bar's, else the player's.
@@ -2685,12 +2697,14 @@ export class Game {
 
   // The hidden meter, aiming or in the flight: the summoned clock while it is
   // held, swinging or holding the tap's arm (fading at the end), else the plate.
-  drawTimedMeter(st) {
+  drawTimedMeter(st, { ghost = false } = {}) {
     this.timedDial(st);
     // with a mouse or keys the display stays at its home spot (a pointer hides
-    // nothing), in full while aiming
-    if (!this.hiddenOn())
+    // nothing), in full while aiming; the idle ghost draws it while it shows
+    if (!this.hiddenOn()) {
+      if (ghost && !this.timedVisible) return;
       return this.drawHudMeter(st, this.timedVisible ? this.timedAlpha : 1);
+    }
     if (!this.timedVisible) return this.drawSummonHint(st);
     const fade = this.timedAlpha < 1;
     if (fade) {
@@ -2718,7 +2732,7 @@ export class Game {
       promptFill: st.promptFill || null,
       hud: true,
     };
-    drawThrowHud(this.ctx, g, st, { alpha, mono });
+    drawThrowHud(this.ctx, g, st, { alpha, mono, width: this.W });
   }
 
   // With the meter hidden: a small plate at the foot says what to do (until the
@@ -2926,10 +2940,15 @@ export class Game {
       !this.planWanted() &&
       !this.standDrag &&
       !(this.zenPause > 0) &&
+      !this.timedSwing &&
+      !this.keyPull &&
       (st.phase ?? "idle") === "idle";
     const s = this.nudge.step(dt, eligible);
     this.nudgeShown = null;
     if (!s.show) return null;
+    // the one throw's ghost (render/throw-hud.js drawThrowGhost)
+    if (this.timedOn())
+      return { timed: true, t: this.nudgeFreeze ?? s.t, alpha: s.alpha };
     const swing = swingOf(st);
     const reduced = !!this.reducedMotion?.matches;
     const t = this.nudgeFreeze ?? s.t;
@@ -2962,6 +2981,26 @@ export class Game {
       caption: st.prompt,
       finger: fingerAt(this.L, frame, opts),
     };
+  }
+
+  // The one throw's idle ghost: on touch where a thumb on the player's side would pull
+  // (the bar beside it, as a pull summons it), with a mouse on the bar at its home.
+  drawGhostOn({ t, alpha }, st) {
+    const reduced = !!this.reducedMotion?.matches;
+    const sweep = timedTune.sweep[this.throwLevel] ?? timedTune.sweep.standard;
+    const f = ghostAt(t, st, sweep, { reduced });
+    const mono = (this.shownScene ?? this.viewData?.scene) === "bw";
+    let g;
+    let beside = 0;
+    if (this.hiddenOn()) {
+      const right = this.L.meterSide !== "left";
+      const b = this.barAt(this.W * (right ? 0.72 : 0.28), this.H * 0.55);
+      const d = this.L.dial;
+      g = linearGeometry({ ...d, x: d.x + b.dx, y: d.y + b.dy }, b.side);
+      beside = b.side === "right" ? hudTune.offset : -hudTune.offset;
+    } else g = linearGeometry(this.L.dial, this.L.meterSide);
+    drawThrowGhost(this.ctx, g, st, f, { alpha, mono, width: this.W, beside });
+    this.nudgeShown = { ghost: true, step: f.step, arm: f.arm, alpha };
   }
 
   // A throw made by this player's own press: the nudge's count goes up
@@ -3425,7 +3464,7 @@ export class Game {
             ? [this.ptr.x, this.ptr.y]
             : null,
       };
-      const nudge = this.nudgeFor(dt, st, may && !watching && !this.timedOn());
+      const nudge = this.nudgeFor(dt, st, may && !watching);
       if (this.touchPrompts && !watching && this.L.meter !== "linear") {
         if (st.prompt === "WIND BACK") st.prompt = "PULL DOWN ↓";
         if (st.prompt === "FLICK!") st.prompt = "FLICK UP!";
@@ -3480,11 +3519,13 @@ export class Game {
       } else {
         // the one throw's heads-up display (render/throw-hud.js): this player's
         // own, or the computer's and another player's swing as the engine draws it
-        if (this.timedOn() && !watching) this.drawTimedMeter(st);
+        if (this.timedOn() && !watching)
+          this.drawTimedMeter(st, { ghost: !!nudge?.timed });
         else if (this.timedOn()) this.drawHudMeter(st, st.faded ? 0.55 : 1);
         else this.drawMeter(st);
       }
-      if (nudge) this.drawNudgeOn(nudge, st);
+      if (nudge?.timed) this.drawGhostOn(nudge, st);
+      else if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
       // the nudge's ghost, which shows the same stroke
       coach =

@@ -13,19 +13,29 @@ import { FONT } from "./palette.js";
 import { armY } from "./linear.js";
 
 export const hudTune = {
-  rail: 4, // px: the rail's width
-  band: 16, // px: the bands' width, centred on the rail
-  knob: 10, // px: the knob's radius
+  rail: 6, // px: the rail's width
+  band: 28, // px: the bands' width, centred on the rail
+  knob: 14, // px: the knob's radius
+  // px from the finger to the rail on touch, toward the screen's middle (the owner,
+  // 2026-12-04: "It's good but it appears right under your finger. I imagine it being
+  // wider so your finger doesn't hide it."): the hand comes from the edge the finger
+  // is nearer, so the bar stands on the other side of it, clear of a thumb's pad
+  offset: 64,
   railAlpha: 0.45,
   stripeAlpha: 0.7,
   shadow: "rgba(0, 0, 0, 0.35)", // the soft shadow under every mark, for light ground
   light: "#ffffff",
   release: "#ffd23f", // the solid mark: the game's go colour, marigold
-  text: 17, // px: the prompt's size
+  text: 19, // px: the prompt's size
 };
 
 // g: linearGeometry of the box (with the summon's offset); alpha: the fade.
-export function drawThrowHud(ctx, g, st, { alpha = 1, mono = false } = {}) {
+export function drawThrowHud(
+  ctx,
+  g,
+  st,
+  { alpha = 1, mono = false, width = Infinity } = {},
+) {
   const t = hudTune;
   const x = g.chanX + g.chanW / 2;
   const top = armY(g, Math.min(180, (st.releaseHi ?? 90) + 50));
@@ -139,23 +149,221 @@ export function drawThrowHud(ctx, g, st, { alpha = 1, mono = false } = {}) {
   ctx.beginPath();
   ctx.arc(x, ky, t.knob, 0, Math.PI * 2);
   ctx.stroke();
-  // the words beside the knob, toward the screen's middle, with no plate
-  const text = [st.prompt, st.distance].filter(Boolean).join(" · ");
-  if (text) {
-    const left = g.tabDir < 0;
-    const tx = left ? x - t.band - 10 : x + t.band + 10;
-    const ty = Math.max(top + 10, Math.min(bottom - 10, ky));
-    ctx.font = `${t.text}px ${FONT.display}`;
+  // the words beside the knob, toward the screen's middle, with no plate; where that
+  // side has no room for them, the other side; where neither has, two lines (the
+  // prompt over the distance) on the roomier side, smaller if they must be (width: the
+  // canvas's, in the same px), so they never cover the bar or run off the screen
+  const lines = [st.prompt, st.distance].filter(Boolean);
+  if (lines.length) {
+    const gap = t.band + 10;
+    const roomL = x - gap - 8;
+    const roomR = width - 8 - (x + gap);
+    let size = t.text;
+    ctx.font = `${size}px ${FONT.display}`;
+    const one = ctx.measureText(lines.join(" · ")).width;
+    const want = g.tabDir < 0 ? "left" : "right";
+    let left;
+    let rows;
+    if ((want === "left" ? roomL : roomR) >= one) {
+      left = want === "left";
+      rows = [lines.join(" · ")];
+    } else if (Math.max(roomL, roomR) >= one) {
+      left = roomL >= one;
+      rows = [lines.join(" · ")];
+    } else {
+      left = roomL > roomR;
+      rows = lines;
+      const widest = Math.max(...rows.map((r) => ctx.measureText(r).width));
+      const room = Math.max(roomL, roomR);
+      if (widest > room)
+        size = Math.max(13, Math.floor((size * room) / widest));
+      ctx.font = `${size}px ${FONT.display}`;
+    }
+    const tx = left ? x - gap : x + gap;
+    const lh = size * 1.15;
+    const mid = Math.max(top + 10, Math.min(bottom - 10, ky));
     ctx.textAlign = left ? "right" : "left";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = dark;
-    ctx.lineWidth = 3.5;
-    ctx.strokeText(text, tx, ty);
-    // a watched turn's WATCH is on the thrower's team colour (st.promptFill)
-    ctx.fillStyle = mono ? light : st.promptFill || light;
-    ctx.fillText(text, tx, ty);
+    rows.forEach((row, i) => {
+      const ty = mid + (i - (rows.length - 1) / 2) * lh;
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(row, tx, ty);
+      // a watched turn's WATCH is on the thrower's team colour (st.promptFill)
+      ctx.fillStyle = mono ? light : (i === 0 && st.promptFill) || light;
+      ctx.fillText(row, tx, ty);
+    });
+  }
+  ctx.restore();
+}
+
+// The idle hint for the one throw (the owner, 2026-12-04: "it will be really important
+// to give the user a hint, similar to what we did before if no activity is happening"):
+// a ghost of the whole gesture on the display, drawn only, never fed to the engine. A
+// fingertip comes down beside the bar and pulls the knob to the stripes, lets go, the
+// knob swings up at the throw's own tempo, and the fingertip taps as it crosses the
+// solid mark; then a rest, and again. `ghostAt(t, st, sweep)` is the pure timeline.
+export const ghostTune = {
+  in: 0.45, // s: the fingertip comes down
+  pull: 1.1, // s: the pull to the middle of the stripes
+  hold: 0.45, // s: held there, then let go
+  after: 1.0, // s: the tap's ring, the bar still
+  rest: 0.9, // s: nothing, before it starts again
+  alpha: 0.6, // the ghost display, under the real one's
+};
+
+export function ghostLength(st, sweep) {
+  const t = ghostTune;
+  const back = ((st.powerLo ?? 90) + (st.powerHi ?? 110)) / 2;
+  const rel = ((st.releaseLo ?? 50) + (st.releaseHi ?? 70)) / 2;
+  return t.in + t.pull + t.hold + (back + rel) / sweep + t.after + t.rest;
+}
+
+// The ghost at time t (s, looping): { arm, back, step, finger: 0..1 shown, down: the
+// fingertip pressed, tap: 0..1 the tap's ring, alpha }.
+export function ghostAt(t, st, sweep, { reduced = false } = {}) {
+  const g = ghostTune;
+  const back = ((st.powerLo ?? 90) + (st.powerHi ?? 110)) / 2;
+  const rel = ((st.releaseLo ?? 50) + (st.releaseHi ?? 70)) / 2;
+  const swingT = (back + rel) / sweep;
+  const len = ghostLength(st, sweep);
+  // reduced motion: one still picture, pulled to the stripes, the words saying the rest
+  if (reduced)
+    return {
+      arm: -back,
+      back,
+      step: "pull",
+      finger: 1,
+      down: true,
+      tap: 0,
+      alpha: 1,
+    };
+  let u = ((t % len) + len) % len;
+  const ease = (p) => p * p * (3 - 2 * p);
+  if (u < g.in)
+    return {
+      arm: 0,
+      back: 0,
+      step: "pull",
+      finger: u / g.in,
+      down: false,
+      tap: 0,
+      alpha: 1,
+    };
+  u -= g.in;
+  if (u < g.pull) {
+    const a = back * ease(u / g.pull);
+    return {
+      arm: -a,
+      back: a,
+      step: "pull",
+      finger: 1,
+      down: true,
+      tap: 0,
+      alpha: 1,
+    };
+  }
+  u -= g.pull;
+  if (u < g.hold)
+    return {
+      arm: -back,
+      back,
+      step: "let",
+      finger: 1,
+      down: true,
+      tap: 0,
+      alpha: 1,
+    };
+  u -= g.hold;
+  if (u < swingT)
+    return {
+      arm: -back + sweep * u,
+      back,
+      step: "tap",
+      finger: Math.max(0, 1 - u / 0.15),
+      down: false,
+      tap: 0,
+      alpha: 1,
+    };
+  u -= swingT;
+  if (u < g.after)
+    return {
+      arm: rel,
+      back,
+      step: "done",
+      finger: Math.max(0, 1 - u / g.after),
+      down: u < 0.15,
+      tap: u / g.after,
+      alpha: 1,
+    };
+  u -= g.after;
+  return {
+    arm: rel,
+    back,
+    step: "done",
+    finger: 0,
+    down: false,
+    tap: 0,
+    alpha: Math.max(0, 1 - u / 0.3),
+  };
+}
+
+export const GHOST_WORDS = {
+  pull: "PULL DOWN ↓",
+  let: "LET GO",
+  tap: "TAP ON THE SOLID MARK!",
+  done: null,
+};
+
+// Draw the ghost: the display as drawHudMeter would at the ghost's arm, fainter, and a
+// fingertip beside the knob (touch: `beside` px toward the middle side, as a pull
+// summons it; a mouse: on the knob itself).
+export function drawThrowGhost(
+  ctx,
+  g,
+  st,
+  f,
+  { alpha = 1, mono = false, width = Infinity, beside = 0 } = {},
+) {
+  const a = alpha * f.alpha;
+  if (!(a > 0)) return;
+  drawThrowHud(
+    ctx,
+    g,
+    {
+      ...st,
+      arm: f.arm,
+      back: f.back,
+      phase: f.step === "tap" || f.step === "done" ? "swinging" : "winding",
+      prompt: GHOST_WORDS[f.step],
+      distance: null,
+    },
+    { alpha: a * ghostTune.alpha, mono, width },
+  );
+  const x = g.chanX + g.chanW / 2 + beside;
+  // the fingertip stays where the pull left it once it lets go: the tap is anywhere
+  const y = armY(g, f.step === "pull" ? f.arm : -f.back);
+  ctx.save();
+  if (f.tap > 0) {
+    ctx.globalAlpha = a * (1 - f.tap) * 0.9;
+    ctx.strokeStyle = mono ? "#ffffff" : hudTune.light;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, 18 + 26 * f.tap, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (f.finger > 0) {
+    ctx.globalAlpha = a * f.finger * (mono ? 1 : 0.8);
+    ctx.fillStyle = mono ? "#ffffff" : "#f4e4d4";
+    ctx.beginPath();
+    ctx.arc(x, y, f.down ? 21 : 24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = a * f.finger * 0.8;
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
   ctx.restore();
 }
