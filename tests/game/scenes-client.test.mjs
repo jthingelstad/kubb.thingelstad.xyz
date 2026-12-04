@@ -378,7 +378,6 @@ browserTest(
       });
       try {
         await page.click("[data-test=start]");
-        await page.click("[data-test=handoff-go]");
         await waitPhase(page, "aim", 15000);
         const chip = await page.evaluate(() => {
           const cs = getComputedStyle(

@@ -58,8 +58,6 @@ async function at(kind, { prefs = {}, position = "park", context = {} } = {}) {
   });
   await page.click("[data-test=start]");
   await adoptFixture(page, positions[position]);
-  const go = page.locator("[data-test=handoff-go]");
-  if (await go.count()) await go.click();
   await page.waitForFunction(() => {
     const g = window.__kubb.game;
     return g.phase === "aim" && !g.modal && g.mayAct();

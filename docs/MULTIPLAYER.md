@@ -530,7 +530,7 @@ prefers-reduced-motion the page holds the recording's first frame's camera, fitt
 the whole throw, for all of it (`src/game/held-end.js`, the app's `Playback.heldEnd`).
 
 Whose turn it is shows by name: the status pill says YOUR THROW (marigold), MIGHTY MAPLE THROWS,
-COMPUTER THROWS, YOUR RAISE, TEAM B PLACES A KUBB and so on, and the hand-off card says
+COMPUTER THROWS, YOUR RAISE, TEAM B PLACES A KUBB and so on, and the hand-off cue says
 "Your turn" or the name's ("Mighty Maple’s turn"; the 1.0 design's short card with one
 line, docs/CLIENT.md "Match flow"). A card for someone else's turn has a WATCH button and
 closes itself.
@@ -563,9 +563,9 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   holds the newest. A throw arriving from elsewhere waits until its aim has been drawn:
   `min(250, ts + offset + 100 - now)` ms, or not at all when the last aim is more than
   1.5 s older than the throw.
-- **The hand-off while watching**: a card for someone else's turn is a banner at the
-  top of the pitch, not a modal: no dimming, the thrower's dial drawn under it, closing
-  itself after 2.5 s. It says the same as the card does (whose turn, the one line, WATCH).
+- **The hand-off while watching**: someone else's turn is the same status cue as one's
+  own (docs/CLIENT.md "Match flow"), not a modal: no dimming, the thrower's aim drawn
+  under it, fading after 2.5 s. It says whose turn and the one line.
 - **Pace** (`src/game/pacing.js`, one tune): the pitch rests 0.8 s after a throw lands
   (`restAfterThrow`) and an automatic raise's first kubb lies 0.4 s (`autoRaiseWait`),
   then each is watched for half a second, 4 s at most (`src/game/lift.js` `liftPace`;
@@ -825,7 +825,7 @@ KUBB_E2E_API=http://127.0.0.1:8798/api` runs them against `npm run dev` (the Wor
   (a team list per side with ADD COMPUTER and the seat rows, from the lobby's parts but
   with no document: local state the card owns), `startSolo` to pass those teams instead
   of `cpu: "B"`, the Game's seat for one device acting for every person and the
-  computer (`seat.sides` both, `cpu` true), and the solo hand-off and pass cards for a
+  computer (`seat.sides` both, `cpu` true), and the solo hand-off and pass cues for a
   team of several on one device; the kept match and its resume card (`soloKept`) to
   keep the lineup. No engine change.
 

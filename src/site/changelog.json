@@ -1,6 +1,55 @@
 [
   {
     "part": "web",
+    "version": "1.34.0",
+    "date": "2026-12-04",
+    "engine": "1.13.2",
+    "notes": [
+      "When the computer or another player throws, the camera now cuts between angles like a broadcast: from the sideline, from your end and from behind the kubbs.",
+      "Reduced motion keeps the calm view from your own baseline."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.2",
+    "date": "2026-12-04",
+    "throws": "same",
+    "notes": [
+      "New cameras for watching the other side throw, and a director that cuts between them. Every throw plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.33.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "Fewer taps between throws: whose turn it is now shows for a moment and fades, so you can throw straight away.",
+      "The same goes for the throw to go, a new thrower on your team and raising kubbs."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.32.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "Watch the game: the home page has half a minute of highlights, and each of the nine scenes has its own clip of a match played on its ground."
+    ]
+  },
+  {
+    "part": "web",
+    "version": "1.31.0",
+    "date": "2026-12-04",
+    "engine": "1.13.0",
+    "notes": [
+      "A new home page: what makes the game real, every screen it plays on, the nine scenes and where kubb comes from.",
+      "What is kubb now tells the game's history and its tournaments, with sources.",
+      "The newsletter sign-up is on every page about the game."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.30.0",
     "date": "2026-12-04",
     "engine": "1.13.0",

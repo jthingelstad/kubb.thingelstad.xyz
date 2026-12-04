@@ -77,7 +77,6 @@ import {
   standsInFor,
   tune as pitchTune,
 } from "./pitch-view.js";
-import { MODES as WATCH_MODES, watchCamera } from "./watch-cam.js";
 import {
   beginTimed,
   startTimed,
@@ -186,6 +185,9 @@ export function kidLineOf(aim) {
 }
 
 export const tune = {
+  // s: the other side's throw waits up to this long, its pitch still, for its recording,
+  // so a watch camera (engine 1.13.2) is not cut to after a frame of the end camera
+  watchWait: 0.3,
   // a scene tile's postcard camera (sceneThumb): lookAt's eye, target, focal length
   thumbCam: [[0.6, -5.2, 1.5], [0, 9, 0.9], 330],
   maxDt: 1 / 20, // s: a longer frame (a hitch, a background tab) is cut to this
@@ -272,6 +274,9 @@ function togoWaiting(n) {
     mine: false,
   };
 }
+
+// The watch cameras a player may choose (engine 1.13.2, setView's `watch`).
+const WATCH_MODES = ["tv", "near", "side", "target"];
 
 export class Game {
   constructor({
@@ -420,6 +425,10 @@ export class Game {
       typeof matchMedia === "function"
         ? matchMedia("(prefers-reduced-motion: reduce)")
         : null;
+    // reduced motion turned on or off: the watch camera follows (applySideView)
+    this.reducedMotion?.addEventListener?.("change", () => {
+      if (this.engine) this.applySideView();
+    });
     this.raiseFromThrower = false;
     this.raiseSel = null;
     // the raise screen's touch (src/game/raise-touch.js): `raiseDrag` the kubb being
@@ -468,11 +477,12 @@ export class Game {
     // thrower's own aim and throws drawn through the page's camera, not the engine's.
     this.pitchView = prefs.get("view", null) === "pitch";
     this.pitchCam = {};
-    // Watching the other side throw (a trial, ?cam=near|side|target; watch-cam.js): the
-    // engine's end camera drawn through one of the page's own while their throw plays.
-    const cam = prefs.get("cam", null);
+    // Watching the other side throw (engine 1.13.2's watch cameras, setView's `watch`;
+    // since web 1.34.0 the director, "tv", by default: the owner, 2026-12-04, "TV is
+    // great!"). ?cam=near|side|target holds one angle; ?cam=off (the pref "off") keeps the
+    // end camera, as reduced motion does.
+    const cam = prefs.get("cam", null) ?? "tv";
     this.watchMode = WATCH_MODES.includes(cam) ? cam : null;
-    this.watchCam = {};
     this.planCam = {}; // the pitch camera swung toward the side view
     this.planMix = 0; // how far (0..1, before its ease)
     // A replay (src/replay/player.js) drives the Game from outside: the time it
@@ -608,8 +618,11 @@ export class Game {
       side = need.side === "A" ? "B" : "A";
     const box =
       side && this.W > 0 ? wideBox(this.W, this.H, this.L?.safe) : null;
+    // the watch camera (engine 1.13.2): none under reduced motion, whose calm view is the
+    // end camera held (held-end.js)
+    const watch = side && !this.reduced ? this.watchMode : null;
     const key = side
-      ? `${side}:${box ? [box.left, box.top, box.right, box.bottom].map((v) => v.toFixed(2)).join(",") : ""}`
+      ? `${side}:${watch ?? ""}:${box ? [box.left, box.top, box.right, box.bottom].map((v) => v.toFixed(2)).join(",") : ""}`
       : "";
     if (key === this.sideKey) return false;
     this.sideKey = key;
@@ -617,7 +630,7 @@ export class Game {
       const b = box
         ? { left: box.left, top: box.top, right: box.right, bottom: box.bottom }
         : undefined;
-      this.engine?.setView?.(side, b);
+      this.engine?.setView?.(side, b, watch);
     } catch {
       return false; // an older engine, or none yet
     }
@@ -719,34 +732,6 @@ export class Game {
       to > this.planMix
         ? Math.min(1, this.planMix + step)
         : Math.max(0, this.planMix - step);
-  }
-
-  // The camera the other side's throw is drawn through: the trial's (watch-cam.js) in
-  // place of the engine's end camera, else the one given. Reduced motion keeps the
-  // engine's held camera (held-end.js).
-  shownWatch(c, p) {
-    if (!this.watchMode || this.wide || this.reduced || c?.kind !== "end")
-      return c;
-    if (!p || p.pending) return c;
-    // the projectile as the engine draws it, in this viewer's frame
-    const rec = p.rec;
-    const sample = (t) => {
-      const s = this.engine.showAt(t);
-      const id = s?.projectileIds?.[0] ?? rec.projectile?.id;
-      const it = s?.items?.find((i) => i.id === id);
-      return it ? [it.x, it.y, it.z] : null;
-    };
-    return (
-      watchCamera(
-        this.watchMode,
-        rec,
-        p.t,
-        this.W,
-        this.H,
-        this.watchCam,
-        sample,
-      ) ?? c
-    );
   }
 
   // What is shown now, the wide view or the thrower's: "wide" | "thrower".
@@ -2001,8 +1986,22 @@ export class Game {
     if (!p) return;
     if (!p.done) {
       const s = this.shownAt(p);
-      // in flight with nothing computed to draw yet: the pitch as it stood
-      if (s.pending) {
+      // in flight with nothing computed to draw yet: the pitch as it stood. So too the
+      // first moments of the other side's throw while it is computed, when a watch camera
+      // is on (engine 1.13.2): a throw in flight comes with the end camera until its
+      // recording is there, and a frame or two of it before the cut to the watch camera
+      // would flicker
+      const waitWatch =
+        s.provisional &&
+        (p.watchWaited ?? 0) < tune.watchWait &&
+        s.camera?.kind === "end" &&
+        !this.wide &&
+        !this.reduced &&
+        !!this.watchMode &&
+        !!this.localSide;
+      // (the wait is counted apart from the playback's time, which stands still in it)
+      if (waitWatch) p.watchWaited = (p.watchWaited ?? 0) + dt;
+      if (s.pending || waitWatch) {
         if (p.last && !this.quiet) this.drawPlay(p.last, now);
         else if (!this.quiet) this.drawStill();
         return;
@@ -3327,7 +3326,7 @@ export class Game {
     this.begin();
     // a throw is never watched from the side view
     this.planMix = 0;
-    const shot = this.shownWatch(this.shownAim(s.camera), p);
+    const shot = this.shownAim(s.camera);
     this.world(shot, {
       surface: v.surface,
       set: v.set,

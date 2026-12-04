@@ -60,9 +60,13 @@ import {
   GOLDEN_COUNT,
   PLAYDATE_BUILD,
   PLAY_NOW,
+  REAL,
+  SCENE_TILES,
+  appleTvVision,
   iosBeta,
   iosJoin,
   playNow,
+  platforms,
   playdateBuildVersion,
   storeLink,
   storeSections,
@@ -881,8 +885,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.29.0 on 1.13.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.30.0 (1.13.0)");
+  // this checkout: 1.34.0 on 1.13.2, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.34.0 (1.13.2)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -901,14 +905,17 @@ test("the landing site: / is the game and its web game, each nav entry a page", 
     assert.ok(paths.includes(page), href);
   for (const p of ["/", "/rules/", "/privacy/"])
     assert.ok(paths.includes(p), p);
-  // the header, as the 1.0 build list names it
+  // the header sells the game (Jamie, 2026-12-04): the ways to start, every
+  // platform, the scenes, the rules, the engine and the newsletter
   assert.deepEqual(
     NAV.map((n) => [n.label, n.href]),
     [
       ["Play", "/#play"],
-      ["iPhone", "/ios/"],
-      ["Playdate", "/playdate/"],
+      ["Platforms", "/#platforms"],
+      ["Scenes", "/scenes/"],
       ["How to play", "/rules/"],
+      ["Engine", "/engine/"],
+      ["News", "/#news"],
     ],
   );
   // the footer: the reading pages, Newsletter (Buttondown's own page), Questions,
@@ -917,6 +924,8 @@ test("the landing site: / is the game and its web game, each nav entry a page", 
   assert.deepEqual(
     footNav().map((n) => n.label),
     [
+      "iPhone, iPad, TV and Vision Pro",
+      "Playdate",
       "What is kubb",
       "Rules",
       "The throw",
@@ -1045,17 +1054,20 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
   assert.ok(hero.includes(storeLink()));
   assert.match(storeLink(), /data-test="app-store"/);
   assert.ok(!html.includes("TestFlight"), "the TestFlight is on /ios/ only");
-  // the sections, in the design's order
+  // the sections, in the order that sells the game (2026-12-04)
   const order = [
+    "Real physics. Real throws. Real pitch.",
+    'id="watch"',
     'id="play"',
     "Three ways to start",
     "Against the computer",
     "With friends",
     "Just throw",
     'id="open-games"',
-    "Throw by feel",
-    "On iPhone and iPad",
-    "On Playdate",
+    'id="platforms"',
+    'id="scenes-title"',
+    'id="together"',
+    'id="about-kubb"',
     'data-test="newsletter"',
   ].map((m) => html.indexOf(m));
   assert.ok(
@@ -1171,7 +1183,7 @@ test("the device's settings: /settings/ is a game page, linked from /, not index
   assert.match(home, /<a href="\/settings\/">Settings<\/a>/);
 });
 
-test("the newsletter: a plain post to Buttondown's one list, on four pages", () => {
+test("the newsletter: a plain post to Buttondown's one list, on every page that sells the game", () => {
   assert.equal(NEWSLETTER_ORIGIN, "https://buttondown.com");
   assert.equal(NEWSLETTER_URL, "https://buttondown.com/throwing-wood");
   assert.equal(
@@ -1179,7 +1191,30 @@ test("the newsletter: a plain post to Buttondown's one list, on four pages", () 
     "https://buttondown.com/api/emails/embed-subscribe/throwing-wood",
   );
   assert.equal(NEWSLETTER_REFER, "https://buttondown.com/refer/throwing-wood");
-  assert.deepEqual(NEWSLETTER_PAGES, ["/", "/ios/", "/playdate/", "/engine/"]);
+  assert.deepEqual(NEWSLETTER_PAGES, [
+    "/",
+    "/ios/",
+    "/playdate/",
+    "/engine/",
+    "/rules/",
+    "/changelog/",
+    "/kubb/",
+    "/throw/",
+    "/play-together/",
+    "/scenes/",
+    "/faq/",
+    "/press/",
+  ]);
+  // never on a page for help, privacy, the game itself or another app
+  for (const path of [
+    "/privacy/",
+    "/support/",
+    "/404.html",
+    "/play/",
+    "/pitch/",
+    "/pitchside/",
+  ])
+    assert.ok(!NEWSLETTER_PAGES.includes(path), path);
   for (const size of ["big", "small"]) {
     const html = signup({ size });
     assert.match(
@@ -1726,6 +1761,72 @@ test("security.txt names the support page, never an address, and is current", as
   assert.ok(!text.includes("@"), "no address");
   const build = await fs.readFile("tools/build.mjs", "utf8");
   assert.ok(build.includes("securityTxt(ORIGIN)"), "the build writes it");
+});
+
+// The home page sells the game (Jamie, 2026-12-04): Real physics, Real throws, Real
+// pitch first; every platform; the nine scenes; batons and kubbs, never sticks and blocks.
+test("/: Real physics, Real throws, Real pitch, each pointing at its page", () => {
+  assert.deepEqual(
+    REAL.map((r) => [r.title, r.more[0]]),
+    [
+      ["Real physics", "/engine/"],
+      ["Real throws", "/throw/"],
+      ["Real pitch", "/rules/"],
+    ],
+  );
+  const paths = PAGES.map((p) => p.path);
+  for (const r of REAL) assert.ok(paths.includes(r.more[0]), r.more[0]);
+});
+
+test("/: six platforms; Apple TV and Vision Pro say In beta until each is in the store", () => {
+  const beta = platforms({}, { tv: false, vision: false });
+  const ids = [...beta.matchAll(/id="on-([a-z]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ["web", "iphone", "ipad", "tv", "vision", "playdate"]);
+  assert.equal(beta.split("platform__tag").length - 1, 2, "two in beta");
+  assert.ok(beta.includes('href="/ios/#tv"'));
+  assert.ok(beta.includes('href="/ios/#vision"'));
+  // the TestFlight link stays on /ios/ alone
+  assert.ok(!beta.includes("testflight"), "no TestFlight link on /");
+  const live = platforms({}, { tv: true, vision: true });
+  assert.ok(!live.includes("platform__tag"), "no beta tag once released");
+  assert.equal(live.split('data-test="app-store"').length - 1, 4);
+  // and /ios/ has the sections the cards point at
+  const ios = PAGES.find((p) => p.path === "/ios/").render({ config: {} });
+  assert.ok(ios.includes('id="tv"') && ios.includes('id="vision"'));
+  assert.match(
+    appleTvVision({ tv: false, vision: false }),
+    /data-test="beta-note"/,
+  );
+  assert.doesNotMatch(
+    appleTvVision({ tv: true, vision: true }),
+    /data-test="beta-note"/,
+  );
+});
+
+test("/: the nine scenes, each a link to its part of /scenes/", () => {
+  const home = PAGES.find((p) => p.path === "/").render({ config: {} });
+  const scenes = PAGES.find((p) => p.path === "/scenes/").render({
+    config: {},
+  });
+  assert.equal(SCENE_TILES.length, 9);
+  for (const [file, name] of SCENE_TILES) {
+    const id = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    assert.ok(home.includes(`href="/scenes/#${id}"`), name);
+    assert.ok(scenes.includes(`id="${id}"`), `/scenes/ has #${id}`);
+    assert.ok(home.includes(`src="/landing/scene-${file}.webp"`), file);
+  }
+});
+
+test("batons and kubbs, never sticks and blocks of wood, on any reading page", () => {
+  for (const p of PAGES.filter((q) => !q.game))
+    assert.doesNotMatch(
+      p.render({ config: {}, assets: { main: "/m.js" } }),
+      /sticks of wood|blocks of wood/i,
+      p.path,
+    );
 });
 
 // web error reports (2026-12-04): /privacy/ says what goes and how long it is kept

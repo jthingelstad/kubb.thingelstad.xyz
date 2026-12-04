@@ -48,7 +48,7 @@ const SOLO = (scene = "tournament", computer = "beginner") => ({
   throwsMade: 5,
 });
 
-// A solo match on its first aim, the hand-off card gone.
+// A solo match on its first aim (the hand-off is a cue: nothing to tap).
 async function soloAim(kind, prefs = {}, context = {}) {
   const page = await open(env, "/p/abcdefgh?solo=1&play=1&nohowto=1", kind, {
     prefs: { ...SOLO(), ...prefs },
@@ -59,8 +59,6 @@ async function soloAim(kind, prefs = {}, context = {}) {
   await page.waitForFunction(
     () => window.__kubb.game.mode === "match" && window.__kubb.game.need,
   );
-  const go = page.getByRole("button", { name: "THROW", exact: true });
-  await go.first().click({ timeout: 10000 });
   await waitPhase(page, "aim");
   return page;
 }

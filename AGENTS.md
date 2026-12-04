@@ -146,9 +146,11 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
 
 ## The site
 
-`/` is the one landing page and the web game's page (PLAY NOW, then `#play`: Play the
-computer, Start a pitch, Practice, Watch the computer, Settings, open games, the apps, the
-newsletter). It is a reading page, never the game or its lobby (a site check holds that).
+`/` is the one landing page and the web game's page, and its job is to sell the game (PLAY
+NOW; Real physics, Real throws, Real pitch; See it play, a clip; `#play`: Play the computer, Start a pitch,
+Practice, Watch the computer, Settings, open games; `#platforms`, the six screens, Apple TV
+and Vision Pro "In beta" until `APPLE_TV_IN_STORE` and `VISION_IN_STORE` say otherwise; the
+nine scenes; friends; kubb itself; the newsletter, which is on every page about the game). It is a reading page, never the game or its lobby (a site check holds that).
 The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (with its own
 `support/`, `privacy/` and `stats/`), `/rules/`, `/privacy/`, `/support/`, `/changelog/`,
 `/settings/` (`src/site/`). Rules that pages keep:
@@ -170,6 +172,11 @@ The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (wit
   `PLAYDATE_REEL`); the CSP allows that origin for images and media only.
 - The newsletter is one plain form posting to Buttondown (`signup()`,
   `NEWSLETTER_LIST`), no script.
+- Gameplay clips are highlight reels rendered here (`tools/reel/solo.mjs` with the scene
+  in the setup, then `tools/reel/render.mjs --formats wide`), the title and end cards cut,
+  960 by 540, in `public/landing/video/` with a poster each; a page loads only the poster
+  until a clip is played (`clip()` in `src/site/landing.mjs`, a `.mp4` "image" line in
+  Markdown).
 - `/love/` pins Jamie's five sites in his order. `robots.txt` disallows the game, replay
   and share paths for crawlers but lets link-preview fetchers in (`PREVIEW_AGENTS`).
 

@@ -14,6 +14,7 @@ import "version"
 import "session/json"
 import "session/session"
 import "session/wide"
+import "session/watch"
 import "session/replay"
 import "session/check"
 import "session/names"
@@ -172,23 +173,28 @@ end
 -- side's frame, and the other side's throws, inkast and raises come with a camera at the
 -- viewer's end. It belongs to this Lua state, as the wide view does. View only.
 local viewSide, viewBox = nil, nil
+-- (1.13.2) the camera the other side's throws are watched through (session/watch.lua):
+-- "tv", "near", "side" or "target"; nil, the end camera
+local viewWatch = nil
 local VIEW = { need = true, cpuPlay = true }
 for k in pairs(WIDE) do VIEW[k] = true end
 
--- setView { side = "A" | "B", box? } turns it on (box: the frame px the end camera is
--- fitted to; absent, camera.tune["end"].box); {} (or no side) turns it off. Returns
--- { side, box } or {}.
+-- setView { side = "A" | "B", box?, watch? } turns it on (box: the frame px the end camera
+-- is fitted to; absent, camera.tune["end"].box; watch (1.13.2): "tv", "near", "side" or
+-- "target", the camera the other side's throws are watched through, session/watch.lua;
+-- absent, the end camera); {} (or no side) turns it off. Returns { side, box, watch? } or {}.
 function M.setView(a)
 	if a and (a.side == "A" or a.side == "B") then
 		viewSide = a.side
 		local b = a.box
 		viewBox = b and { left = b.left + 0, top = b.top + 0, right = b.right + 0, bottom = b.bottom + 0 } or nil
+		viewWatch = tw.web.watch.MODES[a.watch] and a.watch or nil
 	else
-		viewSide, viewBox = nil, nil
+		viewSide, viewBox, viewWatch = nil, nil, nil
 	end
 	session.viewSide, session.viewBox = viewSide, viewBox
 	if not viewSide then return json.object() end
-	return { side = viewSide, box = viewBox or tw.camera.tune["end"].box }
+	return { side = viewSide, box = viewBox or tw.camera.tune["end"].box, watch = viewWatch }
 end
 
 -- The end camera for the last recording when it is the other side's: fitted once per
@@ -201,7 +207,7 @@ local FLIGHT_SAMPLES = 16
 local recordingFollow
 local function recordingCam(at)
 	local rec = S.recording
-	if recCam.rec == rec and recCam.side == viewSide and recCam.box == viewBox then
+	if recCam.rec == rec and recCam.side == viewSide and recCam.box == viewBox and recCam.watch == viewWatch then
 		return recordingFollow(at)
 	end
 	local t = wide.T(S.recSide, viewSide)
@@ -230,12 +236,29 @@ local function recordingCam(at)
 		end
 	end
 	recCam.rec, recCam.side, recCam.box, recCam.turn = rec, viewSide, viewBox, t
+	recCam.watch = viewWatch
 	recCam.cam = wide.endCamera(viewBox, nil, tr, path)
+	-- (1.13.2) the watch camera's track: the projectile in the viewer's frame, sampled once
+	-- (none for the throw to go, whose two batons keep the end camera)
+	recCam.tr, recCam.track = tr, nil
+	if viewWatch and rec and rec.kind ~= "togo" and dur then
+		recCam.track = tw.web.watch.track(function(at2)
+			local x, y, z = tw.web.throw.projectileAt(S.ts, at2)
+			if x and t == "B" then x, y = tw.frame.point("B", x, y) end
+			return x, y, z
+		end, dur)
+	end
 	return recordingFollow(at)
 end
 
--- recCam's camera at t s: turned toward the projectile (camera.endFollow)
+-- recCam's camera at t s: the watch camera (1.13.2) when one is chosen and the recording
+-- has a track, else the end camera turned toward the projectile (camera.endFollow)
 recordingFollow = function(at)
+	if recCam.track then
+		local c = tw.web.watch.camera(nil, viewWatch, recCam.tr, recCam.track, at or 0,
+			viewBox or tw.camera.tune["end"].box, S.recording)
+		if c then return c end
+	end
 	local x, y, z = tw.web.throw.projectileAt(S.ts, at or 0)
 	if x and recCam.turn == "B" then x, y = tw.frame.point("B", x, y) end
 	return tw.camera.endFollow(nil, recCam.cam, at or 0, x, y, z)

@@ -99,13 +99,14 @@ const observing = params.get("observe") === "1";
   if (asked === "pitch") prefs.set("view", "pitch");
   else if (asked === "off") prefs.set("view", null);
 }
-// Watching the other side throw (a trial, src/game/watch-cam.js): ?cam=near, side or
-// target picks the camera for this device, ?cam=tv cuts between them as a broadcast
-// would, ?cam=off goes back to the engine's.
+// Watching the other side throw (engine 1.13.2's watch cameras): the director, "tv", cuts
+// between three angles by default; ?cam=near, side or target holds one on this device,
+// ?cam=off keeps the engine's end camera, ?cam=tv goes back to the default.
 {
   const asked = params.get("cam");
-  if (["near", "side", "target", "tv"].includes(asked)) prefs.set("cam", asked);
-  else if (asked === "off") prefs.set("cam", null);
+  if (["near", "side", "target", "off"].includes(asked))
+    prefs.set("cam", asked);
+  else if (asked === "tv") prefs.set("cam", null);
 }
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
 // pref) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.

@@ -700,10 +700,6 @@ async function advantagePage(kind) {
   await page.waitForFunction(
     () => window.__kubb.game.mode === "match" && window.__kubb.game.need,
   );
-  await page
-    .getByRole("button", { name: "THROW", exact: true })
-    .first()
-    .click({ timeout: 10000 });
   await waitPhase(page, "aim");
   await adoptFixture(page, ADVANTAGE);
   await waitPhase(page, "aim");

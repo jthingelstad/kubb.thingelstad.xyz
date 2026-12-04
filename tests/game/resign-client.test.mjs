@@ -56,7 +56,6 @@ const pageErrors = (page) =>
 // A solo match up to the computer's first turn: our two batons thrown and skipped.
 async function toComputersTurn(page) {
   await page.click("[data-test=start]");
-  await page.click("[data-test=handoff-go]");
   for (let i = 0; i < 2; i++) {
     await waitPhase(page, "aim", 10000);
     await throwOnce(page);
@@ -188,10 +187,6 @@ browserTest(
           if (g.phase === "lift") g.skipLifts();
           if (g.phase === "raise" && g.mayAct(g.need)) g.raiseAuto();
           if (g.phase === "punish" && g.mayAct(g.need)) g.punish();
-          const go = document.querySelector(
-            "[data-test=handoff-go], [data-test=pass] .btn, [data-test=settle] .btn",
-          );
-          if (go) go.click();
           return g.need?.kind === "over";
         },
         null,

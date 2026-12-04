@@ -3,12 +3,12 @@ path: /kubb/
 tab: What is kubb
 title: What is kubb?
 description: Kubb is a lawn game from Sweden: throw wooden batons to knock over the other team's kubbs, then the king. What you need, how a game goes, and the words players use.
-lede: A lawn game from Sweden. Two teams throw sticks of wood at blocks of wood. Knock over all of theirs, then topple the king.
+lede: A lawn game from Sweden. Two teams throw wooden batons at each other's kubbs. Knock over all of theirs, then topple the king.
 ---
 
 ## The game in a minute
 
-Two teams face each other across a patch of lawn 8 metres long. Each team has five kubbs, wooden blocks standing on its baseline. The king, a taller block, stands in the middle.
+Two teams face each other across a patch of lawn 8 metres long. Each team has five kubbs standing on its baseline. A kubb is a squared-off piece of wood, and the word is Swedish for a block of wood. The king, taller and crowned, stands in the middle.
 
 On a turn you throw six batons underarm, end over end, at the other team's kubbs. Every kubb you knock down, they throw back into your half, and you stand it up where it lands. Now it is a field kubb, and they have to knock those down first. Clear every kubb on their side and you can go for the king. Knock him over and you win. Knock him over too early and you lose.
 
@@ -18,9 +18,20 @@ The rules fit on a card. What takes practice is the throwing: a good team throws
 
 A kubb set: ten kubbs, one king, six batons and six stakes to mark the corners and the centre line. Sizes are on [How to play](/rules/#the-rules-in-full). A flat patch of lawn, sand or snow 5 by 8 metres. Two teams, from one player against one up to six a side.
 
-## Where it is played
+## Where it comes from
 
-In back yards and parks, on beaches, in the snow, and in tournaments. The U.S. National Kubb Championship is the oldest and biggest outside Europe, and this game plays its rules. The Kubb World Championship is held on the island of Gotland in Sweden. [Kubb sites we love](/love/) lists them, and the people who keep the game going.
+Kubb is Swedish, and the island of Gotland calls it its own. You will often hear that the Vikings played it, which is why it gets called Viking chess. It is a good story, but nobody has found evidence for it. The game's written history is much younger: the first commercial sets were made in Sweden in the late 1980s and 1990s, and that is when it spread. ([Wikipedia](https://en.wikipedia.org/wiki/Kubb))
+
+## Kubb today
+
+In back yards and parks, on beaches, in the snow, and in tournaments.
+
+- **The Kubb World Championship** has been played in Rone, on Gotland, every August since 1995. The first one had 28 teams, most of them from Gotland. ([Kubb World Championship](https://www.kubb.world/the-game), [Wikipedia](https://en.wikipedia.org/wiki/Kubb))
+- **The U.S. National Kubb Championship** began in Eau Claire, Wisconsin, in 2007, with 15 teams. In 2024 it had 144, the most yet. It calls itself the oldest and biggest kubb tournament outside Europe, and this game plays its rules. ([USA Kubb](https://www.usakubb.org/history), [Sports Travel](https://www.sportstravelmagazine.com/?p=73838))
+- **Eau Claire** became the Kubb Capital of North America by a vote of its city council in December 2011. ([Visit Eau Claire](https://www.visiteauclaire.com/things-to-do/kubb/))
+- **Winter kubb** is real: Minnesota holds what it calls the world's biggest winter kubb tournament. ([Minnesota Kubb](http://minnesotakubb.com))
+
+[Kubb sites we love](/love/) lists the people who keep the game going.
 
 ## Words players use
 

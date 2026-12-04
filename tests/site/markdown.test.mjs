@@ -1,5 +1,6 @@
 // The reading pages in Markdown (content/*.md) and their renderer, src/site/markdown.mjs.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import test from "node:test";
 import {
   CONTENT_FILES,
@@ -12,6 +13,7 @@ import {
 } from "../../src/site/markdown.mjs";
 import { PAGES } from "../../src/site/pages.mjs";
 import { PLAY_ORIGIN } from "../../src/site/site.mjs";
+import { contentType } from "../../tools/delivery-plan.mjs";
 
 test("markdown: the blocks the site uses", () => {
   const html = render(
@@ -100,4 +102,35 @@ test("rules: the cards, then the rules in full and a pointer to the throw", () =
   assert.match(html, /aria-labelledby="the-rules-in-full"/);
   assert.match(html, /Every game opens 2, 4, 6/);
   assert.match(html, /href="\/throw\/"/);
+});
+
+// Gameplay clips (2026-12-04): an MP4 under /landing/video/ on its own line is a player
+// with its poster, loading nothing but the poster until it is played; every scene on
+// /scenes/ has one, and its file and poster are in public/.
+test("a clip line is a video that loads only its poster until played", () => {
+  const html = render("![Highlights in the Park.](/landing/video/day.mp4)");
+  assert.match(
+    html,
+    /^<figure class="clip"><video class="shot clip__video" src="\/landing\/video\/day\.mp4" poster="\/landing\/video\/day\.webp" width="\d+" height="\d+" controls playsinline preload="none" aria-label="Highlights in the Park\.">/,
+  );
+  assert.doesNotMatch(html, /autoplay/);
+  assert.match(
+    html,
+    /<a href="\/landing\/video\/day\.mp4">Highlights in the Park\. \(MP4\)<\/a>/,
+  );
+});
+
+test("/scenes/: a clip for each of the nine scenes, file and poster present", () => {
+  const html = PAGES.find((p) => p.path === "/scenes/").render({ config: {} });
+  const clips = [
+    ...html.matchAll(/<video [^>]*src="(\/landing\/video\/[a-z]+)\.mp4"/g),
+  ].map((m) => m[1]);
+  assert.equal(clips.length, 9);
+  for (const c of clips)
+    for (const ext of [".mp4", ".webp"])
+      assert.ok(
+        fs.existsSync(new URL(`../../public${c}${ext}`, import.meta.url)),
+        `${c}${ext}`,
+      );
+  assert.equal(contentType("landing/video/day.mp4"), "video/mp4");
 });

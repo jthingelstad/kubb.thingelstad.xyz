@@ -80,7 +80,6 @@ for (const kind of ["desktop", "phone"])
             await page.textContent("[data-test=togo-line]"),
             round === 1 ? /^Throw to go\./ : /^Throw again\./,
           );
-          await page.click("[data-test=togo-go]");
           await waitPhase(page, "aim", 10000);
           const s = await state(page);
           assert.equal(s.need.kind, "togo");

@@ -377,11 +377,11 @@ browserTest(
 );
 
 browserTest(
-  "a first visit's HOW TO THROW stands over the first hand-off, which waits for it",
+  "a first visit's HOW TO THROW stands over the first hand-off's cue",
   async () => {
     // PLAY NOW on a device that has never played: the match starts at once and
-    // the guide opens with it. The guide is the top card; the hand-off's card is
-    // not shown under it, and takes its place when the guide is closed.
+    // the guide opens with it. The guide is the top card; the hand-off's cue is
+    // not shown under it, and closing the guide leaves the throw ready, no tap.
     const page = await open(env, "/p/abcdefgh?solo=1&play=1");
     await page.waitForSelector("[data-test=howto]");
     await page.waitForSelector("[data-test=handoff]", { state: "attached" });
@@ -390,29 +390,21 @@ browserTest(
       const r = how.getBoundingClientRect();
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + 12);
       const hand = document.querySelector("[data-test=handoff]");
-      const go = document.querySelector("[data-test=handoff-go]");
-      const gr = go.getBoundingClientRect();
       return {
         guideOnTop: how.contains(top),
         handoff: getComputedStyle(hand).visibility,
-        goReachable: go.contains(
-          document.elementFromPoint(gr.x + gr.width / 2, gr.y + gr.height / 2),
-        ),
       };
     });
     assert.equal(under.guideOnTop, true);
     assert.equal(under.handoff, "hidden");
-    assert.equal(under.goReachable, false);
     await page.keyboard.press("Escape");
-    await page.waitForSelector("[data-test=handoff]", { state: "visible" });
-    // the keyboard is on the hand-off's THROW, not left on the page
-    await page.waitForFunction(
-      () => document.activeElement?.dataset.test === "handoff-go",
-      null,
-      { timeout: 2000 },
-    );
-    await page.keyboard.press("Enter");
     await waitPhase(page, "aim", 10000);
+    // the keyboard goes to the meter's stand-in, not left on the page
+    await page.waitForFunction(
+      () => document.activeElement?.dataset?.test === "meter-proxy",
+      null,
+      { timeout: 3000 },
+    );
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
@@ -424,29 +416,43 @@ browserTest(
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
     await page.click("[data-test=start]");
     await page.waitForSelector("[data-test=handoff]");
-    // the 1.0 hand-off: a short card at the foot, the title, one line, one go
+    // the hand-off is a status cue (web 1.33.0): the title and one line, nothing
+    // to tap, the pitch live under it and the throw ready at once
     const card = await page.evaluate(() => {
       const el = document.querySelector("[data-test=handoff]");
       const r = el.getBoundingClientRect();
+      const under = document.elementFromPoint(
+        r.x + r.width / 2,
+        r.y + r.height / 2,
+      );
       return {
         title: el.querySelector("[data-test=handoff-title]").textContent,
         line: el.querySelector("[data-test=handoff-line]").textContent,
-        buttons: [...el.querySelectorAll("button")].map((b) => b.textContent),
+        buttons: el.querySelectorAll("button").length,
         map: !!el.querySelector("canvas"),
         kicker: !!el.querySelector(".kicker"),
-        foot: innerHeight - r.bottom,
+        status: el.closest("[data-test=cue]")?.getAttribute("role"),
+        tapsThrough: !el.contains(under),
+        modal: window.__kubb.game.modal,
         header: getComputedStyle(document.querySelector("[data-test=rail]"))
           .visibility,
       };
     });
     assert.equal(card.title, "Your turn");
     assert.equal(card.line, "Two batons. Aim for the base kubbs.");
-    assert.deepEqual(card.buttons, ["THROW"]);
+    assert.equal(card.buttons, 0, "nothing to tap");
     assert.equal(card.map, false, "no map");
     assert.equal(card.kicker, false, "no turn number");
-    assert.ok(card.foot < 40, `at the foot: ${card.foot}`);
-    assert.equal(card.header, "visible", "the header shows over the dim");
-    await page.click("[data-test=handoff-go]");
+    assert.equal(card.status, "status", "screen readers hear it");
+    assert.equal(card.tapsThrough, true, "a tap on it reaches the pitch");
+    assert.equal(card.modal, 0, "the pitch is live under it");
+    assert.equal(card.header, "visible");
+    await waitPhase(page, "aim", 10000);
+    // it goes by itself
+    await page.waitForSelector("[data-test=handoff]", {
+      state: "detached",
+      timeout: 4000,
+    });
     await watchThrows(page);
     // our two batons
     for (let i = 0; i < 2; i++) {
@@ -489,10 +495,6 @@ browserTest(
         const card = document.querySelector("[data-test=handoff]");
         if (card && g.need && !g.need.cpu) return true;
         if (g.phase === "play") g.skip();
-        const go = document.querySelector(
-          "[data-test=handoff-go], [data-test=pass] .btn, [data-test=settle] .btn",
-        );
-        if (go && g.need?.cpu) go.click();
         if (g.phase === "raise" && g.mayAct(g.need))
           document.querySelector("[data-test=raise-auto]")?.click();
         if (g.phase === "punish" && g.mayAct(g.need)) g.punish();
@@ -522,7 +524,6 @@ browserTest(
   async () => {
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
     await page.click("[data-test=start]");
-    await page.click("[data-test=handoff-go]");
     await waitPhase(page, "aim", 10000);
     await page.evaluate(() => {
       const g = window.__kubb.game;
@@ -717,7 +718,6 @@ browserTest(
       const type = kind === "portrait" ? "touch" : "mouse";
       const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", kind);
       await page.click("[data-test=start]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
       await stageRaise(page);
       const raised = () => page.evaluate(() => window.__raised);
@@ -988,7 +988,6 @@ async function toRealRaise(page, acts, nth) {
     { acts, o: realRaiseOptions([], "hand"), nth },
   );
   assert.ok(!r.error, `reaching raise ${nth}: ${r.error}`);
-  await page.click("[data-test=settle] .btn");
   await waitPhase(page, "raise", 10000);
   await nextFrame(page);
   return r.need;
@@ -1000,7 +999,6 @@ browserTest(
     const acts = await realRaiseThrows();
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "portrait");
     await page.click("[data-test=start]");
-    await page.click("[data-test=handoff-go]");
     await waitPhase(page, "aim", 10000);
     // where the game draws it: the kubb's end caps, and the two footprints
     const drawn = () =>
@@ -1479,7 +1477,6 @@ browserTest(
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "portrait");
     await page.click("[data-test=start]");
     await page.waitForSelector("[data-test=handoff]");
-    await page.click("[data-test=handoff-go]");
     await waitPhase(page, "aim", 10000);
     await throwOnce(page, { touch: true });
     await waitPhase(page, "play", 5000);
@@ -1944,7 +1941,6 @@ browserTest(
       );
       await page.click("[data-test=start]");
       await page.waitForSelector("[data-test=handoff]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
       await throwOnce(page);
       await waitPhase(page, "play", 5000);
@@ -2260,7 +2256,6 @@ browserTest(
       );
       await page.click("[data-test=start]");
       await page.waitForSelector("[data-test=handoff]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
       const focused = () =>
         page.evaluate(() => document.activeElement?.dataset?.test ?? null);
@@ -2402,13 +2397,13 @@ browserTest(
 
 // QA, 2026-11-22: after THROW on the hand-off the focus was left on the page, and the
 // next Tabs went MENU, the page, MENU before the meter. It now goes to the meter's
-// stand-in (or the raise panel's first choice when a raise comes next).
-browserTest("after the hand-off the keyboard is on the meter", async () => {
+// stand-in (or the raise panel's first choice when a raise comes next); since web
+// 1.33.0 the hand-off is a cue with nothing to focus, and the keyboard goes there at
+// once.
+browserTest("at the hand-off the keyboard is on the meter", async () => {
   const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
   await page.click("[data-test=start]");
-  await page.waitForSelector("[data-test=handoff-go]");
-  await page.focus("[data-test=handoff-go]");
-  await page.keyboard.press("Enter");
+  await page.waitForSelector("[data-test=handoff]");
   await waitPhase(page, "aim", 10000);
   await page.waitForFunction(
     () => document.activeElement?.dataset?.test === "meter-proxy",
@@ -2463,7 +2458,6 @@ browserTest(
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
     try {
       await page.click("[data-test=start]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
       await page.evaluate(() => {
         window.__kubb.game.backlogOf = () => 5;
@@ -2519,7 +2513,6 @@ browserTest(
       const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
       try {
         await page.click("[data-test=start]");
-        await page.click("[data-test=handoff-go]");
         await waitPhase(page, "aim", 10000);
         // the device's clock some minutes on, as if the match had gone on that long
         await page.evaluate((ahead) => {
@@ -2594,7 +2587,6 @@ browserTest("a match against the computer survives a reload", async () => {
     await ready();
     assert.equal(await page.locator("[data-test=resume]").count(), 0);
     await page.click("[data-test=start]");
-    await page.click("[data-test=handoff-go]");
     await waitPhase(page, "aim", 10000);
     await throwOnce(page);
     await waitPhase(page, "play", 5000);
@@ -2629,8 +2621,6 @@ browserTest("a match against the computer survives a reload", async () => {
     await page.click("[data-test=resume-go]");
     await page.waitForFunction(() => window.__kubb.game.mode === "match");
     // it ends (RESIGN): recorded once, whole, and the save is gone
-    if (await page.locator("[data-test=handoff-go]").count())
-      await page.click("[data-test=handoff-go]");
     await page.click("[data-test=menu]");
     await page.click("[data-test=menu-resign]");
     await page.waitForSelector("[data-test=winner]");
@@ -2654,7 +2644,6 @@ browserTest("a match against the computer survives a reload", async () => {
     assert.equal(await page.locator("[data-test=resume]").count(), 0);
     // a new match kept, then NEW MATCH: cleared, the options card
     await page.click("[data-test=start]");
-    await page.click("[data-test=handoff-go]");
     await waitPhase(page, "aim", 10000);
     await page.reload();
     await ready();
@@ -2666,7 +2655,6 @@ browserTest("a match against the computer survives a reload", async () => {
     );
     // a save that does not end on its own hash is refused, and the card is the options
     await page.click("[data-test=start]");
-    await page.click("[data-test=handoff-go]");
     await waitPhase(page, "aim", 10000);
     await throwOnce(page);
     await waitPhase(page, "play", 5000);
@@ -2772,7 +2760,6 @@ browserTest(
       // a first visit (nothing could be kept): the guide over the hand-off
       await page.waitForSelector("[data-test=howto]");
       await page.click("[data-test=howto-close]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
       await throwOnce(page);
       await waitPhase(page, "play", 5000);
@@ -2817,7 +2804,6 @@ browserTest(
       page.evaluate(() => JSON.parse(localStorage.getItem("kubb:soloMatch")));
     const startMatch = async () => {
       await page.click("[data-test=start]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
     };
     const waitKept = (n) =>
@@ -2968,7 +2954,6 @@ browserTest(
       );
     const startMatch = async () => {
       await page.click("[data-test=start]");
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 10000);
     };
     const resign = async () => {
@@ -3095,7 +3080,6 @@ browserTest("two tabs never resume or clear each other's match", async () => {
   try {
     const a = await tab();
     await a.click("[data-test=start]");
-    await a.click("[data-test=handoff-go]");
     await waitPhase(a, "aim", 10000);
     const idA = await myId(a);
     assert.equal(await slotId(a), idA);
@@ -3104,7 +3088,6 @@ browserTest("two tabs never resume or clear each other's match", async () => {
     await b.waitForSelector("[data-test=options]");
     assert.equal(await b.locator("[data-test=resume]").count(), 0);
     await b.click("[data-test=start]");
-    await b.click("[data-test=handoff-go]");
     await waitPhase(b, "aim", 10000);
     const idB = await myId(b);
     assert.equal(await slotId(b), idB, "the newest wins");

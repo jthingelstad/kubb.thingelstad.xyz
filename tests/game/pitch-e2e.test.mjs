@@ -129,10 +129,6 @@ async function myThrow(page, ms = 30000) {
   while (Date.now() < deadline) {
     const ok = await page.evaluate(() => {
       const g = window.__kubb.game;
-      const go = document.querySelector(
-        "[data-test=handoff-go], [data-test=pass] .btn",
-      );
-      if (go && g.mayAct()) go.click();
       return (
         g.phase === "aim" && g.need?.kind === "throw" && g.mayAct() && !g.modal
       );
@@ -166,10 +162,6 @@ async function settle(page) {
     if (g.phase === "raise" && g.mayAct())
       document.querySelector("[data-test=raise-auto]")?.click();
     if (g.phase === "punish" && g.mayAct()) g.punish();
-    const go = document.querySelector(
-      "[data-test=pass] .btn, [data-test=settle] .btn",
-    );
-    if (go && g.need?.cpu) go.click();
   });
 }
 

@@ -157,8 +157,7 @@ In the match (`src/net/pitch.js` `who`, `src/game/hud.js`, `src/ui/cards.js`):
   and `.level`.
 - **The status pill**: `BOLD BIRCH THROWS · COMPUTER · PRO` (a side the computer plays
   whole still says `COMPUTER THROWS`).
-- **The hand-off** (and the watched turn's banner): a second line under the card's one
-  line, `Bold Birch throws first · computer · Pro` (Inter 16, muted), when the engine's
+- **The hand-off**: a second line under the cue's one line, `Bold Birch throws first · computer · Pro` (Inter 16, muted), when the engine's
   `card.handoff.throwerCpu` says the turn opens with a computer player.
 - A computer player's throw has no controls for anyone: it is the host's browser's
   (`control.cpu`), drawn for everyone else as the action arrives.
@@ -279,12 +278,15 @@ none`: a press where it is drawn aims as if it were not there), and the first ai
   (moved in beside a linear meter that reaches the header row); upright the bottom corner
   away from the meter (the right beside the clock, the left beside a linear meter at the
   right).
-- **The hand-off** (`src/ui/cards.js` `shortCard`, `src/ui/handoff-words.js`): a short
-  card at the foot of the screen, at most 420 px wide: the title (card title type), one
-  line (Inter 18 px), one go button across it (THROW; READY before a raise or punishment
-  by hand; WATCH for a turn this browser only watches). No turn number, no map; the header
-  shows whole over the dim. Someone else's turn on a shared pitch is the same card as a
-  banner at the top, the pitch live under it.
+- **The hand-off** (`src/ui/cards.js` `cue`, `cueCard`, `src/ui/handoff-words.js`): a
+  status cue, never a card to tap through (since web 1.33.0; the owner, 2026-12-04: no
+  confirmation cards in play). A short plate at most 380 px wide in the verdict's box
+  (`layout.js` `verdictBox`: off the header, the minimap, the tray and the meter): the
+  title (Londrina 28 px), one line (Inter 16 px). No button, no dim, no turn number, no
+  map; taps pass through it to the pitch, it says itself to a screen reader (role
+  status) and fades after 2.5 s (`tune.cueMs`), or at once on the player's first press
+  or key. The same cue for the settle before a raise or punishment by hand, the pass
+  inside a team, the throw to go, and someone else's turn on a shared pitch.
 - **The computer's turn**: no card. The header, the meter at half strength and its prompt
   as a WATCH tab on the computer's team colour (marigold with ink type, violet with paper
   type); no WATCH pill. The same for any turn this player watches.
@@ -522,7 +524,7 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
 | tray           | ARC 22°, DRIVE 3°, DRIVE −5°, TILT 7R, TILT 0, SPIN 1.3L, STAND; spoken Arc, 22 degrees; Arc, 5 degrees down, drive; Tilt, 7 degrees right; Tilt, none; Stand, middle, on the line; the group Throw set-up; DRIVE under ARC's knee                                                                                                                                           |
 | meter          | the distance tab `8 M`; WATCH on the thrower's team colour                                                                                                                                                                                                                                                                                                                   |
 | verdict        | SHORT, LONG, LOW, HIGH, SLOW, SHAKY, PULLED LEFT, PULLED RIGHT (off, with arrows); POWER ON, ARC ON, STEADY, STRAIGHT; spoken `Short. Miss. Arc on, steady, straight. 50 cm away.` (the rest text last, when shown)                                                                                                                                                          |
-| hand-off       | Your turn, `Lucky Larch’s turn`; `HANDOFF_LINES` in `src/ui/handoff-words.js`: `Six batons. Two field kubbs to clear first.`, `Six batons. Aim for the base kubbs.`, `Six batons. Go for the king.`, `Throw three kubbs into the other half.`, `Stand your kubbs up.`, `Place one punishment kubb.`; THROW, READY, WATCH                                                     |
+| hand-off       | Your turn, `Lucky Larch’s turn`; `HANDOFF_LINES` in `src/ui/handoff-words.js`: `Six batons. Two field kubbs to clear first.`, `Six batons. Aim for the base kubbs.`, `Six batons. Go for the king.`, `Throw three kubbs into the other half.`, `Stand your kubbs up.`, `Place one punishment kubb.`; no button (a cue, web 1.33.0)                                           |
 | coach          | The king is in the way (the one throw teaches on its own display since web 1.26.0)                                                                                                                                                                                                                                                                                           |
 | stand-ins      | prompt `Wind back, 8 metres`; meter `Throw meter. Pull back into the stripes, let go to swing, and tap as the knob crosses the solid mark.` (or `Throw meter, shown for watching only.`); minimap `Map of the pitch: Mighty Maple 5 kubbs standing, Computer 4. The target is 8 metres out.`                                                                                 |
 | link preview   | `<host> is waiting for players · Kubb: Throwing Wood`; card `CHEERFUL CEDAR` over `IS WAITING FOR PLAYERS`; `IN PLAY · TURN 7 · TAP TO WATCH`; `<WINNER> WON · 9 TURNS · TAP TO WATCH` (with a replay)                                                                                                                                                                       |
