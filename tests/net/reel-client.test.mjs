@@ -429,3 +429,23 @@ test("reel: a card reopened while asking, after a rematch was kept, names its ve
   assert.equal(reelView(s).text, "This pitch has moved on to a newer match.");
   assert.equal(started.length, before);
 });
+
+test("reel: a match past its replay window still opens a reel made inside it", async () => {
+  const code = "xpqrhtmn22";
+  const old = Date.now() - 29 * 24 * 3600 * 1000;
+  await keep(code, { v: old, n: 2 });
+  const at = { url: server.apiUrl, code };
+  assert.deepEqual(await askKept(at), { kept: old, n: 2, hash: null });
+  // the page knows the reel is done (its og:video): the card shows it at once
+  const known = { v: old, tall: "/t.mp4", wide: "/w.mp4" };
+  let s = reelStep(reelStart(known), press);
+  s = reelStep(s, await reelRequest(s, at, MATCH));
+  assert.equal(s.phase, "done");
+  assert.equal(s.wide, "/w.mp4");
+  // without one, the api says the replay has expired and starts nothing
+  const before = started.length;
+  const s2 = await drive(reelStep(reelStart(), press), at, MATCH);
+  assert.equal(s2.phase, "refused");
+  assert.equal(reelView(s2).text, REEL_WORDS.why.expired);
+  assert.equal(started.length, before);
+});
