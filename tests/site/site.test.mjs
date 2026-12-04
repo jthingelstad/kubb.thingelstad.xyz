@@ -17,6 +17,7 @@ import {
   handoffSecurityPolicy,
 } from "../../src/site/csp.mjs";
 import { contentHash, zipFiles } from "../../tools/pages-bundle.mjs";
+import { COLLECTOR as COUNTS_COLLECTOR } from "../../src/net/counts.js";
 import { pitchCode } from "../../src/site/config.js";
 import {
   CODE_ALPHABET,
@@ -880,8 +881,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.28.0 on 1.13.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.28.0 (1.13.0)");
+  // this checkout: 1.28.1 on 1.13.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.28.1 (1.13.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1597,23 +1598,37 @@ test("/pitchside/privacy/: scoring stays on the phone, the counts, and the websi
   assert.doesNotMatch(html, /Buttondown|Amazon Web Services|Cloudflare/);
 });
 
-// The deploy build's counter (Tinylytics) is never on a pitch's page: /p/<code> carries
-// the pitch's code, its invite, in the page's address (web 1.8.0). Practice keeps it,
-// and /privacy/ says so.
-test("analytics: on the reading pages and practice, never on a pitch's page", () => {
-  const render = (path) =>
+// The website's counter (Tinylytics, the marketing site's id) is on the reading pages
+// only. The game's pages and its launcher, on play.throwingwood.com, count with the
+// apps instead (src/net/counts.js, docs/ANALYTICS.md): the deploy build's config.counts,
+// never the page's address (/p/<code> carries the pitch's code, web 1.8.0).
+test("analytics: the website's on the reading pages, the game's counts on the game's", () => {
+  const counts = { collector: COUNTS_COLLECTOR, host: "play.throwingwood.com" };
+  const render = (path, config = {}) =>
     PAGES.find((p) => p.path === path).render({
       tinylytics: true,
-      config: {},
+      config,
       assets: { main: "/assets/main.js", css: null },
     });
   assert.match(render("/rules/"), /\/js\/analytics\.js/);
-  assert.match(render("/practice/"), /\/js\/analytics\.js/);
-  assert.doesNotMatch(render("/pitch/"), /analytics/);
+  for (const path of [
+    "/practice/",
+    "/pitch/",
+    "/settings/",
+    "/play/",
+    "/embed/",
+  ])
+    assert.doesNotMatch(render(path), /\/js\/analytics\.js/, path);
   assert.doesNotMatch(render("/pitchside/stats/"), /analytics/);
+  // the launcher's "/home" and the game's config carry the apps' collector
+  assert.match(render("/play/", { counts }), /\/js\/home-count\.js/);
+  assert.doesNotMatch(render("/play/"), /home-count/);
+  assert.ok(render("/pitch/", { counts }).includes(COUNTS_COLLECTOR));
+  for (const p of PAGES)
+    assert.ok(!(p.counts && p.analytics !== false), `${p.path}: both counters`);
   assert.match(
     render("/privacy/"),
-    /A game’s own page, the link to a pitch or a match, counts nothing/,
+    /The game’s own pages, at play\.throwingwood\.com, are not counted as visits/,
   );
 });
 
@@ -1679,11 +1694,11 @@ test("/privacy/: the apps' anonymous counts", () => {
   assert.match(privacy, /id="app-counts"/);
   assert.match(
     privacy,
-    /The apps for iPhone, iPad, Apple TV and Apple Vision Pro count/,
+    /The game, in your browser and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro, counts/,
   );
   assert.match(
     privacy,
-    /Never your name, a team, a pitch’s link, a score or anything you type\./,
+    /Never your name, a team, a pitch’s link or the page’s address, a score or anything you type\./,
   );
   assert.match(privacy, /Nothing ties the counts to you or your device\./);
   assert.match(privacy, /with Tinylytics/);

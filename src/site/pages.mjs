@@ -140,15 +140,15 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
-  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. A game’s own page, the link to a pitch or a match, counts nothing, and neither do embedded replays.</p>
+  <p>The website counts visits with Tinylytics, a small, privacy-minded counter. There are no advertising trackers. The game’s own pages, at play.throwingwood.com, are not counted as visits: they count only as the next section says. Embedded replays count nothing.</p>
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
-  <h2 class="display" id="app-counts">Counting in the apps</h2>
-  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro count how often their screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then they send those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and the app’s version. Never your name, a team, a pitch’s link, a score or anything you type. From a Kid match only its start and its end are counted.</p>
-  <p>Nothing ties the counts to you or your device. Each day the app makes up a new random number, kept only while it runs, so Tinylytics can tell roughly how many devices played that day; Tinylytics does not keep it. The counts are used only to see which parts of the game are played, and they are not used for advertising or tracking.</p>
+  <h2 class="display" id="app-counts">Counting in the game</h2>
+  <p>The game, in your browser and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro, counts how often its screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then it sends those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (web browser, iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and, from the apps, the app’s version. Never your name, a team, a pitch’s link or the page’s address, a score or anything you type. From a Kid match only its start and its end are counted.</p>
+  <p>Nothing ties the counts to you or your device. Each day the game makes up a new random number, kept only while it runs (in a browser, while the page is open), so Tinylytics can tell roughly how many devices played that day; Tinylytics does not keep it. The counts are used only to see which parts of the game are played, and they are not used for advertising or tracking.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
   <h2 class="display" id="newsletter">The newsletter</h2>
@@ -157,14 +157,14 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
-  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the apps’ screens and actions, with Tinylytics. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
+  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
   <p>The game doesn’t ask your age or anything about you. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
   <p>If you want a match taken out of the records, or have a question, <a href="https://www.thingelstad.com/contact/">get in touch</a>. Send the pitch’s link if you have it, and I’ll remove its records.</p>
   <p>If the game starts keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 2 December 2026.</p>
+  <p class="foot__small">Last updated 4 December 2026.</p>
 </section>`;
   return page({
     path: "/privacy/",
@@ -291,10 +291,10 @@ function game(mode) {
       // canonical on the game's host once it is live (throwingwood.com/practice/ sends
       // a browser there)
       origin: config.gameBase || undefined,
-      // and never counted: /p/<code> carries the pitch's code, its invite, in the
-      // page's address, which a counter would send on (web 1.8.0; the embed counts
-      // nothing either). /privacy/ "Analytics" says so.
-      tinylytics: tinylytics && mode !== "pitch",
+      // never the website's counter: the game's pages count with the apps instead
+      // (src/net/counts.js, docs/ANALYTICS.md), names from a fixed list and never the
+      // page's address, which on /p/<code> carries the pitch's code (web 1.8.0)
+      tinylytics: false,
     });
 }
 
@@ -309,7 +309,8 @@ function embed({ config, assets }) {
     title: `A pitch · ${SITE_TITLE}`,
     description:
       "A match of Kubb: Throwing Wood, played again. Open the link to see the pitch.",
-    config: { ...config, mode: "embed" },
+    // counts nothing: its viewers are another site's readers
+    config: { ...config, mode: "embed", counts: null },
     script: assets.main,
     styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
     noindex: true,
@@ -360,6 +361,8 @@ export const PAGES = [
     file: "practice/index.html",
     render: game("practice"),
     game: true,
+    analytics: false,
+    counts: true,
     sources: ["src/site", "src"],
   },
   {
@@ -368,8 +371,10 @@ export const PAGES = [
     render: game("pitch"),
     game: true,
     noindex: true,
-    // never counted: the page's address carries the pitch's code (web 1.8.0)
+    // never the website's counter: the page's address carries the pitch's code (web
+    // 1.8.0); the apps' counts, from a fixed list, never read it
     analytics: false,
+    counts: true,
     sources: ["src"],
   },
   {
@@ -378,6 +383,8 @@ export const PAGES = [
     render: game("settings"),
     game: true,
     noindex: true,
+    analytics: false,
+    counts: true,
     sources: ["src"],
   },
   {

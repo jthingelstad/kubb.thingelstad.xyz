@@ -70,6 +70,12 @@ import {
 import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { resendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
+import {
+  startCounts,
+  counter,
+  sceneAction,
+  opponentAction,
+} from "./net/counts.js";
 
 const config = readConfig();
 // On play.throwingwood.com, the first time: the settings this browser kept on
@@ -98,6 +104,25 @@ const testing =
 // it (the `testTogo` pref, set by tests/game/browser.mjs; honoured only where
 // `testing` is)
 const togoOff = testing && prefs.get("testTogo", null) === "off";
+
+// The anonymous counts (src/net/counts.js, docs/ANALYTICS.md): sent only by the deploy
+// build on the game's own host; a local test reads what would have gone in `counted`.
+// The embed counts nothing (another site's readers).
+const counted = [];
+if (config.mode !== "embed")
+  startCounts(config.counts, {
+    onCount: testing ? (kind, name) => counted.push(`${kind}:${name}`) : null,
+  });
+const count = counter();
+// Whether the match on the Game is a Kid match (the engine's view says so, 0.15.0):
+// a Kid match counts only its start and its end (docs/ANALYTICS.md).
+const kidMatch = (game) => {
+  try {
+    return !!game.engine.view()?.kid;
+  } catch {
+    return false;
+  }
+};
 
 // the page carries the loading card from its first paint (src/site/layout.mjs LOADING)
 const loading =
@@ -212,7 +237,8 @@ async function bootSettings() {
   const names = namesOf(engine);
   loading.remove();
   openSettingsPage(ui, { home, names, release: config.release });
-  if (testing) window.__kubb = { config, engine, names };
+  count.screen("/settings");
+  if (testing) window.__kubb = { config, engine, names, counted };
   document.body.dataset.ready = "1";
 }
 
@@ -271,13 +297,19 @@ async function boot() {
     sound,
     howto: () => howto(),
     home,
-    resign: () => game.resign(game.localSide || "A"),
+    resign: () => {
+      const r = game.resign(game.localSide || "A");
+      if (r?.ok !== false && !kidMatch(game)) count.action("match_resigned");
+      return r;
+    },
     // the practice pitch's Scene (the solo card has its own row)
     scene:
       mode === "practice"
         ? (s) => {
             prefs.set("practiceScene", s);
             game.practiceScene(s);
+            const scene = sceneAction(currentScene(s));
+            if (scene) count.action(scene);
           }
         : null,
     sheet,
@@ -322,6 +354,7 @@ async function boot() {
       sheet,
       freshness,
       recorded: [],
+      counted,
     };
   }
   loading.remove();
@@ -395,7 +428,12 @@ const currentScene = (id) =>
 function startPractice(game, cards, asked) {
   // the scene decides the surface (engine 1.10.0: a scene, its surface and its set
   // are one unit)
-  game.newPractice(sceneOpt(asked ?? prefs.get("practiceScene", "day")));
+  const scene = asked ?? prefs.get("practiceScene", "day");
+  game.newPractice(sceneOpt(scene));
+  count.screen("/practice");
+  count.action("practice_started");
+  const sceneCount = sceneAction(currentScene(scene));
+  if (sceneCount) count.action(sceneCount);
   // What practice throws: BATONS or KUBBS, both shown, the one in use
   // pressed. It was one DRILL button labelled with the mode it switched to
   // (BATONS while drilling), a Playdate menu toggle; the rail says the same
@@ -497,6 +535,18 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     locks.delete(id);
   };
   const playingId = () => matchId(game.trail?.start);
+  // the counts of a match starting and ending (docs/ANALYTICS.md): a Kid match its
+  // start and end alone; a solo match the screen, its scene and the computer's level
+  let finished = null;
+  const countStart = (o) => {
+    if (kidMatch(game)) return count.action("match_started_kid");
+    count.screen("/solo");
+    count.action("match_started_solo");
+    const scene = sceneAction(currentScene(o.scene));
+    if (scene) count.action(scene);
+    const level = opponentAction(o.computer);
+    if (level) count.action(level);
+  };
   // MAKE A HIGHLIGHT REEL on the winner card: the match is shared (with the name picked
   // on the share card) only when that card's SHARE is pressed (src/ui/share.js). Not
   // while watching the computer against itself (docs/REEL.md), nor in practice.
@@ -555,6 +605,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       ...(takesTogo() ? { togo: o.togo !== "off" && !togoOff } : {}),
       start: startStamp(now),
     });
+    countStart(o);
     if (await own(playingId())) keep(true);
   };
   game.onNeed = (need) => {
@@ -563,6 +614,13 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       // sent once (the trail is marked), kept apart until the api has kept it; the
       // finished match leaves the slot, if it is still its own (solo-save.js)
       const id = playingId();
+      // the winner card of a match this device played, once a match
+      if (finished !== id) {
+        finished = id;
+        count.action(
+          kidMatch(game) ? "match_finished_kid" : "match_finished_solo",
+        );
+      }
       if (!recording) {
         clearSave(id);
         letGo(id);
@@ -623,6 +681,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       // the slot holds this save already; a match that is over records itself as it
       // is entered and leaves the slot (onNeed), so nothing is written here
       game.resumeMatch(save);
+      // a match carried on is the same match: the screen again, no new start
+      if (!kidMatch(game)) count.screen("/solo");
     } catch (err) {
       console.warn("The kept match could not be resumed:", err);
       letGo(save.id);
@@ -658,6 +718,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       ],
       test: "solo-old",
     });
+    count.action("old_data_refused");
     return;
   }
   if (!save) return begin();
@@ -734,6 +795,8 @@ function startWatch(game, cards, { sheet, record, menu, asked }) {
   game.unattended = true;
   game.zen = watchTune.zen;
   watchView(game, menu);
+  count.screen("/watch");
+  count.action("watch_started");
   let first = "A";
   let timer = null;
   const play = () => {

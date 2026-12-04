@@ -86,7 +86,7 @@ build (`KUBB_PRODUCTION=true`) with `validate:site`, then the default build with
 ## The version and What's new
 
 `package.json`'s `version` is the web app's. The label everywhere is that version with the
-newest carried engine's, `1.28.0 (1.13.0)` (`src/site/release.js`); the deployed commit is
+newest carried engine's, `1.28.1 (1.13.0)` (`src/site/release.js`); the deployed commit is
 the identity for freshness and reports and never goes in the label. The app's version never
 goes on the pitch wire, a rider, a kept match, replay, embed, share or reel: those name only
 the match's engine.
@@ -157,9 +157,12 @@ The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (wit
   `/engine/` has a source in the engine's docs or tests; every `/pitchside/` claim one in
   Pitchside's `main` (`src/site/pitchside.mjs` lists them). `/support/`'s answers are held
   to the game's own words and to `/privacy/`: change them together.
-- `/privacy/` says what the game keeps and sends, and changes in step with the apps'
-  analytics lists (site tests pin both). Analytics (Tinylytics) is in the deploy build on
-  the production host only, never on a game page `/p/<code>` or the embed.
+- `/privacy/` says what the game keeps and sends, and changes in step with the
+  analytics lists (site tests pin both). Two Tinylytics sites, deploy build only
+  (docs/ANALYTICS.md): the website's counter on throwingwood.com's reading pages, and
+  the game's anonymous counts on play.throwingwood.com, the same App analytics site,
+  names and rules as the apps with the platform `Web` (`src/net/counts.js`). A name is
+  defined there first, then the apps take it. Never a page's address, never the embed.
 - The App Store badge is Apple's artwork, never redrawn (`APP_STORE_URL`,
   `APP_STORE_BADGE`); `TESTFLIGHT_URL` is the second way in, on `/ios/` only. The Smart App
   Banner is a meta tag (`appBanner`), on the pages a site test lists.
@@ -250,3 +253,4 @@ Where the detail is (read the section before changing the part):
 | `backend/api/API.md`                                       | the api, caps, logs                                                    |
 | `docs/REEL.md`, `docs/REEL-RUNBOOK.md`                     | highlight reels and the share card                                     |
 | `docs/ROOMS.md`                                            | the retired AWS rooms stack (record only)                              |
+| `docs/ANALYTICS.md`                                        | the two Tinylytics sites, and the game's counts on every client        |

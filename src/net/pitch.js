@@ -86,6 +86,7 @@ import { openSheet } from "../ui/sheet.js";
 import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
+import { counter, sceneAction } from "./counts.js";
 
 const SNAPSHOT_BYTES = 64 * 1024; // the existing pitch wire limit
 const utf8 = new TextEncoder();
@@ -446,6 +447,15 @@ export class Pitch {
       if (this.observe && players.length === 0) return this.nothingToWatch();
     }
     this.ready = true;
+    // the counts (docs/ANALYTICS.md): how this page came to the pitch, and its lobby
+    counter().action(
+      this.observe
+        ? "pitch_watched"
+        : room.isHost() && room.v === 0
+          ? "pitch_created"
+          : "pitch_joined",
+    );
+    if (this.mode === "lobby") counter().screen("/online/lobby");
     // the host who made this pitch goes straight to the lobby
     if (this.welcoming && room.isHost() && room.v === 0) this.endWelcome();
     // the host's own options go in on a new pitch, and OPEN from the web game's page
@@ -1522,6 +1532,9 @@ export class Pitch {
       room.resync();
       return;
     }
+    // the host's own start is not entered from the pitch's news: counted here
+    if (this.mode === "match" && this.local.n === n)
+      this.countMatch({ n, fresh: true }, mm);
     if (this.mode === "match") this.afterEnter();
   }
 
@@ -1987,6 +2000,7 @@ export class Pitch {
     this.game.seat = this.seatFor(this.control);
     this.game.localSide = this.sideHere();
     this.syncView();
+    this.countMatch(m, mm);
     // a match on an engine this page does not carry (the site plays only the newest) is
     // watched at most: its snapshot is drawn when this engine can read it, and the card
     // says why it is not played; one it cannot read is not drawn at all
@@ -2030,6 +2044,34 @@ export class Pitch {
       this.watchNoteUntil = Date.now() + tune.watchNoteMs;
     }
     this.afterEnter();
+  }
+
+  // The counts of a match on the pitch (docs/ANALYTICS.md), once a match: its screen,
+  // and its start for a player here who saw it start; a Kid match (the lobby's Kid
+  // match, `computer` "kid") counts only its start and its end.
+  kidHere(mm = this.matchMm) {
+    try {
+      return optionsOf(this.room.doc, mm)?.computer === "kid";
+    } catch {
+      return false;
+    }
+  }
+
+  countMatch(m, mm) {
+    if (this.countedMatch === m.n) return;
+    this.countedMatch = m.n;
+    const kid = this.kidHere(mm);
+    if (!kid) counter().screen("/online/match");
+    if (!m.fresh || !this.sideHere() || this.refused) return;
+    if (kid) return counter().action("match_started_kid");
+    counter().action("match_started_online");
+    let scene = null;
+    try {
+      scene = sceneAction(sceneId(optionsOf(this.room.doc, mm)?.scene));
+    } catch {
+      scene = null;
+    }
+    if (scene) counter().action(scene);
   }
 
   // A match's carried engine is loading: the pitch's news waits, then the whole pitch is
@@ -2465,6 +2507,7 @@ export class Pitch {
     this.holler.hide(true);
     this.syncView();
     this.lobby.show();
+    counter().screen("/online/lobby");
     this.renderLobby();
     this.lobby.setReplay(false);
     this.lookForReplay();
@@ -2498,6 +2541,13 @@ export class Pitch {
     const arrived = this.arrivedOver === this.local.n;
     const data = this.replayHere();
     const m = { ...this.match, n: this.local.n, hash: this.head?.h ?? null };
+    // the winner card of a match this device played in, once a match
+    if (this.sideHere() && !this.refused && this.countedOver !== m.n) {
+      this.countedOver = m.n;
+      counter().action(
+        this.kidHere() ? "match_finished_kid" : "match_finished_online",
+      );
+    }
     this.winnerCard(need, m, data, arrived);
     // arrived part way or after the end: the replay is the api's, offered when it is
     // this match and ends on the same hash
@@ -2619,6 +2669,7 @@ export class Pitch {
   playReplay(data, engine) {
     this.replayFrom = this.mode;
     this.mode = "replay";
+    counter().screen("/replay");
     this.lobby?.hide();
     this.cards.close();
     this.cards.clearPanel?.();
