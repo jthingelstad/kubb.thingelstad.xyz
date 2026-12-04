@@ -94,14 +94,13 @@ function rules({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="throw">
   <h2 class="display" id="throw">Throwing on the web</h2>
   ${GAME_READY ? "" : `<p class="notice">The game is still being built; this is how its throw is designed to work.</p>`}
-  <p>Choose Clock, Linear or Direct in Settings under Throw control. Clock and Linear draw a meter beside the pitch. Throw side moves the meter or Direct grip to the hand you use.</p>
+  <p>Every throw is the same three moves, with a finger, a mouse or the keyboard.</p>
   <ol class="throw-steps">
-    <li><strong>Pull back to the stripes.</strong> On the clock, drag the knob from the bottom up the left side. On the track, drag the knob down. Go at any speed. How far back you go is the power.</li>
-    <li><strong>Flick through and let go on the solid mark.</strong> Swing quickly back through the bottom and up, and let go on the solid mark. Where you let go is the arc. A slow flick throws short.</li>
-    <li><strong>Or change your mind.</strong> Bring the knob back to the bottom slowly and nothing is thrown.</li>
+    <li><strong>Pull back for distance.</strong> Press anywhere on the pitch and pull down. A light bar comes up with the knob. Pull to the stripes. How far you pull is how far it goes, and the bar shows the distance.</li>
+    <li><strong>Let go to swing.</strong> The knob swings up the bar at a steady pace.</li>
+    <li><strong>Tap on the solid mark.</strong> Tap anywhere as the knob crosses the solid mark. Early or late, the throw goes where your timing sent it.</li>
   </ol>
-  <p>Your finger does not have to cover the meter. You can drag outside the clock’s ring, or stroke anywhere low on the screen with the track. For your first few throws, and after a slow one, the meter tells you what to do next. Your last throw’s marks stay on it as faint knobs.</p>
-  <p>With Direct, touch a target, draw back, then swipe forward and lift. You can also start on the wood at the side to keep the current target. A deeper draw sends the wood farther. The release mark shows the planned arc. The dashed ribbon previews the flight before impact.</p>
+  <p>With the keyboard, hold Space to pull back, let go to swing and press Space on the solid mark. One key in Settings makes each a single press, for a switch or anyone who cannot hold a key. Throw side in Settings moves the bar to the hand you use.</p>
   <table class="controls">
     <caption class="label">Before the throw</caption>
     <tbody>
@@ -109,7 +108,7 @@ function rules({ tinylytics, config = {} }) {
       <tr><th scope="row">ARC, or R and F</th><td>A higher arc drops in steeper. A lower arc drives in harder: close to a kubb ARC goes down into DRIVE, where the baton leaves your hand low and hard and does not flip.</td></tr>
       <tr><th scope="row">TILT, or Q and E</th><td>Tilt leans the baton to steer it through a group. For a kubb it is SPIN, which keeps it steady in the air.</td></tr>
       <tr><th scope="row">ARC open, or hold Shift</th><td>The side view: the camera out over your shoulder, with the arc drawn. Sliding TILT shows it too.</td></tr>
-      <tr><th scope="row">STAND, or A and D, W and S</th><td>Where you stand. Drag the ring along your line or back from it. When there is an advantage line, you can go up to it.</td></tr>
+      <tr><th scope="row">Drag two fingers, scroll sideways, or A and D, W and S</th><td>Where you stand. Sideways moves you along your line; up steps forward and down steps back. When there is an advantage line, you can go up to it.</td></tr>
     </tbody>
   </table>
   <table class="controls">

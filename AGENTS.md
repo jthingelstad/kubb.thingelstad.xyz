@@ -281,7 +281,7 @@ preview`, the browser tests, CI) gives it the pitch server on this machine
 
 `package.json`'s `version` is the web app's version. Every app shows its own version with
 the Kubb Engine's beside it (Jamie, 2026-11-20): on the web the label is that version and
-the full version of the newest engine the site carries, `1.25.1 (1.13.0)`, at the foot of
+the full version of the newest engine the site carries, `1.26.0 (1.13.0)`, at the foot of
 every reading page and of MENU, with "Also plays ..." under it in MENU only while older
 engines are carried (none since web 1.21.0) (`src/site/release.js`, docs/CLIENT.md "Version and freshness"). The
 deployed commit stays the exact identity (freshness, reports) and is never in the label.
@@ -768,6 +768,14 @@ The test hooks (`window.__kubb`, `?pitchserver=`, `?api=`, the `testTogo` pref) 
 anywhere else (web 1.8.0).
 
 ## The meter
+
+**Since web 1.26.0 there is one throw** (the owner, 2026-12-04: "make the first goal to
+roll the new throwing controls through everything"): the timed release, pull back for
+distance, let go to swing, tap on the solid mark (`src/game/timed.js`), shown as a light
+heads-up bar (`src/render/throw-hud.js`) that a pull summons on touch; Clock, Linear and
+Direct are out of Settings, STAND's plate is hidden (two fingers or a sideways scroll walk
+the stance), and Settings has Throw side and One key. docs/CLIENT.md "The throw". What
+follows is the history of the meters it replaced; their code goes in a follow-up.
 
 The throw's meter is the player's choice (Jamie, 2026-11-19: "I'm considering a player
 preference for a circular meter (clock) versus a linear meter ... The logic is the same to

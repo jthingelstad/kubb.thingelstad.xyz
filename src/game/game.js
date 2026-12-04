@@ -109,6 +109,7 @@ import {
   timedPrompt,
   timedRelease,
   timedSamples,
+  timedTune,
   timedWords,
   trackTimed,
 } from "./timed.js";
@@ -243,6 +244,7 @@ export const tune = {
   // The first aim input takes it away at once (Game.aimInput).
   flagFor: 3.5,
   keyMove: 1, // the move and walk axes from keys
+  keyPullDps: 120, // the throw's wind back from a held key, degrees a second
   standPeek: 1, // s STAND's caption stays up after it is let go
   holdFeed: 1 / 30 - 0.002, // s: a held pointer's arm is fed again after this
   hiddenEvery: 1, // s between steps of an unattended game in a hidden tab
@@ -421,22 +423,31 @@ export class Game {
     this.names = namesOf(this.engine);
     this.playerName = loadName(prefs, this.names);
     this.nameWatch = new Set();
-    // the throw's meter, this device's: the clock or the linear one (MENU)
-    this.meter = throwControl(prefs.get("meter"));
-    // the timed release, a practice-only trial (src/game/timed.js): off unless the
-    // practice page turns it on (?trial=timed); it draws the clock and keeps no pref
-    this.timed = false;
+    // The one throw (the owner, 2026-12-04: "a single throwing mechanism (no more
+    // clock, linear)... and have one display"): the timed release (src/game/timed.js),
+    // pull back for distance, let go to start the swing, tap to release, on one bar
+    // (the linear meter's, render/linear.js; the clock where a screen has no room for
+    // it, layout.js). Clock, Linear and Direct are gone: a kept `meter` pref is not read.
+    this.meter = "linear";
+    this.timed = true;
     this.timedLast = null;
     this.timedSwing = null; // a stroke let go and sweeping, waiting for the tap
     this.timedPrevArm = null;
     this.timedSweep = null;
-    // the hidden meter (a mock behind the same trial): nothing of the throw is drawn
-    // while aiming; a press low on the screen that pulls down summons the clock above
-    // the finger, and it goes again once the throw is away (timedVisible)
+    // On touch the bar is hidden while aiming (the owner: "On touch I'd like the
+    // throwing controls to not be on screen all the time"): a press low on the screen
+    // that pulls down summons it under the finger, and it goes once the throw is away
+    // (timedVisible). With a mouse or keys it stays at its home spot. Set below, from
+    // the pointer.
     this.timedHidden = false;
-    this.summon = null; // { dx, dy }: the summoned clock's offset from its home
+    this.summon = null; // { dx, dy, side }: the summoned bar's offset from its home
     this.timedVisible = false;
     this.timedAlpha = 1;
+    // the throw from the keyboard: Space held is the pull, let go swings, Space again
+    // is the tap; One key (Settings) makes the pull's end a press too, for a switch or
+    // anyone who cannot hold a key (keyPull: the stroke being wound back)
+    this.oneKey = !!prefs.get("oneKey", false);
+    this.keyPull = null;
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -445,6 +456,7 @@ export class Game {
     this.coarse =
       typeof matchMedia === "function" &&
       matchMedia("(pointer: coarse)").matches;
+    this.timedHidden = this.coarse;
     // the throw's nudge (src/game/nudge.js): a ghost throw on the meter for
     // a player who is stuck; `nudgeEnd`: a press on the meter has ended and
     // the next engine frame says whether it threw; `nudgeFreeze`: a fixed
@@ -2626,26 +2638,11 @@ export class Game {
     return () => this.nameWatch.delete(f);
   }
 
-  // The device’s Clock, Linear or Direct throw control.
-  setMeter(meter) {
-    this.cancelSwipe();
-    this.meter = throwControl(meter);
-    prefs.set("meter", this.meter);
-    if (this.W) this.resize();
-  }
-
-  // The timed release trial (practice only): on, the clock is drawn and driven by
-  // pull, push and lift; off, the ordinary clock, to compare.
-  setTimed(on) {
-    this.cancelSwipe();
-    if (this.ptr?.kind === "timed") this.ptr = null;
-    this.timedSwing = null;
-    this.timed = !!on;
-    this.timedLast = null;
-    this.summon = null;
-    // the timed throw shows the bar where the screen has room for it (layout.js)
-    this.meter = on ? "linear" : "clock";
-    if (this.W) this.resize();
+  // One key (Settings): the throw from Space or a switch alone, three presses.
+  setOneKey(on) {
+    this.oneKey = !!on;
+    this.keyPull = null;
+    prefs.set("oneKey", this.oneKey);
   }
 
   setTimedHidden(on) {
@@ -2724,6 +2721,10 @@ export class Game {
   // held, swinging or holding the tap's arm (fading at the end), else the plate.
   drawTimedMeter(st) {
     this.timedDial(st);
+    // with a mouse or keys the display stays at its home spot (a pointer hides
+    // nothing), in full while aiming
+    if (!this.hiddenOn())
+      return this.drawHudMeter(st, this.timedVisible ? this.timedAlpha : 1);
     if (!this.timedVisible) return this.drawSummonHint(st);
     const fade = this.timedAlpha < 1;
     if (fade) {
@@ -2741,16 +2742,17 @@ export class Game {
 
   // The summoned throw as a heads-up display (render/throw-hud.js): light marks over
   // the pitch on the bar's geometry, fading with the rest.
-  drawHudMeter(st) {
+  drawHudMeter(st, alpha = this.timedAlpha) {
     const g = linearGeometry(this.meterRect(), this.meterSideNow());
     const mono = (this.shownScene ?? this.viewData?.scene) === "bw";
     this.meterShown = {
       prompt: st.prompt || null,
       distance: st.distance || null,
-      faded: false,
+      faded: !!st.faded,
+      promptFill: st.promptFill || null,
       hud: true,
     };
-    drawThrowHud(this.ctx, g, st, { alpha: this.timedAlpha, mono });
+    drawThrowHud(this.ctx, g, st, { alpha, mono });
   }
 
   // With the meter hidden: a small plate at the foot says what to do (until the
@@ -2792,7 +2794,7 @@ export class Game {
   }
 
   timedOn() {
-    return this.timed && this.mode === "practice";
+    return this.timed;
   }
 
   // What the header row holds beside MENU ("practice", "watch" or null):
@@ -2850,7 +2852,8 @@ export class Game {
   // sweep, drawn from the stroke (the engine hears nothing until the tap).
   timedDial(st) {
     const p = this.ptr?.kind === "timed" ? this.ptr : null;
-    const stroke = p?.stroke || this.timedSwing;
+    this.keyPullTrack();
+    const stroke = p?.stroke || this.keyPull?.stroke || this.timedSwing;
     const now = performance.now() / 1000;
     if (stroke) {
       if (timedLate(stroke, now)) {
@@ -3516,12 +3519,11 @@ export class Game {
           paint,
         );
       } else {
-        if (this.hiddenOn() && !watching) this.drawTimedMeter(st);
-        else {
-          if (this.timedOn() && !watching) this.timedDial(st);
-          this.drawMeter(st);
-          if (this.timedOn() && this.timedSweep) this.drawTimedSweep();
-        }
+        // the one throw's heads-up display (render/throw-hud.js): this player's
+        // own, or the computer's and another player's swing as the engine draws it
+        if (this.timedOn() && !watching) this.drawTimedMeter(st);
+        else if (this.timedOn()) this.drawHudMeter(st, st.faded ? 0.55 : 1);
+        else this.drawMeter(st);
       }
       if (nudge) this.drawNudgeOn(nudge, st);
       // the coach is words for the thrower: not while watching, nor over
@@ -3632,7 +3634,7 @@ export class Game {
       });
       if (s.dial && this.meter !== "direct") {
         // the hidden meter holds the tap's arm, then fades, through the flight too
-        if (this.hiddenOn()) this.drawTimedMeter({ ...s.dial, prompt: null });
+        if (this.timedOn()) this.drawTimedMeter({ ...s.dial, prompt: null });
         else this.drawMeter({ ...s.dial, prompt: null });
       }
     }
@@ -3893,6 +3895,12 @@ export class Game {
     this.listen(window, "keydown", (e) => this.keyDown(e));
     this.listen(window, "keyup", (e) => {
       this.keys.delete(e.code);
+      if (
+        this.keyPull &&
+        !this.oneKey &&
+        (e.code === "Space" || e.code === "Enter")
+      )
+        this.keySwing(e.timeStamp / 1000);
       this.freeCam.key(e.code, false);
     });
     this.listen(window, "blur", () => this.releaseAll());
@@ -4497,6 +4505,7 @@ export class Game {
     this.cancelDirect();
     // a timed swing let go and sweeping belongs to the input being cancelled
     this.timedSwing = null;
+    this.keyPull = null;
     if (this.ptr?.kind === "swipe" || this.touchSamples.length) {
       if (this.ptr?.kind === "swipe") this.ptr = null;
       this.touchSamples = [{ phase: "cancel" }];
@@ -4520,9 +4529,15 @@ export class Game {
     );
   }
 
-  standBy(px) {
+  // px sideways along the line; py up the screen steps forward (toward the
+  // advantage line), down steps back: the screen's width is the line, its height the
+  // ground from the farthest back to the farthest forward
+  standBy(px, py = 0) {
     const span = standSpan(this.out?.aim);
-    this.standStep((px / Math.max(1, this.W)) * (span.x1 - span.x0), 0);
+    this.standStep(
+      (px / Math.max(1, this.W)) * (span.x1 - span.x0),
+      (-py / Math.max(1, this.H)) * (span.yFront - span.yBack),
+    );
   }
 
   // A second finger down while the first is on the pitch: the first's press is let
@@ -4538,10 +4553,10 @@ export class Game {
     )
       return false;
     e.preventDefault();
-    const { x } = this.pos(e);
+    const { x, y } = this.pos(e);
     const at = new Map([
-      [first.id, first.x ?? first.x0 ?? x],
-      [e.pointerId, x],
+      [first.id, [first.x ?? first.x0 ?? x, first.y ?? first.y0 ?? y]],
+      [e.pointerId, [x, y]],
     ]);
     this.timedLast = null;
     this.summon = null;
@@ -4553,11 +4568,12 @@ export class Game {
   twoMove(p, e) {
     if (!p.at.has(e.pointerId)) return;
     e.preventDefault();
-    const { x } = this.pos(e);
-    const dx = x - p.at.get(e.pointerId);
-    p.at.set(e.pointerId, x);
+    const { x, y } = this.pos(e);
+    const [x0, y0] = p.at.get(e.pointerId);
+    p.at.set(e.pointerId, [x, y]);
     // the middle of the two moves by half of one finger's move
-    if (dx && this.standWanted()) this.standBy(dx / 2);
+    if ((x !== x0 || y !== y0) && this.standWanted())
+      this.standBy((x - x0) / 2, (y - y0) / 2);
   }
 
   wheel(e) {
@@ -4589,22 +4605,85 @@ export class Game {
     }
   }
 
-  keyDown(e) {
-    if (this.modal || e.metaKey || e.ctrlKey || e.altKey) return;
-    const code = e.code;
-    // the timed release: Space or Enter is the tap too (a keyboard on a laptop)
+  // Space or Enter on the throw: true when the key was the throw's. Space on a
+  // focused button or field is that control's, never a throw.
+  keyThrow(e) {
+    const t = e.target;
     if (
-      this.timedSwing &&
-      (code === "Space" || code === "Enter") &&
-      !e.repeat
-    ) {
+      isTyping(t) ||
+      (t &&
+        t !== document.body &&
+        t !== this.canvas &&
+        t.closest?.("button, a, select, [role=button], [role=slider]"))
+    )
+      return false;
+    if (e.repeat) {
+      if (this.keyPull || this.timedSwing) e.preventDefault();
+      return !!(this.keyPull || this.timedSwing);
+    }
+    const t1 = e.timeStamp / 1000;
+    if (this.timedSwing) {
       e.preventDefault();
       const stroke = this.timedSwing;
       this.timedSwing = null;
-      if (this.phase === "aim" && this.mayAct())
-        this.timedTap(stroke, e.timeStamp / 1000);
-      return;
+      if (this.phase === "aim" && this.mayAct()) this.timedTap(stroke, t1);
+      return true;
     }
+    if (this.keyPull) {
+      // One key: the second press ends the wind back
+      e.preventDefault();
+      this.keySwing(t1);
+      return true;
+    }
+    if (
+      this.phase !== "aim" ||
+      !this.mayAct() ||
+      this.ptr ||
+      this.out?.aim?.watching
+    )
+      return false;
+    e.preventDefault();
+    this.cancelSwipe();
+    this.keyPull = {
+      stroke: beginTimed(0, t1, 1, this.throwLevel),
+      at: performance.now(),
+    };
+    this.timedLast = null;
+    this.planOff();
+    this.nudge.meterPressed();
+    return true;
+  }
+
+  // The keys' wind back, by time held: keyPullDps degrees a second to the most.
+  keyPullTrack(now = performance.now()) {
+    const k = this.keyPull;
+    if (!k) return;
+    k.stroke.back = Math.min(
+      timedTune.maxBack,
+      (tune.keyPullDps * Math.max(0, now - k.at)) / 1000,
+    );
+  }
+
+  // The key let go (or One key's second press): the swing starts.
+  keySwing(t) {
+    const k = this.keyPull;
+    this.keyPull = null;
+    if (!k) return;
+    this.keyPullTrack();
+    if (startTimed(k.stroke, t)) this.timedSwing = k.stroke;
+    else
+      this.timedLast = {
+        words: timedWords({ why: "pull" }),
+        at: performance.now(),
+      };
+  }
+
+  keyDown(e) {
+    if (this.modal || e.metaKey || e.ctrlKey || e.altKey) return;
+    const code = e.code;
+    // the throw from the keyboard: Space (or Enter) held winds back, let go swings,
+    // pressed again is the tap; with One key the wind back ends on a press too
+    if ((code === "Space" || code === "Enter") && this.keyThrow(e)) return;
     if (
       code === "Escape" &&
       (this.ptr?.kind === "direct" || this.directPending)

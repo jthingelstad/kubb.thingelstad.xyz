@@ -7,8 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, waitPhase, dialGeometry, nextFrame } from "./browser.mjs";
-import { LINES } from "../../src/game/coach.js";
+import { serve, open, waitPhase, nextFrame } from "./browser.mjs";
 
 let available = false;
 try {
@@ -29,12 +28,6 @@ before(async () => {
 after(async () => {
   if (env) await env.close();
 });
-
-const overlaps = (a, b) =>
-  a.x < b.x + b.width &&
-  b.x < a.x + a.width &&
-  a.y < b.y + b.height &&
-  b.y < a.y + a.height;
 
 const coach = (page) =>
   page.evaluate(() => {
@@ -57,75 +50,36 @@ const coach = (page) =>
     };
   });
 
-for (const [kind, prefs, name] of [
-  ["portrait", {}, "a tall phone with the clock"],
-  ["portrait", { meter: "linear" }, "a tall phone with the linear meter"],
-  ["desktop", {}, "a wide screen with the clock"],
-  [
-    "desktop",
-    { meter: "linear", meterSide: "left" },
-    "a wide screen, linear on the left",
-  ],
+// Since web 1.26.0 the one throw teaches on its own display (src/game/timed.js
+// timedPrompt, render/throw-hud.js): the coach's stroke lines were for the clock and
+// the linear meter, so the chip stays down; it still carries the king in the line
+// (king-line-client.test.mjs).
+for (const [kind, words, name] of [
+  ["portrait", "PULL DOWN TO THROW", "a phone: the hint at the foot"],
+  ["desktop", "PULL, LET GO, TAP", "a wide screen: the bar's own prompt"],
 ]) {
-  browserTest(`a new device is coached over the prompt: ${name}`, async () => {
-    const page = await open(env, "/practice/?nohowto=1", kind, {
-      prefs: { ...prefs, throwsMade: 0 },
-    });
-    try {
-      await waitPhase(page, "aim", 10000);
-      await nextFrame(page);
-      const c = await coach(page);
-      assert.equal(c.shown, true);
-      assert.equal(c.line, LINES.rest);
-      assert.equal(c.line, "PULL BACK TO THE STRIPES");
-      assert.equal(c.lead, null);
-      assert.equal(c.chips, 1, "one chip");
-      assert.equal(c.ink, "rgb(22, 19, 15)", "inverted: ink");
-      const L = await page.evaluate(() => window.__kubb.game.L);
-      let meter = L.dial;
-      if (L.meter !== "linear") {
-        const g = await dialGeometry(page);
-        meter = {
-          x: g.cx - g.r,
-          y: g.cy - g.r,
-          width: 2 * g.r,
-          height: 2 * g.r,
-        };
+  browserTest(
+    `a new device is taught by the throw itself: ${name}`,
+    async () => {
+      const page = await open(env, "/practice/?nohowto=1", kind, {
+        prefs: { throwsMade: 0 },
+      });
+      try {
+        await waitPhase(page, "aim", 10000);
+        await nextFrame(page);
+        await nextFrame(page);
+        const c = await coach(page);
+        assert.equal(c.shown, false, "no coach chip");
+        const shown = await page.evaluate(() => window.__kubb.game.meterShown);
+        assert.equal(shown.prompt, words);
+        // a SLOW flick has no meaning for the timed release: still no chip
+        await page.evaluate(() => (window.__kubb.game.coachSlow = true));
+        await nextFrame(page);
+        assert.equal((await coach(page)).shown, false);
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await page.context().close();
       }
-      assert.ok(!overlaps(c.box, meter), "clear of the meter");
-      assert.ok(!overlaps(c.box, L.minimap), "clear of the minimap");
-      assert.ok(!overlaps(c.box, c.menu), "clear of MENU");
-      c.plans.forEach((p, i) =>
-        assert.ok(!overlaps(c.box, p), `clear of plan control ${i}`),
-      );
-      assert.ok(c.box.x >= 0 && c.box.x + c.box.width <= L.W, "on the screen");
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  });
+    },
+  );
 }
-
-browserTest(
-  "a learned device is not coached, until a SLOW flick: then the next throw is",
-  async () => {
-    const page = await open(env, "/practice/?nohowto=1", "portrait", {
-      prefs: { throwsMade: 3 },
-    });
-    try {
-      await waitPhase(page, "aim", 10000);
-      await nextFrame(page);
-      assert.equal((await coach(page)).shown, false, "learned: no coach");
-      // what playFrame sets from this player's own SLOW verdict
-      await page.evaluate(() => (window.__kubb.game.coachSlow = true));
-      await nextFrame(page);
-      const c = await coach(page);
-      assert.equal(c.shown, true);
-      assert.equal(c.lead, "SLOW FLICK. FLICK FASTER.");
-      assert.equal(c.line, LINES.rest);
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await page.context().close();
-    }
-  },
-);

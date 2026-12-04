@@ -186,8 +186,8 @@ function landing({ tinylytics, config = {} }) {
 <section class="frame feel" aria-labelledby="feel">
   <h2 class="display" id="feel">Throw by feel</h2>
   <ol class="feel__steps">
-    <li><span class="feel__n" aria-hidden="true">1</span><p><strong>Pull back for power.</strong> No dice here.</p></li>
-    <li><span class="feel__n" aria-hidden="true">2</span><p><strong>Flick and let go.</strong> The baton flips end over end.</p></li>
+    <li><span class="feel__n" aria-hidden="true">1</span><p><strong>Pull back for distance.</strong> No dice here.</p></li>
+    <li><span class="feel__n" aria-hidden="true">2</span><p><strong>Let go, then tap on time.</strong> The baton flips end over end.</p></li>
     <li><span class="feel__n" aria-hidden="true">3</span><p><strong>Real physics does the rest.</strong> TOK!</p></li>
   </ol>
   <p>You play by the U.S. National Kubb Championship rules. <a class="more" href="/rules/">How to play kubb</a></p>

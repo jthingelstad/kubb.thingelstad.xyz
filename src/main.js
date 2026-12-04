@@ -434,44 +434,8 @@ function startPractice(game, cards, asked) {
     ),
   );
   document.getElementById("ui").append(tray);
-  timedTrial(game, tray);
   game.setHeader("practice");
   cards.root.dataset.mode = "practice";
-}
-
-// The timed release trial (src/game/timed.js, practice only): /practice/?trial=timed
-// turns it on for this device, ?trial=off turns it off. On, the tray gets one TIMED
-// button, pressed while the timed release throws; a tap gives the ordinary clock to
-// compare, and another brings the timed release back.
-function timedTrial(game, tray) {
-  const asked = params.get("trial");
-  if (asked === "timed") prefs.set("trial", "timed");
-  else if (asked === "off") prefs.set("trial", null);
-  if (prefs.get("trial") !== "timed") return;
-  const pick = (on) => {
-    game.setTimed(on);
-    timed.setAttribute("aria-pressed", String(on));
-  };
-  const timed = button("TIMED", () => pick(!game.timed), "small", {
-    "aria-pressed": "true",
-    "aria-label": "Timed release (off: the clock)",
-    "data-test": "timed",
-  });
-  tray.append(timed);
-  pick(true);
-  // the hidden meter (a mock, 2026-12-04): on by default; SHOWN keeps the clock up
-  const hide = (on) => {
-    game.setTimedHidden(on);
-    hidden.textContent = on ? "HIDDEN" : "SHOWN";
-    hidden.setAttribute("aria-pressed", String(on));
-  };
-  const hidden = button("HIDDEN", () => hide(!game.timedHidden), "small", {
-    "aria-pressed": "true",
-    "aria-label": "Meter hidden until you pull (off: always shown)",
-    "data-test": "timed-hidden",
-  });
-  tray.append(hidden);
-  hide(true);
 }
 
 // ---------- a match against the computer ----------
