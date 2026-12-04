@@ -5,6 +5,7 @@
 import { h, button } from "./dom.js";
 import { drawLinear } from "../render/linear.js";
 import { prefs } from "../game/prefs.js";
+import { nextControl } from "./cards.js";
 
 // The picture's swing: pulled to 120, swept up at the game's 400 degrees a second.
 const BACK = 120;
@@ -163,15 +164,18 @@ export function showHowto(root, game = null, onDone = null) {
     if (game) game.modal = Math.max(0, game.modal - 1);
     window.removeEventListener("keydown", esc);
     onDone?.();
-    // the keyboard goes to the card the guide stood over (a first visit's hand-off,
-    // which waited out of sight under it), else back where it was
+    // the keyboard goes to a card the guide stood over, else back where it was,
+    // else (a first visit's match, whose hand-off is a cue with nothing to focus)
+    // to the throw's own control
     requestAnimationFrame(() => {
       const under = root.querySelector(".card-layer [data-default]");
       const back =
         opener && opener !== document.body && opener.isConnected
           ? opener
           : null;
-      (under ?? back)?.focus({ preventScroll: true });
+      const to = under ?? back;
+      if (to) to.focus({ preventScroll: true });
+      else nextControl(root);
     });
   }
   const esc = (e) => {

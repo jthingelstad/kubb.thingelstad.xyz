@@ -399,6 +399,12 @@ browserTest(
     assert.equal(under.handoff, "hidden");
     await page.keyboard.press("Escape");
     await waitPhase(page, "aim", 10000);
+    // the keyboard goes to the meter's stand-in, not left on the page
+    await page.waitForFunction(
+      () => document.activeElement?.dataset?.test === "meter-proxy",
+      null,
+      { timeout: 3000 },
+    );
     assert.deepEqual(page.errors, []);
     await page.context().close();
   },
