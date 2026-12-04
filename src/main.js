@@ -299,7 +299,7 @@ async function boot() {
     home,
     resign: () => {
       const r = game.resign(game.localSide || "A");
-      if (r?.ok !== false && !kidMatch(game)) count.action("match_resigned");
+      if (r?.ok !== false) count.action("match_resigned");
       return r;
     },
     // the practice pitch's Scene (the solo card has its own row)
@@ -539,7 +539,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   // start and end alone; a solo match the screen, its scene and the computer's level
   let finished = null;
   const countStart = (o) => {
-    if (kidMatch(game)) return count.action("match_started_kid");
+    count.setKid(kidMatch(game));
+    if (count.kid) return count.action("match_started_kid");
     count.screen("/solo");
     count.action("match_started_solo");
     const scene = sceneAction(currentScene(o.scene));
@@ -682,7 +683,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       // is entered and leaves the slot (onNeed), so nothing is written here
       game.resumeMatch(save);
       // a match carried on is the same match: the screen again, no new start
-      if (!kidMatch(game)) count.screen("/solo");
+      count.setKid(kidMatch(game));
+      count.screen("/solo");
     } catch (err) {
       console.warn("The kept match could not be resumed:", err);
       letGo(save.id);

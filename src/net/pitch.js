@@ -2061,7 +2061,8 @@ export class Pitch {
     if (this.countedMatch === m.n) return;
     this.countedMatch = m.n;
     const kid = this.kidHere(mm);
-    if (!kid) counter().screen("/online/match");
+    counter().setKid(kid);
+    counter().screen("/online/match");
     if (!m.fresh || !this.sideHere() || this.refused) return;
     if (kid) return counter().action("match_started_kid");
     counter().action("match_started_online");
@@ -2507,6 +2508,7 @@ export class Pitch {
     this.holler.hide(true);
     this.syncView();
     this.lobby.show();
+    counter().setKid(false);
     counter().screen("/online/lobby");
     this.renderLobby();
     this.lobby.setReplay(false);
@@ -2542,7 +2544,13 @@ export class Pitch {
     const data = this.replayHere();
     const m = { ...this.match, n: this.local.n, hash: this.head?.h ?? null };
     // the winner card of a match this device played in, once a match
-    if (this.sideHere() && !this.refused && this.countedOver !== m.n) {
+    // (never an arrival at a match already over: a reload of its result is no finish)
+    if (
+      this.sideHere() &&
+      !this.refused &&
+      !arrived &&
+      this.countedOver !== m.n
+    ) {
       this.countedOver = m.n;
       counter().action(
         this.kidHere() ? "match_finished_kid" : "match_finished_online",
