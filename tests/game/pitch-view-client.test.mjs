@@ -146,8 +146,8 @@ browserTest(
   },
 );
 
-// The default since web 1.39.0 (the owner, 2026-12-04): no query and no pref is the
-// whole pitch, and so is a device that kept the trial's "pitch".
+// The default since web 1.39.0 on a computer (the owner, 2026-12-04): no query and no
+// pref is the whole pitch, and so is a device that kept the trial's "pitch".
 for (const prefs of [{}, { view: "pitch" }])
   browserTest(
     `the whole pitch is the default (${prefs.view ?? "no pref"})`,
@@ -160,3 +160,47 @@ for (const prefs of [{}, { view: "pitch" }])
       await page.context().close();
     },
   );
+
+// A phone (the owner's pick of 2026-12-04, after a match in Safari on an iPhone): the
+// engine's aim camera by default, as the iPhone app shows, at a Safari window's size;
+// ?view=pitch asks for the whole pitch there, ?view=auto goes back. And no focus ring
+// stands where the hidden throw bar's home is (it drew an empty outlined box).
+browserTest(
+  "a phone in Safari opens on the engine's aim camera, with no box at the bar's home",
+  async () => {
+    const safari = { context: { viewport: { width: 393, height: 659 } } };
+    const page = await open(
+      env,
+      "/p/abcdefgh?solo=1&play=1&nohowto=1",
+      "portrait",
+      safari,
+    );
+    await waitPhase(page, "aim", 10000);
+    assert.equal((await shown(page, 0, 8)).kind, null);
+    await page.waitForTimeout(600);
+    const focus = await page.evaluate(
+      () => document.activeElement?.dataset?.test ?? null,
+    );
+    assert.notEqual(focus, "meter-proxy");
+    await page.context().close();
+
+    const whole = await open(
+      env,
+      "/practice/?nohowto=1&view=pitch",
+      "portrait",
+      safari,
+    );
+    await waitPhase(whole, "aim", 10000);
+    assert.equal((await shown(whole, 0, 8)).kind, "pitch");
+    assert.equal(
+      await whole.evaluate(() => localStorage.getItem("kubb:view")),
+      '"whole"',
+    );
+    await whole.goto(whole.url().replace("view=pitch", "view=auto"));
+    await whole.waitForSelector("body[data-ready='1']");
+    await waitPhase(whole, "aim", 10000);
+    assert.equal((await shown(whole, 0, 8)).kind, null);
+    assert.deepEqual(whole.errors, []);
+    await whole.context().close();
+  },
+);

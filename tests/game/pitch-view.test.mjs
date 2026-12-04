@@ -4,7 +4,13 @@
 // camera depends on the canvas alone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pitchCamera, standsInFor, tune } from "../../src/game/pitch-view.js";
+import {
+  isPhone,
+  phoneScreen,
+  pitchCamera,
+  standsInFor,
+  tune,
+} from "../../src/game/pitch-view.js";
 import { projectView, unprojectView } from "../../src/render/camera.js";
 
 const CANVASES = {
@@ -82,4 +88,35 @@ test("it stands in for the thrower's own cameras only", () => {
   assert.equal(standsInFor({ f: 900, kind: "raise" }), false);
   assert.equal(standsInFor({ f: 900, kind: "pitch" }), false);
   assert.equal(standsInFor(null), false);
+});
+
+// A phone's default is the engine's aim camera (the owner's pick, 2026-12-04): a
+// touchscreen whose screen's short side is under 500 CSS px, whichever way it is held.
+test("a phone is a touchscreen with a short side under 500 px", () => {
+  for (const [w, h] of [
+    [320, 568],
+    [390, 844],
+    [393, 852],
+    [430, 932],
+    [852, 393],
+  ])
+    assert.equal(
+      isPhone({ coarse: true, width: w, height: h }),
+      true,
+      `${w}x${h}`,
+    );
+  // an iPad, a laptop with a touchscreen, a small mouse window
+  assert.equal(isPhone({ coarse: true, width: 768, height: 1024 }), false);
+  assert.equal(isPhone({ coarse: true, width: 1366, height: 1024 }), false);
+  assert.equal(isPhone({ coarse: false, width: 390, height: 844 }), false);
+  assert.equal(isPhone({ coarse: true, width: 0, height: 0 }), false);
+  // no window (Node): never a phone
+  assert.equal(phoneScreen({}), false);
+  assert.equal(
+    phoneScreen({
+      screen: { width: 393, height: 852 },
+      matchMedia: () => ({ matches: true }),
+    }),
+    true,
+  );
 });
