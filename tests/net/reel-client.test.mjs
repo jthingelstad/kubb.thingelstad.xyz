@@ -291,6 +291,10 @@ after(async () => {
   await server.close();
 });
 
+// The time the server tests' matches ended: a minute ago, inside the replay window
+// (src/replay/window.js), as a real kept replay's `v` is.
+const T = Date.now() - 60_000;
+
 // A pitch's kept replay of match n, as the pushes leave it: the final snapshot and the
 // kept half (backend/api/memory-store.mjs putFinal, putKept).
 async function keep(code, { v, n, made = 1 }) {
@@ -310,18 +314,18 @@ test("reel: askKept reads the kept replay and starts nothing; askReel starts one
   const none = await askReel(at);
   assert.equal(none.reel, null);
   assert.equal(none.why, "replay");
-  await keep(CODE, { v: 14, n: 2 });
-  assert.deepEqual(await askKept(at), KEPT);
+  await keep(CODE, { v: T + 14, n: 2 });
+  assert.deepEqual(await askKept(at), { ...KEPT, kept: T + 14 });
   assert.equal(started.length, 0);
   const first = await askReel(at);
-  assert.equal(first.v, 14);
+  assert.equal(first.v, T + 14);
   assert.equal(first.reel.state, "rendering");
   const again = await askReel(at);
   assert.equal(again.reel.state, "rendering");
   assert.equal(started.length, 1);
   assert.deepEqual(
     { room: started[0].room, v: started[0].v },
-    { room: CODE, v: 14 },
+    { room: CODE, v: T + 14 },
   );
   // the reducer takes the server's own answers
   const s = run([press, kept(await askKept(at)), answer(first), answer(again)]);
@@ -370,7 +374,7 @@ async function drive(s, at, match) {
 
 test("reel: the room keeps a newer match than the one on screen: 'moved', no reel asked", async () => {
   const code = "staxhntq22";
-  await keep(code, { v: 30, n: 3 });
+  await keep(code, { v: T + 30, n: 3 });
   const sent = [];
   const before = started.length;
   // the viewer's replay (and any hint of it) is match 2; the room has kept match 3
@@ -387,7 +391,7 @@ test("reel: the room keeps a newer match than the one on screen: 'moved', no ree
 
 test("reel: a press reads the kept replay once, then asks for the reel once", async () => {
   const code = "nrmxhtqp22";
-  await keep(code, { v: 40, n: 2 });
+  await keep(code, { v: T + 40, n: 2 });
   const sent = [];
   const s = await drive(
     reelStep(reelStart(), press),
@@ -396,20 +400,20 @@ test("reel: a press reads the kept replay once, then asks for the reel once", as
   );
   assert.equal(s.phase, "asking");
   assert.equal(s.polled, true);
-  assert.equal(s.v, 40);
+  assert.equal(s.v, T + 40);
   assert.deepEqual(sent, ["replay", "reel"]);
 });
 
 test("reel: a card reopened while asking, after a rematch was kept, names its version and starts nothing", async () => {
   const code = "rpnxhtqm22";
-  await keep(code, { v: 50, n: 2 });
+  await keep(code, { v: T + 50, n: 2 });
   const at = { url: server.apiUrl, code };
   let s = await drive(reelStep(reelStart(), press), at, MATCH);
   assert.equal(s.phase, "asking");
-  assert.equal(s.v, 50);
+  assert.equal(s.v, T + 50);
   const before = started.length;
   // the card is closed; the players finish a rematch and it is kept
-  await keep(code, { v: 60, n: 3 });
+  await keep(code, { v: T + 60, n: 3 });
   // reopened: the state is still asking, so it polls the reel at once
   s = reelStep(s, press);
   assert.equal(reelView(s).ask, "reel");
@@ -420,7 +424,7 @@ test("reel: a card reopened while asking, after a rematch was kept, names its ve
     await reelRequest(s, { ...at, fetch: counting(sent, all) }, MATCH),
   );
   assert.deepEqual(sent, ["reel"]);
-  assert.deepEqual(all[0], { pitch: code, v: 50 });
+  assert.deepEqual(all[0], { pitch: code, v: T + 50 });
   assert.equal(s.phase, "refused");
   assert.equal(reelView(s).text, "This pitch has moved on to a newer match.");
   assert.equal(started.length, before);

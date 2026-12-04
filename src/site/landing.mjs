@@ -378,7 +378,7 @@ function togetherSection() {
     <li><h3>A pitch on a link</h3><p>Start a pitch and send the link. Friends open it and pick a side. No accounts and nothing to install.</p></li>
     <li><h3>Up to six a side</h3><p>Everyone throws on their own screen, wherever they are. The computer can fill any seat, at its own level.</p></li>
     <li><h3>Watch and holler</h3><p>See every throw as it happens, send a cheer or a groan with one tap, or just watch.</p></li>
-    <li><h3>Replays and reels</h3><p>Every match on a pitch can be watched again for a year, and its best throws made into a short video.</p></li>
+    <li><h3>Replays and reels</h3><p>Every match on a pitch can be watched again for 28 days, and its best throws made into a short video.</p></li>
   </ul>
   <p><a class="more" href="/play-together/">Playing with friends</a></p>
 </section>`;

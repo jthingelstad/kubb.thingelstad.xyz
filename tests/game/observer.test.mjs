@@ -488,11 +488,18 @@ async function keepMatch(code, { sealed = false } = {}) {
         rev: 1,
         exp,
       },
-      replay: { made: 9, n, v: 9, data, snap, hash, exp },
+      replay: { made: 9, n, v: Date.now() - 60_000, data, snap, hash, exp },
     });
   else {
     await store.putFinal(code, { made: 1, n, snap, exp });
-    await store.putKept(code, { made: 1, n, v: 9, data, hash, exp });
+    await store.putKept(code, {
+      made: 1,
+      n,
+      v: Date.now() - 60_000, // inside the replay window
+      data,
+      hash,
+      exp,
+    });
   }
   assert.equal((await store.getReplay(code))?.sealed === true, sealed);
 }

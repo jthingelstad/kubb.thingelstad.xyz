@@ -14,6 +14,7 @@
 // package does not carry); tests/pages checks these two against it.
 import { gunzipSync } from "node:zlib";
 import { NAMES } from "../pitch-server/names.mjs";
+import { replayOpen } from "../../src/replay/window.js";
 
 export const ORIGIN = "https://throwingwood.com";
 // The game's host, where a pitch's page lives (the owner, 2026-12-04): its og:url, image
@@ -84,13 +85,20 @@ export const sameMatch = (kept, state) =>
 // computer); null otherwise.
 //
 // reel: the kept replay's finished highlight reel ({ wide: site path }), or null;
-// shown only beside a replay (docs/REEL.md, backend/api/API.md "reel").
+// shown beside this match's own kept replay (docs/REEL.md, backend/api/API.md "reel"),
+// for as long as the record lives: a reel is a video and needs no engine.
+//
+// replay: true while this match's kept replay can be watched; false once it is past the
+// replay window (src/replay/window.js, judged at `now`, epoch ms; without `now` the
+// window is not applied), when the link shows the result alone.
 export function pitchState({
   state = null,
   kept = null,
   reel = null,
   open = null,
+  now = null,
 } = {}) {
+  const watchable = (own) => own && (now === null || replayOpen(kept?.v, now));
   // a pitch made after its last match (or with none): waiting, and who made it
   const waiting = !state?.sealed && !kept?.sealed && openOf(open, state, kept);
   if (waiting) return waiting;
@@ -102,7 +110,11 @@ export function pitchState({
         ...shown,
         state: "over",
         v,
-        ...withReel(sameMatch(kept, state), reel),
+        ...withReel(
+          sameMatch(kept, state),
+          watchable(sameMatch(kept, state)),
+          reel,
+        ),
         match: { n: state.n ?? null, hash: state.hash ?? null },
         computer: computerOf(state),
       };
@@ -114,7 +126,7 @@ export function pitchState({
       ...last,
       state: "over",
       v: finite(kept.v) ? kept.v : 0,
-      ...withReel(true, reel),
+      ...withReel(true, watchable(true), reel),
       match: { n: kept.n ?? null, hash: kept.hash ?? null },
       computer: computerOf(kept),
     };
@@ -143,13 +155,29 @@ function computerOf(m) {
   return { side, level: LEVELS.includes(m.level) ? m.level : null };
 }
 
-const withReel = (replay, reel) => ({
+const withReel = (own, replay, reel) => ({
   replay,
+  // this match's replay was kept and is past the window: the link shows the result
+  ...(own && !replay ? { expired: true } : {}),
   reel:
-    replay && reel && typeof reel.wide === "string"
-      ? { wide: reel.wide }
-      : null,
+    own && reel && typeof reel.wide === "string" ? { wide: reel.wide } : null,
 });
+
+// A finished match's result as its link shows it once the replay has expired: the
+// team names (each checked, as on the card), the winner, the turn it ended on, how,
+// and the computer's side and level. `kept`: { v, made, n, snap, hash, cpu?, level? }
+// (the api's kept replay). Null when the snapshot shows no finished match.
+export function resultOf(kept) {
+  const s = pitchState({ kept });
+  if (s.state !== "over") return null;
+  return {
+    teams: s.teams,
+    winner: s.winner,
+    turn: s.turn,
+    how: s.how,
+    computer: s.computer,
+  };
+}
 
 // A reel's wide file, as the reel function writes it (backend/reels/tag.mjs reelPaths):
 // `v` is the kept replay's, the epoch ms its match ended.
@@ -252,7 +280,7 @@ export async function readPitch(item, code) {
       : null;
   if (pitchState({ state, kept, open }).state === "waiting")
     return { state, kept, open };
-  const own = pitchState({ state, kept }).replay;
+  const own = pitchState({ state, kept }).replay; // this match's own (no window)
   return {
     state,
     kept,
@@ -465,6 +493,8 @@ export function embedState(s, code) {
     teams: s?.teams ?? null,
     turn: s?.turn ?? null,
     final: finalLine(s),
+    // its kept replay is past the window (src/replay/window.js): the result alone
+    expired: s?.expired === true,
     // a finished match: which one, so an older kept replay is not played for it
     match: s?.state === "over" ? (s.match ?? null) : null,
   };

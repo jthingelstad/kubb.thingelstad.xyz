@@ -24,6 +24,11 @@ export class WatchCard {
       hidden: true,
       "data-test": "lobby-note",
     });
+    // the last match's result once its replay has expired (Lobby.setLast)
+    this.lastLine = h("p.lobby-last", {
+      "data-test": "lobby-last",
+      hidden: true,
+    });
     this.replayBtn = button(
       "WATCH THE LAST MATCH",
       () => hooks.replay?.(),
@@ -42,6 +47,7 @@ export class WatchCard {
       this.state,
       this.teamsBox,
       h("div.watch-row", this.watchList),
+      this.lastLine,
       this.note,
       this.games.el,
       h(
@@ -82,6 +88,11 @@ export class WatchCard {
   setGames(lines, watch) {
     this.gamesOn = this.games.set(lines, watch);
     this.replayBtn.hidden = !this.replayOn || this.gamesOn;
+  }
+
+  setLast(text) {
+    this.lastLine.textContent = text || "";
+    this.lastLine.hidden = !text;
   }
 
   say(text) {

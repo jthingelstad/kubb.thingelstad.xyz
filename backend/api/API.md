@@ -164,6 +164,39 @@ match `n`; otherwise `replay` is `null` and `v` 0. A pitch made again under its 
 replaces an older pitch's match `n`. The client can retry the read
 before opening a live connection.
 
+**The replay window** (the owner, 2026-12-04; `src/replay/window.js`): a kept replay is
+served for 28 days after its match ended (`v`). After that the answer carries no replay,
+and says how the match ended instead:
+
+```json
+{
+  "pitch": "<code>",
+  "v": 1764000000000,
+  "at": 1764000000000,
+  "sealed": false,
+  "expired": true,
+  "n": 1,
+  "result": {
+    "teams": { "A": "Mighty Maple", "B": "Lucky Larch" },
+    "winner": "B",
+    "turn": 9,
+    "how": "king",
+    "computer": null
+  },
+  "replay": null
+}
+```
+
+`n` is the match's number on the pitch; `result` is read from the kept final snapshot
+here (`backend/pages/pitch.mjs` `resultOf`), each team name checked against the
+engine's word lists as the pitch's link card checks it (a name the game did not make is
+`Team A` / `Team B`), `winner` `"A"`, `"B"` or null, `computer` `{ side, level }` or null,
+and `result` itself null when the snapshot cannot be read. The records are not shortened:
+the state, the kept replay and its backup still live a year (Records), so the window is
+the api's to apply, and the page's link shows the result for that year. A client shows
+the result and says the replay has expired ("A match can be watched again for 28 days
+after it ends. This one's replay has expired."); it never plays one.
+
 ### reel
 
 A finished pitch's highlight reel: two videos of its best throws, tall (1080x1920) and
@@ -207,6 +240,7 @@ The answer, always 200 for a well formed request:
 | `moved`       | the request's `v` is not the version the pitch keeps now; the answer's `v` is the one it keeps                                                      |
 | `engine`      | the match names no engine, or one the renderer does not carry (`REEL_ENGINES`). Its throws could go differently on another, so it is never rendered |
 | `busy`        | the day's 200 renders have started (UTC days), or another request took the reel item for another render in the same moment. Ask again later         |
+| `expired`     | the kept replay is past its 28 days (`replay` above); a reel already `done` is still answered, and lives as long as the record                      |
 
 or `{ state, tag, at }`: `tag` names the render's look and engine (`r1-1.0`), `at` is
 when the render was started.
@@ -556,8 +590,8 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
 | `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 48 hours, the latest `made`                                                                                 |
 | `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
-| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end                                                                                                                        |
-| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields, written with `replay`; the latest `made`'s; a year from its end                                                      |
+| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end (served 28 days: "The replay window")                                                                                  |
+| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                |
 | `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
 | `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
 | `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |

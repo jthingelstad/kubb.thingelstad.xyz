@@ -14,6 +14,8 @@ function replayOf(r) {
     n: r.n,
     sealed: !!r.sealed,
     data: withSnap(r.z, r.s),
+    cpu: r.cpu ?? null,
+    level: r.level ?? null,
     exp: r.exp,
   };
 }

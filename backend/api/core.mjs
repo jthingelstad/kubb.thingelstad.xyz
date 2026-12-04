@@ -22,7 +22,7 @@
 //                           finished matches, by n (push.mjs gameLine)
 //               getGame(code, n) -> the same, for match n (its own item, or the
 //                           pitch's replay when that is match n)
-//               getReplay(code) -> { v, made, n, data, sealed, exp } | null   only a
+//               getReplay(code) -> { v, made, n, data, sealed, cpu, level, exp } | null   only a
 //                           replay with both halves (kept and its final snapshot)
 //               getReel, putReel, dropReel, countReel        highlight reels, as before
 //               getShare, keepShare, countShare              shared matches
@@ -76,6 +76,28 @@ import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
 import { logLine } from "../log.mjs";
 import { REEL_TRIES, majorMinor, reelJob, reelTag } from "../reels/tag.mjs";
+import { resultOf } from "../pages/pitch.mjs";
+import { replayOpen } from "../../src/replay/window.js";
+
+// A kept replay's result, for an answer past the replay window: the checked team
+// names, the winner, the turn, how, the computer's side (backend/pages/pitch.mjs
+// resultOf). Null when it cannot be read.
+function resultOfKept(item) {
+  try {
+    const r = JSON.parse(item.data);
+    if (typeof r?.snap !== "string") return null;
+    return resultOf({
+      v: item.v,
+      made: item.made,
+      n: item.n,
+      snap: r.snap,
+      cpu: item.cpu ?? null,
+      level: item.level ?? null,
+    });
+  } catch {
+    return null;
+  }
+}
 
 // The renderer could not take a share's check in time: answered `why: "busy"`.
 export class ShareBusy extends Error {
@@ -271,17 +293,23 @@ export function createApi({
       failed("replay", error);
       throw new ApiError("unavailable", "The replay could not be read.");
     }
-    did("replay", { outcome: item ? "found" : "none" });
+    // Past the replay window (src/replay/window.js): the record answers with the
+    // match's result and no replay (API.md "replay").
+    const expired = !!item && !replayOpen(item.v, now());
+    did("replay", { outcome: !item ? "none" : expired ? "expired" : "found" });
     const head = asciiJson({
       pitch: code,
       v: item?.v ?? 0,
       at: item?.v ?? null,
       sealed: !!item?.sealed,
       games,
+      ...(expired
+        ? { expired: true, n: item.n ?? null, result: resultOfKept(item) }
+        : {}),
     });
     return raw(
       200,
-      `${head.slice(0, -1)},"replay":${item ? item.data : "null"}}`,
+      `${head.slice(0, -1)},"replay":${item && !expired ? item.data : "null"}}`,
     );
   }
 
@@ -331,6 +359,9 @@ export function createApi({
     if (!kept) return answer({ v: 0, reel: null, why: "replay" });
     if (meant !== undefined && meant !== kept.v)
       return answer({ v: kept.v, reel: null, why: "moved" });
+    // past the replay window: a reel already made is still answered (a video, kept as
+    // long as the record), and none is started
+    const closed = !replayOpen(kept.v, now());
     let engine = null;
     try {
       const tagged = JSON.parse(kept.data)?.engine;
@@ -345,6 +376,7 @@ export function createApi({
     const staleBefore = t - limits.reelStaleMs;
     if (item && item.job === job && item.state === "done")
       return answer({ v: kept.v, reel: reelView(item, staleBefore) });
+    if (closed) return answer({ v: kept.v, reel: null, why: "expired" });
     if (!reelEngines.includes(engine))
       return answer({ v: kept.v, reel: null, why: "engine" });
     const stale = (x) =>

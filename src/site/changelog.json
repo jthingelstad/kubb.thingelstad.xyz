@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.38.0",
+    "date": "2026-12-04",
+    "engine": "1.13.2",
+    "notes": [
+      "A finished match can be watched again for 28 days. After that its link still shows who won, for a year."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.37.0",
     "date": "2026-12-04",
     "engine": "1.13.2",

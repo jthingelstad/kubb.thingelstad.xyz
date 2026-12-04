@@ -109,7 +109,7 @@ before(async () => {
   await rooms.api.store.putKept(CODE, {
     made: 1,
     n,
-    v: 9,
+    v: Date.now() - 60_000, // inside the replay window (src/replay/window.js)
     data: JSON.stringify({ ...rest, hash, n }),
     hash,
     exp,

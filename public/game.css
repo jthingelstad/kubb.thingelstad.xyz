@@ -2191,6 +2191,11 @@ body.game {
   font-weight: 700;
 }
 
+/* the last match's result once its replay has expired (src/ui/lobby.js setLast) */
+.card .lobby-last {
+  margin: 8px 0 0;
+}
+
 .whose {
   display: inline-block;
   margin: 0 0 8px;

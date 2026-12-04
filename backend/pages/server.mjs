@@ -23,10 +23,18 @@ const IMAGE = "/share/kubb.png";
 // load(code) -> { state, kept, reel } (pitch.mjs readPitch)
 // base(file) -> the built page's HTML (throws when it cannot be had)
 // render(card) -> PNG bytes
-export function createPages({ load, base, render, site, log = () => {} }) {
+// now() -> epoch ms, the clock the replay window is judged by (src/replay/window.js)
+export function createPages({
+  load,
+  base,
+  render,
+  site,
+  log = () => {},
+  now = Date.now,
+}) {
   const read = async (code) => {
     try {
-      return pitchState(await load(code));
+      return pitchState({ ...(await load(code)), now: now() });
     } catch (error) {
       log({ event: "read-failed", error: String(error?.message || error) });
       return null;
