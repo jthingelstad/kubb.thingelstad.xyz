@@ -440,6 +440,9 @@ body.game {
 #ui .plans {
   pointer-events: none;
 }
+.plate[hidden] {
+  display: none;
+}
 .plate {
   position: relative;
   display: flex;
