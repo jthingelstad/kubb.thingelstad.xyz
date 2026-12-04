@@ -227,8 +227,6 @@
                   "Action": "s3:PutObject",
                   "Resource": [
                     { "Fn::Sub": "${GamesBucket.Arn}/games/pitch/*" },
-                    { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
-                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
                     { "Fn::Sub": "${GamesBucket.Arn}/replays/*" }
                   ]
                 },
@@ -237,12 +235,6 @@
                   "Effect": "Allow",
                   "Action": "secretsmanager:GetSecretValue",
                   "Resource": { "Ref": "ProdPushSecret" }
-                },
-                {
-                  "Sid": "OriginKey",
-                  "Effect": "Allow",
-                  "Action": "secretsmanager:GetSecretValue",
-                  "Resource": { "Ref": "OriginKey" }
                 },
                 {
                   "Sid": "Logs",
@@ -272,7 +264,7 @@
       "Type": "AWS::Lambda::Function",
       "Properties": {
         "FunctionName": "throwing-wood-api",
-        "Description": "Throwing Wood api: signed pitch pushes, reports, recorded matches, replays, reels and shares over HTTPS",
+        "Description": "Throwing Wood api: the pitch server's signed pushes alone (the client calls are throwing-wood-site-api's)",
         "Runtime": "nodejs24.x",
         "Architectures": ["arm64"],
         "Handler": "index.handler",
@@ -294,6 +286,7 @@
             "GAMES_BUCKET": { "Ref": "GamesBucket" },
             "ALLOWED_ORIGINS": { "Ref": "AllowedOrigins" },
             "PUSH_PROD_SECRET_ARN": { "Ref": "ProdPushSecret" },
+            "API_ROUTES": "push",
             "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
             "REEL_ENGINES": { "Ref": "ReelEngines" },
             "ORIGIN_GATE": { "Ref": "OriginGate" },

@@ -30,7 +30,7 @@ export const HANDOFF_PATH = "/handoff/";
 export function embedHeaders(policy = embedSecurityPolicy()) {
   return {
     "content-security-policy": policy,
-    "strict-transport-security": "max-age=31536000",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
     "x-content-type-options": "nosniff",
     "referrer-policy": "strict-origin-when-cross-origin",
     "permissions-policy": PERMISSIONS_POLICY,

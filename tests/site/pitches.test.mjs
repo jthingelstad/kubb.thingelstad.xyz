@@ -133,6 +133,20 @@ test("the pitches table and games bucket", () => {
   );
 });
 
+test("the push function answers pushes alone and can only archive what pushes keep", () => {
+  const f = R.ApiFunction.Properties;
+  assert.equal(f.Environment.Variables.API_ROUTES, "push");
+  const policy = R.ApiRole.Properties.Policies[0].PolicyDocument.Statement;
+  assert.doesNotMatch(
+    JSON.stringify(policy),
+    /games\/browser|reports\/|OriginKey/,
+  );
+  assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
+    { "Fn::Sub": "${GamesBucket.Arn}/games/pitch/*" },
+    { "Fn::Sub": "${GamesBucket.Arn}/replays/*" },
+  ]);
+});
+
 test("the client function runs behind the edge and can only archive client records", () => {
   const f = R.SiteApiFunction.Properties;
   assert.deepEqual(f.Code, R.ApiFunction.Properties.Code);
@@ -171,13 +185,10 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   const by = Object.fromEntries(st.filter((s) => s.Sid).map((s) => [s.Sid, s]));
   assert.deepEqual(Object.keys(by).sort(), [
     "Logs",
-    "OriginKey",
     "PitchItems",
     "PushSecret",
     "RecordGames",
   ]);
-  assert.equal(by.OriginKey.Action, "secretsmanager:GetSecretValue");
-  assert.deepEqual(by.OriginKey.Resource, { Ref: "OriginKey" });
   assert.deepEqual(by.PitchItems.Action, [
     "dynamodb:GetItem",
     "dynamodb:PutItem",
@@ -194,12 +205,7 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   assert.equal(by.RecordGames.Action, "s3:PutObject");
   assert.deepEqual(
     by.RecordGames.Resource.map((r) => r["Fn::Sub"]),
-    [
-      "${GamesBucket.Arn}/games/pitch/*",
-      "${GamesBucket.Arn}/games/browser/*",
-      "${GamesBucket.Arn}/reports/*",
-      "${GamesBucket.Arn}/replays/*",
-    ],
+    ["${GamesBucket.Arn}/games/pitch/*", "${GamesBucket.Arn}/replays/*"],
   );
   assert.equal(by.PushSecret.Action, "secretsmanager:GetSecretValue");
   // legacy signing is retired: off is its only value, and only the production
