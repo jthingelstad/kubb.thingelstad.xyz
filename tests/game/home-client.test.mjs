@@ -98,6 +98,13 @@ test("the game's home: the menu at once, a match behind it, nothing of the match
 
       // PLAY ONLINE: the online card in the foot card's place, BACK the menu again
       await page.click("[data-test=home-online]");
+      // the keyboard is the menu's: the arrow keys move Who can join, as radios do
+      await page.focus('[data-access] input[value="invite"]');
+      await page.keyboard.press("ArrowRight");
+      assert.ok(
+        await page.isChecked('[data-access] input[value="open"]'),
+        `${view}: the arrow keys reach the radios`,
+      );
       assert.ok(await page.locator("[data-test=home-start]").isVisible());
       assert.ok(!(await page.locator("[data-test=home-solo]").isVisible()));
       assert.ok(await page.locator("[data-access]").isVisible());

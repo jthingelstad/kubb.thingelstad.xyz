@@ -3568,6 +3568,7 @@ export class Game {
     this.listen(c, "wheel", (e) => this.wheel(e), { passive: false });
     this.listen(window, "keydown", (e) => this.keyDown(e));
     this.listen(window, "keyup", (e) => {
+      if (this.scenery) return;
       this.keys.delete(e.code);
       if (
         this.keyPull &&
@@ -4129,6 +4130,8 @@ export class Game {
   }
 
   keyDown(e) {
+    // scenery (the game's home) takes no keys: the page's menu keeps them all
+    if (this.scenery) return;
     if (this.modal || e.metaKey || e.ctrlKey || e.altKey) return;
     const code = e.code;
     // the throw from the keyboard: Space (or Enter) held winds back, let go swings,
