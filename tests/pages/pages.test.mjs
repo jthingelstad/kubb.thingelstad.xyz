@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   APP_STORE_ID,
   ORIGIN,
+  PLAY_ORIGIN,
   SITE_NAME,
   appBannerTag,
   cardOf,
@@ -94,6 +95,7 @@ const meta = (html, key) =>
 
 test("the function's site constants are the site's", () => {
   assert.equal(ORIGIN, site.ORIGIN);
+  assert.equal(PLAY_ORIGIN, site.PLAY_ORIGIN);
   assert.equal(SITE_NAME, site.SITE_NAME);
   assert.equal(APP_STORE_ID, site.APP_STORE_ID);
 });
@@ -268,9 +270,9 @@ test("the preview goes into the page's head; the fallback leaves it as built", (
     assert.equal(meta(html, "og:title"), p.title);
     assert.equal(meta(html, "description"), p.description);
     assert.equal(meta(html, "og:description"), p.description);
-    assert.equal(meta(html, "og:url"), `${ORIGIN}/p/${code}`);
+    assert.equal(meta(html, "og:url"), `${PLAY_ORIGIN}/p/${code}`);
     assert.equal(meta(html, "twitter:card"), "summary_large_image");
-    const image = `${ORIGIN}/og/${code}.png${s.v ? `?v=${s.v}` : ""}`;
+    const image = `${PLAY_ORIGIN}/og/${code}.png${s.v ? `?v=${s.v}` : ""}`;
     assert.equal(meta(html, "og:image"), image);
     assert.equal(meta(html, "twitter:image"), image);
     assert.equal(meta(html, "og:image:width"), "1200");
@@ -373,7 +375,7 @@ test("the server: each state's page, and the built page on any failure", async (
   assert.match(done.headers["cache-control"], /s-maxage=300/);
   const embed = await get("/embed/index.html?pitch=vvvvvvvv");
   assert.match(embed.body, /id="kubb-pitch"/);
-  assert.equal(meta(embed.body, "og:url"), `${ORIGIN}/e/vvvvvvvv`);
+  assert.equal(meta(embed.body, "og:url"), `${PLAY_ORIGIN}/e/vvvvvvvv`);
   for (const url of [
     "/pitch/index.html?pitch=uuuuuuuu",
     "/pitch/index.html?pitch=bbbbbbbb",
@@ -746,7 +748,7 @@ test("a finished reel: one more GetItem, og:video tags on the pitch page, the im
 <meta name="twitter:image" content="x">
 </head><body></body></html>`;
   const html = injectPreview(base, { code, s, path: `/p/${code}` });
-  const video = `https://throwingwood.com${wide}`;
+  const video = `https://play.throwingwood.com${wide}`;
   for (const [k, v] of [
     ["og:video", video],
     ["og:video:secure_url", video],
@@ -760,7 +762,7 @@ test("a finished reel: one more GetItem, og:video tags on the pitch page, the im
     );
   assert.match(
     html,
-    /<meta property="og:image" content="https:\/\/throwingwood\.com\/og\/abcd2345\.png\?v=7">/,
+    /<meta property="og:image" content="https:\/\/play\.throwingwood\.com\/og\/abcd2345\.png\?v=7">/,
   );
   // the embed is a player already: no video tags there
   const embed = injectPreview(base, {

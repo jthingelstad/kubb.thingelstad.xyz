@@ -5,7 +5,11 @@
 // only (src/embed/embed.js). Like the score sheet, it is modal while open.
 import { h, button } from "./dom.js";
 
-export const EMBED_ORIGIN = "https://throwingwood.com";
+// The game's host, where a pitch's link, its replay and its embed live (the owner,
+// 2026-12-04: "the replay URLs feel like they should be on the play URL"). Links made
+// before then, on https://throwingwood.com, answer 301 there (infra/viewer-request.js).
+export const EMBED_ORIGIN = "https://play.throwingwood.com";
+export const SITE_ORIGIN = "https://throwingwood.com";
 
 // The snippet: full width, 16:10, loaded when it scrolls near, asking for nothing.
 export function embedSnippet(code) {

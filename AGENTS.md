@@ -84,7 +84,7 @@ build (`KUBB_PRODUCTION=true`) with `validate:site`, then the default build with
 ## The version and What's new
 
 `package.json`'s `version` is the web app's. The label everywhere is that version with the
-newest carried engine's, `1.27.0 (1.13.0)` (`src/site/release.js`); the deployed commit is
+newest carried engine's, `1.27.1 (1.13.0)` (`src/site/release.js`); the deployed commit is
 the identity for freshness and reports and never goes in the label. The app's version never
 goes on the pitch wire, a rider, a kept match, replay, embed, share or reel: those name only
 the match's engine.
@@ -123,10 +123,13 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   function (`PLAY`, written in by `tools/site-template.mjs`) sends the game's pages
   (`/p/`, `/e/`, `/practice/`, `/settings/`, `/pitch/`, `/embed/`) there; play.'s `/` is
   the launcher (`/play/`), its reading pages go home, and files, `/og/`, `/api/*` and
-  `/pitchside/stats/` are served on both. The public pitch link stays
-  `https://throwingwood.com/p/<code>` (`linkOrigin`; the apps open it as a universal
-  link). A browser's `kubb:` and `kubb.` keys come over once through a hidden frame of
-  throwingwood.com's `/handoff/` (`src/net/handoff.js`). The pitch server stays on
+  `/pitchside/stats/` are served on both. A pitch's link is play.'s,
+  `https://play.throwingwood.com/p/<code>` (the owner, 2026-12-04; `linkOrigin`,
+  `EMBED_ORIGIN`, the pages function's `PLAY_ORIGIN`, the reel's end card), play.'s
+  robots.txt is `/robots-play.txt` (no crawler, previews allowed), and an older
+  throwingwood.com link takes the 301. The Smart App Banner's argument stays on
+  throwingwood.com until the apps in people's hands read play. links. A browser's `kubb:`
+  and `kubb.` keys come over once through a hidden frame of throwingwood.com's `/handoff/` (`src/net/handoff.js`). The pitch server stays on
   workers.dev (a delegated Cloudflare subzone is Enterprise only; the zone stays on Route
   53). Turning it on: apply pitches, deploy the pitch server, `"playHost": true`, apply
   site, merge.

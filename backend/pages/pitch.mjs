@@ -16,6 +16,10 @@ import { gunzipSync } from "node:zlib";
 import { NAMES } from "../pitch-server/names.mjs";
 
 export const ORIGIN = "https://throwingwood.com";
+// The game's host, where a pitch's page lives (the owner, 2026-12-04): its og:url, image
+// and video name it. The Smart App Banner's argument stays on ORIGIN, the link every
+// released iPhone app reads (appBannerTag).
+export const PLAY_ORIGIN = "https://play.throwingwood.com";
 export const SITE_NAME = "Kubb: Throwing Wood";
 // The iPhone app's App Store id (APP_STORE_ID in src/site/site.mjs), for Safari's
 // Smart App Banner on a pitch's page (appBannerTag).
@@ -471,6 +475,9 @@ export function embedState(s, code) {
 // query: the cache key has none, and the app joins from the plain link as from the
 // kiosk's QR code). Safari hands the argument to the app when the banner's Open is
 // tapped (the app's onOpenURL, which takes a pitch's link: throwingwood-ios PitchLink).
+// The argument stays https://throwingwood.com/p/<code>, which every released app takes
+// (a browser is sent on to the game's host); move it to PLAY_ORIGIN once the apps in
+// people's hands read play.throwingwood.com links.
 // The static page (src/site/pages.mjs) carries no banner: it is also every solo match
 // and every new pitch at a fresh code, where the browser is the game.
 export const appBannerTag = (code) =>
@@ -487,7 +494,7 @@ export function injectPreview(html, { code, s, path, embed = false }) {
   const p = previewOf(s);
   let out = html;
   if (p) {
-    const image = `${ORIGIN}/og/${code}.png${s.v ? `?v=${s.v}` : ""}`;
+    const image = `${PLAY_ORIGIN}/og/${code}.png${s.v ? `?v=${s.v}` : ""}`;
     const set = (attr, key, value) => {
       out = out.replace(
         metaRe(attr, key),
@@ -506,12 +513,13 @@ export function injectPreview(html, { code, s, path, embed = false }) {
     set("name", "twitter:image", image);
     out = out.replace(
       /<meta property="og:image" /,
-      (tag) => `<meta property="og:url" content="${ORIGIN}${path}">\n${tag}`,
+      (tag) =>
+        `<meta property="og:url" content="${PLAY_ORIGIN}${path}">\n${tag}`,
     );
     // A finished reel: the wide MP4 for services that play a video in the card. The
     // image stays for those that do not. The embed is a player already: no video.
     if (!embed && s.reel?.wide) {
-      const video = `${ORIGIN}${s.reel.wide}`;
+      const video = `${PLAY_ORIGIN}${s.reel.wide}`;
       const tags = [
         ["og:video", video],
         ["og:video:secure_url", video],

@@ -78,11 +78,8 @@ export const homeOf = (config = {}) =>
     ? config.home
     : "/#play";
 
-// The origin people are given for a pitch's link: on the game's own host
-// (play.throwingwood.com) the public one, https://throwingwood.com, which the iPhone app
-// opens as a universal link and which sends a browser on to the game; anywhere else
-// (the preview, the tests) this page's own.
-export const GAME_HOST = "play.throwingwood.com";
-export const PUBLIC_ORIGIN = "https://throwingwood.com";
-export const linkOrigin = (loc = globalThis.location) =>
-  loc.hostname === GAME_HOST ? PUBLIC_ORIGIN : loc.origin;
+// The origin people are given for a pitch's link: this page's own, so on the game's
+// host a pitch's link is https://play.throwingwood.com/p/<code> (the owner, 2026-12-04:
+// "the replay URLs feel like they should be on the play URL, not on the marketing
+// site"), and in the preview and the tests the local one.
+export const linkOrigin = (loc = globalThis.location) => loc.origin;

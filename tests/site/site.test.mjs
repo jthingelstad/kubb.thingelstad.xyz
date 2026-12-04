@@ -41,6 +41,7 @@ import {
   CRAWL_BLOCKED,
   PREVIEW_AGENTS,
   robotsTxt,
+  playRobotsTxt,
 } from "../../src/site/robots.mjs";
 import { PITCH_CODE } from "../../backend/pitch-server/core.mjs";
 import { PITCH_CODE as API_CODE } from "../../backend/api/checks.mjs";
@@ -240,8 +241,8 @@ test("with the game's own host: the game moves to play., the reading pages stay"
   };
   const SITE = "https://throwingwood.com";
   const PLAY = "https://play.throwingwood.com";
-  // the game's pages on throwingwood.com go to play., path and query kept: the public
-  // pitch link stays throwingwood.com/p/<code>
+  // the game's pages on throwingwood.com go to play., path and query kept: a pitch's
+  // link made before the links moved still arrives
   moved(`${SITE}/p/abcd2345`, `${PLAY}/p/abcd2345`);
   moved(`${SITE}/p/abcd2345?observe=1`, `${PLAY}/p/abcd2345?observe=1`);
   moved(`${SITE}/p/?solo=1`, `${PLAY}/p/?solo=1`);
@@ -273,6 +274,9 @@ test("with the game's own host: the game moves to play., the reading pages stay"
   served(`${PLAY}/og/abcd2345.png`, "/share/kubb.png");
   served(`${PLAY}/assets/main-abc.js`, "/assets/main-abc.js");
   served(`${PLAY}/game.css`, "/game.css");
+  // play.'s robots.txt is its own; throwingwood.com's is the site's
+  served(`${PLAY}/robots.txt`, "/robots-play.txt");
+  served(`${SITE}/robots.txt`, "/robots.txt");
   served(
     `${PLAY}/.well-known/apple-app-site-association`,
     "/.well-known/apple-app-site-association",
@@ -842,8 +846,8 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.27.0 on 1.13.0, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.27.0 (1.13.0)");
+  // this checkout: 1.27.1 on 1.13.0, carrying no other (docs/ENGINES.md)
+  assert.equal(release.text, "1.27.1 (1.13.0)");
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1288,6 +1292,18 @@ test("the CSP lets in the Playdate games site for images and media, nothing more
   );
   // the embed shows none of it
   assert.ok(!embedSecurityPolicy().includes(PLAYDATE_SITE));
+});
+
+test("play.'s robots.txt: crawlers take none of the game's host, link previews all of it", () => {
+  const groups = playRobotsTxt()
+    .trim()
+    .split(/\n\n/)
+    .map((g) => g.split("\n"));
+  assert.deepEqual(groups, [
+    ["User-agent: *", "Disallow: /"],
+    [...PREVIEW_AGENTS.map((a) => `User-agent: ${a}`), "Allow: /"],
+  ]);
+  assert.ok(!/Sitemap/.test(playRobotsTxt()));
 });
 
 test("robots.txt: crawlers stay off per-match addresses, link previews do not", () => {

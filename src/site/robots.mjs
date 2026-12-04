@@ -38,6 +38,20 @@ export const PREVIEW_AGENTS = [
   "WhatsApp",
 ];
 
+// The game's host, play.throwingwood.com, is the game and every pitch's link: no
+// crawler takes any of it, and the preview fetchers keep their group. No Sitemap: the
+// site's is throwingwood.com's. The viewer request function serves this as play.'s
+// /robots.txt (infra/viewer-request.js).
+export const PLAY_ROBOTS = "/robots-play.txt";
+export function playRobotsTxt() {
+  return `User-agent: *
+Disallow: /
+
+${PREVIEW_AGENTS.map((agent) => `User-agent: ${agent}`).join("\n")}
+Allow: /
+`;
+}
+
 export function robotsTxt(origin) {
   return `User-agent: *
 ${CRAWL_BLOCKED.map((path) => `Disallow: ${path}`).join("\n")}
