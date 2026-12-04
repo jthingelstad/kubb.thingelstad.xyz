@@ -25,6 +25,8 @@
 //               countRecord(kind, day, { cap, bytesCap, bytes }, exp) -> bool   one more
 //                           stored "game" or "report" on the UTC day's counter (count and
 //                           bytes), false when a cap is reached
+//               countErrors(day, { cap, bytesCap, bytes }, exp) -> bool   the same for
+//                           the web game's error reports, on reports#<day> | errors
 //   recordPush({ key, raw }) -> "kept" | "had"   the signed push as it came, gzipped, to
 //                           the games bucket under `key`, only when nothing is there
 //   keepReport({ t, report }), recordGame({ t, game })   as the rooms function kept them
@@ -53,8 +55,10 @@ import {
   ORIGIN_HEADER,
   PITCH_CODE,
   asciiJson,
+  checkErrorReport,
   checkGame,
   checkReport,
+  ERROR_KIND,
   checkShare as checkShareMessage,
   isObject,
   newPitchCode,
@@ -164,7 +168,39 @@ export function createApi({
       );
   }
 
+  // An error report from the web game (kind "error"): checked, counted on the day's
+  // caps (reports#<day> | errors), and written to the log as one `client-error` line
+  // (API.md "Logs"). Nothing is stored. Over a cap: 429 too-many, which the game ignores.
+  async function errorReport(req, msg) {
+    const e = checkErrorReport(msg, req.body.length, limits);
+    const t = now();
+    const text = asciiJson(e);
+    let counted = true;
+    try {
+      counted = await store.countErrors(
+        new Date(t).toISOString().slice(0, 10),
+        {
+          cap: limits.errorsPerDay ?? null,
+          bytesCap: limits.errorBytesPerDay ?? null,
+          bytes: text.length,
+        },
+        expiry(limits.reelCountTtl),
+      );
+    } catch (error) {
+      failed("error count", error);
+    }
+    if (!counted)
+      throw new ApiError(
+        "too-many",
+        "Enough of these have come in today. Try again tomorrow.",
+      );
+    const { kind, client, ...rest } = e;
+    log({ event: "client-error", ...rest, front: frontOf(client) });
+    return json(200, { ok: true });
+  }
+
   async function report(req, msg) {
+    if (msg?.r?.kind === ERROR_KIND) return errorReport(req, msg);
     const r = checkReport(msg, req.body.length, limits);
     if (!keepReport)
       throw new ApiError("unavailable", "Reports are not kept here.");

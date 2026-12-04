@@ -27,6 +27,8 @@
 //             host in the deploy build once it is live ("playHost"), else this one
 //   home:     "/" | "/#play", where the game's HOME goes: the launcher at the game's
 //             host's root, or the home page's ways to start (older pages: "/#play")
+//   errors:   { host: "play.throwingwood.com" } | null, where the game's error reports
+//             are sent from (src/net/errors.js): the deploy build on the game's host
 //   neighboursUrl: "/assets/neighbours-<hash>.js", the worker the Tournament's live
 //             neighbours run in (src/engine/neighbours-worker.js); a page built
 //             without it draws the still ones

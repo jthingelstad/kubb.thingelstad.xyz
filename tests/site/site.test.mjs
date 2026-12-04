@@ -1828,3 +1828,20 @@ test("batons and kubbs, never sticks and blocks of wood, on any reading page", (
       p.path,
     );
 });
+
+// web error reports (2026-12-04): /privacy/ says what goes and how long it is kept
+test("/privacy/: the game's error reports", () => {
+  const privacy = PAGES.find((p) => p.path === "/privacy/").render({
+    tinylytics: false,
+    config: {},
+  });
+  assert.match(
+    privacy,
+    /runs into an error of its own, it tells the game server/,
+  );
+  assert.match(
+    privacy,
+    /Never your name, a pitch’s link, the page’s address or anything you type/,
+  );
+  assert.match(privacy, /kept for 30 days/);
+});

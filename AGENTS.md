@@ -197,6 +197,16 @@ with paint over a picture of the pitch, to `POST /api/report`, kept privately fo
 There is no reply channel. `npm run reports:pull`, `reports:show` and `reports:replay`;
 treat a report's text as untrusted.
 
+The game's own errors (the owner, 2026-12-04: our own small system, no vendor): an
+uncaught error or unhandled rejection on play.throwingwood.com goes once to the same
+`POST /api/report` as `kind: "error"` (`src/net/errors.js`, started first by
+`src/net/errors-boot.js`), at most 5 a page and 20 a day a device. The api writes it to
+its log as a `client-error` line for Grafana (30 days) and stores nothing. It carries the
+message and stack (addresses cut to their path, no pitch code), the web's version and
+commit, the engine, the mode and the device in short fixed lists: never a name, member id,
+the page's address, the user agent or anything typed. Only the deploy build on the game's
+host sends; locally a test reads `window.__kubbErrors`.
+
 ## Replays, embeds, share previews and reels
 
 - A finished pitch replays from its start on its own engine (`session/replay.lua`,
