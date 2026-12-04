@@ -107,6 +107,12 @@
               "Status": "Enabled",
               "Prefix": "games/dev/",
               "ExpirationInDays": 14
+            },
+            {
+              "Id": "ReplayBackupsExpire",
+              "Status": "Enabled",
+              "Prefix": "replays/",
+              "ExpirationInDays": 366
             }
           ]
         },
@@ -233,7 +239,8 @@
                   "Resource": [
                     { "Fn::Sub": "${GamesBucket.Arn}/games/pitch/*" },
                     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
-                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" }
+                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/replays/*" }
                   ]
                 },
                 {
@@ -385,7 +392,8 @@
                   "Action": "s3:PutObject",
                   "Resource": [
                     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
-                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" }
+                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/replays/*" }
                   ]
                 },
                 {

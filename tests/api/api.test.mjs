@@ -36,7 +36,11 @@ import {
   signatureValid,
   withSnap,
 } from "../../backend/api/push.mjs";
-import { memoryRecords, s3Pushes } from "../../backend/api/records.mjs";
+import {
+  memoryRecords,
+  replayKey,
+  s3Pushes,
+} from "../../backend/api/records.mjs";
 import {
   pitchState,
   previewOf,
@@ -111,6 +115,7 @@ function harness(kind = "memory", over = {}) {
     recordPush: records.recordPush,
     keepReport: records.keepReport,
     recordGame: records.recordGame,
+    backupReplay: records.backupReplay,
     startReel: async (job) => started.push(job),
     reelEngines: [MINOR, "0.9"],
     secret: async (opts = {}) => {
@@ -585,11 +590,99 @@ for (const kind of STORES)
       duplicate: true,
     });
     assert.deepEqual(await h.replay(), kept);
-    assert.equal(h.records.kept.size, 1 + acts.length);
+    // the start, each action and the replay's backup, once each
+    assert.equal(h.records.kept.size, 2 + acts.length);
     if (kind === "memory") {
       assert.equal(h.store.writes.state, 1 + acts.length);
       assert.equal(h.store.writes.replay, 2);
     }
+  });
+
+// ---------- replay backups ----------
+
+for (const kind of STORES)
+  test(`${kind}: a kept replay is backed up to the games bucket once, the replay the engine plays`, async () => {
+    const h = harness(kind);
+    const { start: s, acts, keep: k } = matchPushes();
+    await h.push(s);
+    for (const a of acts) await h.push(a);
+    await h.push(k);
+    await h.push(k);
+    const { made } = JSON.parse(k.raw);
+    const key = replayKey({ code: CODE, made, n: 1 });
+    assert.equal(
+      key,
+      `replays/${CODE}/${String(made).padStart(13, "0")}/0001.json.gz`,
+    );
+    const backups = [...h.records.kept.keys()].filter((x) =>
+      x.startsWith("replays/"),
+    );
+    assert.deepEqual(backups, [key]);
+    const b = JSON.parse(h.records.kept.get(key));
+    assert.equal(b.code, CODE);
+    assert.equal(b.made, made);
+    assert.equal(b.n, 1);
+    assert.equal(b.v, T0);
+    assert.deepEqual(b.replay.h0, REPLAY.h0);
+    assert.deepEqual(
+      b.replay.log.map(({ a, h }) => ({ a, h })),
+      REPLAY.log.map(({ a, h }) => ({ a, h })),
+    );
+    assert.equal(b.hash, (await h.replay()).replay.hash ?? null);
+  });
+
+for (const kind of STORES)
+  test(`${kind}: a replay that cannot be backed up is not kept, and the pitch sends it again`, async () => {
+    let fail = true;
+    const records = memoryRecords();
+    const h = harness(kind, {
+      backupReplay: async (entry) => {
+        if (fail) throw new Error("S3 is away");
+        return records.backupReplay(entry);
+      },
+    });
+    const { start: s, acts, keep: k } = matchPushes();
+    await h.push(s);
+    for (const a of acts) await h.push(a);
+    const refused = await h.push(k);
+    assert.equal(refused.status, 500);
+    assert.equal(
+      (await h.replay()).replay,
+      null,
+      "no replay without its backup",
+    );
+    fail = false;
+    assert.deepEqual((await h.push(k)).json, { ok: true });
+    assert.ok((await h.replay()).replay);
+    assert.equal(records.kept.size, 1);
+  });
+
+for (const kind of STORES)
+  test(`${kind}: a shared match is backed up under its code; a backup that fails still answers the share`, async () => {
+    const h = harness(kind, { checkShare: async () => checkedShare() });
+    const { code } = (await h.post("/share", { g: SHARE })).json;
+    const backups = [...h.records.kept.keys()].filter((x) =>
+      x.startsWith("replays/"),
+    );
+    assert.equal(backups.length, 1);
+    assert.match(
+      backups[0],
+      new RegExp(`^replays/${code}/\\d{13}/0001\\.json\\.gz$`),
+    );
+    assert.equal(JSON.parse(h.records.kept.get(backups[0])).code, code);
+
+    const away = harness(kind, {
+      checkShare: async () => checkedShare(),
+      backupReplay: async () => {
+        throw new Error("S3 is away");
+      },
+    });
+    const got = await away.post("/share", { g: SHARE });
+    assert.equal(got.status, 200);
+    assert.ok(got.json.code);
+    assert.ok(
+      away.logs.some((l) => l.event === "error" && l.error === "share backup"),
+    );
   });
 
 // ---------- out of order ----------

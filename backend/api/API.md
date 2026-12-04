@@ -484,7 +484,9 @@ it):
   before any match ("CHEERFUL CEDAR IS WAITING FOR PLAYERS"). This function must take
   `open` before a pitch server that sends it is deployed (an untaken push is retried
   for as long as the pitch lives).
-- `keep`: the replay (`meta`, `n`, `h0`, `log`) as the other half, gzipped, a year on.
+- `keep`: the replay (`meta`, `n`, `h0`, `log`) backed up to `replays/` in the games
+  bucket ("Records"), then kept as the other half, gzipped, a year on. A backup that
+  fails fails the push (`500 failed`), and the pitch sends it again.
   A replay over 256 KB is answered `200 { ok: true, kept: false, why: "too-long" }`, so
   the pitch stops sending it.
 
@@ -535,8 +537,17 @@ renderer (`backend/reels/`) reads `replay` and writes `reel`. The old rooms tabl
 its `room#` items were deleted on 2026-11-21.
 
 The pitches stack's private games bucket (`throwing-wood-pitches-games-<account>`): the
-pushes above, `games/browser/` and `reports/` as the rooms function wrote them. Nothing
-in it is ever served.
+pushes above, `games/browser/` and `reports/` as the rooms function wrote them, and
+`replays/`. Nothing in it is ever served.
+
+`replays/<code>/<made, 13 digits>/<n, 4 digits>.json.gz` is the backup of every kept
+replay (`backend/api/records.mjs`): `{ code, made, n, v, hash, replay }`, `replay` the
+engine's replay as the `replay` item holds it. A pitch's match is written from its `keep`
+push, before the table's half; a shared match once its share is kept, under its code (a
+backup that fails there is logged as `share backup` and the share still answers). Written
+once (`If-None-Match: *`); the bucket's lifecycle rule deletes each a year and a day after
+it was written, so it outlives the table's copy. A match taken out on request is deleted
+from here as well as from the table.
 
 ## Logs
 

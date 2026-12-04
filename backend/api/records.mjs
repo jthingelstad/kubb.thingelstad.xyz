@@ -11,6 +11,12 @@
 //   games/browser/<yyyy-mm-dd>/<ms>-<random>.json.gz   a match played on one device:
 //                                                 { t, game }, as the rooms function kept it
 //   reports/<yyyy-mm-dd>/<ms>-<random>.json.gz    a player's report: { t, report }, the same
+//   replays/<code>/<made>/<n>.json.gz             a backup of every kept replay, a year
+//                                                 (the bucket's lifecycle rule): a pitch's
+//                                                 match from its `keep` push, a shared
+//                                                 match when its share is kept;
+//                                                 { code, made, n, v, hash, replay }, the
+//                                                 replay the engine plays (replayText)
 //
 // The players' names are in them. Nothing names the sender: no address, browser
 // string or member id is added here (a push's actions carry the pitch's member ids, as
@@ -40,6 +46,12 @@ export const gameKey = ({ t, tail = randomTail() }) =>
 export const reportText = ({ t, report }) =>
   `{"t":${Number(t)},"report":${report}}`;
 export const gameText = ({ t, game }) => `{"t":${Number(t)},"game":${game}}`;
+// A kept replay's backup: one object a match, so a pitch's rematches each keep theirs.
+export const replayKey = ({ code, made, n }) =>
+  `replays/${code}/${String(made).padStart(13, "0")}/${String(n).padStart(4, "0")}.json.gz`;
+// `data` is the replay's JSON text as the table keeps it, put in as it is.
+export const replayText = ({ code, made, n, v, hash = null, data }) =>
+  `{"code":${JSON.stringify(code)},"made":${Number(made)},"n":${Number(n)},"v":${Number(v)},"hash":${JSON.stringify(hash)},"replay":${data}}`;
 
 const put = (client, bucket, key, body, extra = {}) =>
   client.send(
@@ -85,6 +97,21 @@ export function s3Games({ client, bucket }) {
   };
 }
 
+// A replay backed up once a match: a second write of the same key (a `keep` push sent
+// again) is refused by S3 and the first copy stays.
+export function s3Replays({ client, bucket }) {
+  return async function backupReplay(entry) {
+    const key = replayKey(entry);
+    try {
+      await put(client, bucket, key, replayText(entry), { IfNoneMatch: "*" });
+      return "kept";
+    } catch (error) {
+      if (error?.$metadata?.httpStatusCode === 412) return "had";
+      throw error;
+    }
+  };
+}
+
 // For the tests: the same keys and texts, kept in `kept` (key -> Buffer or text).
 export function memoryRecords() {
   const kept = new Map();
@@ -104,6 +131,12 @@ export function memoryRecords() {
       const key = gameKey(entry);
       kept.set(key, gameText(entry));
       return key;
+    },
+    async backupReplay(entry) {
+      const key = replayKey(entry);
+      if (kept.has(key)) return "had";
+      kept.set(key, replayText(entry));
+      return "kept";
     },
   };
 }

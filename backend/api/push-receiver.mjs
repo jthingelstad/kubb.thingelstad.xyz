@@ -16,6 +16,7 @@ const DAY_MS = 24 * 3600 * 1000;
 export function createPushReceiver({
   store,
   recordPush,
+  backupReplay,
   secret,
   limits,
   now,
@@ -125,6 +126,17 @@ export function createPushReceiver({
         log(pushLine(p, scope, { kept: false, why: kept.why }));
         return { ok: true, kept: false, why: kept.why };
       }
+      // the backup first, as a start or an action is recorded before it is folded: a
+      // backup that fails fails the push, and the pitch sends it again
+      if (backupReplay)
+        await backupReplay({
+          code: p.pitch,
+          made: p.made,
+          n: p.body.n,
+          v: p.body.at,
+          hash: kept.hash,
+          data: kept.text,
+        });
       recorded = (await store.putKept(p.pitch, {
         made: p.made,
         n: p.body.n,

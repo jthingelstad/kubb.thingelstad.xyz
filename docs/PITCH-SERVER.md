@@ -349,8 +349,8 @@ stack can later go whole:
 - `ApiRole`, its execution role (a generated name), which may only:
   - `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` on the pitches table, for keys that
     start `pitch#`, `share#`, `reels#` or `shares#`;
-  - `PutObject` under `games/pitch/`, `games/browser/` and `reports/` in the pitches
-    games bucket (no reads, no deletes);
+  - `PutObject` under `games/pitch/`, `games/browser/`, `reports/` and `replays/` in
+    the pitches games bucket (no reads, no deletes);
   - `GetSecretValue` on the production push key and the origin key;
   - write its own log group;
   - invoke the reels function, when the renderer is on.
@@ -359,12 +359,15 @@ stack can later go whole:
   kept for its export only; nothing reads it ("Signing keys").
 - The pitches table (a generated name, `throwing-wood-pitches-PitchesTable-...`): `pk`
   and `sk` strings, TTL on `exp`, on demand, no point-in-time recovery, deleted with the
-  stack: as the rooms table.
+  stack: as the rooms table. Every kept replay is also backed up to the games bucket's
+  `replays/` for a year (API.md "Records").
 - `throwing-wood-pitches-games-<account>`: the private games bucket, kept when the stack
   goes; public access blocked, SSE-S3, bucket owner enforced, TLS only, no versioning: as
-  the rooms games bucket. One lifecycle rule: `games/dev/` expires after 14 days (the
+  the rooms games bucket. Two lifecycle rules: `games/dev/` expires after 14 days (the
   retired dev Worker's test play; the prefix held nothing on 2026-12-02, and the rule can
-  go in a later change to the bucket).
+  go in a later change to the bucket), and `replays/`, the kept replays' backups, after
+  366 days (the owner, 2026-12-04: "back up the replays, just normal S3 backup that keeps
+  them for a year").
 - Outputs `ApiUrl`, `ApiFunctionName`, `PushSecretArn`, `TableName`, `GamesBucket`,
   exported as `throwing-wood-api-url`, `throwing-wood-api-function`,
   `throwing-wood-push-secret-arn`, `throwing-wood-pitches-table` and
