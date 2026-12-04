@@ -160,3 +160,22 @@ test("docs/ANALYTICS.md lists every screen and action the web counts", async () 
   for (const name of [...SCREENS, ...ACTIONS])
     assert.ok(doc.includes(`\`${name}\``), name);
 });
+
+test("during a Kid match only its start and its end are counted", () => {
+  const { c } = make();
+  c.setKid(true);
+  c.action("match_started_kid");
+  c.screen("/solo");
+  c.action("scene_day");
+  c.action("feedback_sent");
+  c.action("share_card_made");
+  c.action("match_resigned");
+  c.action("match_finished_kid");
+  assert.deepEqual(c.pending(), [
+    { kind: "action", name: "match_finished_kid", count: 1 },
+    { kind: "action", name: "match_started_kid", count: 1 },
+  ]);
+  c.setKid(false);
+  c.action("feedback_sent");
+  assert.equal(c.pending().length, 3);
+});

@@ -89,6 +89,12 @@ export const sceneAction = (id) => (SCENES.includes(id) ? `scene_${id}` : null);
 export const opponentAction = (level) =>
   ["beginner", "club", "pro"].includes(level) ? `opponent_${level}` : null;
 
+// What a Kid match counts: its start and its end, nothing else (docs/ANALYTICS.md).
+export const KID_ACTIONS = Object.freeze([
+  "match_started_kid",
+  "match_finished_kid",
+]);
+
 const SCREEN_SET = new Set(SCREENS);
 const ACTION_SET = new Set(ACTIONS);
 export const allowed = (kind, name) =>
@@ -140,11 +146,20 @@ export class Counter {
     this.lastFlush = now();
     this.daily = null;
     this.lastScreen = null;
+    // while a Kid match is on the page: only KID_ACTIONS are counted (setKid)
+    this.kid = false;
+  }
+
+  // A Kid match on the page (true) or not (false): set as a match starts, is resumed or
+  // is entered, and cleared back in a pitch's lobby or as another match starts.
+  setKid(on) {
+    this.kid = !!on;
   }
 
   // One more of a listed (kind, name); anything else is dropped.
   count(kind, name) {
     if (!allowed(kind, name)) return;
+    if (this.kid && !(kind === "action" && KID_ACTIONS.includes(name))) return;
     this.onCount?.(kind, name);
     if (!this.on) return;
     const k = `${kind}\n${name}`;
