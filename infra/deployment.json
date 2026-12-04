@@ -10,13 +10,13 @@
   "reelRenderer": true,
   "pitchesStack": true,
   "apiOriginGate": true,
-  "playHost": false,
+  "playHost": true,
   "githubRepositoryId": "1459352238",
   "siteBucket": "kubb-xyz-site-web-999153317627",
   "codeBucket": "kubb-xyz-site-code-999153317627",
   "distributionId": "E3T39LIDR2ADLL",
   "cloudfrontDomain": "dijxvf6kipkda.cloudfront.net",
-  "certificateArn": "arn:aws:acm:us-east-1:999153317627:certificate/bf22f820-2176-41b4-8d9b-c7ed734ff984",
+  "certificateArn": "arn:aws:acm:us-east-1:999153317627:certificate/028dae33-cc13-4e0f-83d6-c2909960da5f",
   "deploymentRoleArn": "arn:aws:iam::999153317627:role/kubb-xyz-delivery-DeploymentRole-CbBWWX2vhgqG",
   "stackTags": {
     "Application": "Thingelstad",
@@ -38,7 +38,7 @@
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
     "engines": "1.13",
-    "codeKey": "reels/eb549155b4a26a2d7f004222052cf4b7c578dda50f46bc05b7d316385ae1661f.zip",
+    "codeKey": "reels/176b99f59a623cb6a04aeebdfd449db05230ef679ba9b54ca3c7b7330bfe1eeb.zip",
     "layerKey": "reels/ffmpeg-f4149bb2b0784e30e99bdda85471c9b5930d3402014e934a5098b41d0f7201b1.zip"
   },
   "pitches": {
