@@ -196,6 +196,19 @@ test("scrubbed: queries, fragments and pitch codes never leave", () => {
   );
   assert.ok(!JSON.stringify(r).includes(code));
   assert.ok(!JSON.stringify(r).includes("watch=1"));
+  // a normal Error's stack repeats its message in its first line
+  const plain = new Error(`no pitch ${code}`);
+  assert.ok(plain.stack.includes(code));
+  const r2 = errorReport(
+    readEvent({ type: "unhandledrejection", reason: plain }),
+  );
+  assert.ok(r2.stack.startsWith("Error: no pitch -"), r2.stack);
+  assert.ok(!JSON.stringify(r2).includes(code));
+  // an address keeps its path: the game's script names are not codes
+  assert.equal(
+    scrubMessage(`at f (${ORIGIN}/assets/main-WJ2TM5K2.js:1:2)`),
+    `at f (${ORIGIN}/assets/main-WJ2TM5K2.js:1:2)`,
+  );
 });
 
 test("cut to the limits", () => {

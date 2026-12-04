@@ -15,7 +15,6 @@ import {
   VERSION_TAG,
   firstFrame,
   scrubMessage,
-  scrubText,
 } from "../../src/net/errors.js";
 
 export const LIMITS = Object.freeze({
@@ -252,7 +251,7 @@ export function checkErrorReport(msg, bytes, limits = LIMITS) {
   tag("installed", (v) => typeof v === "boolean");
   checkTags(r);
   const out = { ...r, message: scrubMessage(r.message) };
-  if (r.stack !== undefined) out.stack = scrubText(r.stack);
+  if (r.stack !== undefined) out.stack = scrubMessage(r.stack);
   out.sig = createHash("sha256")
     .update(`${out.source}|${out.message}|${firstFrame(out.stack)}`)
     .digest("hex")

@@ -2118,13 +2118,16 @@ test("an error report: only its own fields, in their shapes, and scrubbed again"
     r: {
       ...ERROR_REPORT,
       message: `Pitch ${CODE} at https://play.throwingwood.com/p/${CODE}?solo=1`,
-      stack: `at g (https://play.throwingwood.com/p/${CODE}?watch=1#x:3:4)`,
+      stack: `Error: no pitch ${CODE}\nat g (https://play.throwingwood.com/p/${CODE}?watch=1#x:3:4)`,
     },
   });
   const line = clientErrors(h.logs).at(-1);
   assert.ok(!JSON.stringify(line).includes(CODE), JSON.stringify(line));
   assert.ok(!JSON.stringify(line).includes("solo=1"));
-  assert.equal(line.stack, "at g (https://play.throwingwood.com/p/-:3:4)");
+  assert.equal(
+    line.stack,
+    "Error: no pitch -\nat g (https://play.throwingwood.com/p/-:3:4)",
+  );
 });
 
 test("the function's error limits are the client's", () => {
