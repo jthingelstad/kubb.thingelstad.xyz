@@ -77,6 +77,7 @@ import {
   standsInFor,
   tune as pitchTune,
 } from "./pitch-view.js";
+import { MODES as WATCH_MODES, watchCamera } from "./watch-cam.js";
 import {
   beginTimed,
   startTimed,
@@ -467,6 +468,11 @@ export class Game {
     // thrower's own aim and throws drawn through the page's camera, not the engine's.
     this.pitchView = prefs.get("view", null) === "pitch";
     this.pitchCam = {};
+    // Watching the other side throw (a trial, ?cam=near|side|target; watch-cam.js): the
+    // engine's end camera drawn through one of the page's own while their throw plays.
+    const cam = prefs.get("cam", null);
+    this.watchMode = WATCH_MODES.includes(cam) ? cam : null;
+    this.watchCam = {};
     this.planCam = {}; // the pitch camera swung toward the side view
     this.planMix = 0; // how far (0..1, before its ease)
     // A replay (src/replay/player.js) drives the Game from outside: the time it
@@ -713,6 +719,19 @@ export class Game {
       to > this.planMix
         ? Math.min(1, this.planMix + step)
         : Math.max(0, this.planMix - step);
+  }
+
+  // The camera the other side's throw is drawn through: the trial's (watch-cam.js) in
+  // place of the engine's end camera, else the one given. Reduced motion keeps the
+  // engine's held camera (held-end.js).
+  shownWatch(c, p) {
+    if (!this.watchMode || this.wide || this.reduced || c?.kind !== "end")
+      return c;
+    if (!p || p.pending) return c;
+    return (
+      watchCamera(this.watchMode, p.rec, p.t, this.W, this.H, this.watchCam) ??
+      c
+    );
   }
 
   // What is shown now, the wide view or the thrower's: "wide" | "thrower".
@@ -3293,7 +3312,7 @@ export class Game {
     this.begin();
     // a throw is never watched from the side view
     this.planMix = 0;
-    const shot = this.shownAim(s.camera);
+    const shot = this.shownWatch(this.shownAim(s.camera), p);
     this.world(shot, {
       surface: v.surface,
       set: v.set,

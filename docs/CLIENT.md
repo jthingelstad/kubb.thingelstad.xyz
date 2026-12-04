@@ -645,6 +645,23 @@ after the throw rests (`tune.flagFor`), and stands under the header upright or i
 header's row on a wide screen, clear of the target, the tray, the minimap and the meter
 (`layout.js` `verdictBox`; docs/SYSTEM.md "The verdict").
 
+### Watching the other side throw (a trial)
+
+`?cam=near`, `?cam=side` or `?cam=target` picks, for this device, a camera of the page's
+own for the other side's throws (the owner, 2026-12-04: the end camera is "too far back",
+with "a wide angle ... that seems strange", and "we should not be seeing first person
+through the computer ... let's do something that's more visually interesting";
+`?cam=off` goes back; the `cam` pref). It stands in for the engine's end camera (kind
+`"end"`) while a recording plays, `src/game/watch-cam.js`: `near` is the player's end a
+step in and to the side with a 40 degree lens that follows the baton and settles on the
+hit; `side` a broadcast camera on the sideline nearer the landing, level with the baton
+and moving with it, then holding on the hit; `target` low behind the kubbs it is thrown
+at, looking back up the pitch at the thrower. Each is a pure function of the recording's
+track and the shown time (the track's poses and launch are the thrower's frame, turned
+here; its landing and timeline are already the viewer's). A throw still being computed,
+the throw to go, the wide view and reduced motion keep the engine's camera. Drawing only.
+Tests: `tests/game/watch-cam.test.mjs`.
+
 ### Sliced throws
 
 From engine 1.7.0 (`slices` in its features; its docs/SESSION.md "Sliced throws" and

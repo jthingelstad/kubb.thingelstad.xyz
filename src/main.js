@@ -97,6 +97,13 @@ const observing = params.get("observe") === "1";
   if (asked === "pitch") prefs.set("view", "pitch");
   else if (asked === "off") prefs.set("view", null);
 }
+// Watching the other side throw (a trial, src/game/watch-cam.js): ?cam=near, side or
+// target picks the camera for this device, ?cam=off goes back to the engine's.
+{
+  const asked = params.get("cam");
+  if (["near", "side", "target"].includes(asked)) prefs.set("cam", asked);
+  else if (asked === "off") prefs.set("cam", null);
+}
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
 // pref) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
