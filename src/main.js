@@ -98,7 +98,8 @@ const observing = params.get("observe") === "1";
   else if (asked === "off") prefs.set("view", null);
 }
 // Watching the other side throw (a trial, src/game/watch-cam.js): ?cam=near, side or
-// target picks the camera for this device, ?cam=off goes back to the engine's.
+// target picks the camera for this device, ?cam=tv cuts between them as a broadcast
+// would, ?cam=off goes back to the engine's.
 {
   const asked = params.get("cam");
   if (["near", "side", "target", "tv"].includes(asked)) prefs.set("cam", asked);

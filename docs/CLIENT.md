@@ -660,7 +660,11 @@ at, looking back up the pitch at the thrower. Each is a pure function of the sho
 and the projectile's track, sampled once a recording from the engine's `showAt` (so in
 the viewer's frame as the engine turns it; this page never flips the pitch), and the
 recording's landing and first hit. A throw still being computed, the throw to go, the
-wide view and reduced motion keep the engine's camera. Drawing only.
+wide view and reduced motion keep the engine's camera. `?cam=tv` is a director (the
+owner, 2026-12-04: "a televised view"): each throw gets a shot list from the three,
+picked from its launch (so a replay cuts the same way), and a throw that strikes
+something cuts once, 0.22 s before the strike, so the slow motion plays on the second
+angle; a miss is never seen from behind the target, nor a kubb thrown in. Drawing only.
 Tests: `tests/game/watch-cam.test.mjs`.
 
 ### Sliced throws
