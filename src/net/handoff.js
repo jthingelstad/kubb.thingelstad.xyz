@@ -24,6 +24,10 @@ export const HANDOFF_PATH = "/handoff/";
 export const HANDOFF_HOST = "play.throwingwood.com";
 // The mark, a prefs key (src/game/prefs.js: "kubb:" and JSON).
 export const HANDOFF_DONE = "kubb:handoff";
+// The second mark: the old copy on throwingwood.com was told to go. A browser that took
+// its keys before that answer existed (web 1.27.0) has the first mark alone, and is
+// framed once more, in the background, only to clear the old copy.
+export const HANDOFF_CLEARED = "kubb:handoff-cleared";
 export const HANDOFF_WAIT_MS = 1500;
 // How long the frame stays after the answer, for the page's reply to reach it.
 export const HANDOFF_LINGER_MS = 2000;
@@ -33,7 +37,8 @@ export const HANDOFF_LINGER_MS = 2000;
 export const handedKey = (key) =>
   typeof key === "string" &&
   (key.startsWith("kubb:") || key.startsWith("kubb.")) &&
-  key !== HANDOFF_DONE;
+  key !== HANDOFF_DONE &&
+  key !== HANDOFF_CLEARED;
 
 // Copy every handed key `storage` does not have yet; returns how many were copied.
 export function takeKeys(storage, keys) {
@@ -91,12 +96,15 @@ export function takeOldStorage({
   // read only here, on the game's host: blocked storage throws on the getter itself
   if (storage === undefined) storage = localStore();
   if (!storage) return Promise.resolve("elsewhere");
+  let done, cleared;
   try {
-    if (storage.getItem(HANDOFF_DONE) !== null) return Promise.resolve("done");
+    done = storage.getItem(HANDOFF_DONE) !== null;
+    cleared = storage.getItem(HANDOFF_CLEARED) !== null;
   } catch {
     return Promise.resolve("elsewhere");
   }
-  return new Promise((resolve) => {
+  if (done && cleared) return Promise.resolve("done");
+  const asking = new Promise((resolve) => {
     const frame = doc.createElement("iframe");
     let timer = null;
     const finish = (how, linger = 0) => {
@@ -123,8 +131,9 @@ export function takeOldStorage({
             { kubbHandoff: 1, taken: true },
             HANDOFF_FROM,
           );
+          storage.setItem(HANDOFF_CLEARED, JSON.stringify(Date.now()));
         } catch {
-          // the old copy stays; nothing here depends on it
+          // the old copy stays, and is asked about again next time
         }
         finish("taken", lingerMs);
       } else finish("taken");
@@ -139,4 +148,6 @@ export function takeOldStorage({
     timer = setTimeout(() => finish("none"), waitMs);
     doc.body.append(frame);
   });
+  // already taken: only the old copy is left to clear, and the page does not wait for it
+  return done ? Promise.resolve("done") : asking;
 }
