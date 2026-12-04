@@ -7,7 +7,7 @@
 //
 // With prefers-reduced-motion no snow falls.
 import { project } from "./camera.js";
-import { MINNESOTA, setOf as daySetOf } from "./palette.js";
+import { INK, MINNESOTA, setOf as daySetOf } from "./palette.js";
 import { drawGlow } from "./glow.js";
 import { terrainView } from "./terrain.js";
 import { DAY_PAINT } from "./world.js";
@@ -16,6 +16,8 @@ import {
   birch,
   farToNear,
   hash,
+  inked,
+  inkFor,
   middleDepth,
   pine,
   skyGradient,
@@ -30,6 +32,11 @@ export const tune = {
   shadowX: -0.78,
   shadowY: -0.52,
   trees: 64, // round the park
+  // since web 1.40.0: a warming hut with smoke from its chimney and an ice-fishing house
+  // far off, and a sled leaning on the right sideline's bank
+  hut: { x: -15, y: 29 },
+  fishHouse: { x: 19, y: 36 },
+  sled: { x: 4.7, y: 7.3 },
   flakes: 90, // falling at once, on the screen
   flakeFall: 0.09, // of the frame's height a second
 };
@@ -46,8 +53,10 @@ const TREES = (() => {
       // behind the far end, past the snowbanks (a tall screen's aim view and the
       // wide view see them; a wide screen's aim view sees about 6 m past the far
       // baseline, the banks)
+      // (web 1.40.0: 3 m farther back, so the whole-pitch view on a laptop shows their
+      // tops)
       x = -10 + a * 20;
-      y = 14 + hash(i * 7 + 1) * 9;
+      y = 17 + hash(i * 7 + 1) * 9;
     } else {
       const side = i % 2 ? 1 : -1;
       x = side * (5.5 + hash(i * 5 + 2) * 8);
@@ -123,17 +132,162 @@ function bank(ctx, at, r, kx) {
   ctx.fill();
 }
 
-function drawThings(ctx, cam, kx, B) {
+// A small wooden house in the snow: plank walls, a roof heavy with snow, a lit window,
+// and for the warming hut a chimney with smoke drifting up (still with reduced motion).
+function house(ctx, at, kx, c, t) {
+  const s = at.s;
+  const W = c.w * s,
+    H = c.h * s;
+  if (W * kx < 6) return;
+  const w = inkFor(H * 1.6, kx);
+  const { x, y } = at;
+  if (c.chimney) {
+    inked(
+      ctx,
+      () => ctx.rect(x + W * 0.18, y - H - s * 1.1, s * 0.35, s * 0.9),
+      "#7a4b38",
+      INK,
+      w,
+    );
+    // smoke: four puffs rising and fading
+    for (let i = 0; i < 4; i++) {
+      const u = (t * 0.12 + i / 4) % 1;
+      const r = s * (0.18 + u * 0.4);
+      ctx.fillStyle = `rgba(236,241,246,${(0.75 * (1 - u)).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(
+        x + W * 0.18 + s * 0.17 + u * s * 1.2,
+        y - H - s * 1.2 - u * s * 3,
+        r,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+  inked(ctx, () => ctx.rect(x - W / 2, y - H, W, H), c.wall, INK, w);
+  ctx.strokeStyle = "rgba(22,19,15,.25)";
+  ctx.lineWidth = w * 0.4;
+  ctx.beginPath();
+  for (let i = 1; i < 4; i++) {
+    ctx.moveTo(x - W / 2, y - (H * i) / 4);
+    ctx.lineTo(x + W / 2, y - (H * i) / 4);
+  }
+  ctx.stroke();
+  inked(
+    ctx,
+    () => ctx.rect(x - W * 0.12, y - H * 0.7, W * 0.24, H * 0.32),
+    "#ffd98a",
+    INK,
+    w * 0.7,
+  );
+  // the roof, its snow
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(x - W * 0.62, y - H);
+      ctx.lineTo(x, y - H - W * c.pitch);
+      ctx.lineTo(x + W * 0.62, y - H);
+      ctx.closePath();
+    },
+    c.roof,
+    INK,
+    w,
+  );
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(x - W * 0.62, y - H);
+      ctx.lineTo(x, y - H - W * c.pitch);
+      ctx.lineTo(x + W * 0.62, y - H);
+      ctx.lineTo(x + W * 0.5, y - H + s * 0.12);
+      ctx.lineTo(x, y - H - W * c.pitch + s * 0.18);
+      ctx.lineTo(x - W * 0.5, y - H + s * 0.12);
+      ctx.closePath();
+    },
+    MINNESOTA.bank,
+    null,
+    0,
+  );
+}
+const HUT = {
+  w: 4,
+  h: 2.4,
+  pitch: 0.42,
+  wall: "#8a5a3c",
+  roof: "#5d3b2a",
+  chimney: true,
+};
+const FISH_HOUSE = {
+  w: 2.2,
+  h: 1.9,
+  pitch: 0.3,
+  wall: "#c3412f",
+  roof: "#7b2a20",
+  chimney: false,
+};
+
+// A red sled left by the bank: a low deck on two runners that curl up at its front.
+function sled(ctx, at, kx) {
+  const s = at.s;
+  if (s * kx < 8) return;
+  const w = inkFor(s * 0.6, kx);
+  const { x, y } = at;
+  const L = 0.55 * s,
+    D = 0.12 * s;
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(x - L, y);
+      ctx.lineTo(x + L * 0.75, y);
+      ctx.quadraticCurveTo(x + L * 1.05, y, x + L * 0.95, y - D * 1.6);
+    },
+    null,
+    INK,
+    w * 1.5,
+  );
+  inked(
+    ctx,
+    () => ctx.rect(x - L * 0.95, y - D * 1.5, L * 1.75, D),
+    "#c3412f",
+    INK,
+    w,
+  );
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(x - L * 0.7, y - D * 0.5);
+      ctx.lineTo(x - L * 0.7, y);
+      ctx.moveTo(x + L * 0.5, y - D * 0.5);
+      ctx.lineTo(x + L * 0.5, y);
+    },
+    null,
+    INK,
+    w,
+  );
+}
+
+function drawThings(ctx, cam, kx, B, G, scene, reduced) {
   const nearest = middleDepth(cam);
+  const t = reduced ? 0 : scene?.time || 0;
+  for (const e of farToNear(cam, [
+    { ...tune.hut, kind: "hut" },
+    { ...tune.fishHouse, kind: "fish" },
+  ])) {
+    const at = standAt(cam, e.x, e.y, B, nearest, 6);
+    if (at) house(ctx, at, kx, e.kind === "hut" ? HUT : FISH_HOUSE, t);
+  }
   for (const t of farToNear(cam, [
     ...TREES,
     ...BANKS.map((b) => ({ ...b, kind: "bank" })),
+    { ...tune.sled, kind: "sled" },
   ])) {
     const at = standAt(cam, t.x, t.y, B, nearest, t.kind === "bank" ? 2 : 4);
     if (!at) continue;
     if (t.kind === "pine") pine(ctx, at, t.h, kx, MINNESOTA.pine);
     else if (t.kind === "birch")
       birch(ctx, at, t.h * 0.95, kx, MINNESOTA.birch, t.seed);
+    else if (t.kind === "sled") sled(ctx, at, kx);
     else bank(ctx, at, t.r, kx);
   }
 }
@@ -272,7 +426,8 @@ export function makeMinnesota({ reduced = false } = {}) {
     clearing: null,
     cone: MINNESOTA.cone,
     sky: drawSky,
-    scenery: drawThings,
+    scenery: (ctx, cam, kx, B, G, scene) =>
+      drawThings(ctx, cam, kx, B, G, scene, reduced),
     makeFx: () => new MinnesotaFx(reduced),
     afterPieces: (ctx, cam, kx, B, scene) => {
       if (!reduced && scene.thrower) breath(ctx, cam, scene);

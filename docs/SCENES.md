@@ -9,14 +9,14 @@ sounds, like sets, is part of the plan"). Engine 1.13 lists nine scenes in three
 | Row       | Scene                     | Ground and set         | What the player sees                                                  |
 | --------- | ------------------------- | ---------------------- | --------------------------------------------------------------------- |
 | Everyday  | Park (`day`)              | Grass, Classic         | A park on a summer day: clouds, a kite, trees, a bench and a picnic.  |
-| Everyday  | Beach (`beach`)           | Sand, Classic          | Surf and umbrellas past loose sand, the same everywhere.              |
+| Everyday  | Beach (`beach`)           | Sand, Classic          | Surf, umbrellas, a lifeguard's chair, a sandcastle and gulls.         |
 | Everyday  | Camping (`night`)         | Grass, glowing Classic | A moonlit clearing in the pines by a campfire, on a flat grass pitch. |
-| Demanding | Tournament (`tournament`) | Grass, USA             | Numbered flat pitches on mown grass, with live neighbouring matches.  |
-| Demanding | Court (`court`)           | Foam, Classic          | A matte foam mat in two colours, distance bands and low boards.       |
-| Demanding | Snow (`snow`)             | Snow, Minnesota        | A winter park with snowbanks, birches and snow spray.                 |
-| Unreal    | Black & White (`bw`)      | Grass, Classic         | Black ink, white ground and dithered shadows.                         |
+| Demanding | Tournament (`tournament`) | Grass, USA             | Live neighbouring pitches on mown grass, canopies and club flags.     |
+| Demanding | Court (`court`)           | Foam, Classic          | A foam court in a sports hall, a live court either side of it.        |
+| Demanding | Snow (`snow`)             | Snow, Minnesota        | A winter park: snowbanks, birches, a warming hut and a sled.          |
+| Unreal    | Black & White (`bw`)      | Grass, Classic         | Black ink, white ground, dithered hills and ink-line clouds.          |
 | Unreal    | Techno (`neon`)           | Grid, neon Classic     | A dark arena floor: a wire ridge, a red and blue wall, light pylons.  |
-| Unreal    | Mars (`mars`)             | Regolith, NASA         | A red pitch with rocks, long shadows and a rover following the throw. |
+| Unreal    | Mars (`mars`)             | Regolith, NASA         | Rocks, a rover following the throw, a lander, a dome and Earth.       |
 
 Camping and Techno draw their own sets over the engine's Classic (the glowing set, the
 neon solids), as they always have. Night, Neon and every new look are our own designs: no
@@ -162,6 +162,60 @@ The Tournament's neighbours are data drawn by one function, `drawNeighbours(ctx,
 kx, B, pitches)` (`NEIGHBOURS`, or a scene's own `neighbours`): each pitch's place and
 its pieces in its own frame. Since web 0.16.0 they are live (below); since 0.17.0 they
 have no people.
+
+## The other six scenes' scenery (web 1.40.0)
+
+The owner, 2026-12-04, of the review's suggestions for the six scenes it called full or
+his call: "no do them all. I love the idea of court having a pitch on either side… both
+live just like in tournament… it has the feel of an indoor Kubb court then." Drawing only,
+outside the field, its variety from the renderer's own `hash`, still under reduced motion.
+
+- **Court** (`src/render/court.js`): a sports hall three courts wide (walls at x ±15.5), a
+  court either side of the player's at x -8 and +8 playing live computer matches as the
+  Tournament's neighbours do ("The Court's live neighbours", below); a low net (1.1 m, a
+  faint mesh, a top cord and three posts) between the player's boards and each
+  neighbour's, left out on the camera's own side when the camera stands outside it;
+  benches with kit bags and a water bottle along the side walls; club banners on both end
+  walls (two colours, a band and a diamond, no words or emblems). Everything is symmetric
+  about the pitch's centre, so it reads the same from either end.
+- **Tournament** (`src/render/tournament.js` `tune.tents`, `flags`): three more canopies in
+  club colours outside the grid (x -13 y 25.5, x ±18.5) and a line of ten club flags at y
+  30, past the far row and clear of the sightline over the play, waving gently.
+- **Beach** (`src/render/beach.js`): a lifeguard's chair past the far left corner (x -7.4,
+  y 10.3), a sandcastle by the right sideline (x 4.3, y 5.4), and four gulls wheeling
+  slowly over the water.
+- **Snow** (`src/render/minnesota.js`): a log warming hut with smoke from its chimney (x
+  -15, y 29), a red ice-fishing house farther off (x 19, y 36), a red sled by the right
+  bank (x 4.7, y 7.3); the far row of trees 3 m farther back (y 17 to 26), so the
+  whole-pitch view on a laptop shows their tops.
+- **Mars** (`src/render/mars.js` `marsTune`): a pale small Earth low over Team B's end, a
+  lander on its legs (x -16, y 38), a habitat dome with a lit band of windows (x 21, y 48),
+  and a dust devil walking along the horizon 68 m out; all in permanent A coordinates,
+  turned with the pitch as the mesas are.
+- **Black & White** (`src/render/mono.js` `landTune`; the review left it to the owner): in
+  the Playdate's own manner and nothing more, a line of low hills 110 m out dithered at 50%
+  under a black ridge line, and seven clouds as an ink outline on the white sky. Pure
+  1-bit, no motion. The Playdate's own renderer is unchanged.
+
+**One list for both renderers.** `src/render/scenery-list.js` gathers every scene's
+places and sizes from its file into one object; `tests/render/scenery-list.test.mjs`
+holds it to `tests/fixtures/scenery.json` (`UPDATE_SCENERY=1` writes it again), and the
+iPhone app copies that file into its test fixtures and holds its Swift tables to it, so a
+place changed here fails there until the port follows.
+
+## The Court's live neighbours
+
+Since web 1.40.0 on engine 1.13.4 (each neighbour plays inside its own boards; before it
+a baton could run through them): the same machinery as the Tournament's ("The
+Tournament's live neighbours", below), opened with `{ scene: "court", layout: "row",
+count: 2 }` (`NEIGHBOUR_SCENES` in `src/game/neighbours.js`), so the engine's row puts
+pitch 1 at x -8 and pitch 2 at +8. `drawNeighbours` takes a style (`COURT_STYLE`): each
+court's mat, halves, baseline boxes and lines, its boards from the engine's own
+measurements (`BOARDS`), the far boards before its pieces and the near ones after. The
+thrower's camera sees them along its sides; the wide view across the far one; the watch
+cameras across both. Their knocks come through the same neighbour sounds, the pitch
+beside at 8 m. Reduced motion, a failed worker and the reel draw `COURT_NEIGHBOURS`,
+still.
 
 ## The Tournament's live neighbours
 

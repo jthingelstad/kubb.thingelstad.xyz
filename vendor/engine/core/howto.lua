@@ -1,21 +1,22 @@
--- HOW TO THROW, the walkthrough of the clock throw (DESIGN 4). Jamie,
--- 2026-11-14, of the first one: "an interactive thing that walks the player
--- through the different steps and meaning of the crank for the throw"; the
--- clock throw replaced that one (2026-11-15) and this is it again for the new
--- throw. Pure: no playdate.*. The throw scene runs it over the practice pitch
--- (scenes/throw: throw.showHowTo), so every step is the real thing: the real
--- crank, the real dial, real throws at the far base kubbs.
+-- HOW TO THROW, the walkthrough of the timed throw (DESIGN 4). Jamie, 2026-11-14, of the
+-- first one: "an interactive thing that walks the player through the different steps and
+-- meaning of the crank for the throw"; written for the clock throw 2026-11-15, and for the
+-- timed throw in 1.13.3, the one throw since 2026-12-04 (the crank turned back winds the
+-- arm and it stays there; the D-pad, A or B starts the swing, and again releases).
+-- Pure: no playdate.*. The throw scene runs it over the practice pitch (scenes/throw:
+-- throw.showHowTo), so every step is the real thing: the real crank, the real bar, real
+-- throws at the far base kubbs.
 --
--- Each step says what to do; when the player has done it, the step says what
--- it meant (the "after" lines, with the throw's verdicts after a throw) and A
--- goes on. A quick tap of B (no d-pad while it was down) skips a step; the
--- last step's A or B tap ends it.
+-- Each step says what to do; when the player has done it, the step says what it meant (the
+-- "after" lines, with the throw's verdicts after a throw) and A goes on. A quick tap of B
+-- (no d-pad while it was down, and not a press of the throw's) skips a step; the last
+-- step's A or B tap ends it.
 --
---   steps   clock   the crank to the bottom (6 o'clock)
---           throw   point and throw: any throw (the verdicts explained)
+--   steps   wind    the crank turned back: the arm wound windDeg or more
+--           throw   wind, press, press: any throw (the verdicts explained)
 --           power   how far back is how far: a throw with the power ON, or
 --                   tune.tries throws
---           arc     where it stops is the arc: a throw with the release ON,
+--           press   when you press is the arc: a throw with the release ON,
 --                   or tune.tries throws
 --           circle  the d-pad moves the circle: moved circleMove from where
 --                   it was when the step began
@@ -26,13 +27,13 @@
 --   howto.new()            a walkthrough at its first step
 --   howto.update(h, o)     one aiming frame; "close" when it ends. o is an
 --                          observation the scene fills each frame (reused):
---     arm        the crank as the arm (swing.armAngle: 0 = 6 o'clock), or nil
---     docked     the crank is docked
+--     back       degrees the arm is wound now (0 when it hangs)
 --     thrown     a throw of the player's has just come back to aiming
 --     powerV, releaseV, steady   that throw's verdicts (plan.launch)
 --     markerX, markerY, playerX, playerY, release, tilt, spin   the aim
---     pressA     A pressed this frame
---     tapB       B tapped (released this frame, quick, no d-pad meanwhile)
+--     pressA     A pressed this frame (and not taken by the throw: the crank step's
+--                "after" also goes on when a throw comes back)
+--     tapB       B tapped (released this frame, quick, no d-pad meanwhile, not the throw's)
 --   howto.lines(h)         title, three lines and the footer to show now
 --   h.rev                  bumped whenever what howto.lines says changes
 import "core/tw"
@@ -40,7 +41,7 @@ import "core/tw"
 local howto = {}
 
 howto.tune = {
-	bottomDeg = 20,    -- the crank counts as at 6 o'clock within this of the bottom
+	windDeg = 30,      -- degrees the arm must be wound for the first step
 	tries = 3,         -- throws before the power and arc steps go on without an ON
 	circleMove = 0.3,  -- m the circle must move in the circle step
 	walkMove = 0.5,    -- m the thrower must walk in the walk step
@@ -53,36 +54,35 @@ howto.tune = {
 -- for the last throw's verdicts (render/howto; test_howto checks the
 -- length, the howto self-test the width in the label font).
 local STEPS = {
-	{ id = "clock", title = "1  THE CRANK IS YOUR ARM",
-		say = { "READ IT AS A CLOCK: 6 IS YOUR ARM HANGING DOWN.",
-			"TURN THE CRANK DOWN TO 6 O'CLOCK." },
-		after = { "THE DIAL BOTTOM RIGHT IS YOUR CRANK. WIND BACK",
-			"UP THE LEFT FOR POWER, FLICK UP THE RIGHT AND",
-			"WHERE YOU STOP IS WHERE YOU LET GO." } },
-	{ id = "throw", title = "2  POINT AND THROW",
-		say = { "THE CIRCLE IS ON A KUBB. WIND BACK INTO THE LEFT",
-			"MARK, THEN FLICK FORWARD FAST AND STOP AT 3." },
-		after = { "POWER: SHORT, ON OR LONG. SLOW: FLICK FASTER.",
-			"RELEASE: LOW, ON OR HIGH. STEADY OR SHAKY." } },
+	{ id = "wind", title = "1  THE CRANK IS YOUR ARM",
+		say = { "TURN THE CRANK BACKWARD TO WIND YOUR ARM BACK.",
+			"IT STAYS WHERE YOU LEAVE IT." },
+		after = { "THE BAR AT THE RIGHT IS YOUR ARM. WIND FURTHER",
+			"FOR MORE POWER, CRANK FORWARD TO EASE IT OFF." } },
+	{ id = "throw", title = "2  WIND, PRESS, PRESS",
+		say = { "WIND INTO THE OUTLINE, PRESS THE D-PAD TO SWING,",
+			"THEN PRESS AGAIN AS IT CROSSES THE SOLID MARK." },
+		after = { "POWER IS HOW FAR YOU WOUND: SHORT, ON OR LONG.",
+			"RELEASE IS WHEN YOU PRESSED: LOW, ON OR HIGH." } },
 	{ id = "power", title = "3  HOW FAR BACK IS HOW FAR",
-		say = { "9 O'CLOCK IS ABOUT 4 M, 10 O'CLOCK 8 M, PAST 11 IS",
-			"OVERPOWERED. WIND UNTIL THE DIAL SAYS FLICK!" },
-		afterOn = { "POWER ON. THE LEFT MARK IS THE POWER THIS THROW",
-			"NEEDS: IT MOVES WITH THE DISTANCE." },
-		after = { "THE LEFT MARK IS THE POWER THIS THROW NEEDS: IT",
-			"MOVES WITH THE DISTANCE. THE DRILLS TEACH IT." } },
-	{ id = "arc", title = "4  WHERE YOU STOP IS THE ARC",
-		say = { "STOP AT 5 O'CLOCK FOR LOW, 4 FOR FIELD KUBBS,",
-			"3 FOR BASE KUBBS, HALF PAST 3 FOR THE KING." },
-		afterOn = { "RELEASE ON. STOP EARLY AND IT FLIES LOW, LATE",
+		say = { "THE OUTLINE IS THE POWER THIS THROW NEEDS.",
+			"WIND INTO IT UNTIL THE BAR SAYS PRESS!" },
+		afterOn = { "POWER ON. THE OUTLINE MOVES WITH THE DISTANCE:",
+			"A FARTHER KUBB NEEDS A LONGER WIND." },
+		after = { "THE OUTLINE MOVES WITH THE DISTANCE: A FARTHER",
+			"KUBB NEEDS A LONGER WIND. THE DRILLS TEACH IT." } },
+	{ id = "press", title = "4  WHEN YOU PRESS IS THE ARC",
+		say = { "ONCE IT SWINGS THE ARM SWEEPS ON ITS OWN.",
+			"PRESS AS IT CROSSES THE SOLID MARK." },
+		afterOn = { "RELEASE ON. PRESS EARLY AND IT FLIES LOW, LATE",
 			"AND IT FLIES HIGH." },
-		after = { "STOP EARLY AND IT FLIES LOW, LATE AND IT FLIES",
-			"HIGH. THE RIGHT-HAND MARK IS WHERE TO STOP." } },
+		after = { "PRESS EARLY AND IT FLIES LOW, LATE AND IT FLIES",
+			"HIGH. THE SOLID MARK IS WHEN TO PRESS." } },
 	{ id = "circle", title = "5  THE D-PAD AIMS",
-		say = { "THE D-PAD MOVES THE CIRCLE, WHERE A CLEAN THROW",
-			"COMES DOWN. MOVE IT OFF THE KUBB." },
+		say = { "BEFORE YOU WIND, THE D-PAD MOVES THE CIRCLE,",
+			"WHERE A CLEAN THROW LANDS. MOVE IT OFF THE KUBB." },
 		after = { "IT STAYS WHERE YOU LEAVE IT: IN A WIND, AIM",
-			"INTO IT. THE MARKS ON THE DIAL MOVE WITH IT." } },
+			"INTO IT. THE MARKS ON THE BAR MOVE WITH IT." } },
 	{ id = "walk", title = "6  HOLD A TO WALK",
 		say = { "HOLD A AND USE THE D-PAD: ALONG THE LINE, OR",
 			"DOWN TO STEP BACK. YOU ALWAYS FACE THE CIRCLE." },
@@ -98,8 +98,8 @@ local STEPS = {
 		-- to a strip then; the RC review of 2026-11-15: its words went with it)
 		held = "B HELD: UP/DOWN THE ARC, LEFT/RIGHT TILT OR SPIN" },
 	{ id = "done", title = "THAT'S THE THROW",
-		say = { "A AND B ARE EXTRAS: POINT AND THROW IS ENOUGH.",
-			"THE DRILLS ARE WHERE YOU GET GOOD." } },
+		say = { "WALKING AND PLANNING ARE EXTRAS: WIND, PRESS,",
+			"PRESS IS ENOUGH. THE DRILLS ARE WHERE YOU GET GOOD." } },
 }
 howto.STEPS = STEPS
 
@@ -139,14 +139,13 @@ end
 -- Has the player done step `id` this frame?
 local function passed(h, id, o)
 	local t = howto.tune
-	if id == "clock" then
-		local a = o.arm
-		return a ~= nil and not o.docked and a >= -t.bottomDeg and a <= t.bottomDeg
+	if id == "wind" then
+		return (o.back or 0) >= t.windDeg
 	elseif id == "throw" then
 		return o.thrown
 	elseif id == "power" then
 		return o.thrown and (o.powerV == 0 or h.tries >= t.tries)
-	elseif id == "arc" then
+	elseif id == "press" then
 		return o.thrown and (o.releaseV == 0 or h.tries >= t.tries)
 	elseif id == "circle" then
 		return moved(o.markerX or 0, o.markerY or 0, h.x0, h.y0, t.circleMove)
@@ -170,7 +169,9 @@ function howto.update(h, o)
 	end
 	if o.tapB then return nextStep(h, o) end
 	if h.phase == "after" then
-		if o.pressA then return nextStep(h, o) end
+		-- the crank step also goes on when the player throws from the arm they wound (A
+		-- or B with the arm wound starts a swing, and is the throw's press, not ours)
+		if o.pressA or (st.id == "wind" and o.thrown) then return nextStep(h, o) end
 		return nil
 	end
 	if o.thrown then
@@ -180,7 +181,7 @@ function howto.update(h, o)
 	end
 	if passed(h, st.id, o) then
 		h.phase = "after"
-		h.on = (st.id == "power" and o.powerV == 0) or (st.id == "arc" and o.releaseV == 0)
+		h.on = (st.id == "power" and o.powerV == 0) or (st.id == "press" and o.releaseV == 0)
 		h.rev = h.rev + 1
 	end
 	return nil
@@ -212,7 +213,7 @@ function howto.lines(h)
 	local a, b, c = L[1], L[2], L[3]
 	-- after a throw step, the throw's own verdicts come first
 	local v = (h.phase == "after" or h.tries > 0) and howto.verdictLine(h) or nil
-	if v and (st.id == "throw" or st.id == "power" or st.id == "arc") then
+	if v and (st.id == "throw" or st.id == "power" or st.id == "press") then
 		if h.phase == "after" then
 			a, b, c = v, L[1], L[2]
 		elseif not c then

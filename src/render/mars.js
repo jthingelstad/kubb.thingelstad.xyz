@@ -7,6 +7,7 @@ import {
   inkFor,
   polyPath,
   skyGradient,
+  skyPoint,
   standAt,
 } from "./scenery.js";
 import { setOf } from "./palette.js";
@@ -36,8 +37,208 @@ const light = (turn) => {
   };
 };
 
+// Since web 1.40.0: a pale, small Earth low in the sky over Team B's end, a lander on
+// its legs and a habitat dome far out on the plain, and a dust devil drifting along
+// the horizon (still with reduced motion). All in permanent A coordinates, turned with
+// the pitch as the mesas are; none of it is the engine's.
+export const marsTune = {
+  earth: { az: -26, el: 11, r: 0.5 }, // degrees: over Team B's end, to the right
+  lander: { x: -16, y: 38, h: 4.2 },
+  dome: { x: 21, y: 48, r: 5.5 },
+  devil: { r: 68, from: 50, speed: 0.6, h: 14 }, // m out; degrees a second along it
+};
+
+function earth(ctx, cam, turn) {
+  const e = marsTune.earth;
+  const p = skyPoint(cam, e.az + (turn ? 180 : 0), e.el);
+  if (!p) return;
+  const r = ((e.r * Math.PI) / 180) * cam.f;
+  ctx.fillStyle = "rgba(255,240,225,.35)";
+  ctx.beginPath();
+  ctx.arc(p[0], p[1], r * 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#9fc3da";
+  ctx.beginPath();
+  ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#f4ede4";
+  ctx.beginPath();
+  ctx.ellipse(
+    p[0] - r * 0.2,
+    p[1] - r * 0.3,
+    r * 0.5,
+    r * 0.16,
+    -0.3,
+    0,
+    Math.PI * 2,
+  );
+  ctx.ellipse(
+    p[0] + r * 0.25,
+    p[1] + r * 0.28,
+    r * 0.45,
+    r * 0.13,
+    0.2,
+    0,
+    Math.PI * 2,
+  );
+  ctx.fill();
+  // the night side, a thin crescent of shadow
+  ctx.fillStyle = "rgba(120,96,110,.45)";
+  ctx.beginPath();
+  ctx.arc(p[0], p[1], r, -Math.PI / 2, Math.PI / 2);
+  ctx.ellipse(p[0], p[1], r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true);
+  ctx.fill();
+}
+
+// A point in permanent A coordinates, turned with the pitch.
+const placed = (turn, x, y) => (turn ? [-x, 8 - y] : [x, y]);
+
+function lander(ctx, cam, k, B, turn) {
+  const L = marsTune.lander;
+  const [x, y] = placed(turn, L.x, L.y);
+  const at = standAt(cam, x, y, B, 0, 8);
+  if (!at) return;
+  const s = at.s,
+    H = L.h * s;
+  if (H * k < 6) return;
+  const w = inkFor(H, k);
+  const body = at.y - H * 0.55;
+  inked(
+    ctx,
+    () => {
+      for (const d of [-1, 1]) {
+        ctx.moveTo(at.x + d * s * 0.9, body);
+        ctx.lineTo(at.x + d * s * 2, at.y);
+        ctx.moveTo(at.x + d * s * 2.3, at.y);
+        ctx.lineTo(at.x + d * s * 1.7, at.y);
+      }
+      ctx.moveTo(at.x, body);
+      ctx.lineTo(at.x, at.y - s * 0.3);
+    },
+    null,
+    INK,
+    w * 1.2,
+  );
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(at.x - s * 1.2, body);
+      ctx.lineTo(at.x - s * 0.9, body - H * 0.32);
+      ctx.lineTo(at.x + s * 0.9, body - H * 0.32);
+      ctx.lineTo(at.x + s * 1.2, body);
+      ctx.closePath();
+    },
+    "#d9d4c6",
+    INK,
+    w,
+  );
+  inked(
+    ctx,
+    () => ctx.rect(at.x - s * 1.25, body, s * 2.5, H * 0.1),
+    "#c9a64a",
+    INK,
+    w,
+  );
+  // the antenna dish
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(at.x + s * 0.3, body - H * 0.32);
+      ctx.lineTo(at.x + s * 0.45, body - H * 0.48);
+    },
+    null,
+    INK,
+    w * 0.7,
+  );
+  inked(
+    ctx,
+    () =>
+      ctx.ellipse(
+        at.x + s * 0.5,
+        body - H * 0.52,
+        s * 0.35,
+        s * 0.12,
+        -0.5,
+        0,
+        Math.PI * 2,
+      ),
+    "#eeeae0",
+    INK,
+    w * 0.7,
+  );
+}
+
+function dome(ctx, cam, k, B, turn) {
+  const D = marsTune.dome;
+  const [x, y] = placed(turn, D.x, D.y);
+  const at = standAt(cam, x, y, B, 0, D.r * 2.6);
+  if (!at) return;
+  const s = at.s,
+    R = D.r * s;
+  if (R * k < 6) return;
+  const w = inkFor(R, k);
+  inked(
+    ctx,
+    () => {
+      ctx.moveTo(at.x - R, at.y);
+      ctx.ellipse(at.x, at.y, R, R * 0.78, 0, Math.PI, 0);
+      ctx.closePath();
+    },
+    "#e9e2d6",
+    INK,
+    w,
+  );
+  // its ribs and a lit band of windows
+  ctx.strokeStyle = "rgba(78,52,46,.35)";
+  ctx.lineWidth = w * 0.5;
+  ctx.beginPath();
+  for (const u of [-0.5, 0, 0.5]) {
+    ctx.moveTo(at.x + u * R, at.y);
+    ctx.quadraticCurveTo(
+      at.x + u * R * 0.6,
+      at.y - R * 0.9,
+      at.x,
+      at.y - R * 0.78,
+    );
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#ffe2a8";
+  ctx.fillRect(at.x - R * 0.55, at.y - R * 0.3, R * 1.1, R * 0.07);
+  // the airlock, a short tunnel
+  inked(
+    ctx,
+    () => ctx.rect(at.x + R * 0.8, at.y - R * 0.28, R * 0.45, R * 0.28),
+    "#d9d0c2",
+    INK,
+    w * 0.8,
+  );
+}
+
+// A dust devil: a faint, leaning funnel of dust walking along the horizon.
+function devil(ctx, cam, k, B, t, turn) {
+  const D = marsTune.devil;
+  const a = ((D.from + t * D.speed) * Math.PI) / 180;
+  const [x, y] = placed(turn, -Math.sin(a) * D.r, 4 + Math.cos(a) * D.r);
+  const at = standAt(cam, x, y, B, 0, D.h);
+  if (!at) return;
+  const s = at.s,
+    H = D.h * s;
+  if (H * k < 8) return;
+  ctx.fillStyle = "rgba(214,160,124,.22)";
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const u = i / 6;
+    const r = s * (0.6 + u * u * 2.6);
+    const sway = Math.sin(t * 0.9 + u * 3) * s * 0.5 * u;
+    ctx.moveTo(at.x + sway + r, at.y - H * u);
+    ctx.ellipse(at.x + sway, at.y - H * u, r, r * 0.35, 0, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+
 function sky(ctx, cam, k, B, G, scene) {
   skyGradient(ctx, cam, B, "#d79e84", "#f0cbaa");
+  earth(ctx, cam, scene.pitchFrame === "B");
   const f = scene.pitchFrame === "B" ? -1 : 1;
   const p = project(
     cam,
@@ -296,7 +497,13 @@ export function makeMars({ reduced = false } = {}) {
     reverseLight: light(true),
     paint: DAY_PAINT,
     sky,
-    beyond: mesas,
+    beyond: (ctx, cam, k, B, G, scene) => {
+      mesas(ctx, cam, k, B, G, scene);
+      const turn = scene.pitchFrame === "B";
+      devil(ctx, cam, k, B, reduced ? 0 : scene.time || 0, turn);
+      dome(ctx, cam, k, B, turn);
+      lander(ctx, cam, k, B, turn);
+    },
     scenery: (ctx, cam, k, B, G, scene) =>
       rover(ctx, cam, k, B, G, scene, reduced),
     makeFx: () =>

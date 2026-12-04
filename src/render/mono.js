@@ -11,9 +11,9 @@
 // frame drawWorld draws in), drawn at half that so they read on a large screen, and
 // moved with the far baseline as the Playdate moves its rough (so the rough does not
 // swim when the camera turns).
-import { project } from "./camera.js";
+import { project, projectPoly } from "./camera.js";
 import { newCanvas } from "./glow.js";
-import { horizon } from "./scenery.js";
+import { hash, horizon, polyPath, skyPoint } from "./scenery.js";
 
 // The patterns as rows of bits (1 black), the Playdate's way (gfx.setPattern).
 export const PATTERNS = {
@@ -200,6 +200,112 @@ export const MONO_SKIN = {
   },
 };
 
+// ---------- the land round it (since web 1.40.0) ----------
+//
+// The owner left Black & White's scenery open (the review, 2026-12-04: "bare on
+// purpose"); in the whole-pitch and watch views it read as unfinished rather than
+// simple. So, in the Playdate's own manner and nothing more: a line of low hills on
+// the horizon, dithered at 50% under a black ridge line, and a few clouds drawn as an
+// ink line over the white sky, still. Pure 1-bit: no grey, no motion. Web and iPhone
+// only; the Playdate's renderer keeps its own picture.
+export const landTune = {
+  hillR: 110, // m from the pitch's middle
+  hillSegs: 96,
+  hillLow: 3, // m
+  hillHigh: 13,
+  clouds: [
+    // azimuth (degrees from +y toward -x), elevation, width (degrees)
+    [-24, 5, 7],
+    [14, 7.5, 5],
+    [48, 4.2, 6],
+    [-70, 6.5, 5.5],
+    [120, 5.5, 6.5],
+    [-140, 4.8, 6],
+    [170, 7, 4.5],
+  ],
+};
+
+const HILLS = (() => {
+  const t = landTune;
+  const knots = 12;
+  const h = Array.from(
+    { length: knots },
+    (_, i) => t.hillLow + hash(i * 37 + 11) * (t.hillHigh - t.hillLow),
+  );
+  const pts = [];
+  for (let i = 0; i < t.hillSegs; i++) {
+    const u = (i / t.hillSegs) * knots;
+    const a = Math.floor(u),
+      f = u - a;
+    const e = (1 - Math.cos(f * Math.PI)) / 2;
+    const z =
+      h[a % knots] * (1 - e) +
+      h[(a + 1) % knots] * e +
+      (hash(i * 13 + 5) - 0.5) * 0.6;
+    const ang = (i / t.hillSegs) * Math.PI * 2;
+    pts.push([t.hillR * Math.cos(ang), 4 + t.hillR * Math.sin(ang), z]);
+  }
+  return pts;
+})();
+
+function hills(ctx, cam, kx) {
+  const n = HILLS.length;
+  const ridge = [];
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = HILLS[i],
+      b = HILLS[(i + 1) % n];
+    const p = projectPoly(
+      cam,
+      [a[0], b[0], b[0], a[0]],
+      [a[1], b[1], b[1], a[1]],
+      [0, 0, b[2], a[2]],
+    );
+    if (p.length < 8) continue;
+    polyPath(ctx, p);
+    ridge.push(p);
+  }
+  ctx.fillStyle = fill("checker", WHITE);
+  ctx.fill();
+  ctx.strokeStyle = BLACK;
+  ctx.lineWidth = 1.2 / kx;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  for (const p of ridge) {
+    ctx.moveTo(p[4], p[5]);
+    ctx.lineTo(p[6], p[7]);
+  }
+  ctx.stroke();
+}
+
+function clouds(ctx, cam, kx) {
+  const puffs = [
+    [-0.62, 0, 0.34],
+    [-0.22, -0.16, 0.48],
+    [0.24, -0.2, 0.4],
+    [0.6, -0.02, 0.3],
+  ];
+  for (const [az, el, size] of landTune.clouds) {
+    const p = skyPoint(cam, az, el);
+    if (!p) continue;
+    const r = ((size * Math.PI) / 180) * cam.f * 0.5;
+    ctx.beginPath();
+    for (const [ox, oy, rr] of puffs) {
+      ctx.moveTo(p[0] + ox * r + rr * r, p[1] + oy * r);
+      ctx.arc(p[0] + ox * r, p[1] + oy * r, rr * r, 0, Math.PI * 2);
+    }
+    ctx.rect(p[0] - r * 0.92, p[1], r * 1.84, r * 0.2);
+    // the ink line: the whole outline stroked at twice its width, then the cloud
+    // filled white over it, so only its outside edge shows
+    ctx.strokeStyle = BLACK;
+    ctx.lineWidth = 2.4 / kx;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.fillStyle = WHITE;
+    ctx.fill();
+  }
+}
+
 const L = (() => {
   // the Playdate's light (render/world shadowX 0.55, shadowY -0.3): from the far left
   const lx = -0.55,
@@ -264,6 +370,8 @@ export function makeMono({ reduced = false } = {}) {
     beyond: (ctx, cam, kx, B) => {
       const hz = horizon(cam);
       if (!hz) return;
+      clouds(ctx, cam, kx);
+      hills(ctx, cam, kx);
       ctx.strokeStyle = BLACK;
       ctx.lineWidth = 1.2 / kx;
       ctx.beginPath();
