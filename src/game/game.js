@@ -59,6 +59,7 @@ import {
   project,
 } from "./draw.js";
 import { plate } from "../render/dial.js";
+import { drawThrowHud, hudTune } from "../render/throw-hud.js";
 import { groundUnder, terrainView } from "../render/terrain.js";
 import { playbackProjectileIds, Stage } from "../render/scenes.js";
 import {
@@ -136,7 +137,7 @@ import {
   tune as raiseTune,
 } from "./raise-touch.js";
 import { Hud } from "./hud.js";
-import { TEAM } from "../render/palette.js";
+import { FONT, TEAM } from "../render/palette.js";
 import {
   controlOf,
   releaseAt,
@@ -2621,7 +2622,9 @@ export class Game {
   // Summon the clock above a press at (x, y): its centre 1.35 radii above the
   // finger, so the pull down uncovers it, kept on the screen.
   summonAt(x, y) {
-    if (this.L.meter === "linear") return this.summonBar(x, y);
+    // the heads-up display is the bar's, whatever the screen's room (throw-hud.js)
+    if (this.L.meter === "linear" || this.hiddenOn())
+      return this.summonBar(x, y);
     const g = dialGeometry(this.L.dial);
     const s = this.L.safe;
     const pad = 8;
@@ -2680,9 +2683,27 @@ export class Game {
       this.ctx.save();
       this.ctx.globalAlpha = this.timedAlpha;
     }
+    if (this.summon) {
+      if (fade) this.ctx.restore();
+      return this.drawHudMeter(st);
+    }
     this.drawMeter(st);
     if (this.timedSweep) this.drawTimedSweep();
     if (fade) this.ctx.restore();
+  }
+
+  // The summoned throw as a heads-up display (render/throw-hud.js): light marks over
+  // the pitch on the bar's geometry, fading with the rest.
+  drawHudMeter(st) {
+    const g = linearGeometry(this.meterRect(), this.meterSideNow());
+    const mono = (this.shownScene ?? this.viewData?.scene) === "bw";
+    this.meterShown = {
+      prompt: st.prompt || null,
+      distance: st.distance || null,
+      faded: false,
+      hud: true,
+    };
+    drawThrowHud(this.ctx, g, st, { alpha: this.timedAlpha, mono });
   }
 
   // With the meter hidden: a small plate at the foot says what to do (until the
@@ -2694,7 +2715,7 @@ export class Game {
       last?.words && now - last.at < 3000
         ? last.words
         : this.nudge.throws < 3
-          ? "PRESS LOW, PULL DOWN"
+          ? "PULL DOWN TO THROW"
           : null;
     const text = [words, st.distance].filter(Boolean).join(" · ");
     this.meterShown = {
@@ -2704,14 +2725,23 @@ export class Game {
       hidden: true,
     };
     if (!text) return;
-    const h = 26;
-    const y = this.H - this.L.safe.bottom - h / 2 - 12;
-    this.ctx.save();
-    this.ctx.globalAlpha = words ? 1 : 0.85;
-    // at the foot's right, clear of the tray at the left
-    const right = this.W - this.L.safe.right - 12;
-    plate(this.ctx, right, y, h, text, true, right);
-    this.ctx.restore();
+    // light words at the foot's right, clear of the tray at the left, as the
+    // heads-up display writes its own (render/throw-hud.js)
+    const ctx = this.ctx;
+    const y = this.H - this.L.safe.bottom - 24;
+    const right = this.W - this.L.safe.right - 14;
+    ctx.save();
+    ctx.globalAlpha = words ? 1 : 0.85;
+    ctx.font = `${hudTune.text}px ${FONT.display}`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#000000";
+    ctx.lineWidth = 3.5;
+    ctx.strokeText(text, right, y);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, right, y);
+    ctx.restore();
   }
 
   timedOn() {
@@ -3475,6 +3505,7 @@ export class Game {
       wide,
       caption: this.captionWanted(),
       coach,
+      noStand: this.timedOn(),
       // the king as drawn, for the words to keep off it (hud.js showCoach)
       kingBox: coach?.king
         ? this.pieceBox(this.items?.find((it) => it.kind === "king"))
@@ -3828,6 +3859,8 @@ export class Game {
         this.timedTap(stroke, e.timeStamp / 1000);
       return;
     }
+    // a second finger: where the thrower stands, by two fingers swiped left or right
+    if (this.ptr && this.twoFingers(e)) return;
     if (this.modal || this.ptr || this.directPending) return;
     // a watched raise: a tap skips to its end
     if (this.phase === "lift" && !this.freeOn()) {
@@ -3962,9 +3995,10 @@ export class Game {
       )
         kind = "zone";
       else kind = "tap";
-      // the hidden meter: a press low on the screen (or where the clock's home is)
-      // waits to see whether it pulls down (the throw, summoning the clock) or is a
-      // tap (the aim, as anywhere); higher up a press aims as ever
+      // the hidden meter: a press anywhere on the pitch (the owner, 2026-12-04: "when
+      // you start pulling down, then it just kind of automatically starts doing that")
+      // waits to see whether it pulls down (the throw, the heads-up display summoned
+      // over the press) or is a tap or another drag (the aim, as ever)
       if (
         this.hiddenOn() &&
         (kind === "dial" ||
@@ -3972,7 +4006,7 @@ export class Game {
           kind === "track" ||
           kind === "zone" ||
           kind === "none" ||
-          (kind === "tap" && y >= this.H * 0.55))
+          kind === "tap")
       )
         kind = "summon";
       // the timed release: a press on the clock, beside it, or low on a touchscreen
@@ -4162,6 +4196,7 @@ export class Game {
       return;
     }
     const p = this.ptr;
+    if (p?.kind === "two") return this.twoMove(p, e);
     if (!p || p.id !== e.pointerId) return;
     if (p.kind === "timed") {
       for (const sample of e.getCoalescedEvents?.() || [])
@@ -4271,6 +4306,14 @@ export class Game {
   up(e, cancelled) {
     if (this.freeCam.up({ id: e.pointerId })) return;
     const p = this.ptr;
+    if (p?.kind === "two") {
+      // either finger lifted ends the stance swipe
+      if (p.at.has(e.pointerId)) {
+        this.ptr = null;
+        this.standPeekUntil = performance.now() + tune.standPeek * 1000;
+      }
+      return;
+    }
     if (!p || p.id !== e.pointerId) return;
     if (p.kind === "direct") {
       if (!cancelled && !this.modal && this.phase === "aim" && this.mayAct()) {
@@ -4402,7 +4445,73 @@ export class Game {
   }
 
   // The wheel over the pitch: the free camera's closer and farther, and nothing else.
+  // Where the thrower stands without a control (the owner, 2026-12-04: "stand, we're
+  // going to make a 2-finger scroll, and ... left and right scroll on the web for
+  // that"): two fingers swiped across the screen, or a sideways scroll (a trackpad's
+  // two fingers, a mouse's tilt wheel), walk the stance along the line, the whole
+  // screen's width the whole line. With the timed release (src/game/timed.js).
+  standWanted() {
+    return (
+      this.timedOn() &&
+      this.phase === "aim" &&
+      !this.modal &&
+      this.mayAct() &&
+      !this.freeOn() &&
+      !this.out?.aim?.watching
+    );
+  }
+
+  standBy(px) {
+    const span = standSpan(this.out?.aim);
+    this.standStep((px / Math.max(1, this.W)) * (span.x1 - span.x0), 0);
+  }
+
+  // A second finger down while the first is on the pitch: the first's press is let
+  // go of (a pull not yet let go throws nothing), and the two walk the stance.
+  twoFingers(e) {
+    if (e.pointerType !== "touch" || e.pointerId === this.ptr.id) return false;
+    if (!this.standWanted()) return false;
+    const first = this.ptr;
+    if (
+      !["timed", "summon", "tap", "zone", "track", "dial", "none"].includes(
+        first.kind,
+      )
+    )
+      return false;
+    e.preventDefault();
+    const { x } = this.pos(e);
+    const at = new Map([
+      [first.id, first.x ?? first.x0 ?? x],
+      [e.pointerId, x],
+    ]);
+    this.timedLast = null;
+    this.summon = null;
+    this.ptr = { kind: "two", id: first.id, at };
+    this.nudge.input();
+    return true;
+  }
+
+  twoMove(p, e) {
+    if (!p.at.has(e.pointerId)) return;
+    e.preventDefault();
+    const { x } = this.pos(e);
+    const dx = x - p.at.get(e.pointerId);
+    p.at.set(e.pointerId, x);
+    // the middle of the two moves by half of one finger's move
+    if (dx && this.standWanted()) this.standBy(dx / 2);
+  }
+
   wheel(e) {
+    if (
+      !this.freeOn() &&
+      Math.abs(e.deltaX) > Math.abs(e.deltaY) &&
+      this.standWanted()
+    ) {
+      e.preventDefault();
+      const px = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+      this.standBy(px);
+      return;
+    }
     if (!this.freeOn()) return;
     e.preventDefault();
     this.freeCam.wheel(e.deltaY, e.deltaMode);

@@ -502,6 +502,13 @@ export class Hud {
       this.arc.update(p, kubb, aim.controls);
       this.side.update(p, kubb, aim.controls);
       this.stand.update(aim);
+      // with the timed release, where the thrower stands has no plate: two fingers
+      // or a sideways scroll walk it (game.js standBy)
+      const noStand = !!st.noStand;
+      if (this.tray.plates.stand.el.hidden !== noStand) {
+        this.tray.plates.stand.el.hidden = noStand;
+        if (noStand && this.tray.open === "stand") this.tray.setOpen(null);
+      }
       this.tray.update(aim);
       this.place(st.layout);
       const cap =
