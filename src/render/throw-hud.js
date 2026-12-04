@@ -23,6 +23,11 @@ export const hudTune = {
   offset: 64,
   railAlpha: 0.45,
   stripeAlpha: 0.7,
+  // px past the knob's edge on each side that the power band's two end marks reach, so a
+  // narrow band (4 degrees at 8 m on the Standard throw, a few px) still shows round the
+  // knob pulled into it (the iPhone port, 2026-12-04); the knob is also a ring while
+  // pulling, so the stripes show through it
+  wing: 7,
   shadow: "rgba(0, 0, 0, 0.35)", // the soft shadow under every mark, for light ground
   light: "#ffffff",
   release: "#ffd23f", // the solid mark: the game's go colour, marigold
@@ -96,11 +101,14 @@ export function drawThrowHud(
       ctx.strokeStyle = light;
       ctx.lineWidth = 2;
       const n = Math.max(2, Math.round(Math.abs(y2 - y1) / 5));
+      const wing = t.knob + t.wing;
       for (let i = 0; i <= n; i++) {
         const y = y1 + ((y2 - y1) * i) / n;
+        // the two ends reach past the knob, the stripes between them the band's width
+        const w = i === 0 || i === n ? wing : t.band / 2;
         ctx.beginPath();
-        ctx.moveTo(x - t.band / 2, y);
-        ctx.lineTo(x + t.band / 2, y);
+        ctx.moveTo(x - w, y);
+        ctx.lineTo(x + w, y);
         ctx.stroke();
       }
     });
@@ -135,13 +143,22 @@ export function drawThrowHud(
     ctx.stroke();
   }
   // the knob
+  // the knob: solid as it swings; a ring while it is pulled, so the power band under it
+  // shows through
   const ky = armY(g, st.arm ?? 0);
+  const ring = st.phase !== "swinging";
   soft(() => {
     ctx.globalAlpha = alpha * (mono ? 1 : 0.95);
-    ctx.fillStyle = light;
     ctx.beginPath();
-    ctx.arc(x, ky, t.knob, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(x, ky, ring ? t.knob - 2 : t.knob, 0, Math.PI * 2);
+    if (ring) {
+      ctx.strokeStyle = light;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = light;
+      ctx.fill();
+    }
   });
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = dark;
@@ -149,6 +166,12 @@ export function drawThrowHud(
   ctx.beginPath();
   ctx.arc(x, ky, t.knob, 0, Math.PI * 2);
   ctx.stroke();
+  if (ring) {
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, ky, t.knob - 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   // the words beside the knob, toward the screen's middle, with no plate; where that
   // side has no room for them, the other side; where neither has, two lines (the
   // prompt over the distance) on the roomier side, smaller if they must be (width: the
