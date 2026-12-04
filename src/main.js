@@ -93,12 +93,13 @@ const params = new URLSearchParams(location.search);
 const watching = params.get("watch") === "1";
 // /p/<code>?observe=1: watch a shared pitch without taking a seat (docs/OBSERVER.md)
 const observing = params.get("observe") === "1";
-// The whole pitch in the thrower's view (a trial, src/game/pitch-view.js): ?view=pitch
-// turns it on for this device in every mode, ?view=off turns it off again.
+// The whole pitch in the thrower's view (src/game/pitch-view.js; the default since web
+// 1.39.0, the owner, 2026-12-04): ?view=off keeps the engine's aim camera on this device,
+// ?view=pitch goes back to the default.
 {
   const asked = params.get("view");
-  if (asked === "pitch") prefs.set("view", "pitch");
-  else if (asked === "off") prefs.set("view", null);
+  if (asked === "off") prefs.set("view", "off");
+  else if (asked === "pitch") prefs.set("view", null);
 }
 // Watching the other side throw (engine 1.13.2's watch cameras): the director, "tv", cuts
 // between three angles by default; ?cam=near, side or target holds one on this device,

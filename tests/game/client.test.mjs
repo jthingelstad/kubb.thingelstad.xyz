@@ -305,7 +305,7 @@ async function touchDrag(page, from, dx, dy, steps = 8) {
   const want = await page.evaluate(
     ([x0, y0, dx, dy]) => {
       const g = window.__kubb.game;
-      const cam = g.out.camera;
+      const cam = g.aimCameraShown();
       const m = g.out.aim.marker;
       const at = g.screenOf(m);
       return {

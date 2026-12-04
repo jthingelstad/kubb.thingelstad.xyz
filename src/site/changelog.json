@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.39.0",
+    "date": "2026-12-04",
+    "engine": "1.13.2",
+    "notes": [
+      "You now see the whole pitch when you aim and throw: both baselines, every kubb and the land beyond, and a tap anywhere on the pitch aims there.",
+      "Add ?view=off to a game's address to keep the closer view on that device."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.38.0",
     "date": "2026-12-04",
     "engine": "1.13.2",

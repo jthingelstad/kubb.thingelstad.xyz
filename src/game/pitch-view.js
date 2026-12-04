@@ -1,6 +1,7 @@
-// The whole pitch in the thrower's view (a trial, ?view=pitch; the owner, 2026-12-04:
-// "on a computer, you should probably see the whole pitch. That feels like it would make
-// a lot more sense and be more grounded to the player"). The engine's aim camera is the
+// The whole pitch in the thrower's view (the default since web 1.39.0, ?view=off for the
+// engine's; the owner, 2026-12-04: "on a computer, you should probably see the whole
+// pitch. That feels like it would make a lot more sense and be more grounded to the
+// player"). The engine's aim camera is the
 // Playdate's: a long lens (about 25 degrees) on a 400 x 240 frame, looking at the target
 // half, with the near pitch and the horizon off the screen. A browser, a phone and an
 // iPad have the room for more, so here the thrower's own aim and throws are drawn through

@@ -473,9 +473,10 @@ export class Game {
     this.observing = false;
     this.wideCam = null; // the engine's wide camera, the free camera's lens
     this.freeCam = new FreeCamera({ reduced: this.reducedMotion });
-    // The whole pitch in the thrower's view (a trial, ?view=pitch; pitch-view.js): the
-    // thrower's own aim and throws drawn through the page's camera, not the engine's.
-    this.pitchView = prefs.get("view", null) === "pitch";
+    // The whole pitch in the thrower's view (pitch-view.js; the default since web 1.39.0,
+    // ?view=off for the engine's aim camera): the thrower's own aim and throws drawn
+    // through the page's camera, not the engine's.
+    this.pitchView = prefs.get("view", null) !== "off";
     this.pitchCam = {};
     // Watching the other side throw (engine 1.13.2's watch cameras, setView's `watch`;
     // since web 1.34.0 the director, "tv", by default: the owner, 2026-12-04, "TV is

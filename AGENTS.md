@@ -258,7 +258,8 @@ Where the detail is (read the section before changing the part):
   worker `src/sw/service-worker.js`, registered on the game's host only). Practice, solo
   and watch play offline; a shared pitch says it needs the internet. One cache per
   build, replaced by the next deploy's worker: docs/CLIENT.md "Installed and offline".
-- The whole-pitch thrower's view is a trial behind `?view=pitch`.
+- The thrower's view shows the whole pitch by default (web 1.39.0; `?view=off` keeps the
+  engine's aim camera): docs/CLIENT.md "The whole pitch".
 - Pitch lines are thin on purpose (`src/render/world.js` `tune.lineWidth`, 1.2 cm).
 
 ## Docs

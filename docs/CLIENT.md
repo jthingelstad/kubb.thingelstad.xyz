@@ -544,13 +544,15 @@ lying kubb from the defender's side, and high over the defender's baseline. Sinc
 0.17.0 the raise camera stands twice as far off (2.3 m back, 2.1 m up), so twice the
 ground shows round the kubb: its numbers in docs/SYSTEM.md "The raise view".
 
-### The whole pitch (a trial)
+### The whole pitch
 
-`?view=pitch` turns on, for this device and in every mode, a thrower's view of the whole
-pitch (the owner, 2026-12-04: "on a computer, you should probably see the whole pitch";
-`?view=off` turns it off; the `view` pref). The engine's aim camera is the Playdate's
+The thrower's view shows the whole pitch, in every mode and on every device (a trial
+behind `?view=pitch` from the owner's word of 2026-12-04, "on a computer, you should
+probably see the whole pitch"; the default since web 1.39.0, his word the same day).
+`?view=off` keeps the engine's aim camera on this device (the `view` pref `"off"`) and
+`?view=pitch` goes back to the default. The engine's aim camera is the Playdate's
 long lens on the target half: the near pitch, the horizon and the Tournament's other
-pitches are off the screen, and a tap cannot aim at what is not shown. With the trial on,
+pitches are off the screen, and a tap cannot aim at what is not shown. Here
 the thrower's own aim and throws are drawn through the page's camera,
 `src/game/pitch-view.js`: level, behind the middle of the thrower's baseline, its eyes,
 lens and principal point fitted to the canvas so the whole pitch, the far kubbs' tops and
@@ -560,8 +562,10 @@ a laptop), a tall one a crane's. It depends on the canvas alone, so it never mov
 a player aims, stands or throws, and `view.fit` is the renderer's rule (no `worldFit`
 zoom or pan). Everything that maps a finger to the ground goes through the same camera
 (`Game.aimCameraShown`), so a tap on any part of the pitch aims there. The other side's
-throws (the engine's end camera), the raise and punishment scenes and the wide view keep
-their own cameras. While ARC or TILT is open the pitch camera swings out to the engine's side view
+throws (the engine's watch cameras, the TV director by default, or its end camera), the
+raise and punishment scenes and the wide view keep their own cameras: a match cuts from
+the whole pitch to the director's angles when the other side steps up and back when this
+player's turn comes. While ARC or TILT is open the pitch camera swings out to the engine's side view
 (its shoulder camera) and back over the same 0.4 s, so the side view is kept. Drawing only: the engine, the aim and every hash are the same. The
 land to the horizon holds about three times the grass tufts, so tufts under 3 px are
 left out in this view (`tune.tuftMin`). Tests: `tests/game/pitch-view.test.mjs` (every
