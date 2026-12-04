@@ -86,9 +86,6 @@ browserTest(
         "pro",
       );
       // MENU has no level row
-      await page
-        .click("[data-test=handoff-go]", { timeout: 1000 })
-        .catch(() => {});
       await page.click("[data-test=menu]");
       await page.waitForSelector("[data-test=menu-card]");
       assert.equal(await page.locator("[data-test=menu-level]").count(), 0);

@@ -1,10 +1,10 @@
-// The cards over the pitch, in the Playdate's words (render/cards.lua):
-// the hand-off before a team's turn, the pass inside a team, the settle
-// before a raise by hand, the winner; and the web's own: the solo options,
-// a plain notice (a pitch that cannot be reached), and the raise and
-// punishment panels. On a shared pitch `cards.who(need)` (set by
-// src/net/pitch.js) says who acts: the engine's cards then name them, and a
-// browser that only watches gets a WATCH button and the card closes itself.
+// The cards over the pitch, in the Playdate's words (render/cards.lua): the
+// hand-off before a team's turn, the pass inside a team and the settle before a
+// raise by hand, each a status cue that asks for no tap (since web 1.33.0); the
+// winner; and the web's own: the solo options, a plain notice (a pitch that
+// cannot be reached), and the raise and punishment panels. On a shared pitch
+// `cards.who(need)` (set by src/net/pitch.js) says who acts: the engine's cues
+// then name them.
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button, clear } from "./dom.js";
 import { prefs } from "../game/prefs.js";
@@ -33,23 +33,14 @@ export class Cards {
   }
 
   // A card in the middle, over a dimmed pitch. Returns close().
-  // banner: at the top with the pitch undimmed and live under it (a watched turn's
-  // hand-off, so the thrower's dial is seen while it is up). foot: at the foot
-  // of the screen, the header shown over the dim (the 1.0 design's hand-off).
-  show(
-    card,
-    game = null,
-    { modal = true, onClose = null, banner = false, foot = false } = {},
-  ) {
+  show(card, game = null, { modal = true, onClose = null } = {}) {
     this.close();
-    const scrim = h(
-      banner ? "div.scrim.banner" : foot ? "div.scrim.at-foot" : "div.scrim",
-      card,
-    );
+    // a card over the pitch (the winner, a notice) takes any cue's place
+    this.dropCue();
+    const scrim = h("div.scrim", card);
     this.layer.append(scrim);
-    // a card that dims the pitch (all but a watched turn's banner): the game
-    // draws no meter round it
-    this.dims = !banner;
+    // a card dims the pitch: the game draws no meter round it
+    this.dims = true;
     if (game && modal) game.modal++;
     let closed = false;
     const close = () => {
@@ -73,49 +64,87 @@ export class Cards {
     if (this.open) this.open();
   }
 
+  // ---------- status cues ----------
+
+  // A status cue (the owner, 2026-12-04: "too many of these confirmation style
+  // things you have to click on"): the engine's turn cards are said, never asked.
+  // A short plate at the foot that the pitch stays live under: no dim, no button,
+  // nothing to tap, taps passing through to the pitch. It fades after
+  // `tune.cueMs`, or at once when the player starts their throw (any press or
+  // key, `dropCue`). Screen readers hear it (role status). Returns drop().
+  cue(el) {
+    this.dropCue();
+    const host = h(
+      "div.cue",
+      { role: "status", "aria-live": "polite", "data-test": "cue" },
+      el,
+    );
+    this.layer.append(host);
+    let gone = false;
+    let timer = null;
+    const drop = (quick = false) => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(timer);
+      if (this.cueDrop === drop) this.cueDrop = null;
+      host.classList.add("out");
+      if (quick) host.classList.add("quick");
+      setTimeout(() => host.remove(), quick ? tune.cueQuickMs : tune.cueFadeMs);
+    };
+    timer = setTimeout(drop, tune.cueMs);
+    this.cueDrop = drop;
+    if (!this.cueKeys && globalThis.addEventListener) {
+      // the player's first press or key takes the cue away at once
+      this.cueKeys = () => this.dropCue(true);
+      globalThis.addEventListener("pointerdown", this.cueKeys, true);
+      globalThis.addEventListener("keydown", this.cueKeys, true);
+    }
+    // the keyboard goes to the throw's own control (nothing on the cue to focus)
+    requestAnimationFrame(() => nextControl(this.root));
+    return drop;
+  }
+
+  dropCue(quick = true) {
+    this.cueDrop?.(quick);
+  }
+
   // ---------- the engine's cards ----------
 
+  // The hand-off before a team's turn, the pass inside a team and the settle before
+  // a raise or punishment by hand: each a status cue (above), never a card to tap
+  // through. The cue's title is "Your turn" for this browser's own turn, else the
+  // name's; one line from the engine's state. On a shared pitch someone else's
+  // turn is the same cue, so their aim is seen from the first moment
+  // (docs/MULTIPLAYER.md "Aim").
   engineCard(card, need, game) {
     const c = card[card.kind];
     if (!c) return;
-    let close;
-    const done = () => close();
-    let el;
     const who = this.who?.(need);
-    // a browser with no side in the match (docs/OBSERVER.md): the card speaks of the
+    // a browser with no side in the match (docs/OBSERVER.md): the cue speaks of the
     // teams, not to one of them
     const watcher = !!game && !game.localSide && !game.seat?.sides?.length;
-    // the 1.0 design's hand-off: a short card at the foot of the screen, its
-    // title ("Your turn" for this browser's own turn, else the name's), one
-    // line from the engine's state and one go button; the settle card before a
-    // raise or punishment by hand is the same card. "Your turn" where this
-    // browser plays the side alone (solo, or its turn on a shared pitch).
-    const theirs = (who && !who.mine) || watcher;
     const mine = who
       ? !!who.mine
       : !watcher && (game?.seat?.sides?.length ?? 1) <= 1;
+    let el;
     if (card.kind === "handoff")
-      el = shortCard(
+      el = cueCard(
         c.toName,
         mine,
         handoffLine(need),
-        theirs ? "WATCH" : "THROW",
-        done,
         "handoff",
         handoffKid(need),
         handoffCpu(c),
       );
     else if (card.kind === "settle")
-      el = shortCard(
+      el = cueCard(
         c.toName,
         mine,
         handoffLine(need, c),
-        theirs ? "WATCH" : "READY",
-        done,
         "settle",
         handoffKid(need),
       );
-    else if (card.kind === "pass") el = pass(c, done);
+    else if (card.kind === "pass") el = pass(c);
     else return;
     if (who && card.kind === "pass") {
       el.prepend(
@@ -126,50 +155,27 @@ export class Cards {
         ),
       );
     }
-    if (theirs && card.kind === "pass") {
-      const go = el.querySelector(".row .btn");
-      if (go) go.textContent = "WATCH";
-    }
-    // someone else's turn on a shared pitch: the card's words as a banner over the live
-    // pitch, so their aim is seen from the first moment (docs/MULTIPLAYER.md "Aim")
-    const watched = !!who && !who.mine;
-    close = this.show(
-      el,
-      game,
-      watched
-        ? { modal: false, banner: true }
-        : card.kind === "pass"
-          ? { onClose: () => nextControl(this.root) }
-          : { foot: true, onClose: () => nextControl(this.root) },
-    );
-    if (watched) setTimeout(done, tune.watchCardMs);
+    this.cue(el);
   }
 
-  // The throw to go's card (engine 1.4; the engine has no card for it): before this
-  // browser's own baton at the king, the hand-off's short card with the thrower's
-  // name, one line and THROW. Once a round a side (a tie or both kings down throws
-  // again).
+  // The throw to go's cue (engine 1.4; the engine has no card for it): before this
+  // browser's own baton at the king, the hand-off's cue with the thrower's name and
+  // one line. Once a round a side (a tie or both kings down throws again).
   togoCard(need, game) {
     const name =
       need.throwers?.[need.side]?.name || need.teams?.[need.side] || "";
     const mine = (game?.seat?.sides?.length ?? 1) <= 1;
-    let close;
-    const done = () => close();
-    const el = shortCard(
-      name,
-      mine,
-      {
-        state: "togo",
-        text: need.again ? HANDOFF_LINES.togoAgain : HANDOFF_LINES.togo,
-      },
-      "THROW",
-      done,
-      "togo",
+    this.cue(
+      cueCard(
+        name,
+        mine,
+        {
+          state: "togo",
+          text: need.again ? HANDOFF_LINES.togoAgain : HANDOFF_LINES.togo,
+        },
+        "togo",
+      ),
     );
-    close = this.show(el, game, {
-      foot: true,
-      onClose: () => nextControl(this.root),
-    });
   }
 
   // The winner card (the 1.0 design): the go button first and full width (REMATCH,
@@ -565,7 +571,9 @@ export class Cards {
 }
 
 export const tune = {
-  watchCardMs: 2500, // a card for a turn this browser only watches
+  cueMs: 2500, // a status cue (a turn's hand-off, pass or settle) stays this long
+  cueFadeMs: 300, // then fades
+  cueQuickMs: 120, // or goes this fast when the player starts their throw
 };
 
 // The solo card's options as last saved (prefs "solo"), the computer's level moved
@@ -742,13 +750,13 @@ export function openShareCard(
   return { close };
 }
 
-// The hand-off card (the 1.0 design, "Hand-off"): the title, one line, one go
-// button; no turn number and no map (the header says the turn, the minimap the
-// pitch). Also the settle card's, before a raise or punishment by hand. line:
-// handoffLine's { state, text }.
-function shortCard(name, mine, line, go, done, kind, kid = null, cpu = null) {
+// The hand-off's cue (the 1.0 design's "Hand-off", said rather than asked since
+// web 1.33.0): the title and one line; no button, no turn number and no map (the
+// header says the turn, the minimap the pitch). Also the settle's and the throw
+// to go's. line: handoffLine's { state, text }.
+function cueCard(name, mine, line, kind, kid = null, cpu = null) {
   return h(
-    `div.card.handoff.short`,
+    `div.cue-card.handoff`,
     { "data-test": kind, "data-line": line.state || "" },
     // a Kid match says so over the title (handoffKid)
     kid ? h("p.kicker", { "data-test": `${kind}-kid` }, kid) : null,
@@ -758,17 +766,10 @@ function shortCard(name, mine, line, go, done, kind, kid = null, cpu = null) {
       : null,
     // the turn opens with a computer player (engine 0.17)
     cpu ? h("p.handoff-cpu", { "data-test": `${kind}-cpu` }, cpu) : null,
-    h(
-      "div.row",
-      button(go, done, "go wide", {
-        "data-default": true,
-        "data-test": `${kind}-go`,
-      }),
-    ),
   );
 }
 
-function pass(c, done) {
+function pass(c) {
   const what =
     c.kind === "kubbs"
       ? "the kubbs in"
@@ -776,12 +777,11 @@ function pass(c, done) {
         ? `baton ${c.from}`
         : `batons ${c.from} to ${c.to}`;
   return h(
-    "div.card.pass",
+    "div.cue-card.pass",
     { "data-test": "pass" },
     h("p.kicker", c.team),
     h("h2.display", `Over to ${c.name}`),
     h("p", `${c.name} throws ${what}`),
-    h("div.row", button("READY", done, "go", { "data-default": true })),
   );
 }
 

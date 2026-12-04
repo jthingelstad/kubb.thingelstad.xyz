@@ -93,10 +93,6 @@ async function myThrow(page, ms = 30000) {
   while (Date.now() < deadline) {
     const ok = await page.evaluate(() => {
       const g = window.__kubb.game;
-      const go = document.querySelector(
-        "[data-test=handoff-go], [data-test=pass] .btn",
-      );
-      if (go && g.mayAct()) go.click();
       if (g.phase === "play") g.skip();
       return (
         g.phase === "aim" && g.need?.kind === "throw" && g.mayAct() && !g.modal
@@ -260,7 +256,7 @@ browserTest(
     assert.equal(h0.wide, "thrower");
     assert.equal(h0.members, 2, "the observer is a member, shown watching");
 
-    // the hand-off card (the 1.0 design: a title, one line, one go button): a
+    // the hand-off cue (a title and one line, no button since web 1.33.0): a
     // watcher's speaks of the team, never to it
     const handoffOn = (page) =>
       page.evaluate(() => {
@@ -285,17 +281,17 @@ browserTest(
         const el = document.querySelector("[data-test=handoff]");
         const out = {
           title: el.querySelector("[data-test=handoff-title]").textContent,
-          go: el.querySelector("[data-test=handoff-go]").textContent,
+          buttons: el.querySelectorAll("button").length,
           text: el.textContent,
         };
-        cards.close();
+        cards.dropCue();
         return { ...out, teams: game.need.teams };
       });
     const hc = await handoffOn(host);
     assert.doesNotMatch(hc.text, /BASE/, "no bases line");
     const oc = await handoffOn(obs);
     assert.equal(oc.title, `${oc.teams.A}’s turn`);
-    assert.equal(oc.go, "WATCH");
+    assert.equal(oc.buttons, 0, "nothing to tap");
     assert.doesNotMatch(oc.text, /YOUR|THEIRS|you throw/i);
 
     // the free camera: a drag turns, the wheel zooms, RESET VIEW goes back

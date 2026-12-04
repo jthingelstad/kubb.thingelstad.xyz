@@ -223,10 +223,6 @@ async function look(page) {
       };
     for (const e of n?.setup?.settled?.list ?? [])
       out.settled.push({ kind: e.kind, side: e.side });
-    const go = document.querySelector(
-      "[data-test=handoff-go], [data-test=settle-go], [data-test=pass] .btn",
-    );
-    if (go && g.mayAct()) go.click();
     if (g.phase === "raise" && g.mayAct()) {
       const auto = document.querySelector("[data-test=raise-auto]");
       if (auto) {

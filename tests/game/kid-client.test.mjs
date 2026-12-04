@@ -122,7 +122,6 @@ browserTest(
         await page.textContent("[data-test=handoff]"),
         /punish/i,
       );
-      await page.click("[data-test=handoff-go]");
       await waitPhase(page, "aim", 15000);
       const st = await page.evaluate(() => {
         const g = window.__kubb.game;

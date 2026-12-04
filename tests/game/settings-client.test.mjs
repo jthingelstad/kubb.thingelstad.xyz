@@ -409,7 +409,6 @@ browserTest(
       await solo.waitForSelector("[data-test=options]");
       await solo.click("[data-test=start]");
       await solo.waitForFunction(() => window.__kubb.game.mode === "match");
-      await solo.click("[data-test=handoff-go]");
       await solo.click("[data-test=menu]");
       // the grid of four, in its order, then Raising, BACK TO THE MATCH, RESIGN, HOME
       const grid = await solo.$$eval(
@@ -515,7 +514,6 @@ browserTest(
 
       // MENU's row during the match changes the device's name; the next card (a
       // rematch) shows it
-      await page.click("[data-test=handoff-go]");
       await openSettings(page);
       assert.equal(await text(page, "settings-name-text"), picked);
       await stepWord(page, "settings-name", 1);
