@@ -41,7 +41,9 @@ import {
   PITCH_URL,
   ORIGIN,
   gameBase,
+  PLAY_HOST,
 } from "../src/site/site.mjs";
+import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
 
 const git = (...args) => {
   try {
@@ -205,6 +207,11 @@ export async function buildSite({
     // the game's HOME: the launcher at the game's host's root where it is live, else
     // the home page's ways to start
     home: gameBase(production) ? "/" : "/#play",
+    // the game's anonymous counts (src/net/counts.js, docs/ANALYTICS.md): the deploy
+    // build on the game's own host only, else null (every local build and test)
+    counts: gameBase(production)
+      ? { collector: COUNTS_COLLECTOR, host: PLAY_HOST }
+      : null,
   };
 
   for (const page of PAGES) {

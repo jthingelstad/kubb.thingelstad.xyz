@@ -23,6 +23,7 @@ import {
   PLAY_ORIGIN,
   gameBase,
 } from "../src/site/site.mjs";
+import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
 import { IOS, versionsFile } from "../src/site/versions.mjs";
 
 async function walk(dir, skip = () => false) {
@@ -58,13 +59,34 @@ function resolves(ref, hops = 0) {
   return keys.has(result.uri.slice(1));
 }
 
-// Analytics only in the deploy build, and only once a site id is set.
-const analytics = process.env.KUBB_PRODUCTION === "true" && TINYLYTICS_SITE;
+// Analytics only in the deploy build: the website's counter (the marketing site's
+// Tinylytics site) on the reading pages once a site id is set, and the game's counts
+// (the apps' App analytics, src/net/counts.js) on the game's pages and launcher once
+// the game is on its own host (docs/ANALYTICS.md). Never both on one page.
+const production = process.env.KUBB_PRODUCTION === "true";
+const analytics = production && TINYLYTICS_SITE;
+const gameCounts = !!gameBase(production);
 for (const page of PAGES) {
   const html = await read(page.file);
   const count = html.split("tinylytics.app").length - 1;
   const counted = analytics && page.analytics !== false;
-  assert.equal(count, counted ? 1 : 0, `tinylytics.app in ${page.file}`);
+  const counts = gameCounts && page.counts === true;
+  assert.ok(!(page.counts && page.analytics !== false), `${page.file}: both`);
+  assert.equal(
+    html.includes("/js/analytics.js"),
+    !!counted,
+    `the website's counter in ${page.file}`,
+  );
+  assert.equal(
+    html.includes(COUNTS_COLLECTOR),
+    counts,
+    `the game's counts in ${page.file}`,
+  );
+  assert.equal(
+    count,
+    counted || counts ? 1 : 0,
+    `tinylytics.app in ${page.file}`,
+  );
 
   // Every local file or route a page names is served.
   for (const [, ref] of html.matchAll(/(?:src|href)="(\/[^"#]*)"/g))

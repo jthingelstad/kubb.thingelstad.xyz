@@ -664,7 +664,8 @@ ${playSection(config)}`;
     body,
     bodyClass: "landing launcher",
     noindex: true,
-    tinylytics,
+    // the game's host: counted with the apps (its "/home"), never the website's counter
+    counts: config.counts ?? null,
     release: config.release?.text,
     scripts: [
       "/js/start.js",
@@ -680,6 +681,9 @@ export const LANDING_PAGES = [
     file: "play/index.html",
     render: launcher,
     noindex: true,
+    // the game's host: the apps' counts, not the website's (docs/ANALYTICS.md)
+    analytics: false,
+    counts: true,
     sources: ["src/site"],
   },
   { path: "/ios/", file: "ios/index.html", render: ios, sources: ["src/site"] },

@@ -15,6 +15,7 @@ import {
   sendReport,
 } from "../net/report.js";
 import { PaintPad } from "./paint.js";
+import { counter } from "../net/counts.js";
 
 export const REPORT_SENTENCE =
   "This sends what you typed with this game as it stands (its options, names and throws), so the throw can be played again and tested. It is kept privately and not published.";
@@ -203,6 +204,7 @@ export function openReport(root, opts) {
         message: reportMessage(state, answers),
       });
       status.textContent = "Sent, thank you.";
+      counter().action("feedback_sent");
       body.dataset.sent = "1";
       clear(actions);
       actions.append(

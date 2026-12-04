@@ -33,6 +33,13 @@ export function analytics(enabled) {
   return `<script src="/js/analytics.js" data-host="${HOST}" data-src="${TINYLYTICS_SCRIPT}" data-site="${esc(TINYLYTICS_SITE)}" defer></script>`;
 }
 
+// The launcher's count of the screen "/home" (public/js/home-count.js,
+// docs/ANALYTICS.md): the deploy build's counts config only, sent on that host only.
+export function homeCount(counts) {
+  if (!counts?.collector || !counts?.host) return "";
+  return `<script src="/js/home-count.js" data-host="${esc(counts.host)}" data-collector="${esc(counts.collector)}" defer></script>`;
+}
+
 // Safari's Smart App Banner (Apple's "Promoting apps with Smart App Banners"): a meta
 // tag Safari on iPhone and iPad reads and draws itself, offering the app, or opening it
 // when it is installed. No script, no request by the page and nothing for the CSP.
@@ -164,6 +171,8 @@ export function page({
   bodyClass = "",
   noindex = false,
   tinylytics = false,
+  // the game's anonymous counts (config.counts, the launcher's "/home"), or none
+  counts = null,
   scripts = [],
   release = null,
   share = SHARE,
@@ -193,7 +202,7 @@ ${body}
 </main>
 ${footer(release, path)}
 ${scripts.map((src) => `<script src="${src}" defer></script>`).join("\n")}
-${analytics(tinylytics)}
+${analytics(tinylytics)}${homeCount(counts)}
 </body>
 </html>
 `;

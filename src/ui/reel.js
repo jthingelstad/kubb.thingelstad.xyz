@@ -16,6 +16,7 @@
 // shown: every reelTune.pollMs while the reel renders, once more on coming back.
 import { h, button, clear } from "./dom.js";
 import { EMBED_ORIGIN } from "./embed.js";
+import { counter } from "../net/counts.js";
 import {
   reelFileName,
   reelRequest,
@@ -326,6 +327,7 @@ export class Reel {
               return say("Could not get the video. DOWNLOAD TALL saves it.");
             try {
               await navigator.share({ files: [f] });
+              counter().action("reel_shared");
             } catch (error) {
               if (error?.name !== "AbortError")
                 say("Could not share. DOWNLOAD TALL saves it.");

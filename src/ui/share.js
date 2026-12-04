@@ -14,6 +14,7 @@
 // and every action) and its `over` need. Like the reel card, the share card is modal.
 import { h, button, clear } from "./dom.js";
 import { Reel } from "./reel.js";
+import { counter } from "../net/counts.js";
 import { REEL_WORDS } from "../net/reel.js";
 import { nameRow } from "./name-row.js";
 import {
@@ -116,6 +117,8 @@ export class Share {
   // was SHARE AND MAKE THE REEL), shown when the share card still is.
   shared() {
     const s = this.state;
+    // SHARE AND MAKE THE REEL answered with a link (docs/ANALYTICS.md)
+    counter().action("share_card_made");
     const showing = !!this.card;
     this.close();
     this.reel = new Reel({
