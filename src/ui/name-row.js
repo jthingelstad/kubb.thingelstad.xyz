@@ -125,8 +125,12 @@ export function nameRow({
     )?.focus();
   }
 
+  // SHUFFLE always changes the name: a roll can come up with the name already shown
+  // (a CI run, 2026-12-04, rolled "Wily Willow" twice), so roll again, a few times at most
   function doShuffle() {
-    const r = names.roll(kind);
+    let r = names.roll(kind);
+    for (let i = 0; i < 4 && r?.text != null && r.text === current; i++)
+      r = names.roll(kind);
     if (!r?.parts) return;
     parts = r.parts;
     draw(true);
