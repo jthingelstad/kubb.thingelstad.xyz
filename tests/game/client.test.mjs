@@ -1687,6 +1687,33 @@ for (const side of ["right", "left"]) {
   );
 }
 
+// Codex on web PR 240: a mouse on a big window, pressing on the bar's knob, has room
+// to pull all the way back before the window's foot (the pull's scale follows the room
+// under the press, Game.pullUnit).
+browserTest("a full pull fits under the knob on a big window", async () => {
+  const page = await open(env, "/practice/?nohowto=1", "desktop");
+  try {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForFunction(() => window.__kubb.game.L.W === 1920);
+    await waitPhase(page, "aim", 10000);
+    const L = await page.evaluate(() => window.__kubb.game.L);
+    const g = linearGeometry(L.dial, L.meterSide);
+    const x = (g.left + g.right) / 2;
+    await page.mouse.move(x, g.y0);
+    await page.mouse.down();
+    for (let y = g.y0; y < 1075; y += 20) await page.mouse.move(x, y);
+    await page.mouse.move(x, 1075);
+    const back = await page.evaluate(
+      () => window.__kubb.game.ptr?.stroke?.back ?? null,
+    );
+    await page.mouse.up();
+    assert.ok(back >= 170, `pulled back ${back}`);
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await page.context().close();
+  }
+});
+
 // Codex on web PR #71: the plates the linear meter moves in are no wider
 // than layout.js reserves for them (headerPlates), so where the layout keeps
 // the meter they stay apart, and where they would not (practice's tray at

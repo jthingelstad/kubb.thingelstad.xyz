@@ -283,7 +283,6 @@ export async function swing(page, arms, { touch = false } = {}) {
   const stop = arms[arms.length - 1];
   const p = await page.evaluate((back) => {
     const g = window.__kubb.game;
-    const unit = Math.min(g.W, g.H);
     const r = g.canvas.getBoundingClientRect();
     let x, y;
     if (g.hiddenOn()) {
@@ -298,7 +297,8 @@ export async function swing(page, arms, { touch = false } = {}) {
       x = d.x + d.width / 2;
       y = d.y + d.height / 2;
     }
-    const dy = (back / 400) * unit; // timedTune.pullPerUnit
+    // the pull's scale from the room under the press (Game.pullUnit)
+    const dy = (back / 400) * g.pullUnit(y); // timedTune.pullPerUnit
     return { x: x + r.left, y: y + r.top, dy };
   }, back);
   const steps = 12;

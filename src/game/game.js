@@ -2820,6 +2820,20 @@ export class Game {
     ctx.restore();
   }
 
+  // The pull's scale: pullPerUnit degrees per short screen edge, but never so slow
+  // that the whole pull (maxBack) needs more room than the window has under the press
+  // (Codex on PR 240: a mouse on a 1920 by 1080 window, pressing on the bar's knob,
+  // reached only 87 degrees before the window's foot). Pulling from low down is
+  // quicker; a press at the very foot still has a little room (a quarter).
+  pullUnit(y) {
+    const { pullPerUnit, maxBack } = timedTune;
+    const short = Math.min(this.W, this.H);
+    const room = Math.max(
+      this.H - y - 8,
+      short * 0.25 * (maxBack / pullPerUnit),
+    );
+    return Math.min(short, (room * pullPerUnit) / maxBack);
+  }
   timedOn() {
     return this.timed;
   }
@@ -4145,7 +4159,7 @@ export class Game {
         stroke = beginTimed(
           y,
           e.timeStamp / 1000,
-          Math.min(this.W, this.H),
+          this.pullUnit(y),
           this.throwLevel,
         );
         this.timedLast = null;
@@ -4334,12 +4348,7 @@ export class Game {
         // a pull down: the throw, the clock summoned over the press
         p.kind = "timed";
         p.moved = true;
-        p.stroke = beginTimed(
-          p.y0,
-          p.t0,
-          Math.min(this.W, this.H),
-          this.throwLevel,
-        );
+        p.stroke = beginTimed(p.y0, p.t0, this.pullUnit(p.y0), this.throwLevel);
         this.summonAt(p.x0, p.y0);
         this.timedLast = null;
         this.planOff();
