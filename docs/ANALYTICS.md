@@ -2,14 +2,14 @@
 
 Two Tinylytics sites, one for each thing measured (the owner, 2026-12-04):
 
-| Site                              | Uid                    | What counts there                                                                                                           | How                                                                                                                                                                                                                                                                                           |
-| --------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Throwing Wood (website analytics) | `gXy1ayRzgXUVfn_G3nvb` | The marketing site, throwingwood.com: its reading pages.                                                                    | Tinylytics' `script.js` through `public/js/analytics.js`, on the host throwingwood.com only (`TINYLYTICS_SITE`, `src/site/layout.mjs` `analytics`).                                                                                                                                           |
-| Throwing Wood App (App analytics) | `kBzN1rZU3w1qyYHdjiFm` | The game, on every client: the web game at play.throwingwood.com, and the iPhone, iPad, Apple TV and Apple Vision Pro apps. | The collector, `POST https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm`, with the platform told apart in each request. The web: `src/net/counts.js` (the game's pages) and `public/js/home-count.js` (the launcher). The apps: throwingwood-ios `AppCounter` (its docs/ANALYTICS.md). |
+| Site                              | Uid                    | What counts there                                                                                                           | How                                                                                                                                                                                                                                                                 |
+| --------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Throwing Wood (website analytics) | `gXy1ayRzgXUVfn_G3nvb` | The marketing site, throwingwood.com: its reading pages.                                                                    | Tinylytics' `script.js` through `public/js/analytics.js`, on the host throwingwood.com only (`TINYLYTICS_SITE`, `src/site/layout.mjs` `analytics`).                                                                                                                 |
+| Throwing Wood App (App analytics) | `kBzN1rZU3w1qyYHdjiFm` | The game, on every client: the web game at play.throwingwood.com, and the iPhone, iPad, Apple TV and Apple Vision Pro apps. | The collector, `POST https://tinylytics.app/collector/app/kBzN1rZU3w1qyYHdjiFm`, with the platform told apart in each request. The web: `src/net/counts.js` (the game's pages, its home included). The apps: throwingwood-ios `AppCounter` (its docs/ANALYTICS.md). |
 
 A page has one or the other, never both (`validate:site` and the site tests hold it):
 the reading pages the website's counter; the game's pages (`/practice/`, `/p/<code>`,
-`/settings/`) and its launcher (play.throwingwood.com/) the game's counts. The embed
+`/settings/`) and its home (play.throwingwood.com/) the game's counts. The embed
 (`/e/<code>`), `/handoff/` and `/pitchside/stats/` count nothing.
 
 This page is the one list of the game's screens and actions, for every client. The web
@@ -50,19 +50,19 @@ that device in its name (`/tv/...`, `/display/...`, `/vision/...`).
 
 ## Screens
 
-| Name                                                                                                           | Web | iPhone, iPad | Apple TV | Vision Pro | When                                                           |
-| -------------------------------------------------------------------------------------------------------------- | --- | ------------ | -------- | ---------- | -------------------------------------------------------------- |
-| `/home`                                                                                                        | yes | yes          |          |            | Home is shown (the web: the launcher, play.throwingwood.com/). |
-| `/practice`                                                                                                    | yes | yes          |          |            | The practice pitch is shown.                                   |
-| `/solo`                                                                                                        | yes | yes          |          |            | A match against the computer is shown.                         |
-| `/watch`                                                                                                       | yes |              |          |            | The computer playing itself (the web's Watch the computer).    |
-| `/online/lobby`                                                                                                | yes | yes          |          |            | A pitch's lobby is shown.                                      |
-| `/online/match`                                                                                                | yes | yes          |          |            | A match on a pitch is shown, played or watched.                |
-| `/replay`                                                                                                      | yes | yes          |          |            | A finished match is shown from its replay.                     |
-| `/settings`                                                                                                    | yes | yes          |          |            | Settings is shown (the web: `/settings/`).                     |
-| `/tv/start`, `/tv/lobby`, `/tv/match`                                                                          |     |              | yes      |            | The TV's own screens (throwingwood-ios docs/ANALYTICS.md).     |
-| `/display/start`, `/display/lobby`, `/display/match`                                                           |     | iPad         |          |            | An iPad as the pitch display.                                  |
-| `/vision/home`, `/vision/life-size`, `/vision/tabletop`, `/vision/set-inspector`, `/vision/position-inspector` |     |              |          | yes        | The headset's own windows.                                     |
+| Name                                                                                                           | Web | iPhone, iPad | Apple TV | Vision Pro | When                                                              |
+| -------------------------------------------------------------------------------------------------------------- | --- | ------------ | -------- | ---------- | ----------------------------------------------------------------- |
+| `/home`                                                                                                        | yes | yes          |          |            | Home is shown (the web: the game's home, play.throwingwood.com/). |
+| `/practice`                                                                                                    | yes | yes          |          |            | The practice pitch is shown.                                      |
+| `/solo`                                                                                                        | yes | yes          |          |            | A match against the computer is shown.                            |
+| `/watch`                                                                                                       | yes |              |          |            | The computer playing itself (the web's Watch the computer).       |
+| `/online/lobby`                                                                                                | yes | yes          |          |            | A pitch's lobby is shown.                                         |
+| `/online/match`                                                                                                | yes | yes          |          |            | A match on a pitch is shown, played or watched.                   |
+| `/replay`                                                                                                      | yes | yes          |          |            | A finished match is shown from its replay.                        |
+| `/settings`                                                                                                    | yes | yes          |          |            | Settings is shown (the web: `/settings/`).                        |
+| `/tv/start`, `/tv/lobby`, `/tv/match`                                                                          |     |              | yes      |            | The TV's own screens (throwingwood-ios docs/ANALYTICS.md).        |
+| `/display/start`, `/display/lobby`, `/display/match`                                                           |     | iPad         |          |            | An iPad as the pitch display.                                     |
+| `/vision/home`, `/vision/life-size`, `/vision/tabletop`, `/vision/set-inspector`, `/vision/position-inspector` |     |              |          | yes        | The headset's own windows.                                        |
 
 ## Actions
 

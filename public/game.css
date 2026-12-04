@@ -2895,3 +2895,214 @@ body.embed .replay-controls {
     min-height: 48px;
   }
 }
+
+/* ---------- the game's home (play.throwingwood.com/; src/site/landing.mjs homeScreen) ----------
+   The iPhone's home in the browser: the title card at the top, the buttons on a card at
+   the foot, a computer's match behind (src/main.js bootHome). Only the home screen of
+   #ui shows: the match's HUD, cards and plates are scenery and stay hidden, and the
+   pitch takes no touches. Before the match has come, a sky over the grass. */
+
+body.home {
+  background: linear-gradient(#d6eaf0 0 19%, #3f7f2e 19% 100%);
+}
+body.home #pitch {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s ease-out;
+}
+body.home.home-live #pitch {
+  opacity: 1;
+}
+body.home #ui > :not(.home-screen) {
+  display: none !important;
+}
+.home-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 14px)
+    calc(var(--safe-bottom) + 14px) calc(var(--safe-left) + 14px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  pointer-events: none;
+}
+.home-screen > * {
+  pointer-events: auto;
+}
+.home-title,
+.home-panel {
+  width: min(520px, 100%);
+  margin-inline: auto;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.home-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 14px 22px;
+}
+.home-name {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  line-height: 0.92;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.home-kubb {
+  display: block;
+  font-size: clamp(48px, 13vw, 64px);
+}
+.home-wood {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(20px, 5.4vw, 26px);
+}
+.home-gear {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -4px -6px 0 0;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+}
+.home-gear:hover {
+  color: var(--ink);
+}
+.home-foot {
+  display: grid;
+  gap: 10px;
+}
+.home-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+}
+.home-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.home-panel .btn {
+  min-height: 52px;
+  font-size: 22px;
+}
+.home-go {
+  width: 100%;
+}
+.home-panel .btn.quiet {
+  font-size: 18px;
+}
+.home-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 12px;
+  margin-top: -4px;
+}
+.home-install {
+  display: contents;
+}
+.home-ios {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+.home-version {
+  margin: -6px 0 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--muted);
+}
+.home-offline {
+  width: min(520px, 100%);
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--wood);
+  font-weight: 700;
+}
+/* PLAY ONLINE: the online card takes the foot card's place (#online, by :target) */
+.home-online {
+  display: none;
+}
+.home-online:target {
+  display: grid;
+}
+.home-foot:has(.home-online:target) .home-main {
+  display: none;
+}
+.home-panel__title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 34px;
+  line-height: 1;
+}
+.home-online p {
+  margin: 0;
+}
+.home-online .access {
+  margin: 0;
+}
+.home-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.home-row .btn.go {
+  flex: 1;
+}
+.home-online .open-games {
+  margin-top: 4px;
+}
+.home-online .open-games h3.display {
+  font-size: 26px;
+}
+.home-online .open-list {
+  max-height: 34vh;
+  overflow-y: auto;
+}
+/* a short window (a phone on its side, a small laptop): the title and the buttons
+   side by side at the foot's level, the pitch between them */
+@media (max-height: 560px) and (min-width: 700px) {
+  .home-screen {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  .home-title,
+  .home-foot {
+    width: min(400px, 48%);
+    margin: 0;
+  }
+  .home-title {
+    align-self: flex-start;
+  }
+  .home-foot .home-panel,
+  .home-foot .home-offline {
+    width: 100%;
+  }
+  .home-kubb {
+    font-size: 48px;
+  }
+  .home-wood {
+    font-size: 20px;
+  }
+  .home-panel {
+    padding: 12px;
+    gap: 10px;
+  }
+}

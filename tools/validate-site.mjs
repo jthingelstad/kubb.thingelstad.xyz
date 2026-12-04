@@ -212,26 +212,43 @@ assert.equal(
   1,
   "/ has one go button",
 );
-// and /play/, the game's launcher (play.throwingwood.com's root), has the same ways in
+// and /play/, the game's home (play.throwingwood.com's root): a game page with its menu
+// in the page, the same ways in on the game's own host
 const launcher = await read("play/index.html");
-for (const [name, html] of [
-  ["/#play", landing.slice(landing.indexOf('id="play"'))],
-  ["/play/", launcher],
+for (const mark of [
+  'data-pitch=""',
+  'data-pitch="?solo=1"',
+  'data-pitch="?watch=1"',
+  `href="${base}/practice/"`,
+  `href="${base}/settings/"`,
+  "data-access",
+  `data-game="${base}"`,
 ])
-  for (const mark of [
-    'data-pitch=""',
-    'data-pitch="?solo=1"',
-    'data-pitch="?watch=1"',
-    `href="${base}/practice/"`,
-    `href="${base}/settings/"`,
-    "data-access",
-    `data-game="${base}"`,
-  ])
-    assert.ok(html.includes(mark), `${name} has ${mark}`);
+  assert.ok(
+    landing.slice(landing.indexOf('id="play"')).includes(mark),
+    `/#play has ${mark}`,
+  );
+for (const mark of [
+  'data-pitch=""',
+  'data-pitch="?solo=1"',
+  'data-pitch="?watch=1"',
+  'href="/practice/"',
+  'href="/settings/"',
+  "data-access",
+  'href="#online"',
+  "data-install",
+])
+  assert.ok(launcher.includes(mark), `/play/ has ${mark}`);
 assert.ok(launcher.includes('src="/js/start.js"'), "/play/ runs start.js");
 assert.ok(
-  !/<canvas|id="kubb-config"|id="ui"/.test(launcher),
-  "/play/ is a page, not the game",
+  /<canvas id="pitch"/.test(launcher) &&
+    /id="kubb-config"/.test(launcher) &&
+    /"mode":"home"/.test(launcher),
+  "/play/ is the game, opening on its home",
+);
+assert.ok(
+  !/class="rail"|<footer/.test(launcher),
+  "/play/ has none of the website's header or footer",
 );
 assert.ok(landing.includes('src="/js/start.js"'), "/ runs start.js");
 assert.ok(!keys.has("web/index.html"), "/web/ is no page of its own");

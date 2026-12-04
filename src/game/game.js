@@ -440,6 +440,9 @@ export class Game {
     this.zenPause = 0; // s still to wait before the computer's next throw
     this.zenLast = null;
     this.unattended = false; // nobody plays here: keep going while hidden
+    // the pitch alone, as scenery (the game's home, main.js bootHome): no minimap and
+    // no meter on the canvas; the page hides the HUD
+    this.scenery = false;
     this.W = 0;
     this.H = 0;
     this.dpr = 1;
@@ -1975,8 +1978,11 @@ export class Game {
       p.slow = s.speed < 0.99;
       // the knocks: one each, at each piece's first touch (and, where the scene
       // has one, the floor's sound at each strike on the ground)
+      // (the index moves outside the call: with no sound, `?.` would skip it and the
+      // loop would never end)
       while (p.ki < p.knocks.length && p.knocks[p.ki].t <= p.t) {
-        this.sound?.cue(p.knocks[p.ki++], this.viewData?.scene);
+        const knock = p.knocks[p.ki++];
+        this.sound?.cue(knock, this.viewData?.scene);
         this.ownKnockAt = performance.now();
       }
       for (const b of p.bursts) {
@@ -3146,7 +3152,9 @@ export class Game {
     // the wide view leaves out the thrower's tools: the circle, the arc, the
     // dial and the minimap (the whole pitch is in view)
     const marker =
-      !wide && aim.marker && aim.marker.shown !== false ? aim.marker : null;
+      !wide && !this.scenery && aim.marker && aim.marker.shown !== false
+        ? aim.marker
+        : null;
     // Keep the pitch under the contact while the session works out its new
     // aim and stance. Resume the regular camera when the contact is over.
     if (marker) {
@@ -3161,7 +3169,7 @@ export class Game {
       ? { x: facing * (aim.wind.x ?? 0), y: facing * (aim.wind.y ?? 0) }
       : null;
     const arc =
-      !wide && Array.isArray(aim.arc)
+      !wide && !this.scenery && Array.isArray(aim.arc)
         ? aim.arc.map((q) => (Array.isArray(q) ? q : [q.x, q.y, q.z]))
         : null;
     this.world(camera, {
@@ -3183,7 +3191,9 @@ export class Game {
     // a card that dims the pitch (the hand-off, the lobby, the options card):
     // nothing of the aim's controls round it, the meter included
     const covered = this.modal > 0 || !!(this.cards?.open && this.cards.dims);
-    if (!wide && covered) {
+    if (this.scenery) {
+      this.meterShown = null;
+    } else if (!wide && covered) {
       this.drawMap(aim, this.viewData?.minimap?.pieces || this.items);
       this.meterShown = null;
     } else if (!wide) {
@@ -3258,7 +3268,7 @@ export class Game {
 
   drawMap(aim, pieces, extra = {}) {
     // not drawn where a narrow wide canvas has no room for it (layout.js planAt)
-    if (!this.L.minimap) return;
+    if (!this.L.minimap || this.scenery) return;
     const v = this.viewData || {};
     const mapPaint = this.stage.look?.mapPaint;
     drawMinimap(this.ctx, this.L.minimap, {
@@ -3295,7 +3305,7 @@ export class Game {
     });
     this.css();
     const wide = !!this.wide;
-    if (!wide) {
+    if (!wide && !this.scenery) {
       const pid = p.rec.projectile && p.rec.projectile.id;
       const proj = s.items.find((it) => it.id === pid);
       this.drawMap(null, s.items, {
