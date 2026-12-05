@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.43.0",
+    "date": "2026-12-05",
+    "engine": "1.13.8",
+    "notes": [
+      "The Kubb Engine page shows every kubb set's kubb, king and baton in 3D, as the engine models them. Drag to turn them."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.42.0",
     "date": "2026-12-05",
     "engine": "1.13.8",

@@ -1405,6 +1405,52 @@ main > section.intro + section {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
 }
 
+/* /engine/'s pieces in 3D (public/js/pieces.js): a framed stage, the set chips under it. */
+.pieces .prose {
+  margin-bottom: 1rem;
+}
+.pieces__stage {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  max-height: 70vh;
+  width: 100%;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+  background: #9ec7d6;
+}
+.pieces__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.pieces__canvas:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: -6px;
+}
+.pieces__status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+}
+.pieces__status[hidden] {
+  display: none;
+}
+.pieces__chips {
+  margin-top: 0.8rem;
+}
+@media (max-width: 600px) {
+  .pieces__stage {
+    aspect-ratio: 1 / 1;
+  }
+}
+
 /* A gameplay clip on a reading page (src/site/markdown.mjs clip()): framed like the
    captures, its poster shown until play. */
 .clip {
