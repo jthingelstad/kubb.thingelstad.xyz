@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "1.41.4",
+    "date": "2026-12-05",
+    "engine": "1.13.7",
+    "notes": [
+      "The game runs on the newest engine, which now holds the pieces' 3D models and the scenes' colours for every version of the game. Nothing changes in play."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.7",
+    "date": "2026-12-05",
+    "throws": "same",
+    "notes": [
+      "The engine now holds the 3D model of every kubb, king and baton in every set, the king's crown carved into the wood, and each scene's colours, so every version of the game can draw the same pieces. Every throw plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.3",
     "date": "2026-12-04",
     "engine": "1.13.4",
