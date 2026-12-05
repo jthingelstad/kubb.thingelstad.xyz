@@ -2941,6 +2941,13 @@ browserTest(
     const page = await ctx.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // reloading mid-match asks first (src/game/leave-guard.js): the test says leave
+    let asked = 0;
+    page.on("dialog", (d) => {
+      if (d.type() !== "beforeunload") return;
+      asked += 1;
+      d.accept();
+    });
     const url = `${env.base}/p/abcdefgh?solo=1&nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`;
     const load = async () => {
       await page.goto(url);
@@ -3004,6 +3011,8 @@ browserTest(
       }
       // the failed one was sent on that load, in the background, once
       assert.equal(await keptCount(2), 2);
+      // each reload in the middle of the new match asked; none after a finished one
+      assert.equal(asked, 2, "asked before leaving a match in progress");
       // leaving mid-send (HOME, a closed tab): the record waits; the next load sends it
       await page.route("**/api/game", () => {}); // never answered
       await startMatch();
@@ -3017,6 +3026,7 @@ browserTest(
       await page.unroute("**/api/game");
       await load();
       assert.equal(await keptCount(3), 3, "sent on the next load");
+      assert.equal(asked, 2, "never asked after a finished match");
       await page.waitForFunction(
         () => localStorage.getItem("kubb:soloPending") === "{}",
       );

@@ -1311,6 +1311,17 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   view for any kept match (`Pitch.nothingToWatch`), with JOIN THIS PITCH when the match
   is not sealed (docs/OBSERVER.md).
 
+## Closing the tab mid-match
+
+Since web 1.44.0 (the owner, 2026-12-05): closing or reloading the tab while this page's
+person plays a match that is not over (a match against the computer, or a seat on a
+shared pitch) asks first, through `beforeunload`, in the browser's own words
+(`src/game/leave-guard.js`, `inPlay`). Never on home, practice, the lobby, a finished
+match, watching the computer, a watcher's seat or a replay. A way out chosen in the game
+(HOME, RELOAD, TRY AGAIN, the other role's link, PLAY THE COMPUTER from a pitch) goes
+through the guard's `goTo` and `reload` and is not asked again. Browsers ask only after
+the page has had a tap or a key, which any match has.
+
 ## A match against the computer is kept
 
 Since QA, 2026-11-22 (the iPhone app keeps its own the same way, its docs/MATCH.md): a

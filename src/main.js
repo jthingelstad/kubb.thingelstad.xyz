@@ -73,6 +73,7 @@ import {
   OLD_SAVE_WORDS,
 } from "./game/solo-save.js";
 import { holdMatch, matchHeld } from "./game/match-lock.js";
+import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
 import { resendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
 import {
@@ -171,8 +172,8 @@ function fail(err) {
     h("p.detail", String(err && err.message ? err.message : err)),
     h(
       "div.row",
-      button("RELOAD", () => location.reload(), "go"),
-      button("TRY AGAIN", () => location.reload(), "quiet", {
+      button("RELOAD", reload, "go"),
+      button("TRY AGAIN", reload, "quiet", {
         "data-test": "offline-retry",
       }),
     ),
@@ -201,7 +202,7 @@ function offlinePitch() {
         "PLAY THE COMPUTER",
       ),
       h("a.btn", { href: "/practice/" }, "PRACTICE"),
-      button("TRY AGAIN", () => location.reload(), "quiet", {
+      button("TRY AGAIN", reload, "quiet", {
         "data-test": "offline-retry",
       }),
     ),
@@ -210,7 +211,7 @@ function offlinePitch() {
 }
 
 const home = () => {
-  location.href = homeOf(config);
+  goTo(homeOf(config));
 };
 
 // Every engine the site carries, each made the first time it is asked for
@@ -397,6 +398,8 @@ async function boot() {
     neighbours,
   });
   game.onError = fail;
+  // closing the tab mid-match asks first (src/game/leave-guard.js)
+  guardLeave(() => inPlay(game));
   const howto = (onDone) => showHowto(ui, game, onDone);
   const code = pitchCode();
   const mode =
