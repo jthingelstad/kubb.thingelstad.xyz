@@ -386,7 +386,12 @@ use:
   as drawn, 10 px round its line and never under 44 px across (`src/game/target-ring.js`,
   the iPhone's `TargetRing`), before the bar's body and zone; only the knob comes first.
   Upright, while the ring's centre is in the throw zone, the zone narrows to the meter's
-  half of the width (`zoneNarrows`), so a drag on the other half moves the aim.
+  half of the width (`zoneNarrows`), so a drag on the other half moves the aim. Since
+  web 1.42.0, on a touchscreen where a pull summons the throw, a finger's pull mostly
+  down from the ring (the summon's rule: down more than 0.6 of across, past the tap's
+  slop) is the throw; a tap or any other drag from it aims, as before (the owner,
+  2026-12-05, of QA 2.0: on its side the ring sat low, where HOW TO THROW says to pull,
+  and a new player aimed when they meant to throw; `Game.ptr.ringPull`).
 - **Throw side**: Settings, Throw side (the `meterSide` pref, right by default) puts the bar
   at either edge, mirrored (`linearGeometry(rect, side)`); on a wide canvas the clock's box
   goes lower left, and a box that reaches the header row on the left moves the rail in
