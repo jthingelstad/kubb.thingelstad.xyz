@@ -75,6 +75,15 @@ async function playNow(kind, prefs = {}) {
   return page;
 }
 
+// Whether closing the tab now would ask first (src/game/leave-guard.js): the page's
+// beforeunload listener cancels the event.
+const asksToLeave = (page) =>
+  page.evaluate(() => {
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+
 const matchOpts = (page) =>
   page.evaluate(() => JSON.parse(window.__kubb.game.engine.snapshot()).opts);
 
@@ -90,6 +99,7 @@ for (const kind of ["portrait", "desktop"])
           0,
           "no options card",
         );
+        assert.equal(await asksToLeave(page), true, "mid-match asks first");
         const opts = await matchOpts(page);
         // Park, the day: a day match carries no scene, as every match did
         // (tests/game/scenes-client.test.mjs), and draws the day
@@ -160,6 +170,7 @@ browserTest(
         await page.evaluate(() => window.__kubb.game.mode),
         "practice",
       );
+      assert.equal(await asksToLeave(page), false, "no match yet: no ask");
       for (const [row, value] of [
         ["computer", "pro"],
         ["wind", "light"],

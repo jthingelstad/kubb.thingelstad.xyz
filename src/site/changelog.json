@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.44.0",
+    "date": "2026-12-05",
+    "engine": "1.13.8",
+    "notes": [
+      "Closing or reloading the tab in the middle of a match now asks you first."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.43.0",
     "date": "2026-12-05",
     "engine": "1.13.8",

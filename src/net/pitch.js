@@ -95,6 +95,7 @@ import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
 import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
+import { goTo, reload } from "../game/leave-guard.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
 import { counter, sceneAction } from "./counts.js";
 
@@ -676,7 +677,7 @@ export class Pitch {
     const u = new URL(location.href);
     if (observe) u.searchParams.set("observe", "1");
     else u.searchParams.delete("observe");
-    location.href = u.toString();
+    goTo(u.toString());
   }
 
   joinFailed(err) {
@@ -692,7 +693,7 @@ export class Pitch {
         title: "Could not open this pitch",
         text: "The pitch could not be looked up. Try this link again.",
         actions: [
-          ["TRY AGAIN", () => location.reload(), "go"],
+          ["TRY AGAIN", reload, "go"],
           ["HOME", this.home],
         ],
         test: "join-lookup",
@@ -737,10 +738,10 @@ export class Pitch {
         `Something went wrong joining the pitch (${String(err?.message || err)}).`,
       actions: [
         code === "replaced"
-          ? ["USE IT HERE", () => location.reload(), "go"]
+          ? ["USE IT HERE", reload, "go"]
           : code === "update"
-            ? ["RELOAD", () => location.reload(), "go"]
-            : ["START A PITCH", () => (location.href = "/p/"), "go"],
+            ? ["RELOAD", reload, "go"]
+            : ["START A PITCH", () => goTo("/p/"), "go"],
         ["HOME", this.home],
       ],
       test: `join-${code}`,
@@ -788,7 +789,7 @@ export class Pitch {
         title: "Could not show the match",
         text: "This pitch is a shared match, and it could not be loaded just now. Try again in a moment.",
         actions: [
-          ["TRY AGAIN", () => location.reload(), "go"],
+          ["TRY AGAIN", reload, "go"],
           ["HOME", this.home],
         ],
         test: "sealed-missing",
@@ -878,7 +879,7 @@ export class Pitch {
   solo() {
     const u = new URL(location.href);
     u.searchParams.set("solo", "1");
-    location.href = u.toString();
+    goTo(u.toString());
   }
 
   // ---------- writing the document ----------
@@ -1469,7 +1470,7 @@ export class Pitch {
       title: v.title,
       text: v.text,
       actions: [
-        ...(v.reload ? [["RELOAD", () => location.reload(), "go"]] : []),
+        ...(v.reload ? [["RELOAD", reload, "go"]] : []),
         [
           "WATCH",
           () => {
@@ -3121,7 +3122,7 @@ export class Pitch {
       text: "This browser cannot play this match's version of Throwing Wood, so the computer cannot take its turns from here. Leave the pitch and another player becomes the host, or reload to get the newest version.",
       actions: [
         ["LEAVE THE PITCH", this.home, "go"],
-        ["RELOAD", () => location.reload()],
+        ["RELOAD", reload],
         ["WATCH", () => close()],
       ],
       test: "host-refused",
