@@ -85,6 +85,25 @@ test("rebuilt after a sleep, the pitch behaves exactly as if it had stayed awake
   assert.deepEqual(slept.listings, awake.listings);
 });
 
+test("a stored match from before snap0 and hosts keeps its head and ordered actions", () => {
+  const h = new Harness();
+  run(h, before);
+  delete h.store.match.snap0;
+  delete h.store.match.hosts;
+  const original = h.store.acts.map((a) => a.id);
+  h.store.acts.reverse();
+  h.store.acts.push({ ...h.store.acts[0], n: 0 });
+  h.wake();
+  assert.equal(h.state.match.snap0, null);
+  assert.deepEqual(h.state.match.hosts, [h.store.pitch.host]);
+  assert.deepEqual(
+    h.state.match.acts.map((a) => a.id),
+    original,
+  );
+  assert.deepEqual([...h.state.match.ids.keys()], original);
+  assert.equal(h.state.match.snap, h.store.head.snap);
+});
+
 test("waking keeps the head, the log, duplicates and the sequence", () => {
   const h = new Harness();
   run(h, before, 10);

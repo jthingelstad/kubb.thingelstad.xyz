@@ -1961,6 +1961,46 @@ const membersRecord = (st) =>
     ...(m.addr ? { addr: m.addr } : {}),
   }));
 
+function matchRecord(m) {
+  return {
+    n: m.n,
+    meta: m.meta,
+    h0: m.h0,
+    at: m.at,
+    snap0: m.snap0 ?? null,
+    hosts: m.hosts,
+  };
+}
+
+function headRecord(m) {
+  return { n: m.n, seq: m.seq, h: m.h, snap: m.snap, over: m.over };
+}
+
+function readMatch(stored) {
+  const { match, head } = stored;
+  if (!match || !head || head.n !== match.n) return null;
+  const acts = (stored.acts ?? [])
+    .filter((a) => a.n === match.n)
+    .sort((a, b) => a.seq - b.seq)
+    .map(({ n: _n, ...r }) => r);
+  return {
+    n: match.n,
+    meta: match.meta,
+    h0: match.h0,
+    at: match.at,
+    seq: head.seq,
+    h: head.h,
+    snap: head.snap,
+    over: head.over,
+    acts,
+    ids: new Map(acts.map((r, i) => [r.id, i])),
+    snap0: match.snap0 ?? null,
+    hosts: Array.isArray(match.hosts)
+      ? match.hosts
+      : [stored.pitch.host].filter(Boolean),
+  };
+}
+
 function buildPersist(cx) {
   const { st, dirty: d } = cx;
   const p = { kind: "persist" };
@@ -1978,23 +2018,8 @@ function buildPersist(cx) {
       text: JSON.stringify(st.doc.value),
     });
   if (d.members) put("members", membersRecord(st));
-  if (d.match && st.match)
-    put("match", {
-      n: st.match.n,
-      meta: st.match.meta,
-      h0: st.match.h0,
-      at: st.match.at,
-      snap0: st.match.snap0 ?? null,
-      hosts: st.match.hosts,
-    });
-  if (d.head && st.match)
-    put("head", {
-      n: st.match.n,
-      seq: st.match.seq,
-      h: st.match.h,
-      snap: st.match.snap,
-      over: st.match.over,
-    });
+  if (d.match && st.match) put("match", matchRecord(st.match));
+  if (d.head && st.match) put("head", headRecord(st.match));
   if (cx.clearActs) put("clearActs", true);
   if (cx.pushes.length) put("outbox", cx.pushes);
   if (cx.unbox.length) put("unbox", cx.unbox);
@@ -2087,28 +2112,7 @@ export function rebuildPitch({
     st.outboxBytes += entry.bytes;
     cx.resend.push(entry); // it may never have gone
   }
-  if (stored.match && stored.head && stored.head.n === stored.match.n) {
-    const acts = (stored.acts ?? [])
-      .filter((a) => a.n === stored.match.n)
-      .sort((a, b) => a.seq - b.seq)
-      .map(({ n: _n, ...r }) => r);
-    st.match = {
-      n: stored.match.n,
-      meta: stored.match.meta,
-      h0: stored.match.h0,
-      at: stored.match.at,
-      seq: stored.head.seq,
-      h: stored.head.h,
-      snap: stored.head.snap,
-      over: stored.head.over,
-      acts,
-      ids: new Map(acts.map((r, i) => [r.id, i])),
-      snap0: stored.match.snap0 ?? null,
-      hosts: Array.isArray(stored.match.hosts)
-        ? stored.match.hosts
-        : [stored.pitch.host].filter(Boolean),
-    };
-  }
+  st.match = readMatch(stored);
   for (const k of conns) {
     const m = k.member ? st.members.get(k.member) : null;
     // A socket a revision 1 join opened before revision 1 was removed (its attachment
