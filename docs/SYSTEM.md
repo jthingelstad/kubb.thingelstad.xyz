@@ -249,7 +249,11 @@ none`: a press where it is drawn aims as if it were not there), and the first ai
     with the header's, 10 px under the safe top), from 8 px past the header's end to 12
     px inside the safe right, or 8 px short of a meter at the right edge that reaches
     the row (104 px); centred on the screen where that leaves it 160 px either side of
-    the middle; **44 px** lower under the status pill. Everything aimed at is below it:
+    the middle; **44 px** lower under the status pill. The corner's row (`cornerRow`:
+    practice's BATONS | KUBBS and RESET, 232 px, or the watch view's tray, 95) is kept
+    clear too: upright the box starts 8 px under it; wide it stops 8 px short of it
+    where that leaves 260 px, else it starts 8 px under it (QA, 2026-12-05: on a phone
+    the chips were under that row). Everything aimed at is below it:
     upright the thrower's view is fitted with the far baseline at 41% of the height
     ("The thrower's view upright", below), a wide screen's aim view has the far
     baseline at about 40%.

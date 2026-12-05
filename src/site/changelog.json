@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.41.6",
+    "date": "2026-12-05",
+    "engine": "1.13.8",
+    "notes": [
+      "A link to one game of a pitch opens that game's replay even when the pitch was left at its last result.",
+      "In practice on a phone, a throw's verdict no longer hides under BATONS, KUBBS and RESET.",
+      "The lobby's Games choices and the scene pictures fit the smallest phones."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.5",
     "date": "2026-12-05",
     "engine": "1.13.8",

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   verdictBox,
+  cornerRow,
   edgeMap,
   layoutFor,
   worldFit,
@@ -1101,6 +1102,47 @@ test("the verdict's box keeps off the header, the minimap, the tray and the mete
     const g = worldFit(W, H, 200, 150);
     assert.ok(Math.abs((g.oy + 150 * g.k) / H - 0.41) < 1e-9);
   }
+});
+
+// The corner's plates (practice's BATONS | KUBBS and RESET, the watch view's tray):
+// the verdict keeps off them too (QA 2026-12-05: on a phone, upright and on its side,
+// the chips of a practice throw were under that row).
+test("the verdict's box keeps off practice's and the watch view's corner row", () => {
+  const hit = (a, b) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+  for (const [W, H] of [
+    [320, 568],
+    [375, 667],
+    [393, 852],
+    [440, 956],
+    [852, 393],
+    [956, 440],
+    [667, 375],
+    [1180, 820],
+    [1440, 900],
+  ])
+    for (const header of ["practice", "watch"])
+      for (const meter of ["clock", "linear"])
+        for (const side of ["right", "left"]) {
+          const L = layoutFor(W, H, {}, false, meter, {
+            side,
+            coarse: true,
+            header,
+          });
+          const row = cornerRow(L);
+          const what = `${W}x${H} ${header} ${L.meter} ${side}`;
+          assert.ok(row, `${what}: a corner row`);
+          const v = verdictBox(L);
+          assert.ok(v.width > 100, `${what}: room (${v.width})`);
+          const box = { x: v.x, y: v.y, width: v.width, height: 40 };
+          assert.ok(!hit(box, row), `${what}: the corner row`);
+          assert.ok(!hit(box, L.header), `${what}: the header`);
+        }
+  // no corner row in a match
+  assert.equal(cornerRow(layoutFor(393, 852, {}, false, "linear", {})), null);
 });
 
 // The minimap at the tray's edge on a big wide window (the owner, 2026-11-27, of the
