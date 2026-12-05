@@ -39,7 +39,7 @@ export function drawThrowHud(
   ctx,
   g,
   st,
-  { alpha = 1, mono = false, width = Infinity } = {},
+  { alpha = 1, mono = false, width = Infinity, keepOff = null } = {},
 ) {
   const t = hudTune;
   const x = g.chanX + g.chanW / 2;
@@ -175,12 +175,26 @@ export function drawThrowHud(
   // the words beside the knob, toward the screen's middle, with no plate; where that
   // side has no room for them, the other side; where neither has, two lines (the
   // prompt over the distance) on the roomier side, smaller if they must be (width: the
-  // canvas's, in the same px), so they never cover the bar or run off the screen
+  // canvas's, in the same px), so they never cover the bar or run off the screen.
+  // keepOff: a box the page draws over the canvas at the words' height (the tray's ARC
+  // and TILT plates, layout.js L.tray) ends that side's room at its edge (QA 2.0: on a
+  // phone held upright "TAP ON THE SOLID MARK! · 8 M" ran under the ARC plate)
   const lines = [st.prompt, st.distance].filter(Boolean);
   if (lines.length) {
     const gap = t.band + 10;
-    const roomL = x - gap - 8;
-    const roomR = width - 8 - (x + gap);
+    let roomL = x - gap - 8;
+    let roomR = width - 8 - (x + gap);
+    const reach = t.text * 1.2;
+    if (
+      keepOff &&
+      keepOff.y < ky + reach &&
+      keepOff.y + keepOff.height > ky - reach
+    ) {
+      if (keepOff.x + keepOff.width <= x)
+        roomL = Math.min(roomL, x - gap - 8 - (keepOff.x + keepOff.width));
+      else if (keepOff.x >= x)
+        roomR = Math.min(roomR, keepOff.x - 8 - (x + gap));
+    }
     let size = t.text;
     ctx.font = `${size}px ${FONT.display}`;
     const one = ctx.measureText(lines.join(" · ")).width;

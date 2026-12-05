@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.41.7",
+    "date": "2026-12-05",
+    "engine": "1.13.8",
+    "notes": [
+      "On a phone held upright, the throw's words (TAP ON THE SOLID MARK!) no longer slide under the ARC and TILT plates."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.6",
     "date": "2026-12-05",
     "engine": "1.13.8",

@@ -2618,7 +2618,12 @@ export class Game {
       promptFill: st.promptFill || null,
       hud: true,
     };
-    drawThrowHud(this.ctx, g, st, { alpha, mono, width: this.W });
+    drawThrowHud(this.ctx, g, st, {
+      alpha,
+      mono,
+      width: this.W,
+      keepOff: this.L?.tray ?? null,
+    });
   }
 
   // With the meter hidden: a small plate at the foot says what to do (until the
