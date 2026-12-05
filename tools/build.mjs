@@ -29,6 +29,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { PAGES } from "../src/site/pages.mjs";
+import { piecesData } from "./pieces.mjs";
 import { makeRelease } from "../src/site/release.js";
 import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
@@ -197,7 +198,16 @@ export async function buildSite({
   const engines = await configEngines(carried, hashedAsset);
   const newest = carried[0].mm;
   const release = releaseOf(pkg.version, commit, carried);
+  // /engine/'s pieces in 3D (tools/pieces.mjs, public/js/pieces.js): the newest carried
+  // engine's models of each set, a hashed file the page names
+  const piecesJson = JSON.stringify(await piecesData());
+  const piecesFile = `assets/pieces-${hash(Buffer.from(piecesJson))}.json`;
+  await fs.writeFile(path.join("dist", piecesFile), piecesJson);
   const config = {
+    pieces: {
+      url: `/${piecesFile}`,
+      sets: JSON.parse(piecesJson).sets,
+    },
     version: pkg.version,
     commit,
     pitchUrl: pitchUrl(production),
