@@ -5,6 +5,8 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import pkg from "../../package.json" with { type: "json" };
+import engine from "../../vendor/engine/engine.json" with { type: "json" };
 import { chromium } from "playwright";
 import { serve, open, waitPhase, nextFrame } from "./browser.mjs";
 
@@ -130,7 +132,7 @@ browserTest("the menu's rows say what they set and show it", async () => {
     // and no "Also plays" line, since the site carries the newest engine alone
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      "1.44.0 (1.13.8)",
+      `${pkg.version} (${engine.version})`,
     );
     assert.equal(
       await page.locator("[data-test=menu-version-also]").count(),
