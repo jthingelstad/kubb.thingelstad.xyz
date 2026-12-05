@@ -752,6 +752,35 @@ ${signup()}`;
   });
 }
 
+// /engine/'s pieces in 3D (Jamie, 2026-12-05: "put a 3D inspector like this on the Kubb
+// Engine page"; the sets only): the build's file of the engine's models
+// (tools/pieces.mjs) drawn by public/js/pieces.js. Its words are kubb-engine's
+// docs/SESSION.md "Wood": one block of wood each, the chamfer, the rounded baton ends,
+// the carved crown, the paint a picture on the wood; the Vision Pro draws these models
+// (throwingwood-ios docs/VISIONOS.md). Without a build's file there is no section.
+function piecesSection(pieces) {
+  if (!pieces?.url || !pieces.sets?.length) return "";
+  const sets = pieces.sets
+    .map(
+      ({ id, name }) =>
+        `<button type="button" class="chip" data-set="${esc(id)}" aria-pressed="${id === "usa"}">${esc(name)}</button>`,
+    )
+    .join("");
+  return `<section class="frame pieces" aria-labelledby="pieces" data-pieces="${esc(pieces.url)}">
+  <h2 class="display" id="pieces">One block of wood</h2>
+  <div class="prose">
+    <p>Each kubb, king and baton is one block of wood. The engine holds its shape: the kubb's long edges bevelled, the baton's ends rounded, the king's crown cut into its top. The paint is a picture on the wood.</p>
+    <p>These are the engine's own models. The game on Apple Vision Pro draws exactly these. Drag to turn them.</p>
+  </div>
+  <div class="pieces__stage">
+    <canvas class="pieces__canvas" tabindex="0" aria-label="The kubb, king and baton of the set chosen below, in 3D. Drag or use the arrow keys to turn them."></canvas>
+    <p class="pieces__status" data-pieces-status>Loading the pieces…</p>
+  </div>
+  <div class="chips pieces__chips" data-pieces-sets role="group" aria-label="Kubb set"><span class="label">Set</span>${sets}</div>
+  <div class="chips pieces__chips" data-pieces-views role="group" aria-label="What to show"><span class="label">Show</span><button type="button" class="chip" data-view="three" aria-pressed="true">Kubb, king, baton</button><button type="button" class="chip" data-view="set" aria-pressed="false">The whole set</button></div>
+</section>`;
+}
+
 // /engine/ (published 2026-11-19; Jamie, 2026-11-20: "brag about how amazing our
 // Kubb engine is"). Every claim is from kubb-engine's docs or the clients':
 // docs/notes/real-games.md, docs/reference (REALCLIPS) and reference-engine.md for
@@ -783,6 +812,7 @@ function engine({ tinylytics, config = {} }) {
     </article>
   </div>
 </section>
+${piecesSection(config.pieces)}
 <section class="frame" aria-labelledby="checks">
   <h2 class="display" id="checks">Checked against real kubb</h2>
   <div class="cards">
@@ -834,7 +864,7 @@ ${signup()}`;
     body,
     tinylytics,
     release: config.release?.text,
-    scripts: ["/js/start.js"],
+    scripts: ["/js/start.js", "/js/pieces.js"],
   });
 }
 
