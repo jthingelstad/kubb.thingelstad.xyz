@@ -553,7 +553,8 @@ export const BEACH = {
     speck: "#bf9b5c",
     sky: "#d4eef7",
     haze: "#e9dcb6",
-    line: "#ffffff",
+    // rope brown: white on the sand was 1.4:1 (engine 1.13.8, Jamie 2026-12-05)
+    line: "#7a5a2e",
   },
   umbrella: ["#e5484d", "#ffffff", "#f2b705", "#ffffff"],
   towel: ["#33b6e8", "#ffffff", "#e5484d", "#f2b705"],
@@ -618,15 +619,17 @@ export const PARK = {
 export const TOURNAMENT = {
   sky: { top: "#86c3e6", low: "#e2f2f7" },
   ground: {
-    pitch: "#5fa43c",
-    stripe: "#6bb146",
+    // 8% deeper than the Park's so the white lines read 3:1 on the stripes (engine
+    // 1.13.8, Jamie 2026-12-05)
+    pitch: "#579637",
+    stripe: "#62a240",
     rough: "#4f9234",
     speck: "#356e23",
     sky: "#e2f2f7",
     haze: "#cfe4c4",
     line: "#ffffff",
   },
-  neighbour: { pitch: "#5a9c39", stripe: "#64a742", line: "#f4f8ee" },
+  neighbour: { pitch: "#538f34", stripe: "#5c993c", line: "#f4f8ee" },
   card: { face: "#f2eedc", digit: "#292922" },
   tent: { roof: ["#ffffff", "#1f3a7a"], leg: "#d7d0c2" },
   wood: "#ecd2a0",

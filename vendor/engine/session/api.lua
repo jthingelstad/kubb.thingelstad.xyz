@@ -24,6 +24,7 @@ import "session/trust"
 import "session/slice"
 import "core/wood"
 import "core/palette"
+import "core/field"
 import "pitch/api"
 
 local json, session, wide, replay, check = tw.web.json, tw.web.session, tw.web.wide, tw.web.replay, tw.web.check
@@ -663,8 +664,11 @@ function M.ground(a)
 	return { on = true, pitch = tw.ground.describe(G, step) }
 end
 
--- wood.piece { kind, set, look, team } -> { kind, size, mesh, paint } (core/wood.lua);
--- wood.sets {} -> { sets = { id = { bands, head, detail, ... } } };
+-- wood.piece { kind, set, look, team } -> { kind, size, mesh, paint } (core/wood.lua;
+-- kind "stake" since 1.13.8, painted from the scene `look` names);
+-- wood.sets {} -> { sets = { id = { bands, head, detail, ... } }, order = { id, ... },
+-- names = { id = name } } (order and names, every set with classic, since 1.13.8);
+-- wood.field { advantageY, kidY } -> core/field.describe (1.13.8): the pitch's lines and stakes;
 -- wood.palette { scene } -> { scene, palette = { ground, wood, stake, ink, ... } } (1.13.7,
 -- core/palette.lua; an id the catalogue does not have is Park's), and with no scene
 -- -> { scenes = { id = palette } }.
@@ -672,12 +676,16 @@ local function woodCall(name, arg)
 	local a = (arg and arg ~= "") and json.decode(arg) or {}
 	if name == "piece" then
 		local kind = a.kind
-		if kind ~= "kubb" and kind ~= "king" and kind ~= "baton" then
-			error("wood.piece: kind must be kubb, king or baton", 0)
+		if kind ~= "kubb" and kind ~= "king" and kind ~= "baton" and kind ~= "stake" then
+			error("wood.piece: kind must be kubb, king, baton or stake", 0)
 		end
 		return json.encode(tw.wood.piece(kind, a.set, a.look, a.team))
 	elseif name == "sets" then
-		return json.encode { sets = json.object(tw.wood.sets) }
+		return json.encode { sets = json.object(tw.wood.sets), order = tw.scenes.SETS,
+			names = json.object(tw.scenes.setName) }
+	elseif name == "field" then
+		local adv, kid = tonumber(a.advantageY), tonumber(a.kidY)
+		return json.encode(tw.field.describe { advantageY = adv, kidY = kid })
 	elseif name == "palette" then
 		if a.scene == nil then return json.encode { scenes = json.object(tw.palette.scenes) } end
 		local id = tw.palette.scenes[a.scene] and a.scene or "day"

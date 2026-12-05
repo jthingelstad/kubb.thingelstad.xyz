@@ -32,6 +32,8 @@
 --   base colour. Colours are 0xrrggbb integers. A baton's paint has `sides` only.
 import "core/tw"
 import "core/body"
+import "core/pitch"
+import "core/palette"
 
 local sqrt, sin, cos, pi = math.sqrt, math.sin, math.cos, math.pi
 local min, max, abs = math.min, math.max, math.abs
@@ -203,7 +205,7 @@ end
 -- point, notch, point, notch, point (the web's drawn king: world.js drawKing, kingCrown
 -- 0.11). Drawn only: the engine plays the king as its flat-topped box, which the points
 -- still reach.
-wood.crownCut = 0.11
+wood.crownCut = 0.073 -- a third shallower than 1.13.6's 0.11 (Jamie, 2026-12-05: "a bit too pointy")
 
 -- How far the crown is cut down at (x, y) on a king `w` across: each groove is a V
 -- whose bottom lies a quarter of the way in from a side, so across one side the cut is a
@@ -386,6 +388,8 @@ wood.night = { kubb = 0x5ff0d2, king = 0xffcf5c, baton = 0xc8d2da, crown = 0xfff
 -- this far from an end (m), and its width.
 wood.ringAt = { 0.004, 0.03 }
 wood.ring = 0.006
+-- A stake's eased rim (m), top and foot (1.13.8).
+wood.stakeRim = 0.002
 
 local function rect(list, u0, u1, v0, v1, rgb)
 	list[#list + 1] = { max(u0, 0), min(u1, 1), max(v0, 0), min(v1, 1), rgb }
@@ -466,11 +470,25 @@ local function baton(look, length)
 	return { light = light, roughness = roughness, sides = sides }
 end
 
--- A piece's paint. kind "kubb", "king" or "baton"; set a wood.sets id (anything else is
+-- A stake's paint (1.13.8): the scene's stake tones (core/palette), its sides lit and its
+-- top the lit top; Camping's and Techno's glow, unlit.
+local function stake(look)
+	local st = tw.palette.of(look).stake
+	local unlit = look == "night" or look == "neon" or look == "bw"
+	local sides = { base = st.light, rects = {} }
+	-- Black & White: white on white ground, so the shaded half of it is ink (as the flat
+	-- renderer draws it: its light side and its shade side)
+	if look == "bw" then rect(sides.rects, 0.25, 0.75, 0, 1, st.shade) end
+	return { light = unlit and "unlit" or "lit", roughness = unlit and 1 or 0.72,
+		sides = sides, halo = st.halo }
+end
+
+-- A piece's paint. kind "kubb", "king", "baton" or "stake"; set a wood.sets id (anything else is
 -- plain wood); look a scene's look (core/scenes ids: "night", "bw", "neon", "mars"; any
 -- other is daylit wood); team "A" or "B" (Techno's kubbs); size { w, h, bevel } for a
 -- block, { length } for a baton.
 function wood.paint(kind, set, look, team, size)
+	if kind == "stake" then return stake(look) end
 	if kind == "baton" then return baton(look, size.length) end
 	return block(kind == "king", set, look, team, size.w, size.h, size.bevel)
 end
@@ -478,8 +496,12 @@ end
 -- The pieces as the engine plays them now (core/body's kinds and its tune: the bevel
 -- and the baton's rim where the tune turns them on).
 function wood.size(kind)
+	if kind == "stake" then
+		-- what stands above the ground: world.tune's height, core/pitch's 3/4 inch radius
+		return { length = tw.world and tw.world.tune.stakeHeight or 0.15, r = tw.pitch.stakeRadius, rim = wood.stakeRim }
+	end
 	local k = tw.body.kinds[kind]
-	assert(k and kind ~= "stake", "no model for " .. tostring(kind))
+	assert(k, "no model for " .. tostring(kind))
 	local t = tw.body.tune
 	if kind == "baton" then
 		return { length = k.length, r = k.r, rim = t.batonEnd > 0 and t.batonRim or k.r }
@@ -491,8 +513,8 @@ end
 function wood.piece(kind, set, look, team)
 	local size = wood.size(kind)
 	local mesh
-	if kind == "baton" then
-		mesh = wood.baton(size.length, size.r, size.rim)
+	if kind == "baton" or kind == "stake" then
+		mesh = wood.baton(size.length, size.r, size.rim, kind == "stake" and 16 or nil)
 	elseif kind == "king" then
 		mesh = wood.king(size.w, size.h, size.bevel)
 	else
