@@ -403,6 +403,7 @@ void main(){ float r = length(g); vec3 c = mix(near, far, smoothstep(0.2, 1.6, r
 
   let frame = 0;
   let last = 0;
+  let wake = 0; // the timer that starts the turning again after a pause
   const tick = (t) => {
     frame = 0;
     const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
@@ -411,7 +412,14 @@ void main(){ float r = length(g); vec3 c = mix(near, far, smoothstep(0.2, 1.6, r
     if (turning) cam.yaw += dt * 0.25;
     draw();
     if (turning) frame = requestAnimationFrame(tick);
-    else last = 0;
+    else {
+      last = 0;
+      // paused by a touch, a key or the wheel: wake when the pause is over
+      if (inView && !reduce.matches && !pointers.size) {
+        clearTimeout(wake);
+        wake = setTimeout(redraw, Math.max(0, 2500 - (t - touched)) + 50);
+      }
+    }
   };
   const redraw = () => {
     if (!frame) frame = requestAnimationFrame(tick);
@@ -430,7 +438,7 @@ void main(){ float r = length(g); vec3 c = mix(near, far, smoothstep(0.2, 1.6, r
     pointers.delete(e.pointerId);
     pinch = 0;
     touched = performance.now();
-    setTimeout(redraw, 2600);
+    redraw();
   };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
@@ -465,7 +473,6 @@ void main(){ float r = length(g); vec3 c = mix(near, far, smoothstep(0.2, 1.6, r
         Math.max(0.3, cam.dist * Math.exp(e.deltaY * 0.001)),
       );
       redraw();
-      setTimeout(redraw, 2600);
     },
     { passive: false },
   );
