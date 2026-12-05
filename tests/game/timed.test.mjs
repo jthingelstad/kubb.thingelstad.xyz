@@ -2,6 +2,7 @@
 // sweep, the tap that sets the release, and the touch samples the engine takes
 // unchanged (session/touch.lua) on the newest engine.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
@@ -15,6 +16,30 @@ import {
   timedTune,
   trackTimed,
 } from "../../src/game/timed.js";
+
+// Pinned copies of these cases also drive the Apple and Playdate tests.
+// Times are measured from the start of the swing to the judged press.
+const vectors = readFileSync(
+  new URL("../fixtures/timed-throw.csv", import.meta.url),
+  "utf8",
+)
+  .trimEnd()
+  .split("\n");
+for (const row of vectors.slice(1)) {
+  const [name, back, elapsed, outcome, stop] = row.split(",");
+  test("shared timed throw: " + name, () => {
+    const s = beginTimed(0, 0, timedTune.pullPerUnit, "standard");
+    trackTimed(s, Number(back));
+    assert.equal(startTimed(s, 0), outcome !== "pull");
+    const result = timedRelease(s, Number(elapsed));
+    if (outcome === "release") {
+      assert.equal(result.back, Number(back));
+      assert.equal(result.stop, Number(stop));
+    } else {
+      assert.equal(result.why, outcome);
+    }
+  });
+}
 
 const unit = 390;
 const pull = (back) => (back / timedTune.pullPerUnit) * unit;

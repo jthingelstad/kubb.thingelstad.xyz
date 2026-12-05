@@ -1,0 +1,8 @@
+case,backDegrees,elapsedSeconds,outcome,stopDegrees
+short-pull,19,0.25,pull,
+minimum-pull,20,0.25,release,80
+before-early-cutoff,99,0.249,early,
+at-early-cutoff,99,0.25,release,1
+at-late-cutoff,20,0.5,release,180
+after-late-cutoff,20,0.501,late,
+full-flick,100,0.4375,release,75

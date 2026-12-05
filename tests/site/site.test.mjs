@@ -886,8 +886,10 @@ test("the version label: package.json's version and the newest engine's, never t
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
   assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
-  // this checkout: 1.44.0 on 1.13.8, carrying no other (docs/ENGINES.md)
-  assert.equal(release.text, "1.44.0 (1.13.8)");
+  assert.equal(
+    releaseOf("2.3.4", sha, [{ mm: "5.6", version: "5.6.7" }]).text,
+    "2.3.4 (5.6.7)",
+  );
   assert.equal(release.detail, null);
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
