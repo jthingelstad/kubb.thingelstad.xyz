@@ -5,6 +5,8 @@
 // The rest of the client (HUD, cards, lobby) takes its colours from here
 // too, so a team or a target is the same colour everywhere.
 
+import SETS from "./painted-sets.json" with { type: "json" };
+
 export const INK = "#16130f"; // outlines, shadows, the type's edge: the 1.0 system's one ink (it was #17140f)
 export const PAPER = "#fbf6ea"; // plates, the dial's face, the type's fill on ink
 
@@ -63,74 +65,8 @@ export const WOOD = {
 // The stakes: darker, older wood.
 export const STAKE = { light: "#c9a06a", shade: "#8a6234", end: "#b38550" };
 
-// The painted kubb sets (playdate-kubb AGENTS.md "Kubb sets"): only the head
-// of a kubb and the king's crown are painted; the bodies stay bare wood.
-// Each band is { from, to, paint } as fractions of the kubb's length from its
-// foot; detail is drawn on the head band near (stars, cross, wave, cheese);
-// crown is the king's head paint, emblem its mark.
-export const SETS = {
-  classic: null,
-  nasa: {
-    name: "NASA",
-    bands: [
-      { from: 0.74, to: 1, paint: "#ede9d8" },
-      { from: 0.87, to: 0.97, paint: "#29425b" },
-      { from: 0.66, to: 0.72, paint: "#cc5237" },
-    ],
-    detail: "stars",
-    detailPaint: "#ffffff",
-    crown: "#29425b",
-    emblem: "star",
-    emblemPaint: "#efe4c7",
-  },
-  usa: {
-    name: "USA",
-    bands: [
-      { from: 0.8, to: 1, paint: "#1f3a7a" },
-      { from: 0.71, to: 0.75, paint: "#c8102e" },
-      { from: 0.62, to: 0.66, paint: "#c8102e" },
-    ],
-    detail: "stars",
-    detailPaint: "#ffffff",
-    crown: "#1f3a7a",
-    emblem: "star",
-    emblemPaint: "#ffffff",
-  },
-  sweden: {
-    name: "Sweden",
-    bands: [
-      { from: 0.9, to: 1, paint: "#006aa7" },
-      { from: 0.76, to: 0.86, paint: "#006aa7" },
-      { from: 0.86, to: 0.9, paint: "#fecc02" },
-    ],
-    detail: "cross",
-    detailPaint: "#fecc02",
-    crown: "#006aa7",
-    emblem: "cross",
-    emblemPaint: "#fecc02",
-  },
-  minnesota: {
-    name: "Minnesota",
-    bands: [{ from: 0.76, to: 1, paint: "#0b2a55" }],
-    detail: "wave",
-    detailPaint: "#7ec8e3",
-    crown: "#0b2a55",
-    emblem: "northstar",
-    emblemPaint: "#ffffff",
-  },
-  wisconsin: {
-    name: "Wisconsin",
-    bands: [
-      { from: 0.78, to: 1, paint: "#f7c33b" },
-      { from: 0.73, to: 0.78, paint: "#c5050c" },
-    ],
-    detail: "cheese",
-    detailPaint: "#d9961a",
-    crown: "#f7c33b",
-    emblem: "cheese",
-    emblemPaint: "#d9961a",
-  },
-};
+// The engine's wood.sets, converted to canvas colors when the vendor pin changes.
+export { SETS };
 
 // The king's collar, ring and diamond (the classic king's dark details).
 export const KING_MARK = "#2a2118";

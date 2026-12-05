@@ -267,9 +267,8 @@ Where the detail is (read the section before changing the part):
   docs/CLIENT.md "The whole pitch".
 - A scene's colours and the pieces' models are the engine's data since 1.13.5 to 1.13.7
   (`wood.palette`, `wood.piece`, `wood.sets`), taken from this renderer; the Apple apps
-  draw from them. Until this renderer reads them too (it still draws from
-  `src/render/palette.js` and the scenes' modules), change a colour in the engine first,
-  then here to match.
+  draw from them. Vendor sync generates the renderer's painted sets from `wood.sets`. For the remaining
+  palette and scene colours, change the engine first, then the renderer to match.
 - Pitch lines are thin on purpose (`src/render/world.js` `tune.lineWidth`, 1.2 cm).
 
 ## Docs

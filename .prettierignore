@@ -14,3 +14,5 @@ backend/pitch-server/.wrangler/
 backend/pitch-server/.cloudflare/
 # written from the engine by tools/names-words.mjs, checked by npm run check
 backend/pitch-server/names-words.json
+# generated from wood.sets by tools/painted-sets.mjs
+src/render/painted-sets.json
