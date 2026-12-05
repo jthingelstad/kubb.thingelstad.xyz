@@ -158,7 +158,7 @@ cannot be read, the api answers 503 (`unavailable`).
 With `n` (a match number, 1 to 9999; anything else is `400 bad-message`) the answer is
 that match's replay, in the same shape: every match on a pitch keeps its own once it is
 whole, so a series' or a rematch's earlier games keep a link
-(`/p/<code>?g=<n>`) after the next ends. When that match has no replay of its own (a
+(`/p/<code>#<n>`, the fragment read by the page) after the next ends. When that match has no replay of its own (a
 shared match, or one kept before 2026-12-04) the pitch's last replay is served if it is
 match `n`; otherwise `replay` is `null` and `v` 0. A pitch made again under its code
 replaces an older pitch's match `n`. The client can retry the read

@@ -1,12 +1,13 @@
 # Kubb: Throwing Wood on the web
 
-The site at **https://throwingwood.com/** (kubb.thingelstad.xyz until 2026-11-17, which
-now redirects there): Kubb, the lawn game of wooden blocks and
-batons, in the browser. It is Jamie Thingelstad's Playdate game
-[Kubb: Throwing Wood](https://playdate.thingelstad.xyz/throwing-wood/) running on the web:
-the game's own Lua core in a WebAssembly Lua VM, drawn on a canvas, with multiplayer on a
-link (start a pitch, send the link), a computer opponent and a practice pitch. The design
-is `docs/DESIGN.md`.
+Kubb, the lawn game of batons and kubbs, in the browser. The game is at
+**https://play.throwingwood.com/** (installable, and practice, solo and watch play
+offline); its website is **https://throwingwood.com/** (kubb.thingelstad.xyz until
+2026-11-17, which now redirects there). The game began as Jamie Thingelstad's Playdate game
+[Kubb: Throwing Wood](https://playdate.thingelstad.xyz/throwing-wood/); here the Kubb
+Engine's Lua runs in a WebAssembly Lua VM, drawn on a canvas, with online play on a link
+(start a pitch, send the link), a computer opponent and a practice pitch. The design is
+`docs/DESIGN.md`; the working rules are `AGENTS.md`.
 
 Playdate is a trademark of Panic Inc. This game is not made by Panic.
 
@@ -23,26 +24,38 @@ npm run preview        # dist/ on http://127.0.0.1:4322, /p/<code> as live
 npm run dev            # rebuild on change, plus the local pitch server on ws://127.0.0.1:8797
 ```
 
-| Path         | What                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| `/`          | The landing page and the web game: PLAY NOW, three ways to start, open games                |
-| `/web/`      | 301 to `/#play` (the web game's page until the 1.0 design)                                  |
-| `/ios/`      | The iPhone and iPad app: the App Store, and TestFlight for new versions (src/site/site.mjs) |
-| `/playdate/` | The Playdate game, in development                                                           |
-| `/engine/`   | The Kubb Engine                                                                             |
-| `/love/`     | Kubb sites we love                                                                          |
-| `/p/<code>`  | A pitch: every code serves the one game page (not indexed)                                  |
-| `/p/?solo=1` | A pitch of your own against the computer                                                    |
-| `/practice/` | The practice pitch                                                                          |
-| `/rules/`    | How Kubb is played, and how to throw on the web                                             |
-| `/support/`  | How to reach Jamie, and quick answers (the App Store listing's Support URL)                 |
+On play.throwingwood.com:
+
+| Path         | What                                                                  |
+| ------------ | --------------------------------------------------------------------- |
+| `/`          | The game's home: PLAY ONLINE, PRACTICE, PLAY THE COMPUTER, your games |
+| `/p/<code>`  | A pitch; `#<n>` opens its game `n`'s replay (not indexed)             |
+| `/e/<code>`  | A pitch's replay alone, for embedding                                 |
+| `/practice/` | The practice pitch                                                    |
+| `/settings/` | The device's settings                                                 |
+
+On throwingwood.com (a game path there answers 301 to play.):
+
+| Path                                                                   | What                                                                                |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `/`                                                                    | The landing page: what the game is, every platform, the nine scenes, the newsletter |
+| `/ios/`                                                                | The iPhone, iPad, Apple TV and Vision Pro apps (src/site/site.mjs)                  |
+| `/playdate/`                                                           | The Playdate game                                                                   |
+| `/engine/`                                                             | The Kubb Engine                                                                     |
+| `/kubb/`, `/throw/`, `/play-together/`, `/scenes/`, `/faq/`, `/press/` | Reading pages in Markdown (`content/`)                                              |
+| `/rules/`                                                              | How Kubb is played, and the rules in full                                           |
+| `/changelog/`                                                          | What's new                                                                          |
+| `/love/`                                                               | Kubb sites we love                                                                  |
+| `/pitchside/`                                                          | Kubb: Pitchside, with its support, privacy and stats pages                          |
+| `/support/`                                                            | Quick answers and how to reach us (the App Store listing's Support URL)             |
 
 Finished games offer **Pitchside stats** on their score sheet. You can also open a
 completed standard-rules `.pkn` or `.txt` file directly in the [web report](https://throwingwood.com/pitchside/stats/).
 The browser computes team comparisons, player statistics and turn summaries locally.
 
-Every page is in `src/site/`: the landing pages in `landing.mjs`, rules, privacy, support
-and the game pages in `pages.mjs`. A path without its trailing slash
+Every page is in `src/site/`: the landing pages and the game's home in `landing.mjs`,
+rules, privacy, support and the game pages in `pages.mjs`, the Markdown pages from
+`content/` through `markdown.mjs`. A path without its trailing slash
 redirects to it (`infra/viewer-request.js`). The landing pages' pictures are real
 captures in `public/landing/` (WebP; each `<img>` takes its size from the file).
 

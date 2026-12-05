@@ -89,7 +89,7 @@ build (`KUBB_PRODUCTION=true`) with `validate:site`, then the default build with
 ## The version and What's new
 
 `package.json`'s `version` is the web app's. The label everywhere is that version with the
-newest carried engine's, `1.28.1 (1.13.0)` (`src/site/release.js`); the deployed commit is
+newest carried engine's, `1.41.4 (1.13.7)` (`src/site/release.js`); the deployed commit is
 the identity for freshness and reports and never goes in the label. The app's version never
 goes on the pitch wire, a rider, a kept match, replay, embed, share or reel: those name only
 the match's engine.
@@ -122,8 +122,8 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   function `throwing-wood-api`, its table and private games bucket); `kubb-xyz-delivery`
   (the GitHub OIDC role `main` deploys with). Never edit their records in the console.
   The old kubb.thingelstad.xyz and www answer 301 to throwingwood.com.
-- **The game on its own host**, play.throwingwood.com (the owner, 2026-12-04; before the
-  PWA): one switch, `"playHost"` in `infra/deployment.json`. On, the site stack's
+- **The game on its own host**, play.throwingwood.com (the owner, 2026-12-04; live since
+  web 1.27.0): one switch, `"playHost"` in `infra/deployment.json`, on. The site stack's
   `PlayHost` adds the name to the certificate, aliases and zone, and the viewer request
   function (`PLAY`, written in by `tools/site-template.mjs`) sends the game's pages
   (`/p/`, `/e/`, `/practice/`, `/settings/`, `/pitch/`, `/embed/`) there; play.'s `/` is
@@ -136,12 +136,14 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   throwingwood.com until the apps in people's hands read play. links. A browser's `kubb:`
   and `kubb.` keys come over once through a hidden frame of throwingwood.com's `/handoff/` (`src/net/handoff.js`). The pitch server stays on
   workers.dev (a delegated Cloudflare subzone is Enterprise only; the zone stays on Route
-  53). Turning it on: apply pitches, deploy the pitch server, `"playHost": true`, apply
-  site, merge.
+  53): `wss://pitch.throwingwood.workers.dev`, with the older
+  `throwingwood-pitches` address kept for builds that carry it
+  (`backend/pitch-server/README.md` "Two addresses").
 - Live play is the pitch server on Cloudflare Durable Objects (`docs/PITCH-SERVER.md`,
   wire `backend/pitch-server/PROTOCOL.md`); everything else is AWS (`backend/api/API.md`).
   The api has day caps and an origin gate (API.md), no CloudWatch alarms and no budget, by
-  Jamie's choice (2026-11-30). Stored games and reports never expire.
+  Jamie's choice (2026-11-30). Recorded games and reports are kept for good; a pitch's
+  state and replays are kept a year and served for 28 days (API.md "The replay window").
 - Logs: the api and reel functions log JSON through `logLine` (`backend/log.mjs`); the
   `product` lines never say who (`PRODUCT_FIELDS`, pinned by a test). Those fields and the
   pitch server's `log.mjs` events feed Jamie's three Grafana dashboards: treat them as a
@@ -222,8 +224,9 @@ host sends; locally a test reads `window.__kubbErrors`.
   names checked as the pitch server checks them, never players' names or member ids;
   anything that fails gives the static card.
 - Highlight reels are rendered on AWS from the kept replay on the match's own engine
-  (`docs/REEL.md`, `docs/REEL-RUNBOOK.md`); a match against the computer gets one once
-  shared. `npm run dev` renders none. Never point a test at production.
+  (`docs/REEL.md`, `docs/REEL-RUNBOOK.md`), one per game on a pitch (the newest game's
+  is the pitch's `reel`, an earlier one's `reel#<n>`); a match against the computer gets
+  one once shared. Reels and stats are per game, never across a pitch. `npm run dev` renders none. Never point a test at production.
 
 ## Names
 
@@ -258,8 +261,15 @@ Where the detail is (read the section before changing the part):
   worker `src/sw/service-worker.js`, registered on the game's host only). Practice, solo
   and watch play offline; a shared pitch says it needs the internet. One cache per
   build, replaced by the next deploy's worker: docs/CLIENT.md "Installed and offline".
-- The thrower's view shows the whole pitch by default (web 1.39.0; `?view=off` keeps the
-  engine's aim camera): docs/CLIENT.md "The whole pitch".
+- The thrower's view shows the whole pitch on a computer or tablet (web 1.39.0); a phone
+  opens on the engine's closer aim camera, as the iPhone app does (web 1.41.2;
+  `?view=pitch` asks for the whole pitch, `?view=off` the aim camera anywhere):
+  docs/CLIENT.md "The whole pitch".
+- A scene's colours and the pieces' models are the engine's data since 1.13.5 to 1.13.7
+  (`wood.palette`, `wood.piece`, `wood.sets`), taken from this renderer; the Apple apps
+  draw from them. Until this renderer reads them too (it still draws from
+  `src/render/palette.js` and the scenes' modules), change a colour in the engine first,
+  then here to match.
 - Pitch lines are thin on purpose (`src/render/world.js` `tune.lineWidth`, 1.2 cm).
 
 ## Docs
