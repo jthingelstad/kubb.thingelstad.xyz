@@ -720,6 +720,61 @@ browserTest("a finished pitch plays its match again", async () => {
   }
 });
 
+// A game's link on a pitch left at its last winner card (QA 2026-12-05: everyone closed
+// the page at the end, so the pitch never went back to the lobby): /p/<code>#1 opens
+// game 1's replay over that card, not the last game's result, and BACK returns to it.
+browserTest(
+  "a game's link opens its replay when the pitch was left at the winner card",
+  async () => {
+    const code = makePitchCode();
+    const solo = await join(code, "Agreeable Ash");
+    await solo.click("[data-test=join-B]");
+    await waitFor(solo, () =>
+      document.querySelector(".team-a")?.textContent.includes("computer"),
+    );
+    for (const n of [1, 2]) {
+      if (n === 1) await solo.click("[data-test=lobby-start]");
+      else await solo.click("[data-test=rematch]");
+      await waitFor(
+        solo,
+        (n) =>
+          window.__kubb.pitch.state().mode === "match" &&
+          window.__kubb.pitch.local?.n === n,
+        n,
+      );
+      await settle(solo);
+      await solo.evaluate(() => window.__kubb.game.resign("B"));
+      await waitFor(solo, () => !!document.querySelector("[data-test=winner]"));
+      const deadline = Date.now() + 20000;
+      while (!(await rooms.api.store.getGame(code, n))) {
+        if (Date.now() > deadline) throw new Error(`no replay of game ${n}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    const late = await join(code, "Eager Elm", "portrait", {
+      lobby: false,
+      hash: "#1",
+    });
+    await late.waitForSelector("[data-test=replay-bar]", { timeout: 20000 });
+    assert.ok(
+      await late.evaluate(() =>
+        window.__kubb.pitch.log.some((e) => e[1] === "replay" && e[2] === 1),
+      ),
+      "game 1's replay",
+    );
+    await late.click("[data-test=replay-close]");
+    await waitFor(late, () => !!document.querySelector("[data-test=winner]"));
+    assert.equal(
+      await late.evaluate(() => window.__kubb.pitch.state().mode),
+      "match",
+    );
+    for (const p of [solo, late]) {
+      assert.deepEqual(p.errors, []);
+      await p.context().close();
+    }
+  },
+);
+
 // Every game on a pitch keeps its own replay (Jamie, 2026-12-04): two games, the
 // lobby lists both, /p/<code>#1 opens the first game's replay after the second has
 // ended, and the player's home lists both under Your online games, each with its link.

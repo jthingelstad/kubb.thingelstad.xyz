@@ -526,9 +526,14 @@ export class Pitch {
   openHashGame() {
     const n = gameInHash(location.hash);
     if (!n || this.hashGameDone === location.hash) return;
-    if (this.mode !== "lobby") return;
+    if (this.mode !== "lobby" && !this.matchOver()) return;
     this.hashGameDone = location.hash;
     this.watchGame(n);
+  }
+
+  // A finished match on screen (its winner card): a game's link may open over it.
+  matchOver() {
+    return this.mode === "match" && this.game.need?.kind === "over";
   }
 
   // One game of the pitch, played again here: the last one from hand, any other read
@@ -537,7 +542,8 @@ export class Pitch {
     if (this.lastReplay?.n === n) return this.watch(this.lastReplay);
     const a = await askReplay({ ...this.apiOpts(), code: this.code, n });
     const r = replayFrom(a, (r) => this.keptCheck(r));
-    if (this.mode !== "lobby" && this.mode !== "sealed") return;
+    if (this.mode !== "lobby" && this.mode !== "sealed" && !this.matchOver())
+      return;
     if (r?.n === n) return this.watch(r);
     // past its 28 days (src/replay/window.js): how it ended, and the sentence
     const gone = a?.expired === true && a.n === n;
@@ -547,7 +553,18 @@ export class Pitch {
         ? `Game ${n}: ${expiredTitle(a.result)}`
         : `No replay of game ${n}`,
       text: gone ? EXPIRED_REPLAY : "This pitch keeps no replay of that game.",
-      actions: [["OK", () => (close(), this.lobby?.show()), "go"]],
+      actions: [
+        [
+          "OK",
+          () => {
+            close();
+            if (this.matchOver()) {
+              if (this.overSnap) this.adoptSnap(this.overSnap); // its winner card again
+            } else this.lobby?.show();
+          },
+          "go",
+        ],
+      ],
       test: "no-game-replay",
     });
   }
@@ -2720,6 +2737,9 @@ export class Pitch {
       );
     }
     this.winnerCard(need, m, data, arrived);
+    // `/p/<code>#<n>` opened on a pitch whose last match is over and not yet back in
+    // the lobby (everyone left at the winner card): game n's replay, as in the lobby
+    if (arrived) this.openHashGame();
     // arrived part way or after the end: the replay is the api's, offered when it is
     // this match and ends on the same hash
     if (!data) this.lookForKept(need, m);

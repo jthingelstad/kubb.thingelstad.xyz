@@ -213,7 +213,12 @@ export function verdictBox(L, { adv = false } = {}) {
   const s = L.safe;
   if (L.tall) {
     // under the Kid or advantage line's chip when it shows (game.css .adv, hud.js)
-    const y = L.minimap.y + (adv ? t.verdictAdv : 0);
+    let y = L.minimap.y + (adv ? t.verdictAdv : 0);
+    // practice's corner row (BATONS | KUBBS, RESET) stands under the header at the
+    // left, at the minimap's top: the verdict goes under it (QA 2026-12-05: the chips
+    // covered it on every phone held upright)
+    const row = cornerRow(L);
+    if (row) y = Math.max(y, row.y + row.height + t.verdictGap);
     let left = s.left + t.plateEdge;
     let right = L.minimap.x - t.verdictGap;
     const tr = L.tray;
@@ -224,15 +229,44 @@ export function verdictBox(L, { adv = false } = {}) {
     }
     return { x: left, y, width: Math.max(0, right - left) };
   }
-  const y = L.header.y;
+  let y = L.header.y;
   const a = L.header.x + L.header.width + t.verdictGap;
   let b = L.W - s.right - t.plateEdge;
+  // the corner's plates at the top right (practice's BATONS | KUBBS and RESET, the
+  // watch view's tray) share the header's row (QA 2026-12-05: a phone on its side had
+  // them over the chips): the verdict stops short of them where that leaves a full
+  // box, else it goes under them, as wide as the row allowed before
+  const row = cornerRow(L);
+  if (row && row.x < b) {
+    if (row.x - t.verdictGap - a >= t.verdictCompactW) b = row.x - t.verdictGap;
+    else y = row.y + row.height + t.verdictGap;
+  }
   const d = L.dial;
   if (L.meterSide === "right" && d && d.y < y + t.verdictTallWide)
     b = Math.min(b, d.x - t.verdictGap);
   const half = L.W / 2 - a;
   const width = half >= 160 && a + 2 * half <= b ? 2 * half : b - a;
   return { x: a, y, width: Math.max(0, width) };
+}
+
+// The corner's row of plates the header leaves room for (headerBox): practice's
+// BATONS | KUBBS and RESET or the watch view's tray, at the top right of a wide
+// canvas (moved in by meterRoom), under the header at the left of a tall one.
+// null when there is none.
+export function cornerRow(L) {
+  const w = L?.corner ? tune.trayW[L.corner] : null;
+  if (!w || !L.header) return null;
+  const s = L.safe ?? {};
+  if (L.tall)
+    return {
+      x: (s.left ?? 0) + tune.plateEdge,
+      y: L.header.y + L.header.height + tune.mapGap,
+      width: w,
+      height: tune.railH,
+    };
+  const x =
+    L.W - (s.right ?? 0) - (L.meterRoom?.right ?? 0) - tune.trayRight - w;
+  return { x, y: L.header.y, width: w, height: tune.railH };
 }
 
 // The frame x the view should centre on to keep frame x `fx` in sight with
@@ -465,7 +499,16 @@ export function layoutFor(
       height: h,
     };
   }
-  const base = { W, H, safe: s, tall, phone, coarse: !!coarse, railH: rh };
+  const base = {
+    W,
+    H,
+    safe: s,
+    tall,
+    phone,
+    coarse: !!coarse,
+    railH: rh,
+    corner: header,
+  };
   const linear =
     meter === "linear" && !swipe
       ? linearBox(W, H, s, tall, minimap, meterSide)
