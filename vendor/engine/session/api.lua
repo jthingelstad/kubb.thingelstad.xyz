@@ -22,6 +22,8 @@ import "session/neighbours"
 import "session/record"
 import "session/trust"
 import "session/slice"
+import "core/wood"
+import "core/palette"
 import "pitch/api"
 
 local json, session, wide, replay, check = tw.web.json, tw.web.session, tw.web.wide, tw.web.replay, tw.web.check
@@ -661,12 +663,35 @@ function M.ground(a)
 	return { on = true, pitch = tw.ground.describe(G, step) }
 end
 
+-- wood.piece { kind, set, look, team } -> { kind, size, mesh, paint } (core/wood.lua);
+-- wood.sets {} -> { sets = { id = { bands, head, detail, ... } } };
+-- wood.palette { scene } -> { scene, palette = { ground, wood, stake, ink, ... } } (1.13.7,
+-- core/palette.lua; an id the catalogue does not have is Park's), and with no scene
+-- -> { scenes = { id = palette } }.
+local function woodCall(name, arg)
+	local a = (arg and arg ~= "") and json.decode(arg) or {}
+	if name == "piece" then
+		local kind = a.kind
+		if kind ~= "kubb" and kind ~= "king" and kind ~= "baton" then
+			error("wood.piece: kind must be kubb, king or baton", 0)
+		end
+		return json.encode(tw.wood.piece(kind, a.set, a.look, a.team))
+	elseif name == "sets" then
+		return json.encode { sets = json.object(tw.wood.sets) }
+	elseif name == "palette" then
+		if a.scene == nil then return json.encode { scenes = json.object(tw.palette.scenes) } end
+		local id = tw.palette.scenes[a.scene] and a.scene or "day"
+		return json.encode { scene = id, palette = tw.palette.of(id) }
+	end
+	error("unknown call wood." .. tostring(name), 0)
+end
+
 local function call(method, arg)
 	-- (1.7.0) a job in flight: only the calls it allows (IN_FLIGHT_OK); an action is
 	-- refused as an action, anything else (snapshot and hash among them) with an error
 	if J and type(method) == "string" and not IN_FLIGHT_OK[method]
 		and not (method:find("^pitch%.") or method:find("^room%.") or method:find("^names%.")
-			or method:find("^neighbours%.") or method:find("^record%.")) then
+			or method:find("^neighbours%.") or method:find("^record%.") or method:find("^wood%.")) then
 		if IN_FLIGHT_REFUSED[method] then
 			return json.encode { ok = false, inFlight = true, why = inFlightWhy(), need = J.view and J.view.need }
 		end
@@ -684,6 +709,8 @@ local function call(method, arg)
 		if method:sub(1, 11) == "neighbours." then return tw.web.neighbours.call(method:sub(12), arg) end
 		-- record mode (session/record.lua, docs/RECORD.md): its own game, no session
 		if method:sub(1, 7) == "record." then return tw.web.record.call(method:sub(8), arg) end
+		-- the pieces as 3D models (core/wood.lua, docs/SESSION.md "Wood"): no session needed
+		if method:sub(1, 5) == "wood." then return woodCall(method:sub(6), arg) end
 	end
 	local f = M[method]
 	if not f then error("unknown call " .. tostring(method), 0) end
