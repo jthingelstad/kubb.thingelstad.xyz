@@ -1,9 +1,9 @@
 {
   "repository": "jthingelstad/kubb-engine",
-  "tag": "v1.13.7",
-  "commit": "3d29291878ee7f8c674de9a8e62b6d68b1dd392c",
+  "tag": "v1.13.8",
+  "commit": "3a3f6da277d5b790a8f973c4fe83df3d6db4d8f4",
   "files": {
-    "engine.json": "87a505c1326e7cdb86627db094bb79196889d83092e9cbda4487ca16da898cfb",
+    "engine.json": "b711d1f0dac948f163c585811d747d0d8f8d645992c42ea497a174d6ff76b6a1",
     "LICENSE": "de0c7d070681e50fdd7aa83fa32408c86867238eeedaa75ccea617fe854de4b3",
     "golden/drive.lua": "2498a1bee8dd965dc502d5625cd73f695b91adfcb4cca0d46ffb74823edd2435",
     "golden/hashes.json": "d998e21dd60d9bc473bf8ff0c5fd97018266060b34195b379c4c72db1d4509c5"

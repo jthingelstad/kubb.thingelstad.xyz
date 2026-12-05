@@ -20,9 +20,9 @@ import {
   SCENES,
 } from "../../src/render/scenes.js";
 
-// Re-pinned for web 1.12.1 after removing the three mowing passes from Park.
+// Re-pinned for web 1.41.5: the king's crown a third shallower (engine 1.13.8).
 const PINNED =
-  "de83b03661af4e7684719ca249f4d286d9b55ba879f9437acf3839d9d969eefe";
+  "ad8f47938fc440e84f9b5503d575a05f435ca7495017ec84e37a8f0dec91af63";
 
 // A context that writes every call and every property set as a line.
 function recorder() {

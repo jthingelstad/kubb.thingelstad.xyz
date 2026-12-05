@@ -1,6 +1,25 @@
 [
   {
     "part": "web",
+    "version": "1.41.5",
+    "date": "2026-12-05",
+    "engine": "1.13.8",
+    "notes": [
+      "The lines are easier to see on the Beach, now rope brown on the sand, and on the Tournament's deeper grass.",
+      "The king's crown is cut less deep."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.8",
+    "date": "2026-12-05",
+    "throws": "same",
+    "notes": [
+      "The engine now holds the stakes' model, the pitch's lines and the sets' names for every version of the game. Every throw plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.4",
     "date": "2026-12-05",
     "engine": "1.13.7",

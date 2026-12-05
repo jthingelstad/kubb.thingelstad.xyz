@@ -72,7 +72,7 @@ export const tune = {
   outlineMin: 1,
   outlineMax: 3.4,
   // the king's drawing, fractions of its height (render/world.lua)
-  kingCrown: 0.11,
+  kingCrown: 0.073, // a third shallower (engine 1.13.8 wood.crownCut; Jamie 2026-12-05)
   kingCollar: 0.66,
   kingCollarTop: 0.73,
   kingRing: 0.6,

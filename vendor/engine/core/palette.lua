@@ -29,6 +29,11 @@
 --
 -- A client reads them with kubbCall("wood.palette", { scene }) (docs/SESSION.md "Wood").
 
+-- 1.13.8 (Jamie, 2026-12-05: brighten the faint lines on every client): Beach's lines a
+-- rope brown on its sand (4.4:1, white was 1.4:1), and Tournament's grass and stripes
+-- 8% deeper so its white lines read at 3.1:1 on the stripes (were 2.6:1). Every line
+-- is at least 3:1 on the pitch under it (test_wood).
+
 local palette = {}
 
 palette.scenes = {
@@ -40,7 +45,7 @@ palette.scenes = {
 		wood = { bevel = 0xfff3d8, ["end"] = 0xe2bf86, endShade = 0xa87a42, grain = 0xc79d63, grainShade = 0x8d6535, light = 0xecd2a0, ring = 0xc0935a, shade = 0xb88a4f, top = 0xf6e4bf },
 	},
 	beach = {
-		ground = { haze = 0xe9dcb6, line = 0xffffff, pitch = 0xecd59f, rough = 0xe0c184, sky = 0xd4eef7, speck = 0xbf9b5c },
+		ground = { haze = 0xe9dcb6, line = 0x7a5a2e, pitch = 0xecd59f, rough = 0xe0c184, sky = 0xd4eef7, speck = 0xbf9b5c },
 		ink = 0x16130f,
 		kingMark = 0x2a2118,
 		stake = { ["end"] = 0xb38550, endShade = 0x8a6234, light = 0xc9a06a, shade = 0x8a6234, top = 0xb38550 },
@@ -54,7 +59,7 @@ palette.scenes = {
 		wood = { bevel = 0xffffff, ["end"] = 0xddfcf4, endShade = 0x6fbfae, grain = 0xa9ebdc, grainShade = 0x66b5a5, halo = 0x5ff0d2, light = 0xc8f8ec, ring = 0xa4e7d8, shade = 0x82d3c2, top = 0xf4fffc },
 	},
 	tournament = {
-		ground = { haze = 0xcfe4c4, line = 0xffffff, pitch = 0x5fa43c, rough = 0x4f9234, sky = 0xe2f2f7, speck = 0x356e23, stripe = 0x6bb146 },
+		ground = { haze = 0xcfe4c4, line = 0xffffff, pitch = 0x579637, rough = 0x4f9234, sky = 0xe2f2f7, speck = 0x356e23, stripe = 0x62a240 },
 		ink = 0x16130f,
 		kingMark = 0x2a2118,
 		stake = { ["end"] = 0xb38550, endShade = 0x8a6234, light = 0xc9a06a, shade = 0x8a6234, top = 0xb38550 },
