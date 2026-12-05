@@ -4,6 +4,7 @@
 // advantage line, its ring low on an upright screen, in the linear meter's throw zone).
 // A finger on the ring, or near its rim, is the aim's, a tap or a drag; the knob still
 // strokes; low on the other half of the screen aims and low on the meter's half strokes.
+// Since web 1.42.0 a pull mostly down from the ring is the throw (the owner, 2026-12-05).
 // src/game/target-ring.js, Game.down; the iPhone app's TargetRingTests.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
@@ -73,6 +74,7 @@ const press = (page, x, y, path = []) =>
       const m1 = g.out?.aim?.marker;
       return {
         kind,
+        swinging: !!g.timedSwing,
         phase: g.phase,
         playing: !!g.play,
         moved: !!m1 && (m1.x !== m0.x || m1.y !== m0.y),
@@ -151,6 +153,30 @@ for (const side of ["right", "left"])
             "summon",
             `(${x}, low)`,
           );
+        // a pull mostly down from the ring is the throw (the owner, 2026-12-05, QA 2.0:
+        // a phone on its side puts the ring where HOW TO THROW says to pull); a drag
+        // sideways from it still aims
+        const across = await press(page, at.c.x, at.c.y, [
+          [12, 2],
+          [12, 2],
+          [12, 2],
+        ]);
+        assert.equal(across.kind, "target");
+        assert.equal(across.moved, true, "a sideways drag aims");
+        assert.equal(across.swinging, false);
+        const pull = await press(page, at.c.x, at.c.y, [
+          [0, 12],
+          [1, 12],
+          [0, 12],
+          [0, 12],
+        ]);
+        assert.equal(pull.kind, "target", "the press starts on the ring");
+        assert.equal(
+          pull.moved,
+          false,
+          "the pull leaves the circle where it was",
+        );
+        assert.equal(pull.swinging, true, "let go, the swing runs");
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();

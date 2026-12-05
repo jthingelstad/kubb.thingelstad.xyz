@@ -3798,6 +3798,10 @@ export class Game {
     this.ptr = {
       id: e.pointerId,
       kind,
+      // a finger on the target's ring with the throw summoned by a pull (the owner,
+      // 2026-12-05, QA 2.0: on its side the ring sits low, where HOW TO THROW says to
+      // pull): a pull mostly down from it is the throw, any other drag or a tap aims
+      ringPull: kind === "target" && touch && this.hiddenOn(),
       x0: x,
       y0: y,
       x,
@@ -3913,11 +3917,13 @@ export class Game {
       trackTimed(p.stroke, this.pos(e).y);
       return;
     }
-    if (p.kind === "summon") {
+    if (p.kind === "summon" || (p.kind === "target" && p.ringPull)) {
       const { x, y } = this.pos(e);
       const dx = x - p.x0;
       const dy = y - p.y0;
       if (Math.hypot(dx, dy) <= tune.tapSlop) return;
+      const ring = p.kind === "target";
+      p.ringPull = false;
       if (dy > Math.abs(dx) * 0.6 && this.phase === "aim" && this.mayAct()) {
         // a pull down: the throw, the clock summoned over the press
         p.kind = "timed";
@@ -3930,8 +3936,9 @@ export class Game {
         trackTimed(p.stroke, y);
         return;
       }
-      // any other drag nudges the aim, as a drag on the pitch does
-      p.kind = "tap";
+      // any other drag nudges the aim, as a drag on the pitch does (from the ring:
+      // the ring's own drag)
+      if (!ring) p.kind = "tap";
     }
     const { x, y } = this.pos(e);
     p.x = x;

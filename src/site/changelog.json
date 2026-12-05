@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.42.0",
+    "date": "2026-12-05",
+    "engine": "1.13.8",
+    "notes": [
+      "On a touchscreen, pulling down from the target's circle now throws, so you can start a throw wherever your thumb lands. A tap or a sideways drag on the circle still moves it."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.41.7",
     "date": "2026-12-05",
     "engine": "1.13.8",
