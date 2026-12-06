@@ -2961,6 +2961,10 @@ browserTest(
     const startMatch = async () => {
       await page.click("[data-test=start]");
       await waitPhase(page, "aim", 10000);
+      // Aiming starts before the new match acquires its lock and claims the save.
+      await page.waitForFunction(
+        () => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id,
+      );
     };
     const resign = async () => {
       await page.click("[data-test=menu]");
