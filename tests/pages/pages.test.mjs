@@ -780,6 +780,7 @@ test("no reel tags for a reel not done, of another version, of another pitch, or
     { v: 7, state: "rendering", wide: null },
     { v: 6, state: "done", wide: `/reels/${code}/6-r1-0.7/wide.mp4` },
     { v: 7, state: "done", wide: `/reels/zzzz2345/7-r1-0.7/wide.mp4` },
+    { v: 7, state: "done", wide: `/reels/${code}/7-r1-0.7/tall.mp4` },
     { v: 7, state: "done", wide: "https://elsewhere.example/x.mp4" },
     { v: 7, state: "failed", why: "render" },
     "throw",

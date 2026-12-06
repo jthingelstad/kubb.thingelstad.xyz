@@ -54,6 +54,15 @@ export function reelPaths(code, v, tag) {
   return { tall: `/${k.tall}`, wide: `/${k.wide}`, edit: `/${k.edit}` };
 }
 
+const REEL_PATH =
+  /^\/reels\/([2-9a-hjkmnp-z]{8,24})\/([0-9]{1,13})-r[0-9]{1,4}-[0-9]{1,4}\.[0-9]{1,4}\/(tall|wide)\.mp4$/;
+
+// A site path of this pitch's reel: { v, format } or null.
+export function reelPath(path, code) {
+  const m = REEL_PATH.exec(typeof path === "string" ? path : "");
+  return m && m[1] === code ? { v: Number(m[2]), format: m[3] } : null;
+}
+
 // One render's identity on the reel item: the api function writes it, the reel
 // function only updates an item that still carries it.
 export const reelJob = (v, tag) => `${v}-${tag}`;

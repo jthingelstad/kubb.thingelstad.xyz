@@ -9,7 +9,7 @@
 //   const data = await piecesData();   // { engine, sets: [{ id, name }], meshes, sizes, paints }
 import { Engine } from "../src/engine/index.js";
 import { bundleLua } from "./lua-bundle.mjs";
-import { checkPaintedSets } from "./painted-sets.mjs";
+import { checkRenderPaints } from "./render-paints.mjs";
 
 const KINDS = ["kubb", "king", "baton"];
 
@@ -25,7 +25,7 @@ export async function piecesData(sources = bundleLua()) {
       throw new Error(
         "the engine names no sets (wood.sets order and names: 1.13.8)",
       );
-    checkPaintedSets(catalogue);
+    checkRenderPaints(engine, catalogue);
     const out = {
       engine: engine.version,
       sets: order.map((id) => ({ id, name: names[id] ?? id })),

@@ -402,7 +402,7 @@ function main(argv) {
       );
       execFileSync(
         process.execPath,
-        [path.join(here, "tools", "painted-sets.mjs")],
+        [path.join(here, "tools", "render-paints.mjs")],
         { stdio: "inherit" },
       );
     } else if (mode === "drop") {

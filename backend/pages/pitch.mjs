@@ -13,6 +13,7 @@
 // Nothing here imports src/site/site.mjs (it reads a file at load, which the
 // package does not carry); tests/pages checks these two against it.
 import { gunzipSync } from "node:zlib";
+import { reelPath } from "../reels/tag.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
 import { replayOpen } from "../../src/replay/window.js";
 
@@ -179,11 +180,6 @@ export function resultOf(kept) {
   };
 }
 
-// A reel's wide file, as the reel function writes it (backend/reels/tag.mjs reelPaths):
-// `v` is the kept replay's, the epoch ms its match ended.
-const REEL_WIDE =
-  /^\/reels\/([2-9a-hjkmnp-z]{8,24})\/[0-9]{1,13}-r[0-9]{1,4}-[0-9]{1,4}\.[0-9]{1,4}\/wide\.mp4$/;
-
 // The kept replay's highlight reel, when it is done and is this replay's (the same
 // version): { wide } or null. Anything that fails is no reel.
 async function readReel(item, code, keptV) {
@@ -195,8 +191,7 @@ async function readReel(item, code, keptV) {
       "exp",
     ]);
     if (!r || r.state !== "done" || r.v !== keptV) return null;
-    const m = REEL_WIDE.exec(r.wide ?? "");
-    return m && m[1] === code ? { wide: r.wide } : null;
+    return reelPath(r.wide, code)?.format === "wide" ? { wide: r.wide } : null;
   } catch {
     return null;
   }

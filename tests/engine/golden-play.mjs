@@ -65,6 +65,8 @@ export async function playGolden(
     assert.equal(m.name, want.name);
     assert.equal(m.start, want.start, `${m.name}: the starting hash`);
     assert.deepEqual(m.actions, want.actions, `${m.name}: the actions`);
+    assert.deepEqual(m.winner, want.winner, `${m.name}: the winner`);
+    assert.equal(m.turns, want.turns, `${m.name}: the turn count`);
     actions += m.actions.length;
   });
   return actions;
