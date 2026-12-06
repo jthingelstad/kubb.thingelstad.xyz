@@ -5,6 +5,7 @@
 // The rest of the client (HUD, cards, lobby) takes its colours from here
 // too, so a team or a target is the same colour everywhere.
 
+import GROUNDS from "./scene-grounds.json" with { type: "json" };
 import SETS from "./painted-sets.json" with { type: "json" };
 
 export const INK = "#16130f"; // outlines, shadows, the type's edge: the 1.0 system's one ink (it was #17140f)
@@ -483,15 +484,7 @@ export const BEACH = {
   wet: "#c9a96b", // the sand the waves reach
   shore: 11.2, // m: where the sand meets the sea, 3 m past the far baseline (the aim
   // view sees about 6 m past it on a wide screen, the sea a band at its top)
-  ground: {
-    pitch: "#ecd59f",
-    rough: "#e0c184",
-    speck: "#bf9b5c",
-    sky: "#d4eef7",
-    haze: "#e9dcb6",
-    // rope brown: white on the sand was 1.4:1 (engine 1.13.8, Jamie 2026-12-05)
-    line: "#7a5a2e",
-  },
+  ground: GROUNDS.beach,
   umbrella: ["#e5484d", "#ffffff", "#f2b705", "#ffffff"],
   towel: ["#33b6e8", "#ffffff", "#e5484d", "#f2b705"],
   pole: "#efe6d6",
@@ -506,14 +499,7 @@ export const BEACH = {
 export const MINNESOTA = {
   sky: { top: "#8fa9c6", low: "#e8eef4" },
   sun: { face: "#fbf5e2", halo: "rgba(255, 250, 230, 0.4)" },
-  ground: {
-    pitch: "#eef3f8",
-    rough: "#dfe8f1",
-    speck: "#b4c6da",
-    sky: "#e8eef4",
-    haze: "#eef2f6",
-    line: "#3f78bd", // white lines vanish on snow: blue paint, as on a winter pitch
-  },
+  ground: GROUNDS.snow,
   bank: "#f7fafd", // the snowbanks round the park
   bankShade: "#c9d7e6",
   pine: { leaf: "#2f5e48", trunk: "#5a4030", snow: "#f7fafd", ink: INK },
@@ -554,17 +540,7 @@ export const PARK = {
 // Numbered pitches on mown grass, with a canopy beyond the neighbouring row.
 export const TOURNAMENT = {
   sky: { top: "#86c3e6", low: "#e2f2f7" },
-  ground: {
-    // 8% deeper than the Park's so the white lines read 3:1 on the stripes (engine
-    // 1.13.8, Jamie 2026-12-05)
-    pitch: "#579637",
-    stripe: "#62a240",
-    rough: "#4f9234",
-    speck: "#356e23",
-    sky: "#e2f2f7",
-    haze: "#cfe4c4",
-    line: "#ffffff",
-  },
+  ground: GROUNDS.tournament,
   neighbour: { pitch: "#538f34", stripe: "#5c993c", line: "#f4f8ee" },
   card: { face: "#f2eedc", digit: "#292922" },
   tent: { roof: ["#ffffff", "#1f3a7a"], leg: "#d7d0c2" },

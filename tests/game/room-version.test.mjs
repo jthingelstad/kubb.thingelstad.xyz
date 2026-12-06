@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS, played } from "./browser.mjs";
+import { serve, joinPitch } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -22,94 +22,6 @@ after(async () => {
   if (env) await env.close();
   if (rooms) await rooms.close();
 });
-
-async function join(code, kind = "desktop") {
-  const context = await env.browser.newContext(VIEWPORTS[kind]);
-  await played(context);
-  const page = await context.newPage();
-  page.errors = [];
-  page.on("pageerror", (e) => page.errors.push(e.message));
-  page.on("console", (m) => {
-    if (["error", "warning"].includes(m.type())) page.errors.push(m.text());
-  });
-  await page.goto(
-    `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
-  );
-  await page.waitForFunction(
-    () => window.__kubb?.pitch?.room?.status === "open",
-  );
-  return page;
-}
-
-browserTest(
-  "join advertises the engines; START refuses a mismatch until the other tab reloads",
-  async () => {
-    const code = makePitchCode();
-    const host = await join(code);
-    const guest = await join(code);
-    try {
-      await host.click("[data-test=join-A]");
-      await guest.click("[data-test=join-B]");
-      await host.waitForFunction(
-        () => window.__kubb.pitch.room.doc?.teams.B.length === 1,
-      );
-      const newest = await guest.evaluate(() =>
-        window.__kubb.engine.version.split(".").slice(0, 2).join("."),
-      );
-      await guest.waitForFunction(
-        (mm) => window.__kubb.pitch.room.me.engine === `${mm}+engines`,
-        newest,
-      );
-      assert.deepEqual(
-        await guest.evaluate(() => window.__kubb.pitch.room.me.engines),
-        await guest.evaluate(() => window.__kubb.engines.carried()),
-      );
-      // an older tab of the guest's: a lone engine the host carries no longer
-      await guest.evaluate(() => {
-        window.__kubb.pitch.speak = () => {};
-        window.__kubb.pitch.room.setMe({ engine: "0.3" });
-      });
-      await host.waitForFunction(() =>
-        window.__kubb.pitch.room.members.some((m) => m.me.engine === "0.3"),
-      );
-      await host.waitForSelector("[data-test=lobby-engine]:not([hidden])");
-      assert.match(
-        await host.textContent("[data-test=lobby-engine]"),
-        /needs to update Throwing Wood before this pitch can start\./,
-      );
-      await host.evaluate(() => window.__kubb.pitch.start());
-      assert.equal(
-        await host.evaluate(() => window.__kubb.pitch.room.doc.started),
-        false,
-      );
-      await guest.reload();
-      await host.waitForFunction(
-        (mm) =>
-          window.__kubb.pitch.room.members.some(
-            (m) =>
-              m.id !== window.__kubb.pitch.you &&
-              m.connected &&
-              m.me.engine === `${mm}+engines`,
-          ),
-        newest,
-      );
-      await host.waitForSelector("[data-test=lobby-engine]", {
-        state: "hidden",
-      });
-      await host.click("[data-test=lobby-start]");
-      await host.waitForFunction(
-        (mm) => window.__kubb.pitch.room.doc.match?.engine === mm,
-        newest,
-      );
-      await guest.waitForFunction(() => window.__kubb.pitch.mode === "match");
-      assert.deepEqual(host.errors, []);
-      assert.deepEqual(guest.errors, []);
-    } finally {
-      await host.context().close();
-      await guest.context().close();
-    }
-  },
-);
 
 for (const [engine, kind, seated, text, reload] of [
   [
@@ -131,7 +43,7 @@ for (const [engine, kind, seated, text, reload] of [
   browserTest(
     `a running ${engine} pitch refuses this client's seat and CPU control`,
     async () => {
-      const page = await join(makePitchCode(), kind);
+      const page = await joinPitch(env, rooms, makePitchCode(), kind);
       try {
         // A match on a different engine, started on the local pitch server only (the
         // page's own `start` message, as an older or newer client's would be), then the

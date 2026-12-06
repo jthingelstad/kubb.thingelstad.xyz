@@ -18,7 +18,10 @@
 // (backend/api/API.md "reel"). So the page never sends one on load. It knows a reel
 // is done only from the pitch page's own `og:video` tag, which the pages function writes
 // when the reel item is done beside this match's own kept replay (reelFromPage).
+import { reelPath } from "../../backend/reels/tag.mjs";
 import { apiCall } from "./api.js";
+
+export { reelPath };
 
 export const reelTune = {
   pollMs: 5000, // ask again this often while it renders and the card is open
@@ -56,18 +59,6 @@ export const REEL_WORDS = Object.freeze({
 // number for one game of a pitch (throwing-wood-<code>-2-tall.mp4).
 export const reelFileName = (code, format, n = null) =>
   `throwing-wood-${code}${n ? `-${n}` : ""}-${format}.mp4`;
-
-// A reel's files as the reel function writes them (backend/reels/tag.mjs reelPaths). The
-// version is the kept replay's, the epoch ms its match ended: 13 digits, as the pages
-// function's own pattern takes (backend/pages/pitch.mjs REEL_WIDE).
-const REEL_PATH =
-  /^\/reels\/([2-9a-hjkmnp-z]{8,24})\/([0-9]{1,13})-r[0-9]{1,4}-[0-9]{1,4}\.[0-9]{1,4}\/(tall|wide)\.mp4$/;
-
-// A site path of this pitch's reel: { v, format } or null.
-export function reelPath(path, code) {
-  const m = REEL_PATH.exec(typeof path === "string" ? path : "");
-  return m && m[1] === code ? { v: Number(m[2]), format: m[3] } : null;
-}
 
 // What the pitch page says of its reel on load: the pages function's og:video (the wide
 // file, at the site's origin) when the reel is done. { v, tall, wide } or null. `origins`

@@ -491,3 +491,22 @@ export async function dragSlider(
   if (!keep) await release();
   return release;
 }
+
+// Open a new player on the local pitch and collect browser diagnostics.
+export async function joinPitch(env, rooms, code, kind = "desktop") {
+  const context = await env.browser.newContext(VIEWPORTS[kind]);
+  await played(context);
+  const page = await context.newPage();
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  page.on("console", (m) => {
+    if (["error", "warning"].includes(m.type())) page.errors.push(m.text());
+  });
+  await page.goto(
+    `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
+  );
+  await page.waitForFunction(
+    () => window.__kubb?.pitch?.room?.status === "open",
+  );
+  return page;
+}
