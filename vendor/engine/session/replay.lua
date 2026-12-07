@@ -66,13 +66,6 @@ replay.MAX_TURNS = 2000
 
 local startDoc, commitDoc -- below: the finished document
 
-local function copy(v)
-	if type(v) ~= "table" then return v end
-	local out = {}
-	for k, x in pairs(v) do out[k] = copy(x) end
-	return out
-end
-
 function replay.new(d)
 	assert(type(d) == "table" and (type(d.setup) == "table" or type(d.start) == "string")
 		and type(d.log) == "table", "a replay needs its setup (or its start) and its log")
@@ -112,9 +105,7 @@ function replay.new(d)
 		r.start = d.start
 		r.s = session.restore(d.start, replay.NOBODY)
 	else
-		local o = copy(r.setup)
-		o.mode = "match"
-		r.s = session.new(o)
+		r.s = session.newFromSetup(r.setup)
 	end
 	r.s:setControl(replay.NOBODY)
 	if r.h0 ~= nil and r.s:hash() ~= r.h0 then r.differs = true end

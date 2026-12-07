@@ -25,6 +25,7 @@ import "core/namegen"
 import "core/namewords"
 import "core/throwplan"
 import "session/json"
+import "session/fnv"
 import "pitch/lobby"
 import "session/namecheck"
 
@@ -120,13 +121,6 @@ local function draw(call, seed)
 		if k > n then k = n end
 		return k
 	end
-end
-
--- FNV-1a 32 of a text, 8 hex digits (session.fnv, the snapshot's hash).
-local function fnv(text)
-	local h = 0x811c9dc5
-	for i = 1, #text do h = ((h ~ text:byte(i)) * 0x01000193) & 0xffffffff end
-	return string.format("%08x", h)
 end
 
 local R = {}
@@ -236,7 +230,7 @@ function R.words()
 		never = { table.unpack(words.never) },
 		defaults = { table.unpack(DEFAULTS) },
 	}
-	w.hash = fnv(json.encode(w))
+	w.hash = tw.web.fnv(json.encode(w))
 	WORDS = w
 	return w
 end
