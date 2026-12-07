@@ -607,13 +607,13 @@ ${signup()}`;
 export const PLAYDATE_MEDIA = "https://playdate.thingelstad.xyz/throwing-wood";
 export const PLAYDATE_REEL = `${PLAYDATE_MEDIA}/reel/throwing-wood-0.9.5`;
 export const PLAYDATE_BUILD = {
-  url: "https://files.thingelstad.com/playdate/throwing-wood/ThrowingWood-1.1.1.pdx.zip",
-  size: "769 KB", // its Content-Length, 768,738 bytes
+  url: "https://files.thingelstad.com/playdate/throwing-wood/ThrowingWood-1.7.1.pdx.zip",
+  size: "837 KB", // its Content-Length, 856,943 bytes
   notes: [
-    "THROW TO GO: each side throws one baton at the king. The closest, without knocking the king over, throws first.",
-    "Each person throws on EASY, STANDARD or HARD, set on TEAMS. No hidden misses: what you do with the crank is what the baton does.",
-    "Against the Playdate, the screen stays on your side, with the king, the thrower and the target in view. Speed its turn up to 2X or 4X, or skip it.",
-    "Raise kubbs in any order, from one view of the whole group.",
+    "The timed throw, the same one as on the web and the iPhone: wind the crank back for distance, press to start the swing, and press again on the mark.",
+    "Against the Playdate, you watch its throws from the side, like a match on TV, and whose turn it is shows in the flag.",
+    "The computer's batons rarely spin flat like a helicopter.",
+    "One pitch, grass, with wind if you want it.",
   ],
 };
 export const playdateBuildFile = (url = PLAYDATE_BUILD.url) =>
@@ -622,7 +622,7 @@ export const playdateBuildVersion = (url = PLAYDATE_BUILD.url) =>
   playdateBuildFile(url).match(/^ThrowingWood-(\d+\.\d+\.\d+)\.pdx\.zip$/)[1];
 
 // Simulator captures from the Playdate site (800 x 480). They are from before
-// the clock throw, so the page says the meter looks different now.
+// the timed throw, so the page says the meter looks different now.
 const PLAYDATE_SCREENS = [
   [
     "flight",
@@ -675,32 +675,33 @@ function playdate({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="crank">
   <h2 class="display" id="crank">Crank to throw</h2>
-  <p class="section__lede">Think of the crank as a clock. Hanging straight down is 6. That is your arm.</p>
+  <p class="section__lede">The crank is your arm, and the throw is all timing.</p>
   <ol class="steps">
-    <li><strong>Wind it back.</strong> Pull it up the left side for power. 9 o’clock throws about 4 meters. 10 o’clock throws about 8.</li>
-    <li><strong>Swing it forward.</strong> Bring it through 6 and up the right side, then stop. Where you stop sets the arc: 3 for a base kubb, 4 for a field kubb, half past 3 for the king. Crank all the way to 12 and it is a sky ball.</li>
-    <li><strong>Let it fly.</strong> TOK! The game tells you in a word how your power, your release and your aim went. Stop before 6 and you drop the wind-up with no throw.</li>
+    <li><strong>Wind it back.</strong> Turn the crank back. The further back, the further the throw, and the arm stays where you leave it.</li>
+    <li><strong>Start the swing.</strong> Press the d-pad, A or B, and the arm swings forward by itself.</li>
+    <li><strong>Let it fly.</strong> Press again as it crosses the solid mark. TOK! Too early or too late and nothing is thrown, and the game says which.</li>
   </ol>
-  <p>Just want to throw? The aim circle starts on a kubb and the arc is picked for you. All you do is crank. HOW TO PLAY teaches the rules on six short cards, and HOW TO THROW walks you through a throw with the real crank.</p>
+  <p>Just want to throw? The aim circle starts on a kubb and the arc is picked for you. All you do is wind and time the swing. HOW TO PLAY teaches the rules on six short cards, and HOW TO THROW walks you through a throw with the real crank.</p>
   <table class="controls">
     <caption class="label">Before the throw</caption>
     <tbody>
-      <tr><th scope="row">D-pad</th><td>Move the aim circle. It does not stick to a kubb, so you can aim off one for the wind.</td></tr>
+      <tr><th scope="row">D-pad</th><td>Move the aim circle, before you wind. It does not stick to a kubb, so you can aim off one for the wind.</td></tr>
       <tr><th scope="row">Hold A and the d-pad</th><td>Walk along the throwing line, step back, or come up to the advantage line</td></tr>
       <tr><th scope="row">Hold B, up and down</th><td>Plan the arc. You see the pitch over your shoulder.</td></tr>
       <tr><th scope="row">Hold B, left and right</th><td>Tilt the baton, or spin a drilled kubb</td></tr>
-      <tr><th scope="row">Crank back, forward, stop</th><td>Power, throw, and the arc</td></tr>
+      <tr><th scope="row">Crank back</th><td>Wind the arm for distance</td></tr>
+      <tr><th scope="row">D-pad, A or B</th><td>Start the swing, then press again on the mark to let go</td></tr>
     </tbody>
   </table>
 </section>
 <section class="frame" aria-labelledby="modes">
   <h2 class="display" id="modes">What you can play</h2>
   <ul class="features">
-    <li><h3>Play the Playdate</h3><p>A whole match against the computer. It throws like you do, and you see its swing on the clock.</p></li>
+    <li><h3>Play the Playdate</h3><p>A whole match against the computer. It throws like you do, and you watch its throws from the side.</p></li>
     <li><h3>Pass and play</h3><p>Pass the Playdate around. One to six can play on each side.</p></li>
-    <li><h3>Saved players</h3><p>Each player keeps their own level (Beginner, Club or Pro), their games and their drill records.</p></li>
+    <li><h3>Saved players</h3><p>Each player keeps their own throw (Easy, Standard or Hard), their games and their drill records.</p></li>
     <li><h3>Seven drills</h3><p>8 Meters, The House, King Shots, Blast, The Wall, Around the Pitch and Doubles. Or just throw on an open pitch.</p></li>
-    <li><h3>Grass, sand or snow</h3><p>Pick the ground, add wind if you dare, and choose from five kubb sets.</p></li>
+    <li><h3>Wind</h3><p>Play on grass, and add wind if you dare.</p></li>
     <li><h3>Real wood sounds</h3><p>The knock of wood on wood, recorded from a real set.</p></li>
     <li><h3>Pick it up later</h3><p>Stop a match partway and finish it later.</p></li>
     <li><h3>Score sheets</h3><p>Every finished game is saved as a Planet Kubb score sheet you can read back.</p></li>
