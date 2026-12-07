@@ -1,5 +1,14 @@
 [
   {
+    "part": "web",
+    "version": "1.44.2",
+    "date": "2026-12-06",
+    "engine": "1.13.10",
+    "notes": [
+      "The Playdate page offers the new 1.7.1 test build and shows how its timed throw works."
+    ]
+  },
+  {
     "part": "playdate",
     "version": "1.7.1",
     "date": "2026-12-06",
