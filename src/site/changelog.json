@@ -1,5 +1,17 @@
 [
   {
+    "part": "playdate",
+    "version": "1.7.1",
+    "date": "2026-12-06",
+    "build": 27,
+    "engine": "1.13.3",
+    "notes": [
+      "The timed throw comes to the Playdate: wind the crank back, press to start the swing, and press again on the mark.",
+      "Against the Playdate, you watch its throws from the side, and no card waits for A in play.",
+      "The computer's batons rarely spin flat like a helicopter. The Playdate now plays on grass alone."
+    ]
+  },
+  {
     "part": "web",
     "version": "1.44.1",
     "date": "2026-12-06",

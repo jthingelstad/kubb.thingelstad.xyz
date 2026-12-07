@@ -1311,20 +1311,20 @@ test("/playdate/: the reel near the top, the download and the steps, all here", 
   // the same file the Playdate games site offers, by its URL there
   assert.equal(
     PLAYDATE_BUILD.url,
-    "https://files.thingelstad.com/playdate/throwing-wood/ThrowingWood-1.1.1.pdx.zip",
+    "https://files.thingelstad.com/playdate/throwing-wood/ThrowingWood-1.7.1.pdx.zip",
   );
   assert.match(
     html,
-    /<a class="button button--start" href="https:\/\/files\.thingelstad\.com\/playdate\/throwing-wood\/ThrowingWood-1\.1\.1\.pdx\.zip" rel="noopener" data-test="playdate-download">Download the game<\/a>/,
+    /<a class="button button--start" href="https:\/\/files\.thingelstad\.com\/playdate\/throwing-wood\/ThrowingWood-1\.7\.1\.pdx\.zip" rel="noopener" data-test="playdate-download">Download the game<\/a>/,
   );
   // the version shown is the file's own
-  assert.equal(playdateBuildVersion(), "1.1.1");
+  assert.equal(playdateBuildVersion(), "1.7.1");
   assert.equal(
     playdateBuildVersion("https://x.test/ThrowingWood-1.2.3.pdx.zip"),
     "1.2.3",
   );
-  assert.match(html, /test build 1\.1\.1\./);
-  assert.match(html, /<h3>New in 1\.1\.1<\/h3>/);
+  assert.match(html, /test build 1\.7\.1\./);
+  assert.match(html, /<h3>New in 1\.7\.1<\/h3>/);
   // the reel: a real video, with controls, poster and size, in the hero,
   // never autoplaying from the markup (public/js/reel.js plays it muted, and
   // only without reduced motion)
