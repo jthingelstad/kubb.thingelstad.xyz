@@ -694,32 +694,35 @@ local function woodCall(name, arg)
 	error("unknown call wood." .. tostring(name), 0)
 end
 
+-- These namespaces run independently of the active session, even during a sliced call.
+-- The pitch handler uses the original prefix in its error messages.
+local namespaces = {
+	pitch = tw.shared.api.call,
+	room = tw.shared.api.call,
+	names = tw.web.names.call,
+	neighbours = tw.web.neighbours.call,
+	record = tw.web.record.call,
+	wood = woodCall,
+}
+
 local function call(method, arg)
-	-- (1.7.0) a job in flight: only the calls it allows (IN_FLIGHT_OK); an action is
-	-- refused as an action, anything else (snapshot and hash among them) with an error
-	if J and type(method) == "string" and not IN_FLIGHT_OK[method]
-		and not (method:find("^pitch%.") or method:find("^room%.") or method:find("^names%.")
-			or method:find("^neighbours%.") or method:find("^record%.") or method:find("^wood%.")) then
-		if IN_FLIGHT_REFUSED[method] then
-			return json.encode { ok = false, inFlight = true, why = inFlightWhy(), need = J.view and J.view.need }
+	if type(method) == "string" then
+		local dot = method:find(".", 1, true)
+		if dot then
+			local prefix = method:sub(1, dot - 1)
+			local handler = namespaces[prefix]
+			if handler then return handler(method:sub(dot + 1), arg, prefix) end
 		end
-		error(inFlightWhy(), 0)
+		-- During a sliced job, an action is refused as an action. Other disallowed
+		-- calls, including snapshot and hash, return an error.
+		if J and not IN_FLIGHT_OK[method] then
+			if IN_FLIGHT_REFUSED[method] then
+				return json.encode { ok = false, inFlight = true, why = inFlightWhy(), need = J.view and J.view.need }
+			end
+			error(inFlightWhy(), 0)
+		end
 	end
 	if method == "snapshot" then return need():snapshot() end
-	-- the pitch's pure calls (pitch/api.lua, docs/PITCH.md): "pitch.<name>", or
-	-- "room.<name>", the old spelling, which a bridge that also drives older engines uses
-	if type(method) == "string" then
-		if method:sub(1, 6) == "pitch." then return tw.shared.api.call(method:sub(7), arg, "pitch") end
-		if method:sub(1, 5) == "room." then return tw.shared.api.call(method:sub(6), arg, "room") end
-		-- generated names (session/names.lua, docs/SESSION.md "Names"): no session needed
-		if method:sub(1, 6) == "names." then return tw.web.names.call(method:sub(7), arg) end
-		-- the neighbouring pitches (session/neighbours.lua): their own state, no session
-		if method:sub(1, 11) == "neighbours." then return tw.web.neighbours.call(method:sub(12), arg) end
-		-- record mode (session/record.lua, docs/RECORD.md): its own game, no session
-		if method:sub(1, 7) == "record." then return tw.web.record.call(method:sub(8), arg) end
-		-- the pieces as 3D models (core/wood.lua, docs/SESSION.md "Wood"): no session needed
-		if method:sub(1, 5) == "wood." then return woodCall(method:sub(6), arg) end
-	end
 	local f = M[method]
 	if not f then error("unknown call " .. tostring(method), 0) end
 	local a = nil

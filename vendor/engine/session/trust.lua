@@ -179,13 +179,6 @@ function trust.apply(s, a, o)
 	return r
 end
 
-local function copy(v)
-	if type(v) ~= "table" then return v end
-	local out = {}
-	for k, x in pairs(v) do out[k] = copy(x) end
-	return out
-end
-
 trust.NOBODY = { sides = {}, cpu = false }
 trust.MAX_ACTIONS = 10000 -- replay.MAX_ACTIONS
 trust.MAX_TURNS = 2000    -- replay.MAX_TURNS
@@ -215,9 +208,7 @@ function trust.rebuild(d)
 		if not ok then error("rebuild: the start is " .. tostring(why), 0) end
 		s = session.restore(d.start, trust.NOBODY, { strict = true })
 	else
-		local o = copy(d.setup)
-		o.mode = "match"
-		s = session.new(o)
+		s = session.newFromSetup(d.setup)
 	end
 	s:setControl(trust.NOBODY)
 	local check = d.check ~= false

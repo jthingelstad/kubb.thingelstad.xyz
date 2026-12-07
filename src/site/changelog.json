@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "1.44.1",
+    "date": "2026-12-06",
+    "engine": "1.13.10",
+    "notes": [
+      "Runs on Kubb Engine 1.13.10, which checks saved and shared matches more strictly. Play is unchanged."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.10",
+    "date": "2026-12-05",
+    "throws": "same",
+    "notes": [
+      "Saved and shared matches are checked more strictly when they are replayed. Every throw plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.44.0",
     "date": "2026-12-05",
     "engine": "1.13.8",

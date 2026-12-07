@@ -40,6 +40,7 @@ import "core/namegen"
 import "core/togo"
 import "version"
 import "session/json"
+import "session/fnv"
 import "session/throw"
 import "pitch/lobby"
 import "session/namecheck"
@@ -321,14 +322,7 @@ local function throwProblem(a)
 end
 session.throwProblem = throwProblem
 
-local function fnv(text)
-	local h = 0x811c9dc5
-	for i = 1, #text do
-		h = ((h ~ text:byte(i)) * 0x01000193) & 0xffffffff
-	end
-	return fmt("%08x", h)
-end
-session.fnv = fnv
+session.fnv = tw.web.fnv
 
 local function viewPose(side, p)
 	if not p then return nil end
@@ -2305,7 +2299,7 @@ function session.setupOf(start)
 	return o
 end
 
-local function newFromSetup(o)
+function session.newFromSetup(o)
 	local c = copyTable(o)
 	c.mode = "match"
 	return session.new(c)
@@ -2319,7 +2313,7 @@ function session.startCheck(start)
 	local ok, d, compact = pcall(tw.web.snapshotTransfer.read, start)
 	if not ok or type(d) ~= "table" or d.v ~= session.snapshotVersion then return false, "not a snapshot" end
 	if I(d.throws) ~= 0 then return false, "not a start: throws made" end
-	local ok2, s = pcall(newFromSetup, session.setupOf(d))
+	local ok2, s = pcall(session.newFromSetup, session.setupOf(d))
 	if not ok2 then return false, "not a start: " .. tostring(s) end
 	local canonical = compact and tw.web.snapshotTransfer.expand(start) or start
 	if s:snapshot() ~= canonical then return false, "not a start: a new match from its options differs" end
@@ -2356,7 +2350,7 @@ function session.renameStart(start, names)
 			end
 		end
 	end
-	return newFromSetup(o):snapshot()
+	return session.newFromSetup(o):snapshot()
 end
 
 -- The players' ids (notation.assignIds) come from their names, so a rename changes them,
@@ -2416,7 +2410,7 @@ function Session:snapshot()
 end
 
 function Session:hash()
-	return fnv(self:snapshot())
+	return session.fnv(self:snapshot())
 end
 
 -- opts (since 0.13.4): { names = "check" } refuses, before anything is made, a snapshot
