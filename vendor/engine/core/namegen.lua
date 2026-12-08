@@ -64,6 +64,25 @@ local function setOf(list)
 	return sets[list]
 end
 
+-- Words a host gave at run time (namegen.extend, docs/NAMES.md "Words from the host"):
+-- words a newer release of the engine added, so a name made from them on a newer client
+-- passes this one's check. They are only ever added to the bundled lists: make and parse
+-- (so valid, and every boundary) take them; roll, step, all and the session's choices draw
+-- from the bundled lists alone, so every client generates the same names. nil when none.
+local extra = nil -- { [list] = { word = true }, never = { name = true } }
+
+local function inList(list, w)
+	return setOf(list)[w] or (extra ~= nil and extra[list][w]) or false
+end
+
+local function isNever(s)
+	return setOf("never")[s] or (extra ~= nil and extra.never[s]) or false
+end
+
+-- The lists a word may be added to, and the most a host may add to each.
+namegen.EXTEND_LISTS = { "adjectives", "woods", "teams" }
+namegen.EXTEND_MAX = { words = 1000, never = 1000 }
+
 -- The shortest word of a list, built once.
 local shortestOf = {}
 local function shortest(list)
@@ -90,12 +109,12 @@ function namegen.make(kind, parts)
 	if shape.prefix then out[1] = shape.prefix end
 	for i, list in ipairs(shape.slots) do
 		local w = parts[i]
-		if type(w) ~= "string" or not setOf(list)[w] then return nil, "word" end
+		if type(w) ~= "string" or not inList(list, w) then return nil, "word" end
 		out[#out + 1] = w
 	end
 	local s = table.concat(out, " ")
 	if #s > namegen.max[kind] then return nil, "long" end
-	if setOf("never")[s] then return nil, "never" end
+	if isNever(s) then return nil, "never" end
 	for i = 2, #out do
 		if out[i]:lower():sub(1, #out[i - 1]) == out[i - 1]:lower() then return nil, "repeat" end
 	end
@@ -118,7 +137,7 @@ function namegen.parse(kind, s)
 			local parts, ok = { shape = shape.id }, true
 			for i, list in ipairs(shape.slots) do
 				local w = ws[first - 1 + i]
-				if not setOf(list)[w] then ok = false break end
+				if not inList(list, w) then ok = false break end
 				parts[i] = w
 			end
 			if ok and namegen.make(kind, parts) == s then return parts end
@@ -151,8 +170,12 @@ function namegen.roll(kind, rand, keep)
 			shape = shape or shapes[1]
 		end
 		local parts = { shape = shape.id }
+		-- A kept word is kept only from the bundled lists: a word a host served
+		-- (namegen.extend) or not a word at all is drawn again like an open slot.
 		if keep.shape == shape.id then
-			for i = 1, #shape.slots do parts[i] = keep[i] end
+			for i, list in ipairs(shape.slots) do
+				if setOf(list)[keep[i]] then parts[i] = keep[i] end
+			end
 		end
 		-- Characters left for slot i: the length less the prefix, the spaces, the
 		-- words already chosen and the shortest word of each slot still open.
@@ -214,6 +237,77 @@ function namegen.step(kind, parts, i, dir)
 		if s then return s, next end
 	end
 	return nil
+end
+
+-- A table with exactly the keys 1..n.
+local function isList(t)
+	if type(t) ~= "table" then return false end
+	local n = 0
+	for _ in pairs(t) do n = n + 1 end
+	return n == #t
+end
+
+-- Take a host's extra words (docs/NAMES.md "Words from the host"), replacing any it gave
+-- before: add = { adjectives = { word, ... }, woods = {...}, teams = {...} } (a list left
+-- out adds nothing), never = { name, ... }. Each word is one capitalised word of letters
+-- (the lists' own rule), no longer than the longest name, in no bundled list and in one
+-- list only; a never name is text of letters and single spaces, at most the longest name,
+-- and is kept only when it holds an added word, so the host can never take away a name
+-- the bundled lists make. Everything is checked before anything changes: true and the
+-- counts { adjectives = n, woods = n, teams = n, never = n }, or nil and why, with the
+-- words as they were. namegen.extend(nil) goes back to the bundled lists alone.
+function namegen.extend(add, never)
+	if add == nil and never == nil then
+		extra = nil
+		return true, { adjectives = 0, woods = 0, teams = 0, never = 0 }
+	end
+	if type(add) ~= "table" then return nil, "the words are a table of lists" end
+	local longest = math.max(namegen.max.player, namegen.max.team)
+	local known = {}
+	for _, list in ipairs(namegen.EXTEND_LISTS) do known[list] = true end
+	for k in pairs(add) do
+		if not known[k] then return nil, "no list " .. tostring(k) end
+	end
+	local out, counts, owner, total = {}, {}, {}, 0
+	for _, list in ipairs(namegen.EXTEND_LISTS) do
+		local ws = add[list]
+		if ws ~= nil and not isList(ws) then return nil, list .. " is a list" end
+		if ws ~= nil and #ws > namegen.EXTEND_MAX.words then return nil, "more than " .. namegen.EXTEND_MAX.words .. " words" end
+		out[list], counts[list] = {}, 0
+		for i, w in ipairs(ws or {}) do
+			if type(w) ~= "string" or not w:match("^%u%l+$") or #w > longest then
+				return nil, list .. "[" .. i .. "] is not one capitalised word of letters"
+			end
+			for _, other in ipairs(namegen.EXTEND_LISTS) do
+				if setOf(other)[w] then return nil, list .. "[" .. i .. "] is already a word" end
+			end
+			if owner[w] then return nil, list .. "[" .. i .. "] is added twice" end
+			owner[w] = list
+			out[list][w] = true
+			counts[list] = counts[list] + 1
+			total = total + 1
+		end
+	end
+	if total > namegen.EXTEND_MAX.words then return nil, "more than " .. namegen.EXTEND_MAX.words .. " words" end
+	if never ~= nil and not isList(never) then return nil, "never is a list" end
+	if never ~= nil and #never > namegen.EXTEND_MAX.never then return nil, "more than " .. namegen.EXTEND_MAX.never .. " never names" end
+	out.never, counts.never = {}, 0
+	for i, s in ipairs(never or {}) do
+		if type(s) ~= "string" or #s > longest or not s:match("^%u[%a ]*%a$") or not s:find(" ", 1, true)
+			or s:find("  ", 1, true) then
+			return nil, "never[" .. i .. "] is not a name"
+		end
+		local holds = false
+		for w in s:gmatch("%a+") do
+			if owner[w] then holds = true end
+		end
+		if holds and not out.never[s] then
+			out.never[s] = true
+			counts.never = counts.never + 1
+		end
+	end
+	extra = out
+	return true, counts
 end
 
 -- Every name of a kind, sorted: for tools and tests (docs/NAMES.md "Review"), not

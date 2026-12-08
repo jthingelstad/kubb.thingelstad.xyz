@@ -1,6 +1,22 @@
 [
   {
     "part": "web",
+    "version": "1.44.5",
+    "date": "2026-12-08",
+    "engine": "1.13.11",
+    "notes": ["Runs on Kubb Engine 1.13.11. Play is unchanged."]
+  },
+  {
+    "part": "engine",
+    "version": "1.13.11",
+    "date": "2026-12-08",
+    "throws": "same",
+    "notes": [
+      "An app on this engine can take the newest name words from the site, so it accepts names made from words added after it came out. Every throw plays exactly as before."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.44.4",
     "date": "2026-12-08",
     "engine": "1.13.10",
