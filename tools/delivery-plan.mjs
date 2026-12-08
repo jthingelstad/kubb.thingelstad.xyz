@@ -45,12 +45,18 @@ export const MARKERS = ["sw.js", "revision.json", "version.json"];
 // versions.json says what is current for the apps (docs/VERSIONS.md): briefly, so a
 // change reaches them within minutes and a launch rarely waits on the origin.
 // names-words.json (the newest engine's name words, docs/VERSIONS.md) the same, so a
-// deploy's new words reach an app's checks within minutes.
+// deploy's new words reach an app's checks within minutes, and look.json (the served look)
+// so a recolouring reaches them as soon.
 const BRIEF = "public, max-age=300, s-maxage=60";
 
 export function cacheControl(key) {
   if (key === "version.json" || key === associationKey) return NEVER;
-  if (key === "versions.json" || key === "names-words.json") return BRIEF;
+  if (
+    key === "versions.json" ||
+    key === "names-words.json" ||
+    key === "look.json"
+  )
+    return BRIEF;
   // The build puts a content hash in every name under assets/.
   if (key.startsWith("assets/")) return HASHED;
   if (key.startsWith("fonts/") || key.startsWith("shared/fonts/"))
