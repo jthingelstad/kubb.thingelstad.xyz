@@ -21,10 +21,13 @@ import {
   TESTFLIGHT_URL,
   TINYLYTICS_SITE,
   PLAY_ORIGIN,
+  PITCH_URL,
+  APPLE_TV_IN_STORE,
+  VISION_IN_STORE,
   gameBase,
 } from "../src/site/site.mjs";
 import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
-import { IOS, versionsFile } from "../src/site/versions.mjs";
+import { IOS, PITCH_SERVERS, versionsFile } from "../src/site/versions.mjs";
 
 async function walk(dir, skip = () => false) {
   const out = [];
@@ -444,6 +447,13 @@ for (const file of files.filter((f) => TEXT.includes(path.extname(f)))) {
   assert.deepEqual(versions, versionsFile(release), "versions.json drifted");
   assert.equal(versions.ios.appStore, IOS.appStore);
   assert.equal(versions.web.version, release.version);
+  // the apps play where the web plays, and a platform is in the store where the site
+  // says it is; the file stays far below the 16 KB an app reads
+  assert.equal(versions.pitch.servers[0], PITCH_URL);
+  assert.deepEqual(versions.pitch.servers, [...PITCH_SERVERS]);
+  assert.equal(versions.tvos.appStore !== null, APPLE_TV_IN_STORE);
+  assert.equal(versions.visionos.appStore !== null, VISION_IN_STORE);
+  assert.ok((await read("versions.json")).length < 2048, "versions.json grew");
 }
 const markdown = (
   await walk(

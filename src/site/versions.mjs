@@ -1,13 +1,22 @@
-// /versions.json: which versions of Throwing Wood are current, so an app can tell its
-// player to update (the owner, 2026-11-28: "we should make sure that Throwing Wood is
-// able to push users to update so we can push old Kubb Engines out ASAP"). The contract
-// is docs/VERSIONS.md; the iPhone app reads it (throwingwood-ios docs/ONLINE.md
-// "Telling a player to update").
+// /versions.json: the apps' one remote settings file (the owner, 2026-11-28: "we should
+// make sure that Throwing Wood is able to push users to update so we can push old Kubb
+// Engines out ASAP"; 2026-12-08: "one remote settings file for the apps", since the Apple
+// apps take days through App Review and the web and the cloud ship any time). It says
+// which versions are current on each Apple platform, where the pitch server is, which
+// risky features are on, and one line the apps may show. The contract is
+// docs/VERSIONS.md; the Apple apps read it (throwingwood-ios docs/ONLINE.md "Telling a
+// player to update").
 //
-// IOS below is the one place these are set, by a person, on a release. Nothing in it is
-// read from the repository's own versions: the App Store's version is what the App Store
-// has, never what an app's main says (a build in review is not in the store).
+// Everything a person sets is in this first part of the file, and nowhere else: IOS,
+// TVOS, VISIONOS, PITCH_SERVERS, FEATURES and ANNOUNCEMENT. Each is changed by pull
+// request; it is live once the merge has deployed, and an app sees it at its next ask.
+// Nothing here is read from the repository's own versions: the App Store's version is
+// what the App Store has, never what an app's main says (a build in review is not in
+// the store). checkSettings holds all of it when the site is built (the build fails on
+// a value an app could not trust), tests/site/versions.test.mjs holds today's values,
+// and validate:site holds the built file to them.
 //
+// IOS, the iPhone and iPad app:
 // - appStore: the newest version in the App Store. Set it the day Apple releases a
 //   version, never before. An iPhone build older than it shows a quiet "A new version
 //   is out" line on its first screen.
@@ -41,9 +50,78 @@ export const IOS = Object.freeze({
   supported: null,
 });
 
+// TVOS, the Apple TV app, and VISIONOS, the Apple Vision Pro app: the same three fields
+// as IOS, for that platform's own App Store release (App Review releases each platform
+// on its own, src/site/site.mjs APPLE_TV_IN_STORE and VISION_IN_STORE, which a test holds
+// to these). appStore is null while the platform is not in the App Store; then both
+// floors are null too, so no build is sent to a store that lacks it. Apple TV 2.0.0 is
+// in App Review (2026-12-08): on the day Apple releases it, set its appStore to "2.0.0"
+// and APPLE_TV_IN_STORE to true in the same pull request, and its onlinePlay to "1.9.0"
+// as the iPhone's. Vision Pro 2.0.0 is in the App Store and plays no online game yet,
+// so its onlinePlay is null.
+export const TVOS = Object.freeze({
+  appStore: null,
+  onlinePlay: null,
+  supported: null,
+});
+export const VISIONOS = Object.freeze({
+  appStore: "2.0.0",
+  onlinePlay: null,
+  supported: null,
+});
+
+// Where the apps play online, newest first: the pitch server's addresses
+// (backend/pitch-server/README.md "Two addresses": one server behind both, so a pitch
+// opened on one is the same pitch on the other). The first is where an app plays; the
+// others still answer for builds that carry them. The first is the web's own PITCH_URL
+// (src/site/site.mjs; validate:site and a test hold the two together, since the page's
+// code may not read that file). Each is wss:// on throwingwood.workers.dev with no
+// path, which is also all an app takes from here.
+export const PITCH_SERVERS = Object.freeze([
+  "wss://pitch.throwingwood.workers.dev",
+  "wss://throwingwood-pitches.throwingwood.workers.dev",
+]);
+
+// The switches for the apps' riskier features, each true (on) or false (off). An app
+// takes only false as off: a missing file, a missing switch or any other value is on,
+// so the file can never turn a feature off by accident. Turning one off is for a fault
+// found in the field, until a fixed build is out; put it back to true then. The web
+// does not read these: it ships a fix by deploying.
+// - reels: making a finished match's highlight reel (the api's `reel`).
+// - share: sharing a match against the computer (the api's `share`).
+// - openGames: the open games list (the pitch server's `GET /open`); a pitch's link or
+//   code still joins.
+// - bestOf: a host offering a best-of series in the lobby; a series already on a pitch
+//   plays on.
+// - holler: HOLLER, the preset words and emoji: neither sent nor shown.
+// - errorReports: the app's own error reports to the api's `report` (kind "error").
+export const FEATURES = Object.freeze({
+  reels: true,
+  share: true,
+  openGames: true,
+  bestOf: true,
+  holler: true,
+  errorReports: true,
+});
+
+// One line an app may show on its first screen, or null (the default): plain text, at
+// most ANNOUNCEMENT_CHARS characters, no line break, no link and no markup. Like every
+// page of the site, it announces nothing that is not live (AGENTS.md "The site"): no
+// dates, no features in progress. An app shows a given line until its player closes it,
+// and a different line afresh.
+export const ANNOUNCEMENT = null;
+
+// ---------- the rest is code: nothing below is set by hand ----------
+
 // The file's own version: raised only when a field changes meaning or goes. A reader
 // ignores fields it does not know, and a file whose `schema` it does not know.
 export const VERSIONS_SCHEMA = 1;
+
+export const FEATURE_NAMES = Object.freeze(Object.keys(FEATURES));
+export const ANNOUNCEMENT_CHARS = 120;
+// A pitch server's address an app may take: wss:// on throwingwood.workers.dev, no path.
+export const PITCH_SERVER =
+  /^wss:\/\/[a-z0-9-]{1,63}\.throwingwood\.workers\.dev$/;
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
 
@@ -58,28 +136,103 @@ export function compareVersion(a, b) {
   return 0;
 }
 
-// Throws when IOS is not a file an app can trust.
-export function checkIos(ios = IOS) {
-  if (!SEMVER.test(ios.appStore ?? ""))
-    throw new Error(`IOS.appStore is not a version: ${ios.appStore}`);
+// Throws when one platform's versions are not ones an app can trust. `inStore: true`
+// (the iPhone's) needs an appStore version: the iPhone's reader since 1.2.0 takes a
+// file without one as no file. Otherwise appStore may be null, and then so are both
+// floors.
+export function checkPlatform(label, app, { inStore = false } = {}) {
+  if (!inStore && app.appStore === null) {
+    for (const key of ["onlinePlay", "supported"])
+      if (app[key] !== null)
+        throw new Error(`${label}.${key} is set with no App Store version`);
+    return app;
+  }
+  if (!SEMVER.test(app.appStore ?? ""))
+    throw new Error(`${label}.appStore is not a version: ${app.appStore}`);
   for (const key of ["onlinePlay", "supported"]) {
-    const v = ios[key];
+    const v = app[key];
     if (v === null) continue;
     if (!SEMVER.test(v ?? ""))
-      throw new Error(`IOS.${key} is not a version or null: ${v}`);
+      throw new Error(`${label}.${key} is not a version or null: ${v}`);
     // onlinePlay alone may be ahead of the store: ONLINE_NOTE then says where it is
-    if (key === "supported" && compareVersion(v, ios.appStore) > 0)
+    if (key === "supported" && compareVersion(v, app.appStore) > 0)
       throw new Error(
-        `IOS.${key} ${v} is newer than the App Store's ${ios.appStore}`,
+        `${label}.${key} ${v} is newer than the App Store's ${app.appStore}`,
       );
   }
   if (
-    ios.supported !== null &&
-    ios.onlinePlay !== null &&
-    compareVersion(ios.supported, ios.onlinePlay) > 0
+    app.supported !== null &&
+    app.onlinePlay !== null &&
+    compareVersion(app.supported, app.onlinePlay) > 0
   )
-    throw new Error("IOS.supported is newer than IOS.onlinePlay");
-  return ios;
+    throw new Error(`${label}.supported is newer than ${label}.onlinePlay`);
+  return app;
+}
+
+// Throws when IOS is not a file an app can trust.
+export function checkIos(ios = IOS) {
+  return checkPlatform("IOS", ios, { inStore: true });
+}
+
+// Throws when the pitch servers are not addresses an app may take.
+export function checkPitchServers(servers = PITCH_SERVERS) {
+  if (!Array.isArray(servers) || !servers.length)
+    throw new Error("PITCH_SERVERS needs at least one address");
+  for (const s of servers)
+    if (typeof s !== "string" || !PITCH_SERVER.test(s))
+      throw new Error(
+        `PITCH_SERVERS has an address an app will not take: ${s}`,
+      );
+  if (new Set(servers).size !== servers.length)
+    throw new Error("PITCH_SERVERS lists an address twice");
+  return servers;
+}
+
+// Throws when a switch is not one of the list, or not true or false.
+export function checkFeatures(features = FEATURES) {
+  const keys = Object.keys(features);
+  if (keys.join() !== FEATURE_NAMES.join())
+    throw new Error(`FEATURES must be exactly ${FEATURE_NAMES.join(", ")}`);
+  for (const k of keys)
+    if (typeof features[k] !== "boolean")
+      throw new Error(`FEATURES.${k} is not true or false`);
+  return features;
+}
+
+// Throws when the announcement is not one plain line (or null).
+export function checkAnnouncement(text = ANNOUNCEMENT) {
+  if (text === null) return text;
+  if (typeof text !== "string" || !text.trim())
+    throw new Error("ANNOUNCEMENT is not text or null");
+  if (text !== text.trim())
+    throw new Error("ANNOUNCEMENT starts or ends with a space");
+  if ([...text].length > ANNOUNCEMENT_CHARS)
+    throw new Error(`ANNOUNCEMENT is over ${ANNOUNCEMENT_CHARS} characters`);
+  if (/[\u0000-\u001f\u007f\u2028\u2029]/.test(text))
+    throw new Error("ANNOUNCEMENT is more than one line");
+  if (/[<>]|:\/\/|\bwww\./i.test(text))
+    throw new Error("ANNOUNCEMENT carries markup or a link");
+  return text;
+}
+
+// Throws when anything set by hand above is not a file an app can trust.
+export function checkSettings(settings = {}) {
+  const s = {
+    ios: IOS,
+    tvos: TVOS,
+    visionos: VISIONOS,
+    pitchServers: PITCH_SERVERS,
+    features: FEATURES,
+    announcement: ANNOUNCEMENT,
+    ...settings,
+  };
+  checkIos(s.ios);
+  checkPlatform("TVOS", s.tvos);
+  checkPlatform("VISIONOS", s.visionos);
+  checkPitchServers(s.pitchServers);
+  checkFeatures(s.features);
+  checkAnnouncement(s.announcement);
+  return s;
 }
 
 // What the web says about the iPhone app while the version that plays online with
@@ -93,18 +246,27 @@ export function onlineNote(ios = IOS) {
 }
 export const ONLINE_NOTE = onlineNote();
 
-// The file: the iPhone app's three versions and what the web is, from this build's
-// release (src/site/release.js: the web's version, its newest engine and the older ones
-// it still plays). No commit, no time, nothing about a visitor.
-export function versionsFile(release, ios = IOS) {
-  checkIos(ios);
+const platform = (app) => ({
+  appStore: app.appStore,
+  onlinePlay: app.onlinePlay,
+  supported: app.supported,
+});
+
+// The file: each Apple platform's three versions, the pitch server, the switches and
+// the line, as set above, and what the web is, from this build's release
+// (src/site/release.js: the web's version, its newest engine and the older ones it
+// still plays). No commit, no time, nothing about a visitor. `settings` overrides the
+// values set above, for tests.
+export function versionsFile(release, settings = {}) {
+  const s = checkSettings(settings);
   return {
     schema: VERSIONS_SCHEMA,
-    ios: {
-      appStore: ios.appStore,
-      onlinePlay: ios.onlinePlay,
-      supported: ios.supported,
-    },
+    ios: platform(s.ios),
+    tvos: platform(s.tvos),
+    visionos: platform(s.visionos),
+    pitch: { servers: [...s.pitchServers] },
+    features: { ...s.features },
+    announcement: s.announcement,
     web: {
       version: release.version,
       engines: [release.engine, ...(release.also ?? [])].filter(Boolean),
