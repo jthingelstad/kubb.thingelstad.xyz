@@ -256,7 +256,7 @@ hour, 10 minutes"). Three rules make that work with the clients as they are:
 - **A stuck match ends after 10 minutes.** A running match none of whose people (the
   match header's members; every player member when it names none) has been connected for
   10 minutes (`abandonMs`, from the latest of the match's start, its last action and
-  each of them going away) is ended by the pitch: it takes no more actions (`over`; an
+  each of them going away, a `leave` too: the `pitch` record's `matchLeft`) is ended by the pitch: it takes no more actions (`over`; an
   `act` for it is refused `why: "over"`), pushes no `keep` (it never finished; its
   actions were recorded as they came), and the document goes back to the lobby as
   above, with the members connected now. Its `doc` frame takes every client to the
@@ -837,17 +837,17 @@ snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
 is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                                                             | Written                                              |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }` | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                             | each lobby write, and the pitch's own (section 4a)   |
-| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name)          | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                                 | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                                                       | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                    | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                                                                 | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                                | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                                                           | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                                                                        | Written                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }` | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                                        | each lobby write, and the pitch's own (section 4a)   |
+| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name)                     | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                                            | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                                                                  | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                               | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                                                                            | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                                           | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                                                                      | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 

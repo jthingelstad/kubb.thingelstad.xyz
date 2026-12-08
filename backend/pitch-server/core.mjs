@@ -245,6 +245,7 @@ function blank(code, now, opts) {
     // when the last player went (no player connected since), for the hour's gap
     // (freshGapMs); null while a player is on, or for a pitch never played
     playerGone: null,
+    matchLeft: null,
     members: new Map(), // id -> { joined, since, role, me, conn }
     conns: new Map(), // conn -> { member, msg, cast, msgWarned, castWarned }
     doc: { v: 0, by: null, sid: null, value: null },
@@ -876,6 +877,9 @@ function matchAwaySince(st) {
   let since = M.at;
   const last = M.acts.at(-1);
   if (last && last.ts > since) since = last.ts;
+  // one of them who left, was taken off or gave up their place is no longer a member
+  // to read `since` from: the time is kept apart (`dropMember`)
+  if (st.matchLeft !== null && st.matchLeft > since) since = st.matchLeft;
   for (const id of people) {
     const m = st.members.get(id);
     if (!m) continue;
@@ -883,6 +887,19 @@ function matchAwaySince(st) {
     if (m.since > since) since = m.since;
   }
   return since;
+}
+
+// A member goes from the pitch (leave, kick, or a full pitch's place given up). While a
+// match runs, a person of it going is a departure the 10 minutes count from.
+function dropMember(cx, id) {
+  const { st } = cx;
+  const m = st.members.get(id);
+  st.members.delete(id);
+  if (!m || !running(st)) return;
+  const people = matchPlayers(st);
+  if (people ? !people.has(id) : m.role !== "player") return;
+  st.matchLeft = cx.now;
+  cx.dirty.pitch = true;
 }
 
 // A running match nobody of it has been on for abandonMs ends here: it takes no more
@@ -1192,7 +1209,7 @@ function onJoin(cx, conn, c, msg) {
             ? `This pitch is full (${cap} players).`
             : `This pitch has all the watchers it can take (${cap}).`,
         );
-      st.members.delete(away[0]);
+      dropMember(cx, away[0]);
       st.thin.delete(away[0]);
       retire(st, away[0], away[1]);
       frames.push(away[0]);
@@ -1355,7 +1372,7 @@ function onKick(cx, who, msg) {
   const m = st.members.get(id);
   if (!m)
     throw new PitchError("bad-member", "That member is not on the pitch.");
-  st.members.delete(id);
+  dropMember(cx, id);
   st.thin.delete(id);
   if (!st.kicked.includes(id)) {
     st.kicked.push(id);
@@ -1415,7 +1432,7 @@ function retire(st, id, m) {
 
 function onLeave(cx, conn, c, who) {
   const { st } = cx;
-  st.members.delete(who.id);
+  dropMember(cx, who.id);
   retire(st, who.id, who.m);
   st.thin.delete(who.id);
   c.member = null;
@@ -2107,6 +2124,7 @@ const pitchRecord = (st) => ({
   hostAway: st.hostAway,
   hostHome: st.hostHome,
   playerGone: st.playerGone,
+  matchLeft: st.matchLeft,
   open: st.open,
   listing: st.listing,
   alarmAt: st.alarmAt,
@@ -2231,6 +2249,7 @@ export function rebuildPitch({
     hostAway: P.hostAway,
     hostHome: typeof P.hostHome === "string" ? P.hostHome : null,
     playerGone: Number.isFinite(P.playerGone) ? P.playerGone : null,
+    matchLeft: Number.isFinite(P.matchLeft) ? P.matchLeft : null,
     open: P.open,
     listing: P.listing ?? { entry: null, at: null },
     // undefined (unknown) differs from any deadline, so finish() always sets it
