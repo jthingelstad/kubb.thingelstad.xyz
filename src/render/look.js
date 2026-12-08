@@ -54,26 +54,33 @@ export function paintedSets({ order, names, sets }) {
 // A table of the engine's colours as the canvas takes them: a colour "#rrggbb", or
 // "rgba(r, g, b, a)" where the engine has its <key>Alpha beside it; lists and tables
 // alike. Every number in these tables is a colour or an alpha.
+const isFraction = (k) => k.endsWith("Alpha") || k === "reflect";
 function canvas(t) {
   if (Array.isArray(t)) return t.map(color);
   const out = {};
   for (const [k, v] of Object.entries(t)) {
     if (k.endsWith("Alpha") && k.slice(0, -5) in t) continue;
     if (typeof v === "object") out[k] = canvas(v);
+    else if (isFraction(k)) out[k] = v;
     else out[k] = k + "Alpha" in t ? rgba(v, t[k + "Alpha"]) : color(v);
   }
   return out;
 }
 
 // A scene's ground: its colours, with Techno's see-through pitch as one rgba; the numbers
-// that are not colours (gridEvery, gridAlpha, reflect) and the flags as they are. A ground
+// that are not colours (gridEvery, gridAlpha, reflect: a 0 or 1 too) and the flags as they are. A ground
 // that has specks of no colour (Techno's) gets clear ones.
 function ground(g) {
   const out = {};
   for (const [k, v] of Object.entries(g)) {
     if (k === "pitchAlpha") continue;
     if (k === "pitch" && "pitchAlpha" in g) out[k] = rgba(v, g.pitchAlpha);
-    else if (typeof v === "number" && Number.isInteger(v) && k !== "gridEvery")
+    else if (
+      typeof v === "number" &&
+      Number.isInteger(v) &&
+      k !== "gridEvery" &&
+      !isFraction(k)
+    )
       out[k] = color(v);
     else out[k] = v;
   }
