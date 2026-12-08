@@ -217,7 +217,7 @@ describe("PitchDO", () => {
     expect(evicted.got).toEqual(plain.got);
   });
 
-  it("wipes a pitch nobody is on 48 hours after its last change", async () => {
+  it("wipes a pitch nobody is on 30 days after its last change", async () => {
     const code = newCode();
     const a = await join(code, "anna");
     a.send({ t: "leave" });
@@ -228,9 +228,9 @@ describe("PitchDO", () => {
     const alarm = await runInDurableObject(stub(code), (_i, state) =>
       state.storage.getAlarm(),
     );
-    expect(alarm).toBeGreaterThan(Date.now() + 47 * 3600 * 1000);
+    expect(alarm).toBeGreaterThan(Date.now() + 29 * 24 * 3600 * 1000);
     await runInDurableObject(stub(code), (inst) => {
-      inst.clock = () => Date.now() + 49 * 3600 * 1000;
+      inst.clock = () => Date.now() + 31 * 24 * 3600 * 1000;
     });
     expect(await runDurableObjectAlarm(stub(code))).toBe(true);
     await waitUntil(async () => (await count(code, "records")) === 0);

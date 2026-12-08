@@ -264,8 +264,13 @@ test("pushes AWS has not confirmed stay pending and hold off the idle wipe", () 
   h.send("a", start(0));
   h.deliver = false;
   h.send("a", act(1));
+  const gone = h.now;
   h.close("a");
   h.tick(LIMITS.hostGraceMs);
+  // the match nobody of it is on ends after abandonMs (a pitch that lasts) ...
+  assert.equal(h.alarm, gone + LIMITS.abandonMs);
+  h.tick(LIMITS.abandonMs - LIMITS.hostGraceMs);
+  assert.equal(h.state.match.over, true);
   assert.equal(h.alarm, null, "no wipe is due while a push is pending");
   h.tick(LIMITS.idleMs);
   assert.equal(h.wiped, 0);

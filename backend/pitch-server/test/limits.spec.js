@@ -221,13 +221,13 @@ describe("a push that cannot be delivered", () => {
     });
     await runDurableObjectAlarm(stub(code));
     await waitUntil(async () => (await outbox(code)).length === 0);
-    // nobody on it, nothing pending: wiped 48 hours after its last change
+    // nobody on it, nothing pending: wiped 30 days after its last change
     const alarm = await runInDurableObject(stub(code), (_i, s) =>
       s.storage.getAlarm(),
     );
     expect(alarm).not.toBeNull();
     await runInDurableObject(stub(code), (inst) => {
-      inst.clock = () => Date.now() + 49 * 3600_000;
+      inst.clock = () => Date.now() + 31 * 24 * 3600_000;
     });
     await runDurableObjectAlarm(stub(code));
     await waitUntil(() =>
