@@ -242,11 +242,56 @@ and says how the match ended instead:
 here (`backend/pages/pitch.mjs` `resultOf`), each team name checked against the
 engine's word lists as the pitch's link card checks it (a name the game did not make is
 `Team A` / `Team B`), `winner` `"A"`, `"B"` or null, `computer` `{ side, level }` or null,
-and `result` itself null when the snapshot cannot be read. The records are not shortened:
+and `result` itself null when the snapshot cannot be read. `winner`, `turn` and `how` are
+null unless the match's result is verified ("Verified results"): the client then says
+only that the match is over. The records are not shortened:
 the state, the kept replay and its backup still live a year (Records), so the window is
 the api's to apply, and the page's link shows the result for that year. A client shows
 the winner and one sentence, "This match is no longer available for replay."; it never
 plays one.
+
+`games` lists the pitch's finished matches, one line each: `{ n, v, winner, turn,
+names }`. A line's `winner` and `turn` are null until that match's result is verified
+("Verified results").
+
+### Verified results
+
+A finished match's result (who won, on which turn, how, and where the pieces lay) is
+read from its final snapshot, which the pitch server passes on from a player's device.
+Its link shows that result only once the result is verified: the match has been played
+again on the engine it was played on, from its kept replay, and ended on exactly that
+snapshot (2026-12-08). Until then, and for good when the check refuses it, the link card,
+the page's preview words, the embed's title and the expired replay's `result` say the
+teams and that the match is over, and nothing from the snapshot. A shared match
+(`sealed`) was checked before it was kept, and shows its result.
+
+- The push that makes a match whole (its `keep`, or the act that ended it, whichever
+  comes second) asks this function to verify it: an asynchronous invoke of the push
+  function itself with `{ verify: { pitch, made, n } }`. The push is answered only once
+  the ask is made; an ask that fails fails the push (`500 failed`), and the pitch sends
+  it again. A push sent again asks again while the match has no verdict.
+- That invocation reads the match's `game#<n>` item and asks the reel function, which
+  carries the engines, with `{ verify: <the kept replay, with its final snapshot> }`,
+  waiting at most 50 seconds. The reel function (`backend/reels/verify.mjs`) loads the
+  replay as a share is checked (every action taken in order, the hashes the log carries,
+  the computer's throws its own, each person's throw one the dial could make, every
+  name one the engine allows), requires the match over at its last action and its own
+  final snapshot to be the kept one, and answers `{ ok: true }` or `{ ok: false, why,
+step }`. It reads and writes nothing.
+- The verdict `checked: { v, ok }` (`v` the kept replay's) goes on `game#<n>` and, when
+  it holds the same match, `replay`; the match's line in `games` gets `checked: ok`. A
+  match on an engine the reel function does not carry is refused without asking
+  (`why: "engine"`). The renderer busy or failing, or a list of games without the
+  match's line yet, throws, and Lambda tries the invocation twice more.
+- Readers show the result only when `sealed`, or `checked.ok` is true for the very
+  version they read (`checked.v` equal to the item's `v`): the pitch pages
+  (`backend/pages/pitch.mjs` `verified`), the expired `result` and the `games` lines.
+- A match kept before 2026-12-08 has no verdict and shows no winner.
+
+It proves what the engine's own docs say a server can prove (the engine's
+`docs/SESSION.md`): not that a person made the throws. The check takes a few seconds of
+the reel function per finished match; it shares that function's two at a time with
+reels and shares.
 
 ### reel
 
@@ -652,8 +697,8 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
 | `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                  |
 | `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
-| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end (served 28 days: "The replay window")                                                                                  |
-| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                |
+| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields, and `checked` once its result is verified or refused; a year from its end (served 28 days: "The replay window")                            |
+| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields and `checked`, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")  |
 | `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
 | `pitch#<code>`                 | `reel#<n>`        | an earlier game's own highlight reel (`n` 4 digits), the same fields, made from `game#<n>`; gone with it                                                                           |
 | `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
@@ -662,7 +707,7 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | `games#<day>`                  | `pushes`          | the day's pushes from the pitch server: `n`, and `b` their signed bytes ("The day's caps"); 3 days                                                                                 |
 
 The pitch pages (`backend/pages/`) read `state`, then (unless a match is in play) `open`
-and `replay` together, a newer `open` winning over a retained finished match, then `reel`,
+and `replay` (with its `checked`) together, a newer `open` winning over a retained finished match, then `reel`,
 with `GetItem`; the
 renderer (`backend/reels/`) reads `replay` and writes `reel`. The old rooms table and
 its `room#` items were deleted on 2026-11-21.
@@ -687,13 +732,14 @@ format: each line the code writes is one record, `{ timestamp, level, requestId,
 message }`, with the line itself as the object `message`, so a query reads its fields as
 `message.event`, `message.route` and so on. Lambda's own lines are records too (the
 `platform.report` one has the duration and memory). The lines are written by `logLine`
-(`backend/log.mjs`). Five kinds, told apart by `event`:
+(`backend/log.mjs`). Six kinds, told apart by `event`:
 
 | `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                                                                             |
 | `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                                                                                                                                                                                                                                         |
 | `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `verify`       | a finished match's result checked ("Verified results")                | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `engine`, `ms`                                                                                                                                                                                                                                                                                       |
 | `error`        | something of ours failed (level ERROR)                                | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `client-error` | the web game or an Apple app hit an error (an error report, "report") | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit` (the web), `build` (an app), `engine` (the full version), `front` (`web`, `ios`, `tvos`, `visionos`, or `unknown` when none was named), `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
 
@@ -733,7 +779,9 @@ computer on the iPhone unless it is shared, and page views (Tinylytics has those
 The reel function (the site stack's `ReelsLogs` group, 30 days, the same format) writes
 `{ event: "reel", reel, v, tag, engine, step, ... }` for each step of a render (`render`,
 then `done`, or `error` and `failed` with `why`) and `{ event: "check", check, step,
-engine, played, actions, ms }` for each share it checks, never a name; the renderer's own
+engine, played, actions, ms }` for each share it checks and `{ event: "verify", verify,
+step, engine, played, actions, ms }` for each finished pitch match it verifies, never a
+name; the renderer's own
 timing lines are plain text in `message`. The pitch pages function is not changed.
 
 The owner's Grafana has two dashboards built on these lines and the site's access log,

@@ -1,10 +1,13 @@
 // The reel function's check of a shared match on this machine, for `npm run dev`'s api
 // stand-in (tools/pitch-dev.mjs): the reel function's own check
 // (backend/reels/check.mjs), on each match's own engine among this checkout's
-// (docs/ENGINES.md), with the same wait as on AWS. `npm run dev` renders no reels.
+// (docs/ENGINES.md), with the same wait as on AWS; and its verification of a finished
+// pitch match (backend/reels/verify.mjs, API.md "Verified results"). `npm run dev`
+// renders no reels.
 import { LIMITS } from "../backend/api/checks.mjs";
 import { ShareBusy } from "../backend/api/core.mjs";
 import { checkShare } from "../backend/reels/check.mjs";
+import { verifyMatch } from "../backend/reels/verify.mjs";
 import { bundleLua, carriedEngines } from "./lua-bundle.mjs";
 
 // The engines this checkout carries, newest first: REEL_ENGINES as tools/infra.mjs sets it.
@@ -43,6 +46,29 @@ export function devShareChecker({
     const ms = Date.now() - t0;
     log("share check", out.ok ? "ok" : `${out.why} (${out.step})`, `${ms} ms`);
     if (ms > waitMs) throw new ShareBusy("the check took too long");
+    return out;
+  };
+}
+
+// The verification of a finished pitch match, in this process (it blocks the process
+// while it plays, as the share check does).
+export function devVerifier({
+  vendorDir,
+  log = (...a) => console.log(new Date().toISOString(), ...a),
+} = {}) {
+  const carried = devCarried(vendorDir);
+  return async function verify(data) {
+    const t0 = Date.now();
+    const out = await verifyMatch({
+      replay: data,
+      carried,
+      engines: devReelEngines(vendorDir),
+    });
+    log(
+      "verify",
+      out.ok ? "ok" : `${out.why} (${out.step})`,
+      `${Date.now() - t0} ms`,
+    );
     return out;
   };
 }

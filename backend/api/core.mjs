@@ -39,6 +39,15 @@
 //   startReel({ room, v, tag })                 asks the renderer (asynchronous invoke)
 //   checkShare(g) -> { ok, why?, document, replay }      the renderer's check (waited for);
 //                           throws a ShareBusy when it could not be had in time
+//   startVerify({ pitch, made, n })   asks this function (the push one) to verify a
+//                           finished match's result, asynchronously (API.md "Verified
+//                           results"); null: no verdicts are made
+//   verifyMatch(data) -> { ok, why?, step? }   the renderer's check of a kept replay with
+//                           its final snapshot (waited for); a ShareBusy when it could
+//                           not be had in time
+//               putChecked(code, { made, n, v, ok }) -> "listed" | "unlisted" | "gone"
+//                           the verdict on the match's game item, the pitch's replay and
+//                           its line in the list of games (store, above)
 //   secret({ scope }) -> string | null   the signing key for this Worker (cached)
 //   originKey (null: no gate)    { key(), key({ fresh: true }) }, the key
 //                           CloudFront sends in ORIGIN_HEADER on what it forwards; given,
@@ -81,7 +90,8 @@ import { replayOpen } from "../../src/replay/window.js";
 
 // A kept replay's result, for an answer past the replay window: the checked team
 // names, the winner, the turn, how, the computer's side (backend/pages/pitch.mjs
-// resultOf). Null when it cannot be read.
+// resultOf), the winner, turn and how only once the result is verified (API.md
+// "Verified results"). Null when it cannot be read.
 function resultOfKept(item) {
   try {
     const r = JSON.parse(item.data);
@@ -93,6 +103,8 @@ function resultOfKept(item) {
       snap: r.snap,
       cpu: item.cpu ?? null,
       level: item.level ?? null,
+      ...(item.sealed ? { sealed: true } : {}),
+      checked: item.checked ?? null,
     });
   } catch {
     return null;
@@ -113,6 +125,11 @@ const ROUTES = {
   "/share": "POST",
 };
 
+// A line of a pitch's list of games as the replay answer gives it: the winner and the
+// turn only once that game's result is verified (API.md "Verified results").
+export const gameAnswer = ({ checked, ...line }) =>
+  checked === true ? line : { ...line, winner: null, turn: null };
+
 export function createApi({
   store,
   routes = "all",
@@ -122,6 +139,8 @@ export function createApi({
   backupReplay = null,
   startReel = null,
   checkShare = null,
+  startVerify = null,
+  verifyMatch = null,
   reelEngines = [],
   secret = async () => null,
   origins = [],
@@ -156,6 +175,7 @@ export function createApi({
     store,
     recordPush,
     backupReplay,
+    startVerify,
     secret,
     limits,
     now,
@@ -304,7 +324,7 @@ export function createApi({
       v: item?.v ?? 0,
       at: item?.v ?? null,
       sealed: !!item?.sealed,
-      games,
+      games: games.map(gameAnswer),
       ...(expired
         ? { expired: true, n: item.n ?? null, result: resultOfKept(item) }
         : {}),
@@ -313,6 +333,64 @@ export function createApi({
       200,
       `${head.slice(0, -1)},"replay":${item && !expired ? item.data : "null"}}`,
     );
+  }
+
+  // ---------- verified results (API.md "Verified results") ----------
+
+  // One finished match's result checked once, on its own engine, by the renderer, and
+  // the verdict kept on its records. Invoked asynchronously by the push that made the
+  // match whole; a throw makes Lambda try again (twice), so only what may pass on a
+  // second try throws: the renderer busy or failing, a store that cannot be written, a
+  // list of games that has no line for the match yet.
+  async function verify(job) {
+    const t0 = now();
+    const code =
+      typeof job?.pitch === "string" && PITCH_CODE.test(job.pitch)
+        ? job.pitch
+        : null;
+    const made = Number.isSafeInteger(job?.made) ? job.made : null;
+    const n = Number.isSafeInteger(job?.n) && job.n >= 1 ? job.n : null;
+    const say = (verdict, fields = {}) => {
+      log({
+        event: "verify",
+        pitch: code,
+        made,
+        n,
+        verify: verdict,
+        ...fields,
+        ms: Math.max(0, now() - t0),
+      });
+      return { verify: verdict };
+    };
+    if (!code || !made || !n) return say("bad-job");
+    if (!verifyMatch) return say("unavailable");
+    const item = await store.getGame(code, n);
+    // not whole yet (its other half's push asks again), or a later pitch's match
+    if (!item || item.made !== made) return say("not-whole");
+    if (item.sealed) return say("sealed");
+    let ok = null;
+    let out = null;
+    if (item.checked && item.checked.v === item.v)
+      ok = item.checked.ok === true;
+    let engine = null;
+    try {
+      engine = majorMinor(JSON.parse(item.data)?.engine);
+    } catch {
+      engine = null;
+    }
+    if (ok === null) {
+      if (!engine || !reelEngines.includes(engine))
+        out = { ok: false, why: "engine", step: "engine" };
+      else out = await verifyMatch(item.data);
+      ok = out?.ok === true;
+    }
+    const listed = await store.putChecked(code, { made, n, v: item.v, ok });
+    if (listed === "unlisted")
+      throw new Error("the match is not on its pitch's list of games yet");
+    return say(out ? (ok ? "ok" : (out?.why ?? "does-not-replay")) : "had", {
+      ...(out && !ok && out.step ? { step: out.step } : {}),
+      engine,
+    });
   }
 
   // ---------- highlight reels (API.md "reel") ----------
@@ -725,7 +803,7 @@ export function createApi({
     }
   }
 
-  return { handle };
+  return { handle, verify };
 }
 
 const HEADERS = {

@@ -16,6 +16,8 @@ import {
   pitchState,
   previewOf,
   readPitch,
+  resultOf,
+  verified,
 } from "../../backend/pages/pitch.mjs";
 import { gzipSync } from "node:zlib";
 import { renderer } from "../../backend/pages/render.mjs";
@@ -59,13 +61,33 @@ const RECORDS = {
       hash: "h4",
     },
   },
-  // over, its replay not kept (yet): no replay to promise
+  // over, its replay not kept (yet): no replay to promise, and no result verified
+  // (backend/api/API.md "Verified results"): over, no winner
   over: {
     state: { v: 42, made: M, n: 1, seq: 9, over: true, snap: over, hash: "h9" },
   },
-  // the state gone, the kept replay still there
+  // over, and its kept replay's result verified: the winner, the turn, the pieces
+  checked: {
+    state: { v: 42, made: M, n: 1, seq: 9, over: true, snap: over, hash: "h9" },
+    kept: {
+      v: M + 43,
+      made: M,
+      n: 1,
+      snap: over,
+      hash: "h9",
+      checked: { v: M + 43, ok: true },
+    },
+  },
+  // the state gone, the kept replay still there, its result verified
   kept: {
-    kept: { v: M + 1000, made: M, n: r.n, snap: r.snap, hash: r.hash },
+    kept: {
+      v: M + 1000,
+      made: M,
+      n: r.n,
+      snap: r.snap,
+      hash: r.hash,
+      checked: { v: M + 1000, ok: true },
+    },
   },
   none: {},
 };
@@ -161,7 +183,11 @@ test("each state's words", () => {
       ],
       over: [
         "Mighty Maple vs Lucky Larch · Kubb: Throwing Wood",
-        `Final: ${winner} won, 1 to 0, in ${turns} turns.`,
+        "The match is over.",
+      ],
+      checked: [
+        "Mighty Maple vs Lucky Larch · Kubb: Throwing Wood",
+        `Final: ${winner} won, 1 to 0, in ${turns} turns. Watch the replay.`,
       ],
       kept: [
         "Mighty Maple vs Lucky Larch · Kubb: Throwing Wood",
@@ -221,11 +247,83 @@ test("each state's words", () => {
   assert.deepEqual(named.teams, { A: "Wobbly Towers", B: "Birch Batons" });
 });
 
+// backend/api/API.md "Verified results": a finished match's result shows only once the
+// api has played it again and its final snapshot is the engine's, for this very kept
+// replay (or it is a shared match, checked before it was kept). Otherwise, and when the
+// check refused it, the link says the match is over and nothing from its snapshot.
+test("a finished match shows its result only once verified", () => {
+  const kept = RECORDS.kept.kept;
+  const { checked: _, ...bare } = kept;
+  const cases = [
+    [kept, true],
+    [bare, false],
+    [{ ...kept, checked: { v: kept.v, ok: false } }, false],
+    // a verdict on an earlier version of the replay (a rematch kept over it)
+    [{ ...kept, checked: { v: kept.v - 1, ok: true } }, false],
+    [{ ...bare, sealed: true }, true],
+    [null, false],
+  ];
+  for (const [k, want] of cases) assert.equal(verified(k), want);
+  for (const [k, want] of cases.slice(0, 5)) {
+    const s = pitchState({ kept: k });
+    assert.equal(s.state, "over");
+    assert.equal(s.verified, want);
+    assert.equal(s.replay, true, "the replay is offered either way");
+    assert.deepEqual(s.teams, STATES.kept.teams);
+    const words = previewOf(s);
+    const card = cardOf(s);
+    const embed = embedState(s, "abcd2345");
+    const result = resultOf(k);
+    if (want) {
+      assert.equal(s.winner, keptGame.winner);
+      assert.match(words.description, /^Final: /);
+      assert.ok(card.pieces.length > 0);
+      assert.match(embed.final, /^Final/);
+      assert.equal(result.winner, keptGame.winner);
+      assert.equal(result.turn, keptGame.turn);
+    } else {
+      assert.equal(s.winner, null);
+      assert.equal(s.turn, null);
+      assert.equal(s.how, null);
+      assert.equal(words.description, "The match is over. Watch the replay.");
+      assert.equal(card.line, "Over · tap to watch");
+      assert.deepEqual(card.pieces, []);
+      assert.equal(embed.final, "Match over");
+      assert.equal(embed.turn, null);
+      assert.deepEqual(result, {
+        teams: STATES.kept.teams,
+        winner: null,
+        turn: null,
+        how: null,
+        computer: null,
+      });
+    }
+  }
+  // a finished state shows the kept replay's verified result only when it is this
+  // match's: a rematch's state beside the last match's verdict shows no winner
+  const state = { ...RECORDS.checked.state };
+  assert.equal(pitchState(RECORDS.checked).verified, true);
+  assert.equal(
+    pitchState({ state: { ...state, n: 2 }, kept: RECORDS.checked.kept })
+      .winner,
+    null,
+  );
+});
+
 test("a match against the computer says so, and at what level", () => {
   const vsComputer = (cpu, level) =>
     pitchState({
       state: { ...RECORDS.over.state, cpu, level },
-      kept: { v: M + 5, made: M, n: 1, snap: over, hash: "h9", cpu, level },
+      kept: {
+        v: M + 5,
+        made: M,
+        n: 1,
+        snap: over,
+        hash: "h9",
+        cpu,
+        level,
+        checked: { v: M + 5, ok: true },
+      },
     });
   const w = overGame.winner;
   const l = w === "A" ? "B" : "A";
@@ -272,7 +370,9 @@ test("the preview goes into the page's head; the fallback leaves it as built", (
     assert.equal(meta(html, "og:description"), p.description);
     assert.equal(meta(html, "og:url"), `${PLAY_ORIGIN}/p/${code}`);
     assert.equal(meta(html, "twitter:card"), "summary_large_image");
-    const image = `${PLAY_ORIGIN}/og/${code}.png${s.v ? `?v=${s.v}` : ""}`;
+    // a result not yet verified is another image from the verified one
+    const v = `${s.v}${k === "over" ? "-u" : ""}`;
+    const image = `${PLAY_ORIGIN}/og/${code}.png${s.v ? `?v=${v}` : ""}`;
     assert.equal(meta(html, "og:image"), image);
     assert.equal(meta(html, "twitter:image"), image);
     assert.equal(meta(html, "og:image:width"), "1200");
@@ -338,7 +438,9 @@ test("the server: each state's page, and the built page on any failure", async (
       calls.push(code);
       if (code === "bbbbbbbb") throw new Error("down");
       return (
-        RECORDS[{ pppppppp: "playing", vvvvvvvv: "over" }[code]] ?? RECORDS.none
+        RECORDS[
+          { pppppppp: "playing", vvvvvvvv: "checked", cccccccc: "over" }[code]
+        ] ?? RECORDS.none
       );
     },
     base: async (file) =>
@@ -373,6 +475,10 @@ test("the server: each state's page, and the built page on any failure", async (
   assert.match(playing.headers["cache-control"], /s-maxage=60/);
   const done = await get("/pitch/index.html?pitch=vvvvvvvv");
   assert.match(done.headers["cache-control"], /s-maxage=300/);
+  // over, its result not verified yet: asked again within a minute
+  const unchecked = await get("/pitch/index.html?pitch=cccccccc");
+  assert.match(unchecked.headers["cache-control"], /s-maxage=60/);
+  assert.equal(meta(unchecked.body, "description"), "The match is over.");
   const embed = await get("/embed/index.html?pitch=vvvvvvvv");
   assert.match(embed.body, /id="kubb-pitch"/);
   assert.equal(meta(embed.body, "og:url"), `${PLAY_ORIGIN}/e/vvvvvvvv`);
@@ -448,7 +554,7 @@ test("the share image renders per state at 1200 x 630", async () => {
     font: await fs.readFile("backend/pages/LondrinaSolid-Black.ttf"),
   });
   const sizes = {};
-  for (const k of ["waiting", "playing", "over", "kept"]) {
+  for (const k of ["waiting", "playing", "over", "checked", "kept"]) {
     const png = await render(cardOf(STATES[k]));
     assert.deepEqual(
       [...png.subarray(0, 8)],
@@ -466,8 +572,10 @@ test("the share image renders per state at 1200 x 630", async () => {
   // the pieces differ: a set-out pitch is not the end of a match
   assert.notEqual(sizes.waiting, sizes.over);
   assert.equal(cardOf(STATES.none), null);
-  // a fallen king when the match ended on him
-  const pieces = cardOf(STATES.over).pieces;
+  // a fallen king when the match ended on him; no pieces at all before the result is
+  // verified (a forged final snapshot draws nothing)
+  assert.deepEqual(cardOf(STATES.over).pieces, []);
+  const pieces = cardOf(STATES.checked).pieces;
   const king = pieces.find((p) => p.kind === "king");
   assert.equal(king.standing, !/^king/.test(overGame.how));
 });
@@ -596,12 +704,13 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
     s: gzipSync(r.snap),
     hash: r.hash,
     exp: 2e9,
+    checked: { v: M + 1000, ok: true },
   };
   const s = pitchState(await readPitch(item, code));
   assert.deepEqual(asked, [
     [pk, "state", "sealed,rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
     [pk, "open", "made,host,exp"],
-    [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed"],
+    [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed,checked"],
     [pk, "reel", "v,state,wide,exp"],
   ]);
   assert.equal(s.state, "over");
@@ -728,7 +837,14 @@ test("a finished reel: one more GetItem, og:video tags on the pitch page, the im
   const code = "abcd2345";
   const wide = `/reels/${code}/7-r1-0.7/wide.mp4`;
   const items = {
-    replay: { v: 7, made: M, n: 1, s: gzipSync(r.snap), exp: 2e9 },
+    replay: {
+      v: 7,
+      made: M,
+      n: 1,
+      s: gzipSync(r.snap),
+      exp: 2e9,
+      checked: { v: 7, ok: true },
+    },
     reel: { v: 7, state: "done", wide, exp: 2e9 },
   };
   const item = async (pk, sk) =>

@@ -27,7 +27,8 @@ const socketOnlyCode = makePitchCode();
 let env, rooms;
 before(async () => {
   if (!available) return;
-  rooms = await startPitchServer();
+  // a finished match's result verified as on AWS (API.md "Verified results")
+  rooms = await startPitchServer({ verifier: true });
   env = await serve({
     build: true,
     page: (html, { url }) =>
@@ -746,7 +747,8 @@ browserTest(
       await solo.evaluate(() => window.__kubb.game.resign("B"));
       await waitFor(solo, () => !!document.querySelector("[data-test=winner]"));
       const deadline = Date.now() + 20000;
-      while (!(await rooms.api.store.getGame(code, n))) {
+      // its replay kept, and its result verified (the list shows who won only then)
+      while (!(await rooms.api.store.getGame(code, n))?.checked?.ok) {
         if (Date.now() > deadline) throw new Error(`no replay of game ${n}`);
         await new Promise((resolve) => setTimeout(resolve, 100));
       }

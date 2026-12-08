@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.44.4",
+    "date": "2026-12-08",
+    "engine": "1.13.10",
+    "notes": [
+      "A finished match's link shows who won only after the game has played the match again to check the result."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.44.3",
     "date": "2026-12-08",
     "engine": "1.13.10",

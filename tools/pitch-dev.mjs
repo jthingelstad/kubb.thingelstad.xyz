@@ -20,13 +20,17 @@
 // startPitchServer() for the tests: `url` (ws://...), `apiUrl` (http://.../api),
 // `httpUrl`, `pitch(code)` (the core's state), `dropAll()` / `drop(code)` (every socket,
 // or a pitch's, cut at once as a deploy or a network change would), `api` (its store and
-// records) and `close()`.
+// records), `verified()` (every verification asked so far, done) and `close()`.
 //
 // Reels are not rendered here (`reel` answers unavailable) unless a test passes its own
 // `startReel({ room, v, tag })` (createApi's option; a test's only notes the job, with
 // `reelEngines` to say which it renders). Shares are checked in this process by the
 // reel function's own check when `shareChecker: true` (or from the command line), on
-// this checkout's engines (`reelEngines` defaults to them then).
+// this checkout's engines (`reelEngines` defaults to them then). A finished match's
+// result is verified (API.md "Verified results") in this process, after the push that
+// made it whole is answered, when `verifier: true` (or from the command line), by the
+// reel function's own verification, or by `verifier(data)` a test passes; otherwise no
+// result is verified and a finished match's link shows no winner.
 
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -54,6 +58,7 @@ export async function startPitchServer({
   options = {},
   origins = DEV_ORIGINS,
   shareChecker = false,
+  verifier = false,
   reelEngines = [],
   startReel = null,
   log = () => {},
@@ -68,12 +73,38 @@ export async function startPitchServer({
     // answers every share `unavailable` (QA play-through 2026-12-02, npm run dev)
     if (!reelEngines.length) reelEngines = devReelEngines();
   } else if (typeof shareChecker === "function") checkShare = shareChecker;
+  let verifyMatch = null;
+  if (verifier === true) {
+    const { devVerifier, devReelEngines } = await import("./reels-dev.mjs");
+    verifyMatch = devVerifier({ log });
+    if (!reelEngines.length) reelEngines = devReelEngines();
+  } else if (typeof verifier === "function") verifyMatch = verifier;
+  // Lambda's asynchronous invoke: after the push is answered, one at a time, tried
+  // twice more when it throws
+  let verifying = Promise.resolve();
+  const startVerify = verifyMatch
+    ? async (job) => {
+        verifying = verifying.then(async () => {
+          await new Promise((r) => setTimeout(r, 0));
+          for (let i = 0; i < 3; i++) {
+            try {
+              await api.verify(job);
+              return;
+            } catch (error) {
+              log("verify failed", String(error?.message || error));
+            }
+          }
+        });
+      }
+    : null;
   const api = createApi({
     store,
     recordPush: records.recordPush,
     keepReport: records.keepReport,
     recordGame: records.recordGame,
     checkShare,
+    startVerify,
+    verifyMatch,
     reelEngines,
     startReel,
     secret: async () => LOCAL_PUSH_KEY,
@@ -296,6 +327,8 @@ export async function startPitchServer({
     port: server.address().port,
     api: { store, records, handle: api.handle },
     lobby,
+    /** Every verification asked so far, done (`verifier`). */
+    verified: () => verifying,
     /** The core's state of a pitch (read only), or null. */
     pitch(code) {
       return live.get(code)?.state ?? null;
@@ -330,6 +363,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     port,
     pitches: !apiOnly,
     shareChecker: true,
+    verifier: true,
     log: (...a) => console.log(new Date().toISOString(), ...a),
   });
   console.log(

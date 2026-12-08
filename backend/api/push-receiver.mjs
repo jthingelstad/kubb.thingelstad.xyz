@@ -17,6 +17,7 @@ export function createPushReceiver({
   store,
   recordPush,
   backupReplay,
+  startVerify = null,
   secret,
   limits,
   now,
@@ -112,13 +113,15 @@ export function createPushReceiver({
       if (p.topic === "start" && recorded === "kept")
         did("match-start", startFacts(p.body.meta, p.body.n));
       await foldState(p);
-      if (p.topic === "act" && p.body.over === true)
+      if (p.topic === "act" && p.body.over === true) {
         await store.putFinal(p.pitch, {
           made: p.made,
           n: p.body.n,
           snap: p.body.snap,
           exp: expiry(limits.keepTtl),
         });
+        await askVerify(p);
+      }
     } else {
       const kept = keptReplay(p.body, limits);
       if (kept.why) {
@@ -150,12 +153,25 @@ export function createPushReceiver({
         ? "kept"
         : "had";
       if (recorded === "kept") did("match-over", overFacts(p.body));
+      await askVerify(p);
     }
     log(pushLine(p, scope, { recorded }));
     return {
       ok: true,
       ...(recorded === "had" ? { duplicate: true } : {}),
     };
+  }
+
+  // A match's end (either half of its replay): once the match is whole and its result
+  // has no verdict, this function is asked to verify it (API.md "Verified results"). On
+  // a push sent again too, so an ask that failed is made again; an ask that fails fails
+  // the push, and the pitch sends it again.
+  async function askVerify(p) {
+    if (!startVerify) return;
+    const item = await store.getGame(p.pitch, p.body.n);
+    if (!item || item.made !== p.made || item.sealed) return;
+    if (item.checked && item.checked.v === item.v) return;
+    await startVerify({ pitch: p.pitch, made: p.made, n: p.body.n });
   }
 
   // One more push of `bytes` on the UTC day's counter (games#<day> | pushes), within

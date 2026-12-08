@@ -65,6 +65,9 @@ export const LIMITS = Object.freeze({
   pushBytesPerDay: 2 * 1024 * 1024 * 1024,
   pushFinalReserve: 0.25,
   shareWaitMs: 20_000, // how long the function waits for the renderer's check
+  // how long the push function waits for the renderer's check of a finished match's
+  // result (API.md "Verified results"); the function runs 60 s at most
+  verifyWaitMs: 50_000,
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
   // The web game's error reports (kind "error"; src/net/errors.js, the one source of
   // their shape): a whole one, its message and its stack. Logged, never stored. The

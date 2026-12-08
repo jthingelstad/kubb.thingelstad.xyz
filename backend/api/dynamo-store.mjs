@@ -13,18 +13,21 @@
 //                         the time it ended (epoch ms). One a match, so pushes of
 //                         matches in a row may cross; deleted once the replay item holds
 //                         its match or a later one. A year at most.
-//   pitch#<code>  replay  { made, n, v, z, s, hash, cpu?, level?, sealed?, exp }
+//   pitch#<code>  replay  { made, n, v, z, s, hash, cpu?, level?, sealed?, checked?, exp }
 //                         the last finished match whose two halves are both in, copied
 //                         from its half item by whichever push brought the second: so a rematch's
 //                         first half never hides the last match's replay. A year.
-//   pitch#<code>  game#<n>  { made, n, v, z, s, hash, cpu?, level?, exp }
+//   pitch#<code>  game#<n>  { made, n, v, z, s, hash, cpu?, level?, checked?, exp }
 //                         match n's own replay, written beside `replay` when it is made
 //                         whole, so a series' or a rematch's earlier games keep their
 //                         link (`replay?pitch=&n=`). A pitch made again under its code
 //                         replaces an older `made`'s game n, never a newer. A year.
+//                         `checked` { v, ok } on both: the verdict on the match's result
+//                         (putChecked, API.md "Verified results").
 //   pitch#<code>  games   { made, list, c, exp }
 //                         the pitch's finished matches, one line each (push.mjs
-//                         gameLine: n, v, winner, turn, names), by n; written with
+//                         gameLine: n, v, winner, turn, names, and `checked` once its
+//                         result is verified or refused), by n; written with
 //                         each game item, `c` counting the writes. A later `made`
 //                         starts it afresh. A year from the last.
 //   pitch#<code>  open    { made, host, exp }
@@ -94,6 +97,7 @@ function replayOf(item) {
     data: withSnap(unzip(item.z), unzip(item.s)),
     cpu: item.cpu ?? null,
     level: item.level ?? null,
+    checked: item.checked ?? null,
     exp: item.exp,
   };
 }
@@ -460,6 +464,72 @@ export function dynamoStore({ client, table, now = Date.now }) {
       if (game) return game;
       const last = replayOf(await get(`pitch#${code}`, "replay"));
       return last?.n === n ? last : null;
+    },
+
+    // A verified result's verdict (API.md "Verified results"): `checked` { v, ok } on
+    // match (made, n)'s own game item and on the pitch's replay, each only while it holds
+    // that very match (`made`, `n` and `v`), and `checked` on the match's line in the
+    // pitch's list of games. Answers "listed" when the line took it, "unlisted" when the
+    // list of this `made` has no line for it yet (the push that made the match whole
+    // writes it just after the game item: try again), "gone" when the list is a later
+    // pitch's or there is none.
+    async putChecked(code, { made, n, v, ok }) {
+      const pk = `pitch#${code}`;
+      const checked = { v, ok };
+      for (const sk of [gameKey(n), "replay"]) {
+        try {
+          await client.send(
+            new UpdateCommand({
+              TableName: table,
+              Key: { pk, sk },
+              UpdateExpression: "SET #checked = :checked",
+              ConditionExpression:
+                "attribute_exists(pk) AND #made = :made AND #n = :n AND #v = :v",
+              ExpressionAttributeNames: {
+                "#checked": "checked",
+                "#made": "made",
+                "#n": "n",
+                "#v": "v",
+              },
+              ExpressionAttributeValues: {
+                ":checked": checked,
+                ":made": made,
+                ":n": n,
+                ":v": v,
+              },
+            }),
+          );
+        } catch (error) {
+          if (!lost(error)) throw error;
+        }
+      }
+      for (let tries = 0; tries < 4; tries++) {
+        const had = await get(pk, "games");
+        if (!had || had.made !== made) return "gone";
+        const line = had.list.find((x) => x.n === n && x.v === v);
+        if (!line) return "unlisted";
+        try {
+          await client.send(
+            new PutCommand({
+              TableName: table,
+              Item: {
+                ...had,
+                list: had.list.map((x) =>
+                  x === line ? { ...x, checked: ok } : x,
+                ),
+                c: (had.c ?? 0) + 1,
+              },
+              ConditionExpression: "#c = :c",
+              ExpressionAttributeNames: { "#c": "c" },
+              ExpressionAttributeValues: { ":c": had.c },
+            }),
+          );
+          return "listed";
+        } catch (error) {
+          if (!lost(error)) throw error;
+        }
+      }
+      throw new Error("the list of games kept changing");
     },
 
     // Highlight reels: the reel item's fields are its own, which is what lets the reel

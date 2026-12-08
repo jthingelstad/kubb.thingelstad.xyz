@@ -229,7 +229,9 @@ report from an app"), while `/versions.json` leaves them on.
   response function); it never joins, acts, reports or counts.
 - A pitch's link previews that pitch (the pitch pages function, `pitchCardImage`): team
   names checked as the pitch server checks them, never players' names or member ids;
-  anything that fails gives the static card.
+  anything that fails gives the static card. Who won shows only once the api has played
+  the match again and reached its kept final snapshot (`backend/api/API.md` "Verified
+  results"); until then the link says the match is over.
 - Highlight reels are rendered on AWS from the kept replay on the match's own engine
   (`docs/REEL.md`, `docs/REEL-RUNBOOK.md`), one per game on a pitch (the newest game's
   is the pitch's `reel`, an earlier one's `reel#<n>`); a match against the computer gets
