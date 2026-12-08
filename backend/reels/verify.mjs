@@ -14,6 +14,8 @@
 // server can prove", the same checks a share gets, and the hashes a live client holds
 // each action to):
 //
+//   start    the replay's setup (newMatch's own options), or a start snapshot that is
+//            exactly what newMatch makes of its options (checkStart)
 //   replay   every action in the log taken in order (none refused), the hash after each
 //            the one the log carries (and the start's, `h0`), each of the computer's
 //            throws the one the engine makes again from the snapshot before it
@@ -76,6 +78,19 @@ export async function verifyMatch({
   try {
     e = await Engine.create({ sources: own.sources });
     useRoomEngine(e);
+    // a replay from a snapshot (not its setup) starts only from a match's first one,
+    // exactly what newMatch makes of its own options: the snapshot comes from the
+    // device, and a made-up position would end where its maker liked (Codex on web
+    // PR #298)
+    if (typeof r.start === "string") {
+      let start = null;
+      try {
+        start = e.call("checkStart", { start: r.start });
+      } catch {
+        start = null;
+      }
+      if (start?.ok !== true) return no("does-not-replay", "start");
+    }
     try {
       e.call("replayLoad", {
         ...(typeof r.start === "string"
