@@ -20,7 +20,7 @@
 // reduced (prefers-reduced-motion): no ribbon, no hit flash, few sparks; the
 // glow stays, still.
 import { NEON, NEON_SKIN } from "./palette.js";
-import { lookRevision } from "./look.js";
+import { byLook } from "./look.js";
 import { drawGlow } from "./glow.js";
 import { Stardust } from "./stardust.js";
 import { Impacts } from "./impacts.js";
@@ -279,16 +279,8 @@ function lying(it) {
   return Math.abs(az) < tune.lyingBelow && (it.z ?? 0) < tune.lyingUnder;
 }
 
-// Made again when a served look recolours NEON (lookRevision).
-let lit = null,
-  litAt = -1;
-function lights() {
-  if (litAt !== lookRevision) {
-    lit = makeLights();
-    litAt = lookRevision;
-  }
-  return lit;
-}
+// Made again when a served look recolours NEON.
+const lights = byLook(makeLights);
 function makeLights() {
   const of = (c, deep, band) => ({ ink: c, bevel: deep, band, bandDeep: deep });
   const T = NEON.team;
@@ -458,11 +450,15 @@ function drawBaton(ctx, cam, kx, s) {
 // ---------- the effects: the ribbon, the sparks ----------
 
 // Sparks where pieces meet, a flash where the baton hits, and the king's
-// fall (src/render/stardust.js's pool, with no trail and no spin dust).
+// fall (src/render/stardust.js's pool, with no trail and no spin dust). The
+// colours are read through, so a served look reaches a stage already made.
+const sparkColors = byLook(() => [...NEON.spark, ...NEON.kingSpark]);
 export function sparkConfig(reduced = false) {
   const base = {
     cap: 600,
-    colors: [...NEON.spark, ...NEON.kingSpark],
+    get colors() {
+      return sparkColors();
+    },
     dust: [0, 1, 2, 3],
     king: [4, 5, 6, 7],
     gravity: 2.4,
@@ -490,13 +486,14 @@ export function sparkConfig(reduced = false) {
     flashFor: 0.35,
     flashSize: 0.9,
     flashAlpha: 0.7,
-    flashColor: NEON.king.lit, // the king's fall
+    get flashColor() {
+      return NEON.king.lit; // the king's fall
+    },
     hitFlashColor: "#c8fdff",
     hitFlash: 0.45, // a hit's flash, as a share of the king's
   };
   if (!reduced) return base;
-  return {
-    ...base,
+  return Object.assign(Object.create(base), {
     hitCount: 4,
     hitExtra: 4,
     knockCount: 1,
@@ -508,7 +505,7 @@ export function sparkConfig(reduced = false) {
     kingLife: 0.7,
     flashAlpha: 0.25,
     hitFlash: 0,
-  };
+  });
 }
 
 // The ribbon: the thrown piece's two ends, kept for a moment, and the band
@@ -522,10 +519,18 @@ export class NeonFx {
       style: "ring",
       reduced,
       colors: {
-        A: NEON.team.A.lit,
-        B: NEON.team.B.lit,
-        king: NEON.king.lit,
-        baton: NEON.baton.core,
+        get A() {
+          return NEON.team.A.lit;
+        },
+        get B() {
+          return NEON.team.B.lit;
+        },
+        get king() {
+          return NEON.king.lit;
+        },
+        get baton() {
+          return NEON.baton.core;
+        },
       },
     });
     this.reduced = reduced;

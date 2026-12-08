@@ -154,6 +154,18 @@ export function scenePaints({ scenes }) {
 // Bumped each time a look changes a colour the renderer holds, for a drawing cached from
 // those tables to be made again (terrain.js's palettes, neon.js's lights; Codex on #302).
 export let lookRevision = 0;
+// A value made from the tables, made again once a served look has changed them.
+export function byLook(make) {
+  let value,
+    at = -1;
+  return () => {
+    if (at !== lookRevision) {
+      value = make();
+      at = lookRevision;
+    }
+    return value;
+  };
+}
 
 function replace(into, from) {
   if (JSON.stringify(into) === JSON.stringify(from)) return false;
