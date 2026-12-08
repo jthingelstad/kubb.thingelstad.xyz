@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { Engine } from "../../src/engine/index.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
 import { madeLook, engineLook } from "../../tools/look.mjs";
-import { useLook, lookRevision } from "../../src/render/look.js";
+import { useLook, lookRevision, scenePaints } from "../../src/render/look.js";
 import * as P from "../../src/render/palette.js";
 import * as W from "../../src/render/world.js";
 import { sceneOf } from "../../src/render/scenes.js";
@@ -106,4 +106,18 @@ test("a served recolour reaches the scenes in place, and the build's comes back"
   useLook(await engineLook());
   assert.deepEqual(drawn(), PINNED);
   assert.equal(GLOW_SET.kingMark, P.NIGHT.glowKing.mark);
+});
+
+test("an alpha or reflect at 0 or 1 stays a number, not a colour", () => {
+  const paints = scenePaints(
+    madeLook(engine, {
+      scenes: {
+        neon: { ground: { gridAlpha: 1, reflect: 0 } },
+        day: { scenery: { kite: { lineAlpha: 1 } } },
+      },
+    }),
+  );
+  assert.equal(paints.neon.neon.grounds.grid.gridAlpha, 1);
+  assert.equal(paints.neon.neon.grounds.grid.reflect, 0);
+  assert.equal(paints.day.park.kite.line, "rgba(22, 19, 15, 1)");
 });
