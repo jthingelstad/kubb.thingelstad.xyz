@@ -1350,7 +1350,8 @@ test("/playdate/: the reel near the top, the download and the steps, all here", 
   ])
     assert.ok(video.includes(attr), attr);
   assert.ok(!/\bautoplay\b/.test(video), "no autoplay in the markup");
-  assert.match(html, /<figcaption id="reel-about">[^<]{40,}<\/figcaption>/);
+  assert.match(html, /<figcaption>[^<]{20,80}<\/figcaption>/);
+  assert.match(html, /<p id="reel-about" hidden>[^<]{40,}<\/p>/);
   assert.ok(
     html.indexOf("<video") < html.indexOf('id="what"'),
     "the reel comes before anything to read",
@@ -1490,13 +1491,14 @@ test("/engine/ says what is true of old matches", () => {
   assert.ok(!html.includes("still plays back"));
   assert.ok(!html.includes("Old matches still work"));
   assert.match(html, /can no longer be replayed/);
-  assert.match(html, /The site plays the newest version only\./);
+  assert.match(html, /New matches start on the newest version\./);
+  assert.ok(!html.includes("newest version only"));
 });
 
 test("/engine/ counts the golden corpus the site vendors", () => {
   const html = PAGES.find((p) => p.path === "/engine/").render({});
   assert.deepEqual(GOLDEN_COUNT, { matches: 34, hashes: 1289 });
-  assert.match(html, /We keep 1289 hashes from 34 test matches\./);
+  assert.match(html, /We keep 1,289 hashes from 34 test matches\./);
 });
 
 const pitchsidePage = (path) =>
@@ -1549,7 +1551,7 @@ test("/pitchside/: the App Store leads and the public beta has its own link", ()
   const html = pitchsidePage("/pitchside/");
   const hero = html.slice(html.indexOf("<main"), html.indexOf("</section>"));
   const badge = `<a class="store-badge" href="${PITCHSIDE_APP_STORE_URL}"`;
-  const beta = `<a href="${PITCHSIDE_TESTFLIGHT_URL}" rel="noopener">Public beta on TestFlight</a>`;
+  const beta = `<a href="${PITCHSIDE_TESTFLIGHT_URL}" rel="noopener">Try new versions early on TestFlight</a>`;
   assert.ok(hero.includes(badge));
   assert.ok(pitchsideStore("").includes(beta));
   assert.ok(!pitchsideStore("").includes("store-badge"));
