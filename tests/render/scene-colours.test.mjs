@@ -15,8 +15,8 @@ import * as W from "../../src/render/world.js";
 import { sceneOf } from "../../src/render/scenes.js";
 import { WOODS } from "../../src/render/woods.js";
 import { ARENA } from "../../src/render/arena.js";
-import { litOf } from "../../src/render/neon.js";
-import { GLOW_SET } from "../../src/render/night.js";
+import { litOf, sparkConfig, NeonFx } from "../../src/render/neon.js";
+import { GLOW_SET, dustConfig } from "../../src/render/night.js";
 import PINNED from "../fixtures/scene-colours.json" with { type: "json" };
 
 const engine = await Engine.create({ sources: bundleLua() });
@@ -77,6 +77,10 @@ test("every scene draws the colours it drew before they were served", () => {
 test("a served recolour reaches the scenes in place, and the build's comes back", async () => {
   const revision = lookRevision;
   const neonKing = litOf({ kind: "king", standing: true });
+  // effects made before the look arrives (main.js does not wait for it)
+  const dust = dustConfig(true);
+  const sparks = sparkConfig();
+  const fx = new NeonFx();
   useLook(
     madeLook(engine, {
       scenes: {
@@ -84,7 +88,13 @@ test("a served recolour reaches the scenes in place, and the build's comes back"
           scenery: { cloud: { face: 0x010203 } },
           cone: { cone: 0x020304 },
         },
-        night: { scenery: { shadow: 0x030405, woods: { pine: 0x040506 } } },
+        night: {
+          scenery: {
+            shadow: 0x030405,
+            woods: { pine: 0x040506 },
+            kingDust: [0x0a0b0c, 0x0a0b0c, 0x0a0b0c, 0x0a0b0c],
+          },
+        },
         neon: { kingMark: 0x050607 },
         court: { ground: { line: 0x060708 } },
         snow: { scenery: { shadow: 0x070809 } },
@@ -102,6 +112,11 @@ test("a served recolour reaches the scenes in place, and the build's comes back"
   assert.equal(WOODS.pine, "#040506");
   assert.equal(sceneOf("neon").paint.kingMark, "#050607");
   assert.equal(litOf({ kind: "king", standing: true }).ink, "#050607");
+  assert.equal(dust.colors[4], "#0a0b0c");
+  assert.equal(dust.flashColor, "#0a0b0c");
+  assert.equal(dust.trailEvery, 0, "reduced motion kept");
+  assert.equal(sparks.flashColor, "#050607");
+  assert.equal(fx.rings.colors.king, "#050607");
   assert.notDeepEqual(litOf({ kind: "king", standing: true }), neonKing);
   assert.equal(sceneOf("court").groundOf("foam").line, "#060708");
   assert.match(

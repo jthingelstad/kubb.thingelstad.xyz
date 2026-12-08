@@ -18,7 +18,7 @@
 // scene.time (s) drives the twinkle; the scene's `reduced` drops it.
 import { project, projectPoly } from "./camera.js";
 import { NIGHT, NIGHT_SKIN } from "./palette.js";
-import { lookRevision } from "./look.js";
+import { byLook, lookRevision } from "./look.js";
 import { drawGlow, newCanvas } from "./glow.js";
 import { drawWoods } from "./woods.js";
 
@@ -834,12 +834,15 @@ function drawBaton(ctx, cam, kx, s) {
 // ---------- the stardust's numbers ----------
 
 // The particle counts and lives (src/render/stardust.js); reduced: for
-// prefers-reduced-motion, no trail, a little spin dust, small short puffs.
+// prefers-reduced-motion, no trail, a little spin dust, small short puffs. The
+// colours are read through, so a served look reaches dust already falling.
+const dustColors = byLook(() => [...NIGHT.dust, ...NIGHT.kingDust]);
 export function dustConfig(reduced = false) {
-  const colors = [...NIGHT.dust, ...NIGHT.kingDust];
   const base = {
     cap: 900,
-    colors,
+    get colors() {
+      return dustColors();
+    },
     dust: [0, 1, 2, 3],
     king: [4, 5, 6, 7],
     gravity: 0.9, // m/s², dust drifts down slowly
@@ -867,11 +870,12 @@ export function dustConfig(reduced = false) {
     flashFor: 0.7,
     flashSize: 0.8, // m
     flashAlpha: 0.55,
-    flashColor: NIGHT.kingDust[0],
+    get flashColor() {
+      return NIGHT.kingDust[0];
+    },
   };
   if (!reduced) return base;
-  return {
-    ...base,
+  return Object.assign(Object.create(base), {
     trailEvery: 0, // no trail
     spinRate: 0.6,
     spinLife: 0.3,
@@ -885,7 +889,7 @@ export function dustConfig(reduced = false) {
     kingFountain: 0,
     kingLife: 0.7,
     flashAlpha: 0.25,
-  };
+  });
 }
 
 // ---------- the scene ----------
