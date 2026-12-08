@@ -65,15 +65,6 @@ export async function verifyMatch({
     : null;
   if (!own || majorMinor(own.engine) !== played || !engines.includes(played))
     return no("engine", "engine");
-  // the computer as the link reads it (the replay's `cpu`, from the start's meta) is
-  // the one the setup plays
-  if (r.setup) {
-    const said = matchInfo(r);
-    const setup = matchInfo({ setup: r.setup, cpu: r.setup.cpu ?? null });
-    if (said.cpu !== setup.cpu || said.level !== setup.level)
-      return no("does-not-replay", "computer-side");
-  }
-
   let e = null;
   try {
     e = await Engine.create({ sources: own.sources });
@@ -82,15 +73,29 @@ export async function verifyMatch({
     // exactly what newMatch makes of its own options: the snapshot comes from the
     // device, and a made-up position would end where its maker liked (Codex on web
     // PR #298)
+    let setup = r.setup ?? null;
     if (typeof r.start === "string") {
       let start = null;
       try {
         start = e.call("checkStart", { start: r.start });
+        setup = JSON.parse(r.start)?.opts ?? null;
       } catch {
         start = null;
       }
-      if (start?.ok !== true) return no("does-not-replay", "start");
+      if (start?.ok !== true || !setup || typeof setup !== "object")
+        return no("does-not-replay", "start");
     }
+    // the computer as the link reads it (the replay's `cpu` and the level in its
+    // `setup`, from the start's meta) is the one the match plays: its setup, or the
+    // options of the start it plays from (Codex on web PR #298); what the replay does
+    // not say, the link does not show
+    const said = matchInfo(r);
+    const plays = matchInfo({ setup, cpu: setup.cpu ?? null });
+    if (
+      (said.cpu !== null && said.cpu !== plays.cpu) ||
+      (said.level !== null && said.level !== plays.level)
+    )
+      return no("does-not-replay", "computer-side");
     try {
       e.call("replayLoad", {
         ...(typeof r.start === "string"
