@@ -22,8 +22,9 @@
 //   is out" line on its first screen.
 // - onlinePlay: the oldest version that may still play online. A build older than it
 //   plays the computer and practice as before, but online play shows one card: update
-//   to play online. Raise it when the web drops the last engine such a build carries
-//   (docs/ENGINES.md: the web carries the newest engine alone).
+//   to play online. Raise it when the web retires the last engine such a build carries
+//   (docs/ENGINES.md: the web plays the newest engine and each live older one, until a
+//   person retires it with `node tools/vendor.mjs retire <mm>`).
 // - supported: the oldest version that may be played at all, or null (the default):
 //   a build older than it shows one card on launch, update to keep playing, and nothing
 //   else. Off unless the owner sets it: an app must not stop working arbitrarily (App

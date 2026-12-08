@@ -33,6 +33,7 @@ import { piecesData } from "./pieces.mjs";
 import { makeRelease } from "../src/site/release.js";
 import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
+import { liveEngines } from "./vendor.mjs";
 import {
   MANIFEST_PATH,
   SW_PATH,
@@ -107,7 +108,9 @@ export function releaseOf(version, web, carried) {
 // The page config's engines map (src/site/config.js): every carried engine's bundle
 // (build/lua-sources-<mm>.json) as a hashed asset, by major.minor, newest first. The
 // newest keeps the asset name it always had; an older one's name carries its minor.
-export async function configEngines(carried, asset) {
+// An older engine pinned live (vendor/engine.json, docs/ENGINES.md) is marked
+// `live: true`: a pitch still plays on it.
+export async function configEngines(carried, asset, live = []) {
   const engines = {};
   for (const [i, { mm, version }] of carried.entries())
     engines[mm] = {
@@ -116,6 +119,7 @@ export async function configEngines(carried, asset) {
         bundleFile("build", mm),
         i === 0 ? "lua-sources" : `lua-sources-${mm}`,
       ),
+      ...(i > 0 && live.includes(mm) ? { live: true } : {}),
     };
   return engines;
 }
@@ -195,7 +199,7 @@ export async function buildSite({
 
   const commit = process.env.GITHUB_SHA || git("rev-parse", "HEAD") || null;
   const engine = carried[0].version;
-  const engines = await configEngines(carried, hashedAsset);
+  const engines = await configEngines(carried, hashedAsset, liveEngines());
   const newest = carried[0].mm;
   const release = releaseOf(pkg.version, commit, carried);
   // /engine/'s pieces in 3D (tools/pieces.mjs, public/js/pieces.js): the newest carried

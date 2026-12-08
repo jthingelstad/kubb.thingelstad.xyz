@@ -1,13 +1,16 @@
 // The engines this page can run, one per major.minor the site carries
 // (docs/ENGINES.md): the page config's `engines` map (src/site/config.js), each
 // loaded the first time it is asked for and kept, one wasmoon Lua state apiece.
-// Play is always on the newest; looking back at a match (a replay, its score sheet)
-// asks for the match's own engine.
+// Solo, practice and watch play on the newest; a pitch on the newest the room shares,
+// which may be a live older engine (an entry marked `live`); looking back at a match
+// (a replay, its score sheet) asks for the match's own engine.
 //
 //   const engines = makeRegistry({ engines: config.engines, newest: config.engine,
 //                                  create: (entry, mm) => Engine.create({ ... }) });
 //   engines.newest            "0.7", the newest major.minor
 //   engines.carried()         ["0.7", "0.6"], newest first
+//   engines.live()            ["0.7", "0.6"]: the newest and every live older engine,
+//                             newest first, what a pitch announces (Pitch.carries)
 //   engines.has("0.6")        true when the site carries it
 //   await engines.loadEngine("0.6")   that engine, made once
 //   engines.loaded("0.6")     that engine if already made, else null
@@ -16,7 +19,7 @@
 //                             its own when carried, else the newest
 //
 // engineFor(engines, mm, fallback) is the engine to look back at a match of mm with,
-// at once when it is already made (always so while the site carries one engine),
+// at once when it is already made (always so for the newest),
 // else a promise of it; `fallback` (the Game's engine) when there is no registry.
 export const majorMinor = (version) =>
   typeof version === "string" && /^\d+\.\d+/.test(version)
@@ -67,6 +70,10 @@ export function makeRegistry({ engines = {}, newest, create }) {
   return {
     newest: top,
     carried: () => [...list],
+    live: () =>
+      top
+        ? [top, ...list.filter((mm) => mm !== top && engines[mm].live === true)]
+        : [],
     has: (mm) => Boolean(mm && engines[mm]),
     version: (mm) => engines[mm]?.version ?? null,
     loadEngine,

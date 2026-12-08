@@ -14,16 +14,22 @@
 //       moves the engine of that tag's major.minor to the tag: the newest when it is
 //       the newest's minor, an older engine when it is one the site carries. A newer
 //       minor replaces the newest and must say what happens to the one it replaces:
-//       --keep moves it to vendor/engines/<its major.minor>/ (the site goes on
-//       playing back its matches) and pins it with `replaysUntil`, 28 days on
-//       (src/replay/window.js), --drop removes it. Without either it stops.
+//       --keep moves it to vendor/engines/<its major.minor>/ and pins it `live`: the
+//       site goes on playing new matches on it with any player whose client carries
+//       nothing newer, the App Store's iPhone among them, until a person retires it;
+//       --drop removes it. Without either it stops.
+//   node tools/vendor.mjs retire <major.minor>
+//       stops playing new matches on a live older engine: it stays for replays only,
+//       pinned with `replaysUntil`, 28 days on (src/replay/window.js). Done once
+//       src/site/versions.mjs `onlinePlay` names no iPhone version on it
 //   node tools/vendor.mjs drop <major.minor>
-//       stops carrying an older engine
+//       stops carrying an older engine (a retired one, once its 28 days are over)
 //   node tools/vendor.mjs check
 //       fails unless every pinned engine matches: its Lua against its own manifest
 //       (engine.json), the manifest, LICENSE and the golden corpus against the pin,
 //       the bundle against the manifest's, and nothing else under vendor/engines/;
-//       warns of an older engine past its `replaysUntil`, which is to be dropped
+//       says which older engines are live, and warns of a retired one past its
+//       `replaysUntil`, which is to be dropped
 //
 // Each engine folder holds the engine's core/, pitch/ (room/ before engine 0.13),
 // session/, tune/, version.lua, engine.json and LICENSE, and its golden corpus
@@ -167,10 +173,12 @@ export function replaysUntil(today) {
   return t.toISOString().slice(0, 10);
 }
 
-const withDate = (entry, before) =>
-  before?.replaysUntil
-    ? { ...entry, replaysUntil: before.replaysUntil }
-    : entry;
+// A re-vendored older engine keeps what its pin said of it: live, or its last day.
+const withDate = (entry, before) => ({
+  ...entry,
+  ...(before?.live === true ? { live: true } : {}),
+  ...(before?.replaysUntil ? { replaysUntil: before.replaysUntil } : {}),
+});
 
 // sync, as the command line runs it. Returns what it did, as lines.
 export function sync({
@@ -248,15 +256,15 @@ export function sync({
         throw new Error(`${path.relative(root, to)} is already there`);
       fs.mkdirSync(paths.olderDir, { recursive: true });
       fs.renameSync(paths.newest, to);
-      const until = replaysUntil(today);
       pin.older[newestMm] = {
         tag: pin.tag,
         commit: pin.commit,
         files: pin.files,
-        replaysUntil: until,
+        live: true,
       };
       said.push(
-        `kept kubb-engine ${pin.tag} in ${path.relative(root, to)} for replays until ${until}`,
+        `kept kubb-engine ${pin.tag} in ${path.relative(root, to)}, live: pitches still play on it ` +
+          `until it is retired (node tools/vendor.mjs retire ${newestMm})`,
       );
     } else {
       fs.rmSync(paths.newest, { recursive: true, force: true });
@@ -275,14 +283,41 @@ export function sync({
   return said;
 }
 
-// Stops carrying an older engine.
+const noOlder = (pin, mm) =>
+  new Error(
+    mm && pin.tag && minorOfTag(pin.tag) === mm
+      ? `${mm} is the newest engine: a newer one replaces it (sync --tag)`
+      : `the site carries no older engine ${mm}`,
+  );
+
+// Stops playing new matches on a live older engine: from today it is kept for its
+// matches' replays alone, REPLAY_DAYS more (docs/ENGINES.md).
+export function retire({ root = here, mm, today = new Date() } = {}) {
+  const pin = readPin(root);
+  if (!pin.older[mm]) throw noOlder(pin, mm);
+  const entry = pin.older[mm];
+  if (entry.live !== true)
+    throw new Error(
+      `${mm} is not live: it is kept for replays${entry.replaysUntil ? ` until ${entry.replaysUntil}` : ""}`,
+    );
+  const until = replaysUntil(today);
+  const { live: _live, ...rest } = entry;
+  pin.older[mm] = { ...rest, replaysUntil: until };
+  writePin(root, pin);
+  return [
+    `retired kubb-engine ${entry.tag}: no new match starts on it; replays until ${until}`,
+  ];
+}
+
+// Stops carrying an older engine. A live one is retired first, so its last matches
+// keep their replays.
 export function drop({ root = here, mm } = {}) {
   const pin = readPin(root);
-  if (!pin.older[mm])
+  if (!pin.older[mm]) throw noOlder(pin, mm);
+  if (pin.older[mm].live === true)
     throw new Error(
-      mm && pin.tag && minorOfTag(pin.tag) === mm
-        ? `${mm} is the newest engine: a newer one replaces it (sync --tag)`
-        : `the site carries no older engine ${mm}`,
+      `${mm} is live: pitches still play on it. Retire it first (node tools/vendor.mjs retire ${mm}), ` +
+        `and drop it once its ${REPLAY_DAYS} days of replays are over`,
     );
   const { tag } = pin.older[mm];
   delete pin.older[mm];
@@ -324,14 +359,21 @@ function checkEngine(dir, entry, label) {
   return bad;
 }
 
-// Every pin. Returns { problems: [...], said: [...], due: [...] }; due: the older
-// engines past their replays' last day, to drop (`node tools/vendor.mjs drop <mm>`).
+// Every pin. Returns { problems, said, due, live }; due: the older engines past their
+// replays' last day, to drop (`node tools/vendor.mjs drop <mm>`); live: the older
+// engines a pitch still plays on, newest first, until each is retired.
 export function check({ root = here, today = new Date() } = {}) {
   const paths = vendorPaths(root);
   const pin = readPin(root);
   const problems = [];
   const said = [];
-  if (!pin.tag) return { problems: ["vendor/engine.json pins nothing"], said };
+  if (!pin.tag)
+    return {
+      problems: ["vendor/engine.json pins nothing"],
+      said,
+      due: [],
+      live: [],
+    };
   const newestMm = minorOfTag(pin.tag);
 
   const engines = [
@@ -346,7 +388,13 @@ export function check({ root = here, today = new Date() } = {}) {
   for (const mm of Object.keys(pin.older)) {
     if (!/^\d+\.\d+$/.test(mm) || minorOfTag(pin.older[mm].tag ?? "") !== mm)
       problems.push(`older engine ${mm} is pinned at ${pin.older[mm].tag}`);
-    const until = pin.older[mm].replaysUntil;
+    const { live, replaysUntil: until } = pin.older[mm];
+    if (live !== undefined && live !== true)
+      problems.push(`older engine ${mm} has a bad live, ${live}`);
+    if (live === true && until !== undefined)
+      problems.push(
+        `older engine ${mm} is live and has a replaysUntil: retire sets the one and clears the other`,
+      );
     if (until !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(until))
       problems.push(`older engine ${mm} has a bad replaysUntil, ${until}`);
     else if (until && until < day) due.push(mm);
@@ -375,8 +423,18 @@ export function check({ root = here, today = new Date() } = {}) {
       );
     }
   }
-  return { problems, said, due };
+  return { problems, said, due, live: liveOf(pin) };
 }
+
+const liveOf = (pin) =>
+  Object.keys(pin.older)
+    .filter((mm) => pin.older[mm].live === true)
+    .sort(compareMinor)
+    .reverse();
+
+// The older engines a pitch still plays on, newest first (the build marks them in the
+// page's engines map, src/site/config.js).
+export const liveEngines = (root = here) => liveOf(readPin(root));
 
 function main(argv) {
   const [mode, ...args] = argv;
@@ -405,11 +463,14 @@ function main(argv) {
         [path.join(here, "tools", "render-paints.mjs")],
         { stdio: "inherit" },
       );
+    } else if (mode === "retire") {
+      for (const line of retire({ mm: args[0] })) console.log(line);
     } else if (mode === "drop") {
       for (const line of drop({ mm: args[0] })) console.log(line);
     } else if (mode !== "check") {
       console.error(
         "usage: node tools/vendor.mjs sync [--tag vX.Y.Z [--keep | --drop]] [--repo <path>]\n" +
+          "       node tools/vendor.mjs retire <major.minor>\n" +
           "       node tools/vendor.mjs drop <major.minor>\n" +
           "       node tools/vendor.mjs check",
       );
@@ -419,7 +480,7 @@ function main(argv) {
     console.error(`vendor: ${err.message}`);
     process.exit(1);
   }
-  const { problems, said, due } = check();
+  const { problems, said, due, live } = check();
   if (problems.length) {
     console.error(
       "the vendored engines do not match their pins (npm run vendor:sync):\n  " +
@@ -428,6 +489,12 @@ function main(argv) {
     process.exit(1);
   }
   for (const line of said) console.log(line);
+  // live: new matches still start on it with a player who carries nothing newer
+  for (const mm of live)
+    console.log(
+      `engine ${mm} is live beside the newest: retire it (node tools/vendor.mjs retire ${mm}) ` +
+        `once src/site/versions.mjs onlinePlay names no iPhone version on it`,
+    );
   // past its replays' last day: no match inside the window is on it any more
   for (const mm of due)
     console.warn(

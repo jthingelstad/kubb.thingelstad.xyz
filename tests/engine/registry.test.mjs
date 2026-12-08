@@ -66,6 +66,25 @@ test("the build names one bundle per carried engine; the newest keeps its name",
   ]);
 });
 
+test("the build marks an older engine pinned live; never the newest", async () => {
+  const asset = async (from, name) => `/assets/${name}-hash.json`;
+  const engines = await configEngines(
+    [
+      { mm: "1.0", version: "1.0.0" },
+      { mm: "0.9", version: "0.9.0" },
+      { mm: "0.8", version: "0.8.2" },
+    ],
+    asset,
+    ["1.0", "0.9"],
+  );
+  assert.equal(engines["1.0"].live, undefined);
+  assert.equal(engines["0.9"].live, true);
+  assert.equal(engines["0.8"].live, undefined);
+  const reg = makeRegistry({ engines, newest: "1.0.0", create: fake });
+  assert.deepEqual(reg.live(), ["1.0", "0.9"]);
+  assert.deepEqual(reg.carried(), ["1.0", "0.9", "0.8"]);
+});
+
 test("the registry makes each engine once, newest first, and refuses others", async () => {
   const made = [];
   const engines = makeRegistry({

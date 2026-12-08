@@ -25,13 +25,18 @@ follow. This file is the working rules; how things work lives in `docs/` (map be
   `vendor/engine.json`, byte for byte. Change how the game plays in kubb-engine, tag it,
   then `npm run vendor:sync -- --tag vX.Y.Z --keep` (`vendor:check` holds it to the
   engine's manifest). Never write in the kubb-engine or playdate-kubb checkouts from here.
-- **Play on the newest, replays for 28 days** (the owner, 2026-12-04): a new minor is
-  synced with `--keep`, and the engine it replaces stays in `older` for replays only until
-  its `replaysUntil`, 28 days on; `vendor:check` then says to drop it (`node
-tools/vendor.mjs drop <mm>`). A finished match replays for 28 days after it ends; then
+- **Engines overlap: play on the newest and the live, replays for 28 days** (the owner,
+  2026-12-08: "we need to bring back overlap for engine versions... The web for sure
+  needs to support multiple versions"). A new minor is synced with `--keep`, and the
+  engine it replaces stays in `older`, `live`: a pitch with a player whose client carries
+  nothing newer (the App Store's iPhone) plays on it; solo, practice and watch start on
+  the newest. Retire it (`node tools/vendor.mjs retire <mm>`) once `onlinePlay` names no
+  iPhone version on it; it is then kept for replays until its `replaysUntil`, 28 days on,
+  and `vendor:check` says to drop it (`node tools/vendor.mjs drop <mm>`). A finished
+  match replays for 28 days after it ends; then
   its link shows the result for a year (`src/replay/window.js`, API.md "The replay
   window"). A save, replay, shared link or reel from an engine no longer carried fails
-  with one plain sentence, never a crash; a client on another minor is told to update
+  with one plain sentence, never a crash; a client older than every live engine is told to update
   (`docs/ENGINES.md`, `docs/VERSIONS.md`).
 - **Game logic is Lua, in kubb-engine.** This repository has no Lua. JavaScript draws,
   listens and talks to the network, and exchanges JSON strings with the engine in a few

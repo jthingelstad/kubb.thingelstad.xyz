@@ -8,8 +8,10 @@ import path from "node:path";
 import {
   check,
   drop,
+  liveEngines,
   readPin,
   replaysUntil,
+  retire,
   sync,
   vendorPaths,
 } from "../../tools/vendor.mjs";
@@ -101,20 +103,38 @@ test("--keep moves the old minor beside the new one, and both are checked", (t) 
   assert.deepEqual(check({ root }).problems, []);
 });
 
-test("a kept engine is carried for 28 days of replays, then check says to drop it", (t) => {
+test("a kept engine stays live until it is retired, then 28 days of replays, then check says to drop it", (t) => {
   const root = fresh(t);
   sync({ root, repo: repo.dir, tag: "v0.7.4" });
+  const said = sync({ root, repo: repo.dir, tag: "v0.8.0", keep: true });
+  // live: pitches still play on it (docs/ENGINES.md "Play on the newest and the live")
+  assert.match(said.join("\n"), /vendor\/engines\/0\.7, live/);
+  assert.equal(readPin(root).older["0.7"].live, true);
+  assert.equal(readPin(root).older["0.7"].replaysUntil, undefined);
+  assert.deepEqual(check({ root }).live, ["0.7"]);
+  assert.deepEqual(liveEngines(root), ["0.7"]);
+  assert.deepEqual(check({ root, today: new Date("2030-01-01") }).due, []);
+  // writing the pins again, or a patch to it, keeps it live
+  sync({ root, repo: repo.dir });
+  sync({ root, repo: repo.dir, tag: "v0.7.5" });
+  assert.equal(readPin(root).older["0.7"].live, true);
+  assert.deepEqual(check({ root }).problems, []);
+  // a live engine is not dropped: it is retired first
+  assert.throws(() => drop({ root, mm: "0.7" }), /0\.7 is live.*retire/);
+  assert.throws(() => retire({ root, mm: "0.8" }), /newest engine/);
+  assert.throws(() => retire({ root, mm: "0.5" }), /no older engine 0\.5/);
+
   const day = new Date(Date.UTC(2026, 11, 4, 18));
-  const said = sync({
-    root,
-    repo: repo.dir,
-    tag: "v0.8.0",
-    keep: true,
-    today: day,
-  });
-  assert.match(said.join("\n"), /for replays until 2027-01-01/);
+  assert.match(
+    retire({ root, mm: "0.7", today: day }).join("\n"),
+    /retired kubb-engine v0\.7\.5: no new match starts on it; replays until 2027-01-01/,
+  );
+  assert.equal(readPin(root).older["0.7"].live, undefined);
   assert.equal(readPin(root).older["0.7"].replaysUntil, "2027-01-01");
   assert.equal(replaysUntil(day), "2027-01-01");
+  assert.deepEqual(check({ root }).live, []);
+  assert.deepEqual(liveEngines(root), []);
+  assert.throws(() => retire({ root, mm: "0.7" }), /not live.*2027-01-01/);
   // writing the pins again keeps the date
   sync({ root, repo: repo.dir });
   assert.equal(readPin(root).older["0.7"].replaysUntil, "2027-01-01");
@@ -122,6 +142,18 @@ test("a kept engine is carried for 28 days of replays, then check says to drop i
   assert.deepEqual(on("2027-01-01T23:00:00Z").due, []);
   assert.deepEqual(on("2027-01-02T00:00:00Z").due, ["0.7"]);
   assert.deepEqual(on("2027-01-02T00:00:00Z").problems, []);
+
+  // a pin that says both, or a live that is not true, is a problem
+  const pin = JSON.parse(fs.readFileSync(vendorPaths(root).pin, "utf8"));
+  pin.older["0.7"].live = true;
+  fs.writeFileSync(vendorPaths(root).pin, JSON.stringify(pin));
+  assert.match(
+    check({ root }).problems.join("\n"),
+    /0\.7 is live and has a replaysUntil/,
+  );
+  pin.older["0.7"].live = "yes";
+  fs.writeFileSync(vendorPaths(root).pin, JSON.stringify(pin));
+  assert.match(check({ root }).problems.join("\n"), /0\.7 has a bad live, yes/);
 });
 
 test("--drop replaces the newest without keeping it; drop stops carrying an older one", (t) => {
@@ -136,6 +168,7 @@ test("--drop replaces the newest without keeping it; drop stops carrying an olde
   sync({ root, repo: repo.dir, tag: "v0.9.0", keep: true });
   assert.throws(() => drop({ root, mm: "0.9" }), /newest engine/);
   assert.throws(() => drop({ root, mm: "0.5" }), /no older engine 0\.5/);
+  retire({ root, mm: "0.8" });
   drop({ root, mm: "0.8" });
   assert.deepEqual(readPin(root).older, {});
   assert.equal(fs.existsSync(paths.older("0.8")), false);

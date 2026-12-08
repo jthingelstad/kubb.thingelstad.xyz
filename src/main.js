@@ -42,6 +42,7 @@ import {
   MATCH_OPTIONS,
   engineConstants,
   OPTION_DEFAULTS,
+  useOlderEngine,
   useRoomEngine,
 } from "./net/lobby.js";
 import { watchFreshness } from "./net/freshness.js";
@@ -228,10 +229,11 @@ const engines = makeRegistry({
     }),
 });
 // the room's logic (a shared pitch's document, seats, staying in step) is the
-// engine's too: src/net/lobby.js, seats.js and sync.js call it
-engines.onLoad((engine, mm) => {
-  if (mm === engines.newest) useRoomEngine(engine);
-});
+// engine's too: src/net/lobby.js, seats.js and sync.js call it, on the newest
+// unless a call names another (a match on a live older engine, docs/ENGINES.md)
+engines.onLoad((engine, mm) =>
+  mm === engines.newest ? useRoomEngine(engine) : useOlderEngine(engine),
+);
 
 // The Tournament's live neighbours (src/game/neighbours.js): their worker, and the
 // bundle it loads, the newest engine's, as the page's own engine does.
@@ -839,8 +841,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   if (recording) resendPending();
   // a match in progress kept on this device: RESUME or NEW MATCH (PLAY NOW too); never
   // one being played in another tab
-  // (the newest engine alone: an older one is carried for replays, not to play on)
-  const { save, old } = keptSave([engines.newest]);
+  // (the newest engine or a live older one: one kept for replays alone is not played on)
+  const { save, old } = keptSave(engines.live());
   // one made on an older engine than the page carries: told once, plainly, then the
   // normal start (the save is gone, so a reload does not tell it again)
   if (old) {

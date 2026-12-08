@@ -16,10 +16,11 @@
 //   luaUrl:   "/assets/lua-sources-<hash>.json", the newest engine's Lua
 //             (tools/lua-bundle.mjs)
 //   engine:   "0.2.0", the newest vendored kubb-engine's version
-//   engines:  { "0.2": { version: "0.2.0", luaUrl }, "0.1": { ... } }, every
-//             engine the site carries by major.minor (docs/ENGINES.md), the newest
-//             among them; a page built before there was a set has only luaUrl and
-//             engine, and readConfig gives it the set of one
+//   engines:  { "0.2": { version: "0.2.0", luaUrl }, "0.1": { ..., live: true } },
+//             every engine the site carries by major.minor (docs/ENGINES.md), the
+//             newest among them; an older one marked `live` still plays on a pitch,
+//             one without it is for replays only; a page built before there was a set
+//             has only luaUrl and engine, and readConfig gives it the set of one
 //   release:  { version: "0.1.0", web, engine, text }, the release this
 //             page is (src/site/release.js); /version.json is the deployed one
 //   sounds:   "/sounds/",         knock-1.wav to knock-9.wav

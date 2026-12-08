@@ -19,7 +19,12 @@
 //
 // The snapshot is opaque text: never JSON.parse it and write it back (that
 // turns 3.0 into 3 and changes the hash). The calls carry it as a string.
-import { roomCall, roomEngineMinor, setRoomEngine } from "./room-engine.js";
+import {
+  addRoomEngine,
+  roomCall,
+  roomEngineMinor,
+  setRoomEngine,
+} from "./room-engine.js";
 
 // Admission requires a named, matching major.minor. Patches can play together.
 export const LENIENT_ENGINES = false;
@@ -74,6 +79,12 @@ export function useRoomEngine(engine) {
   } = k);
   if (Array.isArray(k.SEAT_LEVELS)) SEAT_LEVELS = k.SEAT_LEVELS;
   return k;
+}
+
+// Another carried engine (src/engine/registry.js), once loaded; returns its
+// major.minor. A pitch whose room engine it is plays on it (docs/ENGINES.md).
+export function useOlderEngine(engine) {
+  return addRoomEngine(engine);
 }
 
 // A reducer's "nothing to write" comes back as null; room.update wants undefined.

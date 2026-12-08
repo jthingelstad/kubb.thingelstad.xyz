@@ -5,9 +5,11 @@ message to users to upgrade? If not we should make sure that Throwing Wood is ab
 users to update so we can push old Kubb Engines out ASAP."
 
 A match belongs to the engine major.minor it started on, and a pitch plays on the newest
-engine every member carries (docs/ENGINES.md). Since 2026-12-01 the web carries the newest
-engine alone, so an iPhone build on an older engine cannot play online with it, and an
-iPhone build already in people's hands says only what it said the day it shipped. So the site says, in one small public file,
+engine every member carries (docs/ENGINES.md). Since 2026-12-08 the web keeps the engine a
+new minor replaces live until a person retires it, so the App Store's iPhone, a minor
+behind, still plays online with it; an iPhone build older than every engine the web
+plays cannot, and an iPhone build already in people's hands says only what it said the
+day it shipped. So the site says, in one small public file,
 which versions are current, and the iPhone app from 1.2.0 reads it and tells its player,
 calmly, when to update. The web is current on every load; a tab left open is told by
 freshness (docs/CLIENT.md "Version and freshness").
@@ -70,7 +72,7 @@ schema stayed 1: builds from 1.2.0 read `schema` and `ios` alone, as before.
 | `features.<name>`  | A switch for one of the apps' riskier features: `false` is off. Anything else (true, absent, another value, no file) is on. The names are below.                                                                                                                                  |
 | `announcement`     | One line an app may show on its first screen, or null: plain text, 1 to 120 characters, no line break, no link, no markup.                                                                                                                                                        |
 | `web.version`      | The web game's version (`package.json`).                                                                                                                                                                                                                                          |
-| `web.engines`      | Every engine the web carries, newest first, as full versions (`vendor/engine.json`).                                                                                                                                                                                              |
+| `web.engines`      | Every engine the web carries, newest first, as full versions (`vendor/engine.json`): the live ones and any kept for replays alone.                                                                                                                                                |
 
 The switches (`FEATURES`), each for a fault found in the field, until a fixed build is out:
 
@@ -155,10 +157,11 @@ most every few hours).
    never before (a build in review is not in the store). Every older build from 1.2.0 on
    shows "A new version is out" with UPDATE.
 2. **Old builds should update to play online**: set `onlinePlay` to the oldest version that
-   still shares an engine with the web, typically when an engine is dropped (since
-   2026-12-01 the web carries the newest engine alone: docs/ENGINES.md). Builds older than
-   it, from 1.2.0 on, keep the computer and practice and get one card in place of online
-   play, once the App Store has that version (above).
+   still shares an engine with the web, typically once the App Store has a version on the
+   web's newest engine; then retire the older engine those builds play (`node
+tools/vendor.mjs retire <mm>`, docs/ENGINES.md), in the same pull request or after it,
+   never before. Builds older than it, from 1.2.0 on, keep the computer and practice and
+   get one card in place of online play, once the App Store has that version (above).
 3. **Old builds should not be played at all**: set `supported`. Off (null) by default and
    meant to stay off: App Review's guidelines do not let an app stop working arbitrarily,
    so set it only for a reason a player would accept, and put it back to null when the
