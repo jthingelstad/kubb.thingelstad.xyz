@@ -54,6 +54,20 @@ export const LOCAL_PITCH_URL = "ws://127.0.0.1:8797"; // wrangler dev, backend/p
 // preview hands /api/* to the local stand-in (tools/pitch-dev.mjs).
 export const API_URL = "/api";
 
+// Cloudflare Turnstile, the check before any sign-in mail is sent (accounts, behind
+// socialOn("accounts"); the plan's "Making an account", Jamie, 2026-12-08). The widget
+// "Throwing Wood sign-in" is for play.throwingwood.com alone; its site key is public.
+// Every other build uses Cloudflare's documented test key that always passes, so no
+// local host is ever registered with Cloudflare (tools/build.mjs). The page loads the
+// widget's script only when the sign-in sheet opens (src/net/turnstile.js), and the CSP
+// allows the origin for scripts and frames on the site, never on the embed.
+export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+export const TURNSTILE_SCRIPT = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit`;
+export const TURNSTILE_SITE_KEY = "0x4AAAAAAGmVeO0s1WPMrcf5";
+export const TURNSTILE_TEST_KEY = "1x00000000000000000000AA";
+export const turnstileKey = (production) =>
+  production ? TURNSTILE_SITE_KEY : TURNSTILE_TEST_KEY;
+
 // The pitch server's https origin, for GET /open: the same host as its socket.
 export const httpOrigin = (wsUrl) =>
   wsUrl ? new URL(String(wsUrl).replace(/^ws/, "http")).origin : null;

@@ -81,7 +81,8 @@ export async function assertLocalBuild(root) {
 // runs under a lock, and each process serves its own copy of what it built
 // (build/test-dist-<pid>, removed on close), so another file's rebuild never
 // changes the files under a running test.
-// page: a stand-in for the pages function (tools/preview.mjs).
+// page: a stand-in for the pages function (tools/preview.mjs). api: a local api
+// stand-in's http://127.0.0.1:<port> origin, which the page's own /api/* goes on to.
 // args: Chromium's own flags (a test with several pages that each draw and throw passes
 // the ones that keep a page behind the others drawing frames).
 export async function serve({
@@ -89,6 +90,7 @@ export async function serve({
   page = null,
   args = [],
   togo = false,
+  api = null,
 } = {}) {
   let root = "dist";
   if (build) {
@@ -100,7 +102,9 @@ export async function serve({
     });
   }
   await assertLocalBuild(root);
-  const server = await startPreview({ port: 0, root, page });
+  // api: a local stand-in's origin, which /api/* goes on to (tools/preview.mjs)
+  assertLocal(api, "api");
+  const server = await startPreview({ port: 0, root, page, api });
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch(args.length ? { args } : {});
   // Every page starts its matches without the throw to go (engine 1.4) unless the test

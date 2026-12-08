@@ -14,6 +14,8 @@
 //                      driving the same Game through its seam
 //   /e/<code>          the embed: the pitch's replay, read only, in another
 //                      site's frame (src/embed/embed.js)
+//   /signin/#t=<token> a sign-in link from the mail (accounts, while they are on:
+//                      src/ui/signin.js)
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
@@ -78,6 +80,11 @@ import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
 import { resendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
 import { takeServedLook } from "./render/look.js";
+import { startSocial, socialReady, socialOn } from "./net/social.js";
+import { accountApi } from "./net/account.js";
+import { loadName, saveName } from "./game/player-name.js";
+import { accountSection } from "./ui/account.js";
+import { bootSignIn } from "./ui/signin.js";
 import {
   startCounts,
   counter,
@@ -90,6 +97,9 @@ const config = readConfig();
 // throwingwood.com (src/net/handoff.js), before anything here reads them. Never in
 // another site's frame (the embed keeps nothing).
 if (config.mode !== "embed") await takeOldStorage();
+// The social release's switches (src/net/social.js): one ask of /versions.json, every
+// part off until it answers, and off on any failure. Never in the embed.
+if (config.mode !== "embed") startSocial();
 const ui = document.getElementById("ui");
 const canvas = document.getElementById("pitch");
 const params = new URLSearchParams(location.search);
@@ -295,10 +305,51 @@ async function bootEmbed() {
 async function bootSettings() {
   const engine = await makeEngine();
   const names = namesOf(engine);
+  await socialReady();
   loading.remove();
-  openSettingsPage(ui, { home, names, release: config.release });
+  openSettingsPage(ui, {
+    home,
+    names,
+    release: config.release,
+    account: accountRows(engine, names),
+  });
   count.screen("/settings");
   if (testing) window.__kubb = { config, engine, names, counted };
+  document.body.dataset.ready = "1";
+}
+
+// Settings' Account rows (src/ui/account.js), made each time Settings opens, while
+// accounts are on (socialOn("accounts")); else null and nothing about accounts shows.
+// The account's calls go to the page's own /api, with its cookie (src/net/account.js).
+function accountRows(engine, names) {
+  return (dev) =>
+    socialOn("accounts") && config.apiUrl
+      ? accountSection({
+          root: ui,
+          api: accountApi({ base: config.apiUrl }),
+          names,
+          engine,
+          turnstile: config.turnstile ?? null,
+          device: dev,
+        })
+      : null;
+}
+
+// /signin/: the link in a sign-in mail (src/ui/signin.js). The engine only for the
+// player card a first sign-in makes.
+async function bootSignInPage() {
+  await socialReady();
+  loading.remove();
+  await bootSignIn(ui, {
+    on: socialOn("accounts") && !!config.apiUrl,
+    api: config.apiUrl ? accountApi({ base: config.apiUrl }) : null,
+    engine: () => makeEngine(),
+    names: namesOf,
+    deviceName: (names) => loadName(prefs, names),
+    setDeviceName: (names, t) => saveName(prefs, names, t),
+    home,
+  });
+  if (testing) window.__kubb = { config, counted };
   document.body.dataset.ready = "1";
 }
 
@@ -393,6 +444,7 @@ async function boot() {
   if (config.mode === "home") return bootHome();
   if (config.mode === "embed") return bootEmbed();
   if (config.mode === "settings") return bootSettings();
+  if (config.mode === "signin") return bootSignInPage();
   const engine = await makeEngine();
   const sound = new Sound(config.sounds || "/sounds/");
   const cards = new Cards(ui);
@@ -445,6 +497,7 @@ async function boot() {
   const menu = new Menu(ui, {
     game,
     sound,
+    account: accountRows(engine, game.names),
     howto: () => howto(),
     home,
     resign: () => {

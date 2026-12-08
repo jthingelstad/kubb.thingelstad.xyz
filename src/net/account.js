@@ -1,0 +1,142 @@
+// Accounts (Throwing Wood 2.1, behind socialOn("accounts"): src/net/social.js): the
+// api's account routes, on the page's own origin, carrying the sign-in cookie
+// (`__Host-tw_session` on play.throwingwood.com, `tw_session` on the local stand-in;
+// HttpOnly, so this page never reads it). backend/api/API.md "Accounts" is the
+// contract; nothing here decides anything the api does not decide again.
+//
+// An account is an email address no other player ever sees, and a player card everyone
+// on a pitch with you sees: a generated name, one of the nine scene kings and a city
+// picked from a search (Jamie, 2026-12-08). Nothing on the card is typed.
+//
+//   const acc = accountApi({ base: config.apiUrl })
+//   await acc.start({ email, turnstile, over13: true, newsletter })   { sent: true }
+//   await acc.link(token)                  { email }      (404 expired)
+//   await acc.verify({ token }) | verify({ email, code })  { account }
+//   await acc.me()                         account, or null when signed out
+//   await acc.saveCard({ name, king, city })  { account }
+//   await acc.places(q)                    [city, ...]
+//   await acc.setNewsletter(on)            { account }
+//   await acc.signOut(everywhere)          {}
+//   await acc.exportData()                 everything kept about the account
+//   await acc.remove()                     {}
+//
+// Each rejects an ApiError (src/net/api.js) whose code is the api's: bad-email, not-13,
+// turnstile, slow-down, expired, bad-code, signed-out, bad-name, bad-king, bad-city,
+// accounts-off, or the network's own (timeout, closed, unavailable).
+import { apiCall, ApiError } from "./api.js";
+
+// An address worth sending a code to: a name, an at sign, a domain with a dot, no spaces, at most
+// 254 characters. The api checks again; this only keeps SEND off until it could work.
+const EMAIL = /^[^\s@]{1,64}@[^\s@]+\.[^\s@.]{2,}$/;
+export const validEmail = (text) =>
+  typeof text === "string" &&
+  text.trim().length <= 254 &&
+  EMAIL.test(text.trim());
+
+// SEND is on only when the address looks right and "I'm 13 or older" is ticked (Jamie,
+// 2026-12-08: one unticked box, no birth date). The Turnstile check is the last thing:
+// SEND waits for its token too.
+export const canSend = ({ email, over13, turnstile }) =>
+  validEmail(email) && over13 === true && !!turnstile;
+
+// Six digits, as the mail shows them; spaces and dashes typed between are dropped.
+export const cleanCode = (text) => String(text ?? "").replace(/[\s-]/g, "");
+export const validCode = (text) => /^\d{6}$/.test(cleanCode(text));
+
+// The api's error codes, in the game's words (docs/SYSTEM.md "Words", Accounts).
+export const ACCOUNT_WORDS = {
+  "bad-email": "That does not look like an email address.",
+  "not-13": "Accounts are for players 13 and older.",
+  turnstile: "The check did not go through. Try again.",
+  "slow-down": "Too many tries. Wait a few minutes and try again.",
+  expired: "That code or link has run out. Send a new one.",
+  "bad-code": "That code is not right. Check the mail and try again.",
+  "signed-out": "You are signed out.",
+  "bad-name": "That name cannot be used. Shuffle for another.",
+  "bad-king": "Pick one of the kings.",
+  "bad-city": "Pick a city from the list.",
+  "accounts-off": "Accounts are not open yet.",
+};
+export const accountWords = (err) =>
+  ACCOUNT_WORDS[err?.code] ??
+  "Could not reach the server. Check the connection and try again.";
+
+export function accountApi({ base, fetch = globalThis.fetch }) {
+  const call = (call, opts = {}) =>
+    apiCall({ base, call, fetch, credentials: "same-origin", ...opts });
+  return {
+    start({ email, turnstile, over13, newsletter }) {
+      return call("account/start", {
+        body: {
+          email: String(email ?? "").trim(),
+          turnstile,
+          over13: over13 === true,
+          newsletter: newsletter === true,
+        },
+      });
+    },
+    link(token) {
+      return call("account/link", { query: { t: token } });
+    },
+    verify(args) {
+      const body = args.token
+        ? { token: args.token }
+        : {
+            email: String(args.email ?? "").trim(),
+            code: cleanCode(args.code),
+          };
+      return call("account/verify", { body });
+    },
+    async me() {
+      try {
+        return (await call("account")).account ?? null;
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "signed-out") return null;
+        throw err;
+      }
+    },
+    saveCard({ name, king, city }) {
+      return call("account/card", {
+        method: "PUT",
+        body: { name, king, city },
+      });
+    },
+    async places(q) {
+      const text = String(q ?? "").trim();
+      if (text.length < 2) return [];
+      const r = await call("places", { query: { q: text.slice(0, 80) } });
+      return Array.isArray(r.places) ? r.places.slice(0, 8) : [];
+    },
+    setNewsletter(on) {
+      return call("account/newsletter", {
+        method: "PUT",
+        body: { on: on === true },
+      });
+    },
+    signOut(everywhere = false) {
+      return call("account/signout", {
+        body: everywhere ? { everywhere: true } : {},
+      });
+    },
+    exportData() {
+      return call("account/export");
+    },
+    remove() {
+      return call("account", { method: "DELETE" });
+    },
+  };
+}
+
+// The sign-in link's token, from the /signin/ page's address (#t=<token>), or null.
+export function linkToken(hash = globalThis.location?.hash ?? "") {
+  const t = new URLSearchParams(String(hash).replace(/^#/, "")).get("t");
+  return t && /^[A-Za-z0-9._~-]{16,512}$/.test(t) ? t : null;
+}
+
+// A city as the card shows it: "Saint Paul, Minnesota, United States".
+export const cityText = (city) =>
+  city
+    ? [city.name, city.region, city.country]
+        .filter((p) => typeof p === "string" && p)
+        .join(", ")
+    : "";

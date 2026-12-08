@@ -38,6 +38,7 @@ import {
   PITCHSIDE_TESTFLIGHT_URL,
   TESTFLIGHT_URL,
   ref,
+  TURNSTILE_ORIGIN,
 } from "../../src/site/site.mjs";
 import { NEWSLETTER_PAGES, signup } from "../../src/site/newsletter.mjs";
 import { REPLAY_DAYS } from "../../src/replay/window.js";
@@ -260,6 +261,7 @@ test("with the game's own host: the game moves to play., the reading pages stay"
   moved(`${SITE}/practice/`, `${PLAY}/practice/`);
   moved(`${SITE}/practice`, `${PLAY}/practice`);
   moved(`${SITE}/settings/`, `${PLAY}/settings/`);
+  moved(`${SITE}/signin/`, `${PLAY}/signin/`);
   moved(`${SITE}/pitch/`, `${PLAY}/pitch/`);
   moved(`${SITE}/embed/`, `${PLAY}/embed/`);
   moved(`${SITE}/play/`, `${PLAY}/`);
@@ -281,6 +283,7 @@ test("with the game's own host: the game moves to play., the reading pages stay"
   served(`${PLAY}/e/abcd2345`, "/embed/index.html");
   served(`${PLAY}/practice/`, "/practice/index.html");
   served(`${PLAY}/settings/`, "/settings/index.html");
+  served(`${PLAY}/signin/`, "/signin/index.html");
   served(`${PLAY}/pitchside/stats/`, "/pitchside/stats/index.html");
   served(`${PLAY}/og/abcd2345.png`, "/share/kubb.png");
   served(`${PLAY}/assets/main-abc.js`, "/assets/main-abc.js");
@@ -602,8 +605,17 @@ test("only /e/ may be framed; every other route keeps DENY and 'none'", async ()
     contentSecurityPolicy()
       .replace("frame-ancestors 'none'", "")
       .replace(`form-action 'self' ${NEWSLETTER_ORIGIN}`, "")
-      .replaceAll(` ${PLAYDATE_SITE}`, ""),
+      .replaceAll(` ${PLAYDATE_SITE}`, "")
+      .replaceAll(` ${TURNSTILE_ORIGIN}`, ""),
   );
+  // Turnstile (the sign-in sheet's check): scripts and frames on the site, never in
+  // the embed or /handoff/, which sign nobody in
+  assert.match(
+    contentSecurityPolicy(),
+    /script-src 'self' 'wasm-unsafe-eval' https:\/\/tinylytics\.app https:\/\/challenges\.cloudflare\.com;/,
+  );
+  for (const p of [embedSecurityPolicy(), handoffSecurityPolicy()])
+    assert.ok(!p.includes(TURNSTILE_ORIGIN), p);
   const config = R.Distribution.Properties.DistributionConfig;
   assert.deepEqual(config.DefaultCacheBehavior.ResponseHeadersPolicyId, {
     Ref: "Headers",
@@ -661,7 +673,7 @@ test("only /e/ may be framed; every other route keeps DENY and 'none'", async ()
   // every page may frame throwingwood.com's /handoff/ and nothing else outside
   assert.match(
     contentSecurityPolicy(),
-    /frame-src 'self' https:\/\/throwingwood\.com;/,
+    /frame-src 'self' https:\/\/throwingwood\.com https:\/\/challenges\.cloudflare\.com;/,
   );
   for (const [path, b] of Object.entries(behaviors)) {
     if (path === "/e/*") {

@@ -198,10 +198,20 @@ export function prefsDevice(store = prefs, names) {
 
 // /settings/: the device's settings as a card of their own, reached from the web
 // game's page, with DONE back to it. The engine is loaded for the names only.
-export function openSettingsPage(root, { home, names, release = null }) {
+// account(dev): Settings' Account rows (src/ui/account.js accountSection), or null while
+// accounts are off (src/net/social.js).
+export function openSettingsPage(
+  root,
+  { home, names, release = null, account = null },
+) {
   const dev = prefsDevice(prefs, names);
   // the card is the page: its title is the page's one h1
-  const body = settingsCard(dev, { done: home, release, heading: "h1" });
+  const body = settingsCard(dev, {
+    done: home,
+    release,
+    heading: "h1",
+    account: account?.(dev) ?? null,
+  });
   root.append(h("div.scrim", body.el));
   const esc = (e) => {
     if (e.key === "Escape") home();
@@ -215,8 +225,13 @@ export function openSettingsPage(root, { home, names, release = null }) {
 // release label at the left and DONE, the one go button, at the right. MENU opens it
 // over the match (src/ui/menu.js) and /settings/ shows it alone. done: DONE (and
 // Escape, which the opener listens for). release: { text } or null. heading: the
-// title's element, "h2" over a match, "h1" where the card is the page.
-export function settingsCard(dev, { done, release = null, heading = "h2" }) {
+// title's element, "h2" over a match, "h1" where the card is the page. account: the
+// Account rows' element (accounts on: src/ui/account.js), kept across redraws, under a
+// rule after the device's rows; null shows nothing about accounts.
+export function settingsCard(
+  dev,
+  { done, release = null, heading = "h2", account = null },
+) {
   const el = h("div.card.menu.settings", {
     "data-test": "settings",
     role: "dialog",
@@ -230,6 +245,7 @@ export function settingsCard(dev, { done, release = null, heading = "h2" }) {
         "Kept on this device. The match options are on each match's card.",
       ),
       ...deviceRows(dev, render),
+      ...(account ? [h("hr.rule"), account.el ?? account] : []),
       h(
         "div.card-foot",
         release?.text

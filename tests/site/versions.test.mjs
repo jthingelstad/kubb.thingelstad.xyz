@@ -12,6 +12,8 @@ import {
   IOS,
   ONLINE_NOTE,
   PITCH_SERVERS,
+  SOCIAL,
+  SOCIAL_NAMES,
   TVOS,
   VERSIONS_SCHEMA,
   VISIONOS,
@@ -21,6 +23,7 @@ import {
   checkPitchServers,
   checkPlatform,
   checkSettings,
+  checkSocial,
   compareVersion,
   onlineNote,
   versionsFile,
@@ -49,6 +52,7 @@ test("the file has exactly the contract's fields", () => {
     "visionos",
     "pitch",
     "features",
+    "social",
     "announcement",
     "web",
   ]);
@@ -72,6 +76,8 @@ test("the file has exactly the contract's fields", () => {
     "errorReports",
   ]);
   for (const v of Object.values(f.features)) assert.equal(typeof v, "boolean");
+  assert.deepEqual(Object.keys(f.social), ["accounts", "kidMode"]);
+  for (const v of Object.values(f.social)) assert.equal(typeof v, "boolean");
   assert.ok(f.announcement === null || typeof f.announcement === "string");
   assert.deepEqual(Object.keys(f.web), ["version", "engines"]);
   assert.match(f.ios.appStore, VERSION);
@@ -128,7 +134,10 @@ test("the App Store's version is the one set by hand, never the repository's", (
   // every switch on, no line
   for (const k of FEATURE_NAMES) assert.equal(FEATURES[k], true, k);
   assert.equal(ANNOUNCEMENT, null);
-  for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES])
+  // the social release's parts are built dark (Jamie, 2026-12-08): each goes on in
+  // the pull request that releases it
+  for (const k of SOCIAL_NAMES) assert.equal(SOCIAL[k], false, k);
+  for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL])
     assert.ok(Object.isFrozen(x));
 });
 
@@ -278,4 +287,32 @@ test("it is cached briefly, never for long", () => {
     assert.equal(c, "public, max-age=300, s-maxage=60", key);
     assert.doesNotMatch(c, /immutable/, key);
   }
+});
+
+test("the social switches: exactly the list, each true or false", () => {
+  assert.deepEqual(SOCIAL_NAMES, ["accounts", "kidMode"]);
+  assert.equal(checkSocial(), SOCIAL);
+  assert.doesNotThrow(() => checkSocial({ accounts: true, kidMode: false }));
+  assert.throws(() => checkSocial({ accounts: false }), /exactly/);
+  assert.throws(
+    () => checkSocial({ accounts: false, kidMode: false, badges: true }),
+    /exactly/,
+  );
+  assert.throws(
+    () => checkSocial({ kidMode: false, accounts: false }),
+    /exactly/,
+  );
+  assert.throws(
+    () => checkSocial({ accounts: "yes", kidMode: false }),
+    /true or false/,
+  );
+  assert.throws(() => checkSocial(null), /exactly/);
+  assert.throws(
+    () => checkSettings({ social: { accounts: 1, kidMode: false } }),
+    /true or false/,
+  );
+  const f = versionsFile(release, {
+    social: { accounts: true, kidMode: false },
+  });
+  assert.deepEqual(f.social, { accounts: true, kidMode: false });
 });

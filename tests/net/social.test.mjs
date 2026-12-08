@@ -1,0 +1,129 @@
+// The social release's switches as the page reads them (src/net/social.js): on only
+// when the site's /versions.json says exactly true, off on any failure, and the local
+// ?social= override on 127.0.0.1 and localhost alone.
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import {
+  readSocial,
+  forcedSocial,
+  startSocial,
+  socialOn,
+  socialReady,
+  resetSocial,
+} from "../../src/net/social.js";
+import { versionsFile } from "../../src/site/versions.mjs";
+
+beforeEach(() => resetSocial());
+
+const answer =
+  (body, ok = true) =>
+  async () => ({
+    ok,
+    json: async () => (typeof body === "string" ? JSON.parse(body) : body),
+  });
+const release = { version: "1.0.0", engine: "1.13.13" };
+
+test("a part is on only when the file says exactly true", () => {
+  assert.deepEqual(
+    readSocial({ schema: 1, social: { accounts: true, kidMode: false } }),
+    { accounts: true },
+  );
+  for (const v of ["true", 1, null, {}, [true]])
+    assert.deepEqual(readSocial({ schema: 1, social: { accounts: v } }), {});
+  assert.deepEqual(readSocial({ schema: 2, social: { accounts: true } }), {});
+  assert.deepEqual(readSocial({ schema: 1 }), {});
+  assert.deepEqual(readSocial({ schema: 1, social: [true] }), {});
+  assert.deepEqual(readSocial(null), {});
+  // a name not on the list is never on
+  assert.deepEqual(readSocial({ schema: 1, social: { badges: true } }), {});
+  // today's file: everything off
+  assert.deepEqual(readSocial(versionsFile(release)), {});
+  assert.deepEqual(
+    readSocial(
+      versionsFile(release, { social: { accounts: true, kidMode: true } }),
+    ),
+    { accounts: true, kidMode: true },
+  );
+});
+
+test("the local override: 127.0.0.1 and localhost only, known names only", () => {
+  assert.deepEqual(
+    [...forcedSocial("?social=accounts,kidMode", "127.0.0.1")],
+    ["accounts", "kidMode"],
+  );
+  assert.deepEqual(
+    [...forcedSocial("?social=accounts", "localhost")],
+    ["accounts"],
+  );
+  assert.deepEqual(
+    [...forcedSocial("?social=accounts,nope", "127.0.0.1")],
+    ["accounts"],
+  );
+  assert.equal(
+    forcedSocial("?social=accounts", "play.throwingwood.com").size,
+    0,
+  );
+  assert.equal(forcedSocial("", "127.0.0.1").size, 0);
+});
+
+test("one ask of /versions.json; off before the answer and on any failure", async () => {
+  let asked = [];
+  const fetch = async (url, opts) => {
+    asked.push([url, opts.credentials]);
+    return answer({ schema: 1, social: { accounts: true, kidMode: false } })();
+  };
+  const p = startSocial({
+    fetch,
+    search: "",
+    hostname: "play.throwingwood.com",
+  });
+  assert.equal(socialOn("accounts"), false);
+  assert.equal(startSocial({ fetch }), p, "asked once");
+  await p;
+  assert.deepEqual(asked, [["/versions.json", "omit"]]);
+  assert.equal(socialOn("accounts"), true);
+  assert.equal(socialOn("kidMode"), false);
+
+  for (const fetch of [
+    async () => {
+      throw new Error("offline");
+    },
+    answer({ schema: 1, social: { accounts: true } }, false),
+    async () => ({
+      ok: true,
+      json: async () => {
+        throw new SyntaxError("not JSON");
+      },
+    }),
+    answer({ schema: 9, social: { accounts: true } }),
+  ]) {
+    resetSocial();
+    await startSocial({ fetch, hostname: "play.throwingwood.com" });
+    assert.equal(socialOn("accounts"), false);
+  }
+  // no fetch at all, and a page that never asked
+  resetSocial();
+  await startSocial({ fetch: null });
+  assert.equal(socialOn("accounts"), false);
+  resetSocial();
+  assert.deepEqual(await socialReady(), {});
+});
+
+test("a slow answer is no answer", async () => {
+  const fetch = (url, { signal }) =>
+    new Promise((_, reject) =>
+      signal.addEventListener("abort", () => reject(new Error("aborted"))),
+    );
+  await startSocial({ fetch, timeoutMs: 20, hostname: "127.0.0.1" });
+  assert.equal(socialOn("accounts"), false);
+});
+
+test("the override turns a part on whatever the file says", async () => {
+  await startSocial({
+    fetch: answer({ schema: 1, social: { accounts: false, kidMode: false } }),
+    search: "?social=kidMode",
+    hostname: "127.0.0.1",
+  });
+  assert.equal(socialOn("kidMode"), true);
+  assert.equal(socialOn("accounts"), false);
+});
