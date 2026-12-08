@@ -13,6 +13,7 @@ export const LOG_EVENTS = Object.freeze({
   join: "log", // a socket opened on a pitch: { pitch, sockets }
   leave: "log", // a socket closed: { pitch, sockets }
   wipe: "log", // a pitch was wiped, idle or by the dev op: { pitch }
+  abandoned: "log", // a running match nobody of it was on, ended by the pitch: { pitch, n, seq }
   refused: "log", // a connection refused, by the Worker or the pitch: { status, why }
   "push-recovered": "log", // a push got through after failing: { pitch, k, topic, tries }
   "push-failed": "warn", // a push was not taken: { pitch, k, topic, status, tries }

@@ -127,7 +127,17 @@ export const LIMITS = Object.freeze({
   seatsMax: 12, // the most seats an open game may say it has
   hostGraceMs: 15_000, // how long the host may be away before the host passes on
   listRefreshMs: 5 * 60 * 1000, // an open game's listing is pushed again this often
-  idleMs: 48 * 3600 * 1000, // a pitch nobody is on is wiped this long after its last change
+  // A pitch that lasts (PROTOCOL.md section 4a; the owner, 2026-12-08: "30 days, 1 hour,
+  // 10 minutes"): a group's link is played over days and weeks, so a pitch nobody is on
+  // is kept 30 days after its last change (it was 48 hours) ...
+  idleMs: 30 * 24 * 3600 * 1000,
+  // ... a player who joins after no player has been on for an hour finds the lobby as
+  // the group comes back to it: last time's people off the teams, the last match's
+  // winner card and a pending PLAY AGAIN gone (freshLobby) ...
+  freshGapMs: 3600 * 1000,
+  // ... and a running match none of whose people has been on for 10 minutes is ended,
+  // the pitch back in its lobby, so whoever is on can play (it waited for them before).
+  abandonMs: 10 * 60 * 1000,
 });
 
 // The owner's open calls (docs/PITCH-SERVER.md section 11), each a named option with
@@ -232,6 +242,9 @@ function blank(code, now, opts) {
     // the host the host passed from while it was away (never one who left): it hosts
     // again when it is back (PROTOCOL.md section 4), and no host it passed to takes it off
     hostHome: null,
+    // when the last player went (no player connected since), for the hour's gap
+    // (freshGapMs); null while a player is on, or for a pitch never played
+    playerGone: null,
     members: new Map(), // id -> { joined, since, role, me, conn }
     conns: new Map(), // conn -> { member, msg, cast, msgWarned, castWarned }
     doc: { v: 0, by: null, sid: null, value: null },
@@ -755,6 +768,138 @@ function matchPlayers(st) {
 
 const running = (st) => Boolean(st.match && !st.match.over);
 
+// ---------- a pitch that lasts (PROTOCOL.md section 4a) ----------
+
+const SEAT_ID = /^cpu:[1-9]\d?$/; // the engine's lobby.isSeat: a computer seat
+const SIDES = ["A", "B"];
+
+// The lobby document as a group comes back to it: the engine's own `backToLobby` (no
+// winner counted) and `pruneTeams(present)`, and a PLAY AGAIN nobody stayed for is
+// dropped. Teams keep the computer seats and the members in `present`; a change of
+// team clears a series' games, as the engine does (its length stays); options, team
+// names, computers, the access and `n` are kept as they are. Null when nothing changes
+// (or there is no document). The pitch's one write of the lobby: it knows these few
+// fields of the engine's document, and tests/net/fresh-lobby.test.mjs holds them to
+// the engine's reducers.
+export function freshLobby(doc, present) {
+  if (!isObject(doc)) return null;
+  const here = new Set(present);
+  const out = { ...doc };
+  let changed = false;
+  if (out.started) {
+    out.started = false;
+    out.match = null;
+    changed = true;
+  }
+  if ("again" in out) {
+    delete out.again;
+    changed = true;
+  }
+  let reseated = false;
+  if (isObject(out.teams)) {
+    const teams = { ...out.teams };
+    for (const side of SIDES) {
+      const list = teams[side];
+      if (!Array.isArray(list)) continue;
+      const kept = list.filter(
+        (x) => typeof x === "string" && (SEAT_ID.test(x) || here.has(x)),
+      );
+      if (kept.length !== list.length) {
+        teams[side] = kept;
+        reseated = true;
+      }
+    }
+    if (reseated) out.teams = teams;
+  }
+  if (
+    reseated &&
+    isObject(out.series) &&
+    Array.isArray(out.series.games) &&
+    out.series.games.length
+  )
+    out.series = { ...out.series, games: [] };
+  return changed || reseated ? out : null;
+}
+
+// The pitch writes the lobby (freshLobby) as a member's `set` is relayed: a new
+// version, by nobody (`by: null`), to everyone on.
+function writeFresh(cx, value, except = null) {
+  const st = cx.st;
+  st.doc = { v: st.doc.v + 1, by: null, sid: null, value };
+  cx.dirty.doc = true;
+  send(cx, joinedConns(st, { except }), {
+    t: "doc",
+    v: st.doc.v,
+    by: null,
+    doc: value,
+    ...stamp(cx),
+  });
+}
+
+// The ids of the members connected now.
+const connectedIds = (st) => {
+  const out = [];
+  for (const [id, m] of st.members) if (m.conn) out.push(id);
+  return out;
+};
+
+// No player is on any more: remember when, for the hour's gap.
+function markGone(cx) {
+  const st = cx.st;
+  if (st.playerGone !== null || playerOn(st)) return;
+  st.playerGone = cx.now;
+  cx.dirty.pitch = true;
+}
+
+// When the last player went: as kept, or, for a pitch stored before it was kept, the
+// latest a player member went away (else the pitch's last change).
+function playerGoneAt(st) {
+  if (st.playerGone !== null) return st.playerGone;
+  let at = null;
+  for (const m of st.members.values())
+    if (m.role === "player" && !m.conn && (at === null || m.since > at))
+      at = m.since;
+  return at ?? st.touched;
+}
+
+// The people of the running match (its header's members; every player member when
+// the header names nobody), and since when none of them has been on: null while one
+// is, or when no match runs.
+function matchAwaySince(st) {
+  if (!running(st)) return null;
+  const people =
+    matchPlayers(st) ??
+    new Set(
+      [...st.members].filter(([, m]) => m.role === "player").map(([id]) => id),
+    );
+  const M = st.match;
+  let since = M.at;
+  const last = M.acts.at(-1);
+  if (last && last.ts > since) since = last.ts;
+  for (const id of people) {
+    const m = st.members.get(id);
+    if (!m) continue;
+    if (m.conn) return null;
+    if (m.since > since) since = m.since;
+  }
+  return since;
+}
+
+// A running match nobody of it has been on for abandonMs ends here: it takes no more
+// actions (`over`), keeps no replay (it never finished; its actions were recorded as
+// they came), and the lobby goes back to its teams of whoever is on.
+function abandonIfDue(cx) {
+  const { st, now } = cx;
+  const since = matchAwaySince(st);
+  if (since === null || now - since < st.opts.limits.abandonMs) return;
+  const M = st.match;
+  M.over = true;
+  cx.dirty.head = true;
+  cx.notes.push({ what: "abandoned", n: M.n, seq: M.seq });
+  const doc = freshLobby(st.doc.value, connectedIds(st));
+  if (doc) writeFresh(cx, doc);
+}
+
 // The member ids the pitch's own records give a place: the lobby document's teams
 // (`doc.teams`: { A: [id], B: [id] }) and match header (matchPlayers), every host of
 // the current match, and the host the host passed from (`hostHome`). Such an id is never handed to a join that holds no key for it,
@@ -1028,6 +1173,8 @@ function onJoin(cx, conn, c, msg) {
       );
   }
 
+  // read before a new member is made: its own `since` is now
+  const goneAt = playerGoneAt(st);
   const frames = [];
   if (!m) {
     const same = [...st.members.entries()].filter(([, x]) => x.role === role);
@@ -1062,6 +1209,20 @@ function onJoin(cx, conn, c, msg) {
     };
     st.members.set(id, m);
     if (kept) st.retired = st.retired.filter(([r]) => r !== id);
+  }
+  // A pitch that lasts: a stuck match ends first (the alarm may not have come yet), and
+  // a player arriving after an hour with no player on finds the lobby fresh, in its
+  // `joined`; anyone else on (observers who were members) gets it as a `doc`.
+  abandonIfDue(cx);
+  if (role === "player" && !playerOn(st)) {
+    if (!st.fresh && !running(st) && now - goneAt >= L.freshGapMs) {
+      const doc = freshLobby(st.doc.value, [...connectedIds(st), id]);
+      if (doc) writeFresh(cx, doc);
+    }
+    if (st.playerGone !== null) {
+      st.playerGone = null;
+      cx.dirty.pitch = true;
+    }
   }
   const old = m.conn;
   m.me = me;
@@ -1266,6 +1427,7 @@ function onLeave(cx, conn, c, who) {
   }
   // a host that left for good does not take the host back
   if (st.hostHome === who.id) st.hostHome = null;
+  markGone(cx);
   succeed(cx);
   cx.out.push({ kind: "attach", conn, member: null, role: null });
   send(cx, joinedConns(st), {
@@ -1287,6 +1449,7 @@ function onClose(cx, conn) {
   m.conn = null;
   m.since = now;
   if (c.member === st.host) st.hostAway = now;
+  markGone(cx);
   cx.dirty.members = true;
   send(cx, joinedConns(st), {
     t: "member",
@@ -1832,6 +1995,8 @@ const anyoneOn = (st) => [...st.members.values()].some((m) => m.conn);
 
 function settle(cx) {
   const { st, now } = cx;
+  // before the host is looked at: a match ended here frees the host from its players
+  abandonIfDue(cx);
   if (succeed(cx))
     send(cx, joinedConns(st), { t: "host", host: st.host, ...stamp(cx) });
   payOwed(cx);
@@ -1872,6 +2037,8 @@ function nextAlarm(st, now) {
   if (owed !== null) due.push(Math.max(owed, now + 1));
   if (!st.fresh && !anyoneOn(st) && st.outbox.size === 0)
     due.push(st.touched + L.idleMs);
+  const away = matchAwaySince(st);
+  if (away !== null) due.push(Math.max(away + L.abandonMs, now + 1));
   return due.length ? Math.min(...due) : null;
 }
 
@@ -1939,6 +2106,7 @@ const pitchRecord = (st) => ({
   host: st.host,
   hostAway: st.hostAway,
   hostHome: st.hostHome,
+  playerGone: st.playerGone,
   open: st.open,
   listing: st.listing,
   alarmAt: st.alarmAt,
@@ -2062,6 +2230,7 @@ export function rebuildPitch({
     host: P.host,
     hostAway: P.hostAway,
     hostHome: typeof P.hostHome === "string" ? P.hostHome : null,
+    playerGone: Number.isFinite(P.playerGone) ? P.playerGone : null,
     open: P.open,
     listing: P.listing ?? { entry: null, at: null },
     // undefined (unknown) differs from any deadline, so finish() always sets it
@@ -2168,6 +2337,7 @@ export function rebuildPitch({
       ...stamp(cx),
     });
   }
+  if (wasOn.length) markGone(cx);
   settle(cx);
   return { state: st, effects: finish(cx) };
 }

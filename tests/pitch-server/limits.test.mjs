@@ -219,9 +219,11 @@ test("a push given up (`dropped`) leaves the outbox and no longer holds off the 
   for (const k of [...h.state.outbox.keys()])
     h.apply(step(h.state, { type: "dropped", k, now: h.now }).effects);
   assert.equal(h.store.outbox?.length ?? 0, 0);
-  // idle since its last change long ago: the alarm is due at once, and wipes it
-  assert.ok(h.alarm !== null && h.alarm <= h.now);
-  h.tick(0);
+  // idle since its last change: the match nobody was on, ended on that long tick (a
+  // pitch that lasts); the wipe is due idleMs after it
+  assert.equal(h.state.match.over, true);
+  assert.equal(h.alarm, h.state.touched + LIMITS.idleMs);
+  h.tick(h.alarm - h.now);
   assert.equal(h.wiped, 1);
 });
 
