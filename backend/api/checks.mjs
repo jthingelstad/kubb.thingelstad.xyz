@@ -31,6 +31,9 @@ export const LIMITS = Object.freeze({
   pushBytes: 6 * 1024 * 1024, // a whole push (a Lambda function URL takes 6 MB)
   keepTtl: 365 * 24 * 3600, // seconds a finished pitch (its state and replay) lives on
   pitchTtl: 48 * 3600, // seconds a pitch in play outlives its last push
+  // seconds a pitch's `open` record (its link's preview before any match) lives: as long
+  // as the pitch server keeps a pitch nobody is on (its idleMs, a pitch that lasts)
+  openTtl: 30 * 24 * 3600,
   reelsPerDay: 200, // highlight reels rendered a day, all pitches together (UTC days)
   reelStaleMs: 25 * 60 * 1000, // a render "rendering" this long died without a word
   reelCountTtl: 3 * 24 * 3600, // seconds a day's render or share counter is kept
