@@ -924,7 +924,8 @@ function love({ tinylytics, config = {} }) {
 // card at the top, PLAY ONLINE, PRACTICE and PLAY THE COMPUTER at the foot, a match of
 // the computer against itself behind (src/main.js bootHome). The menu is the page's own
 // HTML, so it is up at the first paint and its links work before (or without) the
-// client. PLAY ONLINE opens the online card in place (#online, by CSS :target alone):
+// client. KID MODE is in it hidden, shown by the client while the `kidMode` switch is on
+// (src/game/kid-mode.js). PLAY ONLINE opens the online card in place (#online, by CSS :target alone):
 // START A PITCH with who can join, and the open games. The reading pages stay on
 // throwingwood.com; nothing here is the website's.
 const GEAR = `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>`;
@@ -945,6 +946,7 @@ export function homeScreen(config = {}) {
       </div>
       <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play the computer</a>
       <div class="home-more">
+        <a class="btn quiet" href="/p/?kid=1" data-pitch="?kid=1" data-kid hidden data-test="home-kid">Kid mode</a>
         <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the computer</a>
         <div class="home-install" data-install hidden>
           <button class="btn quiet" type="button" data-install-button hidden>Install</button>

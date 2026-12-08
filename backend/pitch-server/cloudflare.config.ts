@@ -94,6 +94,9 @@ export default defineConfig(({ mode }) => {
         ...(w.owner ? { PUSH_URL: bindings.text(PUSH_URL) } : {}),
         // the lines that are not failures are written too (src/log.mjs)
         LOG: bindings.text("1"),
+        // a Kid match's start refused (PROTOCOL.md "Kid matches"): "on" on release day
+        // only, with VERSION bumped; until then every match starts as before
+        REFUSE_KID: bindings.text("off"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },

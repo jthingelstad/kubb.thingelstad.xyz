@@ -3060,6 +3060,10 @@ body.home #ui > :not(.home-screen) {
 .home-install {
   display: contents;
 }
+/* KID MODE, shown only while the kidMode switch is on (src/game/kid-mode.js) */
+.home-more [data-kid][hidden] {
+  display: none;
+}
 .home-ios {
   flex-basis: 100%;
   margin: 0;

@@ -27,6 +27,7 @@ import { segBar } from "./seg.js";
 import { sceneId, takesScene } from "../render/scenes.js";
 import { sceneTiles } from "./scene-tiles.js";
 import { ROW_ORDER, togoUsed } from "./cards.js";
+import { kidModeOn, withoutKid } from "../game/kid-mode.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
 
 // "Computer level", as the iPhone app and the solo card say it (the engine's label
@@ -513,10 +514,19 @@ export class Lobby {
     // An older engine still loading: the five every engine has (`options`), none of
     // the newest's own, until it is in (the pitch draws the lobby again then).
     // the Computer row's form: the empty side's level, the Kid match switch, or none
-    const computerRow = emptySide ? "empty" : anySeat ? "kid" : null;
+    // While Kid mode is its own game (src/game/kid-mode.js) a pitch has no Kid match:
+    // no switch, and no Kid on the empty side's row; the switch stays only to turn off
+    // a Kid match a document already holds (one set before the switch went on).
+    const noKid = kidModeOn();
+    const computerRow = emptySide
+      ? "empty"
+      : anySeat && (!noKid || options.computer === "kid")
+        ? "kid"
+        : null;
     const key = JSON.stringify([
       isHost,
       options,
+      noKid,
       l.open,
       mm ?? null,
       loaded,
@@ -556,7 +566,7 @@ export class Lobby {
       try {
         // a shared pitch's card: the Games row too (engine 1.13.1)
         const card = optionRows(this.scene, mm, true);
-        rows = card.rows;
+        rows = withoutKid(card.rows, noKid);
         unavailable = card.unavailable;
       } catch {
         rows = (
@@ -567,7 +577,10 @@ export class Lobby {
               : MATCH_OPTIONS.filter(([k]) => k in l.options)
         ).filter(([k]) => !HIDDEN_ROWS.has(k));
       }
-      rows = rows.filter(([k]) => !HIDDEN_ROWS.has(k));
+      rows = withoutKid(
+        rows.filter(([k]) => !HIDDEN_ROWS.has(k)),
+        noKid,
+      );
       const sceneRow = rows.find(([k]) => k === "scene");
       this.tiles?.stop();
       this.tiles = null;
