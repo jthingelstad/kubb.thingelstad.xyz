@@ -31,7 +31,9 @@
   var EVERY = 30000;
   var timer = null;
   var busy = false;
-  section.hidden = false;
+  // the home page's list (data-quiet) shows only while a game is listed
+  var quiet = section.hasAttribute("data-quiet");
+  section.hidden = quiet;
 
   function ago(ms) {
     var min = Math.floor(Math.max(0, ms) / 60000);
@@ -84,6 +86,7 @@
     status.textContent = shown
       ? ""
       : "No open games right now. Start a pitch and make it open, and it shows here.";
+    if (quiet) section.hidden = !shown;
   }
 
   function look() {

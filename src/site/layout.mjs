@@ -115,7 +115,7 @@ export const NAV = [
   { href: "/scenes/", label: "Scenes" },
   { href: "/rules/", label: "How to play" },
   { href: "/engine/", label: "Engine" },
-  { href: "/#news", page: "/", label: "News" },
+  { href: "/#news", page: "/", label: "Newsletter" },
 ];
 // Pitchside is the scorekeeper's page, /pitchside/ (src/site/pitchside.mjs):
 // in the footer only, not on the home page, while the app is not in the store.

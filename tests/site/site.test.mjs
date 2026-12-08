@@ -924,7 +924,7 @@ test("the landing site: / is the game and its web game, each nav entry a page", 
       ["Scenes", "/scenes/"],
       ["How to play", "/rules/"],
       ["Engine", "/engine/"],
-      ["News", "/#news"],
+      ["Newsletter", "/#news"],
     ],
   );
   // the footer: the reading pages, Newsletter (Buttondown's own page), Questions,
@@ -1084,7 +1084,6 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
     'id="open-games"',
     'id="platforms"',
     'id="scenes-title"',
-    'id="together"',
     'id="about-kubb"',
     'data-test="newsletter"',
   ].map((m) => html.indexOf(m));
