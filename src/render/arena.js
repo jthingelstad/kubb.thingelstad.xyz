@@ -10,6 +10,7 @@
 // prefers-reduced-motion: the pylons' rings are still and no trails run.
 import { project, projectPoly, projectSegment } from "./camera.js";
 import { hash, horizon, middleDepth, polyPath } from "./scenery.js";
+import { PAINTS } from "./palette.js";
 
 export const tune = {
   // the ridge: a ring of mountains round the pitch's middle
@@ -27,14 +28,9 @@ export const tune = {
   trailLen: 5, // m
 };
 
-export const ARENA = {
-  red: "#ff2a55",
-  blue: "#2f6bff",
-  ridgeTop: "#ff3df0",
-  ridgeLow: "#3d5bff",
-  ridgeFill: "#020308",
-  trails: ["#ff2a55", "#2f6bff", "#ff3df0", "#2be4ff"],
-};
+// red, blue (the wall along each half), ridgeTop, ridgeLow, ridgeFill, trails. The
+// engine's Techno (src/render/look.js).
+export const ARENA = PAINTS.neon.arena;
 
 const rgba = (hex, a) => {
   const n = parseInt(hex.slice(1), 16);

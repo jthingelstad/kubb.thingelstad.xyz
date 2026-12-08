@@ -16,4 +16,4 @@ backend/pitch-server/.cloudflare/
 backend/pitch-server/names-words.json
 # generated from engine colours by tools/render-paints.mjs
 src/render/painted-sets.json
-src/render/scene-grounds.json
+src/render/scene-paints.json

@@ -19,7 +19,8 @@
 //   afterPieces  the effects (makeFx: the ribbon and the sparks)
 // reduced (prefers-reduced-motion): no ribbon, no hit flash, few sparks; the
 // glow stays, still.
-import { NEON } from "./palette.js";
+import { NEON, NEON_SKIN } from "./palette.js";
+import { lookRevision } from "./look.js";
 import { drawGlow } from "./glow.js";
 import { Stardust } from "./stardust.js";
 import { Impacts } from "./impacts.js";
@@ -278,7 +279,17 @@ function lying(it) {
   return Math.abs(az) < tune.lyingBelow && (it.z ?? 0) < tune.lyingUnder;
 }
 
-const LIT = (() => {
+// Made again when a served look recolours NEON (lookRevision).
+let lit = null,
+  litAt = -1;
+function lights() {
+  if (litAt !== lookRevision) {
+    lit = makeLights();
+    litAt = lookRevision;
+  }
+  return lit;
+}
+function makeLights() {
   const of = (c, deep, band) => ({ ink: c, bevel: deep, band, bandDeep: deep });
   const T = NEON.team;
   return {
@@ -291,11 +302,12 @@ const LIT = (() => {
     stake: of(NEON.stake.lit, NEON.stake.lit, null),
     none: of(NEON.stake.lit, NEON.solid.bevel, null),
   };
-})();
+}
 
 // What lights a piece: its side's colour (the king his own), dimmed while
 // it lies on the floor.
 export function litOf(it) {
+  const LIT = lights();
   if (it.kind === "stake") return LIT.stake;
   const down = lying(it);
   if (it.kind === "king") return down ? LIT.kingDim : LIT.king;
@@ -618,7 +630,7 @@ export class NeonFx {
   // two paths bright. The fade follows the run from its oldest pose to its
   // newest, a stop at every pose.
   band(ctx, cam, kx, run) {
-    const C = RIBBON;
+    const C = ribbon();
     const o = run[0],
       h = run[run.length - 1];
     const ox = (o.a1[0] + o.a2[0]) / 2,
@@ -666,26 +678,37 @@ export class NeonFx {
 
 const rgbOf = (hex) =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",");
-const RIBBON = { edge: rgbOf(NEON.ribbon[0]), band: rgbOf(NEON.ribbon[2]) };
+const ribbon = () => ({
+  edge: rgbOf(NEON.ribbon[0]),
+  band: rgbOf(NEON.ribbon[2]),
+});
 
 // ---------- the scene ----------
 
-const GROUNDS = {};
-for (const [k, g] of Object.entries(NEON.grounds))
-  GROUNDS[k] = {
-    ...g,
-    sky: NEON.sky,
-    rough: NEON.sky,
-    speck: "rgba(0, 0, 0, 0)",
-    haze: NEON.sky,
-  };
+// Techno plays on its grid alone (the engine's scenes have one surface each since 1.8):
+// the floor's sky, rough and haze black, its specks clear (src/render/look.js).
+const GROUNDS = { grid: NEON.grounds.grid };
 
-// The neon set: every body the dark solid, the king's collar his light.
+// The neon set: every body the dark solid, the king's collar his light. Read through to
+// NEON, which a served look recolours in place.
 export const NEON_SET = {
   name: "Neon",
   wood: NEON.solid,
   kingWood: NEON.solid,
-  kingMark: NEON.king.lit,
+  get kingMark() {
+    return NEON.king.lit;
+  },
+};
+const NEON_PAINT = {
+  wood: NEON.solid,
+  stake: NEON.solid,
+  get ink() {
+    return NEON.stake.lit;
+  },
+  get kingMark() {
+    return NEON.king.lit;
+  },
+  litOf,
 };
 
 const LIGHT = (() => {
@@ -701,10 +724,10 @@ const NO_ROUGH = { x0: 0, x1: 0, y0: 0, y1: 0 };
 export function makeNeon({ reduced = false } = {}) {
   return {
     id: "neon",
-    skin: NEON.skin,
+    skin: NEON_SKIN,
     reduced,
     set: "neon",
-    groundOf: (surface) => GROUNDS[surface] || GROUNDS.grass,
+    groundOf: (surface) => GROUNDS[surface] || GROUNDS.grid,
     setOf: () => NEON_SET,
     light: {
       shadowX: -LIGHT[0] * 0.5,
@@ -712,16 +735,12 @@ export function makeNeon({ reduced = false } = {}) {
       L: LIGHT,
       awayBelow: -0.8,
       topAbove: 0.72,
-      shadowFill: NEON.shadow,
+      get shadowFill() {
+        return NEON.shadow;
+      },
       shadowBlur: 0,
     },
-    paint: {
-      wood: NEON.solid,
-      stake: NEON.solid,
-      ink: NEON.stake.lit,
-      kingMark: NEON.king.lit,
-      litOf,
-    },
+    paint: NEON_PAINT,
     clearing: NO_ROUGH,
     makeFx: () => new NeonFx({ reduced }),
     // the arena round the grid (src/render/arena.js): the ridge on the horizon,

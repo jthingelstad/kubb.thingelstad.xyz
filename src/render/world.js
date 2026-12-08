@@ -20,16 +20,7 @@ import {
   depth as depthOf,
   NEAR,
 } from "./camera.js";
-import {
-  INK,
-  WOOD,
-  STAKE,
-  KING_MARK,
-  AIM,
-  TEAM,
-  groundOf,
-  setOf,
-} from "./palette.js";
+import { INK, PAINTS, AIM, TEAM, groundOf, setOf } from "./palette.js";
 import { terrainView, drawTerrain, groundPolygon } from "./terrain.js";
 import { campfire, drawCampfire, drawFirelight } from "./campfire.js";
 import { standAt, cone } from "./scenery.js";
@@ -132,7 +123,7 @@ const L = (() => {
 // where the light comes from (shadows fall along shadowX, shadowY per metre of
 // height; L is the unit vector toward the light; awayBelow and topAbove the
 // tones' thresholds), and the paint of the bare wood, the stakes, the ink and
-// the king's marks.
+// the king's marks (the engine's Park, PAINTS.day.paint: src/render/look.js).
 export const DAYLIGHT = {
   shadowX: tune.shadowX,
   shadowY: tune.shadowY,
@@ -141,18 +132,7 @@ export const DAYLIGHT = {
   topAbove: tune.topAbove,
   shadowFill: INK,
 };
-export const DAY_PAINT = {
-  wood: WOOD,
-  stake: {
-    top: STAKE.end,
-    light: STAKE.light,
-    shade: STAKE.shade,
-    end: STAKE.end,
-    endShade: STAKE.shade,
-  },
-  ink: INK,
-  kingMark: KING_MARK,
-};
+export const DAY_PAINT = PAINTS.day.paint;
 
 // Faces of a box: corner indices (bit 0: +x, bit 1: +y, bit 2: +z), the
 // first two at the local -z end for the sides (a, b; c above b, d above a),
@@ -1815,8 +1795,8 @@ function softShadows(ctx, k, lt) {
   return true;
 }
 
-// The Kid line's two cones, just off the sidelines (a Kid match).
-const DAY_CONE = { cone: "#ff7a1f", band: "#ffffff", ink: INK };
+// The Kid line's two cones, just off the sidelines (a Kid match): the scene's, or Park's.
+const DAY_CONE = PAINTS.day.cone;
 function drawKidCones(ctx, cam, kx, B, y, c = DAY_CONE, terrain) {
   for (const x of [-tune.kidConeX, tune.kidConeX]) {
     const at = standAt(cam, x, y, B, 0, 1, terrain?.height(x, y));

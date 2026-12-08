@@ -7,10 +7,9 @@
 //
 // With prefers-reduced-motion no snow falls.
 import { project } from "./camera.js";
-import { INK, MINNESOTA, setOf as daySetOf } from "./palette.js";
+import { INK, MINNESOTA, PAINTS, setOf as daySetOf } from "./palette.js";
 import { drawGlow } from "./glow.js";
 import { terrainView } from "./terrain.js";
-import { DAY_PAINT } from "./world.js";
 import { Impacts } from "./impacts.js";
 import {
   birch,
@@ -422,7 +421,7 @@ export function makeMinnesota({ reduced = false } = {}) {
       topAbove: 0.75,
       shadowFill: MINNESOTA.shadow,
     },
-    paint: DAY_PAINT,
+    paint: PAINTS.snow.paint,
     clearing: null,
     cone: MINNESOTA.cone,
     sky: drawSky,

@@ -217,13 +217,13 @@ test("the controls' skin: the day's tokens are the palette's, and come back", as
   assert.deepEqual(P.UI, { ink: P.INK, paper: P.PAPER, drop: P.INK });
   assert.equal(P.HUD.face, P.PAPER);
   assert.equal(P.BURST.ink, P.INK);
-  P.useSkin(P.NIGHT.skin);
+  P.useSkin(P.NIGHT_SKIN);
   assert.notEqual(P.UI.ink, P.INK);
-  P.useSkin(P.NEON.skin);
-  assert.equal(P.UI.ink, P.NEON.skin.ui.ink);
+  P.useSkin(P.NEON_SKIN);
+  assert.equal(P.UI.ink, P.NEON_SKIN.ui.ink);
   assert.equal(
     P.HUD.mapGround.grass.pitch,
-    P.NEON.skin.hud.mapGround.grass.pitch,
+    P.NEON_SKIN.hud.mapGround.grass.pitch,
   );
   P.useSkin(null);
   assert.equal(JSON.stringify([P.UI, P.HUD, P.BURST, P.AIM]), before);
@@ -312,7 +312,7 @@ test("a scene's type is 7:1 or better on its paper and on its accent plates", as
   // Beach, Minnesota and Tournament keep the day's controls (no skin of their own)
   for (const id of ["beach", "minnesota", "tournament"])
     assert.equal(sceneOf(id).skin, null, id);
-  for (const skin of [P.NIGHT.skin, P.NEON.skin, MONO_SKIN]) {
+  for (const skin of [P.NIGHT_SKIN, P.NEON_SKIN, MONO_SKIN]) {
     const c = skin.css;
     assert.ok(contrast(c["--ink"], c["--paper"]) >= 7, "ink on paper");
     assert.ok(contrast(c["--muted"], c["--paper"]) >= 7, "muted on paper");

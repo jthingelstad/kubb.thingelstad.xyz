@@ -10,19 +10,13 @@ import {
   skyPoint,
   standAt,
 } from "./scenery.js";
-import { setOf } from "./palette.js";
-import { DAYLIGHT, DAY_PAINT } from "./world.js";
+import { PAINTS, mapPaint, setOf } from "./palette.js";
+import { DAYLIGHT } from "./world.js";
 import { Impacts } from "./impacts.js";
 import { terrainView } from "./terrain.js";
 
-export const MARS_GROUND = {
-  sky: "#e9b78f",
-  haze: "#da9472",
-  rough: "#af6349",
-  pitch: "#be7151",
-  line: "#ffddaa",
-  speck: "#91533f",
-};
+// the engine's Mars (src/render/look.js)
+export const MARS_GROUND = PAINTS.mars.ground;
 const INK = "#4e342e";
 const sun = [-0.3, 0.75, 0.16]; // an oblique sun above Team B's end
 const light = (turn) => {
@@ -491,11 +485,11 @@ export function makeMars({ reduced = false } = {}) {
   return {
     id: "mars",
     groundOf: () => MARS_GROUND,
-    mapPaint: { ...MARS_GROUND, fixture: "#654337" },
+    mapPaint: mapPaint(MARS_GROUND, { fixture: "#654337" }),
     setOf,
     light: light(false),
     reverseLight: light(true),
-    paint: DAY_PAINT,
+    paint: PAINTS.mars.paint,
     sky,
     beyond: (ctx, cam, k, B, G, scene) => {
       mesas(ctx, cam, k, B, G, scene);

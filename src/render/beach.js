@@ -7,8 +7,8 @@
 // The sea and beach furniture stand in the permanent pitch frame. The shore is
 // beyond Team B whether the camera faces the sea or faces inland.
 import { project, projectPoly } from "./camera.js";
-import { BEACH, setOf as daySetOf } from "./palette.js";
-import { DAYLIGHT, DAY_PAINT } from "./world.js";
+import { BEACH, PAINTS, setOf as daySetOf } from "./palette.js";
+import { DAYLIGHT } from "./world.js";
 import { Impacts } from "./impacts.js";
 import {
   farToNear,
@@ -53,6 +53,10 @@ export const tune = {
   grassFrom: 3.4, // m from the middle, either side: the dune grass
 };
 
+// m: where the sand meets the sea, 3 m past the far baseline (the aim view sees about
+// 6 m past it on a wide screen, the sea a band at its top)
+export const SHORE = 11.2;
+
 const deg = Math.PI / 180;
 
 function drawSky(ctx, cam, kx, B) {
@@ -82,7 +86,7 @@ function drawSky(ctx, cam, kx, B) {
 // The sea, the wet sand and the foam: on the ground past the shore, before the rough's
 // texture and the pitch.
 function drawSea(ctx, cam, kx, B) {
-  const S = BEACH.shore;
+  const S = SHORE;
   groundRect(ctx, cam, -400, S - 1.6, 400, S + 0.3, BEACH.wet);
   groundRect(ctx, cam, -400, S, 400, S + 30, BEACH.sea.near);
   groundRect(ctx, cam, -400, S + 30, 400, 2000, BEACH.sea.far);
@@ -211,7 +215,7 @@ function tufts(ctx, cam, kx, B, nearest) {
     const side = i % 2 ? 1 : -1;
     const x = side * (tune.grassFrom + hash(i * 17 + 3) * 6);
     const y = -6 + hash(i * 29 + 7) * 15;
-    if (y > BEACH.shore - 2.4) continue;
+    if (y > SHORE - 2.4) continue;
     const at = standAt(cam, x, y, B, nearest, 0.5);
     if (!at) continue;
     const h = at.s * (0.28 + hash(i * 41) * 0.2);
@@ -480,11 +484,11 @@ export function makeBeach({ reduced = false } = {}) {
     reduced,
     // the engine decides the ground (sand); another one (a match from before 0.14)
     // keeps the day's paint for it under this sky
-    shore: BEACH.shore,
+    shore: SHORE,
     groundOf: (surface) => GROUNDS[surface] || GROUNDS.sand,
     setOf: daySetOf,
     light: DAYLIGHT,
-    paint: DAY_PAINT,
+    paint: PAINTS.beach.paint,
     clearing: null,
     cone: BEACH.cone,
     sky: drawSky,

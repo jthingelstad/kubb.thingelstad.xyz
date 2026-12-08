@@ -31,8 +31,11 @@
 --           no spaces, as the engine's encoder writes them), as names.words' is
 --
 -- Every colour is an integer 0 to 0xffffff; a key ending in Alpha, and `reflect`, a number
--- 0 to 1. The few other values (Techno's gridEvery, the flags noSpeck and mono) are not
--- paint: a served look may carry them only as they are.
+-- 0 to 1. A list of colours (1.13.13: a scene's scenery, the stars, an umbrella's panels) is
+-- served whole, as many as the bundled one has. The few other values (Techno's gridEvery,
+-- the flags noSpeck and mono) are not paint: a served look may carry them only as they are.
+-- Since 1.13.13 a look must also keep every field line readable on the pitch under it
+-- (palette.linesRead: 3:1, Mars's kept 2.8:1), as test_wood holds the bundled one to.
 import "core/tw"
 import "core/wood"
 import "core/palette"
@@ -69,10 +72,24 @@ local function num(v)
 	return v
 end
 
+-- A list of colours (1.13.13: the stars, an umbrella's panels): a table with keys 1 to n
+-- and nothing else.
+local function isList(t)
+	if type(t) ~= "table" or t[1] == nil then return false end
+	local n = 0
+	for _ in pairs(t) do n = n + 1 end
+	return n == #t
+end
+
 -- A look's table as JSON writes it: every table an object but the bands, a list of
--- { from, to, rgb }.
+-- { from, to, rgb }, and the lists of colours.
 local function marked(v)
 	if type(v) ~= "table" then return num(v) end
+	if isList(v) then
+		local list = {}
+		for i, x in ipairs(v) do list[i] = num(x) end
+		return list
+	end
 	local out = {}
 	for k, x in pairs(v) do
 		if k == "bands" then
@@ -129,7 +146,18 @@ local function lay(base, over, path)
 		local b = base[k]
 		local at = path .. "." .. k
 		if b == nil then return "a key this engine does not have: " .. at end
-		if type(b) == "table" then
+		if isList(b) then
+			-- a list of colours: all of it, as many as the bundled one has
+			if not json.isArray(v) or #v ~= #b then
+				return at .. " is not a list of " .. #b .. " colours"
+			end
+			local list = {}
+			for i, x in ipairs(v) do
+				if not isColour(x) then return at .. "[" .. i .. "] is not a colour (an integer 0 to 0xffffff)" end
+				list[i] = x
+			end
+			out[k] = list
+		elseif type(b) == "table" then
 			local why, m = lay(b, v, at)
 			if why then return why end
 			out[k] = m
@@ -217,6 +245,11 @@ local function merge(over)
 		local why, m = lay(BUNDLED.pieces, over.pieces, "pieces")
 		if why then return why end
 		out.pieces = m
+	end
+	-- every field line still reads on its pitch (palette.linesRead; 1.13.13)
+	for id, sc in pairs(out.scenes) do
+		local why = palette.linesRead(id, sc.ground)
+		if why then return why end
 	end
 	return nil, out
 end

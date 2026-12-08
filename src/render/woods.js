@@ -8,6 +8,7 @@
 // the field, its variety from the renderer's own hash.
 import { campfire } from "./campfire.js";
 import { projectPoly } from "./camera.js";
+import { PAINTS } from "./palette.js";
 import { farToNear, hash, middleDepth, polyPath, standAt } from "./scenery.js";
 
 export const tune = {
@@ -20,11 +21,9 @@ export const tune = {
   tallest: 200, // frame units (of 240): a nearer pine is not drawn
 };
 
-export const WOODS = {
-  pine: "#050b0c",
-  far: "#08110f", // the rows behind, a breath lighter (the haze between)
-  lit: "#2a1a0f", // the fire's light on a near pine's side
-};
+// pine; far, the rows behind, a breath lighter (the haze between); lit, the fire's light
+// on a near pine's side. The engine's Camping (src/render/look.js).
+export const WOODS = PAINTS.night.woods;
 
 // The pines round a clearing { x0, x1, y0, y1 }, made once a clearing.
 const made = new Map();

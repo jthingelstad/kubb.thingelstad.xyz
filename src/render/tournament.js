@@ -10,8 +10,14 @@
 // as scene.neighbours. Without that (reduced motion, the worker not open or failed,
 // the reel and its stills on the server) they are NEIGHBOURS below, still.
 import { project } from "./camera.js";
-import { TOURNAMENT, INK, groundOf, setOf as daySetOf } from "./palette.js";
-import { DAYLIGHT, DAY_PAINT } from "./world.js";
+import {
+  TOURNAMENT,
+  INK,
+  PAINTS,
+  groundOf,
+  setOf as daySetOf,
+} from "./palette.js";
+import { DAYLIGHT } from "./world.js";
 import {
   farToNear,
   groundLines,
@@ -488,7 +494,7 @@ export function makeTournament({ reduced = false } = {}) {
       surface === "grass" ? TOURNAMENT.ground : groundOf(surface),
     setOf: daySetOf,
     light: DAYLIGHT,
-    paint: DAY_PAINT,
+    paint: PAINTS.tournament.paint,
     clearing: null,
     cone: TOURNAMENT.cone,
     sky: drawSky,

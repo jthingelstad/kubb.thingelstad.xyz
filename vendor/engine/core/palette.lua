@@ -103,6 +103,149 @@ palette.scenes = {
 	},
 }
 
+-- 1.13.13 (Jamie, 2026-12-08: how it looks becomes served data): the rest of what the web
+-- paints each scene with, its own until now (src/render/palette.js, woods.js, arena.js and
+-- world.js), at the values it drew on 2026-12-08. A client that draws less reads less.
+--   sky       the sky's gradient: top, low, and Camping's mid (ground.sky is the colour
+--             the ground fades to; the two differ in Park)
+--   cone      the Kid line's cones: cone, band, ink
+--   kingWood  (Camping) the king's glowing tones, wood's keys and his halo
+--   baton     (Camping) a baton by moonlight: light, shade and shadeAlpha, end, ring, rim;
+--             (Techno) a baton's light: edge, body, core
+--   team      (Techno) each team's lit edges: lit, dim (a piece that lies), deep, dimDeep
+--   kingDim   (Techno) the king's light while he lies (lit is kingMark)
+--   scenery   what stands round the pitch and the scene's effects, by the web's names: a
+--             key with a sibling <key>Alpha is that colour's opacity; a list is colours
+--             a renderer takes in turn (the stars, the umbrellas' panels, the dust)
+local S = palette.scenes
+S.day.sky = { top = 0x5ea9e0, low = 0xd6ecf4 }
+S.day.cone = { cone = 0xff7a1f, band = 0xffffff, ink = 0x16130f }
+S.day.scenery = {
+	cloud = { face = 0xffffff, shade = 0xdbe9f2 },
+	oak = { leaf = 0x3f7f35, lit = 0x559a43, trunk = 0x6b4a33, ink = 0x16130f },
+	oakFar = { leaf = 0x4a8642, lit = 0x5c9a52, trunk = 0x6b4a33, ink = 0x16130f },
+	pine = { leaf = 0x2f6447, trunk = 0x5a4030, ink = 0x16130f },
+	path = 0xc9b98f, pathEdge = 0xb3a37a,
+	bench = { wood = 0xb5793f, iron = 0x2d2a26 },
+	blanket = { 0xd9473b, 0xf6efe0 },
+	cooler = { body = 0x2f7fc4, lid = 0xf6efe0 },
+	crate = { wood = 0xd9b37a, kubb = 0xefd8a8 },
+	bin = { body = 0x2f6b3e, lid = 0x24522f },
+	lamp = { pole = 0x2d2a26, glass = 0xf6efc8 },
+	kite = { a = 0xe8463a, b = 0xf2c418, tail = 0xe8463a, line = 0x16130f, lineAlpha = 0.45 },
+	bird = 0x2d2a26,
+	shadow = 0x16130f, shadowAlpha = 0.22,
+}
+S.beach.sky = { top = 0x5fb8e3, low = 0xd4eef7 }
+S.beach.cone = { cone = 0xff6a2b, band = 0xffffff, ink = 0x16130f }
+S.beach.scenery = {
+	sun = { face = 0xfff3c2, halo = 0xffecaa, haloAlpha = 0.45 },
+	sea = { near = 0x2aa3c7, far = 0x1c7fae, haze = 0xbfe6f1, foam = 0xffffff },
+	wet = 0xc9a96b,
+	umbrella = { 0xe5484d, 0xffffff, 0xf2b705, 0xffffff },
+	towel = { 0x33b6e8, 0xffffff, 0xe5484d, 0xf2b705 },
+	pole = 0xefe6d6, sail = 0xffffff, hull = 0xe5484d,
+	grass = 0x7a9a4a,
+	puff = { 0xe8cf98, 0xdcbd80, 0xf3e2b8 },
+}
+S.night.sky = { top = 0x02040b, mid = 0x081127, low = 0x16264a }
+S.night.kingWood = { top = 0xfff8dc, light = 0xffe8a6, shade = 0xe1b45c, ["end"] = 0xfff1c4, endShade = 0xcb9c48, grain = 0xf1cf80, grainShade = 0xba8b3c, ring = 0xeec872, bevel = 0xffffff, halo = 0xffcf5c }
+S.night.baton = { light = 0xd6c7a4, shade = 0x0a0e1e, shadeAlpha = 0.36, ["end"] = 0xc3b08b, ring = 0x9a8868, rim = 0xf4f2e8 }
+S.night.scenery = {
+	star = { 0xffffff, 0xfff1d2, 0xd6e4ff, 0xc9d8ff },
+	milky = 0x9fb4ff,
+	moon = { face = 0xf6f3e4, limb = 0xddd6bd, mare = 0xcfc7ad, halo = 0xc9d8ff },
+	shadow = 0x01030a, shadowAlpha = 0.5,
+	vignette = 0x010208, vignetteAlpha = 0.55,
+	dust = { 0xfff3cf, 0xffd56a, 0xffe9a8, 0xbfefff },
+	kingDust = { 0xffe17a, 0xfff2c0, 0xffb938, 0xffffff },
+	woods = { pine = 0x050b0c, far = 0x08110f, lit = 0x2a1a0f },
+}
+S.neon.team = {
+	A = { lit = 0xffc94a, dim = 0x7a5b1c, deep = 0xd99a14, dimDeep = 0x4a3710 },
+	B = { lit = 0xcf8bff, dim = 0x5f3f7c, deep = 0x9a55d6, dimDeep = 0x3a2650 },
+}
+S.neon.kingDim = 0x7c2d4c
+S.neon.baton = { edge = 0xf2fdff, body = 0x070b12, core = 0x8fefff }
+S.neon.scenery = {
+	ribbon = { 0xffffff, 0x8ff4ff, 0x2be4ff },
+	spark = { 0xffffff, 0xc8fdff, 0x8ff4ff, 0xffe4f0 },
+	kingSpark = { 0xff5c9d, 0xff9cc4, 0xffffff, 0xffc94a },
+	shadow = 0x000000, shadowAlpha = 0.6,
+	arena = { red = 0xff2a55, blue = 0x2f6bff, ridgeTop = 0xff3df0, ridgeLow = 0x3d5bff, ridgeFill = 0x020308,
+		trails = { 0xff2a55, 0x2f6bff, 0xff3df0, 0x2be4ff } },
+}
+S.snow.sky = { top = 0x8fa9c6, low = 0xe8eef4 }
+S.snow.cone = { cone = 0xff6a2b, band = 0xffffff, ink = 0x16130f }
+S.snow.scenery = {
+	sun = { face = 0xfbf5e2, halo = 0xfffae6, haloAlpha = 0.4 },
+	bank = 0xf7fafd, bankShade = 0xc9d7e6,
+	pine = { leaf = 0x2f5e48, trunk = 0x5a4030, snow = 0xf7fafd, ink = 0x16130f },
+	birch = { bark = 0xf4f1ea, ink = 0x16130f },
+	shadow = 0x3d4c66,
+	flake = 0xffffff,
+	puff = { 0xffffff, 0xeef4fb, 0xdfe9f4 },
+}
+S.tournament.sky = { top = 0x86c3e6, low = 0xe2f2f7 }
+S.tournament.cone = { cone = 0xff6a2b, band = 0xffffff, ink = 0x16130f }
+S.tournament.scenery = {
+	neighbour = { pitch = 0x538f34, stripe = 0x5c993c, line = 0xf4f8ee },
+	card = { face = 0xf2eedc, digit = 0x292922 },
+	tent = { roof = { 0xffffff, 0x1f3a7a }, leg = 0xd7d0c2 },
+	wood = 0xecd2a0,
+}
+
+-- Every field line reads on the pitch under it (1.13.8, test_wood; and since 1.13.13
+-- look.apply refuses a served look that breaks it): at least LINE_CONTRAST to 1 against
+-- the pitch and any stripes, the pitch seen through over its floor where it is see-through
+-- (Techno). Mars keeps the web's pale lines on its red ground, just under (2.85:1), until it
+-- is asked for: its floor is LINE_KEPT. Black & White is one bit and not measured.
+palette.LINE_CONTRAST = 3
+palette.LINE_KEPT = { mars = 2.8 }
+
+local function luminance(c)
+	local function ch(v)
+		v = v / 255
+		return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+	end
+	return 0.2126 * ch(c >> 16 & 255) + 0.7152 * ch(c >> 8 & 255) + 0.0722 * ch(c & 255)
+end
+
+function palette.contrast(a, b)
+	local x, y = luminance(a), luminance(b)
+	if x < y then x, y = y, x end
+	return (x + 0.05) / (y + 0.05)
+end
+
+-- A colour seen at opacity `alpha` over `under`, each channel rounded.
+local function over(c, alpha, under)
+	local out = 0
+	for shift = 16, 0, -8 do
+		local v = (c >> shift & 255) * alpha + (under >> shift & 255) * (1 - alpha)
+		out = out | (math.floor(v + 0.5) << shift)
+	end
+	return out
+end
+
+-- Why scene `id`'s ground `g` breaks the rule, or nil: g.line on its pitch and stripes.
+function palette.linesRead(id, g)
+	if g.mono or not g.line or not g.pitch then return nil end
+	local floor = palette.LINE_KEPT[id] or palette.LINE_CONTRAST
+	local pitch = g.pitch
+	if g.pitchAlpha then pitch = over(pitch, g.pitchAlpha, g.floor or g.rough or 0) end
+	local c = palette.contrast(g.line, pitch)
+	if c < floor then
+		return string.format("%s's lines are %.2f:1 on its pitch, under %g:1", id, c, floor)
+	end
+	if g.stripe then
+		c = palette.contrast(g.line, g.stripe)
+		if c < floor then
+			return string.format("%s's lines are %.2f:1 on its stripes, under %g:1", id, c, floor)
+		end
+	end
+	return nil
+end
+
 function palette.of(id)
 	return palette.scenes[id] or palette.scenes.day
 end

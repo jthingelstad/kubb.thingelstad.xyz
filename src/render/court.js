@@ -26,19 +26,12 @@ import {
   standAt,
 } from "./scenery.js";
 import { drawNeighbours, standardPieces } from "./tournament.js";
-import { INK, setOf } from "./palette.js";
-import { DAYLIGHT, DAY_PAINT } from "./world.js";
+import { INK, PAINTS, mapPaint, setOf } from "./palette.js";
+import { DAYLIGHT } from "./world.js";
 
-export const COURT_GROUND = {
-  sky: "#eceddb",
-  haze: "#e0dfcc",
-  rough: "#a4bcb3",
-  pitch: "#25827f",
-  line: "#fff8dc",
-  noSpeck: true,
-};
+// the engine's Court (src/render/look.js)
+export const COURT_GROUND = PAINTS.court.ground;
 const BLUE = "#2d6383";
-const LINE = COURT_GROUND.line;
 // the mat's tiles: a metre square, their seams a shade darker than either colour
 // and 12 mm across, so they fade out with distance rather than stay a hard line
 const TILE = 1;
@@ -176,15 +169,23 @@ function floor(ctx, cam, k, B, G, scene) {
     [8, 9.1],
   ]) {
     groundRect(ctx, cam, -2.5, a, 2.5, b, "#548b83");
-    groundRect(ctx, cam, -2.52, a, -2.48, b, LINE);
-    groundRect(ctx, cam, 2.48, a, 2.52, b, LINE);
+    groundRect(ctx, cam, -2.52, a, -2.48, b, COURT_GROUND.line);
+    groundRect(ctx, cam, 2.48, a, 2.52, b, COURT_GROUND.line);
     const far = a < 0 ? a : b;
-    groundRect(ctx, cam, -2.52, far - 0.02, 2.52, far + 0.02, LINE);
+    groundRect(
+      ctx,
+      cam,
+      -2.52,
+      far - 0.02,
+      2.52,
+      far + 0.02,
+      COURT_GROUND.line,
+    );
   }
   seams(ctx, cam);
   number(ctx, cam, -2.32, 1);
   number(ctx, cam, 10.32, -1);
-  ctx.fillStyle = LINE;
+  ctx.fillStyle = COURT_GROUND.line;
   ctx.beginPath();
   for (const r of [0.3, 0.333]) {
     const xs = [],
@@ -330,7 +331,7 @@ function courtGround(ctx, cam, kx, B, p, turned) {
       [x - 2.5, y - 1.1, x + 2.5, y - 1.1],
       [x - 2.5, y + 9.1, x + 2.5, y + 9.1],
     ],
-    LINE,
+    COURT_GROUND.line,
     1.1 / kx,
   );
   for (const b of BOARDS)
@@ -550,7 +551,7 @@ export function makeCourt() {
   return {
     id: "court",
     groundOf: () => COURT_GROUND,
-    mapPaint: { ...COURT_GROUND, otherHalf: BLUE, fixture: "#718484" },
+    mapPaint: mapPaint(COURT_GROUND, { otherHalf: BLUE, fixture: "#718484" }),
     setOf,
     light: {
       ...DAYLIGHT,
@@ -558,16 +559,7 @@ export function makeCourt() {
       shadowY: -0.13,
       shadowFill: "rgba(35,55,51,.48)",
     },
-    paint: {
-      ...DAY_PAINT,
-      stake: {
-        top: "#fcf4db",
-        light: "#f3c163",
-        shade: "#b78144",
-        end: "#ffdda1",
-        endShade: "#b78144",
-      },
-    },
+    paint: PAINTS.court.paint,
     beyond: hallAndBanners,
     lightGround: floor,
     lines,
