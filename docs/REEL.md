@@ -418,7 +418,7 @@ prefix; `tools/deploy.mjs` deletes nothing there).
 
 The site stack's bucket holds them under the `reels/` prefix. They are served through
 the existing CloudFront default behaviour from the existing S3 origin, so there is no
-new distribution, origin or response headers policy (all 20 in the account are in use).
+new distribution, origin or response headers policy (the account was at its quota of 20 then; it is 30 since 2026-12-07).
 The site's own security headers apply.
 
 - The objects are written with `Content-Type: video/mp4` and
