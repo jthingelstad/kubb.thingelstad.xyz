@@ -18,6 +18,7 @@
 // scene.time (s) drives the twinkle; the scene's `reduced` drops it.
 import { project, projectPoly } from "./camera.js";
 import { NIGHT, NIGHT_SKIN } from "./palette.js";
+import { lookRevision } from "./look.js";
 import { drawGlow, newCanvas } from "./glow.js";
 import { drawWoods } from "./woods.js";
 
@@ -453,8 +454,10 @@ function drawSky(ctx, cam, kx, B, G, scene, reduced) {
     t.b === 0 && t.c === 0 && t.d > 0
       ? { ...B, bottom: Math.min(B.bottom, (rows - t.f) / t.d) }
       : B;
-  // stars and moon are at infinity: the eye's place is not in the key
+  // stars and moon are at infinity: the eye's place is not in the key; a served
+  // look's colours are (lookRevision)
   const key = [
+    lookRevision,
     cam.fx,
     cam.fy,
     cam.fz,
@@ -550,11 +553,13 @@ function rim() {
   return RIM;
 }
 
+// made again when a served look recolours the ground in place (lookRevision)
 const tones = new Map();
 function edgeTones(G) {
   let t = tones.get(G);
-  if (!t) {
+  if (!t || t.revision !== lookRevision) {
     t = [0, 0.3, 0.52, 0.7, 0.84, 0.94, 1].map((u) => mix(G.edge, G.rough, u));
+    t.revision = lookRevision;
     tones.set(G, t);
   }
   return t;
@@ -582,10 +587,15 @@ function drawRough(ctx, cam, kx, B, G) {
 }
 
 // The moon's pool: the frame's middle lit, its edges falling into the dark.
-let VIGNETTE = null;
+let VIGNETTE = null,
+  vignetteAt = -1;
 function drawLightGround(ctx, cam, kx, B) {
   // a small canvas of the gradient, stretched: a smooth fall scales cleanly
-  // and costs a stamp, not a full-frame gradient
+  // and costs a stamp, not a full-frame gradient; made again for a served look
+  if (vignetteAt !== lookRevision) {
+    VIGNETTE = null;
+    vignetteAt = lookRevision;
+  }
   if (VIGNETTE === null) {
     const N = 128;
     VIGNETTE = newCanvas(N, N) || false;

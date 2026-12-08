@@ -87,6 +87,7 @@ test("a served recolour reaches the scenes in place, and the build's comes back"
         night: { scenery: { shadow: 0x030405, woods: { pine: 0x040506 } } },
         neon: { kingMark: 0x050607 },
         court: { ground: { line: 0x060708 } },
+        snow: { scenery: { shadow: 0x070809 } },
       },
     }),
   );
@@ -103,6 +104,10 @@ test("a served recolour reaches the scenes in place, and the build's comes back"
   assert.equal(litOf({ kind: "king", standing: true }).ink, "#050607");
   assert.notDeepEqual(litOf({ kind: "king", standing: true }), neonKing);
   assert.equal(sceneOf("court").groundOf("foam").line, "#060708");
+  assert.match(
+    sceneOf("minnesota").light.shadowFill,
+    /^(#070809|rgba\(7, 8, 9, )/,
+  );
   useLook(await engineLook());
   assert.deepEqual(drawn(), PINNED);
   assert.equal(GLOW_SET.kingMark, P.NIGHT.glowKing.mark);
