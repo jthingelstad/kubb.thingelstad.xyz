@@ -792,7 +792,8 @@ its name here, so renaming one is a change to both.
 
 ## No budget, no alarms
 
-Nothing in this stack mails anyone.
+No alert in this stack mails anyone. (The stack's one mail sender, `MailSender`, is
+throwingwood.com's for players' sign-in mail; nothing sends with it yet.)
 
 From 2026-11-28 to 11-30 it made a monthly cost budget, `throwing-wood-account-monthly`:
 50 USD, mailed at 80% spent and at 100% forecast. It counted the whole account, not this
