@@ -286,3 +286,30 @@ test("freshLobby: the engine's backToLobby and pruneTeams on the document as it 
     teams: doc.teams,
   });
 });
+
+test("the 10 minutes count from a player who leaves on purpose too (Codex on PR #293)", () => {
+  const h = played();
+  h.tick(TEN + 1000); // a long think: the last action is well over 10 minutes old
+  h.close("a");
+  h.send("b", { t: "leave" });
+  assert.equal(
+    h.state.match.over,
+    false,
+    "not ended the moment the last one goes",
+  );
+  h.wake({ dt: TEN - 1 }); // and the time is kept through a sleep
+  h.tick(0);
+  assert.equal(h.state.match.over, false);
+  h.tick(1);
+  assert.equal(h.state.match.over, true);
+});
+
+test("a watcher who leaves does not hold the clock", () => {
+  const h = played();
+  h.join("o", "otto", { role: "observer" });
+  h.close("a");
+  h.close("b");
+  h.send("o", { t: "leave" }, { dt: TEN - 1 });
+  h.tick(1);
+  assert.equal(h.state.match.over, true);
+});
