@@ -69,8 +69,9 @@ exactly these fields and no other (any other is `400 bad-message`): `source` (`e
 `rejection`), `message` (1 to 300 characters), optional `stack` (at most 3000), `version`
 (the web's, `1.30.0`), `commit` (7 to 40 hex), `engine`, `client`, `mode` (`home`,
 `practice`, `solo`, `watch`, `pitch`, `observe`, `settings`, `embed`, `other`; the embed sends none today), `os`
-(`ios`, `android`, `mac`, `windows`, `chromeos`, `linux`, `other`), `browser` (`safari`,
-`chrome`, `firefox`, `edge`, `samsung`, `other`) and `installed` (a boolean). At most 8 KB.
+(`ios`, `android`, `mac`, `windows`, `chromeos`, `linux`, `tvos`, `visionos`, `other`), `browser` (`safari`,
+`chrome`, `firefox`, `edge`, `samsung`, `other`) and `installed` (a boolean), `build` (an app's build number, 1 to 6 digits); `client`, when
+sent, is `web`, `ios`, `tvos` or `visionos`. At most 8 KB.
 Its `mode` is optional and no game goes with it. The function scrubs the message and stack again
 (every address cut to its path, a pitch's code taken out), writes one `client-error` line
 to the log ("Logs") and stores nothing. Its own day's caps are in the code (`LIMITS`
@@ -78,6 +79,56 @@ to the log ("Logs") and stores nothing. Its own day's caps are in the code (`LIM
 `reports#<day> | errors`, apart from the typed reports; past them `429 too-many`, which
 the game ignores. The game sends each distinct error once a page, at most 5 a page and 20
 a day a device, and never retries.
+
+**An error report from an app** (the owner, 2026-12-08: the apps' errors go "through the
+existing feedback mechanism so it is one channel"). The iPhone and iPad, Apple TV and
+Vision Pro apps send their own errors to the same `POST report`, the same `r` with
+`kind: "error"`, under the same checks, scrubbing, caps and log line as the web's. What an
+app sends, and nothing else:
+
+```json
+{
+  "r": {
+    "kind": "error",
+    "source": "error",
+    "message": "PitchError: the pitch closed before the match began",
+    "stack": "KubbPitch/PitchController.swift:412\nKubbRenderer/OnlinePitch.swift:88",
+    "version": "2.0.0",
+    "build": "565",
+    "engine": "1.13.10",
+    "client": "ios",
+    "mode": "pitch",
+    "os": "ios"
+  }
+}
+```
+
+| Field     | Required | What an app puts there                                                                                                                                                                                              |
+| --------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`    | yes      | `"error"`.                                                                                                                                                                                                          |
+| `source`  | yes      | `"error"`: a thrown error caught where the app stops it (a task's top, the engine's call, a decode). (`"rejection"` is the web's unhandled promise.)                                                                |
+| `message` | yes      | The error's type and its description, `"PitchError: ..."`, 1 to 300 characters, not blank.                                                                                                                          |
+| `stack`   | no       | Where it happened, at most 20 lines and 3000 characters: `#fileID:#line` frames (`Module/File.swift:412`) of the throw and the catch, never `#filePath`, never addresses or symbols from `Thread.callStackSymbols`. |
+| `version` | no       | `CFBundleShortVersionString`, `"2.0.0"` (three parts of digits).                                                                                                                                                    |
+| `build`   | no       | `CFBundleVersion`, `"565"` (1 to 6 digits, as a string).                                                                                                                                                            |
+| `engine`  | no       | The engine the error happened on, its full version, `"1.13.10"`.                                                                                                                                                    |
+| `client`  | yes      | `"ios"` (iPhone and iPad), `"tvos"` or `"visionos"`: the platform the app runs on.                                                                                                                                  |
+| `mode`    | no       | `home`, `practice`, `solo`, `watch`, `pitch`, `observe`, `settings` or `other`.                                                                                                                                     |
+| `os`      | no       | The same as `client`: `ios`, `tvos` or `visionos`.                                                                                                                                                                  |
+
+An app's report carries no `browser`, `installed` or `commit` (each `400 bad-message` from
+an app's `client`), and no other field: never a name, member id, pitch code, device model,
+OS version, locale, a file path from the device or anything typed. Before sending, the app
+takes out of `message` and `stack` every URL's query and fragment and every pitch code
+(the web's `scrubMessage`, src/net/errors.js, is the reference); the function scrubs
+again (also every UUID, such as an app container's in a path, and a home directory's
+name) and adds `sig`. The `client-error` line's `front` is the `client`. An app sends
+each distinct error (its source, message and first frame) once a launch, at most 5 a
+launch and 20 a day a device (a count kept on the device by UTC day), never retries, only
+from a release build, and only while `features.errorReports` in `/versions.json` is not
+`false` (docs/VERSIONS.md). The request is the app's plain `report` call: POST to
+`https://throwingwood.com/api/report`, `content-type: application/json`, no cookies, no
+credentials; any answer, `429 too-many` included, is final.
 
 ### game
 
@@ -638,13 +689,13 @@ message }`, with the line itself as the object `message`, so a query reads its f
 `platform.report` one has the duration and memory). The lines are written by `logLine`
 (`backend/log.mjs`). Five kinds, told apart by `event`:
 
-| `event`        | When                                                           | Fields                                                                                                                                                                                                                                                                                                                                               |
-| -------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`      | every call, once, as it is answered                            | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                            |
-| `push`         | every push that was signed and read                            | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                                                                                                                                        |
-| `product`      | a thing a player did that we count                             | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                         |
-| `error`        | something of ours failed (level ERROR)                         | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                   |
-| `client-error` | the web game hit an uncaught error (an error report, "report") | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit`, `engine` (the full version), `front`, `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
+| `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                                                                             |
+| `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                                                                                                                                                                                                                                         |
+| `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `error`        | something of ours failed (level ERROR)                                | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `client-error` | the web game or an Apple app hit an error (an error report, "report") | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit` (the web), `build` (an app), `engine` (the full version), `front` (`web`, `ios`, `tvos`, `visionos`, or `unknown` when none was named), `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
 
 A push's `lag` is the milliseconds from the pitch server's send to this function (the
 network, and a cold start), and `wait` from the thing itself (the action's `ts`, the

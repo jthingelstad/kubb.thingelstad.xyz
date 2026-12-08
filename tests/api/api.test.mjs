@@ -2398,6 +2398,146 @@ test("an error report: only its own fields, in their shapes, and scrubbed again"
   );
 });
 
+// ---------- the Apple apps' error reports (the same call, client ios/tvos/visionos) ----------
+
+// What an app sends (API.md "An error report from an app"): no browser, installed or
+// commit; its build number may come.
+const APP_ERROR = {
+  kind: "error",
+  source: "error",
+  message: "PitchError: the pitch closed before the match began",
+  stack:
+    "KubbPitch/PitchController.swift:412\nKubbRenderer/OnlinePitch.swift:88\nThrowingWood/GameModel.swift:240",
+  version: "2.0.0",
+  build: "565",
+  engine: "1.13.10",
+  client: "ios",
+  mode: "pitch",
+  os: "ios",
+};
+
+for (const kind of STORES)
+  test(`${kind}: an app's error report is logged like the web's, its front its platform`, async () => {
+    const h = harness(kind, {
+      limits: { ...LIMITS, errorsPerDay: 3, errorBytesPerDay: 1 << 20 },
+    });
+    const sent = [
+      APP_ERROR,
+      { ...APP_ERROR, client: "tvos", os: "tvos", mode: "solo" },
+      { ...APP_ERROR, client: "visionos", os: "visionos", mode: "practice" },
+    ];
+    for (const r of sent) {
+      const ok = await h.post("/report", { r });
+      assert.equal(ok.status, 200, JSON.stringify(ok.json));
+      assert.deepEqual(ok.json, { ok: true });
+    }
+    assert.equal(h.records.kept.size, 0, "nothing stored");
+    const lines = clientErrors(h.logs);
+    assert.deepEqual(
+      lines.map((l) => l.front),
+      ["ios", "tvos", "visionos"],
+    );
+    assert.deepEqual(
+      lines.map((l) => l.os),
+      ["ios", "tvos", "visionos"],
+    );
+    const [line] = lines;
+    assert.equal(line.build, "565");
+    assert.equal(line.version, "2.0.0");
+    assert.equal(line.engine, "1.13.10");
+    assert.equal(line.message, APP_ERROR.message);
+    assert.equal(line.stack, APP_ERROR.stack);
+    assert.match(line.sig, /^[0-9a-f]{12}$/);
+    assert.equal("kind" in line || "client" in line, false);
+    assert.equal(products(h.logs).length, 0);
+    // the same day's cap as the web's, all clients together
+    const over = await h.post("/report", {
+      r: { ...APP_ERROR, client: "web", os: "mac" },
+    });
+    assert.equal(over.status, 429);
+    assert.equal(over.json.error, "too-many");
+  });
+
+test("an app's error report: the web's privacy rules, and nothing only a browser has", async () => {
+  const h = harness();
+  const bad = async (r, status = 400) =>
+    assert.equal(
+      (await h.post("/report", { r })).status,
+      status,
+      JSON.stringify(r),
+    );
+  for (const client of ["ios", "tvos", "visionos"]) {
+    await bad({ ...APP_ERROR, client, browser: "safari" });
+    await bad({ ...APP_ERROR, client, installed: true });
+    await bad({ ...APP_ERROR, client, commit: "16c1be7" });
+  }
+  await bad({ ...APP_ERROR, client: "ipados" });
+  await bad({ ...APP_ERROR, client: "android" });
+  await bad({ ...APP_ERROR, build: 565 });
+  await bad({ ...APP_ERROR, build: "565 (2.0.0)" });
+  await bad({ ...APP_ERROR, build: "1234567" });
+  await bad({ ...APP_ERROR, version: "2.0" });
+  await bad({ ...APP_ERROR, os: "iPadOS 26.1" });
+  await bad({ ...APP_ERROR, device: "iPhone17,1" });
+  await bad({ ...APP_ERROR, member: "m-123" });
+  await bad({ ...APP_ERROR, name: "Mighty Maple" });
+  await bad({ ...APP_ERROR, pitch: CODE });
+  await bad({ ...APP_ERROR, source: "crash" });
+  await bad({ ...APP_ERROR, mode: "lobby" });
+  await bad(
+    { ...APP_ERROR, message: "x".repeat(LIMITS.errorMessageChars + 1) },
+    413,
+  );
+  await bad(
+    { ...APP_ERROR, stack: "x".repeat(LIMITS.errorStackChars + 1) },
+    413,
+  );
+  assert.equal(clientErrors(h.logs).length, 0, "nothing refused is logged");
+  // the web's report is as before; the least an app sends
+  assert.equal((await h.post("/report", { r: ERROR_REPORT })).status, 200);
+  assert.equal(
+    (
+      await h.post("/report", {
+        r: { kind: "error", source: "error", message: "no", client: "tvos" },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(clientErrors(h.logs).at(-1).front, "tvos");
+  // a client named as null is no client
+  assert.equal(
+    (
+      await h.post("/report", {
+        r: { kind: "error", source: "error", message: "no", client: null },
+      })
+    ).status,
+    200,
+  );
+  assert.equal(clientErrors(h.logs).at(-1).front, "unknown");
+  // a container's or a device's UUID, a home directory's name and a pitch's code that
+  // got past an app are cut here
+  const uuid = "3F2504E0-4F89-11D3-9A0C-0305E82C3301";
+  await h.post("/report", {
+    r: {
+      ...APP_ERROR,
+      message: `No file at /var/mobile/Containers/Data/Application/${uuid}/Library/kept.json for ${CODE}`,
+      stack: `/Users/someone/Projects/x/ThrowingWood/GameModel.swift:240\nhttps://play.throwingwood.com/p/${CODE}?watch=1`,
+    },
+  });
+  const line = clientErrors(h.logs).at(-1);
+  const text = JSON.stringify(line);
+  for (const gone of [uuid, CODE, "someone", "watch=1"])
+    assert.ok(!text.includes(gone), `${gone} in ${text}`);
+  assert.equal(
+    line.message,
+    "No file at /var/mobile/Containers/Data/Application/-/Library/kept.json for -",
+  );
+  assert.equal(
+    line.stack,
+    "/Users/-/Projects/x/ThrowingWood/GameModel.swift:240\nhttps://play.throwingwood.com/p/-",
+  );
+});
+
 test("the function's error limits are the client's", () => {
   assert.equal(LIMITS.errorBytes, ERROR_LIMITS.bytes);
   assert.equal(LIMITS.errorMessageChars, ERROR_LIMITS.messageChars);

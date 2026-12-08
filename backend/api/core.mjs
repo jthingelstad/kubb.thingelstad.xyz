@@ -194,9 +194,11 @@ export function createApi({
       );
   }
 
-  // An error report from the web game (kind "error"): checked, counted on the day's
-  // caps (reports#<day> | errors), and written to the log as one `client-error` line
-  // (API.md "Logs"). Nothing is stored. Over a cap: 429 too-many, which the game ignores.
+  // An error report from the web game or an Apple app (kind "error"): checked, counted
+  // on the day's caps (reports#<day> | errors), and written to the log as one
+  // `client-error` line (API.md "Logs"), its `front` the client that sent it (web, ios,
+  // tvos, visionos; unknown when it named none). Nothing is stored. Over a cap: 429
+  // too-many, which the clients ignore.
   async function errorReport(req, msg) {
     const e = checkErrorReport(msg, req.body.length, limits);
     const t = now();
@@ -221,7 +223,7 @@ export function createApi({
         "Enough of these have come in today. Try again tomorrow.",
       );
     const { kind, client, ...rest } = e;
-    log({ event: "client-error", ...rest, front: frontOf(client) });
+    log({ event: "client-error", ...rest, front: client ?? "unknown" });
     return json(200, { ok: true });
   }
 

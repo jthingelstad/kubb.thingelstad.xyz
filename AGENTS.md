@@ -210,7 +210,9 @@ its log as a `client-error` line for Grafana (30 days) and stores nothing. It ca
 message and stack (addresses cut to their path, no pitch code), the web's version and
 commit, the engine, the mode and the device in short fixed lists: never a name, member id,
 the page's address, the user agent or anything typed. Only the deploy build on the game's
-host sends; locally a test reads `window.__kubbErrors`.
+host sends; locally a test reads `window.__kubbErrors`. The Apple apps send their errors to the same call
+(`client` `ios`, `tvos` or `visionos`), under the same rules and caps (API.md "An error
+report from an app"), while `/versions.json` leaves them on.
 
 ## Replays, embeds, share previews and reels
 
@@ -285,7 +287,7 @@ Where the detail is (read the section before changing the part):
 | `docs/SCENES.md`                                           | the nine scenes                                                        |
 | `docs/RENDER.md`                                           | the renderer                                                           |
 | `docs/ENGINE.md`, `docs/ENGINES.md`                        | the engine in the page; which engines are carried                      |
-| `docs/VERSIONS.md`                                         | `/versions.json`, telling apps to update                               |
+| `docs/VERSIONS.md`                                         | `/versions.json`: the apps' remote settings, telling them to update    |
 | `docs/PITCH-SERVER.md`, `backend/pitch-server/PROTOCOL.md` | the pitch server and its wire                                          |
 | `backend/api/API.md`                                       | the api, caps, logs                                                    |
 | `docs/REEL.md`, `docs/REEL-RUNBOOK.md`                     | highlight reels and the share card                                     |

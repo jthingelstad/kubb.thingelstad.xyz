@@ -52,6 +52,7 @@ export const ERROR_MODES = Object.freeze([
   "embed",
   "other",
 ]);
+// "tvos" and "visionos" only ever come from the Apple apps (platformOf never says them)
 export const ERROR_OSES = Object.freeze([
   "ios",
   "android",
@@ -59,6 +60,8 @@ export const ERROR_OSES = Object.freeze([
   "windows",
   "chromeos",
   "linux",
+  "tvos",
+  "visionos",
   "other",
 ]);
 export const ERROR_BROWSERS = Object.freeze([
@@ -68,6 +71,18 @@ export const ERROR_BROWSERS = Object.freeze([
   "edge",
   "samsung",
   "other",
+]);
+// The programs that send error reports (the owner, 2026-12-08: the apps' errors go
+// "through the existing feedback mechanism so it is one channel"): the web, and the
+// Apple apps on iPhone and iPad, Apple TV and Vision Pro (backend/api/API.md "An error
+// report from an app"). An app sends no `browser`, `installed` or `commit`; it may send
+// its `build`, the CFBundleVersion number.
+export const ERROR_CLIENTS = Object.freeze(["web", "ios", "tvos", "visionos"]);
+export const APP_CLIENTS = Object.freeze(["ios", "tvos", "visionos"]);
+export const WEB_ONLY_FIELDS = Object.freeze([
+  "browser",
+  "installed",
+  "commit",
 ]);
 // every field an error report may carry
 export const ERROR_FIELDS = Object.freeze([
@@ -83,9 +98,11 @@ export const ERROR_FIELDS = Object.freeze([
   "os",
   "browser",
   "installed",
+  "build",
 ]);
 export const VERSION_TAG = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 export const COMMIT_TAG = /^[0-9a-f]{7,40}$/;
+export const BUILD_TAG = /^[0-9]{1,6}$/;
 
 // Text cut to `max` characters (code points).
 export function clip(text, max) {
@@ -108,9 +125,16 @@ export function scrubText(text) {
 // The message and the stack (whose first line repeats the message) also lose anything
 // shaped like a pitch's code (8 to 24 of the code's letters and digits, with at least
 // one of each) outside an address; an address keeps its path (the game's script names,
-// already without a code).
+// already without a code). Anywhere, a UUID (an app's container or a device's
+// identifier in a file path, a blob's name) becomes "-", and a home directory's name
+// in /Users/<name>/ or /home/<name>/ does too.
 export function scrubMessage(text) {
   return scrubText(text)
+    .replace(
+      /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
+      "-",
+    )
+    .replace(/\/(Users|home)\/[^/\s'"()<>:]+/g, "/$1/-")
     .split(/(\b(?:https?|blob|wss?):\/\/[^\s'"()<>]+)/i)
     .map((part, i) =>
       i % 2

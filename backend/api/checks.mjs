@@ -5,14 +5,18 @@
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { PAINT_LIMITS, paintProblem } from "../../src/net/paint.js";
 import {
+  APP_CLIENTS,
+  BUILD_TAG,
   COMMIT_TAG,
   ERROR_BROWSERS,
+  ERROR_CLIENTS,
   ERROR_FIELDS,
   ERROR_LIMITS,
   ERROR_MODES,
   ERROR_OSES,
   ERROR_SOURCES,
   VERSION_TAG,
+  WEB_ONLY_FIELDS,
   firstFrame,
   scrubMessage,
 } from "../../src/net/errors.js";
@@ -206,9 +210,11 @@ export function checkReport(msg, bytes, limits = LIMITS) {
   return { ...r, kind };
 }
 
-// An error report from the web game: { r: { kind: "error", source, message, stack?,
-// version?, commit?, engine?, client?, mode?, os?, browser?, installed? } } and no other
-// field (src/net/errors.js says what each is). Returns what is logged: the same fields,
+// An error report from the web game or an Apple app: { r: { kind: "error", source,
+// message, stack?, version?, commit?, build?, engine?, client?, mode?, os?, browser?,
+// installed? } } and no other field (src/net/errors.js says what each is). `client`,
+// when sent, is one of ERROR_CLIENTS; an app's (ios, tvos, visionos) carries no
+// `browser`, `installed` or `commit`. Returns what is logged: the same fields,
 // the message and stack scrubbed again (no query, fragment or pitch code), and `sig`, a
 // short hash of the source, the message and the stack's first frame, so one error's
 // reports group together.
@@ -252,6 +258,12 @@ export function checkErrorReport(msg, bytes, limits = LIMITS) {
   tag("os", (v) => ERROR_OSES.includes(v));
   tag("browser", (v) => ERROR_BROWSERS.includes(v));
   tag("installed", (v) => typeof v === "boolean");
+  tag("build", (v) => typeof v === "string" && BUILD_TAG.test(v));
+  tag("client", (v) => v === null || ERROR_CLIENTS.includes(v));
+  if (APP_CLIENTS.includes(r.client))
+    for (const k of WEB_ONLY_FIELDS)
+      if (r[k] !== undefined)
+        fail("bad-message", `An app's error report carries no \`${k}\`.`);
   checkTags(r);
   const out = { ...r, message: scrubMessage(r.message) };
   if (r.stack !== undefined) out.stack = scrubMessage(r.stack);

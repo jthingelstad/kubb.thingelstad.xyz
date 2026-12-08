@@ -5,14 +5,31 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import {
+  ANNOUNCEMENT,
+  ANNOUNCEMENT_CHARS,
+  FEATURES,
+  FEATURE_NAMES,
   IOS,
   ONLINE_NOTE,
+  PITCH_SERVERS,
+  TVOS,
   VERSIONS_SCHEMA,
+  VISIONOS,
+  checkAnnouncement,
+  checkFeatures,
   checkIos,
+  checkPitchServers,
+  checkPlatform,
+  checkSettings,
   compareVersion,
   onlineNote,
   versionsFile,
 } from "../../src/site/versions.mjs";
+import {
+  APPLE_TV_IN_STORE,
+  PITCH_URL,
+  VISION_IN_STORE,
+} from "../../src/site/site.mjs";
 import { releaseOf } from "../../tools/build.mjs";
 import { carriedEngines } from "../../tools/lua-bundle.mjs";
 import { cacheControl } from "../../tools/delivery-plan.mjs";
@@ -25,10 +42,37 @@ const release = releaseOf(pkg.version, "a".repeat(40), carriedEngines());
 
 test("the file has exactly the contract's fields", () => {
   const f = versionsFile(release);
-  assert.deepEqual(Object.keys(f), ["schema", "ios", "web"]);
+  assert.deepEqual(Object.keys(f), [
+    "schema",
+    "ios",
+    "tvos",
+    "visionos",
+    "pitch",
+    "features",
+    "announcement",
+    "web",
+  ]);
   assert.equal(f.schema, VERSIONS_SCHEMA);
+  // every field since the first file was added beside the old ones: builds from 1.2.0
+  // read `schema` and `ios` alone, unchanged, so the schema stays 1
   assert.equal(f.schema, 1);
-  assert.deepEqual(Object.keys(f.ios), ["appStore", "onlinePlay", "supported"]);
+  for (const p of ["ios", "tvos", "visionos"])
+    assert.deepEqual(Object.keys(f[p]), [
+      "appStore",
+      "onlinePlay",
+      "supported",
+    ]);
+  assert.deepEqual(Object.keys(f.pitch), ["servers"]);
+  assert.deepEqual(Object.keys(f.features), [
+    "reels",
+    "share",
+    "openGames",
+    "bestOf",
+    "holler",
+    "errorReports",
+  ]);
+  for (const v of Object.values(f.features)) assert.equal(typeof v, "boolean");
+  assert.ok(f.announcement === null || typeof f.announcement === "string");
   assert.deepEqual(Object.keys(f.web), ["version", "engines"]);
   assert.match(f.ios.appStore, VERSION);
   for (const k of ["onlinePlay", "supported"])
@@ -63,6 +107,134 @@ test("the App Store's version is the one set by hand, never the repository's", (
   assert.equal(IOS.supported, null);
   assert.equal(ONLINE_NOTE, null);
   assert.ok(Object.isFrozen(IOS));
+  // Apple TV 2.0.0 is in App Review, so it is in no store yet and nothing is asked of a
+  // TV build; Vision Pro 2.0.0 is in the store and plays no online game yet
+  assert.deepEqual(
+    { ...TVOS },
+    {
+      appStore: null,
+      onlinePlay: null,
+      supported: null,
+    },
+  );
+  assert.deepEqual(
+    { ...VISIONOS },
+    {
+      appStore: "2.0.0",
+      onlinePlay: null,
+      supported: null,
+    },
+  );
+  // every switch on, no line
+  for (const k of FEATURE_NAMES) assert.equal(FEATURES[k], true, k);
+  assert.equal(ANNOUNCEMENT, null);
+  for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES])
+    assert.ok(Object.isFrozen(x));
+});
+
+test("a platform has an App Store version exactly when the site says it is in the store", () => {
+  assert.equal(TVOS.appStore !== null, APPLE_TV_IN_STORE);
+  assert.equal(VISION_IN_STORE, VISIONOS.appStore !== null);
+  // the iPhone's is never null: builds from 1.2.0 take a file without it as no file
+  assert.throws(() => checkIos({ ...IOS, appStore: null }), /not a version/);
+  // a platform not in the store asks nothing of its builds
+  const tv = (o) => () =>
+    checkPlatform("TVOS", {
+      appStore: null,
+      onlinePlay: null,
+      supported: null,
+      ...o,
+    });
+  assert.doesNotThrow(tv({}));
+  assert.throws(tv({ onlinePlay: "1.9.0" }), /no App Store version/);
+  assert.throws(tv({ supported: "1.9.0" }), /no App Store version/);
+  // in the store, the iPhone's rules
+  assert.doesNotThrow(tv({ appStore: "2.0.0", onlinePlay: "1.9.0" }));
+  assert.throws(tv({ appStore: "2.0.0", supported: "2.1.0" }), /newer/);
+  assert.throws(tv({ appStore: "2.0" }), /not a version/);
+});
+
+test("the apps play where the web plays, on addresses an app will take", () => {
+  assert.equal(PITCH_SERVERS[0], PITCH_URL);
+  assert.deepEqual(
+    [...PITCH_SERVERS],
+    [
+      "wss://pitch.throwingwood.workers.dev",
+      "wss://throwingwood-pitches.throwingwood.workers.dev",
+    ],
+  );
+  const f = versionsFile(release);
+  assert.deepEqual(f.pitch.servers, [...PITCH_SERVERS]);
+  assert.doesNotThrow(() => checkPitchServers());
+  for (const bad of [
+    [],
+    ["ws://pitch.throwingwood.workers.dev"],
+    ["https://pitch.throwingwood.workers.dev"],
+    ["wss://pitch.throwingwood.workers.dev/ws"],
+    ["wss://pitch.elsewhere.workers.dev"],
+    ["wss://throwingwood.workers.dev.example.com"],
+    [
+      "wss://pitch.throwingwood.workers.dev",
+      "wss://pitch.throwingwood.workers.dev",
+    ],
+    [null],
+  ])
+    assert.throws(() => checkPitchServers(bad), JSON.stringify(bad));
+});
+
+test("a switch is true or false, and the list is fixed", () => {
+  assert.doesNotThrow(() => checkFeatures());
+  assert.doesNotThrow(() => checkFeatures({ ...FEATURES, reels: false }));
+  assert.throws(
+    () => checkFeatures({ ...FEATURES, reels: "off" }),
+    /true or false/,
+  );
+  assert.throws(
+    () => checkFeatures({ ...FEATURES, newThing: true }),
+    /exactly/,
+  );
+  const { holler, ...fewer } = FEATURES;
+  assert.equal(holler, true);
+  assert.throws(() => checkFeatures(fewer), /exactly/);
+  // a switch set off reaches the file as false
+  const f = versionsFile(release, { features: { ...FEATURES, holler: false } });
+  assert.equal(f.features.holler, false);
+  assert.equal(f.features.reels, true);
+});
+
+test("the announcement is one plain line or nothing", () => {
+  assert.equal(checkAnnouncement(null), null);
+  const ok = "Apple TV is in the App Store.";
+  assert.equal(checkAnnouncement(ok), ok);
+  assert.equal(versionsFile(release, { announcement: ok }).announcement, ok);
+  assert.equal(checkAnnouncement("x".repeat(ANNOUNCEMENT_CHARS)).length, 120);
+  for (const bad of [
+    "",
+    "   ",
+    " padded",
+    "x".repeat(ANNOUNCEMENT_CHARS + 1),
+    "two\nlines",
+    "a\u2028b",
+    "<b>bold</b>",
+    "See https://throwingwood.com",
+    "See www.throwingwood.com",
+    7,
+  ])
+    assert.throws(() => checkAnnouncement(bad), JSON.stringify(bad));
+});
+
+test("a value set by hand that an app could not trust fails the build", () => {
+  assert.doesNotThrow(() => checkSettings());
+  assert.throws(() =>
+    versionsFile(release, { tvos: { ...TVOS, onlinePlay: "1.0.0" } }),
+  );
+  assert.throws(() =>
+    versionsFile(release, { pitchServers: ["wss://x.example"] }),
+  );
+  assert.throws(() => versionsFile(release, { announcement: "a\nb" }));
+  assert.throws(() =>
+    versionsFile(release, { ios: { ...IOS, supported: "9.0.0" } }),
+  );
 });
 
 test("no build is shut out for a version the store lacks; online play may wait on TestFlight, and says so", () => {
@@ -90,6 +262,12 @@ test("no build is shut out for a version the store lacks; online play may wait o
   assert.ok(compareVersion("1.10.0", "1.9.0") > 0);
   assert.ok(compareVersion("1.0.0", "1.0.0") === 0);
   assert.ok(compareVersion("0.9.9", "1.0.0") < 0);
+});
+
+test("it stays tiny", () => {
+  // the apps read at most 16 KB (throwingwood-ios AppVersions.maxBytes)
+  const text = JSON.stringify(versionsFile(release)) + "\n";
+  assert.ok(text.length < 2048, `${text.length} bytes`);
 });
 
 test("it is cached briefly, never for long", () => {
