@@ -238,6 +238,13 @@ proof, so each boundary checks:
 "Player n" is the engine's own name for a player with none: n is their place on their
 side, as `lineup` numbers them, so the lobby, the host's START and every page agree.
 
+**Words added in a patch.** Adding words to the lists is an engine patch, so a page on the
+newest patch can make a name from a word an older client's engine lacks, and that client
+refused the match. Since engine 1.13.11 the site serves the newest engine's words at
+`/names-words.json` (docs/VERSIONS.md "/names-words.json"), the same words the pitch server
+checks with, and an app gives them to its engine (`names.extend`), so its checks take every
+name the web makes. The web needs none: its engine is the newest.
+
 **What a client that sends a typed name sees** (an old build, or anyone sending their own
 messages; no older iPhone build can join a web pitch since the site carries only the
 newest engine): the pitch takes its join, drops the name, and every page, its own
@@ -712,6 +719,13 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   and sent again. A 1.4 or 1.0 match: the sender checked with `pitch.mayAct` with only
   the sender connected (a resignation only for one's own side, the computer's throw a
   host's), and the rest as before.
+- Names (engine 1.13.11, docs/VERSIONS.md "/names-words.json"): on an engine with feature
+  `"servedNames"`, fetch `https://throwingwood.com/names-words.json` over HTTPS at launch
+  and when the app comes back to the front with old words, and call
+  `names.extend({ words: <the file's text> })` on each engine state before a lobby, a
+  resync or a replay is checked (again for each new state). A failed fetch or `ok: false`
+  keeps the bundled words and shows nothing. Names are still generated from the bundled
+  words alone.
 - HOLLER: the list below, in this order, exactly (its one source is
   `src/net/hollers.json`, read by the panel, the receiver and the tests; copy it from
   there). A phrase is sent as the cast `{ "t": "shout", "w": "<phrase>" }`, an emoji as

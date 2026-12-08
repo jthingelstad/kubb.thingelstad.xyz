@@ -272,6 +272,7 @@ test("with the game's own host: the game moves to play., the reading pages stay"
   served(`${SITE}/handoff/`, "/handoff/index.html");
   served(`${SITE}/og/abcd2345.png`, "/share/kubb.png");
   served(`${SITE}/versions.json`, "/versions.json");
+  served(`${SITE}/names-words.json`, "/names-words.json");
   served(`${SITE}/assets/main-abc.js`, "/assets/main-abc.js");
   // on play.: / is the launcher, the game's pages and every file are served
   served(`${PLAY}/`, "/play/index.html");
@@ -283,6 +284,7 @@ test("with the game's own host: the game moves to play., the reading pages stay"
   served(`${PLAY}/og/abcd2345.png`, "/share/kubb.png");
   served(`${PLAY}/assets/main-abc.js`, "/assets/main-abc.js");
   served(`${PLAY}/game.css`, "/game.css");
+  served(`${PLAY}/names-words.json`, "/names-words.json");
   // play.'s robots.txt is its own; throwingwood.com's is the site's
   served(`${PLAY}/robots.txt`, "/robots-play.txt");
   served(`${SITE}/robots.txt`, "/robots.txt");

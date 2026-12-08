@@ -3,6 +3,8 @@
 // is the vendored engine's own `names.words` answer, written here at sync time and
 // checked against the engine by `npm run check`, so the server's check and the engine's
 // can never hold different words. Its `hash` is the engine's; a client can compare it.
+// The site serves the same answer as /names-words.json (tools/build.mjs, docs/VERSIONS.md
+// "names-words.json"), for the Apple apps to give their engines with names.extend.
 //
 //   node tools/names-words.mjs write    writes it from vendor/engine
 //   node tools/names-words.mjs check    fails when it is not the engine's answer
@@ -19,6 +21,9 @@ export const WORDS_FILE = path.join(
   "pitch-server",
   "names-words.json",
 );
+
+// where the site serves the newest engine's words, on throwingwood.com and play.
+export const NAMES_WORDS_PATH = "/names-words.json";
 
 export async function engineWords() {
   const e = await Engine.create({ sources: bundleLua() });

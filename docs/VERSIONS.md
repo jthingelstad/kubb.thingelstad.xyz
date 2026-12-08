@@ -51,7 +51,7 @@ browser tab's freshness, never cached.
     "errorReports": true
   },
   "announcement": null,
-  "web": { "version": "1.44.3", "engines": ["1.13.10"] }
+  "web": { "version": "1.44.5", "engines": ["1.13.11"] }
 }
 ```
 
@@ -182,6 +182,56 @@ tools/vendor.mjs retire <mm>`, docs/ENGINES.md), in the same pull request or aft
 
 Builds before 1.2.0 (1.0.0 and 1.1.0) do not read the file: whatever they show today is
 what they will show.
+
+## /names-words.json
+
+The newest engine's name words, for the apps' engines to check names with (the engine's
+docs/NAMES.md "Words from the host", docs/SESSION.md "Names", docs/CLIENTS.md "1.13.11").
+Adding words to the lists is an engine patch, so the web, on the newest patch, can make a
+name from a word an App Store build's engine lacks, and that build refused the match ("This
+match has a name the game did not make"). Since engine 1.13.11 a host can give its engine a
+newer release's words as data, and the checks take names made from them.
+
+Written by `tools/build.mjs` from the newest vendored engine's own `names.words` answer
+(`engineWords` in `tools/names-words.mjs`), never by hand, and served at
+`https://throwingwood.com/names-words.json`, and at the same path on play.throwingwood.com
+(files are served on both hosts), with `Cache-Control: public, max-age=300, s-maxage=60`,
+as versions.json. It is the same text as the pitch server's
+`backend/pitch-server/names-words.json`, which `check` holds to the same engine, so the
+words the pitch server checks with and the words the apps are given are one. `validate:site`
+holds the built file to the engine's answer, hash included, to the pitch server's copy, and
+to the engine's own `names.extend` taking it; `tools/deploy.mjs` checks the live bytes.
+A plain static file, like versions.json: no cookie, nothing counted, nothing about whoever
+asks. The web reads none of it: its engine bundles the newest words already.
+
+The object is exactly `names.words`: `lists`, `shapes`, `max`, `never`, `defaults`,
+`version`, `rules` and `hash` (FNV-1a of the rest, as the engine makes it). About 5 KB; the
+engine takes at most 256 KB.
+
+### What the Apple apps mirror
+
+The iPhone, iPad, Apple TV and Vision Pro apps, from the first build on engine 1.13.11:
+
+1. **Feature-detect**: only an engine whose `engineVersion().features` holds
+   `"servedNames"` is given the words. An older engine is left as it is.
+2. **Fetch** over HTTPS a plain GET of `https://throwingwood.com/names-words.json`
+   (never from a pitch, a peer or a match), as versions.json is fetched: ephemeral
+   session, no cookies, 10 s, 200 only, at most 256 KB, at launch and when the app comes
+   back to the front when the words last read are more than 6 hours old (30 minutes after
+   a failed ask), the last good text kept on the device and given at launch before the
+   fetch answers. A debug
+   or simulator build reads this machine's preview.
+3. **Give** the file's text, as it came, to each engine state before a lobby, a resync or a
+   replay is checked: `kubbCall("names.extend", { words: <text> })`. A new Lua state needs
+   it again; a build that carries several engines gives each its own call.
+4. **Failure means the bundled words**: a failed fetch, a file that is not JSON, or an
+   answer of `ok: false` changes nothing, and the engine keeps the words it had (its bundled
+   words when there were none). Show nothing to the player either way, and never block a
+   match on it.
+5. **Generation does not change**: names are still rolled and picked with `names.roll` and
+   the pickers, which offer the bundled words only. `names.words` still answers the bundled
+   words; `names.extend`'s answer (`version`, `hash`, `served`, `added`) says which words
+   the checks now use.
 
 ## What a pitch says
 
