@@ -1,0 +1,980 @@
+{
+ "scenes": {
+  "day": {
+   "ground": {
+    "haze": "#c4dfc0",
+    "line": "#ffffff",
+    "pitch": "#5fa43c",
+    "rough": "#3f7a2a",
+    "sky": "#d8ecf2",
+    "speck": "#2f6120"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#fff3d8",
+     "end": "#e2bf86",
+     "endShade": "#a87a42",
+     "grain": "#c79d63",
+     "grainShade": "#8d6535",
+     "light": "#ecd2a0",
+     "ring": "#c0935a",
+     "shade": "#b88a4f",
+     "top": "#f6e4bf"
+    },
+    "stake": {
+     "end": "#b38550",
+     "endShade": "#8a6234",
+     "light": "#c9a06a",
+     "shade": "#8a6234",
+     "top": "#b38550"
+    },
+    "ink": "#16130f",
+    "kingMark": "#2a2118"
+   },
+   "shadowFill": "#16130f",
+   "cone": null,
+   "set": null
+  },
+  "beach": {
+   "ground": {
+    "haze": "#e9dcb6",
+    "line": "#7a5a2e",
+    "pitch": "#ecd59f",
+    "rough": "#e0c184",
+    "sky": "#d4eef7",
+    "speck": "#bf9b5c"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#fff3d8",
+     "end": "#e2bf86",
+     "endShade": "#a87a42",
+     "grain": "#c79d63",
+     "grainShade": "#8d6535",
+     "light": "#ecd2a0",
+     "ring": "#c0935a",
+     "shade": "#b88a4f",
+     "top": "#f6e4bf"
+    },
+    "stake": {
+     "end": "#b38550",
+     "endShade": "#8a6234",
+     "light": "#c9a06a",
+     "shade": "#8a6234",
+     "top": "#b38550"
+    },
+    "ink": "#16130f",
+    "kingMark": "#2a2118"
+   },
+   "shadowFill": "#16130f",
+   "cone": {
+    "band": "#ffffff",
+    "cone": "#ff6a2b",
+    "ink": "#16130f"
+   },
+   "set": null
+  },
+  "night": {
+   "ground": {
+    "edge": "#0b1813",
+    "glow": "#6fcfff",
+    "line": "#e6f8ff",
+    "pitch": "#284a3b",
+    "rim": "#04090a",
+    "rough": "#1a3329",
+    "sky": "#02040b",
+    "speck": "#10241b"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#ffffff",
+     "end": "#ddfcf4",
+     "endShade": "#6fbfae",
+     "grain": "#a9ebdc",
+     "grainShade": "#66b5a5",
+     "halo": "#5ff0d2",
+     "light": "#c8f8ec",
+     "ring": "#a4e7d8",
+     "shade": "#82d3c2",
+     "top": "#f4fffc"
+    },
+    "stake": {
+     "end": "#dcf5ff",
+     "endShade": "#86bddf",
+     "halo": "#7fd4ff",
+     "light": "#c4ecff",
+     "shade": "#86bddf",
+     "top": "#eafaff"
+    },
+    "ink": "#060a13",
+    "kingMark": "#6e4512"
+   },
+   "shadowFill": "rgba(1, 3, 10, 0.5)",
+   "cone": null,
+   "set": {
+    "name": "Glowing",
+    "wood": {
+     "bevel": "#ffffff",
+     "end": "#ddfcf4",
+     "endShade": "#6fbfae",
+     "grain": "#a9ebdc",
+     "grainShade": "#66b5a5",
+     "halo": "#5ff0d2",
+     "light": "#c8f8ec",
+     "ring": "#a4e7d8",
+     "shade": "#82d3c2",
+     "top": "#f4fffc"
+    },
+    "kingWood": {
+     "bevel": "#ffffff",
+     "end": "#fff1c4",
+     "endShade": "#cb9c48",
+     "grain": "#f1cf80",
+     "grainShade": "#ba8b3c",
+     "halo": "#ffcf5c",
+     "light": "#ffe8a6",
+     "ring": "#eec872",
+     "shade": "#e1b45c",
+     "top": "#fff8dc",
+     "mark": "#6e4512"
+    },
+    "kingMark": "#6e4512"
+   }
+  },
+  "neon": {
+   "ground": {
+    "floor": "#02060c",
+    "glow": "#2be4ff",
+    "grid": "#1fd7ee",
+    "gridAlpha": 0.55,
+    "gridEvery": 1,
+    "haze": "#000000",
+    "line": "#d8feff",
+    "pitch": "rgba(10, 60, 80, 0.34)",
+    "reflect": 0.26,
+    "rough": "#000000",
+    "sheen": "#0d3a4c",
+    "sky": "#000000",
+    "speck": "rgba(0, 0, 0, 0)"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#5d6b80",
+     "end": "#0e1522",
+     "endShade": "#05080e",
+     "grain": "#0b111c",
+     "grainShade": "#060a12",
+     "light": "#0b111c",
+     "ring": "#0e1522",
+     "shade": "#060a12",
+     "top": "#111827"
+    },
+    "stake": {
+     "bevel": "#5d6b80",
+     "end": "#0e1522",
+     "endShade": "#05080e",
+     "grain": "#0b111c",
+     "grainShade": "#060a12",
+     "light": "#0b111c",
+     "ring": "#0e1522",
+     "shade": "#060a12",
+     "top": "#111827"
+    },
+    "ink": "#e9fbff",
+    "kingMark": "#ff5c9d"
+   },
+   "shadowFill": "rgba(0, 0, 0, 0.6)",
+   "cone": null,
+   "set": {
+    "name": "Neon",
+    "wood": {
+     "bevel": "#5d6b80",
+     "end": "#0e1522",
+     "endShade": "#05080e",
+     "grain": "#0b111c",
+     "grainShade": "#060a12",
+     "light": "#0b111c",
+     "ring": "#0e1522",
+     "shade": "#060a12",
+     "top": "#111827"
+    },
+    "kingWood": {
+     "bevel": "#5d6b80",
+     "end": "#0e1522",
+     "endShade": "#05080e",
+     "grain": "#0b111c",
+     "grainShade": "#060a12",
+     "light": "#0b111c",
+     "ring": "#0e1522",
+     "shade": "#060a12",
+     "top": "#111827"
+    },
+    "kingMark": "#ff5c9d"
+   }
+  },
+  "snow": {
+   "ground": {
+    "haze": "#eef2f6",
+    "line": "#3f78bd",
+    "pitch": "#eef3f8",
+    "rough": "#dfe8f1",
+    "sky": "#e8eef4",
+    "speck": "#b4c6da"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#fff3d8",
+     "end": "#e2bf86",
+     "endShade": "#a87a42",
+     "grain": "#c79d63",
+     "grainShade": "#8d6535",
+     "light": "#ecd2a0",
+     "ring": "#c0935a",
+     "shade": "#b88a4f",
+     "top": "#f6e4bf"
+    },
+    "stake": {
+     "end": "#b38550",
+     "endShade": "#8a6234",
+     "light": "#c9a06a",
+     "shade": "#8a6234",
+     "top": "#b38550"
+    },
+    "ink": "#16130f",
+    "kingMark": "#2a2118"
+   },
+   "shadowFill": "#3d4c66",
+   "cone": {
+    "band": "#ffffff",
+    "cone": "#ff6a2b",
+    "ink": "#16130f"
+   },
+   "set": null
+  },
+  "tournament": {
+   "ground": {
+    "haze": "#cfe4c4",
+    "line": "#ffffff",
+    "pitch": "#579637",
+    "rough": "#4f9234",
+    "sky": "#e2f2f7",
+    "speck": "#356e23",
+    "stripe": "#62a240"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#fff3d8",
+     "end": "#e2bf86",
+     "endShade": "#a87a42",
+     "grain": "#c79d63",
+     "grainShade": "#8d6535",
+     "light": "#ecd2a0",
+     "ring": "#c0935a",
+     "shade": "#b88a4f",
+     "top": "#f6e4bf"
+    },
+    "stake": {
+     "end": "#b38550",
+     "endShade": "#8a6234",
+     "light": "#c9a06a",
+     "shade": "#8a6234",
+     "top": "#b38550"
+    },
+    "ink": "#16130f",
+    "kingMark": "#2a2118"
+   },
+   "shadowFill": "#16130f",
+   "cone": {
+    "band": "#ffffff",
+    "cone": "#ff6a2b",
+    "ink": "#16130f"
+   },
+   "set": null
+  },
+  "court": {
+   "ground": {
+    "haze": "#e0dfcc",
+    "line": "#fff8dc",
+    "noSpeck": true,
+    "pitch": "#25827f",
+    "rough": "#a4bcb3",
+    "sky": "#eceddb"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#fff3d8",
+     "end": "#e2bf86",
+     "endShade": "#a87a42",
+     "grain": "#c79d63",
+     "grainShade": "#8d6535",
+     "light": "#ecd2a0",
+     "ring": "#c0935a",
+     "shade": "#b88a4f",
+     "top": "#f6e4bf"
+    },
+    "stake": {
+     "end": "#ffdda1",
+     "endShade": "#b78144",
+     "light": "#f3c163",
+     "shade": "#b78144",
+     "top": "#fcf4db"
+    },
+    "ink": "#16130f",
+    "kingMark": "#2a2118"
+   },
+   "shadowFill": "rgba(35,55,51,.48)",
+   "cone": null,
+   "set": null
+  },
+  "mars": {
+   "ground": {
+    "haze": "#da9472",
+    "line": "#ffddaa",
+    "pitch": "#be7151",
+    "rough": "#af6349",
+    "sky": "#e9b78f",
+    "speck": "#91533f"
+   },
+   "paint": {
+    "wood": {
+     "bevel": "#fff3d8",
+     "end": "#e2bf86",
+     "endShade": "#a87a42",
+     "grain": "#c79d63",
+     "grainShade": "#8d6535",
+     "light": "#ecd2a0",
+     "ring": "#c0935a",
+     "shade": "#b88a4f",
+     "top": "#f6e4bf"
+    },
+    "stake": {
+     "end": "#b38550",
+     "endShade": "#8a6234",
+     "light": "#c9a06a",
+     "shade": "#8a6234",
+     "top": "#b38550"
+    },
+    "ink": "#16130f",
+    "kingMark": "#2a2118"
+   },
+   "shadowFill": "#81513e",
+   "cone": null,
+   "set": null
+  },
+  "bw": {
+   "ground": {
+    "mono": true,
+    "pitch": "#ffffff",
+    "speck": "#000000",
+    "sky": "#ffffff",
+    "haze": "#ffffff",
+    "line": "#000000",
+    "rough": "#ffffff",
+    "noSpeck": true
+   },
+   "paint": {
+    "wood": {
+     "top": "#ffffff",
+     "light": "#ffffff",
+     "shade": "#000000",
+     "end": "#ffffff",
+     "endShade": "#000000",
+     "grain": "#000000",
+     "grainShade": "#000000",
+     "ring": "#000000",
+     "bevel": "#ffffff"
+    },
+    "stake": {
+     "top": "#ffffff",
+     "light": "#ffffff",
+     "shade": "#000000",
+     "end": "#ffffff",
+     "endShade": "#000000"
+    },
+    "ink": "#000000",
+    "kingMark": "#000000",
+    "batonShade": "#000000"
+   },
+   "shadowFill": "#000000",
+   "cone": {
+    "cone": "#ffffff",
+    "band": "#000000",
+    "ink": "#000000"
+   },
+   "set": null
+  }
+ },
+ "palette": {
+  "INK": "#16130f",
+  "GROUND": {
+   "grass": {
+    "haze": "#c4dfc0",
+    "line": "#ffffff",
+    "pitch": "#5fa43c",
+    "rough": "#3f7a2a",
+    "sky": "#d8ecf2",
+    "speck": "#2f6120"
+   },
+   "sand": {
+    "pitch": "#e8cf98",
+    "rough": "#d2b277",
+    "speck": "#b8955a",
+    "sky": "#f3e6cf",
+    "haze": "#eadbb9",
+    "line": "#ffffff"
+   },
+   "snow": {
+    "pitch": "#eef3f8",
+    "rough": "#d3dfec",
+    "speck": "#b4c6da",
+    "sky": "#c9d9ea",
+    "haze": "#dfe8f2",
+    "line": "#4f86c6"
+   }
+  },
+  "WOOD": {
+   "bevel": "#fff3d8",
+   "end": "#e2bf86",
+   "endShade": "#a87a42",
+   "grain": "#c79d63",
+   "grainShade": "#8d6535",
+   "light": "#ecd2a0",
+   "ring": "#c0935a",
+   "shade": "#b88a4f",
+   "top": "#f6e4bf"
+  },
+  "NIGHT": {
+   "sky": {
+    "low": "#16264a",
+    "mid": "#081127",
+    "top": "#02040b"
+   },
+   "dust": [
+    "#fff3cf",
+    "#ffd56a",
+    "#ffe9a8",
+    "#bfefff"
+   ],
+   "kingDust": [
+    "#ffe17a",
+    "#fff2c0",
+    "#ffb938",
+    "#ffffff"
+   ],
+   "milky": "#9fb4ff",
+   "moon": {
+    "face": "#f6f3e4",
+    "halo": "#c9d8ff",
+    "limb": "#ddd6bd",
+    "mare": "#cfc7ad"
+   },
+   "shadow": "rgba(1, 3, 10, 0.5)",
+   "star": [
+    "#ffffff",
+    "#fff1d2",
+    "#d6e4ff",
+    "#c9d8ff"
+   ],
+   "vignette": "rgba(1, 2, 8, 0.55)",
+   "grounds": {
+    "grass": {
+     "edge": "#0b1813",
+     "glow": "#6fcfff",
+     "line": "#e6f8ff",
+     "pitch": "#284a3b",
+     "rim": "#04090a",
+     "rough": "#1a3329",
+     "sky": "#02040b",
+     "speck": "#10241b"
+    }
+   },
+   "glow": {
+    "bevel": "#ffffff",
+    "end": "#ddfcf4",
+    "endShade": "#6fbfae",
+    "grain": "#a9ebdc",
+    "grainShade": "#66b5a5",
+    "halo": "#5ff0d2",
+    "light": "#c8f8ec",
+    "ring": "#a4e7d8",
+    "shade": "#82d3c2",
+    "top": "#f4fffc"
+   },
+   "glowKing": {
+    "bevel": "#ffffff",
+    "end": "#fff1c4",
+    "endShade": "#cb9c48",
+    "grain": "#f1cf80",
+    "grainShade": "#ba8b3c",
+    "halo": "#ffcf5c",
+    "light": "#ffe8a6",
+    "ring": "#eec872",
+    "shade": "#e1b45c",
+    "top": "#fff8dc",
+    "mark": "#6e4512"
+   },
+   "stake": {
+    "end": "#dcf5ff",
+    "endShade": "#86bddf",
+    "halo": "#7fd4ff",
+    "light": "#c4ecff",
+    "shade": "#86bddf",
+    "top": "#eafaff"
+   },
+   "wood": {
+    "end": "#c3b08b",
+    "light": "#d6c7a4",
+    "rim": "#f4f2e8",
+    "ring": "#9a8868",
+    "shade": "rgba(10, 14, 30, 0.36)"
+   },
+   "ink": "#060a13"
+  },
+  "NIGHT_SKIN": {
+   "team": {
+    "B": {
+     "fill": "#6c3483",
+     "deep": "#4a2259"
+    }
+   },
+   "ui": {
+    "ink": "#dbe9ff",
+    "paper": "#0d1424",
+    "drop": "rgba(0, 0, 0, 0.55)"
+   },
+   "hud": {
+    "face": "#0d1424",
+    "faceShade": "#152038",
+    "frame": "#dbe9ff",
+    "ring": "#1a2540",
+    "tick": "#dbe9ff",
+    "dead": "#2c3754",
+    "hand": "#b9d3ff",
+    "knob": "#e3edff",
+    "knobGrab": "#ffffff",
+    "glow": "rgba(150, 205, 255, 0.5)",
+    "peak": "#dbe9ff",
+    "prompt": "#0d1424",
+    "promptInk": "#dbe9ff",
+    "mapGrass": "#284a3b",
+    "mapLine": "#e6f8ff",
+    "wind": "#dbe9ff",
+    "mapGround": {
+     "grass": {
+      "rough": "#1a3329",
+      "pitch": "#284a3b",
+      "line": "#e6f8ff"
+     },
+     "sand": {
+      "rough": "#554c3e",
+      "pitch": "#6e6452",
+      "line": "#fff3dc"
+     },
+     "snow": {
+      "rough": "#61779c",
+      "pitch": "#9fb4d3",
+      "line": "#1f5fd0"
+     }
+    }
+   },
+   "burst": {
+    "flash": "#d9f6ff"
+   },
+   "aim": {
+    "track": "rgba(200, 225, 255, 0.2)"
+   },
+   "css": {
+    "--ink": "#dbe9ff",
+    "--paper": "#0d1424",
+    "--wood": "#1c2a45",
+    "--muted": "#a9bcdc",
+    "--stand-run": "#24452f",
+    "--stand-zone": "#17263a",
+    "--field": "#0a101d",
+    "--stem": "#8fb4e8",
+    "--knob-face": "#c9dcff",
+    "--held": "#1a2742",
+    "--baton": "#121c31",
+    "--accent": "#9cc8ff",
+    "--on-accent": "#0d1424",
+    "--violet": "#6c3483",
+    "--shadow-sm": "0 0 0 1px rgba(219, 233, 255, 0.18), 0 0 12px rgba(110, 180, 255, 0.35)",
+    "--shadow": "0 0 0 1px rgba(219, 233, 255, 0.18), 0 0 16px rgba(110, 180, 255, 0.35)"
+   }
+  },
+  "NEON_SKIN": {
+   "team": {
+    "B": {
+     "fill": "#6c3483",
+     "deep": "#4a2259"
+    }
+   },
+   "ui": {
+    "ink": "#c8fdff",
+    "paper": "#02050a",
+    "drop": "rgba(43, 228, 255, 0.35)"
+   },
+   "hud": {
+    "face": "#02050a",
+    "faceShade": "#061019",
+    "frame": "#5ff0ff",
+    "ring": "#04121a",
+    "tick": "#8ff4ff",
+    "power": "#ff9a4a",
+    "powerDeep": "#ff7a1f",
+    "release": "#3fe0ff",
+    "releaseDeep": "#16b8e6",
+    "dead": "#10222c",
+    "over": "#ff4d6a",
+    "hand": "#c8fdff",
+    "knob": "#e9feff",
+    "knobGrab": "#ffffff",
+    "glow": "rgba(95, 240, 255, 0.55)",
+    "peak": "#ffffff",
+    "prompt": "#02050a",
+    "promptInk": "#c8fdff",
+    "mapGrass": "#04121a",
+    "mapLine": "#c8fdff",
+    "wind": "#c8fdff",
+    "mapGround": {
+     "grass": {
+      "rough": "#02070b",
+      "pitch": "#0a2a33",
+      "line": "#c8fdff"
+     },
+     "sand": {
+      "rough": "#070502",
+      "pitch": "#30200a",
+      "line": "#fff0c8"
+     },
+     "snow": {
+      "rough": "#03060d",
+      "pitch": "#1c2a48",
+      "line": "#ffffff"
+     }
+    }
+   },
+   "burst": {
+    "flash": "#c8fdff",
+    "ink": "#5ff0ff",
+    "inner": "#02050a",
+    "kingInner": "#1a0410",
+    "crown": "#ff5c9d",
+    "word": "#ffffff",
+    "chip": [
+     "#5ff0ff",
+     "#ff5c9d",
+     "#ffc94a",
+     "#02050a"
+    ]
+   },
+   "aim": {
+    "track": "rgba(95, 240, 255, 0.22)",
+    "arcEdge": "#02050a",
+    "markerEdge": "#02050a"
+   },
+   "css": {
+    "--ink": "#c8fdff",
+    "--paper": "#02050a",
+    "--wood": "#06141c",
+    "--muted": "#86c4cf",
+    "--stand-run": "#06303a",
+    "--stand-zone": "#041821",
+    "--field": "#000000",
+    "--stem": "#5ff0ff",
+    "--knob-face": "#c8fdff",
+    "--held": "#062430",
+    "--baton": "#041018",
+    "--accent": "#5ff0ff",
+    "--on-accent": "#02050a",
+    "--violet": "#6c3483",
+    "--shadow-sm": "0 0 0 1px rgba(95, 240, 255, 0.55), 0 0 10px rgba(43, 228, 255, 0.45)",
+    "--shadow": "0 0 0 1px rgba(95, 240, 255, 0.55), 0 0 16px rgba(43, 228, 255, 0.45)"
+   }
+  },
+  "NEON": {
+   "sky": "#000000",
+   "grounds": {
+    "grid": {
+     "floor": "#02060c",
+     "glow": "#2be4ff",
+     "grid": "#1fd7ee",
+     "gridAlpha": 0.55,
+     "gridEvery": 1,
+     "haze": "#000000",
+     "line": "#d8feff",
+     "pitch": "rgba(10, 60, 80, 0.34)",
+     "reflect": 0.26,
+     "rough": "#000000",
+     "sheen": "#0d3a4c",
+     "sky": "#000000",
+     "speck": "rgba(0, 0, 0, 0)"
+    }
+   },
+   "solid": {
+    "bevel": "#5d6b80",
+    "end": "#0e1522",
+    "endShade": "#05080e",
+    "grain": "#0b111c",
+    "grainShade": "#060a12",
+    "light": "#0b111c",
+    "ring": "#0e1522",
+    "shade": "#060a12",
+    "top": "#111827"
+   },
+   "team": {
+    "A": {
+     "deep": "#d99a14",
+     "dim": "#7a5b1c",
+     "dimDeep": "#4a3710",
+     "lit": "#ffc94a"
+    },
+    "B": {
+     "deep": "#9a55d6",
+     "dim": "#5f3f7c",
+     "dimDeep": "#3a2650",
+     "lit": "#cf8bff"
+    }
+   },
+   "king": {
+    "lit": "#ff5c9d",
+    "dim": "#7c2d4c"
+   },
+   "stake": {
+    "lit": "#e9fbff"
+   },
+   "baton": {
+    "body": "#070b12",
+    "core": "#8fefff",
+    "edge": "#f2fdff"
+   },
+   "kingSpark": [
+    "#ff5c9d",
+    "#ff9cc4",
+    "#ffffff",
+    "#ffc94a"
+   ],
+   "ribbon": [
+    "#ffffff",
+    "#8ff4ff",
+    "#2be4ff"
+   ],
+   "shadow": "rgba(0, 0, 0, 0.6)",
+   "spark": [
+    "#ffffff",
+    "#c8fdff",
+    "#8ff4ff",
+    "#ffe4f0"
+   ]
+  },
+  "BEACH": {
+   "sky": {
+    "low": "#d4eef7",
+    "top": "#5fb8e3"
+   },
+   "ground": {
+    "haze": "#e9dcb6",
+    "line": "#7a5a2e",
+    "pitch": "#ecd59f",
+    "rough": "#e0c184",
+    "sky": "#d4eef7",
+    "speck": "#bf9b5c"
+   },
+   "grass": "#7a9a4a",
+   "hull": "#e5484d",
+   "pole": "#efe6d6",
+   "puff": [
+    "#e8cf98",
+    "#dcbd80",
+    "#f3e2b8"
+   ],
+   "sail": "#ffffff",
+   "sea": {
+    "far": "#1c7fae",
+    "foam": "#ffffff",
+    "haze": "#bfe6f1",
+    "near": "#2aa3c7"
+   },
+   "sun": {
+    "face": "#fff3c2",
+    "halo": "rgba(255, 236, 170, 0.45)"
+   },
+   "towel": [
+    "#33b6e8",
+    "#ffffff",
+    "#e5484d",
+    "#f2b705"
+   ],
+   "umbrella": [
+    "#e5484d",
+    "#ffffff",
+    "#f2b705",
+    "#ffffff"
+   ],
+   "wet": "#c9a96b",
+   "cone": {
+    "band": "#ffffff",
+    "cone": "#ff6a2b",
+    "ink": "#16130f"
+   }
+  },
+  "MINNESOTA": {
+   "sky": {
+    "low": "#e8eef4",
+    "top": "#8fa9c6"
+   },
+   "ground": {
+    "haze": "#eef2f6",
+    "line": "#3f78bd",
+    "pitch": "#eef3f8",
+    "rough": "#dfe8f1",
+    "sky": "#e8eef4",
+    "speck": "#b4c6da"
+   },
+   "bank": "#f7fafd",
+   "bankShade": "#c9d7e6",
+   "birch": {
+    "bark": "#f4f1ea",
+    "ink": "#16130f"
+   },
+   "flake": "#ffffff",
+   "pine": {
+    "ink": "#16130f",
+    "leaf": "#2f5e48",
+    "snow": "#f7fafd",
+    "trunk": "#5a4030"
+   },
+   "puff": [
+    "#ffffff",
+    "#eef4fb",
+    "#dfe9f4"
+   ],
+   "shadow": "#3d4c66",
+   "sun": {
+    "face": "#fbf5e2",
+    "halo": "rgba(255, 250, 230, 0.4)"
+   },
+   "cone": {
+    "band": "#ffffff",
+    "cone": "#ff6a2b",
+    "ink": "#16130f"
+   }
+  },
+  "PARK": {
+   "sky": {
+    "low": "#d6ecf4",
+    "top": "#5ea9e0"
+   },
+   "bench": {
+    "iron": "#2d2a26",
+    "wood": "#b5793f"
+   },
+   "bin": {
+    "body": "#2f6b3e",
+    "lid": "#24522f"
+   },
+   "bird": "#2d2a26",
+   "blanket": [
+    "#d9473b",
+    "#f6efe0"
+   ],
+   "cloud": {
+    "face": "#ffffff",
+    "shade": "#dbe9f2"
+   },
+   "cooler": {
+    "body": "#2f7fc4",
+    "lid": "#f6efe0"
+   },
+   "crate": {
+    "kubb": "#efd8a8",
+    "wood": "#d9b37a"
+   },
+   "kite": {
+    "a": "#e8463a",
+    "b": "#f2c418",
+    "line": "rgba(22, 19, 15, 0.45)",
+    "tail": "#e8463a"
+   },
+   "lamp": {
+    "glass": "#f6efc8",
+    "pole": "#2d2a26"
+   },
+   "oak": {
+    "ink": "#16130f",
+    "leaf": "#3f7f35",
+    "lit": "#559a43",
+    "trunk": "#6b4a33"
+   },
+   "oakFar": {
+    "ink": "#16130f",
+    "leaf": "#4a8642",
+    "lit": "#5c9a52",
+    "trunk": "#6b4a33"
+   },
+   "path": "#c9b98f",
+   "pathEdge": "#b3a37a",
+   "pine": {
+    "ink": "#16130f",
+    "leaf": "#2f6447",
+    "trunk": "#5a4030"
+   },
+   "shadow": "rgba(22, 19, 15, 0.22)"
+  },
+  "TOURNAMENT": {
+   "sky": {
+    "low": "#e2f2f7",
+    "top": "#86c3e6"
+   },
+   "ground": {
+    "haze": "#cfe4c4",
+    "line": "#ffffff",
+    "pitch": "#579637",
+    "rough": "#4f9234",
+    "sky": "#e2f2f7",
+    "speck": "#356e23",
+    "stripe": "#62a240"
+   },
+   "card": {
+    "digit": "#292922",
+    "face": "#f2eedc"
+   },
+   "neighbour": {
+    "line": "#f4f8ee",
+    "pitch": "#538f34",
+    "stripe": "#5c993c"
+   },
+   "tent": {
+    "leg": "#d7d0c2",
+    "roof": [
+     "#ffffff",
+     "#1f3a7a"
+    ]
+   },
+   "wood": "#ecd2a0",
+   "cone": {
+    "band": "#ffffff",
+    "cone": "#ff6a2b",
+    "ink": "#16130f"
+   }
+  }
+ },
+ "WOODS": {
+  "far": "#08110f",
+  "lit": "#2a1a0f",
+  "pine": "#050b0c"
+ },
+ "ARENA": {
+  "blue": "#2f6bff",
+  "red": "#ff2a55",
+  "ridgeFill": "#020308",
+  "ridgeLow": "#3d5bff",
+  "ridgeTop": "#ff3df0",
+  "trails": [
+   "#ff2a55",
+   "#2f6bff",
+   "#ff3df0",
+   "#2be4ff"
+  ]
+ }
+}

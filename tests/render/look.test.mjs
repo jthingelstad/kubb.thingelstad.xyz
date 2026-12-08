@@ -1,5 +1,5 @@
 // The served look on the web (src/render/look.js, docs/VERSIONS.md "/look.json"): the
-// renderer's painted sets and outdoor grounds are the engine's look with the web's
+// renderer's painted sets and scene colours are the engine's look with the web's
 // recolouring, a look the engine takes recolours them in place, and anything else (no
 // file, offline, not JSON, refused by the engine, an engine without the call) keeps them.
 import test from "node:test";
@@ -9,13 +9,13 @@ import { bundleLua } from "../../tools/lua-bundle.mjs";
 import { madeLook, lookText, engineLook } from "../../tools/look.mjs";
 import {
   paintedSets,
-  sceneGrounds,
+  scenePaints,
   takeServedLook,
   useLook,
   lookRevision,
 } from "../../src/render/look.js";
 import SETS from "../../src/render/painted-sets.json" with { type: "json" };
-import GROUNDS from "../../src/render/scene-grounds.json" with { type: "json" };
+import PAINTS from "../../src/render/scene-paints.json" with { type: "json" };
 import {
   BEACH,
   MINNESOTA,
@@ -38,35 +38,35 @@ test("the bundled tables are the served look's", async () => {
   const look = await engineLook();
   const { order, names } = engine.call("wood.sets");
   assert.deepEqual(paintedSets({ order, names, sets: look.sets }), SETS);
-  assert.deepEqual(sceneGrounds(look), GROUNDS);
+  assert.deepEqual(scenePaints(look), PAINTS);
   // the scenes draw these very objects
-  assert.equal(BEACH.ground, GROUNDS.beach);
-  assert.equal(MINNESOTA.ground, GROUNDS.snow);
-  assert.equal(TOURNAMENT.ground, GROUNDS.tournament);
+  assert.equal(BEACH, PAINTS.beach.beach);
+  assert.equal(MINNESOTA, PAINTS.snow.minnesota);
+  assert.equal(TOURNAMENT, PAINTS.tournament.tournament);
   assert.equal(setOf("usa"), SETS.usa);
 });
 
 test("useLook recolours the tables in place and keeps set names", () => {
   const sets = copy(SETS);
-  const grounds = copy(GROUNDS);
-  const beach = grounds.beach;
+  const paints = copy(PAINTS);
+  const beach = paints.beach.beach.ground;
   const usa = sets.usa;
   const look = madeLook(engine, {
     sets: { usa: { head: 0x00ff00, bands: [[0, 1, 0x112233]] } },
     scenes: { beach: { ground: { pitch: 0x010203 } } },
   });
   const revision = lookRevision;
-  assert.equal(useLook(look, sets, grounds), look.hash);
+  assert.equal(useLook(look, sets, paints), look.hash);
   assert.equal(
     lookRevision,
     revision + 1,
     "a cached drawing of the tables is made again",
   );
-  useLook(look, sets, grounds);
+  useLook(look, sets, paints);
   assert.equal(lookRevision, revision + 1, "the same look changes nothing");
-  assert.equal(grounds.beach, beach, "the same object");
+  assert.equal(paints.beach.beach.ground, beach, "the same object");
   assert.equal(beach.pitch, "#010203");
-  assert.equal(beach.sky, GROUNDS.beach.sky, "the rest kept");
+  assert.equal(beach.sky, PAINTS.beach.beach.ground.sky, "the rest kept");
   assert.equal(sets.usa, usa);
   assert.equal(usa.crown, "#00ff00");
   assert.deepEqual(usa.bands, [{ from: 0, to: 1, paint: "#112233" }]);

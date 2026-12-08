@@ -14,8 +14,13 @@
 // (past |x| 3.5 or y 10.5) and takes its variety from the renderer's own hash.
 // With prefers-reduced-motion the clouds and the kite are still and no birds fly.
 import { project, projectPoly } from "./camera.js";
-import { PARK, groundOf as dayGroundOf, setOf as daySetOf } from "./palette.js";
-import { DAY_PAINT, DAYLIGHT } from "./world.js";
+import {
+  PARK,
+  PAINTS,
+  groundOf as dayGroundOf,
+  setOf as daySetOf,
+} from "./palette.js";
+import { DAYLIGHT } from "./world.js";
 import {
   farToNear,
   hash,
@@ -511,7 +516,7 @@ export function makePark({ reduced = false } = {}) {
     groundOf: dayGroundOf,
     setOf: daySetOf,
     light: DAYLIGHT,
-    paint: DAY_PAINT,
+    paint: PAINTS.day.paint,
     clearing: null,
     sky: (ctx, cam, kx, B, G, scene) =>
       drawSky(ctx, cam, kx, B, G, scene, reduced),

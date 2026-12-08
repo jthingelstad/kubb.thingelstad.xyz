@@ -130,23 +130,26 @@ in an ink edge) and the break-up (4 frames: chips of wood and ink fly out and fa
 
 ## Palette
 
-All in `palette.js`; the rest of the client takes its colours from there too.
+All in `palette.js`; the rest of the client takes its colours from there too. Since engine
+1.13.13 the scenes' colours there (grass, the wood, stakes and marks, and the `PARK`,
+`BEACH`, `MINNESOTA`, `TOURNAMENT`, `NIGHT` and `NEON` tables) are the engine's served
+look, generated into `scene-paints.json` (docs/VERSIONS.md "/look.json").
 
-| Role                                     | Colour                                                                                               |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Ink (outlines, shadows, the type's edge) | `#16130f`, a warm near-black                                                                         |
-| Paper (plates, the dial's face)          | `#fbf6ea`                                                                                            |
-| Team A                                   | marigold `#f2b705` (deep `#b98500`)                                                                  |
-| Team B                                   | violet `#8e44ad` (deep `#5e2777`)                                                                    |
-| Grass                                    | pitch `#5fa43c`, stripe `#6bb146`, rough `#3f7a2a`, sky `#d8ecf2`                                    |
-| Sand                                     | pitch `#e8cf98`, stripe `#efd8a6`, rough `#d2b277`, sky `#f3e6cf`                                    |
-| Snow                                     | pitch `#eef3f8`, stripe `#f7fafd`, rough `#d3dfec`, sky `#c9d9ea`                                    |
-| Lines                                    | white `#ffffff`; on snow blue `#4f86c6`, since white vanishes there                                  |
-| Wood (birch)                             | top `#f6e4bf`, lit side `#ecd2a0`, shade `#b88a4f`, end `#e2bf86`, grain `#c79d63`                   |
-| Stakes                                   | `#c9a06a` / `#8a6234`, older and darker than the pieces                                              |
-| King's marks                             | `#2a2118`                                                                                            |
-| Dial                                     | power target `#ff7a3d`, release target `#33b6e8`, overpowered `#e5484d`, dead slice `#c9bfa9` dotted |
-| Bursts                                   | star ink with a `#ffd23f` inside, the word white, the flash `#fff6c8`                                |
+| Role                                     | Colour                                                                                                 |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Ink (outlines, shadows, the type's edge) | `#16130f`, a warm near-black                                                                           |
+| Paper (plates, the dial's face)          | `#fbf6ea`                                                                                              |
+| Team A                                   | marigold `#f2b705` (deep `#b98500`)                                                                    |
+| Team B                                   | violet `#8e44ad` (deep `#5e2777`)                                                                      |
+| Grass                                    | pitch `#5fa43c`, stripe `#6bb146`, rough `#3f7a2a`, sky `#d8ecf2`                                      |
+| Sand                                     | pitch `#e8cf98`, stripe `#efd8a6`, rough `#d2b277`, sky `#f3e6cf`                                      |
+| Snow                                     | pitch `#eef3f8`, stripe `#f7fafd`, rough `#d3dfec`, sky `#c9d9ea`                                      |
+| Lines                                    | white `#ffffff`; on snow blue `#4f86c6`, since white vanishes there (3:1 or better, the engine's rule) |
+| Wood (birch)                             | top `#f6e4bf`, lit side `#ecd2a0`, shade `#b88a4f`, end `#e2bf86`, grain `#c79d63`                     |
+| Stakes                                   | `#c9a06a` / `#8a6234`, older and darker than the pieces                                                |
+| King's marks                             | `#2a2118`                                                                                              |
+| Dial                                     | power target `#ff7a3d`, release target `#33b6e8`, overpowered `#e5484d`, dead slice `#c9bfa9` dotted   |
+| Bursts                                   | star ink with a `#ffd23f` inside, the word white, the flash `#fff6c8`                                  |
 
 The team accents are not the sites' colours (`#1a5eb6`, `#b3123f`, `#b5461a`, `#1d7348`).
 Marigold against violet is a yellow-against-purple pair, which stays apart for the common forms

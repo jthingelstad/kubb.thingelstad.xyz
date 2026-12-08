@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Engine } from "../src/engine/index.js";
 import { bundleLua } from "./lua-bundle.mjs";
 import { madeLook } from "./look.mjs";
-import { paintedSets, sceneGrounds } from "../src/render/look.js";
+import { paintedSets, scenePaints } from "../src/render/look.js";
 
 const render = new URL("../src/render/", import.meta.url);
 
@@ -15,7 +15,7 @@ function renderPaints(engine, catalogue) {
   const look = madeLook(engine);
   return {
     "painted-sets.json": paintedSets({ ...catalogue, sets: look.sets }),
-    "scene-grounds.json": sceneGrounds(look),
+    "scene-paints.json": scenePaints(look),
   };
 }
 

@@ -2,18 +2,22 @@
 // owner, 2026-12-08: "judiciously move those static definition items into data that we
 // serve"). The site serves the newest engine's look at /look.json (tools/look.mjs writes
 // it, with the web's own recolouring, src/render/look-over.json). The renderer's
-// engine-made tables, the painted sets (palette.js SETS) and the three outdoor grounds
-// (BEACH, MINNESOTA and TOURNAMENT's ground), are made from that same look at build time
-// (tools/render-paints.mjs), and at start the page lays the served look over them
-// (takeServedLook): the engine checks it (look.apply), and only a look it takes changes
-// them. Anything else (no file, offline, not JSON, refused) keeps the tables the build
-// made. The rest of the renderer's colours are still its own (palette.js).
+// engine-made tables are made from that same look at build time (tools/render-paints.mjs):
+// the painted sets (palette.js SETS, painted-sets.json) and, since engine 1.13.13, every
+// scene's colours (scene-paints.json: each scene's ground and the pieces' paint, and
+// palette.js's PARK, BEACH, MINNESOTA, TOURNAMENT, NIGHT and NEON, woods.js's WOODS and
+// arena.js's ARENA, in the shapes the renderer reads). At start the page lays the served
+// look over them (takeServedLook): the engine checks it (look.apply), and only a look it
+// takes changes them. Anything else (no file, offline, not JSON, refused) keeps the tables
+// the build made. What is still the renderer's own: the controls' skins (palette.js),
+// GROUND's sand and snow (the minimap's), Black & White (one bit), and the colours the
+// scenes' drawing code writes in place (docs/RENDER.md "Palette").
 //
 //   paintedSets({ order, names, sets })   the painted sets as SETS has them
-//   sceneGrounds({ scenes })              the three grounds as scene-grounds.json has them
-//   useLook(look)                         lays a whole look (look.doc) over SETS and the grounds
+//   scenePaints({ scenes })               the scenes' colours as scene-paints.json has them
+//   useLook(look)                         lays a whole look (look.doc) over SETS and the scenes
 //   takeServedLook({ engine, fetch })     fetch /look.json, give it to the engine, use it
-import GROUND_TABLES from "./scene-grounds.json" with { type: "json" };
+import PAINT_TABLES from "./scene-paints.json" with { type: "json" };
 import SET_TABLES from "./painted-sets.json" with { type: "json" };
 
 export const LOOK_PATH = "/look.json";
@@ -21,6 +25,8 @@ export const LOOK_PATH = "/look.json";
 export const LOOK_MAX = 64 * 1024;
 
 const color = (rgb) => "#" + rgb.toString(16).padStart(6, "0");
+const rgba = (rgb, a) =>
+  `rgba(${(rgb >> 16) & 255}, ${(rgb >> 8) & 255}, ${rgb & 255}, ${a})`;
 
 function paintedSet(name, set) {
   return {
@@ -45,30 +51,101 @@ export function paintedSets({ order, names, sets }) {
   return paints;
 }
 
-// The three outdoor ground palettes the web draws directly from the engine.
-export const GROUND_SCENES = ["beach", "snow", "tournament"];
-
-function sceneGround(scene, ground) {
-  const fields = [
-    "pitch",
-    ...(scene === "tournament" ? ["stripe"] : []),
-    "rough",
-    "speck",
-    "sky",
-    "haze",
-    "line",
-  ];
-  return Object.fromEntries(fields.map((f) => [f, color(ground[f])]));
+// A table of the engine's colours as the canvas takes them: a colour "#rrggbb", or
+// "rgba(r, g, b, a)" where the engine has its <key>Alpha beside it; lists and tables
+// alike. Every number in these tables is a colour or an alpha.
+function canvas(t) {
+  if (Array.isArray(t)) return t.map(color);
+  const out = {};
+  for (const [k, v] of Object.entries(t)) {
+    if (k.endsWith("Alpha") && k.slice(0, -5) in t) continue;
+    if (typeof v === "object") out[k] = canvas(v);
+    else out[k] = k + "Alpha" in t ? rgba(v, t[k + "Alpha"]) : color(v);
+  }
+  return out;
 }
 
-export function sceneGrounds({ scenes }) {
-  return Object.fromEntries(
-    GROUND_SCENES.map((s) => [s, sceneGround(s, scenes[s].ground)]),
-  );
+// A scene's ground: its colours, with Techno's see-through pitch as one rgba; the numbers
+// that are not colours (gridEvery, gridAlpha, reflect) and the flags as they are. A ground
+// that has specks of no colour (Techno's) gets clear ones.
+function ground(g) {
+  const out = {};
+  for (const [k, v] of Object.entries(g)) {
+    if (k === "pitchAlpha") continue;
+    if (k === "pitch" && "pitchAlpha" in g) out[k] = rgba(v, g.pitchAlpha);
+    else if (typeof v === "number" && Number.isInteger(v) && k !== "gridEvery")
+      out[k] = color(v);
+    else out[k] = v;
+  }
+  if (!("speck" in g) && !g.noSpeck) out.speck = "rgba(0, 0, 0, 0)";
+  return out;
+}
+
+// A scene's paint for the pieces (world.js drawBox, drawKing, drawBaton).
+function paint(p) {
+  return {
+    wood: canvas(p.wood),
+    stake: canvas(p.stake),
+    ink: color(p.ink),
+    kingMark: color(p.kingMark),
+  };
+}
+
+// Every scene's colours in the shapes the renderer reads them, from a look's scenes.
+export function scenePaints({ scenes }) {
+  const { day, beach, snow, tournament, night, neon, court, mars } = scenes;
+  const own = (sc, extra) => ({
+    sky: canvas(sc.sky),
+    ground: ground(sc.ground),
+    ...canvas(sc.scenery),
+    ...extra,
+    cone: canvas(sc.cone),
+  });
+  const { woods, ...nightScenery } = night.scenery;
+  const { arena, ...neonScenery } = neon.scenery;
+  return {
+    day: {
+      ground: ground(day.ground),
+      paint: paint(day),
+      cone: canvas(day.cone),
+      park: { sky: canvas(day.sky), ...canvas(day.scenery) },
+    },
+    beach: { paint: paint(beach), beach: own(beach) },
+    snow: { paint: paint(snow), minnesota: own(snow) },
+    tournament: { paint: paint(tournament), tournament: own(tournament) },
+    night: {
+      night: {
+        sky: canvas(night.sky),
+        ...canvas(nightScenery),
+        grounds: { grass: ground(night.ground) },
+        glow: canvas(night.wood),
+        glowKing: { ...canvas(night.kingWood), mark: color(night.kingMark) },
+        stake: canvas(night.stake),
+        wood: canvas(night.baton),
+        ink: color(night.ink),
+      },
+      woods: canvas(woods),
+    },
+    neon: {
+      neon: {
+        sky: color(neon.ground.sky),
+        grounds: { grid: ground(neon.ground) },
+        solid: canvas(neon.wood),
+        team: canvas(neon.team),
+        king: { lit: color(neon.kingMark), dim: color(neon.kingDim) },
+        stake: { lit: color(neon.ink) },
+        baton: canvas(neon.baton),
+        ...canvas(neonScenery),
+      },
+      arena: canvas(arena),
+    },
+    court: { ground: ground(court.ground), paint: paint(court) },
+    mars: { ground: ground(mars.ground), paint: paint(mars) },
+  };
 }
 
 // Bumped each time a look changes a colour the renderer holds, for a drawing cached from
-// those tables to be made again (terrain.js's palettes; Codex on #302).
+// those tables to be made again (terrain.js's palettes, neon.js's lights; Codex on #302).
 export let lookRevision = 0;
 
 function replace(into, from) {
@@ -78,20 +155,35 @@ function replace(into, from) {
   return true;
 }
 
+// `from` written into `into` in place, table by table, so every table the renderer holds
+// stays the object it was (the scenes' modules keep these very objects). Only what `from`
+// has is written: a look always has every key. Returns whether anything changed.
+function refill(into, from) {
+  let changed = false;
+  for (const [k, v] of Object.entries(from)) {
+    if (v && typeof v === "object" && into[k] && typeof into[k] === "object") {
+      if (Array.isArray(v) && v.length !== into[k].length) {
+        into[k].splice(0, into[k].length, ...v);
+        changed = true;
+      } else changed = refill(into[k], v) || changed;
+    } else if (into[k] !== v) {
+      into[k] = v;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 // A whole look (the engine's look.doc) laid over the tables the renderer reads, in place
-// (palette.js and the scenes hold these very objects). A set or scene the look does not
-// have keeps what it had. Returns the look's hash.
-export function useLook(look, sets = SET_TABLES, grounds = GROUND_TABLES) {
+// (palette.js and the scenes hold these very objects). A set the look does not have keeps
+// what it had. Returns the look's hash.
+export function useLook(look, sets = SET_TABLES, paints = PAINT_TABLES) {
   let changed = false;
   for (const [id, set] of Object.entries(sets)) {
     if (set && look.sets?.[id])
       changed = replace(set, paintedSet(set.name, look.sets[id])) || changed;
   }
-  for (const scene of GROUND_SCENES) {
-    const g = look.scenes?.[scene]?.ground;
-    if (g && grounds[scene])
-      changed = replace(grounds[scene], sceneGround(scene, g)) || changed;
-  }
+  if (look.scenes) changed = refill(paints, scenePaints(look)) || changed;
   if (changed) lookRevision++;
   return look.hash;
 }

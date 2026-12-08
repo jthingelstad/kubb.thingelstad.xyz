@@ -249,8 +249,9 @@ recolouring, `src/render/look-over.json` (`{}`: the engine's bundled look), neve
 the same path on play.throwingwood.com, with `Cache-Control: public, max-age=300,
 s-maxage=60`, as versions.json. `validate:site` holds the built file to the engine's
 answer and to the engine's own `look.apply` taking it; `tools/deploy.mjs` checks the live
-bytes. The renderer's painted sets and outdoor grounds (`src/render/painted-sets.json`,
-`scene-grounds.json`) are made from the same look at vendor sync
+bytes. The renderer's painted sets and scene colours (`src/render/painted-sets.json`,
+`scene-paints.json`: since engine 1.13.13 every scene's ground and piece paint, its sky,
+cone and scenery, and Night's and Techno's lights) are made from the same look at vendor sync
 (`tools/render-paints.mjs`), so what the web bundles is what it serves.
 
 **Recolouring without an app release**: edit `src/render/look-over.json` (only scenes, sets
@@ -258,11 +259,13 @@ and pieces the engine has, only keys it has; colours as integers 0 to 0xffffff, 
 to 1), run `node tools/render-paints.mjs`, and merge. The engine refuses anything else, and
 the build fails. What a look cannot change: shapes, line and ring widths, which sets a
 scene offers, a scene's surface, new scenes or sets, a detail or emblem kind no renderer
-draws, and the renderer's own colours outside the engine (the web's Night, Techno and grass
-palettes in `src/render/palette.js`).
+draws, field lines that read under 3:1 on their pitch (engine 1.13.13 refuses that look
+whole), and the renderer's own colours outside the engine: the controls' skins
+(`NIGHT_SKIN`, `NEON_SKIN`, Black & White's), sand and snow on the day minimap, and the
+colours written into the drawing code (Court's and Mars's details, cabins, tents, rocks).
 
 The object is the engine's `look.doc`: `format` (1), `scenes`, `sets`, `pieces` and `hash`
-(FNV-1a of the rest, as the engine makes it). About 12 KB; the engine takes at most 64 KB.
+(FNV-1a of the rest, as the engine makes it). About 15 KB; the engine takes at most 64 KB.
 
 The web page gives it to its newest engine as the apps do (`takeServedLook` in
 `src/render/look.js`) and, when the engine takes it, lays it over the renderer's tables;

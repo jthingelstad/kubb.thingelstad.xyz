@@ -17,7 +17,7 @@
 //   afterPieces the stardust (scene.fx), additive, over the pieces
 // scene.time (s) drives the twinkle; the scene's `reduced` drops it.
 import { project, projectPoly } from "./camera.js";
-import { NIGHT } from "./palette.js";
+import { NIGHT, NIGHT_SKIN } from "./palette.js";
 import { drawGlow, newCanvas } from "./glow.js";
 import { drawWoods } from "./woods.js";
 
@@ -880,17 +880,27 @@ export function dustConfig(reduced = false) {
 
 // ---------- the scene ----------
 
-const GROUNDS = {
-  grass: NIGHT.grounds.grass,
-  sand: NIGHT.grounds.sand,
-  snow: { ...NIGHT.grounds.snow, glowMode: "source-over" },
-};
-// The glowing set: a body paint, not bands (src/render/world.js drawBox).
+// Camping plays on grass alone (the engine's scenes have one surface each since 1.8).
+const GROUNDS = { grass: NIGHT.grounds.grass };
+// The glowing set: a body paint, not bands (src/render/world.js drawBox). Read through to
+// NIGHT, which a served look recolours in place.
 export const GLOW_SET = {
   name: "Glowing",
   wood: NIGHT.glow,
   kingWood: NIGHT.glowKing,
-  kingMark: NIGHT.glowKing.mark,
+  get kingMark() {
+    return NIGHT.glowKing.mark;
+  },
+};
+const NIGHT_PAINT = {
+  wood: NIGHT.glow,
+  stake: NIGHT.stake,
+  get ink() {
+    return NIGHT.ink;
+  },
+  get kingMark() {
+    return NIGHT.glowKing.mark;
+  },
 };
 
 export function makeNight({ reduced = false } = {}) {
@@ -898,7 +908,7 @@ export function makeNight({ reduced = false } = {}) {
     ly = tune.lightY;
   return {
     id: "night",
-    skin: NIGHT.skin,
+    skin: NIGHT_SKIN,
     reduced,
     set: "glow",
     groundOf: (surface) => GROUNDS[surface] || GROUNDS.grass,
@@ -909,17 +919,14 @@ export function makeNight({ reduced = false } = {}) {
       L: LIGHT,
       awayBelow: -0.8,
       topAbove: 0.72,
-      shadowFill: NIGHT.shadow,
+      get shadowFill() {
+        return NIGHT.shadow;
+      },
       // soft shadows (a blurred canvas shadow, CSS px) cost a throttled
       // frame 10 ms: off, the shadows are the day's, fainter
       shadowBlur: 0,
     },
-    paint: {
-      wood: NIGHT.glow,
-      stake: NIGHT.stake,
-      ink: NIGHT.ink,
-      kingMark: NIGHT.glowKing.mark,
-    },
+    paint: NIGHT_PAINT,
     clearing: tune.clearing,
     dust: dustConfig(reduced),
     sky: (ctx, cam, kx, B, G, scene) =>

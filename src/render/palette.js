@@ -5,8 +5,13 @@
 // The rest of the client (HUD, cards, lobby) takes its colours from here
 // too, so a team or a target is the same colour everywhere.
 
-import GROUNDS from "./scene-grounds.json" with { type: "json" };
+import PAINTS from "./scene-paints.json" with { type: "json" };
 import SETS from "./painted-sets.json" with { type: "json" };
+
+// Every scene's colours, made from the engine's look (src/render/look.js scenePaints; since
+// engine 1.13.13): each scene's ground and the pieces' paint, and the scene tables below.
+// A served look recolours these objects in place (useLook).
+export { PAINTS };
 
 export const INK = "#16130f"; // outlines, shadows, the type's edge: the 1.0 system's one ink (it was #17140f)
 export const PAPER = "#fbf6ea"; // plates, the dial's face, the type's fill on ink
@@ -22,15 +27,10 @@ export const TEAM = {
 // The grounds. pitch: the playing area;
 // rough: outside the sidelines and past the baselines; sky: above the horizon;
 // line: the white field lines; speck: the rough's texture marks.
+// grass is Park's, the engine's (PAINTS.day.ground); sand and snow are the web's own,
+// drawn only by the minimap of a scene with the day's controls (Beach, Snow).
 export const GROUND = {
-  grass: {
-    pitch: "#5fa43c",
-    rough: "#3f7a2a",
-    speck: "#2f6120",
-    sky: "#d8ecf2",
-    haze: "#c4dfc0",
-    line: "#ffffff",
-  },
+  grass: PAINTS.day.ground,
   sand: {
     pitch: "#e8cf98",
     rough: "#d2b277",
@@ -50,27 +50,13 @@ export const GROUND = {
 };
 
 // Pale wood (birch): the lit top, the lit sides, the side away from the
-// light, the end grain, and the grain strokes.
-export const WOOD = {
-  top: "#f6e4bf",
-  light: "#ecd2a0",
-  shade: "#b88a4f",
-  end: "#e2bf86",
-  endShade: "#a87a42",
-  grain: "#c79d63",
-  grainShade: "#8d6535",
-  ring: "#c0935a",
-  bevel: "#fff3d8",
-};
-
-// The stakes: darker, older wood.
-export const STAKE = { light: "#c9a06a", shade: "#8a6234", end: "#b38550" };
+// light, the end grain, and the grain strokes; the stakes darker, older wood; the
+// king's collar, ring and diamond. The engine's Park (PAINTS.day.paint, world.js
+// DAY_PAINT); each scene paints with its own (PAINTS.<scene>.paint).
+export const WOOD = PAINTS.day.paint.wood;
 
 // The engine's wood.sets, converted to canvas colors when the vendor pin changes.
 export { SETS };
-
-// The king's collar, ring and diamond (the classic king's dark details).
-export const KING_MARK = "#2a2118";
 
 // Marks on the ground and in the air while aiming.
 export const AIM = {
@@ -164,6 +150,12 @@ export function groundOf(surface) {
   return GROUND[surface] || GROUND.grass;
 }
 
+// A scene's minimap paint: its ground (read through, so a served look reaches it) and
+// the minimap's own colours (Court's other half, the fixtures).
+export function mapPaint(ground, own) {
+  return Object.assign(Object.create(ground), own);
+}
+
 export function setOf(name) {
   return SETS[name] || null;
 }
@@ -171,100 +163,14 @@ export function setOf(name) {
 // ---------- the night scene (src/render/night.js) ----------
 // docs/SCENES.md. Moonlight is cool and dim; the lines,
 // the stakes and the glowing set give their own light; the stardust is warm.
-export const NIGHT = {
-  sky: { top: "#02040b", mid: "#081127", low: "#16264a" },
-  star: ["#ffffff", "#fff1d2", "#d6e4ff", "#c9d8ff"],
-  milky: "#9fb4ff",
-  moon: {
-    face: "#f6f3e4",
-    limb: "#ddd6bd",
-    mare: "#cfc7ad",
-    halo: "#c9d8ff",
-  },
-  // the grounds by moonlight: edge is the clearing's dark rim, rim the
-  // silhouette against the sky, glow the lines' bloom, line their core
-  grounds: {
-    grass: {
-      pitch: "#284a3b",
-      rough: "#1a3329",
-      speck: "#10241b",
-      edge: "#0b1813",
-      rim: "#04090a",
-      sky: "#02040b",
-      line: "#e6f8ff",
-      glow: "#6fcfff",
-    },
-    sand: {
-      pitch: "#6e6452",
-      rough: "#554c3e",
-      speck: "#3e372d",
-      edge: "#29241d",
-      rim: "#0a0907",
-      sky: "#02040b",
-      line: "#fff3dc",
-      glow: "#ffc86b",
-    },
-    snow: {
-      pitch: "#b9cbe4",
-      rough: "#9fb4d3",
-      speck: "#8399bd",
-      edge: "#61779c",
-      rim: "#0b1222",
-      sky: "#02040b",
-      line: "#1f7bff",
-      glow: "#3f9dff",
-    },
-  },
-  // the glowing set: kubbs pale aqua, the king gold (a look only: the same
-  // pieces, sizes and weights as every set)
-  glow: {
-    top: "#f4fffc",
-    light: "#c8f8ec",
-    shade: "#82d3c2",
-    end: "#ddfcf4",
-    endShade: "#6fbfae",
-    grain: "#a9ebdc",
-    grainShade: "#66b5a5",
-    ring: "#a4e7d8",
-    bevel: "#ffffff",
-    halo: "#5ff0d2",
-  },
-  glowKing: {
-    top: "#fff8dc",
-    light: "#ffe8a6",
-    shade: "#e1b45c",
-    end: "#fff1c4",
-    endShade: "#cb9c48",
-    grain: "#f1cf80",
-    grainShade: "#ba8b3c",
-    ring: "#eec872",
-    bevel: "#ffffff",
-    halo: "#ffcf5c",
-    mark: "#6e4512",
-  },
-  stake: {
-    top: "#eafaff",
-    light: "#c4ecff",
-    shade: "#86bddf",
-    end: "#dcf5ff",
-    endShade: "#86bddf",
-    halo: "#7fd4ff",
-  },
-  // plain wood by moonlight, for the batons (never painted)
-  wood: {
-    light: "#d6c7a4",
-    shade: "rgba(10, 14, 30, 0.36)",
-    end: "#c3b08b",
-    ring: "#9a8868",
-    rim: "#f4f2e8",
-  },
-  ink: "#060a13",
-  shadow: "rgba(1, 3, 10, 0.5)",
-  vignette: "rgba(1, 2, 8, 0.55)",
-  // the stardust: warm white and gold, with a little cool
-  dust: ["#fff3cf", "#ffd56a", "#ffe9a8", "#bfefff"],
-  kingDust: ["#ffe17a", "#fff2c0", "#ffb938", "#ffffff"],
-};
+// sky (top, mid, low), star, milky, moon, grounds.grass (the ground by
+// moonlight: edge is the clearing's dark rim, rim the silhouette against the sky, glow
+// the lines' bloom, line their core), glow (the glowing set: kubbs pale aqua, the king
+// gold in glowKing; a look only: the same pieces, sizes and weights as every set),
+// stake, wood (plain wood by moonlight, for the batons, never painted), ink, shadow,
+// vignette, dust and kingDust (the stardust: warm white and gold, with a little cool).
+// The engine's Camping (PAINTS.night.night).
+export const NIGHT = PAINTS.night.night;
 
 // The night's controls (useSkin, and the page's CSS tokens): dark faces,
 // moonlit type and lines; the meter's bands keep their day colours, which
@@ -275,7 +181,7 @@ export const NIGHT = {
 // the day's violet (world.js PIECE_TEAM). docs/SYSTEM.md "Scenes".
 export const DARK_VIOLET = { fill: "#6c3483", deep: "#4a2259" };
 
-NIGHT.skin = {
+export const NIGHT_SKIN = {
   team: { B: DARK_VIOLET },
   ui: { ink: "#dbe9ff", paper: "#0d1424", drop: "rgba(0, 0, 0, 0.55)" },
   hud: {
@@ -331,78 +237,18 @@ NIGHT.skin = {
 // its own colour (the team colours, brightened), the king in his own, the
 // stakes and batons white. A piece that lies is dimmed. The grid's colour
 // and spacing say the surface.
-export const NEON = {
-  sky: "#000000",
-  // per surface: grid the floor's lines, gridEvery their spacing (m), pitch
-  // its floor (a little light over the grid), line the pitch's core, glow
-  // its bloom and the horizon's
-  grounds: {
-    grass: {
-      grid: "#11a3b4",
-      gridEvery: 1,
-      pitch: "rgba(4, 36, 46, 0.4)",
-      line: "#c8fdff",
-      glow: "#2be4ff",
-    },
-    sand: {
-      grid: "#c07a12",
-      gridEvery: 2,
-      pitch: "rgba(48, 28, 2, 0.4)",
-      line: "#fff0c8",
-      glow: "#ffad33",
-    },
-    snow: {
-      grid: "#8fb4ff",
-      gridEvery: 0.5,
-      pitch: "rgba(26, 38, 70, 0.4)",
-      line: "#ffffff",
-      glow: "#9cc2ff",
-    },
-    // the Techno scene's own floor (engine 0.14's `grid` surface): flat, glossy and
-    // electronic, nothing organic. A faint grid a metre apart on a near-black floor
-    // that mirrors what stands on it (reflect), its pitch a pane a shade lighter,
-    // the lines cyan light.
-    grid: {
-      grid: "#1fd7ee",
-      gridEvery: 1,
-      gridAlpha: 0.55,
-      pitch: "rgba(10, 60, 80, 0.34)",
-      line: "#d8feff",
-      glow: "#2be4ff",
-      floor: "#02060c",
-      sheen: "#0d3a4c",
-      reflect: 0.26,
-    },
-  },
-  // the pieces' dark bodies (every tone the faces take)
-  solid: {
-    top: "#111827",
-    light: "#0b111c",
-    shade: "#060a12",
-    end: "#0e1522",
-    endShade: "#05080e",
-    grain: "#0b111c",
-    grainShade: "#060a12",
-    ring: "#0e1522",
-    bevel: "#5d6b80",
-  },
-  // the light at the edges: lit, and dimmed while the piece lies
-  team: {
-    A: { lit: "#ffc94a", dim: "#7a5b1c", deep: "#d99a14", dimDeep: "#4a3710" },
-    B: { lit: "#cf8bff", dim: "#5f3f7c", deep: "#9a55d6", dimDeep: "#3a2650" },
-  },
-  king: { lit: "#ff5c9d", dim: "#7c2d4c" },
-  stake: { lit: "#e9fbff" },
-  baton: { edge: "#f2fdff", body: "#070b12", core: "#8fefff" },
-  ribbon: ["#ffffff", "#8ff4ff", "#2be4ff"],
-  spark: ["#ffffff", "#c8fdff", "#8ff4ff", "#ffe4f0"],
-  kingSpark: ["#ff5c9d", "#ff9cc4", "#ffffff", "#ffc94a"],
-  shadow: "rgba(0, 0, 0, 0.6)",
-};
+// sky; grounds.grid, the Techno scene's own floor (engine 0.14's `grid` surface):
+// flat, glossy and electronic, nothing organic. A faint grid a metre apart (gridEvery,
+// gridAlpha) on a near-black floor that mirrors what stands on it (reflect), its pitch a
+// pane a shade lighter, the lines cyan light (line the core, glow its bloom and the
+// horizon's); solid, the pieces' dark bodies (every tone the faces take); team and king,
+// the light at the edges (lit, and dimmed while the piece lies); stake; baton; ribbon,
+// spark and kingSpark; shadow. The engine's Techno (PAINTS.neon.neon).
+export const NEON = PAINTS.neon.neon;
 
 // The neon's controls: thin light lines on black, the meter a ring of light
 // whose bands are coloured light.
-NEON.skin = {
+export const NEON_SKIN = {
   team: { B: DARK_VIOLET },
   ui: { ink: "#c8fdff", paper: "#02050a", drop: "rgba(43, 228, 255, 0.35)" },
   hud: {
@@ -476,74 +322,22 @@ NEON.skin = {
 // day's flat colour with the ink line. Surfaces are the engine's (a scene decides
 // them: Beach sand, Minnesota snow, Tournament grass).
 
-// The beach: a sand pitch by the sea, a hot clear sky.
-export const BEACH = {
-  sky: { top: "#5fb8e3", low: "#d4eef7" },
-  sun: { face: "#fff3c2", halo: "rgba(255, 236, 170, 0.45)" },
-  sea: { near: "#2aa3c7", far: "#1c7fae", haze: "#bfe6f1", foam: "#ffffff" },
-  wet: "#c9a96b", // the sand the waves reach
-  shore: 11.2, // m: where the sand meets the sea, 3 m past the far baseline (the aim
-  // view sees about 6 m past it on a wide screen, the sea a band at its top)
-  ground: GROUNDS.beach,
-  umbrella: ["#e5484d", "#ffffff", "#f2b705", "#ffffff"],
-  towel: ["#33b6e8", "#ffffff", "#e5484d", "#f2b705"],
-  pole: "#efe6d6",
-  sail: "#ffffff",
-  hull: "#e5484d",
-  grass: "#7a9a4a", // the dune grass
-  puff: ["#e8cf98", "#dcbd80", "#f3e2b8"],
-  cone: { cone: "#ff6a2b", band: "#ffffff", ink: INK },
-};
+// The beach: a sand pitch by the sea, a hot clear sky: sky, sun, sea, wet (the sand
+// the waves reach), ground, umbrella, towel, pole, sail, hull, grass (the dune grass),
+// puff, cone. The engine's Beach (PAINTS.beach.beach); where the sea starts is beach.js's.
+export const BEACH = PAINTS.beach.beach;
 
-// Minnesota: a winter park in snow, bare birches and pines, a low cold sun.
-export const MINNESOTA = {
-  sky: { top: "#8fa9c6", low: "#e8eef4" },
-  sun: { face: "#fbf5e2", halo: "rgba(255, 250, 230, 0.4)" },
-  ground: GROUNDS.snow,
-  bank: "#f7fafd", // the snowbanks round the park
-  bankShade: "#c9d7e6",
-  pine: { leaf: "#2f5e48", trunk: "#5a4030", snow: "#f7fafd", ink: INK },
-  birch: { bark: "#f4f1ea", ink: INK },
-  shadow: "#3d4c66", // a cold shadow
-  flake: "#ffffff",
-  puff: ["#ffffff", "#eef4fb", "#dfe9f4"],
-  cone: { cone: "#ff6a2b", band: "#ffffff", ink: INK },
-};
+// Minnesota: a winter park in snow, bare birches and pines, a low cold sun: sky, sun,
+// ground, bank (the snowbanks round the park), bankShade, pine, birch, shadow (a cold
+// shadow), flake, puff, cone. The engine's Snow (PAINTS.snow.minnesota).
+export const MINNESOTA = PAINTS.snow.minnesota;
 
 // Park (src/render/park.js): a corner of a park on a summer weekend. The day's
 // grass and pieces, a summer sky with flat clouds, round-canopy trees and a few park
-// things round the pitch.
-export const PARK = {
-  sky: { top: "#5ea9e0", low: "#d6ecf4" },
-  cloud: { face: "#ffffff", shade: "#dbe9f2" },
-  oak: { leaf: "#3f7f35", lit: "#559a43", trunk: "#6b4a33", ink: INK },
-  oakFar: { leaf: "#4a8642", lit: "#5c9a52", trunk: "#6b4a33", ink: INK },
-  pine: { leaf: "#2f6447", trunk: "#5a4030", ink: INK },
-  path: "#c9b98f",
-  pathEdge: "#b3a37a",
-  bench: { wood: "#b5793f", iron: "#2d2a26" },
-  blanket: ["#d9473b", "#f6efe0"],
-  cooler: { body: "#2f7fc4", lid: "#f6efe0" },
-  crate: { wood: "#d9b37a", kubb: "#efd8a8" },
-  bin: { body: "#2f6b3e", lid: "#24522f" },
-  lamp: { pole: "#2d2a26", glass: "#f6efc8" },
-  kite: {
-    a: "#e8463a",
-    b: "#f2c418",
-    tail: "#e8463a",
-    line: "rgba(22, 19, 15, 0.45)",
-  },
-  bird: "#2d2a26",
-  shadow: "rgba(22, 19, 15, 0.22)",
-};
+// things round the pitch. The engine's Park (PAINTS.day.park).
+export const PARK = PAINTS.day.park;
 
-// Numbered pitches on mown grass, with a canopy beyond the neighbouring row.
-export const TOURNAMENT = {
-  sky: { top: "#86c3e6", low: "#e2f2f7" },
-  ground: GROUNDS.tournament,
-  neighbour: { pitch: "#538f34", stripe: "#5c993c", line: "#f4f8ee" },
-  card: { face: "#f2eedc", digit: "#292922" },
-  tent: { roof: ["#ffffff", "#1f3a7a"], leg: "#d7d0c2" },
-  wood: "#ecd2a0",
-  cone: { cone: "#ff6a2b", band: "#ffffff", ink: INK },
-};
+// Numbered pitches on mown grass, with a canopy beyond the neighbouring row: sky,
+// ground, neighbour, card, tent, wood, cone. The engine's Tournament
+// (PAINTS.tournament.tournament).
+export const TOURNAMENT = PAINTS.tournament.tournament;

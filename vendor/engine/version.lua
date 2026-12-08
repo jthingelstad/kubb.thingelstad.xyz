@@ -3,7 +3,7 @@
 -- vendors on its own, and the version names the whole engine (core, session, tune).
 import "core/tw"
 
-local VERSION <const> = "1.13.12"
+local VERSION <const> = "1.13.13"
 
 tw.engine = { name = "kubb-engine", version = VERSION }
 return VERSION
