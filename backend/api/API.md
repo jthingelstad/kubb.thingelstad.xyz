@@ -273,7 +273,7 @@ teams and that the match is over, and nothing from the snapshot. A shared match
 - That invocation reads the match's `game#<n>` item and asks the reel function, which
   carries the engines, with `{ verify: <the kept replay, with its final snapshot> }`,
   waiting at most 50 seconds. The reel function (`backend/reels/verify.mjs`) loads the
-  replay as a share is checked (every action taken in order, the hashes the log carries,
+  replay as a share is checked (from its setup, or from a start snapshot only when it is exactly a new match's, `checkStart`; every action taken in order, the hashes the log carries,
   the computer's throws its own, each person's throw one the dial could make, every
   name one the engine allows), requires the match over at its last action and its own
   final snapshot to be the kept one, and answers `{ ok: true }` or `{ ok: false, why,

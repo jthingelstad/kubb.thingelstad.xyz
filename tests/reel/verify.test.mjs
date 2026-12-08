@@ -5,7 +5,10 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
+import { Engine } from "../../src/engine/index.js";
+import { useRoomEngine } from "../../src/net/lobby.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
+import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
 import { verifyMatch } from "../../backend/reels/verify.mjs";
 import { verifyHandler } from "../../backend/reels/handler.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
@@ -31,6 +34,18 @@ test("a kept match plays again to its own final snapshot", async () => {
   assert.equal(out.ok, true);
 });
 
+test("a replay from its first snapshot plays again too", async () => {
+  const played = await playSolo(soloSetup(2), sources);
+  const e = await Engine.create({ sources });
+  useRoomEngine(e);
+  e.call("replayLoad", { start: played.start, log: played.log });
+  e.call("replayFinish");
+  const snap = e.snapshot();
+  e.lua.global.close();
+  const r = { engine: ENGINE, start: played.start, log: played.log, snap };
+  assert.equal((await verify(r)).ok, true);
+});
+
 test("a forged result, throw, or cut log does not replay", async () => {
   // the winner changed in the final snapshot a link reads
   const snap = JSON.parse(REPLAY.snap);
@@ -47,6 +62,13 @@ test("a forged result, throw, or cut log does not replay", async () => {
   const forged = await verify({ ...REPLAY, log });
   assert.equal(forged.ok, false);
   assert.equal(forged.why, "does-not-replay");
+  // a made-up start: a snapshot that is no match's first (here the match's last), with
+  // no setup to start from (Codex on web PR #298)
+  const { setup: _, ...rest } = REPLAY;
+  assert.deepEqual(
+    await verify({ ...rest, start: REPLAY.snap, log: REPLAY.log.slice(-1) }),
+    { ok: false, why: "does-not-replay", step: "start" },
+  );
   // the match not over at its last action
   assert.deepEqual(await verify({ ...REPLAY, log: REPLAY.log.slice(0, -1) }), {
     ok: false,
