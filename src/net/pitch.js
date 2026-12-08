@@ -283,10 +283,12 @@ export class Pitch {
     this.names = game.names;
     const name = game.playerName;
     this.name = name;
-    // the engine this page plays a pitch on: the newest alone. An older engine the
-    // site carries is for looking back at its matches (docs/ENGINES.md), never for a
-    // new match, so it is not announced.
-    this.carries = [this.engines?.newest ?? ENGINE];
+    // the engines this page plays a pitch on, newest first: the newest and each live
+    // older engine, so a player whose client is a minor behind (the App Store's
+    // iPhone) still shares one (docs/ENGINES.md). An older engine kept for replays
+    // alone is for looking back at its matches, never for a new one, so it is not
+    // announced.
+    this.carries = this.engines?.live?.() ?? [this.engines?.newest ?? ENGINE];
     this.buildHud();
     // A shared link is immutable. A player join itself can publish an opening,
     // so resolve a configured replay service before creating a socket.
@@ -1419,10 +1421,10 @@ export class Pitch {
   }
 
   // The lobby's words when no engine is carried by the host and every player: who stands
-  // in the way and what to do, in a player's words. The site plays only the newest
-  // engine (docs/ENGINES.md), so a player on an older one is told to update, and this
-  // page, when it is the older one, to reload. No version numbers: "the newest" says
-  // what to get.
+  // in the way and what to do, in a player's words. The site plays the newest engine
+  // and the live older ones (docs/ENGINES.md), so a player on an engine older than all
+  // of them is told to update, and this page, when it is the older one, to reload. No
+  // version numbers: "the newest" says what to get.
   blockedText(e) {
     const r = this.room;
     const byId = new Map(r.members.map((m) => [m.id, m]));
@@ -2152,7 +2154,7 @@ export class Pitch {
     this.game.localSide = this.sideHere();
     this.syncView();
     this.countMatch(m, mm);
-    // a match on an engine this page does not carry (the site plays only the newest) is
+    // a match on an engine this page does not carry (docs/ENGINES.md) is
     // watched at most: its snapshot is drawn when this engine can read it, and the card
     // says why it is not played; one it cannot read is not drawn at all
     if (!carried) {
@@ -2926,8 +2928,8 @@ export class Pitch {
     this.note("replay", data.n);
   }
 
-  // SCORE SHEET (the winner card, MENU): the match on screen, from the Game's engine
-  // (the page carries one engine, docs/ENGINES.md).
+  // SCORE SHEET (the winner card, MENU): the match on screen, from the Game's engine,
+  // which is the match's own while it is on screen (docs/ENGINES.md).
   openSheet() {
     return this.sheet?.();
   }

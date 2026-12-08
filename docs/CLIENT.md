@@ -689,8 +689,8 @@ pieces (a weighed tournament set, switched on by the pointer tune) cost two to f
 the old pieces' where pieces touch, so a throw computed whole stops the page for up to
 about a second on a phone's browser (a hit into a pile). The page asks for slices on an
 engine that lists `slices` and nowhere else: an engine from before 1.7.0, were one
-carried again, is called exactly as before (the site carries the newest engine alone,
-docs/ENGINES.md).
+carried again, is called exactly as before (docs/ENGINES.md says which engines the site
+carries).
 
 - **One budget**, `SLICE_MS` (4 ms) in `src/engine/index.js`, on the host's clock
   (`__kubbClock`, `performance.now`, set before the first call). `engine.sliceMs` is the
@@ -1611,7 +1611,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   carries: `1.26.0 (1.13.0)`. Nothing but that engine's version is in the parentheses, and
   the web commit never shows. The release is `{ version, web, engine, also, text, detail }`
   (`text` the label; `also` the older engines and `detail` their "Also plays ..." line,
-  `[]` and null while the site carries the newest engine alone, `docs/ENGINES.md`, kept in
+  `[]` and null while the site carries one engine, `docs/ENGINES.md`, kept in
   `/version.json` in that shape because the iPhone and TV apps read it; the page shows
   neither). The build (`tools/build.mjs`
   `releaseOf`) reads the version from `package.json`, the web commit from `GITHUB_SHA` in

@@ -257,13 +257,17 @@ Room reducers, seat decisions and sync decisions are kubb-engine's `pitch.*`
 calls over the same JSON bridge as the session (`kubbCall`). The engine's `docs/PITCH.md`
 is their API; its 8,851 recorded vector steps cover the rules. There is no second
 JavaScript implementation. `useRoomEngine` reads the newest engine's constants once
-during boot; tools that use these wrappers initialize it too. A page can carry older
-engines beside it if we decide one is supported; today it carries the newest, 1.13,
-alone (`docs/ENGINES.md`). A carried older engine's calls name the major.minor ("Engine
-1.4 on a mixed pitch" and "On a mixed pitch" below describe how the page plays one). A pitch plays on the room's engine, the
-newest every player and the host carry; practice, solo and watch on the newest. A player
-on an older client leaves no engine in common: both the host and that player are told
-"This pitch needs the newest version of the game", and START is off.
+during boot; tools that use these wrappers initialize it too. A page carries older
+engines beside it: since the owner's rule of 2026-12-08 (`docs/ENGINES.md`) the engine a
+new minor replaces stays live until a person retires it, and each live older engine,
+once loaded, is registered with the room's logic too (`useOlderEngine`), so its calls
+name its major.minor ("Engine 1.4 on a mixed pitch" and "On a mixed pitch" below describe
+how the page plays one). Today the page carries the newest, 1.13, alone. A pitch plays
+on the room's engine, the newest every player and the host carry: with an App Store
+iPhone a minor behind, the live older one; among web tabs, the newest. Practice, solo
+and watch start on the newest. A player on a client older than every live engine leaves
+no engine in common: both the host and that player are told "This pitch needs the
+newest version of the game", and START is off.
 
 Every web build from PR #40 sends its engine’s major.minor in join presence; from
 engine 0.8.1 the page sends the room's engine marked `+engines` and every engine it
@@ -288,8 +292,9 @@ START is refused sees which players need to reload; no match is committed.
 
 No pitch is mixed today: the site carries 1.13 alone (`docs/ENGINES.md`), and a player
 on any other minor has no engine in common with the web, so START is off and that player
-is told to update. The code still keys every control on the match's engine, so what
-follows is how the page plays a 1.4 or 1.0 room when it carries that engine.
+is told to update. Once a live older engine is carried, a pitch with a player on it is
+played on it, and every control is keyed on the match's engine, so what follows is how
+the page plays a 1.4 or 1.0 room when it carries that engine.
 1.4's controls are
 1.5's too, so a 1.4 match looks as a 1.5 one does but for the blind throw to go and
 engine 1.5's checks ("On a mixed pitch", below). The
@@ -667,6 +672,10 @@ keep these the same, or the two disagree on screen:
 - What a pitch says when a member is too old to share an engine (docs/VERSIONS.md "What a
   pitch says", `src/net/update-words.js`): the host hears who needs to update, everyone
   else that a player does, and nobody is named as at fault.
+- The engines a client announces (docs/ENGINES.md, the owner, 2026-12-08): its newest
+  and each older engine it keeps live, newest first, spoken down to the room's engine;
+  a pitch plays the newest every player and the host carry. So an app that takes a new
+  minor keeps the one before live too, until `onlinePlay` moves past it.
 - Reconnects: first try at a random wait under 300 ms, then 1 s doubling to 10 s with a
   quarter of jitter; `ping` after 20 s idle, 10 s to answer.
 - Aim: 15 samples a second at most, sent when changed, the release's frame with `all`;
@@ -839,6 +848,9 @@ KUBB_E2E_API=http://127.0.0.1:8798/api` runs them against `npm run dev` (the Wor
   reveal.
 - `tests/game/room-engines.test.mjs` and `tests/net/room-engines.test.mjs`: one engine
   carried; a player on an older client is told on both sides and START stays off.
+- `tests/game/live-engines.test.mjs` and `tests/net/live-engines.test.mjs`: a live older
+  engine made at test time; a web tab and a peer announcing only it play on it, two web
+  tabs play the newest, and the lobby says nothing of versions either way.
 
 ## Not done yet
 
