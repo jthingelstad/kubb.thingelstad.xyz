@@ -419,7 +419,9 @@ export function makeMinnesota({ reduced = false } = {}) {
       L,
       awayBelow: -0.35,
       topAbove: 0.75,
-      shadowFill: MINNESOTA.shadow,
+      get shadowFill() {
+        return MINNESOTA.shadow;
+      },
     },
     paint: PAINTS.snow.paint,
     clearing: null,
