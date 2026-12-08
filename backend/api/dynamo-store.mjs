@@ -30,7 +30,7 @@
 //   pitch#<code>  open    { made, host, exp }
 //                         the pitch was made, by `host` (a generated player name, or
 //                         null): the link's preview before any match ("CHEERFUL CEDAR IS
-//                         WAITING FOR PLAYERS"). The latest `made` wins. 48 hours.
+//                         WAITING FOR PLAYERS"). The latest `made` wins. 30 days.
 //   pitch#<code>  reel    { v, tag, job, state, at, tries, tall?, wide?, edit?, seconds?,
 //                           done?, why?, exp }   the replay's highlight reel
 //   pitch#<code>  reel#<n>  the same, for game n when it is not the pitch's newest

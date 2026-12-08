@@ -93,11 +93,11 @@ export function createPushReceiver({
     }
     let recorded = null;
     if (p.topic === "open") {
-      // not a match: nothing for the games bucket, only the link's preview (48 hours)
+      // not a match: nothing for the games bucket, only the link's preview (30 days)
       recorded = (await store.putOpen(p.pitch, {
         made: p.made,
         host: p.body.host,
-        exp: expiry(limits.pitchTtl),
+        exp: expiry(limits.openTtl),
       }))
         ? "kept"
         : "had";

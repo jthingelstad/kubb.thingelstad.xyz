@@ -2403,3 +2403,11 @@ test("the function's error limits are the client's", () => {
   assert.equal(LIMITS.errorMessageChars, ERROR_LIMITS.messageChars);
   assert.equal(LIMITS.errorStackChars, ERROR_LIMITS.stackChars);
 });
+
+test("a pitch's link preview before any match lives as long as the pitch server keeps the pitch (30 days)", async () => {
+  const h = harness();
+  await h.push(envelope("open", { host: "Mighty Maple" }));
+  const open = await h.store.getOpen(CODE);
+  assert.equal(LIMITS.openTtl, 30 * 24 * 3600);
+  assert.equal(open.exp, Math.floor(T0 / 1000) + LIMITS.openTtl);
+});
