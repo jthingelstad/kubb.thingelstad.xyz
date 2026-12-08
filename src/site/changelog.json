@@ -1,10 +1,20 @@
 [
   {
     "part": "web",
+    "version": "1.44.7",
+    "date": "2026-12-08",
+    "engine": "1.13.12",
+    "notes": [
+      "The website's pages are up to date: Apple Vision Pro and Pitchside are in the App Store, and the Kubb Engine page says how old matches replay.",
+      "Fewer words about how the game is built, and a shorter caption under the Playdate clip."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.44.6",
     "date": "2026-12-08",
     "engine": "1.13.12",
-    "notes": ["Runs on Kubb Engine 1.13.12. Play is unchanged."]
+    "notes": ["Play is unchanged."]
   },
   {
     "part": "engine",
@@ -12,7 +22,7 @@
     "date": "2026-12-08",
     "throws": "same",
     "notes": [
-      "The colours of the scenes and the kubb sets can come from the site, so an app on this engine can take new colours without an update. Every throw plays exactly as before."
+      "The colours of the scenes and the kubb sets can come from the site, so an app on this engine can take new colours without an update."
     ]
   },
   {
@@ -20,7 +30,7 @@
     "version": "1.44.5",
     "date": "2026-12-08",
     "engine": "1.13.11",
-    "notes": ["Runs on Kubb Engine 1.13.11. Play is unchanged."]
+    "notes": ["Play is unchanged."]
   },
   {
     "part": "engine",
@@ -28,7 +38,7 @@
     "date": "2026-12-08",
     "throws": "same",
     "notes": [
-      "An app on this engine can take the newest name words from the site, so it accepts names made from words added after it came out. Every throw plays exactly as before."
+      "An app on this engine can take the newest name words from the site, so it accepts names made from words added after it came out."
     ]
   },
   {
@@ -88,7 +98,7 @@
     "date": "2026-12-06",
     "engine": "1.13.10",
     "notes": [
-      "Runs on Kubb Engine 1.13.10, which checks saved and shared matches more strictly. Play is unchanged."
+      "Saved and shared matches are checked more strictly. Play is unchanged."
     ]
   },
   {
@@ -97,7 +107,7 @@
     "date": "2026-12-05",
     "throws": "same",
     "notes": [
-      "Saved and shared matches are checked more strictly when they are replayed. Every throw plays exactly as before."
+      "Saved and shared matches are checked more strictly when they are replayed."
     ]
   },
   {
@@ -163,7 +173,7 @@
     "date": "2026-12-05",
     "throws": "same",
     "notes": [
-      "The engine now holds the stakes' model, the pitch's lines and the sets' names for every version of the game. Every throw plays exactly as before."
+      "The engine now holds the stakes' model, the pitch's lines and the sets' names for every version of the game."
     ]
   },
   {
@@ -181,7 +191,7 @@
     "date": "2026-12-05",
     "throws": "same",
     "notes": [
-      "The engine now holds the 3D model of every kubb, king and baton in every set, the king's crown carved into the wood, and each scene's colours, so every version of the game can draw the same pieces. Every throw plays exactly as before."
+      "The engine now holds the 3D model of every kubb, king and baton in every set, the king's crown carved into the wood, and each scene's colours, so every version of the game can draw the same pieces."
     ]
   },
   {
@@ -237,7 +247,7 @@
     "date": "2026-12-04",
     "throws": "same",
     "notes": [
-      "The courts beside yours on the Court keep their batons and kubbs inside their own boards. Every throw on your pitch plays exactly as before."
+      "The courts beside yours on the Court keep their batons and kubbs inside their own boards."
     ]
   },
   {
@@ -307,7 +317,7 @@
     "date": "2026-12-04",
     "throws": "same",
     "notes": [
-      "New cameras for watching the other side throw, and a director that cuts between them. Every throw plays exactly as before."
+      "New cameras for watching the other side throw, and a director that cuts between them."
     ]
   },
   {
@@ -582,9 +592,7 @@
     "version": "1.9.1",
     "date": "2026-12-01",
     "throws": "same",
-    "notes": [
-      "A game can redraw only the patches of ground a throw changed. Every throw lands as before."
-    ]
+    "notes": ["A game can redraw only the patches of ground a throw changed."]
   },
   {
     "part": "web",

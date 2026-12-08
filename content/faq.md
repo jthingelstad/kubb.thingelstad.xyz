@@ -26,7 +26,7 @@ Start a pitch and send its link. Each friend opens it on their own screen and pi
 
 ### Can a phone play against a browser?
 
-Yes. The iPhone app and the browser join the same pitches and run the same engine, so a throw lands in the same place on every screen. The app needs to be up to date.
+Yes. The iPhone and iPad app joins the same pitches as the browser. The app needs to be up to date.
 
 ### Can I play on Android or a computer?
 

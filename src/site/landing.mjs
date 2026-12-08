@@ -319,7 +319,7 @@ export function platforms(config = {}, inStore = {}) {
   ];
   return `<section class="frame platforms" id="platforms" aria-labelledby="platforms-title">
   <h2 class="display" id="platforms-title">Play on every screen you have</h2>
-  <p class="section__lede">One game and one engine on six kinds of screen. A throw lands in the same place on a phone and in a browser, so they can share a match.</p>
+  <p class="section__lede">One game on six kinds of screen. A phone and a browser can play the same match.</p>
   <ul class="platform__list">
     ${list
       .map(
@@ -569,7 +569,7 @@ function ios({ tinylytics, config = {} }) {
 <section class="band band--wood" aria-labelledby="same">
   <div class="frame">
     <h2 class="display" id="same">Same throw, both screens</h2>
-    <p class="section__lede">The app and the web run the same engine and the same math. A throw on an iPhone lands right where it lands in a browser. That is how the two can share one match.</p>
+    <p class="section__lede">A friend in a browser and you on an iPhone can play one match, and every throw lands the same for both of you.</p>
     <p><a class="more" href="/engine/">How the engine keeps them together</a></p>
   </div>
 </section>
@@ -663,7 +663,8 @@ function playdate({ tinylytics, config = {} }) {
       <video class="shot shot--pixel reel__video" data-reel src="${PLAYDATE_REEL}.mp4" poster="${PLAYDATE_REEL}-poster.png" width="800" height="480" controls playsinline preload="metadata" aria-label="Kubb: Throwing Wood on Playdate, 26 seconds with no sound" aria-describedby="reel-about">
         <a href="${PLAYDATE_REEL}.mp4" rel="noopener">Watch the game in play (MP4, 26 seconds)</a>
       </video>
-      <figcaption id="reel-about">The game in the Playdate Simulator. The title screen, the first HOW TO PLAY card, the Playdate passed to the next team, a first baton, two field kubbs down with one baton, a kubb thrown in with a little spin, a shot at the king and the winner card. 26 seconds, no sound.</figcaption>
+      <p id="reel-about" hidden>The title screen, the first HOW TO PLAY card, the Playdate passed to the next team, a first baton, two field kubbs down with one baton, a kubb thrown in with a little spin, a shot at the king and the winner card.</p>
+      <figcaption>The game in the Playdate Simulator. 26 seconds, no sound.</figcaption>
     </figure>
   </div>
 </section>
@@ -736,8 +737,8 @@ function playdate({ tinylytics, config = {} }) {
   </div>
 </section>
 <section class="frame prose" aria-labelledby="open">
-  <h2 class="display" id="open">One game, three screens</h2>
-  <p>No Playdate? The same game plays <a href="/#play">in your browser</a> and <a href="/ios/">on iPhone and iPad</a>, in color. They grew from this one, and all three run the same <a href="/engine/">Kubb Engine</a>.</p>
+  <h2 class="display" id="open">The same game, in color</h2>
+  <p>No Playdate? The same game plays <a href="/#play">in your browser</a> and <a href="/ios/">on iPhone, iPad, Apple TV and Apple Vision Pro</a>, in color. They grew from this one, and all of them run the same <a href="/engine/">Kubb Engine</a>.</p>
   <p>The Playdate game is open source. Its code is ${external(PLAYDATE_REPO, "on GitHub")}.</p>
 </section>
 ${signup()}`;
@@ -797,7 +798,7 @@ function engine({ tinylytics, config = {} }) {
   ${heroScene()}
 </section>
 <section class="frame" aria-labelledby="one">
-  <h2 class="display" id="one">One engine, three games</h2>
+  <h2 class="display" id="one">One engine, every game</h2>
   <div class="cards">
     <article class="card">
       <h3 class="card__title">Written once</h3>
@@ -805,7 +806,7 @@ function engine({ tinylytics, config = {} }) {
     </article>
     <article class="card">
       <h3 class="card__title">Copied exactly</h3>
-      <p>Each game carries an exact copy. If one tiny piece is different, the game will not build.</p>
+      <p>Every game carries the very same copy. None of them has rules of its own.</p>
     </article>
     <article class="card">
       <h3 class="card__title">Fixed in one place</h3>
@@ -839,13 +840,13 @@ ${piecesSection(config.pieces)}
   <h2 class="display" id="hashes">Phone and browser agree</h2>
   <p>A browser and an iPhone can share a pitch. Each works out every throw by itself. Then each turns the whole game into a short code, called a hash. If the two ever disagreed, the codes would not match.</p>
   <p>They match. The web uses WebAssembly, which does math the same way in every browser. The iPhone uses the same math code, built to round numbers the same way.</p>
-  <p>We keep ${GOLDEN_COUNT.hashes} hashes from ${GOLDEN_COUNT.matches} test matches. Every change to the engine must match them all.</p>
+  <p>We keep ${GOLDEN_COUNT.hashes.toLocaleString("en-US")} hashes from ${GOLDEN_COUNT.matches} test matches. Every change to the engine must match them all.</p>
   <p>We also played three full matches between a browser and an iPhone, on grass, sand and snow. Every throw matched. The Playdate does its math its own way, so it plays alone.</p>
 </section>
 <section class="frame prose" aria-labelledby="versions">
   <h2 class="display" id="versions">Every match keeps its engine</h2>
   <p>A change that could move a throw gets a new engine version. A match belongs to the version it started on for its whole life: its play, its replay, its reel and its score sheet.</p>
-  <p>The site plays the newest version only. A match made on an older one says so, and that it can no longer be replayed. A highlight reel already made is a video, so it still plays.</p>
+  <p>New matches start on the newest version. When a version is replaced, the site keeps the old one for a while, so matches played on it can still be watched again. Once it is gone, such a match says it was made on an older version and can no longer be replayed. A highlight reel already made is a video, so it still plays.</p>
 </section>
 <section class="frame prose" aria-labelledby="notation">
   <h2 class="display" id="notation">What the scorekeeper writes</h2>

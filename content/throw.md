@@ -46,7 +46,7 @@ Or just throw: the circle starts on a good target and the arc is picked for you.
 
 The game doesn't decide whether a throw hits. It works out the flight of a real baton, 30 centimetres of wood turning end over end, and what happens when it meets the grass, a kubb or another baton. A clipped corner, a kubb tipping into the next one, a baton skidding on snow: all of it comes from the physics.
 
-The [Kubb Engine](/engine/) is that physics, and the same engine runs in the browser and the iPhone app, which is why a phone and a browser can share a match.
+That physics is the [Kubb Engine](/engine/).
 
 ## On other devices
 

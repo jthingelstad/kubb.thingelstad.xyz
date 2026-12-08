@@ -12,7 +12,7 @@ A pitch is one game's place, with its own link. Start one, send the link to frie
 
 - **Up to six a side.** Each team throws in turn, in the order the lobby shows. Everyone gets their share of the batons.
 - **Invite only or open.** An invite-only pitch is for people with the link. An open pitch is listed under Open games on the home page, where anyone can join a side or watch.
-- **Phones and browsers together.** The [iPhone and iPad app](/ios/) joins the same pitches as a browser, as long as it is up to date. Both run the same engine and the same math, so a throw lands in the same place on every screen.
+- **Phones and browsers together.** The [iPhone and iPad app](/ios/) joins the same pitches as a browser, as long as it is up to date.
 - **Your own throw.** Each person picks Easy, Standard or Hard for their own throw. The lobby shows everyone's, so a handicap is out in the open.
 
 ## Computer players
@@ -24,7 +24,7 @@ Pick Kid and the whole match becomes a Kid match, gentler for both sides. [How t
 ## While you play
 
 - **Watch every throw.** When it is someone else's turn, you see their aim move as they line up, then the throw itself.
-- **Holler.** A panel of cheers, groans, banter and calls, plus a row of emoji, to send with one tap. Nobody can type a message, so there is nothing to moderate.
+- **Holler.** A panel of cheers, groans, banter and calls, plus a row of emoji, to send with one tap. Nobody can type a message.
 - **Drop out and back.** Lose the signal and the page reconnects by itself, without losing a throw. Close it and open the link again on the same device, and you are back in your seat.
 
 ## Watching

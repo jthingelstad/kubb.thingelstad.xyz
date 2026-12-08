@@ -68,9 +68,10 @@ export const PITCHSIDE_SHARE = {
 const external = (href, text) =>
   `<a href="${esc(href)}" rel="noopener">${text}</a>`;
 
-// Apple's badge leads. The public beta link is also available when enrollment is closed.
+// Apple's badge leads. The TestFlight link is the second way in, for trying new versions
+// early; it stays even when enrollment is closed.
 export function pitchsideStore(url = PITCHSIDE_APP_STORE_URL) {
-  const note = `<p class="actions__note">For iPhone. ${external(PITCHSIDE_TESTFLIGHT_URL, "Public beta on TestFlight")}</p>`;
+  const note = `<p class="actions__note">For iPhone. ${external(PITCHSIDE_TESTFLIGHT_URL, "Try new versions early on TestFlight")}</p>`;
   if (!url) return note;
   return `<p class="actions"><a class="store-badge" href="${esc(url)}" rel="noopener" data-test="pitchside-app-store"><img src="${APP_STORE_BADGE}" width="144" height="48" alt="Download on the App Store"></a></p>
 ${note}`;
