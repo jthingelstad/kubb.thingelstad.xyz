@@ -10,6 +10,7 @@
 --   names.valid   { kind, text }                 -> { ok, parts, default }
 --   names.words   {}                             -> { version, hash, rules, max, lists, shapes, never, defaults }
 --   names.all     { kind }                       -> { names }
+--   names.extend  { words }                      -> { ok, why, served, version, hash, added }
 --   names.check   { snap | replay | document, members? }
 --                                                -> { what, allowed, names, ids, lines, refused, mismatches }
 --
@@ -203,16 +204,8 @@ function R.valid(a)
 	}
 end
 
--- Everything a check outside Lua needs to give valid's answer (docs/NAMES.md section 6),
--- built once: the lists, the shapes, the never pairs, the length, the rules number, the
--- defaults, and `hash`, FNV-1a 32 (8 hex digits) of the canonical JSON of every other
--- field (keys sorted, no spaces: the engine's encoder, or JSON.stringify of the keys in
--- sorted order), so two ends compare one string to know they hold the same words.
-local WORDS
-function R.words()
-	if WORDS then return WORDS end
-	local lists = object {}
-	for _, list in ipairs(LISTS) do lists[list] = { table.unpack(words[list]) } end
+-- The shapes as names.words writes them.
+local function shapesOut()
 	local shapes = object {}
 	for _, kind in ipairs(namegen.KINDS) do
 		local out = {}
@@ -221,18 +214,162 @@ function R.words()
 		end
 		shapes[kind] = out
 	end
+	return shapes
+end
+
+-- names.words' fields but the hash, for these lists and never names and this engine's
+-- rules, length, shapes and defaults; and its hash.
+local function catalogue(version, lists, never)
+	local ls = object {}
+	for _, list in ipairs(LISTS) do ls[list] = { table.unpack(lists[list]) } end
 	local w = object {
-		version = words.version,
+		version = version,
 		rules = names.RULES,
 		max = object { player = namegen.max.player, team = namegen.max.team },
-		lists = lists,
-		shapes = shapes,
-		never = { table.unpack(words.never) },
+		lists = ls,
+		shapes = shapesOut(),
+		never = { table.unpack(never) },
 		defaults = { table.unpack(DEFAULTS) },
 	}
-	w.hash = tw.web.fnv(json.encode(w))
+	return w, tw.web.fnv(json.encode(w))
+end
+
+-- Everything a check outside Lua needs to give valid's answer (docs/NAMES.md section 6),
+-- built once: the lists, the shapes, the never pairs, the length, the rules number, the
+-- defaults, and `hash`, FNV-1a 32 (8 hex digits) of the canonical JSON of every other
+-- field (keys sorted, no spaces: the engine's encoder, or JSON.stringify of the keys in
+-- sorted order), so two ends compare one string to know they hold the same words.
+-- Always the bundled words: names.extend's words are never offered here.
+local WORDS
+function R.words()
+	if WORDS then return WORDS end
+	local w, hash = catalogue(words.version, words, words.never)
+	w.hash = hash
 	WORDS = w
 	return w
+end
+
+-- The words a host gave (names.extend) and took: { version, hash, added }, or nil.
+local SERVED = nil
+
+-- The most text names.extend reads: the bundled names.words is about 5 KB.
+names.EXTEND_TEXT_MAX = 256 * 1024
+
+local FIELDS = { "version", "rules", "max", "lists", "shapes", "never", "defaults", "hash" }
+
+-- A newer release's names.words, held to this engine's: why it is refused, or nil and the
+-- words it adds { [list] = { word, ... } } and the never names it adds.
+local function served(w)
+	if type(w) == "string" then
+		if #w > names.EXTEND_TEXT_MAX then return "the text is longer than " .. names.EXTEND_TEXT_MAX .. " bytes" end
+		local ok, v = pcall(json.decode, w)
+		if not ok then return "not JSON" end
+		w = v
+	end
+	if not json.isObject(w) then return "not a names.words object" end
+	local known = {}
+	for _, k in ipairs(FIELDS) do
+		known[k] = true
+		if w[k] == nil then return "no " .. k end
+	end
+	for k in pairs(w) do
+		if not known[k] then return "a field this engine does not know: " .. tostring(k) end
+	end
+	if w.rules ~= names.RULES then return "rules " .. tostring(w.rules) .. ", this engine checks by " .. names.RULES end
+	if math.type(w.version) ~= "integer" then return "version is not a whole number" end
+	if w.version < words.version then return "older words than this engine's" end
+	if not json.isObject(w.max) or w.max.player ~= namegen.max.player or w.max.team ~= namegen.max.team then
+		return "another longest name"
+	end
+	local function same(a, b)
+		local ok, ta = pcall(json.encode, a)
+		return ok and ta == json.encode(b)
+	end
+	if not json.isObject(w.shapes) then return "other shapes" end
+	local shapes = object {}
+	for k, list in pairs(w.shapes) do
+		if type(k) ~= "string" or not json.isArray(list) then return "other shapes" end
+		local out = {}
+		for i, sh in ipairs(list) do
+			if not json.isObject(sh) then return "other shapes" end
+			out[i] = object { id = sh.id, prefix = sh.prefix == nil and NULL or sh.prefix, slots = sh.slots }
+		end
+		shapes[k] = out
+	end
+	if not same(shapes, shapesOut()) then return "other shapes" end
+	if not same(w.defaults, DEFAULTS) then return "other defaults" end
+	if not json.isObject(w.lists) then return "lists is not an object" end
+	for k in pairs(w.lists) do
+		if not SETS[k] then return "a list this engine does not have: " .. tostring(k) end
+	end
+	local add = {}
+	for _, list in ipairs(LISTS) do
+		local ws = w.lists[list]
+		if not json.isArray(ws) then return list .. " is not a list" end
+		if #ws > #words[list] + namegen.EXTEND_MAX.words then return list .. " is too long" end
+		local seen = {}
+		add[list] = {}
+		for _, x in ipairs(ws) do
+			if type(x) ~= "string" then return list .. " holds something that is not a word" end
+			if seen[x] then return list .. " holds a word twice" end
+			seen[x] = true
+			if not SETS[list][x] then add[list][#add[list] + 1] = x end
+		end
+		for _, x in ipairs(words[list]) do
+			if not seen[x] then return list .. " leaves out a word this engine has" end
+		end
+	end
+	local never = w.never
+	if not json.isArray(never) then return "never is not a list" end
+	if #never > #words.never + namegen.EXTEND_MAX.never then return "never is too long" end
+	local mine, seen, addNever = setOf("never"), {}, {}
+	for _, x in ipairs(never) do
+		if type(x) ~= "string" then return "never holds something that is not a name" end
+		seen[x] = true
+		if not mine[x] then addNever[#addNever + 1] = x end
+	end
+	for _, x in ipairs(words.never) do
+		if not seen[x] then return "never leaves out a name this engine never makes" end
+	end
+	if type(w.hash) ~= "string" or not w.hash:match("^%x%x%x%x%x%x%x%x$") then return "hash is not 8 hex digits" end
+	local _, hash = catalogue(w.version, w.lists, never)
+	if hash ~= w.hash then return "the hash does not match the words" end
+	return nil, add, addNever, hash, w.version
+end
+
+local function servedOut(ok, why)
+	local base = R.words()
+	return object {
+		ok = ok,
+		why = why or NULL,
+		version = SERVED and SERVED.version or base.version,
+		hash = SERVED and SERVED.hash or base.hash,
+		served = SERVED ~= nil,
+		added = SERVED and SERVED.added or object { adjectives = 0, woods = 0, teams = 0, never = 0 },
+	}
+end
+
+-- A host's words from a newer release (docs/NAMES.md "Words from the host"): `words` is that
+-- release's names.words, its text or the decoded object, as the web serves it. Checked
+-- strictly against this engine's (the same rules, longest name, shapes and defaults; every
+-- bundled word and never name kept; the added words letters only, in one list; its hash);
+-- then names.valid, names.make and names.check also take names made from the added words,
+-- and nothing else changes: roll, step, choices and all still draw from the bundled lists.
+-- A second call replaces the first. Words that fail change nothing (the words taken before
+-- stay). { words: null } or {} goes back to the bundled words.
+-- { ok, why, served, version, hash, added }: version and hash of the words the checks use.
+function R.extend(a)
+	if a.words == nil or json.isNull(a.words) then
+		namegen.extend(nil)
+		SERVED = nil
+		return servedOut(true)
+	end
+	local why, add, never, hash, version = served(a.words)
+	if why then return servedOut(false, why) end
+	local ok, counts = namegen.extend(add, never)
+	if not ok then return servedOut(false, counts) end
+	SERVED = { version = version, hash = hash, added = object(counts) }
+	return servedOut(true)
 end
 
 -- Every name of a kind, sorted (namegen.all): for a client measuring its widest name in its
