@@ -262,6 +262,7 @@ for (const [route, file] of [
   [wasm, wasm.slice(1)],
   ["/revision.json", "revision.json"],
   ["/version.json", "version.json"],
+  ["/names-words.json", "names-words.json"],
   ...(ordered.includes(associationKey)
     ? [["/" + associationKey, associationKey]]
     : []),

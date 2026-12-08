@@ -271,7 +271,10 @@ test("it stays tiny", () => {
 });
 
 test("it is cached briefly, never for long", () => {
-  const c = cacheControl("versions.json");
-  assert.equal(c, "public, max-age=300, s-maxage=60");
-  assert.doesNotMatch(c, /immutable/);
+  // names-words.json, the newest engine's name words for the apps, the same
+  for (const key of ["versions.json", "names-words.json"]) {
+    const c = cacheControl(key);
+    assert.equal(c, "public, max-age=300, s-maxage=60", key);
+    assert.doesNotMatch(c, /immutable/, key);
+  }
 });

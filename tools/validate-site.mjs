@@ -28,6 +28,9 @@ import {
 } from "../src/site/site.mjs";
 import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
 import { IOS, PITCH_SERVERS, versionsFile } from "../src/site/versions.mjs";
+import { NAMES_WORDS_PATH, WORDS_FILE, wordsText } from "./names-words.mjs";
+import { Engine } from "../src/engine/index.js";
+import { bundleLua } from "./lua-bundle.mjs";
 
 async function walk(dir, skip = () => false) {
   const out = [];
@@ -454,6 +457,38 @@ for (const file of files.filter((f) => TEXT.includes(path.extname(f)))) {
   assert.equal(versions.tvos.appStore !== null, APPLE_TV_IN_STORE);
   assert.equal(versions.visionos.appStore !== null, VISION_IN_STORE);
   assert.ok((await read("versions.json")).length < 2048, "versions.json grew");
+}
+// /names-words.json (docs/VERSIONS.md "names-words.json"): served on both hosts as
+// itself, the newest vendored engine's own names.words, hash and all, the same words the
+// pitch server checks with, and words that engine's names.extend takes.
+{
+  assert.ok(resolves(NAMES_WORDS_PATH), `${NAMES_WORDS_PATH} does not resolve`);
+  const text = await read(NAMES_WORDS_PATH.slice(1));
+  const e = await Engine.create({ sources: bundleLua() });
+  try {
+    const words = e.call("names.words", {});
+    assert.equal(
+      text,
+      wordsText(words),
+      "names-words.json is not the engine's",
+    );
+    assert.equal(JSON.parse(text).hash, words.hash);
+    assert.equal(
+      text,
+      await fs.readFile(WORDS_FILE, "utf8"),
+      "names-words.json differs from the pitch server's",
+    );
+    const taken = e.call("names.extend", { words: text });
+    assert.equal(taken.ok, true, `names.extend refused it: ${taken.why}`);
+    assert.equal(taken.hash, words.hash);
+    assert.ok(text.length < 256 * 1024, "names-words.json is over 256 KB");
+  } finally {
+    try {
+      e.lua.global.close();
+    } catch {
+      // closed already
+    }
+  }
 }
 const markdown = (
   await walk(
