@@ -556,7 +556,7 @@ it):
   is seq 0), only if nothing is there (`If-None-Match: *`), and folded into the pitch's
   state item. An `act` with `over: true` keeps its snapshot as one half of the replay.
 - `open` (the pitch was made: `{ pitch, host }`, `host` the maker's name or null): the
-  `open` item, `{ made, host }`, 48 hours, unless one for a later `made` is there. Not a
+  `open` item, `{ made, host }`, 30 days (as long as the pitch server keeps a pitch nobody is on), unless one for a later `made` is there. Not a
   match: nothing goes to the games bucket. It is what the pitch link's preview shows
   before any match ("CHEERFUL CEDAR IS WAITING FOR PLAYERS"). This function must take
   `open` before a pitch server that sends it is deployed (an untaken push is retried
@@ -599,7 +599,7 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | pk                             | sk                | What                                                                                                                                                                               |
 | ------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
-| `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 48 hours, the latest `made`                                                                                 |
+| `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                  |
 | `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
 | `pitch#<code>`                 | `replay`          | the last whole replay, the same fields; a year from its end (served 28 days: "The replay window")                                                                                  |
 | `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                |

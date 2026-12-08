@@ -148,7 +148,7 @@ that is not a credential, by a key the pitch mints for every member:
   if it is a revision 2 one, takes a new member id as on any `bad-key`). A socket that a
   revision 1 join opened (its attachment says no revision) is sent `error update` and
   closed with code 4003, reason `update`, when the object wakes; its member is away. A
-  pitch nobody is on is wiped 48 hours after its last change, so these go on their own.
+  pitch nobody is on is wiped 30 days after its last change, so these go on their own.
 - **A member id of its own on each pitch.** A revision 2 client should not use one id on
   every pitch: then a member id read on one pitch names the same device on the next, and
   someone could join a pitch under that id before its owner does (the owner, refused
@@ -213,7 +213,8 @@ listing; the clients' own rules give it the computer and absent players' turns.
   match header names (`doc.match.players`, section 5 `act`). A member who plays no side
   (a stranger from the open games list, a watcher's phone) never takes it then: with no
   player of the match connected the match waits, its host away, and the host passes as
-  above once one is back or the match is over. A header that names nobody leaves every
+  above once one is back or the match is over (or, 10 minutes on, the pitch ends it:
+  section 4a). A header that names nobody leaves every
   player eligible, as before.
 - **The host it passed from hosts again.** A host that went away without `leave` (an
   Apple TV that sleeps, a phone in the background) and whose host passed on is the
@@ -229,6 +230,46 @@ listing; the clients' own rules give it the computer and absent players' turns.
   and an observer never needs to leave and join again.
 
 `member` and `left` frames carry `host`, so a client always knows it.
+
+## 4a. A pitch that lasts
+
+A pitch's link is meant to be kept: shared once in a group's chat and played over days
+and weeks, any number of games, whoever is around (the owner, 2026-12-08: "30 days, 1
+hour, 10 minutes"). Three rules make that work with the clients as they are:
+
+- **Kept 30 days.** A pitch nobody is on is wiped 30 days after its last change
+  (`idleMs`; it was 48 hours), still never while a push is pending. A code used after
+  that is a new pitch, as before; the api keeps each game's replay a year.
+- **A fresh lobby after an hour.** A player whose join finds no player on the pitch,
+  and none on for an hour (`freshGapMs`, from the moment the last player's socket went:
+  the `pitch` record's `playerGone`), and no match running, gets the lobby as the group
+  comes back to it. Before its `joined`, the pitch writes the document once: the
+  engine's `backToLobby` with no winner (the last match's winner card goes, `started`
+  false, `match` null) and its `pruneTeams` with the members connected now and the
+  joiner (last time's people off the teams; computer seats stay; a change of team
+  clears a series' games, its length stays), and a pending `again` (a PLAY AGAIN nobody
+  stayed for) dropped. Options, team names, computers, the access and `n` are kept. It
+  is a new version by nobody (`by: null`), in the joiner's `joined` and as a `doc` frame
+  to anyone else on (an observer who is a member). Members, keys and the host it passed
+  from are kept: whoever comes back is themselves and picks a side again. An observer's
+  join never does this, nor any join while a player is on.
+- **A stuck match ends after 10 minutes.** A running match none of whose people (the
+  match header's members; every player member when it names none) has been connected for
+  10 minutes (`abandonMs`, from the latest of the match's start, its last action and
+  each of them going away) is ended by the pitch: it takes no more actions (`over`; an
+  `act` for it is refused `why: "over"`), pushes no `keep` (it never finished; its
+  actions were recorded as they came), and the document goes back to the lobby as
+  above, with the members connected now. Its `doc` frame takes every client to the
+  lobby (the web's `onDoc`, the iPhone app's `toLobby`, on a document not started), and
+  a member who comes back later is given that lobby. With no match running the host
+  passes as between matches, so whoever is on can start the next one (`n` goes on). The
+  alarm wakes the pitch for it; a join checks it too. A host who plays no side (an Apple
+  TV) does not hold such a match open.
+
+The document is the clients', written through the engine's reducers; this is the one
+write the pitch makes itself, and it knows only these fields of it (`teams`, `started`,
+`match`, `again`, `series.games`). `tests/net/fresh-lobby.test.mjs` holds it to the
+engine's own reducers on documents they made.
 
 ## 5. Client to pitch
 
@@ -372,7 +413,7 @@ Decided in this order:
 1. `id` already in this match's log: answered `ok` again with its stored `seq`, `s`
    and `ts` and `dup: true`. Not stored or relayed again, whatever `seq` it claims now.
 2. Refused, with `why` and the head: `no-match` (no match started), `match` (`n` is not
-   the current match), `over` (the match has ended), `seq` (not the head plus one: two
+   the current match), `over` (the match has ended, or the pitch ended it: section 4a), `seq` (not the head plus one: two
    players acted at once and the other was first, or this client is behind), `full`
    (the match has logged `actsMax` actions, or the pitch is over its action budget:
    section 9). Every client takes any refusal alike: back to the head, then `resync`.
@@ -706,7 +747,9 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | open listing seats                       | 1 to 12                                                                                                   |
 | host grace                               | 15 s                                                                                                      |
 | open listing refresh                     | every 5 minutes while listed                                                                              |
-| a pitch nobody is on                     | wiped 48 hours after its last change                                                                      |
+| a pitch nobody is on                     | wiped 30 days after its last change (section 4a)                                                          |
+| a fresh lobby                            | for a player who joins after an hour with no player on (section 4a)                                       |
+| a running match nobody of it is on       | ended after 10 minutes (section 4a)                                                                       |
 
 The per-pitch budgets count what is stored, from every member together: an action
 refused, or resent and answered `dup`, costs nothing, nor does a start answered `no`.
@@ -781,7 +824,7 @@ Durable Object is synchronous), and serialize each `send` frame once.
 | `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                    |
 | `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                         |
 | `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                      |
-| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`); nothing else changes                                                                              |
+| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`); nothing else changes                                                                 |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing` and `alarm` always come last.
@@ -794,17 +837,17 @@ snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
 is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                                                    | Written                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }`    | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                    | each lobby write                                     |
-| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name) | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                        | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                                              | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                           | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                                                        | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                       | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                                                  | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                                                             | Written                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }` | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                             | each lobby write, and the pitch's own (section 4a)   |
+| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name)          | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                                 | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                                                       | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                    | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                                                                 | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                                | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                                                           | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 

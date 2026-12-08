@@ -215,7 +215,8 @@ Roll back by deploying the previous commit.
   | ---------------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
   | `join`, `leave`  | a socket opened or closed on a pitch                                                                                    | `pitch`, `sockets` (on it now)                                                     |
   | `refused`        | a connection refused (426, 400, 403, 429, 503)                                                                          | `status`, `why` (`upgrade`, `code`, `origin`, `connections`, `pitches`, `sockets`) |
-  | `wipe`           | a pitch was wiped (idle 48 hours, or the local dev op)                                                                  | `pitch`                                                                            |
+  | `wipe`           | a pitch was wiped (idle 30 days, or the local dev op)                                                                   | `pitch`                                                                            |
+  | `abandoned`      | a running match none of whose people had been on for 10 minutes, ended by the pitch (PROTOCOL.md section 4a)            | `pitch`, `n`, `seq`                                                                |
   | `push-failed`    | AWS did not take a push: the first try and every tenth                                                                  | `pitch`, `k`, `topic`, `status` (0: no answer), `tries`                            |
   | `push-recovered` | a push got through after failing                                                                                        | `pitch`, `k`, `topic`, `tries`                                                     |
   | `push-dropped`   | a push given up: a 4xx but 401/408/429, or `PUSH_TRIES_MAX` tries                                                       | `pitch`, `k`, `topic`, `status`, `tries`                                           |
@@ -254,7 +255,7 @@ Roll back by deploying the previous commit.
   never idle-wiped, so with no receiver every played pitch stays.
 - Storage: each action stores its relayed record (about 600 B) and, until it is pushed,
   its snapshot in the outbox; the head keeps one snapshot. A finished pitch nobody is on
-  is wiped 48 hours after its last change, once its pushes are taken.
+  is wiped 30 days after its last change, once its pushes are taken (PROTOCOL.md section 4a).
 
 ## The AWS receiver (build step 3)
 

@@ -604,6 +604,14 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   finished match (the result, WATCH REPLAY; JOIN THIS PITCH too when not sealed); only a
   code with nothing kept says "No game here". docs/OBSERVER.md.
 - **Someone leaves**: their throws fall to a connected teammate, else the host.
+- **A link that lasts** (the pitch server, PROTOCOL.md section 4a): a group keeps one
+  link for weeks. The pitch is kept 30 days after its last change. A player who arrives
+  an hour or more after the last player went, with no match running, finds the lobby, not
+  last time's winner card: the pitch writes `backToLobby` and `pruneTeams` itself (`by:
+null`), so the teams hold only who is on and the computer seats, and a PLAY AGAIN nobody
+  stayed for is dropped. A match none of whose players has been on for 10 minutes is
+  ended by the pitch (no replay is kept) and everyone on goes to the lobby. Both clients
+  take these as any other document: no client change.
 - **The host goes**: the server hands the host on after 15 s (above). The new host runs
   the computer from then on and answers PLAY AGAIN.
 - **Every socket drops at once** (a deploy, a network change): every browser shows
@@ -636,7 +644,7 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   (`GET /api/replay`) for the reel, the embed and anyone who arrives later. Someone who
   arrives at a finished pitch gets the winner card with the teams and WATCH REPLAY as its
   lead, if the api kept one. After a rematch the lobby offers WATCH THE LAST MATCH until
-  the next one ends. A match in play is never offered. A pitch left empty for 48 hours
+  the next one ends. A match in play is never offered. A pitch left empty for 30 days
   is wiped on the pitch server while the api keeps its replay a year: whoever opens the
   link after that gets a new lobby that offers WATCH THE LAST MATCH; an observer's link
   shows that match itself (Observers, above).

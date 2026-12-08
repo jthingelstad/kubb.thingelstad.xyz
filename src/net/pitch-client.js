@@ -111,7 +111,7 @@ export function observerId(storage = globalThis.sessionStorage) {
 }
 
 const IDENTITY_PREFIX = "kubb.pitch.";
-const IDENTITY_KEEP_MS = 7 * 24 * 3600 * 1000; // a pitch nobody is on is wiped in 48 h
+const IDENTITY_KEEP_MS = 7 * 24 * 3600 * 1000; // a pitch nobody is on is wiped in 30 days; past a week here a player comes back as someone new
 const IDENTITY_MAX = 40;
 
 /**
