@@ -113,7 +113,7 @@ export const APP_STORE_URL =
 // it is in the App Store, and the card carries Apple's badge. Flip each the day Apple
 // releases it.
 export const APPLE_TV_IN_STORE = false;
-export const VISION_IN_STORE = false;
+export const VISION_IN_STORE = true;
 export const APP_STORE_BADGE = "/landing/app-store-badge.svg";
 // The app's App Store id (public; the number in APP_STORE_URL): Safari's Smart App
 // Banner on /, /ios/ and /rules/ (`appBanner` in src/site/layout.mjs), and on a pitch's

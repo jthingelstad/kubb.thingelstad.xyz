@@ -1,6 +1,27 @@
 [
   {
     "part": "web",
+    "version": "1.44.3",
+    "date": "2026-12-08",
+    "engine": "1.13.10",
+    "notes": ["The home page shows Apple Vision Pro in the App Store."]
+  },
+  {
+    "part": "iphone",
+    "version": "2.0.0",
+    "channel": "app-store",
+    "date": "2026-12-07",
+    "build": 564,
+    "engine": "1.13.10",
+    "notes": [
+      "One throw, the timed throw: pull down for distance, let go to start the swing, and tap as it crosses the solid mark.",
+      "Online, everyone can tap PLAY AGAIN when a game ends, and the host can make a pitch best of 3, 5 or 7.",
+      "Your online games are kept in a list, and when the other side throws you watch from the side, like a match on TV.",
+      "Apple Vision Pro joins the App Store."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.44.2",
     "date": "2026-12-06",
     "engine": "1.13.10",

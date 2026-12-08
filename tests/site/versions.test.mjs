@@ -54,11 +54,11 @@ test("the App Store's version is the one set by hand, never the repository's", (
     assert.equal(f.ios.appStore, IOS.appStore);
     assert.equal(f.web.version, version);
   }
-  // the values set today: 1.9.0, the first iPhone version on engine 1.13 (the one
-  // web 1.25.0 carries alone), has been in the App Store since 2026-12-03, so online
-  // play waits on nothing and the note is gone; the hard block is off unless the owner
-  // sets it
-  assert.equal(IOS.appStore, "1.9.0");
+  // the values set today: 2.0.0 has been in the App Store since 2026-12-07; 1.9.0,
+  // the first iPhone version on engine 1.13 (the one the web carries), still plays
+  // online, so online play waits on nothing and the note is gone; the hard block is
+  // off unless the owner sets it
+  assert.equal(IOS.appStore, "2.0.0");
   assert.equal(IOS.onlinePlay, "1.9.0");
   assert.equal(IOS.supported, null);
   assert.equal(ONLINE_NOTE, null);
