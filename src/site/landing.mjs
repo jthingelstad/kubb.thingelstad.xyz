@@ -126,10 +126,11 @@ const BUILDING = GAME_READY
   : `<p class="notice">The game is still being built. Until it is, a pitch only says so.</p>`;
 
 // The list of open games (public/js/open-games.js reads the pitch server's
-// GET /open): only when this build has a pitch server.
-function openGames(pitchUrl, base = "") {
+// GET /open): only when this build has a pitch server. `quiet` (the home page) keeps
+// it hidden while no game is listed; the game's own home says there are none.
+function openGames(pitchUrl, base = "", { quiet = false } = {}) {
   if (!pitchUrl) return "";
-  return `<div class="open-games" aria-labelledby="open-games" role="region" data-pitchserver="${esc(pitchUrl)}" data-game="${esc(base)}" hidden>
+  return `<div class="open-games" aria-labelledby="open-games" role="region" data-pitchserver="${esc(pitchUrl)}" data-game="${esc(base)}"${quiet ? " data-quiet" : ""} hidden>
       <h3 class="display" id="open-games">Open games</h3>
       <p>These pitches are open to anyone. Join one and pick a side, or watch a match.</p>
       <ul class="open-list" data-open-list></ul>
@@ -160,8 +161,9 @@ function playSection(config = {}) {
             <label><input type="radio" name="access" value="invite" checked><span>Invite only</span></label>
             <label><input type="radio" name="access" value="open"><span>Open</span></label>
           </div>
-          <p class="access__note">Invite only is for people with the link. Open puts it in the list below for anyone.</p>
+          <p class="access__note">Invite only is for people with the link. Open lists it on this page for anyone.</p>
         </fieldset>
+        <p><a class="more" href="/play-together/">Playing with friends</a></p>
         <p class="way__go"><a class="button" href="${base}/p/" data-pitch="" data-start>Start a pitch</a></p>
       </li>
       <li class="way card">
@@ -171,7 +173,7 @@ function playSection(config = {}) {
       </li>
     </ul>
     <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the computer</a> play itself, match after match. Your name, your throw and the sound are in <a href="${base}/settings/">Settings</a>.</p>
-    ${openGames(config.pitchUrl, base)}
+    ${openGames(config.pitchUrl, base, { quiet: true })}
     <p class="ways__more">Matches are recorded to help make the game better. Practice is not recorded. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
   </div>
 </section>`;
@@ -216,10 +218,10 @@ function realSection() {
   <div class="frame">
     <h2 class="display" id="real">Real physics. Real throws. Real pitch.</h2>
     <p class="section__lede">This is kubb the way it is played on grass, not a game of chance with kubb painted on.</p>
-    <ul class="cards real__list">
+    <ul class="features real__list">
       ${REAL.map(
-        (r) => `<li class="card real__one" id="real-${r.id}">
-        <h3 class="card__title">${esc(r.title)}</h3>
+        (r) => `<li class="real__one" id="real-${r.id}">
+        <h3>${esc(r.title)}</h3>
         ${r.words.map((w) => `<p>${esc(w)}</p>`).join("\n        ")}
         <p><a class="more" href="${r.more[0]}">${esc(r.more[1])}</a></p>
       </li>`,
@@ -371,19 +373,6 @@ function scenesSection() {
 </section>`;
 }
 
-function togetherSection() {
-  return `<section class="frame together" aria-labelledby="together">
-  <h2 class="display" id="together">Better with friends</h2>
-  <ul class="features">
-    <li><h3>A pitch on a link</h3><p>Start a pitch and send the link. Friends open it and pick a side. No accounts and nothing to install.</p></li>
-    <li><h3>Up to six a side</h3><p>Everyone throws on their own screen, wherever they are. The computer can fill any seat, at its own level.</p></li>
-    <li><h3>Watch and holler</h3><p>See every throw as it happens, send a cheer or a groan with one tap, or just watch.</p></li>
-    <li><h3>Replays and reels</h3><p>Every match on a pitch can be watched again for 28 days, and its best throws made into a short video.</p></li>
-  </ul>
-  <p><a class="more" href="/play-together/">Playing with friends</a></p>
-</section>`;
-}
-
 // What kubb is and where it comes from, short (Jamie, 2026-12-04: "do some research on
 // Kubb to fill out the context"). Each fact is on /kubb/ with its source.
 function kubbSection() {
@@ -401,7 +390,7 @@ function kubbSection() {
 // under the id `play` that /web/ now redirects to (infra/viewer-request.js). Its job
 // is to sell the game (Jamie, 2026-12-04: "it's job is to sell the game and get people
 // to try it and/or install it"): the hero, then what makes it real, the ways to start,
-// every platform, the scenes, friends, kubb itself and the newsletter. The words are
+// every platform, the scenes, kubb itself and the newsletter. The words are
 // short and plain (Jamie, 2026-11-20: "Keep the language simple and short"), batons and
 // kubbs, never sticks and blocks (Jamie, 2026-12-04). PLAY NOW is the page's one
 // marigold button; every other button is plain.
@@ -434,7 +423,6 @@ ${watchSection()}
 ${playSection(config)}
 ${platforms(config)}
 ${scenesSection()}
-${togetherSection()}
 ${kubbSection()}
 ${signup({ size: "big" })}`;
   return page({

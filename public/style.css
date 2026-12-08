@@ -1329,8 +1329,12 @@ main > section.intro + section {
   display: flex;
   flex-direction: column;
 }
+.real__one p + p {
+  margin-top: 0.6rem;
+}
 .real__one p:last-child {
   margin-top: auto;
+  padding-top: 0.6rem;
 }
 .platform__list {
   list-style: none;
@@ -1399,10 +1403,6 @@ main > section.intro + section {
 }
 .kubb-about .more + .more {
   margin-left: 1rem;
-}
-
-.together .features {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
 }
 
 /* /engine/'s pieces in 3D (public/js/pieces.js): a framed stage, the set chips under it. */
