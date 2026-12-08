@@ -7,6 +7,8 @@
 -- "names.<name>" are generated names' (session/names.lua, docs/SESSION.md "Names").
 -- "neighbours.<name>" are the Tournament's neighbouring pitches (session/neighbours.lua,
 -- docs/SESSION.md "Neighbours", since 0.15.1): no session needed, and none touched.
+-- "look.<name>" is how the game looks as one document a host can serve (session/look.lua,
+-- docs/SESSION.md "Look", since 1.13.12): paint only, no session needed.
 -- "record.<name>" is record mode (session/record.lua, docs/RECORD.md, since 1.1.0): a real
 -- game scored throw by throw, held apart from the session.
 import "core/tw"
@@ -18,6 +20,7 @@ import "session/watch"
 import "session/replay"
 import "session/check"
 import "session/names"
+import "session/look"
 import "session/neighbours"
 import "session/record"
 import "session/trust"
@@ -380,7 +383,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
@@ -703,6 +706,7 @@ local namespaces = {
 	neighbours = tw.web.neighbours.call,
 	record = tw.web.record.call,
 	wood = woodCall,
+	look = tw.web.look.call,
 }
 
 local function call(method, arg)
