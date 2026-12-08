@@ -450,7 +450,7 @@ export class Pitch {
       this.lobby.say("");
     // An empty live pitch may still have a kept replay from an earlier game.
     if (room.v === 0 && !room.match) {
-      // a finished pitch left empty for 48 hours is wiped while the api keeps its
+      // a finished pitch left empty for 30 days is wiped while the api keeps its
       // record a year: the lobby still offers that match (lookForReplay), or past
       // its 28 days says how it ended. The api answers every well formed code,
       // `replay: null` when it keeps none.
