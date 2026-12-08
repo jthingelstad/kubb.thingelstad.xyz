@@ -253,6 +253,20 @@
                     },
                     { "Ref": "AWS::NoValue" }
                   ]
+                },
+                {
+                  "Fn::If": [
+                    "HasReels",
+                    {
+                      "Sid": "VerifyResults",
+                      "Effect": "Allow",
+                      "Action": "lambda:InvokeFunction",
+                      "Resource": {
+                        "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:throwing-wood-api"
+                      }
+                    },
+                    { "Ref": "AWS::NoValue" }
+                  ]
                 }
               ]
             }
@@ -269,7 +283,7 @@
         "Architectures": ["arm64"],
         "Handler": "index.handler",
         "MemorySize": 256,
-        "Timeout": 30,
+        "Timeout": 60,
         "ReservedConcurrentExecutions": 5,
         "Role": { "Fn::GetAtt": ["ApiRole", "Arn"] },
         "Code": {

@@ -12,7 +12,10 @@
 //   PUSH_PROD_SECRET_ARN  the production Worker's signing key (scope `production`, the
 //                    only scope taken since the dev Worker and the shared key went)
 //   REELS_FUNCTION, REEL_ENGINES   the highlight reel function's ARN and the engine
-//                    major.minors it renders; without both, reels and shares are unavailable
+//                    major.minors it renders; without both, reels and shares are
+//                    unavailable, and the push function makes no verdicts on results
+//   AWS_LAMBDA_FUNCTION_NAME   Lambda's own: the push function asks itself to verify a
+//                    finished match's result (API.md "Verified results")
 //   ORIGIN_GATE      "on": every call but push must carry CloudFront's origin key
 //                    (API.md "The origin gate"); anything else, or absent: no gate
 //   ORIGIN_KEY_ARN   the Secrets Manager secret that key is, read at run time like the
@@ -115,12 +118,30 @@ export function lambdaReelStarter({ client, functionName }) {
   };
 }
 
+// Asks this function to verify a finished match's result, asynchronously ("Event"):
+// the event { verify: { pitch, made, n } }, which `handler` hands to the api's verify.
+export function lambdaVerifyStarter({ client, functionName }) {
+  return async function startVerify(job) {
+    const out = await client.send(
+      new InvokeCommand({
+        FunctionName: functionName,
+        InvocationType: "Event",
+        Payload: Buffer.from(JSON.stringify({ verify: job })),
+      }),
+    );
+    if (out.StatusCode !== 202)
+      throw new Error(`verify invoke answered ${out.StatusCode}`);
+  };
+}
+
 // Asks the reel function to check a shared match, synchronously, waiting at most
 // `waitMs` and asking again every `retryMs` while it is throttled. Throttled or out of
-// time is a ShareBusy; a function error is thrown.
+// time is a ShareBusy; a function error is thrown. `key`: the event's one field,
+// "check" (a share) or "verify" (a kept pitch match, API.md "Verified results").
 export function lambdaShareChecker({
   client,
   functionName,
+  key = "check",
   waitMs = LIMITS.shareWaitMs,
   retryMs = 2000,
   now = Date.now,
@@ -128,7 +149,7 @@ export function lambdaShareChecker({
 }) {
   return async function checkShare(g) {
     const deadline = now() + waitMs;
-    const payload = Buffer.from(JSON.stringify({ check: g }));
+    const payload = Buffer.from(JSON.stringify({ [key]: g }));
     for (;;) {
       const left = deadline - now();
       if (left <= 0) throw new ShareBusy("no time left");
@@ -184,8 +205,19 @@ export const toResult = (res) => ({
   body: res.body,
 });
 
+// A function URL's event, or (the push function's own, never from its URL, which
+// sends only HTTP events) { verify: { pitch, made, n } }, answered by the api's verify.
 export function makeHandler(api) {
-  return async (event) => toResult(await api.handle(fromEvent(event)));
+  return async (event) => {
+    if (
+      event &&
+      typeof event === "object" &&
+      !event.requestContext &&
+      "verify" in event
+    )
+      return api.verify(event.verify);
+    return toResult(await api.handle(fromEvent(event)));
+  };
 }
 
 let ready;
@@ -203,6 +235,12 @@ export function handler(event) {
     const s3 = bucket ? new S3Client({ maxAttempts: 2 }) : null;
     const reelEngines = parseEngines(process.env.REEL_ENGINES);
     const reels = site && process.env.REELS_FUNCTION && reelEngines.length;
+    // the push function verifies finished matches' results (API.md "Verified results")
+    const verifies =
+      push &&
+      process.env.REELS_FUNCTION &&
+      reelEngines.length &&
+      process.env.AWS_LAMBDA_FUNCTION_NAME;
     ready = makeHandler(
       createApi({
         routes,
@@ -224,6 +262,20 @@ export function handler(event) {
           ? lambdaShareChecker({
               client: new LambdaClient({ maxAttempts: 1 }),
               functionName: process.env.REELS_FUNCTION,
+            })
+          : null,
+        startVerify: verifies
+          ? lambdaVerifyStarter({
+              client: new LambdaClient({ maxAttempts: 2 }),
+              functionName: process.env.AWS_LAMBDA_FUNCTION_NAME,
+            })
+          : null,
+        verifyMatch: verifies
+          ? lambdaShareChecker({
+              client: new LambdaClient({ maxAttempts: 1 }),
+              functionName: process.env.REELS_FUNCTION,
+              key: "verify",
+              waitMs: LIMITS.verifyWaitMs,
             })
           : null,
         reelEngines,

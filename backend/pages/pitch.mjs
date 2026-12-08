@@ -61,18 +61,46 @@ const teamName = (s, players, fallback) =>
 export const sameMatch = (kept, state) =>
   !!kept && !!state && kept.made === state.made && kept.n === state.n;
 
+// The kept replay's result is verified (backend/api/API.md "Verified results"): the api
+// played the match again on its own engine and its final snapshot is the engine's
+// (`checked` { v, ok } for this very replay), or it is a shared match, checked before it
+// was kept (`sealed`). Only then does a link show who won, the turn, how and where the
+// pieces lay.
+export const verified = (kept) =>
+  !!kept &&
+  (kept.sealed === true ||
+    (kept.checked?.ok === true && kept.checked.v === kept.v));
+
+// A finished match whose result is not verified (not yet, or refused): the teams (their
+// names checked as ever) and that it is over, nothing from its final snapshot.
+const unverified = (shown) => ({
+  ...shown,
+  turn: null,
+  winner: null,
+  how: null,
+  pieces: [],
+  verified: false,
+});
+
 // The pitch's state from its two records:
 //
 //   state  { v, made, n, seq, over, snap, hash, names?, cpu?, level? } | null
 //          the latest match (v: the record's revision, which changes with every push)
-//   kept   { v, made, n, snap, hash, cpu?, level? } | null
+//   kept   { v, made, n, snap, hash, cpu?, level?, sealed?, checked? } | null
 //          the kept replay of the last finished match (v: when it ended), only when
-//          both its halves are in (the replay and its final snapshot)
+//          both its halves are in (the replay and its final snapshot); `checked` the
+//          verdict on its result
 //
 //   { state: "none" }
 //   { state: "playing", v, teams: { A, B }, turn, pieces }
 //   { state: "over", v, teams, turn, winner: "A" | "B" | null, how, replay, pieces,
-//     match: { n, hash }, reel: { wide } | null, computer: { side, level } | null }
+//     match: { n, hash }, reel: { wide } | null, computer: { side, level } | null,
+//     verified }
+//
+// verified: the result is this match's verified kept replay's (`verified` above), and
+// turn, winner, how and pieces are read from that replay's final snapshot; false, they
+// are null (pieces empty) and the link says only that the match is over. A forged
+// final snapshot never shows a winner.
 //
 //   { state: "waiting", v, host }   a pitch made and not played since (its `open`
 //     record, which the pitch server pushes when the pitch is made: PROTOCOL.md
@@ -106,9 +134,11 @@ export function pitchState({
   const shown = state ? fromSnap(state.snap, state.names) : null;
   if (shown) {
     const v = finite(state.v) ? state.v : 0;
-    if (state.over === true || shown.over)
+    if (state.over === true || shown.over) {
+      const checked = sameMatch(kept, state) && verified(kept);
+      const own = checked ? fromSnap(kept.snap, state.names) : null;
       return {
-        ...shown,
+        ...(own ? { ...own, verified: true } : unverified(shown)),
         state: "over",
         v,
         ...withReel(
@@ -119,12 +149,13 @@ export function pitchState({
         match: { n: state.n ?? null, hash: state.hash ?? null },
         computer: computerOf(state),
       };
+    }
     return { ...shown, state: "playing", v };
   }
   const last = kept ? fromSnap(kept.snap, kept.names) : null;
   if (last)
     return {
-      ...last,
+      ...(verified(kept) ? { ...last, verified: true } : unverified(last)),
       state: "over",
       v: finite(kept.v) ? kept.v : 0,
       ...withReel(true, watchable(true), reel),
@@ -166,8 +197,9 @@ const withReel = (own, replay, reel) => ({
 
 // A finished match's result as its link shows it once the replay has expired: the
 // team names (each checked, as on the card), the winner, the turn it ended on, how,
-// and the computer's side and level. `kept`: { v, made, n, snap, hash, cpu?, level? }
-// (the api's kept replay). Null when the snapshot shows no finished match.
+// and the computer's side and level. `kept`: { v, made, n, snap, hash, cpu?, level?,
+// sealed?, checked? } (the api's kept replay). The winner, turn and how are null
+// unless the result is verified. Null when the snapshot shows no finished match.
 export function resultOf(kept) {
   const s = pitchState({ kept });
   if (s.state !== "over") return null;
@@ -257,6 +289,7 @@ export async function readPitch(item, code) {
       "level",
       "exp",
       "sealed",
+      "checked",
     ]),
   ]);
   const open = op ? { made: op.made, host: op.host ?? null } : null;
@@ -271,6 +304,7 @@ export async function readPitch(item, code) {
           hash: kp.hash ?? null,
           cpu: kp.cpu ?? null,
           level: kp.level ?? null,
+          checked: kp.checked ?? null,
         }
       : null;
   if (pitchState({ state, kept, open }).state === "waiting")
@@ -427,6 +461,14 @@ export function previewOf(s) {
       teams: s.teams,
       alt: `${vs}, in play at turn ${s.turn}: the pitch from above as it stands`,
     };
+  if (s.verified === false)
+    return {
+      title: `${vs} · ${SITE_NAME}`,
+      description: `The match is over.${s.replay ? " Watch the replay." : ""}${s.reel ? " Watch the highlights." : ""}`,
+      line: `Over${s.replay ? " · tap to watch" : ""}`,
+      teams: s.teams,
+      alt: `${vs}, the match is over: a Kubb pitch from above`,
+    };
   const won = s.winner ? s.teams[s.winner] : null;
   const result = won
     ? againstComputer(s, won) || `${won} won, 1 to 0, in ${turns(s.turn)}.`
@@ -469,6 +511,7 @@ export function cardOf(s) {
 // The quiet line an embed shows when there is no replay to play.
 export function finalLine(s) {
   if (s?.state !== "over") return null;
+  if (s.verified === false) return "Match over";
   const won = s.winner ? s.teams[s.winner] : null;
   const lost = s.winner ? s.teams[s.winner === "A" ? "B" : "A"] : null;
   return won ? `Final: ${won} 1, ${lost} 0` : `Final, after ${turns(s.turn)}`;
@@ -514,12 +557,14 @@ const metaRe = (attr, key) =>
 // Every replacement is a function, so a "$&" in a team name stays literal.
 // The page's head with this pitch's preview: title, description, og:*, and the
 // image at /og/<code>.png (v: the state's revision, so a changed pitch is a new
-// image to a service that caches by URL). With `embed`, the state block too.
+// image to a service that caches by URL; a finished match not yet verified adds "-u",
+// so its image is a new one once its result is). With `embed`, the state block too.
 export function injectPreview(html, { code, s, path, embed = false }) {
   const p = previewOf(s);
   let out = html;
   if (p) {
-    const image = `${PLAY_ORIGIN}/og/${code}.png${s.v ? `?v=${s.v}` : ""}`;
+    const v = s.v ? `${s.v}${s.verified === false ? "-u" : ""}` : "";
+    const image = `${PLAY_ORIGIN}/og/${code}.png${v ? `?v=${v}` : ""}`;
     const set = (attr, key, value) => {
       out = out.replace(
         metaRe(attr, key),

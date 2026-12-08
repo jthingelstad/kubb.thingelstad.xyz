@@ -277,16 +277,17 @@ browserTest(
       [CODES.playing, "playing", "Match in progress"],
       [CODES.waiting, "waiting", "Waiting for players"],
       [CODES.rematch, "waiting", "Waiting for players"],
-      [CODES.over, "over", "Final: Lucky Larch 1, Mighty Maple 0"],
-      [CODES.older, "over", "Final: Lucky Larch 1, Mighty Maple 0"],
+      // finished, and no verified result of this match kept (backend/api/API.md
+      // "Verified results"): over, no winner
+      [CODES.over, "over", "Match over"],
+      [CODES.older, "over", "Match over"],
       [CODES.none, "none", "No match here"],
     ]) {
       const { frame, ctx } = await host(code);
       const card = await frame.waitForSelector("[data-test=embed-card]");
       assert.equal(await card.getAttribute("data-state"), state, code);
       const h2 = await frame.textContent("[data-test=embed-card] h2");
-      if (state === "over") assert.match(h2, /^Final: [\w ]+ 1, [\w ]+ 0$/);
-      else assert.equal(h2, title, code);
+      assert.equal(h2, title, code);
       const go = await frame.getAttribute("[data-test=embed-card] a", "href");
       assert.equal(go, `/p/${code}`);
       // no engine, no Game: a card needs neither

@@ -1,7 +1,9 @@
 // The reel function on AWS (kubb-xyz-site-reels): one render a call, invoked
-// asynchronously by the api function with { room, v, tag }, or one check of a shared
-// match against the computer, invoked synchronously with { check: g } (docs/REEL.md,
-// backend/api/API.md). The work is job.mjs and check.mjs; this file is the
+// asynchronously by the api function with { room, v, tag }, one check of a shared
+// match against the computer, invoked synchronously with { check: g }, or one check of
+// a finished pitch match's result, invoked synchronously with { verify: <its kept
+// replay with its final snapshot, JSON text> } (docs/REEL.md, backend/api/API.md
+// "Verified results"). The work is job.mjs, check.mjs and verify.mjs; this file is the
 // adapters and the package's own files. A check reads and writes nothing: it answers.
 //
 //   TABLE         the pitches table: GetItem on the kept replay, UpdateItem on the reel item
@@ -23,6 +25,7 @@ import { logLine } from "../log.mjs";
 import { reelStore, s3Uploader } from "./aws.mjs";
 import { carriedLookup } from "./carried.mjs";
 import { checkShare } from "./check.mjs";
+import { verifyMatch } from "./verify.mjs";
 import { runReel } from "./job.mjs";
 import { renderReel } from "./render.mjs";
 import { majorMinor, parseEngines } from "./tag.mjs";
@@ -101,9 +104,52 @@ export async function checkHandler(
   return out;
 }
 
+// A finished pitch match's result checked, answered to the api function that waits for
+// it. Logged: the step that failed, the engine and the size, never a name.
+export async function verifyHandler(
+  event,
+  { carried, sources, engine, engines },
+) {
+  const t0 = Date.now();
+  const out = await verifyMatch({
+    replay: event.verify,
+    carried,
+    sources,
+    engine,
+    engines,
+  });
+  let played = null;
+  let actions = null;
+  try {
+    const r =
+      typeof event.verify === "string" ? JSON.parse(event.verify) : null;
+    played = typeof r?.engine === "string" ? r.engine.slice(0, 64) : null;
+    actions = Array.isArray(r?.log) ? r.log.length : null;
+  } catch {
+    // unreadable: verifyMatch said so
+  }
+  logLine({
+    event: "verify",
+    verify: out.ok ? "ok" : out.why,
+    step: out.ok ? null : out.step,
+    engine: out.engine ?? null,
+    played,
+    actions,
+    ms: Date.now() - t0,
+  });
+  return out;
+}
+
 let assets = null;
 let ready = null;
 export async function handler(event) {
+  if (event && typeof event === "object" && "verify" in event) {
+    assets ??= packageAssets();
+    return verifyHandler(event, {
+      carried: assets.carried,
+      engines: parseEngines(process.env.REEL_ENGINES),
+    });
+  }
   if (event && typeof event === "object" && "check" in event) {
     assets ??= packageAssets();
     return checkHandler(event, {

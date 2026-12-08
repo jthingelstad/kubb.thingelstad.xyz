@@ -16,6 +16,7 @@ function replayOf(r) {
     data: withSnap(r.z, r.s),
     cpu: r.cpu ?? null,
     level: r.level ?? null,
+    checked: r.checked ?? null,
     exp: r.exp,
   };
 }
@@ -136,6 +137,30 @@ export function memoryStore({ now = Date.now } = {}) {
       if (game) return game;
       const last = replayOf(get(`pitch#${code}`, "replay"));
       return last?.n === n ? last : null;
+    },
+    // a verified result's verdict (dynamo-store.mjs putChecked): on match (made, n)'s own
+    // game item and the pitch's replay while they hold that very match (`v`), and on its
+    // line in the pitch's list of games. "listed" when the line took it, "unlisted" when
+    // the list of this `made` has no line for it yet, "gone" when the list is a later
+    // pitch's or there is none
+    async putChecked(code, { made, n, v, ok }) {
+      const pk = `pitch#${code}`;
+      const checked = { v, ok };
+      for (const sk of [gameKey(n), "replay"]) {
+        const it = get(pk, sk);
+        if (it && it.made === made && it.n === n && it.v === v)
+          put(pk, sk, { ...it, checked });
+      }
+      const games = get(pk, "games");
+      if (!games || games.made !== made) return "gone";
+      const line = games.list.find((x) => x.n === n && x.v === v);
+      if (!line) return "unlisted";
+      put(pk, "games", {
+        ...games,
+        list: games.list.map((x) => (x === line ? { ...x, checked: ok } : x)),
+        c: (games.c ?? 0) + 1,
+      });
+      return "listed";
     },
 
     async getReel(code, { n = null } = {}) {

@@ -73,8 +73,10 @@ export function createPages({
               embed: page.embed,
             })
           : html;
-      // a finished pitch changes only when a rematch starts
-      const shared = !s ? 30 : s.state === "over" ? 300 : 60;
+      // a finished pitch changes only when a rematch starts, or when its result is
+      // verified (a minute or so after it ends)
+      const settled = s?.state === "over" && s.verified !== false;
+      const shared = !s ? 30 : settled ? 300 : 60;
       return send(
         200,
         {
@@ -107,7 +109,7 @@ export function createPages({
           "content-type": "image/png",
           "content-length": String(png.length),
           "cache-control":
-            s.state === "over"
+            s.state === "over" && s.verified !== false
               ? "public, max-age=3600, s-maxage=86400"
               : "public, max-age=60, s-maxage=300",
         },

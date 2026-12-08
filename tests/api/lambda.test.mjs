@@ -8,6 +8,8 @@ import { ShareBusy } from "../../backend/api/core.mjs";
 import {
   lambdaReelStarter,
   lambdaShareChecker,
+  lambdaVerifyStarter,
+  makeHandler,
 } from "../../backend/api/handler.mjs";
 
 const ROOM = "abcdefgh23";
@@ -130,5 +132,69 @@ test("lambda check: a check past the wait is busy; a function error is an error"
   await assert.rejects(
     lambdaShareChecker({ client: failed, functionName: "f" })({}),
     (e) => !(e instanceof ShareBusy),
+  );
+});
+
+// API.md "Verified results": the push function asks itself, asynchronously, to verify a
+// finished match; that event goes to the api's verify, never through the HTTP routes,
+// and the renderer is asked with { verify: data }.
+test("verify: an asynchronous ask of the function itself, routed to the api's verify", async () => {
+  const sent = [];
+  const start = lambdaVerifyStarter({
+    client: {
+      async send(cmd) {
+        sent.push(cmd.input);
+        return { StatusCode: 202 };
+      },
+    },
+    functionName: "throwing-wood-api",
+  });
+  const job = { pitch: "abcd2345", made: 1, n: 2 };
+  await start(job);
+  assert.equal(sent[0].FunctionName, "throwing-wood-api");
+  assert.equal(sent[0].InvocationType, "Event");
+  assert.deepEqual(JSON.parse(Buffer.from(sent[0].Payload)), { verify: job });
+  await assert.rejects(
+    lambdaVerifyStarter({
+      client: { send: async () => ({ StatusCode: 500 }) },
+      functionName: "x",
+    })(job),
+  );
+
+  const seen = [];
+  const handle = makeHandler({
+    verify: async (j) => {
+      seen.push(["verify", j]);
+      return { verify: "ok" };
+    },
+    handle: async (req) => {
+      seen.push(["http", req.path]);
+      return { status: 200, headers: {}, body: "" };
+    },
+  });
+  assert.deepEqual(await handle({ verify: job }), { verify: "ok" });
+  // an HTTP event is never a verify, whatever its body says
+  await handle({
+    requestContext: { http: { method: "POST", path: "/push" } },
+    rawPath: "/push",
+    headers: {},
+    body: JSON.stringify({ verify: job }),
+    verify: job,
+  });
+  assert.deepEqual(seen, [
+    ["verify", job],
+    ["http", "/push"],
+  ]);
+
+  const client = lambdaFake([answered({ ok: true, engine: "1.13.10" })]);
+  const verifyMatch = lambdaShareChecker({
+    client,
+    functionName: "reels",
+    key: "verify",
+  });
+  assert.deepEqual(await verifyMatch("{}"), { ok: true, engine: "1.13.10" });
+  assert.deepEqual(
+    JSON.parse(Buffer.from(client.calls[0].input.Payload).toString()),
+    { verify: "{}" },
   );
 });

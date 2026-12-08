@@ -111,6 +111,10 @@ function harness(kind = "memory", over = {}) {
   const records = memoryRecords();
   const logs = [];
   const started = [];
+  // API.md "Verified results": the asks this function makes of itself, and the
+  // renderer's verdict (the match replays, unless a test says otherwise)
+  const verifies = [];
+  const verdicts = [];
   const secrets = { value: SECRET, reads: 0 };
   const api = createApi({
     store,
@@ -119,6 +123,11 @@ function harness(kind = "memory", over = {}) {
     recordGame: records.recordGame,
     backupReplay: records.backupReplay,
     startReel: async (job) => started.push(job),
+    startVerify: async (job) => verifies.push(job),
+    verifyMatch: async (data) => {
+      verdicts.push(data);
+      return { ok: true, engine: MINOR };
+    },
     reelEngines: [MINOR, "0.9"],
     secret: async (opts = {}) => {
       secrets.reads++;
@@ -168,6 +177,12 @@ function harness(kind = "memory", over = {}) {
     );
     return Item && Item.exp > t / 1000 ? Item : null;
   };
+  // runs each ask made so far, as Lambda would (one at a time)
+  const verifyAll = async () => {
+    const out = [];
+    while (verifies.length) out.push(await api.verify(verifies.shift()));
+    return out;
+  };
   return {
     api,
     store,
@@ -175,6 +190,9 @@ function harness(kind = "memory", over = {}) {
     records,
     logs,
     started,
+    verifies,
+    verdicts,
+    verifyAll,
     secrets,
     call,
     push,
@@ -793,6 +811,168 @@ for (const kind of STORES)
     assert.deepEqual(await h.replay(), second);
   });
 
+// API.md "Verified results": once both halves of a finished match are in, the push
+// function asks itself to play the match again on its own engine (the renderer does it);
+// the verdict goes on the match's records, and only a verified result is shown.
+for (const kind of STORES)
+  test(`${kind}: a finished match is verified once, and its result shown only then`, async () => {
+    const h = harness(kind);
+    const m = matchPushes();
+    await h.push(m.start);
+    for (const p of m.acts) await h.push(p);
+    assert.equal(h.verifies.length, 0, "not whole until its replay is kept");
+    await h.push(m.keep);
+    assert.deepEqual(h.verifies, [{ pitch: CODE, made: MADE, n: 1 }]);
+    // the push sent again asks again while there is no verdict
+    await h.push(m.keep);
+    assert.equal(h.verifies.length, 2);
+    const [first] = await h.verifyAll();
+    assert.deepEqual(first, { verify: "ok" });
+    assert.equal(h.verdicts.length, 1, "the renderer asked once");
+    // the renderer got the kept replay with its final snapshot
+    assert.equal(JSON.parse(h.verdicts[0]).snap, REPLAY.snap);
+    const game = await h.store.getGame(CODE, 1);
+    assert.deepEqual(game.checked, { v: game.v, ok: true });
+    assert.equal(
+      h.logs
+        .filter((l) => l.event === "verify")
+        .map((l) => l.verify)
+        .join(),
+      "ok,had",
+    );
+    const line = h.logs.find((l) => l.event === "verify");
+    assert.deepEqual(Object.keys(line).sort(), [
+      "engine",
+      "event",
+      "made",
+      "ms",
+      "n",
+      "pitch",
+      "verify",
+    ]);
+    assert.ok(
+      !JSON.stringify(h.logs.filter((l) => l.event === "verify")).includes(
+        "Maple",
+      ),
+      "a verdict's log names no one",
+    );
+    // verified: no more asks; the list shows the winner
+    await h.push(m.keep);
+    assert.equal(h.verifies.length, 0);
+    assert.equal((await h.replay()).games[0].winner, "B");
+    if (kind === "dynamo") {
+      // what the pitch pages read
+      const s = pitchState(await readPitch(h.item, CODE));
+      assert.equal(s.verified, true);
+      assert.equal(s.winner, "B");
+    }
+  });
+
+for (const kind of STORES)
+  test(`${kind}: a match that does not replay, or on an engine not carried, shows no winner`, async () => {
+    for (const [over, step, asked] of [
+      [
+        {
+          verifyMatch: async () => ({
+            ok: false,
+            why: "does-not-replay",
+            step: "snap",
+          }),
+        },
+        "snap",
+        true,
+      ],
+      [{ reelEngines: ["0.9"] }, "engine", false],
+    ]) {
+      let renderer = 0;
+      const h = harness(kind, {
+        ...over,
+        ...(over.verifyMatch
+          ? {
+              verifyMatch: async (d) => {
+                renderer++;
+                return over.verifyMatch(d);
+              },
+            }
+          : {}),
+      });
+      const m = matchPushes();
+      for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
+      const [out] = await h.verifyAll();
+      assert.equal(
+        out.verify,
+        step === "engine" ? "engine" : "does-not-replay",
+      );
+      assert.equal(renderer > 0, asked);
+      const log = h.logs.find((l) => l.event === "verify");
+      assert.equal(log.step, step);
+      const game = await h.store.getGame(CODE, 1);
+      assert.deepEqual(game.checked, { v: game.v, ok: false });
+      // the verdict is kept: the push sent again does not ask again
+      await h.push(m.keep);
+      assert.equal(h.verifies.length, 0);
+      const listed = (await h.replay()).games[0];
+      assert.equal(listed.winner, null);
+      assert.equal(listed.turn, null);
+      // past the replay window, the result has no winner
+      h.tick(REPLAY_MS + 1);
+      const past = await h.replay();
+      assert.equal(past.expired, true);
+      assert.equal(past.result.winner, null);
+      assert.equal(past.result.turn, null);
+      assert.deepEqual(past.result.teams, {
+        A: "Mighty Maple",
+        B: "Lucky Larch",
+      });
+      if (kind === "dynamo") {
+        const s = pitchState(await readPitch(h.item, CODE));
+        assert.equal(s.verified, false);
+        assert.equal(s.winner, null);
+        assert.match(previewOf(s).description, /^The match is over\./);
+      }
+    }
+  });
+
+test("verify: what may pass on a second try throws (Lambda tries again); the rest is said and done", async () => {
+  // the renderer busy
+  const busy = harness("memory", {
+    verifyMatch: async () => {
+      throw new ShareBusy("no time left");
+    },
+  });
+  const m = matchPushes();
+  for (const p of [m.start, ...m.acts, m.keep]) await busy.push(p);
+  const job = busy.verifies[0];
+  await assert.rejects(busy.api.verify(job), ShareBusy);
+  assert.equal((await busy.store.getGame(CODE, 1)).checked ?? null, null);
+  // the list of games without the match's line yet
+  const { store } = harness("memory");
+  const unlisted = harness("memory", {
+    store: { ...store, putChecked: async () => "unlisted" },
+  });
+  const h = harness("memory");
+  for (const p of [m.start, ...m.acts, m.keep]) await unlisted.push(p);
+  await assert.rejects(unlisted.api.verify(unlisted.verifies[0]), /not on/);
+  // a bad job, a match not whole, a later pitch's match: said, nothing written
+  assert.deepEqual(await h.api.verify(null), { verify: "bad-job" });
+  assert.deepEqual(await h.api.verify({ pitch: "NOPE", made: 1, n: 1 }), {
+    verify: "bad-job",
+  });
+  assert.deepEqual(await h.api.verify({ pitch: CODE, made: MADE, n: 1 }), {
+    verify: "not-whole",
+  });
+  for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
+  assert.deepEqual(await h.api.verify({ pitch: CODE, made: MADE + 1, n: 1 }), {
+    verify: "not-whole",
+  });
+  // no renderer: no verdicts at all
+  const none = harness("memory", { startVerify: null, verifyMatch: null });
+  for (const p of [m.start, ...m.acts, m.keep]) await none.push(p);
+  assert.deepEqual(await none.api.verify({ pitch: CODE, made: MADE, n: 1 }), {
+    verify: "unavailable",
+  });
+});
+
 for (const kind of STORES)
   test(`${kind}: each match keeps its own replay, served by its number`, async () => {
     const h = harness(kind);
@@ -804,6 +984,12 @@ for (const kind of STORES)
       ).json;
     const one = matchPushes({ n: 1 });
     for (const p of [one.start, ...one.acts, one.keep]) await h.push(p);
+    // its result not verified yet: no winner on its line
+    assert.deepEqual(
+      (await h.replay()).games.map((l) => [l.winner, l.turn]),
+      [[null, null]],
+    );
+    await h.verifyAll();
     const first = await h.replay();
     assert.deepEqual(await game(1), first);
     const line1 = {
@@ -1555,6 +1741,7 @@ for (const kind of ["memory", "dynamo"])
     const h = harness(kind);
     const m = matchPushes();
     for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
+    await h.verifyAll();
     const open = await h.replay();
     assert.ok(open.replay);
     assert.equal(open.expired, undefined);

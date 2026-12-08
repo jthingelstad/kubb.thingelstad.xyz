@@ -27,6 +27,11 @@ and share card**, in its own repository, on the same messages and words. The ren
 code is `backend/reels/` (moved there from the prototype in `tools/reel/`); the
 prototype's commands below still render reels on a laptop with that same code.
 
+**Built (2026-12-08): the renderer verifies a finished pitch match** before its link
+shows who won (`{ verify: <kept replay> }`, `backend/reels/verify.mjs`; the contract is
+`backend/api/API.md` "Verified results"): the same checks as a share, plus the match
+over at its last action and the engine's own final snapshot the kept one.
+
 ## The prototype (`tools/reel/`, renderer now in `backend/reels/`)
 
 ```
