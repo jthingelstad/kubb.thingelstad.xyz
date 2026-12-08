@@ -37,6 +37,8 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       ApiUrlPermission: "AWS::Lambda::Permission",
       ApiUrlInvokePermission: "AWS::Lambda::Permission",
       OriginKey: "AWS::SecretsManager::Secret",
+      MailConfigurationSet: "AWS::SES::ConfigurationSet",
+      MailSender: "AWS::SES::EmailIdentity",
     },
   );
   // the origin key is generated like the push secret, never a parameter
@@ -276,7 +278,36 @@ test("the origin gate: off by default in both stacks, the key by dynamic referen
   assert.equal(ORIGIN_HEADER, headers[0].HeaderName);
 });
 
-// Nothing in the stack mails anyone: no budget, no CloudWatch alarm, no SNS topic. The
+// The SES sender for throwingwood.com (2026-12-08, for the sign-in mail of accounts): DKIM
+// and a bounce domain, so DMARC's p=reject passes, and its own configuration set that
+// never sends again to an address that bounced or complained. The records it needs are in
+// projects-sysadmin's throwingwood.com zone stack (mail records are the owner's call),
+// written from the DkimRecords and MailFromRecords outputs.
+test("the SES sender: throwingwood.com, DKIM, bounce domain, its own configuration set", () => {
+  const sender = R.MailSender.Properties;
+  assert.equal(sender.EmailIdentity, "throwingwood.com");
+  assert.equal(
+    sender.DkimSigningAttributes.NextSigningKeyLength,
+    "RSA_2048_BIT",
+  );
+  assert.equal(
+    sender.MailFromAttributes.MailFromDomain,
+    "bounce.throwingwood.com",
+  );
+  assert.deepEqual(sender.ConfigurationSetAttributes.ConfigurationSetName, {
+    Ref: "MailConfigurationSet",
+  });
+  const set = R.MailConfigurationSet.Properties;
+  assert.equal(set.Name, "throwing-wood");
+  assert.deepEqual(set.SuppressionOptions.SuppressedReasons, [
+    "BOUNCE",
+    "COMPLAINT",
+  ]);
+  for (const id of ["DkimRecords", "MailFromRecords", "MailConfigurationSet"])
+    assert.ok(pitches.Outputs[id], id);
+});
+
+// No alert mails anyone: no budget, no CloudWatch alarm, no SNS topic. The
 // owner removed the three alarms and the whole-account budget on 2026-11-30 and wants
 // none added (backend/api/API.md "No budget, no alarms"). No address is in this public
 // repository. No expiry rule on what is kept for good.

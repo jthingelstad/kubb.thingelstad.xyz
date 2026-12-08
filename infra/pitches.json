@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Throwing Wood pitches: the api function the pitch server pushes to and the apps call over HTTPS, its URL, role, logs, push secret and origin key, the table of pitch records, and the private bucket recorded games and reports go to",
+  "Description": "Throwing Wood pitches: the api function the pitch server pushes to and the apps call over HTTPS, its URL, role, logs, push secret and origin key, the SES sender for throwingwood.com, the table of pitch records, and the private bucket recorded games and reports go to",
   "Parameters": {
     "CodeBucket": {
       "Type": "String",
@@ -168,6 +168,29 @@
         "GenerateSecretString": {
           "PasswordLength": 64,
           "ExcludePunctuation": true
+        }
+      }
+    },
+    "MailConfigurationSet": {
+      "Type": "AWS::SES::ConfigurationSet",
+      "Properties": {
+        "Name": "throwing-wood",
+        "SuppressionOptions": { "SuppressedReasons": ["BOUNCE", "COMPLAINT"] },
+        "ReputationOptions": { "ReputationMetricsEnabled": true },
+        "SendingOptions": { "SendingEnabled": true }
+      }
+    },
+    "MailSender": {
+      "Type": "AWS::SES::EmailIdentity",
+      "Properties": {
+        "EmailIdentity": "throwingwood.com",
+        "DkimSigningAttributes": { "NextSigningKeyLength": "RSA_2048_BIT" },
+        "MailFromAttributes": {
+          "MailFromDomain": "bounce.throwingwood.com",
+          "BehaviorOnMxFailure": "USE_DEFAULT_VALUE"
+        },
+        "ConfigurationSetAttributes": {
+          "ConfigurationSetName": { "Ref": "MailConfigurationSet" }
         }
       }
     },
@@ -488,6 +511,22 @@
     }
   },
   "Outputs": {
+    "DkimRecords": {
+      "Description": "The sender's three DKIM CNAMEs, name then value, for the throwingwood.com zone stack (mail records need the owner's approval)",
+      "Value": {
+        "Fn::Sub": "${MailSender.DkimDNSTokenName1} CNAME ${MailSender.DkimDNSTokenValue1}; ${MailSender.DkimDNSTokenName2} CNAME ${MailSender.DkimDNSTokenValue2}; ${MailSender.DkimDNSTokenName3} CNAME ${MailSender.DkimDNSTokenValue3}"
+      }
+    },
+    "MailFromRecords": {
+      "Description": "The bounce domain's MX and SPF records, for the throwingwood.com zone stack",
+      "Value": {
+        "Fn::Sub": "bounce.throwingwood.com. MX \"10 feedback-smtp.${AWS::Region}.amazonses.com\"; bounce.throwingwood.com. TXT \"v=spf1 include:amazonses.com -all\""
+      }
+    },
+    "MailConfigurationSet": {
+      "Description": "The configuration set sign-in mail is sent with: an address that bounced or complained is not sent to again",
+      "Value": { "Ref": "MailConfigurationSet" }
+    },
     "ApiUrl": {
       "Description": "The api function URL: the pitch server pushes to <url>push, and CloudFront sends /api/* here",
       "Value": { "Fn::GetAtt": ["ApiUrl", "FunctionUrl"] },
