@@ -8,7 +8,7 @@
 // player to update").
 //
 // Everything a person sets is in this first part of the file, and nowhere else: IOS,
-// TVOS, VISIONOS, PITCH_SERVERS, FEATURES and ANNOUNCEMENT. Each is changed by pull
+// TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL and ANNOUNCEMENT. Each is changed by pull
 // request; it is live once the merge has deployed, and an app sees it at its next ask.
 // Nothing here is read from the repository's own versions: the App Store's version is
 // what the App Store has, never what an app's main says (a build in review is not in
@@ -105,6 +105,21 @@ export const FEATURES = Object.freeze({
   errorReports: true,
 });
 
+// The social release's switches (Throwing Wood 2.1; Jamie, 2026-12-08: everything new
+// is built dark and switched on together, but a web-only part such as accounts may go
+// on first, so long as nothing a 2.0 app sees changes). The opposite default from
+// FEATURES: a value is on only when it is exactly true, and anything else (false,
+// absent, another value, no file) is off, so a part still being built can never be
+// turned on by accident. The web reads these (src/net/social.js socialOn); the Apple
+// apps from 2.1 will too, and the 2.0 apps ignore the block.
+// - accounts: signing in with an email, the player card, and the Account rows in
+//   Settings (docs/CLIENT.md "Accounts").
+// - kidMode: Kid as its own offline mode on the home menu, off the level row.
+export const SOCIAL = Object.freeze({
+  accounts: false,
+  kidMode: false,
+});
+
 // One line an app may show on its first screen, or null (the default): plain text, at
 // most ANNOUNCEMENT_CHARS characters, no line break, no link and no markup. Like every
 // page of the site, it announces nothing that is not live (AGENTS.md "The site"): no
@@ -119,6 +134,7 @@ export const ANNOUNCEMENT = null;
 export const VERSIONS_SCHEMA = 1;
 
 export const FEATURE_NAMES = Object.freeze(Object.keys(FEATURES));
+export const SOCIAL_NAMES = Object.freeze(Object.keys(SOCIAL));
 export const ANNOUNCEMENT_CHARS = 120;
 // A pitch server's address an app may take: wss:// on throwingwood.workers.dev, no path.
 export const PITCH_SERVER =
@@ -200,6 +216,17 @@ export function checkFeatures(features = FEATURES) {
   return features;
 }
 
+// Throws when a social switch is not one of the list, or not true or false.
+export function checkSocial(social = SOCIAL) {
+  const keys = Object.keys(social ?? {});
+  if (keys.join() !== SOCIAL_NAMES.join())
+    throw new Error(`SOCIAL must be exactly ${SOCIAL_NAMES.join(", ")}`);
+  for (const k of keys)
+    if (typeof social[k] !== "boolean")
+      throw new Error(`SOCIAL.${k} is not true or false`);
+  return social;
+}
+
 // Throws when the announcement is not one plain line (or null).
 export function checkAnnouncement(text = ANNOUNCEMENT) {
   if (text === null) return text;
@@ -224,6 +251,7 @@ export function checkSettings(settings = {}) {
     visionos: VISIONOS,
     pitchServers: PITCH_SERVERS,
     features: FEATURES,
+    social: SOCIAL,
     announcement: ANNOUNCEMENT,
     ...settings,
   };
@@ -232,6 +260,7 @@ export function checkSettings(settings = {}) {
   checkPlatform("VISIONOS", s.visionos);
   checkPitchServers(s.pitchServers);
   checkFeatures(s.features);
+  checkSocial(s.social);
   checkAnnouncement(s.announcement);
   return s;
 }
@@ -253,8 +282,8 @@ const platform = (app) => ({
   supported: app.supported,
 });
 
-// The file: each Apple platform's three versions, the pitch server, the switches and
-// the line, as set above, and what the web is, from this build's release
+// The file: each Apple platform's three versions, the pitch server, the switches, the
+// social release's switches and the line, as set above, and what the web is, from this build's release
 // (src/site/release.js: the web's version, its newest engine and the older ones it
 // still plays). No commit, no time, nothing about a visitor. `settings` overrides the
 // values set above, for tests.
@@ -267,6 +296,7 @@ export function versionsFile(release, settings = {}) {
     visionos: platform(s.visionos),
     pitch: { servers: [...s.pitchServers] },
     features: { ...s.features },
+    social: { ...s.social },
     announcement: s.announcement,
     web: {
       version: release.version,

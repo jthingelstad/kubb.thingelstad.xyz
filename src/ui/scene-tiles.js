@@ -20,6 +20,10 @@ export function sceneTiles({
   labelledBy = null,
   allowUnselected = false,
   test = "scene-tile",
+  // draws a tile's picture itself, at once, in place of the game's postcard (the
+  // player card's kings: src/ui/king-picker.js); and the group's data-key
+  paint = null,
+  dataKey = "scene",
 }) {
   let current = choices.some(([v]) => v === value)
     ? value
@@ -83,14 +87,15 @@ export function sceneTiles({
     const done = canvases.every(([c, v]) => game?.sceneThumb?.(c, v));
     if (!done && game && ++tries < 120) raf = requestAnimationFrame(draw);
   };
-  if (game) raf = requestAnimationFrame(draw);
+  if (paint) for (const [c, v] of canvases) paint(c, v);
+  else if (game) raf = requestAnimationFrame(draw);
   return {
     el: h(
       "div.tiles",
       {
         role: "radiogroup",
         ...(labelledBy ? { "aria-labelledby": labelledBy } : {}),
-        "data-key": "scene",
+        "data-key": dataKey,
         "data-count": String(choices.length),
       },
       btns,

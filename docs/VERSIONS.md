@@ -50,6 +50,7 @@ browser tab's freshness, never cached.
     "holler": true,
     "errorReports": true
   },
+  "social": { "accounts": false, "kidMode": false },
   "announcement": null,
   "web": { "version": "1.44.5", "engines": ["1.13.11"] }
 }
@@ -70,6 +71,7 @@ schema stayed 1: builds from 1.2.0 read `schema` and `ios` alone, as before.
 | `tvos`, `visionos` | The same three fields for the Apple TV app and the Vision Pro app, each platform's own App Store release. `appStore` is null while the platform is not in the App Store, and then both floors are null too.                                                                       |
 | `pitch.servers`    | The pitch server's addresses, newest first, at least one: each `wss://<name>.throwingwood.workers.dev`, no path. The first is where an app plays; the others reach the same pitches (backend/pitch-server/README.md "Two addresses") and still answer for builds that carry them. |
 | `features.<name>`  | A switch for one of the apps' riskier features: `false` is off. Anything else (true, absent, another value, no file) is on. The names are below.                                                                                                                                  |
+| `social.<name>`    | A switch for one part of the social release (2.1), built dark: on only when exactly `true`. Anything else (false, absent, another value, no file) is off, the opposite of `features`. The names are below.                                                                        |
 | `announcement`     | One line an app may show on its first screen, or null: plain text, 1 to 120 characters, no line break, no link, no markup.                                                                                                                                                        |
 | `web.version`      | The web game's version (`package.json`).                                                                                                                                                                                                                                          |
 | `web.engines`      | Every engine the web carries, newest first, as full versions (`vendor/engine.json`): the live ones and any kept for replays alone.                                                                                                                                                |
@@ -85,15 +87,30 @@ The switches (`FEATURES`), each for a fault found in the field, until a fixed bu
 | `holler`       | HOLLER is neither sent nor shown.                                                                                             |
 | `errorReports` | The app sends no error reports (API.md "An error report from an app").                                                        |
 
-The web reads none of `tvos`, `visionos`, `pitch`, `features` or `announcement`: it ships a
-change by deploying.
+The social release's switches (`SOCIAL`; Jamie, 2026-12-08: everything new is built dark
+behind switches and goes on as a coordinated 2.1, though a web-only part such as accounts
+may go on first, so long as nothing a 2.0 app sees changes). Each starts `false`, and the
+pull request that releases a part sets it `true`:
+
+| Switch     | On means                                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts"). |
+| `kidMode`  | Kid is its own offline mode on the home menu and leaves the level row, which is Beginner, Club and Pro.                               |
+
+The 2.0 apps ignore the block (a reader ignores fields it does not know). The web reads
+`social` and nothing else here, once a page, through `socialOn(name)` in
+`src/net/social.js`: one GET of the page's own `/versions.json` at start, and every part
+is off on any failure (no answer, not JSON, another `schema`, a value that is not
+`true`). On 127.0.0.1 and localhost alone, `?social=accounts,kidMode` turns the named
+parts on for a test. The web reads none of `tvos`, `visionos`, `pitch`, `features` or
+`announcement`: it ships a change by deploying.
 
 Every value is set by a person, in one place: `IOS`, `TVOS`, `VISIONOS`, `PITCH_SERVERS`,
-`FEATURES` and `ANNOUNCEMENT` at the top of `src/site/versions.mjs`; the `web` values are
+`FEATURES`, `SOCIAL` and `ANNOUNCEMENT` at the top of `src/site/versions.mjs`; the `web` values are
 read from the build. `checkSettings` fails the build on any value an app could not trust:
 `supported` newer than `appStore` (no build is shut out for a version the store lacks), a
 floor on a platform not in the store, an address that is not a throwingwood.workers.dev
-`wss://`, a switch that is not true or false or not on the list, an announcement that is
+`wss://`, a switch (in `FEATURES` or `SOCIAL`) that is not true or false or not on the list, an announcement that is
 not one plain line. `tests/site/versions.test.mjs` holds the shape and today's values;
 `validate:site` holds the built file to the source, the first pitch server to the web's own
 `PITCH_URL`, each platform's `appStore` to `APPLE_TV_IN_STORE` and `VISION_IN_STORE`
@@ -177,7 +194,9 @@ tools/vendor.mjs retire <mm>`, docs/ENGINES.md), in the same pull request or aft
 6. **Something to tell app players**: set `ANNOUNCEMENT` to one plain line, and back to
    null when it has had its day. It announces nothing that is not live (AGENTS.md "The
    site").
-7. **The pitch server moves**: change `PITCH_URL` in `src/site/site.mjs` and put the new
+7. **A part of the social release goes on**: set its switch in `SOCIAL` to `true`, in the
+   pull request that releases it (for accounts, with the /privacy/ and /support/ changes).
+8. **The pitch server moves**: change `PITCH_URL` in `src/site/site.mjs` and put the new
    address first in `PITCH_SERVERS`; keep the old one listed while builds carry it.
 
 Builds before 1.2.0 (1.0.0 and 1.1.0) do not read the file: whatever they show today is

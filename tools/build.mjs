@@ -60,6 +60,8 @@ import {
   ORIGIN,
   gameBase,
   PLAY_HOST,
+  TURNSTILE_SCRIPT,
+  turnstileKey,
 } from "../src/site/site.mjs";
 import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
 
@@ -245,6 +247,9 @@ export async function buildSite({
     // the game's error reports (src/net/errors.js, API.md "report"): the deploy build
     // on the game's own host only, else null (every local build and test)
     errors: gameBase(production) ? { host: PLAY_HOST } : null,
+    // the sign-in sheet's Turnstile check (accounts, src/net/turnstile.js): the real
+    // site key in the deploy build, Cloudflare's always-pass test key in every other
+    turnstile: { sitekey: turnstileKey(production), script: TURNSTILE_SCRIPT },
   };
 
   for (const page of PAGES) {

@@ -18,6 +18,7 @@ the engine's.
 | `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below). |
 | `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                      |
 | `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                   |
+| `/signin/#t=<t>`    | Where a sign-in mail's link lands, while accounts are on ("Accounts", below): "Sign in as <email>?" and SIGN IN.                                                                                                                                                                                    |
 
 `/p/<code>?observe=1` is a shared pitch watched without a seat (WATCH on the open games
 list): in step at once, mid-match or not, it never acts or hosts and has its own card
@@ -1086,6 +1087,50 @@ and sent as its text.
     plain `restore`. Stored documents and replays are never rewritten.
 - Watching the computer keeps its North and South: that match never leaves the device
   but as a private record.
+
+## Accounts
+
+Throwing Wood 2.1's accounts (the plan's "Accounts"; Jamie, 2026-12-08), built dark: all of
+it shows only while `socialOn("accounts")` (`src/net/social.js`), which is the site's
+`/versions.json` `social.accounts` being exactly `true` (docs/VERSIONS.md). The page asks
+for that file once at start (never in the embed); until it answers, and on any failure,
+every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
+`?social=accounts,kidMode`) turns parts on for a test. Accounts are optional: every mode
+works as before without one.
+
+- **Settings' Account rows** (`accountSection` in `src/ui/account.js`, under a rule after
+  the device's rows, in MENU's Settings and on `/settings/`): signed out, one line and SIGN
+  IN; signed in, the card (its name, "<Scene> king · <city>"), "Signed in as <email>. No
+  other player sees it.", EDIT CARD, the Newsletter row (On, Off), SIGN OUT, SIGN OUT
+  EVERYWHERE, DOWNLOAD MY DATA (the api's export as `throwing-wood-account.json`) and
+  DELETE ACCOUNT, quiet, with a confirming card (KEEP IT, DELETE ACCOUNT).
+- **The sign-in sheet** (`openSignIn`): the email field, one unticked "I'm 13 or older"
+  box (no birth date is asked or kept), one unticked "Send me the Throwing Wood
+  newsletter" box, and Cloudflare Turnstile. SEND stays off until the address looks right,
+  the box is ticked and the check has passed (`canSend` in `src/net/account.js`). The
+  Turnstile script (`src/net/turnstile.js`) is loaded only when the sheet opens, with the
+  page's `config.turnstile`: the real site key in the deploy build, Cloudflare's
+  always-pass test key in every other (`turnstileKey` in `src/site/site.mjs`). Then the
+  six-digit code (SIGN IN, SEND A NEW CODE).
+- **The player card** (`openCardEditor`), after a first sign-in and from EDIT CARD: the
+  name row with its steppers (the engine's reel builder takes its place in a later
+  engine), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
+  king drawn on its scene's ground) and a city picked from the api's search
+  (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's
+  name too. Nothing on the card is typed.
+- **`/signin/`** (`src/ui/signin.js`): the mail's link is `/signin/#t=<token>`; the token
+  leaves the address bar as soon as it is read, the page shows "Sign in as <email>?"
+  (GET `account/link`), and SIGN IN (POST `account/verify`) sets the cookie and goes home,
+  through the card editor on a first sign-in. With accounts off it says signing in is not
+  open and asks the api nothing.
+
+The account's calls (`accountApi`) go to the page's own `/api` with
+`credentials: "same-origin"`, the only api calls that carry a cookie
+(`__Host-tw_session`, HttpOnly, set by the api). The contract is backend/api/API.md
+"Accounts". Turnstile's origin is in the site's CSP for scripts and frames, never in the
+embed's or `/handoff/`'s (`src/site/csp.mjs`). `tests/net/social.test.mjs`,
+`tests/net/account.test.mjs` and `tests/game/accounts-client.test.mjs` (a fake api and a
+fake Turnstile, all on this machine) hold it.
 
 ## Replays
 

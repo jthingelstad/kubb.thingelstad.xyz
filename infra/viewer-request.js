@@ -19,7 +19,7 @@
 // function twice into infra/site.json, with PLAY set and without, chosen by the site
 // stack's PlayHost parameter ("playHost" in infra/deployment.json). With PLAY set:
 //   on throwingwood.com, the game's pages (GAME_PAGE below: /p/, /e/, /practice/,
-//   /settings/, /pitch/, /embed/, /play/) answer 301 to the same path and query on
+//   /settings/, /signin/, /pitch/, /embed/, /play/) answer 301 to the same path and query on
 //   PLAY, /play/ to its root;
 //   on PLAY, / is the launcher (/play/index.html), the game's pages and every file
 //   are served as they are, and any other page answers 301 to throwingwood.com.
@@ -41,7 +41,7 @@ var MOVED_HOSTS = {
 };
 var SITE_HOST = "throwingwood.com";
 var PLAY = "";
-var GAME_PAGE = /^\/(p|e|practice|settings|pitch|embed|play)(\/|$)/;
+var GAME_PAGE = /^\/(p|e|practice|settings|signin|pitch|embed|play)(\/|$)/;
 var BOTH_PAGE = /^\/pitchside\/stats(\/|$)/;
 
 // A code is 8 to 24 characters from the alphabet below, the pitch code's

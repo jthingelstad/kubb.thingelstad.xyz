@@ -277,16 +277,32 @@ const GAME_PAGES = {
     title: `Settings · ${SITE_TITLE}`,
     description: "Your name, your throw and the sound, kept in this browser.",
   },
+  // where a sign-in mail's link lands (accounts, src/ui/signin.js): the token is in
+  // the fragment, so this one page serves every link
+  signin: {
+    path: "/signin/",
+    title: `Sign in · ${SITE_TITLE}`,
+    description: "Sign in to Kubb: Throwing Wood.",
+    pwa: false,
+    // no count of its own (docs/ANALYTICS.md has no name for it)
+    counts: false,
+  },
 };
 
 function game(mode) {
-  const { path, title, description } = GAME_PAGES[mode];
+  const {
+    path,
+    title,
+    description,
+    pwa = true,
+    counts = true,
+  } = GAME_PAGES[mode];
   return ({ tinylytics, config, assets }) =>
     gamePage({
       path,
       title,
       description,
-      config: { ...config, mode },
+      config: counts ? { ...config, mode } : { ...config, mode, counts: null },
       script: assets.main,
       styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
       // A pitch is one person's link: never indexed. Practice is a page.
@@ -298,7 +314,7 @@ function game(mode) {
       // (src/net/counts.js, docs/ANALYTICS.md), names from a fixed list and never the
       // page's address, which on /p/<code> carries the pitch's code (web 1.8.0)
       tinylytics: false,
-      pwa: true,
+      pwa,
     });
 }
 
@@ -314,7 +330,13 @@ function embed({ config, assets }) {
     description:
       "A match of Kubb: Throwing Wood, played again. Open the link to see the pitch.",
     // counts and reports nothing: its viewers are another site's readers
-    config: { ...config, mode: "embed", counts: null, errors: null },
+    config: {
+      ...config,
+      mode: "embed",
+      counts: null,
+      errors: null,
+      turnstile: null,
+    },
     script: assets.main,
     styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
     noindex: true,
@@ -389,6 +411,17 @@ export const PAGES = [
     noindex: true,
     analytics: false,
     counts: true,
+    sources: ["src"],
+  },
+  {
+    path: "/signin/",
+    file: "signin/index.html",
+    render: game("signin"),
+    game: true,
+    noindex: true,
+    // never the website's counter, and no count of its own (docs/ANALYTICS.md has no
+    // name for it)
+    analytics: false,
     sources: ["src"],
   },
   {

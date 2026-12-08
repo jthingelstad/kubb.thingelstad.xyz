@@ -51,6 +51,9 @@ export async function apiCall({
   query = null,
   fetch = globalThis.fetch,
   timeoutMs = 15000,
+  // "omit" for every call but the account's, which carry the sign-in cookie on the
+  // page's own origin (src/net/account.js: "same-origin")
+  credentials = "omit",
 }) {
   if (!base || !fetch)
     throw new ApiError("unavailable", "The server cannot be reached here.");
@@ -69,7 +72,7 @@ export async function apiCall({
       headers: body === undefined ? {} : { "content-type": "application/json" },
       body: body === undefined ? undefined : asciiJson(body),
       signal: ctl?.signal,
-      credentials: "omit",
+      credentials,
       cache: "no-store",
     });
   } catch {
@@ -77,6 +80,11 @@ export async function apiCall({
     throw timedOut
       ? new ApiError("timeout", "No answer from the server.")
       : new ApiError("closed", "Could not reach the server.");
+  }
+  // 204, no body (the account's sign out and delete): an empty answer
+  if (res.status === 204) {
+    clearTimeout(timer);
+    return {};
   }
   let data = null;
   try {

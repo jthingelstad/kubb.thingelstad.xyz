@@ -8,7 +8,13 @@
 // sounds and workers the client may make, and Tinylytics. The api function is
 // /api/* on this origin, so 'self' covers it. No inline scripts: pages carry
 // their settings as a JSON data block, which is not script.
-import { ORIGIN, PITCH_URL, PLAY_ORIGIN, httpOrigin } from "./site.mjs";
+import {
+  ORIGIN,
+  PITCH_URL,
+  PLAY_ORIGIN,
+  TURNSTILE_ORIGIN,
+  httpOrigin,
+} from "./site.mjs";
 
 export const PITCH_ORIGINS = [new URL(PITCH_URL).origin, httpOrigin(PITCH_URL)];
 
@@ -39,6 +45,14 @@ export const FRAME_SOURCES = ["'self'", ORIGIN];
 // policy leaves the origin out.
 export const PLAYDATE_SITE = "https://playdate.thingelstad.xyz";
 
+// Cloudflare Turnstile, the check on the sign-in sheet (accounts; src/net/turnstile.js,
+// TURNSTILE_ORIGIN in src/site/site.mjs): its script and its frame come from that one
+// origin, which the site's policy allows for scripts and frames only. The site sends one
+// policy for every page (CloudFront's response headers policy), so it is on every page
+// of the site, and the page loads the script only when the sign-in sheet opens. The
+// embed and /handoff/ sign nobody in and leave it out.
+export const TURNSTILE = [TURNSTILE_ORIGIN];
+
 // Where a form may post. The newsletter sign-up on the landing pages
 // (src/site/newsletter.mjs) is a plain post to Buttondown, so the site's policy
 // allows that one origin (NEWSLETTER_ORIGIN in src/site/site.mjs) beside
@@ -52,19 +66,21 @@ export function contentSecurityPolicy(
     frameAncestors = FRAME_NEVER,
     formAction = FORM_SITE,
     mediaSites = [PLAYDATE_SITE],
+    checks = TURNSTILE,
   } = {},
 ) {
   const media = mediaSites.map((site) => ` ${site}`).join("");
+  const check = checks.map((site) => ` ${site}`).join("");
   return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval' https://tinylytics.app",
+    `script-src 'self' 'wasm-unsafe-eval' https://tinylytics.app${check}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://avatars.micro.blog https://tinylytics.app${media}`,
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     `media-src 'self' data: blob:${media}`,
     "worker-src 'self' blob:",
-    `frame-src ${FRAME_SOURCES.join(" ")}`,
+    `frame-src ${FRAME_SOURCES.join(" ")}${check}`,
     "object-src 'none'",
     "base-uri 'self'",
     `form-action ${formAction.join(" ")}`,
@@ -77,6 +93,7 @@ export function embedSecurityPolicy(connect = PRODUCTION_CONNECT) {
     frameAncestors: FRAME_ANYONE,
     formAction: FORM_SELF,
     mediaSites: [],
+    checks: [],
   });
 }
 
@@ -86,5 +103,6 @@ export function handoffSecurityPolicy(connect = PRODUCTION_CONNECT) {
     frameAncestors: PLAY_ORIGIN,
     formAction: FORM_SELF,
     mediaSites: [],
+    checks: [],
   });
 }

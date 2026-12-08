@@ -59,7 +59,7 @@ function gameDevice(game, sound) {
 }
 
 export class Menu {
-  // hooks: { game, sound, howto, home, resign?, scene?, sheet?, report?, view?, release?: { text, detail }, mode }
+  // hooks: { game, sound, howto, home, resign?, scene?, sheet?, report?, view?, release?: { text, detail }, mode, account?(dev) }
   // view: { get() -> "wide" | "thrower", set(v) }
   constructor(root, hooks) {
     this.hooks = hooks;
@@ -260,9 +260,12 @@ export class Menu {
   openSettings() {
     if (!this.el || this.settings) return;
     const { game, sound } = this.hooks;
-    const card = settingsCard(gameDevice(game, sound), {
+    const dev = gameDevice(game, sound);
+    const card = settingsCard(dev, {
       done: () => this.closeSettings(),
       release: null,
+      // the Account rows while accounts are on (src/ui/account.js), else null
+      account: this.hooks.account?.(dev) ?? null,
     });
     this.settings = card;
     this.body.hidden = true;
