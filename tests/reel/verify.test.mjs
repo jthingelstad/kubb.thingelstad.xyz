@@ -44,6 +44,22 @@ test("a replay from its first snapshot plays again too", async () => {
   e.lua.global.close();
   const r = { engine: ENGINE, start: played.start, log: played.log, snap };
   assert.equal((await verify(r)).ok, true);
+  const opts = JSON.parse(played.start).opts;
+  assert.equal((await verify({ ...r, cpu: "B", setup: opts })).ok, true);
+  // a setup beside it that says another computer than the start plays (Codex on web
+  // PR #298): the link would read the setup's
+  const pro = copy(opts);
+  pro.teams.B.players[0].level = "pro";
+  assert.deepEqual(await verify({ ...r, cpu: "B", setup: pro }), {
+    ok: false,
+    why: "does-not-replay",
+    step: "computer-side",
+  });
+  assert.deepEqual(await verify({ ...r, cpu: "A", setup: opts }), {
+    ok: false,
+    why: "does-not-replay",
+    step: "computer-side",
+  });
 });
 
 test("a forged result, throw, or cut log does not replay", async () => {
