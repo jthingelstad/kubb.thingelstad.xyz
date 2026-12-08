@@ -77,6 +77,7 @@ import { holdMatch, matchHeld } from "./game/match-lock.js";
 import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
 import { resendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
+import { takeServedLook } from "./render/look.js";
 import {
   startCounts,
   counter,
@@ -231,9 +232,13 @@ const engines = makeRegistry({
 // the room's logic (a shared pitch's document, seats, staying in step) is the
 // engine's too: src/net/lobby.js, seats.js and sync.js call it, on the newest
 // unless a call names another (a match on a live older engine, docs/ENGINES.md)
-engines.onLoad((engine, mm) =>
-  mm === engines.newest ? useRoomEngine(engine) : useOlderEngine(engine),
-);
+engines.onLoad((engine, mm) => {
+  if (mm !== engines.newest) return useOlderEngine(engine);
+  useRoomEngine(engine);
+  // the site's served look (src/render/look.js): the engine checks it, and only a look
+  // it takes recolours the renderer; anything else keeps the build's colours
+  takeServedLook({ engine });
+});
 
 // The Tournament's live neighbours (src/game/neighbours.js): their worker, and the
 // bundle it loads, the newest engine's, as the page's own engine does.

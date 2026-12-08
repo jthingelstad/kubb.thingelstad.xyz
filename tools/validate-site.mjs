@@ -29,6 +29,7 @@ import {
 import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
 import { IOS, PITCH_SERVERS, versionsFile } from "../src/site/versions.mjs";
 import { NAMES_WORDS_PATH, WORDS_FILE, wordsText } from "./names-words.mjs";
+import { LOOK_MAX, LOOK_PATH, lookText, madeLook } from "./look.mjs";
 import { Engine } from "../src/engine/index.js";
 import { bundleLua } from "./lua-bundle.mjs";
 
@@ -482,6 +483,27 @@ for (const file of files.filter((f) => TEXT.includes(path.extname(f)))) {
     assert.equal(taken.ok, true, `names.extend refused it: ${taken.why}`);
     assert.equal(taken.hash, words.hash);
     assert.ok(text.length < 256 * 1024, "names-words.json is over 256 KB");
+  } finally {
+    try {
+      e.lua.global.close();
+    } catch {
+      // closed already
+    }
+  }
+}
+// /look.json (docs/VERSIONS.md "/look.json"): served on both hosts, the newest vendored
+// engine's look.make of the web's recolouring, which that engine's look.apply takes whole.
+{
+  assert.ok(resolves(LOOK_PATH), `${LOOK_PATH} does not resolve`);
+  const text = await read(LOOK_PATH.slice(1));
+  const e = await Engine.create({ sources: bundleLua() });
+  try {
+    const look = madeLook(e);
+    assert.equal(text, lookText(look), "look.json is not the engine's look");
+    const taken = e.call("look.apply", { look: text });
+    assert.equal(taken.ok, true, `look.apply refused it: ${taken.why}`);
+    assert.equal(taken.hash, look.hash);
+    assert.ok(text.length < LOOK_MAX, "look.json is over the engine's 64 KB");
   } finally {
     try {
       e.lua.global.close();

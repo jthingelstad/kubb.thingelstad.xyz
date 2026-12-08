@@ -278,7 +278,10 @@ Where the detail is (read the section before changing the part):
   (`wood.palette`, `wood.piece`, `wood.sets`), taken from this renderer; the Apple apps
   draw from them. Vendor sync generates the renderer's painted sets from `wood.sets` and the Beach,
   Minnesota and Tournament ground colours from `wood.palette`. Each site build checks
-  both tables. For the remaining palette and scene colours, change the engine first,
+  both tables. Since engine 1.13.12 both come from the look the site serves at
+  `/look.json` (the engine's look with `src/render/look-over.json` laid over it), which
+  every client's engine takes with `look.apply` and the page lays over the tables at start
+  (`src/render/look.js`, docs/VERSIONS.md "/look.json"): recolour there, not in the app. For the remaining palette and scene colours, change the engine first,
   then the renderer to match.
 - Pitch lines are thin on purpose (`src/render/world.js` `tune.lineWidth`, 1.2 cm).
 

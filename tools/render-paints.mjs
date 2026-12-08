@@ -1,61 +1,21 @@
 // Engine colours used by the canvas and reel renderers. Vendor sync writes the
-// tables, and each site build checks them against the newest carried engine.
+// tables, and each site build checks them against the newest carried engine's look.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Engine } from "../src/engine/index.js";
 import { bundleLua } from "./lua-bundle.mjs";
+import { madeLook } from "./look.mjs";
+import { paintedSets, sceneGrounds } from "../src/render/look.js";
 
 const render = new URL("../src/render/", import.meta.url);
-const color = (rgb) => "#" + rgb.toString(16).padStart(6, "0");
 
-function paintedSets({ order, names, sets }) {
-  const paints = {};
-  for (const id of order) {
-    const set = sets[id];
-    paints[id] = set
-      ? {
-          name: names[id],
-          bands: set.bands.map(([from, to, rgb]) => ({
-            from,
-            to,
-            paint: color(rgb),
-          })),
-          detail: set.detail,
-          detailPaint: color(set.detailRgb),
-          crown: color(set.head),
-          emblem: set.emblem,
-          emblemPaint: color(set.emblemRgb),
-        }
-      : null;
-  }
-  return paints;
-}
-
-// The three outdoor ground palettes the web draws directly from wood.palette.
-function sceneGrounds({ scenes }) {
-  const grounds = {};
-  for (const scene of ["beach", "snow", "tournament"]) {
-    const ground = scenes[scene].ground;
-    const fields = [
-      "pitch",
-      ...(scene === "tournament" ? ["stripe"] : []),
-      "rough",
-      "speck",
-      "sky",
-      "haze",
-      "line",
-    ];
-    grounds[scene] = Object.fromEntries(
-      fields.map((field) => [field, color(ground[field])]),
-    );
-  }
-  return grounds;
-}
-
+// The tables are made from the look the site serves (tools/look.mjs): the engine's own
+// look with the web's recolouring laid over it, so the bundled tables and /look.json agree.
 function renderPaints(engine, catalogue) {
+  const look = madeLook(engine);
   return {
-    "painted-sets.json": paintedSets(catalogue),
-    "scene-grounds.json": sceneGrounds(engine.call("wood.palette")),
+    "painted-sets.json": paintedSets({ ...catalogue, sets: look.sets }),
+    "scene-grounds.json": sceneGrounds(look),
   };
 }
 

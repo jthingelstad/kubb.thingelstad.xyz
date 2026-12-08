@@ -233,6 +233,60 @@ The iPhone, iPad, Apple TV and Vision Pro apps, from the first build on engine 1
    words; `names.extend`'s answer (`version`, `hash`, `served`, `added`) says which words
    the checks now use.
 
+## /look.json
+
+How the game looks, served (the owner, 2026-12-08: "judiciously move those static
+definition items into data that we serve"; the engine's docs/SESSION.md "Look",
+docs/CLIENTS.md "1.13.12"). Since engine 1.13.12 a scene's colours, the kubb sets' paint
+and the pieces' bare wood, crown and Night and Techno colours are one document, and a host
+can give its engine a served one with `look.apply`: `wood.palette`, `wood.sets` and
+`wood.piece` then answer with it. It is paint only: no physics, rule, hash or replay reads
+it (the engine's tests play golden matches under a recoloured look).
+
+Written by `tools/build.mjs` as the newest vendored engine's `look.make` of the web's
+recolouring, `src/render/look-over.json` (`{}`: the engine's bundled look), never by hand
+(`engineLook` in `tools/look.mjs`), and served at `https://throwingwood.com/look.json` and
+the same path on play.throwingwood.com, with `Cache-Control: public, max-age=300,
+s-maxage=60`, as versions.json. `validate:site` holds the built file to the engine's
+answer and to the engine's own `look.apply` taking it; `tools/deploy.mjs` checks the live
+bytes. The renderer's painted sets and outdoor grounds (`src/render/painted-sets.json`,
+`scene-grounds.json`) are made from the same look at vendor sync
+(`tools/render-paints.mjs`), so what the web bundles is what it serves.
+
+**Recolouring without an app release**: edit `src/render/look-over.json` (only scenes, sets
+and pieces the engine has, only keys it has; colours as integers 0 to 0xffffff, alphas 0
+to 1), run `node tools/render-paints.mjs`, and merge. The engine refuses anything else, and
+the build fails. What a look cannot change: shapes, line and ring widths, which sets a
+scene offers, a scene's surface, new scenes or sets, a detail or emblem kind no renderer
+draws, and the renderer's own colours outside the engine (the web's Night, Techno and grass
+palettes in `src/render/palette.js`).
+
+The object is the engine's `look.doc`: `format` (1), `scenes`, `sets`, `pieces` and `hash`
+(FNV-1a of the rest, as the engine makes it). About 12 KB; the engine takes at most 64 KB.
+
+The web page gives it to its newest engine as the apps do (`takeServedLook` in
+`src/render/look.js`) and, when the engine takes it, lays it over the renderer's tables;
+anything else keeps the build's.
+
+### What the Apple apps mirror
+
+The iPhone, iPad, Apple TV and Vision Pro apps, from the first build on engine 1.13.12:
+
+1. **Feature-detect**: only an engine whose `engineVersion().features` holds
+   `"servedLook"` is given the look. An older engine is left as it is.
+2. **Fetch** over HTTPS a plain GET of `https://throwingwood.com/look.json`, as
+   names-words.json is fetched: ephemeral session, no cookies, 10 s, 200 only, at most
+   64 KB, at launch and back at the front when last read more than 6 hours ago (30 minutes
+   after a failed ask); the last good text is kept on the device.
+3. **Give** the kept text, as it came, to the engine that answers `wood.*` before anything
+   reads the colours: `kubbCall("look.apply", { look: <text> })`. Check a fetched text with
+   `look.check` before keeping it.
+4. **Failure means the bundled look**: a failed fetch, a file that is not JSON, or an
+   answer of `ok: false` changes nothing; the engine keeps the look it had, whole, never
+   part of one. Show nothing either way.
+5. **A look from a newer engine** (a scene, set or key the app's engine does not have) is
+   refused whole, and that app draws its bundled look until it updates.
+
 ## What a pitch says
 
 When a member's build is too old to share an engine with the rest, the pitch cannot start
