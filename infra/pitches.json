@@ -64,6 +64,12 @@
       "Default": 33554432,
       "MinValue": 0,
       "Description": "Bytes of reports stored a UTC day (before gzip), 32 MiB; 0 is no cap"
+    },
+    "TurnstileMode": {
+      "Type": "String",
+      "Default": "observe",
+      "AllowedValues": ["observe", "enforce"],
+      "Description": "The sign-in's Turnstile check: observe (log what it says, refuse nothing) or enforce (refuse a sign-in mail it does not pass)"
     }
   },
   "Conditions": {
@@ -85,6 +91,27 @@
           { "AttributeName": "sk", "KeyType": "RANGE" }
         ],
         "TimeToLiveSpecification": { "AttributeName": "exp", "Enabled": true }
+      }
+    },
+    "AccountsTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "TableName": "throwing-wood-accounts",
+        "BillingMode": "PAY_PER_REQUEST",
+        "AttributeDefinitions": [
+          { "AttributeName": "pk", "AttributeType": "S" },
+          { "AttributeName": "sk", "AttributeType": "S" }
+        ],
+        "KeySchema": [
+          { "AttributeName": "pk", "KeyType": "HASH" },
+          { "AttributeName": "sk", "KeyType": "RANGE" }
+        ],
+        "TimeToLiveSpecification": { "AttributeName": "exp", "Enabled": true },
+        "PointInTimeRecoverySpecification": {
+          "PointInTimeRecoveryEnabled": true
+        }
       }
     },
     "GamesBucket": {
@@ -422,6 +449,44 @@
                   "Resource": { "Ref": "OriginKey" }
                 },
                 {
+                  "Sid": "AccountItems",
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:DeleteItem",
+                    "dynamodb:Query"
+                  ],
+                  "Resource": { "Fn::GetAtt": ["AccountsTable", "Arn"] }
+                },
+                {
+                  "Sid": "SignInMail",
+                  "Effect": "Allow",
+                  "Action": "ses:SendEmail",
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${MailSender}"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${MailConfigurationSet}"
+                    }
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "ses:FromAddress": { "Fn::Sub": "play@${MailSender}" }
+                    }
+                  }
+                },
+                {
+                  "Sid": "RuntimeSecret",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:throwing-wood/api-runtime-*"
+                  }
+                },
+                {
                   "Sid": "Logs",
                   "Effect": "Allow",
                   "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -478,6 +543,12 @@
             "GAME_BYTES_PER_DAY": { "Ref": "GameBytesPerDay" },
             "REPORTS_PER_DAY": { "Ref": "ReportsPerDay" },
             "REPORT_BYTES_PER_DAY": { "Ref": "ReportBytesPerDay" },
+            "ACCOUNTS_TABLE": { "Ref": "AccountsTable" },
+            "RUNTIME_SECRET": "throwing-wood/api-runtime",
+            "MAIL_FROM": { "Fn::Sub": "Throwing Wood <play@${MailSender}>" },
+            "MAIL_CONFIGURATION_SET": { "Ref": "MailConfigurationSet" },
+            "TURNSTILE_MODE": { "Ref": "TurnstileMode" },
+            "SIGNIN_ORIGIN": "https://play.throwingwood.com",
             "NODE_OPTIONS": "--enable-source-maps",
             "API_ROUTES": "site"
           }
@@ -560,6 +631,10 @@
       "Description": "Gated client API origin for CloudFront",
       "Value": { "Fn::GetAtt": ["SiteApiUrl", "FunctionUrl"] }
     },
-    "SiteApiFunctionName": { "Value": { "Ref": "SiteApiFunction" } }
+    "SiteApiFunctionName": { "Value": { "Ref": "SiteApiFunction" } },
+    "AccountsTableName": {
+      "Description": "The accounts table (API.md \"The accounts table\"): sign-ins, sessions and player cards, apart from the pitches",
+      "Value": { "Ref": "AccountsTable" }
+    }
   }
 }

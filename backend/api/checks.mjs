@@ -125,6 +125,18 @@ const STATUS = {
   "too-big": 413,
   unavailable: 503,
   failed: 500,
+  // accounts (accounts.mjs, API.md "Accounts")
+  "bad-email": 400,
+  "not-13": 400,
+  turnstile: 400,
+  "bad-code": 400,
+  "bad-name": 400,
+  "bad-king": 400,
+  "bad-city": 400,
+  "signed-out": 401,
+  expired: 404,
+  "slow-down": 429,
+  "accounts-off": 503,
 };
 function statusOf(code) {
   return STATUS[code] ?? 400;

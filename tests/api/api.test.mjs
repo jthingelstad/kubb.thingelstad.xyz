@@ -2030,7 +2030,7 @@ test("the log: one request line a call, with the refusal's code and no more", as
   await h.call("GET", "/replay", { query: `pitch=${CODE}` });
   await h.call("GET", "/api/replay", { query: "pitch=NOT-A-CODE" });
   await h.call("GET", "/nowhere/abcdefgh23");
-  await h.call("DELETE", "/report");
+  await h.call("PATCH", "/report");
   await h.call("OPTIONS", "/report", { headers: { origin: ORIGIN } });
   const bad = start();
   await h.push(bad, { ...bad.headers, "x-pitch-signature": "0".repeat(64) });

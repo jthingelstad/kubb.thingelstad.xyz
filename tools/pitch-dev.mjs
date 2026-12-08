@@ -31,6 +31,13 @@
 // made it whole is answered, when `verifier: true` (or from the command line), by the
 // reel function's own verification, or by `verifier(data)` a test passes; otherwise no
 // result is verified and a finished match's link shows no winner.
+//
+// Accounts (API.md "Accounts") are open here on a memory table (`accounts: false` closes
+// them, as production is without its table): no mail is sent, and each sign-in mail is
+// kept in `mails` (the tests read the link and code there) and its code written to the
+// log (the console, run from the command line). Turnstile passes any token but "fail", the newsletter is a list in memory
+// (`newsletter`), the city search is a fixed list (accounts-services.mjs FAKE_PLACES), and
+// the cookie is `tw_session` without Secure (a __Host- cookie needs https).
 
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -46,6 +53,9 @@ import { corsHeaders } from "../backend/pitch-server/src/http.mjs";
 import { createApi } from "../backend/api/core.mjs";
 import { memoryStore } from "../backend/api/memory-store.mjs";
 import { memoryRecords } from "../backend/api/records.mjs";
+import { memoryAccountsStore } from "../backend/api/accounts-store.mjs";
+import { fakePlaces } from "../backend/api/accounts-services.mjs";
+import { NAMES } from "../backend/pitch-server/names.mjs";
 
 // Not a secret: the key this machine's pitch server and api sign and check pushes with.
 export const LOCAL_PUSH_KEY = "local-dev-pushes-only";
@@ -61,6 +71,8 @@ export async function startPitchServer({
   verifier = false,
   reelEngines = [],
   startReel = null,
+  accounts = true,
+  signinOrigin = null,
   log = () => {},
 } = {}) {
   const store = memoryStore();
@@ -97,7 +109,33 @@ export async function startPitchServer({
         });
       }
     : null;
+  // accounts on a memory table, nothing sent anywhere
+  const mails = [];
+  const newsletter = new Set();
+  const accountOptions = accounts
+    ? {
+        store: memoryAccountsStore(),
+        sendMail: async (mail) => {
+          mails.push(mail);
+          const code = /code: (\d{3} \d{3})/.exec(mail.text)?.[1];
+          log(`sign-in code for the local api: ${code}`);
+        },
+        turnstile: async (token) => (token === "fail" ? "fail" : "pass"),
+        turnstileMode: "enforce",
+        newsletter: {
+          subscribe: async (e) => void newsletter.add(e),
+          unsubscribe: async (e) => void newsletter.delete(e),
+          remove: async (e) => void newsletter.delete(e),
+        },
+        places: fakePlaces(),
+        names: NAMES,
+        cookie: { name: "tw_session", secure: false },
+        // the mailed link opens the page (the preview), not this api
+        signinOrigin: signinOrigin ?? "http://127.0.0.1:4322",
+      }
+    : null;
   const api = createApi({
+    accounts: accountOptions,
     store,
     recordPush: records.recordPush,
     keepReport: records.keepReport,
@@ -127,6 +165,7 @@ export async function startPitchServer({
       query: url.searchParams,
       headers,
       body,
+      ip: req.socket.remoteAddress ?? null,
     });
   }
 
@@ -326,6 +365,10 @@ export async function startPitchServer({
     apiUrl: `http://${at}/api`,
     port: server.address().port,
     api: { store, records, handle: api.handle },
+    /** The sign-in mails the api would have sent: { to, subject, text, html }. */
+    mails,
+    /** The addresses on the newsletter in memory. */
+    newsletter,
     lobby,
     /** Every verification asked so far, done (`verifier`). */
     verified: () => verifying,

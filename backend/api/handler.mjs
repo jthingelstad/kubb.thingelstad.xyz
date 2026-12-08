@@ -23,6 +23,14 @@
 //   GAMES_PER_DAY, GAME_BYTES_PER_DAY, REPORTS_PER_DAY, REPORT_BYTES_PER_DAY
 //                    the day's caps on stored matches and reports (capsFromEnv); absent
 //                    or 0, none
+//   ACCOUNTS_TABLE   the accounts table (throwing-wood-accounts); absent, the account
+//                    routes answer 503 accounts-off (API.md "Accounts")
+//   RUNTIME_SECRET   the Secrets Manager secret of hand-kept keys, throwing-wood/api-runtime
+//                    (TURNSTILE_SECRET_KEY, BUTTONDOWN_API_KEY), read when first needed
+//   MAIL_FROM, MAIL_CONFIGURATION_SET   the sign-in mail's sender and SES configuration set
+//   TURNSTILE_MODE   observe (the default: log Turnstile's answer, refuse nothing) or
+//                    enforce
+//   SIGNIN_ORIGIN    where the mailed link points (https://play.throwingwood.com)
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -31,6 +39,14 @@ import { S3Client } from "@aws-sdk/client-s3";
 import { LIMITS, capsFromEnv, parseOrigins } from "./checks.mjs";
 import { ShareBusy, createApi } from "./core.mjs";
 import { dynamoStore } from "./dynamo-store.mjs";
+import { dynamoAccountsStore } from "./accounts-store.mjs";
+import {
+  buttondownList,
+  openMeteoPlaces,
+  sesMailer,
+  turnstileVerifier,
+} from "./accounts-services.mjs";
+import { NAMES } from "../pitch-server/names.mjs";
 import { s3Games, s3Pushes, s3Replays, s3Reports } from "./records.mjs";
 import { logLine } from "../log.mjs";
 import { parseEngines } from "../reels/tag.mjs";
@@ -87,6 +103,46 @@ export function pushSecrets(env, read = secretsManagerReader) {
     : null;
   return ({ scope }) =>
     scope === "production" && production ? production() : null;
+}
+
+// The hand-kept keys (throwing-wood/api-runtime, a JSON object of key and value), read
+// when first needed and cached like the push secret: { TURNSTILE_SECRET_KEY,
+// BUTTONDOWN_API_KEY, ... } or null. Never logged.
+export function runtimeSecrets(env, read = secretsManagerReader) {
+  const text = cachedSecret({
+    read: read(env.RUNTIME_SECRET),
+    what: "runtime secret",
+  });
+  return async () => {
+    const raw = await text();
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  };
+}
+
+// The accounts' options for createApi (accounts.mjs) from the environment, or null
+// (closed) without an accounts table or a sender.
+export function accountsFromEnv(env, { client, read, fetch } = {}) {
+  if (!env.ACCOUNTS_TABLE || !env.MAIL_FROM) return null;
+  const keys = runtimeSecrets(env, read);
+  return {
+    store: dynamoAccountsStore({ client, table: env.ACCOUNTS_TABLE }),
+    sendMail: sesMailer({
+      from: env.MAIL_FROM,
+      configurationSet: env.MAIL_CONFIGURATION_SET || null,
+    }),
+    turnstile: turnstileVerifier({ fetch, keys }),
+    turnstileMode: env.TURNSTILE_MODE === "enforce" ? "enforce" : "observe",
+    newsletter: buttondownList({ fetch, keys }),
+    places: openMeteoPlaces({ fetch }),
+    names: NAMES,
+    cookie: { name: "__Host-tw_session", secure: true },
+    signinOrigin: env.SIGNIN_ORIGIN || "https://play.throwingwood.com",
+  };
 }
 
 export function secretsManagerReader(secretId) {
@@ -187,6 +243,9 @@ export function fromEvent(event) {
   const headers = {};
   for (const [k, v] of Object.entries(event.headers ?? {}))
     headers[k.toLowerCase()] = v;
+  // payload 2.0 carries the request's cookies apart from its headers
+  if (Array.isArray(event.cookies) && event.cookies.length)
+    headers.cookie = event.cookies.join("; ");
   const body = event.body
     ? Buffer.from(event.body, event.isBase64Encoded ? "base64" : "utf8")
     : Buffer.alloc(0);
@@ -196,14 +255,42 @@ export function fromEvent(event) {
     query: new URLSearchParams(event.rawQueryString ?? ""),
     headers,
     body,
+    ip: viewerIp(headers, event.requestContext?.http?.sourceIp),
   };
 }
 
-export const toResult = (res) => ({
-  statusCode: res.status,
-  headers: res.headers,
-  body: res.body,
-});
+// The address of the player's device, for the accounts' per-network limits only (never
+// logged or kept: accounts.mjs keeps a hash of its network). Behind CloudFront the
+// connection is CloudFront's (`sourceIp`); CloudFront names the viewer in
+// CloudFront-Viewer-Address when the origin request policy passes it, and always adds it
+// as the last X-Forwarded-For entry before any that are CloudFront's own. Entries before
+// it are whatever the viewer sent and are not believed.
+export function viewerIp(headers, sourceIp = null) {
+  const viewer = headers["cloudfront-viewer-address"];
+  if (typeof viewer === "string" && viewer.includes(":"))
+    return viewer.slice(0, viewer.lastIndexOf(":")).replace(/^\[|\]$/g, "");
+  const xff = headers["x-forwarded-for"];
+  if (typeof xff === "string" && xff) {
+    const list = xff
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    while (list.length > 1 && list[list.length - 1] === sourceIp) list.pop();
+    if (list.length) return list[list.length - 1];
+  }
+  return sourceIp ?? null;
+}
+
+// A function URL's answer: a cookie goes in `cookies` (payload 2.0), not the headers.
+export const toResult = (res) => {
+  const { "set-cookie": cookie, ...headers } = res.headers ?? {};
+  return {
+    statusCode: res.status,
+    headers,
+    body: res.body,
+    ...(cookie ? { cookies: [cookie] } : {}),
+  };
+};
 
 // A function URL's event, or (the push function's own, never from its URL, which
 // sends only HTTP events) { verify: { pitch, made, n } }, answered by the api's verify.
@@ -282,6 +369,11 @@ export function handler(event) {
         secret: push ? pushSecrets(process.env) : undefined,
         origins: parseOrigins(process.env.ALLOWED_ORIGINS),
         originKey: site ? originGate(process.env) : null,
+        accounts: site
+          ? accountsFromEnv(process.env, {
+              client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+            })
+          : null,
         limits: { ...LIMITS, ...capsFromEnv(process.env) },
       }),
     );
