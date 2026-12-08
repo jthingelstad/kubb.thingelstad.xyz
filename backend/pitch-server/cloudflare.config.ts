@@ -51,7 +51,7 @@ const WORKERS = {
   pitch: { name: "pitch", owner: false },
 } as const;
 // Bump with each deploy; both Workers carry the same code and the same number.
-const VERSION = "15";
+const VERSION = "16";
 const ORIGINS = "https://throwingwood.com,https://play.throwingwood.com";
 const NAMESPACES = { connections: "1001", pitches: "1002" };
 
