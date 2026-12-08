@@ -67,23 +67,32 @@ export function sceneGrounds({ scenes }) {
   );
 }
 
+// Bumped each time a look changes a colour the renderer holds, for a drawing cached from
+// those tables to be made again (terrain.js's palettes; Codex on #302).
+export let lookRevision = 0;
+
 function replace(into, from) {
+  if (JSON.stringify(into) === JSON.stringify(from)) return false;
   for (const k of Object.keys(into)) delete into[k];
   Object.assign(into, from);
+  return true;
 }
 
 // A whole look (the engine's look.doc) laid over the tables the renderer reads, in place
 // (palette.js and the scenes hold these very objects). A set or scene the look does not
 // have keeps what it had. Returns the look's hash.
 export function useLook(look, sets = SET_TABLES, grounds = GROUND_TABLES) {
+  let changed = false;
   for (const [id, set] of Object.entries(sets)) {
     if (set && look.sets?.[id])
-      replace(set, paintedSet(set.name, look.sets[id]));
+      changed = replace(set, paintedSet(set.name, look.sets[id])) || changed;
   }
   for (const scene of GROUND_SCENES) {
     const g = look.scenes?.[scene]?.ground;
-    if (g && grounds[scene]) replace(grounds[scene], sceneGround(scene, g));
+    if (g && grounds[scene])
+      changed = replace(grounds[scene], sceneGround(scene, g)) || changed;
   }
+  if (changed) lookRevision++;
   return look.hash;
 }
 
