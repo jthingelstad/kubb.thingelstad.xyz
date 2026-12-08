@@ -22,6 +22,7 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
     Object.fromEntries(Object.entries(R).map(([id, r]) => [id, r.Type])),
     {
       PitchesTable: "AWS::DynamoDB::Table",
+      AccountsTable: "AWS::DynamoDB::Table",
       GamesBucket: "AWS::S3::Bucket",
       GamesBucketPolicy: "AWS::S3::BucketPolicy",
       ProdPushSecret: "AWS::SecretsManager::Secret",
@@ -305,6 +306,55 @@ test("the SES sender: throwingwood.com, DKIM, bounce domain, its own configurati
   ]);
   for (const id of ["DkimRecords", "MailFromRecords", "MailConfigurationSet"])
     assert.ok(pitches.Outputs[id], id);
+});
+
+// Accounts (backend/api/API.md "Accounts", "The accounts table"): a table of their own,
+// kept if the stack goes, that only the client function may read and write; the sign-in
+// mail from the stack's sender alone; the hand-kept keys' secret read, never made here.
+test("the accounts table and the client function's grants for it", () => {
+  const t = R.AccountsTable;
+  assert.equal(t.DeletionPolicy, "Retain");
+  assert.equal(t.UpdateReplacePolicy, "Retain");
+  assert.equal(t.Properties.TableName, "throwing-wood-accounts");
+  assert.equal(t.Properties.BillingMode, "PAY_PER_REQUEST");
+  assert.deepEqual(t.Properties.KeySchema, R.PitchesTable.Properties.KeySchema);
+  assert.deepEqual(t.Properties.TimeToLiveSpecification, {
+    AttributeName: "exp",
+    Enabled: true,
+  });
+  const st = R.SiteApiRole.Properties.Policies[0].PolicyDocument.Statement;
+  const by = Object.fromEntries(st.filter((s) => s.Sid).map((s) => [s.Sid, s]));
+  assert.deepEqual(by.AccountItems.Action, [
+    "dynamodb:GetItem",
+    "dynamodb:PutItem",
+    "dynamodb:UpdateItem",
+    "dynamodb:DeleteItem",
+    "dynamodb:Query",
+  ]);
+  assert.deepEqual(by.AccountItems.Resource, {
+    "Fn::GetAtt": ["AccountsTable", "Arn"],
+  });
+  assert.equal(by.SignInMail.Action, "ses:SendEmail");
+  assert.deepEqual(by.SignInMail.Condition.StringEquals["ses:FromAddress"], {
+    "Fn::Sub": "play@${MailSender}",
+  });
+  assert.match(
+    by.RuntimeSecret.Resource["Fn::Sub"],
+    /:secret:throwing-wood\/api-runtime-\*$/,
+  );
+  // the push function has none of it
+  const push = JSON.stringify(R.ApiRole);
+  assert.doesNotMatch(push, /AccountsTable|ses:|api-runtime/);
+  const env = R.SiteApiFunction.Properties.Environment.Variables;
+  assert.deepEqual(env.ACCOUNTS_TABLE, { Ref: "AccountsTable" });
+  assert.equal(env.RUNTIME_SECRET, "throwing-wood/api-runtime");
+  assert.deepEqual(env.MAIL_CONFIGURATION_SET, { Ref: "MailConfigurationSet" });
+  assert.deepEqual(env.TURNSTILE_MODE, { Ref: "TurnstileMode" });
+  assert.equal(pitches.Parameters.TurnstileMode.Default, "observe");
+  assert.equal(
+    R.ApiFunction.Properties.Environment.Variables.ACCOUNTS_TABLE,
+    undefined,
+  );
 });
 
 // No alert mails anyone: no budget, no CloudWatch alarm, no SNS topic. The

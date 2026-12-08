@@ -47,11 +47,25 @@ test("the whole list: every action and the fields it may carry", () => {
       share: ["front", "engine", "outcome", "why"],
       reel: ["outcome", "why"],
       replay: ["outcome"],
+      "account-start": ["turnstile", "outcome"],
+      "account-verify": ["via", "outcome", "created"],
+      "account-delete": [],
     },
   );
   // nothing on the list can say who or which pitch
   const all = Object.values(PRODUCT_FIELDS).flatMap((f) => Object.keys(f));
-  for (const never of ["pitch", "code", "name", "member", "id", "text", "ip"])
+  for (const never of [
+    "pitch",
+    "code",
+    "name",
+    "member",
+    "id",
+    "text",
+    "ip",
+    "email",
+    "account",
+    "city",
+  ])
     assert.ok(!all.includes(never), never);
 });
 

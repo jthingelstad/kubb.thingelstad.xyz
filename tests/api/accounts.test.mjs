@@ -1,0 +1,1028 @@
+// Accounts (backend/api/accounts.mjs, API.md "Accounts"): every route over the memory
+// table and over the DynamoDB table on a fake, with the mail, Turnstile, the newsletter
+// and the city search as fakes, so nothing here sends or calls out. Also the abuse
+// cases: limits, wrong codes, links used twice, typed cities, cookies from elsewhere, and
+// that no log line says who.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { createApi } from "../../backend/api/core.mjs";
+import { memoryStore } from "../../backend/api/memory-store.mjs";
+import {
+  ACCOUNT_LIMITS,
+  KINGS,
+  cityOf,
+  emailOf,
+  networkOf,
+  signinMail,
+} from "../../backend/api/accounts.mjs";
+import {
+  dynamoAccountsStore,
+  memoryAccountsStore,
+} from "../../backend/api/accounts-store.mjs";
+import {
+  FAKE_PLACES,
+  buttondownList,
+  fakePlaces,
+  openMeteoPlaces,
+  turnstileVerifier,
+} from "../../backend/api/accounts-services.mjs";
+import {
+  accountsFromEnv,
+  fromEvent,
+  toResult,
+  viewerIp,
+} from "../../backend/api/handler.mjs";
+import { NAMES } from "../../backend/pitch-server/names.mjs";
+import { fakeDynamo } from "./fake-dynamo.mjs";
+
+const T0 = Date.UTC(2026, 11, 8, 12, 0, 0);
+const ORIGIN = "https://play.throwingwood.com";
+const EMAIL = "player@example.com";
+const NAME = "Brave Birch";
+const CITY = {
+  name: "Minneapolis",
+  region: "Minnesota",
+  country: "United States",
+  lat: 45,
+  lon: -93.3,
+};
+
+function setup({
+  kind = "memory",
+  turnstileMode = "enforce",
+  turnstile,
+  places = fakePlaces(),
+  newsletterFails = false,
+  mailFails = false,
+  limits = ACCOUNT_LIMITS,
+} = {}) {
+  let t = T0;
+  const now = () => t;
+  const lines = [];
+  const mails = [];
+  const list = { calls: [], on: new Set() };
+  const fake = kind === "dynamo" ? fakeDynamo() : null;
+  const store =
+    kind === "dynamo"
+      ? dynamoAccountsStore({ client: fake, table: "accounts", now })
+      : memoryAccountsStore({ now });
+  const api = createApi({
+    store: memoryStore({ now }),
+    origins: [ORIGIN],
+    now,
+    log: (line) => lines.push(line),
+    accounts: {
+      store,
+      sendMail: async (m) => {
+        if (mailFails) throw new Error("SES said no");
+        mails.push(m);
+      },
+      turnstile:
+        turnstile ?? (async (token) => (token === "good" ? "pass" : "fail")),
+      turnstileMode,
+      newsletter: {
+        async subscribe(e) {
+          list.calls.push(["subscribe", e]);
+          if (newsletterFails) throw new Error("Buttondown said no");
+          list.on.add(e);
+        },
+        async unsubscribe(e) {
+          list.calls.push(["unsubscribe", e]);
+          if (newsletterFails) throw new Error("Buttondown said no");
+          list.on.delete(e);
+        },
+        async remove(e) {
+          list.calls.push(["remove", e]);
+          list.on.delete(e);
+        },
+      },
+      places,
+      names: NAMES,
+      cookie: { name: "__Host-tw_session", secure: true },
+      signinOrigin: ORIGIN,
+      limits,
+    },
+  });
+  let ipSeq = 0;
+  async function call(method, path, { body, cookie, ip, query = "" } = {}) {
+    const res = await api.handle({
+      method,
+      path: `/api${path}`,
+      query: new URLSearchParams(query),
+      headers: {
+        origin: ORIGIN,
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(cookie ? { cookie } : {}),
+      },
+      body:
+        body === undefined
+          ? Buffer.alloc(0)
+          : Buffer.from(typeof body === "string" ? body : JSON.stringify(body)),
+      ip: ip ?? `10.0.${++ipSeq % 250}.7`,
+    });
+    return {
+      ...res,
+      json: res.body ? JSON.parse(res.body) : null,
+      cookie: res.headers["set-cookie"] ?? null,
+    };
+  }
+  const start = (body = {}, opts) =>
+    call("POST", "/account/start", {
+      body: {
+        email: EMAIL,
+        turnstile: "good",
+        over13: true,
+        newsletter: false,
+        ...body,
+      },
+      ...opts,
+    });
+  const lastMail = () => {
+    const m = mails.at(-1);
+    return {
+      ...m,
+      token: /#t=([A-Za-z0-9_-]+)/.exec(m.text)[1],
+      code: /code: (\d{3}) (\d{3})/.exec(m.text).slice(1).join(""),
+    };
+  };
+  const cookieOf = (res) => res.cookie.split(";")[0];
+  async function signIn(email = EMAIL, extra = {}) {
+    assert.equal((await start({ email, ...extra })).status, 202);
+    const res = await call("POST", "/account/verify", {
+      body: { token: lastMail().token },
+    });
+    assert.equal(res.status, 200);
+    return { res, cookie: cookieOf(res) };
+  }
+  return {
+    api,
+    call,
+    start,
+    signIn,
+    lastMail,
+    cookieOf,
+    mails,
+    lines,
+    list,
+    store,
+    fake,
+    advance: (ms) => (t += ms),
+  };
+}
+
+const product = (lines, action) =>
+  lines.filter((l) => l.event === "product" && l.action === action);
+
+for (const kind of ["memory", "dynamo"]) {
+  test(`${kind}: sign up by link, the account, the cookie`, async () => {
+    const s = setup({ kind });
+    const res = await s.start({ newsletter: true });
+    assert.equal(res.status, 202);
+    assert.deepEqual(res.json, { sent: true });
+    assert.equal(s.mails.length, 1);
+    const m = s.lastMail();
+    assert.equal(m.to, EMAIL);
+    assert.match(m.text, new RegExp(`${ORIGIN}/signin/#t=`));
+    assert.match(m.html, /Sign in to Throwing Wood/);
+    // the newsletter waits for the link
+    assert.deepEqual(s.list.calls, []);
+
+    const shown = await s.call("GET", "/account/link", {
+      query: `t=${m.token}`,
+    });
+    assert.equal(shown.status, 200);
+    assert.deepEqual(shown.json, { email: EMAIL });
+
+    const v = await s.call("POST", "/account/verify", {
+      body: { token: m.token },
+    });
+    assert.equal(v.status, 200);
+    const a = v.json.account;
+    assert.match(a.id, /^[A-Za-z0-9_-]{16}$/);
+    assert.equal(a.email, EMAIL);
+    assert.equal(a.newsletter, true);
+    assert.equal(a.card, null);
+    assert.equal(a.created, T0);
+    assert.deepEqual(Object.keys(a).sort(), [
+      "card",
+      "created",
+      "email",
+      "id",
+      "newsletter",
+    ]);
+    assert.deepEqual(s.list.calls, [["subscribe", EMAIL]]);
+    const parts = v.cookie.split("; ");
+    assert.match(
+      parts[0],
+      /^__Host-tw_session=[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{43}$/,
+    );
+    for (const p of ["Path=/", "HttpOnly", "SameSite=Lax", "Secure"])
+      assert.ok(parts.includes(p), p);
+    assert.ok(parts.includes(`Max-Age=${ACCOUNT_LIMITS.sessionMax}`));
+
+    const me = await s.call("GET", "/account", { cookie: s.cookieOf(v) });
+    assert.equal(me.status, 200);
+    assert.deepEqual(me.json, v.json);
+
+    // the link is good once
+    const again = await s.call("POST", "/account/verify", {
+      body: { token: m.token },
+    });
+    assert.equal(again.status, 404);
+    assert.equal(again.json.error, "expired");
+    assert.equal(
+      (await s.call("GET", "/account/link", { query: `t=${m.token}` })).status,
+      404,
+    );
+    assert.deepEqual(
+      product(s.lines, "account-verify").map(({ event, ...l }) => l),
+      [
+        { action: "account-verify", via: "link", outcome: "ok", created: true },
+        { action: "account-verify", via: "link", outcome: "expired" },
+      ],
+    );
+  });
+
+  test(`${kind}: signing in again finds the same account`, async () => {
+    const s = setup({ kind });
+    const first = await s.signIn();
+    const second = await s.signIn(" Player@Example.COM ");
+    assert.equal(second.res.json.account.id, first.res.json.account.id);
+    assert.notEqual(second.cookie, first.cookie);
+    // both sessions work
+    for (const cookie of [first.cookie, second.cookie])
+      assert.equal((await s.call("GET", "/account", { cookie })).status, 200);
+    assert.equal(product(s.lines, "account-verify")[1].created, false);
+  });
+
+  test(`${kind}: the code, wrong codes and the fifth`, async () => {
+    const s = setup({ kind });
+    await s.start();
+    const { code } = s.lastMail();
+    const wrong = code === "000000" ? "000001" : "000000";
+    for (let i = 0; i < 4; i++) {
+      const r = await s.call("POST", "/account/verify", {
+        body: { email: EMAIL, code: wrong },
+      });
+      assert.equal(r.status, 400);
+      assert.equal(r.json.error, "bad-code");
+    }
+    const ok = await s.call("POST", "/account/verify", {
+      body: { email: EMAIL.toUpperCase(), code },
+    });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.cookie);
+
+    // five wrong kill the login: the right code and the link then fail
+    await s.start();
+    const m = s.lastMail();
+    const wrong2 = m.code === "000000" ? "000001" : "000000";
+    for (let i = 0; i < 5; i++)
+      assert.equal(
+        (
+          await s.call("POST", "/account/verify", {
+            body: { email: EMAIL, code: wrong2 },
+          })
+        ).json.error,
+        "bad-code",
+      );
+    const late = await s.call("POST", "/account/verify", {
+      body: { email: EMAIL, code: m.code },
+    });
+    assert.equal(late.status, 404);
+    assert.equal(late.json.error, "expired");
+    assert.equal(
+      (await s.call("POST", "/account/verify", { body: { token: m.token } }))
+        .json.error,
+      "expired",
+    );
+    assert.ok(
+      product(s.lines, "account-verify").some((l) => l.outcome === "killed"),
+    );
+    // a malformed code is a wrong code, and spends no try
+    assert.equal(
+      (
+        await s.call("POST", "/account/verify", {
+          body: { email: EMAIL, code: "12345" },
+        })
+      ).json.error,
+      "bad-code",
+    );
+  });
+
+  test(`${kind}: links and codes last 15 minutes, and a new one replaces the last`, async () => {
+    const s = setup({ kind });
+    await s.start();
+    const first = s.lastMail();
+    await s.start();
+    const second = s.lastMail();
+    assert.equal(
+      (
+        await s.call("POST", "/account/verify", {
+          body: { token: first.token },
+        })
+      ).status,
+      404,
+    );
+    if (first.code !== second.code)
+      assert.equal(
+        (
+          await s.call("POST", "/account/verify", {
+            body: { email: EMAIL, code: first.code },
+          })
+        ).json.error,
+        "bad-code",
+      );
+    s.advance(15 * 60 * 1000 + 1000);
+    assert.equal(
+      (await s.call("GET", "/account/link", { query: `t=${second.token}` }))
+        .json.error,
+      "expired",
+    );
+    assert.equal(
+      (
+        await s.call("POST", "/account/verify", {
+          body: { email: EMAIL, code: second.code },
+        })
+      ).json.error,
+      "expired",
+    );
+  });
+
+  test(`${kind}: sessions, 14 days from last use and 90 at most`, async () => {
+    const s = setup({ kind });
+    const { cookie } = await s.signIn();
+    const DAY = 24 * 3600 * 1000;
+    // used every 10 days: alive until day 90
+    for (let d = 10; d < 90; d += 10) {
+      s.advance(10 * DAY);
+      assert.equal(
+        (await s.call("GET", "/account", { cookie })).status,
+        200,
+        d,
+      );
+    }
+    s.advance(10 * DAY); // day 90
+    const gone = await s.call("GET", "/account", { cookie });
+    assert.equal(gone.status, 401);
+    assert.equal(gone.json.error, "signed-out");
+    assert.match(gone.cookie, /Max-Age=0/);
+
+    const idle = await s.signIn();
+    s.advance(14 * DAY + 1000);
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: idle.cookie })).status,
+      401,
+    );
+  });
+
+  test(`${kind}: the card: a generated name, a king, a city from the search`, async () => {
+    const s = setup({ kind });
+    const { cookie } = await s.signIn();
+    const put = (body) => s.call("PUT", "/account/card", { cookie, body });
+    const good = { name: NAME, king: "mars", city: CITY };
+    assert.ok(NAMES.valid("player", NAME));
+    const ok = await put(good);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(ok.json.account.card, good);
+
+    for (const [body, error] of [
+      [{ ...good, name: "Jamie" }, "bad-name"],
+      [{ ...good, name: "Player 1" }, "bad-name"],
+      [{ ...good, name: `${NAME} ` }, "bad-name"],
+      [{ ...good, name: 7 }, "bad-name"],
+      [{ ...good, king: "kid" }, "bad-king"],
+      [{ ...good, king: "minnesota" }, "bad-king"],
+      [{ ...good, city: { ...CITY, name: "My House" } }, "bad-city"],
+      [{ ...good, city: { ...CITY, region: "Anything typed" } }, "bad-city"],
+      [{ ...good, city: { ...CITY, lat: 46 } }, "bad-city"],
+      [{ ...good, city: { ...CITY, lat: 200 } }, "bad-city"],
+      [{ ...good, city: "Minneapolis" }, "bad-city"],
+    ]) {
+      const r = await put(body);
+      assert.equal(r.status, 400, JSON.stringify(body));
+      assert.equal(r.json.error, error, JSON.stringify(body));
+    }
+    // unrounded coordinates from a client are rounded and still match
+    const fine = await put({
+      ...good,
+      king: "day",
+      city: { ...CITY, lat: 44.97997, lon: -93.26384 },
+    });
+    assert.equal(fine.status, 200);
+    assert.deepEqual(fine.json.account.card.city, CITY);
+    assert.equal(fine.json.account.card.king, "day");
+    // signed out: no card
+    assert.equal(
+      (await s.call("PUT", "/account/card", { body: good })).status,
+      401,
+    );
+  });
+
+  test(`${kind}: newsletter on and off, and a list that will not answer`, async () => {
+    const s = setup({ kind });
+    const { cookie } = await s.signIn();
+    const set = (on) =>
+      s.call("PUT", "/account/newsletter", { cookie, body: { on } });
+    assert.equal((await set(true)).json.account.newsletter, true);
+    assert.equal((await set(false)).json.account.newsletter, false);
+    assert.deepEqual(s.list.calls, [
+      ["subscribe", EMAIL],
+      ["unsubscribe", EMAIL],
+    ]);
+    // the same again calls nobody
+    await set(false);
+    assert.equal(s.list.calls.length, 2);
+    assert.equal((await set("yes")).json.error, "bad-message");
+
+    const down = setup({ kind, newsletterFails: true });
+    const signed = await down.signIn(EMAIL, { newsletter: true });
+    // the sign-in still works; the box is not on
+    assert.equal(signed.res.json.account.newsletter, false);
+    const r = await down.call("PUT", "/account/newsletter", {
+      cookie: signed.cookie,
+      body: { on: true },
+    });
+    assert.equal(r.status, 503);
+    assert.equal(
+      (await down.call("GET", "/account", { cookie: signed.cookie })).json
+        .account.newsletter,
+      false,
+    );
+  });
+
+  test(`${kind}: sign out, and sign out everywhere`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn();
+    const b = await s.signIn();
+    const out = await s.call("POST", "/account/signout", {
+      cookie: a.cookie,
+      body: {},
+    });
+    assert.equal(out.status, 204);
+    assert.match(out.cookie, /^__Host-tw_session=; .*Max-Age=0/);
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: a.cookie })).status,
+      401,
+    );
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: b.cookie })).status,
+      200,
+    );
+    const c = await s.signIn();
+    await s.call("POST", "/account/signout", {
+      cookie: c.cookie,
+      body: { everywhere: true },
+    });
+    for (const x of [b, c])
+      assert.equal(
+        (await s.call("GET", "/account", { cookie: x.cookie })).status,
+        401,
+      );
+    // signed out already, or no body: still 204
+    assert.equal((await s.call("POST", "/account/signout")).status, 204);
+  });
+
+  test(`${kind}: download my data`, async () => {
+    const s = setup({ kind });
+    const { cookie } = await s.signIn();
+    await s.call("PUT", "/account/card", {
+      cookie,
+      body: { name: NAME, king: "snow", city: CITY },
+    });
+    const r = await s.call("GET", "/account/export", { cookie });
+    assert.equal(r.status, 200);
+    assert.match(r.headers["content-disposition"], /attachment/);
+    assert.equal(r.json.account.email, EMAIL);
+    assert.equal(r.json.account.card.king, "snow");
+    assert.equal(r.json.sessions.length, 1);
+    assert.deepEqual(Object.keys(r.json.sessions[0]).sort(), [
+      "made",
+      "until",
+      "used",
+    ]);
+    assert.doesNotMatch(r.body, /[0-9a-f]{64}/); // no hash of anything
+    assert.equal((await s.call("GET", "/account/export")).status, 401);
+  });
+
+  test(`${kind}: delete the account: every row, the session, the list`, async () => {
+    const s = setup({ kind });
+    const { cookie, res } = await s.signIn(EMAIL, { newsletter: true });
+    const id = res.json.account.id;
+    await s.call("PUT", "/account/card", {
+      cookie,
+      body: { name: NAME, king: "bw", city: CITY },
+    });
+    await s.start(); // a login in flight goes too
+    const del = await s.call("DELETE", "/account", { cookie });
+    assert.equal(del.status, 204);
+    assert.match(del.cookie, /Max-Age=0/);
+    assert.deepEqual(s.list.calls.at(-1), ["remove", EMAIL]);
+    assert.equal((await s.call("GET", "/account", { cookie })).status, 401);
+    const rows = s.fake
+      ? [...s.fake.items.values()]
+      : [...s.store.items.values()];
+    assert.deepEqual(
+      rows.filter((r) => !r.pk.startsWith("limit#")),
+      [],
+      "only the limits' counters are left",
+    );
+    assert.ok(!JSON.stringify(rows).includes(id));
+    assert.equal(product(s.lines, "account-delete").length, 1);
+    // signing in again makes a new account
+    const again = await s.signIn();
+    assert.notEqual(again.res.json.account.id, id);
+
+    // an address this account never put on the list is not taken off it
+    const t = setup({ kind });
+    const other = await t.signIn();
+    await t.call("DELETE", "/account", { cookie: other.cookie });
+    assert.deepEqual(t.list.calls, []);
+  });
+}
+
+test("start: what it refuses, and the same answer for every address", async () => {
+  const s = setup();
+  const cases = [
+    [{ email: "not an address" }, "bad-email"],
+    [{ email: "a@b" }, "bad-email"],
+    [{ email: "a@b.com, c@d.com" }, "bad-email"],
+    [{ email: "a@b.com\r\nBcc: c@d.com" }, "bad-email"],
+    [{ email: `${"a".repeat(250)}@b.com` }, "bad-email"],
+    [{ email: 7 }, "bad-email"],
+    [{ over13: false }, "not-13"],
+    [{ over13: "true" }, "not-13"],
+    [{ over13: undefined }, "not-13"],
+    [{ turnstile: "bad" }, "turnstile"],
+    [{ turnstile: "" }, "turnstile"],
+    [{ turnstile: undefined }, "turnstile"],
+  ];
+  for (const [body, error] of cases) {
+    const r = await s.start(body);
+    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.equal(r.json.error, error, JSON.stringify(body));
+  }
+  assert.equal(s.mails.length, 0);
+  // an address with an account and one without are answered alike
+  await s.signIn("known@example.com");
+  const known = await s.start({ email: "known@example.com" });
+  const unknown = await s.start({ email: "new@example.com" });
+  assert.equal(known.status, unknown.status);
+  assert.equal(known.body, unknown.body);
+  assert.equal(
+    (await s.call("POST", "/account/start", { body: "[]" })).json.error,
+    "bad-message",
+  );
+  assert.equal(
+    (await s.call("POST", "/account/start", { body: "{" })).json.error,
+    "bad-message",
+  );
+  const big = await s.call("POST", "/account/start", {
+    body: { email: EMAIL, pad: "x".repeat(5000) },
+  });
+  assert.equal(big.status, 413);
+});
+
+test("Turnstile in observe mode refuses nothing and says what it saw", async () => {
+  const s = setup({
+    turnstileMode: "observe",
+    turnstile: async (t) => {
+      if (t === "boom") throw new Error("network");
+      return t === "good" ? "pass" : "fail";
+    },
+  });
+  for (const turnstile of ["good", "bad", undefined, "boom"])
+    assert.equal((await s.start({ turnstile })).status, 202);
+  assert.deepEqual(
+    product(s.lines, "account-start").map((l) => l.turnstile),
+    ["pass", "fail", "missing", "error"],
+  );
+  // enforce: an error is a refusal
+  const e = setup({
+    turnstile: async () => {
+      throw new Error("down");
+    },
+  });
+  assert.equal((await e.start()).json.error, "turnstile");
+});
+
+test("limits: per address, per network, mail a day", async () => {
+  const s = setup();
+  for (let i = 0; i < ACCOUNT_LIMITS.linksPerAddressHour; i++)
+    assert.equal((await s.start()).status, 202);
+  const over = await s.start();
+  assert.equal(over.status, 429);
+  assert.equal(over.json.error, "slow-down");
+  // another address goes on; the next hour the first does too
+  assert.equal((await s.start({ email: "other@example.com" })).status, 202);
+  s.advance(3600 * 1000);
+  assert.equal((await s.start()).status, 202);
+
+  const n = setup();
+  const ip = "198.51.100.23";
+  for (let i = 0; i < ACCOUNT_LIMITS.linksPerNetworkHour; i++)
+    assert.equal(
+      (await n.start({ email: `p${i}@example.com` }, { ip })).status,
+      202,
+    );
+  // the same /24 is the same network
+  assert.equal(
+    (await n.start({ email: "late@example.com" }, { ip: "198.51.100.99" }))
+      .status,
+    429,
+  );
+  assert.equal(
+    (await n.start({ email: "late@example.com" }, { ip: "198.51.101.99" }))
+      .status,
+    202,
+  );
+
+  const d = setup({ limits: { ...ACCOUNT_LIMITS, mailsPerDay: 3 } });
+  for (let i = 0; i < 3; i++)
+    assert.equal((await d.start({ email: `d${i}@example.com` })).status, 202);
+  assert.equal((await d.start({ email: "d9@example.com" })).status, 429);
+  assert.deepEqual(product(d.lines, "account-start").at(-1), {
+    event: "product",
+    action: "account-start",
+    turnstile: "pass",
+    outcome: "slow-down",
+  });
+
+  // codes tried from one network
+  const v = setup({ limits: { ...ACCOUNT_LIMITS, verifiesPerNetworkHour: 3 } });
+  await v.start();
+  for (let i = 0; i < 3; i++)
+    await v.call("POST", "/account/verify", {
+      body: { email: EMAIL, code: "999999" },
+      ip: "203.0.113.5",
+    });
+  assert.equal(
+    (
+      await v.call("POST", "/account/verify", {
+        body: { email: EMAIL, code: "999999" },
+        ip: "203.0.113.5",
+      })
+    ).json.error,
+    "slow-down",
+  );
+});
+
+test("a mail that cannot be sent is a 503, and the address is not said", async () => {
+  const s = setup({ mailFails: true });
+  const r = await s.start();
+  assert.equal(r.status, 503);
+  assert.equal(r.json.error, "unavailable");
+});
+
+test("places: rounded, at most eight, nothing for a short search", async () => {
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    name: `Mintown ${i}`,
+    region: "",
+    country: "Nowhere",
+    lat: 10 + i * 0.123,
+    lon: -20.06,
+  }));
+  const s = setup({ places: fakePlaces([...FAKE_PLACES, ...many]) });
+  const r = await s.call("GET", "/places", { query: "q=minn" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.places, [
+    CITY,
+    {
+      name: "Minnetonka",
+      region: "Minnesota",
+      country: "United States",
+      lat: 44.9,
+      lon: -93.5,
+    },
+  ]);
+  const lots = await s.call("GET", "/places", { query: "q=Mintown" });
+  assert.equal(lots.json.places.length, 8);
+  assert.equal(lots.json.places[1].lat, 10.1);
+  for (const q of ["", "m", "x".repeat(61)])
+    assert.deepEqual(
+      (await s.call("GET", "/places", { query: `q=${q}` })).json,
+      { places: [] },
+    );
+  const down = setup({
+    places: async () => {
+      throw new Error("down");
+    },
+  });
+  assert.equal(
+    (await down.call("GET", "/places", { query: "q=minn" })).status,
+    503,
+  );
+});
+
+test("closed without an accounts table; push-only and wrong methods", async () => {
+  const quiet = () => {};
+  const closed = createApi({
+    store: memoryStore(),
+    origins: [ORIGIN],
+    log: quiet,
+  });
+  for (const [method, path] of [
+    ["POST", "/api/account/start"],
+    ["GET", "/api/account"],
+    ["GET", "/api/places"],
+    ["DELETE", "/api/account"],
+  ]) {
+    const r = await closed.handle({
+      method,
+      path,
+      query: new URLSearchParams(),
+      headers: {},
+      body: Buffer.alloc(0),
+    });
+    assert.equal(r.status, 503, path);
+    assert.equal(JSON.parse(r.body).error, "accounts-off");
+  }
+  const push = createApi({ store: memoryStore(), routes: "push", log: quiet });
+  const r = await push.handle({
+    method: "GET",
+    path: "/api/account",
+    query: new URLSearchParams(),
+    headers: {},
+    body: Buffer.alloc(0),
+  });
+  assert.equal(r.status, 404);
+
+  const s = setup();
+  assert.equal((await s.call("PATCH", "/account")).status, 405);
+  assert.equal((await s.call("GET", "/account/start")).status, 405);
+  const pre = await s.call("OPTIONS", "/account");
+  assert.equal(pre.status, 204);
+  assert.equal(
+    pre.headers["access-control-allow-methods"],
+    "GET, DELETE, OPTIONS",
+  );
+  // another site's origin is refused before anything is read
+  const other = await s.api.handle({
+    method: "GET",
+    path: "/api/account",
+    query: new URLSearchParams(),
+    headers: { origin: "https://evil.example" },
+    body: Buffer.alloc(0),
+  });
+  assert.equal(other.status, 403);
+  assert.equal(accountsFromEnv({}), null);
+  assert.equal(accountsFromEnv({ ACCOUNTS_TABLE: "t" }), null);
+  const env = accountsFromEnv(
+    {
+      ACCOUNTS_TABLE: "t",
+      MAIL_FROM: "Throwing Wood <x>",
+      TURNSTILE_MODE: "on",
+    },
+    { client: {}, read: () => async () => null },
+  );
+  assert.equal(env.turnstileMode, "observe"); // anything but enforce observes
+  assert.deepEqual(env.cookie, { name: "__Host-tw_session", secure: true });
+  assert.equal(env.signinOrigin, "https://play.throwingwood.com");
+});
+
+test("a cookie that is not one of ours, or forged, is signed out", async () => {
+  const s = setup();
+  const { cookie } = await s.signIn();
+  const [name, value] = cookie.split("=");
+  const [id, token] = value.split(".");
+  const flip = token.slice(0, -1) + (token.at(-1) === "A" ? "B" : "A");
+  for (const c of [
+    `${name}=${id}.${flip}`,
+    `${name}=${"A".repeat(16)}.${token}`,
+    `tw_session=${value}`,
+    `${name}=${id}`,
+    `${name}=garbage`,
+  ])
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: c })).status,
+      401,
+      c,
+    );
+  // among other cookies
+  assert.equal(
+    (await s.call("GET", "/account", { cookie: `a=b; ${cookie}; c=d` })).status,
+    200,
+  );
+});
+
+test("no log line says who: no address, token, code, id or network", async () => {
+  const s = setup();
+  const { cookie, res } = await s.signIn(EMAIL, { newsletter: true });
+  const m = s.lastMail();
+  await s.call("PUT", "/account/card", {
+    cookie,
+    body: { name: NAME, king: "neon", city: CITY },
+  });
+  await s.call("GET", "/places", { query: "q=Visby" });
+  await s.call("POST", "/account/verify", {
+    body: { email: EMAIL, code: "000000" },
+  });
+  await s.call("DELETE", "/account", { cookie });
+  const all = JSON.stringify(s.lines);
+  const value = cookie.split("=")[1];
+  for (const secret of [
+    EMAIL,
+    "player@",
+    m.token,
+    m.code,
+    res.json.account.id,
+    value.split(".")[1],
+    NAME,
+    "Minneapolis",
+    "10.0.",
+  ])
+    assert.ok(!all.includes(secret), secret);
+  // the request lines name the routes
+  assert.ok(
+    s.lines.some(
+      (l) =>
+        l.event === "request" &&
+        l.route === "account/card" &&
+        l.method === "PUT",
+    ),
+  );
+  assert.ok(
+    s.lines.some(
+      (l) =>
+        l.event === "request" && l.route === "account" && l.method === "DELETE",
+    ),
+  );
+});
+
+test("nothing kept names an address, token or code in the clear but the account's own email row", async () => {
+  const s = setup();
+  await s.start();
+  const m = s.lastMail();
+  const before = JSON.stringify([...s.store.items.values()]);
+  assert.ok(!before.includes(m.token));
+  assert.ok(!before.includes(m.code));
+  // the address is in the login (to make the account) and nowhere as a key
+  assert.ok(![...s.store.items.values()].some((r) => r.pk.includes(EMAIL)));
+  await s.call("POST", "/account/verify", { body: { token: m.token } });
+  const rows = [...s.store.items.values()].filter((r) =>
+    JSON.stringify(r).includes(EMAIL),
+  );
+  assert.deepEqual(
+    rows.map((r) => r.sk),
+    ["email"],
+  );
+});
+
+test("the nine kings are the engine's scenes", () => {
+  const lua = fs.readFileSync("vendor/engine/core/scenes.lua", "utf8");
+  const ids = [...lua.matchAll(/^\s*\{ id = "([a-z]+)", group = /gm)].map(
+    (m) => m[1],
+  );
+  assert.deepEqual([...ids].sort(), [...KINGS].sort());
+  assert.equal(KINGS.length, 9);
+});
+
+test("small helpers: addresses, networks, cities, the mail", () => {
+  assert.equal(emailOf("  A.B+c@Example.Org "), "a.b+c@example.org");
+  assert.equal(emailOf("a b@example.org"), null);
+  assert.equal(emailOf("<a@example.org>"), null);
+  assert.equal(networkOf("198.51.100.23"), "198.51.100");
+  assert.equal(networkOf("::ffff:198.51.100.23"), "198.51.100");
+  assert.equal(networkOf("2001:db8:1:2:3:4:5:6"), "2001:db8:1:2");
+  assert.equal(networkOf("2001:db8::1"), "2001:db8:0:0");
+  assert.equal(networkOf(""), null);
+  assert.equal(cityOf({ ...CITY, name: "" }), null);
+  assert.equal(cityOf({ ...CITY, name: "A\nB" }), null);
+  assert.deepEqual(cityOf({ ...CITY, lat: 44.96 }), CITY);
+  const mail = signinMail({ link: "https://x/signin/#t=abc", code: "012345" });
+  assert.match(mail.text, /012 345/);
+  assert.match(mail.text, /15 minutes/);
+  assert.doesNotMatch(mail.html, /<img|<script|utm_/i);
+});
+
+test("the function URL's cookies and the viewer's address", () => {
+  const req = fromEvent({
+    requestContext: { http: { method: "GET", sourceIp: "130.176.1.1" } },
+    rawPath: "/api/account",
+    headers: { "X-Forwarded-For": "6.6.6.6, 198.51.100.23, 130.176.1.1" },
+    cookies: ["a=b", "__Host-tw_session=x.y"],
+  });
+  assert.equal(req.headers.cookie, "a=b; __Host-tw_session=x.y");
+  // the viewer's own first entry is not believed
+  assert.equal(req.ip, "198.51.100.23");
+  assert.equal(
+    viewerIp({ "cloudfront-viewer-address": "2001:db8::1:443" }),
+    "2001:db8::1",
+  );
+  assert.equal(
+    viewerIp({ "cloudfront-viewer-address": "198.51.100.9:5000" }),
+    "198.51.100.9",
+  );
+  assert.equal(viewerIp({}, "192.0.2.1"), "192.0.2.1");
+  const out = toResult({
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      "set-cookie": "k=v; Path=/",
+    },
+    body: "{}",
+  });
+  assert.deepEqual(out.cookies, ["k=v; Path=/"]);
+  assert.equal(out.headers["set-cookie"], undefined);
+  assert.equal(
+    toResult({ status: 204, headers: {}, body: "" }).cookies,
+    undefined,
+  );
+});
+
+test("the outside services, over a fake fetch: Turnstile, Buttondown, Open-Meteo", async () => {
+  const calls = [];
+  const fetch =
+    (answers) =>
+    async (url, init = {}) => {
+      calls.push({ url: String(url), init });
+      const [status, body] = answers.shift();
+      return { ok: status < 300, status, json: async () => body };
+    };
+  const keys = async () => ({
+    TURNSTILE_SECRET_KEY: "ts-key",
+    BUTTONDOWN_API_KEY: "bd-key",
+  });
+
+  const ts = turnstileVerifier({
+    fetch: fetch([
+      [200, { success: true }],
+      [200, { success: false }],
+      [500, {}],
+    ]),
+    keys,
+  });
+  assert.equal(await ts("tok", "198.51.100.1"), "pass");
+  assert.equal(await ts("tok"), "fail");
+  await assert.rejects(ts("tok"));
+  assert.match(
+    calls[0].url,
+    /challenges\.cloudflare\.com\/turnstile\/v0\/siteverify$/,
+  );
+  assert.equal(calls[0].init.body.get("secret"), "ts-key");
+  assert.equal(calls[0].init.body.get("remoteip"), "198.51.100.1");
+  await assert.rejects(
+    turnstileVerifier({ fetch, keys: async () => null })("tok"),
+  );
+
+  calls.length = 0;
+  const bd = buttondownList({
+    fetch: fetch([
+      [201, {}],
+      [400, {}],
+      [200, {}],
+      [200, {}],
+      [404, {}],
+      [500, {}],
+    ]),
+    keys,
+  });
+  await bd.subscribe(EMAIL);
+  await bd.subscribe(EMAIL); // already there: subscribed again
+  await bd.unsubscribe(EMAIL);
+  await bd.remove(EMAIL); // gone already is fine
+  await assert.rejects(bd.remove(EMAIL));
+  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init.headers.authorization, "Token bd-key");
+  assert.deepEqual(JSON.parse(calls[0].init.body), { email_address: EMAIL });
+  assert.equal(calls[2].init.method, "PATCH");
+  assert.match(calls[2].url, /subscribers\/player%40example\.com$/);
+  assert.deepEqual(JSON.parse(calls[3].init.body), { type: "unsubscribed" });
+  assert.equal(calls[4].init.method, "DELETE");
+
+  calls.length = 0;
+  const geo = openMeteoPlaces({
+    fetch: fetch([
+      [
+        200,
+        {
+          results: [
+            {
+              name: "Visby",
+              admin1: "Gotland",
+              country: "Sweden",
+              latitude: 57.64,
+              longitude: 18.29,
+            },
+          ],
+        },
+      ],
+      [200, {}],
+    ]),
+  });
+  assert.deepEqual(await geo("Vis", 8), [
+    {
+      name: "Visby",
+      region: "Gotland",
+      country: "Sweden",
+      lat: 57.64,
+      lon: 18.29,
+    },
+  ]);
+  assert.deepEqual(await geo("Zzz"), []);
+  const u = new URL(calls[0].url);
+  assert.equal(u.host, "geocoding-api.open-meteo.com");
+  assert.equal(u.searchParams.get("name"), "Vis");
+  assert.equal(u.searchParams.get("count"), "8");
+});

@@ -38,6 +38,8 @@ A trailing slash is ignored. Every answer is JSON with `cache-control: no-store`
 | `reel`   | POST   | `{ "pitch": <code>, "n"?: <game>, "v"?: <kept replay version> }` |
 | `share`  | POST   | `{ "g": { "client"?, "engine", "start", "log", "end" } }`        |
 
+The account calls (`account/...` and `places`) are in "Accounts" below.
+
 A request body from an app is at most 300 KB (`413 too-big` over it); each call has its
 own, smaller limit below. The shapes are the old rooms messages' with the `t` field
 dropped (the path says what it is) and `room` spelled `pitch`. Each call below is its
@@ -546,12 +548,176 @@ Locally (`npm run dev`) the api stand-in checks shares in its own process
 (`devShareChecker` in `tools/reels-dev.mjs`), so a shared match's pitch and replay
 work on a laptop.
 
+## Accounts
+
+Accounts are optional (Jamie, 2026-12-08): every mode works without one. An account is an
+email address that no other player ever sees, and a player card (a generated name, one of
+the nine scene kings and a city) that the players on a pitch with you will see. They are
+for players 13 and older, asked by one unticked box and nothing kept about age. The code
+is `accounts.mjs` (the rules), `accounts-store.mjs` (the table, in memory and on
+DynamoDB) and `accounts-services.mjs` (the mail, Turnstile, the newsletter and the city
+search, each behind a function the tests and the stand-in replace). Only the client
+function (`throwing-wood-site-api`) answers them; the push function answers 404.
+
+They are closed (`503 accounts-off`, nothing read) while the function has no accounts
+table or no sender (`ACCOUNTS_TABLE`, `MAIL_FROM`), so production is safe until the
+pitches stack with the table is applied. The web shows nothing about accounts until
+`/versions.json`'s `social.accounts` is `true` (the web's `src/net/social.js`). The Apple
+apps call none of them before 2.1.
+
+| Call                 | Method | Body or query                                    | Answer                           |
+| -------------------- | ------ | ------------------------------------------------ | -------------------------------- |
+| `account/start`      | POST   | `{ email, turnstile, over13: true, newsletter }` | `202 { sent: true }`             |
+| `account/link`       | GET    | `?t=<token>`                                     | `200 { email }`                  |
+| `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account }` and the cookie |
+| `account`            | GET    |                                                  | `200 { account }`                |
+| `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                |
+| `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                |
+| `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared        |
+| `account/export`     | GET    |                                                  | `200`, everything kept, as JSON  |
+| `account`            | DELETE |                                                  | `204`, the cookie cleared        |
+| `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`         |
+
+`account` is `{ id, email, newsletter, card, created }`: `id` 16 characters of
+base64url, `newsletter` a boolean, `card` null until one is saved, else `{ name, king,
+city }`, `created` the time it was made (epoch ms). A `city` is `{ name, region, country,
+lat, lon }` with `lat` and `lon` rounded to 0.1 degree (about 10 km: enough for "near
+me", not enough to find anyone). `king` is a scene id of the engine's catalogue (`day`,
+`beach`, `night`, `tournament`, `court`, `snow`, `bw`, `neon`, `mars`: `KINGS`, held to
+the vendored engine's `core/scenes.lua` by a test). A body is at most 4 KB.
+
+### Signing in
+
+`account/start` checks the address (one plain address, at most 254 characters, kept in
+lower case: else `400 bad-email`), that `over13` is exactly `true` (`400 not-13`), and
+the Cloudflare Turnstile token, server side with the secret key (the widget's site key
+is public and in the web code). `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`)
+is `observe` by default: the answer is logged and nothing is refused. With `enforce`, a
+token that does not pass, is missing or could not be checked is `400 turnstile`. Then
+the limits ("Limits", `429 slow-down`), and the mail. The answer is the same `202 {
+sent: true }` whether the address has an account or not.
+
+The mail (from the stack's sender, play@ on throwingwood.com, through its configuration
+set, which does not send to an address that bounced or complained) is plain text with a
+plain HTML twin and no tracking: a link, `https://play.throwingwood.com/signin/#t=<token>`
+(`SIGNIN_ORIGIN`), and a six-digit code, both good for 15 minutes and once. The token is
+32 random bytes; it is in the fragment, so it never reaches a server's log. A new
+`start` for the same address replaces its login: the last mail's link and code stop
+working. A mail that SES did not take is `503 unavailable`. `newsletter` is kept with the
+login and acted on only once the link or the code is used, so nobody can put an address
+that is not theirs on the list.
+
+`account/link` answers the address a link will sign in to, so the page can say "Sign in
+as ..." before the tap, or `404 expired`. `account/verify` takes the token, or the
+address and the code. A wrong code is `400 bad-code`; the fifth wrong code ends the login
+(its link too), and after that it is `404 expired`. A used, replaced or old link or
+code is `404 expired`. Two tries of one login at the same moment: one signs in. The
+first sign-in of an address makes its account. When the box was ticked the address goes
+on the Buttondown list then (a list that does not answer is logged; the sign-in still
+works and the box stays off). The answer sets the session cookie.
+
+### The session
+
+`__Host-tw_session=<id>.<token>` (HttpOnly, Secure, SameSite=Lax, Path=/, a Max-Age of 90
+days), an opaque random token of 32 bytes beside the account's id; the table keeps only
+the token's hash. A session lasts 14 days from its last use (written at most once an
+hour) and never more than 90 days from its making. A call that needs one and has none
+(or one that ended, or is not ours) is `401 signed-out`, and clears the cookie. Through
+the function URL the cookie comes in the event's `cookies` and goes out in the answer's
+`cookies` (payload 2.0); `fromEvent` and `toResult` in `handler.mjs` carry it. The local
+stand-in's cookie is `tw_session` without Secure, on http://127.0.0.1.
+
+`account/signout` ends this session, or with `everywhere: true` every session of the
+account, and answers 204 signed in or not.
+
+### The card
+
+`account/card` saves `{ name, king, city }`. `name` must be a player name the engine's
+word lists make (`backend/pitch-server/names.mjs`, the pitch server's own check over
+`names-words.json`, which `check` holds to the engine: the engine is not loaded here): a
+default name ("Player 1") or anything typed is `400 bad-name`. `king` not one of the nine
+is `400 bad-king`. `city` must be one the city search gives: the function asks the
+search again for its name and the card is refused (`400 bad-city`) unless the same city,
+region, country and rounded point come back, so nothing typed reaches another player.
+The search not answering is `503 unavailable`. Change it as often as you like (within the
+limits).
+
+`places` is the city search: Open-Meteo's geocoding in production (no key), at most 8
+cities, rounded; a search shorter than 2 or longer than 60 characters is `{ places: [] }`.
+The tests and the stand-in search a fixed list (`FAKE_PLACES`).
+
+### The newsletter, your data, leaving
+
+`account/newsletter` `{ on: true | false }` adds the address to the Throwing Wood list on
+Buttondown or marks it unsubscribed there, then answers the account; a list that does not
+answer is `503 unavailable` and changes nothing. `account/export` is everything kept
+about the account (the account and its sessions' times, never a hash), as a download.
+`DELETE account` deletes every row of the account, its address row and any login in
+flight, ends every session, and asks Buttondown to remove the address when this account
+put it on the list (an address signed up on the website's own form stays). A Buttondown
+that does not answer is logged; the account is deleted anyway. Kept matches stay, as
+they only ever held generated names.
+
+### Limits
+
+In the accounts table, like the day's caps (`limit#<what>#<hash>`, a counter an hour or
+a day, gone a little after its window). A limit reached is `429 slow-down`. A counter
+that cannot be written lets the request in.
+
+| Limit (`ACCOUNT_LIMITS`)                                  | Value       |
+| --------------------------------------------------------- | ----------- |
+| sign-in mails to one address                              | 5 an hour   |
+| sign-in mails asked for from one network                  | 20 an hour  |
+| sign-in mails, every address together                     | 2000 a day  |
+| links and codes tried from one network (`link`, `verify`) | 60 an hour  |
+| city searches from one network                            | 120 an hour |
+| card and newsletter changes to one account                | 60 an hour  |
+| wrong codes a login takes                                 | 5           |
+
+A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
+The device's address is CloudFront's `CloudFront-Viewer-Address` when the origin request
+policy passes it, else the last `X-Forwarded-For` entry that is not CloudFront's own (the
+entries before it are the viewer's to write and are not believed): `viewerIp` in
+`handler.mjs`. With five wrong codes a login and five logins an address an hour, a code
+is guessed at most 25 times an hour in a million.
+
+### The keys
+
+The Turnstile secret key and the Buttondown key are in the Secrets Manager secret
+`throwing-wood/api-runtime` (made and filled by hand, never by the stack and never read by
+a session: `RUNTIME_SECRET`), read when first needed and cached five minutes like the
+push secret; a value is never logged. The secret's push keys are not used yet.
+
+## The accounts table
+
+`throwing-wood-accounts` (the pitches stack's `AccountsTable`), kept apart from the
+pitches table: on demand, pk and sk, TTL on `exp` (seconds), point-in-time recovery on,
+kept if the stack goes. Only the client function's role may read and write it. A row
+without `exp` never expires. Hashes are sha256, hex, of a kind and the value
+(`hash("email", address)`).
+
+| pk                    | sk               | What                                                                                                                          |
+| --------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `acct#<id>`           | `email`          | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list          |
+| `acct#<id>`           | `card`           | `{ name, king, city, country, point, changed }`                                                                               |
+| `acct#<id>`           | `session#<hash>` | `{ made, used, exp }` (seconds): a session, by its token's hash                                                               |
+| `email#<hash>`        | `acct`           | `{ id }`: which account an address signs in to                                                                                |
+| `login#<hash>`        | `link`           | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's |
+| `login#<hash>`        | `token`          | `{ eh, exp }`: a link's token, to its address's login                                                                         |
+| `limit#<what>#<hash>` | `<window>`       | `{ n, exp }`: a limit's counter                                                                                               |
+
+The plan's later rows (a match's facts, badges, seasons, devices, watched pitches,
+places and regulars) come with their features, under the same table.
+
 ## Refusals
 
 `{ "error": <code>, "message": <text> }` with the status: `bad-message` and `bad-pitch`
 400, `bad-signature` 401, `forbidden` 403 (an origin not allowed, or a call without the
 origin key while the gate is on), `not-found` 404, `method` 405, `too-big` 413,
 `too-many` 429 (a day's cap on `game` or `report`), `failed` 500, `unavailable` 503.
+The account calls add `bad-email`, `not-13`, `turnstile`, `bad-code`, `bad-name`,
+`bad-king` and `bad-city` 400, `signed-out` 401, `expired` 404, `slow-down` 429 and
+`accounts-off` 503 ("Accounts").
 The message is for a person; clients branch on `error`.
 
 Through CloudFront these arrive as the function wrote them: the distribution's error
@@ -738,7 +904,7 @@ message }`, with the line itself as the object `message`, so a query reads its f
 
 | `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method`, `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                                                                             |
+| `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method` (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` or `other`), `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                      |
 | `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                                                                                                                                                                                                                                         |
 | `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `verify`       | a finished match's result checked ("Verified results")                | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                            |
@@ -760,22 +926,25 @@ on it and any value that is not the plain kind its field takes (a generated name
 capital and a space, so it is never a value), and `tests/api/product.test.mjs` pins the
 list. Adding a field is a decision made there.
 
-| `action`      | When                                              | Fields                                                                                                                         |
-| ------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `pitch-open`  | a pitch was made (its `open`, the first time)     | none                                                                                                                           |
-| `match-start` | a match started on a pitch (its `start`, once)    | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                            |
-| `match-over`  | a pitch's match ended and was kept (`keep`, once) | `engine`, `actions`, `minutes`                                                                                                 |
-| `game`        | a match on one device was kept (`game`)           | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions` |
-| `report`      | a report was kept                                 | `kind`, `mode`, `front`, `engine`                                                                                              |
-| `share`       | a match against the computer was shared, or not   | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                             |
-| `reel`        | a highlight reel was asked for                    | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                            |
-| `replay`      | a kept replay was asked for                       | `outcome` (`found`, `none`)                                                                                                    |
+| `action`         | When                                              | Fields                                                                                                                         |
+| ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `pitch-open`     | a pitch was made (its `open`, the first time)     | none                                                                                                                           |
+| `match-start`    | a match started on a pitch (its `start`, once)    | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                            |
+| `match-over`     | a pitch's match ended and was kept (`keep`, once) | `engine`, `actions`, `minutes`                                                                                                 |
+| `game`           | a match on one device was kept (`game`)           | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions` |
+| `report`         | a report was kept                                 | `kind`, `mode`, `front`, `engine`                                                                                              |
+| `share`          | a match against the computer was shared, or not   | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                             |
+| `reel`           | a highlight reel was asked for                    | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                            |
+| `replay`         | a kept replay was asked for                       | `outcome` (`found`, `none`)                                                                                                    |
+| `account-start`  | a sign-in mail was asked for (`account/start`)    | `turnstile` (`pass`, `fail`, `missing`, `error`), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`)                       |
+| `account-verify` | a sign-in link or code was used                   | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                           |
+| `account-delete` | an account was deleted                            | none                                                                                                                           |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `other`,
 `unknown`). `people` are the people seated and `computers` the computers playing: each
 computer player in a team, and one more when a whole side is the computer's. `level` is
 the level those computers play at (`mixed` when they play at several, absent when no
-computer plays; a match that names none plays at `club`). A push sent again counts nothing twice. What these lines cannot count: practice (never sent), a match against the
+computer plays; a match that names none plays at `club`). A push sent again counts nothing twice. The account lines never carry an address, a token, a code, an account id, a name, a city or a network: they count sign-ins, not who signs in. What these lines cannot count: practice (never sent), a match against the
 computer on the iPhone unless it is shared, and page views (Tinylytics has those).
 
 The reel function (the site stack's `ReelsLogs` group, 30 days, the same format) writes
@@ -793,7 +962,7 @@ its name here, so renaming one is a change to both.
 ## No budget, no alarms
 
 No alert in this stack mails anyone. (The stack's one mail sender, `MailSender`, is
-throwingwood.com's for players' sign-in mail; nothing sends with it yet.)
+throwingwood.com's for players' sign-in mail; the client function sends only the sign-in mail with it, "Accounts".)
 
 From 2026-11-28 to 11-30 it made a monthly cost budget, `throwing-wood-account-monthly`:
 50 USD, mailed at 80% spent and at 100% forecast. It counted the whole account, not this

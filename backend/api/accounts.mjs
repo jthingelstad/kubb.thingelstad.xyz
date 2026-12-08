@@ -1,0 +1,731 @@
+// Accounts (Throwing Wood 2.1, the social release; Jamie, 2026-12-08): an email address
+// that no other player sees, and a player card (a generated name, one of the nine scene
+// kings, a city) that the players on a pitch with you will see. Optional: every mode
+// works without one. Signing in is a link or a six-digit code by mail, both good for 15
+// minutes; a session is a cookie, 14 days from last use and 90 at most. The contract is
+// backend/api/API.md "Accounts"; the rows are "The accounts table".
+//
+// Everything outside runs through what createAccounts is given, so the tests and the
+// local stand-in never send mail or call out:
+//
+//   store            accounts-store.mjs (memory or DynamoDB)
+//   sendMail({ to, subject, text, html })                    the sign-in mail (SES)
+//   turnstile(token, ip) -> "pass" | "fail"                  Cloudflare's check; throws
+//                                                            when it could not be asked
+//   turnstileMode    "observe" (log the answer, refuse nothing) or "enforce"
+//   newsletter       { subscribe(email), unsubscribe(email), remove(email) } (Buttondown)
+//   places(q, count) -> [{ name, region, country, lat, lon }] (Open-Meteo's geocoding)
+//   names            backend/pitch-server/names.mjs's check over the engine's words
+//   cookie           { name, secure }: "__Host-tw_session" and Secure on https, the
+//                    stand-in's "tw_session" without Secure on http://127.0.0.1
+//   signinOrigin     where the mailed link points: https://play.throwingwood.com
+//
+// Codes, tokens and addresses are kept only as hashes where they are keys; nothing here
+// logs an address, a token, a code or an account id. The `product` lines it writes
+// (account-start, account-verify, account-delete) carry only how it went.
+
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from "node:crypto";
+import { ApiError, asciiJson, isObject } from "./checks.mjs";
+
+export const ACCOUNT_LIMITS = Object.freeze({
+  bodyBytes: 4 * 1024, // a whole request body to an account route
+  loginTtl: 15 * 60, // seconds a sign-in link and its code are good for
+  codeTries: 5, // wrong codes that end a login
+  sessionIdle: 14 * 24 * 3600, // a session lasts this long from its last use
+  sessionMax: 90 * 24 * 3600, // and never longer than this from its making
+  sessionTouch: 3600, // its last use is written at most this often
+  linksPerAddressHour: 5, // sign-in mails to one address an hour
+  linksPerNetworkHour: 20, // sign-in mails asked for from one network an hour
+  mailsPerDay: 2000, // sign-in mails a UTC day, every address together
+  verifiesPerNetworkHour: 60, // links and codes tried from one network an hour
+  placesPerNetworkHour: 120, // city searches from one network an hour
+  changesPerAccountHour: 60, // card and newsletter changes to one account an hour
+  placesMax: 8, // cities a search answers
+});
+
+// The nine scene kings: the engine's scene catalogue (core/scenes, its `id`s; held to
+// the vendored engine by tests/api/accounts.test.mjs). day is Park, night Camping, neon
+// Techno.
+export const KINGS = Object.freeze([
+  "day",
+  "beach",
+  "night",
+  "tournament",
+  "court",
+  "snow",
+  "bw",
+  "neon",
+  "mars",
+]);
+
+// The routes, by path below /api, and the methods each takes.
+export const ACCOUNT_ROUTES = Object.freeze({
+  "/account/start": ["POST"],
+  "/account/link": ["GET"],
+  "/account/verify": ["POST"],
+  "/account": ["GET", "DELETE"],
+  "/account/card": ["PUT"],
+  "/account/newsletter": ["PUT"],
+  "/account/signout": ["POST"],
+  "/account/export": ["GET"],
+  "/places": ["GET"],
+});
+
+const EMAIL_MAX = 254;
+// one plain address: printable ASCII with no space, quote, comma, angle bracket or
+// backslash (nothing that could read as a second address or a header), one @, a dot in
+// the domain
+const EMAIL =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/;
+const CODE = /^[0-9]{6}$/;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
+const ID = /^[A-Za-z0-9_-]{16}$/; // 12 random bytes, base64url
+
+export const hash = (kind, value) =>
+  createHash("sha256").update(`${kind}:${value}`).digest("hex");
+
+// Two hex hashes, compared in constant time.
+export function sameHash(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length)
+    return false;
+  return timingSafeEqual(Buffer.from(a), Buffer.from(b));
+}
+
+// An address as it is kept and compared: trimmed, lower case. Null when it is not one.
+export function emailOf(x) {
+  if (typeof x !== "string") return null;
+  const e = x.trim().toLowerCase();
+  return e.length <= EMAIL_MAX && EMAIL.test(e) ? e : null;
+}
+
+// The network a request came from, for the per-network limits: an IPv4 address's /24,
+// an IPv6 address's /64. Null when there is none.
+export function networkOf(ip) {
+  if (typeof ip !== "string" || !ip) return null;
+  let a = ip.trim().replace(/^\[|\]$/g, "");
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(a);
+  if (mapped) a = mapped[1];
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(a)) return a.split(".").slice(0, 3).join(".");
+  if (!a.includes(":")) return null;
+  const [head, tail = ""] = a.split("::");
+  const h = head ? head.split(":") : [];
+  const t = a.includes("::") && tail ? tail.split(":") : [];
+  const groups = a.includes("::")
+    ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t]
+    : h;
+  return groups
+    .slice(0, 4)
+    .map((g) => g.toLowerCase().replace(/^0+(?=.)/, ""))
+    .join(":");
+}
+
+// Coordinates to 0.1 degree (about 10 km): enough for "near me", not enough to find
+// anyone.
+export const round1 = (x) => Math.round(x * 10) / 10;
+
+const text = (x, max, min = 0) =>
+  typeof x === "string" &&
+  [...x].length >= min &&
+  [...x].length <= max &&
+  !/[\u0000-\u001f\u007f]/.test(x);
+
+// A city as the api answers it, or null when `c` is not one.
+export function cityOf(c) {
+  if (!isObject(c)) return null;
+  const { name, region = "", country, lat, lon } = c;
+  if (!text(name, 80, 1) || !text(region, 80) || !text(country, 60, 1))
+    return null;
+  if (typeof lat !== "number" || typeof lon !== "number") return null;
+  if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) return null;
+  return { name, region, country, lat: round1(lat), lon: round1(lon) };
+}
+
+const sameCity = (a, b) =>
+  a.name === b.name &&
+  a.region === b.region &&
+  a.country === b.country &&
+  a.lat === b.lat &&
+  a.lon === b.lon;
+
+const fail = (code, message) => {
+  throw new ApiError(code, message);
+};
+
+// The sign-in mail: plain text and a plain HTML twin, the link and the code, nothing
+// that tracks.
+export function signinMail({ link, code }) {
+  const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
+  const text = [
+    "Sign in to Throwing Wood with this link:",
+    "",
+    link,
+    "",
+    `Or type this code: ${spaced}`,
+    "",
+    "The link and the code work for 15 minutes, once.",
+    "If you did not ask to sign in, ignore this mail: nothing happens without it.",
+    "",
+    "Throwing Wood",
+  ].join("\n");
+  const html = [
+    "<!DOCTYPE html>",
+    '<html lang="en"><body style="font-family: sans-serif; font-size: 16px; line-height: 1.5">',
+    "<p>Sign in to Throwing Wood with this link:</p>",
+    `<p><a href="${link}">Sign in to Throwing Wood</a></p>`,
+    `<p>Or type this code: <strong style="font-size: 22px; letter-spacing: 2px">${spaced}</strong></p>`,
+    "<p>The link and the code work for 15 minutes, once. If you did not ask to sign in, ignore this mail: nothing happens without it.</p>",
+    "<p>Throwing Wood</p>",
+    "</body></html>",
+  ].join("\n");
+  return { subject: "Sign in to Throwing Wood", text, html };
+}
+
+export function createAccounts({
+  store,
+  sendMail,
+  turnstile = null,
+  turnstileMode = "observe",
+  newsletter = null,
+  places,
+  names,
+  cookie = { name: "__Host-tw_session", secure: true },
+  signinOrigin = "https://play.throwingwood.com",
+  limits = ACCOUNT_LIMITS,
+  now = Date.now,
+  random = (n) => randomBytes(n),
+  code6 = () => String(randomInt(0, 1_000_000)).padStart(6, "0"),
+  log = () => {},
+  did = () => {},
+}) {
+  if (!["observe", "enforce"].includes(turnstileMode))
+    throw new Error("TURNSTILE_MODE is observe or enforce");
+  const seconds = () => Math.floor(now() / 1000);
+  const failed = (where, error) =>
+    log({
+      event: "error",
+      error: where,
+      name: error?.name,
+      message: error?.message,
+    });
+
+  // ---------- limits ----------
+
+  // One more on an hour's (or a day's) counter for `what` of `key` (a hash, never the
+  // thing itself); over the cap: 429 slow-down. A counter that cannot be written lets
+  // the request in: the other limits still hold.
+  async function within(what, key, cap, span = 3600) {
+    if (key == null) return;
+    const t = seconds();
+    const window = Math.floor(t / span);
+    let ok = true;
+    try {
+      ok = await store.count(
+        `limit#${what}#${key}`,
+        String(window),
+        cap,
+        (window + 1) * span + 3600,
+      );
+    } catch (error) {
+      failed(`${what} limit`, error);
+    }
+    if (!ok)
+      fail("slow-down", "That is a lot of tries. Wait a while and try again.");
+  }
+  const netKey = (req) => {
+    const n = networkOf(req.ip);
+    return n ? hash("net", n) : null;
+  };
+
+  // ---------- sessions ----------
+
+  function readCookie(req) {
+    const header = req.headers.cookie;
+    if (typeof header !== "string") return null;
+    for (const part of header.split(";")) {
+      const at = part.indexOf("=");
+      if (at < 0) continue;
+      if (part.slice(0, at).trim() !== cookie.name) continue;
+      const value = part.slice(at + 1).trim();
+      const dot = value.indexOf(".");
+      const id = value.slice(0, dot);
+      const token = value.slice(dot + 1);
+      if (dot > 0 && ID.test(id) && TOKEN.test(token)) return { id, token };
+    }
+    return null;
+  }
+
+  const cookieLine = (value, maxAge) =>
+    [
+      `${cookie.name}=${value}`,
+      "Path=/",
+      "HttpOnly",
+      "SameSite=Lax",
+      `Max-Age=${maxAge}`,
+      ...(cookie.secure ? ["Secure"] : []),
+    ].join("; ");
+  const clearCookie = () => ({ "set-cookie": cookieLine("", 0) });
+
+  // The session a request carries, refreshed when its last use is an hour old, or null.
+  async function sessionOf(req) {
+    const c = readCookie(req);
+    if (!c) return null;
+    const pk = `acct#${c.id}`;
+    const sk = `session#${hash("session", c.token)}`;
+    const s = await store.get(pk, sk);
+    if (!s) return null;
+    const t = seconds();
+    if (t >= s.made + limits.sessionMax) return null;
+    if (t - s.used >= limits.sessionTouch)
+      await store.put({
+        ...s,
+        used: t,
+        exp: Math.min(t + limits.sessionIdle, s.made + limits.sessionMax),
+      });
+    return { id: c.id, sk };
+  }
+
+  async function signedIn(req) {
+    const s = await sessionOf(req);
+    if (!s)
+      throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
+    const acct = await accountOf(s.id);
+    if (!acct)
+      throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
+    return { ...s, acct };
+  }
+
+  async function newSession(id) {
+    const token = random(32).toString("base64url");
+    const t = seconds();
+    await store.put({
+      pk: `acct#${id}`,
+      sk: `session#${hash("session", token)}`,
+      made: t,
+      used: t,
+      exp: t + limits.sessionIdle,
+    });
+    return { "set-cookie": cookieLine(`${id}.${token}`, limits.sessionMax) };
+  }
+
+  // ---------- the account ----------
+
+  // The account as the api answers it, from its email and card rows, or null.
+  async function accountOf(id) {
+    const [mail, card] = await Promise.all([
+      store.get(`acct#${id}`, "email"),
+      store.get(`acct#${id}`, "card"),
+    ]);
+    if (!mail) return null;
+    return {
+      id,
+      email: mail.email,
+      newsletter: mail.newsletter === true,
+      card: card ? { name: card.name, king: card.king, city: card.city } : null,
+      created: mail.created,
+      // kept beside it, never answered
+      _listed: mail.listed === true,
+    };
+  }
+  const answer = ({ _listed, ...account }) => ({ account });
+
+  // The account an address signs in to, made the first time.
+  async function accountFor(email) {
+    const eh = hash("email", email);
+    const had = await store.get(`email#${eh}`, "acct");
+    if (had) return { id: had.id, made: false };
+    const id = random(12).toString("base64url");
+    // the address row first, so two sign-ins at once make one account
+    if (
+      !(await store.put(
+        { pk: `email#${eh}`, sk: "acct", id },
+        { ifAbsent: true },
+      ))
+    ) {
+      const won = await store.get(`email#${eh}`, "acct");
+      if (!won) throw new Error("the account row went missing");
+      return { id: won.id, made: false };
+    }
+    await store.put({
+      pk: `acct#${id}`,
+      sk: "email",
+      email,
+      newsletter: false,
+      listed: false,
+      created: now(),
+    });
+    return { id, made: true };
+  }
+
+  async function setNewsletter(id, on) {
+    const row = await store.get(`acct#${id}`, "email");
+    if (!row) return;
+    await store.put({
+      ...row,
+      newsletter: on,
+      ...(on ? { listed: true } : {}),
+    });
+  }
+
+  // ---------- the routes ----------
+
+  async function start(req, msg) {
+    const email = emailOf(msg.email);
+    if (!email) fail("bad-email", "That is not an email address.");
+    if (msg.over13 !== true)
+      fail("not-13", "Accounts are for players 13 and older.");
+    // Turnstile first, so a bot's tries spend no one's limits
+    let checked = "missing";
+    if (
+      typeof msg.turnstile === "string" &&
+      msg.turnstile &&
+      msg.turnstile.length <= 4096
+    ) {
+      try {
+        checked = turnstile
+          ? await turnstile(msg.turnstile, req.ip ?? null)
+          : "error";
+      } catch (error) {
+        failed("turnstile", error);
+        checked = "error";
+      }
+    }
+    if (turnstileMode === "enforce" && checked !== "pass") {
+      did("account-start", { turnstile: checked, outcome: "turnstile" });
+      fail("turnstile", "The check did not pass. Try again.");
+    }
+    const eh = hash("email", email);
+    try {
+      await within("start-net", netKey(req), limits.linksPerNetworkHour);
+      await within("start-email", eh, limits.linksPerAddressHour);
+      await within("mail", "day", limits.mailsPerDay, 24 * 3600);
+    } catch (error) {
+      if (error instanceof ApiError)
+        did("account-start", { turnstile: checked, outcome: error.code });
+      throw error;
+    }
+    const token = random(32).toString("base64url");
+    const code = code6();
+    const th = hash("token", token);
+    const exp = seconds() + limits.loginTtl;
+    // one login an address at a time: a new one replaces the last, and the last link's
+    // token row then points at a login that is not its own
+    await store.put({
+      pk: `login#${eh}`,
+      sk: "link",
+      email,
+      th,
+      ch: hash("code", `${th}:${code}`),
+      newsletter: msg.newsletter === true,
+      tries: 0,
+      exp,
+    });
+    await store.put({ pk: `login#${th}`, sk: "token", eh, exp });
+    const mail = signinMail({
+      link: `${signinOrigin}/signin/#t=${token}`,
+      code,
+    });
+    try {
+      await sendMail({ to: email, ...mail });
+    } catch (error) {
+      failed("signin mail", error);
+      did("account-start", { turnstile: checked, outcome: "failed" });
+      throw new ApiError(
+        "unavailable",
+        "The mail could not be sent. Try again later.",
+      );
+    }
+    did("account-start", { turnstile: checked, outcome: "sent" });
+    return json(202, { sent: true });
+  }
+
+  // The login a link's token belongs to, while it is the address's latest and alive.
+  async function loginOfToken(token) {
+    if (typeof token !== "string" || !TOKEN.test(token)) return null;
+    const th = hash("token", token);
+    const pointer = await store.get(`login#${th}`, "token");
+    if (!pointer) return null;
+    const login = await store.get(`login#${pointer.eh}`, "link");
+    if (!login || !sameHash(login.th, th)) return null;
+    return { login, eh: pointer.eh, th };
+  }
+
+  async function link(req) {
+    await within("verify-net", netKey(req), limits.verifiesPerNetworkHour);
+    const found = await loginOfToken(req.query.get("t"));
+    if (!found)
+      fail("expired", "That sign-in link has expired. Ask for a new one.");
+    return json(200, { email: found.login.email });
+  }
+
+  async function verify(req, msg) {
+    await within("verify-net", netKey(req), limits.verifiesPerNetworkHour);
+    const via = msg.token !== undefined ? "link" : "code";
+    const said = (outcome, extra = {}) =>
+      did("account-verify", { via, outcome, ...extra });
+    let eh, login;
+    if (via === "link") {
+      const found = await loginOfToken(msg.token);
+      if (!found) {
+        said("expired");
+        fail("expired", "That sign-in link has expired. Ask for a new one.");
+      }
+      ({ eh, login } = found);
+    } else {
+      const email = emailOf(msg.email);
+      if (!email) fail("bad-email", "That is not an email address.");
+      if (typeof msg.code !== "string" || !CODE.test(msg.code)) {
+        said("bad-code");
+        fail("bad-code", "That code is not right.");
+      }
+      eh = hash("email", email);
+      login = await store.get(`login#${eh}`, "link");
+      if (!login || (login.tries ?? 0) >= limits.codeTries) {
+        said("expired");
+        fail("expired", "That code has expired. Ask for a new one.");
+      }
+      if (!sameHash(login.ch, hash("code", `${login.th}:${msg.code}`))) {
+        const tries = await store.addTry(
+          `login#${eh}`,
+          "link",
+          limits.codeTries,
+        );
+        if (tries === null || tries >= limits.codeTries) {
+          // five wrong: the login is over, the link with it
+          await store.del(`login#${eh}`, "link");
+          await store.del(`login#${login.th}`, "token");
+          said("killed");
+        } else said("bad-code");
+        fail("bad-code", "That code is not right.");
+      }
+    }
+    // once: of two tries at the same moment, one signs in
+    const taken = await store.take(`login#${eh}`, "link");
+    if (!taken || !sameHash(taken.th, login.th)) {
+      said("expired");
+      fail("expired", "That sign-in has been used. Ask for a new one.");
+    }
+    await store.del(`login#${taken.th}`, "token");
+    const { id, made } = await accountFor(taken.email);
+    let acct = await accountOf(id);
+    // the newsletter only now, so nobody can sign up an address that is not theirs
+    if (taken.newsletter === true && !acct.newsletter && newsletter) {
+      try {
+        await newsletter.subscribe(taken.email);
+        await setNewsletter(id, true);
+        acct = await accountOf(id);
+      } catch (error) {
+        failed("newsletter", error);
+      }
+    }
+    const headers = await newSession(id);
+    said("ok", { created: made });
+    return withHeaders(json(200, answer(acct)), headers);
+  }
+
+  async function get(req) {
+    const { acct } = await signedIn(req);
+    return json(200, answer(acct));
+  }
+
+  async function card(req, msg) {
+    const { id } = await signedIn(req);
+    await within("change", hash("acct", id), limits.changesPerAccountHour);
+    if (typeof msg.name !== "string" || !names.valid("player", msg.name))
+      fail("bad-name", "That is not a name the game makes.");
+    if (!KINGS.includes(msg.king))
+      fail("bad-king", "That is not one of the kings.");
+    const city = cityOf(msg.city);
+    if (!city) fail("bad-city", "Pick a city from the search.");
+    // the city must be one the search gives, so nothing typed reaches another player
+    let found;
+    try {
+      found = (await places(city.name, 20)).map(cityOf).filter(Boolean);
+    } catch (error) {
+      failed("places", error);
+      throw new ApiError(
+        "unavailable",
+        "The city could not be checked. Try again later.",
+      );
+    }
+    if (!found.some((c) => sameCity(c, city)))
+      fail("bad-city", "Pick a city from the search.");
+    await store.put({
+      pk: `acct#${id}`,
+      sk: "card",
+      name: msg.name,
+      king: msg.king,
+      city,
+      country: city.country,
+      point: [city.lat, city.lon],
+      changed: now(),
+    });
+    return json(200, answer(await accountOf(id)));
+  }
+
+  async function placesRoute(req) {
+    await within("places-net", netKey(req), limits.placesPerNetworkHour);
+    const q = (req.query.get("q") ?? "").trim();
+    if (!text(q, 60, 2)) return json(200, { places: [] });
+    let found;
+    try {
+      found = await places(q, limits.placesMax);
+    } catch (error) {
+      failed("places", error);
+      throw new ApiError(
+        "unavailable",
+        "The search could not be made. Try again later.",
+      );
+    }
+    const out = [];
+    for (const c of found.map(cityOf).filter(Boolean))
+      if (!out.some((x) => sameCity(x, c))) out.push(c);
+    return json(200, { places: out.slice(0, limits.placesMax) });
+  }
+
+  async function setNews(req, msg) {
+    const { id, acct } = await signedIn(req);
+    if (typeof msg.on !== "boolean")
+      fail("bad-message", "`on` must be true or false.");
+    await within("change", hash("acct", id), limits.changesPerAccountHour);
+    if (msg.on !== acct.newsletter) {
+      if (!newsletter)
+        throw new ApiError(
+          "unavailable",
+          "The newsletter cannot be changed now.",
+        );
+      try {
+        if (msg.on) await newsletter.subscribe(acct.email);
+        else await newsletter.unsubscribe(acct.email);
+      } catch (error) {
+        failed("newsletter", error);
+        throw new ApiError(
+          "unavailable",
+          "The newsletter cannot be changed now. Try again later.",
+        );
+      }
+      await setNewsletter(id, msg.on);
+    }
+    return json(200, answer(await accountOf(id)));
+  }
+
+  async function signout(req, msg) {
+    const s = await sessionOf(req);
+    if (s) {
+      if (msg.everywhere === true) {
+        for (const row of await store.query(`acct#${s.id}`))
+          if (row.sk.startsWith("session#")) await store.del(row.pk, row.sk);
+      } else await store.del(`acct#${s.id}`, s.sk);
+    }
+    return withHeaders(empty(204), clearCookie());
+  }
+
+  async function exportRoute(req) {
+    const { id, acct } = await signedIn(req);
+    const rows = await store.query(`acct#${id}`);
+    const sessions = rows
+      .filter((r) => r.sk.startsWith("session#"))
+      .map((r) => ({
+        made: r.made * 1000,
+        used: r.used * 1000,
+        until: r.exp * 1000,
+      }));
+    const res = json(200, {
+      exported: now(),
+      ...answer(acct),
+      sessions,
+    });
+    return withHeaders(res, {
+      "content-disposition":
+        'attachment; filename="throwing-wood-account.json"',
+    });
+  }
+
+  async function remove(req) {
+    const { id, acct } = await signedIn(req);
+    const eh = hash("email", acct.email);
+    for (const row of await store.query(`acct#${id}`))
+      await store.del(row.pk, row.sk);
+    await store.del(`email#${eh}`, "acct");
+    const login = await store.get(`login#${eh}`, "link");
+    if (login) {
+      await store.del(`login#${eh}`, "link");
+      await store.del(`login#${login.th}`, "token");
+    }
+    // off the list only when this account put the address on it: one that signed up
+    // on the website's own form stays
+    if (acct._listed && newsletter) {
+      try {
+        await newsletter.remove(acct.email);
+      } catch (error) {
+        failed("newsletter", error);
+      }
+    }
+    did("account-delete", {});
+    return withHeaders(empty(204), clearCookie());
+  }
+
+  // ---------- HTTP ----------
+
+  // `path` below /api, one of ACCOUNT_ROUTES with a method it takes. `body` already
+  // checked to be at most `limits.bodyBytes`.
+  async function handle(req, path) {
+    if (req.method === "GET") {
+      if (path === "/account/link") return link(req);
+      if (path === "/account") return get(req);
+      if (path === "/account/export") return exportRoute(req);
+      if (path === "/places") return placesRoute(req);
+    }
+    if (req.method === "DELETE" && path === "/account") return remove(req);
+    if (req.body.length > limits.bodyBytes)
+      fail("too-big", "That request is too big.");
+    let msg = {};
+    if (req.body.length) {
+      try {
+        msg = JSON.parse(req.body.toString("utf8"));
+      } catch {
+        fail("bad-message", "Send JSON.");
+      }
+    }
+    if (!isObject(msg)) fail("bad-message", "Send an object.");
+    switch (path) {
+      case "/account/start":
+        return start(req, msg);
+      case "/account/verify":
+        return verify(req, msg);
+      case "/account/card":
+        return card(req, msg);
+      case "/account/newsletter":
+        return setNews(req, msg);
+      case "/account/signout":
+        return signout(req, msg);
+    }
+    fail("not-found", "There is nothing here.");
+  }
+
+  return { handle };
+}
+
+const HEADERS = {
+  "content-type": "application/json",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+};
+const json = (status, value) => ({
+  status,
+  headers: { ...HEADERS },
+  body: asciiJson(value),
+});
+const empty = (status) => ({
+  status,
+  headers: { "cache-control": "no-store" },
+  body: "",
+});
+const withHeaders = (res, extra) => ({
+  ...res,
+  headers: { ...res.headers, ...extra },
+});

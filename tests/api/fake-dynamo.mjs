@@ -1,5 +1,5 @@
 // A DynamoDB document client in memory, for the tests: enough of GetItem, PutItem,
-// UpdateItem, DeleteItem and TransactWriteItems, with condition expressions evaluated,
+// UpdateItem, DeleteItem, Query (on pk alone) and TransactWriteItems, with condition expressions evaluated,
 // to run backend/api/dynamo-store.mjs and backend/reels/aws.mjs as they run on AWS.
 // The grammar is what those files write: attribute_exists / attribute_not_exists,
 // = <> < > <= >=, AND, OR and parentheses; SET a = :v, ... and ADD a :v.
@@ -197,6 +197,7 @@ export function fakeDynamo() {
       ConditionExpression,
       ExpressionAttributeNames,
       ExpressionAttributeValues,
+      ReturnValues,
     }) {
       const had = items.get(key(Key));
       if (
@@ -211,7 +212,18 @@ export function fakeDynamo() {
           "The conditional request failed",
         );
       items.delete(key(Key));
-      return {};
+      return ReturnValues === "ALL_OLD" && had ? { Attributes: copy(had) } : {};
+    },
+    // the one key condition the accounts table queries with: pk = :pk, every sk
+    QueryCommand({ KeyConditionExpression, ExpressionAttributeValues }) {
+      if (KeyConditionExpression !== "pk = :pk")
+        throw new Error(`fake DynamoDB query: ${KeyConditionExpression}`);
+      const pk = ExpressionAttributeValues[":pk"];
+      const Items = [...items.values()]
+        .filter((x) => x.pk === pk)
+        .sort((a, b) => (a.sk < b.sk ? -1 : a.sk > b.sk ? 1 : 0))
+        .map(copy);
+      return { Items };
     },
     TransactWriteCommand({ TransactItems }) {
       const reasons = TransactItems.map(({ Put }) => {

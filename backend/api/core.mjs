@@ -49,6 +49,9 @@
 //                           the verdict on the match's game item, the pitch's replay and
 //                           its line in the list of games (store, above)
 //   secret({ scope }) -> string | null   the signing key for this Worker (cached)
+//   accounts (null: closed)   createAccounts's options (accounts.mjs: its store, mail,
+//                           Turnstile, newsletter and city search); the account routes
+//                           answer 503 accounts-off without them (API.md "Accounts")
 //   originKey (null: no gate)    { key(), key({ fresh: true }) }, the key
 //                           CloudFront sends in ORIGIN_HEADER on what it forwards; given,
 //                           every route but `push` refuses a request without it (API.md
@@ -80,6 +83,7 @@ import {
   shareHash,
   shareProblem,
 } from "./checks.mjs";
+import { ACCOUNT_ROUTES, createAccounts } from "./accounts.mjs";
 import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
@@ -149,6 +153,7 @@ export function createApi({
   secret = async () => null,
   origins = [],
   originKey = null,
+  accounts = null,
   limits = LIMITS,
   now = Date.now,
   pick = undefined,
@@ -175,6 +180,10 @@ export function createApi({
       name: error?.name,
       message: error?.message,
     });
+  // accounts: createAccounts's options (accounts.mjs) less the log, or null: closed
+  const account = accounts
+    ? createAccounts({ now, log, did, ...accounts })
+    : null;
   const receivePush = createPushReceiver({
     store,
     recordPush,
@@ -749,7 +758,7 @@ export function createApi({
     log({
       event: "request",
       route: seen.route,
-      method: ["GET", "POST", "OPTIONS"].includes(req.method)
+      method: ["GET", "POST", "PUT", "DELETE", "OPTIONS"].includes(req.method)
         ? req.method
         : "other",
       status: res.status,
@@ -766,6 +775,31 @@ export function createApi({
       const path = String(req.path || "/")
         .replace(/^\/api(?=\/)/, "")
         .replace(/\/$/, "");
+      // accounts (accounts.mjs): the site's calls, several methods a path; closed
+      // (503 accounts-off) while the function has no accounts table
+      if (routes !== "push" && Object.hasOwn(ACCOUNT_ROUTES, path)) {
+        seen.route = path.slice(1);
+        seen.edge = typeof req.headers[ORIGIN_HEADER] === "string";
+        await gate(req);
+        extra = cors(req);
+        const methods = ACCOUNT_ROUTES[path];
+        if (req.method === "OPTIONS")
+          return {
+            status: 204,
+            headers: {
+              ...extra,
+              "access-control-allow-methods": `${methods.join(", ")}, OPTIONS`,
+              "access-control-allow-headers": "content-type",
+              "access-control-max-age": "86400",
+            },
+            body: "",
+          };
+        if (!methods.includes(req.method))
+          throw new ApiError("method", `Use ${methods.join(" or ")} here.`);
+        if (!account)
+          throw new ApiError("accounts-off", "Accounts are not open yet.");
+        return withHeaders(await account.handle(req, path), extra);
+      }
       const want = Object.hasOwn(allowed, path) && allowed[path];
       if (!want) throw new ApiError("not-found", "There is nothing here.");
       seen.route = path.slice(1);

@@ -85,6 +85,20 @@ export const PRODUCT_FIELDS = Object.freeze({
   replay: {
     outcome: oneOf(["found", "expired", "none"]),
   },
+  // a sign-in mail was asked for (`account/start`): what Turnstile said, and whether
+  // the mail went (never the address)
+  "account-start": {
+    turnstile: oneOf(["pass", "fail", "missing", "error"]),
+    outcome: oneOf(["sent", "turnstile", "slow-down", "failed"]),
+  },
+  // a sign-in link or code was used (`account/verify`), and whether it made an account
+  "account-verify": {
+    via: oneOf(["link", "code"]),
+    outcome: oneOf(["ok", "bad-code", "killed", "expired"]),
+    created: flag,
+  },
+  // an account was deleted (`DELETE account`)
+  "account-delete": {},
 });
 
 // The line for `action`: { event: "product", action, ...the fields that pass }. An
