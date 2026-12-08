@@ -17,7 +17,7 @@ import {
   originKeyMatches,
   shareProblem,
 } from "../../backend/api/checks.mjs";
-import { ShareBusy, createApi } from "../../backend/api/core.mjs";
+import { ShareBusy, VERIFY_TRIES, createApi } from "../../backend/api/core.mjs";
 import { dynamoStore } from "../../backend/api/dynamo-store.mjs";
 import { memoryStore } from "../../backend/api/memory-store.mjs";
 import {
@@ -942,9 +942,26 @@ test("verify: what may pass on a second try throws (Lambda tries again); the res
   });
   const m = matchPushes();
   for (const p of [m.start, ...m.acts, m.keep]) await busy.push(p);
-  const job = busy.verifies[0];
-  await assert.rejects(busy.api.verify(job), ShareBusy);
+  // asked again later, a fresh invocation, up to VERIFY_TRIES; the last one throws
+  const job = busy.verifies.shift();
+  assert.deepEqual(await busy.api.verify(job), { verify: "busy" });
+  assert.deepEqual(busy.verifies, [
+    { pitch: CODE, made: MADE, n: 1, tries: 2 },
+  ]);
+  await assert.rejects(
+    busy.api.verify({ ...job, tries: VERIFY_TRIES }),
+    ShareBusy,
+  );
   assert.equal((await busy.store.getGame(CODE, 1)).checked ?? null, null);
+  // anything else the renderer throws: Lambda's own retry
+  const failing = harness("memory", {
+    verifyMatch: async () => {
+      throw new Error("the renderer failed");
+    },
+  });
+  for (const p of [m.start, ...m.acts, m.keep]) await failing.push(p);
+  await assert.rejects(failing.api.verify(failing.verifies[0]), /failed/);
+  assert.equal(failing.verifies.length, 1, "not asked again by itself");
   // the list of games without the match's line yet
   const { store } = harness("memory");
   const unlisted = harness("memory", {

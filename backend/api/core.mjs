@@ -125,6 +125,10 @@ const ROUTES = {
   "/share": "POST",
 };
 
+// How many times a verification is asked while the renderer is busy (each waits
+// LIMITS.verifyWaitMs for it): about ten minutes in all (API.md "Verified results").
+export const VERIFY_TRIES = 10;
+
 // A line of a pitch's list of games as the replay answer gives it: the winner and the
 // turn only once that game's result is verified (API.md "Verified results").
 export const gameAnswer = ({ checked, ...line }) =>
@@ -381,7 +385,23 @@ export function createApi({
     if (ok === null) {
       if (!engine || !reelEngines.includes(engine))
         out = { ok: false, why: "engine", step: "engine" };
-      else out = await verifyMatch(item.data);
+      else {
+        try {
+          out = await verifyMatch(item.data);
+        } catch (error) {
+          // the renderer's two places taken (reels can take minutes): asked again
+          // later, a fresh invocation each time, VERIFY_TRIES in all
+          const tries = Number.isSafeInteger(job.tries) ? job.tries : 1;
+          if (
+            !(error instanceof ShareBusy) ||
+            !startVerify ||
+            tries >= VERIFY_TRIES
+          )
+            throw error;
+          await startVerify({ pitch: code, made, n, tries: tries + 1 });
+          return say("busy", { tries, engine });
+        }
+      }
       ok = out?.ok === true;
     }
     const listed = await store.putChecked(code, { made, n, v: item.v, ok });
