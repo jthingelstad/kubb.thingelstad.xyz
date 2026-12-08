@@ -32,9 +32,11 @@
 // player to update") takes a floor newer than the App Store's as a file it cannot read,
 // so its builds change nothing and send nobody to a store that cannot help them. Set
 // appStore to 1.9.0 (or later) the day Apple releases it, and the note goes. Apple
-// released iPhone 1.9.0 on 2026-12-03, so it is set and ONLINE_NOTE is null.
+// released iPhone 1.9.0 on 2026-12-03 and 2.0.0 on 2026-12-07, so appStore is 2.0.0
+// and ONLINE_NOTE is null. 1.9.0 and 2.0.0 both carry engine 1.13, so onlinePlay
+// stays 1.9.0.
 export const IOS = Object.freeze({
-  appStore: "1.9.0",
+  appStore: "2.0.0",
   onlinePlay: "1.9.0",
   supported: null,
 });

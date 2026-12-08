@@ -29,6 +29,8 @@ import {
   PITCH_URL,
   APP_STORE_ID,
   APP_STORE_URL,
+  APPLE_TV_IN_STORE,
+  VISION_IN_STORE,
   PITCHSIDE_APP_STORE_ID,
   SUPPORT_EMAIL,
   SUPPORT_PAGES,
@@ -1160,7 +1162,10 @@ test("/ios/: the App Store first, the TestFlight for testing new versions", () =
   assert.ok(hero.includes(`href="${APP_STORE_URL}"`));
   assert.ok(!hero.includes("TestFlight"));
   assert.ok(!html.includes("In beta on TestFlight"));
-  assert.equal(html.split('data-test="app-store"').length - 1, 1);
+  assert.equal(hero.split('data-test="app-store"').length - 1, 1);
+  // and one more for each of Apple TV and Vision Pro once it is in the store
+  const live = [APPLE_TV_IN_STORE, VISION_IN_STORE].filter(Boolean).length;
+  assert.equal(html.split('data-test="app-store"').length - 1, 1 + live);
   // the second way in: one plain TestFlight button, below, in its own section
   assert.equal(html.split('data-test="testflight"').length - 1, 1);
   assert.ok(html.includes(iosBeta()));
