@@ -2,6 +2,7 @@
 // and camera have already turned. Cache only this fixed drawing for each side.
 import { project, projectPoly, unprojectView } from "./camera.js";
 import { hash, polyPath } from "./scenery.js";
+import { lookRevision } from "./look.js";
 
 const views = new WeakMap();
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
@@ -154,8 +155,10 @@ function tint(hex, level) {
 export function drawTerrain(ctx, cam, B, ground, view) {
   if (!view?.cells.length) return;
   let groups = view.palettes.get(ground);
-  if (!groups) {
+  // made again when a served look has recoloured the ground since (src/render/look.js)
+  if (!groups || groups.revision !== lookRevision) {
     groups = new Map();
+    groups.revision = lookRevision;
     const tones = new Map();
     for (const { corners, base, level } of view.cells) {
       let palette = tones.get(base);

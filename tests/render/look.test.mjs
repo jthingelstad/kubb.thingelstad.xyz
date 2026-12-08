@@ -12,6 +12,7 @@ import {
   sceneGrounds,
   takeServedLook,
   useLook,
+  lookRevision,
 } from "../../src/render/look.js";
 import SETS from "../../src/render/painted-sets.json" with { type: "json" };
 import GROUNDS from "../../src/render/scene-grounds.json" with { type: "json" };
@@ -54,7 +55,15 @@ test("useLook recolours the tables in place and keeps set names", () => {
     sets: { usa: { head: 0x00ff00, bands: [[0, 1, 0x112233]] } },
     scenes: { beach: { ground: { pitch: 0x010203 } } },
   });
+  const revision = lookRevision;
   assert.equal(useLook(look, sets, grounds), look.hash);
+  assert.equal(
+    lookRevision,
+    revision + 1,
+    "a cached drawing of the tables is made again",
+  );
+  useLook(look, sets, grounds);
+  assert.equal(lookRevision, revision + 1, "the same look changes nothing");
   assert.equal(grounds.beach, beach, "the same object");
   assert.equal(beach.pitch, "#010203");
   assert.equal(beach.sky, GROUNDS.beach.sky, "the rest kept");
