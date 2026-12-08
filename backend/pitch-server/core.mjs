@@ -149,6 +149,10 @@ export const OPTIONS = Object.freeze({
   // "open": joining a code nobody has used opens an empty pitch (today's behaviour).
   // "refuse": such a join is answered `no-pitch` unless it says `create: true`.
   unknownPitch: "open",
+  // false: a Kid match starts like any other (today's behaviour). true: a `start` of a
+  // Kid match is refused `kid` (PROTOCOL.md "Kid matches"; Jamie, 2026-12-08: Kid mode
+  // is its own game, played on one device, never online). Off until release day.
+  refuseKid: false,
 });
 
 export class PitchError extends Error {
@@ -163,11 +167,14 @@ export function resolveOptions(options = {}) {
   const limits = Object.freeze({ ...LIMITS, ...(options.limits ?? {}) });
   const commitOrder = options.commitOrder ?? OPTIONS.commitOrder;
   const unknownPitch = options.unknownPitch ?? OPTIONS.unknownPitch;
+  const refuseKid = options.refuseKid ?? OPTIONS.refuseKid;
   if (!["relay-first", "write-first"].includes(commitOrder))
     throw new TypeError(`commitOrder: ${commitOrder}`);
   if (!["open", "refuse"].includes(unknownPitch))
     throw new TypeError(`unknownPitch: ${unknownPitch}`);
-  return Object.freeze({ limits, commitOrder, unknownPitch });
+  if (typeof refuseKid !== "boolean")
+    throw new TypeError(`refuseKid: ${refuseKid}`);
+  return Object.freeze({ limits, commitOrder, unknownPitch, refuseKid });
 }
 
 // The size of text as UTF-8, without TextEncoder's copy.
@@ -1502,6 +1509,29 @@ function checkDocWrite(cx, who, msg) {
     );
 }
 
+// Is the match a start's document begins a Kid match (the engine's session: the Kid
+// computer chosen, `settings.computer` "kid", and a computer playing; its
+// docs/notes/kid-mode.md "One switch")? A computer plays when the match header names a
+// side for it (`match.cpu`), a computer player (`cpu: true`, or a seat id), or a side
+// with nobody on it. The pitch reads only these few fields of the engine's document, as
+// it reads names.
+export function kidMatch(doc) {
+  if (!isObject(doc) || doc.settings?.computer !== "kid") return false;
+  const m = doc.match;
+  if (!isObject(m)) return false;
+  if (Array.isArray(m.cpu) ? m.cpu.length > 0 : typeof m.cpu === "string")
+    return true;
+  const players = isObject(m.players) ? m.players : {};
+  for (const side of SIDES) {
+    const list = Array.isArray(players[side]) ? players[side] : [];
+    if (list.length === 0) return true;
+    for (const p of list)
+      if (p?.cpu === true || (typeof p?.id === "string" && SEAT_ID.test(p.id)))
+        return true;
+  }
+  return false;
+}
+
 function refuseWrite(cx, conn, msg) {
   const d = cx.st.doc;
   send(cx, conn, {
@@ -1590,6 +1620,15 @@ function onStart(cx, conn, who, msg) {
       `A match's meta is limited to ${L.metaBytes} bytes.`,
     );
   if (msg.base !== st.doc.v) return refuseWrite(cx, conn, msg);
+  // A Kid match is played on one device, never on a pitch (PROTOCOL.md "Kid
+  // matches"), once `refuseKid` is on. Refused as an error, which every client takes as
+  // a start that did not land: the web stays in the lobby, the iPhone app says "The
+  // pitch did not take that. Try again.", and either host picks another level.
+  if (st.opts.refuseKid && kidMatch(msg.doc))
+    throw new PitchError(
+      "kid",
+      "Kid matches are played on one device, not on a pitch. Pick another computer level.",
+    );
   // Refused as the message rate is (PROTOCOL.md section 9): the web takes it as a
   // start that did not land and stays in the lobby; the iPhone app says "The pitch did
   // not take that. Try again."

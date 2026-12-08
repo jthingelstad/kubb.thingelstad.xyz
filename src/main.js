@@ -8,6 +8,9 @@
 //   /settings/         the device's settings, from the web game's page
 //   /p/<code>?solo=1   a match against the computer on this pitch
 //   /p/<code>?watch=1  the computer against itself, match after match
+//   /p/<code>?kid=1    Kid mode: a Kid match against the Kid computer on this device,
+//                      while the `kidMode` switch is on (src/game/kid-mode.js); else
+//                      the same as ?solo=1
 //   /p/<code>?observe=1  a shared pitch watched without a seat (docs/OBSERVER.md)
 //   /p/<code>          a shared pitch: the lobby, then a match with friends
 //                      on the link (src/net/pitch.js, docs/MULTIPLAYER.md),
@@ -24,12 +27,19 @@ import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
 import { Sound } from "./game/sound.js";
 import { prefs } from "./game/prefs.js";
-import { Cards, FIRST_MATCH, soloKept, soloSaved } from "./ui/cards.js";
+import {
+  Cards,
+  FIRST_MATCH,
+  SOLO_DEFAULTS,
+  soloKept,
+  soloSaved,
+} from "./ui/cards.js";
 import { Menu } from "./ui/menu.js";
 import { openSettingsPage } from "./ui/settings.js";
 import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
+import { kidModeOn, kidOptions, kidStart } from "./game/kid-mode.js";
 import { h, button } from "./ui/dom.js";
 import { startPitch, tune as pitchTune } from "./net/pitch.js";
 import { WatchView } from "./ui/watch-view.js";
@@ -371,6 +381,12 @@ export const homeTune = {
 
 async function bootHome() {
   count.screen("/home");
+  // KID MODE on the menu, while the switch is on (src/game/kid-mode.js); the link is
+  // in the page, hidden, from its first paint (src/site/landing.mjs homeScreen)
+  socialReady().then(() => {
+    const kidLink = document.querySelector("[data-kid]");
+    if (kidLink) kidLink.hidden = !kidModeOn();
+  });
   // Your online games (#games): from the device's list at once, the names judged
   // again once the engine is here
   showOnlineGames(document);
@@ -440,12 +456,23 @@ async function bootHome() {
   document.body.dataset.ready = "1";
 }
 
+// The social switches, waited for at most switchWaitMs (src/net/social.js).
+const switchWaitMs = 1500;
+const switches = () =>
+  Promise.race([
+    socialReady(),
+    new Promise((done) => setTimeout(done, switchWaitMs)),
+  ]);
+
 async function boot() {
   if (config.mode === "home") return bootHome();
   if (config.mode === "embed") return bootEmbed();
   if (config.mode === "settings") return bootSettings();
   if (config.mode === "signin") return bootSignInPage();
   const engine = await makeEngine();
+  // the social switches (src/net/social.js), which have almost always answered by now:
+  // waited for a moment at most, then read as the device last saw them
+  await switches();
   const sound = new Sound(config.sounds || "/sounds/");
   const cards = new Cards(ui);
   const game = new Game({
@@ -464,7 +491,7 @@ async function boot() {
   const mode =
     config.mode === "practice" || !code
       ? "practice"
-      : params.get("solo") === "1"
+      : params.get("solo") === "1" || params.get("kid") === "1"
         ? "solo"
         : watching
           ? "watch"
@@ -573,7 +600,14 @@ async function boot() {
       // whether this page can send a record at all (an api address)
       recording: !!apiUrl(),
     };
-    if (mode === "solo") startSolo(game, cards, { ...env, menu, asked });
+    if (mode === "solo")
+      startSolo(game, cards, {
+        ...env,
+        menu,
+        asked,
+        // KID MODE on the home menu (src/game/kid-mode.js)
+        kid: params.get("kid") === "1" && kidModeOn(),
+      });
     else startWatch(game, cards, { ...env, menu, asked });
   } else if (navigator.onLine === false) {
     offlinePitch();
@@ -697,7 +731,11 @@ const takesThrow = () => {
   }
 };
 
-function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
+function startSolo(
+  game,
+  cards,
+  { sheet, record, recording, menu, asked, kid = false },
+) {
   game.seat = { sides: ["A"], cpu: true };
   game.localSide = "A";
   // the computer's turn at 1x, 2x or 4x, or skipped (engine 1.4; Game.cpuFactor)
@@ -824,7 +862,10 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           kidMatch(game) ? "match_finished_kid" : "match_finished_solo",
         );
       }
-      if (!recording) {
+      // a Kid match while Kid mode is its own game never leaves the device: not
+      // recorded, no SHARE (src/game/kid-mode.js)
+      const kidOnly = kidModeOn() && kidStart(game.trail?.start);
+      if (!recording || kidOnly) {
         clearSave(id);
         letGo(id);
       } else {
@@ -841,12 +882,13 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       }
       share?.destroy();
       share =
-        apiUrl() && shareable({ trail: game.trail, need })
+        apiUrl() && !kidOnly && shareable({ trail: game.trail, need })
           ? new Share({ root: ui, game, url: apiUrl() })
           : null;
       if (testing && window.__kubb) window.__kubb.share = share;
       cards.winner(need, {
-        rematch: () => options(),
+        // Kid mode's PLAY AGAIN is another Kid match, with no card
+        rematch: () => (kid ? playKid() : options()),
         sheet,
         home,
         // SHARE: the share card, which makes the match's link and its reel
@@ -854,7 +896,14 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       });
     }
   };
+  // KID MODE: straight into a Kid match, no options card (src/game/kid-mode.js)
+  const playKid = () =>
+    play({
+      ...kidOptions(soloSaved(asked ? { scene: asked } : null), SOLO_DEFAULTS),
+      name: game.playerName,
+    });
   const begin = () => {
+    if (kid) return playKid();
     // PLAY NOW on the landing page (?play=1, src/site/landing.mjs): a device with no
     // kept match options plays at once on FIRST_MATCH, kept as the card's options as
     // START keeps them, so the next PLAY NOW opens the card; else the card as ever.

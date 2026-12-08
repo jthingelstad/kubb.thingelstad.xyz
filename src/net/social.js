@@ -6,13 +6,18 @@
 //
 //   startSocial()            once, as the page starts: one GET of /versions.json
 //   await socialReady()      the answer (or off), never a rejection
-//   socialOn("accounts")     true only once the file has said so (or a local test
-//                            asked for it); false before the answer is in
+//   socialOn("accounts")     true once the file has said so (or a local test asked
+//                            for it); before the answer is in, what this device last
+//                            saw (kept with the game's prefs), so an installed game
+//                            opened offline keeps Kid mode; a device never told is off
 //
 // On 127.0.0.1 and localhost alone, `?social=accounts,kidMode` turns the named parts on
 // for a test, whatever the file says (the game's other test hooks have the same rule:
 // src/main.js `testing`). Only the names in SOCIAL_NAMES count.
 import { SOCIAL_NAMES, VERSIONS_SCHEMA } from "../site/versions.mjs";
+import { prefs } from "../game/prefs.js";
+
+const KEY = "social";
 
 export const SOCIAL_URL = "/versions.json";
 // a slow answer is no answer: a part waits at most this long to show
@@ -20,7 +25,16 @@ export const SOCIAL_TIMEOUT_MS = 4000;
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-let fromFile = {};
+// The parts this device last heard were on: only names in SOCIAL_NAMES, only exact trues.
+function remembered() {
+  const kept = prefs.get(KEY, null);
+  const on = {};
+  if (kept && typeof kept === "object" && !Array.isArray(kept))
+    for (const name of SOCIAL_NAMES) if (kept[name] === true) on[name] = true;
+  return on;
+}
+
+let fromFile = remembered();
 let forced = new Set();
 let ready = null;
 
@@ -74,9 +88,12 @@ export function startSocial({
         credentials: "omit",
         signal: ctl?.signal,
       });
-      if (res.ok) fromFile = readSocial(await res.json());
+      if (res.ok) {
+        fromFile = readSocial(await res.json());
+        prefs.set(KEY, fromFile);
+      }
     } catch {
-      fromFile = {};
+      // offline, slow or not JSON: what the device last saw stays
     } finally {
       clearTimeout(timer);
     }
@@ -90,7 +107,7 @@ export const socialReady = () => ready ?? Promise.resolve(fromFile);
 
 // For tests: forget the answer.
 export function resetSocial() {
-  fromFile = {};
+  fromFile = remembered();
   forced = new Set();
   ready = null;
 }

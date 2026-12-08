@@ -13,6 +13,7 @@ import { youRow } from "./settings.js";
 import { segBar } from "./seg.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
+import { levelShown, withoutKid } from "../game/kid-mode.js";
 import { sceneTiles } from "./scene-tiles.js";
 import {
   HANDOFF_LINES,
@@ -596,6 +597,8 @@ export const soloSaved = (over = null) => {
     ...(over || {}),
   };
   delete o.name;
+  // a kept Kid level is Beginner while Kid mode is its own game (src/game/kid-mode.js)
+  o.computer = levelShown(o.computer);
   o.scene = sceneId(o.scene); // one this copy does not draw: the day
   // These are defaults for a fresh local match. Only its own engine can say
   // whether a saved preference still exists (Minnesota retired in 1.8).
@@ -606,9 +609,11 @@ export const soloSaved = (over = null) => {
 
 // The engine's card for a scene (pitch.optionRows): { scene, rows, defaults }. Without
 // a room engine (a test of the card alone) the scene alone and the day's defaults.
+// While Kid mode is its own game (src/game/kid-mode.js) the Computer row has no Kid.
 export function soloCard(scene) {
   try {
-    return optionRows(scene);
+    const card = optionRows(scene);
+    return { ...card, rows: withoutKid(card.rows) };
   } catch {
     return {
       scene,

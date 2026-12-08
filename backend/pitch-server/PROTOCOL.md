@@ -379,7 +379,44 @@ and each player's) holds a name that fails the names check is refused `bad-name`
 (`names.check`, and `restore` with `names: "check"`), and do not show a match whose
 snapshot holds one that fails. A start past the pitch's budget of matches (section 9) is
 answered `error rate` (`re: "start"`, its `id`) and starts nothing: the web stays in the
-lobby, the iPhone app says "The pitch did not take that. Try again.".
+lobby, the iPhone app says "The pitch did not take that. Try again.". A start of a Kid
+match is refused `kid` while `refuseKid` is on ("Kid matches" below).
+
+#### Kid matches
+
+Kid mode is its own game, played on one device and never online (Jamie, 2026-12-08:
+"Kid mode is not a level. It is a specific game mode. And online play should not even be
+an option in kid mode"). From release day the pitch refuses one, so an older app cannot
+start one either. It is the core's option `refuseKid` (the Worker's `REFUSE_KID`, on
+only when exactly `"on"`), **off by default and on both deployed Workers until release
+day**: off, a Kid match starts as any match does, exactly as before.
+
+A start's document makes a Kid match (`kidMatch` in `core.mjs`) when it is the engine's
+rule (its docs/notes/kid-mode.md "One switch"): `settings.computer` is `"kid"` and a
+computer plays, which the match header says by a side for the computer (`match.cpu`), a
+computer player (`cpu: true`, or a seat id such as `"cpu:1"`), or a side with nobody on
+it. People on both sides with no computer play the standard rules whatever the setting
+says, and start. With `refuseKid` on, a Kid match's `start` is answered
+
+```json
+{
+  "t": "error",
+  "code": "kid",
+  "message": "Kid matches are played on one device, not on a pitch. Pick another computer level.",
+  "re": "start",
+  "id": "go"
+}
+```
+
+and starts nothing: the document, the match, the budget of starts and the pushes are as
+they were, and nobody else hears anything. Every client already takes an error to a
+`start` as a start that did not land: the web stays in the lobby, and the App Store's
+iPhone app (2.0) stays in the lobby and says "The pitch did not take that. Try again."
+(its `runOnline`); a PLAY AGAIN it starts by itself fails quietly and leaves it in the
+lobby. The host picks another computer level and starts. A `set` that chooses Kid is
+taken as before: the 2.0 app writes the host's kept options into a new pitch's first
+document, and refusing that write would leave it with no lobby at all. The web from 2.1
+offers no Kid on a pitch (docs/MULTIPLAYER.md "Kid matches").
 
 ### act: commit one action
 
@@ -592,6 +629,7 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                                                                                   |
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                |
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                |
+| `kid`            | `start` of a Kid match while `refuseKid` is on (section 5 "Kid matches"); off on the deployed Workers until release day                                                             |
 
 ## 6a. Names
 

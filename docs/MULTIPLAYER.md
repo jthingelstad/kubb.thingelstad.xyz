@@ -121,6 +121,16 @@ docs/SYSTEM.md "Computer seats".
   row is "An empty side plays as" while a side has nobody and no seat; with no empty
   side and a seat on the pitch it is a "Kid match" Off / On switch; with neither it is
   not shown.
+- **Kid matches** (2.1, the `kidMode` switch; docs/CLIENT.md "Kid mode, its own game").
+  Kid mode is played on one device and never on a pitch (Jamie, 2026-12-08). With the
+  switch on the lobby offers no Kid: the empty side's row is Beginner, Club and Pro
+  (`withoutKid` over `pitch.optionRows`), there is no "Kid match" switch, and a host's
+  kept Kid goes into a new pitch as Beginner (`levelShown`). A document that already
+  says Kid (written before the switch, or by an older app) keeps the switch, so the
+  host can turn it off, and a Kid match on a pitch offers no reel. The pitch server
+  refuses a Kid match's START with `error kid` once its `REFUSE_KID` is on, on release
+  day (backend/pitch-server/PROTOCOL.md "Kid matches"); the web takes it as a start that
+  did not land and stays in the lobby. With the switch off the lobby is as it was.
 - **START.** `lineup` has each seat in its place (`cpu: true`, its level); a side of
   computers only is not empty. `startCheck` refuses a lineup with no person, a team over
   six or a seat's bad level, with `why` and a sentence, `text`, which the lobby shows.

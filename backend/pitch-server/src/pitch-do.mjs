@@ -79,6 +79,8 @@ export function pitchOptions(env, code) {
   if (wf && code.startsWith(wf)) o.commitOrder = "write-first";
   else if (env.COMMIT_ORDER) o.commitOrder = env.COMMIT_ORDER;
   if (env.UNKNOWN_PITCH) o.unknownPitch = env.UNKNOWN_PITCH;
+  // a Kid match refused only when exactly "on" (PROTOCOL.md "Kid matches")
+  o.refuseKid = env.REFUSE_KID === "on";
   const limits = {};
   for (const [v, k] of Object.entries(LIMIT_VARS)) {
     const n = positive(env[v]);

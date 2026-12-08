@@ -15,6 +15,7 @@ the engine's.
 | `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                 |
 | `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it. The engine is loaded for the names only.                                                                     |
 | `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level with Kid first, opening, raising, wind, throw to go (left out in a Kid match); remembered), then START.                 |
+| `/p/<code>?kid=1`   | Kid mode, while the `kidMode` switch is on: a Kid match against the Kid computer at once, not recorded, no SHARE ("Kid mode, its own game", below). Off, the same as `?solo=1`.                                                                                                                     |
 | `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below). |
 | `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                      |
 | `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                   |
@@ -938,6 +939,24 @@ carries).
   "Computer players").
   Nothing tells a child they got a punishment or lost when they did not. A kept
   `computer: "kid"` stays Kid (`soloOptions`).
+- **Kid mode, its own game** (2.1, behind the switch `kidMode`: `/versions.json`'s
+  `social` block, read by `src/net/social.js`, on only when exactly `true`; on 127.0.0.1
+  and localhost `?social=kidMode`). Kid is not a level (Jamie, 2026-12-08: "Kid mode is
+  not a level. It is a specific game mode. And online play should not even be an option
+  in kid mode"). With the switch on (`src/game/kid-mode.js`): the solo card's Computer
+  level row is Beginner, Club and Pro (the vendored engine's rows still have Kid, so
+  `withoutKid` takes it out, and a kept Kid shows as Beginner, `levelShown`, which watch
+  takes too); the game's home shows KID MODE (`data-test=home-kid`, in the page hidden,
+  shown by `bootHome`), which opens `/p/<code>?kid=1`: no options card, straight into the
+  engine's Kid match against the Kid computer on the scene the solo card kept
+  (`kidOptions`), PLAY AGAIN another; and a Kid match never leaves the device: it is not
+  recorded (`recordMatch` and `resendGame` send nothing for one, known by its first
+  snapshot's `opts.rules`, `kidStart`), its winner card has no SHARE (`shareable`), a
+  pitch's Kid match offers no reel, and nothing asks to sign in. The lobby has no Kid
+  (docs/MULTIPLAYER.md "Kid matches"). With the switch off every part of this is as it
+  was, and `?kid=1` is `?solo=1`. Practice is the same either way. The page waits at most
+  1.5 s for `/versions.json` after the engine has loaded; until it answers, and offline,
+  a switch reads as the device last saw it.
 - **Ground impacts and the spin** (engine 0.14; `src/render/impacts.js`). The game asks
   the engine for ground impacts once per engine (`Engine.setImpacts`): Techno rings at
   each `timeline.impacts` entry when playback reaches its `t` (still, fading, with reduced
