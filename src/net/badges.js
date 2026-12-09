@@ -96,6 +96,31 @@ const reached = (levels, n) => {
 // "Triple, Club"
 export const changeWords = (c) => `${c.name}, ${LEVEL_NAMES[c.to] ?? c.to}`;
 
+// The best of a pitch's match is a game of, as badges.facts takes it (`series`: the
+// engine's session/badgefacts.lua; the api builds the same from the keep push, API.md
+// "Badges"): { of, games: [{ n, win }] }, the games before match `n` as the pitch's
+// document has them and this one's winner last, or null without a series. Without it the
+// moment never shows Best of five (the api still counts it).
+export function momentSeries(docSeries, n, win) {
+  const sr = docSeries;
+  if (!sr || typeof sr !== "object" || !Number.isInteger(sr.of)) return null;
+  if (!Array.isArray(sr.games)) return null;
+  const before = sr.games
+    .filter(
+      (g) =>
+        g &&
+        typeof g === "object" &&
+        (g.win === "A" || g.win === "B") &&
+        g.n !== n,
+    )
+    .map((g) => ({ n: g.n, win: g.win }));
+  const games = [
+    ...before,
+    ...(win === "A" || win === "B" ? [{ n, win }] : []),
+  ];
+  return { of: sr.of, games: games.slice(-7) };
+}
+
 export async function badgeMoment({ call, inputs, where, date, players = [] }) {
   const facts = await call("badges.facts", { ...inputs, where, date });
   if (facts?.ok !== true) return [];

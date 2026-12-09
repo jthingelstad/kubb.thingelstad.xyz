@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.50.1",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "Winning a best of five or seven now shows the Best of five badge on your card at the end of the match."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.50.0",
     "date": "2026-12-09",
     "engine": "2.1.0",

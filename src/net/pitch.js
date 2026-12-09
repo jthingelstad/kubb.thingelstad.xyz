@@ -119,7 +119,7 @@ import { socialOn } from "./social.js";
 // server checks names with the words it was deployed with (docs/VERSIONS.md "social").
 const namesOn = () => socialOn("accounts") && socialOn("names");
 import { counter, sceneAction } from "./counts.js";
-import { knownFrom, seatProof } from "./badges.js";
+import { knownFrom, momentSeries, seatProof } from "./badges.js";
 import { engineHasBadges, runBadgeMoment } from "../game/badge-flow.js";
 import { openBadgeMoment } from "../ui/badge-moment.js";
 
@@ -3147,6 +3147,10 @@ export class Pitch {
         h0: data.h0 ?? undefined,
         log: data.log.map((x) => ({ a: x.a, h: x.h ?? undefined })),
         players: data.players ?? undefined,
+        // the best of this match is a game of, for Best of five
+        series:
+          momentSeries(this.room?.doc?.series, m.n, this.winSide()) ??
+          undefined,
       },
       where: "pitch",
       players,
