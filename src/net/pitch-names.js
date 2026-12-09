@@ -1,0 +1,108 @@
+// Names on a shared pitch in the social release (Throwing Wood 2.1; the engine's
+// docs/NAMES.md section 12, docs/PITCH.md "Pitch names").
+//
+// 1. Themed words never reach an engine without them. Engine 2.1.0's lists hold themed
+//    words (Foggy, Puffins, ...) that the App Store's 2.0 iPhone (engine 1.13.10) does not
+//    have: a match whose snapshot holds one is refused there, and a member's name with
+//    one is shown as "Player n". So this browser sends a player or team name onto a pitch
+//    in classic words (names.fallback, from the newest engine: the same name on every
+//    client) unless the pitch is known to be all 2.1: the next match's engine has the
+//    themes and every other member carries an engine that has them. Before that is known
+//    (joining) it sends the classic name. A classic name is sent as it is, so with the
+//    reels switched off nothing changes.
+//
+//      themedEngine(mm)                    whether engine major.minor mm has the themes
+//      themesSafe({ engine, members, you, carriedOf })
+//                                          may a themed name go on this pitch now
+//      pitchSafeName(names, kind, text, safe)
+//                                          the name to send
+//
+// 2. A pitch's own name (the plan's "Pitch names", Jamie, 2026-12-08): spun by its maker
+//    from its scene's words (pitch.name), kept in the pitch's document as the top-level
+//    key `pitchName` (every engine's lobbyOf keeps an unknown top-level key, so a 1.13
+//    member's writes carry it and a 2.0 iPhone never shows it), shown in the lobby only
+//    when the engine's pitch.checkName takes it (a document is anyone's to write, so a
+//    typed name there is never shown). A house pitch shows its fixed name
+//    (pitch.houseNames). Only while socialOn("accounts").
+//
+//      spinPitchName(scene, seed, current?)   { name, scene, parts } or null
+//      pitchNameOf(doc)                       the name to show, or null
+//      withPitchName(doc, name)               the document with it (lobbyOf), or null
+import { compareMinor } from "../engine/registry.js";
+import { roomCall } from "./room-engine.js";
+import { lobbyOf } from "./lobby.js";
+
+// The first engine with the themed words and the reels.
+export const THEMES_FROM = "2.1";
+
+export function themedEngine(mm) {
+  if (typeof mm !== "string" || !/^\d+\.\d+$/.test(mm)) return false;
+  return compareMinor(mm, THEMES_FROM) >= 0;
+}
+
+// engine: the next match's major.minor (null when no engine is shared); members: the
+// pitch's members; carriedOf(member): the major.minors it carries, newest first.
+export function themesSafe({ engine, members = [], you = null, carriedOf }) {
+  if (!themedEngine(engine)) return false;
+  return members.every(
+    (m) => m.id === you || themedEngine((carriedOf(m) ?? [])[0]),
+  );
+}
+
+export function pitchSafeName(names, kind, text, safe) {
+  if (safe || typeof text !== "string") return text;
+  return names.classic(kind, text);
+}
+
+// ---------- the pitch's own name ----------
+
+export const PITCH_NAME_KEY = "pitchName";
+
+// A name for the scene, from the maker's seed; `current` ({ first, second } parts)
+// with both open, so SPIN AGAIN changes both words where it can.
+export function spinPitchName(scene, seed, current = null) {
+  try {
+    const args = { scene, seed };
+    if (current?.first && current?.second) {
+      args.parts = current;
+      args.lock = [];
+    }
+    return roomCall("name", args) ?? null;
+  } catch {
+    return null; // an engine before 2.1.0
+  }
+}
+
+export function pitchNameOk(name) {
+  if (typeof name !== "string" || !name) return false;
+  try {
+    return roomCall("checkName", { name })?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
+// The name to show for a pitch's document: a house pitch's fixed name, else the
+// document's `pitchName` when the engine takes it, else null.
+export function pitchNameOf(doc) {
+  const level = doc?.house?.level;
+  if (typeof level === "string") {
+    try {
+      const fixed = roomCall("houseNames", {})?.[level];
+      if (typeof fixed === "string") return fixed;
+    } catch {
+      // an engine before 2.1.0: no fixed names
+    }
+  }
+  const name = doc?.[PITCH_NAME_KEY];
+  return pitchNameOk(name) ? name : null;
+}
+
+// The document with the pitch's name; null when nothing changes, the name is not one,
+// or a match runs (the host's other writes keep to the lobby, as setOptions does).
+export function withPitchName(doc, name) {
+  if (!pitchNameOk(name)) return null;
+  const d = lobbyOf(doc);
+  if (d.started || d.house || d[PITCH_NAME_KEY] === name) return null;
+  return { ...d, [PITCH_NAME_KEY]: name };
+}

@@ -11,6 +11,15 @@
 //   names.valid(kind, text)            { ok, default, parts }, kept per text
 //   names.passes(kind, text)           ok or default: what a boundary takes
 //   names.shown(kind, text, fallback)  text when it passes, else the fallback
+//   names.parts(kind, text)            { text, parts, reels }: a name as the builder's
+//                                      reels (engine 2.1.0)
+//   names.spin(kind, { parts, lock, theme, surprise })
+//                                      { text, parts, reels, spun }: a turn of the reels,
+//                                      from this browser's own randomness (engine 2.1.0)
+//   names.themes()                     [{ id, name }]: the themes (engine 2.1.0), kept
+//   names.classic(kind, text)          the name in classic words alone (names.fallback,
+//                                      engine 2.1.0): what goes on a pitch that plays on
+//                                      an engine without the themed words (1.13)
 //
 // kind is "player" or "team". A side of one player is named after that player, so a
 // team name there is checked as a player's (teamPasses). Slots are 0-based, parts
@@ -107,6 +116,51 @@ export class Names {
 
   words() {
     return this.call("words", {});
+  }
+
+  // ---------- the reels (engine 2.1.0; the engine's docs/SESSION.md "Names") ----------
+
+  parts(kind, text) {
+    return this.call("parts", { kind, text });
+  }
+
+  // lock: 0-based slots held; theme: a theme's id or null; surprise: a whole new name
+  spin(kind, { parts = null, lock = [], theme = null, surprise = false } = {}) {
+    const args = { kind, seed: this.seed() };
+    if (parts) {
+      args.parts = parts;
+      args.lock = lock;
+    }
+    if (theme) args.theme = theme;
+    if (surprise || !parts) args.surprise = true;
+    return this.call("spin", args);
+  }
+
+  themes() {
+    if (!this._themes) {
+      try {
+        this._themes = (this.call("themes", {}).themes ?? []).map(
+          ({ id, name }) => ({ id, name }),
+        );
+      } catch {
+        this._themes = []; // an engine before 2.1.0
+      }
+    }
+    return this._themes;
+  }
+
+  // The same name in classic words (the engine's docs/NAMES.md "Older clients"): a name
+  // with a themed word is one no 1.13 engine can read, so it never goes on a pitch that
+  // plays on one. A classic name comes back as it is; so does anything that is not a
+  // name of the kind (the pitch drops it as it would have), and every name on an engine
+  // without the call (before 2.1.0, which has only the classic words).
+  classic(kind, text) {
+    if (typeof text !== "string") return text;
+    try {
+      return this.call("fallback", { kind, text }).text ?? text;
+    } catch {
+      return text;
+    }
   }
 }
 

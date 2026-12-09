@@ -16,6 +16,7 @@ import {
 import { prefs } from "../game/prefs.js";
 import { loadName, saveName } from "../game/player-name.js";
 import { nameRow } from "./name-row.js";
+import { nameBuilder } from "./name-reels.js";
 import { segBar } from "./seg.js";
 
 // The solo card's, the lobby's and the welcome card's one name row: the device's name
@@ -69,7 +70,8 @@ export const SOUND = [
 //     muted, setMuted(on) }
 // render() draws them again after a pick.
 export function deviceRows(dev, render) {
-  const name = nameRow({
+  // the reels while accounts are on (2.1, src/ui/name-reels.js), else the name row
+  const name = nameBuilder({
     names: dev.names,
     kind: "player",
     text: dev.name,

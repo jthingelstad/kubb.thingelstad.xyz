@@ -173,6 +173,7 @@ kubb-engine's `pitch/lobby.lua` write it, through `src/net/lobby.js`:
   teams:    { A: [memberId | seatId, ...], B: [...] },  // throwing order, 0 to 6 each
   computers: { seatId: { level, name } },      // engine 0.17: only while a seat exists
   teamNames: { A, B },                         // the host's team names (setTeamName)
+  pitchName: "Driftwood Cove",                 // 2.1: the pitch's own name (below)
   options:  { surface, opening, raising, wind, set },
   settings: { computer, scene },               // engine 0.9: the computer's level, the scene
   open:     false | true,                      // listed under Open games
@@ -272,6 +273,28 @@ writes a team name or starts a match naming a typed name, the pitch refuses the 
 **Two members with one name** are told apart in the lobby only: the second (by the
 pitch's join order) shows "II", the third "III" (`apartNames`); the name itself is
 never changed.
+
+**Themed words (engine 2.1).** 2.1's lists add themed words the App Store's 2.0 iPhone
+(engine 1.13.10, no `names.extend`) cannot read. A web page sends its name in classic
+words (`names.fallback`) unless the pitch is open, its next match's engine is 2.1 or newer
+and every other member carries 2.1 or newer, and a host starting a match on 1.13 puts
+every name in it in classic words (docs/CLIENT.md "Names", "Themed words and the 1.13
+engine"). The pitch server, which checks with the newest words, takes either.
+
+**The pitch's own name** (2.1, the plan's "Pitch names"; only while
+`socialOn("accounts")`). When a person makes a pitch, the page spins a name from the
+scene's words (`pitch.name { scene, seed }`, the engine's docs/PITCH.md "Pitch names") and
+writes it into the document's top-level `pitchName` with the host's first options; the
+lobby shows it under the kicker, and the host has SPIN AGAIN ("SPIN A NAME" on a pitch made
+before), which writes a new one between matches (`withPitchName` in
+`src/net/pitch-names.js`). It stays when the scene changes. A house pitch shows its fixed
+name (`pitch.houseNames`, from `house.level`) and has no SPIN AGAIN. The document was
+chosen over the api's place (PUT `/api/pitch/<code>/place`, which needs a signed-in maker
+and a town): it is the simplest store that every pitch has, an unknown top-level key every
+engine's reducers keep (1.13's too, checked by `tests/net/pitch-names.test.mjs`), so a 2.0
+iPhone carries it through its writes and never shows it. The pitch server does not check
+it yet, so a page shows it only when the engine's `pitch.checkName` takes it: typed text
+there is never shown.
 
 ## Engines
 

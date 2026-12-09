@@ -1856,6 +1856,21 @@ body.game {
   width: min(640px, 100%);
   container: lobby / inline-size;
 }
+/* the pitch's own name under the kicker (2.1, accounts on), in the display face, and
+   the host's SPIN AGAIN beside it */
+.lobby-pitch-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 4px 0 0;
+}
+.lobby-pitch-name-text {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1.02;
+}
 .lobby-status {
   color: #b3123f;
 }
@@ -2154,6 +2169,109 @@ body.game {
   color: var(--paper);
   font: 700 15px/1.2 var(--jt-font-body);
   white-space: nowrap;
+}
+/* ---------- the name builder as reels (src/ui/name-reels.js; 2.1, only while
+   accounts are on): a reel per word, the word in the stepper's ink box (tap it to
+   spin that word) beside HOLD; the theme chips; SPIN and SURPRISE ME. Each control
+   44 px, 48 to a finger (the touchscreen block below). ---------- */
+.reels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.reel {
+  display: flex;
+  align-items: stretch;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--field);
+}
+.reel-word,
+.reel-hold,
+.reel-theme {
+  appearance: none;
+  margin: 0;
+  min-height: 44px;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.reel-word {
+  /* NAME_FIT.word, as the stepper's word */
+  flex: 1 1 auto;
+  min-width: 120px;
+  padding: 0 8px;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 15px/1.2 var(--jt-font-body);
+  white-space: nowrap;
+}
+.reel-hold {
+  flex: none;
+  min-width: 72px;
+  padding: 0 10px;
+  border: 0;
+  border-left: 2px solid var(--ink);
+  background: var(--field);
+  font: 700 14px/1 var(--jt-font-body);
+  letter-spacing: 0.06em;
+}
+.reel-hold[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  border-left-color: var(--paper);
+}
+#ui .reel-word:focus-visible,
+#ui .reel-hold:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 0 0 3px var(--paper),
+    inset 0 0 0 5px var(--ink);
+}
+.reel-spun .reel-word {
+  animation: reel-spin 0.36s ease-out;
+}
+@keyframes reel-spin {
+  from {
+    transform: translateY(-40%);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel-spun .reel-word {
+    animation: none;
+  }
+}
+.reel-from {
+  display: grid;
+  gap: 6px;
+}
+.reel-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.reel-theme {
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font: 700 15px/1 var(--jt-font-body);
+}
+.reel-theme[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.reel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 /* the name with a caption over it, in a box (the lobby's "You are", the welcome
    card's "You will be") */
@@ -2939,7 +3057,10 @@ body.embed .replay-controls {
 @media (pointer: coarse) {
   .btn,
   .seg-btn,
-  .name-step-btn {
+  .name-step-btn,
+  .reel-word,
+  .reel-hold,
+  .reel-theme {
     min-height: 48px;
   }
 }

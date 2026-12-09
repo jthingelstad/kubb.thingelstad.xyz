@@ -98,6 +98,15 @@ import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId } from "../render/scenes.js";
 import { goTo, reload } from "../game/leave-guard.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
+import {
+  pitchNameOf,
+  pitchSafeName,
+  spinPitchName,
+  themedEngine,
+  themesSafe,
+  withPitchName,
+} from "./pitch-names.js";
+import { socialOn } from "./social.js";
 import { counter, sceneAction } from "./counts.js";
 
 const SNAPSHOT_BYTES = 64 * 1024; // the existing pitch wire limit
@@ -346,8 +355,9 @@ export class Pitch {
         // pitch (the engine's docs/ROOM.md "Speaking down"; Pitch.speak)
         // and the person's throw (engine 1.3 on), left out at Standard as the engine
         // leaves it out
+        // in classic words until the pitch is known to be all 2.1 (pitch-names.js)
         me: {
-          name,
+          name: (this.sentName = this.names.classic("player", name)),
           level: game.level,
           ...throwEntry(game.throwLevel),
           ...this.announcement(null),
@@ -383,6 +393,7 @@ export class Pitch {
             moveSeat: (id, side, index, how) =>
               this.moveSeat(id, side, index, how),
             removeSeat: (id) => this.removeSeat(id),
+            spinName: () => this.spinPitchName(),
             option: (k, v) => this.setOption(k, v),
             access: (open) => this.setAccess(open),
             start: () => this.start(),
@@ -498,9 +509,16 @@ export class Pitch {
       // ignores it
       if (["3", "5", "7"].includes(saved?.games)) o.games = saved.games;
       const open = new URLSearchParams(location.search).get("open") === "1";
+      // the pitch's own name, spun from its scene's words (2.1, accounts on); SPIN
+      // AGAIN in the lobby turns it again
+      const named = socialOn("accounts")
+        ? spinPitchName(sceneId(o.scene), Math.floor(Math.random() * 2 ** 31))
+            ?.name
+        : null;
       this.write((doc) => {
-        const d = setOptions(doc, o) ?? lobbyOf(doc);
-        return open ? (setAccess(d, true) ?? d) : d;
+        let d = setOptions(doc, o) ?? lobbyOf(doc);
+        if (open) d = setAccess(d, true) ?? d;
+        return named ? (withPitchName(d, named) ?? d) : d;
       });
     }
     this.renderLobby();
@@ -919,7 +937,75 @@ export class Pitch {
     this.welcome?.setName(name);
     if (name === this.name) return;
     this.name = name;
-    this.room?.setMe({ name });
+    this.sentName = this.wireName(name);
+    this.room?.setMe({ name: this.sentName });
+  }
+
+  // ---------- names and the 1.13 engine (src/net/pitch-names.js) ----------
+
+  // May a name with a themed word (engine 2.1) go on this pitch now: the next match's
+  // engine has them and so does every other member. False until the pitch is open.
+  themesSafe() {
+    const r = this.room;
+    if (!r || r.status !== "open") return false;
+    return themesSafe({
+      engine: this.roomEngine().engine,
+      members: r.members,
+      you: r.you,
+      carriedOf: (m) => carriedBy(m.me),
+    });
+  }
+
+  // The device's name as this browser sends it onto the pitch: in classic words
+  // (names.fallback) unless themesSafe.
+  wireName(text, kind = "player") {
+    return pitchSafeName(this.names, kind, text, this.themesSafe());
+  }
+
+  // Send the name again when what the pitch may take changed (a member on 1.13 came or
+  // went, the next match's engine moved): only when it differs from what this page last
+  // sent itself (`sentName`, from the join on).
+  sayName() {
+    const room = this.room;
+    if (!room || this.observe || this.name == null) return;
+    const w = this.wireName(this.name);
+    if (w === this.sentName) return;
+    this.sentName = w;
+    room.setMe({ name: w });
+  }
+
+  // ---------- the pitch's own name (2.1, only while accounts are on) ----------
+
+  // The name the lobby shows: a house pitch's fixed one, else the document's when the
+  // engine takes it.
+  pitchName() {
+    if (!socialOn("accounts")) return null;
+    return pitchNameOf(this.room?.doc ?? null);
+  }
+
+  // The maker's spin (on a new pitch) and SPIN AGAIN (the host's, in the lobby): a name
+  // from the scene's words, written into the document's `pitchName`. A pitch keeps it
+  // when its scene changes.
+  async spinPitchName() {
+    const r = this.room;
+    if (!socialOn("accounts") || !r?.isHost() || this.mode !== "lobby") return;
+    const doc = r.doc;
+    if (doc?.house || doc?.started) return;
+    const scene = sceneId(optionsOf(doc).scene);
+    const before = doc?.pitchName;
+    let spun = null;
+    for (let i = 0; i < 4; i++) {
+      spun = spinPitchName(
+        scene,
+        Math.floor(Math.random() * 2 ** 31),
+        spun?.parts ?? null,
+      );
+      if (spun?.name && spun.name !== before) break;
+    }
+    if (!spun?.name) return;
+    const ok = await this.write((d) => withPitchName(d, spun.name));
+    this.renderLobby();
+    if (ok) this.lobby?.announce?.(`This pitch is ${spun.name}.`);
   }
 
   // The person's throw changed (Settings, MENU, the lobby): me.throw, null for Standard
@@ -1199,7 +1285,8 @@ export class Pitch {
   // The host picks a side's team name in the lobby (a side of several plays under it).
   setTeamName(side, text) {
     if (!this.room?.isHost() || !this.names.valid("team", text).ok) return;
-    this.write((d) => setTeamName(d, side, text));
+    const t = this.wireName(text, "team");
+    this.write((d) => setTeamName(d, side, t));
   }
 
   // The host, in the lobby: a side of several with no team name gets one rolled, once,
@@ -1246,6 +1333,19 @@ export class Pitch {
     return { ...lu, players };
   }
 
+  // The lineup with every name in classic words (names.fallback): for a match on an
+  // engine before 2.1. A classic name, a default and a seat's rolled name stay as they are.
+  classicLineup(lu) {
+    if (!lu) return lu;
+    const players = {};
+    for (const s of ["A", "B"])
+      players[s] = (lu.players[s] ?? []).map((p) => {
+        const name = this.names.classic("player", p.name);
+        return name === p.name ? p : { ...p, name };
+      });
+    return { ...lu, players };
+  }
+
   renderLobby() {
     if (!this.lobby || this.mode !== "lobby") return;
     const r = this.room;
@@ -1257,6 +1357,14 @@ export class Pitch {
       doc: r.doc,
       status: r.status,
       nameOf: (id) => this.lobbyNameOf(id),
+      // the pitch's own name (2.1, accounts on) and whether the host may spin it
+      pitchName: this.pitchName(),
+      spinName:
+        socialOn("accounts") &&
+        r.isHost() &&
+        !r.doc?.house &&
+        !r.doc?.started &&
+        r.status === "open",
       teamName: (side) => this.teamNameOf(side),
       seatName: (id) => this.seatName(id),
       // the next match's engine: its options are the rows (the computer's level on 0.9)
@@ -1351,6 +1459,7 @@ export class Pitch {
     if (!this.lobby || this.mode !== "lobby" || r.status !== "open") return;
     const e = this.roomEngine();
     this.speak(e.speak);
+    this.sayName();
     this.prefetch(e.engine);
     this.keepTogo(e.engine);
     const text = e.engine ? null : this.blockedText(e);
@@ -1510,7 +1619,7 @@ export class Pitch {
     const doc = room.doc;
     // every name the match takes passes the check here first, so an honest host never
     // starts a match the pitch server would refuse (docs/MULTIPLAYER.md "Names")
-    const lu = this.checkedLineup(lineup(doc, room.members));
+    let lu = this.checkedLineup(lineup(doc, room.members));
     if (!lu) {
       this.lobby.say("Nobody is on a team yet.");
       return;
@@ -1542,6 +1651,9 @@ export class Pitch {
     if (!room.isHost() || this.mode !== "lobby") return;
     // the room moved while the engine loaded: from the top
     if (room.doc !== doc) return tries < 3 ? this.start(tries + 1) : undefined;
+    // a match on an engine without the themed words (1.13) takes every name in classic
+    // words, whatever a member last sent (src/net/pitch-names.js)
+    if (!themedEngine(mm)) lu = this.classicLineup(lu);
     const ok = startCheck(
       lu.players,
       speakAs(room.members, mm),
@@ -1582,9 +1694,10 @@ export class Pitch {
       const t = opts.teams?.[s];
       if (!t || lu.cpu === s || (lu.players[s] ?? []).length < 2) continue;
       const picked = doc?.teamNames?.[s];
-      t.name = this.names.valid("team", picked).ok
+      const name = this.names.valid("team", picked).ok
         ? picked
         : this.names.roll("team").text;
+      t.name = themedEngine(mm) ? name : this.names.classic("team", name);
     }
     const n = lobbyOf(doc).n + 1;
     this.match = { players: lu.players, cpu: lu.cpu };

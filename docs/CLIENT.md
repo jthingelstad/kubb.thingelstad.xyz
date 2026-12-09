@@ -1109,6 +1109,37 @@ and sent as its text.
     plain `restore`. Stored documents and replays are never rewritten.
 - Watching the computer keeps its North and South: that match never leaves the device
   but as a private record.
+- **The reels** (engine 2.1.0; the plan's "A more fun name builder", Jamie, 2026-12-08;
+  `nameReels` and `nameBuilder` in `src/ui/name-reels.js`), only while
+  `socialOn("accounts")`: where the name row has its steppers (Settings and the player
+  card), `nameBuilder` draws the reels instead; with accounts off, and on an engine with no
+  themes, it is the name row as before. The name as it reads, then a reel per word (a
+  team's "The" stays text): the word in an ink box, which spins that word alone when
+  pressed (`names.spin` with the other slots locked), and HOLD beside it (`aria-pressed`;
+  HELD while held). "Words from": Every word, or one theme's (`names.themes`: Wood,
+  Weather, Animals, The pitch, Old kings), which the next turn draws from. SPIN turns every
+  reel not held (off when all are held); SURPRISE ME makes a whole new name, any shape,
+  and lets go of every hold. A turn always changes the name (drawn again a few times at
+  most). Seeds are the browser's own (`randomSeed`). Labels: "Spin the first word,
+  Mossy", "Hold Mossy", "Spin your name"; the name is announced as the row's is; a reel
+  that changed slides in (none with reduced motion). `data-test`: `<key>-reels`,
+  `<key>-reel-<slot>`, `<key>-hold-<slot>`, `<key>-theme-<id>` (`every` for Every word),
+  `<key>-spin`, `<key>-surprise`, and `<key>-text` as the row's.
+- **Themed words and the 1.13 engine** (`src/net/pitch-names.js`; the engine's
+  docs/NAMES.md "Older clients"). A name from the reels can hold a word 2.1 added, which
+  the App Store's 2.0 iPhone (engine 1.13.10) cannot read: it refuses a match whose
+  snapshot holds one and shows such a member as "Player n". So a pitch gets the name in
+  classic words (`names.fallback` on the newest engine, `Names.classic`: the same name on
+  every client) unless it is known to be all 2.1: open, the next match's engine 2.1 or
+  newer (`roomEngine`), and every other member carrying 2.1 or newer (`carriedBy`). The
+  join's `me.name` is always the classic name; each lobby pass (`lobbyEngine`, then
+  `Pitch.sayName`) sends the name the pitch may take now, so a 2.0 iPhone arriving turns
+  it back. A host starting a match on an engine before 2.1 puts every lineup name and
+  team name in classic words (`classicLineup`), whatever a member last sent; a team name
+  the host picks goes the same way (`setTeamName`). The device keeps its own name: only
+  what is sent changes. A classic name is its own fallback, so with the reels off nothing
+  sent changes. `tests/net/pitch-names.test.mjs` checks each themed name's fallback
+  against 1.13's own `names.valid`.
 
 ## Accounts
 
@@ -1137,8 +1168,7 @@ works as before without one.
   always-pass test key in every other (`turnstileKey` in `src/site/site.mjs`). Then the
   six-digit code (SIGN IN, SEND A NEW CODE).
 - **The player card** (`openCardEditor`), after a first sign-in and from EDIT CARD: the
-  name row with its steppers (the engine's reel builder takes its place in a later
-  engine), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
+  name's reels (`nameBuilder`, "Names" above), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
   king drawn on its scene's ground) and a city picked from the api's search
   (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's
   name too. Nothing on the card is typed.

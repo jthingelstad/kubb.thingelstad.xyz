@@ -262,7 +262,7 @@ browserTest(
       await page.textContent("[data-test=card-city]"),
       "Saint Paul, Minnesota, United States",
     );
-    await page.click("[data-test=card-name-shuffle]");
+    await page.click("[data-test=card-name-surprise]");
     const shuffled = await page.textContent("[data-test=card-name-text]");
     await save.click();
     await page.waitForSelector("[data-test=account-card]");
