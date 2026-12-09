@@ -8,6 +8,7 @@
 // and reel are) and SHARE (its own link, /p/<code>#<n>).
 import { h, button, clear } from "./dom.js";
 import { evenings, eveningTitle, streaks } from "../replay/games.js";
+import { shownSide } from "./bot-words.js";
 
 // A pitch is kept 30 days after its last change (PROTOCOL.md section 4a).
 export const PITCH_KEPT_DAYS = 30;
@@ -21,7 +22,8 @@ export const GAMES_WORDS = {
   won: (line) => (line.winner ? `Team ${line.winner} won` : "Over"),
   who: (line) =>
     [
-      `${line.names.A} v ${line.names.B}`,
+      // a side the game played is its bot, not "Computer" (src/ui/bot-words.js)
+      `${shownSide(line.names.A, null)} v ${shownSide(line.names.B, null)}`,
       line.turn ? (line.turn === 1 ? "1 turn" : `${line.turn} turns`) : null,
     ]
       .filter(Boolean)
