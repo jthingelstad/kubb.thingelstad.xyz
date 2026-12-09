@@ -99,8 +99,11 @@ import { takeOldStorage } from "./net/handoff.js";
 import { takeServedLook } from "./render/look.js";
 import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
+import { badgesApi, knownFrom } from "./net/badges.js";
+import { engineHasBadges, runBadgeMoment } from "./game/badge-flow.js";
 import { loadName, saveName } from "./game/player-name.js";
-import { accountSection } from "./ui/account.js";
+import { accountSection, openSignIn } from "./ui/account.js";
+import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
 import {
   startCounts,
@@ -277,6 +280,38 @@ const neighbours = config.neighboursUrl
     }
   : null;
 
+// The badge moment (socialOn("badges"); src/game/badge-flow.js, docs/CLIENT.md
+// "Badges"), or null when badges are off: the engine's work in a worker of its own on
+// the newest engine's bundle (or on the page, `engine`, without one), the api's badge
+// calls, and signing in from a guest's card.
+let badgesCall = null;
+function badgesEnv(engine) {
+  if (!socialOn("badges") || !socialOn("accounts") || !apiUrl()) return null;
+  badgesCall ??= badgesCaller({
+    workerUrl: config.badgesUrl ?? null,
+    luaUrl: config.engines?.[engines.newest]?.luaUrl ?? config.luaUrl,
+    wasmUrl: config.wasmUrl,
+    engine,
+  });
+  const accounts = accountApi({ base: apiUrl() });
+  return {
+    call: badgesCall,
+    api: badgesApi({ base: apiUrl() }),
+    accounts,
+    // the sign-in sheet over the moment; resolves true once signed in
+    signIn: () =>
+      new Promise((resolve) => {
+        openSignIn(ui, {
+          api: accounts,
+          turnstile: config.turnstile ?? null,
+          // signing in closes the sheet first: the first answer is the one kept
+          onSignedIn: () => resolve(true),
+          onClose: () => setTimeout(() => resolve(false), 0),
+        });
+      }),
+  };
+}
+
 async function makeEngine() {
   if (!engines.newest) throw new Error("this build has no Lua sources");
   const [engine] = await Promise.all([
@@ -348,6 +383,9 @@ function accountRows(engine, names) {
           engine,
           turnstile: config.turnstile ?? null,
           device: dev,
+          badges: socialOn("badges")
+            ? badgesApi({ base: config.apiUrl })
+            : null,
         })
       : null;
 }
@@ -676,6 +714,8 @@ async function boot() {
       freshness,
       // the welcome's HOW TO THROW (src/ui/welcome.js)
       howto: (onDone) => howto(onDone),
+      // the badge moment at a match's end, while badges are on
+      badges: observing ? null : badgesEnv(game.engine),
     });
     if (testing) window.__kubb.pitch = pitch;
   }
@@ -912,12 +952,23 @@ function startSolo(
       // a Kid match while Kid mode is its own game never leaves the device: not
       // recorded, no SHARE (src/game/kid-mode.js)
       const kidOnly = kidModeOn() && kidStart(game.trail?.start);
+      // the badge moment (docs/CLIENT.md "Badges"): never a Kid match, never on an
+      // engine before badges; the match goes with the sign-in cookie, so a signed-in
+      // player's earns
+      const badges =
+        !kidOnly && !kidMatch(game) && engineHasBadges(game.engine?.version)
+          ? badgesEnv(game.engine)
+          : null;
+      const trail = game.trail;
+      let sentMessage = null;
       if (!recording || kidOnly) {
         clearSave(id);
         letGo(id);
       } else {
         const sent = record({
+          ...(badges ? { credentials: "same-origin" } : {}),
           onMessage: (message) => {
+            sentMessage = message;
             addPending(id, message);
             clearSave(id);
           },
@@ -941,7 +992,52 @@ function startSolo(
         // SHARE: the share card, which makes the match's link and its reel
         shareMatch: share,
       });
+      if (badges && trail?.kind === "match")
+        soloMoment(badges, trail, () => sentMessage);
     }
+  };
+  // The badge moment of a match on this device: the person's card, with what they
+  // have from the api (a guest's faded, "Sign in to keep these": signing in sends the
+  // match again, with the cookie, for the api to count).
+  const soloMoment = async (b, trail, message) => {
+    let mine = null;
+    try {
+      mine = await b.api.mine();
+    } catch {
+      mine = null;
+    }
+    runBadgeMoment({
+      root: ui,
+      call: b.call,
+      inputs: {
+        start: trail.start,
+        log: trail.actions.map((a, i) => ({
+          a,
+          h: trail.hashes?.[i] ?? undefined,
+        })),
+      },
+      where: "device",
+      players: [
+        {
+          name: game.playerName,
+          me: true,
+          guest: !mine,
+          adorn: mine?.adornment ?? 0,
+          known: knownFrom(mine),
+        },
+      ],
+      next: { label: "PLAY AGAIN", run: () => (kid ? playKid() : options()) },
+      keep: async () => {
+        if (!(await b.signIn())) return null;
+        if (!message() || !apiUrl()) return null;
+        const ok = await resendGame({
+          url: apiUrl(),
+          message: message(),
+          credentials: "same-origin",
+        });
+        return ok ? "Kept. These are yours." : null;
+      },
+    });
   };
   // KID MODE: straight into a Kid match, no options card (src/game/kid-mode.js)
   const playKid = () =>

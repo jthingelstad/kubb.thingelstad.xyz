@@ -174,6 +174,7 @@ export async function buildSite({
   const entries = {
     main: "src/main.js",
     neighbours: "src/engine/neighbours-worker.js",
+    badges: "src/engine/badges-worker.js",
     stats: "src/pitchside/view.js",
     statsWorker: "src/pitchside/report-worker.js",
   };
@@ -229,6 +230,8 @@ export async function buildSite({
     wasmUrl: await hashedAsset("node_modules/wasmoon/dist/glue.wasm", "glue"),
     luaUrl: engines[newest].luaUrl,
     neighboursUrl: assets.neighbours,
+    // the badge moment's engine, off the page (src/engine/badges-host.js)
+    badgesUrl: assets.badges,
     engine,
     engines,
     release,

@@ -6,10 +6,14 @@
 // king standing on that scene's own ground in that scene's wood (src/render/palette.js
 // PAINTS, the engine's look).
 //
-// Seam: the king's adornments, which grow as badges add up (10, 30 and 60 levels
-// earned), are drawn here once the engine says what they are; today the king is plain.
+// The king's adornment (badges, Throwing Wood 2.1; Jamie, 2026-12-08, option c): every
+// badge level earned counts one, and at 10, 30 and 60 the king gains a step, the engine's
+// badges.adornment. Each step has a simple mark here (drawAdornment): 1 a band on the
+// crown, 2 a cape behind the king, 3 the crown in gold. The seam: the art is Jamie's to
+// approve once drawn, and it replaces drawAdornment alone. A guest's king and a bot's are
+// never adorned (the caller passes 0).
 //
-//   const k = kingPicker({ choices, value, onPick })   choices: [[id, name], ...]
+//   const k = kingPicker({ choices, value, onPick, adorn })   choices: [[id, name], ...]
 //   k.el, k.value(), k.set(id)
 import { sceneTiles } from "./scene-tiles.js";
 import { PAINTS, INK, WOOD } from "../render/palette.js";
@@ -49,9 +53,17 @@ export function kingColours(id) {
   };
 }
 
+// The adornment's colours, for the simple marks (the seam above).
+export const ADORN = Object.freeze({
+  band: "#e8b923",
+  cape: "#7c3aed",
+  gold: "#f2c230",
+});
+
 // A king, front on, on the scene's ground: the block with its crown's notches, its
-// collar, in ink outlines as the woodcut pieces are drawn.
-export function drawKing(canvas, id) {
+// collar, in ink outlines as the woodcut pieces are drawn. `adorn` 0 to 3: the badges'
+// adornment step (drawAdornment).
+export function drawKing(canvas, id, { adorn = 0 } = {}) {
   const ctx = canvas.getContext?.("2d");
   if (!ctx) return false;
   const W = canvas.width;
@@ -71,6 +83,19 @@ export function drawKing(canvas, id) {
   ctx.lineWidth = Math.max(2, W / 64);
   ctx.strokeStyle = INK;
   ctx.lineJoin = "round";
+  const step = Number.isInteger(adorn) ? Math.max(0, Math.min(3, adorn)) : 0;
+  // the cape goes behind the king
+  if (step >= 2) {
+    ctx.fillStyle = ADORN.cape;
+    ctx.beginPath();
+    ctx.moveTo(x - kw * 0.1, y + kh * 0.3);
+    ctx.lineTo(x - kw * 0.55, base);
+    ctx.lineTo(x + kw * 1.55, base);
+    ctx.lineTo(x + kw * 1.1, y + kh * 0.3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
   // the shadow, then the body with its crown
   ctx.fillStyle = "rgba(22, 19, 15, 0.35)";
   ctx.beginPath();
@@ -87,7 +112,7 @@ export function drawKing(canvas, id) {
   ctx.lineTo(x + kw, y + notch * 0.6);
   ctx.lineTo(x + kw, base);
   ctx.closePath();
-  ctx.fillStyle = c.light;
+  ctx.fillStyle = step >= 3 ? ADORN.gold : c.light;
   ctx.fill();
   ctx.fillStyle = c.shade;
   ctx.fillRect(x + kw * 0.66, y + notch * 0.6, kw * 0.34, kh - notch * 0.6);
@@ -96,10 +121,21 @@ export function drawKing(canvas, id) {
   ctx.fillStyle = c.mark;
   ctx.fillRect(x, y + kh * 0.26, kw, kh * 0.07);
   ctx.strokeRect(x, y + kh * 0.26, kw, kh * 0.07);
+  // the band on the crown, from the first step
+  if (step >= 1) {
+    ctx.fillStyle = ADORN.band;
+    ctx.fillRect(x, y + notch * 0.7, kw, kh * 0.06);
+    ctx.strokeRect(x, y + notch * 0.7, kw, kh * 0.06);
+  }
   return true;
 }
 
-export function kingPicker({ choices, value = null, onPick = null }) {
+export function kingPicker({
+  choices,
+  value = null,
+  onPick = null,
+  adorn = 0,
+}) {
   return sceneTiles({
     choices,
     value,
@@ -107,7 +143,7 @@ export function kingPicker({ choices, value = null, onPick = null }) {
     allowUnselected: true,
     test: "king-tile",
     dataKey: "king",
-    paint: drawKing,
+    paint: (canvas, id) => drawKing(canvas, id, { adorn }),
   });
 }
 

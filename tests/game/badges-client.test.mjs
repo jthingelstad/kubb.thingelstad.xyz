@@ -1,0 +1,202 @@
+// The badge moment in a real browser, against a fake api on this machine and a fake
+// Turnstile (docs/CLIENT.md "Badges"): with the switch off a finished match shows the
+// winner card alone; with it on (the local ?social=accounts,badges) a guest's match
+// against the bot turns their card over after the winner, faded, with "Sign in to keep
+// these"; signing in from it sends the match again with the cookie; SKIP closes it, and
+// the winner card's PLAY AGAIN stays one tap away. Skipped with a notice when
+// Playwright's Chromium is not installed.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import { chromium } from "playwright";
+import { serve, open } from "./browser.mjs";
+
+let available = false;
+try {
+  available = fs.existsSync(chromium.executablePath());
+} catch {
+  available = false;
+}
+if (!available)
+  console.log(
+    "# tests/game/badges-client.test.mjs SKIPPED: no Playwright Chromium (npx playwright install chromium)",
+  );
+const browserTest = available ? test : test.skip;
+
+function fakeApi() {
+  const state = { session: false, games: [], calls: [] };
+  const account = {
+    id: "a1",
+    email: "player@example.com",
+    newsletter: false,
+    card: {
+      name: "Brave Birch",
+      king: "day",
+      city: { name: "Saint Paul", region: "Minnesota", country: "US" },
+    },
+    created: 1,
+  };
+  const server = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const body = raw ? JSON.parse(raw) : undefined;
+    const url = new URL(req.url, "http://127.0.0.1");
+    const key = `${req.method} ${url.pathname}`;
+    const signedIn =
+      state.session && /(^|; )tw_session=s1/.test(req.headers.cookie ?? "");
+    state.calls.push(key);
+    const send = (status, data, headers = {}) => {
+      res.writeHead(status, { "content-type": "application/json", ...headers });
+      res.end(data === undefined ? "" : JSON.stringify(data));
+    };
+    switch (key) {
+      case "POST /api/game":
+        state.games.push({ signedIn, mode: body.g.mode });
+        return send(200, { ok: true });
+      case "POST /api/account/start":
+        return send(202, { sent: true });
+      case "POST /api/account/verify":
+        state.session = true;
+        return send(
+          200,
+          { account },
+          { "set-cookie": "tw_session=s1; HttpOnly; Path=/; SameSite=Lax" },
+        );
+      case "GET /api/account":
+        return signedIn
+          ? send(200, { account })
+          : send(401, { error: "signed-out" });
+      case "GET /api/account/badges":
+        return signedIn
+          ? send(200, { badges: [], levels: 0, adornment: 0 })
+          : send(401, { error: "signed-out" });
+      default:
+        return send(404, { error: "not-found" });
+    }
+  });
+  return new Promise((resolve) =>
+    server.listen(0, "127.0.0.1", () =>
+      resolve({
+        state,
+        origin: `http://127.0.0.1:${server.address().port}`,
+        close: () => new Promise((r) => server.close(r)),
+      }),
+    ),
+  );
+}
+
+const FAKE_TURNSTILE = `window.turnstile = {
+  render(el, o) { el.textContent = "check passed"; setTimeout(() => o.callback("XXXX.DUMMY.TOKEN.XXXX"), 50); return "w1"; },
+  reset() {}, remove() {},
+};`;
+
+let env, api;
+before(async () => {
+  if (!available) return;
+  api = await fakeApi();
+  env = await serve({ build: true, api: api.origin });
+});
+after(async () => {
+  if (env) await env.close();
+  if (api) await api.close();
+});
+
+// A match against the bot, resigned at its first throw: over at once.
+async function playAndResign(page) {
+  await page.click("[data-test=start]");
+  await page.waitForFunction(() => window.__kubb.game.need?.kind === "throw");
+  await page.evaluate(() => window.__kubb.game.resign("A"));
+  await page.waitForFunction(
+    () => {
+      const g = window.__kubb.game;
+      if (g.phase === "play") g.skip();
+      return g.need?.kind === "over";
+    },
+    null,
+    { timeout: 30000, polling: 100 },
+  );
+  await page.waitForSelector("[data-test=winner]");
+}
+
+browserTest("badges off: the winner card alone", async () => {
+  const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1&social=accounts");
+  await playAndResign(page);
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator("[data-test=badge-moment]").count(), 0);
+  assert.ok(!api.state.calls.includes("GET /api/account/badges"));
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+browserTest(
+  "a guest's card turns over faded; signing in from it keeps the match; SKIP and PLAY AGAIN",
+  async () => {
+    api.state.games.length = 0;
+    const page = await open(
+      env,
+      "/p/abcdefgh?solo=1&nohowto=1&social=accounts,badges",
+    );
+    await page
+      .context()
+      .route("https://challenges.cloudflare.com/**", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "text/javascript",
+          body: FAKE_TURNSTILE,
+        }),
+      );
+    await playAndResign(page);
+    // the facts are worked out off the page: the winner card stays live meanwhile
+    await page.waitForSelector("[data-test=badge-moment]", { timeout: 60000 });
+    assert.equal(await page.locator(".badge-faded").count(), 1);
+    const changes = await page
+      .locator("[data-test=badge-change]")
+      .allTextContents();
+    assert.ok(changes.includes("Played, Beginner"), changes.join(" | "));
+    assert.equal(
+      await page.getAttribute("[data-test=badge-king]", "data-adorn"),
+      "0",
+    );
+    // the match went once, as a guest's
+    assert.deepEqual(api.state.games, [{ signedIn: false, mode: "solo" }]);
+    // Sign in to keep these: the sheet, a code, then the match again with the cookie
+    await page.click("[data-test=badge-signin]");
+    await page.waitForSelector("[data-test=signin-sheet]");
+    await page.waitForFunction(() =>
+      document
+        .querySelector("[data-test=signin-turnstile]")
+        ?.textContent.includes("check passed"),
+    );
+    await page.fill("[data-test=signin-email]", "player@example.com");
+    await page.check("[data-test=signin-13]");
+    await page.click("[data-test=signin-send]");
+    await page.waitForSelector("[data-test=signin-code]");
+    await page.fill("[data-test=signin-code]", "123456");
+    await page.click("[data-test=signin-verify]");
+    await page.waitForFunction(() =>
+      /Kept/.test(
+        document.querySelector("[data-test=badge-status]")?.textContent ?? "",
+      ),
+    );
+    assert.equal(await page.locator(".badge-faded").count(), 0);
+    assert.deepEqual(api.state.games.at(-1), {
+      signedIn: true,
+      mode: "solo",
+    });
+    // PLAY AGAIN on the moment is the winner card's
+    assert.equal(
+      await page.textContent("[data-test=badge-next-game]"),
+      "PLAY AGAIN",
+    );
+    await page.click("[data-test=badge-skip]");
+    assert.equal(await page.locator("[data-test=badge-moment]").count(), 0);
+    await page.waitForSelector("[data-test=rematch]");
+    // a guest's badges answer is the api's 401, which the browser logs; nothing else
+    assert.deepEqual(
+      page.errors.filter((e) => !/status of 401/.test(e)),
+      [],
+    );
+    await page.context().close();
+  },
+);
