@@ -41,10 +41,24 @@ test("a part is on only when the file says exactly true", () => {
   assert.deepEqual(
     readSocial(
       versionsFile(release, {
-        social: { accounts: true, kidMode: true, pitches: true, badges: true, names: true, bots: true },
+        social: {
+          accounts: true,
+          kidMode: true,
+          pitches: true,
+          badges: true,
+          names: true,
+          bots: true,
+        },
       }),
     ),
-    { accounts: true, kidMode: true, pitches: true, badges: true, names: true, bots: true },
+    {
+      accounts: true,
+      kidMode: true,
+      pitches: true,
+      badges: true,
+      names: true,
+      bots: true,
+    },
   );
 });
 

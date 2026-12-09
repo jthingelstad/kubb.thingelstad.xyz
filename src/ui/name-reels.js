@@ -1,8 +1,9 @@
 // The name builder as reels (Throwing Wood 2.1; the plan's "A more fun name builder",
 // Jamie, 2026-12-08; the engine's docs/NAMES.md section 12 "Reels" and docs/SESSION.md
-// "Names"). Shown only while socialOn("accounts") (src/net/social.js), where the name row
-// has its word steppers: Settings' name row and the player card's. With it off, those
-// rows are the name row as before (src/ui/name-row.js), unchanged.
+// "Names"). Shown only while socialOn("accounts") and socialOn("names")
+// (src/net/social.js), where the name row has its word steppers: Settings' name row and
+// the player card's. With either off, those rows are the name row as before
+// (src/ui/name-row.js), unchanged.
 //
 //   the name as it reads, then a reel per word, like a slot machine: a team's "The" is
 //   text, not a reel. Tap a reel to spin that word alone; HOLD keeps a word while the
@@ -48,6 +49,7 @@ export function nameBuilder(opts) {
   if (
     opts.steppers &&
     socialOn("accounts") &&
+    socialOn("names") &&
     opts.names?.themes?.().length > 0
   )
     return nameReels(opts);
