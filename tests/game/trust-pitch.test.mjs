@@ -14,6 +14,10 @@ import { chromium } from "playwright";
 import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
+import { carriedEngines } from "../../tools/lua-bundle.mjs";
+
+// the newest engine, the one two web pages play (docs/ENGINES.md)
+const NEWEST = carriedEngines()[0].mm;
 import { OUT_OF_STEP_WORDS, KICK_WORDS } from "../../src/ui/out-of-step.js";
 
 let available = false;
@@ -115,14 +119,14 @@ const only = (page, carries) =>
 
 // A pitch with Happy Hazel (the host, Team A) and Gentle Ginkgo (Team B), its match
 // started and in step on `mm`'s engine, waiting for A's first throw.
-async function started(mm = "1.13") {
+async function started(mm = NEWEST) {
   const code = makePitchCode();
   const host = await join(code, "Happy Hazel");
   const guest = await join(code, "Gentle Ginkgo", { kind: "portrait" });
-  if (mm !== "1.13") for (const p of [host, guest]) await only(p, [mm]);
+  if (mm !== NEWEST) for (const p of [host, guest]) await only(p, [mm]);
   await host.click("[data-test=join-A]");
   await guest.click("[data-test=join-B]");
-  if (mm !== "1.13")
+  if (mm !== NEWEST)
     await waitFor(
       host,
       (mm) => {
