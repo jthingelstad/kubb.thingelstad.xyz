@@ -389,3 +389,86 @@ browserTest(
     }
   },
 );
+
+browserTest(
+  "Who can find it: a later choice drops a waiting nearby, and a failed unlist keeps it nearby",
+  async () => {
+    const code = makePitchCode();
+    const maker = await newPage("Mighty Maple", {
+      where: { latitude: 44.97771, longitude: -93.26511 },
+    });
+    try {
+      await signIn(maker, "placer2@example.com", "Mighty Maple");
+      await openPitch(maker, code, "pitches,accounts");
+      const vis = () =>
+        maker.getAttribute(
+          "[data-test=pitch-visibility] [aria-checked=true]",
+          "data-value",
+        );
+      const until = (v) =>
+        maker.waitForFunction(
+          (want) =>
+            document
+              .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
+              ?.getAttribute("data-value") === want,
+          v,
+        );
+      const listed = async () =>
+        (
+          await (
+            await maker.request.get(`${env.base}/api/pitch/${code}/place`)
+          ).json()
+        ).place?.listed ?? false;
+      await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
+      // Open, nearby opens the editor; Invite only while it is open wins on save
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
+      await maker.waitForSelector(
+        "[data-test=pitch-place-editor]:not([hidden])",
+      );
+      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
+      await until("invite");
+      await maker.click("[data-test=pitch-place-here]");
+      await maker.waitForFunction(() =>
+        /about 1 km/.test(
+          document.querySelector("[data-test=pitch-place-where]")
+            ?.textContent ?? "",
+        ),
+      );
+      await maker.click("[data-test=pitch-place-save]");
+      await maker.waitForSelector("[data-test=pitch-place-editor][hidden]", {
+        state: "attached",
+      });
+      assert.equal(await vis(), "invite");
+      assert.equal(await listed(), false, "saved unlisted");
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        false,
+      );
+
+      // now nearby (it has a place), then the unlist fails: it stays nearby
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
+      await until("nearby");
+      assert.equal(await listed(), true);
+      await maker.route(`**/api/pitch/${code}/place`, (r) =>
+        r.request().method() === "PUT" ? r.abort() : r.continue(),
+      );
+      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
+      await maker.waitForFunction(() =>
+        /Could not reach/.test(
+          document.querySelector(".pitch-place [role=status]")?.textContent ??
+            document.body.textContent,
+        ),
+      );
+      assert.equal(await vis(), "nearby");
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        true,
+        "still open: never shown Invite only while listed",
+      );
+      assert.equal(await listed(), true);
+      await maker.unroute(`**/api/pitch/${code}/place`);
+    } finally {
+      await close(maker);
+    }
+  },
+);

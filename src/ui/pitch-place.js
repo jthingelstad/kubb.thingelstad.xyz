@@ -64,6 +64,8 @@ export function pitchPlace({
   let place = null;
   let watching = false;
   let editing = null;
+  // Open, nearby asked for before the pitch had a place: the editor lists it on save
+  let wantNearby = false;
   const line = h("p.pitch-place-line", { "data-test": "pitch-place" });
   const said = h("p.pitch-place-status", {
     role: "status",
@@ -157,15 +159,25 @@ export function pitchPlace({
       drawVisibility();
       return;
     }
+    // a choice made now replaces one waiting on the place editor
+    wantNearby = false;
     if (v === "nearby" && !place?.point) {
       // where it is first: the place editor, which lists it once saved
       access.set(true);
-      edit({ listed: true });
+      wantNearby = true;
+      edit();
       return;
     }
-    access.set(v !== "invite");
     try {
-      await setListed(v === "nearby");
+      if (v === "nearby") {
+        access.set(true);
+        await setListed(true);
+      } else {
+        // off the nearby list first: a pitch still listed is never shown as
+        // Invite only or Open (the listing, not the document, is what nearby reads)
+        await setListed(false);
+        access.set(v !== "invite");
+      }
     } catch (err) {
       said.textContent =
         W.placeWords[err?.code] ??
@@ -221,7 +233,7 @@ export function pitchPlace({
     }
   }
 
-  function edit({ listed: listOnSave = null } = {}) {
+  function edit() {
     if (editing) return;
     const sc = place?.scene ?? scene() ?? "day";
     let named = place?.name
@@ -307,10 +319,11 @@ export function pitchPlace({
           name: named.name,
           scene: sc,
           point,
-          // listed is Who can find it's: Open, nearby (or asked for it just now)
-          listed:
-            listOnSave ??
-            (access ? access.open() && !!place?.listed : !!place?.listed),
+          // listed is Who can find it's, read now: Open, nearby (or asked for it
+          // just now and not changed since)
+          listed: access
+            ? access.open() && (wantNearby || !!place?.listed)
+            : !!place?.listed,
           proof,
         });
         said.textContent = W.placeSaved;
@@ -324,6 +337,7 @@ export function pitchPlace({
       }
     }
     function close() {
+      wantNearby = false;
       editing = null;
       editor.hidden = true;
       clear(editor);
