@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.59.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "Plainer words on the buttons: SIT OUT, REPLAY, PLAY AGAIN and STOP THE BOTS.",
+      "Open games say Join a pitch or Watch a pitch, and a house pitch's row says JOIN."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.58.0",
     "date": "2026-12-09",
     "engine": "2.1.1",
