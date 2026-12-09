@@ -10,7 +10,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS, played } from "./browser.mjs";
+import { serve, VIEWPORTS, played, pickName } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -224,14 +224,13 @@ browserTest(
         rolled,
       );
       assert.equal(
-        await mate.locator("[data-test=team-A-name-shuffle]").count(),
+        await mate.locator("[data-test=team-A-name-change]").count(),
         0,
       );
       // a side of one shows no team name: it plays under its player's
       assert.equal(await other.isHidden("[data-test=team-B-name-box]"), true);
-      // the host shuffles: the others see the new name
-      await host.click("[data-test=team-A-name-shuffle]");
-      const picked = await host.textContent("[data-test=team-A-name-text]");
+      // the host picks another: the others see the new name
+      const picked = await pickName(host, "team-A-name");
       await until(
         other,
         (t) =>

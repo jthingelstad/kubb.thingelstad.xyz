@@ -18,7 +18,7 @@
 // Nothing typed here reaches another player: the card's name is generated, its king is
 // picked, and its city is picked from the api's search answers.
 import { h, button } from "./dom.js";
-import { nameBuilder } from "./name-reels.js";
+import { nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { drawKing, kingPicker, kingChoices } from "./king-picker.js";
 import {
@@ -423,9 +423,9 @@ export function openCardEditor(
     "aria-label": T.cardTitle,
   });
   const ov = overlay(root, body, { onClose });
-  // The name: the builder as Settings has it, its reels (src/ui/name-reels.js: spin a
-  // word, hold a word, SURPRISE ME; the plan's "A more fun name builder"), which give a
-  // generated name's text like the row did, so nothing past this line changed.
+  // The name: the picker as Settings has it (src/ui/name-row.js: a button per word,
+  // four names to take and SHUFFLE THESE; the canvas's Names board, option A), which
+  // gives a generated name's text.
   const nameText = card?.name ?? name;
   const row = nameBuilder({
     names,
@@ -433,7 +433,6 @@ export function openCardEditor(
     text: nameText,
     label: "Your name",
     key: "card-name",
-    steppers: true,
   });
   const said = status("card-status");
   const save = button(T.save, () => go(), "go", {

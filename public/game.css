@@ -2099,9 +2099,8 @@ body.game {
   grid-column: 2;
   justify-self: start;
 }
-/* ---------- the name row (src/ui/name-row.js; the 1.0 design): the name and
-   SHUFFLE on one line; in Settings a stepper per word under it (previous, the
-   word, next). It spans the option's whole width, so the widest name fits on a
+/* ---------- the name row (src/ui/name-row.js): the name and CHANGE on one line,
+   or the picker (Settings, the profile). It spans the option's whole width, so the widest name fits on a
    phone (tests/game/names-fit-client.test.mjs measures every name against
    NAME_FIT). ---------- */
 .opt > .name-row {
@@ -2113,9 +2112,9 @@ body.game {
   gap: 10px;
   min-width: 0;
 }
-/* the name and SHUFFLE on one line where the card has the room; on a window too
-   narrow for both (320 px) SHUFFLE goes under the name rather than past the card's
-   edge, taking the steppers with it */
+/* the name and CHANGE on one line where the card has the room; on a window too
+   narrow for both (320 px) CHANGE goes under the name rather than past the card's
+   edge */
 .name-head {
   display: flex;
   flex-wrap: wrap;
@@ -2133,166 +2132,105 @@ body.game {
   line-height: 1.02;
   white-space: nowrap;
 }
-/* one stepper a line, the card's width: two side by side leave a phone too little
-   room for the widest word */
-.name-steps {
+/* ---------- the name picker (src/ui/name-row.js; 2.1.2, the Names board, option A):
+   a button per word (tap it for the sheet of words), four names to take, SHUFFLE
+   THESE. Each control 44 px, 48 to a finger (the touchscreen block below). ---------- */
+.name-words {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
   gap: 10px;
 }
 .name-prefix {
   font: 700 15px var(--jt-font-body);
-  padding: 0 2px;
+  padding: 0 2px 12px;
 }
-/* a stepper: the segmented bar's look, the word in the middle part */
-.name-step {
-  display: flex;
-  align-items: stretch;
+.name-word-box {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.name-word-what {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.name-word,
+.name-suggestion,
+.name-choice {
+  appearance: none;
+  margin: 0;
+  min-height: 44px;
+  padding: 0 10px;
   border: var(--line) solid var(--ink);
   border-radius: var(--radius-control);
-  overflow: hidden;
-  background: var(--field);
-}
-.name-step-btn {
-  appearance: none;
-  flex: none;
-  min-width: 48px;
-  min-height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
   background: var(--field);
   color: var(--ink);
-  font: 700 22px/1 var(--jt-font-body);
+  font: 700 15px/1.2 var(--jt-font-body);
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
 }
-#ui .name-step-btn:focus-visible {
-  outline: none;
-  box-shadow:
-    inset 0 0 0 3px var(--paper),
-    inset 0 0 0 5px var(--ink);
+.name-word {
+  /* NAME_FIT.word: the widest word the engine has, in this type, with its
+     padding and border */
+  min-width: 120px;
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--paper);
 }
-.name-step:focus-within {
+.name-suggestion[aria-pressed="true"],
+.name-choice[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+#ui .name-word:focus-visible,
+#ui .name-suggestion:focus-visible,
+#ui .name-choice:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
-.name-step-word {
-  /* NAME_FIT.word: the widest word the engine has, in this type */
-  flex: 1 1 auto;
+.card p.name-tap {
+  margin: 0;
+}
+.card .name-or {
+  margin: 4px 0 0;
+}
+.name-suggest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.name-shuffle {
+  display: flex;
+}
+/* the sheet of words, by theme, and the picker over a card (CHANGE) */
+.name-scrim {
+  z-index: 40;
+}
+.name-sheet {
+  width: min(560px, 100%);
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+}
+.name-sheet-head {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 120px;
-  padding: 0 4px;
-  border-inline: 2px solid var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-  font: 700 15px/1.2 var(--jt-font-body);
-  white-space: nowrap;
-}
-/* ---------- the name builder as reels (src/ui/name-reels.js; 2.1, only while
-   accounts are on): a reel per word, the word in the stepper's ink box (tap it to
-   spin that word) beside HOLD; the theme chips; SPIN and SURPRISE ME. Each control
-   44 px, 48 to a finger (the touchscreen block below). ---------- */
-.reels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  justify-content: space-between;
   gap: 10px;
 }
-.reel {
-  display: flex;
-  align-items: stretch;
-  border: var(--line) solid var(--ink);
-  border-radius: var(--radius-control);
-  overflow: hidden;
-  background: var(--field);
+.name-group + .name-group {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 2px solid color-mix(in srgb, var(--ink) 20%, transparent);
 }
-.reel-word,
-.reel-hold,
-.reel-theme {
-  appearance: none;
-  margin: 0;
-  min-height: 44px;
-  color: var(--ink);
-  cursor: pointer;
-  touch-action: manipulation;
+.card .name-group-title {
+  margin: 0 0 6px;
 }
-.reel-word {
-  /* NAME_FIT.word, as the stepper's word */
-  flex: 1 1 auto;
-  min-width: 120px;
-  padding: 0 8px;
-  border: 0;
-  background: var(--ink);
-  color: var(--paper);
-  font: 700 15px/1.2 var(--jt-font-body);
-  white-space: nowrap;
-}
-.reel-hold {
-  flex: none;
-  min-width: 72px;
-  padding: 0 10px;
-  border: 0;
-  border-left: 2px solid var(--ink);
-  background: var(--field);
-  font: 700 14px/1 var(--jt-font-body);
-  letter-spacing: 0.06em;
-}
-.reel-hold[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-  border-left-color: var(--paper);
-}
-#ui .reel-word:focus-visible,
-#ui .reel-hold:focus-visible {
-  outline: none;
-  box-shadow:
-    inset 0 0 0 3px var(--paper),
-    inset 0 0 0 5px var(--ink);
-}
-.reel-spun .reel-word {
-  animation: reel-spin 0.36s ease-out;
-}
-@keyframes reel-spin {
-  from {
-    transform: translateY(-40%);
-    opacity: 0.2;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .reel-spun .reel-word {
-    animation: none;
-  }
-}
-.reel-from {
-  display: grid;
-  gap: 6px;
-}
-.reel-themes {
+.name-group-words {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-.reel-theme {
-  padding: 0 12px;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-control);
-  background: var(--field);
-  font: 700 15px/1 var(--jt-font-body);
-}
-.reel-theme[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
-}
-.reel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
 }
 /* the name with a caption over it, in a box (the lobby's "You are", the welcome
    card's "You will be") */
@@ -3076,10 +3014,9 @@ body.embed .replay-controls {
 @media (pointer: coarse) {
   .btn,
   .seg-btn,
-  .name-step-btn,
-  .reel-word,
-  .reel-hold,
-  .reel-theme {
+  .name-word,
+  .name-suggestion,
+  .name-choice {
     min-height: 48px;
   }
 }
@@ -3102,7 +3039,7 @@ body.home #pitch {
 body.home.home-live #pitch {
   opacity: 1;
 }
-body.home #ui > :not(.home-screen, .account-scrim) {
+body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
   display: none !important;
 }
 .home-screen {

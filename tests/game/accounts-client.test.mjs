@@ -250,9 +250,18 @@ browserTest(
       await page.textContent("[data-test=card-city]"),
       "Saint Paul, Minnesota, United States",
     );
-    // the name is the builder's reels while `names` is on: SPIN turns the words
-    await page.click("[data-test=card-name-spin]");
+    // the name is the picker: a name taken from the four, inside the profile's card
+    await page.click("[data-test=card-name-suggest-1]");
     const shuffled = await page.textContent("[data-test=card-name-text]");
+    // a word's sheet opens over the profile and goes back to it
+    await page.click("[data-test=card-name-word-0]");
+    await page.waitForSelector("[data-test=card-name-sheet]");
+    await page.click("[data-test=card-name-sheet-done]");
+    await page.waitForSelector("[data-test=card-editor]");
+    assert.equal(
+      await page.textContent("[data-test=card-name-text]"),
+      shuffled,
+    );
     await save.click();
     await page.waitForSelector("[data-test=account-card]");
     assert.deepEqual(api.state.account.card, {

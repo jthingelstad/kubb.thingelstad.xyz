@@ -78,7 +78,7 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/game/auto-raise.js`                                                                     | Pure: automatic raising for the turn (AUTO ALL) or the match (REST OF GAME on the raise panel).                                                                                                                                                              |
 | `src/game/player-name.js`                                                                    | Pure: the device's name (the `name` pref), a generated one: rolled on the first run, a typed name from before replaced on load ("Names").                                                                                                                    |
 | `src/game/names.js`                                                                          | The engine's `names.*` door: roll, step, choices, the single-name check (`passes`, `shown`), the lobby's "II" (`apartNames`) ("Names").                                                                                                                      |
-| `src/ui/name-row.js`                                                                         | The name row: the name and SHUFFLE; in Settings a stepper per word; `NAME_FIT` ("Names").                                                                                                                                                                    |
+| `src/ui/name-row.js`                                                                         | The name picker: a button per word, its sheet of words by theme, four names to take and SHUFFLE THESE; the name row (the name and CHANGE); `NAME_FIT` ("Names").                                                                                             |
 | `src/ui/seg.js`                                                                              | The segmented bar: every two to four way choice, one Tab stop with the arrow keys inside ("The 1.0 system", below).                                                                                                                                          |
 | `src/ui/welcome.js`                                                                          | The pitch link's welcome for a device new to the game (docs/MULTIPLAYER.md "The welcome").                                                                                                                                                                   |
 | `src/game/raise-touch.js`                                                                    | Pure: raising by touch, where the drawn kubb is, which end a tap or drag means, its tilt.                                                                                                                                                                    |
@@ -1034,28 +1034,36 @@ and sent as its text.
   never shown. A once-generated name that lost a word for safety keeps the word still in
   its list (`names.roll` with both words as locks). `saveName` keeps only a generated
   name. The solo card's old `solo.name` is dropped unread.
-- **The name row** (`nameRow` in `src/ui/name-row.js`; the 1.0 design: "KEEP goes from
-  the name row; the row is the name and SHUFFLE, word steppers only in Settings"), built
-  once and used in Settings (MENU's SETTINGS, `/settings/`), the solo card, the lobby's
-  "You are", the lobby's team names (the host's), the welcome card's "You will be" and
-  the share card. One line: the name as it reads (the display face at 24 px) and
-  SHUFFLE, which is `names.roll` with nothing kept (a whole new name; a team's may
-  change its shape, `adj`, `wood`, `the`). In Settings only (`steppers`), under it one
-  stepper per word, a line each: previous, the word, next (`names.step`, the Playdate's
-  crank as a control; stepping one word keeps the others). There is no picker and no
-  KEEP. A team's "The" is text, not a slot. The row is a labelled group (`role="group"`,
-  `aria-label` "Your name"); each stepper a group "First word" with "Previous first
-  word" and "Next first word"; a change is announced through an `aria-live` line ("Your
-  name: Mighty Maple"); focus stays on the control that changed. Every control is a
-  native button, so the keyboard and a screen reader reach each, in order: SHUFFLE, then
-  each word's previous and next. `data-test`: `<key>`, `<key>-text`, `<key>-shuffle`,
-  `<key>-prev-<slot>`, `<key>-word-<slot>`, `<key>-next-<slot>` (keys `settings-name`,
-  `solo-name`, `lobby-name`, `welcome-name`, `team-A-name`, `share-name`).
+- **The name picker** (`namePicker` and `nameRow` in `src/ui/name-row.js`; web 1.54.0,
+  the canvas's Names board, option A, Jamie, 2026-12-09: "Names nobody types"). Nobody
+  types a name: it is words from the engine's lists, which are the safety policy. The
+  picker (Settings' name row, MENU's SETTINGS, `/settings/`, and the profile): the name as
+  it reads (the display face at 24 px); a button per word showing the word, with what it
+  is over it ("Describing word", "Tree", "Team word"; a team's "The" is text), which opens
+  a sheet of every word that slot can take with the other words as they are
+  (`names.choices` with `whole`, so pairs on the never list are never offered), grouped by
+  theme: Classic first, then each of `names.themes`' (the same words as `/names-words.json`,
+  from this page's own engine, so it works offline; an engine without themes shows the
+  classic words alone). Choosing a word leaves the others alone. Under the words "Or take
+  one of these": four different whole names (`names.spin`, a whole new name each, never
+  the one shown), and SHUFFLE THESE right under them, which changes only those four.
+  Nothing to hold. Everywhere else a name is used (the solo card, the lobby's "You are",
+  the host's team names, the welcome card's "You will be", the share card) the row is the
+  name and CHANGE, which opens the picker over the card with CANCEL and SAVE. The picker
+  is a labelled group (`role="group"`, `aria-label` "Your name"); a word button says
+  "Tree: Birch. Choose another"; a taken name is pressed among the four; a change is
+  announced through an `aria-live` line ("Your name: Mighty Maple"); the sheet opens on the
+  word shown, Escape and DONE close it, and focus goes back to the word. `data-test`:
+  `<key>`, `<key>-text`, `<key>-word-<slot>`, `<key>-sheet`, `<key>-choice` (with
+  `data-word`), `<key>-sheet-done`, `<key>-suggest-<i>`, `<key>-shuffle`; a row's
+  `<key>-change`, `<key>-pick-card`, `<key>-pick-cancel`, `<key>-pick-save` (the picker
+  inside is `<key>-pick`). SPIN, SURPRISE ME, HOLD, HELD, "Words from" and the steppers
+  went in 1.54.0 (`src/ui/name-reels.js` is gone).
 - **Fit.** The longest name in characters is not the widest, so every name from
   `names.all` (4,133 player and 6,530 team names in 0.13.3) is measured in the game's own
   fonts by `tests/game/names-fit-client.test.mjs`: the row's text (Londrina Solid 24 px)
   within `NAME_FIT.text` (200 px; the widest is "Sumac Lawnmowers", 189 px), which
-  `.name-text` keeps as its least width; each word in a stepper (700 15px Inter, the
+  `.name-text` keeps as its least width; each word on its button (700 15px Inter, the
   widest "Lawnmowers", 98 px) within `NAME_FIT.word` (120 px) with its padding; the
   lobby's team title; and the header, whose name breaks between words, so each word must
   fit the narrowest header's name beside the two numbers and MENU (a phone held upright:
@@ -1100,24 +1108,8 @@ and sent as its text.
     plain `restore`. Stored documents and replays are never rewritten.
 - Watching the computer keeps its North and South: that match never leaves the device
   but as a private record.
-- **The reels** (engine 2.1.0; the plan's "A more fun name builder", Jamie, 2026-12-08;
-  `nameReels` and `nameBuilder` in `src/ui/name-reels.js`), only while
-  `socialOn("accounts")`: where the name row has its steppers (Settings and the player
-  card), `nameBuilder` draws the reels instead; with accounts off, and on an engine with no
-  themes, it is the name row as before. The name as it reads, then a reel per word (a
-  team's "The" stays text): the word in an ink box, which spins that word alone when
-  pressed (`names.spin` with the other slots locked), and HOLD beside it (`aria-pressed`;
-  HELD while held). "Words from": Every word, or one theme's (`names.themes`: Wood,
-  Weather, Animals, The pitch, Old kings), which the next turn draws from. SPIN turns every
-  reel not held (off when all are held); SURPRISE ME makes a whole new name, any shape,
-  and lets go of every hold. A turn always changes the name (drawn again a few times at
-  most). Seeds are the browser's own (`randomSeed`). Labels: "Spin the first word,
-  Mossy", "Hold Mossy", "Spin your name"; the name is announced as the row's is; a reel
-  that changed slides in (none with reduced motion). `data-test`: `<key>-reels`,
-  `<key>-reel-<slot>`, `<key>-hold-<slot>`, `<key>-theme-<id>` (`every` for Every word),
-  `<key>-spin`, `<key>-surprise`, and `<key>-text` as the row's.
 - **Themed words and the 1.13 engine** (`src/net/pitch-names.js`; the engine's
-  docs/NAMES.md "Older clients"). A name from the reels can hold a word 2.1 added, which
+  docs/NAMES.md "Older clients"). A name from the picker can hold a word 2.1 added, which
   the App Store's 2.0 iPhone (engine 1.13.10) cannot read: it refuses a match whose
   snapshot holds one and shows such a member as "Player n". So a pitch gets the name in
   classic words (`names.fallback` on the newest engine, `Names.classic`: the same name on
@@ -1128,8 +1120,8 @@ and sent as its text.
   it back. A host starting a match on an engine before 2.1 puts every lineup name and
   team name in classic words (`classicLineup`), whatever a member last sent; a team name
   the host picks goes the same way (`setTeamName`). The device keeps its own name: only
-  what is sent changes. A classic name is its own fallback, so with the reels off nothing
-  sent changes. `tests/net/pitch-names.test.mjs` checks each themed name's fallback
+  what is sent changes. A classic name is its own fallback, so a classic name sends
+  as it is. `tests/net/pitch-names.test.mjs` checks each themed name's fallback
   against 1.13's own `names.valid`.
 
 ## Accounts
@@ -1159,7 +1151,7 @@ works as before without one.
   always-pass test key in every other (`turnstileKey` in `src/site/site.mjs`). Then the
   six-digit code (SIGN IN, SEND A NEW CODE).
 - **Your profile** (`openCardEditor`; "profile", never "card", since web 1.52.0), after a first sign-in and from EDIT PROFILE: the
-  name's reels (`nameBuilder`, "Names" above), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
+  name picker (`nameBuilder`, "Names" above), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
   king drawn on its scene's ground) and a city picked from the api's search
   (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's
   name too. Nothing on the card is typed.

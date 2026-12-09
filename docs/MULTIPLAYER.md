@@ -32,7 +32,7 @@ pref the nudge counts) arriving on someone else's pitch sees one card before the
 `WELCOME_WORDS`): the game's name as a chip, "<host> invited you to a game of kubb" (the
 host's name as the lobby shows it, "You’re invited to a game of kubb" until the pitch
 says), the landing page's two sentences on kubb, "You will be" over the device's
-generated name with SHUFFLE (a pick is sent at once, as in the lobby), JOIN THE GAME
+generated name with CHANGE (the name picker; a pick is sent at once, as in the lobby), JOIN THE GAME
 (the lobby), and the quiet JUST WATCH (the same link with `?observe=1`,
 docs/OBSERVER.md) and HOW TO THROW (the how-to, then the welcome again). The page has
 joined the pitch underneath, so the host sees the name (on the Watching line while the
@@ -52,8 +52,8 @@ browser's member id (`kubb.member` in localStorage) as a `player` with
 vendored engine's major.minor (`"1.4"`), read from `pitch.constants`. `throw` is the
 device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard). The lobby card shows:
 
-- **You are**: your name, this device's generated name (`kubb:name`), and SHUFFLE on one
-  line (the name row, docs/CLIENT.md "Names"): a pick here or in MENU's Settings is kept
+- **You are**: your name, this device's generated name (`kubb:name`), and CHANGE on one
+  line (the name row, which opens the name picker: docs/CLIENT.md "Names"): a pick here or in MENU's Settings is kept
   as the device's name and sent at once (`me.name`). Under it, **Throw**: Easy, Standard
   or Hard, the device's throw level (the `throw` pref, Standard until picked; the same
   row as the solo card's and Settings'), sent at once as `me.throw` (null for Standard,
@@ -65,7 +65,7 @@ device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard
   players together ("Computer players", below), in throwing order, each member with a
   dot for connected and HOST and YOU tags (two with one name: the second "II", "Names"
   below). A side of several shows the name it plays as, the host's to pick in a name row
-  (the name and SHUFFLE). JOIN A, JOIN B, or WATCH INSTEAD (quiet) to sit out; the
+  (the name and CHANGE). JOIN A, JOIN B, or WATCH INSTEAD (quiet) to sit out; the
   host's ADD COMPUTER under each. On a room engine with throw levels each person's row
   ends with their throw ("Bold Birch · Standard throw"). An empty side (nobody and no computer seat) says "The
   computer plays this side." when the other has someone.
@@ -936,7 +936,7 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   engine's, its check agrees with `names.valid` on every name and thousands of near
   misses, and the drop and refusals.
 - `tests/game/welcome-client.test.mjs`: a device new to the game sees the welcome, naming
-  the host, with SHUFFLE, HOW TO THROW and back, and JOIN THE GAME into the lobby under
+  the host, with CHANGE, HOW TO THROW and back, and JOIN THE GAME into the lobby under
   the name picked; a device that has played, and a new host, go straight to the lobby;
   JUST WATCH reopens the link as an observer. The pitch tests' own browsers are devices
   that have played (`played` in `tests/game/browser.mjs`).

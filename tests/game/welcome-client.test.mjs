@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS } from "./browser.mjs";
+import { serve, VIEWPORTS, pickName } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { WELCOME_WORDS } from "../../src/ui/welcome.js";
@@ -108,14 +108,8 @@ browserTest(
         await guest.locator("[data-test=welcome] [data-test*=prev]").count(),
         0,
       );
-      await guest.click("[data-test=welcome-name-shuffle]");
-      await guest.waitForFunction(
-        (r) =>
-          document.querySelector("[data-test=welcome-name-text]")
-            ?.textContent !== r,
-        rolled,
-      );
-      const picked = await text(guest, "welcome-name-text");
+      const picked = await pickName(guest, "welcome-name");
+      assert.notEqual(picked, rolled);
       // the buttons: JOIN THE GAME the one go, JUST WATCH and HOW TO THROW quiet,
       // each at least 44 px tall to a finger
       const kinds = await guest.$$eval("[data-test=welcome] .btn", (bs) =>
