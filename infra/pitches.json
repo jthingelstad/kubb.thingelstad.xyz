@@ -82,6 +82,12 @@
       "Default": "observe",
       "AllowedValues": ["observe", "enforce"],
       "Description": "The sign-in's Turnstile check: observe (log what it says, refuse nothing) or enforce (refuse a sign-in mail it does not pass)"
+    },
+    "Badges": {
+      "Type": "String",
+      "Default": "off",
+      "AllowedValues": ["off", "on"],
+      "Description": "Badges (API.md \"Badges\"): on, verified pitch matches and signed-in players' device matches keep their seats' facts and badges, and cards carry them"
     }
   },
   "Conditions": {
@@ -405,6 +411,7 @@
             "APNS_TOPIC": { "Ref": "ApnsTopic" },
             "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
             "REEL_ENGINES": { "Ref": "ReelEngines" },
+            "BADGES": { "Ref": "Badges" },
             "ORIGIN_GATE": { "Ref": "OriginGate" },
             "ORIGIN_KEY_ARN": { "Ref": "OriginKey" },
             "GAMES_PER_DAY": { "Ref": "GamesPerDay" },
@@ -595,6 +602,7 @@
             "ALLOWED_ORIGINS": { "Ref": "AllowedOrigins" },
             "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
             "REEL_ENGINES": { "Ref": "ReelEngines" },
+            "BADGES": { "Ref": "Badges" },
             "ORIGIN_GATE": "on",
             "ORIGIN_KEY_ARN": { "Ref": "OriginKey" },
             "GAMES_PER_DAY": { "Ref": "GamesPerDay" },

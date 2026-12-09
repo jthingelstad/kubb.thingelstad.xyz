@@ -71,3 +71,12 @@ export const reelJob = (v, tag) => `${v}-${tag}`;
 // (infra/site.json, ReelsInvokeConfig MaximumRetryAttempts 1). A render still
 // "rendering" after this many tries and long past its start timed out every time.
 export const REEL_TRIES = 2;
+
+// Whether an engine major.minor has badges (engine 2.1.0, the social release: its
+// badges.* calls; backend/api/API.md "Badges"). Pure, for the api function too.
+export function hasBadges(mm) {
+  const m = /^(\d+)\.(\d+)$/.exec(String(mm ?? ""));
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a > 2 || (a === 2 && b >= 1);
+}

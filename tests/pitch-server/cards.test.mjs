@@ -281,3 +281,52 @@ test("after a sleep, each socket keeps its revision and each member its card", (
   assert.equal("card" in h.take("a")[0].member, false);
   assert.equal(h.take("c")[0].member.card.name, "Brave Birch");
 });
+
+test("the keep push carries what badges need: the starter's account, the series, each seat's key's commitment", async () => {
+  const { sealPush, seatCommitment } =
+    await import("../../backend/pitch-server/src/push.mjs");
+  const { memberKey } = await import("../../backend/pitch-server/core.mjs");
+  const { seatCommitment: apiCommitment, seatProof } =
+    await import("../../backend/api/badges.mjs");
+  const h = new Harness({ options });
+  h.join("a", "anna", rev3({ card: card() }));
+  h.join("b", "bert");
+  const players = {
+    A: [{ id: id("anna") }],
+    B: [{ id: id("bert") }, { id: "cpu:1", cpu: true }],
+  };
+  const doc = {
+    teams: { A: [], B: [] },
+    started: true,
+    n: 1,
+    series: { of: 5, games: [{ n: 0, win: "B" }] },
+    match: { n: 1, players },
+  };
+  h.send("a", start(h.state.doc.v, 1, { doc }));
+  h.send("a", act(1, { over: true }));
+  const keep = h.pushes.find((p) => p.topic === "keep");
+  assert.equal(keep.body.host, ACCT);
+  assert.deepEqual(keep.body.series, { of: 5, games: [{ n: 0, win: "B" }] });
+  // the outbox names the seats' members, for the object alone
+  assert.deepEqual(keep.body.seatIds, {
+    A: [id("anna")],
+    B: [id("bert"), null],
+  });
+  assert.deepEqual(h.store.match.badge.seatIds, keep.body.seatIds);
+  const sealed = await sealPush("keep", keep.body, h.code, (m) =>
+    memberKey(h.state, m),
+  );
+  assert.equal("seatIds" in sealed, false);
+  const bert = h.keys.get(id("bert"));
+  assert.equal(sealed.seats.B[1], null);
+  assert.equal(sealed.seats.B[0], await seatCommitment(h.code, 1, bert));
+  // the commitment the api checks a guest's proof against
+  assert.equal(sealed.seats.B[0], apiCommitment(seatProof(h.code, 1, bert)));
+  assert.ok(!JSON.stringify(sealed).includes(bert));
+  assert.ok(!JSON.stringify(sealed).includes(id("bert")));
+  // no key known: no seats at all
+  assert.equal(
+    "seats" in (await sealPush("keep", keep.body, h.code, () => null)),
+    false,
+  );
+});

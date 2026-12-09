@@ -50,7 +50,7 @@ browser tab's freshness, never cached.
     "holler": true,
     "errorReports": true
   },
-  "social": { "accounts": true, "kidMode": false },
+  "social": { "accounts": true, "kidMode": false, "pitches": false, "badges": false },
   "announcement": null,
   "web": { "version": "1.44.5", "engines": ["1.13.11"] }
 }
@@ -98,6 +98,7 @@ web in web 1.45.0 (Jamie, 2026-12-09); Kid mode is still off:
 | `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts").                                                                |
 | `kidMode`  | Kid is its own offline mode on the home menu and leaves the level row, which is Beginner, Club and Pro.                                                                                              |
 | `pitches`  | Finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3 joins with the player's card, the house pitches, Playing now's join and watch, pitches near me, a pitch's place and Watch a pitch. |
+| `badges`   | The badge moment at a match's end, the api's badge counts and claims, and the king's adornment on the player card (docs/CLIENT.md "Badges"). Needs `accounts`. |
 
 The 2.0 apps ignore the block (a reader ignores fields it does not know). The web reads
 `social` and nothing else here, once a page, through `socialOn(name)` in

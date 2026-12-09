@@ -176,6 +176,9 @@ export function createPushReceiver({
         // each seat's account (PROTOCOL.md section 3b), for badges later: kept with the
         // match, never served (API.md "Records")
         accounts: p.body.accounts,
+        // the starter, the series and the seats' commitments, for badges and claims
+        // (API.md "Badges"): kept with the match, never served
+        badge: p.body.badge,
         exp: expiry(limits.keepTtl),
       }))
         ? "kept"

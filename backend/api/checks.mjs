@@ -138,6 +138,12 @@ const STATUS = {
   expired: 404,
   "slow-down": 429,
   "accounts-off": 503,
+  // badges (badges.mjs, API.md "Badges")
+  "bad-proof": 400,
+  "not-yours": 403,
+  claimed: 409,
+  "not-yet": 409,
+  "badges-off": 503,
 };
 function statusOf(code) {
   return STATUS[code] ?? 400;

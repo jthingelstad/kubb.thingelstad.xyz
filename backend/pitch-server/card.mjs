@@ -12,12 +12,15 @@
 // keyed by the card key (`throwing-wood/card-key`, the pitches stack's; CARD_KEY on the
 // Worker), of the ASCII text `tw1.<payload>`, base64url without padding. The card:
 //
-//   { v: 1, acct, name, king, country, city: { name, region }, iat, exp }
+//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, iat, exp }
 //
 // `acct` the account's id (16 of base64url), `name` its generated player name, `king` a
 // scene id, `country` the country of its city, `city` the city's name and region (for
 // later; no frame shows it yet), `iat` and `exp` seconds since the epoch. The api makes
-// cards good for an hour (CARD.ttl).
+// cards good for an hour (CARD.ttl). `adorn` (0 to 3) and `b` come with badges (API.md
+// "Badges"; Throwing Wood 2.1): the king's adornment step and each badge the player has,
+// `{ <badge id>: [count, level] }` (level 0 to 3, Beginner to Pro), so the others on the
+// pitch can tell what a match made new for them. A card without them is a card as before.
 
 import { NAMES } from "./names.mjs";
 
@@ -26,11 +29,39 @@ export const CARD = Object.freeze({
   prefix: "tw1",
   ttl: 3600, // seconds a card is good for, from when the api made it
   skew: 300, // seconds a card's `iat` may be ahead of the pitch's clock
-  maxChars: 1024, // a token longer than this is not a card
+  maxChars: 1600, // a token longer than this is not a card (with badges: about 1000)
+  badgesMax: 40, // badges one card names
 });
 
 const ACCT = /^[A-Za-z0-9_-]{16}$/;
 const KING = /^[a-z]{1,16}$/;
+const BADGE_ID = /^[A-Za-z]{1,24}$/;
+
+// A card's badges as the api signs them, checked, or null (left off the card).
+function badgesOf(b) {
+  if (b === null || typeof b !== "object" || Array.isArray(b)) return null;
+  const ids = Object.keys(b);
+  if (ids.length > CARD.badgesMax) return null;
+  const out = {};
+  for (const id of ids) {
+    const v = b[id];
+    if (
+      !BADGE_ID.test(id) ||
+      !Array.isArray(v) ||
+      v.length !== 2 ||
+      !Number.isSafeInteger(v[0]) ||
+      v[0] < 0 ||
+      v[0] > 1e6 ||
+      !Number.isInteger(v[1]) ||
+      v[1] < 0 ||
+      v[1] > 3
+    )
+      return null;
+    out[id] = [v[0], v[1]];
+  }
+  return out;
+}
+const adornOf = (x) => (Number.isInteger(x) && x >= 0 && x <= 3 ? x : null);
 
 // ---------- SHA-256 and HMAC ----------
 
@@ -225,12 +256,16 @@ function cardOf(json) {
       : null;
   if (city && (!text(city.name, 80, 1) || !text(city.region ?? "", 80)))
     return null;
+  const adorn = adornOf(c.adorn);
+  const b = badgesOf(c.b);
   return {
     acct: c.acct,
     name: c.name,
     king: c.king,
     country: c.country,
     city: city ? { name: city.name, region: city.region ?? "" } : null,
+    ...(adorn !== null ? { adorn } : {}),
+    ...(b ? { b } : {}),
     iat: c.iat,
     exp: c.exp,
   };
@@ -249,6 +284,8 @@ export function signCard(card, key, mac = hmacSha256) {
     ...(card.city
       ? { city: { name: card.city.name, region: card.city.region ?? "" } }
       : {}),
+    ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
+    ...(badgesOf(card.b) ? { b: badgesOf(card.b) } : {}),
     iat: card.iat,
     exp: card.exp,
   };
@@ -288,10 +325,12 @@ export function readCard(token, key, now, names = NAMES) {
 }
 
 // What the pitch shows other members of a card (PROTOCOL.md section 3b): never the
-// account's id, nor the city.
+// account's id, nor the city. With badges, the king's adornment and the badges.
 export const publicCard = (card) => ({
   name: card.name,
   king: card.king,
   country: card.country,
+  ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
+  ...(badgesOf(card.b) ? { badges: card.b } : {}),
   signedIn: true,
 });

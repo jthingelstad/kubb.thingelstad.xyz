@@ -17,6 +17,8 @@ function replayOf(r) {
     cpu: r.cpu ?? null,
     level: r.level ?? null,
     checked: r.checked ?? null,
+    accounts: r.accounts ?? null,
+    badge: r.badge ?? null,
     exp: r.exp,
   };
 }
@@ -125,7 +127,18 @@ export function memoryStore({ now = Date.now } = {}) {
     },
     async putKept(
       code,
-      { made, n, v, data, hash = null, cpu, level, accounts = null, exp },
+      {
+        made,
+        n,
+        v,
+        data,
+        hash = null,
+        cpu,
+        level,
+        accounts = null,
+        badge = null,
+        exp,
+      },
     ) {
       return half(
         code,
@@ -137,6 +150,7 @@ export function memoryStore({ now = Date.now } = {}) {
           cpu,
           level,
           ...(accounts ? { accounts } : {}),
+          ...(badge ? { badge } : {}),
           exp,
         },
         (had) => !(had.v >= v),

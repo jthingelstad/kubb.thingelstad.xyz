@@ -1520,6 +1520,8 @@ function onJoin(cx, conn, c, msg) {
           name: r.card.name,
           king: r.card.king,
           country: r.card.country,
+          ...(r.card.adorn !== undefined ? { adorn: r.card.adorn } : {}),
+          ...(r.card.b ? { b: r.card.b } : {}),
           exp: r.card.exp,
         }
       : null;
@@ -1986,9 +1988,14 @@ function onStart(cx, conn, who, msg) {
     snap0: msg.snap, // the first snapshot: the log's start (revision 2)
     hosts: [who.id], // every member who has been host during the match
     accounts: null,
+    badge: null,
   };
   // each seat's account as the cards stood at the start (section 3b), for the pushes only
   st.match.accounts = seatAccounts(st);
+  // what the api's badges need that the log does not say (backend/api/API.md "Badges"):
+  // who started it, the series it is a game of, and each person seat's member, whose
+  // key's commitment the keep push carries in its place (src/push.mjs sealPush)
+  st.match.badge = badgeFacts(st, who);
   cx.dirty.match = true;
   cx.dirty.head = true;
   cx.clearActs = true;
@@ -2048,6 +2055,41 @@ function seatAccounts(st) {
     });
   }
   return any ? out : null;
+}
+
+// What the `keep` push carries for badges (PROTOCOL.md "Pushes", backend/api/API.md
+// "Badges"), as the match starts: `host` the account of the member who started it (null
+// without a card), `series` the document's best of as it stood (the games before this
+// one), `seatIds` each seat's member id ({ A: [id | null], B }, null for a computer
+// seat), for the object alone: the push carries each key's commitment in its place,
+// never an id. Null when the header names nobody.
+function badgeFacts(st, who) {
+  const players = st.doc.value?.match?.players;
+  if (!isObject(players)) return null;
+  const seatIds = {};
+  for (const side of SIDES) {
+    const list = Array.isArray(players[side]) ? players[side] : [];
+    seatIds[side] = list.map((p) => {
+      const id = typeof p?.id === "string" ? p.id : null;
+      return id && st.members.has(id) ? id : null;
+    });
+  }
+  const sr = st.doc.value?.series;
+  const series =
+    isObject(sr) && Number.isInteger(sr.of) && Array.isArray(sr.games)
+      ? {
+          of: sr.of,
+          games: sr.games
+            .filter((g) => isObject(g) && (g.win === "A" || g.win === "B"))
+            .slice(0, 7)
+            .map((g) => ({ n: g.n, win: g.win })),
+        }
+      : null;
+  return {
+    host: st.members.get(who.id)?.card?.acct ?? null,
+    series,
+    seatIds,
+  };
 }
 
 // A card as the members record keeps it (on waking): its fields, or nothing.
@@ -2309,6 +2351,11 @@ export function keptReplay(st, now) {
     h0: M.h0,
     log: M.acts.map((r) => ({ a: r.a, h: r.h, ts: r.ts })),
     ...(M.accounts ? { accounts: M.accounts } : {}),
+    ...(M.badge?.host ? { host: M.badge.host } : {}),
+    ...(M.badge?.series ? { series: M.badge.series } : {}),
+    // member ids, for the object alone: sealPush puts their keys' commitments in
+    // their place (`seats`) before the push goes
+    ...(M.badge?.seatIds ? { seatIds: M.badge.seatIds } : {}),
   };
 }
 
@@ -2636,6 +2683,7 @@ function matchRecord(m) {
     snap0: m.snap0 ?? null,
     hosts: m.hosts,
     ...(m.accounts ? { accounts: m.accounts } : {}),
+    ...(m.badge ? { badge: m.badge } : {}),
   };
 }
 
@@ -2666,6 +2714,7 @@ function readMatch(stored) {
       ? match.hosts
       : [stored.pitch.host].filter(Boolean),
     accounts: isObject(match.accounts) ? match.accounts : null,
+    badge: isObject(match.badge) ? match.badge : null,
   };
 }
 

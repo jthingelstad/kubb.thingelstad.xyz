@@ -3,7 +3,8 @@
 // match against the computer, invoked synchronously with { check: g }, or one check of
 // a finished pitch match's result, invoked synchronously with { verify: <its kept
 // replay with its final snapshot, JSON text> } (docs/REEL.md, backend/api/API.md
-// "Verified results"). The work is job.mjs, check.mjs and verify.mjs; this file is the
+// "Verified results"), or one badges job, synchronously with { badges: job } (API.md
+// "Badges": a match's facts, or players' badges counted). The work is job.mjs, check.mjs and verify.mjs; this file is the
 // adapters and the package's own files. A check reads and writes nothing: it answers.
 //
 //   TABLE         the pitches table: GetItem on the kept replay, UpdateItem on the reel item
@@ -26,6 +27,7 @@ import { reelStore, s3Uploader } from "./aws.mjs";
 import { carriedLookup } from "./carried.mjs";
 import { checkShare } from "./check.mjs";
 import { verifyMatch } from "./verify.mjs";
+import { runBadges } from "./badges.mjs";
 import { runReel } from "./job.mjs";
 import { renderReel } from "./render.mjs";
 import { majorMinor, parseEngines } from "./tag.mjs";
@@ -140,9 +142,41 @@ export async function verifyHandler(
   return out;
 }
 
+// A match's badge facts, or players' badges counted, answered to the api function that
+// waits for it (backend/api/API.md "Badges"). Logged: the kind, the answer's why and the
+// time, never a name or an account.
+export async function badgesHandler(
+  event,
+  { carried, sources, engine, engines },
+) {
+  const t0 = Date.now();
+  const out = await runBadges({
+    job: event.badges,
+    carried,
+    sources,
+    engine,
+    engines,
+  });
+  logLine({
+    event: "badges",
+    kind: event.badges?.facts ? "facts" : event.badges?.count ? "count" : null,
+    badges: out.ok ? "ok" : out.why,
+    engine: out.engine ?? null,
+    ms: Date.now() - t0,
+  });
+  return out;
+}
+
 let assets = null;
 let ready = null;
 export async function handler(event) {
+  if (event && typeof event === "object" && "badges" in event) {
+    assets ??= packageAssets();
+    return badgesHandler(event, {
+      carried: assets.carried,
+      engines: parseEngines(process.env.REEL_ENGINES),
+    });
+  }
   if (event && typeof event === "object" && "verify" in event) {
     assets ??= packageAssets();
     return verifyHandler(event, {
