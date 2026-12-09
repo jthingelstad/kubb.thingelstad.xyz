@@ -28,23 +28,23 @@ with nothing new on the wire: while a match runs the host passes only to a playe
 the host it passed from hosts again when it returns, and a host who plays no side acts
 only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
 
-| File                   | What it is                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| `core.mjs`             | the pitch core: pure logic, no Cloudflare APIs (tested in `tests/pitch-server/`)           |
-| `card.mjs`             | player cards (revision 3): the token, its HMAC-SHA256 in JavaScript, its check, pure       |
-| `names.mjs`            | the names check, from `names-words.json` (PROTOCOL.md section 6a)                          |
-| `names-words.json`     | the engine's word lists, written by `tools/names-words.mjs`; never edited                  |
-| `src/worker.mjs`       | the Worker: checks each request and hands it on                                            |
-| `src/pitch-do.mjs`     | `PitchDO`, one per pitch code: the core over hibernating sockets and SQLite                |
-| `src/lobby-do.mjs`     | `LobbyDO`, one for all: the open games list                                                |
-| `src/lobby.mjs`        | the list's rules, pure, and Playing now's sections                                         |
-| `src/house.mjs`        | the house pitches' fixed codes and the `HOUSE_PITCHES` and `PLAYING_NOW` switches          |
-| `src/push.mjs`         | pushes to AWS: envelope, signature, backoff, pure                                          |
-| `src/http.mjs`         | the Origin filter and CORS, pure                                                           |
-| `cloudflare.config.ts` | what `cf deploy` deploys                                                                   |
-| `wrangler.jsonc`       | the same Worker for `wrangler dev` and the tests                                           |
-| `test/`                | the Durable Object tests, in the Workers pool (vitest); `identity.spec.js` is revision 2's |
-| `driver/`              | the load and behaviour driver for a running server                                         |
+| File                   | What it is                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `core.mjs`             | the pitch core: pure logic, no Cloudflare APIs (tested in `tests/pitch-server/`)                |
+| `card.mjs`             | player cards (revision 3): the token, its HMAC-SHA256 in JavaScript, its check, pure            |
+| `names.mjs`            | the names check, from `names-words.json` (PROTOCOL.md section 6a)                               |
+| `names-words.json`     | the engine's word lists, written by `tools/names-words.mjs`; never edited                       |
+| `src/worker.mjs`       | the Worker: checks each request and hands it on                                                 |
+| `src/pitch-do.mjs`     | `PitchDO`, one per pitch code: the core over hibernating sockets and SQLite                     |
+| `src/lobby-do.mjs`     | `LobbyDO`, one for all: the open games list                                                     |
+| `src/lobby.mjs`        | the list's rules, pure, and Playing now's sections                                              |
+| `src/house.mjs`        | the house pitches' fixed codes, their copies and the `HOUSE_PITCHES` and `PLAYING_NOW` switches |
+| `src/push.mjs`         | pushes to AWS: envelope, signature, backoff, pure                                               |
+| `src/http.mjs`         | the Origin filter and CORS, pure                                                                |
+| `cloudflare.config.ts` | what `cf deploy` deploys                                                                        |
+| `wrangler.jsonc`       | the same Worker for `wrangler dev` and the tests                                                |
+| `test/`                | the Durable Object tests, in the Workers pool (vitest); `identity.spec.js` is revision 2's      |
+| `driver/`              | the load and behaviour driver for a running server                                              |
 
 ## Endpoints
 
@@ -80,6 +80,7 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `HOUSE_PITCHES`          | `on`: the three house pitches and GET /open's `house` (PROTOCOL.md 4b); `off`                    |
 | `PLAYING_NOW`            | `on`: GET /open's `join` and `watch` (PROTOCOL.md section 5 "open"); `off`                       |
 | `HOUSE_CODES_LOCAL`      | local and tests only: `beginner=<code>,club=<code>,pro=<code>` (`src/house.mjs`)                 |
+| `HOUSE_COPIES`           | local and tests only: copies of each house, 1 to 50 (50; PROTOCOL.md 4b "Nobody waits")          |
 | `WATCH_PUSH`             | `on`: players coming to a lobby send the api `lobby` pushes (PROTOCOL.md "Watch a pitch"); `off` |
 | `DEV_WATCH_PREFIX`       | local only: codes starting with it send `lobby` pushes whatever `WATCH_PUSH` says                |
 | `WATCH_GAP_MS`           | at most one `lobby` push a pitch in this long (60000)                                            |

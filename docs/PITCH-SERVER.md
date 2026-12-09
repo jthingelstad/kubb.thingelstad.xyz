@@ -166,13 +166,18 @@ The full contract, as built, is `backend/pitch-server/PROTOCOL.md`. What it does
   to the host it passed from when that one returns (PROTOCOL.md section 4). Observers are
   never host, so they no longer leave and join again. There is no `claim`.
 - **House pitches** (2.1, dark until release day behind `HOUSE_PITCHES`; PROTOCOL.md
-  section 4b): three fixed codes, Beginner, Club and Pro. The pitch writes their lobby
+  section 4b): three fixed codes, Beginner, Club and Pro, and their copies. The pitch writes their lobby
   itself (the engine's document with the bots at the house's level, open, and a `house`
   mark), refuses a write that changes the level or the door (`error house`), never
   idle-wipes them, and lists them in GET /open's `house` while anyone is on. The bots'
   throws stay the host's client's, as on every pitch, so handing them on is the host's
   succession: on a house pitch with no host coming back (`hostHome`), and a match whose
-  people all left ends at once rather than after 10 minutes.
+  people all left ends at once rather than after 10 minutes. Nobody waits and nobody is
+  taken off (Jamie, 2026-12-08): each house is up to 50 copies of the same pitch, GET
+  /open's `house` names the copy a newcomer should open (a lobby with people waiting,
+  else one nobody plays on), a revision 3 player's join to a copy whose match is under
+  way or whose lobby is full is answered `{ t: "house", go, why }` with the next copy,
+  and every `kick` there is refused `error house`.
 - **The kept replay** is built by the pitch from its own log when the `over` action
   lands, and pushed to AWS. No client uploads it (`keep` is gone).
 - **No engine on the server.** The pitch relays and keeps the log. It does not run the

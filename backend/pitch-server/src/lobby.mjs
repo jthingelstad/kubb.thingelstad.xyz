@@ -110,12 +110,32 @@ export function listing(rows, now) {
     }));
 }
 
+// The copy of a house a newcomer should open (PROTOCOL.md "Nobody waits"): the first
+// whose lobby has people waiting and a seat free, else the first nobody plays on (no
+// entry: nobody is on; or a lobby with only watchers), else, every copy busy, the last,
+// where a join waits as on any pitch (the last copy sends nobody on: core.mjs houseBusy).
+export function houseFor(pitches, byPitch) {
+  const waiting = (e) => e.state === "waiting" && e.players < e.seats;
+  return (
+    pitches.find((p) => {
+      const e = byPitch.get(p);
+      return e && e.players > 0 && waiting(e);
+    }) ??
+    pitches.find((p) => {
+      const e = byPitch.get(p);
+      return !e || (e.players === 0 && waiting(e));
+    }) ??
+    pitches[pitches.length - 1]
+  );
+}
+
 // Playing now (2.1; PROTOCOL.md section 5 "open"), the sections GET /open adds beside
 // `games` while their switches are on. Counts, state, level and score only: never a
 // name, a member id or a place.
 //
-// - `house`: each house pitch in `houses` ([{ pitch, level }], the fixed codes, in
-//   their order), with how many are on it now (0 when its pitch reports nobody);
+// - `house`: each house in `houses` ([{ level, pitches }], the levels and each one's
+//   copies in their order), as the copy a newcomer should open (houseFor), with how
+//   many are on it now (0 when its pitch reports nobody);
 // - `join`: open games waiting to start with a seat free (today's rule), newest first;
 // - `watch`: open games under way with a player on, newest first, with the score so far.
 //
@@ -128,7 +148,8 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
         .filter((r) => r.entry?.house && r.exp > now)
         .map((r) => [r.pitch, r.entry]),
     );
-    out.house = houses.map(({ pitch, level }) => {
+    out.house = houses.map(({ level, pitches }) => {
+      const pitch = houseFor(pitches, byPitch);
       const e = byPitch.get(pitch);
       return {
         pitch,

@@ -325,7 +325,7 @@ pitch's other write.)
 
 ## 4b. House pitches
 
-Three pitches, one each at Beginner, Club and Pro, always open with bots ready, so
+Three houses, one each at Beginner, Club and Pro, always open with bots ready, so
 there is always someone to play (the plan's "House pitches", Jamie, 2026-12-08). They
 are **dark until release day**: only while the Worker's `HOUSE_PITCHES` is exactly `"on"`
 (`off` on both deployed Workers and in `wrangler.jsonc`) is a house code a house pitch
@@ -340,8 +340,9 @@ exactly as they always were.
 
 The codes are fixed in `src/house.mjs` (`HOUSE_CODES_LOCAL` overrides them for
 `wrangler dev` and the tests only) and are 12 characters, so every client takes a member
-id of its own there (section 3a), never the device's. A client finds them in GET /open's
-`house` (section 5 "open"). Their names are the engine's (`pitch.houseNames`, engine
+id of its own there (section 3a), never the device's. Each is the first of its house's
+copies (below, "Nobody waits"). A client finds the one to open in GET /open's `house`
+(section 5 "open"). Their names are the engine's (`pitch.houseNames`, engine
 2.1): the pitch keeps a `name` field for them, null until the clients carry it.
 
 - **The pitch makes the lobby.** A player's join to a house pitch with no match running
@@ -396,18 +397,62 @@ null`), written when the document is not one already: on the first use, or once 
   new on the wire, so it is safe for every revision 2 client, on any pitch. Two rules are
   a house pitch's own, because its members are strangers who come and go:
   - **No host comes back.** The host it passed from (`hostHome`, section 4) is not kept:
-    someone who wandered off does not take the host, its kicks and the bots back from
-    whoever has them now.
+    someone who wandered off does not take the host and the bots back from whoever has
+    them now.
   - **A match its people left ends at once.** A running match none of whose people (the
-    match header's members) is still a member (each sent `leave`, was taken off, or gave
-    up their place) ends as a stuck match does (section 4a; logged `abandoned`), without
+    match header's members) is still a member (each sent `leave` or gave up their
+    place) ends as a stuck match does (section 4a; logged `abandoned`), without
     the 10 minutes, so whoever waits in the lobby can play. A person who only dropped
     holds the match its 10 minutes, as anywhere.
+- **Nobody is taken off.** People play together there and the bots fill the empty
+  seats, but whoever holds the host does not choose who plays (Jamie, 2026-12-08):
+  every `kick` on a house pitch, whatever it names, is refused
+  `{ "t": "error", "code": "house", "re": "kick" }` and nothing changes (no `left`, and
+  the pitch's `kicked` and `kickedPlaces` stay empty). A 2.0 host that sends one is
+  shown an error to a frame the pitch never answers otherwise, and the member stays.
 - **Open, as an open pitch is.** A place has at most 8 members there (section 3), and the
   core's `unknownPitch: "refuse"` does not shut it.
 - **Listed for Playing now** while anyone is on it, whether a host has sent `open` or
   not (section 5 "open"). A 2.0 host, which sends `open` for an open document, also
   lists it in `games` within the day it was made, as any open game.
+
+### Nobody waits
+
+A house pitch stays shared, and nobody waits to play on one (Jamie, 2026-12-08). Each
+house is a bounded set of copies, all with the house's rules and level: copy 1 is the
+fixed code, copy k (2 to 50) the fixed code and two characters more, k written in the
+codes' 31 characters (`src/house.mjs` `houseCopy`: the Beginner house's copy 2 is
+`kubbhaus2beg24`, copy 3 `kubbhaus2beg25`). A copy is a house pitch in everything above:
+kept for good (a copy nobody has used is no object at all, so the 150 cost nothing until
+played), its lobby made at the first player's join. The Worker's `HOUSE_COPIES` (1 to 50) may set fewer, for the tests.
+
+- **GET /open points at the copy to open.** Each `house` entry (section 5 "open") names
+  the copy a newcomer should open, and its counts are that copy's: the first whose lobby
+  has people waiting and a seat free (`players` under its `seats`), else the first nobody
+  plays on (nobody on, or watchers only), else, every copy busy, the last.
+- **A busy copy sends a newcomer on.** The list is up to 5 s old, so a match may start
+  between it and the join. A revision 3 `join` as a player to a house copy that would
+  make it wait is answered, to that socket only and unstamped,
+
+  ```json
+  { "t": "house", "go": "kubbhaus2cub25", "why": "playing" }
+  ```
+
+  and joins nothing: no member is made and the socket stays open and unjoined. `go` is
+  the next copy of the same house; `why` is `playing` (a match runs there that is not
+  theirs: the joiner is not one of the match header's people) or `full` (every player's
+  place is held by someone connected; otherwise a place is given up as on any pitch,
+  section 3). The client closes the socket and opens `go`, which may send it on again;
+  the copies are tried in order, and the last one sends nobody on: there a join waits in
+  the lobby, or is refused `full`, as on any pitch. A member of the running match comes
+  back to it as ever, and an observer's join is never sent on: anyone may still watch a
+  match under way. A 2.1 client joins `go` as it joined the first, with the same name,
+  and shows nothing for the move.
+
+- **Revision 2 is unchanged.** A revision 2 join is never sent on (it knows no `house`
+  frame): it joins and waits as before. The 2.0 apps do not read GET /open's `house`, but
+  they can still reach a house code, by a link someone shares or, when a 2.0 host has
+  sent `open` there, from `games`; so a busy copy answers them as any pitch does.
 
 ## 5. Client to pitch
 
@@ -738,9 +783,10 @@ appears), and never a name, a member id or a place.
 }
 ```
 
-- `house` (while `HOUSE_PITCHES` is `on`): the three house pitches first, always all
-  three in this order, with how many are on each now (players and watchers connected;
-  0 when nobody is) and `state`, `playing` while a match runs there. `name` is null
+- `house` (while `HOUSE_PITCHES` is `on`): the three houses first, always all three in
+  this order, each as the copy of it a newcomer should open (section 4b "Nobody
+  waits"), with how many are on that copy now (players and watchers connected; 0 when
+  nobody is) and `state`, `playing` while a match runs there. `name` is null
   until the engine's house names reach the clients (section 4b).
 - `join` (while `PLAYING_NOW` is `on`): open games waiting to start with a seat free
   (`games`' rule), newest 20 made in the last 24 hours, the house pitches left out.
@@ -769,7 +815,8 @@ resyncs came meanwhile.
 
 ### kick: take a member off (revision 2)
 
-`{ "t": "kick", "member": "<id>" }`. The host only (`not-host`; an observer gets
+`{ "t": "kick", "member": "<id>" }`. Never on a house pitch: refused `house` there
+whatever it says (section 4b). The host only (`not-host`; an observer gets
 `observer`). The member must be on the pitch and not the host itself (`bad-member`: a
 host who wants out sends `leave`), nor the host this host took over from while it was
 away (`bad-member`: it hosts again when it is back, section 4). Not answered. The member is gone as after `leave`
@@ -821,6 +868,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `pong`    | the asker                                   | `ts`                                                                                                  |
 | `log`     | a joiner or asker given the whole match     | `n, i, of, start?, acts` (section 7a)                                                                 |
 | `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick, `rev` on `update`)      |
+| `house`   | a revision 3 player's join, a busy house    | `go, why` (unstamped; nothing joined: section 4b "Nobody waits")                                      |
 
 `card` in `joined` is revision 3's, only when the join carried a card (section 3b).
 `by` is the member id of the document's last writer (null before any write); `sid` the
@@ -862,7 +910,7 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                |
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                |
 | `kid`            | `start` of a Kid match while `refuseKid` is on (section 5 "Kid matches"); off on the deployed Workers until release day                                                             |
-| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only (section 4b); only while `HOUSE_PITCHES` is on                                         |
+| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` there (section 4b); only while `HOUSE_PITCHES` is on                    |
 
 ## 6a. Names
 
@@ -1012,7 +1060,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | sockets a pitch                          | 64 (option)                                                                                               |
 | a log page                               | 96 KB as JSON (revision 2)                                                                                |
 | log a pitch sends                        | 16 MB a minute (revision 2)                                                                               |
-| members taken off                        | 64 remembered (revision 2), and 64 places (version 11)                                                    |
+| members taken off                        | 64 remembered (revision 2), and 64 places (version 11); none on a house pitch                             |
 | members from one place                   | on an open pitch 8, both roles (an address; an IPv6 /64), `full` past it; no cap invite-only (version 11) |
 | from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new)          |
 | open listing seats                       | 1 to 12                                                                                                   |
@@ -1078,9 +1126,10 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   and `badNames` (section 6a).
 
 `conn` is any string the object gives each socket (kept in its attachment). Options:
-`{ commitOrder, unknownPitch, refuseKid, cardKey, house, playingNow, watchPush, limits: { ...overrides } }`
+`{ commitOrder, unknownPitch, refuseKid, cardKey, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
 (`cardKey`: the key cards are checked with, section 3b; `house`: null, or a house
-pitch's level, section 4b; `playingNow`: report games under way to the list, section 5
+pitch's level, section 4b; `houseNext`: on a house pitch, the code of the copy a
+newcomer is sent to, null on the last, section 4b "Nobody waits"; `playingNow`: report games under way to the list, section 5
 "open"; `watchPush`: `lobby` effects, "Watch a pitch"). The core also exports
 `HOUSE_LEVELS`, `houseDoc`, `houseLobby`, `houseProblem`, `docLevel`, `WATCH` and
 `memberKey`.
@@ -1339,6 +1388,9 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     new sections are keys it does not read; a house pitch is a pitch whose lobby it is
     given at version 1 (so it writes no kept options), whose level and door it cannot
     change (`error house` on a write, taken as a write that did not land), and on which it
-    throws for the bots when it is host, as on any pitch with a computer. A 2.1 client
-    reads `house`, `join` and `watch`, shows the house's level and its bots as bots, and
-    may send `score` with `open`.
+    throws for the bots when it is host, as on any pitch with a computer; its `kick` there
+    is refused `error house` and the member stays, and a revision 2 join is never sent to
+    another copy. A 2.1 client reads `house`, `join` and `watch`, opens the copy `house`
+    names, follows a `house` frame to its `go` (section 4b "Nobody waits"), offers no
+    kick on a house pitch, shows the house's level and its bots as bots, and may send
+    `score` with `open`.

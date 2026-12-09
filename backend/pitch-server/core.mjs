@@ -169,6 +169,10 @@ export const OPTIONS = Object.freeze({
   // only while the Worker's HOUSE_PITCHES is "on" (src/house.mjs); off, those codes are
   // pitches like any other.
   house: null,
+  // On a house pitch, the code of the copy of the same house a newcomer is sent to when
+  // this one's match is under way or its lobby is full (PROTOCOL.md "Nobody waits"),
+  // a revision 3 player only; null on the last copy and on any other pitch.
+  houseNext: null,
   // false: the open games list hears of a pitch only while it is listed, as before.
   // true (the Worker's PLAYING_NOW "on"): an open game under way is reported to it
   // whether or not a seat is free, for Playing now's games to watch.
@@ -212,6 +216,12 @@ export function resolveOptions(options = {}) {
   const house = options.house ?? OPTIONS.house;
   if (house !== null && !HOUSE_LEVELS.includes(house))
     throw new TypeError(`house: ${house}`);
+  const houseNext = house ? (options.houseNext ?? OPTIONS.houseNext) : null;
+  if (
+    houseNext !== null &&
+    (typeof houseNext !== "string" || !PITCH_CODE.test(houseNext))
+  )
+    throw new TypeError(`houseNext: ${houseNext}`);
   const playingNow = options.playingNow ?? OPTIONS.playingNow;
   if (typeof playingNow !== "boolean")
     throw new TypeError(`playingNow: ${playingNow}`);
@@ -224,6 +234,7 @@ export function resolveOptions(options = {}) {
     refuseKid,
     cardKey,
     house,
+    houseNext,
     playingNow,
     watchPush,
   });
@@ -1011,7 +1022,7 @@ function abandonIfDue(cx) {
 // ---------- house pitches (PROTOCOL.md "House pitches") ----------
 
 // A house pitch's running match none of whose people is a member any more (each sent
-// `leave`, was taken off or gave up their place): nobody can come back to it as its
+// `leave` or gave up their place; nobody is taken off one): nobody can come back to it as its
 // player, so it ends now rather than after abandonMs, and whoever is in the lobby (a
 // stranger from the open games list) can play. Only a header that names its people.
 function houseMatchLeft(st) {
@@ -1020,6 +1031,29 @@ function houseMatchLeft(st) {
   if (!people || people.size === 0) return false;
   for (const id of people) if (st.members.has(id)) return false;
   return true;
+}
+
+// Why a player joining a house pitch would wait there, or null when it would not:
+// `playing`, a match runs that is not theirs (the header's people; with a header that
+// names none, they are not a member yet), or `full`, a new member finds every player's
+// place taken by someone connected. Null on any other pitch, for an observer (watching
+// a match under way stays open to anyone), and on the last copy (`houseNext` null),
+// where they join and wait as on any pitch.
+function houseBusy(st, id, m, role) {
+  if (!st.opts.house || !st.opts.houseNext || role !== "player") return null;
+  if (running(st)) {
+    const people = matchPlayers(st);
+    if (!(people ? people.has(id) : Boolean(m))) return "playing";
+  }
+  if (m) return null;
+  let players = 0;
+  let room = false;
+  for (const [mid, x] of st.members)
+    if (x.role === "player") {
+      players++;
+      if (!x.conn && mid !== st.host && mid !== st.hostHome) room = true;
+    }
+  return players >= st.opts.limits.players && !room ? "full" : null;
 }
 
 // A house pitch's lobby as the pitch makes it: the engine's lobby document (its
@@ -1393,6 +1427,14 @@ function onJoin(cx, conn, c, msg) {
     );
   const me = mergeMe(m ? m.me : {}, msg.me, L);
 
+  // Nobody waits on a house pitch (PROTOCOL.md "Nobody waits"): a revision 3 player
+  // who would wait here goes to the next copy of the house instead, told where.
+  const away = rev >= CARD_REVISION ? houseBusy(st, id, m, role) : null;
+  if (away) {
+    send(cx, conn, { t: "house", go: st.opts.houseNext, why: away });
+    return;
+  }
+
   // From one place (PROTOCOL.md section 3): a new member from a place a kick bound is
   // refused as the member taken off is, and on an open pitch one place has at most
   // membersPerPlace members. A member already on the pitch comes back from anywhere.
@@ -1628,12 +1670,17 @@ const CARD_WHY = Object.freeze({
   name: "The name on your player card is not one the game makes. You are playing as a guest.",
 });
 
-// The host takes a member off the pitch: gone as with `leave`, told `replaced` (with
+// The host takes a member off the pitch (never on a house pitch): gone as with `leave`, told `replaced` (with
 // `why: "kicked"`) and closed 4001 as every client already handles, and refused
 // whenever that member id joins again, for the pitch's life. A member is its key's
 // holder, so the refusal is of that identity.
 function onKick(cx, who, msg) {
   const { st } = cx;
+  // Nobody is taken off a house pitch (Jamie, 2026-12-08): its members are strangers,
+  // and whoever holds the host for the moment does not choose who plays. Refused
+  // whatever the frame says, so its `kicked` and `kickedPlaces` never grow.
+  if (st.opts.house)
+    throw new PitchError("house", "Nobody is taken off a house pitch.");
   if (who.m.role === "observer")
     throw new PitchError("observer", "Observers do not take anyone off.");
   if (who.id !== st.host)

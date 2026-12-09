@@ -32,7 +32,7 @@ import {
   rebuildPitch,
   step,
 } from "../core.mjs";
-import { houseLevel, playingNowOn } from "./house.mjs";
+import { houseLevel, houseNext, playingNowOn } from "./house.mjs";
 import { allowed, placeHash } from "./http.mjs";
 import { say, short } from "./log.mjs";
 import {
@@ -96,7 +96,9 @@ export function pitchOptions(env, code) {
     o.cardKey = env.CARD_KEY;
   // one of the house pitches, only while HOUSE_PITCHES is "on" (PROTOCOL.md "House
   // pitches"); and Playing now's games under way reported, only while PLAYING_NOW is
+  // (any copy of one, with the copy a newcomer turned away from it tries next)
   o.house = houseLevel(env, code);
+  o.houseNext = houseNext(env, code);
   o.playingNow = playingNowOn(env);
   // Watch a pitch's lobby pushes only when exactly "on" (PROTOCOL.md "Watch a pitch"),
   // or, locally, for a code starting with DEV_WATCH_PREFIX
