@@ -500,8 +500,13 @@ nothing below happens, and a PIN set while it was on is kept but asks nothing.
   `state` carry `pin: true` while the pitch has one (no field when it has none).
 - **A new member carries it.** Every join that would make a new member, as player or
   observer, carries `pin`: `{ "t": "join", ..., "rev": 3, "pin": "4071" }`. Missing, it
-  is refused `{ "t": "error", "code": "pin", "why": "needed", "message" }`; wrong (or not
-  four digits), `why: "wrong"`. Either way no member is made and nobody is told. A
+  is refused `{ "t": "error", "code": "pin", "why": "needed", "message", "pitch" }`;
+  wrong (or not four digits), `why: "wrong"`. Either way no member is made and nobody is
+  told. `pitch` (on every `pin` refusal, `wait` too) is what the welcome card shows
+  before the PIN, `{ "name", "scene", "host" }`: the document's `pitchName` when it is
+  a name the game makes, else null; its scene (`settings.scene`, one of the nine, else
+  `"day"`); the host's generated name, else null. Nothing in it is more than the link's
+  own preview shows. A
   member already on the pitch (its key, section 3a) is never asked, from any device or
   revision, and a change of PIN takes no one off. A member who left (`leave`, or gave up
   its place) is new again and is asked.
@@ -1470,6 +1475,7 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     A 2.1.2 client: the host sends `{ t: "pin", pin }` (four digits, or null) and keeps
     the digits to show; every revision 3 client reads `pin` frames and `joined`/`state`'s
     `pin: true` for the lock; a join that is refused `pin` asks for the PIN (`needed`),
-    says it was wrong (`wrong`) or says to wait (`wait`, `retry` ms), and joins again on
+    says it was wrong (`wrong`) or says to wait (`wait`, `retry` ms), drawing the pitch's
+    name, scene and host from the refusal's `pitch`, and joins again on
     the same socket with `pin` (a join past a few on one socket is `rate`: reconnect); the
     open games list's `pin: true` shows a lock and asks first.

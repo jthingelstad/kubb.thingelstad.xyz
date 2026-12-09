@@ -23,6 +23,7 @@
 // a default is dropped, and a lobby write or start naming one is refused.
 
 import { NAMES } from "./names.mjs";
+import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
 import { publicCard, readCard, sha256 } from "./card.mjs";
 
 export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
@@ -1724,6 +1725,38 @@ const PIN_WHY = Object.freeze({
   wait: "Too many tries. Try again in a few minutes.",
 });
 
+// What a refused joiner may know of the pitch, so its welcome card can say whose
+// pitch it is (the Pin board's "Brave Birch's pitch has a PIN"): its name, scene and
+// host, each checked as the link's own preview checks them (backend/pages), so nothing
+// here is more than the link already shows. Null where a name does not pass.
+const PITCH_NAMES = new Set(PITCH_NAME_LIST.names ?? []);
+const SCENES = Object.freeze([
+  "day",
+  "beach",
+  "night",
+  "tournament",
+  "court",
+  "snow",
+  "bw",
+  "neon",
+  "mars",
+]);
+function pinPreview(st) {
+  const doc = isObject(st.doc.value) ? st.doc.value : {};
+  const name = doc.pitchName;
+  const scene = isObject(doc.settings) ? doc.settings.scene : undefined;
+  const host = st.host ? st.members.get(st.host)?.me?.name : undefined;
+  return {
+    name:
+      typeof name === "string" &&
+      (PITCH_NAMES.has(name) || NAMES.valid("team", name))
+        ? name
+        : null,
+    scene: SCENES.includes(scene) ? scene : "day",
+    host: typeof host === "string" && NAMES.valid("player", host) ? host : null,
+  };
+}
+
 // The pitch has a PIN that counts: set, and the switch on (off, a PIN set before is
 // kept but asks nothing).
 const hasPin = (st) => Boolean(st.opts.pin && st.pin);
@@ -1757,9 +1790,13 @@ function checkPin(cx, conn, c, msg, rev) {
     throw new PitchError("pin", PIN_WHY.wait, {
       why: "wait",
       retry: tries.until - now,
+      pitch: pinPreview(st),
     });
   if (msg.pin === undefined || msg.pin === null)
-    throw new PitchError("pin", PIN_WHY.needed, { why: "needed" });
+    throw new PitchError("pin", PIN_WHY.needed, {
+      why: "needed",
+      pitch: pinPreview(st),
+    });
   const given = typeof msg.pin === "string" && PIN.test(msg.pin) ? msg.pin : "";
   if (given && sameKey(pinHash(st.code, st.pin.salt, given), st.pin.hash)) {
     if (tries) {
@@ -1784,7 +1821,10 @@ function checkPin(cx, conn, c, msg, rev) {
     tries.until = now + L.pinWaitMs;
   }
   cx.dirty.pitch = true;
-  throw new PitchError("pin", PIN_WHY.wrong, { why: "wrong" });
+  throw new PitchError("pin", PIN_WHY.wrong, {
+    why: "wrong",
+    pitch: pinPreview(st),
+  });
 }
 
 // `pin`: the host sets the PIN (four digits) or clears it (null). The pitch keeps a

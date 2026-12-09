@@ -294,3 +294,48 @@ test("the open games list keeps a pitch with a PIN, with pin: true on it alone",
   assert.equal("pin" in p.join.find((g) => g.pitch === "m3nbv8cxzqrt"), false);
   assert.equal(p.watch[0].pin, true);
 });
+
+test("a refused join is told whose pitch it is: its name, scene and host, checked", () => {
+  // what the Pin board's welcome card draws before the PIN ("Brave Birch's pitch has a
+  // PIN"): nothing more than the link's own preview shows
+  const h = new Harness({ options: ON });
+  h.join("a", "anna", r3({ me: { name: "Brave Birch" } }));
+  h.send("a", {
+    t: "set",
+    base: 0,
+    doc: {
+      teams: { A: [], B: [] },
+      pitchName: "Acorn Commons",
+      settings: { scene: "snow" },
+    },
+  });
+  h.send("a", { t: "pin", pin: "4827" });
+  const pitch = { name: "Acorn Commons", scene: "snow", host: "Brave Birch" };
+  assert.deepEqual(h.join("b", "bert", r3()).pitch, pitch);
+  assert.deepEqual(h.join("c", "bert", r3({ pin: "0000" })).pitch, pitch);
+  // a name the game does not make, or none, is null; an unknown scene is the default
+  const k = new Harness({ options: ON });
+  k.join("a", "anna", r3({ me: { name: "Typed Name" } }));
+  k.send("a", {
+    t: "set",
+    base: 0,
+    doc: {
+      teams: { A: [], B: [] },
+      pitchName: "My Secret Club",
+      settings: { scene: "moon" },
+    },
+  });
+  k.send("a", { t: "pin", pin: "4827" });
+  assert.deepEqual(k.join("b", "bert", r3()).pitch, {
+    name: null,
+    scene: "day",
+    host: null,
+  });
+  // the wait carries it too
+  const w = locked();
+  for (let i = 0; i < LIMITS.pinTries; i++)
+    w.from(`m${i}`, "evil").join(`m${i}`, "mallory", r3({ pin: "0000" }));
+  const wait = w.from("m9", "evil").join("m9", "mallory", r3({ pin: "4071" }));
+  assert.equal(wait.why, "wait");
+  assert.deepEqual(wait.pitch, { name: null, scene: "day", host: null });
+});
