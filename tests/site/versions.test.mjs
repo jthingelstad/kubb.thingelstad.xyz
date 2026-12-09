@@ -76,7 +76,7 @@ test("the file has exactly the contract's fields", () => {
     "errorReports",
   ]);
   for (const v of Object.values(f.features)) assert.equal(typeof v, "boolean");
-  assert.deepEqual(Object.keys(f.social), ["accounts", "kidMode"]);
+  assert.deepEqual(Object.keys(f.social), ["accounts", "kidMode", "pitches"]);
   for (const v of Object.values(f.social)) assert.equal(typeof v, "boolean");
   assert.ok(f.announcement === null || typeof f.announcement === "string");
   assert.deepEqual(Object.keys(f.web), ["version", "engines"]);
@@ -291,29 +291,44 @@ test("it is cached briefly, never for long", () => {
 });
 
 test("the social switches: exactly the list, each true or false", () => {
-  assert.deepEqual(SOCIAL_NAMES, ["accounts", "kidMode"]);
+  assert.deepEqual(SOCIAL_NAMES, ["accounts", "kidMode", "pitches"]);
   assert.equal(checkSocial(), SOCIAL);
-  assert.doesNotThrow(() => checkSocial({ accounts: true, kidMode: false }));
+  assert.doesNotThrow(() =>
+    checkSocial({ accounts: true, kidMode: false, pitches: false }),
+  );
   assert.throws(() => checkSocial({ accounts: false }), /exactly/);
   assert.throws(
-    () => checkSocial({ accounts: false, kidMode: false, badges: true }),
+    () =>
+      checkSocial({
+        accounts: false,
+        kidMode: false,
+        pitches: false,
+        badges: true,
+      }),
     /exactly/,
   );
   assert.throws(
-    () => checkSocial({ kidMode: false, accounts: false }),
+    () => checkSocial({ kidMode: false, accounts: false, pitches: false }),
     /exactly/,
   );
   assert.throws(
-    () => checkSocial({ accounts: "yes", kidMode: false }),
+    () => checkSocial({ accounts: "yes", kidMode: false, pitches: false }),
     /true or false/,
   );
   assert.throws(() => checkSocial(null), /exactly/);
   assert.throws(
-    () => checkSettings({ social: { accounts: 1, kidMode: false } }),
+    () =>
+      checkSettings({
+        social: { accounts: 1, kidMode: false, pitches: false },
+      }),
     /true or false/,
   );
   const f = versionsFile(release, {
-    social: { accounts: true, kidMode: false },
+    social: { accounts: true, kidMode: false, pitches: false },
   });
-  assert.deepEqual(f.social, { accounts: true, kidMode: false });
+  assert.deepEqual(f.social, {
+    accounts: true,
+    kidMode: false,
+    pitches: false,
+  });
 });

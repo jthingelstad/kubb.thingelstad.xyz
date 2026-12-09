@@ -29,6 +29,7 @@ import { sceneTiles } from "./scene-tiles.js";
 import { ROW_ORDER, togoUsed } from "./cards.js";
 import { pitchTakesKid, withoutKid } from "../game/kid-mode.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
+import { FIND_WORDS } from "../net/finding.js";
 
 // "Computer level", as the iPhone app and the solo card say it (the engine's label
 // is "Computer")
@@ -265,6 +266,12 @@ export class Lobby {
       this.said,
       h("div.watch-row", this.watchList, this.sitOut),
       h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
+      // a pitch's place and WATCH THIS PITCH (2.1, src/ui/pitch-place.js), while
+      // socialOn("pitches")
+      (this.finding = h("div.lobby-finding", {
+        "data-test": "lobby-finding",
+        hidden: true,
+      })),
       this.games.el,
       this.lastLine,
       this.optionsBox,
@@ -308,6 +315,13 @@ export class Lobby {
 
   hide() {
     if (this.closeFn) this.closeFn();
+  }
+
+  // The pitch's place and WATCH THIS PITCH (src/ui/pitch-place.js), or nothing.
+  setFinding(el) {
+    clear(this.finding);
+    if (el) this.finding.append(el);
+    this.finding.hidden = !el;
   }
 
   // Show WATCH THE LAST MATCH or not.
@@ -473,7 +487,18 @@ export class Lobby {
           of: ids.length,
         };
       });
-      const listKey = JSON.stringify([rows, isHost, open, otherFull, kid]);
+      const cards = rows.map((r) =>
+        r.seat ? null : (st.cardOf?.(r.id) ?? null),
+      );
+      const listKey = JSON.stringify([
+        rows,
+        isHost,
+        open,
+        otherFull,
+        kid,
+        cards,
+        !!st.bots,
+      ]);
       if (listKey !== t.listKey) {
         t.listKey = listKey;
         clear(t.list);
@@ -486,6 +511,7 @@ export class Lobby {
                   host: isHost && open,
                   otherFull,
                   hooks: this.hooks,
+                  bots: !!st.bots,
                 })
               : memberRow(byId.get(r.id), st, r.throw, {
                   // the host's TAKE OFF on everyone else's row (PROTOCOL.md `kick`)
@@ -767,8 +793,19 @@ export class Lobby {
 // down in the team's order, across to the other team, and REMOVE. Everyone else's: one
 // line, "Bold Birch · computer · Pro". Either way one group to a screen reader.
 // r: the row (Lobby.update); o: { side, other, host, otherFull, hooks }.
-function seatRow(r, { side, other, host, otherFull, hooks }) {
-  const spoken = seatSpoken(r.name, r.shownLevel, r.place, r.of, side);
+function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
+  // the bot mark (2.1, while socialOn("pitches"); Jamie, 2026-12-08: "folks should know
+  // those are bots")
+  const spoken =
+    seatSpoken(r.name, r.shownLevel, r.place, r.of, side) +
+    (bots ? `, ${FIND_WORDS.botSpoken}` : "");
+  const botTag = bots
+    ? h(
+        "span.tag.bot",
+        { "data-test": "seat-bot", "aria-hidden": "true" },
+        FIND_WORDS.bot,
+      )
+    : null;
   const base = {
     role: "group",
     "aria-label": spoken,
@@ -780,6 +817,7 @@ function seatRow(r, { side, other, host, otherFull, hooks }) {
       "li.member.seat",
       base,
       h("span.member-name", r.name),
+      botTag,
       h("span.seat-what", ` · computer · ${LEVEL_WORD[r.shownLevel]}`),
     );
   const k = (what) => `${r.id}:${what}`;
@@ -808,6 +846,7 @@ function seatRow(r, { side, other, host, otherFull, hooks }) {
     h(
       "div.seat-head",
       h("span.member-name", r.name),
+      botTag,
       h("span.seat-what", " · computer"),
     ),
     level,
@@ -885,6 +924,9 @@ function takesThrows(mm) {
 
 function memberRow(m, st, throwWord = null, { kick = null } = {}) {
   const tags = [];
+  // a signed-in player's card (2.1, protocol revision 3, while socialOn("pitches")):
+  // the king and the country beside the name, and a signed-in mark
+  const card = st.cardOf?.(m.id) ?? null;
   if (m.id === st.host) tags.push(h("span.tag", "HOST"));
   if (m.id === st.you) tags.push(h("span.tag.you", "YOU"));
   if (kick) tags.push(kickButton(st.nameOf(m.id), () => kick(m.id)));
@@ -896,6 +938,22 @@ function memberRow(m, st, throwWord = null, { kick = null } = {}) {
       "aria-label": m.connected ? "connected" : "not connected",
     }),
     h("span.member-name", st.nameOf(m.id)),
+    card
+      ? h(
+          "span.member-card",
+          { "data-test": "member-card" },
+          ` · ${[card.king, card.country].filter(Boolean).join(" · ")}`,
+          h(
+            "span.tag.signed-in",
+            {
+              "data-test": "member-signed-in",
+              title: FIND_WORDS.signedIn,
+              "aria-label": FIND_WORDS.signedIn.toLowerCase(),
+            },
+            "✓",
+          ),
+        )
+      : null,
     throwWord
       ? h(
           "span.member-throw",

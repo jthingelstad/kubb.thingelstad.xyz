@@ -51,7 +51,18 @@ import {
   step,
   PITCH_CODE,
 } from "../backend/pitch-server/core.mjs";
-import { report, listing } from "../backend/pitch-server/src/lobby.mjs";
+import {
+  report,
+  listing,
+  playing,
+} from "../backend/pitch-server/src/lobby.mjs";
+import {
+  houseLevel,
+  houseList,
+  houseNext,
+  houseOn,
+  playingNowOn,
+} from "../backend/pitch-server/src/house.mjs";
 import { pushRequest, sealPush } from "../backend/pitch-server/src/push.mjs";
 import { corsHeaders } from "../backend/pitch-server/src/http.mjs";
 import { createApi } from "../backend/api/core.mjs";
@@ -80,6 +91,9 @@ export async function startPitchServer({
   startReel = null,
   accounts = true,
   signinOrigin = null,
+  // the Worker's switches for the 2.1 parts (PROTOCOL.md 4b and section 5 "open"):
+  // { HOUSE_PITCHES: "on", PLAYING_NOW: "on", HOUSE_COPIES, HOUSE_CODES_LOCAL }
+  env = {},
   log = () => {},
 } = {}) {
   const store = memoryStore();
@@ -205,7 +219,13 @@ export async function startPitchServer({
         stored: null,
         conns: [],
         now: Date.now(),
-        options: { cardKey: LOCAL_CARD_KEY, ...options },
+        options: {
+          cardKey: LOCAL_CARD_KEY,
+          house: houseLevel(env, code),
+          houseNext: houseNext(env, code),
+          playingNow: playingNowOn(env),
+          ...options,
+        },
       });
       p = { code, state: r.state, sockets: new Map(), timer: null };
       live.set(code, p);
@@ -331,7 +351,14 @@ export async function startPitchServer({
         "cache-control": "no-store",
       });
       return res.end(
-        JSON.stringify({ now, games: listing([...lobby.values()], now) }),
+        JSON.stringify({
+          now,
+          games: listing([...lobby.values()], now),
+          ...playing([...lobby.values()], now, {
+            houses: houseOn(env) ? houseList(env) : null,
+            playingNow: playingNowOn(env),
+          }),
+        }),
       );
     }
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {

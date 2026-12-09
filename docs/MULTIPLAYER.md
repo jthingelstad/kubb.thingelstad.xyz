@@ -636,6 +636,59 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   could write ever reaches a screen. Observers cannot cast. The list is under "What the
   iPhone app mirrors".
 
+## Finding a game
+
+Throwing Wood 2.1's "Finding a game" (the plan's section; Jamie, 2026-12-08), built dark:
+all of it is on only while `socialOn("pitches")` (`src/net/social.js`, the site's
+`/versions.json` `social.pitches` being exactly `true`; docs/VERSIONS.md). Off, the web
+joins with protocol revision 2 and shows the open games list exactly as before. On
+127.0.0.1 and localhost, `?social=pitches` (with `accounts` for the signed-in parts) turns
+it on for a test. The pieces are `src/net/finding.js` (GET /open read row by row, the
+api's calls, the card token and the maker's proof), `src/ui/playing-now.js` (the home) and
+`src/ui/pitch-place.js` (the lobby). "Bot" is their word (Jamie, 2026-12-08); the rest of
+the game says "computer" until that rename is made everywhere.
+
+- **Revision 3 and cards** (PROTOCOL.md section 3b). A pitch joins with `rev: 3`. A
+  signed-in player with a card asks the api for a card token first (POST
+  `account/card-token`, waited for at most 3 s), keeps it in memory only, asks again
+  when it has under five minutes left (`cardKeeper`), and shows it as `card` on every
+  join; its `me.name` is the card's name. `joined`'s answer is kept as the client's
+  `cardStatus`: a card that ran out (`why: "expired"`) is asked for again once and the
+  player joins again on a new socket (`rejoin()`); any other refusal leaves them a
+  guest. Another member's card shows on its roster row: "<Scene> king · <country>" and a
+  signed-in mark (✓). A computer seat carries the BOT mark.
+- **House pitches** (PROTOCOL.md 4b). Playing now lists the three houses first, Beginner,
+  Club and Pro, each by the engine's name (`pitch.houseNames`) with how many are on it
+  now; OPEN goes to the copy GET /open's `house` names. A join that would wait there is
+  answered `{ t: "house", go }`: the client stops, and the page opens `/p/<go>` with the
+  same query, saying nothing for the move (`Pitch.toHouseCopy`). A house pitch has no
+  place to set and no host takes anyone off.
+- **Playing now** (the game's home, `#online`, in place of the open games list; the
+  reading page keeps its list). Join: open games waiting for players, with the bots'
+  level, the seats free and the host's country when the server sends one; JOIN opens
+  the pitch. Watch: games under way with the score so far; WATCH opens them as an
+  observer (`?observe=1`, docs/OBSERVER.md). GET /open is asked every 30 s while the page
+  is in view; a section the server did not send is not shown.
+- **Pitches near me** (GET `pitches/near`, by the signed-in card's city). Signed out, a
+  line says to sign in and make a card in Settings. Each listed pitch shows its name, town,
+  distance, regulars and games, with OPEN.
+- **A pitch's place** (the lobby, under the link). Anyone sees its place when it has one
+  (GET `pitch/<code>/place`). A signed-in player may SET ITS PLACE: a name from the
+  engine's `pitch.name` for the pitch's scene (SHUFFLE for another), a town picked from
+  the city search and Listed or Unlisted (unlisted by default). It is sent with the
+  maker's proof, sha256 of `throwing-wood maker <code> <member key>`, made on the device
+  from the member key it holds (`makerProof`); the key is never sent. The api takes it
+  only from the maker (`403 not-maker`, shown in words).
+- **Watch a pitch** (signed in). WATCH THIS PITCH in the lobby puts the pitch on the
+  account's list (PUT `account/watch/<code>`); the home's "Pitches you watch" lists them
+  with OPEN and STOP. The web gets no pushes yet (the iPhone and iPad first), and says so
+  plainly: "Your iPhone tells you when someone joins. The web does not send alerts yet."
+
+`tests/net/finding.test.mjs` (the reader, the proof against the api's, the keeper, and
+revision 3 and the house redirect against the pitch core) and
+`tests/game/finding-client.test.mjs` (the home, a house pitch, a card seen by another
+player, WATCH) hold it; `tools/pitch-dev.mjs` takes the Worker's switches as `env`.
+
 ## The edges
 
 - **Late arrival**: a browser that arrives during a match gets the whole match in its

@@ -1,0 +1,222 @@
+// A pitch's place and WATCH THIS PITCH, in its lobby (Throwing Wood 2.1, the plan's
+// "Pitches near me" and "Watch a pitch"; Jamie, 2026-12-08), shown only while
+// socialOn("pitches") (src/net/social.js); docs/MULTIPLAYER.md "Finding a game".
+//
+//   pitchPlace({ code, api, places, engine, signedIn, house, scene, key })
+//     -> { el, refresh() }
+//
+// Everyone sees the pitch's place when it has one (its name, its town, listed or not).
+// A signed-in player may WATCH it (their iPhone says when someone joins; the web sends no
+// alerts yet). A signed-in player may SET ITS PLACE: a generated name (the engine's
+// pitch.name for the pitch's scene, SHUFFLE for another), a town picked from the city
+// search and whether it is listed for Pitches near me. The api takes it only from the
+// pitch's maker, proved by the maker's member key (API.md "Pitch places"): the proof is
+// computed here (makerProof) and the key never leaves this device. A house pitch has no
+// place to set.
+import { h, button, clear } from "./dom.js";
+import { segBar } from "./seg.js";
+import { citySearch } from "./account.js";
+import { cityText } from "../net/account.js";
+import { FIND_WORDS as W, makerProof, pitchName } from "../net/finding.js";
+
+const LISTED = [
+  ["off", W.unlisted],
+  ["on", W.listed],
+];
+
+// A whole number for pitch.name's seed, from the browser's random source.
+function seed() {
+  const a = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(a);
+  return a[0];
+}
+
+export function placeLine(place) {
+  if (!place) return W.placeNone;
+  return [
+    place.name,
+    place.town ? cityText(place.town) : null,
+    place.listed ? W.listed : W.unlisted,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function pitchPlace({
+  code,
+  api,
+  places,
+  engine,
+  signedIn = false,
+  house = false,
+  scene = () => "day",
+  key = () => null,
+}) {
+  let place = null;
+  let watching = false;
+  let editing = null;
+  const line = h("p.pitch-place-line", { "data-test": "pitch-place" });
+  const said = h("p.pitch-place-status", {
+    role: "status",
+    "data-test": "pitch-place-status",
+  });
+  const watchBtn = button(W.watchPitch, () => toggleWatch(), "small", {
+    "data-test": "pitch-watch",
+    "aria-pressed": "false",
+    hidden: !signedIn,
+  });
+  const watchNote = h(
+    "p.opt-note",
+    { "data-test": "pitch-watch-note", hidden: !signedIn },
+    W.watchPitchNote,
+  );
+  const editBtn = button(W.placeEdit, () => edit(), "small quiet", {
+    "data-test": "pitch-place-edit",
+    hidden: !signedIn || house,
+  });
+  const editor = h("div.pitch-place-editor", {
+    "data-test": "pitch-place-editor",
+    hidden: true,
+  });
+  const el = h(
+    "div.pitch-place",
+    h("span.opt-label", W.placeTitle),
+    line,
+    h("div.row", watchBtn, editBtn),
+    watchNote,
+    editor,
+    said,
+  );
+
+  function draw() {
+    line.textContent = placeLine(place);
+    watchBtn.textContent = watching ? `${W.watchingPitch} ✓` : W.watchPitch;
+    watchBtn.setAttribute("aria-pressed", watching ? "true" : "false");
+    // anyone signed in may try: the api takes it only from the maker (403 not-maker),
+    // and a place whose maker deleted their account may be claimed again
+    editBtn.hidden = !signedIn || house;
+  }
+
+  async function refresh() {
+    try {
+      place = await api.place(code);
+    } catch {
+      place = null;
+    }
+    if (signedIn) {
+      try {
+        watching = (await api.watching()).some((w) => w.code === code);
+      } catch {
+        // the list could not be read: the button stays as it was
+      }
+    }
+    draw();
+  }
+
+  async function toggleWatch() {
+    watchBtn.disabled = true;
+    said.textContent = "";
+    try {
+      if (watching) await api.unwatch(code);
+      else await api.watch(code);
+      watching = !watching;
+    } catch (err) {
+      said.textContent =
+        W.placeWords[err?.code] ??
+        "Could not reach the server. Check the connection and try again.";
+    } finally {
+      watchBtn.disabled = false;
+      draw();
+    }
+  }
+
+  function edit() {
+    if (editing) return;
+    const sc = place?.scene ?? scene() ?? "day";
+    let named = place?.name
+      ? { name: place.name, parts: null }
+      : pitchName(engine, { scene: sc, seed: seed() });
+    const nameText = h(
+      "span.pitch-place-name",
+      { "data-test": "pitch-place-name" },
+      named?.name ?? "",
+    );
+    const shuffle = button(
+      W.placeShuffle,
+      () => {
+        const next = pitchName(engine, {
+          scene: sc,
+          seed: seed(),
+          parts: named?.parts ?? null,
+        });
+        if (next) named = next;
+        nameText.textContent = named?.name ?? "";
+      },
+      "small quiet",
+      { "data-test": "pitch-place-shuffle" },
+    );
+    const town = citySearch({ api: places, value: place?.town ?? null });
+    let listed = place?.listed ? "on" : "off";
+    const seg = segBar({
+      choices: LISTED,
+      value: listed,
+      key: "listed",
+      label: W.placeListed,
+      onPick: (v) => (listed = v),
+    });
+    const save = button(W.placeSave, () => submit(), "go small", {
+      "data-test": "pitch-place-save",
+    });
+    const cancel = button(W.placeCancel, () => close(), "quiet small", {
+      "data-test": "pitch-place-cancel",
+    });
+    clear(editor);
+    editor.append(
+      h("p.opt-note", W.placeLead),
+      h("div.opt", h("span.opt-label", W.placeName), nameText, shuffle),
+      h("div.opt", h("span.opt-label", W.placeTown), town.el),
+      h("div.opt", h("span.opt-label", W.placeListed), seg.el),
+      h("p.opt-note", W.placeListedNote),
+      h("div.row", cancel, save),
+    );
+    editor.hidden = false;
+    editing = { close };
+
+    async function submit() {
+      said.textContent = "";
+      const t = town.value();
+      if (!named?.name || !t) {
+        said.textContent = W.placeWords["bad-town"];
+        return;
+      }
+      save.disabled = true;
+      try {
+        const proof = place?.mine ? null : await makerProof(code, key());
+        place = await api.setPlace(code, {
+          name: named.name,
+          scene: sc,
+          town: t,
+          listed: listed === "on",
+          proof,
+        });
+        said.textContent = W.placeSaved;
+        close();
+      } catch (err) {
+        said.textContent =
+          W.placeWords[err?.code] ??
+          "Could not reach the server. Check the connection and try again.";
+      } finally {
+        save.disabled = false;
+      }
+    }
+    function close() {
+      editing = null;
+      editor.hidden = true;
+      clear(editor);
+      draw();
+    }
+  }
+
+  draw();
+  return { el, refresh };
+}

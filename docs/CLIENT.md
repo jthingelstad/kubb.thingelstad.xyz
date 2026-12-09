@@ -1186,6 +1186,16 @@ embed's or `/handoff/`'s (`src/site/csp.mjs`). `tests/net/social.test.mjs`,
 `tests/net/account.test.mjs` and `tests/game/accounts-client.test.mjs` (a fake api and a
 fake Turnstile, all on this machine) hold it.
 
+## Finding a game
+
+The house pitches, Playing now, pitches near me, a pitch's place and Watch a pitch, and
+protocol revision 3 with the player's card, behind `socialOn("pitches")`: docs/MULTIPLAYER.md
+"Finding a game". The home's part is `src/ui/playing-now.js`, mounted by `bootHome` once
+the switches answer (it removes the open games list in `#online`, whose script then stops
+polling); the lobby's is `src/ui/pitch-place.js` (`Lobby.setFinding`); the calls and words
+are `src/net/finding.js` (`FIND_WORDS`). The card token and the place and watch calls go to
+the page's own `/api` with the sign-in cookie, as the account's do.
+
 ## Replays
 
 A finished match on a shared pitch can be watched again (Jamie, 2026-11-16: "When a game

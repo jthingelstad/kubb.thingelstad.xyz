@@ -3249,6 +3249,59 @@ body.home #ui > :not(.home-screen) {
   max-height: 34vh;
   overflow-y: auto;
 }
+/* Playing now, pitches near me and the pitches you watch (2.1, src/ui/playing-now.js) */
+.home-online .playing-now {
+  margin-top: 4px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.home-online .playing-now h3.display {
+  font-size: 26px;
+}
+.find-title {
+  margin: 10px 0 4px;
+  font-size: 16px;
+  font-weight: 800;
+}
+.find-lead,
+.find-none,
+.find-status {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.find-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.find-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+.find-acts {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+/* the bot mark on a computer seat, and a signed-in player's mark (2.1) */
+.tag.bot {
+  margin-left: 6px;
+}
+.member-card {
+  font-size: 14px;
+}
+.tag.signed-in {
+  margin-left: 6px;
+}
+.lobby-finding .pitch-place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
 /* a short window (a phone on its side, a small laptop): the title and the buttons
    side by side at the foot's level, the pitch between them */
 @media (max-height: 560px) and (min-width: 700px) {
