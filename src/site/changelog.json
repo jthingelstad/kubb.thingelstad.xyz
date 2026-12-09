@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.55.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "Scene first: PLAY A BOT opens on the nine scenes in three rows, Everyday, Demanding and Unreal, with a line about the one you pick.",
+      "The scene is a plate at the top of the bot card and in every player's lobby, and practice's menu has a Scene row; CHANGE opens the picker.",
+      "Playing now shows each pitch's scene. A replay's result names the bot by its level too."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.54.0",
     "date": "2026-12-09",
     "engine": "2.1.1",
