@@ -249,13 +249,23 @@ const teamName = (s) =>
   typeof s === "string" && s.trim() ? s.trim().slice(0, 40) : null;
 
 // From a match's `meta` (or a replay): the team names, the side the computer
-// played alone ("A" or "B") and its level. Only what a pitch's link shows (backend/pages).
+// played alone ("A" or "B") and its level. Only what a pitch's link shows (backend/pages:
+// "Club Bot"). The level as the engine resolves it (session.lua newMatch): the side's
+// player's own, else the match's `computer` setting (a pitch's empty side carries no
+// player level: the engine's lobby.matchOptions), else the engine's default, Club (a
+// normalized setup leaves the default out).
+const ENGINE_LEVEL = "club"; // the engine's autothrow.tune.level
 export function matchInfo(meta) {
   const setup = isObject(meta?.setup) ? meta.setup : null;
   let cpu = meta?.cpu ?? null;
   if (Array.isArray(cpu)) cpu = cpu.length === 1 ? cpu[0] : null;
   if (cpu !== "A" && cpu !== "B") cpu = null;
-  const level = cpu ? setup?.teams?.[cpu]?.players?.[0]?.level : null;
+  const level =
+    cpu && setup
+      ? (setup.teams?.[cpu]?.players?.[0]?.level ??
+        setup.computer ??
+        ENGINE_LEVEL)
+      : null;
   const names = {
     A: teamName(setup?.teams?.A?.name),
     B: teamName(setup?.teams?.B?.name),

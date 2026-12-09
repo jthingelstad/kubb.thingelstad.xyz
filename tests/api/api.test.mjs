@@ -1221,6 +1221,19 @@ test("mergeState: ordered by (made, n, seq), the start being seq 0", () => {
     }),
     { names: { A: "Oak", B: "Elm" }, cpu: "B", level: "pro" },
   );
+  // a pitch's empty computer side: the match's `computer` setting, else Club
+  const side = (computer) =>
+    matchInfo({
+      cpu: ["B"],
+      setup: {
+        ...(computer ? { computer } : {}),
+        teams: { A: { name: "Oak" }, B: { name: "Computer", players: [{}] } },
+      },
+    }).level;
+  assert.equal(side("beginner"), "beginner");
+  assert.equal(side("pro"), "pro");
+  assert.equal(side(undefined), "club");
+  assert.equal(side("kid"), null, "a level the engine no longer makes");
   assert.deepEqual(matchInfo({ cpu: "both" }), {
     names: null,
     cpu: null,
