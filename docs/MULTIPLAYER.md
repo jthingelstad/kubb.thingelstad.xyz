@@ -29,9 +29,12 @@ the calls that are not live (replays, reels, shares, reports, records) are the a
 A device that has never played (no throw of its own kept: `firstVisit`, the `throwsMade`
 pref the nudge counts) arriving on someone else's pitch sees one card before the lobby
 (the Throwing Wood 1.0 design, "Pitch link welcome"; `src/ui/welcome.js`, its words in
-`WELCOME_WORDS`): the game's name as a chip, "<host> invited you to a game of kubb" (the
-host's name as the lobby shows it, "You’re invited to a game of kubb" until the pitch
-says), the landing page's two sentences on kubb, "You will be" over the device's
+`WELCOME_WORDS`). Since web 1.58.0 it shows the pitch first (the Arriving board): the
+pitch's scene as a picture, "YOU'RE INVITED · <SCENE>", the pitch's name as its title (or,
+on a pitch with no name, "<host> invited you to a game of kubb", "You’re invited to a game
+of kubb" until the pitch says who hosts), "<host> asked you to throw wood on their pitch.",
+who is already on a side ("Brave Birch · Team A", a bot seat by its name), the landing
+page's two sentences on kubb, "You'll play as" over the device's
 generated name with CHANGE (the name picker; a pick is sent at once, as in the lobby), JOIN THE GAME
 (the lobby), and the quiet JUST WATCH (the same link with `?observe=1`,
 docs/OBSERVER.md) and HOW TO THROW (the how-to, then the welcome again). The page has
@@ -43,6 +46,15 @@ JOIN THIS PITCH does the same the other way); JOIN THE GAME keeps the member it 
 before never sees it; the first visit's automatic HOW TO THROW is not shown on a pitch
 link to a new device (the welcome offers it). Arriving mid-match, the match takes the
 screen; JOIN THE GAME then only closes the card.
+
+**Join with a code** (web 1.58.0, the Arriving board; `openJoinCode` in
+`src/ui/welcome.js`): the home's JOIN WITH A CODE, under START A PITCH, opens one sheet
+that takes the whole code as the host read it out ("k7q2 xbm4 9hft": spaces, dashes and
+capitals left out) or a pasted link (the code after `/p/`, whatever comes with it), shows
+"Pitch K7Q2XBM49HFT" as soon as it reads as one, and JOIN opens that pitch; anything else
+says "No pitch with that code. Check the letters, or paste the whole link." under the
+field and keeps the letters (`readCode`). A pitch's "No such pitch" card offers the same
+sheet as JOIN ANOTHER.
 
 ## The lobby
 
