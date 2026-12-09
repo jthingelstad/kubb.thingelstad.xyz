@@ -747,7 +747,11 @@ the engine says what they are worth.
   waiting: `backend/reels/badges.mjs`). A `facts` job runs the engine's `badges.facts`
   over a kept replay or a device game and answers each seat's record; a `count` job runs
   `badges.count` on the newest engine with badges over an account's kept records and
-  answers its badges, levels and adornment step. Only engines 2.1 and later have badges;
+  answers its badges, levels and adornment step. A `count` job lists each account's kept
+  records in the order they were kept (each row's `at`, oldest first; rows kept in the
+  same millisecond in their sort key's order), never the table's sort-key order: the
+  engine counts in the list's order, and since engine 2.1.2 a streak (`winStreak`, most
+  wins in a row) depends on it. Only engines 2.1 and later have badges;
   a match on an older engine is skipped, earning nothing, and a Kid match (a 2.0 app's,
   on 1.13) earns nothing either.
 - **A pitch's match.** Once a kept match's result is verified ("Verified results"), each
