@@ -2,6 +2,7 @@
 // off every phrase is today's, byte for byte; on, the bot words. Only words change.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { startSocial, resetSocial } from "../../src/net/social.js";
 import { VERSIONS_SCHEMA } from "../../src/site/versions.mjs";
 import {
@@ -155,6 +156,17 @@ test("<Level> Bot: the side the game plays, by its level", async () => {
     "club",
   );
   assert.equal(botLevelOf({ computer: "pro", teams: {} }), "pro");
+  // the trail's start as the game keeps it: a snapshot's JSON, the options in `opts`
+  const solo = JSON.parse(
+    readFileSync(
+      new URL("../fixtures/solo-2.1-seed2.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  assert.equal(typeof solo.start, "string");
+  assert.equal(botLevelOf(solo.start), "club");
+  assert.equal(botLevelOf(JSON.parse(solo.start)), "club");
+  assert.equal(botLevelOf("not json"), null);
   assert.equal(botLevelOf(null), null);
 });
 
