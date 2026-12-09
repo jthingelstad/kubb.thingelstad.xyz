@@ -34,7 +34,15 @@ test("the bot's name is its level's", () => {
 
 test("a replay's computer side is shown as its bot, in cards and captions", () => {
   assert.deepEqual(botSides(solo("club")), { B: "Club Bot" });
-  assert.deepEqual(botSides(solo()), { B: "Bot" });
+  assert.deepEqual(botSides(solo("pro")), { B: "Pro Bot" });
+  // no player level: the match's `computer` setting (a pitch's empty side), else the
+  // engine's default, Club (a normalized setup leaves it out)
+  const pitchSide = solo();
+  pitchSide.setup.computer = "beginner";
+  assert.deepEqual(botSides(pitchSide), { B: "Beginner Bot" });
+  assert.deepEqual(botSides(solo()), { B: "Club Bot" });
+  // a level the engine does not make: "Bot"
+  assert.deepEqual(botSides(solo("grand")), { B: "Bot" });
   // a match between people, or a computer side under a name of its own: nothing
   const people = { setup: { teams: { A: { name: "A" }, B: { name: "B" } } } };
   assert.deepEqual(botSides(people), {});

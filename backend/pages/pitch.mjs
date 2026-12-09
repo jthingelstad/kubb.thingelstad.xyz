@@ -16,7 +16,7 @@ import { gunzipSync } from "node:zlib";
 import { reelPath } from "../reels/tag.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
 import { replayOpen } from "../../src/replay/window.js";
-import { botTeam } from "../bot-name.mjs";
+import { botName, botTeam } from "../bot-name.mjs";
 
 export const ORIGIN = "https://throwingwood.com";
 // The game's host, where a pitch's page lives (the owner, 2026-12-04): its og:url, image
@@ -483,7 +483,7 @@ export function previewOf(s) {
     };
   const won = s.winner ? s.teams[s.winner] : null;
   const result = won
-    ? againstComputer(s, won) || `${won} won, 1 to 0, in ${turns(s.turn)}.`
+    ? againstComputer(s) || `${won} won, 1 to 0, in ${turns(s.turn)}.`
     : `Over after ${turns(s.turn)}.`;
   return {
     title: `${vs} · ${SITE_NAME}`,
@@ -496,11 +496,16 @@ export function previewOf(s) {
 
 // A match against the computer says so, naming the bot by its level (docs/REEL.md "Links
 // and share tags"; the computer's side is "<Level> Bot", withBot): "Mighty Maple won,
-// against Club Bot, in 9 turns." or "Pro Bot won, against Mighty Maple, in 9 turns."
-// Null for any other match.
-function againstComputer(s, won) {
-  if (!s.computer || !s.winner) return null;
-  return `${won} won, against ${s.teams[s.winner === "A" ? "B" : "A"]}, in ${turns(s.turn)}.`;
+// against Club Bot, in 9 turns." or "Pro Bot won, against Mighty Maple, in 9 turns." A
+// computer side under a name of its own keeps it, with the bot beside it: "Lucky Larch
+// (Club Bot) won, against Mighty Maple, in 9 turns." Null for any other match.
+function againstComputer(s) {
+  const c = s.computer;
+  if (!c || !s.winner) return null;
+  const bot = botName(c.level);
+  const said = (k) =>
+    k === c.side && s.teams[k] !== bot ? `${s.teams[k]} (${bot})` : s.teams[k];
+  return `${said(s.winner)} won, against ${said(s.winner === "A" ? "B" : "A")}, in ${turns(s.turn)}.`;
 }
 
 // The image's inputs (src/site/art.mjs pitchCardImage) for a state.
