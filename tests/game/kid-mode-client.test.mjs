@@ -96,7 +96,7 @@ browserTest(
 );
 
 browserTest(
-  "switch on: ?kid=1 plays a Kid match at once, not recorded and with no SHARE",
+  "switch on: ?kid=1 plays a Kid match at once, not recorded, no SHARE, no FEEDBACK, nothing counted",
   async () => {
     const rooms = await startPitchServer({});
     try {
@@ -122,6 +122,11 @@ browserTest(
         await page.waitForFunction(
           () => window.__kubb.game.need?.kind === "throw",
         );
+        // "Kid mode is just playing" (Jamie, 2026-12-09): no FEEDBACK in its menu
+        await page.click("[data-test=menu]");
+        await page.waitForSelector("[data-test=menu-card]");
+        assert.equal(await page.locator("[data-test=report]").count(), 0);
+        await page.keyboard.press("Escape");
         await page.evaluate(() => window.__kubb.game.resign("A"));
         await page.waitForFunction(
           () => {
@@ -137,6 +142,11 @@ browserTest(
           Promise.all(window.__kubb.recorded),
         );
         assert.deepEqual(sent, [], "nothing sent to be recorded");
+        assert.deepEqual(
+          await page.evaluate(() => window.__kubb.counted),
+          [],
+          "nothing counted",
+        );
         assert.equal(await page.evaluate(() => window.__kubb.share), null);
         assert.equal(
           await page.locator("[data-test=winner-share]").count(),

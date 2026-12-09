@@ -9,7 +9,9 @@
 //   device: the computer "kid", which makes it a Kid match (the engine's
 //   docs/notes/kid-mode.md);
 // - a Kid match is never recorded (src/net/record.js), never offers SHARE or a reel,
-//   and asks nobody to sign in.
+//   and asks nobody to sign in;
+// - KID MODE's page has no FEEDBACK in its menu and counts nothing, not even its
+//   matches' starts and ends (Jamie, 2026-12-09: "Kid mode is just playing").
 //
 // With it off the game is as it was: Kid is the first computer level on the solo card,
 // and a Kid match is recorded and shared like any other. Practice is the same either way.
