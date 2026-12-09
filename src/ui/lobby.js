@@ -227,6 +227,22 @@ export class Lobby {
       "data-test": "lobby-engine",
     });
     this.status = h("span.lobby-status");
+    // the pitch's own name (2.1, only while accounts are on: src/net/pitch-names.js),
+    // and the host's SPIN AGAIN, which turns it from the scene's words
+    this.pitchNameText = h("span.lobby-pitch-name-text", {
+      "data-test": "lobby-pitch-name-text",
+    });
+    this.spinNameBtn = button("SPIN AGAIN", () => hooks.spinName?.(), "small", {
+      "data-test": "lobby-pitch-name-spin",
+      "aria-label": "Spin the pitch's name again",
+      hidden: true,
+    });
+    this.pitchNameEl = h(
+      "p.lobby-pitch-name",
+      { hidden: true, "data-test": "lobby-pitch-name" },
+      this.pitchNameText,
+      this.spinNameBtn,
+    );
     // a best-of series' standing between its games (engine 1.13.1)
     this.seriesEl = h("p.lobby-series", {
       hidden: true,
@@ -241,6 +257,7 @@ export class Lobby {
       "div.card.options.lobby",
       { "data-test": "lobby" },
       h("p.kicker", `PITCH ${code}  `, this.status),
+      this.pitchNameEl,
       h("h2.display", "Pick a side"),
       this.you.el,
       this.throwRow,
@@ -373,6 +390,16 @@ export class Lobby {
   // carried by all: then the newest's options are shown)
   update(st) {
     const l = lobbyOf(st.doc);
+    // st.pitchName: the pitch's name or null; st.spinName: the host may spin it again
+    const pn = st.pitchName ?? null;
+    this.pitchNameEl.hidden = !pn && !st.spinName;
+    if (this.pitchNameText.textContent !== (pn ?? ""))
+      this.pitchNameText.textContent = pn ?? "";
+    this.spinNameBtn.hidden = !st.spinName;
+    // a pitch made before its name could be spun has none yet
+    const spinWord = pn ? "SPIN AGAIN" : "SPIN A NAME";
+    if (this.spinNameBtn.textContent !== spinWord)
+      this.spinNameBtn.textContent = spinWord;
     const byId = new Map(st.members.map((m) => [m.id, m]));
     const isHost = st.host === st.you;
     const mySide = l.teams.A.includes(st.you)

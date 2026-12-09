@@ -18,7 +18,7 @@
 // Nothing typed here reaches another player: the card's name is generated, its king is
 // picked, and its city is picked from the api's search answers.
 import { h, button } from "./dom.js";
-import { nameRow } from "./name-row.js";
+import { nameBuilder } from "./name-reels.js";
 import { segBar } from "./seg.js";
 import { kingPicker, kingChoices } from "./king-picker.js";
 import {
@@ -410,12 +410,11 @@ export function openCardEditor(
     "aria-label": T.cardTitle,
   });
   const ov = overlay(root, body, { onClose });
-  // The name: the name row as Settings has it. Seam: the engine's reel builder (two or
-  // three spinning reels, hold a word, Surprise me; the plan's "A more fun name
-  // builder") takes this row's place in a later engine; it gives the same generated
-  // text, so nothing past this line changes.
+  // The name: the builder as Settings has it, its reels (src/ui/name-reels.js: spin a
+  // word, hold a word, SURPRISE ME; the plan's "A more fun name builder"), which give a
+  // generated name's text like the row did, so nothing past this line changed.
   const nameText = card?.name ?? name;
-  const row = nameRow({
+  const row = nameBuilder({
     names,
     kind: "player",
     text: nameText,
