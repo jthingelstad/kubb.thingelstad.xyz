@@ -26,6 +26,7 @@
 // and the lobby call are held until the change they report is durable.
 import { DurableObject } from "cloudflare:workers";
 import { PITCH_CODE, playerOn, rebuildPitch, step } from "../core.mjs";
+import { houseLevel, playingNowOn } from "./house.mjs";
 import { allowed, placeHash } from "./http.mjs";
 import { say, short } from "./log.mjs";
 import {
@@ -85,6 +86,10 @@ export function pitchOptions(env, code) {
   // stack's `throwing-wood/card-key`; unset, every card joins as a guest (`why: "off"`)
   if (typeof env.CARD_KEY === "string" && env.CARD_KEY)
     o.cardKey = env.CARD_KEY;
+  // one of the house pitches, only while HOUSE_PITCHES is "on" (PROTOCOL.md "House
+  // pitches"); and Playing now's games under way reported, only while PLAYING_NOW is
+  o.house = houseLevel(env, code);
+  o.playingNow = playingNowOn(env);
   const limits = {};
   for (const [v, k] of Object.entries(LIMIT_VARS)) {
     const n = positive(env[v]);

@@ -320,7 +320,94 @@ hour, 10 minutes"). Three rules make that work with the clients as they are:
 The document is the clients', written through the engine's reducers; this is the one
 write the pitch makes itself, and it knows only these fields of it (`teams`, `started`,
 `match`, `again`, `series.games`). `tests/net/fresh-lobby.test.mjs` holds it to the
-engine's own reducers on documents they made.
+engine's own reducers on documents they made. (A house pitch's lobby, section 4b, is the
+pitch's other write.)
+
+## 4b. House pitches
+
+Three pitches, one each at Beginner, Club and Pro, always open with bots ready, so
+there is always someone to play (the plan's "House pitches", Jamie, 2026-12-08). They
+are **dark until release day**: only while the Worker's `HOUSE_PITCHES` is exactly `"on"`
+(`off` on both deployed Workers and in `wrangler.jsonc`) is a house code a house pitch
+(the core's option `house`, its level). Off, the three codes are pitches like any other,
+exactly as they always were.
+
+| Level      | Code           |
+| ---------- | -------------- |
+| `beginner` | `kubbhaus2beg` |
+| `club`     | `kubbhaus2cub` |
+| `pro`      | `kubbhaus2ace` |
+
+The codes are fixed in `src/house.mjs` (`HOUSE_CODES_LOCAL` overrides them for
+`wrangler dev` and the tests only) and are 12 characters, so every client takes a member
+id of its own there (section 3a), never the device's. A client finds them in GET /open's
+`house` (section 5 "open"). Their names are the engine's (`pitch.houseNames`, engine
+2.1): the pitch keeps a `name` field for them, null until the clients carry it.
+
+- **The pitch makes the lobby.** A player's join to a house pitch with no match running
+  finds the house's lobby (in its `joined`, a `doc` to anyone else on, by nobody: `by:
+null`), written when the document is not one already: on the first use, or once on a
+  code played before the switch went on (its teams and options kept). The lobby is the
+  engine's own (its `lobbyOf` of nothing) with the bots at the house's level
+  (`settings.computer`: an empty side is the computer's at that level, which every
+  client since engine 0.17 plays), the throw to go on, `open: true`, and the mark
+  `house: { level, name: null }`, a top-level key every engine keeps through every write
+  (its `lobbyOf`; `tests/net/house-lobby.test.mjs`). The clients keep their own rule for
+  a new pitch (they write their kept options only into a document at version 0), so they
+  leave it as it is.
+
+  ```json
+  {
+    "v": 1,
+    "teams": { "A": [], "B": [] },
+    "options": {},
+    "settings": { "computer": "club", "togo": "on" },
+    "open": true,
+    "started": false,
+    "n": 0,
+    "match": null,
+    "house": { "level": "club", "name": null }
+  }
+  ```
+
+- **It stays at its level, open.** A `set` or `start` whose document drops the mark or
+  changes its level, sets `settings.computer` or a computer seat (`computers[id].level`)
+  to another level (Kid included), or makes the pitch invite only is refused
+  `{ "t": "error", "code": "house", "re", "id" }`, and nothing is written. Every client
+  takes an error to a lobby write as a write that did not land (the 2.0 iPhone's update
+  throws, the web says "The pitch did not take that. Try again."). A side, the scene, a
+  computer seat at the house's level and everything else are written as on any pitch.
+  People first: a person takes a side, and the computer plays a side nobody has taken;
+  a client from 2.1 may add seats at the level to even the teams at START (each seat's
+  name and king are the engine's `names.bot`, drawn from the code and the match number).
+- **Kept for good.** A house pitch is never idle-wiped (section 4a's 30 days), and the
+  pitch sets no alarm for it. A match left stuck still ends after 10 minutes, and a
+  fresh lobby after an hour keeps the house's fields.
+- **The bots' throws** are the host's client's, on every pitch (the engine's
+  `seats.controlFor`: `cpu` only for the host; docs/MULTIPLAYER.md "Computer seats").
+  So handing them over is handing over the host, which the pitch already does (section
+  4): at once when the host sends `leave`, 15 s after its socket goes, and while a match
+  runs only to a player of that match. The client given the host takes the bots over by
+  itself: the web's `refreshSeat`, and the App Store's iPhone app (2.0) likewise, whose
+  `PitchController.refreshSeat` sees `control.cpu` turn true, restores the engine from its
+  current snapshot when the need is the computer's and sets the control, after which its
+  frame loop releases the computer's throw as a host-owned action (the pitch takes it:
+  section 5 `act`, the host stands in while a side is the computer's). Nothing in this is
+  new on the wire, so it is safe for every revision 2 client, on any pitch. Two rules are
+  a house pitch's own, because its members are strangers who come and go:
+  - **No host comes back.** The host it passed from (`hostHome`, section 4) is not kept:
+    someone who wandered off does not take the host, its kicks and the bots back from
+    whoever has them now.
+  - **A match its people left ends at once.** A running match none of whose people (the
+    match header's members) is still a member (each sent `leave`, was taken off, or gave
+    up their place) ends as a stuck match does (section 4a; logged `abandoned`), without
+    the 10 minutes, so whoever waits in the lobby can play. A person who only dropped
+    holds the match its 10 minutes, as anywhere.
+- **Open, as an open pitch is.** A place has at most 8 members there (section 3), and the
+  core's `unknownPitch: "refuse"` does not shut it.
+- **Listed for Playing now** while anyone is on it, whether a host has sent `open` or
+  not (section 5 "open"). A 2.0 host, which sends `open` for an open document, also
+  lists it in `games` within the day it was made, as any open game.
 
 ## 5. Client to pitch
 
@@ -553,6 +640,10 @@ until it slows. Never persisted. Players only.
 take it off. The host only. `seats` 1 to 12; `state` `waiting`, `playing` or `over`.
 Not answered. The pitch counts the players and watchers itself and lists the game while
 it is open, not `over`, someone is on it, a seat is free and a player could get in.
+Since 2.1 `open` may carry `score`, the score so far for Playing now's games under way:
+`{ "A": 3, "B": 1 }`, whole numbers 0 to 999, what the client's own scoreboard shows,
+or null (`bad-message` for anything else). A client sends it again as it changes; a
+client before 2.1 sends none, and a pitch server before this one ignores it.
 
 The list itself is plain HTTPS, not the socket: `GET https://<host>/open` answers
 
@@ -578,6 +669,93 @@ since the pitch was made), never names or member ids. CORS lets the site's origi
 it; it may be up to 5 s old (`cache-control: public, max-age=5`). A listing the pitch
 has not refreshed for 15 minutes drops off by itself, so a pitch that dies unseen leaves
 the list within 15 minutes. Poll it every 30 s or so while the list is on screen.
+
+**Playing now** (2.1, the plan's "Playing now"). Two switches add sections beside
+`games`, each **off on the deployed Workers until release day**; with both off the
+answer is `{ now, games }` exactly as above. `games` never changes: the same rule, the
+same seven fields, so the 2.0 apps (which read `games` and ignore any other key,
+`OpenGames.decode`) and today's web (`public/js/open-games.js`, the same) read it as
+before. Still only games whose host made them open (a link shared in a group text never
+appears), and never a name, a member id or a place.
+
+```json
+{
+  "now": 1795280938959,
+  "games": [],
+  "house": [
+    {
+      "pitch": "kubbhaus2beg",
+      "level": "beginner",
+      "name": null,
+      "players": 0,
+      "watchers": 0,
+      "state": "waiting"
+    },
+    {
+      "pitch": "kubbhaus2cub",
+      "level": "club",
+      "name": null,
+      "players": 2,
+      "watchers": 1,
+      "state": "playing"
+    },
+    {
+      "pitch": "kubbhaus2ace",
+      "level": "pro",
+      "name": null,
+      "players": 0,
+      "watchers": 0,
+      "state": "waiting"
+    }
+  ],
+  "join": [
+    {
+      "pitch": "k7mpq2rstwxy",
+      "made": 1795280000000,
+      "age": 938959,
+      "players": 3,
+      "watchers": 1,
+      "seats": 11,
+      "free": 8,
+      "level": "club",
+      "country": null
+    }
+  ],
+  "watch": [
+    {
+      "pitch": "m3nbv8cxzqrt",
+      "made": 1795279000000,
+      "age": 1938959,
+      "players": 2,
+      "watchers": 0,
+      "seats": 2,
+      "free": 0,
+      "level": "pro",
+      "country": null,
+      "score": { "A": 3, "B": 1 }
+    }
+  ]
+}
+```
+
+- `house` (while `HOUSE_PITCHES` is `on`): the three house pitches first, always all
+  three in this order, with how many are on each now (players and watchers connected;
+  0 when nobody is) and `state`, `playing` while a match runs there. `name` is null
+  until the engine's house names reach the clients (section 4b).
+- `join` (while `PLAYING_NOW` is `on`): open games waiting to start with a seat free
+  (`games`' rule), newest 20 made in the last 24 hours, the house pitches left out.
+  `free` is `seats` less `players`. `level` is the bots' level there (the computer
+  seats', and the computer's on an empty side when one side has people and the other
+  none), `"mixed"` when they differ, null when no bot plays. `country` is the host's
+  once player cards exist; null until then.
+- `watch` (while `PLAYING_NOW` is `on`): open games under way (the host's `open` says
+  `playing`) with a player on, whether a seat is free or not, newest 20, for watching
+  as an observer (`?observe=1`, section 3a "Who may watch"), with `score` as the host
+  last sent it (null when it sends none, as every client before 2.1).
+
+With `PLAYING_NOW` on, a pitch reports an open game under way to the list even with no
+seat free (`listed: false` in the list's own entry, so `games` still leaves it out);
+off, it reports only what `games` lists, as before.
 
 ### resync
 
@@ -684,6 +862,7 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                |
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                |
 | `kid`            | `start` of a Kid match while `refuseKid` is on (section 5 "Kid matches"); off on the deployed Workers until release day                                                             |
+| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only (section 4b); only while `HOUSE_PITCHES` is on                                         |
 
 ## 6a. Names
 
@@ -839,7 +1018,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | open listing seats                       | 1 to 12                                                                                                   |
 | host grace                               | 15 s                                                                                                      |
 | open listing refresh                     | every 5 minutes while listed                                                                              |
-| a pitch nobody is on                     | wiped 30 days after its last change (section 4a)                                                          |
+| a pitch nobody is on                     | wiped 30 days after its last change (section 4a); a house pitch never (section 4b)                        |
 | a fresh lobby                            | for a player who joins after an hour with no player on (section 4a)                                       |
 | a running match nobody of it is on       | ended after 10 minutes (section 4a)                                                                       |
 
@@ -899,7 +1078,11 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   and `badNames` (section 6a).
 
 `conn` is any string the object gives each socket (kept in its attachment). Options:
-`{ commitOrder, unknownPitch, limits: { ...overrides } }`.
+`{ commitOrder, unknownPitch, refuseKid, cardKey, house, playingNow, limits: { ...overrides } }`
+(`cardKey`: the key cards are checked with, section 3b; `house`: null, or a house
+pitch's level, section 4b; `playingNow`: report games under way to the list, section 5
+"open"). The core also exports `HOUSE_LEVELS`, `houseDoc`, `houseLobby`, `houseProblem`
+and `docLevel`.
 
 ### Effects
 
@@ -1122,3 +1305,11 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     `why: "expired"` it asks for a new card and joins again on its next reconnect. It
     shows `member.card` (name, king, country, a signed-in mark) beside the name, and never
     reads anything else from it.
+17. **House pitches and Playing now** (2.1, dark until release day; sections 4b and 5
+    "open"). Nothing to change for the 2.0 app: GET /open's `games` is as it was and the
+    new sections are keys it does not read; a house pitch is a pitch whose lobby it is
+    given at version 1 (so it writes no kept options), whose level and door it cannot
+    change (`error house` on a write, taken as a write that did not land), and on which it
+    throws for the bots when it is host, as on any pitch with a computer. A 2.1 client
+    reads `house`, `join` and `watch`, shows the house's level and its bots as bots, and
+    may send `score` with `open`.

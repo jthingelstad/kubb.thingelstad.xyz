@@ -37,6 +37,10 @@
     "ALLOWED_ORIGINS": "https://throwingwood.com,https://play.throwingwood.com,http://localhost,http://127.0.0.1",
     // A Kid match's start refused (PROTOCOL.md "Kid matches"): "on" on release day only.
     "REFUSE_KID": "off",
+    // The three house pitches (PROTOCOL.md "House pitches") and Playing now's sections of
+    // GET /open: "on" on release day only, as on the deployed Workers.
+    "HOUSE_PITCHES": "off",
+    "PLAYING_NOW": "off",
   },
   "observability": { "enabled": false },
 }

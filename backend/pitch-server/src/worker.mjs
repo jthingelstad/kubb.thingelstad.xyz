@@ -15,6 +15,7 @@ import {
   sameKey,
   socketOriginOk,
 } from "./http.mjs";
+import { houseList, houseOn, playingNowOn } from "./house.mjs";
 import { say } from "./log.mjs";
 
 export { PitchDO } from "./pitch-do.mjs";
@@ -33,7 +34,7 @@ const text = (body, status = 200, headers = {}) =>
 // The open games list, kept for a few seconds in this isolate so a crowd of pages
 // polling it costs one LobbyDO request per isolate per OPEN_CACHE_MS, not one each.
 const OPEN_CACHE_MS = 5000;
-let openCache = { at: 0, body: null };
+let openCache = { at: 0, kind: "", body: null };
 
 async function openGames(request, env, origin, allowed) {
   const cors = corsHeaders(origin, allowed);
@@ -41,10 +42,21 @@ async function openGames(request, env, origin, allowed) {
     return new Response(null, { status: 204, headers: cors });
   if (request.method !== "GET") return text("method not allowed", 405, cors);
   const now = Date.now();
-  if (!openCache.body || now - openCache.at >= OPEN_CACHE_MS) {
+  // Playing now's sections (PROTOCOL.md section 5 "open"), each only while its switch
+  // is on; with both off the answer is { now, games }, as it always was.
+  const houses = houseOn(env) ? houseList(env) : null;
+  const playingNow = playingNowOn(env);
+  const kind = `${houses ? "h" : ""}${playingNow ? "p" : ""}`;
+  if (
+    !openCache.body ||
+    openCache.kind !== kind ||
+    now - openCache.at >= OPEN_CACHE_MS
+  ) {
     const lobby = env.LOBBY.get(env.LOBBY.idFromName("open"));
-    const games = await lobby.list(now);
-    openCache = { at: now, body: JSON.stringify({ now, games }) };
+    const body = kind
+      ? { now, ...(await lobby.open(now, { houses, playingNow })) }
+      : { now, games: await lobby.list(now) };
+    openCache = { at: now, kind, body: JSON.stringify(body) };
   }
   return new Response(openCache.body, {
     headers: {
