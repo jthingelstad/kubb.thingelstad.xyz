@@ -148,7 +148,7 @@ export const ANNOUNCEMENT = null;
 // The file's own version: raised only when a field changes meaning or goes. A reader
 // ignores fields it does not know, and a file whose `schema` it does not know. A
 // `social` part going is no such change: an absent part is off to every reader, which
-// is what a part taken out means (`kidMode` went in web 1.50.0, with Kid itself).
+// is what a part taken out means (`kidMode` went in web 1.51.0, with Kid itself).
 export const VERSIONS_SCHEMA = 1;
 
 export const FEATURE_NAMES = Object.freeze(Object.keys(FEATURES));
