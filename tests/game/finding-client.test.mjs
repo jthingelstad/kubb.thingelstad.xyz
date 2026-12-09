@@ -460,7 +460,31 @@ browserTest(
       assert.equal(await listed(), false, "never listed under Invite only");
       await maker.unroute(`**/api/pitch/${code}/place`);
 
-      // now nearby (it has a place), then the unlist fails: it stays nearby
+      // now nearby (it has a place)
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
+      await until("nearby");
+      assert.equal(await listed(), true);
+
+      // a slow SAVE from the place editor, then Invite only (a quick write): the
+      // save goes first and the unlist after it, so it ends unlisted
+      let puts = 0;
+      await maker.route(`**/api/pitch/${code}/place`, async (r) => {
+        if (r.request().method() === "PUT")
+          await new Promise((ok) => setTimeout(ok, puts++ ? 50 : 1200));
+        await r.continue().catch(() => {});
+      });
+      await maker.click("[data-test=pitch-place-edit]");
+      await maker.waitForSelector(
+        "[data-test=pitch-place-editor]:not([hidden])",
+      );
+      await maker.click("[data-test=pitch-place-save]");
+      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
+      await maker.waitForTimeout(2500);
+      assert.equal(await vis(), "invite");
+      assert.equal(await listed(), false, "a late SAVE never relists it");
+      await maker.unroute(`**/api/pitch/${code}/place`);
+
+      // nearby again, then the unlist fails: it stays nearby
       await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
       await until("nearby");
       assert.equal(await listed(), true);
