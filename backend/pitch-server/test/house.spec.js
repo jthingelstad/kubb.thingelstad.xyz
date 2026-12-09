@@ -285,6 +285,7 @@ describe("GET /open with Playing now", () => {
       players: 1,
       watchers: 0,
       state: "waiting",
+      scene: "day",
     });
     expect(body.join.find((r) => r.pitch === waiting)).toMatchObject({
       players: 1,
@@ -327,6 +328,7 @@ describe("GET /open with Playing now", () => {
         players: 0,
         watchers: 0,
         state: "waiting",
+        scene: "day",
       },
     ]);
     expect("join" in r).toBe(false);
@@ -343,6 +345,7 @@ describe("GET /open with Playing now", () => {
       { house: "kid" },
       { level: "kid" },
       { score: { A: -1, B: 0 } },
+      { scene: "moon" },
     ])
       expect(
         await lobby().report(

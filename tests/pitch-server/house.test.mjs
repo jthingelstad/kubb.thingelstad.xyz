@@ -266,6 +266,7 @@ test("its listing: while anyone is on, open or not, with its level; off the list
     listed: false,
     house: "club",
     level: "club",
+    scene: "day",
   });
   // a 2.0 host lists it as an open game: then it is in today's list too
   h.send("a", { t: "open", open: { seats: 12, state: "waiting" } });
@@ -363,6 +364,7 @@ test("Playing now on: a game under way is reported with its score, full or not",
     listed: false,
     level: "pro",
     score: { A: 3, B: 1 },
+    scene: "day",
   });
   assert.deepEqual(listingEntry(h.state).score, { A: 3, B: 1 });
   // a score that is not one is refused, and nothing changes
@@ -563,6 +565,7 @@ test("GET /open's house entry: a lobby with people first, else a copy nobody pla
       players: 1,
       watchers: 0,
       state: "waiting",
+      scene: "day",
     },
   ]);
 });

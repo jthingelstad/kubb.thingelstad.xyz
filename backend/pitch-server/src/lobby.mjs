@@ -18,6 +18,18 @@ export const LOBBY = Object.freeze({
 const STATES = ["waiting", "playing"];
 const LEVELS = ["beginner", "club", "pro"];
 const SCORE_MAX = 999;
+// the engine's nine scenes (Playing now's pictures, 2.1.2)
+const SCENES = [
+  "day",
+  "beach",
+  "night",
+  "tournament",
+  "court",
+  "snow",
+  "bw",
+  "neon",
+  "mars",
+];
 const PITCH = /^[2-9a-hjkmnp-z]{8,24}$/;
 
 const isCount = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
@@ -35,11 +47,15 @@ export function cleanEntry(entry) {
   if (!isCount(players, 1000) || !isCount(watchers, 1000)) return null;
   if (!STATES.includes(state)) return null;
   const out = { made, players, watchers, seats, state };
-  const { listed, house, level, score, pin } = entry;
+  const { listed, house, level, score, pin, scene } = entry;
   if (listed !== undefined && typeof listed !== "boolean") return null;
   if (listed === false) out.listed = false;
   if (pin !== undefined && typeof pin !== "boolean") return null;
   if (pin === true) out.pin = true;
+  if (scene !== undefined && scene !== null) {
+    if (!SCENES.includes(scene)) return null;
+    out.scene = scene;
+  }
   if (house !== undefined && house !== null) {
     if (!LEVELS.includes(house)) return null;
     out.house = house;
@@ -163,6 +179,7 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
         players: e?.players ?? 0,
         watchers: e?.watchers ?? 0,
         state: e?.state ?? "waiting",
+        scene: e?.scene ?? "day",
       };
     });
   }
@@ -177,6 +194,7 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
       seats: e.seats,
       free: Math.max(0, e.seats - e.players),
       level: e.level ?? null,
+      scene: e.scene ?? "day",
       country: null,
       ...(e.pin ? { pin: true } : {}),
     });

@@ -1741,10 +1741,14 @@ const SCENES = Object.freeze([
   "neon",
   "mars",
 ]);
+// A lobby document's scene: one of the nine, else the engine's default, day.
+function docScene(doc) {
+  const scene = isObject(doc?.settings) ? doc.settings.scene : undefined;
+  return SCENES.includes(scene) ? scene : "day";
+}
 function pinPreview(st) {
   const doc = isObject(st.doc.value) ? st.doc.value : {};
   const name = doc.pitchName;
-  const scene = isObject(doc.settings) ? doc.settings.scene : undefined;
   const host = st.host ? st.members.get(st.host)?.me?.name : undefined;
   return {
     name:
@@ -1752,7 +1756,7 @@ function pinPreview(st) {
       (PITCH_NAMES.has(name) || NAMES.valid("team", name))
         ? name
         : null,
-    scene: SCENES.includes(scene) ? scene : "day",
+    scene: docScene(doc),
     host: typeof host === "string" && NAMES.valid("player", host) ? host : null,
   };
 }
@@ -2686,6 +2690,8 @@ export function listingEntry(st) {
     const level = docLevel(st.doc.value, house);
     if (level) more.level = level;
     if (o?.score) more.score = o.score;
+    // the scene, for Playing now's pictures (2.1.2); never the host's city
+    more.scene = docScene(st.doc.value);
   }
   if (house) {
     if (players + watchers === 0) return null;

@@ -492,8 +492,13 @@ nothing below happens, and a PIN set while it was on is kept but asks nothing.
   or with the switch off, it is the unknown message it always was (`bad-message`). Any
   other `pin` is `bad-message`. Never on a house pitch: refused `house`.
 - **Only a hash is kept.** The pitch keeps a salted SHA-256 of the digits (a new salt at
-  every change) in its `pitch` record, never the digits, and says them to nobody: the
-  host's own client shows them (the Apple TV under its QR code).
+  every change) in its `pitch` record, never the digits, and says them to nobody.
+- **Who shows the digits** (the coordinator's call, 2026-12-09; every client the same).
+  Only the device that set the PIN shows the digits (the Apple TV under its QR code,
+  with SHOW PIN and HIDE PIN), from memory, for the life of that pitch in that app: a
+  client stores no digits anywhere (no Keychain, no localStorage). Every other device,
+  and the one that set it once it has restarted, shows "This pitch has a PIN. Ask the
+  host." whenever `pin: true` says there is one; the TV included when a phone set it.
 - **Who is told.** Every revision 3 connection (the setter too) gets
   `{ "t": "pin", "pin": true | false, "by": "<host>", "ts" }`, unstamped: it does not
   move `s`, and a revision 2 connection is never sent it. A revision 3 `joined` and
@@ -794,7 +799,8 @@ appears), and never a name, a member id or a place.
       "name": null,
       "players": 0,
       "watchers": 0,
-      "state": "waiting"
+      "state": "waiting",
+      "scene": "day"
     },
     {
       "pitch": "kubbhaus2cub",
@@ -802,7 +808,8 @@ appears), and never a name, a member id or a place.
       "name": null,
       "players": 2,
       "watchers": 1,
-      "state": "playing"
+      "state": "playing",
+      "scene": "day"
     },
     {
       "pitch": "kubbhaus2ace",
@@ -810,7 +817,8 @@ appears), and never a name, a member id or a place.
       "name": null,
       "players": 0,
       "watchers": 0,
-      "state": "waiting"
+      "state": "waiting",
+      "scene": "day"
     }
   ],
   "join": [
@@ -823,6 +831,7 @@ appears), and never a name, a member id or a place.
       "seats": 11,
       "free": 8,
       "level": "club",
+      "scene": "snow",
       "country": null
     }
   ],
@@ -836,6 +845,7 @@ appears), and never a name, a member id or a place.
       "seats": 2,
       "free": 0,
       "level": "pro",
+      "scene": "mars",
       "country": null,
       "score": { "A": 3, "B": 1 }
     }
@@ -850,7 +860,10 @@ appears), and never a name, a member id or a place.
   until the engine's house names reach the clients (section 4b).
 - `join` (while `PLAYING_NOW` is `on`): open games waiting to start with a seat free
   (`games`' rule), newest 20 made in the last 24 hours, the house pitches left out.
-  `free` is `seats` less `players`. `level` is the bots' level there (the computer
+  `free` is `seats` less `players`. `scene` (2.1.2) is the lobby document's scene, one
+  of the engine's nine (`settings.scene`, else `"day"`), for Playing now's pictures; a
+  `house` row carries it too. The host's city is never on this list (the coordinator's
+  call, 2026-12-09): a city shows only on a card a player opens (section 3b). `level` is the bots' level there (the computer
   seats', and the computer's on an empty side when one side has people and the other
   none), `"mixed"` when they differ, null when no bot plays. `country` is the host's
   once player cards exist; null until then.
@@ -1473,7 +1486,8 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     nothing: a join of a new member to a pitch with a PIN is refused `update`, which it
     already ends on ("Update to play online"), and a pitch it is already on lets it back.
     A 2.1.2 client: the host sends `{ t: "pin", pin }` (four digits, or null) and keeps
-    the digits to show; every revision 3 client reads `pin` frames and `joined`/`state`'s
+    the digits in memory only, to show on that device for the life of the pitch (never
+    stored; any other device says "This pitch has a PIN. Ask the host.", section 4c); every revision 3 client reads `pin` frames and `joined`/`state`'s
     `pin: true` for the lock; a join that is refused `pin` asks for the PIN (`needed`),
     says it was wrong (`wrong`) or says to wait (`wait`, `retry` ms), drawing the pitch's
     name, scene and host from the refusal's `pitch`, and joins again on
