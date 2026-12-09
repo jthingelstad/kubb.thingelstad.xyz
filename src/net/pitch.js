@@ -3199,7 +3199,7 @@ export class Pitch {
         h0: data.h0 ?? undefined,
         log: data.log.map((x) => ({ a: x.a, h: x.h ?? undefined })),
         players: data.players ?? undefined,
-        // the best of this match is a game of, for Best of five
+        // the best of this match is a game of (a 2.0 host's; no badge reads it since 2.1.2)
         series:
           momentSeries(this.room?.doc?.series, m.n, this.winSide()) ??
           undefined,

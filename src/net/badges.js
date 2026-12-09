@@ -27,6 +27,10 @@ export const LEVEL_NAMES = { beginner: "Beginner", club: "Club", pro: "Pro" };
 const LEVELS = ["beginner", "club", "pro"];
 // the families a match's own facts add up (the engine's badges.DEVICE_FAMILIES too)
 const LOCAL_FAMILIES = new Set(["throws", "matches"]);
+// Badges the moment never adds this match to: a count that is not a sum of matches.
+// Win streak (engine 2.1.2) is the most wins in a row across every match the api keeps,
+// which this one match cannot tell: the api counts it, and the profile shows it.
+const NOT_ADDED = new Set(["winStreak"]);
 
 export function badgesApi({ base, fetch = globalThis.fetch }) {
   const call = (call, opts = {}) =>
@@ -99,8 +103,9 @@ export const changeWords = (c) => `${c.name}, ${LEVEL_NAMES[c.to] ?? c.to}`;
 // The best of a pitch's match is a game of, as badges.facts takes it (`series`: the
 // engine's session/badgefacts.lua; the api builds the same from the keep push, API.md
 // "Badges"): { of, games: [{ n, win }] }, the games before match `n` as the pitch's
-// document has them and this one's winner last, or null without a series. Without it the
-// moment never shows Best of five (the api still counts it).
+// document has them and this one's winner last, or null without a series (a 2.0 host's
+// best of on engine 1.13). No badge reads it since engine 2.1.2 (Win streak took Best
+// of five's place); the facts still carry it, as the api's do.
 export function momentSeries(docSeries, n, win) {
   const sr = docSeries;
   if (!sr || typeof sr !== "object" || !Number.isInteger(sr.of)) return null;
@@ -139,7 +144,13 @@ export async function badgeMoment({ call, inputs, where, date, players = [] }) {
     const after = { ...known };
     for (const b of own?.badges ?? []) {
       const def = defs.get(b.id);
-      if (!def || !LOCAL_FAMILIES.has(def.family) || !(b.count > 0)) continue;
+      if (
+        !def ||
+        !LOCAL_FAMILIES.has(def.family) ||
+        NOT_ADDED.has(b.id) ||
+        !(b.count > 0)
+      )
+        continue;
       const [had, lvl] = known[b.id] ?? [0, 0];
       const n = had + b.count;
       after[b.id] = [n, Math.max(lvl, reached(def.levels, n))];

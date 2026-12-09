@@ -21,6 +21,9 @@ test("the label: the app's version and the newest engine's, one engine", () => {
     releaseText({ version: "0.2.0", web: A, engine: "0.8.1" }),
     "0.2.0 (0.8.1)",
   );
+  // the same number for the app and its engine (2.1.2): one number
+  assert.equal(releaseText({ version: "2.1.2", engine: "2.1.2" }), "2.1.2");
+  assert.equal(releaseText({ version: "2.1.2", engine: null }), "2.1.2 (dev)");
   assert.deepEqual(makeRelease({ version: "0.2.0", web: A, engine: "0.8.1" }), {
     version: "0.2.0",
     web: A,

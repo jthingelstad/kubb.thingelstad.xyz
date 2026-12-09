@@ -1,4 +1,4 @@
--- Badges (engine 2.1.0; docs/BADGES.md): what a player earns across their matches, worked
+-- Badges (engine 2.1.0, Win streak 2.1.2; docs/BADGES.md): what a player earns across their matches, worked
 -- out the same way by every client and the api from per-match facts (session/badgefacts).
 -- Pure: no os.*, io.* or math.random; dates are passed in as "YYYY-MM-DD" text.
 --
@@ -58,6 +58,7 @@ local SURFACE_COUNT = #tw.scenes.SURFACES
 --   most     the most matches sharing one value of `field` (one pitch)
 --   mostEach the most matches sharing one entry of the list `field` (one opponent)
 --   night    kubb nights (badges.nights)
+--   streak   the most matches won in a row (badges.streak)
 -- `season` (optional; no 2.1 badge has one): "current", counted only over the matches of
 -- the season count's `season` names, or a season "yyyy-mm", counted only over that one.
 badges.DEFS = {
@@ -83,8 +84,8 @@ badges.DEFS = {
 		levels = { 1, 10, 50 }, measure = "matches", test = "won" },
 	{ id = "comeback", family = "matches", name = "Comeback", words = "Win after trailing by three baseline kubbs.",
 		levels = { 1, 5, 20 }, measure = "matches", test = "comeback" },
-	{ id = "bestOfFive", family = "matches", name = "Best of five", words = "Win a best of five or seven.",
-		levels = { 1, 5, 20 }, measure = "matches", test = "series" },
+	{ id = "winStreak", family = "matches", name = "Win streak", words = "Win matches in a row.",
+		levels = { 3, 5, 10 }, measure = "streak" },
 	{ id = "beatPro", family = "matches", name = "Beat the Pro bot", words = "Win a match against the Pro bot.",
 		levels = { 1, 5, 25 }, measure = "matches", test = "beatPro" },
 	-- Together: who was seated, and their cards (the api's fields)
@@ -191,7 +192,6 @@ badges.TESTS = {
 	firstBase = function(m) return m.firstBase == true end,
 	king = function(m) return m.king == true end,
 	comeback = function(m) return m.result == "won" and m.comeback == true end,
-	series = function(m) return m.seriesWon == true and isCount(m.seriesOf) and m.seriesOf >= 5 end,
 	beatPro = function(m) return m.result == "won" and m.vsBot == "pro" end,
 	full = function(m) return m.full == true and isCount(m.accounts) and m.accounts >= badges.FULL_ACCOUNTS end,
 	countries = function(m)
@@ -227,6 +227,24 @@ function badges.nights(list)
 			if in6 >= badges.NIGHT_WEEKS then n = n + 1 end
 		end
 		if n > best then best = n end
+	end
+	return best
+end
+
+-- The most matches won in a row, in the order the list gives them (the order they were
+-- played, oldest first: the api sorts a player's records by when it kept them). A loss
+-- ends a run, and a resign is a loss; a record with no result (not played to its end)
+-- neither adds to a run nor ends it. Jamie, 2026-12-09: "Remove the games setting, replace
+-- it with win streaks" (engine 2.1.2: Win streak takes Best of five's place).
+function badges.streak(list)
+	local run, best = 0, 0
+	for _, m in ipairs(list) do
+		if m.result == "won" then
+			run = run + 1
+			if run > best then best = run end
+		elseif m.result == "lost" then
+			run = 0
+		end
 	end
 	return best
 end
@@ -279,6 +297,7 @@ local MEASURES = {
 		return best
 	end,
 	night = function(_, list) return badges.nights(list) end,
+	streak = function(_, list) return badges.streak(list) end,
 }
 
 -- Does this match count toward this badge? A bot's seat never (nor 2.1.0's Kid facts); a match on

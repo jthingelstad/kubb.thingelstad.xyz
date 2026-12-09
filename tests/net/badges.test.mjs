@@ -89,9 +89,38 @@ test("a guest's first match: every badge it earns is new; the bot sits out", asy
   assert.ok(!ids.includes("fullPitch") && !ids.includes("allScenes"));
 });
 
-test("a best of five this match decides: Best of five in the moment", async () => {
-  // the document's series: A won games 1 and 2; this match (3) is A's third
-  const series = momentSeries(
+test("Win streak (engine 2.1.2) in Best of five's place; the moment never adds a match to it", async () => {
+  const list = await call("badges.list", {});
+  const ids = list.badges.map((d) => d.id);
+  assert.ok(ids.includes("winStreak"));
+  assert.ok(!ids.includes("bestOfFive"));
+  const ws = list.badges.find((d) => d.id === "winStreak");
+  assert.equal(ws.name, "Win streak");
+  assert.equal(ws.words, "Win matches in a row.");
+  assert.deepEqual(ws.levels, { beginner: 3, club: 5, pro: 10 });
+  // two wins in a row known: this match, won or not, cannot say the run goes on (the
+  // api counts it across every match it keeps), so no Win streak level in the moment
+  const out = await badgeMoment({
+    call,
+    inputs,
+    where: "pitch",
+    date: "2026-12-09",
+    players: [{ name: "Mighty Maple", me: true, known: { winStreak: [2, 0] } }],
+  });
+  assert.ok(out[0].changes.every((c) => c.id !== "winStreak"));
+  // a 2.0 host's best of still builds its series for the facts
+  assert.deepEqual(
+    momentSeries(
+      {
+        of: 5,
+        games: [
+          { n: 1, win: "A" },
+          { n: 2, win: "A" },
+        ],
+      },
+      3,
+      "A",
+    ),
     {
       of: 5,
       games: [
@@ -100,59 +129,9 @@ test("a best of five this match decides: Best of five in the moment", async () =
         { n: 3, win: "A" },
       ],
     },
-    3,
-    "A",
   );
-  assert.deepEqual(series, {
-    of: 5,
-    games: [
-      { n: 1, win: "A" },
-      { n: 2, win: "A" },
-      { n: 3, win: "A" },
-    ],
-  });
-  const won = async (sr) =>
-    (
-      await badgeMoment({
-        call,
-        inputs: { ...inputs, ...(sr ? { series: sr } : {}) },
-        where: "pitch",
-        date: "2026-12-09",
-        players: [{ name: "Mighty Maple", me: true, guest: true }],
-      })
-    )[0].changes.some((c) => c.id === "bestOfFive");
-  // the winner of the replayed match is the side this test's match names
-  const facts = await call("badges.facts", {
-    ...inputs,
-    where: "pitch",
-    date: "2026-12-09",
-  });
-  const winner = facts.match?.winner ?? facts.seats?.find((r) => r.won)?.side;
-  const decided = momentSeries(
-    {
-      of: 5,
-      games: [
-        { n: 1, win: winner },
-        { n: 2, win: winner },
-      ],
-    },
-    3,
-    winner,
-  );
-  assert.equal(await won(decided), true);
-  assert.equal(await won(null), false, "without a series, never");
-  // a best of three is not a best of five
-  assert.equal(
-    await won({ ...decided, of: 3, games: decided.games.slice(1) }),
-    false,
-  );
-  // nothing to build from
   assert.equal(momentSeries(null, 3, "A"), null);
   assert.equal(momentSeries({ of: 5 }, 3, "A"), null);
-  assert.deepEqual(momentSeries({ of: 3, games: [] }, 1, null), {
-    of: 3,
-    games: [],
-  });
 });
 
 test("a known player: only the levels this match takes over", async () => {
@@ -187,7 +166,7 @@ test("the flow on the page's own engine when there is no worker, and nothing new
     "played",
     "winner",
     "comeback",
-    "bestOfFive",
+    "winStreak",
     "beatPro",
   ])
     all[id] = [1000, 3];
