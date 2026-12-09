@@ -148,13 +148,13 @@ function playSection(config = {}) {
     <h2 class="display" id="ways">Three ways to start</h2>
     <ul class="ways__list">
       <li class="way card">
-        <h3 class="way__title">Against the computer</h3>
-        <p>Play a full match against the computer, from Kid to Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on a foam court or in the snow, or choose Black &amp; White, Techno or Mars.</p>
-        <p class="way__go"><a class="button" href="${base}/p/?solo=1" data-pitch="?solo=1">Play the computer</a></p>
+        <h3 class="way__title">Against a bot</h3>
+        <p>Play a full match against a bot, at Beginner, Club or Pro, in nine scenes. Try the beach, the campsite or the park, take on a tournament, play on a foam court or in the snow, or choose Black &amp; White, Techno or Mars.</p>
+        <p class="way__go"><a class="button" href="${base}/p/?solo=1" data-pitch="?solo=1">Play a bot</a></p>
       </li>
       <li class="way card">
         <h3 class="way__title">With friends</h3>
-        <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. Each plays on their own screen. The computer plays any empty side.</p>
+        <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. Each plays on their own screen. A bot plays any empty side.</p>
         <fieldset class="access" data-access hidden>
           <legend class="label">Who can join</legend>
           <div class="access__bar">
@@ -172,7 +172,7 @@ function playSection(config = {}) {
         <p class="way__go"><a class="button" href="${base}/practice/">Practice</a></p>
       </li>
     </ul>
-    <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the computer</a> play itself, match after match. Your name, your throw and the sound are in <a href="${base}/settings/">Settings</a>.</p>
+    <p class="ways__more">Or sit back and <a href="${base}/p/?watch=1" data-pitch="?watch=1">watch the bots</a> play, match after match. Your name, your throw and the sound are in <a href="${base}/settings/">Settings</a>.</p>
     ${openGames(config.pitchUrl, base, { quiet: true })}
     <p class="ways__more">Matches are recorded to help make the game better. Practice is not recorded. The <a href="/privacy/">privacy page</a> says what the game keeps.</p>
   </div>
@@ -238,8 +238,8 @@ function realSection() {
 function watchSection() {
   return `<section class="frame watch" aria-labelledby="watch">
   <h2 class="display" id="watch">See it play</h2>
-  <p class="section__lede">Half a minute of a match against the computer, every throw worked out by the engine. Each of the nine scenes has its own clip.</p>
-  ${clip("Highlights of a match against the computer in the Tournament scene, about half a minute.", "/landing/video/tournament.mp4")}
+  <p class="section__lede">Half a minute of a match against a bot, every throw worked out by the engine. Each of the nine scenes has its own clip.</p>
+  ${clip("Highlights of a match against a bot in the Tournament scene, about half a minute.", "/landing/video/tournament.mp4")}
   <p><a class="more" href="/scenes/">Watch all nine scenes</a></p>
 </section>`;
 }
@@ -292,7 +292,7 @@ export function platforms(config = {}, inStore = {}) {
       id: "ipad",
       title: "iPad",
       words:
-        "The same free app, with more room for the pitch. Play the computer, practice, or play friends online.",
+        "The same free app, with more room for the pitch. Play a bot, practice, or play friends online.",
       go: storeLink(),
     },
     {
@@ -429,7 +429,7 @@ ${signup({ size: "big" })}`;
     path: "/",
     title: SITE_TITLE,
     description:
-      "Kubb, the lawn game, with real physics. Free in your browser, on iPhone and iPad, Apple TV, Apple Vision Pro and Playdate. Play the computer or send friends a link.",
+      "Kubb, the lawn game, with real physics. Free in your browser, on iPhone and iPad, Apple TV, Apple Vision Pro and Playdate. Play a bot or send friends a link.",
     body,
     bodyClass: "landing",
     tinylytics,
@@ -515,13 +515,13 @@ export function appleTvVision(inStore = {}, testflight = TESTFLIGHT_URL) {
     <div class="screens__one" id="tv">
       <h2 class="display">On Apple TV</h2>
       <p>Put a kubb pitch on the big screen. Start a pitch with the remote, and everyone throws from their own phone, in the app or the browser. The TV shows every throw to the room.</p>
-      <p>Left alone, the TV plays the computer against the computer, scene after scene, with a code in the corner. Scan it with a phone, pick a team, and the match starts by itself, with the computer on any empty side.</p>
+      <p>Left alone, the TV plays a bot against a bot, scene after scene, with a code in the corner. Scan it with a phone, pick a team, and the match starts by itself, with a bot on any empty side.</p>
       ${way(tv)}
     </div>
     <div class="screens__one" id="vision">
       <h2 class="display">On Apple Vision Pro</h2>
       <p>Kubb at life size in your room. A real 5 by 8 metre pitch lies on your floor, with your throwing spot at your feet. Pinch the baton at your hip, swing underhand and open your fingers.</p>
-      <p>Play the computer from Kid to Pro, or practise. Short of floor? Tabletop puts the same match on a table.</p>
+      <p>Play a bot from Kid to Pro, or practise. Short of floor? Tabletop puts the same match on a table.</p>
       ${way(vision)}
     </div>
   </div>
@@ -547,7 +547,7 @@ function ios({ tinylytics, config = {} }) {
   <h2 class="display" id="app">In the app</h2>
   <ul class="features">
     <li><h3>Play online</h3><p>Join a pitch with a link or a code. Phones and browsers meet in the same lobby.</p></li>
-    <li><h3>Play the computer</h3><p>Play a full match against the computer. Stop partway and pick it up later.</p></li>
+    <li><h3>Play a bot</h3><p>Play a full match against a bot. Stop partway and pick it up later.</p></li>
     <li><h3>Practice</h3><p>Pick a scene, tap a kubb and throw. Nothing counts.</p></li>
     <li><h3>Hear the wood</h3><p>Wood knocks when it hits. The king rings when he falls. Sound and the buzz each have their own switch.</p></li>
     <li><h3>Highlight reels</h3><p>Make a short video of a match’s best throws.</p></li>
@@ -600,7 +600,7 @@ export const PLAYDATE_BUILD = {
   notes: [
     "The timed throw, the same one as on the web and the iPhone: wind the crank back for distance, press to start the swing, and press again on the mark.",
     "Against the Playdate, you watch its throws from the side, like a match on TV, and whose turn it is shows in the flag.",
-    "The computer's batons rarely spin flat like a helicopter.",
+    "The bot's batons rarely spin flat like a helicopter.",
     "One pitch, grass, with wind if you want it.",
   ],
 };
@@ -686,7 +686,7 @@ function playdate({ tinylytics, config = {} }) {
 <section class="frame" aria-labelledby="modes">
   <h2 class="display" id="modes">What you can play</h2>
   <ul class="features">
-    <li><h3>Play the Playdate</h3><p>A whole match against the computer. It throws like you do, and you watch its throws from the side.</p></li>
+    <li><h3>Play the Playdate</h3><p>A whole match against a bot. It throws like you do, and you watch its throws from the side.</p></li>
     <li><h3>Pass and play</h3><p>Pass the Playdate around. One to six can play on each side.</p></li>
     <li><h3>Saved players</h3><p>Each player keeps their own throw (Easy, Standard or Hard), their games and their drill records.</p></li>
     <li><h3>Seven drills</h3><p>8 Meters, The House, King Shots, Blast, The Wall, Around the Pitch and Doubles. Or just throw on an open pitch.</p></li>
@@ -790,7 +790,7 @@ function engine({ tinylytics, config = {} }) {
   <div class="cards">
     <article class="card">
       <h3 class="card__title">Written once</h3>
-      <p>The rules, the physics and the computer player live in one place. Each game adds its own pictures and controls.</p>
+      <p>The rules, the physics and the bots live in one place. Each game adds its own pictures and controls.</p>
     </article>
     <article class="card">
       <h3 class="card__title">Copied exactly</h3>
@@ -808,9 +808,9 @@ ${piecesSection(config.pieces)}
   <div class="cards">
     <article class="card">
       <h3 class="card__title">150 tournament games</h3>
-      <p>Volunteers scored 150 tournament games by hand, throw by throw. We had the computer play and compared.</p>
-      <p>From the 8 meter line, the computer at its best hits a base kubb 33.5% of the time. Real players hit 32.7%. At the king it is 82.8% to 83.8%.</p>
-      <p>Taking two field kubbs with one baton is harder. The computer does it 5.7% of the time. Real players do it 16%.</p>
+      <p>Volunteers scored 150 tournament games by hand, throw by throw. We had the bots play and compared.</p>
+      <p>From the 8 meter line, the best bot hits a base kubb 33.5% of the time. Real players hit 32.7%. At the king it is 82.8% to 83.8%.</p>
+      <p>Taking two field kubbs with one baton is harder. The bot does it 5.7% of the time. Real players do it 16%.</p>
     </article>
     <article class="card">
       <h3 class="card__title">220 moments on video</h3>
@@ -938,16 +938,16 @@ export function homeScreen(config = {}) {
     <a class="home-gear" href="/settings/" aria-label="Settings" data-test="home-settings">${GEAR}</a>
   </header>
   <div class="home-foot">
-    <p class="home-offline" data-offline hidden>You are offline. You can still play the computer, watch it or practice. A pitch with friends needs the internet.</p>
+    <p class="home-offline" data-offline hidden>You are offline. You can still play a bot, watch the bots or practice. A pitch with friends needs the internet.</p>
     <section class="home-panel home-main" aria-label="Play">
       <div class="home-pair">
         <a class="btn" href="#online" data-test="home-online">Play online</a>
         <a class="btn" href="/practice/" data-test="home-practice">Practice</a>
       </div>
-      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play the computer</a>
+      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play a bot</a>
       <div class="home-more">
         <a class="btn quiet" href="/p/?kid=1" data-pitch="?kid=1" data-kid hidden data-test="home-kid">Kid mode</a>
-        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the computer</a>
+        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the bots</a>
         <div class="home-install" data-install hidden>
           <button class="btn quiet" type="button" data-install-button hidden>Install</button>
           <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>
@@ -957,7 +957,7 @@ export function homeScreen(config = {}) {
     </section>
     <section class="home-panel home-online" id="online" aria-labelledby="online-title" tabindex="-1">
       <h2 class="home-panel__title" id="online-title">Play online</h2>
-      <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. The computer plays any empty side.</p>
+      <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. A bot plays any empty side.</p>
       <fieldset class="access" data-access hidden>
         <legend class="label">Who can join</legend>
         <div class="access__bar">
@@ -990,7 +990,7 @@ function launcher({ config = {}, assets = {} }) {
     path: "/play/",
     title: SITE_TITLE,
     description:
-      "Play kubb in your browser: against the computer, with friends on a link, or on the practice pitch.",
+      "Play kubb in your browser: against a bot, with friends on a link, or on the practice pitch.",
     // the client's home (src/main.js bootHome): the match behind the menu; the game's
     // host counts it with the apps as "/home", never with the website's counter
     config: { ...config, mode: "home" },

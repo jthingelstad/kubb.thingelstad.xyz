@@ -82,7 +82,7 @@ function rules({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="kid">
   <h2 class="display" id="kid">A Kid match</h2>
-  <p>Pick Kid as the computer and the whole match is gentler, for both sides. It is made for children to have fun with kubb.</p>
+  <p>Play Kid mode and the whole match is gentler, for both sides. It is made for children to have fun with kubb.</p>
   <ul>
     <li>Each side has three base kubbs, not five.</li>
     <li>Throw your kubbs and batons from the Kid line, two metres in front of your own line. A cone marks each end. The king shot is still from your own line.</li>
@@ -131,7 +131,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="yours">
   <h2 class="display" id="yours">What stays with you</h2>
-  <p>Your settings, such as sound, haptics and how you throw, stay in your browser or on your phone. So does a random number that lets you rejoin a pitch after a refresh; it is not tied to who you are. Practice stays on your device unless you choose to send feedback from it. A match you play against the computer is kept on your device while you play it, so you can carry on where you left off. The list of online games you have played, with each game's link and result, is kept on your device too and never sent.</p>
+  <p>Your settings, such as sound, haptics and how you throw, stay in your browser or on your phone. So does a random number that lets you rejoin a pitch after a refresh; it is not tied to who you are. Practice stays on your device unless you choose to send feedback from it. A match you play against a bot is kept on your device while you play it, so you can carry on where you left off. The list of online games you have played, with each game's link and result, is kept on your device too and never sent.</p>
 </section>
 <section class="frame prose" aria-labelledby="pitch">
   <h2 class="display" id="pitch">Playing a match</h2>
@@ -140,7 +140,7 @@ function privacy({ tinylytics, config = {} }) {
   <p>Matches are recorded to help make the game better. A record holds the throws and the players’ names. I keep records privately. They are never published or shared. Practice is not recorded.</p>
   <p>When a match ends, anyone with the pitch’s link can watch its replay for 28 days, names included. After that, until a year after the match, the link shows only how it ended: the team names, who won and in how many turns. An open game’s place in the list on the home page shows only how many are on the pitch and whether the match has started, never names.</p>
   <p>Anyone with a finished pitch’s link can ask for a highlight reel: a short video of the match’s best throws, made on the game’s server from the kept replay while it can still be watched. A reel shows the team names, which for a player alone on a side is that player’s name, as the replay does. Reels are stored with the website, anyone with the link can watch or download them, and they are deleted a year after the match. A video downloaded or posted elsewhere is out of my hands.</p>
-  <p>A match you play against the computer is shared only if you press SHARE AND MAKE THE REEL on its winner card, and only that match, each time you choose to. What is sent is how the match started (including the day and time it began), every throw, and the name you pick on that card for your side; the other side is Computer. Nothing else about you or your device goes with it, and it is not linked to any private record of the match. A shared match is kept for a year under its own link, like a pitch: anyone with the link can watch its replay for 28 days, and its result and reel for the year.</p>
+  <p>A match you play against a bot is shared only if you press SHARE AND MAKE THE REEL on its winner card, and only that match, each time you choose to. What is sent is how the match started (including the day and time it began), every throw, and the name you pick on that card for your side; the other side is Computer. Nothing else about you or your device goes with it, and it is not linked to any private record of the match. A shared match is kept for a year under its own link, like a pitch: anyone with the link can watch its replay for 28 days, and its result and reel for the year.</p>
   <p>If you send feedback from the game’s menu, about a throw that looked wrong or anything else, what you type (and any pieces you mark) and the game as it stood are kept privately in the same way, and never published. The game as it stood can include the names of the players in that match.</p>
 </section>
 <section class="frame prose" aria-labelledby="account">
@@ -148,8 +148,12 @@ function privacy({ tinylytics, config = {} }) {
   <p>An account is optional. Every part of the game works without one. You make one on the website: you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). Before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
   <p>Accounts are for players 13 and older. The game asks you to tick a box saying so and asks nothing else about your age. If I learn that an account belongs to someone under 13, I delete it.</p>
   <p>An account has a player card: a name you pick from the game’s words, one of the nine kings, and a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
+  <p>On a pitch, the others see your card’s name, its king and your country, never your city or your address. With badges, they see your badges too.</p>
+  <p>When you play signed in, on a pitch or against a bot, the game keeps what your seat did in that match: how many kubbs each throw knocked down, the result, the date, and the level of any bot. Your badges are counted from those. A Kid mode match is never kept.</p>
+  <p>If you watch a pitch, the game keeps which pitches you watch, and on an iPhone or iPad the address Apple gives the app for its notifications. A notification names the pitch and how many are waiting, never who.</p>
+  <p>A pitch you start can have a name, a town you pick and, if you choose, a place on the list of pitches near you. A listed pitch shows its name, its town, how many signed-in players have played there and how often it is played, never who made it.</p>
   <p>Signing in keeps a cookie in your browser so you stay signed in. It lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE in Settings ends every one of them.</p>
-  <p>In Settings, DOWNLOAD MY DATA gives you everything kept about your account, and DELETE ACCOUNT removes your address, your card and everything kept with them, and takes your address off the newsletter if your account put it there.</p>
+  <p>In Settings, DOWNLOAD MY DATA gives you everything kept about your account, and DELETE ACCOUNT removes your address, your card and everything kept with them (your badges, the pitches you watch and your devices among them), and takes your address off the newsletter if your account put it there.</p>
 </section>
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
@@ -157,7 +161,7 @@ function privacy({ tinylytics, config = {} }) {
   <p>The iPhone app asks this website, a few times a day, which version of the game is the newest, so it can tell you when there is an update. The question carries nothing about you, and nothing is kept about it.</p>
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
-  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against the computer) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days.</p>
+  <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against a bot) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>

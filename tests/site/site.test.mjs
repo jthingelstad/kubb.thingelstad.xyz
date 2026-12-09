@@ -1099,7 +1099,7 @@ test("/privacy/: the match kept on the device and the footer photo's host", () =
   });
   assert.match(
     privacy,
-    /A match you play against the computer is kept on your device while you play it/,
+    /A match you play against a bot is kept on your device while you play it/,
   );
   assert.match(privacy, /Your browser loads it from Micro\.blog/);
   assert.ok(privacy.includes("https://avatars.micro.blog/"), "its own footer");
@@ -1139,7 +1139,7 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
     'id="watch"',
     'id="play"',
     "Three ways to start",
-    "Against the computer",
+    "Against a bot",
     "With friends",
     "Just throw",
     'id="open-games"',

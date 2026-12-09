@@ -1,6 +1,18 @@
 [
   {
     "part": "web",
+    "version": "1.47.0",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "Find a game: three house pitches, Beginner, Club and Pro, are always open, with bots in the empty seats. Playing now lists open games to join and matches to watch, and a signed-in player sees pitches near their city.",
+      "Signed in, you earn badges, shown on your card at the end of a match, and your king gains a mark as they add up. Watch a pitch to keep it on your list.",
+      "The computer is now a bot. Kid mode is its own game on the home menu, played on one device.",
+      "A new name builder spins your name a word at a time, and a new pitch gets a name from its scene."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.46.1",
     "date": "2026-12-09",
     "engine": "2.1.0",

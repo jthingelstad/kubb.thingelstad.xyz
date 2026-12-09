@@ -2,7 +2,7 @@
 path: /play-together/
 tab: Playing with friends
 title: Playing with friends
-description: Start a pitch, send the link, and play kubb with friends on their own screens, phones and browsers together. Up to six a side, with computer players to fill the gaps.
+description: Start a pitch, send the link, and play kubb with friends on their own screens, phones and browsers together. Up to six a side, with bots to fill the gaps.
 lede: Start a pitch and send its link. Everyone plays on their own screen, wherever they are. No accounts, nothing to install.
 ---
 
@@ -15,11 +15,11 @@ A pitch is one game's place, with its own link. Start one, send the link to frie
 - **Phones and browsers together.** The [iPhone and iPad app](/ios/) joins the same pitches as a browser, as long as it is up to date.
 - **Your own throw.** Each person picks Easy, Standard or Hard for their own throw. The lobby shows everyone's, so a handicap is out in the open.
 
-## Computer players
+## Bots
 
-The host can add computer players to either side, each at its own level: Beginner, Club or Pro. Three friends can take on three computers, or two people can each have a Pro computer as a partner. A side nobody joins is played by the computer.
+The host can add bots to either side, each at its own level: Beginner, Club or Pro. Three friends can take on three bots, or two people can each have a Pro bot as a partner. A side nobody joins is played by a bot. Bots are always marked as bots.
 
-Pick Kid and the whole match becomes a Kid match, gentler for both sides. [How to play](/rules/#kid) says what changes.
+Kid mode is played on one device, never on a pitch. [How to play](/rules/#kid) says what changes.
 
 ## While you play
 
@@ -29,7 +29,7 @@ Pick Kid and the whole match becomes a Kid match, gentler for both sides. [How t
 
 ## Watching
 
-Anyone can watch instead of playing. A watcher sees the whole pitch from above the side and can move the camera anywhere. Choose WATCH on an open game, or JUST WATCH when you arrive on a link. You can also sit back and watch the computer play itself, match after match.
+Anyone can watch instead of playing. A watcher sees the whole pitch from above the side and can move the camera anywhere. Choose WATCH on an open game, or JUST WATCH when you arrive on a link. You can also sit back and watch the bots play, match after match.
 
 ## After the match
 

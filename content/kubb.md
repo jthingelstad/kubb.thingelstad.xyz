@@ -76,4 +76,4 @@ The throw to go
 
 ## Play it now
 
-You can play a full game in your browser, against the computer or with friends on a link. [Play now]({{play}}) or read [How to play](/rules/).
+You can play a full game in your browser, against a bot or with friends on a link. [Play now]({{play}}) or read [How to play](/rules/).
