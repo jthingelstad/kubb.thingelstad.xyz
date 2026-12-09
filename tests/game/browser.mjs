@@ -110,17 +110,19 @@ export async function serve({
   // Every page starts its matches without the throw to go (engine 1.4) unless the test
   // is about it (togo: true here, or its own init script setting `kubb:testTogo` to
   // anything but "off"): the older tests open on the first throw's hand-off.
-  if (!togo) {
-    const newContext = browser.newContext.bind(browser);
-    browser.newContext = async (...a) => {
-      const ctx = await newContext(...a);
-      await ctx.addInitScript(() => {
-        if (localStorage.getItem("kubb:testTogo") === null)
-          localStorage.setItem("kubb:testTogo", '"off"');
-      });
-      return ctx;
-    };
-  }
+  // Nor does one open the solo card under its scene picker (2.1.2, scene first) unless
+  // it is about it (its own init script setting `kubb:testScenePick`).
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (...a) => {
+    const ctx = await newContext(...a);
+    await ctx.addInitScript((togo) => {
+      if (!togo && localStorage.getItem("kubb:testTogo") === null)
+        localStorage.setItem("kubb:testTogo", '"off"');
+      if (localStorage.getItem("kubb:testScenePick") === null)
+        localStorage.setItem("kubb:testScenePick", '"off"');
+    }, togo);
+    return ctx;
+  };
   return {
     base,
     browser,
@@ -630,4 +632,14 @@ export async function chooseWord(page, key, slot) {
   await page.click(`[data-test=${key}-choice][data-word="${word}"]`);
   await page.waitForSelector(`[data-test=${key}-sheet]`, { state: "detached" });
   return word;
+}
+
+// A scene plate's CHANGE, then a scene in the picker it opens, then its go button
+// (src/ui/scene-tiles.js: scenePlate, openScenePicker; 2.1.2, scene first).
+export async function pickScene(page, change, picker, value) {
+  await page.click(`[data-test=${change}]`);
+  await page.waitForSelector(`[data-test=${picker}]`);
+  await page.click(`[data-test=${picker}] [data-value=${value}]`);
+  await page.click(`[data-test=${picker}-go]`);
+  await page.waitForSelector(`[data-test=${picker}]`, { state: "detached" });
 }

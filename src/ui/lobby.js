@@ -26,7 +26,7 @@ import { youRow } from "./settings.js";
 import { nameRow } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { sceneId, takesScene } from "../render/scenes.js";
-import { sceneTiles } from "./scene-tiles.js";
+import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
 import { ROW_ORDER, togoUsed } from "./cards.js";
 import { withoutKid } from "../game/kid-mode.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
@@ -631,33 +631,41 @@ export class Lobby {
       }
       rows = withoutKid(rows.filter(([k]) => !HIDDEN_ROWS.has(k)));
       const sceneRow = rows.find(([k]) => k === "scene");
-      this.tiles?.stop();
-      this.tiles = null;
       if (sceneRow) {
-        // the Scene: the host's as picture tiles, everyone else's as its name
-        if (isHost) {
-          this.tiles = sceneTiles({
-            choices: sceneRow[2],
-            allowUnselected: !!unavailable,
-            value: this.scene,
-            game: this.game,
-            labelledBy: "lobby-label-scene",
-            test: "lobby-scene-tile",
-            onPick: (v) => this.hooks.option("scene", v),
-          });
-        }
+        // the Scene as a plate every player sees (2.1.2, scene first): its picture,
+        // name, group and feeling; the host's CHANGE opens the scene picker
+        const name =
+          sceneRow[2].find(([v]) => v === this.scene)?.[1] ??
+          optionLabel("scene", this.scene);
         this.optionsBox.append(
           h(
             "div.opt.opt-scene",
             { "data-test": "lobby-opt-scene" },
             h("span.opt-label", { id: "lobby-label-scene" }, sceneRow[1]),
-            this.tiles
-              ? this.tiles.el
-              : h(
-                  "span.opt-value",
-                  sceneRow[2].find(([v]) => v === this.scene)?.[1] ??
-                    optionLabel("scene", this.scene),
-                ),
+            scenePlate({
+              id: this.scene,
+              name,
+              game: this.game,
+              test: "lobby-scene",
+              // a house pitch stays on Park (Jamie, 2026-12-09): no CHANGE there
+              change:
+                isHost && !st.doc?.house
+                  ? () =>
+                      openScenePicker(
+                        document.getElementById("ui") ?? document.body,
+                        {
+                          choices: sceneRow[2],
+                          value: this.scene,
+                          game: this.game,
+                          go: () => SCENE_TEXT.done,
+                          test: "lobby-scene-picker",
+                          onPick: (v) => {
+                            if (v !== this.scene) this.hooks.option("scene", v);
+                          },
+                        },
+                      )
+                  : null,
+            }),
           ),
         );
       }

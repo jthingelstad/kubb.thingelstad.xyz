@@ -70,11 +70,21 @@ the pick (`Game.showScene`), skin and ground.
   share of it carry the scene. Kept options go through the scene (`soloSaved`,
   `throughScene`): a sand surface kept on Park comes back grass.
 - **Watch the computer**: the solo card's saved Scene.
-- **Practice**: MENU's Scene tiles, kept as `practiceScene`. A change starts the
-  practice again in it, on that scene's own surface.
-- **A shared pitch**: the host's tiles in the lobby, written with `setOptions` (with the
-  scene named every time) into the room's `settings.scene`; a guest reads its name. The
-  host's pick is kept for their next pitch (`pitchOptions.scene`).
+- **Practice**: MENU's Scene row, a plate whose CHANGE opens the scene picker, kept as
+  `practiceScene`. A change starts the practice again in it, on that scene's own surface.
+- **A shared pitch**: a scene plate every player sees in the lobby (its picture, name,
+  group and feeling); the host's CHANGE opens the scene picker, written with `setOptions`
+  (with the scene named every time) into the room's `settings.scene`. House pitches stay
+  on Park (Jamie, 2026-12-09): no CHANGE there. The host's pick is kept for their next
+  pitch (`pitchOptions.scene`).
+- **Scene first** (web 1.55.0; the canvas's Scenes board, Jamie, 2026-12-09): PLAY A BOT
+  opens on the scene picker, the nine scenes in three labelled rows, Everyday,
+  Demanding and Unreal, from easy to hard (the engine's `group`), with one line about the
+  scene picked (`SCENE_INFO` in `src/ui/scene-tiles.js`), and PLAY SNOW (the scene's name)
+  as its go button; the pitch behind shows each tile pressed, and CANCEL goes home. Then
+  the solo card, the scene as a plate at its top with CHANGE. A `?scene=` link skips the
+  picker. Playing now shows each row's scene as a picture: the house pitches on Park, and
+  an open game's when GET /open names its `scene` (not yet: a pitch server change).
 - **`?scene=beach`** (any id) picks one for practice, solo and watch over the saved one,
   for links and testing. Never a shared pitch's.
 

@@ -15,7 +15,7 @@ import { segBar } from "./seg.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
 import { levelShown, withoutKid } from "../game/kid-mode.js";
-import { sceneTiles } from "./scene-tiles.js";
+import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
 import {
   HANDOFF_LINES,
   handoffCpu,
@@ -363,6 +363,8 @@ export class Cards {
       scene = null,
       onScene = null,
       game = null,
+      // open on the scene picker first (2.1.2, scene first): PLAY A BOT from home
+      sceneFirst = false,
     },
   ) {
     const saved = soloSaved(scene ? { scene } : null);
@@ -403,20 +405,45 @@ export class Cards {
       : null;
     let card = soloCard(values.scene);
     const sceneRow = card.rows.find(([k]) => k === "scene");
-    const tiles = sceneTiles({
-      choices: sceneRow[2],
-      value: values.scene,
-      game,
-      labelledBy: "solo-label-scene",
-      onPick: (v) => {
-        values.scene = v;
-        card = soloCard(v);
-        // the new scene's surface and set: the one kept where it allows it
-        Object.assign(values, throughScene(values, card));
-        drawRows();
-        onScene?.(v);
-      },
-    });
+    const sceneName = (v) => sceneRow[2].find(([c]) => c === v)?.[1] ?? v;
+    // the scene picked, as a plate at the top; CHANGE opens the picker (2.1.2)
+    const plateBox = h("div.opt.opt-scene", { "data-test": "solo-opt-scene" });
+    const pickScene = (v) => {
+      if (v === values.scene) return;
+      values.scene = v;
+      card = soloCard(v);
+      // the new scene's surface and set: the one kept where it allows it
+      Object.assign(values, throughScene(values, card));
+      drawRows();
+      drawPlate();
+      onScene?.(v);
+    };
+    const openPicker = (go, onClose = null) =>
+      openScenePicker(this.root, {
+        choices: sceneRow[2],
+        value: values.scene,
+        game,
+        go,
+        onPick: pickScene,
+        // the pitch behind shows each tile pressed; CANCEL puts it back
+        onPreview: (v) => onScene?.(v),
+        onClose: (ok) => {
+          if (!ok) onScene?.(values.scene);
+          onClose?.(ok);
+        },
+        test: "solo-scene-picker",
+      });
+    const drawPlate = () =>
+      plateBox.replaceChildren(
+        scenePlate({
+          id: values.scene,
+          name: sceneName(values.scene),
+          game,
+          test: "solo-scene",
+          change: () => openPicker(() => SCENE_TEXT.done),
+        }),
+      );
+    drawPlate();
     const rowsBox = h("div.opt-rows");
     // the Throw to go row, hidden while it would do nothing (a Kid match: togoUsed)
     let togoEl = null;
@@ -465,15 +492,10 @@ export class Cards {
       "div.card.options",
       { "data-test": "options" },
       h("h2.display", bot("Play the computer")),
+      plateBox,
       you.el,
       throwRow,
       h("hr.rule"),
-      h(
-        "div.opt.opt-scene",
-        { "data-test": "solo-opt-scene" },
-        h("span.opt-label", { id: "solo-label-scene" }, sceneRow[1]),
-        tiles.el,
-      ),
       rowsBox,
       h(
         "div.card-foot.start-row",
@@ -487,9 +509,16 @@ export class Cards {
     const close = this.show(el, null, {
       onClose: () => {
         stopName?.();
-        tiles.stop();
       },
     });
+    // PLAY A BOT opens on the scene picker; CANCEL there goes home
+    if (sceneFirst)
+      openPicker(
+        (name) => `PLAY ${name.toUpperCase()}`,
+        (ok) => {
+          if (!ok) home();
+        },
+      );
     return close;
   }
 

@@ -13,7 +13,7 @@ import { h, button, clear } from "./dom.js";
 import { seg, settingsCard } from "./settings.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
-import { sceneTiles } from "./scene-tiles.js";
+import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
 
 // watching the computer (src/main.js watchView)
 const VIEWS = [
@@ -235,24 +235,32 @@ export class Menu {
       return [];
     }
     const sceneRow = card.rows.find(([k]) => k === "scene");
-    this.tiles?.stop();
-    this.tiles = sceneTiles({
-      choices: sceneRow[2],
-      value: scene,
-      game,
-      labelledBy: "menu-label-scene",
-      test: "menu-scene-tile",
-      onPick: (v) => {
-        this.hooks.scene(v);
-        this.render?.();
-      },
-    });
+    const name = sceneRow[2].find(([v]) => v === scene)?.[1] ?? scene;
+    // the Scene row: the scene as a plate, CHANGE opens the scene picker (2.1.2)
     return [
       h(
         "div.opt.opt-scene",
         { "data-test": "menu-scene" },
         h("span.opt-label", { id: "menu-label-scene" }, sceneRow[1]),
-        this.tiles.el,
+        scenePlate({
+          id: scene,
+          name,
+          game,
+          test: "menu-scene-plate",
+          change: () =>
+            openScenePicker(this.root, {
+              choices: sceneRow[2],
+              value: scene,
+              game,
+              go: () => SCENE_TEXT.done,
+              test: "menu-scene-picker",
+              onPick: (v) => {
+                if (v === scene) return;
+                this.hooks.scene(v);
+                this.render?.();
+              },
+            }),
+        }),
       ),
     ];
   }

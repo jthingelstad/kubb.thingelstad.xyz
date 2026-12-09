@@ -61,73 +61,103 @@ const drawn = (page) =>
   });
 const checked = (page, test) =>
   page.getAttribute(`[data-test=${test}] [aria-checked=true]`, "data-value");
+// the scene a plate shows (src/ui/scene-tiles.js scenePlate)
+const plate = (page, test) =>
+  page.getAttribute(`[data-test=${test}]`, "data-scene");
 
 browserTest(
-  "solo: the card restores its Scene, the pitch behind shows the pick, the match carries it",
+  "solo: PLAY A BOT opens on the scene picker, in three labelled rows; the pitch behind shows each tile, the card's plate the pick, the match carries it",
   async () => {
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
       prefs: { solo: { name: "Brave Birch", scene: "neon" } },
+      // this test is about scene first (tests/game/browser.mjs)
+      init: () => localStorage.setItem("kubb:testScenePick", '"on"'),
     });
     try {
-      await page.waitForSelector("[data-test=options]");
-      assert.equal(
-        await page.textContent("[data-test=solo-opt-scene] .opt-label"),
-        "Scene",
-      );
-      // nine picture tiles (engine 1.8's catalogue), named by the engine's rows
-      // (pitch.optionRows), each the game's own drawing of the pitch in that scene
+      await page.waitForSelector("[data-test=solo-scene-picker]");
+      const P = "[data-test=solo-scene-picker]";
+      assert.equal(await page.textContent(`${P} h2`), "Pick a scene");
+      // three labelled rows, Everyday to Unreal, each three tiles named by the engine's
+      // rows (pitch.optionRows), each the game's own drawing of the pitch in that scene
       assert.deepEqual(
-        await page.$$eval("[data-test=solo-opt-scene] .tile-name", (bs) =>
-          bs.map((b) => b.textContent),
+        await page.$$eval(`${P} .tile-group`, (gs) =>
+          gs.map((g) => [
+            g.querySelector(".tile-group-name").textContent,
+            [...g.querySelectorAll(".tile-name")].map((t) => t.textContent),
+          ]),
         ),
         [
-          "Park",
-          "Beach",
-          "Camping",
-          "Tournament",
-          "Court",
-          "Snow",
-          "Black & White",
-          "Techno",
-          "Mars",
+          ["Everyday", ["Park", "Beach", "Camping"]],
+          ["Demanding", ["Tournament", "Court", "Snow"]],
+          ["Unreal", ["Black & White", "Techno", "Mars"]],
         ],
       );
-      await page.waitForFunction(() =>
-        [
-          ...document.querySelectorAll("[data-test=solo-opt-scene] canvas"),
-        ].every((c) => c.width === 192),
+      await page.waitForFunction(
+        (P) =>
+          [...document.querySelectorAll(`${P} .tile canvas`)].every(
+            (c) => c.width === 192,
+          ),
+        P,
       );
       // nine different pictures, none blank: each canvas's pixels summed
-      const painted = await page.$$eval(
-        "[data-test=solo-opt-scene] canvas",
-        (cs) =>
-          cs.map((c) => {
-            const d = c
-              .getContext("2d")
-              .getImageData(0, 0, c.width, c.height).data;
-            let h = 0,
-              alpha = 0;
-            for (let i = 0; i < d.length; i += 4) {
-              h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) >>> 0;
-              alpha += d[i + 3];
-            }
-            return `${h}:${alpha > 0}`;
-          }),
+      const painted = await page.$$eval(`${P} .tile canvas`, (cs) =>
+        cs.map((c) => {
+          const d = c
+            .getContext("2d")
+            .getImageData(0, 0, c.width, c.height).data;
+          let h = 0,
+            alpha = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) >>> 0;
+            alpha += d[i + 3];
+          }
+          return `${h}:${alpha > 0}`;
+        }),
       );
       assert.equal(new Set(painted).size, 9, `nine pictures: ${painted}`);
       assert.ok(
         painted.every((p) => p.endsWith(":true")),
         "drawn, not blank",
       );
-      assert.equal(await checked(page, "solo-opt-scene"), "neon");
-      // the pitch behind the card shows the saved scene, then the pick
+      // the saved scene picked, its line under the rows, the go button named by it
+      assert.equal(await checked(page, "solo-scene-picker"), "neon");
+      assert.match(
+        await page.textContent("[data-test=solo-scene-picker-tile-line]"),
+        /^Techno, Unreal\. /,
+      );
+      assert.equal(
+        await page.textContent("[data-test=solo-scene-picker-go]"),
+        "PLAY TECHNO",
+      );
+      // the pitch behind the picker shows the saved scene, then each tile pressed
       assert.deepEqual(
         { ...(await drawn(page)), view: null },
         { stage: "neon", view: null, page: "neon" },
       );
-      await page.click("[data-test=solo-opt-scene] [data-value=night]");
+      await page.click(`${P} [data-value=night]`);
+      assert.equal((await drawn(page)).stage, "night");
+      assert.equal(
+        await page.textContent("[data-test=solo-scene-picker-go]"),
+        "PLAY CAMPING",
+      );
+      await page.click("[data-test=solo-scene-picker-go]");
+      await page.waitForSelector(P, { state: "detached" });
+      // the card: the scene as a plate at the top, with CHANGE
+      assert.equal(await plate(page, "solo-scene"), "night");
+      assert.equal(
+        await page.textContent("[data-test=solo-scene-name]"),
+        "Camping",
+      );
+      // CHANGE opens the picker again; CANCEL puts the pitch behind back
+      await page.click("[data-test=solo-scene-change]");
+      await page.waitForSelector(P);
+      await page.click(`${P} [data-value=snow]`);
+      assert.equal((await drawn(page)).stage, "snow");
+      await page.click("[data-test=solo-scene-picker-cancel]");
+      await page.waitForSelector(P, { state: "detached" });
+      assert.equal(await plate(page, "solo-scene"), "night");
+      assert.equal((await drawn(page)).stage, "night");
       const behind = await drawn(page);
-      assert.equal(behind.stage, "night");
       assert.equal(behind.page, "night");
       await page.click("[data-test=start]");
       await waitPhase(page, "aim", 15000);
@@ -168,7 +198,7 @@ browserTest(
     );
     try {
       await page.waitForSelector("[data-test=options]");
-      assert.equal(await checked(page, "solo-opt-scene"), "day");
+      assert.equal(await plate(page, "solo-scene"), "day");
       await page.click("[data-test=start]");
       await waitPhase(page, "aim", 15000);
       const o = await matchOpts(page);
@@ -193,7 +223,7 @@ browserTest(
     });
     try {
       await page.waitForSelector("[data-test=options]");
-      assert.equal(await checked(page, "solo-opt-scene"), "day");
+      assert.equal(await plate(page, "solo-scene"), "day");
       assert.equal((await drawn(page)).stage, "day");
     } finally {
       await page.context().close();
@@ -228,12 +258,21 @@ browserTest(
       await page.click("[data-test=menu]");
       await page.waitForSelector("[data-test=menu-scene]");
       const menuScene = () =>
-        page.textContent(
-          "[data-test=menu-scene] [aria-checked=true] .tile-name",
-        );
+        page.textContent("[data-test=menu-scene-plate-name]");
       assert.equal(await menuScene(), "Techno");
-      await page.click("[data-test=menu-scene] [data-value=night]");
-      assert.equal(await menuScene(), "Camping");
+      // the Scene row's CHANGE opens the scene picker
+      await page.click("[data-test=menu-scene-plate-change]");
+      await page.waitForSelector("[data-test=menu-scene-picker]");
+      await page.click("[data-test=menu-scene-picker] [data-value=night]");
+      await page.click("[data-test=menu-scene-picker-go]");
+      await page.waitForSelector("[data-test=menu-scene-picker]", {
+        state: "detached",
+      });
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-test=menu-scene-plate-name]")
+            ?.textContent === "Camping",
+      );
       await page.keyboard.press("Escape");
       assert.deepEqual(await drawn(page), {
         stage: "night",
@@ -276,11 +315,11 @@ async function join(code, name) {
   return page;
 }
 
+// the lobby's scene plate, the same for every player (2.1.2)
 const sceneShown = (page, label) =>
   page.waitForFunction(
     (l) =>
-      document.querySelector("[data-test=lobby-opt-scene] .opt-value")
-        ?.textContent === l,
+      document.querySelector("[data-test=lobby-scene-name]")?.textContent === l,
     label,
     { timeout: 20000, polling: 50 },
   );
@@ -293,15 +332,20 @@ browserTest(
     const guest = await join(code, "Lucky Larch");
     const pages = [host, guest];
     try {
-      assert.equal(await checked(host, "lobby-opt-scene"), "day");
+      assert.equal(await plate(host, "lobby-scene"), "day");
+      // CHANGE is the host's only
+      assert.ok(await host.$("[data-test=lobby-scene-change]"));
       assert.equal(
         (await drawn(guest)).page,
         "day",
         "?scene= is not a pitch's",
       );
       await host.click("[data-test=join-A]");
-      await host.click("[data-test=lobby-opt-scene] [data-value=night]");
+      await host.click("[data-test=lobby-scene-change]");
+      await host.click("[data-test=lobby-scene-picker] [data-value=night]");
+      await host.click("[data-test=lobby-scene-picker-go]");
       await sceneShown(guest, "Camping");
+      assert.equal(await guest.$("[data-test=lobby-scene-change]"), null);
       assert.equal(
         await guest.textContent("[data-test=lobby-opt-scene] .opt-label"),
         "Scene",

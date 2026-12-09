@@ -3580,3 +3580,71 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
 .playing-now.find-stale .find-section {
   opacity: 0.5;
 }
+/* Scene first (2.1.2, src/ui/scene-tiles.js): the picker's three labelled rows and the
+   picked scene's line; the scene plate (the solo card, the lobby, practice's MENU) */
+.scene-groups {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.tile-group .tiles {
+  margin-top: 4px;
+}
+.card .tile-group-name {
+  margin: 0;
+}
+.card p.scene-line {
+  margin: 4px 0 0;
+  min-height: 2.6em;
+  font-size: 15px;
+}
+.scene-plate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 0 100%;
+  padding: 6px 0;
+}
+.scene-plate .scene-thumb {
+  flex: none;
+  width: 96px;
+  height: 56px;
+  border-radius: 4px;
+}
+.scene-plate-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.scene-plate-name {
+  font-size: 18px;
+}
+.scene-plate-feel {
+  color: var(--muted);
+  font-size: 14px;
+}
+.scene-picker {
+  width: min(640px, 100%);
+}
+.scene-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.scene-picker > .btn.go {
+  margin-top: 10px;
+}
+.scene-scrim {
+  z-index: 40;
+}
+/* Playing now's scene pictures */
+.find-row .scene-thumb {
+  flex: none;
+  width: 64px;
+  height: 37px;
+  border-radius: 3px;
+}
+.find-row .find-text {
+  flex: 1;
+}

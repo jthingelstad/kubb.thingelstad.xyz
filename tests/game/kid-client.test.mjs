@@ -6,7 +6,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, waitPhase } from "./browser.mjs";
+import { serve, open, waitPhase, pickScene } from "./browser.mjs";
 
 let available = false;
 try {
@@ -73,7 +73,12 @@ browserTest(
       await waitPhase(practice, "aim", 15000);
       await spyNew(practice);
       await practice.click("[data-test=menu]");
-      await practice.click("[data-test=menu-scene] [data-value=beach]");
+      await pickScene(
+        practice,
+        "menu-scene-plate-change",
+        "menu-scene-picker",
+        "beach",
+      );
       await practice.waitForFunction(() => window.__news.length > 0);
       const [p] = await news(practice);
       assert.equal(p.scene, "beach");
