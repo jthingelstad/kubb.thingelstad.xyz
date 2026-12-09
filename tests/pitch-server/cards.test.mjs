@@ -1,0 +1,283 @@
+// Revision 3: player cards (PROTOCOL.md section 3b). A signed-in client's join carries
+// the card the api signed; the pitch checks it as it checks a key, shows its public
+// fields to revision 3 members only, keeps the account to itself, and names each seat's
+// account in the `start` and `keep` pushes. A revision 2 client (the 2.0 apps) sees
+// exactly what it saw before cards, frame for frame, in a pitch with revision 3 members.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomBytes, createHash } from "node:crypto";
+import { Harness, id, start, act } from "./harness.mjs";
+import {
+  CARD,
+  fromBase64url,
+  hmacSha256,
+  publicCard,
+  readCard,
+  sha256,
+  signCard,
+  toBase64url,
+} from "../../backend/pitch-server/card.mjs";
+import { CARD_REVISION, REVISION } from "../../backend/pitch-server/core.mjs";
+
+const KEY = "test-card-key-not-a-secret";
+const NOW = 1_000_000; // the harness's clock, ms
+const ACCT = "AbCdEfGhIjKlMnOp";
+const nodeMac = (key, text) => createHmac("sha256", key).update(text).digest();
+
+const card = (over = {}, key = KEY) =>
+  signCard(
+    {
+      acct: ACCT,
+      name: "Brave Birch",
+      king: "snow",
+      country: "Sweden",
+      city: { name: "Uppsala", region: "Uppsala" },
+      iat: Math.floor(NOW / 1000),
+      exp: Math.floor(NOW / 1000) + CARD.ttl,
+      ...over,
+    },
+    key,
+    nodeMac,
+  );
+
+test("SHA-256, HMAC and base64url are node:crypto's", () => {
+  for (let i = 0; i < 200; i++) {
+    const bytes = randomBytes((i * 7) % 300);
+    assert.equal(
+      Buffer.from(sha256(bytes)).toString("hex"),
+      createHash("sha256").update(bytes).digest("hex"),
+    );
+    const key = randomBytes(i % 100).toString("base64");
+    const text = `${bytes.toString("base64")}é✓${i}`;
+    assert.deepEqual(
+      Buffer.from(hmacSha256(key, text)),
+      createHmac("sha256", key).update(text).digest(),
+    );
+    assert.equal(toBase64url(bytes), bytes.toString("base64url"));
+    assert.deepEqual(
+      Buffer.from(fromBase64url(bytes.toString("base64url"))),
+      bytes,
+    );
+  }
+  // one spelling: unused low bits must be zero, no padding, no other alphabet
+  assert.equal(fromBase64url("QR"), null);
+  assert.equal(fromBase64url("QQ=="), null);
+  assert.equal(fromBase64url("Q+"), null);
+});
+
+test("a card is read when signed and in date, and refused otherwise", () => {
+  const ok = readCard(card(), KEY, NOW);
+  assert.deepEqual(ok.card, {
+    acct: ACCT,
+    name: "Brave Birch",
+    king: "snow",
+    country: "Sweden",
+    city: { name: "Uppsala", region: "Uppsala" },
+    iat: Math.floor(NOW / 1000),
+    exp: Math.floor(NOW / 1000) + CARD.ttl,
+  });
+  // the same token whether node:crypto or the pitch's own HMAC signed it
+  assert.equal(card(), signCard(readCard(card(), KEY, NOW).card, KEY));
+  assert.deepEqual(publicCard(ok.card), {
+    name: "Brave Birch",
+    king: "snow",
+    country: "Sweden",
+    signedIn: true,
+  });
+  assert.equal(readCard(card(), null, NOW).why, "off");
+  assert.equal(readCard(card({}, "another key"), KEY, NOW).why, "invalid");
+  assert.equal(readCard(card(), KEY, NOW + CARD.ttl * 1000).why, "expired");
+  assert.equal(
+    readCard(card({ iat: NOW / 1000 + CARD.skew + 10 }), KEY, NOW).why,
+    "expired",
+  );
+  assert.equal(readCard(card({ name: "Typed Name" }), KEY, NOW).why, "name");
+  assert.equal(readCard(card({ name: "Player 1" }), KEY, NOW).why, "name");
+  for (const bad of [
+    "",
+    42,
+    null,
+    "tw1.x",
+    card().replace(/^tw1/, "tw2"),
+    `${card()}.x`,
+    "x".repeat(CARD.maxChars + 1),
+  ])
+    assert.equal(readCard(bad, KEY, NOW).why, "invalid", String(bad));
+  // a payload changed after signing (another account) fails its MAC
+  const [p, body, mac] = card().split(".");
+  const json = JSON.parse(Buffer.from(body, "base64url").toString());
+  json.acct = "ZZZZZZZZZZZZZZZZ";
+  const forged = `${p}.${Buffer.from(JSON.stringify(json)).toString("base64url")}.${mac}`;
+  assert.equal(readCard(forged, KEY, NOW).why, "invalid");
+});
+
+const options = { cardKey: KEY };
+const rev3 = (extra = {}) => ({ rev: 3, ...extra });
+
+// Everything every connection was sent, as text.
+const everything = (h) => JSON.stringify([...h.inbox.values()]);
+
+test("revision 3: a card is taken, shown to revision 3 members, never its account", () => {
+  const h = new Harness({ options });
+  const a = h.join("a", "anna"); // a 2.0 app: rev 2
+  assert.equal(a.rev, REVISION);
+  assert.equal(a.card, undefined);
+  const b = h.join("b", "bert", rev3({ card: card() }));
+  assert.equal(b.rev, CARD_REVISION);
+  assert.deepEqual(b.card, { taken: true });
+  const own = b.members.find((m) => m.id === id("bert"));
+  assert.deepEqual(own.card, {
+    name: "Brave Birch",
+    king: "snow",
+    country: "Sweden",
+    signedIn: true,
+  });
+  // anna (rev 2) is told of bert without his card
+  const told = h.take("a").find((f) => f.t === "member");
+  assert.equal(told.member.id, id("bert"));
+  assert.equal("card" in told.member, false);
+  // cara, rev 3 without a card, sees bert's card and has none herself
+  const c = h.join("c", "cara", rev3());
+  assert.equal(c.card, undefined, "no card sent, nothing said of one");
+  assert.deepEqual(c.members.find((m) => m.id === id("bert")).card, own.card);
+  assert.equal("card" in c.members.find((m) => m.id === id("cara")), false);
+  // bert sends `me`: anna's member frame has no card, cara's has it, one stamp
+  h.take("a");
+  h.take("c");
+  h.send("b", { t: "me", me: { level: "club" } });
+  const [fa] = h.take("a");
+  const [fc] = h.take("c");
+  assert.equal(fa.s, fc.s);
+  assert.equal("card" in fa.member, false);
+  assert.deepEqual(fc.member.card, own.card);
+  // a resync's `state` is per revision too
+  h.send("a", { t: "resync" });
+  h.send("c", { t: "resync" });
+  const sa = h.take("a").find((f) => f.t === "state");
+  const sc = h.take("c").find((f) => f.t === "state");
+  assert.ok(sa.members.every((m) => !("card" in m)));
+  assert.deepEqual(sc.members.find((m) => m.id === id("bert")).card, own.card);
+  // bert goes away: the same split
+  h.close("b");
+  assert.equal("card" in h.take("a").at(-1).member, false);
+  assert.deepEqual(h.take("c").at(-1).member.card, own.card);
+  // the account is in no frame, no note
+  assert.doesNotMatch(everything(h), new RegExp(ACCT));
+  assert.doesNotMatch(JSON.stringify(h.notes), new RegExp(ACCT));
+  // and kept with the member in the pitch's own storage, as a key is
+  assert.equal(
+    h.store.members.find((m) => m.id === id("bert")).card.acct,
+    ACCT,
+  );
+});
+
+test("revision 2 members see a pitch with cards byte for byte as one without", () => {
+  // the same pitch twice: bert signed in on revision 3, then bert as a revision 2 guest
+  const play = (bert) => {
+    const h = new Harness({ options });
+    h.join("a", "anna");
+    h.join("b", "bert", bert);
+    h.send("b", { t: "me", me: { name: "Brave Birch" } });
+    h.send("a", { t: "resync" });
+    h.close("b", { dt: 10 });
+    h.join("b2", "bert", bert, { dt: 10 });
+    return JSON.stringify(h.take("a"));
+  };
+  assert.equal(play(rev3({ card: card() })), play({}));
+});
+
+test("a card that does not pass: the join goes on as a guest, with why", () => {
+  for (const [given, why, opts] of [
+    [card({ exp: NOW / 1000 - 1, iat: NOW / 1000 - 3600 }), "expired", options],
+    [card({}, "someone else's key"), "invalid", options],
+    ["not a card", "invalid", options],
+    [{ acct: ACCT }, "invalid", options],
+    [card({ name: "Not A Real Name" }), "name", options],
+    [card(), "off", {}],
+  ]) {
+    const h = new Harness({ options: opts });
+    h.join("a", "anna", rev3());
+    const b = h.join("b", "bert", rev3({ card: given }));
+    assert.equal(b.t, "joined", why);
+    assert.equal(b.card.taken, false);
+    assert.equal(b.card.why, why);
+    assert.match(b.card.message, /guest/);
+    assert.ok(
+      b.members.every((m) => !("card" in m)),
+      why,
+    );
+    assert.equal(h.state.members.get(id("bert")).card, undefined);
+  }
+});
+
+test("a revision 2 join's card is not read; a later join without one drops it", () => {
+  const h = new Harness({ options });
+  const b = h.join("b", "bert", { card: card() }); // rev 2
+  assert.equal(b.card, undefined);
+  assert.equal(h.state.members.get(id("bert")).card, undefined);
+  h.join("b2", "bert", rev3({ card: card() }));
+  assert.equal(h.state.members.get(id("bert")).card.acct, ACCT);
+  // signed out, or back on a 2.0 build: a guest again
+  h.join("b3", "bert");
+  assert.equal(h.state.members.get(id("bert")).card, undefined);
+});
+
+test("the start and keep pushes name each seat's account; guests push as before", () => {
+  const h = new Harness({ options });
+  h.join("a", "anna", rev3({ card: card() }));
+  h.join("b", "bert");
+  const players = {
+    A: [{ id: id("anna") }],
+    B: [{ id: id("bert") }, { id: "cpu:1", cpu: true }],
+  };
+  const doc = {
+    teams: { A: [], B: [] },
+    started: true,
+    n: 1,
+    match: { n: 1, players },
+  };
+  h.send("a", start(h.state.doc.v, 1, { doc }));
+  const accounts = { A: [ACCT], B: [null, null] };
+  const pushStart = h.pushes.find((p) => p.topic === "start");
+  assert.deepEqual(pushStart.body.accounts, accounts);
+  // anna's card going does not change the match's: they are the start's
+  h.join("a2", "anna", rev3());
+  h.send("a2", act(1));
+  h.send("a2", act(2, { over: true }));
+  assert.ok(
+    h.pushes
+      .filter((p) => p.topic === "act")
+      .every((p) => !("accounts" in p.body)),
+  );
+  assert.deepEqual(
+    h.pushes.find((p) => p.topic === "keep").body.accounts,
+    accounts,
+  );
+  // in no frame
+  assert.doesNotMatch(everything(h), new RegExp(ACCT));
+  // and kept across a sleep: the match record holds them
+  assert.deepEqual(h.store.match.accounts, accounts);
+
+  // a pitch of guests: no `accounts` in either push
+  const g = new Harness({ options });
+  g.join("a", "anna", rev3());
+  g.join("b", "bert");
+  g.send("a", start(g.state.doc.v, 1, { doc }));
+  g.send("a", act(1, { over: true }));
+  for (const p of g.pushes) assert.equal("accounts" in p.body, false, p.topic);
+});
+
+test("after a sleep, each socket keeps its revision and each member its card", () => {
+  const h = new Harness({ options });
+  h.join("a", "anna");
+  h.join("b", "bert", rev3({ card: card() }));
+  h.join("c", "cara", rev3());
+  assert.equal(h.attached.get("b").rev, CARD_REVISION);
+  assert.equal(h.attached.get("a").rev, REVISION);
+  h.wake({ dt: 1000 });
+  h.take("a");
+  h.take("c");
+  h.send("b", { t: "me", me: { level: "pro" } });
+  assert.equal("card" in h.take("a")[0].member, false);
+  assert.equal(h.take("c")[0].member.card.name, "Brave Birch");
+});

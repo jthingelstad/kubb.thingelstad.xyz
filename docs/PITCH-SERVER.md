@@ -389,6 +389,13 @@ it from Secrets Manager as `cloud-engineer` unless it is already in the environm
 manual deploy has a 1Password item, which must mirror the Secrets Manager value;
 provision that mirror only if using the manual route.
 
+The stack also generates the card key, `throwing-wood/card-key` (`CardKey`, PROTOCOL.md
+section 3b): the client api function signs player cards with it (`CARD_KEY_ARN`), and
+`deploy.sh` puts it on the owner Worker as `CARD_KEY`, read the same way as the push key,
+to check them on join. The push function never reads it. A deploy refuses to go on when
+it cannot read either key, so the first deploy after revision 3 needs the pitches stack
+with `CardKey` applied first.
+
 The api function takes one scope, `production`: a push with another scope, or with
 none, is refused before any key is read (`backend/api/API.md`, "Pushes"). Rotate the
 key in Secrets Manager and redeploy the Worker promptly: the api expires cached values
@@ -420,7 +427,7 @@ without a change set, and every change set it makes is deleted once printed.
 3. `npm run infra:plan -- delivery`, then `infra:apply -- delivery`: `main` may update
    `throwing-wood-api`'s code. Commit the rewritten `infra/deployment.json` only after
    this (a deploy from `main` with the `pitches` block and no delivery grant fails).
-4. Deploy the Worker with its signing key as described above.
+4. Deploy the Worker with its signing key and card key as described above.
 5. At cutover: `npm run infra:plan -- site`, then `infra:apply -- site`. This added
    `/api/*` and pointed the pitch pages and reels at the pitches table. Done on
    2026-11-21 with the web client. Name the stacks on every apply still.

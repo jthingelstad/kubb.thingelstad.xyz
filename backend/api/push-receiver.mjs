@@ -148,6 +148,9 @@ export function createPushReceiver({
         hash: kept.hash,
         cpu: kept.info.cpu,
         level: kept.info.level,
+        // each seat's account (PROTOCOL.md section 3b), for badges later: kept with the
+        // match, never served (API.md "Records")
+        accounts: p.body.accounts,
         exp: expiry(limits.keepTtl),
       }))
         ? "kept"

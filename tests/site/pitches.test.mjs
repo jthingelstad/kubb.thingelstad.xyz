@@ -38,6 +38,7 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       ApiUrlPermission: "AWS::Lambda::Permission",
       ApiUrlInvokePermission: "AWS::Lambda::Permission",
       OriginKey: "AWS::SecretsManager::Secret",
+      CardKey: "AWS::SecretsManager::Secret",
       MailConfigurationSet: "AWS::SES::ConfigurationSet",
       MailSender: "AWS::SES::EmailIdentity",
     },
@@ -46,6 +47,10 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
   assert.equal(R.OriginKey.Properties.Name, "throwing-wood/api-origin-key");
   assert.ok(R.OriginKey.Properties.GenerateSecretString);
   assert.ok(!("SecretString" in R.OriginKey.Properties));
+  // and so is the card key, which the pitch Worker shares (PROTOCOL.md section 3b)
+  assert.equal(R.CardKey.Properties.Name, "throwing-wood/card-key");
+  assert.ok(R.CardKey.Properties.GenerateSecretString);
+  assert.ok(!("SecretString" in R.CardKey.Properties));
   assert.equal(R.ApiFunction.Properties.FunctionName, "throwing-wood-api");
   // the shared push secret, unused since 2026-12-02, was deleted on 2026-12-04
   assert.equal(R.PushSecret, undefined);
@@ -163,6 +168,13 @@ test("the client function runs behind the edge and can only archive client recor
   assert.equal(env.API_ROUTES, "site");
   assert.equal(env.ORIGIN_GATE, "on");
   assert.deepEqual(env.ORIGIN_KEY_ARN, { Ref: "OriginKey" });
+  // the client function signs player cards; the push function never reads the key
+  assert.deepEqual(env.CARD_KEY_ARN, { Ref: "CardKey" });
+  assert.equal(
+    R.ApiFunction.Properties.Environment.Variables.CARD_KEY_ARN,
+    undefined,
+  );
+  assert.doesNotMatch(JSON.stringify(R.ApiRole.Properties.Policies), /CardKey/);
   assert.ok(!Object.keys(env).some((k) => k.startsWith("PUSH_")));
   const policy = R.SiteApiRole.Properties.Policies[0].PolicyDocument.Statement;
   assert.doesNotMatch(

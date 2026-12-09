@@ -95,7 +95,11 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       k,
       topic,
       sent,
-      body: { ...body, meta: body.meta ?? {} },
+      body: {
+        ...body,
+        meta: body.meta ?? {},
+        accounts: accountsOf(body.accounts),
+      },
     };
   }
   if (topic === "act") {
@@ -123,10 +127,38 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       k,
       topic,
       sent,
-      body: { ...body, meta: body.meta ?? {} },
+      body: {
+        ...body,
+        meta: body.meta ?? {},
+        accounts: accountsOf(body.accounts),
+      },
     };
   }
   bad("`topic` must be start, act, keep or open.");
+}
+
+// Each seat's account, as the pitch names them in a `start` or `keep` (PROTOCOL.md
+// section 3b): { A: [acct | null], B: [...] }, each side in the match header's order, an
+// account a 16-character id. Null when there is none, or it is not that shape (the push
+// is still taken: a match's record is worth more than its accounts).
+const ACCOUNT = /^[A-Za-z0-9_-]{16}$/;
+export function accountsOf(x) {
+  if (!isObject(x)) return null;
+  const keys = Object.keys(x);
+  if (!keys.every((k) => k === "A" || k === "B")) return null;
+  const out = {};
+  let any = false;
+  for (const side of ["A", "B"]) {
+    const list = x[side] ?? [];
+    if (!Array.isArray(list) || list.length > 12) return null;
+    for (const a of list) {
+      if (a === null) continue;
+      if (typeof a !== "string" || !ACCOUNT.test(a)) return null;
+      any = true;
+    }
+    out[side] = [...list];
+  }
+  return any ? out : null;
 }
 
 function checkSnap(snap, limits) {

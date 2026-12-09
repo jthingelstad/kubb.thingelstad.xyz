@@ -27,12 +27,13 @@ shift 3
 test "$1" = --mode || exit 1
 test -z "\${DEV_KEY:-}" || exit 1
 if test "$2" = pitch; then
-  test "$#" -eq 2 && test -z "\${PUSH_SECRET+set}" || exit 1
+  test "$#" -eq 2 && test -z "\${PUSH_SECRET+set}" && test -z "\${CARD_KEY+set}" || exit 1
   echo pitch >> deploys
   exit 0
 fi
 test "$2" = production || exit 1
 test "$PUSH_SECRET" = "$EXPECT_PUSH" || exit 1
+test "$CARD_KEY" = "$EXPECT_CARD" || exit 1
 echo production >> deploys
 shift 2
 test "$1" = --secrets-file && test "$#" -eq 2 || exit 1
@@ -52,6 +53,7 @@ test "$1 $2 $3" = "secretsmanager get-secret-value --secret-id" || exit 1
 test "$5 $6 $7 $8" = "--query SecretString --output text" || exit 1
 case "$4" in
 throwing-wood/push-secret-production) v=mock-fetched-production ;;
+throwing-wood/card-key) v=mock-fetched-card ;;
 *) exit 1 ;;
 esac
 case "\${STUB_AWS:-ok}" in
@@ -83,7 +85,7 @@ esac
   return { dir, run, read, clear };
 }
 
-const expected = "PUSH_SECRET=${PUSH_SECRET}\n";
+const expected = "PUSH_SECRET=${PUSH_SECRET}\nCARD_KEY=${CARD_KEY}\n";
 const quiet = (res) =>
   assert.doesNotMatch(res.stderr + res.stdout, /mock-|\{\{resolve/);
 
@@ -93,8 +95,10 @@ test("Worker deploy passes only the supplied production binding through to cf", 
   // DEV_KEY in the environment never reaches the deployed Worker.
   const prod = run("production", {
     PUSH_SECRET: "mock-production",
+    CARD_KEY: "mock-card",
     DEV_KEY: "unused",
     EXPECT_PUSH: "mock-production",
+    EXPECT_CARD: "mock-card",
   });
   assert.equal(prod.status, 0, prod.stderr);
   quiet(prod);
@@ -104,8 +108,10 @@ test("Worker deploy passes only the supplied production binding through to cf", 
   await clear();
   const token = run("production", {
     PUSH_SECRET: "mock-production",
+    CARD_KEY: "mock-card",
     CLOUDFLARE_API_TOKEN: "mock-token",
     EXPECT_PUSH: "mock-production",
+    EXPECT_CARD: "mock-card",
   });
   assert.equal(token.status, 0, token.stderr);
   quiet(token);
@@ -113,8 +119,11 @@ test("Worker deploy passes only the supplied production binding through to cf", 
   for (const env of [
     { PUSH_SECRET: "" },
     { PUSH_SECRET: "{{resolve:mock}}" },
+    { PUSH_SECRET: "mock-production", CARD_KEY: "" },
+    { PUSH_SECRET: "mock-production", CARD_KEY: "{{resolve:mock}}" },
     {
       PUSH_SECRET: "mock-production",
+      CARD_KEY: "mock-card",
       CLOUDFLARE_API_TOKEN: "{{resolve:mock}}",
     },
   ]) {
@@ -138,7 +147,10 @@ test("Worker deploy passes only the supplied production binding through to cf", 
 
 test("Worker deploy reads an absent binding from Secrets Manager", async (t) => {
   const { dir, run, read, clear } = await stage(t);
-  const prod = run("production", { EXPECT_PUSH: "mock-fetched-production" });
+  const prod = run("production", {
+    EXPECT_PUSH: "mock-fetched-production",
+    EXPECT_CARD: "mock-fetched-card",
+  });
   assert.equal(prod.status, 0, prod.stderr);
   quiet(prod);
   const bindings = await read("bindings");
@@ -146,7 +158,9 @@ test("Worker deploy reads an absent binding from Secrets Manager", async (t) => 
   assert.equal(
     await read("aws.log"),
     "cloud-engineer us-east-1 secretsmanager get-secret-value --secret-id " +
-      "throwing-wood/push-secret-production --query SecretString --output text\n",
+      "throwing-wood/push-secret-production --query SecretString --output text\n" +
+      "cloud-engineer us-east-1 secretsmanager get-secret-value --secret-id " +
+      "throwing-wood/card-key --query SecretString --output text\n",
   );
   await clear();
 
@@ -154,6 +168,7 @@ test("Worker deploy reads an absent binding from Secrets Manager", async (t) => 
     AWS_PROFILE: "mock-profile",
     AWS_REGION: "mock-region",
     EXPECT_PUSH: "mock-fetched-production",
+    EXPECT_CARD: "mock-fetched-card",
   });
   assert.equal(other.status, 0, other.stderr);
   quiet(other);

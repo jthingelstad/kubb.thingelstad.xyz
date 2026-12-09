@@ -17,10 +17,14 @@
 //                         the last finished match whose two halves are both in, copied
 //                         from its half item by whichever push brought the second: so a rematch's
 //                         first half never hides the last match's replay. A year.
-//   pitch#<code>  game#<n>  { made, n, v, z, s, hash, cpu?, level?, checked?, exp }
+//   pitch#<code>  game#<n>  { made, n, v, z, s, hash, cpu?, level?, accounts?, checked?,
+//                             exp }
 //                         match n's own replay, written beside `replay` when it is made
 //                         whole, so a series' or a rematch's earlier games keep their
-//                         link (`replay?pitch=&n=`). A pitch made again under its code
+//                         link (`replay?pitch=&n=`). `accounts` (on the half and
+//                         replay items too) is each seat's account as the keep named
+//                         them ({ A: [acct | null], B }, PROTOCOL.md section 3b): kept for
+//                         badges, never served. A pitch made again under its code
 //                         replaces an older `made`'s game n, never a newer. A year.
 //                         `checked` { v, ok } on both: the verdict on the match's result
 //                         (putChecked, API.md "Verified results").
@@ -429,7 +433,10 @@ export function dynamoStore({ client, table, now = Date.now }) {
         },
       ),
 
-    putKept: (code, { made, n, v, data, hash = null, cpu, level, exp }) =>
+    putKept: (
+      code,
+      { made, n, v, data, hash = null, cpu, level, accounts = null, exp },
+    ) =>
       half(
         code,
         { made, n },
@@ -440,6 +447,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
           exp,
           ...(cpu ? { cpu } : {}),
           ...(level ? { level } : {}),
+          ...(accounts ? { accounts } : {}),
         },
         {
           condition: "attribute_not_exists(#v) OR #v < :v",

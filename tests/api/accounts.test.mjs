@@ -34,9 +34,12 @@ import {
   viewerIp,
 } from "../../backend/api/handler.mjs";
 import { NAMES } from "../../backend/pitch-server/names.mjs";
+import { CARD, readCard } from "../../backend/pitch-server/card.mjs";
+import { Harness } from "../pitch-server/harness.mjs";
 import { fakeDynamo } from "./fake-dynamo.mjs";
 
 const T0 = Date.UTC(2026, 11, 8, 12, 0, 0);
+const CARD_KEY = "test-card-key-not-a-secret";
 const ORIGIN = "https://play.throwingwood.com";
 const EMAIL = "player@example.com";
 const NAME = "Brave Birch";
@@ -58,6 +61,7 @@ function setup({
   limits = ACCOUNT_LIMITS,
   // addresses already on the list (signed up on the website's own form)
   listed = [],
+  cardKey = async () => CARD_KEY,
 } = {}) {
   let t = T0;
   const now = () => t;
@@ -106,6 +110,7 @@ function setup({
       names: NAMES,
       cookie: { name: "__Host-tw_session", secure: true },
       signinOrigin: ORIGIN,
+      cardKey,
       limits,
     },
   });
@@ -1106,4 +1111,97 @@ test("the outside services, over a fake fetch: Turnstile, Buttondown, Open-Meteo
   assert.equal(u.host, "geocoding-api.open-meteo.com");
   assert.equal(u.searchParams.get("name"), "Vis");
   assert.equal(u.searchParams.get("count"), "8");
+});
+
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: the card token: signed, an hour, what the pitch reads`, async () => {
+    const s = setup({ kind });
+    const token = (cookie) => s.call("POST", "/account/card-token", { cookie });
+    assert.equal((await token()).status, 401);
+    const { cookie, res } = await s.signIn();
+    const id = res.json.account.id;
+    // no card yet
+    const none = await token(cookie);
+    assert.equal(none.status, 409);
+    assert.equal(none.json.error, "no-card");
+    await s.call("PUT", "/account/card", {
+      cookie,
+      body: { name: NAME, king: "mars", city: CITY },
+    });
+    const ok = await token(cookie);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(Object.keys(ok.json).sort(), ["card", "expires"]);
+    assert.equal(ok.json.expires, T0 + CARD.ttl * 1000);
+    assert.match(ok.json.card, /^tw1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/);
+    const read = readCard(ok.json.card, CARD_KEY, T0);
+    assert.deepEqual(read.card, {
+      acct: id,
+      name: NAME,
+      king: "mars",
+      country: CITY.country,
+      city: { name: CITY.name, region: CITY.region },
+      iat: T0 / 1000,
+      exp: T0 / 1000 + CARD.ttl,
+    });
+    assert.equal(
+      readCard(ok.json.card, CARD_KEY, ok.json.expires).why,
+      "expired",
+    );
+    assert.equal(readCard(ok.json.card, "another key", T0).why, "invalid");
+    // the pitch takes it: its core, with the same key
+    const h = new Harness({ options: { cardKey: CARD_KEY }, now: T0 });
+    const j = h.join("a", "anna", { rev: 3, card: ok.json.card });
+    assert.deepEqual(j.card, { taken: true });
+    assert.deepEqual(j.members[0].card, {
+      name: NAME,
+      king: "mars",
+      country: CITY.country,
+      signedIn: true,
+    });
+    // GET is not the method
+    assert.equal(
+      (await s.call("GET", "/account/card-token", { cookie })).status,
+      405,
+    );
+  });
+
+test("the card token without a key is 503, and a key that fails to read too", async () => {
+  for (const cardKey of [
+    async () => null,
+    async () => {
+      throw new Error("Secrets Manager said no");
+    },
+  ]) {
+    const s = setup({ cardKey });
+    const { cookie } = await s.signIn();
+    await s.call("PUT", "/account/card", {
+      cookie,
+      body: { name: NAME, king: "mars", city: CITY },
+    });
+    const r = await s.call("POST", "/account/card-token", { cookie });
+    assert.equal(r.status, 503);
+    assert.equal(r.json.error, "unavailable");
+  }
+});
+
+test("accountsFromEnv reads the card key from CARD_KEY_ARN, else none", async () => {
+  const env = { ACCOUNTS_TABLE: "accounts", MAIL_FROM: "x" };
+  const none = accountsFromEnv(env, {
+    client: {},
+    read: () => async () => "k",
+  });
+  assert.equal(await none.cardKey(), null);
+  const asked = [];
+  const some = accountsFromEnv(
+    { ...env, CARD_KEY_ARN: "arn:card" },
+    {
+      client: {},
+      read: (id) => {
+        asked.push(id);
+        return async () => "the-card-key";
+      },
+    },
+  );
+  assert.equal(await some.cardKey(), "the-card-key");
+  assert.ok(asked.includes("arn:card"));
 });

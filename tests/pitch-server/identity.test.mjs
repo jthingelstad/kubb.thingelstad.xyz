@@ -12,6 +12,7 @@ import {
   step,
   LIMITS,
   MEMBER_KEY,
+  CARD_REVISION,
   REVISION,
 } from "../../backend/pitch-server/core.mjs";
 
@@ -81,10 +82,11 @@ test("revision 1 is refused: a join that does not say revision 2 is told to upda
   assert.equal(h.state.members.size, 0);
   assert.equal(h.pushes.length, 0, "no `open` pushed");
   assert.deepEqual(h.closed, [], "the socket is not closed: the client stops");
-  // a revision that is not a number is a bad message; a later one is taken as 2
+  // a revision that is not a number is a bad message; one past the newest (revision 3,
+  // player cards) is taken as 3
   assert.equal(h.join("odd", "anna", { rev: "2" }).code, "bad-message");
-  const a = h.join("a", "anna", { rev: 3 });
-  assert.deepEqual([a.t, a.rev], ["joined", REVISION]);
+  const a = h.join("a", "anna", { rev: 4 });
+  assert.deepEqual([a.t, a.rev], ["joined", CARD_REVISION]);
   assert.match(a.key, MEMBER_KEY);
   // a member on the pitch is refused the same way when its client is too old, and
   // keeps its place

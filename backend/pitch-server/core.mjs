@@ -23,6 +23,7 @@
 // a default is dropped, and a lobby write or start naming one is refused.
 
 import { NAMES } from "./names.mjs";
+import { publicCard, readCard } from "./card.mjs";
 
 export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
 export const MEMBER_ID = /^[A-Za-z0-9_-]{8,40}$/;
@@ -35,6 +36,10 @@ export const MEMBER_KEY = /^[A-Za-z0-9_-]{32}$/;
 // nothing, or 1, is an old build's and is refused `update` (revision 1, where a member
 // id was its only credential, was removed on 2026-12-01).
 export const REVISION = 2;
+// The newest revision this pitch speaks (PROTOCOL.md section 3b): a join that says
+// `rev: 3` may carry a player card, and its connection is sent the cards of the others.
+// A join above 3 is taken as 3; a revision 2 join is answered exactly as before.
+export const CARD_REVISION = 3;
 export const ROLES = Object.freeze(["player", "observer"]);
 export const OPEN_STATES = Object.freeze(["waiting", "playing", "over"]);
 
@@ -153,6 +158,10 @@ export const OPTIONS = Object.freeze({
   // Kid match is refused `kid` (PROTOCOL.md "Kid matches"; Jamie, 2026-12-08: Kid mode
   // is its own game, played on one device, never online). Off until release day.
   refuseKid: false,
+  // The key player cards are checked with (PROTOCOL.md section 3b; the Worker's
+  // CARD_KEY, the pitches stack's `throwing-wood/card-key`). Null: no card is taken, and
+  // a revision 3 join that carries one joins as a guest, told `why: "off"`.
+  cardKey: null,
 });
 
 export class PitchError extends Error {
@@ -168,13 +177,22 @@ export function resolveOptions(options = {}) {
   const commitOrder = options.commitOrder ?? OPTIONS.commitOrder;
   const unknownPitch = options.unknownPitch ?? OPTIONS.unknownPitch;
   const refuseKid = options.refuseKid ?? OPTIONS.refuseKid;
+  const cardKey = options.cardKey ?? OPTIONS.cardKey;
   if (!["relay-first", "write-first"].includes(commitOrder))
     throw new TypeError(`commitOrder: ${commitOrder}`);
   if (!["open", "refuse"].includes(unknownPitch))
     throw new TypeError(`unknownPitch: ${unknownPitch}`);
   if (typeof refuseKid !== "boolean")
     throw new TypeError(`refuseKid: ${refuseKid}`);
-  return Object.freeze({ limits, commitOrder, unknownPitch, refuseKid });
+  if (cardKey !== null && (typeof cardKey !== "string" || !cardKey))
+    throw new TypeError("cardKey must be a key or null");
+  return Object.freeze({
+    limits,
+    commitOrder,
+    unknownPitch,
+    refuseKid,
+    cardKey,
+  });
 }
 
 // The size of text as UTF-8, without TextEncoder's copy.
@@ -304,6 +322,7 @@ function connState(st, conn, now) {
     const L = st.opts.limits;
     c = {
       member: null,
+      rev: REVISION, // the revision its join spoke (CARD_REVISION: it is sent cards)
       msg: bucket(L.msgBurst, now),
       cast: bucket(L.castBurst, now),
       resync: bucket(L.resyncBurst, now),
@@ -481,19 +500,40 @@ function dispatch(cx, conn, c, msg, bytes) {
 
 // ---------- views ----------
 
-const memberView = (id, m) => ({
-  id,
-  role: m.role,
-  connected: Boolean(m.conn),
-  joined: m.joined,
-  since: m.since,
-  me: m.me,
-});
+// A member as a connection of revision `rev` is shown it. A revision 3 connection also
+// sees a member's card (`card`: its public fields, never the account), when it has one;
+// a revision 2 connection is shown exactly what it was before cards (PROTOCOL.md 3b).
+const memberView = (id, m, rev = REVISION) => {
+  const v = {
+    id,
+    role: m.role,
+    connected: Boolean(m.conn),
+    joined: m.joined,
+    since: m.since,
+    me: m.me,
+  };
+  if (rev >= CARD_REVISION && m.card) v.card = publicCard(m.card);
+  return v;
+};
 
-const membersView = (st) =>
+const membersView = (st, rev = REVISION) =>
   [...st.members.entries()]
-    .map(([id, m]) => memberView(id, m))
+    .map(([id, m]) => memberView(id, m, rev))
     .sort((a, b) => a.joined - b.joined);
+
+const connRev = (st, conn) => st.conns.get(conn)?.rev ?? REVISION;
+
+// A frame that shows members (`frameFor(rev)`, built with that revision's views) sent
+// to `conns`: one frame to all when nothing in it differs by revision (`carded` false:
+// no member it shows has a card), else the revision 2 frame to revision 2 connections
+// and the revision 3 frame to the rest, both with the same stamp.
+function sendViews(cx, conns, carded, frameFor) {
+  if (!carded) return send(cx, conns, frameFor(REVISION));
+  const old = conns.filter((c) => connRev(cx.st, c) < CARD_REVISION);
+  const neu = conns.filter((c) => connRev(cx.st, c) >= CARD_REVISION);
+  send(cx, old, frameFor(REVISION));
+  send(cx, neu, frameFor(CARD_REVISION));
+}
 
 function publicLimits(L) {
   const keys = [
@@ -575,13 +615,13 @@ export function matchView(st, n, seq, forceFull = false) {
   };
 }
 
-function stateFrame(st, now) {
+function stateFrame(st, now, rev = REVISION) {
   return {
     t: "state",
     s: st.s,
     ts: now,
     host: st.host,
-    members: membersView(st),
+    members: membersView(st, rev),
     v: st.doc.v,
     by: st.doc.by,
     doc: st.doc.value,
@@ -675,7 +715,7 @@ function onResync(cx, conn, c) {
     return;
   }
   c.owedState = false;
-  sendWhole(cx, conn, stateFrame(cx.st, cx.now));
+  sendWhole(cx, conn, stateFrame(cx.st, cx.now, c.rev));
 }
 
 // What each connection is owed (a `state`, its member's `member` frame), sent now if its
@@ -696,7 +736,7 @@ function payOwed(cx) {
     }
     if (c.owedState && take(c.resync, L.resyncRate, L.resyncBurst, now)) {
       c.owedState = false;
-      sendWhole(cx, conn, stateFrame(st, now));
+      sendWhole(cx, conn, stateFrame(st, now, c.rev));
     }
   }
 }
@@ -1119,6 +1159,8 @@ function onJoin(cx, conn, c, msg) {
       "This version of the game is too old to play online. Update it to play.",
       { rev: REVISION },
     );
+  // the revision this connection speaks from here on: 2, or 3 for any above
+  const rev = Math.min(msg.rev, CARD_REVISION);
   const role = msg.role ?? "player";
   if (!ROLES.includes(role))
     throw new PitchError("bad-message", "`role` is player or observer.");
@@ -1248,12 +1290,34 @@ function onJoin(cx, conn, c, msg) {
       cx.dirty.pitch = true;
     }
   }
+  // A player card (revision 3, PROTOCOL.md section 3b): checked as a key is, and kept
+  // with the member for as long as it stays on this connection. Every join sets it
+  // again: a join without one (a revision 2 join, a guest, a card that does not pass)
+  // leaves the member with none. A card that does not pass never refuses the join.
+  let cardCheck = null;
+  if (rev >= CARD_REVISION && msg.card !== undefined && msg.card !== null) {
+    const r = readCard(msg.card, st.opts.cardKey, now);
+    m.card = r.card
+      ? {
+          acct: r.card.acct,
+          name: r.card.name,
+          king: r.card.king,
+          country: r.card.country,
+          exp: r.card.exp,
+        }
+      : null;
+    cardCheck = r.card
+      ? { taken: true }
+      : { taken: false, why: r.why, message: CARD_WHY[r.why] };
+  } else m.card = null;
+  if (!m.card) delete m.card;
   const old = m.conn;
   m.me = me;
   m.conn = conn;
   if (place) m.addr = place;
   m.since = now;
   c.member = id;
+  c.rev = rev;
   let opened = false;
   if (st.fresh) {
     st.fresh = false;
@@ -1271,7 +1335,7 @@ function onJoin(cx, conn, c, msg) {
     conn,
     member: id,
     role,
-    rev: REVISION,
+    rev,
   });
   // A pitch just made says so, with the name of the player who made it (the host),
   // so its link's preview is that pitch's from the first moment ("CHEERFUL CEDAR IS
@@ -1289,12 +1353,13 @@ function onJoin(cx, conn, c, msg) {
       host: st.host,
       ...stamp(cx),
     });
-  send(cx, joinedConns(st, { except: conn }), {
+  const told = stamp(cx);
+  sendViews(cx, joinedConns(st, { except: conn }), Boolean(m.card), (r) => ({
     t: "member",
-    member: memberView(id, m),
+    member: memberView(id, m, r),
     host: st.host,
-    ...stamp(cx),
-  });
+    ...told,
+  }));
   if (old && old !== conn) {
     // The same member on a second connection replaces the first.
     const oc = st.conns.get(old);
@@ -1311,7 +1376,7 @@ function onJoin(cx, conn, c, msg) {
     host: st.host,
     s: st.s,
     ts: now,
-    members: membersView(st),
+    members: membersView(st, rev),
     limits: publicLimits(L),
     v: st.doc.v,
     by: st.doc.by,
@@ -1321,8 +1386,10 @@ function onJoin(cx, conn, c, msg) {
   if (!(msg.v === st.doc.v && st.doc.v > 0)) frame.doc = st.doc.value;
   // The revision, and the member's key, to this socket only. Never in any other frame,
   // record or push.
-  frame.rev = REVISION;
+  frame.rev = rev;
   frame.key = m.key;
+  // revision 3: what became of the card this join carried (section 3b)
+  if (cardCheck) frame.card = cardCheck;
   sendWhole(cx, conn, frame);
 }
 
@@ -1342,13 +1409,23 @@ function onMe(cx, c, who, msg) {
 }
 
 function tellMe(cx, id, m) {
-  send(cx, joinedConns(cx.st), {
+  const t = stamp(cx);
+  sendViews(cx, joinedConns(cx.st), Boolean(m.card), (r) => ({
     t: "member",
-    member: memberView(id, m),
+    member: memberView(id, m, r),
     host: cx.st.host,
-    ...stamp(cx),
-  });
+    ...t,
+  }));
 }
+
+// What a revision 3 `joined` says of a card that was not taken (`card.why`).
+const CARD_WHY = Object.freeze({
+  off: "This pitch does not show player cards yet. You are playing as a guest.",
+  invalid: "Your player card could not be checked. You are playing as a guest.",
+  expired:
+    "Your player card has run out. You are playing as a guest until it is renewed.",
+  name: "The name on your player card is not one the game makes. You are playing as a guest.",
+});
 
 // The host takes a member off the pitch: gone as with `leave`, told `replaced` (with
 // `why: "kicked"`) and closed 4001 as every client already handles, and refused
@@ -1475,12 +1552,13 @@ function onClose(cx, conn) {
   if (c.member === st.host) st.hostAway = now;
   markGone(cx);
   cx.dirty.members = true;
-  send(cx, joinedConns(st), {
+  const t = stamp(cx);
+  sendViews(cx, joinedConns(st), Boolean(m.card), (r) => ({
     t: "member",
-    member: memberView(c.member, m),
+    member: memberView(c.member, m, r),
     host: st.host,
-    ...stamp(cx),
-  });
+    ...t,
+  }));
 }
 
 // ---------- the lobby document ----------
@@ -1652,7 +1730,10 @@ function onStart(cx, conn, who, msg) {
     ids: new Map(),
     snap0: msg.snap, // the first snapshot: the log's start (revision 2)
     hosts: [who.id], // every member who has been host during the match
+    accounts: null,
   };
+  // each seat's account as the cards stood at the start (section 3b), for the pushes only
+  st.match.accounts = seatAccounts(st);
   cx.dirty.match = true;
   cx.dirty.head = true;
   cx.clearActs = true;
@@ -1687,7 +1768,42 @@ function onStart(cx, conn, who, msg) {
     meta,
     h0: msg.h,
     snap: msg.snap,
+    ...(st.match.accounts ? { accounts: st.match.accounts } : {}),
   });
+}
+
+// The account of each seat of the match the document's header names (`match.players`,
+// side by side in its order), from the cards its members hold: { A: [acct | null],
+// B: [...] }, null for a computer seat or a member with no card. Null when no seat has
+// an account (or the header names nobody), so a match of guests pushes what it always
+// did. Only ever in the `start` and `keep` pushes to the api (PROTOCOL.md section 3b):
+// never in a frame, a log line or the `/dev` view.
+function seatAccounts(st) {
+  const players = st.doc.value?.match?.players;
+  if (!isObject(players)) return null;
+  const out = {};
+  let any = false;
+  for (const side of SIDES) {
+    const list = Array.isArray(players[side]) ? players[side] : [];
+    out[side] = list.map((p) => {
+      const id = typeof p?.id === "string" ? p.id : null;
+      const acct = (id && st.members.get(id)?.card?.acct) || null;
+      if (acct) any = true;
+      return acct;
+    });
+  }
+  return any ? out : null;
+}
+
+// A card as the members record keeps it (on waking): its fields, or nothing.
+function keptCard(c) {
+  return (
+    isObject(c) &&
+    typeof c.acct === "string" &&
+    typeof c.name === "string" &&
+    typeof c.king === "string" &&
+    typeof c.country === "string"
+  );
 }
 
 function onAct(cx, conn, who, msg) {
@@ -1937,6 +2053,7 @@ export function keptReplay(st, now) {
     meta: M.meta,
     h0: M.h0,
     log: M.acts.map((r) => ({ a: r.a, h: r.h, ts: r.ts })),
+    ...(M.accounts ? { accounts: M.accounts } : {}),
   };
 }
 
@@ -2184,6 +2301,7 @@ const membersRecord = (st) =>
     on: Boolean(m.conn),
     key: m.key,
     ...(m.addr ? { addr: m.addr } : {}),
+    ...(m.card ? { card: m.card } : {}),
   }));
 
 function matchRecord(m) {
@@ -2194,6 +2312,7 @@ function matchRecord(m) {
     at: m.at,
     snap0: m.snap0 ?? null,
     hosts: m.hosts,
+    ...(m.accounts ? { accounts: m.accounts } : {}),
   };
 }
 
@@ -2223,6 +2342,7 @@ function readMatch(stored) {
     hosts: Array.isArray(match.hosts)
       ? match.hosts
       : [stored.pitch.host].filter(Boolean),
+    accounts: isObject(match.accounts) ? match.accounts : null,
   };
 }
 
@@ -2276,6 +2396,8 @@ export function rebuildPitch({
   for (const k of conns) {
     const c = connState(st, k.conn, now);
     if (typeof k.addr === "string" && k.addr) c.addr = k.addr;
+    if (Number.isSafeInteger(k.rev) && k.rev >= REVISION)
+      c.rev = Math.min(k.rev, CARD_REVISION);
   }
   if (!stored?.pitch) return { state: st, effects: [] };
 
@@ -2324,6 +2446,7 @@ export function rebuildPitch({
       conn: null,
       key: keyed ? r.key : mintKey(),
       ...(typeof r.addr === "string" ? { addr: r.addr } : {}),
+      ...(keptCard(r.card) ? { card: r.card } : {}),
     });
     if (r.on) wasOn.push(r.id);
     else wasOff.add(r.id);
@@ -2388,12 +2511,13 @@ export function rebuildPitch({
     m.since = now;
     if (id === st.host) st.hostAway = now;
     cx.dirty.members = true;
-    send(cx, joinedConns(st), {
+    const t = stamp(cx);
+    sendViews(cx, joinedConns(st), Boolean(m.card), (r) => ({
       t: "member",
-      member: memberView(id, m),
+      member: memberView(id, m, r),
       host: st.host,
-      ...stamp(cx),
-    });
+      ...t,
+    }));
   }
   if (wasOn.length) markGone(cx);
   settle(cx);
