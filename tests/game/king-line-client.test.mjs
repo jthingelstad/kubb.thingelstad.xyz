@@ -4,7 +4,7 @@
 // here. The words are not there while the offered aim is clear, come when STAND walks the
 // thrower onto the king's line (two fingers, or a sideways scroll, since web 1.26.0), stay
 // clear of the king, the target, the bar, the minimap and the tray, and go the moment the
-// line is clear: by mouse and by finger, for a learner, for a Kid match and with reduced
+// line is clear: by mouse and by finger, for a learner, and with reduced
 // motion; never on a throw this page only watches.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -32,8 +32,9 @@ before(async () => {
   if (!available) return;
   env = await serve({ build: true });
   for (const [name, o] of Object.entries({
+    // (no Kid position: engine 2.1.1 has no Kid match to adopt; a Kid match is a 2.0
+    // host's pitch on 1.13 alone)
     park: { seed: 1, scene: "day" },
-    kid: { seed: 1, scene: "day", computer: "kid" },
   })) {
     const e = await fieldBaton(o);
     assert.ok(e, `${name}: a baton at a field kubb past the king`);
@@ -300,16 +301,6 @@ browserTest(
     }
   },
 );
-
-browserTest("the king in the line: a Kid match says so too", async () => {
-  const page = await at("portrait", { position: "kid" });
-  try {
-    await onAndOff(page, { touch: true });
-    assert.deepEqual(page.errors, []);
-  } finally {
-    await page.context().close();
-  }
-});
 
 browserTest(
   "the king in the line: with reduced motion the words come and go with no animation",
