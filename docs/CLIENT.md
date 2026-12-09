@@ -1196,6 +1196,44 @@ polling); the lobby's is `src/ui/pitch-place.js` (`Lobby.setFinding`); the calls
 are `src/net/finding.js` (`FIND_WORDS`). The card token and the place and watch calls go to
 the page's own `/api` with the sign-in cookie, as the account's do.
 
+## Badges
+
+Throwing Wood 2.1's badges (the plan's "Badges"; Jamie, 2026-12-08), built dark: shown only
+while both `socialOn("badges")` and `socialOn("accounts")` are on (`?social=accounts,badges`
+on this machine), and only for a match on an engine with badges (2.1 and later,
+`engineHasBadges` in `src/game/badge-flow.js`). Never for a Kid match, a 1.13 match, a
+replay or an observer.
+
+- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): after the winner card,
+  each player's card turns over in turn, yours first, naming new badges and level-ups in
+  the engine's words ("Triple, Club"). Computer seats sit out. With nothing new it skips
+  straight past; one tap skips; NEXT GAME is always one tap away (on a pitch, the rematch;
+  solo, the menu's). A guest's card is faded with "Sign in to keep these": SIGN IN opens
+  the sign-in sheet, then keeps the match (a pitch's by claiming its seat, a solo match by
+  sending it again with the cookie).
+- **What is new is worked out here.** The engine's `badges.facts` over the match's start
+  and log (about four seconds, so in a Web Worker: `src/engine/badges-worker.js`, the
+  `badgesUrl` bundle, which takes badges calls only), then `badges.diff` between the
+  levels before and after (`badgeMoment` in `src/net/badges.js`). Your own counts come
+  from `GET /api/account/badges`; another player's from the badges on their card
+  (PROTOCOL.md section 3b). Throws and Matches are counted on top locally; badges only
+  the api can count (Together, Rhythm) show when the api has them.
+- **Keeping a pitch's match.** A signed-in player whose seat the pitch named no account
+  for (it joined without a card, or with `pitches` off) claims the seat
+  quietly: `POST /api/account/claim` with a proof made from the member key it holds for
+  the pitch (`seatProof`, WebCrypto), asked again while the api says `not-yet`
+  (backend/api/API.md "Claiming a match").
+- **A solo match** is sent with `credentials: "same-origin"` while badges are on, so a
+  signed-in player's device match earns Throws and Matches (API.md "game").
+- **The king's adornment** (`ADORN` and `drawKing` in `src/ui/king-picker.js`): steps 1 to
+  3, from `adornment` (`account/badges`, a card's `adorn`), drawn as a simple mark on the
+  player card, the king picker and the badge moment: a band, a cape, a gold crown. The
+  seam for Jamie's art is `drawKing`'s `adorn` branch. Settings' account rows show the
+  king with it and "N badge levels earned".
+
+`tests/net/badges.test.mjs` and `tests/game/badges-client.test.mjs` (a fake api, all on
+this machine) hold it; the api's side is `tests/api/badges.test.mjs`.
+
 ## Replays
 
 A finished match on a shared pitch can be watched again (Jamie, 2026-11-16: "When a game

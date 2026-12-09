@@ -247,7 +247,17 @@ another player.
   account (or the header names nobody), so a match of guests pushes exactly what it
   always did. `act` pushes carry none.
 - One account may hold a card on two members of one pitch (two devices); the pitch does
-  not stop it. Badges (later) count a match once an account.
+  not stop it. Badges count a match once an account.
+- **Badges on the card.** A card token may carry `adorn` (0 to 3) and `b`
+  (`{ "<badge id>": [count, level] }`, at most 40; backend/api/API.md "The card token");
+  a token is at most 1600 characters. A revision 3 member view's `card` then adds `adorn`
+  and `badges`. A revision 2 connection sees neither.
+- **What a kept match tells the api for badges.** The `keep` push adds `host` (the
+  starter's account, when signed in), `series` (`{ of, games }`, when the match is one of
+  a series) and `seats`: per side, each seat's commitment to its member key,
+  `sha256hex(sha256hex("throwing-wood seat <code> <n> <member key>"))`, null for a
+  computer seat or a member with no key (backend/api/API.md "Claiming a match"). The
+  member ids themselves never leave the pitch. Left out when no seat has a key.
 
 ## 4. The host
 
@@ -1177,12 +1187,12 @@ is `[id, key]` of members who left or gave up their place.
 
 ### Pushes
 
-| `topic` | `body`                                                                | When                   |
-| ------- | --------------------------------------------------------------------- | ---------------------- |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`              | each start             |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`               | each stored action     |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts? }` | the action with `over` |
-| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`               | the pitch is made      |
+| `topic` | `body`                                                                                        | When                   |
+| ------- | --------------------------------------------------------------------------------------------- | ---------------------- |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                      | each start             |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                       | each stored action     |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, host?, series?, seats? }` | the action with `over` |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                       | the pitch is made      |
 
 Every push goes through the outbox: it is in the same `persist` as the change it
 reports, and stays there until the object sends `{ type: "pushed", k }` once the AWS
