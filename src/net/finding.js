@@ -50,9 +50,9 @@ export const FIND_WORDS = {
     name ? `${name} · ${LEVEL_WORD[level]}` : LEVEL_WORD[level],
   onNow: (n) =>
     n === 0 ? "Nobody on now" : n === 1 ? "1 on now" : `${n} on now`,
-  joinTitle: "Join a game",
+  joinTitle: "Join a pitch",
   joinNone: "No open games want players right now.",
-  watchTitle: "Watch a game",
+  watchTitle: "Watch a pitch",
   watchNone: "No open games are under way right now.",
   seatsFree: (n) => (n === 1 ? "1 seat free" : `${n} seats free`),
   bots: (level) => (level ? `${LEVEL_WORD[level] ?? level} bots` : "No bots"),

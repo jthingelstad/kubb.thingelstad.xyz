@@ -73,7 +73,7 @@ export function showOnlineGames(root = document, { names = null, list } = {}) {
         `${DAY.format(new Date(g.at))} · ${words.line}`,
       ),
     );
-    const watch = el("a", "btn small", "Watch");
+    const watch = el("a", "btn small", "Replay");
     watch.href = gameLink("", g.code, g.n);
     watch.dataset.test = "your-game-watch";
     const share = el("button", "btn small quiet", "Share");

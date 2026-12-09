@@ -841,7 +841,7 @@ carries).
   (AUTO, AUTO ALL, REST OF GAME; BY HAND and REST OF GAME while it raises itself), and the
   one confirming action at the right (PLACE IT, go; raising by hand, END 1 and END 2, out
   of sight until focused). `slots` in `src/ui/cards.js`.
-- **The winner** (the 1.0 design): REMATCH as the one go button across the card (back to
+- **The winner** (the 1.0 design; the 2.1.2 Words board's words): PLAY AGAIN (REMATCH before web 1.59.0) as the one go button across the card (back to
   the options; on a shared pitch PLAY AGAIN or, in a best-of series, NEXT GAME, every
   player's, which starts the next match with the same teams, with LOBBY beside the plain
   buttons and the series' standing under the winner: docs/MULTIPLAYER.md "Best of";
@@ -850,7 +850,7 @@ carries).
   match against the computer is the share card (src/ui/share.js), which makes the link and
   the reel; on a finished pitch it opens "Share this match" over the winner card
   (`openShareCard`): the pitch's link with COPY LINK, MAKE A HIGHLIGHT REEL (its words follow
-  the reel) and EMBED, BACK quiet. Watching the computer: NEXT MATCH, SCORE SHEET, STOP and
+  the reel) and EMBED, BACK quiet. Watching the computer: NEXT MATCH, SCORE SHEET, STOP THE BOTS and
   HOME.
 - **The menu** (the 1.0 design), from MENU, a word inside the header's plate: a two by two
   grid of plain buttons, SETTINGS, SCORE SHEET (a match), HOW TO THROW and FEEDBACK (with

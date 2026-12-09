@@ -190,7 +190,8 @@ export class Lobby {
       "data-test": "lobby-said",
     });
     this.watchList = h("p.watchers", { "data-test": "watchers" });
-    this.sitOut = button("WATCH INSTEAD", () => hooks.team(null), "quiet", {
+    // SIT OUT: stay in the lobby with no seat (the Words board; WATCH INSTEAD before)
+    this.sitOut = button("SIT OUT", () => hooks.team(null), "quiet", {
       "data-test": "sit-out",
     });
     this.shareBtn = button("SHARE THE LINK", () => hooks.share(), "small", {
@@ -202,7 +203,8 @@ export class Lobby {
     );
     // the pitch's last finished match, when the room keeps its replay
     this.replayBtn = button(
-      "WATCH THE LAST MATCH",
+      // REPLAY: a finished match again (the Words board; WATCH THE LAST MATCH before)
+      "REPLAY",
       () => hooks.replay?.(),
       "small",
       { "data-test": "lobby-replay", hidden: true },

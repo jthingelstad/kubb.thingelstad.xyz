@@ -77,7 +77,7 @@ device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard
   players together ("Computer players", below), in throwing order, each member with a
   dot for connected and HOST and YOU tags (two with one name: the second "II", "Names"
   below). A side of several shows the name it plays as, the host's to pick in a name row
-  (the name and CHANGE). JOIN A, JOIN B, or WATCH INSTEAD (quiet) to sit out; the
+  (the name and CHANGE). JOIN A, JOIN B, or SIT OUT (quiet; WATCH INSTEAD before web 1.59.0) to sit out; the
   host's ADD COMPUTER under each. On a room engine with throw levels each person's row
   ends with their throw ("Bold Birch · Standard throw"). An empty side (nobody and no computer seat) says "The
   computer plays this side." when the other has someone.
@@ -809,10 +809,10 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
   final snapshot to the api, which keeps the replay (API.md); the page looks for it there
   (`GET /api/replay`) for the reel, the embed and anyone who arrives later. Someone who
   arrives at a finished pitch gets the winner card with the teams and WATCH REPLAY as its
-  lead, if the api kept one. After a rematch the lobby offers WATCH THE LAST MATCH until
+  lead, if the api kept one. After a rematch the lobby offers REPLAY (WATCH THE LAST MATCH before web 1.59.0) until
   the next one ends. A match in play is never offered. A pitch left empty for 30 days
   is wiped on the pitch server while the api keeps its replay a year: whoever opens the
-  link after that gets a new lobby that offers WATCH THE LAST MATCH; an observer's link
+  link after that gets a new lobby that offers REPLAY; an observer's link
   shows that match itself (Observers, above).
 - **Watching a replay** (`Pitch.watch`): the pitch stays joined but news waits while the
   replay plays (`ReplayPlayer`, docs/CLIENT.md "Replays"); BACK TO THE PITCH returns to
