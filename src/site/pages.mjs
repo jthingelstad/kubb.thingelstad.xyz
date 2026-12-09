@@ -120,11 +120,14 @@ ${signup()}`;
 // docs/DISTRIBUTION.md and docs/ANALYTICS.md (the apps' anonymous counts, 2026-12-02); the match against the computer kept on the device
 // (src/game/solo-save.js, throwingwood-ios docs/MATCH.md), and the footer's photo,
 // the shared owner's avatar from avatars.micro.blog (src/site/layout.mjs footer, the
-// CSP's img-src), shown on every page but the game's own.
+// CSP's img-src), shown on every page but the game's own. Accounts (on for everyone on
+// the web, Jamie, 2026-12-09): docs/CLIENT.md "Accounts" and backend/api/API.md
+// "Accounts" (the mail through SES, Turnstile, the 15 minutes, the 14 and 90 days, the
+// city to 0.1 degree, Open-Meteo, the newsletter only once the link or code is used).
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Privacy</h1>
-  <p class="lede">Kubb: Throwing Wood is a hobby project. There is no company behind it, just me, Jamie Thingelstad, making a Kubb game for fun. There are no accounts and no ads, and nothing is ever sold. This page says what the game keeps and why, on this website and in the iPhone app.</p>
+  <p class="lede">Kubb: Throwing Wood is a hobby project. There is no company behind it, just me, Jamie Thingelstad, making a Kubb game for fun. Accounts are optional, there are no ads, and nothing is ever sold. This page says what the game keeps and why, on this website and in the iPhone app.</p>
 </section>
 <section class="frame prose" aria-labelledby="yours">
   <h2 class="display" id="yours">What stays with you</h2>
@@ -139,6 +142,14 @@ function privacy({ tinylytics, config = {} }) {
   <p>Anyone with a finished pitch’s link can ask for a highlight reel: a short video of the match’s best throws, made on the game’s server from the kept replay while it can still be watched. A reel shows the team names, which for a player alone on a side is that player’s name, as the replay does. Reels are stored with the website, anyone with the link can watch or download them, and they are deleted a year after the match. A video downloaded or posted elsewhere is out of my hands.</p>
   <p>A match you play against the computer is shared only if you press SHARE AND MAKE THE REEL on its winner card, and only that match, each time you choose to. What is sent is how the match started (including the day and time it began), every throw, and the name you pick on that card for your side; the other side is Computer. Nothing else about you or your device goes with it, and it is not linked to any private record of the match. A shared match is kept for a year under its own link, like a pitch: anyone with the link can watch its replay for 28 days, and its result and reel for the year.</p>
   <p>If you send feedback from the game’s menu, about a throw that looked wrong or anything else, what you type (and any pieces you mark) and the game as it stood are kept privately in the same way, and never published. The game as it stood can include the names of the players in that match.</p>
+</section>
+<section class="frame prose" aria-labelledby="account">
+  <h2 class="display" id="account">If you make an account</h2>
+  <p>An account is optional. Every part of the game works without one. You make one on the website: you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). Before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
+  <p>Accounts are for players 13 and older. The game asks you to tick a box saying so and asks nothing else about your age. If I learn that an account belongs to someone under 13, I delete it.</p>
+  <p>An account has a player card: a name you pick from the game’s words, one of the nine kings, and a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
+  <p>Signing in keeps a cookie in your browser so you stay signed in. It lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE in Settings ends every one of them.</p>
+  <p>In Settings, DOWNLOAD MY DATA gives you everything kept about your account, and DELETE ACCOUNT removes your address, your card and everything kept with them, and takes your address off the newsletter if your account put it there.</p>
 </section>
 <section class="frame prose" aria-labelledby="visits">
   <h2 class="display" id="visits">Visiting the website</h2>
@@ -156,24 +167,25 @@ function privacy({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="newsletter">
   <h2 class="display" id="newsletter">The newsletter</h2>
   <p>You can sign up for news on this site. If you do, your email address goes to Buttondown. Buttondown keeps the list and sends the mail. I use your address only for this newsletter. Every mail has a link to stop it.</p>
-  <p>This website keeps nothing about a sign-up and counts nothing about it.</p>
+  <p>You can also tick “Send me the Throwing Wood newsletter” when you make an account. The box starts unticked. Your address goes to Buttondown only after you use the link or code, so nobody can sign up someone else.</p>
+  <p>This website keeps nothing about a sign-up on its form and counts nothing about it.</p>
 </section>
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
-  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
-  <p>The game doesn’t ask your age or anything about you. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
+  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. Sign-in mail is sent through Amazon SES, and Cloudflare Turnstile checks that a person, not a program, is asking for it. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
+  <p>The game asks nothing about you unless you make an account, and then only your email address and a box saying you are 13 or older. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
   <p>If you want a match taken out of the records, or have a question, <a href="https://www.thingelstad.com/contact/">get in touch</a>. Send the pitch’s link if you have it, and I’ll remove its records.</p>
   <p>If the game starts keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 4 December 2026.</p>
+  <p class="foot__small">Last updated 9 December 2026.</p>
 </section>`;
   return page({
     path: "/privacy/",
     title: `Privacy · ${SITE_TITLE}`,
     description:
-      "What Kubb: Throwing Wood keeps, on the web and on iPhone, and why. A hobby project by one person: no accounts, no ads, nothing sold.",
+      "What Kubb: Throwing Wood keeps, on the web and on iPhone, and why. A hobby project by one person: accounts optional, no ads, nothing sold.",
     body,
     tinylytics,
     release: config.release?.text,
@@ -194,8 +206,9 @@ function privacy({ tinylytics, config = {} }) {
 //   (MatchCards.swift, OnlineCards.swift). The app and the web share a match only
 //   on the same engine (docs/ENGINES.md), hence "up to date".
 // - Names: AGENTS.md "Names". HOW TO THROW is in MENU on both.
-// - What is kept says no more than /privacy/ does ("Playing a match", "Questions,
-//   or taking a match out").
+// - What is kept says no more than /privacy/ does ("Playing a match", "If you make an
+//   account", "Questions, or taking a match out"). SIGN IN, DELETE ACCOUNT and
+//   DOWNLOAD MY DATA are the web's Settings words (src/ui/account.js).
 // Nothing here names the App Store or the TestFlight: /ios/ is where the app is got.
 function support({ tinylytics, config = {} }) {
   const mail = `<a href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>`;
@@ -211,7 +224,9 @@ function support({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="answers">
   <h2 class="display" id="answers">Quick answers</h2>
   <h3>Do I need an account?</h3>
-  <p>No. There are no accounts and nothing to sign in to. Just throw.</p>
+  <p>No. Every part of the game works without one. An account is optional, for players 13 and older: it keeps your player card. On the web, in Settings, press SIGN IN and enter your email; the game sends a link and a six-digit code.</p>
+  <h3>How do I delete my account?</h3>
+  <p>In Settings, press DELETE ACCOUNT and confirm. It removes your email, your card and everything kept with them. DOWNLOAD MY DATA, beside it, gives you a copy first.</p>
   <h3>How do I play a friend?</h3>
   <p>Start a pitch and send its link. On the web, press Start a pitch on the <a href="/#play">home page</a>, then SHARE THE LINK. In the iPhone app, tap PLAY ONLINE, then START A PITCH, then SHARE. Your friend opens the link and picks a side. The iPhone app and the web can share one match, as long as the app is up to date.</p>
   <h3>Can I change my name?</h3>
@@ -219,7 +234,7 @@ function support({ tinylytics, config = {} }) {
   <h3>Where are the rules?</h3>
   <p>On <a href="/rules/">How to play</a>: kubb in five short cards. Stuck on the throw? MENU has HOW TO THROW.</p>
   <h3>What does the game keep?</h3>
-  <p>Matches are recorded to help make the game better. Practice is not. Jamie keeps the records to himself. When a match on a pitch ends, anyone with its link can watch the replay for 28 days, and see how it ended for a year. Want a match taken out? Email Jamie the pitch’s link and he will remove its records. The <a href="/privacy/">privacy page</a> has the rest.</p>
+  <p>Matches are recorded to help make the game better. Practice is not. Jamie keeps the records to himself. When a match on a pitch ends, anyone with its link can watch the replay for 28 days, and see how it ended for a year. Want a match taken out? Email Jamie the pitch’s link and he will remove its records. If you make an account, your email address is kept to sign you in, and no other player ever sees it. The <a href="/privacy/">privacy page</a> has the rest.</p>
 </section>
 <section class="frame prose" aria-labelledby="more">
   <h2 class="display" id="more">More</h2>

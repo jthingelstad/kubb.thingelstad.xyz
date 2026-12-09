@@ -113,10 +113,11 @@ export const FEATURES = Object.freeze({
 // turned on by accident. The web reads these (src/net/social.js socialOn); the Apple
 // apps from 2.1 will too, and the 2.0 apps ignore the block.
 // - accounts: signing in with an email, the player card, and the Account rows in
-//   Settings (docs/CLIENT.md "Accounts").
+//   Settings (docs/CLIENT.md "Accounts"). On for everyone on the web (Jamie,
+//   2026-12-09), with /privacy/ and /support/ saying so; the 2.0 apps ignore it.
 // - kidMode: Kid as its own offline mode on the home menu, off the level row.
 export const SOCIAL = Object.freeze({
-  accounts: false,
+  accounts: true,
   kidMode: false,
 });
 

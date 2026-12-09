@@ -1040,6 +1040,54 @@ test("/support/: how to reach Jamie, the one page with an address, nothing not l
   assert.doesNotMatch(words, /App Store|TestFlight|coming|soon|20\d\d/i);
 });
 
+// Accounts on for everyone on the web (Jamie, 2026-12-09): /privacy/ and /support/ say
+// what an account keeps, in the Settings words (src/ui/account.js) and the api's numbers
+// (backend/api/API.md "Accounts"), and no longer that there are none.
+test("/privacy/ and /support/: accounts, optional, 13 and older", () => {
+  const render = (path) =>
+    PAGES.find((p) => p.path === path).render({ config: {} });
+  const privacy = render("/privacy/");
+  const support = render("/support/");
+  for (const html of [privacy, support])
+    assert.doesNotMatch(html, /no accounts|There are no accounts/i);
+  assert.match(privacy, /Accounts are optional, there are no ads/);
+  assert.match(privacy, /id="account"/);
+  assert.match(
+    privacy,
+    /a link and a six-digit code to it; both work for 15 minutes/,
+  );
+  assert.match(privacy, /Amazon SES/);
+  assert.match(privacy, /Cloudflare Turnstile checks that a person/);
+  assert.match(privacy, /Accounts are for players 13 and older\./);
+  assert.match(privacy, /The city is kept only to about 10 km\./);
+  assert.match(privacy, /Open-Meteo/);
+  assert.match(
+    privacy,
+    /14 days from when you last played and 90 days at most/,
+  );
+  for (const words of [
+    "SIGN OUT EVERYWHERE",
+    "DOWNLOAD MY DATA",
+    "DELETE ACCOUNT",
+  ])
+    assert.ok(privacy.includes(words), words);
+  assert.match(privacy, /The box starts unticked\./);
+  assert.match(privacy, /only after you use the link or code/);
+  // matches are not linked to an account yet: nothing says they are
+  assert.doesNotMatch(privacy, /linked to your account/);
+  assert.match(
+    support,
+    /<h3>Do I need an account\?<\/h3>\s*<p>No\. Every part of the game works without one\./,
+  );
+  assert.match(support, /<h3>How do I delete my account\?<\/h3>/);
+  assert.match(support, /press DELETE ACCOUNT and confirm/);
+  assert.match(
+    support,
+    /your email address is kept to sign you in, and no other player ever sees it/,
+  );
+  assert.match(privacy, /No other player ever sees it\./);
+});
+
 // QA play-through 2026-12-02: /privacy/ did not say that a match against the computer is
 // kept on the device while it is played (src/game/solo-save.js), nor that the reading
 // pages' footer photo is loaded from avatars.micro.blog. Both are said, and the photo is

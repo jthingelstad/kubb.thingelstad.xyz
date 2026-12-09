@@ -168,17 +168,40 @@ export async function played(ctx) {
   });
 }
 
+// Settings asks GET /api/account whenever accounts are on (on for everyone on the web
+// since 2026-12-09, docs/CLIENT.md "Accounts"), and a signed-out answer (the api's 401,
+// or 404 from a preview with no api) is a "Failed to load resource" line in the
+// console, not a fault of the page: that one line is not counted as an error.
+function signedOutAsk(m) {
+  return (
+    /^Failed to load resource: the server responded with a status of 40[14]\b/.test(
+      m.text(),
+    ) &&
+    new URL(m.location().url || "http://x/").pathname.replace(/\/$/, "") ===
+      "/api/account"
+  );
+}
+
 // A page on `path`, with its console errors collected in page.errors.
 // prefs: the player's saved choices (src/game/prefs.js), set before it loads.
 // init: a script run before the page's own (addInitScript), given initArg; context:
-// more of the context's options (reducedMotion, ...).
+// more of the context's options (reducedMotion, ...); routes: { "<glob>": handler }
+// answered in the context before the page loads (page.route's handlers).
 export async function open(
   env,
   path,
   kind = "desktop",
-  { prefs = {}, init = null, initArg = undefined, context = {} } = {},
+  {
+    prefs = {},
+    init = null,
+    initArg = undefined,
+    context = {},
+    routes = {},
+  } = {},
 ) {
   const ctx = await env.browser.newContext({ ...VIEWPORTS[kind], ...context });
+  for (const [glob, handler] of Object.entries(routes))
+    await ctx.route(glob, handler);
   if (init) await ctx.addInitScript(init, initArg);
   await ctx.addInitScript((prefs) => {
     for (const [k, v] of Object.entries(prefs))
@@ -188,7 +211,7 @@ export async function open(
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
-    if (m.type() === "error") page.errors.push(m.text());
+    if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.goto(env.base + path);

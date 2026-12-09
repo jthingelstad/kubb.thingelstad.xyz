@@ -135,8 +135,9 @@ test("the App Store's version is the one set by hand, never the repository's", (
   for (const k of FEATURE_NAMES) assert.equal(FEATURES[k], true, k);
   assert.equal(ANNOUNCEMENT, null);
   // the social release's parts are built dark (Jamie, 2026-12-08): each goes on in
-  // the pull request that releases it
-  for (const k of SOCIAL_NAMES) assert.equal(SOCIAL[k], false, k);
+  // the pull request that releases it. Accounts went on for everyone on the web
+  // (Jamie, 2026-12-09); Kid mode is still dark.
+  assert.deepEqual({ ...SOCIAL }, { accounts: true, kidMode: false });
   for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL])
     assert.ok(Object.isFrozen(x));
 });

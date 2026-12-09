@@ -1109,8 +1109,10 @@ and sent as its text.
 
 ## Accounts
 
-Throwing Wood 2.1's accounts (the plan's "Accounts"; Jamie, 2026-12-08), built dark: all of
-it shows only while `socialOn("accounts")` (`src/net/social.js`), which is the site's
+Throwing Wood 2.1's accounts (the plan's "Accounts"; Jamie, 2026-12-08), built dark and
+on for everyone on the web since web 1.45.0 (Jamie, 2026-12-09), with /privacy/ ("If you
+make an account") and /support/ saying what an account keeps. All of it shows only while
+`socialOn("accounts")` (`src/net/social.js`), which is the site's
 `/versions.json` `social.accounts` being exactly `true` (docs/VERSIONS.md). The page asks
 for that file once at start (never in the embed); until it answers, and on any failure,
 every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
