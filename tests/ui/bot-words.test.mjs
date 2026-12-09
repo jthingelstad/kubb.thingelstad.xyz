@@ -4,10 +4,18 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { startSocial, resetSocial } from "../../src/net/social.js";
 import { VERSIONS_SCHEMA } from "../../src/site/versions.mjs";
-import { bot, botsOn, BOT_WORDS } from "../../src/ui/bot-words.js";
+import {
+  bot,
+  botsOn,
+  BOT_WORDS,
+  botName,
+  shownSide,
+  botLevelOf,
+  unbot,
+} from "../../src/ui/bot-words.js";
 import { seatLine, seatSpoken } from "../../src/ui/lobby.js";
 import { handoffCpu } from "../../src/ui/handoff-words.js";
-import { headerLine } from "../../src/game/hud.js";
+import { headerLine, headerName } from "../../src/game/hud.js";
 import { RESUME_WORDS } from "../../src/game/solo-save.js";
 import { homeScreen } from "../../src/site/landing.mjs";
 
@@ -94,15 +102,64 @@ test("every bot word says bot, never computer", () => {
   }
 });
 
-test("the home menu's entries are the phrases the page relabels", () => {
-  // src/main.js bootHome: bot() over these two links' own text
+test("the home menu paints the bot words, and goes back to today's with bots off", async () => {
+  // src/main.js bootHome: unbot() over these two links' own text
   const page = homeScreen();
-  for (const [key, words] of [
-    ["home-solo", "Play the computer"],
-    ["home-watch", "Watch the computer"],
+  for (const [key, words, before] of [
+    ["home-solo", "Play a bot", "Play the computer"],
+    ["home-watch", "Watch the bots", "Watch the computer"],
   ]) {
     const m = page.match(new RegExp(`data-test="${key}">([^<]*)<`));
     assert.equal(m?.[1], words, key);
-    assert.ok(Object.hasOwn(BOT_WORDS, words), key);
+    assert.equal(BOT_WORDS[before], words, key);
   }
+  await switches(false);
+  assert.equal(unbot("Play a bot"), "Play the computer");
+  assert.equal(unbot("Watch the bots"), "Watch the computer");
+  assert.equal(unbot("PRACTICE"), "PRACTICE");
+  resetSocial();
+  await switches(true);
+  assert.equal(unbot("Play a bot"), "Play a bot");
+});
+
+test("<Level> Bot: the side the game plays, by its level", async () => {
+  await switches(true);
+  assert.equal(botName("club"), "Club Bot");
+  assert.equal(botName("beginner"), "Beginner Bot");
+  assert.equal(botName("pro"), "Pro Bot");
+  assert.equal(botName(null), "Bot");
+  assert.equal(botName("toString"), "Bot");
+  assert.equal(shownSide("Computer", "club"), "Club Bot");
+  assert.equal(shownSide("Mighty Maple", "club"), "Mighty Maple");
+  // the HUD's rail: "COMPUTER" as the level's bot, a team by its own name
+  assert.equal(
+    headerName("COMPUTER", {
+      side: "B",
+      teams: { A: "Mighty Maple", B: "Computer" },
+      setup: { thrower: { name: "Computer", cpu: true, level: "pro" } },
+    }),
+    "Pro Bot",
+  );
+  assert.equal(
+    headerName("MIGHTY MAPLE", { side: "A", teams: { A: "Mighty Maple" } }),
+    "Mighty Maple",
+  );
+  // a match's start: the Computer side's level, else the computer option
+  assert.equal(
+    botLevelOf({
+      teams: {
+        A: { name: "Mighty Maple", players: [{ name: "Mighty Maple" }] },
+        B: { name: "Computer", players: [{ name: "Computer", level: "club" }] },
+      },
+    }),
+    "club",
+  );
+  assert.equal(botLevelOf({ computer: "pro", teams: {} }), "pro");
+  assert.equal(botLevelOf(null), null);
+});
+
+test("<Level> Bot with bots off: Computer, as before", async () => {
+  await switches(false);
+  assert.equal(botName("club"), "Computer");
+  assert.equal(shownSide("Computer", "club"), "Computer");
 });

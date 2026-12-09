@@ -1,4 +1,4 @@
-// Playing now, pitches near me and the pitches you watch, on the game's home (#online;
+// Playing now, pitches near me and the pitches you follow, on the game's home (#online;
 // Throwing Wood 2.1, the plan's "Finding a game"; Jamie, 2026-12-08), shown only while
 // socialOn("pitches") (src/net/social.js); docs/MULTIPLAYER.md "Finding a game". It takes
 // the place of the open games list there (public/js/open-games.js), which the reading
@@ -17,7 +17,7 @@
 // - Pitches near me: listed pitches nearest this device (src/net/where.js: asked only on
 //   USE MY LOCATION, or at once when the browser already allows it for this site), else
 //   nearest the signed-in player's card's city; with neither, USE MY LOCATION alone.
-// - Pitches you watch (signed in): each with OPEN and STOP. The web gets no alerts yet;
+// - Pitches you follow (signed in): each with OPEN and UNFOLLOW. The web gets no alerts yet;
 //   it says so.
 // GET /open is asked again every 30 seconds while the page is in view.
 import { h, clear } from "./dom.js";
@@ -34,6 +34,26 @@ import {
 
 const link = (text, href, test, cls = "btn small") =>
   h(`a.${cls.split(" ").join(".")}`, { href, "data-test": test }, text);
+
+// Which line the list shows (the States board, the same on the web and iPhone): rows
+// shaped like real ones while the first answer is out; the list; "empty" when nobody
+// is on a pitch to join or watch (the house pitches still show); "offline" when the
+// device is, with nothing kept; "failed" when a load failed, the last good list kept
+// and dimmed.
+export function listState({ open = null, failed = false, online = true } = {}) {
+  if (failed) return open ? "stale" : online ? "failed" : "offline";
+  if (!open) return "loading";
+  const join = open.join ?? [];
+  const watch = open.watch ?? [];
+  if (
+    open.join !== null &&
+    open.watch !== null &&
+    !join.length &&
+    !watch.length
+  )
+    return "empty";
+  return "list";
+}
 
 export function playingNow(
   root,
@@ -54,19 +74,40 @@ export function playingNow(
   };
   let names = houseNames(engine);
   let last = null;
+  let lastAt = null;
   let timer = null;
   let busy = false;
 
   const houseList = h("ul.find-list.find-house", { "data-test": "find-house" });
   const joinList = h("ul.find-list", { "data-test": "find-join" });
   const watchList = h("ul.find-list", { "data-test": "find-watch" });
+  const statusText = h("span.find-status-text");
+  const again = h(
+    "button.btn.small",
+    { type: "button", "data-test": "find-again", hidden: true },
+    W.tryAgain,
+  );
   const status = h(
-    "p.find-status",
+    "div.find-status",
     {
       role: "status",
+      hidden: true,
       "data-test": "find-status",
     },
-    W.looking,
+    statusText,
+    again,
+  );
+  // three grey rows the shape of real ones, until the first answer
+  const ghost = h(
+    "ul.find-list.find-ghost",
+    { role: "progressbar", "aria-label": W.looking, "data-test": "find-ghost" },
+    [0, 1, 2].map(() => h("li.find-row.find-ghost-row")),
+  );
+  const emptyBox = h(
+    "div.find-section.find-empty",
+    { hidden: true, "data-test": "find-empty" },
+    h("p.find-none", W.nobodyOn),
+    link(W.startPitch, "/p/", "find-empty-start", "btn small go"),
   );
   const houseBox = h(
     "div.find-section",
@@ -99,6 +140,11 @@ export function playingNow(
     { type: "button", "data-test": "find-near-use", hidden: true },
     W.nearUse,
   );
+  const nearStart = h(
+    "a.btn.small",
+    { href: "/p/", "data-test": "find-near-start", hidden: true },
+    W.startPitch,
+  );
   const nearBox = h(
     "div.find-section",
     { "data-test": "find-near-box", hidden: !api },
@@ -108,6 +154,7 @@ export function playingNow(
     nearList,
     nearSaid,
     nearUse,
+    nearStart,
   );
   // the device's point, once the player has shared it (never kept past the page)
   let here = null;
@@ -141,7 +188,9 @@ export function playingNow(
       "data-test": "playing-now",
     },
     h("h3.display", { id: "playing-now-title" }, W.playingNow),
+    ghost,
     houseBox,
+    emptyBox,
     joinBox,
     watchBox,
     status,
@@ -159,6 +208,7 @@ export function playingNow(
 
   function draw(open) {
     last = open;
+    lastAt = new Date();
     clear(houseList);
     for (const x of open.house ?? []) {
       const li = row(
@@ -201,9 +251,23 @@ export function playingNow(
       );
     watchBox.hidden = open.watch === null;
     watchNone.hidden = !!(open.watch ?? []).length;
-    status.textContent = "";
-    status.hidden = true;
+    if (listState({ open }) === "empty") {
+      joinBox.hidden = true;
+      watchBox.hidden = true;
+      emptyBox.hidden = false;
+    } else emptyBox.hidden = true;
+    ghost.hidden = true;
+    el.classList.remove("find-stale");
+    say(null);
   }
+
+  // the status line under the list, with TRY AGAIN, or nothing
+  function say(text) {
+    statusText.textContent = text || "";
+    status.hidden = !text;
+    again.hidden = !text;
+  }
+  again.addEventListener("click", () => refresh());
 
   async function look() {
     if (busy || globalThis.document?.hidden) return;
@@ -211,10 +275,21 @@ export function playingNow(
     try {
       draw(await fetchOpen({ pitchUrl, fetch }));
     } catch {
-      if (!last) {
-        status.hidden = false;
-        status.textContent = W.offline;
-      }
+      const state = listState({
+        open: last,
+        failed: true,
+        online: globalThis.navigator?.onLine !== false,
+      });
+      ghost.hidden = true;
+      // a failed reload keeps the last good list, dimmed, with its time
+      el.classList.toggle("find-stale", state === "stale");
+      say(
+        state === "offline"
+          ? W.offlineNow
+          : state === "stale"
+            ? W.staleSince(lastAt)
+            : W.offline,
+      );
     } finally {
       busy = false;
     }
@@ -222,6 +297,7 @@ export function playingNow(
 
   async function near() {
     clear(nearList);
+    nearStart.hidden = true;
     nearHow.textContent = "";
     if (!api) return;
     // the browser already allows it: no question, the device's point
@@ -247,6 +323,7 @@ export function playingNow(
           ),
         );
       nearSaid.textContent = list.length ? "" : W.nearNone;
+      nearStart.hidden = !!list.length;
     } catch (err) {
       nearHow.textContent = "";
       nearSaid.textContent =

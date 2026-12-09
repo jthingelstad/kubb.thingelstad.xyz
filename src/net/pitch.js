@@ -5,7 +5,7 @@
 // takes the pitch's snapshot when this browser is out of step. The rules of who acts and
 // the lobby document's reducers are the engine's (vendor/engine/room/), through
 // src/net/seats.js and lobby.js.
-import { bot } from "../ui/bot-words.js";
+import { bot, botName, botLevelOf } from "../ui/bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { startStamp } from "../game/clock.js";
 import {
@@ -862,17 +862,17 @@ export class Pitch {
     // an observer refused for a pitch with nobody on it: a kept match may still be
     // there to watch
     if (code === "no-pitch" && this.observe) return this.nothingToWatch();
+    // the States board's lines (the same on the web and iPhone)
     const text = {
-      full: "This pitch has as many people on it as it takes, every one of them connected. Start a pitch of your own, or try again when someone leaves.",
+      full: "This pitch is full. Watch it: a watcher can take a seat when one opens.",
       "bad-room":
         "That is not a pitch's link. Pitch links come from Start a pitch on the home page.",
       "no-pitch":
-        "Nobody has started this pitch. Pitch links come from Start a pitch on the home page.",
+        "No pitch with that code. It may have closed: a pitch closes 30 days after its last game.",
       replaced: "This pitch is open in another tab or window of this browser.",
-      kicked:
-        "The host took you off this pitch. Start a pitch of your own, or watch the open games on the home page.",
+      kicked: "The host took you off this pitch.",
       update:
-        "This page is older than the pitch it is joining. Reload it to get the newest version of the game, then join again.",
+        "This pitch plays on a newer Throwing Wood. Reload to get it, then join again.",
     }[code];
     this.cards.notice({
       kicker: `PITCH ${this.code}`,
@@ -886,19 +886,24 @@ export class Pitch {
               : code === "kicked"
                 ? "Taken off this pitch"
                 : code === "update"
-                  ? "Update to play online"
+                  ? "Update needed"
                   : "Could not join",
       text:
         text ||
         `Something went wrong joining the pitch (${String(err?.message || err)}).`,
-      actions: [
-        code === "replaced"
-          ? ["USE IT HERE", reload, "go"]
-          : code === "update"
-            ? ["RELOAD", reload, "go"]
-            : ["START A PITCH", () => goTo("/p/"), "go"],
-        ["HOME", this.home],
-      ],
+      actions:
+        code === "kicked"
+          ? [["HOME", this.home, "go"]]
+          : [
+              code === "replaced"
+                ? ["USE IT HERE", reload, "go"]
+                : code === "update"
+                  ? ["RELOAD", reload, "go"]
+                  : code === "full" && !this.observe
+                    ? ["WATCH", () => this.switchRole(true), "go"]
+                    : ["START A PITCH", () => goTo("/p/"), "go"],
+              ["HOME", this.home],
+            ],
       test: `join-${code}`,
     });
   }
@@ -1028,6 +1033,7 @@ export class Pitch {
       first: true,
       // the kept replay passed names.check whole (replayIssue above)
       teams: teamsLine(r.players, (_, k, name) => name ?? playerDefault(k + 1)),
+      botLevel: botLevelOf(r.start),
     });
   }
 
@@ -1233,7 +1239,7 @@ export class Pitch {
     const n = this.room?.doc?.computers?.[id]?.name;
     return typeof n === "string" && this.docNames().has(`computers.${id}.name`)
       ? n
-      : bot("Computer");
+      : botName(this.room?.doc?.computers?.[id]?.level);
   }
 
   async setOption(k, v) {
@@ -3033,10 +3039,24 @@ export class Pitch {
   // several under its team name.
   sideName(m, side) {
     const w = this.game?.need?.winner;
-    if (w?.winner === side && w.winnerName) return w.winnerName;
+    if (w?.winner === side && w.winnerName)
+      return w.winnerName === "Computer" ? this.botName() : w.winnerName;
     const ps = m?.players?.[side] ?? [];
     if (ps.length === 1) return this.headerName(side, 0, ps[0].name);
-    return m?.cpu === side ? bot("Computer") : this.teamNameOf(side);
+    return m?.cpu === side ? this.botName() : this.teamNameOf(side);
+  }
+
+  // The side the game plays, by the match's bot level: "Club Bot" (src/ui/bot-words.js).
+  botName(mm = this.matchMm) {
+    return botName(this.botLevel(mm));
+  }
+
+  botLevel(mm = this.matchMm) {
+    try {
+      return optionsOf(this.room.doc, mm)?.computer ?? null;
+    } catch {
+      return null;
+    }
   }
 
   // A series' line on the winner card (engine 1.13.1), or null: the standing with the
@@ -3091,6 +3111,7 @@ export class Pitch {
       teams: arrived
         ? teamsLine(m.players, (s, k, name) => this.headerName(s, k, name))
         : null,
+      botLevel: this.botLevel(),
     });
   }
 

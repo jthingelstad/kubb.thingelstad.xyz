@@ -1,6 +1,18 @@
 [
   {
     "part": "web",
+    "version": "1.52.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "Your card is now your profile: EDIT PROFILE and Your profile.",
+      "Watch a pitch is now Follow a pitch: FOLLOW, FOLLOWING and UNFOLLOW, and Pitches you follow on the home.",
+      "The other side is named by its level, so a match ends Club Bot wins.",
+      "Playing now and a pitch you cannot join say plainly what happened and how to go on."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.51.1",
     "date": "2026-12-09",
     "engine": "2.1.1",

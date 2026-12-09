@@ -56,3 +56,36 @@ export const BOT_WORDS = Object.freeze({
 // The words to show for today's `words`: the bot row while `bots` is on, else `words`.
 export const bot = (words) =>
   botsOn() && Object.hasOwn(BOT_WORDS, words) ? BOT_WORDS[words] : words;
+
+// Today's words for a page that paints the bot words first (the home's menu): the
+// words themselves while `bots` is on, else the row they came from.
+const FROM_BOT = new Map(Object.entries(BOT_WORDS).map(([a, b]) => [b, a]));
+export const unbot = (words) =>
+  botsOn() || !FROM_BOT.has(words) ? words : FROM_BOT.get(words);
+
+// The side the game plays, named by its level (Jamie, 2026-12-09, the canvas's Words
+// board: "<Level> Bot", "Club Bot wins"). Only the words a page shows: a match still
+// names that side "Computer" (the engine's default, which names.check takes, and what
+// replays, records and the pitch server keep). With `bots` off, "Computer" as before.
+const BOT_LEVEL = Object.freeze({
+  beginner: "Beginner",
+  club: "Club",
+  pro: "Pro",
+});
+export function botName(level) {
+  if (!botsOn()) return "Computer";
+  return Object.hasOwn(BOT_LEVEL, level) ? `${BOT_LEVEL[level]} Bot` : "Bot";
+}
+// A name as a page shows it: the match's "Computer" is the level's bot, any other
+// name (a person's, a seat's generated one) is itself.
+export const shownSide = (name, level) =>
+  name === "Computer" ? botName(level) : name;
+// The level of the side a match's start names "Computer" (a match against the
+// computer: its player's level), else the match's `computer` option, else null.
+export function botLevelOf(start) {
+  for (const s of ["A", "B"]) {
+    const t = start?.teams?.[s];
+    if (t?.name === "Computer") return t.players?.[0]?.level ?? null;
+  }
+  return start?.computer ?? null;
+}

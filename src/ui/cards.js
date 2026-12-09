@@ -5,7 +5,7 @@
 // cannot be reached), and the raise and punishment panels. On a shared pitch
 // `cards.who(need)` (set by src/net/pitch.js) says who acts: the engine's cues
 // then name them.
-import { bot } from "./bot-words.js";
+import { bot, shownSide } from "./bot-words.js";
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button, clear } from "./dom.js";
 import { prefs } from "../game/prefs.js";
@@ -195,6 +195,7 @@ export class Cards {
   // reel: a highlight reel, src/ui/reel.js; link: the pitch's address), or for a
   // match against the computer `shareMatch`, the share card (src/ui/share.js),
   // which makes the link and the reel. home: null leaves HOME out (an embed).
+  // botLevel: the level of the side the game plays, which shows as "Club Bot".
   // series: a best-of series' standing, a line under the winner (a pitch, engine
   // 1.13.1); lobby: a LOBBY button beside the others (back to the pitch's lobby).
   winner(
@@ -217,9 +218,12 @@ export class Cards {
       reel = null,
       link = null,
       shareMatch = null,
+      botLevel = null,
     },
   ) {
     const w = need.winner || {};
+    // the match's "Computer" as its level's bot, "Club Bot" (src/ui/bot-words.js)
+    const named = (n) => shownSide(n, botLevel);
     const lead =
       replay && first
         ? "replay"
@@ -288,7 +292,7 @@ export class Cards {
       "div.card.winner",
       { "data-test": "winner" },
       h("p.kicker", need.short || "GAME"),
-      h("h2.display", `${w.winnerName || ""} wins`),
+      h("h2.display", `${named(w.winnerName || "")} wins`),
       series ? h("p.series", { "data-test": "winner-series" }, series) : null,
       teams ? h("p.teams-line", { "data-test": "winner-teams" }, teams) : null,
       h("p", need.how || ""),
@@ -297,7 +301,7 @@ export class Cards {
         ? h(
             "ul.players",
             w.players.map((p) =>
-              h("li", `${p.name}: ${p.hits} of ${p.thrown} batons`),
+              h("li", `${named(p.name)}: ${p.hits} of ${p.thrown} batons`),
             ),
           )
         : null,

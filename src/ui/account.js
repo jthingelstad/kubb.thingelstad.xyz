@@ -34,7 +34,7 @@ import { mountTurnstile } from "../net/turnstile.js";
 export const ACCOUNT_TEXT = {
   section: "Account",
   signedOut:
-    "Optional. An account keeps your player card. Your email is never shown to other players.",
+    "Optional. An account keeps your profile and your badges. Your email is never shown to other players.",
   signIn: "SIGN IN",
   sheetTitle: "Sign in",
   sheetLead:
@@ -50,9 +50,9 @@ export const ACCOUNT_TEXT = {
   code: "Six-digit code",
   newCode: "SEND A NEW CODE",
   signedInAs: (email) => `Signed in as ${email}. No other player sees it.`,
-  editCard: "EDIT CARD",
-  makeCard: "MAKE YOUR CARD",
-  noCard: "No player card yet.",
+  editCard: "EDIT PROFILE",
+  makeCard: "MAKE YOUR PROFILE",
+  noCard: "No profile yet.",
   newsletterRow: "Newsletter",
   signOut: "SIGN OUT",
   signOutEverywhere: "SIGN OUT EVERYWHERE",
@@ -60,11 +60,11 @@ export const ACCOUNT_TEXT = {
   remove: "DELETE ACCOUNT",
   removeTitle: "Delete your account?",
   removeLead:
-    "This removes your email, your player card and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone.",
+    "This removes your email, your profile and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone.",
   keep: "KEEP IT",
-  cardTitle: "Your player card",
+  cardTitle: "Your profile",
   cardLead:
-    "Everyone on a pitch with you sees your card. Players who are not regulars on your pitches see only your country.",
+    "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country.",
   name: "Name",
   king: "King",
   city: "City",

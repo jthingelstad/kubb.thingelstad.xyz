@@ -42,7 +42,7 @@ the browser, not a reading page. The menu is the page's own HTML (`homeScreen` i
 client has loaded: the title card with the Settings gear at the top, and beside it, while
 `accounts` is on, who is signed in (Jamie, 2026-12-09: on the main screen, not only in
 Settings; `src/ui/home-account.js`): SIGN IN, which opens the sign-in sheet over the home;
-signed in without a card, MAKE YOUR CARD to Settings; with one, the card's king and name,
+signed in without a profile, MAKE YOUR PROFILE to Settings; with one, the profile's king and name,
 a link to Settings. It stays hidden until the api answers; PLAY ONLINE, PRACTICE
 and PLAY THE COMPUTER (the go button) on a card at the foot, WATCH THE COMPUTER, the
 install button (or the iPhone's Share line) and the version under them. PLAY ONLINE opens
@@ -1147,7 +1147,7 @@ works as before without one.
 - **Settings' Account rows** (`accountSection` in `src/ui/account.js`, under a rule after
   the device's rows, in MENU's Settings and on `/settings/`): signed out, one line and SIGN
   IN; signed in, the card (its name, "<Scene> king · <city>"), "Signed in as <email>. No
-  other player sees it.", EDIT CARD, the Newsletter row (On, Off), SIGN OUT, SIGN OUT
+  other player sees it.", EDIT PROFILE, the Newsletter row (On, Off), SIGN OUT, SIGN OUT
   EVERYWHERE, DOWNLOAD MY DATA (the api's export as `throwing-wood-account.json`) and
   DELETE ACCOUNT, quiet, with a confirming card (KEEP IT, DELETE ACCOUNT).
 - **The sign-in sheet** (`openSignIn`): the email field, one unticked "I'm 13 or older"
@@ -1158,7 +1158,7 @@ works as before without one.
   page's `config.turnstile`: the real site key in the deploy build, Cloudflare's
   always-pass test key in every other (`turnstileKey` in `src/site/site.mjs`). Then the
   six-digit code (SIGN IN, SEND A NEW CODE).
-- **The player card** (`openCardEditor`), after a first sign-in and from EDIT CARD: the
+- **Your profile** (`openCardEditor`; "profile", never "card", since web 1.52.0), after a first sign-in and from EDIT PROFILE: the
   name's reels (`nameBuilder`, "Names" above), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
   king drawn on its scene's ground) and a city picked from the api's search
   (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's

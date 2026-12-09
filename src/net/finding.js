@@ -59,17 +59,27 @@ export const FIND_WORDS = {
   open: "Open",
   join: "Join",
   watch: "Watch",
-  offline: "The games playing now could not be loaded just now.",
-  looking: "Looking for games...",
+  // the States board's lines (the same on the web and iPhone)
+  offline: "Couldn't load pitches.",
+  offlineNow: "You're offline. Practice and bots still work.",
+  staleSince: (at) =>
+    at instanceof Date
+      ? `Couldn't load pitches. This list is from ${at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+      : "Couldn't load pitches.",
+  tryAgain: "TRY AGAIN",
+  nobodyOn:
+    "Nobody is on a pitch right now. The house pitches always have bots.",
+  startPitch: "START A PITCH",
+  looking: "Loading pitches",
   nearTitle: "Pitches near me",
   nearLead: "Pitches their makers listed, nearest first. Anyone can open one.",
-  nearByCity: "Nearest to your card's city.",
+  nearByCity: "Nearest to your profile's city.",
   nearByHere: "Nearest to where you are.",
   nearAsk: "Use your location to see listed pitches near you.",
   nearUse: "USE MY LOCATION",
-  nearNone: "No listed pitches near you yet.",
+  nearNone: "No pitches set near you yet. Start one and set its place.",
   nearDenied:
-    "The browser did not share your location. Allow it for this site, or make your player card in Settings to search from your city.",
+    "The browser did not share your location. Allow it for this site, or add a city to your profile in Settings to search from it.",
   nearNoFix: "Your location could not be found just now. Try again.",
   nearLine: (p) =>
     [
@@ -79,12 +89,12 @@ export const FIND_WORDS = {
     ]
       .filter(Boolean)
       .join(" · "),
-  watchingTitle: "Pitches you watch",
+  watchingTitle: "Pitches you follow",
   watchingNone:
-    "No pitches yet. Every pitch you play on signed in is watched for you, but the house pitches.",
+    "No pitches yet. Every pitch you play on signed in is followed for you, but the house pitches.",
   watchingNote:
-    "You watch every pitch you play on, but the house pitches. Your iPhone tells you when someone joins one; STOP silences it. The web does not send alerts yet.",
-  unwatch: "Stop",
+    "You follow every pitch you play on, but the house pitches. Your iPhone tells you when one is playing; UNFOLLOW stops it. The web does not send alerts yet.",
+  unwatch: "Unfollow",
   aPitch: "A pitch",
   bot: "BOT",
   botSpoken: "bot",
@@ -125,10 +135,12 @@ export const FIND_WORDS = {
   },
   listed: "Listed",
   unlisted: "Unlisted",
-  watchPitch: "WATCH THIS PITCH",
-  watchingPitch: "WATCHING",
+  watchPitch: "FOLLOW",
+  watchingPitch: "FOLLOWING",
+  unfollowPitch: "Following. Press to unfollow",
+  followSignedOut: "Sign in to follow this pitch.",
   watchPitchNote:
-    "Pitches you play on are watched for you. Your iPhone tells you when someone joins; tap WATCHING to stop. The web does not send alerts yet.",
+    "Pitches you play on are followed for you. Your iPhone tells you when this one is playing; tap FOLLOWING to unfollow. The web does not send alerts yet.",
 };
 
 const whole = (n, max = 1e6) =>
