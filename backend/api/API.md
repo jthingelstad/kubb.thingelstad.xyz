@@ -881,8 +881,17 @@ player.
 | `account/device`       | PUT    | `{ token, platform: "ios", sandbox? }` | `204`                         |
 | `account/device`       | DELETE | `{ token }`                            | `204`                         |
 
-All need a session. `watch` is `{ code, name, scene, at }`, the name and scene from the
-pitch's place (null without one). An account watches at most 50 pitches
+All need a session. `watch` is `{ code, name, scene, at, auto }`, the name and scene from
+the pitch's place (null without one), `auto` true when playing there added it.
+
+**Watching on its own** (Jamie, 2026-12-09: "you should just automatically get a
+notification when a player joins any pitch that you have played on. You could then
+unwatch a pitch"). A signed-in player watches every pitch they play on: a `keep` push
+watches it for each seat account it names, and a seat claimed (`account/claim`, 200 or 202) does the same (`autoWatch` in `social.mjs`). Never a house pitch, any copy
+(`isHouseCode`), never one the account stopped watching, and nothing past the limit (no
+error). `DELETE account/watch/<code>` leaves an `unwatched#<code>` row so playing there
+again does not watch it again; `PUT` takes it away. The pushes keep their guards: never
+to someone on the pitch, at most one an hour a watcher a pitch. An account watches at most 50 pitches
 (`400 too-many`); watching one again changes nothing. `token` is the device's APNs token
 in hex (`400 bad-token`), `platform` `ios` for an iPhone or iPad (`400 bad-platform`; the
 Apple TV and Vision Pro get no pushes, web push may follow), `sandbox` true for a build
@@ -949,7 +958,8 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's          |
 | `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                                  |
 | `limit#<what>#<hash>` | `<window>`                                     | `{ n, exp }`: a limit's counter                                                                                                        |
-| `acct#<id>`           | `watch#<code>`                                 | `{ at }`: a pitch the account watches                                                                                                  |
+| `acct#<id>`           | `watch#<code>`                                 | `{ at, auto? }`: a pitch the account watches (`auto` when playing there added it)                                                      |
+| `acct#<id>`           | `unwatched#<code>`                             | `{ at }`: a pitch the account stopped watching; playing there does not watch it again                                                  |
 | `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                                 |
 | `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch whose place the account made                                                                                         |
 | `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                          |
@@ -966,6 +976,7 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                 |
 
 `account/export` carries the account's places (`places`), watched pitches (`watching`),
+the pitches it stopped watching (`unwatched`),
 devices (`devices`, the tokens with them) and the pitches it is a regular on (`regular`).
 `DELETE account` deletes the watcher rows, the tokens' rows and the regular rows (one
 regular fewer on each place), and takes its places off the map ("Pitch places") before

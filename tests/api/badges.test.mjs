@@ -463,6 +463,12 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(rec.accounts, 2);
     assert.deepEqual(rec.opponents, [a.id]);
     assert.equal(rec.host, false);
+    // a seat claimed is a pitch played on: the guest now watches it
+    const w = await s.call("GET", "/account/watch", { cookie: g.cookie });
+    assert.deepEqual(
+      w.json.watching.map((x) => [x.code, x.auto]),
+      [[CODE, true]],
+    );
     // once: neither the guest again nor anyone else
     assert.equal((await claim(g, { pitch: CODE, n: 1, proof })).status, 409);
     assert.equal(

@@ -80,9 +80,10 @@ export const FIND_WORDS = {
       .filter(Boolean)
       .join(" · "),
   watchingTitle: "Pitches you watch",
-  watchingNone: "You watch no pitches yet. Tap WATCH in a pitch's lobby.",
+  watchingNone:
+    "No pitches yet. Every pitch you play on signed in is watched for you, but the house pitches.",
   watchingNote:
-    "Your iPhone tells you when someone joins a pitch you watch. The web does not send alerts yet.",
+    "You watch every pitch you play on, but the house pitches. Your iPhone tells you when someone joins one; STOP silences it. The web does not send alerts yet.",
   unwatch: "Stop",
   aPitch: "A pitch",
   bot: "BOT",
@@ -127,7 +128,7 @@ export const FIND_WORDS = {
   watchPitch: "WATCH THIS PITCH",
   watchingPitch: "WATCHING",
   watchPitchNote:
-    "Your iPhone tells you when someone joins. The web does not send alerts yet.",
+    "Pitches you play on are watched for you. Your iPhone tells you when someone joins; tap WATCHING to stop. The web does not send alerts yet.",
 };
 
 const whole = (n, max = 1e6) =>
