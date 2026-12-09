@@ -787,7 +787,7 @@ together, by their TTL.
   and the reel (`backend/bot-name.mjs`, Throwing Wood 2.1.2), its level the player's,
   else the match's `computer` setting, else the engine's Club; "Bot" for a level the
   engine does not make. A computer side under a name of its own keeps it, with the bot
-  beside it in the description: "Lucky Larch (Club Bot) won, against Riverside, ...". It needs nothing new of the pages function but the level.
+  beside it in the description: "Lucky Larch (Club Bot) won, against Riverside, ...". The api's `matchInfo` keeps the level resolved the same way, so the page and the reel agree.
 - The pitch page shows WATCH THE REEL. The embed gains nothing: it stays the replay.
   A blog can link the MP4 or embed it with a `<video>` tag.
 
