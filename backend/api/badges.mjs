@@ -66,6 +66,11 @@ function sameHex(a, b) {
 const pad = (x, n) => String(x).padStart(n, "0");
 const matchKey = (code, made, n) =>
   `match#${code}#${pad(made, 13)}#${pad(n, 4)}`;
+// A match on one device: the engine, its start and its actions name it.
+export const deviceMatchKey = (g) =>
+  `match#device#${sha256(
+    JSON.stringify([String(g.engine), g.start, g.actions]),
+  ).slice(0, 32)}`;
 const factsKey = (made, n) => `facts#${pad(made, 13)}#${pad(n, 4)}`;
 const claimKey = (made, n, side, seat) =>
   `claim#${pad(made, 13)}#${pad(n, 4)}#${side}${seat}`;
@@ -358,7 +363,9 @@ export function createBadges({
       (s) => isObject(s) && s.bot !== true && s.kid !== true,
     );
     if (!rec) return "none";
-    await keep(acct, `match#device#${pad(t, 13)}`, rec);
+    // keyed by the match itself, not the time it came in, so the same match sent again
+    // (a retry, a replayed request) is kept once and earns once (keep is ifAbsent)
+    await keep(acct, deviceMatchKey(g), rec);
     await recount([acct]);
     return "kept";
   }
