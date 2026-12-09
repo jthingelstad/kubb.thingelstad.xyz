@@ -60,6 +60,13 @@ export async function autoWatch(
   await store.put({ pk: `acct#${id}`, sk: `watch#${code}`, at, auto: true });
   if (!(await store.get(`pitch#${code}`, `watcher#${id}`)))
     await store.put({ pk: `pitch#${code}`, sk: `watcher#${id}`, at });
+  // a STOP at the same moment wins: unwatch writes its marker before it deletes the
+  // rows, so either its deletes come after these writes, or the marker is here to see
+  if (await store.get(`acct#${id}`, `unwatched#${code}`)) {
+    await store.del(`acct#${id}`, `watch#${code}`);
+    await store.del(`pitch#${code}`, `watcher#${id}`);
+    return false;
+  }
   return true;
 }
 
@@ -443,10 +450,11 @@ export function createSocial({
 
   async function unwatch(req, code) {
     const { id } = await kit.signedIn(req);
+    // stopped: playing there again does not watch it again. The marker goes first, so
+    // a watch autoWatch makes at the same moment is either deleted below or sees it
+    await store.put({ pk: `acct#${id}`, sk: `unwatched#${code}`, at: now() });
     await store.del(`acct#${id}`, `watch#${code}`);
     await store.del(`pitch#${code}`, `watcher#${id}`);
-    // stopped: playing there again does not watch it again
-    await store.put({ pk: `acct#${id}`, sk: `unwatched#${code}`, at: now() });
     did("watch", { on: false });
     return empty(204);
   }

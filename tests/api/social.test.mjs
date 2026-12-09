@@ -21,6 +21,7 @@ import {
   SOCIAL_LIMITS,
   areaOf,
   areasAround,
+  autoWatch,
   isHouseCode,
   km,
   makerCommitment,
@@ -869,6 +870,32 @@ for (const kind of ["memory", "dynamo"]) {
         await many.call("GET", "/account/watch", { cookie: c.cookie })
       ).json.watching.map((w) => w.code),
       [CODE],
+    );
+    // a STOP between autoWatch's check and its writes still wins: the marker is
+    // read again after the writes, which are taken back
+    const d = await many.signIn("d@example.com");
+    const raced = { ...many.store };
+    let once = false;
+    raced.put = async (row, ...rest) => {
+      const out = await many.store.put(row, ...rest);
+      if (!once && row.sk === `watch#${OTHER}` && row.pk === `acct#${d.id}`) {
+        once = true;
+        await many.store.put({
+          pk: `acct#${d.id}`,
+          sk: `unwatched#${OTHER}`,
+          at: T0,
+        });
+      }
+      return out;
+    };
+    raced.get = (...a) => many.store.get(...a);
+    raced.del = (...a) => many.store.del(...a);
+    raced.query = (...a) => many.store.query(...a);
+    assert.equal(await autoWatch(raced, d.id, OTHER), false);
+    assert.equal(await many.store.get(`acct#${d.id}`, `watch#${OTHER}`), null);
+    assert.equal(
+      await many.store.get(`pitch#${OTHER}`, `watcher#${d.id}`),
+      null,
     );
     assert.equal(isHouseCode(HOUSE), true);
     assert.equal(isHouseCode(`${HOUSE}24`), true);
