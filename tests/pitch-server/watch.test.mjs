@@ -19,6 +19,7 @@ import {
   makerProof,
 } from "../../backend/api/social.mjs";
 import { Harness, id, start } from "./harness.mjs";
+import { CARD, signCard } from "../../backend/pitch-server/card.mjs";
 
 const on = () => new Harness({ options: { watchPush: true } });
 
@@ -38,7 +39,7 @@ test("off: no join says anything", () => {
 test("on: each player coming to the lobby, with how many players are on", () => {
   const h = on();
   h.join("a", "anna");
-  assert.deepEqual(h.lobbies, [{ kind: "lobby", people: 1 }]);
+  assert.deepEqual(h.lobbies, [{ kind: "lobby", people: 1, accounts: [] }]);
   // the effect comes last, after the persist and the pushes
   assert.equal(h.effects.at(-1).kind, "lobby");
   h.join("b", "bert");
@@ -98,4 +99,43 @@ test("the open push names its maker for the object alone, sealed as the key's co
   // other pushes go as they are
   const body = { pitch: h.code, n: 1 };
   assert.equal(await sealPush("start", body, h.code, () => "k"), body);
+});
+
+test("on, with cards: the lobby names the signed-in players on, each once, never a member", () => {
+  const KEY = "test-card-key-not-a-secret";
+  const card = (acct, name) =>
+    signCard(
+      {
+        acct,
+        name,
+        king: "snow",
+        country: "Sweden",
+        city: null,
+        iat: 1000,
+        exp: 1000 + CARD.ttl,
+      },
+      KEY,
+    );
+  const h = new Harness({ options: { watchPush: true, cardKey: KEY } });
+  h.join("a", "anna"); // a 2.0 app: no card
+  h.join("b", "bert", {
+    rev: 3,
+    card: card("AAAAAAAAAAAAAAAA", "Brave Birch"),
+  });
+  h.join("c", "cara", { rev: 3 }); // signed out
+  h.join("d", "dora", { rev: 3, card: card("BBBBBBBBBBBBBBBB", "Calm Cedar") });
+  assert.deepEqual(
+    h.lobbies.map((e) => [e.people, e.accounts]),
+    [
+      [1, []],
+      [2, ["AAAAAAAAAAAAAAAA"]],
+      [3, ["AAAAAAAAAAAAAAAA"]],
+      [4, ["AAAAAAAAAAAAAAAA", "BBBBBBBBBBBBBBBB"]],
+    ],
+  );
+  // a player who went is no longer on
+  h.close("b", { dt: 1000 });
+  h.join("e", "edda", {}, { dt: 1000 });
+  assert.deepEqual(h.lobbies.at(-1).accounts, ["BBBBBBBBBBBBBBBB"]);
+  assert.ok(!JSON.stringify(h.lobbies).includes(id("bert")));
 });

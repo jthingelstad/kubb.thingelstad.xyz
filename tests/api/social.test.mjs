@@ -653,8 +653,8 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await keep(1)).status, 200);
     // the same keep again counts nothing
     await keep(1);
-    await keep(2, [a.id, b.id]);
-    await keep(3, [a.id]);
+    await keep(2, { A: [a.id, null], B: [b.id] });
+    await keep(3, { A: [a.id], B: [null] });
     const p = (await s.call("GET", `/pitch/${CODE}/place`)).json.place;
     assert.deepEqual([p.games, p.regulars, p.last], [3, 2, T0 + 3]);
     const near = await s.call("GET", "/pitches/near", {
@@ -947,12 +947,19 @@ test("small helpers: areas, distance, the push's words, names, seat accounts, th
   assert.ok(!pitchNameValid(withPitch, PITCH_NAME));
   assert.ok(pitchNameValid(withPitch, "Brave Birch"));
   assert.deepEqual(seatAccounts({}), []);
+  assert.deepEqual(seatAccounts({ accounts: null }), []);
+  // the cards' shape (push.mjs accountsOf): each account once, empty seats left out
   assert.deepEqual(
     seatAccounts({
-      accounts: ["AAAAAAAAAAAAAAAA", "AAAAAAAAAAAAAAAA", "x", 3],
+      accounts: {
+        A: ["AAAAAAAAAAAAAAAA", null, "x"],
+        B: ["AAAAAAAAAAAAAAAA", 3, "BBBBBBBBBBBBBBBB"],
+      },
     }),
-    ["AAAAAAAAAAAAAAAA"],
+    ["AAAAAAAAAAAAAAAA", "BBBBBBBBBBBBBBBB"],
   );
+  // a bare list is not the pitch's shape
+  assert.deepEqual(seatAccounts({ accounts: ["AAAAAAAAAAAAAAAA"] }), []);
   // the proof the device makes and the commitment the pitch server sends
   assert.match(PROOF, /^[0-9a-f]{64}$/);
   assert.notEqual(makerCommitment(PROOF), PROOF);

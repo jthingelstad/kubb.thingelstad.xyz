@@ -1190,17 +1190,18 @@ Worker's `WATCH_PUSH`, on only when exactly `"on"`; locally also a code starting
 `DEV_WATCH_PREFIX`), **off by default and on both deployed Workers until release day**:
 off, nothing here happens.
 
-On, a join is a `lobby` effect `{ people }` when it is a player new to the pitch, or back
-after at least `WATCH.awayMs` (10 minutes) away (a dropped connection back at once is not
-news), and no match is running; `people` is how many players are connected then. The
-object sends it as a push of its own, not through the outbox and never retried (a join an
-hour late is no news): topic `lobby`, `k` `lobby:<the object's clock>`, body `{ pitch,
-people }`, signed as every push. At most one goes a pitch in `WATCH_GAP_MS` (60 s); one
-inside the gap waits for it to end, and only the newest waiting goes then. A push not
-taken is logged `lobby-failed`. It names no member; with cards (revision 3) the body
-gains `accounts`, the signed-in accounts on the pitch, so the api pushes none of them.
-The api must take the topic before `WATCH_PUSH` is turned on (backend/api/API.md
-"Pushes").
+On, a join is a `lobby` effect `{ people, accounts }` when it is a player new to the
+pitch, or back after at least `WATCH.awayMs` (10 minutes) away (a dropped connection back
+at once is not news), and no match is running; `people` is how many players are connected
+then, and `accounts` the accounts of those whose join carried a card that passed (section
+3b), each once. The object sends it as a push of its own, not through the outbox and
+never retried (a join an hour late is no news): topic `lobby`, `k` `lobby:<the object's
+clock>`, body `{ pitch, people, accounts? }` (`accounts` only when there are any), signed
+as every push. At most one goes a pitch in `WATCH_GAP_MS` (60 s); one inside the gap
+waits for it to end, and only the newest waiting goes then. A push not taken is logged
+`lobby-failed`. It names no member; its `accounts` let the api push none of the watchers
+already on the pitch. The api must take the topic before `WATCH_PUSH` is turned on
+(backend/api/API.md "Pushes").
 
 ### On the wire to AWS
 

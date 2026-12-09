@@ -715,7 +715,12 @@ export class PitchDO extends DurableObject {
           made: this.made,
           k: `lobby:${t}`,
           topic: "lobby",
-          body: { pitch: this.code, people: e.people },
+          // the signed-in accounts on the pitch only when there are any (cards)
+          body: {
+            pitch: this.code,
+            people: e.people,
+            ...(e.accounts?.length ? { accounts: e.accounts } : {}),
+          },
           sent: t,
         });
         const res = await fetch(req.url, { ...req.init, signal: abort.signal });

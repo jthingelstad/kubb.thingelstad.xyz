@@ -1536,10 +1536,16 @@ function onJoin(cx, conn, c, msg) {
       by: id,
     });
   if (st.opts.watchPush && arrived && !running(st)) {
+    // the signed-in players among them (their cards, section 3b), so the api pushes
+    // none of the watchers already here; never a member id
     let people = 0;
+    const accounts = new Set();
     for (const x of st.members.values())
-      if (x.role === "player" && x.conn) people++;
-    cx.lobby = { kind: "lobby", people };
+      if (x.role === "player" && x.conn) {
+        people++;
+        if (x.card?.acct) accounts.add(x.card.acct);
+      }
+    cx.lobby = { kind: "lobby", people, accounts: [...accounts] };
   }
   for (const gone of frames)
     send(cx, joinedConns(st, { except: conn }), {
