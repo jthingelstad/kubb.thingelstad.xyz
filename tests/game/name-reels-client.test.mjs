@@ -1,7 +1,7 @@
 // The name builder as reels and the pitch's own name (2.1; src/ui/name-reels.js,
-// src/net/pitch-names.js), in a real browser on this machine: with accounts off Settings
+// src/net/pitch-names.js), in a real browser on this machine: with the names switch off Settings
 // keeps the name row (SHUFFLE and its steppers) and a new pitch's lobby shows no name;
-// with them on (the local ?social=accounts), Settings' name is reels: SPIN changes the
+// with them on (the local ?social=accounts,names), Settings' name is reels: SPIN changes the
 // words not held, a reel pressed changes only its word, HOLD keeps a word, a theme can
 // be picked, SURPRISE ME lets go of every hold, and every name is kept as the device's;
 // the maker of a new pitch sees its scene-themed name in the lobby, and SPIN AGAIN turns
@@ -67,7 +67,7 @@ browserTest(
     const page = await ctx.newPage();
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
-    await page.goto(`${env.base}/settings/?social=accounts`);
+    await page.goto(`${env.base}/settings/?social=accounts,names`);
     await page.waitForSelector("[data-test=settings-name-reels]");
     assert.equal(
       await page.locator("[data-test=settings-name-shuffle]").count(),
@@ -198,7 +198,7 @@ browserTest(
   "a new pitch with accounts on: its maker sees a scene's name, SPIN AGAIN turns it, a joiner sees it",
   async () => {
     const code = makePitchCode();
-    const page = await lobbyPage(code, "&social=accounts");
+    const page = await lobbyPage(code, "&social=accounts,names");
     const name = page.locator("[data-test=lobby-pitch-name-text]");
     await page.waitForFunction(
       () =>
@@ -222,7 +222,7 @@ browserTest(
     const second = await name.textContent();
 
     // another player arriving reads it from the document, with no SPIN AGAIN
-    const other = await lobbyPage(code, "&social=accounts");
+    const other = await lobbyPage(code, "&social=accounts,names");
     await other.waitForFunction(
       (n) =>
         document.querySelector("[data-test=lobby-pitch-name-text]")

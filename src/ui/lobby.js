@@ -820,7 +820,10 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
       base,
       h("span.member-name", r.name),
       botTag,
-      h("span.seat-what", ` · ${bot("computer")} · ${LEVEL_WORD[r.shownLevel]}`),
+      h(
+        "span.seat-what",
+        ` · ${bot("computer")} · ${LEVEL_WORD[r.shownLevel]}`,
+      ),
     );
   const k = (what) => `${r.id}:${what}`;
   const level =

@@ -114,6 +114,10 @@ import {
   withPitchName,
 } from "./pitch-names.js";
 import { socialOn } from "./social.js";
+
+// A pitch's own name (2.1): with accounts and the `names` switch both on, since the pitch
+// server checks names with the words it was deployed with (docs/VERSIONS.md "social").
+const namesOn = () => socialOn("accounts") && socialOn("names");
 import { counter, sceneAction } from "./counts.js";
 import { knownFrom, seatProof } from "./badges.js";
 import { engineHasBadges, runBadgeMoment } from "../game/badge-flow.js";
@@ -398,7 +402,10 @@ export class Pitch {
         me: {
           // a signed-in player is their card's name on the pitch (PROTOCOL.md 3b), in
           // classic words until the pitch is known to be all 2.1 (pitch-names.js)
-          name: (this.sentName = this.names.classic("player", cardName ?? name)),
+          name: (this.sentName = this.names.classic(
+            "player",
+            cardName ?? name,
+          )),
           level: game.level,
           ...throwEntry(game.throwLevel),
           ...this.announcement(null),
@@ -553,9 +560,9 @@ export class Pitch {
       // ignores it
       if (["3", "5", "7"].includes(saved?.games)) o.games = saved.games;
       const open = new URLSearchParams(location.search).get("open") === "1";
-      // the pitch's own name, spun from its scene's words (2.1, accounts on); SPIN
+      // the pitch's own name, spun from its scene's words (2.1, accounts and names on); SPIN
       // AGAIN in the lobby turns it again
-      const named = socialOn("accounts")
+      const named = namesOn()
         ? spinPitchName(sceneId(o.scene), Math.floor(Math.random() * 2 ** 31))
             ?.name
         : null;
@@ -1104,7 +1111,7 @@ export class Pitch {
   // The name the lobby shows: a house pitch's fixed one, else the document's when the
   // engine takes it.
   pitchName() {
-    if (!socialOn("accounts")) return null;
+    if (!namesOn()) return null;
     return pitchNameOf(this.room?.doc ?? null);
   }
 
@@ -1113,7 +1120,7 @@ export class Pitch {
   // when its scene changes.
   async spinPitchName() {
     const r = this.room;
-    if (!socialOn("accounts") || !r?.isHost() || this.mode !== "lobby") return;
+    if (!namesOn() || !r?.isHost() || this.mode !== "lobby") return;
     const doc = r.doc;
     if (doc?.house || doc?.started) return;
     const scene = sceneId(optionsOf(doc).scene);
@@ -1482,10 +1489,10 @@ export class Pitch {
       doc: r.doc,
       status: r.status,
       nameOf: (id) => this.lobbyNameOf(id),
-      // the pitch's own name (2.1, accounts on) and whether the host may spin it
+      // the pitch's own name (2.1, accounts and names on) and whether the host may spin it
       pitchName: this.pitchName(),
       spinName:
-        socialOn("accounts") &&
+        namesOn() &&
         r.isHost() &&
         !r.doc?.house &&
         !r.doc?.started &&

@@ -23,7 +23,7 @@
 //    member's writes carry it and a 2.0 iPhone never shows it), shown in the lobby only
 //    when the engine's pitch.checkName takes it (a document is anyone's to write, so a
 //    typed name there is never shown). A house pitch shows its fixed name
-//    (pitch.houseNames). Only while socialOn("accounts").
+//    (pitch.houseNames). Only while socialOn("accounts") and socialOn("names").
 //
 //      spinPitchName(scene, seed, current?)   { name, scene, parts } or null
 //      pitchNameOf(doc)                       the name to show, or null
