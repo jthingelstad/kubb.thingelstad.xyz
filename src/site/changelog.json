@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.48.0",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "The home screen shows who is signed in, with your card's king and name beside the settings gear, or SIGN IN when you are not."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.47.0",
     "date": "2026-12-09",
     "engine": "2.1.0",

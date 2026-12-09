@@ -936,7 +936,10 @@ export function homeScreen(config = {}) {
   return `<div class="home-screen" data-test="home">
   <header class="home-title">
     <h1 class="home-name"><span class="home-kubb">Kubb</span><span class="home-wood">Throwing Wood</span></h1>
-    <a class="home-gear" href="/settings/" aria-label="Settings" data-test="home-settings">${GEAR}</a>
+    <div class="home-tools">
+      <div class="home-account" data-home-account data-test="home-account" hidden></div>
+      <a class="home-gear" href="/settings/" aria-label="Settings" data-test="home-settings">${GEAR}</a>
+    </div>
   </header>
   <div class="home-foot">
     <p class="home-offline" data-offline hidden>You are offline. You can still play a bot, watch the bots or practice. A pitch with friends needs the internet.</p>
