@@ -125,8 +125,8 @@ export const APP_STORE_URL =
 // iPhone app (APP_STORE_URL), but App Review releases each on its own. false: the
 // platform is in beta, and the home page's card points at its section on /ios/; true:
 // it is in the App Store, and the card carries Apple's badge. Flip each the day Apple
-// releases it.
-export const APPLE_TV_IN_STORE = false;
+// releases it. Vision Pro 2.0.0 was released on 2026-12-07, Apple TV 2.0.0 on 2026-12-09.
+export const APPLE_TV_IN_STORE = true;
 export const VISION_IN_STORE = true;
 export const APP_STORE_BADGE = "/landing/app-store-badge.svg";
 // The app's App Store id (public; the number in APP_STORE_URL): Safari's Smart App

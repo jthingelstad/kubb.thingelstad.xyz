@@ -120,13 +120,13 @@ test("the App Store's version is the one set by hand, never the repository's", (
   assert.equal(IOS.supported, null);
   assert.equal(ONLINE_NOTE, null);
   assert.ok(Object.isFrozen(IOS));
-  // Apple TV 2.0.0 is in App Review, so it is in no store yet and nothing is asked of a
-  // TV build; Vision Pro 2.0.0 is in the store and plays no online game yet
+  // Apple TV 2.0.0 has been in the App Store since 2026-12-09 and plays online as the
+  // iPhone does; Vision Pro 2.0.0 is in the store and plays no online game yet
   assert.deepEqual(
     { ...TVOS },
     {
-      appStore: null,
-      onlinePlay: null,
+      appStore: "2.0.0",
+      onlinePlay: "1.9.0",
       supported: null,
     },
   );
@@ -254,7 +254,9 @@ test("the announcement is one plain line or nothing", () => {
 test("a value set by hand that an app could not trust fails the build", () => {
   assert.doesNotThrow(() => checkSettings());
   assert.throws(() =>
-    versionsFile(release, { tvos: { ...TVOS, onlinePlay: "1.0.0" } }),
+    versionsFile(release, {
+      tvos: { appStore: null, onlinePlay: "1.0.0", supported: null },
+    }),
   );
   assert.throws(() =>
     versionsFile(release, { pitchServers: ["wss://x.example"] }),
