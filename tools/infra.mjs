@@ -297,6 +297,9 @@ if (selected.includes("pitches")) {
         // team, given once from the environment of the apply that turns them on
         // (APNS_TEAM_ID=...), kept by every apply after; empty, no Apple push is sent
         ApnsTeamId: process.env.APNS_TEAM_ID ?? KEEP,
+        // badges (backend/api/API.md "Badges"): `"badges": true` in deployment.json; the
+        // pitch server that takes a card with badges (18) goes first
+        Badges: config.badges === true ? "on" : "off",
       },
       ["CAPABILITY_IAM"],
     ),
