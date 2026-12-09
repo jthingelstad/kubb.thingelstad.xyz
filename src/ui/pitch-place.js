@@ -22,10 +22,18 @@ import { citySearch } from "./account.js";
 import { FIND_WORDS as W, makerProof, pitchName } from "../net/finding.js";
 import { locate as deviceLocation } from "../net/where.js";
 
-const LISTED = [
-  ["off", W.unlisted],
-  ["on", W.listed],
+// Who can find it (2.1.2, the canvas's Lobby board; Jamie, 2026-12-09): one choice in
+// place of Who can join and Listed. Invite only: the document invite only, the place
+// unlisted. Open: the document open (Playing now), the place unlisted. Open, nearby:
+// open and the place listed for Pitches near me, which only its maker can set, with a
+// place (where it is).
+export const VISIBILITY = [
+  ["invite", W.visInvite],
+  ["open", W.visOpen],
+  ["nearby", W.visNearby],
 ];
+export const visibilityOf = (open, place) =>
+  !open ? "invite" : place?.listed ? "nearby" : "open";
 
 // A whole number for pitch.name's seed, from the browser's random source.
 function seed() {
@@ -36,9 +44,8 @@ function seed() {
 
 export function placeLine(place) {
   if (!place) return W.placeNone;
-  return [place.name, place.listed ? W.listed : W.unlisted]
-    .filter(Boolean)
-    .join(" · ");
+  // its name; whether it is listed is Who can find it's
+  return place.name || W.placeNone;
 }
 
 export function pitchPlace({
@@ -51,6 +58,8 @@ export function pitchPlace({
   scene = () => "day",
   key = () => null,
   locate = deviceLocation,
+  // the document's side of Who can find it: { open(), host(), set(open) }, or null
+  access = null,
 }) {
   let place = null;
   let watching = false;
@@ -78,18 +87,90 @@ export function pitchPlace({
     "data-test": "pitch-place-editor",
     hidden: true,
   });
+  // Who can find it: the host's to pick, everyone else's to read
+  const visBox = h("div.opt.pitch-vis", {
+    "data-test": "pitch-visibility",
+    hidden: !access || house,
+  });
+  const visNote = h("p.opt-note", { "data-test": "pitch-visibility-note" });
+  let visKey = null;
   const el = h(
     "div.pitch-place",
     h("span.opt-label", W.placeTitle),
     line,
+    visBox,
+    visNote,
     h("div.row", watchBtn, editBtn),
     watchNote,
     editor,
     said,
   );
 
+  function drawVisibility() {
+    if (!access || house) return;
+    const value = visibilityOf(access.open(), place);
+    const host = access.host();
+    // Open, nearby only for a signed-in host: the api takes a listing from the maker
+    const choices = signedIn ? VISIBILITY : VISIBILITY.slice(0, 2);
+    const key = JSON.stringify([value, host, signedIn]);
+    visNote.textContent = W.visNote[value];
+    if (key === visKey) return;
+    visKey = key;
+    clear(visBox);
+    visBox.append(
+      h("span.opt-label", { id: "pitch-vis-label" }, W.visTitle),
+      host
+        ? segBar({
+            choices,
+            value,
+            key: "visibility",
+            labelledBy: "pitch-vis-label",
+            onPick: (v) => pickVisibility(v),
+          }).el
+        : h(
+            "span.opt-value",
+            { "data-test": "pitch-visibility-value" },
+            VISIBILITY.find(([v]) => v === value)?.[1] ?? "",
+          ),
+    );
+  }
+
+  // the place's listing to match: the maker's own write (proved as setPlace is)
+  async function setListed(on) {
+    if (!place || !!place.listed === on) return;
+    const proof = place.mine ? null : await makerProof(code, key());
+    place = await api.setPlace(code, {
+      name: place.name,
+      scene: place.scene ?? scene() ?? "day",
+      point: place.point,
+      listed: on,
+      proof,
+    });
+  }
+
+  async function pickVisibility(v) {
+    said.textContent = "";
+    if (v === "nearby" && !place?.point) {
+      // where it is first: the place editor, which lists it once saved
+      access.set(true);
+      edit({ listed: true });
+      return;
+    }
+    access.set(v !== "invite");
+    try {
+      await setListed(v === "nearby");
+    } catch (err) {
+      said.textContent =
+        W.placeWords[err?.code] ??
+        "Could not reach the server. Check the connection and try again.";
+    }
+    visKey = null;
+    draw();
+  }
+
   function draw() {
     line.textContent = placeLine(place);
+    drawVisibility();
     // FOLLOW, or FOLLOWING (pressed) whose press unfollows
     watchBtn.textContent = watching ? `${W.watchingPitch} ✓` : W.watchPitch;
     watchBtn.setAttribute("aria-pressed", watching ? "true" : "false");
@@ -133,7 +214,7 @@ export function pitchPlace({
     }
   }
 
-  function edit() {
+  function edit({ listed: listOnSave = null } = {}) {
     if (editing) return;
     const sc = place?.scene ?? scene() ?? "day";
     let named = place?.name
@@ -188,14 +269,6 @@ export function pitchPlace({
         whereSaid.textContent = "";
       },
     });
-    let listed = place?.listed ? "on" : "off";
-    const seg = segBar({
-      choices: LISTED,
-      value: listed,
-      key: "listed",
-      label: W.placeListed,
-      onPick: (v) => (listed = v),
-    });
     const save = button(W.placeSave, () => submit(), "go small", {
       "data-test": "pitch-place-save",
     });
@@ -209,8 +282,6 @@ export function pitchPlace({
       h("div.opt", h("span.opt-label", W.placeWhere), here, whereSaid),
       h("div.opt", h("span.opt-label", W.placeOrTown), town.el),
       h("p.opt-note", W.placeKept),
-      h("div.opt", h("span.opt-label", W.placeListed), seg.el),
-      h("p.opt-note", W.placeListedNote),
       h("div.row", cancel, save),
     );
     editor.hidden = false;
@@ -229,7 +300,10 @@ export function pitchPlace({
           name: named.name,
           scene: sc,
           point,
-          listed: listed === "on",
+          // listed is Who can find it's: Open, nearby (or asked for it just now)
+          listed:
+            listOnSave ??
+            (access ? access.open() && !!place?.listed : !!place?.listed),
           proof,
         });
         said.textContent = W.placeSaved;
@@ -251,5 +325,6 @@ export function pitchPlace({
   }
 
   draw();
-  return { el, refresh };
+  // update(): the document changed (Who can find it's open or invite only)
+  return { el, refresh, update: () => drawVisibility() };
 }

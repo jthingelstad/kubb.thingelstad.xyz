@@ -104,7 +104,7 @@ export const FIND_WORDS = {
   // a pitch's place, in its lobby (src/ui/pitch-place.js)
   placeTitle: "This pitch's place",
   placeLead:
-    "Give this pitch a name and set where it is. Listed, it shows in Pitches near me for anyone nearby.",
+    "Give this pitch a name and set where it is. Open, nearby, it shows in Pitches near me for anyone nearby.",
   placeNone: "No place yet.",
   placeEdit: "SET ITS PLACE",
   placeSave: "SAVE",
@@ -119,9 +119,6 @@ export const FIND_WORDS = {
   placeOrTown: "Or pick a town",
   placeTown: "Town",
   placeTownPrompt: "Search for its town",
-  placeListed: "Pitches near me",
-  placeListedNote:
-    "Listed pitches show to players nearby. Unlisted is the default.",
   placeSaved: "Saved.",
   placeWords: {
     "not-maker": "Only the player who made this pitch can set its place.",
@@ -135,8 +132,17 @@ export const FIND_WORDS = {
     "signed-out": "Sign in to set this pitch's place.",
     "slow-down": "Too many changes. Wait a few minutes and try again.",
   },
-  listed: "Listed",
-  unlisted: "Unlisted",
+  // Who can find it (2.1.2): one choice in place of Who can join and Listed
+  visTitle: "Who can find it",
+  visInvite: "Invite only",
+  visOpen: "Open",
+  visNearby: "Open, nearby",
+  visNote: {
+    invite: "Only people with the link can join.",
+    open: "On Playing now: anyone can join.",
+    nearby:
+      "On Playing now, and in Pitches near me for players nearby: anyone can join.",
+  },
   watchPitch: "FOLLOW",
   watchingPitch: "FOLLOWING",
   unfollowPitch: "Following. Press to unfollow",

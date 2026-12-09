@@ -653,9 +653,17 @@ export class Pitch {
       house: !!this.room?.doc?.house,
       scene: () => optionsOf(this.room?.doc).scene,
       key: () => this.room?.key ?? null,
+      // Who can find it (2.1.2): the document's open or invite only, the host's to set
+      access: {
+        open: () => !!(this.room?.doc && lobbyOf(this.room.doc).open),
+        host: () => !!this.room?.isHost(),
+        set: (open) => this.setAccess(open),
+      },
     });
     this.lobby.setFinding(this.placeUi.el);
     this.placeUi.refresh();
+    // the lobby's own Who can join row gives way to it
+    this.renderLobby();
   }
 
   // Between matches, a pitch that has had one offers its last finished match
@@ -1515,6 +1523,7 @@ export class Pitch {
   renderLobby() {
     if (!this.lobby || this.mode !== "lobby") return;
     const r = this.room;
+    this.placeUi?.update?.();
     if (this.welcoming) this.welcomeHost();
     this.lobby.update({
       you: r.you,
