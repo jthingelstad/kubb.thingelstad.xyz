@@ -20,7 +20,7 @@
 import { h, button } from "./dom.js";
 import { nameBuilder } from "./name-reels.js";
 import { segBar } from "./seg.js";
-import { kingPicker, kingChoices } from "./king-picker.js";
+import { drawKing, kingPicker, kingChoices } from "./king-picker.js";
 import {
   accountWords,
   canSend,
@@ -73,6 +73,7 @@ export const ACCOUNT_TEXT = {
   save: "SAVE",
   later: "LATER",
   kingOf: (name) => `${name} king`,
+  levels: (n) => `${n} badge ${n === 1 ? "level" : "levels"} earned`,
 };
 const T = ACCOUNT_TEXT;
 
@@ -136,7 +137,13 @@ function check(label, test) {
 
 export function openSignIn(
   root,
-  { api, turnstile = null, onSignedIn = null, email: startEmail = "" },
+  {
+    api,
+    turnstile = null,
+    onSignedIn = null,
+    onClose = null,
+    email: startEmail = "",
+  },
 ) {
   const body = h("div.card.account-card", {
     "data-test": "signin-sheet",
@@ -144,7 +151,12 @@ export function openSignIn(
     "aria-label": T.sheetTitle,
   });
   let widget = null;
-  const ov = overlay(root, body, { onClose: () => widget?.remove() });
+  const ov = overlay(root, body, {
+    onClose: () => {
+      widget?.remove();
+      onClose?.();
+    },
+  });
   askEmail(startEmail);
 
   function askEmail(value) {
@@ -401,6 +413,7 @@ export function openCardEditor(
     first = false,
     onSaved = null,
     onClose = null,
+    adorn = 0,
   },
 ) {
   const card = account?.card ?? null;
@@ -434,6 +447,7 @@ export function openCardEditor(
   };
   const kings = kingPicker({
     choices: kingChoices(engine),
+    adorn,
     value: king,
     onPick: (v) => {
       king = v;
@@ -571,9 +585,13 @@ export function accountSection({
   device = null,
   onCard = null,
   save = saveFile,
+  // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
+  // king on the card wears its adornment, and the levels earned are said under it
+  badges = null,
 }) {
   const el = h("div.account", { "data-test": "account" });
   let account;
+  let mine = null; // the api's badges answer, once in
   const said = status("account-status");
 
   const kingName = (id) =>
@@ -595,11 +613,22 @@ export function accountSection({
       );
     } else {
       const c = account.card;
+      let king = null;
+      if (c && badges) {
+        king = h("canvas.account-king", {
+          width: 64,
+          height: 64,
+          "data-test": "account-king",
+          "data-adorn": mine?.adornment ?? 0,
+        });
+        drawKing(king, c.king, { adorn: mine?.adornment ?? 0 });
+      }
       rows.push(
         c
           ? h(
               "div.account-summary",
               { "data-test": "account-card" },
+              king,
               h("span.account-name", c.name),
               h(
                 "span.account-detail",
@@ -610,6 +639,13 @@ export function accountSection({
                   .filter(Boolean)
                   .join(" · "),
               ),
+              badges && mine
+                ? h(
+                    "span.account-detail",
+                    { "data-test": "account-levels" },
+                    T.levels(mine.levels ?? 0),
+                  )
+                : null,
             )
           : h("p.opt-note", T.noCard),
         h(
@@ -701,6 +737,7 @@ export function accountSection({
       account,
       name: device?.name,
       first,
+      adorn: mine?.adornment ?? 0,
       onSaved: (acc) => {
         set(acc);
         if (acc?.card?.name) device?.setName?.(acc.card.name);
@@ -730,7 +767,17 @@ export function accountSection({
   draw();
   api
     .me()
-    .then((acc) => set(acc))
+    .then((acc) => {
+      set(acc);
+      if (acc && badges)
+        badges
+          .mine()
+          .then((b) => {
+            mine = b;
+            if (account) draw();
+          })
+          .catch(() => {});
+    })
     .catch((err) => {
       set(null);
       said.textContent = accountWords(err);

@@ -1,0 +1,146 @@
+// Badges on the web (Throwing Wood 2.1, behind socialOn("badges"): src/net/social.js;
+// the plan's "Badges", Jamie, 2026-12-08). The rules are the engine's (badges.*, the
+// engine's docs/BADGES.md); the api keeps the counts (backend/api/API.md "Badges"). This
+// is what the page needs for the badge moment at a match's end:
+//
+//   const b = badgesApi({ base })
+//   await b.mine()                      { badges, levels, adornment }, or null signed out
+//   await b.claim({ pitch, n, proof })  { claimed, pending, ... } (the api's answer)
+//   await seatProof(code, n, key)       the proof of a seat (sha256 hex of
+//                                       "throwing-wood seat <code> <n> <key>")
+//   knownFrom(answer)                   { <id>: [count, level] } from mine()'s answer or
+//                                       a card's `badges`
+//   await badgeMoment({ call, inputs, where, date, players })
+//       -> [{ side, seat, name, me, guest, king, adorn, changes, adornment }]
+//       the match's facts on its own engine (`call(method, args)`, maybe a worker's),
+//       each person seat's badges before (`players[i].known`, {} for a guest) and after
+//       this match, and what changed (badges.diff). Bots sit out.
+//
+// What is new is worked out here, at once, with no wait for the server: the badges the
+// match's own facts add up (Throws and Matches: sums and counts of matches) on top of
+// the counts the player is known to have. The badges counted across matches and cards
+// (Together, Rhythm and range) are the api's alone: they show from the next list load.
+// The server's count wins wherever they differ, and a level once shown never goes.
+import { apiCall, ApiError } from "./api.js";
+
+export const LEVEL_NAMES = { beginner: "Beginner", club: "Club", pro: "Pro" };
+const LEVELS = ["beginner", "club", "pro"];
+// the families a match's own facts add up (the engine's badges.DEVICE_FAMILIES too)
+const LOCAL_FAMILIES = new Set(["throws", "matches"]);
+
+export function badgesApi({ base, fetch = globalThis.fetch }) {
+  const call = (call, opts = {}) =>
+    apiCall({ base, call, fetch, credentials: "same-origin", ...opts });
+  return {
+    async mine() {
+      try {
+        return await call("account/badges");
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "signed-out") return null;
+        throw err;
+      }
+    },
+    claim({ pitch, n, proof }) {
+      return call("account/claim", { body: { pitch, n, proof } });
+    },
+  };
+}
+
+const hex = (buf) =>
+  [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+export async function seatProof(
+  code,
+  n,
+  key,
+  subtle = globalThis.crypto?.subtle,
+) {
+  const text = `throwing-wood seat ${code} ${n} ${key}`;
+  return hex(await subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+
+// { id: [count, level 0..3] } from the api's list or a card's badges.
+export function knownFrom(x) {
+  const out = {};
+  if (!x || typeof x !== "object") return out;
+  if (Array.isArray(x.badges)) {
+    for (const b of x.badges)
+      if (typeof b?.id === "string")
+        out[b.id] = [
+          Number.isSafeInteger(b.count) ? b.count : 0,
+          LEVELS.indexOf(b.level) + 1,
+        ];
+    return out;
+  }
+  for (const [id, v] of Object.entries(x))
+    if (Array.isArray(v) && v.length === 2) out[id] = [v[0] | 0, v[1] | 0];
+  return out;
+}
+
+const levelMap = (known) => {
+  const out = {};
+  for (const [id, [, l]] of Object.entries(known))
+    if (l >= 1 && l <= 3) out[id] = LEVELS[l - 1];
+  return out;
+};
+
+// The level a count reaches on a badge of the list ({ beginner, club, pro } counts).
+const reached = (levels, n) => {
+  let l = 0;
+  LEVELS.forEach((name, i) => {
+    if (Number.isFinite(levels?.[name]) && n >= levels[name]) l = i + 1;
+  });
+  return l;
+};
+
+// "Triple, Club"
+export const changeWords = (c) => `${c.name}, ${LEVEL_NAMES[c.to] ?? c.to}`;
+
+export async function badgeMoment({ call, inputs, where, date, players = [] }) {
+  const facts = await call("badges.facts", { ...inputs, where, date });
+  if (facts?.ok !== true) return [];
+  const list = await call("badges.list", {});
+  const defs = new Map((list?.badges ?? []).map((d) => [d.id, d]));
+  const out = [];
+  for (const rec of facts.seats ?? []) {
+    if (!rec || rec.bot || rec.kid) continue;
+    // a player with no seat named stands for the one person on a device
+    const p =
+      players.find((x) => x.side === rec.side && x.seat === rec.seat) ??
+      players.find((x) => x.side == null) ??
+      {};
+    const known = p.known ?? {};
+    const own = await call("badges.count", { matches: [rec] });
+    const after = { ...known };
+    for (const b of own?.badges ?? []) {
+      const def = defs.get(b.id);
+      if (!def || !LOCAL_FAMILIES.has(def.family) || !(b.count > 0)) continue;
+      const [had, lvl] = known[b.id] ?? [0, 0];
+      const n = had + b.count;
+      after[b.id] = [n, Math.max(lvl, reached(def.levels, n))];
+    }
+    const diff = await call("badges.diff", {
+      before: levelMap(known),
+      after: levelMap(after),
+    });
+    out.push({
+      side: rec.side,
+      seat: rec.seat,
+      name: p.name ?? rec.name,
+      king: p.king ?? null,
+      adorn: p.adorn ?? 0,
+      me: !!p.me,
+      guest: !!p.guest,
+      changes: diff?.changes ?? [],
+      adornment: diff?.adornment ?? { from: 0, to: 0 },
+    });
+  }
+  // yours first, then the rest in their seats' order
+  out.sort((a, b) => (b.me ? 1 : 0) - (a.me ? 1 : 0));
+  return out;
+}
+
+// The day a match was played, as the engine dates facts ("YYYY-MM-DD", UTC, as the api
+// dates them).
+export const todayUtc = (now = Date.now()) =>
+  new Date(now).toISOString().slice(0, 10);

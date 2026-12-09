@@ -33,6 +33,8 @@
 //   neighboursUrl: "/assets/neighbours-<hash>.js", the worker the Tournament's live
 //             neighbours run in (src/engine/neighbours-worker.js); a page built
 //             without it draws the still ones
+//   badgesUrl: "/assets/badges-<hash>.js", the worker the badge moment's engine runs
+//             in (src/engine/badges-worker.js); without it the page works it out itself
 // }
 //
 // The page carries them as a JSON data block (no inline script: the site's

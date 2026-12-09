@@ -114,12 +114,15 @@ export function gameMessage(record, { id = 1, limits = GAME_LIMITS } = {}) {
   return msg;
 }
 
-// POST /api/game with the message's `g`.
-export async function sendGame({ url, message, fetch }) {
+// POST /api/game with the message's `g`. `credentials` "same-origin" while badges are
+// on (socialOn("badges")): a signed-in player's cookie goes with it, and the api counts
+// the match toward their badges (backend/api/API.md "Badges"); "omit" otherwise.
+export async function sendGame({ url, message, fetch, credentials = "omit" }) {
   await apiCall({
     base: url,
     call: "game",
     body: { g: message.g },
+    credentials,
     ...(fetch ? { fetch } : {}),
   });
   return true;
@@ -140,6 +143,8 @@ export function recordMatch({
   onMessage = null,
   // Kid mode as its own game (src/game/kid-mode.js): a Kid match is never sent
   kidMode = kidModeOn(),
+  // the sign-in cookie with it (sendGame): badges on
+  credentials = "omit",
 }) {
   try {
     const trail = game?.trail;
@@ -152,7 +157,7 @@ export function recordMatch({
     if (!record) return Promise.resolve(false);
     const message = gameMessage(record);
     onMessage?.(message);
-    return resendGame({ url, message, send });
+    return resendGame({ url, message, send, credentials });
   } catch (err) {
     console.warn("The match was not recorded:", err);
     return Promise.resolve(false);
@@ -170,12 +175,19 @@ export function resendGame({
   message,
   send = sendGame,
   kidMode = kidModeOn(),
+  credentials = "omit",
 }) {
   try {
     if (!url || !message) return Promise.resolve(false);
     if (kidMode && kidMessage(message)) return Promise.resolve(false);
     return Promise.resolve()
-      .then(() => send({ url, message }))
+      .then(() =>
+        send(
+          credentials === "omit"
+            ? { url, message }
+            : { url, message, credentials },
+        ),
+      )
       .then(
         () => true,
         (err) => {

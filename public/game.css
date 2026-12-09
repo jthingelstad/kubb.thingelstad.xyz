@@ -3465,3 +3465,82 @@ body.home #ui > :not(.home-screen) {
   justify-content: flex-start;
   text-align: left;
 }
+
+/* The badge moment (src/ui/badge-moment.js, docs/CLIENT.md "Badges"): over the
+   winner card, each player's card turning over in turn */
+.badge-moment {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px)
+    calc(var(--safe-bottom) + 12px) calc(var(--safe-left) + 12px);
+  background: rgba(22, 19, 15, 0.45);
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.badge-moment > .card {
+  margin: auto;
+  max-width: 420px;
+  width: 100%;
+}
+.badge-face {
+  perspective: 800px;
+}
+.badge-turn .badge-flip {
+  animation: badge-turn 420ms ease-out;
+}
+@keyframes badge-turn {
+  from {
+    transform: rotateY(90deg);
+  }
+  to {
+    transform: rotateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-turn .badge-flip {
+    animation: none;
+  }
+}
+.badge-flip {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.badge-faded {
+  opacity: 0.5;
+}
+.badge-king,
+.account-king {
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+}
+.badge-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.badge-change {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  padding: 4px 12px;
+  background: var(--paper);
+}
+.badge-change.badge-club {
+  background: var(--marigold);
+}
+.badge-change.badge-pro {
+  background: var(--violet);
+  color: var(--paper);
+}
+.badge-count {
+  text-align: center;
+  color: var(--muted);
+}
