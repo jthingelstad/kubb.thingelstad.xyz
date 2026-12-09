@@ -7,7 +7,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
+import {
+  serve,
+  sweep,
+  swing,
+  VIEWPORTS,
+  played,
+  signedOutAsk,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { LIMITS } from "../../backend/pitch-server/core.mjs";
@@ -51,7 +58,7 @@ async function open(url, kind = "desktop", name = null) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
-    if (m.type() === "error") page.errors.push(m.text());
+    if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.goto(url);

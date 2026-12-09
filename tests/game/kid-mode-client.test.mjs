@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, VIEWPORTS } from "./browser.mjs";
+import { serve, open, VIEWPORTS, socialOff } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -39,6 +39,8 @@ browserTest("the home menu: KID MODE only with the switch on", async () => {
     ["?social=kidMode", true],
   ]) {
     const ctx = await env.browser.newContext({ ...VIEWPORTS.desktop });
+    // the site's file says kidMode off; ?social=kidMode turns it on for this page
+    await socialOff(ctx);
     const page = await ctx.newPage();
     try {
       await page.goto(`${env.base}/play/${q}`);

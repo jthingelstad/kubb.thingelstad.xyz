@@ -7,7 +7,15 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
+import {
+  serve,
+  sweep,
+  swing,
+  VIEWPORTS,
+  played,
+  signedOutAsk,
+  skipBadgeMoment,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -60,9 +68,11 @@ async function join(
       name,
     );
   const page = await ctx.newPage();
+  // badges on: a badge moment over a winner card is skipped, as a player would
+  await skipBadgeMoment(page);
   page.errors = [];
   page.on("console", (m) => {
-    if (m.type() === "error") page.errors.push(m.text());
+    if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
   const url = `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}${query}${hash}`;
@@ -494,7 +504,9 @@ browserTest("one person against the computer through the room", async () => {
   const solo = await join(code, "Agreeable Ash", "portrait");
   await solo.click("[data-test=join-B]");
   await waitFor(solo, () =>
-    document.querySelector(".team-a")?.textContent.includes("computer"),
+    document
+      .querySelector(".team-a")
+      ?.textContent.includes("A bot plays this side"),
   );
   await shot(solo, "lobby-host-390");
   await solo.click("[data-test=lobby-start]");
@@ -505,7 +517,7 @@ browserTest("one person against the computer through the room", async () => {
     solo,
     () =>
       document.querySelector("[data-test=status]")?.textContent ===
-      "COMPUTER THROWS",
+      "BOT THROWS",
   );
   const deadline = Date.now() + 90000;
   let mine = false;
@@ -537,7 +549,9 @@ browserTest("a finished pitch plays its match again", async () => {
   const solo = await join(code, "Agreeable Ash");
   await solo.click("[data-test=join-B]");
   await waitFor(solo, () =>
-    document.querySelector(".team-a")?.textContent.includes("computer"),
+    document
+      .querySelector(".team-a")
+      ?.textContent.includes("A bot plays this side"),
   );
   await solo.click("[data-test=lobby-start]");
   await waitFor(solo, () => window.__kubb.pitch.state().mode === "match");
@@ -731,7 +745,9 @@ browserTest(
     const solo = await join(code, "Agreeable Ash");
     await solo.click("[data-test=join-B]");
     await waitFor(solo, () =>
-      document.querySelector(".team-a")?.textContent.includes("computer"),
+      document
+        .querySelector(".team-a")
+        ?.textContent.includes("A bot plays this side"),
     );
     for (const n of [1, 2]) {
       if (n === 1) await solo.click("[data-test=lobby-start]");
@@ -787,7 +803,9 @@ browserTest(
     const solo = await join(code, "Agreeable Ash");
     await solo.click("[data-test=join-B]");
     await waitFor(solo, () =>
-      document.querySelector(".team-a")?.textContent.includes("computer"),
+      document
+        .querySelector(".team-a")
+        ?.textContent.includes("A bot plays this side"),
     );
     for (const n of [1, 2]) {
       await solo.click("[data-test=lobby-start]");
@@ -884,7 +902,9 @@ browserTest(
     const solo = await join(code, "Agreeable Ash");
     await solo.click("[data-test=join-B]");
     await waitFor(solo, () =>
-      document.querySelector(".team-a")?.textContent.includes("computer"),
+      document
+        .querySelector(".team-a")
+        ?.textContent.includes("A bot plays this side"),
     );
     await solo.click("[data-test=lobby-start]");
     await waitFor(solo, () => window.__kubb.pitch.state().mode === "match");
@@ -980,7 +1000,7 @@ browserTest(
     const home = await ctx.newPage();
     home.errors = [];
     home.on("console", (m) => {
-      if (m.type() === "error") home.errors.push(m.text());
+      if (m.type() === "error" && !signedOutAsk(m)) home.errors.push(m.text());
     });
     const look = async () => {
       await home.goto(

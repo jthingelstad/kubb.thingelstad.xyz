@@ -11,7 +11,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS, played } from "./browser.mjs";
+import { serve, VIEWPORTS, played, socialOff } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { FAKE_PLACES } from "../../backend/api/accounts-services.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -44,8 +44,11 @@ after(async () => {
 const over = (social) =>
   `nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}${social ? `&social=${social}` : ""}`;
 
-async function newPage(name = "Bold Birch") {
+// off: the site's /versions.json with every social part off (the switch-off path);
+// otherwise the site's own file, which has them on, and ?social= adds nothing to it
+async function newPage(name = "Bold Birch", { off = false } = {}) {
   const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+  if (off) await socialOff(ctx);
   await played(ctx);
   await ctx.addInitScript((n) => {
     localStorage.setItem("kubb:name", JSON.stringify(n));
@@ -95,7 +98,7 @@ const close = (...pages) => Promise.all(pages.map((p) => p.context().close()));
 browserTest(
   "switch off: the home keeps its open games list, a pitch joins with revision 2",
   async () => {
-    const page = await newPage();
+    const page = await newPage(undefined, { off: true });
     try {
       await page.goto(`${env.base}/play/?${over("")}`);
       await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });

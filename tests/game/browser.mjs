@@ -171,15 +171,74 @@ export async function played(ctx) {
 // Settings asks GET /api/account whenever accounts are on (on for everyone on the web
 // since 2026-12-09, docs/CLIENT.md "Accounts"), and a signed-out answer (the api's 401,
 // or 404 from a preview with no api) is a "Failed to load resource" line in the
-// console, not a fault of the page: that one line is not counted as an error.
-function signedOutAsk(m) {
-  return (
-    /^Failed to load resource: the server responded with a status of 40[14]\b/.test(
+// console, not a fault of the page: that one line is not counted as an error. The same
+// holds, with `pitches` on (docs/MULTIPLAYER.md "Finding a game"), for a pitch page's
+// asks of its own origin's api: the card token (401 signed out) and the pitch's place
+// (404 before it has one, or from a preview with no api); and, with `badges` on, for
+// the badge moment's ask of a guest's badges, which the local api (tools/pitch-dev.mjs,
+// run without badges) answers 503 badges-off.
+const OWN_API_ASKS = [
+  [/^\/api\/account$/, ["401", "404"]],
+  [/^\/api\/account\/card-token$/, ["401", "404"]],
+  [/^\/api\/pitch\/[a-z2-9]+\/place$/, ["401", "404"]],
+  [/^\/api\/account\/badges$/, ["401", "404", "503"]],
+];
+export function signedOutAsk(m) {
+  const status =
+    /^Failed to load resource: the server responded with a status of (\d{3})\b/.exec(
       m.text(),
-    ) &&
-    new URL(m.location().url || "http://x/").pathname.replace(/\/$/, "") ===
-      "/api/account"
+    )?.[1];
+  if (!status) return false;
+  const path = new URL(m.location().url || "http://x/").pathname.replace(
+    /\/$/,
+    "",
   );
+  return OWN_API_ASKS.some(
+    ([re, answers]) => re.test(path) && answers.includes(status),
+  );
+}
+
+// The switch-off path of the social release (src/net/social.js): the site's own
+// /versions.json answered with every `social` part false, the rest of the file as
+// built. A test of behaviour that exists only with a switch off (Kid on the Computer
+// row, the open games list, revision 2 joins, "computer" words) passes these routes to
+// open() or puts them on a context it makes itself with socialOff(context).
+export const SOCIAL_OFF = Object.freeze({
+  "**/versions.json": async (route) => {
+    let file = {};
+    try {
+      file = await (await route.fetch()).json();
+    } catch {
+      file = { schema: 1 };
+    }
+    const social = Object.fromEntries(
+      Object.keys(file.social ?? {}).map((k) => [k, false]),
+    );
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...file, social }),
+    });
+  },
+});
+export async function socialOff(context) {
+  for (const [glob, handler] of Object.entries(SOCIAL_OFF))
+    await context.route(glob, handler);
+  return context;
+}
+
+// With `badges` on, a finished match may turn the player's card over (the badge moment,
+// docs/CLIENT.md "Badges") on top of the winner card a moment after it shows. A test
+// about something else skips it as a player would (SKIP), whenever it is in the way of
+// one of the test's actions (Playwright's locator handler).
+export async function skipBadgeMoment(page) {
+  await page.addLocatorHandler(
+    page.locator("[data-test=badge-moment]"),
+    async () => {
+      await page.locator("[data-test=badge-skip]").click();
+    },
+  );
+  return page;
 }
 
 // A page on `path`, with its console errors collected in page.errors.
@@ -527,7 +586,8 @@ export async function joinPitch(env, rooms, code, kind = "desktop") {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
   page.on("console", (m) => {
-    if (["error", "warning"].includes(m.type())) page.errors.push(m.text());
+    if (["error", "warning"].includes(m.type()) && !signedOutAsk(m))
+      page.errors.push(m.text());
   });
   await page.goto(
     `${env.base}/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,

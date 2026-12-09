@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open } from "./browser.mjs";
+import { serve, open, skipBadgeMoment } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { devReelEngines, devShareChecker } from "../../tools/reels-dev.mjs";
 
@@ -45,6 +45,8 @@ browserTest(
         env,
         `/p/abcdefgh?solo=1&nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
       );
+      // badges on: the badge moment over the winner card is skipped
+      await skipBadgeMoment(page);
       await page.click("[data-test=start]");
       await page.waitForSelector("[data-test=handoff]");
       await page.waitForFunction(

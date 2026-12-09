@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, waitPhase } from "./browser.mjs";
+import { serve, open, waitPhase, SOCIAL_OFF } from "./browser.mjs";
 
 let available = false;
 try {
@@ -93,8 +93,11 @@ browserTest(
 browserTest(
   "a Kid match: Kid first on the Computer row, the Kid line drawn, Kid match on the hand-off",
   async () => {
+    // the switch-off path: with `kidMode` on, Kid leaves the Computer row for its own
+    // mode on the home menu (tests/game/kid-mode-client.test.mjs)
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
       prefs: { solo: { scene: "day", computer: "kid" }, throwsMade: 5 },
+      routes: SOCIAL_OFF,
     });
     try {
       await page.waitForSelector("[data-test=options]");
@@ -151,9 +154,11 @@ browserTest(
 // QA play-through 2026-12-02: with Kid picked the solo card still showed Throw to go,
 // which did nothing (the engine skips it in a Kid match). The row hides while Kid is
 // picked and comes back with any other level, its value kept.
+// The switch-off path: Kid is on the Computer row only while `kidMode` is off.
 browserTest("the solo card hides Throw to go while Kid is picked", async () => {
   const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
     prefs: { solo: { scene: "day", computer: "club" }, throwsMade: 5 },
+    routes: SOCIAL_OFF,
   });
   const shown = () => page.isVisible("[data-test=solo-opt-togo]");
   try {

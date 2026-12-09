@@ -21,6 +21,7 @@ import {
   swingInPage,
   VIEWPORTS,
   played,
+  socialOff,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -85,9 +86,17 @@ const SIZES = {
   portrait: VIEWPORTS.portrait,
 };
 
-// A person: their own context (their own member id) on the pitch's lobby.
-async function join(code, name, kind = "desktop", ctx = null) {
+// A person: their own context (their own member id) on the pitch's lobby. off: the
+// site's /versions.json with every social part off (the switch-off path).
+async function join(
+  code,
+  name,
+  kind = "desktop",
+  ctx = null,
+  { off = false } = {},
+) {
   ctx ??= await env.browser.newContext(SIZES[kind] ?? VIEWPORTS[kind]);
+  if (off) await socialOff(ctx);
   await played(ctx);
   const page = await ctx.newPage();
   page.errors = [];
@@ -424,17 +433,18 @@ browserTest(
       (s) => window.__kubb.pitch.room.doc.teams.B[0] === s,
       b,
     );
-    // the guest reads the seats: "Bold Birch · computer · Pro", one group each
+    // the guest reads the seats: "Bold Birch · bot · Pro" (the bot words, `bots` on), one group each
     await waitFor(
       guest,
       (s) => !!document.querySelector(`[data-seat="${s}"]`),
       b,
     );
+    // with `pitches` on the row also carries the bot mark, spoken last (", bot")
     const row = await guest.locator(`[data-seat="${b}"]`);
-    assert.match(await row.textContent(), / · computer · Pro$/);
+    assert.match(await row.textContent(), / · bot · Pro$/);
     assert.match(
       await row.getAttribute("aria-label"),
-      /^[A-Z][a-z]+ [A-Z][a-z]+, computer, Pro, 1 of 2 in Team B$/,
+      /^[A-Z][a-z]+ [A-Z][a-z]+, bot, Pro, 1 of 2 in Team B, bot$/,
     );
     assert.equal(
       await guest.locator("[data-test=add-computer-A]").isVisible(),
@@ -476,14 +486,14 @@ browserTest(
     // the header and the pill as they stood while a computer threw (a sample taken as
     // its need came may still show the throw before)
     const shown = seen.cpuShown.find(
-      (x) => /· computer · pro$/i.test(x.rail) && / · COMPUTER · /.test(x.pill),
+      (x) => /· bot · pro$/i.test(x.rail) && / · BOT · /.test(x.pill),
     );
     assert.ok(shown, "a computer's throw was shown");
-    assert.match(shown.rail, /· computer · pro$/i);
-    assert.match(shown.pill, / THROWS · COMPUTER · PRO$/);
+    assert.match(shown.rail, /· bot · pro$/i);
+    assert.match(shown.pill, / THROWS · BOT · PRO$/);
     assert.ok(
       seen.cpuShown.some((x) =>
-        / throws first · computer · Pro$/.test(x.handoffCpu),
+        / throws first · bot · Pro$/.test(x.handoffCpu),
       ),
       "the hand-off names the computer who opens the turn",
     );
@@ -559,7 +569,7 @@ browserTest(
     await shot(phone, "lobby-guest-390x844");
     assert.match(
       await phone.textContent(`[data-seat="${seats[2]}"]`),
-      / · computer · Pro$/,
+      / · bot · Pro$/,
     );
     // the open listing counts seats
     await host.click("[data-test=lobby-access] .seg-btn[data-value=open]");
@@ -587,9 +597,17 @@ browserTest(
 browserTest(
   "the lobby: a seat added, re-levelled, moved across and removed; six a team; START with no person; Kid",
   async () => {
+    // The switch-off path: a Kid match on a pitch on 1.13 with seats (below) is offered
+    // only while `kidMode` is off (src/game/kid-mode.js pitchTakesKid), so these pages
+    // take the site's file with every social part off, and read "computer" (with
+    // `bots` on, "bot": the two tests above).
     const code = makePitchCode();
-    const host = await join(code, "Mighty Maple", "portrait");
-    const guest = await join(code, "Lucky Larch");
+    const host = await join(code, "Mighty Maple", "portrait", null, {
+      off: true,
+    });
+    const guest = await join(code, "Lucky Larch", "desktop", null, {
+      off: true,
+    });
     await memberOf(host);
     // START with no person: the host watches, computers on both sides
     const s1 = await addSeat(host, "A", "club");

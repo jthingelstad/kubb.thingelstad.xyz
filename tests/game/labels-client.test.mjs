@@ -110,9 +110,11 @@ browserTest("the menu's rows say what they set and show it", async () => {
       els.map((e) => e.textContent),
     );
     // engine 1.4: a person's throw (Easy, Standard, Hard) under the name; the
-    // Account rows last, since accounts went on for everyone (2026-12-09)
+    // Account rows last, since accounts went on for everyone (2026-12-09); the reels'
+    // theme under the name since `names` went on (web 1.47.0)
     assert.deepEqual(device, [
       "Your name",
+      "Words from",
       "Throw",
       "Sound",
       "Throw side",

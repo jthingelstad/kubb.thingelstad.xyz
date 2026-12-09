@@ -11,7 +11,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, played, VIEWPORTS } from "./browser.mjs";
+import {
+  serve,
+  open,
+  played,
+  VIEWPORTS,
+  SOCIAL_OFF,
+  socialOff,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -42,8 +49,9 @@ const text = (page, t) => page.textContent(`[data-test=${t}]`);
 const kept = (page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name")));
 
+// The switch-off path: the site's file with accounts and names off.
 browserTest("accounts off: Settings keeps the name row", async () => {
-  const page = await open(env, "/settings/");
+  const page = await open(env, "/settings/", "desktop", { routes: SOCIAL_OFF });
   await page.waitForSelector("[data-test=settings-name]");
   assert.equal(
     await page.locator("[data-test=settings-name-shuffle]").count(),
@@ -165,8 +173,10 @@ browserTest(
   },
 );
 
-async function lobbyPage(code, query) {
+// off: the site's file with every social part off (the switch-off path)
+async function lobbyPage(code, query, { off = false } = {}) {
   const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+  if (off) await socialOff(ctx);
   await played(ctx);
   const page = await ctx.newPage();
   page.errors = [];
@@ -184,7 +194,7 @@ async function lobbyPage(code, query) {
 }
 
 browserTest("a new pitch: no name with accounts off", async () => {
-  const page = await lobbyPage(makePitchCode(), "");
+  const page = await lobbyPage(makePitchCode(), "", { off: true });
   await page.waitForTimeout(500);
   assert.equal(
     await page.locator("[data-test=lobby-pitch-name]").isHidden(),
