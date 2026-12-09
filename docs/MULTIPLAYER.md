@@ -750,22 +750,35 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
   server offers PLAY THE COMPUTER.
 - **The end**: the action that ends the match goes with `over: true`; there is nothing
   else to send. Everyone gets the winner card at once (it never waits on `ok`), with
-  WATCH REPLAY played from the actions this browser holds. PLAY AGAIN is every player's
+  WATCH REPLAY played from the actions this browser holds. NEXT GAME (PLAY AGAIN before
+  web 1.56.0) is every player's
   (engine 1.13.1; before, the host's REMATCH): it writes `backToLobby` with the match's
   winner and `again: true`, and the host's browser, seeing `again` between matches,
   starts the next match with the same teams and options at once (`startAgain`, once a
   match number). LOBBY, every player's too, goes back to the lobby without starting, to
   change teams or options. An observer reads that the players can play again. HOME for
   everyone.
-- **Best of** (engine 1.13.1, the engine's docs/PITCH.md "Best of and play again"): the
-  lobby's Games row (the host's: One game, Best of 3, 5 or 7; the host's last pick is
-  kept for its next pitch) makes the pitch a series. Each game is its own match. The
-  winner card names the standing with the game just won ("Game 2 of 3. Mighty Maple
-  leads 2–0", "Mighty Maple wins the series 2–1") and its go button says NEXT GAME until
-  a side has won, then PLAY AGAIN, which starts a new series. Between games the lobby says
-  the standing and who opens the next game: the opening alternates, Team A the odd
-  games and Team B the even ones, unless the throw to go is on. A change of team starts the series afresh. The document's `series` counts
-  each game from the winner the player who pressed saw; a 1.13.0 iPhone app keeps the
+- **No Games setting** (web 1.56.0; the canvas's "A pitch over time", Jamie,
+  2026-12-09: "a pitch lasts as long as people play"). Every START is one game; the web's
+  lobby has no Games row (`HIDDEN_ROWS`, and `optionRows` without `pitch`), the host's
+  kept best-of length is no longer written into a new pitch, and the winner card's go
+  button on a pitch is NEXT GAME (the Words board: PLAY AGAIN against a bot, NEXT GAME on
+  a pitch) with no series line. The pitch keeps the evening's running score instead:
+  "Tonight: Team A 2 · Team B 1" under the lobby's title and on the watch card, from the
+  pitch's games (`games` on the api's replay answer: each line's `v` is when the match
+  ended, and only a verified result counts). An evening is a run of games with at most
+  an hour between one's end and the next's, so a new evening starts at nothing after an
+  hour with nothing played; "tonight" is the last run while its last game ended under an
+  hour ago (`evenings`, `tonight` in `src/replay/games.js`). THIS PITCH'S GAMES lists the
+  games by evening, newest first, each evening headed "TONIGHT · TEAM A 2 · TEAM B 1" or
+  its day's, each game with REPLAY and SHARE, and STREAK on the game that ends a run of
+  three or more wins by one side.
+- **A 2.0 host's best of** (engine 1.13.1, the engine's docs/PITCH.md "Best of and play
+  again"): an App Store 2.0 app hosting can still make a pitch on engine 1.13 a best of 3,
+  5 or 7 (its own Games row). The engine's series plays on underneath exactly as before
+  (each game its own match, the opening alternating, the document's `series` counting
+  each game, NEXT GAME continuing it), so the 2.0 apps see no change; the web shows its
+  games one by one, like any other, with no series line. A 1.13.0 iPhone app keeps the
   keys, plays each game as a match and its REMATCH counts no result.
 - **The record**: the pitch server pushes the log, `meta` and the
   final snapshot to the api, which keeps the replay (API.md); the page looks for it there

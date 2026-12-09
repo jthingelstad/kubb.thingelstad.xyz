@@ -3654,3 +3654,24 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
 .find-row .find-text {
   flex: 1;
 }
+/* No Games setting (2.1.2): tonight's running score, and a pitch's games by evening */
+.card p.lobby-tonight {
+  margin: 4px 0 0;
+  font-weight: 800;
+}
+.pitch-evening + .pitch-evening {
+  margin-top: 8px;
+}
+.card .pitch-evening-title {
+  margin: 6px 0 2px;
+}
+.pitch-games-evening {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.pitch-streak {
+  margin-left: 6px;
+}

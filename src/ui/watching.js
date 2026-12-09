@@ -5,6 +5,7 @@
 // either the same way.
 import { h, button, clear } from "./dom.js";
 import { GamesList } from "./games-list.js";
+import { tonight, tonightWords } from "../replay/games.js";
 import { linkOrigin } from "../site/config.js";
 import { lobbyOf, isSeat } from "../net/lobby.js";
 
@@ -17,6 +18,11 @@ export class WatchCard {
     this.closeFn = null;
     this.status = h("span.lobby-status");
     this.state = h("p.watch-state", { "data-test": "watch-state" });
+    // tonight's running score (2.1.2, src/replay/games.js tonight)
+    this.tonightEl = h("p.lobby-tonight", {
+      hidden: true,
+      "data-test": "watch-tonight",
+    });
     this.teamsBox = h("div.watch-teams", { "data-test": "watch-teams" });
     this.watchList = h("p.watchers", { "data-test": "watchers" });
     this.note = h("p.lobby-note", {
@@ -44,6 +50,7 @@ export class WatchCard {
       { "data-test": "watch-card" },
       h("p.kicker", `PITCH ${code}  `, this.status),
       h("h2.display", "Watching"),
+      this.tonightEl,
       this.state,
       this.teamsBox,
       h("div.watch-row", this.watchList),
@@ -85,9 +92,12 @@ export class WatchCard {
 
   // the pitch's games (src/replay/games.js): listed from two, in place of WATCH THE
   // LAST MATCH
-  setGames(lines, watch) {
+  setGames(lines, watch, now = Date.now()) {
     this.gamesOn = this.games.set(lines, watch);
     this.replayBtn.hidden = !this.replayOn || this.gamesOn;
+    const t = tonight(lines, now);
+    this.tonightEl.textContent = t ? tonightWords(t) : "";
+    this.tonightEl.hidden = !t;
   }
 
   setLast(text) {
