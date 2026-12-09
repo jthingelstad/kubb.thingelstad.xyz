@@ -106,6 +106,7 @@ import { loadName, saveName } from "./game/player-name.js";
 import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
+import { mountHomeAccount } from "./ui/home-account.js";
 import {
   startCounts,
   counter,
@@ -440,6 +441,18 @@ async function bootHome() {
       '[data-test="home-solo"], [data-test="home-watch"]',
     ))
       el.textContent = bot(el.textContent);
+  });
+  // who is signed in, beside the gear (Jamie, 2026-12-09: on the main screen, not only
+  // in Settings): src/ui/home-account.js, while accounts are on
+  socialReady().then(() => {
+    if (!socialOn("accounts") || !apiUrl()) return;
+    mountHomeAccount({
+      el: document.querySelector("[data-home-account]"),
+      api: accountApi({ base: apiUrl() }),
+      badges: socialOn("badges") ? badgesApi({ base: apiUrl() }) : null,
+      turnstile: config.turnstile ?? null,
+      root: ui,
+    }).catch((err) => console.warn("The account status did not show:", err));
   });
   // Playing now, pitches near me and the pitches you watch (2.1, while the `pitches`
   // switch is on: src/ui/playing-now.js), in place of the open games list

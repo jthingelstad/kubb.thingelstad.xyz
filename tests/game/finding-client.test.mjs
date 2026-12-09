@@ -227,3 +227,45 @@ browserTest(
     }
   },
 );
+
+browserTest(
+  "the home says who is signed in: SIGN IN, then the card's name and king",
+  async () => {
+    const out = await newPage("Bold Birch");
+    const signed = await newPage("Mighty Maple");
+    const off = await newPage("Bold Birch", { off: true });
+    try {
+      await out.goto(`${env.base}/play/?${over("accounts")}`);
+      await out.waitForSelector("[data-test=home-signin]", { timeout: 30000 });
+      assert.equal(await out.textContent("[data-test=home-signin]"), "SIGN IN");
+      await out.click("[data-test=home-signin]");
+      await out.waitForSelector("[data-test=signin-sheet]");
+
+      await signIn(signed, "home@example.com", "Mighty Maple");
+      await signed.goto(`${env.base}/play/?${over("accounts")}`);
+      await signed.waitForSelector("[data-test=home-account-name]", {
+        timeout: 30000,
+      });
+      assert.equal(
+        await signed.textContent("[data-test=home-account-name]"),
+        "Mighty Maple",
+      );
+      assert.equal(
+        await signed.getAttribute("[data-test=home-account-card]", "href"),
+        "/settings/",
+      );
+
+      await off.goto(`${env.base}/play/?${over("")}`);
+      await off.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+      await off.waitForTimeout(300);
+      assert.equal(
+        await off.$eval("[data-test=home-account]", (e) => e.hidden),
+        true,
+      );
+      assert.deepEqual(signed.errors, []);
+      assert.deepEqual(off.errors, []);
+    } finally {
+      await close(out, signed, off);
+    }
+  },
+);

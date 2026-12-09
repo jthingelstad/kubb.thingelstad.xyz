@@ -39,7 +39,11 @@ That should take us directly to the game ... like I was loading the game in any 
 platform"): play.throwingwood.com/ (built as `/play/`) is a game page, the iPhone's home in
 the browser, not a reading page. The menu is the page's own HTML (`homeScreen` in
 `src/site/landing.mjs`), so it is up at the first paint and its links work before the
-client has loaded: the title card with the Settings gear at the top; PLAY ONLINE, PRACTICE
+client has loaded: the title card with the Settings gear at the top, and beside it, while
+`accounts` is on, who is signed in (Jamie, 2026-12-09: on the main screen, not only in
+Settings; `src/ui/home-account.js`): SIGN IN, which opens the sign-in sheet over the home;
+signed in without a card, MAKE YOUR CARD to Settings; with one, the card's king and name,
+a link to Settings. It stays hidden until the api answers; PLAY ONLINE, PRACTICE
 and PLAY THE COMPUTER (the go button) on a card at the foot, WATCH THE COMPUTER, the
 install button (or the iPhone's Share line) and the version under them. PLAY ONLINE opens
 the online card in the foot card's place by CSS `:target` alone (`#online`): who can

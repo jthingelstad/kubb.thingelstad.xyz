@@ -3069,7 +3069,8 @@ body.embed .replay-controls {
    The iPhone's home in the browser: the title card at the top, the buttons on a card at
    the foot, a computer's match behind (src/main.js bootHome). Only the home screen of
    #ui shows: the match's HUD, cards and plates are scenery and stay hidden, and the
-   pitch takes no touches. Before the match has come, a sky over the grass. */
+   pitch takes no touches. The sign-in sheet (src/ui/home-account.js) shows over it.
+   Before the match has come, a sky over the grass. */
 
 body.home {
   background: linear-gradient(#d6eaf0 0 19%, #3f7f2e 19% 100%);
@@ -3082,7 +3083,7 @@ body.home #pitch {
 body.home.home-live #pitch {
   opacity: 1;
 }
-body.home #ui > :not(.home-screen) {
+body.home #ui > :not(.home-screen, .account-scrim) {
   display: none !important;
 }
 .home-screen {
@@ -3146,6 +3147,53 @@ body.home #ui > :not(.home-screen) {
 }
 .home-gear:hover {
   color: var(--ink);
+}
+/* who is signed in, beside the gear (src/ui/home-account.js) */
+.home-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: -4px -6px 0 0;
+}
+.home-tools .home-gear {
+  margin: 0;
+}
+.home-account {
+  min-width: 0;
+}
+.home-account .home-signin {
+  min-height: 44px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+.home-account-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  max-width: 180px;
+  padding: 0 10px 0 4px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  text-decoration: none;
+}
+.home-account-card:hover {
+  background: rgba(22, 19, 15, 0.06);
+}
+.home-account-king {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.home-account-name {
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .home-foot {
   display: grid;
