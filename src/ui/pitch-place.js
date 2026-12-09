@@ -110,8 +110,9 @@ export function pitchPlace({
     if (!access || house) return;
     const value = visibilityOf(access.open(), place);
     const host = access.host();
-    // Open, nearby only for a signed-in host: the api takes a listing from the maker
-    const choices = signedIn ? VISIBILITY : VISIBILITY.slice(0, 2);
+    // all three, as the board draws them: Open, nearby asks a signed-out host to sign
+    // in first (the api takes a listing from the maker, signed in)
+    const choices = VISIBILITY;
     const key = JSON.stringify([value, host, signedIn]);
     visNote.textContent = W.visNote[value];
     if (key === visKey) return;
@@ -150,6 +151,12 @@ export function pitchPlace({
 
   async function pickVisibility(v) {
     said.textContent = "";
+    if (v === "nearby" && !signedIn) {
+      said.textContent = W.visSignIn;
+      visKey = null;
+      drawVisibility();
+      return;
+    }
     if (v === "nearby" && !place?.point) {
       // where it is first: the place editor, which lists it once saved
       access.set(true);
