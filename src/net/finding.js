@@ -137,6 +137,7 @@ export const FIND_WORDS = {
   visInvite: "Invite only",
   visOpen: "Open",
   visNearby: "Open, nearby",
+  visSignIn: "Sign in to put this pitch in Pitches near me.",
   visNote: {
     invite: "Only people with the link can join.",
     open: "On Playing now: anyone can join.",
