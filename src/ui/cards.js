@@ -5,6 +5,7 @@
 // cannot be reached), and the raise and punishment panels. On a shared pitch
 // `cards.who(need)` (set by src/net/pitch.js) says who acts: the engine's cues
 // then name them.
+import { bot } from "./bot-words.js";
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button, clear } from "./dom.js";
 import { prefs } from "../game/prefs.js";
@@ -439,7 +440,7 @@ export class Cards {
             const el = h(
               "div.opt",
               { "data-test": `solo-opt-${key}` },
-              h("span.opt-label", { id }, ROW_LABEL[key] ?? label),
+              h("span.opt-label", { id }, bot(ROW_LABEL[key] ?? label)),
               seg.el,
             );
             if (key === "togo") togoEl = el;
@@ -459,7 +460,7 @@ export class Cards {
     const el = h(
       "div.card.options",
       { "data-test": "options" },
-      h("h2.display", "Play the computer"),
+      h("h2.display", bot("Play the computer")),
       you.el,
       throwRow,
       h("hr.rule"),

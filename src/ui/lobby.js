@@ -5,6 +5,7 @@
 // or invite only), the host's match options and START. Built once; update(state)
 // changes only what changed, so picking a name is never interrupted by someone else
 // joining.
+import { bot } from "./bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
@@ -70,11 +71,11 @@ export const SEAT_SAYS = {
 
 // A seat read as one thing: "Bold Birch, computer, Pro, 2 of 3 in Team A".
 export function seatSpoken(name, level, place, of, side) {
-  return `${name}, computer, ${LEVEL_WORD[level] ?? level}, ${place} of ${of} in ${TEAM_LABEL[side]}`;
+  return `${name}, ${bot("computer")}, ${LEVEL_WORD[level] ?? level}, ${place} of ${of} in ${TEAM_LABEL[side]}`;
 }
 // Everyone else's row: "Bold Birch · computer · Pro".
 export function seatLine(name, level) {
-  return `${name} · computer · ${LEVEL_WORD[level] ?? level}`;
+  return `${name} · ${bot("computer")} · ${LEVEL_WORD[level] ?? level}`;
 }
 // the engine's rows the lobby leaves out: the set, which the scene decides
 export const HIDDEN_ROWS = new Set(["set"]);
@@ -135,20 +136,20 @@ export class Lobby {
       // the host's: a computer player last in this team's order (docs/SYSTEM.md
       // "Computer seats")
       const add = button(
-        "ADD COMPUTER",
+        bot("ADD COMPUTER"),
         () => hooks.addComputer?.(side),
         "small",
         {
           "data-test": `add-computer-${side}`,
           "data-focus": `add-${side}`,
-          "aria-label": `Add a computer player to ${TEAM_LABEL[side]}`,
+          "aria-label": `${bot("Add a computer player to")} ${TEAM_LABEL[side]}`,
           hidden: true,
         },
       );
       const kidNote = h(
         "p.team-empty.team-kid",
         { "data-test": `team-${side}-kid`, hidden: true },
-        KID_NOTE,
+        bot(KID_NOTE),
       );
       const empty = h("p.team-empty");
       // a side of several plays under a team name, the host's to pick (a side of one
@@ -475,7 +476,7 @@ export class Lobby {
         return {
           id,
           seat: true,
-          name: st.seatName?.(id) ?? "Computer",
+          name: st.seatName?.(id) ?? bot("Computer"),
           level,
           shownLevel: kid ? "kid" : level,
           first: i === 0,
@@ -522,7 +523,7 @@ export class Lobby {
       t.empty.textContent = ids.length
         ? ""
         : shown[other].length
-          ? "The computer plays this side."
+          ? bot("The computer plays this side.")
           : "Nobody yet.";
       t.empty.hidden = !t.empty.textContent;
       t.kidNote.hidden = !(kid && ids.some((id) => isSeat(id)));
@@ -691,14 +692,14 @@ export class Lobby {
           h(
             "div.opt",
             { "data-test": `lobby-opt-${k}` },
-            h("span.opt-label", ROW_LABEL[k] ?? label),
+            h("span.opt-label", bot(ROW_LABEL[k] ?? label)),
             isHost
               ? seg(
                   choices,
                   options[k],
                   (v) => this.hooks.option(k, v),
                   k,
-                  ROW_LABEL[k] ?? label,
+                  bot(ROW_LABEL[k] ?? label),
                 ).el
               : h(
                   "span.opt-value",
@@ -722,8 +723,9 @@ export class Lobby {
     this.waiting.textContent = st.host
       ? `Waiting for ${st.nameOf(st.host)} to start.`
       : "Waiting for the host to start.";
-    const hint =
-      "Join a team to start. An empty side is played by the computer.";
+    const hint = bot(
+      "Join a team to start. An empty side is played by the computer.",
+    );
     if (isHost && players === 0) this.say(hint);
     else if (this.note.textContent === hint) this.say("");
     this.status.textContent =
@@ -818,7 +820,7 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
       base,
       h("span.member-name", r.name),
       botTag,
-      h("span.seat-what", ` · computer · ${LEVEL_WORD[r.shownLevel]}`),
+      h("span.seat-what", ` · ${bot("computer")} · ${LEVEL_WORD[r.shownLevel]}`),
     );
   const k = (what) => `${r.id}:${what}`;
   const level =
@@ -847,7 +849,7 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
       "div.seat-head",
       h("span.member-name", r.name),
       botTag,
-      h("span.seat-what", " · computer"),
+      h("span.seat-what", ` · ${bot("computer")}`),
     ),
     level,
     h(

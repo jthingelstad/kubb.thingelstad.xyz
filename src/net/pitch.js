@@ -5,6 +5,7 @@
 // takes the pitch's snapshot when this browser is out of step. The rules of who acts and
 // the lobby document's reducers are the engine's (vendor/engine/room/), through
 // src/net/seats.js and lobby.js.
+import { bot } from "../ui/bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { startStamp } from "../game/clock.js";
 import {
@@ -347,9 +348,11 @@ export class Pitch {
       cards.notice({
         kicker: `PITCH ${this.code}`,
         title: "No pitches here",
-        text: "This copy of the game has no pitch server, so friends cannot join this pitch. You can still play the computer.",
+        text: bot(
+          "This copy of the game has no pitch server, so friends cannot join this pitch. You can still play the computer.",
+        ),
         actions: [
-          ["PLAY THE COMPUTER", () => this.solo(), "go"],
+          [bot("PLAY THE COMPUTER"), () => this.solo(), "go"],
           ["HOME", this.home],
         ],
         test: "no-rooms",
@@ -1224,7 +1227,7 @@ export class Pitch {
     const n = this.room?.doc?.computers?.[id]?.name;
     return typeof n === "string" && this.docNames().has(`computers.${id}.name`)
       ? n
-      : "Computer";
+      : bot("Computer");
   }
 
   async setOption(k, v) {
@@ -3027,7 +3030,7 @@ export class Pitch {
     if (w?.winner === side && w.winnerName) return w.winnerName;
     const ps = m?.players?.[side] ?? [];
     if (ps.length === 1) return this.headerName(side, 0, ps[0].name);
-    return m?.cpu === side ? "Computer" : this.teamNameOf(side);
+    return m?.cpu === side ? bot("Computer") : this.teamNameOf(side);
   }
 
   // A series' line on the winner card (engine 1.13.1), or null: the standing with the
@@ -3392,11 +3395,11 @@ export class Pitch {
       const th = need.setup?.thrower;
       if (th?.cpu && ctx.cpu !== need.side)
         return {
-          text: `${(th.key && this.nameOf(th.key)) || th.name || "COMPUTER"} THROWS · COMPUTER · ${LEVEL_WORD[th.level] ?? th.level ?? ""}`.toUpperCase(),
+          text: `${(th.key && this.nameOf(th.key)) || th.name || bot("COMPUTER")} THROWS · ${bot("COMPUTER")} · ${LEVEL_WORD[th.level] ?? th.level ?? ""}`.toUpperCase(),
           mine: false,
           cpu: true,
         };
-      return { text: "COMPUTER THROWS", mine: false };
+      return { text: bot("COMPUTER THROWS"), mine: false };
     }
     const mine = !this.refused && mayAct(need, ctx, this.you);
     const up = (s) => s.toUpperCase();
@@ -3467,7 +3470,9 @@ export class Pitch {
     const close = this.cards.notice({
       kicker: `PITCH ${this.code}`,
       title: "You are the host now",
-      text: "This browser cannot play this match's version of Throwing Wood, so the computer cannot take its turns from here. Leave the pitch and another player becomes the host, or reload to get the newest version.",
+      text: bot(
+        "This browser cannot play this match's version of Throwing Wood, so the computer cannot take its turns from here. Leave the pitch and another player becomes the host, or reload to get the newest version.",
+      ),
       actions: [
         ["LEAVE THE PITCH", this.home, "go"],
         ["RELOAD", reload],
@@ -3691,8 +3696,8 @@ function teamsLine(players, shown) {
   if (!players) return null;
   const side = (s) =>
     (players[s] || []).map((p, k) => shown(s, k, p?.name)).join(", ");
-  const a = side("A") || "The computer";
-  const b = side("B") || "The computer";
+  const a = side("A") || bot("The computer");
+  const b = side("B") || bot("The computer");
   return `${a}  v  ${b}`;
 }
 

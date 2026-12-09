@@ -122,11 +122,18 @@ export const FEATURES = Object.freeze({
 //   pitch. Off, the web joins with revision 2 and shows the open games list as before.
 // - badges: the badge moment at a match's end, the api's badge counts and claims, and the
 //   king's adornment on the player card (docs/CLIENT.md "Badges"). Needs accounts.
+// - names: the name builder's reels (the engine's themed words) and a pitch's own name
+//   spun from its scene's words. Needs accounts, and a pitch server deployed with the
+//   themed words (it checks names and cards with names-words.json).
+// - bots: "bot" for "computer" in the words the game's pages show (src/ui/bot-words.js);
+//   the engine's names, prefs and counts keep "computer".
 export const SOCIAL = Object.freeze({
   accounts: true,
   kidMode: false,
   pitches: false,
   badges: false,
+  names: false,
+  bots: false,
 });
 
 // One line an app may show on its first screen, or null (the default): plain text, at
