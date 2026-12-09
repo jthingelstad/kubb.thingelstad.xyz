@@ -108,12 +108,17 @@ export function pushText({ people, name = null, level = null }) {
   return `${who} on ${where}${lv}. Tap to join.`;
 }
 
-// The signed-in accounts a `keep` push names as having played (the seat accounts of
-// protocol revision 3, which another change adds to the pushes): `body.accounts`, a list
-// of account ids. Until then, none: a place counts its games, and has no regulars yet.
+// The signed-in accounts a `keep` push names as having played: the seat accounts of
+// protocol revision 3 (PROTOCOL.md section 3b), `body.accounts` as push.mjs's
+// `accountsOf` leaves it, `{ A: [acct | null], B: [...] }`, or null. Each account once,
+// the empty seats left out; none from a pitch server without cards: the place counts
+// its games and has no regulars.
 export function seatAccounts(body) {
-  const list = body?.accounts;
-  if (!Array.isArray(list)) return [];
+  const seats = body?.accounts;
+  if (!seats || typeof seats !== "object" || Array.isArray(seats)) return [];
+  const list = ["A", "B"].flatMap((side) =>
+    Array.isArray(seats[side]) ? seats[side] : [],
+  );
   return [
     ...new Set(
       list.filter(

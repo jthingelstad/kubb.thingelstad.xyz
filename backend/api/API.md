@@ -806,10 +806,10 @@ player comes to a pitch's lobby, at most one a pitch a minute ("Pushes", PROTOCO
 "Watch a pitch"). For each of the pitch's watchers, the earliest 200: one Apple push on
 each of their devices, unless they were pushed about this pitch in the last hour (a
 conditional write on the watcher's row, so two pushes at once push once) or are on the
-pitch. Who is on the pitch is the push's `accounts`, which only a pitch server that knows
-signed-in members fills (protocol revision 3, with cards); until then it is empty and the
-hour is the only guard. The text is `<n> player(s) on <pitch name> (<level>). Tap to
-join.`: the name from the place ("a pitch you watch" without one), the level the pitch's
+pitch. Who is on the pitch is the push's `accounts`: the accounts of the signed-in
+players connected to it, from their cards (PROTOCOL.md section 3b and "Watch a pitch");
+without cards it is empty and the hour is the only guard. The text is `<n> player(s) on
+<pitch name> (<level>). Tap to join.`: the name from the place ("a pitch you watch" without one), the level the pitch's
 last match's bot played (Beginner, Club or Pro; left out when none did). The Apple push is
 an alert to `api.push.apple.com` (`api.sandbox.push.apple.com` for a sandbox token) over
 HTTP/2, token-based (a JWT signed ES256 with the push key, for the Team ID, made again
@@ -820,10 +820,11 @@ deleted. Without the accounts table the push function takes a `lobby` push and s
 nothing (`kept: false, why: "off"`); without the Team ID and topic it sends no Apple push.
 
 **Regulars.** A `keep` push (a match finished) adds one to its pitch's place's `games` and
-sets `last`. For each signed-in player it names (`body.accounts`, account ids, which the
-pitch server adds with seat accounts in revision 3: `seatAccounts` in `social.mjs` is the
-hook), it counts that player's games there, and their first makes them a regular. Until
-then no pitch has regulars. A keep sent again counts nothing twice; a count that fails is
+sets `last`. For each signed-in player it names (`body.accounts`, the seats' accounts of
+PROTOCOL.md section 3b, `{ A: [acct | null], B: [...] }`, read by `seatAccounts` in
+`social.mjs`: each account once, the empty seats left out), it counts that player's games
+there, and their first makes them a regular. A match with no signed-in seat makes no
+regulars. A keep sent again counts nothing twice; a count that fails is
 logged and the keep is taken all the same.
 
 The card key, `throwing-wood/card-key`, is the pitches stack's own (`CardKey`, generated
@@ -1000,7 +1001,8 @@ it):
   the pitch stops sending it. The first time a keep is kept, its pitch's place counts it
   ("Watch a pitch", "Regulars").
 - `lobby` (players came to the lobby: `{ pitch, people, accounts? }`, `people` 1 to 64,
-  `accounts` up to 64 account ids, empty until revision 3): nothing is kept of it; the
+  `accounts` up to 64 account ids, the signed-in players connected, from their cards,
+  revision 3): nothing is kept of it; the
   watchers are pushed ("Watch a pitch"). It is sent once and never retried, so nothing
   in it fails the push. This function must take `lobby` before a pitch server with
   `WATCH_PUSH` on is deployed.
