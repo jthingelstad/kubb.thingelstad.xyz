@@ -798,9 +798,13 @@ export class Lobby {
 function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
   // the bot mark (2.1, while socialOn("pitches"); Jamie, 2026-12-08: "folks should know
   // those are bots")
+  // with the `bots` words on, the seat already says "bot": the mark is not said or
+  // written twice ("Plucky Poplar BOT · Pro")
+  const saysBot = bot("computer") !== "computer";
   const spoken =
     seatSpoken(r.name, r.shownLevel, r.place, r.of, side) +
-    (bots ? `, ${FIND_WORDS.botSpoken}` : "");
+    (bots && !saysBot ? `, ${FIND_WORDS.botSpoken}` : "");
+  const kind = bots && saysBot ? "" : ` · ${bot("computer")}`;
   const botTag = bots
     ? h(
         "span.tag.bot",
@@ -820,10 +824,7 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
       base,
       h("span.member-name", r.name),
       botTag,
-      h(
-        "span.seat-what",
-        ` · ${bot("computer")} · ${LEVEL_WORD[r.shownLevel]}`,
-      ),
+      h("span.seat-what", `${kind} · ${LEVEL_WORD[r.shownLevel]}`),
     );
   const k = (what) => `${r.id}:${what}`;
   const level =
@@ -852,7 +853,7 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
       "div.seat-head",
       h("span.member-name", r.name),
       botTag,
-      h("span.seat-what", ` · ${bot("computer")}`),
+      kind ? h("span.seat-what", kind) : null,
     ),
     level,
     h(

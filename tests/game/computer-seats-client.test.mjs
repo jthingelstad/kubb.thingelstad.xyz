@@ -433,18 +433,19 @@ browserTest(
       (s) => window.__kubb.pitch.room.doc.teams.B[0] === s,
       b,
     );
-    // the guest reads the seats: "Bold Birch · bot · Pro" (the bot words, `bots` on), one group each
+    // the guest reads the seats: "Bold Birch BOT · Pro" (the bot mark, `pitches` on, and
+    // the bot words, `bots` on, say "bot" once), one group each
     await waitFor(
       guest,
       (s) => !!document.querySelector(`[data-seat="${s}"]`),
       b,
     );
-    // with `pitches` on the row also carries the bot mark, spoken last (", bot")
     const row = await guest.locator(`[data-seat="${b}"]`);
-    assert.match(await row.textContent(), / · bot · Pro$/);
+    assert.match(await row.textContent(), /BOT · Pro$/);
+    assert.doesNotMatch(await row.textContent(), /· bot/);
     assert.match(
       await row.getAttribute("aria-label"),
-      /^[A-Z][a-z]+ [A-Z][a-z]+, bot, Pro, 1 of 2 in Team B, bot$/,
+      /^[A-Z][a-z]+ [A-Z][a-z]+, bot, Pro, 1 of 2 in Team B$/,
     );
     assert.equal(
       await guest.locator("[data-test=add-computer-A]").isVisible(),
@@ -569,7 +570,7 @@ browserTest(
     await shot(phone, "lobby-guest-390x844");
     assert.match(
       await phone.textContent(`[data-seat="${seats[2]}"]`),
-      / · bot · Pro$/,
+      /BOT · Pro$/,
     );
     // the open listing counts seats
     await host.click("[data-test=lobby-access] .seg-btn[data-value=open]");
