@@ -3551,6 +3551,14 @@ body.home #ui > :not(.home-screen, .account-scrim) {
     animation: none;
   }
 }
+.badge-face .account-status {
+  text-align: center;
+}
+.badge-keep {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
 .badge-flip {
   display: grid;
   justify-items: center;

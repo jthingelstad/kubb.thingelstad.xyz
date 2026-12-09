@@ -120,26 +120,30 @@ export function openBadgeMoment(
         face.querySelector("[data-test=badge-status]").textContent = words;
       } else keepBtn.disabled = false;
     }
+    // a null child would be the text "null" (the DOM's replaceChildren, unlike h())
+    const present = (...nodes) => nodes.filter(Boolean);
     face.replaceChildren(
-      h(
-        "div.badge-flip",
-        { class: faded ? "badge-faded" : "" },
-        king,
-        h("h2.display", { "data-test": "badge-name" }, p.name ?? ""),
+      ...present(
         h(
-          "p.opt-note",
-          p.guest
-            ? p.me
-              ? T.wouldHave
-              : T.theyWouldHave
-            : p.me
-              ? T.yours
-              : "",
+          "div.badge-flip",
+          { class: faded ? "badge-faded" : "" },
+          king,
+          h("h2.display", { "data-test": "badge-name" }, p.name ?? ""),
+          h(
+            "p.opt-note",
+            p.guest
+              ? p.me
+                ? T.wouldHave
+                : T.theyWouldHave
+              : p.me
+                ? T.yours
+                : "",
+          ),
+          h("ul.badge-list", lines),
         ),
-        h("ul.badge-list", lines),
+        keepBtn ? h("div.badge-keep", keepBtn) : null,
+        said,
       ),
-      keepBtn,
-      said,
     );
     // the card turns over (the class restarts the animation)
     face.classList.remove("badge-turn");
@@ -148,23 +152,25 @@ export function openBadgeMoment(
     count.textContent = list.length > 1 ? `${i + 1} of ${list.length}` : "";
     const last = i === list.length - 1;
     step.replaceChildren(
-      button(T.skip, close, "quiet", { "data-test": "badge-skip" }),
-      last
-        ? null
-        : button(T.more, () => go(i + 1), "", { "data-test": "badge-next" }),
-      next
-        ? button(
-            next.label,
-            () => {
-              close();
-              next.run();
-            },
-            "go",
-            { "data-test": "badge-next-game", "data-default": true },
-          )
-        : last
-          ? button(T.done, close, "go", { "data-test": "badge-done" })
-          : null,
+      ...present(
+        button(T.skip, close, "quiet", { "data-test": "badge-skip" }),
+        last
+          ? null
+          : button(T.more, () => go(i + 1), "", { "data-test": "badge-next" }),
+        next
+          ? button(
+              next.label,
+              () => {
+                close();
+                next.run();
+              },
+              "go",
+              { "data-test": "badge-next-game", "data-default": true },
+            )
+          : last
+            ? button(T.done, close, "go", { "data-test": "badge-done" })
+            : null,
+      ),
     );
     // on to the next card by itself, but never past your own sign-in
     if (!last && !keepBtn && autoMs > 0)
