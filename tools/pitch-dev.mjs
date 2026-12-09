@@ -37,18 +37,22 @@
 // kept in `mails` (the tests read the link and code there) and its code written to the
 // log (the console, run from the command line). Turnstile passes any token but "fail", the newsletter is a list in memory
 // (`newsletter`), the city search is a fixed list (accounts-services.mjs FAKE_PLACES), and
-// the cookie is `tw_session` without Secure (a __Host- cookie needs https).
+// the cookie is `tw_session` without Secure (a __Host- cookie needs https). Watch a
+// pitch's Apple pushes go nowhere: each is kept in `apnsSent` ({ token, sandbox, text,
+// pitch }) and logged; a pitch made with `options.watchPush` sends its `lobby` pushes
+// to this api at once (no gap between them here).
 
 import http from "node:http";
 import { pathToFileURL } from "node:url";
 import { WebSocketServer } from "ws";
 import {
+  memberKey,
   rebuildPitch,
   step,
   PITCH_CODE,
 } from "../backend/pitch-server/core.mjs";
 import { report, listing } from "../backend/pitch-server/src/lobby.mjs";
-import { pushRequest } from "../backend/pitch-server/src/push.mjs";
+import { pushRequest, sealPush } from "../backend/pitch-server/src/push.mjs";
 import { corsHeaders } from "../backend/pitch-server/src/http.mjs";
 import { createApi } from "../backend/api/core.mjs";
 import { memoryStore } from "../backend/api/memory-store.mjs";
@@ -115,9 +119,11 @@ export async function startPitchServer({
   // accounts on a memory table, nothing sent anywhere
   const mails = [];
   const newsletter = new Set();
+  const accountStore = memoryAccountsStore();
+  const apnsSent = [];
   const accountOptions = accounts
     ? {
-        store: memoryAccountsStore(),
+        store: accountStore,
         sendMail: async (mail) => {
           mails.push(mail);
           const code = /code: (\d{3} \d{3})/.exec(mail.text)?.[1];
@@ -144,6 +150,18 @@ export async function startPitchServer({
     : null;
   const api = createApi({
     accounts: accountOptions,
+    watch: accounts
+      ? {
+          store: accountStore,
+          apns: {
+            send: async (m) => {
+              apnsSent.push(m);
+              log(`a Watch a pitch push: ${m.text}`);
+              return { ok: true, gone: false, status: 200, reason: null };
+            },
+          },
+        }
+      : null,
     store,
     recordPush: records.recordPush,
     keepReport: records.keepReport,
@@ -226,6 +244,15 @@ export async function startPitchServer({
         case "push":
           deliver(p, e);
           break;
+        case "lobby":
+          deliver(p, {
+            k: `lobby:${Date.now()}`,
+            made: p.state.made,
+            topic: "lobby",
+            body: { pitch: p.code, people: e.people },
+            lobby: true,
+          });
+          break;
         case "listing":
           report(
             lobby,
@@ -261,7 +288,9 @@ export async function startPitchServer({
       made: e.made,
       k: e.k,
       topic: e.topic,
-      body: e.body,
+      body: await sealPush(e.topic, e.body, p.code, (id) =>
+        memberKey(p.state, id),
+      ),
       sent: Date.now(),
     });
     const res = await api.handle({
@@ -271,6 +300,10 @@ export async function startPitchServer({
       headers: req.init.headers,
       body: Buffer.from(req.init.body),
     });
+    if (e.lobby) {
+      if (res.status >= 300) log("lobby push refused", res.status, res.body);
+      return;
+    }
     if (res.status >= 200 && res.status < 300 && live.get(p.code) === p)
       event(p, { type: "pushed", k: e.k });
     else if (res.status >= 300) log("push refused", res.status, res.body);
@@ -375,6 +408,8 @@ export async function startPitchServer({
     api: { store, records, handle: api.handle },
     /** The sign-in mails the api would have sent: { to, subject, text, html }. */
     mails,
+    /** The Watch a pitch pushes the api would have sent to Apple. */
+    apnsSent,
     /** The addresses on the newsletter in memory. */
     newsletter,
     lobby,

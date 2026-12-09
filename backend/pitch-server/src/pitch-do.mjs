@@ -25,7 +25,13 @@
 // `push`, `listing` and `alarm` always come last, after the persist, so the AWS request
 // and the lobby call are held until the change they report is durable.
 import { DurableObject } from "cloudflare:workers";
-import { PITCH_CODE, playerOn, rebuildPitch, step } from "../core.mjs";
+import {
+  PITCH_CODE,
+  memberKey,
+  playerOn,
+  rebuildPitch,
+  step,
+} from "../core.mjs";
 import { houseLevel, playingNowOn } from "./house.mjs";
 import { allowed, placeHash } from "./http.mjs";
 import { say, short } from "./log.mjs";
@@ -35,6 +41,7 @@ import {
   refusedForGood,
   retryAfterMs,
   retryDelay,
+  sealPush,
 } from "./push.mjs";
 
 // Five small records as JSON (pitch, doc, members, match, head), the current match's
@@ -64,6 +71,7 @@ export const OBJECT = Object.freeze({
   socketsMax: 64, // SOCKETS_MAX: open sockets on one pitch (36 members, and room)
   unjoinedMs: 5000, // a socket that has not joined in this long may make way for one
   listingGapMs: 1000, // LISTING_GAP_MS: reports to the lobby, at most one in this long
+  watchGapMs: 60_000, // WATCH_GAP_MS: `lobby` pushes to the api, at most one in this long
 });
 
 const positive = (v) => {
@@ -90,6 +98,10 @@ export function pitchOptions(env, code) {
   // pitches"); and Playing now's games under way reported, only while PLAYING_NOW is
   o.house = houseLevel(env, code);
   o.playingNow = playingNowOn(env);
+  // Watch a pitch's lobby pushes only when exactly "on" (PROTOCOL.md "Watch a pitch"),
+  // or, locally, for a code starting with DEV_WATCH_PREFIX
+  const wa = env.DEV_WATCH_PREFIX;
+  o.watchPush = env.WATCH_PUSH === "on" || Boolean(wa && code.startsWith(wa));
   const limits = {};
   for (const [v, k] of Object.entries(LIMIT_VARS)) {
     const n = positive(env[v]);
@@ -132,6 +144,10 @@ export class PitchDO extends DurableObject {
     this.listTimer = null;
     this.listLast = -Infinity; // when the last report went
     this.listSent = 0; // reports sent (the tests)
+    this.lobbyPending = null; // the newest `lobby` waiting for its turn
+    this.lobbyTimer = null;
+    this.lobbyLast = -Infinity; // when the last `lobby` push went
+    this.lobbySent = 0; // `lobby` pushes sent (the tests)
     this.wiping = null;
     this.bornAt = Date.now();
     this.woke = { stored: false, sockets: 0 };
@@ -404,6 +420,9 @@ export class PitchDO extends DurableObject {
         case "listing":
           this.listing(e);
           break;
+        case "lobby":
+          this.lobby(e);
+          break;
         case "alarm":
           this.coreAlarm = e.at;
           this.syncAlarm();
@@ -488,7 +507,10 @@ export class PitchDO extends DurableObject {
         made: e.made,
         k: e.k,
         topic: e.topic,
-        body: e.body,
+        // an `open`'s maker, by member id in the outbox, goes as its key's commitment
+        body: await sealPush(e.topic, e.body, this.code, (id) =>
+          this.state ? memberKey(this.state, id) : null,
+        ),
         sent: this.clock(),
       });
       const res = await fetch(req.url, {
@@ -650,6 +672,71 @@ export class PitchDO extends DurableObject {
         }),
       );
     this.ctx.waitUntil?.(p);
+  }
+
+  // People came to the lobby (Watch a pitch): one signed `lobby` push to the api at
+  // once, or, within watchGapMs of the last, the newest waiting one when the gap is
+  // over. Not in the outbox and never retried: a join an hour late is no news, and the
+  // api's own limits (one push a watcher, a pitch, an hour) hold whatever comes.
+  lobby(e) {
+    if (!this.pushConfigured()) return;
+    const gap = objectLimit(this.env, "WATCH_GAP_MS", OBJECT.watchGapMs);
+    const wait = this.lobbyLast + gap - Date.now();
+    if (wait <= 0 && !this.lobbyTimer) return this.sendLobby(e);
+    this.lobbyPending = e;
+    if (this.lobbyTimer) return;
+    const p = new Promise((resolve) => {
+      this.lobbyTimer = setTimeout(
+        () => {
+          this.lobbyTimer = null;
+          const next = this.lobbyPending;
+          this.lobbyPending = null;
+          resolve(next ? this.sendLobby(next) : undefined);
+        },
+        Math.max(0, wait),
+      );
+    });
+    this.ctx.waitUntil?.(p);
+  }
+
+  sendLobby(e) {
+    if (!this.code || this.made === null) return;
+    this.lobbyLast = Date.now();
+    this.lobbySent++;
+    const t = this.clock();
+    const p = (async () => {
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), PUSH.timeoutMs);
+      try {
+        const req = await pushRequest({
+          url: this.env.PUSH_URL,
+          secret: this.env.PUSH_SECRET,
+          pitch: this.code,
+          made: this.made,
+          k: `lobby:${t}`,
+          topic: "lobby",
+          body: { pitch: this.code, people: e.people },
+          sent: t,
+        });
+        const res = await fetch(req.url, { ...req.init, signal: abort.signal });
+        await res.body?.cancel();
+        if (res.status < 200 || res.status >= 300)
+          say(this.env, "lobby-failed", {
+            pitch: this.code,
+            status: res.status,
+          });
+      } catch (err) {
+        say(this.env, "lobby-failed", {
+          pitch: this.code,
+          status: 0,
+          message: short(err),
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    })();
+    this.ctx.waitUntil?.(p);
+    return p;
   }
 
   // The pitch is new again: every row and the alarm go. The tables are made again once

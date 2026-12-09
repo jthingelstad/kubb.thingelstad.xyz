@@ -15,6 +15,16 @@
 //   count(pk, sk, cap, exp) -> bool       one more on a counter unless `cap` are in
 //   addTry(pk, sk, max) -> number | null  one more wrong try on a live row whose tries
 //                                         are under `max`: the new count, or null
+//   tally(pk, sk, { add, set }, { ifPresent }) -> bool
+//                                         numbers added (a missing one counts from 0)
+//                                         and fields set, in one write; ifPresent: false
+//                                         unless a live row is there (else the row is
+//                                         made); a place's games and regulars
+//   claim(pk, sk, field, notAfter, value) -> bool
+//                                         set `field` to `value` on a live row whose
+//                                         `field` is missing or at most `notAfter`:
+//                                         false otherwise (so of two pushes at once to
+//                                         one watcher, one goes)
 //
 // Rows without `exp` never expire.
 
@@ -74,6 +84,27 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       if (!had || (had.tries ?? 0) >= max) return null;
       had.tries = (had.tries ?? 0) + 1;
       return had.tries;
+    },
+    async tally(
+      pk,
+      sk,
+      { add = {}, set = {} } = {},
+      { ifPresent = false } = {},
+    ) {
+      const had = live(pk, sk);
+      if (ifPresent && !had) return false;
+      const next = had ?? { pk, sk };
+      for (const [f, n] of Object.entries(add)) next[f] = (next[f] ?? 0) + n;
+      Object.assign(next, set);
+      items.set(k(pk, sk), next);
+      return true;
+    },
+    async claim(pk, sk, field, notAfter, value) {
+      const had = live(pk, sk);
+      if (!had || (had[field] !== undefined && had[field] > notAfter))
+        return false;
+      had[field] = value;
+      return true;
     },
   };
 }
@@ -200,6 +231,72 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
         return out.Attributes?.tries ?? null;
       } catch (error) {
         if (lost(error)) return null;
+        throw error;
+      }
+    },
+    async tally(
+      pk,
+      sk,
+      { add = {}, set = {} } = {},
+      { ifPresent = false } = {},
+    ) {
+      const names = {};
+      const values = {};
+      const adds = Object.entries(add).map(([f, n], i) => {
+        names[`#a${i}`] = f;
+        values[`:a${i}`] = n;
+        return `#a${i} :a${i}`;
+      });
+      const sets = Object.entries(set).map(([f, v], i) => {
+        names[`#s${i}`] = f;
+        values[`:s${i}`] = v;
+        return `#s${i} = :s${i}`;
+      });
+      const parts = [
+        ...(adds.length ? [`ADD ${adds.join(", ")}`] : []),
+        ...(sets.length ? [`SET ${sets.join(", ")}`] : []),
+      ];
+      if (!parts.length) return true;
+      if (ifPresent) {
+        names["#exp"] = "exp";
+        values[":now"] = seconds();
+      }
+      try {
+        await client.send(
+          new UpdateCommand({
+            TableName: table,
+            Key: { pk, sk },
+            UpdateExpression: parts.join(" "),
+            ...(ifPresent ? { ConditionExpression: LIVE } : {}),
+            ExpressionAttributeNames: names,
+            ExpressionAttributeValues: values,
+          }),
+        );
+        return true;
+      } catch (error) {
+        if (lost(error)) return false;
+        throw error;
+      }
+    },
+    async claim(pk, sk, field, notAfter, value) {
+      try {
+        await client.send(
+          new UpdateCommand({
+            TableName: table,
+            Key: { pk, sk },
+            UpdateExpression: "SET #f = :v",
+            ConditionExpression: `${LIVE} AND (attribute_not_exists(#f) OR #f <= :before)`,
+            ExpressionAttributeNames: { "#f": field, "#exp": "exp" },
+            ExpressionAttributeValues: {
+              ":v": value,
+              ":before": notAfter,
+              ":now": seconds(),
+            },
+          }),
+        );
+        return true;
+      } catch (error) {
+        if (lost(error)) return false;
         throw error;
       }
     },

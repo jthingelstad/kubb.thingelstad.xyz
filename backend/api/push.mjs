@@ -23,6 +23,9 @@ import {
 } from "./checks.mjs";
 
 export const SIGNATURE = /^sha256=([0-9a-f]{64})$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+// an account's id (accounts.mjs): 12 random bytes, base64url
+const ACCOUNT_ID = /^[A-Za-z0-9_-]{16}$/;
 
 // The signature check: HMAC-SHA256 of the exact bytes received, compared in constant time.
 // `raw` is a Buffer; `header` the x-pitch-signature value. Never parses the body.
@@ -80,7 +83,34 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
     const host = body.host ?? null;
     if (host !== null && (typeof host !== "string" || host.length > 40))
       bad("`body.host` must be a name or null.");
-    return { pitch, made, k, topic, sent, body: { pitch, host } };
+    // the commitment of the member who made it (API.md "Pitch places"); absent from a
+    // pitch server older than it
+    const maker = body.maker ?? null;
+    if (maker !== null && (typeof maker !== "string" || !HEX64.test(maker)))
+      bad("`body.maker` must be a sha256, hex.");
+    return { pitch, made, k, topic, sent, body: { pitch, host, maker } };
+  }
+  // people came to the pitch's lobby (API.md "Watch a pitch"): how many players are on
+  // it, and, from the pitch servers that know them, the signed-in accounts among them
+  if (topic === "lobby") {
+    if (!/^lobby:\d{1,16}$/.test(k)) bad("A lobby's key is lobby:<time>.");
+    if (!int(body.people, 1) || body.people > 64)
+      bad("`body.people` must be how many players are on.");
+    const accounts = body.accounts ?? [];
+    if (
+      !Array.isArray(accounts) ||
+      accounts.length > 64 ||
+      !accounts.every((a) => typeof a === "string" && ACCOUNT_ID.test(a))
+    )
+      bad("`body.accounts` must be a list of account ids.");
+    return {
+      pitch,
+      made,
+      k,
+      topic,
+      sent,
+      body: { pitch, people: body.people, accounts },
+    };
   }
   if (!int(body.n, 1)) bad("`body.n` must be the match number.");
   if (topic === "start") {
@@ -134,7 +164,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       },
     };
   }
-  bad("`topic` must be start, act, keep or open.");
+  bad("`topic` must be start, act, keep, open or lobby.");
 }
 
 // Each seat's account, as the pitch names them in a `start` or `keep` (PROTOCOL.md

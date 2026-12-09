@@ -61,7 +61,13 @@ test("the join that makes the pitch pushes `open` with its host's checked name, 
   const opens = h.pushes.filter((p) => p.topic === "open");
   assert.equal(opens.length, 1);
   assert.equal(opens[0].k, "open");
-  assert.deepEqual(opens[0].body, { pitch: h.code, host: "Cheerful Cedar" });
+  // `by` is for the object alone: it sends the maker's commitment in its place
+  // (src/push.mjs sealPush; tests/pitch-server/watch.test.mjs)
+  assert.deepEqual(opens[0].body, {
+    pitch: h.code,
+    host: "Cheerful Cedar",
+    by: id("anna"),
+  });
   assert.equal(opens[0].made, h.state.made);
   assert.deepEqual(
     h.store.outbox.map((e) => e.k),

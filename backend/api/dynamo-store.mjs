@@ -34,10 +34,12 @@
 //                         result is verified or refused), by n; written with
 //                         each game item, `c` counting the writes. A later `made`
 //                         starts it afresh. A year from the last.
-//   pitch#<code>  open    { made, host, exp }
+//   pitch#<code>  open    { made, host, maker?, exp }
 //                         the pitch was made, by `host` (a generated player name, or
 //                         null): the link's preview before any match ("CHEERFUL CEDAR IS
 //                         WAITING FOR PLAYERS"). The latest `made` wins. 30 days.
+//                         `maker`: the commitment of the member who made it (API.md
+//                         "Pitch places"), from pitch servers that send one.
 //   pitch#<code>  reel    { v, tag, job, state, at, tries, tall?, wide?, edit?, seconds?,
 //                           done?, why?, exp }   the replay's highlight reel
 //   pitch#<code>  reel#<n>  the same, for game n when it is not the pitch's newest
@@ -366,12 +368,19 @@ export function dynamoStore({ client, table, now = Date.now }) {
   return {
     // the pitch was made (an `open` push): kept unless an item for a later `made` is
     // there; true when written
-    async putOpen(code, { made, host, exp }) {
+    async putOpen(code, { made, host, maker = null, exp }) {
       try {
         await client.send(
           new PutCommand({
             TableName: table,
-            Item: { pk: `pitch#${code}`, sk: "open", made, host, exp },
+            Item: {
+              pk: `pitch#${code}`,
+              sk: "open",
+              made,
+              host,
+              ...(maker ? { maker } : {}),
+              exp,
+            },
             ConditionExpression:
               "attribute_not_exists(pk) OR #made < :made OR #exp < :now",
             ExpressionAttributeNames: { "#made": "made", "#exp": "exp" },
@@ -383,6 +392,13 @@ export function dynamoStore({ client, table, now = Date.now }) {
         if (lost(error)) return false;
         throw error;
       }
+    },
+    // the pitch's `open` item: { made, host, maker? }, or null
+    async getOpen(code) {
+      const item = await get(`pitch#${code}`, "open");
+      if (!item) return null;
+      const { pk, sk, ...rest } = item;
+      return rest;
     },
     async getState(code) {
       const item = await get(`pitch#${code}`, "state");

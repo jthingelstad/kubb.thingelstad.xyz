@@ -65,6 +65,18 @@
       "MinValue": 0,
       "Description": "Bytes of reports stored a UTC day (before gzip), 32 MiB; 0 is no cap"
     },
+    "ApnsTeamId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Z0-9]{10}$",
+      "Description": "The Apple developer team for Watch a pitch's pushes (not a secret; given at apply as APNS_TEAM_ID). Empty: the push function sends no Apple push"
+    },
+    "ApnsTopic": {
+      "Type": "String",
+      "Default": "com.throwingwood.app",
+      "AllowedPattern": "^[A-Za-z0-9.-]+$",
+      "Description": "The apps' bundle id, the topic of Watch a pitch's pushes"
+    },
     "TurnstileMode": {
       "Type": "String",
       "Default": "observe",
@@ -298,6 +310,31 @@
                   "Resource": { "Ref": "ProdPushSecret" }
                 },
                 {
+                  "Sid": "WatchItems",
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:DeleteItem",
+                    "dynamodb:Query"
+                  ],
+                  "Resource": { "Fn::GetAtt": ["AccountsTable", "Arn"] },
+                  "Condition": {
+                    "ForAllValues:StringLike": {
+                      "dynamodb:LeadingKeys": ["pitch#*", "acct#*", "device#*"]
+                    }
+                  }
+                },
+                {
+                  "Sid": "RuntimeSecret",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:throwing-wood/api-runtime-*"
+                  }
+                },
+                {
                   "Sid": "Logs",
                   "Effect": "Allow",
                   "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -362,6 +399,10 @@
             "ALLOWED_ORIGINS": { "Ref": "AllowedOrigins" },
             "PUSH_PROD_SECRET_ARN": { "Ref": "ProdPushSecret" },
             "API_ROUTES": "push",
+            "ACCOUNTS_TABLE": { "Ref": "AccountsTable" },
+            "RUNTIME_SECRET": "throwing-wood/api-runtime",
+            "APNS_TEAM_ID": { "Ref": "ApnsTeamId" },
+            "APNS_TOPIC": { "Ref": "ApnsTopic" },
             "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
             "REEL_ENGINES": { "Ref": "ReelEngines" },
             "ORIGIN_GATE": { "Ref": "OriginGate" },

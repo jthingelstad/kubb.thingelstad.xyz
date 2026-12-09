@@ -99,6 +99,19 @@ export const PRODUCT_FIELDS = Object.freeze({
   },
   // an account was deleted (`DELETE account`)
   "account-delete": {},
+  // a pitch's place was set by its maker (`PUT pitch/<code>/place`): listed or not, and
+  // whether this was the first time
+  "pitch-place": { listed: flag, first: flag },
+  // a pitch was watched, or no longer (`PUT` or `DELETE account/watch/<code>`)
+  watch: { on: flag },
+  // people came to a watched pitch's lobby (a `lobby` push): its watchers, how many were
+  // pushed, the devices Apple took and the tokens it said are gone
+  "watch-push": {
+    watchers: count(1000),
+    pushed: count(1000),
+    devices: count(10_000),
+    gone: count(10_000),
+  },
 });
 
 // The line for `action`: { event: "product", action, ...the fields that pass }. An

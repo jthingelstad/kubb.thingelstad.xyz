@@ -1078,11 +1078,12 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   and `badNames` (section 6a).
 
 `conn` is any string the object gives each socket (kept in its attachment). Options:
-`{ commitOrder, unknownPitch, refuseKid, cardKey, house, playingNow, limits: { ...overrides } }`
+`{ commitOrder, unknownPitch, refuseKid, cardKey, house, playingNow, watchPush, limits: { ...overrides } }`
 (`cardKey`: the key cards are checked with, section 3b; `house`: null, or a house
 pitch's level, section 4b; `playingNow`: report games under way to the list, section 5
-"open"). The core also exports `HOUSE_LEVELS`, `houseDoc`, `houseLobby`, `houseProblem`
-and `docLevel`.
+"open"; `watchPush`: `lobby` effects, "Watch a pitch"). The core also exports
+`HOUSE_LEVELS`, `houseDoc`, `houseLobby`, `houseProblem`, `docLevel`, `WATCH` and
+`memberKey`.
 
 ### Effects
 
@@ -1097,12 +1098,13 @@ Durable Object is synchronous), and serialize each `send` frame once.
 | `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                         |
 | `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                   |
 | `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                         |
+| `lobby`   | `people, accounts?`                                                       | a player came to the lobby: a signed `lobby` push to the api, at most one a `WATCH_GAP_MS` ("Watch a pitch"); only with `watchPush` on          |
 | `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                              |
 | `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                           |
 | `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`); nothing else changes                                                                      |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
-with `write-first` before them. `push`, `listing` and `alarm` always come last.
+with `write-first` before them. `push`, `listing`, `lobby` and `alarm` always come last.
 
 ### Persisted records
 
@@ -1131,7 +1133,7 @@ is `[id, key]` of members who left or gave up their place.
 | `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`              | each start             |
 | `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`               | each stored action     |
 | `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts? }` | the action with `over` |
-| `open`  | `{ pitch, host }`                                                     | the pitch is made      |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`               | the pitch is made      |
 
 Every push goes through the outbox: it is in the same `persist` as the change it
 reports, and stays there until the object sends `{ type: "pushed", k }` once the AWS
@@ -1169,10 +1171,36 @@ record of some actions, never the pitch.
 
 `open` is sent once, by the join that makes the pitch (a fresh object, or a code wiped
 and used again): `host` is that player's checked name (a generated player name; null
-when its `me` has none). It is only for the pitch link's preview before a match exists
-(backend/pages: "CHEERFUL CEDAR IS WAITING FOR PLAYERS"). No member id, nothing else of
-the lobby. The AWS function must take this topic before this pitch server is deployed:
+when its `me` has none). It is for the pitch link's preview before a match exists
+(backend/pages: "CHEERFUL CEDAR IS WAITING FOR PLAYERS"), and for the pitch's place: in
+the outbox `by` names the member whose join made it, and the object, as it sends the
+push, puts in its place `maker`, the commitment of that member's key: sha256, hex, of
+the sha256, hex, of `throwing-wood maker <code> <key>` (`sealPush` and `makerCommitment`
+in `src/push.mjs`; the key from the member or `retired`). The maker's device, which holds
+the key, proves it to the api with the inner hash (backend/api/API.md "Pitch places").
+A key the object cannot find sends no `maker`. No member id and no key ever goes, nothing
+else of the lobby. The AWS function must take this topic before this pitch server is deployed:
 a push it refuses is given up.
+
+### Watch a pitch
+
+The plan's "Watch a pitch" (Jamie, 2026-12-08): the api pushes a pitch's watchers when
+people come to its lobby, so the pitch tells it. It is the core's option `watchPush` (the
+Worker's `WATCH_PUSH`, on only when exactly `"on"`; locally also a code starting with
+`DEV_WATCH_PREFIX`), **off by default and on both deployed Workers until release day**:
+off, nothing here happens.
+
+On, a join is a `lobby` effect `{ people }` when it is a player new to the pitch, or back
+after at least `WATCH.awayMs` (10 minutes) away (a dropped connection back at once is not
+news), and no match is running; `people` is how many players are connected then. The
+object sends it as a push of its own, not through the outbox and never retried (a join an
+hour late is no news): topic `lobby`, `k` `lobby:<the object's clock>`, body `{ pitch,
+people }`, signed as every push. At most one goes a pitch in `WATCH_GAP_MS` (60 s); one
+inside the gap waits for it to end, and only the newest waiting goes then. A push not
+taken is logged `lobby-failed`. It names no member; with cards (revision 3) the body
+gains `accounts`, the signed-in accounts on the pitch, so the api pushes none of them.
+The api must take the topic before `WATCH_PUSH` is turned on (backend/api/API.md
+"Pushes").
 
 ### On the wire to AWS
 

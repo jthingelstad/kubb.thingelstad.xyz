@@ -11,7 +11,7 @@
 // answer on every name and on thousands of near misses.
 //
 //   makeNameCheck(words) -> { valid(kind, text), passes(kind, text), teamPasses(text, n),
-//                             hash, version, rules }
+//                             kinds, hash, version, rules }
 //   NAMES                   the check over names-words.json
 import WORDS from "./names-words.json" with { type: "json" };
 
@@ -45,6 +45,9 @@ export function makeNameCheck(w) {
     // a team's name: a team name, or on a side of one player, that player's name
     teamPasses: (text, players = 2) =>
       passes("team", text) || (players === 1 && passes("player", text)),
+    // the kinds the lists make: "player" and "team", and "pitch" once the engine's
+    // pitch names come (backend/api/social.mjs pitchNameValid)
+    kinds: Object.keys(w.shapes),
     hash: w.hash,
     version: w.version,
     rules: w.rules,
