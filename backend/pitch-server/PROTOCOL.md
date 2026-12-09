@@ -669,7 +669,20 @@ already received the winner's `act`, so both hold the same log.
 (section 8), unless `all` is true (a shout, the last aim before a release), which
 reaches them whatever the thinning. At most 2 KB a message and 16 a second (a burst of
 24); over that, casts are dropped and the sender gets one `error rate` (`re: "cast"`)
-until it slows. Never persisted. Players only.
+until it slows. Never persisted. Players only, but for the crowd's hollers below.
+
+**The crowd hollers** (2026-12-09, Throwing Wood 2.1.2, the plan's "The crowd
+hollers"). While the Worker's `CROWD_HOLLERS` is exactly `"on"` (`off` on the deployed
+Workers until the web sends them), an observer whose join said `rev: 3` may cast a
+shout, `{ "t": "cast", "d": { "t": "shout", "w": "<phrase>" } }` (or `"e": "<emoji>"`:
+the pitch reads only `d.t`), and nothing else. At most one every 2 seconds a connection
+(`crowdShoutMs`, not in `limits`): past it the shout is dropped and the sender gets one
+`error rate` (`re: "cast"`) until it slows. It goes, as a `cast` frame like a player's
+(`m` the observer's member id), to every other revision 3 connection, players and
+observers, unthinned, and to no revision 2 connection: a 2.0 app never meets a holler
+from a watcher, and its frames are byte for byte what they were. Any other cast from an
+observer, any cast from a revision 2 observer, and every observer cast while the switch
+is off is refused `observer`, as before.
 
 ### open: the open games list
 
@@ -897,7 +910,7 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)                                                             |
 | `bad-key`        | a join for a member without its key (section 3a)                                                                                                                                    |
 | `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); carries `rev`, the revision it needs                                                                |
-| `observer`       | an observer tried to act, write or cast                                                                                                                                             |
+| `observer`       | an observer tried to act, write or cast (but a revision 3 observer's shout while `CROWD_HOLLERS` is on, section 5 "cast")                                                           |
 | `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                                                                                   |
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                |
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                |
@@ -1039,6 +1052,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | nesting                                  | 32 objects and arrays deep: the document, `meta`, an action, `me` and a cast's `d`                        |
 | messages a connection                    | 30 a second, a burst of 60                                                                                |
 | casts a connection                       | 16 a second, a burst of 24                                                                                |
+| an observer's shouts (2.1.2)             | 1 every 2 s a connection, revision 3 only, while `CROWD_HOLLERS` is on                                    |
 | `state` frames a connection              | 1 a second, a burst of 3: a resync past it is owed and answered once when due                             |
 | `member` frames from a connection's `me` | 2 a second, a burst of 4: past it kept, and told once when due                                            |
 | joins a connection                       | a burst of 4, then 1 in 10 s (`rate`)                                                                     |
@@ -1117,9 +1131,10 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   and `badNames` (section 6a).
 
 `conn` is any string the object gives each socket (kept in its attachment). Options:
-`{ commitOrder, unknownPitch, cardKey, cardCity, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
+`{ commitOrder, unknownPitch, cardKey, cardCity, crowdShout, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
 (`cardKey`: the key cards are checked with, section 3b; `cardCity`: a card's city in
-revision 3 member views, section 3b; `house`: null, or a house
+revision 3 member views, section 3b; `crowdShout`: a revision 3 observer's shout,
+section 5 "cast"; `house`: null, or a house
 pitch's level, section 4b; `houseNext`: on a house pitch, the code of the copy a
 newcomer is sent to, null on the last, section 4b "Nobody waits"; `playingNow`: report games under way to the list, section 5
 "open"; `watchPush`: `lobby` effects, "Watch a pitch"). The core also exports
@@ -1388,3 +1403,9 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     names, follows a `house` frame to its `go` (section 4b "Nobody waits"), offers no
     kick on a house pitch, shows the house's level and its bots as bots, and may send
     `score` with `open`.
+18. **The crowd hollers** (2.1.2, section 5 "cast"; dark until `CROWD_HOLLERS` is on).
+    Nothing to change for the 2.0 app: it is never sent a watcher's shout. A 2.1.2
+    client watching at `rev: 3` may send a shout (`d.t` `"shout"`) at most once every 2
+    seconds, taking `error observer` as "no hollers here" and `error rate` as too soon;
+    it shows a shout whose `m` is an observer (the members list says so) in its Crowd
+    line, by the watcher's name.

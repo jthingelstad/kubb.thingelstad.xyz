@@ -78,6 +78,9 @@ export const LIMITS = Object.freeze({
   setBurst: 12, // ... after a burst of this many; refused `rate` past it
   observerCastMs: 100, // observers: one cast per sender per this, on average ...
   observerCastGapMs: 50, // ... and never two from one sender closer than this
+  // The crowd hollers (2.1.2): a revision 3 observer's shout, one in this long a
+  // connection, only while the Worker's CROWD_HOLLERS is on (the core's `crowdShout`)
+  crowdShoutMs: 2000,
   resumeMax: 64, // a resume further behind than this many actions gets the state
   // Actions one match may log: a safety net, far above a real match. The engine's
   // golden corpus has 40 to 62 actions a match (7 to 9 turns), the kept replay fixture
@@ -177,6 +180,10 @@ export const OPTIONS = Object.freeze({
   // "on"): a revision 3 member view's `card` carries the card's `city` beside `country`
   // (PROTOCOL.md section 3b; Jamie, 2026-12-09). Revision 2 never sees it.
   cardCity: false,
+  // false: an observer never casts (as before). true (the Worker's CROWD_HOLLERS "on"):
+  // a revision 3 observer may cast a shout, one in crowdShoutMs, which reaches only
+  // revision 3 connections (PROTOCOL.md section 5 "cast"; the plan's "The crowd hollers").
+  crowdShout: false,
   // false: nothing is said when people come to the lobby (today's behaviour). true: a
   // player coming to the lobby is a `lobby` effect, which the object sends on to the
   // api for Watch a pitch (PROTOCOL.md "Watch a pitch"). Off until release day.
@@ -227,6 +234,9 @@ export function resolveOptions(options = {}) {
   const cardCity = options.cardCity ?? OPTIONS.cardCity;
   if (typeof cardCity !== "boolean")
     throw new TypeError(`cardCity: ${cardCity}`);
+  const crowdShout = options.crowdShout ?? OPTIONS.crowdShout;
+  if (typeof crowdShout !== "boolean")
+    throw new TypeError(`crowdShout: ${crowdShout}`);
   return Object.freeze({
     limits,
     commitOrder,
@@ -237,6 +247,7 @@ export function resolveOptions(options = {}) {
     playingNow,
     watchPush,
     cardCity,
+    crowdShout,
   });
 }
 
@@ -2358,7 +2369,7 @@ function onCast(cx, conn, c, who, msg, bytes) {
   const { st, now } = cx;
   const L = st.opts.limits;
   if (who.m.role === "observer")
-    throw new PitchError("observer", "Observers do not cast.");
+    return onCrowdShout(cx, conn, c, who, msg, bytes);
   if (bytes > L.castBytes)
     throw new PitchError(
       "too-big",
@@ -2379,6 +2390,48 @@ function onCast(cx, conn, c, who, msg, bytes) {
   const thinned = thinAllow(st.thin, who.id, now, L);
   if (msg.all === true || thinned)
     send(cx, joinedConns(st, { role: "observer" }), frame);
+}
+
+// The crowd hollers (Throwing Wood 2.1.2; PROTOCOL.md section 5 "cast"): with the
+// Worker's CROWD_HOLLERS on, a revision 3 observer may cast a shout (`d.t` "shout") and
+// nothing else, at most one in crowdShoutMs. It reaches every other revision 3
+// connection, players and observers, unthinned, and no revision 2 connection: the 2.0
+// apps never meet a holler from a watcher. Anything else from an observer is refused
+// `observer`, as every observer's cast was before.
+function onCrowdShout(cx, conn, c, who, msg, bytes) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  if (
+    !st.opts.crowdShout ||
+    c.rev < CARD_REVISION ||
+    !isObject(msg.d) ||
+    msg.d.t !== "shout"
+  )
+    throw new PitchError("observer", "Observers do not cast.");
+  if (bytes > L.castBytes)
+    throw new PitchError(
+      "too-big",
+      `A cast is limited to ${L.castBytes} bytes.`,
+    );
+  // one a gap, dropped past it and said once until it slows
+  c.shout ??= bucket(1, now);
+  if (!take(c.shout, 1000 / L.crowdShoutMs, 1, now)) {
+    if (!c.castWarned) {
+      c.castWarned = true;
+      send(
+        cx,
+        conn,
+        err("rate", "One holler every 2 seconds.", { re: "cast" }),
+      );
+    }
+    return;
+  }
+  c.castWarned = false;
+  shallow(msg.d, "A cast", L);
+  const to = joinedConns(st, { except: conn }).filter(
+    (k) => connRev(st, k) >= CARD_REVISION,
+  );
+  send(cx, to, { t: "cast", m: who.id, s: st.s, ts: now, d: msg.d });
 }
 
 // ---------- the open games list ----------

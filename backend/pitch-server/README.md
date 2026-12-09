@@ -83,6 +83,7 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `WATCH_PUSH`             | `on`: players coming to a lobby send the api `lobby` pushes (PROTOCOL.md "Watch a pitch"); `off` |
 | `DEV_WATCH_PREFIX`       | local only: codes starting with it send `lobby` pushes whatever `WATCH_PUSH` says                |
 | `CARD_CITY`              | `on`: a revision 3 member view's card carries its `city` (PROTOCOL.md 3b, 2.1.2); `off`          |
+| `CROWD_HOLLERS`          | `on`: a revision 3 observer may cast a shout, one in 2 s (PROTOCOL.md 5 "cast", 2.1.2); `off`    |
 | `WATCH_GAP_MS`           | at most one `lobby` push a pitch in this long (60000)                                            |
 | `LOG`                    | `1` on the deployed Worker: the everyday log lines are written ("Operate")                       |
 | `OBSERVERS_MAX`          | the cap on observers a pitch (the core's default is 20)                                          |
