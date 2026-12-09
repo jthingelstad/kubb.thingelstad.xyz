@@ -13,6 +13,14 @@
 --   names.extend  { words }                      -> { ok, why, served, version, hash, added }
 --   names.check   { snap | replay | document, members? }
 --                                                -> { what, allowed, names, ids, lines, refused, mismatches }
+-- 2.1, the name builder's reels, themes and bots (docs/NAMES.md "Reels", "Themes", "Bots"):
+--   names.parts    { kind, text | parts }                 -> { text, parts, reels }
+--   names.spin     { kind, seed, parts?, lock?, theme?, surprise? }
+--                                                         -> { text, parts, reels, spun }
+--   names.themes   {}                                     -> { version, themes }
+--   names.bot      { pitch, match, seat }                 -> { name, parts, king }
+--   names.fallback { kind, text }                         -> { text, changed }
+-- names.step and names.choices take `whole = true` to offer the themes' words too.
 --
 -- parts is { shape, words = [word, ...] }: the shape's id (namegen.shapes) and a word per
 -- slot, in order. slot is 0-based (a JSON array's index). A kind that is not "player" or
@@ -25,12 +33,14 @@ import "core/tw"
 import "core/namegen"
 import "core/namewords"
 import "core/throwplan"
+import "core/scenes"
 import "session/json"
 import "session/fnv"
 import "pitch/lobby"
 import "session/namecheck"
 
 local namegen, words, plan, json, lobby = tw.namegen, tw.namewords, tw.plan, tw.web.json, tw.shared.lobby
+local scenes = tw.scenes
 local object, NULL = json.object, json.null
 
 local names = {}
@@ -71,9 +81,15 @@ local function shapeOf(kind, id)
 	end
 end
 
+-- Every word of a list, classic and themed (namegen.words); never is its own list.
+local function wordsOf(list)
+	if list == "never" then return words.never end
+	return namegen.words(list)
+end
+
 local function setOf(list)
 	local s = {}
-	for _, w in ipairs(words[list]) do s[w] = true end
+	for _, w in ipairs(wordsOf(list)) do s[w] = true end
 	return s
 end
 local SETS = {}
@@ -126,7 +142,8 @@ end
 
 local R = {}
 
--- A name from the client's seed. keep = { shape, words = [word | null, ...] }: the locked
+-- A name from the client's seed, from the classic words (namegen.roll; names.spin draws the
+-- themes' words too). keep = { shape, words = [word | null, ...] }: the locked
 -- slots (a lock keeps the shape too; keep = { shape } alone picks the shape and draws every
 -- word). A kept word that is not in its slot's list, a word taken out for safety or a
 -- typo, is drawn again like an open slot. { text, parts }, or text and parts null when the
@@ -156,7 +173,7 @@ function R.step(a)
 	local i = slotOf("names.step", shape, a)
 	local dir = a.dir
 	check(dir == nil or dir == 1 or dir == -1, "names.step: dir is 1 or -1")
-	local text, next = namegen.step(kind, parts, i, dir or 1)
+	local text, next = namegen.step(kind, parts, i, dir or 1, a.whole == true)
 	if not text then
 		local same = namegen.make(kind, parts)
 		return object { text = same or NULL, parts = partsOut(kind, parts), moved = false }
@@ -165,7 +182,8 @@ function R.step(a)
 end
 
 -- Every word slot `slot` can take with the other slots as they are, in the list's order
--- (step's order): what a wheel or a list picker offers. { words }.
+-- (step's order): what a wheel or a list picker offers. { words }. whole = true (2.1) offers
+-- the themes' words too, after the classic words.
 function R.choices(a)
 	local kind = kindOf("names.choices", a)
 	local parts, shape = partsIn("names.choices", kind, a.parts)
@@ -174,7 +192,7 @@ function R.choices(a)
 		check(j == i or parts[j], "names.choices: parts.words needs a word for every other slot")
 	end
 	local out = {}
-	for _, w in ipairs(words[shape.slots[i]]) do
+	for _, w in ipairs(a.whole == true and wordsOf(shape.slots[i]) or words[shape.slots[i]]) do
 		parts[i] = w
 		if namegen.make(kind, parts) then out[#out + 1] = w end
 	end
@@ -243,7 +261,9 @@ end
 local WORDS
 function R.words()
 	if WORDS then return WORDS end
-	local w, hash = catalogue(words.version, words, words.never)
+	local lists = {}
+	for _, list in ipairs(LISTS) do lists[list] = wordsOf(list) end
+	local w, hash = catalogue(words.version, lists, words.never)
 	w.hash = hash
 	WORDS = w
 	return w
@@ -306,7 +326,7 @@ local function served(w)
 	for _, list in ipairs(LISTS) do
 		local ws = w.lists[list]
 		if not json.isArray(ws) then return list .. " is not a list" end
-		if #ws > #words[list] + namegen.EXTEND_MAX.words then return list .. " is too long" end
+		if #ws > #wordsOf(list) + namegen.EXTEND_MAX.words then return list .. " is too long" end
 		local seen = {}
 		add[list] = {}
 		for _, x in ipairs(ws) do
@@ -315,7 +335,7 @@ local function served(w)
 			seen[x] = true
 			if not SETS[list][x] then add[list][#add[list] + 1] = x end
 		end
-		for _, x in ipairs(words[list]) do
+		for _, x in ipairs(wordsOf(list)) do
 			if not seen[x] then return list .. " leaves out a word this engine has" end
 		end
 	end
@@ -398,6 +418,173 @@ function R.check(a)
 	if k == "snap" then return nc.snapshot(a.snap) end
 	if k == "replay" then return nc.replay(a.replay) end
 	return nc.document(a.document, a.members)
+end
+
+-- 2.1: the name builder's reels, the themes, bots and the classic fallback.
+
+-- A name's reels, as the builder shows them: the shape's literal ("The") as a reel of its
+-- own that is not spun by itself, then a reel per slot: { word, list, slot (0-based),
+-- themes = [theme id, ...], classic }; the literal's list and slot are null.
+local function reelsOf(kind, p)
+	local shape = shapeOf(kind, p.shape)
+	local out = {}
+	if shape.prefix then
+		out[1] = object { word = shape.prefix, list = NULL, slot = NULL, themes = {}, classic = true }
+	end
+	for i, list in ipairs(shape.slots) do
+		out[#out + 1] = object {
+			word = p[i], list = list, slot = i - 1,
+			themes = namegen.themesOf(list, p[i]),
+			classic = namegen.isClassic(list, p[i]),
+		}
+	end
+	return out
+end
+
+-- A name as the builder's reels: { text, parts, reels }. Give `text` (a name of this kind)
+-- or `parts` (made with names.make's rules); text, parts and reels are null when it is not
+-- a name.
+function R.parts(a)
+	local kind = kindOf("names.parts", a)
+	local parts
+	if a.text ~= nil then
+		check(type(a.text) == "string", "names.parts: text is a string")
+		parts = namegen.parse(kind, a.text)
+	else
+		check(a.parts ~= nil, "names.parts: text or parts")
+		parts = partsIn("names.parts", kind, a.parts)
+		if not namegen.make(kind, parts) then parts = nil end
+	end
+	if not parts then return object { text = NULL, parts = NULL, reels = NULL } end
+	return object { text = namegen.make(kind, parts), parts = partsOut(kind, parts), reels = reelsOf(kind, parts) }
+end
+
+-- A spin of the reels (namegen.spin) from the client's seed. parts: the name the reels show
+-- now (its shape is kept; leave it out for a new name); lock: the 0-based slots to hold;
+-- theme: a theme's id (names.themes), whose words the open slots draw where they can;
+-- surprise: a whole new name of any shape, nothing held. A held word that is not a word of
+-- its list is drawn again. { text, parts, reels, spun }: spun is the 0-based slots whose
+-- word changed (every slot for a new name); text, parts and reels null and spun empty when
+-- the held words leave no name.
+function R.spin(a)
+	local kind = kindOf("names.spin", a)
+	local rand = draw("names.spin", a.seed)
+	local parts, shape
+	if a.parts ~= nil and not json.isNull(a.parts) then parts, shape = partsIn("names.spin", kind, a.parts) end
+	local lock = {}
+	if a.lock ~= nil and not json.isNull(a.lock) then
+		check(type(a.lock) == "table", "names.spin: lock is a list of slots")
+		check(shape, "names.spin: lock needs parts")
+		for _, s in ipairs(a.lock) do
+			lock[#lock + 1] = slotOf("names.spin", shape, { slot = s })
+		end
+	end
+	local theme = a.theme
+	if theme ~= nil and not json.isNull(theme) then
+		check(type(theme) == "string" and namegen.theme(theme), "names.spin: no theme " .. tostring(theme))
+	else
+		theme = nil
+	end
+	local text, out = namegen.spin(kind, rand, parts, lock, { theme = theme, surprise = a.surprise == true })
+	if not text then return object { text = NULL, parts = NULL, reels = NULL, spun = {} } end
+	local spun = {}
+	local same = parts and parts.shape == out.shape
+	for i = 1, #shapeOf(kind, out.shape).slots do
+		if not (same and parts[i] == out[i]) then spun[#spun + 1] = i - 1 end
+	end
+	return object { text = text, parts = partsOut(kind, out), reels = reelsOf(kind, out), spun = spun }
+end
+
+-- The themes, for the builder: { version, themes = [{ id, name, lists = { adjectives,
+-- woods, teams } }] }, every list present (empty where the theme has none), each word as
+-- it is in its list. Built once.
+local THEMES
+function R.themes()
+	if THEMES then return THEMES end
+	local out = {}
+	for i, t in ipairs(namegen.themes()) do
+		local ls = object {}
+		for _, list in ipairs(LISTS) do ls[list] = { table.unpack(t[list] or {}) } end
+		out[i] = object { id = t.id, name = t.name, lists = ls }
+	end
+	THEMES = object { version = words.version, themes = out }
+	return THEMES
+end
+
+-- Every player name, sorted, built once: the bots' draw.
+local PLAYERS
+local function players()
+	PLAYERS = PLAYERS or namegen.all("player")
+	return PLAYERS
+end
+
+local function gcd(x, y)
+	while y ~= 0 do x, y = y, x % y end
+	return x
+end
+
+-- A house pitch's bot (docs/NAMES.md "Bots"; the plan's "Rotating bots", Jamie, 2026-12-08):
+-- a generated player name and one of the nine kings (a scene's id, core/scenes), from the
+-- pitch's code, the match's number and the seat (1 to lobby.SEAT_MAX, or its id "cpu:n"),
+-- with no draw of its own, so every client and the replay give the same bot. The names are
+-- every player name (namegen.all, themed words too) walked with a step that shares no
+-- factor with their count, so within a match no two seats share a name, and no bot of one
+-- match has the name of any bot of the match before or after it; the king moves on four
+-- scenes a match, so a seat's king changes every match too. { name, parts, king }.
+function R.bot(a)
+	local code = a.pitch
+	check(type(code) == "string" and #code > 0 and #code <= 64, "names.bot: pitch is its code")
+	local m = a.match
+	check(math.type(m) == "integer" or (type(m) == "number" and m == math.floor(m)), "names.bot: match is a whole number")
+	m = math.tointeger(m)
+	check(m >= 0 and m < 2 ^ 31, "names.bot: match is 0 or more")
+	local seat = a.seat
+	if type(seat) == "string" then seat = tonumber(seat:match("^cpu:(%d+)$")) end
+	check(math.type(seat) == "integer" or (type(seat) == "number" and seat == math.floor(seat)),
+		"names.bot: seat is a whole number or a seat's id")
+	seat = math.tointeger(seat)
+	check(seat >= 1 and seat <= lobby.SEAT_MAX, "names.bot: seat is 1 to " .. lobby.SEAT_MAX)
+	local all = players()
+	local n = #all
+	local h = tonumber(tw.web.fnv("bot|" .. code), 16)
+	local step = tonumber(tw.web.fnv("step|" .. code), 16) % n
+	if step < 1 then step = 1 end
+	while gcd(step, n) ~= 1 do step = step % n + 1 end
+	local name = all[(h + (m * (lobby.SEAT_MAX + 1) + seat) * step) % n + 1]
+	local kings = scenes.list
+	local king = kings[(tonumber(tw.web.fnv("king|" .. code), 16) + m * 4 + seat) % #kings + 1].id
+	return object { name = name, parts = partsOut("player", namegen.parse("player", name)), king = king }
+end
+
+-- The same name in classic words alone (docs/NAMES.md "Themes", "Older clients"): each word
+-- that is only a theme's is put in place by a classic word of its list, the same one on
+-- every client (from the word's FNV-1a, stepping on until the name can be made), so an
+-- engine that has only the classic words (1.13.10, the App Store's 2.0, takes no served
+-- words) takes the name. { text, changed }; text null when `text` is not a name of this
+-- kind.
+function R.fallback(a)
+	local kind = kindOf("names.fallback", a)
+	local parts = namegen.parse(kind, a.text)
+	if not parts then return object { text = NULL, changed = false } end
+	local shape = shapeOf(kind, parts.shape)
+	local changed = false
+	for i, list in ipairs(shape.slots) do
+		if not namegen.isClassic(list, parts[i]) then
+			changed = true
+			local ws = words[list]
+			local at = tonumber(tw.web.fnv(parts[i]), 16) % #ws
+			local found = false
+			for k = 0, #ws - 1 do
+				local try = {}
+				for j = 1, #shape.slots do try[j] = parts[j] end
+				try.shape = parts.shape
+				try[i] = ws[(at + k) % #ws + 1]
+				if namegen.make(kind, try) then parts[i] = try[i] found = true break end
+			end
+			if not found then return object { text = NULL, changed = true } end
+		end
+	end
+	return object { text = namegen.make(kind, parts), changed = changed }
 end
 
 names.calls = R

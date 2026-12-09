@@ -11,6 +11,9 @@
 -- docs/SESSION.md "Look", since 1.13.12): paint only, no session needed.
 -- "record.<name>" is record mode (session/record.lua, docs/RECORD.md, since 1.1.0): a real
 -- game scored throw by throw, held apart from the session.
+-- "badges.<name>" are badges (session/badges.lua, session/badgefacts.lua, docs/BADGES.md,
+-- since 2.1.0): a finished match's facts, the badges they count to, seasons; no session
+-- needed, and none touched.
 import "core/tw"
 import "version"
 import "session/json"
@@ -23,6 +26,8 @@ import "session/names"
 import "session/look"
 import "session/neighbours"
 import "session/record"
+import "session/badges"
+import "session/badgefacts"
 import "session/trust"
 import "session/slice"
 import "core/wood"
@@ -383,7 +388,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook", "nameReels", "pitchNames" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }
@@ -707,6 +712,7 @@ local namespaces = {
 	record = tw.web.record.call,
 	wood = woodCall,
 	look = tw.web.look.call,
+	badges = tw.web.badges.call,
 }
 
 local function call(method, arg)

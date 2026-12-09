@@ -10,7 +10,7 @@
     "Player 5",
     "Player 6"
   ],
-  "hash": "de07b883",
+  "hash": "97835992",
   "lists": {
     "adjectives": [
       "Agreeable",
@@ -122,7 +122,22 @@
       "Midsummer",
       "Northern",
       "Sneaky",
-      "Thundering"
+      "Thundering",
+      "Seasoned",
+      "Whittled",
+      "Cloudy",
+      "Dewy",
+      "Foggy",
+      "Gusty",
+      "Hazy",
+      "Rainy",
+      "Snowy",
+      "Fluffy",
+      "Feathery",
+      "Leafy",
+      "Crowned",
+      "Regal",
+      "Stately"
     ],
     "teams": [
       "Batons",
@@ -182,7 +197,29 @@
       "Lawnmowers",
       "Sprinklers",
       "Hammocks",
-      "Campers"
+      "Campers",
+      "Icicles",
+      "Puddles",
+      "Raindrops",
+      "Snowdrifts",
+      "Sunbeams",
+      "Whirlwinds",
+      "Hedgehogs",
+      "Herons",
+      "Magpies",
+      "Puffins",
+      "Reindeer",
+      "Squirrels",
+      "Divots",
+      "Sidelines",
+      "Spinners",
+      "Throwers",
+      "Banners",
+      "Castles",
+      "Crowns",
+      "Jesters",
+      "Knights",
+      "Squires"
     ],
     "woods": [
       "Alder",
@@ -223,7 +260,15 @@
       "Tamarack",
       "Teak",
       "Walnut",
-      "Willow"
+      "Willow",
+      "Catalpa",
+      "Dogwood",
+      "Ironwood",
+      "Locust",
+      "Magnolia",
+      "Mulberry",
+      "Rosewood",
+      "Tupelo"
     ]
   },
   "max": {
@@ -286,5 +331,5 @@
       }
     ]
   },
-  "version": 1
+  "version": 2
 }

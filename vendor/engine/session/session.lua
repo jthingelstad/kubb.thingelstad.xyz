@@ -430,6 +430,14 @@ local function matchOptions(o)
 	-- computer player in a team is a computer too: with the Kid computer chosen it makes
 	-- the match a Kid match, and in a Kid match every computer player is the Kid computer
 	if o.rules == "kid" or (out.computer == "kid" and (#cpu > 0 or seats)) then out.rules = "kid" end
+	-- (2.1.0) a Kid match is a game of its own on one device, never a shared pitch's
+	-- (docs/notes/kid-mode.md "Its own game, offline"). Computer players in a team are a
+	-- pitch's (pitch/lobby's seats), so a Kid match with one is refused; a pitch on this
+	-- engine never asks for one (pitch/lobby: Kid is not a Computer setting it takes)
+	if out.rules == "kid" and seats then
+		error("newMatch: a Kid match has no computer players in a team (a shared pitch never plays "
+			.. "a Kid match)", 0)
+	end
 	-- Keep a named scene except Park, the default. The match seed and scene
 	-- reproduce its ground, fixtures and flight law on restore.
 	if tw.shared.lobby.isScene(o.scene) and o.scene ~= tw.shared.lobby.OPTION_DEFAULTS.scene then out.scene = o.scene end
@@ -448,14 +456,13 @@ local function matchOptions(o)
 			if type(p) == "string" then p = { name = p } end
 			if p.cpu == true then
 				-- a computer player: Beginner, Club or Pro (absent: the match's computer level);
-				-- Kid is the match's (computer = "kid"), never one player's
+				-- never Kid, a game of its own (2.1.0: a Kid match has no computer players in a
+				-- team, refused above)
 				local level = p.level
 				if level == nil then level = out.computer or autothrow.tune.level end
-				if out.rules == "kid" then
-					level = "kid"
-				elseif not session.SEAT_LEVELS[level] then
+				if not session.SEAT_LEVELS[level] then
 					error("newMatch: Team " .. side .. "'s player " .. i .. " is a computer player, whose level is "
-						.. "beginner, club or pro (the Kid computer is the match's: computer = \"kid\")", 0)
+						.. "beginner, club or pro (Kid is a game of its own: new { mode = \"kid\" })", 0)
 				end
 				players[#players + 1] = { name = type(p.name) == "string" and p.name or nil, level = level,
 					key = p.key, cpu = true }
@@ -603,11 +610,25 @@ function Session:groundOf()
 	return self.ground
 end
 
--- A new session. o.mode = "practice" | "match"; the rest as matchOptions
--- (match) or { surface, level, set, drill } (practice).
+-- Kid mode's door (2.1.0, docs/SESSION.md "Kid matches"): new { mode = "kid", ... } is a
+-- match against the Kid computer on this device, the newMatch options with computer =
+-- "kid" and the Kid rules, the computer playing `cpu` (absent: Team B). Its start is the
+-- very one newMatch { computer = "kid", cpu } makes, so nothing new is kept and a Kid match
+-- made either way is the same match.
+function session.kidOptions(o)
+	local c = {}
+	for k, v in pairs(o or {}) do c[k] = v end
+	c.mode, c.computer, c.rules = "match", "kid", "kid"
+	if c.cpu == nil then c.cpu = "B" end
+	return c
+end
+
+-- A new session. o.mode = "practice" | "match" | "kid" (2.1.0: session.kidOptions); the
+-- rest as matchOptions (match, kid) or { surface, level, set, drill } (practice).
 function session.new(o)
 	needTune()
 	o = o or {}
+	if o.mode == "kid" then o = session.kidOptions(o) end
 	checkScene(o.scene)
 	local s = setmetatable({}, Session)
 	s.kind = (o.mode == "match") and "match" or "practice"
