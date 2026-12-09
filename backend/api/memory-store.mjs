@@ -94,10 +94,15 @@ export function memoryStore({ now = Date.now } = {}) {
   return {
     items,
     writes,
-    async putOpen(code, { made, host, exp }) {
+    async putOpen(code, { made, host, maker = null, exp }) {
       const had = get(`pitch#${code}`, "open");
       if (had && had.made >= made) return false;
-      put(`pitch#${code}`, "open", { made, host, exp });
+      put(`pitch#${code}`, "open", {
+        made,
+        host,
+        ...(maker ? { maker } : {}),
+        exp,
+      });
       return true;
     },
     async getOpen(code) {

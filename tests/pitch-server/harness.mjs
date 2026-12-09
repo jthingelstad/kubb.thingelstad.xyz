@@ -21,6 +21,7 @@ export class Harness {
     this.closed = [];
     this.pushes = [];
     this.listings = [];
+    this.lobbies = []; // `lobby` effects (Watch a pitch)
     this.alarm = null;
     this.wiped = 0;
     this.notes = [];
@@ -85,6 +86,9 @@ export class Harness {
           break;
         case "listing":
           this.listings.push(clone(e));
+          break;
+        case "lobby":
+          this.lobbies.push(clone(e));
           break;
         case "alarm":
           this.alarm = e.at;

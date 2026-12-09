@@ -203,6 +203,8 @@ test("the api role: exactly its grants, no wildcard resource", () => {
     "PitchItems",
     "PushSecret",
     "RecordGames",
+    "RuntimeSecret",
+    "WatchItems",
   ]);
   assert.deepEqual(by.PitchItems.Action, [
     "dynamodb:GetItem",
@@ -354,19 +356,34 @@ test("the accounts table and the client function's grants for it", () => {
     by.RuntimeSecret.Resource["Fn::Sub"],
     /:secret:throwing-wood\/api-runtime-\*$/,
   );
-  // the push function has none of it
+  // the push function sends no mail, and reaches only Watch a pitch's rows (a pitch's
+  // watchers and place, an account's devices, a device's account; API.md "Watch a
+  // pitch"): never an address, a login or a limit
   const push = JSON.stringify(R.ApiRole);
-  assert.doesNotMatch(push, /AccountsTable|ses:|api-runtime/);
+  assert.doesNotMatch(push, /ses:/);
+  const pst = R.ApiRole.Properties.Policies[0].PolicyDocument.Statement;
+  const pby = Object.fromEntries(
+    pst.filter((s) => s.Sid).map((s) => [s.Sid, s]),
+  );
+  assert.deepEqual(pby.WatchItems.Resource, {
+    "Fn::GetAtt": ["AccountsTable", "Arn"],
+  });
+  assert.deepEqual(
+    pby.WatchItems.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"],
+    ["pitch#*", "acct#*", "device#*"],
+  );
+  assert.deepEqual(pby.RuntimeSecret.Resource, by.RuntimeSecret.Resource);
+  const pushEnv = R.ApiFunction.Properties.Environment.Variables;
+  assert.deepEqual(pushEnv.ACCOUNTS_TABLE, { Ref: "AccountsTable" });
+  assert.deepEqual(pushEnv.APNS_TEAM_ID, { Ref: "ApnsTeamId" });
+  assert.equal(pitches.Parameters.ApnsTeamId.Default, "");
+  assert.equal(pushEnv.MAIL_FROM, undefined);
   const env = R.SiteApiFunction.Properties.Environment.Variables;
   assert.deepEqual(env.ACCOUNTS_TABLE, { Ref: "AccountsTable" });
   assert.equal(env.RUNTIME_SECRET, "throwing-wood/api-runtime");
   assert.deepEqual(env.MAIL_CONFIGURATION_SET, { Ref: "MailConfigurationSet" });
   assert.deepEqual(env.TURNSTILE_MODE, { Ref: "TurnstileMode" });
   assert.equal(pitches.Parameters.TurnstileMode.Default, "observe");
-  assert.equal(
-    R.ApiFunction.Properties.Environment.Variables.ACCOUNTS_TABLE,
-    undefined,
-  );
 });
 
 // No alert mails anyone: no budget, no CloudWatch alarm, no SNS topic. The

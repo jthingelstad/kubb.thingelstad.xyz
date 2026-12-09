@@ -579,6 +579,9 @@ apps call none of them before 2.1.
 | `account`            | DELETE |                                                  | `204`, the cookie cleared        |
 | `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`         |
 
+The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
+me", "Watch a pitch"); they are closed the same way.
+
 `account` is `{ id, email, newsletter, card, created }`: `id` 16 characters of
 base64url, `newsletter` a boolean, `card` null until one is saved, else `{ name, king,
 city }`, `created` the time it was made (epoch ms). A `city` is `{ name, region, country,
@@ -708,7 +711,120 @@ is guessed at most 25 times an hour in a million.
 The Turnstile secret key and the Buttondown key are in the Secrets Manager secret
 `throwing-wood/api-runtime` (made and filled by hand, never by the stack and never read by
 a session: `RUNTIME_SECRET`), read when first needed and cached five minutes like the
-push secret; a value is never logged. The secret's push keys are not used yet.
+push secret; a value is never logged. Its Apple push key (`APNS_KEY_P8`, `APNS_KEY_ID`)
+is read by the push function alone, for Watch a pitch ("Watch a pitch").
+
+## Pitch places
+
+A pitch's maker can give it a place (Jamie, 2026-12-08; the plan's "Pitches near me"): a
+generated name, its scene, a town picked from the city search, and whether it is listed
+for "near me". A pitch is unlisted by default. `social.mjs` is the code.
+
+| Call                 | Method | Body or query                           | Answer          |
+| -------------------- | ------ | --------------------------------------- | --------------- |
+| `pitch/<code>/place` | GET    |                                         | `200 { place }` |
+| `pitch/<code>/place` | PUT    | `{ name, scene, town, listed, proof? }` | `200 { place }` |
+
+`place` is `{ code, name, scene, town, listed, regulars, games, last, mine }`: `town` a
+city as the city search gives it, `regulars` the signed-in players who have played there,
+`games` the matches finished there since it had a place, `last` when the last ended
+(epoch ms, or null), `mine` true only for its maker's session. Anyone with the code reads
+it (`404 no-place` before it has one), as anyone with the code can open the pitch; it
+never names its maker.
+
+`PUT` needs a session (`401 signed-out`). `name` must be a pitch name the word lists
+make: the engine's pitch names, themed to each scene, come with engine 2.1; until
+`names-words.json` has a `pitch` kind a team name is taken (`pitchNameValid`, the seam),
+else `400 bad-name`. `scene` is a scene id (`400 bad-scene`), `listed` a boolean
+(`400 bad-message`), and `town` must come back from the city search as it is
+(`400 bad-town`; the search not answering is `503 unavailable`). The account limit on
+changes applies (`429 slow-down`).
+
+**Who the maker is.** Until player cards ride on the pitch (protocol revision 3), the pitch
+cannot tell the api which account made it, and a member id is not a credential. So the
+pitch server's `open` push carries `maker`, a commitment to the key of the member whose
+join made the pitch (PROTOCOL.md "Pushes"), kept on the pitch's `open` item. Only the
+device that made the pitch holds that key (every client keeps its member key per pitch),
+and it proves it without sending it:
+
+- `proof` = sha256, hex, of `throwing-wood maker <code> <member key>` (UTF-8);
+- the commitment = sha256, hex, of the proof's 64 hex characters.
+
+The first signed-in account to send a `proof` whose sha256 is the commitment becomes the
+place's maker (`makerProof` and `makerCommitment` in `social.mjs`); from then on only that
+account changes the place, with or without the proof (`403 not-maker` for anyone else,
+and for a pitch whose `open` has no commitment: made before the pitch server sent one, or
+its 30 days gone). The api keeps neither the key nor the proof. Once cards come, the pitch
+can name the maker's account in a signed push and the proof is not needed.
+
+A place stays with its code. Deleting the maker's account takes the place off the map and
+leaves it without a maker; its name stays (it shows in the lobby), and the maker's device
+can claim it again from a new account with the same proof.
+
+## Pitches near me
+
+| Call           | Method | Query        | Answer                    |
+| -------------- | ------ | ------------ | ------------------------- |
+| `pitches/near` | GET    | `?lat=&lon=` | `200 { pitches: [near] }` |
+
+Without `lat` and `lon` the session's card's city is the point; with neither,
+`400 bad-place`. The point is rounded to 0.1 degree, as every point here is. `near` is `{
+code, name, scene, town: { name, region, country }, km, regulars, games, last }`, listed
+pitches only, nearest first, at most 50. The map is in cells of whole degrees (an area is
+`<floor lat>:<floor lon>`, "44:-94"): a listed pitch has one row in its town's cell, and
+a search reads the cell of the point and the eight around it, so it finds every listed
+pitch within about 111 km (less east to west far from the equator), and some further.
+Searches from one network: 120 an hour (`429 slow-down`). No session is needed: listing
+needs an account, opening a pitch does not.
+
+## Watch a pitch
+
+The plan's "Watch a pitch" (Jamie, 2026-12-08): a signed-in player watches pitches, and
+when someone comes to one's lobby their iPhone or iPad says so, "2 players on Driftwood
+Cove (Club). Tap to join.", naming the pitch and how many players are on it, never a
+player.
+
+| Call                   | Method | Body                                   | Answer                        |
+| ---------------------- | ------ | -------------------------------------- | ----------------------------- |
+| `account/watch`        | GET    |                                        | `200 { watching: [watch] }`   |
+| `account/watch/<code>` | PUT    |                                        | `200 { watch: { code, at } }` |
+| `account/watch/<code>` | DELETE |                                        | `204`                         |
+| `account/device`       | PUT    | `{ token, platform: "ios", sandbox? }` | `204`                         |
+| `account/device`       | DELETE | `{ token }`                            | `204`                         |
+
+All need a session. `watch` is `{ code, name, scene, at }`, the name and scene from the
+pitch's place (null without one). An account watches at most 50 pitches
+(`400 too-many`); watching one again changes nothing. `token` is the device's APNs token
+in hex (`400 bad-token`), `platform` `ios` for an iPhone or iPad (`400 bad-platform`; the
+Apple TV and Vision Pro get no pushes, web push may follow), `sandbox` true for a build
+that Xcode signed for development. A token belongs to one account: signed in to another,
+it moves. An account keeps 10 tokens; an eleventh replaces the oldest. The app asks for
+permission on the first tap of Watch, never at launch.
+
+**The pushes.** The pitch server sends the push function a signed `lobby` push when a
+player comes to a pitch's lobby, at most one a pitch a minute ("Pushes", PROTOCOL.md
+"Watch a pitch"). For each of the pitch's watchers, the earliest 200: one Apple push on
+each of their devices, unless they were pushed about this pitch in the last hour (a
+conditional write on the watcher's row, so two pushes at once push once) or are on the
+pitch. Who is on the pitch is the push's `accounts`, which only a pitch server that knows
+signed-in members fills (protocol revision 3, with cards); until then it is empty and the
+hour is the only guard. The text is `<n> player(s) on <pitch name> (<level>). Tap to
+join.`: the name from the place ("a pitch you watch" without one), the level the pitch's
+last match's bot played (Beginner, Club or Pro; left out when none did). The Apple push is
+an alert to `api.push.apple.com` (`api.sandbox.push.apple.com` for a sandbox token) over
+HTTP/2, token-based (a JWT signed ES256 with the push key, for the Team ID, made again
+every 50 minutes), `apns-topic` the apps' bundle id, collapsed and grouped by the pitch,
+good for ten minutes, carrying `pitch` (the code) for the app to open. A token Apple
+answers 410, or 400 `BadDeviceToken`, `Unregistered` or `DeviceTokenNotForTopic`, is
+deleted. Without the accounts table the push function takes a `lobby` push and sends
+nothing (`kept: false, why: "off"`); without the Team ID and topic it sends no Apple push.
+
+**Regulars.** A `keep` push (a match finished) adds one to its pitch's place's `games` and
+sets `last`. For each signed-in player it names (`body.accounts`, account ids, which the
+pitch server adds with seat accounts in revision 3: `seatAccounts` in `social.mjs` is the
+hook), it counts that player's games there, and their first makes them a regular. Until
+then no pitch has regulars. A keep sent again counts nothing twice; a count that fails is
+logged and the keep is taken all the same.
 
 The card key, `throwing-wood/card-key`, is the pitches stack's own (`CardKey`, generated
 by Secrets Manager, never copied by anyone): the client function reads it
@@ -723,7 +839,9 @@ guests (`why: "invalid"`) until their next token.
 
 `throwing-wood-accounts` (the pitches stack's `AccountsTable`), kept apart from the
 pitches table: on demand, pk and sk, TTL on `exp` (seconds), point-in-time recovery on,
-kept if the stack goes. Only the client function's role may read and write it. A row
+kept if the stack goes. The client function's role reads and writes it; the push
+function's reads and writes only the rows Watch a pitch needs (pk `pitch#`, `acct#`,
+`device#`: never an address, a login or a limit). A row
 without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 (`hash("email", address)`).
 
@@ -736,9 +854,22 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `login#<hash>`        | `link`           | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's |
 | `login#<hash>`        | `token`          | `{ eh, exp }`: a link's token, to its address's login                                                                         |
 | `limit#<what>#<hash>` | `<window>`       | `{ n, exp }`: a limit's counter                                                                                               |
+| `acct#<id>`           | `watch#<code>`   | `{ at }`: a pitch the account watches                                                                                         |
+| `acct#<id>`           | `device#<hash>`  | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                        |
+| `acct#<id>`           | `made#<code>`    | `{ at }`: a pitch whose place the account made                                                                                |
+| `acct#<id>`           | `played#<code>`  | `{ at }`: a pitch the account is a regular on                                                                                 |
+| `device#<hash>`       | `acct`           | `{ id }`: which account a push token is with                                                                                  |
+| `pitch#<code>`        | `place`          | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }`                                           |
+| `pitch#<code>`        | `watcher#<id>`   | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                             |
+| `pitch#<code>`        | `player#<id>`    | `{ games, first, last }`: a regular                                                                                           |
+| `near#<area>`         | `pitch#<code>`   | `{ point }`: a listed pitch on the map                                                                                        |
 
-The plan's later rows (a match's facts, badges, seasons, devices, watched pitches,
-places and regulars) come with their features, under the same table.
+`account/export` carries the account's places (`places`), watched pitches (`watching`),
+devices (`devices`, the tokens with them) and the pitches it is a regular on (`regular`).
+`DELETE account` deletes the watcher rows, the tokens' rows and the regular rows (one
+regular fewer on each place), and takes its places off the map ("Pitch places") before
+the account's own rows. The plan's later rows (a match's facts, badges, seasons) come with
+their features, under the same table.
 
 ## Refusals
 
@@ -827,8 +958,8 @@ The pitch server's contract (PROTOCOL.md "Pushes to AWS"): `POST` with
 - `x-pitch-signature: sha256=<hex>`, the HMAC-SHA256 of the raw body under that key;
 - `idempotency-key: <pitch>:<made>:<k>`;
 - the body `{ "v": 1, "pitch", "made", "k", "topic", "sent", "body" }`, `topic` one of
-  `start` (`k` `start:<n>`), `act` (`act:<n>:<seq>`), `keep` (`keep:<n>`) and `open`
-  (`k` `open`).
+  `start` (`k` `start:<n>`), `act` (`act:<n>:<seq>`), `keep` (`keep:<n>`), `open`
+  (`k` `open`) and `lobby` (`k` `lobby:<time>`).
 
 The function checks the signature over the raw bytes, in constant time, before it
 parses anything. A wrong or missing signature is `401 bad-signature` and nothing is
@@ -850,8 +981,9 @@ it):
   `games/pitch/<code>/<made, 13 digits>/<n, 4 digits>-<seq, 6 digits>.json.gz` (a start
   is seq 0), only if nothing is there (`If-None-Match: *`), and folded into the pitch's
   state item. An `act` with `over: true` keeps its snapshot as one half of the replay.
-- `open` (the pitch was made: `{ pitch, host }`, `host` the maker's name or null): the
-  `open` item, `{ made, host }`, 30 days (as long as the pitch server keeps a pitch nobody is on), unless one for a later `made` is there. Not a
+- `open` (the pitch was made: `{ pitch, host, maker? }`, `host` the maker's name or null,
+  `maker` the commitment of its key, 64 hex, from pitch servers that send it: "Pitch
+  places"): the `open` item, `{ made, host, maker? }`, 30 days (as long as the pitch server keeps a pitch nobody is on), unless one for a later `made` is there. Not a
   match: nothing goes to the games bucket. It is what the pitch link's preview shows
   before any match ("CHEERFUL CEDAR IS WAITING FOR PLAYERS"). This function must take
   `open` before a pitch server that sends it is deployed (an untaken push is retried
@@ -865,7 +997,13 @@ it):
   and the push is taken. A backup that
   fails fails the push (`500 failed`), and the pitch sends it again.
   A replay over 256 KB is answered `200 { ok: true, kept: false, why: "too-long" }`, so
-  the pitch stops sending it.
+  the pitch stops sending it. The first time a keep is kept, its pitch's place counts it
+  ("Watch a pitch", "Regulars").
+- `lobby` (players came to the lobby: `{ pitch, people, accounts? }`, `people` 1 to 64,
+  `accounts` up to 64 account ids, empty until revision 3): nothing is kept of it; the
+  watchers are pushed ("Watch a pitch"). It is sent once and never retried, so nothing
+  in it fails the push. This function must take `lobby` before a pitch server with
+  `WATCH_PUSH` on is deployed.
 
 Every push that was taken answers `200 { "ok": true }`; one already had adds
 `"duplicate": true`. Past the day's cap ("The day's caps") a push is answered
@@ -941,7 +1079,7 @@ message }`, with the line itself as the object `message`, so a query reads its f
 | `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method` (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` or `other`), `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                      |
-| `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`)                                                                                                                                                                                                                                                                                                                                         |
+| `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`                                                                                                                                                                                                                                          |
 | `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `verify`       | a finished match's result checked ("Verified results")                | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                            |
 | `error`        | something of ours failed (level ERROR)                                | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -962,19 +1100,22 @@ on it and any value that is not the plain kind its field takes (a generated name
 capital and a space, so it is never a value), and `tests/api/product.test.mjs` pins the
 list. Adding a field is a decision made there.
 
-| `action`         | When                                              | Fields                                                                                                                         |
-| ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `pitch-open`     | a pitch was made (its `open`, the first time)     | none                                                                                                                           |
-| `match-start`    | a match started on a pitch (its `start`, once)    | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                            |
-| `match-over`     | a pitch's match ended and was kept (`keep`, once) | `engine`, `actions`, `minutes`                                                                                                 |
-| `game`           | a match on one device was kept (`game`)           | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions` |
-| `report`         | a report was kept                                 | `kind`, `mode`, `front`, `engine`                                                                                              |
-| `share`          | a match against the computer was shared, or not   | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                             |
-| `reel`           | a highlight reel was asked for                    | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                            |
-| `replay`         | a kept replay was asked for                       | `outcome` (`found`, `none`)                                                                                                    |
-| `account-start`  | a sign-in mail was asked for (`account/start`)    | `turnstile` (`pass`, `fail`, `missing`, `error`), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`)                       |
-| `account-verify` | a sign-in link or code was used                   | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                           |
-| `account-delete` | an account was deleted                            | none                                                                                                                           |
+| `action`         | When                                               | Fields                                                                                                                         |
+| ---------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `pitch-open`     | a pitch was made (its `open`, the first time)      | none                                                                                                                           |
+| `match-start`    | a match started on a pitch (its `start`, once)     | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                            |
+| `match-over`     | a pitch's match ended and was kept (`keep`, once)  | `engine`, `actions`, `minutes`                                                                                                 |
+| `game`           | a match on one device was kept (`game`)            | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions` |
+| `report`         | a report was kept                                  | `kind`, `mode`, `front`, `engine`                                                                                              |
+| `share`          | a match against the computer was shared, or not    | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                             |
+| `reel`           | a highlight reel was asked for                     | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                            |
+| `replay`         | a kept replay was asked for                        | `outcome` (`found`, `none`)                                                                                                    |
+| `account-start`  | a sign-in mail was asked for (`account/start`)     | `turnstile` (`pass`, `fail`, `missing`, `error`), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`)                       |
+| `account-verify` | a sign-in link or code was used                    | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                           |
+| `account-delete` | an account was deleted                             | none                                                                                                                           |
+| `pitch-place`    | a pitch's place was set (`PUT pitch/<code>/place`) | `listed`, `first` (its maker's first claim)                                                                                    |
+| `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                           |
+| `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                     |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `other`,
 `unknown`). `people` are the people seated and `computers` the computers playing: each

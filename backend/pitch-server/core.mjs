@@ -173,10 +173,18 @@ export const OPTIONS = Object.freeze({
   // true (the Worker's PLAYING_NOW "on"): an open game under way is reported to it
   // whether or not a seat is free, for Playing now's games to watch.
   playingNow: false,
+  // false: nothing is said when people come to the lobby (today's behaviour). true: a
+  // player coming to the lobby is a `lobby` effect, which the object sends on to the
+  // api for Watch a pitch (PROTOCOL.md "Watch a pitch"). Off until release day.
+  watchPush: false,
 });
 
 // The house pitches' levels, the engine's seat levels (its lobby.SEAT_LEVELS).
 export const HOUSE_LEVELS = Object.freeze(["beginner", "club", "pro"]);
+
+// Watch a pitch: a player back after being away at least this long counts as coming
+// to the lobby again; one away for less (a dropped connection) does not.
+export const WATCH = Object.freeze({ awayMs: 10 * 60 * 1000 });
 
 export class PitchError extends Error {
   constructor(code, message, extra = {}) {
@@ -192,6 +200,7 @@ export function resolveOptions(options = {}) {
   const unknownPitch = options.unknownPitch ?? OPTIONS.unknownPitch;
   const refuseKid = options.refuseKid ?? OPTIONS.refuseKid;
   const cardKey = options.cardKey ?? OPTIONS.cardKey;
+  const watchPush = options.watchPush ?? OPTIONS.watchPush;
   if (!["relay-first", "write-first"].includes(commitOrder))
     throw new TypeError(`commitOrder: ${commitOrder}`);
   if (!["open", "refuse"].includes(unknownPitch))
@@ -206,6 +215,8 @@ export function resolveOptions(options = {}) {
   const playingNow = options.playingNow ?? OPTIONS.playingNow;
   if (typeof playingNow !== "boolean")
     throw new TypeError(`playingNow: ${playingNow}`);
+  if (typeof watchPush !== "boolean")
+    throw new TypeError(`watchPush: ${watchPush}`);
   return Object.freeze({
     limits,
     commitOrder,
@@ -214,6 +225,7 @@ export function resolveOptions(options = {}) {
     cardKey,
     house,
     playingNow,
+    watchPush,
   });
 }
 
@@ -397,6 +409,7 @@ function context(st, now) {
     resend: [], // pending pushes from the outbox, sent again on waking
     unbox: [],
     listing: null,
+    lobby: null, // people came to the lobby: { kind: "lobby", people } (watchPush)
     notes: [], // what the object should log: { what, ...fields }
     wipe: false,
   };
@@ -811,6 +824,14 @@ function sameKey(given, kept) {
 
 // A player is connected: an observer may watch (PROTOCOL.md "Who may watch"), and the
 // object does not count a connection as one that may make a pitch.
+// A member's key, kept or retired, or null: the object's, to make the `open` push's
+// maker commitment (src/push.mjs sealPush). Never in a frame, record or push.
+export function memberKey(st, id) {
+  return (
+    st.members.get(id)?.key ?? st.retired.find(([r]) => r === id)?.[1] ?? null
+  );
+}
+
 export function playerOn(st) {
   for (const m of st.members.values())
     if (m.conn && m.role === "player") return true;
@@ -1395,6 +1416,7 @@ function onJoin(cx, conn, c, msg) {
   // read before a new member is made: its own `since` is now
   const goneAt = playerGoneAt(st);
   const frames = [];
+  const isNew = !m;
   if (!m) {
     const same = [...st.members.entries()].filter(([, x]) => x.role === role);
     const cap = role === "player" ? L.players : L.observers;
@@ -1471,6 +1493,10 @@ function onJoin(cx, conn, c, msg) {
     if (doc) writeFresh(cx, doc);
   }
   const old = m.conn;
+  // Watch a pitch: a player new to the pitch, or back after a while, while no match
+  // runs (read before `since` moves)
+  const arrived =
+    role === "player" && (isNew || (!old && now - m.since >= WATCH.awayMs));
   m.me = me;
   m.conn = conn;
   if (place) m.addr = place;
@@ -1500,11 +1526,21 @@ function onJoin(cx, conn, c, msg) {
   // so its link's preview is that pitch's from the first moment ("CHEERFUL CEDAR IS
   // WAITING FOR PLAYERS"; backend/pages). The name is the checked one (checkedMe):
   // a generated player name, or none.
+  // `by` names the member who made it, for the object alone: before sending, the
+  // object puts the commitment of that member's key in its place (`maker`) and the id
+  // never leaves the pitch (PROTOCOL.md "Pushes", backend/api/API.md "Pitch places").
   if (opened)
     queuePush(cx, "open", "open", {
       pitch: st.code,
       host: typeof me.name === "string" ? me.name : null,
+      by: id,
     });
+  if (st.opts.watchPush && arrived && !running(st)) {
+    let people = 0;
+    for (const x of st.members.values())
+      if (x.role === "player" && x.conn) people++;
+    cx.lobby = { kind: "lobby", people };
+  }
   for (const gone of frames)
     send(cx, joinedConns(st, { except: conn }), {
       t: "left",
@@ -2486,6 +2522,7 @@ function finish(cx) {
   for (const e of [...cx.resend, ...cx.pushes]) effects.push(pushEffect(st, e));
   for (const n of cx.notes) effects.push({ kind: "note", ...n });
   if (cx.listing) effects.push(cx.listing);
+  if (cx.lobby) effects.push(cx.lobby);
   if (alarmEffect) effects.push(alarmEffect);
   return effects;
 }

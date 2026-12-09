@@ -22,6 +22,7 @@ export const LOG_EVENTS = Object.freeze({
   "outbox-full": "warn", // the outbox at its bound, the oldest pushes dropped: { pitch, dropped, held }
   "push-capped": "warn", // a start or act not pushed, the pitch's day of pushes spent: { pitch, k, capped }
   "listing-failed": "warn", // the open games list did not take a report: { pitch, message }
+  "lobby-failed": "warn", // a Watch a pitch `lobby` push was not taken (never retried): { pitch, status, message? }
   "alarm-failed": "error", // the alarm could not be set or cleared: { pitch, message }
 });
 

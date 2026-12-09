@@ -10,6 +10,7 @@ import {
   statePush,
 } from "./push.mjs";
 import { overFacts, startFacts } from "./product.mjs";
+import { seatAccounts } from "./social.mjs";
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -18,6 +19,7 @@ export function createPushReceiver({
   recordPush,
   backupReplay,
   startVerify = null,
+  watch = null,
   secret,
   limits,
   now,
@@ -93,11 +95,34 @@ export function createPushReceiver({
       );
     }
     let recorded = null;
-    if (p.topic === "open") {
+    if (p.topic === "lobby") {
+      // people came to the lobby: the watchers' pushes (API.md "Watch a pitch"). Sent
+      // once by the pitch, never retried, so nothing here fails the push
+      let sent = null;
+      if (watch)
+        try {
+          sent = await watch.lobby(p.body);
+        } catch (error) {
+          log({
+            event: "error",
+            error: "watch",
+            name: error?.name,
+            message: error?.message,
+          });
+        }
+      log(
+        pushLine(p, scope, {
+          kept: sent !== null,
+          ...(sent ? sent : { why: "off" }),
+        }),
+      );
+      return { ok: true, ...(sent ? {} : { kept: false, why: "off" }) };
+    } else if (p.topic === "open") {
       // not a match: nothing for the games bucket, only the link's preview (30 days)
       recorded = (await store.putOpen(p.pitch, {
         made: p.made,
         host: p.body.host,
+        maker: p.body.maker,
         exp: expiry(limits.openTtl),
       }))
         ? "kept"
@@ -155,7 +180,16 @@ export function createPushReceiver({
       }))
         ? "kept"
         : "had";
-      if (recorded === "kept") did("match-over", overFacts(p.body));
+      if (recorded === "kept") {
+        did("match-over", overFacts(p.body));
+        // the place's games, and its regulars once seats carry accounts
+        if (watch)
+          await watch.keep({
+            pitch: p.pitch,
+            at: p.body.at,
+            accounts: seatAccounts(p.body),
+          });
+      }
       await askVerify(p);
     }
     log(pushLine(p, scope, { recorded }));

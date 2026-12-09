@@ -112,3 +112,24 @@ export async function pushRequest({
     },
   };
 }
+
+const sha256hex = async (text) =>
+  hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+
+// The commitment of the member who made a pitch (backend/api/API.md "Pitch places"):
+// sha256 of the proof the maker's device can make from the key it holds, itself
+// sha256 of "throwing-wood maker <code> <key>". The api keeps the commitment; the
+// device sends the proof; neither the key nor the member id goes to the api.
+export async function makerCommitment(code, key) {
+  return sha256hex(await sha256hex(`throwing-wood maker ${code} ${key}`));
+}
+
+// A push's body as it goes on the wire. An `open` from the outbox names its maker by
+// member id (`by`), for the object alone: here the id goes, and `maker`, the commitment
+// of that member's key (`keyOf(id)`), takes its place when the key is known.
+export async function sealPush(topic, body, code, keyOf) {
+  if (topic !== "open" || !body || !("by" in body)) return body;
+  const { by, ...rest } = body;
+  const key = typeof by === "string" ? keyOf(by) : null;
+  return key ? { ...rest, maker: await makerCommitment(code, key) } : rest;
+}

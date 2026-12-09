@@ -3,6 +3,7 @@
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import { makerCommitment } from "../src/push.mjs";
 import {
   actMsg,
   join,
@@ -43,7 +44,13 @@ describe("pushes", () => {
     const got = await receiverGet(`/received?pitch=${code}`);
     const open = got.taken.find((m) => m.k === "open");
     expect(open).toMatchObject({ v: 1, pitch: code, topic: "open" });
-    expect(open.body).toEqual({ pitch: code, host: null });
+    // the maker as its key's commitment, never its member id
+    // (backend/api/API.md "Pitch places")
+    expect(open.body).toEqual({
+      pitch: code,
+      host: null,
+      maker: await makerCommitment(code, a.joined.key),
+    });
     expect(typeof open.made).toBe("number");
     a.close();
   });

@@ -22,6 +22,8 @@
 //   signinOrigin     where the mailed link points: https://play.throwingwood.com
 //   cardKey() -> string | null   the key player cards are signed with (the pitches
 //                    stack's throwing-wood/card-key, cached), or null: no cards made
+//   pitches          the pitches table's store (core.mjs's), for a pitch's `open` item
+//                    (its maker's commitment) and state (its level); social.mjs
 //
 // Codes, tokens and addresses are kept only as hashes where they are keys; nothing here
 // logs an address, a token, a code or an account id. The `product` lines it writes
@@ -36,6 +38,7 @@ import {
 } from "node:crypto";
 import { ApiError, asciiJson, isObject } from "./checks.mjs";
 import { CARD, signCard } from "../pitch-server/card.mjs";
+import { SOCIAL_LIMITS, createSocial, socialRoute } from "./social.mjs";
 
 export const ACCOUNT_LIMITS = Object.freeze({
   bodyBytes: 4 * 1024, // a whole request body to an account route
@@ -82,6 +85,15 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/export": ["GET"],
   "/places": ["GET"],
 });
+
+// Every account call (ACCOUNT_ROUTES, and social.mjs's places, near me, watch list and
+// devices): its name in the request log, never a pitch code, and the methods it takes;
+// null when the path is none of them.
+export function accountRoute(path) {
+  if (Object.hasOwn(ACCOUNT_ROUTES, path))
+    return { name: path.slice(1), methods: ACCOUNT_ROUTES[path] };
+  return socialRoute(path);
+}
 
 const EMAIL_MAX = 254;
 // one plain address: printable ASCII with no space, quote, comma, angle bracket or
@@ -203,7 +215,9 @@ export function createAccounts({
   cookie = { name: "__Host-tw_session", secure: true },
   signinOrigin = "https://play.throwingwood.com",
   cardKey = async () => null,
+  pitches = null,
   limits = ACCOUNT_LIMITS,
+  socialLimits = SOCIAL_LIMITS,
   now = Date.now,
   random = (n) => randomBytes(n),
   code6 = () => String(randomInt(0, 1_000_000)).padStart(6, "0"),
@@ -391,6 +405,42 @@ export function createAccounts({
     });
   }
 
+  // A city the search gives (the same name, region, country and rounded point), so
+  // nothing typed reaches another player. A search that does not answer is 503.
+  async function searched(city) {
+    let found;
+    try {
+      found = (await places(city.name, 20)).map(cityOf).filter(Boolean);
+    } catch (error) {
+      failed("places", error);
+      throw new ApiError(
+        "unavailable",
+        "The city could not be checked. Try again later.",
+      );
+    }
+    return found.some((c) => sameCity(c, city));
+  }
+
+  // pitch places, near me, the watch list and devices (social.mjs)
+  const social = createSocial({
+    store,
+    pitches,
+    names,
+    scenes: KINGS,
+    limits: socialLimits,
+    now,
+    did,
+    kit: {
+      signedIn,
+      within,
+      netKey,
+      searched,
+      cityOf,
+      hash,
+      changesPerHour: limits.changesPerAccountHour,
+    },
+  });
+
   // ---------- the routes ----------
 
   async function start(req, msg) {
@@ -561,18 +611,7 @@ export function createAccounts({
       fail("bad-king", "That is not one of the kings.");
     const city = cityOf(msg.city);
     if (!city) fail("bad-city", "Pick a city from the search.");
-    // the city must be one the search gives, so nothing typed reaches another player
-    let found;
-    try {
-      found = (await places(city.name, 20)).map(cityOf).filter(Boolean);
-    } catch (error) {
-      failed("places", error);
-      throw new ApiError(
-        "unavailable",
-        "The city could not be checked. Try again later.",
-      );
-    }
-    if (!found.some((c) => sameCity(c, city)))
+    if (!(await searched(city)))
       fail("bad-city", "Pick a city from the search.");
     await store.put({
       pk: `acct#${id}`,
@@ -701,6 +740,7 @@ export function createAccounts({
       exported: now(),
       ...answer(acct),
       sessions,
+      ...(await social.exportOf(id, rows)),
     });
     return withHeaders(res, {
       "content-disposition":
@@ -711,8 +751,10 @@ export function createAccounts({
   async function remove(req) {
     const { id, acct } = await signedIn(req);
     const eh = hash("email", acct.email);
-    for (const row of await store.query(`acct#${id}`))
-      await store.del(row.pk, row.sk);
+    const rows = await store.query(`acct#${id}`);
+    // the rows elsewhere that name it first: watchers, devices, places, regulars
+    await social.removeAccount(id, rows);
+    for (const row of rows) await store.del(row.pk, row.sk);
     await store.del(`email#${eh}`, "acct");
     const login = await store.get(`login#${eh}`, "link");
     if (login) {
@@ -744,6 +786,8 @@ export function createAccounts({
       if (path === "/places") return placesRoute(req);
     }
     if (req.method === "DELETE" && path === "/account") return remove(req);
+    const own = Object.hasOwn(ACCOUNT_ROUTES, path);
+    if (!own && req.method === "GET") return social.handle(req, path, null);
     if (req.body.length > limits.bodyBytes)
       fail("too-big", "That request is too big.");
     let msg = {};
@@ -755,6 +799,7 @@ export function createAccounts({
       }
     }
     if (!isObject(msg)) fail("bad-message", "Send an object.");
+    if (!own) return social.handle(req, path, msg);
     switch (path) {
       case "/account/start":
         return start(req, msg);

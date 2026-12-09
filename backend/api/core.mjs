@@ -52,6 +52,9 @@
 //   accounts (null: closed)   createAccounts's options (accounts.mjs: its store, mail,
 //                           Turnstile, newsletter and city search); the account routes
 //                           answer 503 accounts-off without them (API.md "Accounts")
+//   watch (null: off)    the push function's Watch a pitch: { store (the accounts
+//                           table, accounts-store.mjs), apns (accounts-services.mjs
+//                           apnsSender, or null) } (API.md "Watch a pitch")
 //   originKey (null: no gate)    { key(), key({ fresh: true }) }, the key
 //                           CloudFront sends in ORIGIN_HEADER on what it forwards; given,
 //                           every route but `push` refuses a request without it (API.md
@@ -83,7 +86,8 @@ import {
   shareHash,
   shareProblem,
 } from "./checks.mjs";
-import { ACCOUNT_ROUTES, createAccounts } from "./accounts.mjs";
+import { accountRoute, createAccounts } from "./accounts.mjs";
+import { createWatch } from "./social.mjs";
 import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
@@ -154,6 +158,7 @@ export function createApi({
   origins = [],
   originKey = null,
   accounts = null,
+  watch = null,
   limits = LIMITS,
   now = Date.now,
   pick = undefined,
@@ -182,13 +187,20 @@ export function createApi({
     });
   // accounts: createAccounts's options (accounts.mjs) less the log, or null: closed
   const account = accounts
-    ? createAccounts({ now, log, did, ...accounts })
+    ? createAccounts({ now, log, did, pitches: store, ...accounts })
+    : null;
+  // Watch a pitch's pushes and the places' counts (social.mjs createWatch): the push
+  // function's, from `watch` ({ store, apns }), or null: a `lobby` push is taken and
+  // nothing is sent, a `keep` counts nothing
+  const watcher = watch
+    ? createWatch({ now, log, did, pitches: store, ...watch })
     : null;
   const receivePush = createPushReceiver({
     store,
     recordPush,
     backupReplay,
     startVerify,
+    watch: watcher,
     secret,
     limits,
     now,
@@ -777,12 +789,13 @@ export function createApi({
         .replace(/\/$/, "");
       // accounts (accounts.mjs): the site's calls, several methods a path; closed
       // (503 accounts-off) while the function has no accounts table
-      if (routes !== "push" && Object.hasOwn(ACCOUNT_ROUTES, path)) {
-        seen.route = path.slice(1);
+      const own = routes !== "push" ? accountRoute(path) : null;
+      if (own) {
+        seen.route = own.name;
         seen.edge = typeof req.headers[ORIGIN_HEADER] === "string";
         await gate(req);
         extra = cors(req);
-        const methods = ACCOUNT_ROUTES[path];
+        const methods = own.methods;
         if (req.method === "OPTIONS")
           return {
             status: 204,

@@ -175,3 +175,164 @@ export function sesMailer({ from, configurationSet, region }) {
     );
   };
 }
+
+// ---------- Apple push (Watch a pitch) ----------
+//
+// Token-based: a JWT signed ES256 with the push key (APNS_KEY_P8 and APNS_KEY_ID in
+// throwing-wood/api-runtime, made by Jamie in the developer account; never read by a
+// session) for the Team ID (APNS_TEAM_ID, from the stack, not a secret), made again
+// every 50 minutes (Apple takes one from 20 to 60 minutes old). One alert to one device
+// token over HTTP/2, through an injected `transport`, so the tests never call Apple.
+//
+//   send({ token, sandbox, text, pitch }) -> { ok, gone, status, reason }
+//   `gone`: Apple says the token is no good (410, or 400 BadDeviceToken / Unregistered
+//   / DeviceTokenNotForTopic): the caller drops it.
+
+export const APNS_HOSTS = Object.freeze({
+  production: "https://api.push.apple.com",
+  sandbox: "https://api.sandbox.push.apple.com",
+});
+const JWT_LIFE_MS = 50 * 60 * 1000;
+const GONE_REASONS = [
+  "BadDeviceToken",
+  "Unregistered",
+  "DeviceTokenNotForTopic",
+];
+
+const b64url = (x) => Buffer.from(x).toString("base64url");
+
+// The provider token: { alg: ES256, kid } . { iss: team, iat }, signed with the key.
+export async function apnsJwt({ p8, keyId, teamId, now = Date.now }) {
+  const { createPrivateKey, sign } = await import("node:crypto");
+  const head = b64url(JSON.stringify({ alg: "ES256", kid: keyId }));
+  const claims = b64url(
+    JSON.stringify({ iss: teamId, iat: Math.floor(now() / 1000) }),
+  );
+  const data = `${head}.${claims}`;
+  const sig = sign("sha256", Buffer.from(data), {
+    key: createPrivateKey(p8),
+    dsaEncoding: "ieee-p1363",
+  });
+  return `${data}.${b64url(sig)}`;
+}
+
+// The alert: the text, a sound, grouped and collapsed by pitch, and the pitch's code
+// for the app to open. Good for ten minutes: a join an hour late is no news.
+export function apnsRequest({
+  token,
+  text,
+  pitch,
+  topic,
+  jwt,
+  now = Date.now,
+}) {
+  return {
+    path: `/3/device/${token}`,
+    headers: {
+      authorization: `bearer ${jwt}`,
+      "apns-topic": topic,
+      "apns-push-type": "alert",
+      "apns-priority": "10",
+      "apns-expiration": String(Math.floor(now() / 1000) + 600),
+      "apns-collapse-id": pitch,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      aps: { alert: { body: text }, sound: "default", "thread-id": pitch },
+      pitch,
+    }),
+  };
+}
+
+export function apnsSender({
+  keys, // () -> { APNS_KEY_P8, APNS_KEY_ID } | null (handler.mjs runtimeSecrets)
+  teamId,
+  topic,
+  transport = http2Transport(),
+  now = Date.now,
+}) {
+  let jwt = null;
+  let made = -Infinity;
+  async function token() {
+    if (jwt && now() - made < JWT_LIFE_MS) return jwt;
+    const k = await keys();
+    if (!k?.APNS_KEY_P8 || !k?.APNS_KEY_ID) throw new Error("no APNs key");
+    jwt = await apnsJwt({
+      p8: k.APNS_KEY_P8,
+      keyId: k.APNS_KEY_ID,
+      teamId,
+      now,
+    });
+    made = now();
+    return jwt;
+  }
+  return {
+    async send({ token: device, sandbox = false, text, pitch }) {
+      const req = apnsRequest({
+        token: device,
+        text,
+        pitch,
+        topic,
+        jwt: await token(),
+        now,
+      });
+      const host = sandbox ? APNS_HOSTS.sandbox : APNS_HOSTS.production;
+      const res = await transport(host, req);
+      let reason = null;
+      if (res.status !== 200) {
+        try {
+          reason = JSON.parse(res.body || "{}").reason ?? null;
+        } catch {}
+        // Apple refuses a token made more than an hour ago: make a new one next time
+        if (reason === "ExpiredProviderToken") jwt = null;
+      }
+      return {
+        ok: res.status === 200,
+        gone:
+          res.status === 410 ||
+          (res.status === 400 && GONE_REASONS.includes(reason)),
+        status: res.status,
+        reason,
+      };
+    },
+  };
+}
+
+// HTTP/2 to Apple, one session a host kept open while the function is warm.
+// transport(host, { path, headers, body }) -> { status, body }
+export function http2Transport({ timeoutMs = TIMEOUT_MS } = {}) {
+  const sessions = new Map();
+  return async function send(host, { path, headers, body }) {
+    const http2 = await import("node:http2");
+    let s = sessions.get(host);
+    if (!s || s.closed || s.destroyed) {
+      s = http2.connect(host);
+      s.on("error", () => sessions.delete(host));
+      s.on("close", () => sessions.delete(host));
+      s.unref();
+      sessions.set(host, s);
+    }
+    return new Promise((resolve, reject) => {
+      const req = s.request({ ":method": "POST", ":path": path, ...headers });
+      const timer = setTimeout(() => {
+        req.close(http2.constants.NGHTTP2_CANCEL);
+        reject(new Error("APNs took too long"));
+      }, timeoutMs);
+      let status = 0;
+      const chunks = [];
+      req.on("response", (h) => {
+        status = h[":status"];
+      });
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        clearTimeout(timer);
+        resolve({ status, body: Buffer.concat(chunks).toString("utf8") });
+      });
+      req.on("error", (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
+      req.end(body);
+    });
+  };
+}

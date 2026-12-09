@@ -35,6 +35,10 @@
 //                    throwing-wood/card-key (the pitches stack's; the pitch server checks
 //                    them with it), read at run time and cached like the push secret;
 //                    absent, `account/card-token` answers 503 unavailable
+//   On the push function, Watch a pitch (API.md "Watch a pitch"): ACCOUNTS_TABLE and
+//   RUNTIME_SECRET as above (the watchers, their devices, the push key), and
+//   APNS_TEAM_ID, APNS_TOPIC   the Apple team and the apps' bundle id; without both, a
+//                    `lobby` push is taken and no Apple push is sent
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -45,6 +49,7 @@ import { ShareBusy, createApi } from "./core.mjs";
 import { dynamoStore } from "./dynamo-store.mjs";
 import { dynamoAccountsStore } from "./accounts-store.mjs";
 import {
+  apnsSender,
   buttondownList,
   openMeteoPlaces,
   sesMailer,
@@ -152,6 +157,25 @@ export function accountsFromEnv(env, { client, read, fetch } = {}) {
           what: "card key",
         })
       : async () => null,
+  };
+}
+
+// The push function's Watch a pitch (core.mjs `watch`) from the environment, or null
+// (off) without an accounts table. Apple pushes need the team and the topic too.
+export function watchFromEnv(env, { client, read, transport } = {}) {
+  if (!env.ACCOUNTS_TABLE) return null;
+  const apns =
+    env.APNS_TEAM_ID && env.APNS_TOPIC
+      ? apnsSender({
+          keys: runtimeSecrets(env, read),
+          teamId: env.APNS_TEAM_ID,
+          topic: env.APNS_TOPIC,
+          ...(transport ? { transport } : {}),
+        })
+      : null;
+  return {
+    store: dynamoAccountsStore({ client, table: env.ACCOUNTS_TABLE }),
+    apns,
   };
 }
 
@@ -381,6 +405,11 @@ export function handler(event) {
         originKey: site ? originGate(process.env) : null,
         accounts: site
           ? accountsFromEnv(process.env, {
+              client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+            })
+          : null,
+        watch: push
+          ? watchFromEnv(process.env, {
               client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
             })
           : null,

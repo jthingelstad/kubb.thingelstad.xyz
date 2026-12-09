@@ -103,6 +103,9 @@ export default defineConfig(({ mode }) => {
         // bumped; until then those codes are pitches like any other and /open is as it was
         HOUSE_PITCHES: bindings.text("off"),
         PLAYING_NOW: bindings.text("off"),
+        // Watch a pitch's lobby pushes to the api (PROTOCOL.md "Watch a pitch"): "on"
+        // on release day only, once the api takes the `lobby` topic
+        WATCH_PUSH: bindings.text("off"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },

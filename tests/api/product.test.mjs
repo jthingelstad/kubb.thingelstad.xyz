@@ -50,6 +50,9 @@ test("the whole list: every action and the fields it may carry", () => {
       "account-start": ["turnstile", "outcome"],
       "account-verify": ["via", "outcome", "created"],
       "account-delete": [],
+      "pitch-place": ["listed", "first"],
+      watch: ["on"],
+      "watch-push": ["watchers", "pushed", "devices", "gone"],
     },
   );
   // nothing on the list can say who or which pitch

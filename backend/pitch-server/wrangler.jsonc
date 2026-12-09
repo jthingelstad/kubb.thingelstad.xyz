@@ -41,6 +41,11 @@
     // GET /open: "on" on release day only, as on the deployed Workers.
     "HOUSE_PITCHES": "off",
     "PLAYING_NOW": "off",
+    // Watch a pitch's lobby pushes (PROTOCOL.md "Watch a pitch"): "on" on release day only.
+    "WATCH_PUSH": "off",
+    // Pitch codes starting with this send lobby pushes whatever WATCH_PUSH says (local
+    // only, for the tests).
+    "DEV_WATCH_PREFIX": "wa",
   },
   "observability": { "enabled": false },
 }

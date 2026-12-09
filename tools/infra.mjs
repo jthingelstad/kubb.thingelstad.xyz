@@ -293,6 +293,10 @@ if (selected.includes("pitches")) {
         // production Worker's scoped key is taken, and the template allows only off.
         LegacyPushSigning: "off",
         OriginGate: gateOn ? "on" : "off",
+        // Watch a pitch's Apple pushes (backend/api/API.md "Watch a pitch"): the Apple
+        // team, given once from the environment of the apply that turns them on
+        // (APNS_TEAM_ID=...), kept by every apply after; empty, no Apple push is sent
+        ApnsTeamId: process.env.APNS_TEAM_ID ?? KEEP,
       },
       ["CAPABILITY_IAM"],
     ),
