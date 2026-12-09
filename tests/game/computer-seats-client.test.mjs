@@ -573,7 +573,8 @@ browserTest(
       /BOT · Pro$/,
     );
     // the open listing counts seats
-    await host.click("[data-test=lobby-access] .seg-btn[data-value=open]");
+    // Who can find it in About this pitch (2.1.2)
+    await host.click("[data-test=pitch-visibility] .seg-btn[data-value=open]");
     await waitFor(host, () => window.__kubb.pitch.room.doc?.open === true);
     await startMatch(host, 31);
     for (const p of [host, two, three])
