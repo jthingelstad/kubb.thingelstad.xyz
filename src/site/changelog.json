@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.51.0",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "Kid mode is gone: KID MODE leaves the home menu, and Kid is no longer a bot level anywhere. A saved Kid level becomes Beginner."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.50.1",
     "date": "2026-12-09",
     "engine": "2.1.0",

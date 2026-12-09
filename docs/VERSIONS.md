@@ -97,7 +97,7 @@ The social release's switches (`SOCIAL`; Jamie, 2026-12-08: everything new is bu
 behind switches and goes on as a coordinated 2.1, though a web-only part such as accounts
 may go on first, so long as nothing a 2.0 app sees changes). Each starts `false`, and the
 pull request that releases a part sets it `true`. A part taken out goes from the list
-(`kidMode` went in web 1.50.0, with Kid itself; Jamie, 2026-12-09): absent is off to
+(`kidMode` went in web 1.51.0, with Kid itself; Jamie, 2026-12-09): absent is off to
 every reader, so `schema` stays. Accounts went on for everyone on the
 web in web 1.45.0 (Jamie, 2026-12-09), and every other part in web 1.47.0 (Jamie,
 2026-12-09: "turn on everything you can as long as it doesn't break the 2.0 games"), after
