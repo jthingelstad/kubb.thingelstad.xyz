@@ -1089,10 +1089,16 @@ test("/privacy/ and /support/: accounts, optional, 13 and older", () => {
   // the 2.1 apps make accounts too (throwingwood-ios docs/DISTRIBUTION.md "From 2.1")
   assert.match(support, /on the web or in the iPhone and iPad app/);
   assert.match(privacy, /on the website or in the iPhone and iPad app/);
-  assert.match(privacy, /On the website, before any mail is sent, Cloudflare Turnstile/);
+  assert.match(
+    privacy,
+    /On the website, before any mail is sent, Cloudflare Turnstile/,
+  );
   assert.match(privacy, /kept in your device’s Keychain instead/);
   assert.match(privacy, /tell the game server about their own errors/);
-  assert.match(privacy, /if the app crashed, it says so the next time it opens/);
+  assert.match(
+    privacy,
+    /if the app crashed, it says so the next time it opens/,
+  );
   assert.match(
     support,
     /your email address is kept to sign you in, and no other player ever sees it/,
