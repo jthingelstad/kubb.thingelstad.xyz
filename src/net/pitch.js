@@ -1314,9 +1314,11 @@ export class Pitch {
   }
 
   // The host: open (listed on the home page) or invite only.
+  // the write, so a caller can wait for it (Who can find it lists a pitch only once
+  // the document says open); null when it was not written
   setAccess(open) {
-    if (!this.room.isHost()) return;
-    this.write((d) => setAccess(d, open));
+    if (!this.room.isHost()) return Promise.resolve(null);
+    return this.write((d) => setAccess(d, open));
   }
 
   // The host keeps the open games list in step with the document: { seats, state }

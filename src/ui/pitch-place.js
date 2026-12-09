@@ -66,6 +66,8 @@ export function pitchPlace({
   let editing = null;
   // Open, nearby asked for before the pitch had a place: the editor lists it on save
   let wantNearby = false;
+  // the place was read (none is an answer too): visibility changes wait for it
+  let placeKnown = false;
   const line = h("p.pitch-place-line", { "data-test": "pitch-place" });
   const said = h("p.pitch-place-status", {
     role: "status",
@@ -149,6 +151,7 @@ export function pitchPlace({
       listed: on,
       proof,
     });
+    placeKnown = true;
   }
 
   // one write at a time, visibility choices and the editor's SAVE alike: each waits
@@ -162,40 +165,58 @@ export function pitchPlace({
   }
   const queueVisibility = (v) => serially(() => pickVisibility(v));
 
+  // the document to open or invite only: done once the pitch reads it back
+  async function setOpen(open) {
+    await access.set(open);
+    if (access.open() !== open) {
+      const err = new Error("access");
+      err.code = "access";
+      throw err;
+    }
+  }
+
   async function pickVisibility(v) {
     said.textContent = "";
-    if (v === "nearby" && !signedIn) {
-      said.textContent = W.visSignIn;
-      visKey = null;
-      drawVisibility();
-      return;
-    }
-    // a choice made now replaces one waiting on the place editor
-    wantNearby = false;
-    if (v === "nearby" && !place?.point) {
-      // where it is first: the place editor, which lists it once saved
-      access.set(true);
-      wantNearby = true;
-      edit();
-      return;
-    }
     try {
+      if (v === "nearby" && !signedIn) {
+        said.textContent = W.visSignIn;
+        return;
+      }
+      // whether it is listed now, read before anything changes (a place not yet
+      // loaded, or one that failed to load, is looked up again first)
+      if (!placeKnown) await refresh();
+      if (!placeKnown) {
+        said.textContent = W.visUnknown;
+        return;
+      }
+      // a choice made now replaces one waiting on the place editor
+      wantNearby = false;
       if (v === "nearby") {
-        access.set(true);
+        // open first, and listed only once the pitch says it is open
+        await setOpen(true);
+        if (!place?.point) {
+          // where it is first: the place editor, which lists it once saved
+          wantNearby = true;
+          edit();
+          return;
+        }
         await setListed(true);
       } else {
         // off the nearby list first: a pitch still listed is never shown as
         // Invite only or Open (the listing, not the document, is what nearby reads)
         await setListed(false);
-        access.set(v !== "invite");
+        await setOpen(v !== "invite");
       }
     } catch (err) {
       said.textContent =
-        W.placeWords[err?.code] ??
-        "Could not reach the server. Check the connection and try again.";
+        err?.code === "access"
+          ? W.visFailed
+          : (W.placeWords[err?.code] ??
+            "Could not reach the server. Check the connection and try again.");
+    } finally {
+      visKey = null;
+      draw();
     }
-    visKey = null;
-    draw();
   }
 
   function draw() {
@@ -214,8 +235,10 @@ export function pitchPlace({
   async function refresh() {
     try {
       place = await api.place(code);
+      placeKnown = true;
     } catch {
-      place = null;
+      // not known: the last place read stays, and a visibility change looks again
+      placeKnown = false;
     }
     if (signedIn) {
       try {
@@ -337,6 +360,7 @@ export function pitchPlace({
               : !!place?.listed,
             proof: place?.mine ? null : await makerProof(code, key()),
           });
+          placeKnown = true;
         });
         said.textContent = W.placeSaved;
         close();
