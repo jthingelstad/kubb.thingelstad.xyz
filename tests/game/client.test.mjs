@@ -18,6 +18,7 @@ import {
   nextFrame,
   VIEWPORTS,
   landed,
+  skipBadgeMoment,
 } from "./browser.mjs";
 import { linearGeometry } from "../../src/render/linear.js";
 import { tune as layoutTune } from "../../src/game/layout.js";
@@ -2510,6 +2511,8 @@ browserTest(
   async () => {
     for (const ahead of [7, 0]) {
       const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1");
+      // badges on: the badge moment over the winner card is skipped
+      await skipBadgeMoment(page);
       try {
         await page.click("[data-test=start]");
         await waitPhase(page, "aim", 10000);
@@ -2938,6 +2941,8 @@ browserTest(
       localStorage.setItem("kubb:howtoSeen", "true");
     });
     const page = await ctx.newPage();
+    // badges on: the badge moment over the winner card is skipped
+    await skipBadgeMoment(page);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // reloading mid-match asks first (src/game/leave-guard.js): the test says leave

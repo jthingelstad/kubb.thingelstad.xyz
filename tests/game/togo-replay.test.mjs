@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, played } from "./browser.mjs";
+import { serve, played, signedOutAsk } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { Engine } from "../../src/engine/index.js";
 import { replayOf, useRoomEngine } from "../../src/net/lobby.js";
@@ -132,7 +132,7 @@ browserTest(
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
     page.on("console", (m) => {
-      if (m.type() === "error") page.errors.push(m.text());
+      if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
     });
     try {
       await page.goto(

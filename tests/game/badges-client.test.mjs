@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import { chromium } from "playwright";
-import { serve, open } from "./browser.mjs";
+import { serve, open, SOCIAL_OFF } from "./browser.mjs";
 
 let available = false;
 try {
@@ -119,8 +119,15 @@ async function playAndResign(page) {
   await page.waitForSelector("[data-test=winner]");
 }
 
+// The switch-off path: the site's file with every social part off, accounts turned on
+// for this page alone (?social=accounts).
 browserTest("badges off: the winner card alone", async () => {
-  const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1&social=accounts");
+  const page = await open(
+    env,
+    "/p/abcdefgh?solo=1&nohowto=1&social=accounts",
+    "desktop",
+    { routes: SOCIAL_OFF },
+  );
   await playAndResign(page);
   await page.waitForTimeout(1500);
   assert.equal(await page.locator("[data-test=badge-moment]").count(), 0);

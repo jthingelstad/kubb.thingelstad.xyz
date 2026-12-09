@@ -8,7 +8,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, waitPhase, VIEWPORTS, played } from "./browser.mjs";
+import {
+  serve,
+  open,
+  waitPhase,
+  VIEWPORTS,
+  played,
+  signedOutAsk,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -60,9 +67,10 @@ browserTest(
           "data-value",
         );
       assert.equal(await checked("computer"), "pro");
+      // the bot words (`bots` on, src/ui/bot-words.js): "Computer level" off
       assert.equal(
         await page.textContent("[data-test=solo-opt-computer] .opt-label"),
-        "Computer level",
+        "Bot level",
       );
       await page.click("[data-test=solo-opt-computer] [data-value=beginner]");
       await page.click("[data-test=start]");
@@ -107,7 +115,7 @@ async function join(code, name, level) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
-    if (m.type() === "error") page.errors.push(m.text());
+    if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.goto(

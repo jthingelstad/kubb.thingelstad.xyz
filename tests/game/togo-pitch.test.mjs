@@ -9,7 +9,15 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
+import {
+  serve,
+  sweep,
+  swing,
+  VIEWPORTS,
+  played,
+  signedOutAsk,
+  socialOff,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { carriedEngines } from "../../tools/lua-bundle.mjs";
@@ -41,8 +49,16 @@ after(async () => {
   if (rooms) await rooms.close();
 });
 
-async function join(code, name, kind = "desktop", prefs = {}) {
+// off: the site's /versions.json with every social part off (the switch-off path)
+async function join(
+  code,
+  name,
+  kind = "desktop",
+  prefs = {},
+  { off = false } = {},
+) {
   const ctx = await env.browser.newContext(VIEWPORTS[kind]);
+  if (off) await socialOff(ctx);
   await played(ctx);
   await ctx.addInitScript((prefs) => {
     for (const [k, v] of Object.entries(prefs))
@@ -51,7 +67,7 @@ async function join(code, name, kind = "desktop", prefs = {}) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
-    if (m.type() === "error") page.errors.push(m.text());
+    if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.goto(
@@ -500,8 +516,11 @@ browserTest(
 browserTest(
   "the lobby has no Throw to go row while the match is a Kid match",
   async () => {
+    // The switch-off path: a pitch offers a Kid match only while `kidMode` is off
+    // (src/game/kid-mode.js pitchTakesKid), so both pages take the site's file with
+    // every social part off.
     const code = makePitchCode();
-    const host = await join(code, "Happy Hazel");
+    const host = await join(code, "Happy Hazel", "desktop", {}, { off: true });
     let guest = null;
     const togoRow = () => host.locator("[data-test=lobby-opt-togo]").count();
     try {
@@ -535,7 +554,7 @@ browserTest(
       );
       assert.equal(await togoRow(), 0, "a Kid match: no row");
       // a person takes the other side: no computer plays, Kid touches nothing
-      guest = await join(code, "Gentle Ginkgo", "portrait");
+      guest = await join(code, "Gentle Ginkgo", "portrait", {}, { off: true });
       await guest.click("[data-test=join-B]");
       await waitFor(
         host,

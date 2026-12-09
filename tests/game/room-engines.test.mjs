@@ -12,7 +12,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
+import {
+  serve,
+  sweep,
+  swing,
+  VIEWPORTS,
+  played,
+  signedOutAsk,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { ONLINE_NOTE } from "../../src/site/versions.mjs";
@@ -49,7 +56,7 @@ async function join(code, name, { lobby = true } = {}) {
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
-    if (m.type() === "error") page.errors.push(m.text());
+    if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
   await page.goto(
@@ -396,7 +403,8 @@ browserTest(
       });
       assert.match(
         await other.textContent("[data-test=host-refused]"),
-        /the computer cannot take its turns from here/,
+        // the bot words (`bots` on, src/ui/bot-words.js)
+        /the bots cannot take their turns from here/,
       );
       const st = await pst(other);
       assert.deepEqual(st.control, { sides: [], cpu: false });

@@ -11,7 +11,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open } from "./browser.mjs";
+import { serve, open, SOCIAL_OFF } from "./browser.mjs";
 import { NAME_FIT } from "../../src/ui/name-row.js";
 
 let available = false;
@@ -38,7 +38,12 @@ after(async () => {
 browserTest(
   "the widest name and word, measured in the game's fonts, fit the name row, the lobby and the rail",
   async () => {
-    const page = await open(env, "/settings/", "portrait", { prefs: {} });
+    // Settings' steppers are its name row's while `names` is off (on, the reels): the
+    // switch-off path, the site's file with every social part off
+    const page = await open(env, "/settings/", "portrait", {
+      prefs: {},
+      routes: SOCIAL_OFF,
+    });
     try {
       await page.waitForSelector("[data-test=settings-name-text]");
       const m = await page.evaluate(async () => {

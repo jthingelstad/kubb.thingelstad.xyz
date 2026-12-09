@@ -13,7 +13,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, VIEWPORTS } from "./browser.mjs";
+import { serve, open, VIEWPORTS, SOCIAL_OFF, socialOff } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -67,11 +67,16 @@ const valid = (page, name) =>
     name,
   );
 
+// The name row with a stepper per word is Settings' while `names` is off; with it on,
+// Settings' name is the reels (tests/game/name-reels-client.test.mjs). The tests of the
+// steppers below take the switch-off path: the site's file with every social part off.
 browserTest(
   "/settings/ from the landing page: a typed name from before is replaced; the rows are kept for the game",
   async () => {
     // a device from before: a typed name, and the level only on its solo card
     const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+    // the switch-off path: Settings' steppers (above)
+    await socialOff(ctx);
     await ctx.addInitScript(() => {
       if (!localStorage.getItem("kubb:solo")) {
         localStorage.setItem("kubb:name", JSON.stringify("Aspen"));
@@ -148,7 +153,11 @@ browserTest(
 browserTest(
   "the first run rolls a name; SHUFFLE rolls a whole new one, with no KEEP; the steppers step one word; the row works by keyboard",
   async () => {
-    const page = await open(env, "/settings/", "desktop", { prefs: {} });
+    // the switch-off path: Settings' steppers (above)
+    const page = await open(env, "/settings/", "desktop", {
+      prefs: {},
+      routes: SOCIAL_OFF,
+    });
     try {
       await page.waitForSelector("[data-test=settings-name]");
       const first = await text(page, "settings-name-text");
@@ -469,6 +478,8 @@ browserTest(
       "desktop",
       {
         prefs: { howtoSeen: true },
+        // the switch-off path: Settings' steppers (above)
+        routes: SOCIAL_OFF,
       },
     );
     try {
@@ -600,8 +611,10 @@ browserTest(
       [320, false],
       [390, true],
     ]) {
+      // the switch-off path: Settings' steppers (above)
       const page = await open(env, "/settings/", "portrait", {
         context: { viewport: { width, height: 700 } },
+        routes: SOCIAL_OFF,
       });
       try {
         await page.waitForSelector("[data-test=settings-name-row]");
