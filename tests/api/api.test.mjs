@@ -1746,7 +1746,7 @@ test("the pitch pages read the api's records: in play, over with its replay and 
   // the fixture's Lucky Larch won: the computer
   assert.match(
     previewOf(s).description,
-    /^Final: Lucky Larch \(club\) won, against Mighty Maple,/,
+    /^Final: Lucky Larch \(Club Bot\) won, against Mighty Maple,/,
   );
 });
 
@@ -1967,10 +1967,10 @@ test("share end to end: a real match through the real check, kept by the api, re
   assert.equal(s.replay, true);
   assert.deepEqual(s.computer, { side: "B", level: "club" });
   const p = previewOf(s);
-  assert.equal(p.title, "Mighty Maple vs Computer · Kubb: Throwing Wood");
+  assert.equal(p.title, "Mighty Maple vs Club Bot · Kubb: Throwing Wood");
   assert.equal(
     p.description,
-    `Final: Mighty Maple won, against the computer (club), in ${s.turn} turns. Watch the replay.`,
+    `Final: Mighty Maple won, against Club Bot, in ${s.turn} turns. Watch the replay.`,
   );
   // the replay served is the checked one
   const kept = await h.replay(got.json.code);

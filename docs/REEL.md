@@ -784,8 +784,10 @@ together, by their TTL.
   description "Final: Riverside won, against Club Bot, in 9 turns. Watch the replay."
   (or "Pro Bot won, against Riverside, ..."). The computer's side, which the engine
   names "Computer", is shown as "<Level> Bot" on the page, its share card, the embed
-  and the reel (`backend/bot-name.mjs`, Throwing Wood 2.1.2); "Bot" when the level is
-  not known. It needs nothing new of the pages function but the level.
+  and the reel (`backend/bot-name.mjs`, Throwing Wood 2.1.2), its level the player's,
+  else the match's `computer` setting, else the engine's Club; "Bot" for a level the
+  engine does not make. A computer side under a name of its own keeps it, with the bot
+  beside it in the description: "Lucky Larch (Club Bot) won, against Riverside, ...". It needs nothing new of the pages function but the level.
 - The pitch page shows WATCH THE REEL. The embed gains nothing: it stays the replay.
   A blog can link the MP4 or embed it with a `<video>` tag.
 

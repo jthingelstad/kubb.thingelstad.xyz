@@ -630,18 +630,24 @@ export function shownTeams(teams) {
 
 // The bot names a replay's computer sides are shown under: a side the setup names
 // "Computer" (the engine's default for a side the computer plays alone, as in a shared
-// match against the computer) is "<Level> Bot", its level its players' (backend/bot-name.mjs).
-// { A?, B? }: only such sides.
+// match against the computer) is "<Level> Bot" (backend/bot-name.mjs), its level as the
+// engine resolves it (session.lua newMatch): its players' own, else the match's
+// `computer` setting (a pitch's empty side carries no player level), else the
+// engine's default, Club (a normalized setup leaves the default out). { A?, B? }: only
+// such sides.
+const ENGINE_LEVEL = "club"; // the engine's autothrow.tune.level
 export function botSides(replay) {
-  const teams = replay?.setup?.teams;
+  const setup = replay?.setup;
   const out = {};
   for (const k of ["A", "B"]) {
-    const t = teams?.[k];
+    const t = setup?.teams?.[k];
     if (t?.name !== COMPUTER_NAME) continue;
-    const level = Array.isArray(t.players)
+    const own = Array.isArray(t.players)
       ? t.players.find((p) => typeof p?.level === "string")?.level
       : undefined;
-    out[k] = botName(level);
+    const match =
+      typeof setup.computer === "string" ? setup.computer : undefined;
+    out[k] = botName(own ?? match ?? ENGINE_LEVEL);
   }
   return out;
 }

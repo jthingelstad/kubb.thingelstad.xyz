@@ -372,6 +372,10 @@ test("a match against the computer says so, naming the bot by its level", () => 
     },
   });
   assert.equal(own.teams[l], name[l]);
+  assert.match(
+    previewOf(own).description,
+    new RegExp(`against ${name[l]} \\(Pro Bot\\), in`),
+  );
   // the kept replay alone says it too
   assert.deepEqual(
     pitchState({
