@@ -921,7 +921,8 @@ function love({ tinylytics, config = {} }) {
 // the game ... like I was loading the game in any other platform"): /play/, which
 // play.throwingwood.com serves at its root (infra/viewer-request.js); throwingwood.com/play/
 // sends a browser there. It is a game page, the iPhone's home in the browser: the title
-// card at the top, PLAY ONLINE, PRACTICE and PLAY THE COMPUTER at the foot, a match of
+// card at the top, PLAY ONLINE, PRACTICE and PLAY THE COMPUTER at the foot (bootHome
+// relabels these two with the bot words while the switch `bots` is on, src/ui/bot-words.js), a match of
 // the computer against itself behind (src/main.js bootHome). The menu is the page's own
 // HTML, so it is up at the first paint and its links work before (or without) the
 // client. KID MODE is in it hidden, shown by the client while the `kidMode` switch is on
@@ -944,10 +945,10 @@ export function homeScreen(config = {}) {
         <a class="btn" href="#online" data-test="home-online">Play online</a>
         <a class="btn" href="/practice/" data-test="home-practice">Practice</a>
       </div>
-      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play a bot</a>
+      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play the computer</a>
       <div class="home-more">
         <a class="btn quiet" href="/p/?kid=1" data-pitch="?kid=1" data-kid hidden data-test="home-kid">Kid mode</a>
-        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the bots</a>
+        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the computer</a>
         <div class="home-install" data-install hidden>
           <button class="btn quiet" type="button" data-install-button hidden>Install</button>
           <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>
