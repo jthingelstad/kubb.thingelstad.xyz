@@ -6,7 +6,7 @@
 import { h, button, clear } from "./dom.js";
 import { GamesList } from "./games-list.js";
 import { linkOrigin } from "../site/config.js";
-import { lobbyOf } from "../net/lobby.js";
+import { lobbyOf, isSeat } from "../net/lobby.js";
 
 export class WatchCard {
   // hooks: { replay(), join(), home() }
@@ -112,14 +112,19 @@ export class WatchCard {
     clear(this.teamsBox);
     let players = 0;
     for (const side of ["A", "B"]) {
-      const ids = l.teams[side].filter((id) => byId.has(id));
-      players += ids.length;
+      // members by their names, and a computer seat by its own (a seat is no member)
+      const names = l.teams[side]
+        .map((id) =>
+          byId.has(id) ? st.nameOf(id) : isSeat(id) ? st.seatName?.(id) : null,
+        )
+        .filter(Boolean);
+      players += l.teams[side].filter((id) => byId.has(id)).length;
       this.teamsBox.append(
         h(
           "p.watch-team",
           { "data-test": `watch-team-${side}` },
           h("span.opt-label", `Team ${side} `),
-          ids.length ? ids.map((id) => st.nameOf(id)).join(", ") : "nobody yet",
+          names.length ? names.join(", ") : "nobody yet",
         ),
       );
     }
