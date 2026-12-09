@@ -1,4 +1,4 @@
-// A pitch's place and WATCH THIS PITCH, in its lobby (Throwing Wood 2.1, the plan's
+// A pitch's place and FOLLOW, in its lobby (Throwing Wood 2.1, the plan's
 // "Pitches near me" and "Watch a pitch"; Jamie, 2026-12-08), shown only while
 // socialOn("pitches") (src/net/social.js); docs/MULTIPLAYER.md "Finding a game".
 //
@@ -7,7 +7,7 @@
 //
 // Everyone sees the pitch's place when it has one (its name, listed or not); only its
 // maker is told its point.
-// A signed-in player may WATCH it (their iPhone says when someone joins; the web sends no
+// A signed-in player may FOLLOW it (their iPhone says when it is playing; the web sends no
 // alerts yet). A signed-in player may SET ITS PLACE: a generated name (the engine's
 // pitch.name for the pitch's scene, SHUFFLE for another), where it is (a point: USE MY
 // LOCATION, or a town from the city search, whose point it takes; Jamie, 2026-12-09:
@@ -67,8 +67,8 @@ export function pitchPlace({
   });
   const watchNote = h(
     "p.opt-note",
-    { "data-test": "pitch-watch-note", hidden: !signedIn },
-    W.watchPitchNote,
+    { "data-test": "pitch-watch-note", hidden: house },
+    signedIn ? W.watchPitchNote : W.followSignedOut,
   );
   const editBtn = button(W.placeEdit, () => edit(), "small quiet", {
     "data-test": "pitch-place-edit",
@@ -90,8 +90,11 @@ export function pitchPlace({
 
   function draw() {
     line.textContent = placeLine(place);
+    // FOLLOW, or FOLLOWING (pressed) whose press unfollows
     watchBtn.textContent = watching ? `${W.watchingPitch} ✓` : W.watchPitch;
     watchBtn.setAttribute("aria-pressed", watching ? "true" : "false");
+    if (watching) watchBtn.setAttribute("aria-label", W.unfollowPitch);
+    else watchBtn.removeAttribute("aria-label");
     // anyone signed in may try: the api takes it only from the maker (403 not-maker),
     // and a place whose maker deleted their account may be claimed again
     editBtn.hidden = !signedIn || house;

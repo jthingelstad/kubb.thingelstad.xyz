@@ -16,10 +16,10 @@ import { ACCOUNT_TEXT, openSignIn } from "./account.js";
 
 export const HOME_ACCOUNT_TEXT = {
   signIn: "SIGN IN",
-  makeCard: "MAKE YOUR CARD",
+  makeCard: "MAKE YOUR PROFILE",
   // read by a screen reader for the signed-in link
   signedIn: (name) => `Signed in as ${name}. Account settings`,
-  signedInNoCard: "Signed in. Make your player card in Settings",
+  signedInNoCard: "Signed in. Make your profile in Settings",
 };
 
 export async function mountHomeAccount({

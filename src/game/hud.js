@@ -4,7 +4,7 @@
 // advantage line's text, and the plan beside the dial (the ARC and TILT
 // sliders, SIDE VIEW and STAND). The game calls update() once a frame; only
 // changed text touches the DOM.
-import { bot } from "../ui/bot-words.js";
+import { bot, botName } from "../ui/bot-words.js";
 import { h, button } from "../ui/dom.js";
 import { PlanSlider, captionOf, leanOf } from "./plan-sliders.js";
 import { StandPad, standCaption } from "./stand-pad.js";
@@ -155,6 +155,9 @@ export function headerName(railName, need = null) {
   if (r === "PRACTICE") return "Practice";
   const team = need?.teams?.[need?.side];
   const thrower = need?.setup?.thrower?.name;
+  // the side the game plays whole, "COMPUTER" on the rail: "Club Bot" by its level
+  if (r === "COMPUTER" && (!team || team === "Computer"))
+    return botName(need?.setup?.thrower?.level);
   if (team && r === team.toUpperCase()) return team;
   if (team && thrower && r === `${team}: ${thrower}`.toUpperCase())
     return `${team}: ${thrower}`;

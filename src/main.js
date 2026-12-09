@@ -20,7 +20,7 @@
 //                      src/ui/signin.js)
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
-import { bot } from "./ui/bot-words.js";
+import { bot, botLevelOf, unbot } from "./ui/bot-words.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
@@ -415,12 +415,12 @@ export const homeTune = {
 async function bootHome() {
   count.screen("/home");
   socialReady().then(() => {
-    // "Bot" for "computer" while `bots` is on (src/ui/bot-words.js); the page's own
-    // words, from its first paint, are today's
+    // The page paints the bot words from the first (the Words board: no "Play the
+    // computer" flash); with `bots` off they go back to today's (src/ui/bot-words.js)
     for (const el of document.querySelectorAll(
       '[data-test="home-solo"], [data-test="home-watch"]',
     ))
-      el.textContent = bot(el.textContent);
+      el.textContent = unbot(el.textContent);
   });
   // who is signed in, beside the gear (Jamie, 2026-12-09: on the main screen, not only
   // in Settings): src/ui/home-account.js, while accounts are on
@@ -977,6 +977,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
         home,
         // SHARE: the share card, which makes the match's link and its reel
         shareMatch: share,
+        // "Club Bot wins": the computer's side by its level
+        botLevel: botLevelOf(game.trail?.start),
       });
       if (badges && trail?.kind === "match")
         soloMoment(badges, trail, () => sentMessage);

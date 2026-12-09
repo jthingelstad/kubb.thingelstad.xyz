@@ -947,9 +947,9 @@ export function homeScreen(config = {}) {
         <a class="btn" href="#online" data-test="home-online">Play online</a>
         <a class="btn" href="/practice/" data-test="home-practice">Practice</a>
       </div>
-      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play the computer</a>
+      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play a bot</a>
       <div class="home-more">
-        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the computer</a>
+        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the bots</a>
         <div class="home-install" data-install hidden>
           <button class="btn quiet" type="button" data-install-button hidden>Install</button>
           <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>

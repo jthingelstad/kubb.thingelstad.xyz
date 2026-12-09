@@ -5,7 +5,7 @@
 // or invite only), the host's match options and START. Built once; update(state)
 // changes only what changed, so picking a name is never interrupted by someone else
 // joining.
-import { bot } from "./bot-words.js";
+import { bot, botName } from "./bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
@@ -476,7 +476,7 @@ export class Lobby {
         return {
           id,
           seat: true,
-          name: st.seatName?.(id) ?? bot("Computer"),
+          name: st.seatName?.(id) ?? botName(comps[id].level),
           level,
           shownLevel: kid ? "kid" : level,
           first: i === 0,

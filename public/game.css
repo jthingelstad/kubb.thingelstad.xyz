@@ -3600,3 +3600,19 @@ body.home #ui > :not(.home-screen, .account-scrim) {
   text-align: center;
   color: var(--muted);
 }
+/* the States board's lines on Playing now (2.1.2, src/ui/playing-now.js) */
+.find-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.find-ghost-row {
+  height: 28px;
+  margin: 4px 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.playing-now.find-stale .find-section {
+  opacity: 0.5;
+}

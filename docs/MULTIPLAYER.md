@@ -678,12 +678,31 @@ the game says "computer" until that rename is made everywhere.
   maker's proof, sha256 of `throwing-wood maker <code> <member key>`, made on the device
   from the member key it holds (`makerProof`); the key is never sent. The api takes it
   only from the maker (`403 not-maker`, shown in words).
-- **Watch a pitch** (signed in). Every pitch a signed-in player plays on is watched for
-  them, but the house pitches (Jamie, 2026-12-09; API.md "Watching on its own"); STOP or
-  WATCHING silences one for good. WATCH THIS PITCH in the lobby puts the pitch on the
-  account's list (PUT `account/watch/<code>`); the home's "Pitches you watch" lists them
-  with OPEN and STOP. The web gets no pushes yet (the iPhone and iPad first), and says so
-  plainly: "Your iPhone tells you when someone joins. The web does not send alerts yet."
+- **Follow a pitch** (signed in; the words since web 1.52.0, Jamie, 2026-12-09: "watch"
+  means watching live, "follow" means alerts). Every pitch a signed-in player plays on is
+  followed for them, but the house pitches (API.md "Watching on its own": the api's routes
+  and records keep the name `watch`); UNFOLLOW or FOLLOWING stops one for good. FOLLOW in
+  the lobby puts the pitch on the account's list (PUT `account/watch/<code>`) and reads
+  FOLLOWING ✓ (pressed) while it is there; signed out, the lobby says "Sign in to follow
+  this pitch." The home's "Pitches you follow" lists them with OPEN and UNFOLLOW. There is
+  one alert, "<Pitch> is playing" (the api's push). The web gets no pushes yet (the iPhone
+  and iPad first), and says so plainly.
+- **The States board's lines** (web 1.52.0; the iPhone says the same words): Playing now
+  shows three grey rows until the first answer; "Nobody is on a pitch right now. The house
+  pitches always have bots." with START A PITCH when nobody is on a pitch to join or
+  watch; "You're offline. Practice and bots still work." offline; "Couldn't load
+  pitches." with TRY AGAIN when a load fails, the last good list kept and dimmed with its
+  time; "No pitches set near you yet. Start one and set its place." under Pitches near
+  me. A join refused says: `no-pitch` "No pitch with that code. It may have closed: a
+  pitch closes 30 days after its last game."; `full` "This pitch is full. Watch it: a
+  watcher can take a seat when one opens." with WATCH; `kicked` "The host took you off
+  this pitch." with HOME alone; `update` "Update needed", "This pitch plays on a newer
+  Throwing Wood." with RELOAD (UPDATE on the iPhone).
+- **"<Level> Bot"** (web 1.52.0): the side the game plays is named by its level, "Club
+  Bot wins", wherever a page shows it (`botName` in `src/ui/bot-words.js`). The match
+  itself still names that side "Computer" (the engine's default, which names.check takes,
+  and what records, replays and the pitch server keep): only the words a page shows
+  change.
 
 `tests/net/finding.test.mjs` (the reader, the proof against the api's, the keeper, and
 revision 3 and the house redirect against the pitch core) and
