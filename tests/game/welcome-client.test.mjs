@@ -101,7 +101,9 @@ browserTest(
       await guest.waitForFunction(() =>
         [...document.querySelectorAll("[data-test=welcome-scene] canvas")].some(
           (c) => {
-            const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+            const d = c
+              .getContext("2d")
+              .getImageData(0, 0, c.width, c.height).data;
             for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
             return false;
           },
@@ -250,6 +252,78 @@ browserTest(
       await host.context().close();
       await back.context().close();
       await fresh.context().close();
+    }
+  },
+);
+
+// Join with a code (2.1.2, the Arriving board): the home's JOIN WITH A CODE takes the
+// whole code as the host read it out, or a pasted link, and opens that pitch; a code
+// that cannot be one says so under the field and keeps the letters.
+browserTest(
+  "JOIN WITH A CODE: the whole code read out, or a pasted link, opens the pitch",
+  async () => {
+    const code = makePitchCode();
+    const host = await arrive(code, {
+      name: "Cheerful Cedar",
+      throwsMade: 4,
+      howtoSeen: true,
+    });
+    const ctx = await env.browser.newContext(VIEWPORTS.portrait);
+    await ctx.addInitScript(() => {
+      localStorage.setItem("kubb:throwsMade", "4");
+      localStorage.setItem("kubb:howtoSeen", "true");
+    });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(e.message));
+    try {
+      await host.waitForSelector("[data-test=lobby]");
+      await page.goto(
+        `${env.base}/play/?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}#online`,
+      );
+      await page.waitForSelector("[data-test=home-join-code]:not([hidden])", {
+        timeout: 30000,
+      });
+      await page.click("[data-test=home-join-code]");
+      await page.waitForSelector("[data-test=join-code]");
+      assert.equal(
+        await page.evaluate(() => document.activeElement?.dataset.test),
+        "join-code-field",
+      );
+      // not a code: said under the field, the letters kept, JOIN off
+      await page.fill("[data-test=join-code-field]", "hello there");
+      await page.locator("[data-test=join-code-field]").blur();
+      assert.match(
+        await page.textContent("[data-test=join-code-said]"),
+        /^No pitch with that code/,
+      );
+      assert.equal(
+        await page.inputValue("[data-test=join-code-field]"),
+        "hello there",
+      );
+      assert.equal(await page.isDisabled("[data-test=join-code-go]"), true);
+      // a pasted link: the pitch shown as soon as it reads as one
+      await page.fill(
+        "[data-test=join-code-field]",
+        `Come throw! https://play.throwingwood.com/p/${code}`,
+      );
+      assert.equal(
+        await page.textContent("[data-test=join-code-said]"),
+        `Pitch ${code.toUpperCase()}`,
+      );
+      // the whole code read out, in fours: JOIN opens it
+      const spoken = code.toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
+      await page.fill("[data-test=join-code-field]", spoken);
+      await page.click("[data-test=join-code-go]");
+      await page.waitForURL((u) => u.pathname === `/p/${code}`);
+      await page.waitForSelector("[data-test=lobby]", { timeout: 30000 });
+      await page.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await host.context().close();
+      await ctx.close();
     }
   },
 );
