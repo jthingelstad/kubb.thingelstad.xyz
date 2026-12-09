@@ -302,7 +302,15 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
       try {
         return (await call(path(code))).place ?? null;
       } catch (err) {
-        if (err instanceof ApiError && err.code === "no-place") return null;
+        // an answer that there is none: the api's no-place, any 404, or no api on
+        // this page at all (nothing can be listed without one)
+        if (
+          err instanceof ApiError &&
+          (err.code === "no-place" ||
+            err.status === 404 ||
+            (err.code === "unavailable" && err.status == null))
+        )
+          return null;
         throw err;
       }
     },

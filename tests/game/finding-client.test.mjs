@@ -423,7 +423,7 @@ browserTest(
           ).json()
         ).place?.listed ?? false;
       await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
-      await maker.click('[data-test=pitch-visibility] [data-value="open"]');
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
       await maker.waitForFunction(() =>
         /Couldn't check where this pitch is listed/.test(
           document.body.textContent,
