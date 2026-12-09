@@ -186,7 +186,7 @@ export function pitchPlace({
       // loaded, or one that failed to load, is looked up again first). Invite only
       // must take it off the list, and nearby must put it on; plain Open hides
       // nothing, so it goes ahead without the api
-      if (!placeKnown) await refresh();
+      if (!placeKnown && v !== "open") await refresh();
       if (!placeKnown && v !== "open") {
         said.textContent = W.visUnknown;
         return;
