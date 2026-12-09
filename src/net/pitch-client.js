@@ -27,6 +27,13 @@
 //   later join; a host's kick ends it ("kicked"); and the match's start and log, as the
 //   pitch sends them after a full join or resync and as they are played here, are kept
 //   in `log` for the engine's `rebuild`.
+// - Revision 3 (PROTOCOL.md section 3b, 2.1, while socialOn("pitches")): `rev: 3` and
+//   `card`, a function giving the signed-in player's card token or null, shown on every
+//   join; `joined`'s `card` answer is `cardStatus` and a "card" event (`expired`: ask for
+//   a new token and `rejoin()`). Members' views then carry the others' cards. A house
+//   copy that would make this player wait answers `{ t: "house", go }` instead of
+//   `joined` (PROTOCOL.md 4b "Nobody waits"): the client stops, `ready` rejects a
+//   PitchError "house" with `go`, and a "house" event says where to go.
 
 const BACKSLASH = String.fromCharCode(92);
 
@@ -71,6 +78,8 @@ const FINAL = new Set([
 ]);
 /** The protocol revision this client speaks (PROTOCOL.md section 3a). */
 export const REVISION = 2;
+/** The revision that carries player cards (PROTOCOL.md section 3b). */
+export const REVISION_CARDS = 3;
 
 function randomString(length, alphabet) {
   const bytes = new Uint8Array(length);
@@ -232,6 +241,10 @@ export class PitchClient {
     // who this browser is on this pitch (pitchIdentity), or a key given with `member`
     identity = null,
     key = null,
+    // the revision to speak (REVISION, or REVISION_CARDS while socialOn("pitches")) and,
+    // at revision 3, () => the card token or null
+    rev = REVISION,
+    card = null,
   }) {
     if (!PITCH_CODE.test(pitch ?? ""))
       throw new PitchError("bad-pitch", "That is not a pitch code.");
@@ -242,6 +255,9 @@ export class PitchClient {
     Object.assign(this, { url, pitch, member, role, WebSocket, now });
     this.identity = identity;
     this.key = key;
+    this.rev = rev === REVISION_CARDS ? REVISION_CARDS : REVISION;
+    this.card = typeof card === "function" ? card : null;
+    this.cardStatus = null; // joined's `card`: { taken, why?, message? }, or null
     this.renewed = false; // a refused key has been given up for a new member id once
     this.kicked = false; // the host took this member off the pitch
     // The running match's start and log, for the engine's rebuild: { n, start: { snap,
@@ -376,7 +392,14 @@ export class PitchClient {
       me: this.me,
       create: this.role === "player",
     };
-    m.rev = REVISION;
+    m.rev = this.rev;
+    if (this.rev >= REVISION_CARDS && this.role === "player") {
+      let token = null;
+      try {
+        token = this.card?.() ?? null;
+      } catch {}
+      if (typeof token === "string" && token) m.card = token;
+    }
     if (this.key) m.key = this.key;
     if (this.ever) m.v = this.v;
     if (this.at.n != null) {
@@ -521,6 +544,8 @@ export class PitchClient {
         return this.onError(m);
       case "log":
         return this.onLog(m);
+      case "house":
+        return this.onHouse(m);
       case "bye":
       case "pong":
         return;
@@ -624,6 +649,10 @@ export class PitchClient {
     this.key = typeof m.key === "string" ? m.key : null;
     this.identity?.save(this.member, this.key);
     this.role = m.role ?? this.role;
+    // revision 3: whether the card was taken (PROTOCOL.md 3b)
+    this.cardStatus =
+      m.card && typeof m.card === "object" ? { ...m.card } : null;
+    if (this.cardStatus) this.emit("card", this.cardStatus);
     this.limits = m.limits ?? this.limits;
     this.setStatus("open");
     // what was not answered before the drop goes again, in order and a window at a
@@ -632,6 +661,35 @@ export class PitchClient {
     this.whole(m);
     if (first) this.readyResolve(this);
     this.flushActs();
+  }
+
+  // A house copy that would make this player wait (PROTOCOL.md 4b "Nobody waits"):
+  // nothing was joined; the page opens `go`, the next copy, with the same name.
+  onHouse(m) {
+    if (this.joined || typeof m.go !== "string" || !PITCH_CODE.test(m.go))
+      return;
+    const err = new PitchError("house", "Another copy of this house pitch.", {
+      go: m.go,
+      why: m.why ?? null,
+    });
+    this.stop();
+    this.setStatus("closed");
+    if (!this.ever) this.readyReject(err);
+    this.emit("house", { go: m.go, why: m.why ?? null });
+  }
+
+  /** Join again on a new socket (a card renewed): the member and its state stay. */
+  rejoin() {
+    if (this.status === "closed" || this.status === "replaced") return;
+    const ws = this.ws;
+    this.ws = null;
+    this.joined = false;
+    this.waitState = false;
+    this.failWrites("uncertain", "Joined again before the answer.");
+    try {
+      ws?.close();
+    } catch {}
+    this.dial();
   }
 
   onState(m) {

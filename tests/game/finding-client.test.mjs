@@ -1,0 +1,226 @@
+// Finding a game (2.1) in real browsers, against the pitch server and api on this
+// machine (tools/pitch-dev.mjs with the house pitches and Playing now switched on, as
+// the Worker's HOUSE_PITCHES and PLAYING_NOW): with the `pitches` switch off the home
+// keeps its open games list and a pitch joins with revision 2; with it on (the local
+// ?social=pitches) the home shows Playing now with the three house pitches by their
+// engine names, a signed-in player joins with their card and another player sees its
+// king, country and signed-in mark, a computer seat carries the bot mark, and WATCH THIS
+// PITCH puts the pitch on the account's watch list.
+// Skipped with a notice when Playwright's Chromium is not installed.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "playwright";
+import { serve, VIEWPORTS, played } from "./browser.mjs";
+import { startPitchServer } from "../../tools/pitch-dev.mjs";
+import { FAKE_PLACES } from "../../backend/api/accounts-services.mjs";
+import { makePitchCode } from "../../src/net/pitch-client.js";
+
+let available = false;
+try {
+  available = fs.existsSync(chromium.executablePath());
+} catch {
+  available = false;
+}
+if (!available)
+  console.log(
+    "# tests/game/finding-client.test.mjs SKIPPED: no Playwright Chromium (npx playwright install chromium)",
+  );
+const browserTest = available ? test : test.skip;
+
+let env, rooms;
+before(async () => {
+  if (!available) return;
+  rooms = await startPitchServer({
+    env: { HOUSE_PITCHES: "on", PLAYING_NOW: "on", HOUSE_COPIES: "3" },
+  });
+  env = await serve({ build: true, api: rooms.httpUrl });
+});
+after(async () => {
+  if (env) await env.close();
+  if (rooms) await rooms.close();
+});
+
+const over = (social) =>
+  `nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}${social ? `&social=${social}` : ""}`;
+
+async function newPage(name = "Bold Birch") {
+  const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+  await played(ctx);
+  await ctx.addInitScript((n) => {
+    localStorage.setItem("kubb:name", JSON.stringify(n));
+    localStorage.setItem("kubb:howtoSeen", "true");
+  }, name);
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(e.message));
+  return page;
+}
+
+// A signed-in account with a card, through the local api (its sign-in mail is kept in
+// `rooms.mails`), the cookie in the page's context.
+async function signIn(page, email, name) {
+  await page.goto(`${env.base}/settings/?${over("")}`);
+  const headers = { origin: env.base };
+  const start = await page.request.post(`${env.base}/api/account/start`, {
+    headers,
+    data: { email, turnstile: "pass", over13: true, newsletter: false },
+  });
+  assert.equal(start.status(), 202, await start.text());
+  const mail = rooms.mails.filter((m) => m.to === email).at(-1);
+  const code = /code: (\d{3} \d{3})/.exec(mail.text)[1].replace(" ", "");
+  const v = await page.request.post(`${env.base}/api/account/verify`, {
+    headers,
+    data: { email, code },
+  });
+  assert.equal(v.status(), 200, await v.text());
+  const c = await page.request.put(`${env.base}/api/account/card`, {
+    headers,
+    data: { name, king: "beach", city: FAKE_PLACES[0] },
+  });
+  assert.equal(c.status(), 200, await c.text());
+}
+
+async function openPitch(page, code, social) {
+  await page.goto(`${env.base}/p/${code}?${over(social)}`);
+  await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+  await page.waitForSelector("[data-test=lobby]");
+  await page.waitForFunction(
+    () => window.__kubb.pitch?.state().status === "open",
+  );
+}
+
+const close = (...pages) => Promise.all(pages.map((p) => p.context().close()));
+
+browserTest(
+  "switch off: the home keeps its open games list, a pitch joins with revision 2",
+  async () => {
+    const page = await newPage();
+    try {
+      await page.goto(`${env.base}/play/?${over("")}`);
+      await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+      assert.equal(await page.$("[data-test=playing-now]"), null);
+      assert.ok(await page.$("#online [data-pitchserver]"));
+      const code = makePitchCode();
+      await openPitch(page, code, "");
+      assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 2);
+      assert.equal(await page.$("[data-test=seat-bot]"), null);
+      assert.equal(
+        await page.$eval("[data-test=lobby-finding]", (e) => e.hidden),
+        true,
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await close(page);
+    }
+  },
+);
+
+browserTest(
+  "switch on: Playing now shows the three house pitches by name, and one opens",
+  async () => {
+    const page = await newPage();
+    try {
+      await page.goto(`${env.base}/play/?${over("pitches")}#online`);
+      await page.waitForSelector("[data-test=playing-now]", { timeout: 30000 });
+      // the classic list gives way
+      assert.equal(await page.$("#online [data-pitchserver]"), null);
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll("[data-test=find-house] li").length === 3,
+      );
+      await page.waitForFunction(() =>
+        document
+          .querySelector("[data-test=find-house]")
+          .textContent.includes("Sapling Meadow"),
+      );
+      const rows = await page.$$eval("[data-test=find-house] li", (els) =>
+        els.map((e) => [e.dataset.level, e.dataset.pitch, e.textContent]),
+      );
+      assert.deepEqual(
+        rows.map((r) => r[0]),
+        ["beginner", "club", "pro"],
+      );
+      assert.equal(rows[1][1], "kubbhaus2cub");
+      assert.ok(rows[1][2].includes("Clubhouse Green · Club"), rows[1][2]);
+      assert.ok(rows[1][2].includes("Nobody on now"));
+      // signed out: near me says where to sign in
+      assert.ok(
+        (await page.textContent("[data-test=find-near-status]")).includes(
+          "Sign in",
+        ),
+      );
+      await page.click("[data-test=house-club]");
+      await page.waitForSelector("[data-test=lobby]", { timeout: 30000 });
+      await page.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      assert.equal(
+        await page.evaluate(() => window.__kubb.pitch.room.doc?.house?.level),
+        "club",
+      );
+      assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 3);
+      // the bots at the house's level, marked as bots once a seat is added
+      await page.click("[data-test=join-A]");
+      await page.click("[data-test=add-computer-B]");
+      await page.waitForSelector("[data-test=seat-bot]");
+      assert.equal(await page.textContent("[data-test=seat-bot]"), "BOT");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await close(page);
+    }
+  },
+);
+
+browserTest(
+  "a signed-in player's card shows to the others, and WATCH THIS PITCH keeps the pitch",
+  async () => {
+    const code = makePitchCode();
+    const maker = await newPage("Mighty Maple");
+    const guest = await newPage("Bold Birch");
+    try {
+      await signIn(maker, "maker@example.com", "Mighty Maple");
+      await openPitch(maker, code, "pitches,accounts");
+      assert.deepEqual(
+        await maker.evaluate(() => window.__kubb.pitch.room.cardStatus),
+        { taken: true },
+      );
+      // the card shows on a team's roster
+      await maker.click("[data-test=join-A]");
+      await openPitch(guest, code, "pitches");
+      await guest.waitForSelector("[data-test=member-card]", {
+        timeout: 15000,
+      });
+      const card = await guest.textContent("[data-test=member-card]");
+      assert.ok(card.includes("king"), card);
+      assert.ok(card.includes("United States"), card);
+      assert.ok(await guest.$("[data-test=member-signed-in]"));
+      // the guest has no account: no WATCH; the maker has one
+      assert.equal(
+        await guest.$eval("[data-test=pitch-watch]", (e) => e.hidden),
+        true,
+      );
+      await maker.waitForSelector("[data-test=pitch-watch]:not([hidden])");
+      assert.ok(
+        (await maker.textContent("[data-test=pitch-watch-note]")).includes(
+          "Your iPhone tells you when someone joins",
+        ),
+      );
+      await maker.click("[data-test=pitch-watch]");
+      await maker.waitForFunction(
+        () =>
+          document
+            .querySelector("[data-test=pitch-watch]")
+            .getAttribute("aria-pressed") === "true",
+      );
+      const list = await maker.request.get(`${env.base}/api/account/watch`, {
+        headers: { origin: env.base },
+      });
+      assert.ok((await list.json()).watching.some((w) => w.code === code));
+      assert.deepEqual(maker.errors, []);
+      assert.deepEqual(guest.errors, []);
+    } finally {
+      await close(maker, guest);
+    }
+  },
+);

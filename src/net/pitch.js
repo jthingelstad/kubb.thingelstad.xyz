@@ -12,7 +12,13 @@ import {
   pitchIdentity,
   PitchError,
   PITCH_CODE,
+  REVISION,
+  REVISION_CARDS,
 } from "./pitch-client.js";
+import { cardKeeper, cardOf, cardPayload, findingApi } from "./finding.js";
+import { accountApi } from "./account.js";
+import { pitchPlace } from "../ui/pitch-place.js";
+import { kingChoices } from "../ui/king-picker.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
   lobbyOf,
@@ -130,6 +136,7 @@ export const tune = {
   watchNoteMs: 7000,
   logWaitMs: 5000, // a head waiting for its log (rebuildMatch): asked again after this
   logTries: 4, // and this many times, then the match is out of step
+  cardWaitMs: 3000, // 2.1: the card token is waited for at most this long before a join
 };
 
 // The seat of a browser that may not play (watching, or an engine the match's is not).
@@ -208,6 +215,12 @@ export class Pitch {
   //   reels), "/api" on the site
   // observe: /p/<code>?observe=1, an observer (docs/OBSERVER.md): joins to watch,
   //   never takes a side, the computer or the host, and never writes the document
+  // pitches: socialOn("pitches") (2.1, docs/MULTIPLAYER.md "Finding a game"): join with
+  //   protocol revision 3 and the signed-in player's card, show the others' cards and
+  //   the bot mark, follow a house pitch's `{ t: "house", go }`, and the pitch's place
+  //   and WATCH THIS PITCH in the lobby
+  // accountUrl: the page's own /api, with the sign-in cookie (the card token, the
+  //   place, the watch list); signedIn: accounts are on here (socialOn("accounts"))
   // sheet: () => void, opens the score sheet of the Game's engine
   // engines: the page's carried engines (src/engine/registry.js); a finished match is
   //   looked back at (its replay, its score sheet) with its own when carried
@@ -340,9 +353,29 @@ export class Pitch {
       });
       return;
     }
+    // 2.1: the signed-in player's card, asked for before the join (a moment at most)
+    let cardName = null;
+    if (this.pitches && this.accountUrl) {
+      this.finding = findingApi({
+        base: this.accountUrl,
+        ...(this.fetch ? { fetch: this.fetch } : {}),
+      });
+      if (this.accounts && !this.observe) {
+        this.cardKeep = cardKeeper({ api: this.finding });
+        const token = await Promise.race([
+          this.cardKeep.ensure(),
+          new Promise((done) => setTimeout(() => done(null), tune.cardWaitMs)),
+        ]);
+        cardName = cardPayload(token)?.name ?? null;
+      }
+    }
     try {
       this.room = connect({
         url: this.pitchUrl,
+        // revision 3 and the card while the `pitches` switch is on; else revision 2,
+        // exactly as before (PROTOCOL.md section 3b)
+        rev: this.pitches ? REVISION_CARDS : REVISION,
+        card: () => this.cardKeep?.get() ?? null,
         pitch: this.code,
         // who this browser is on this pitch: the member id and the key the pitch gave
         // it (PROTOCOL.md section 3a), kept per pitch; an observer is a member of its
@@ -357,7 +390,9 @@ export class Pitch {
         // leaves it out
         // in classic words until the pitch is known to be all 2.1 (pitch-names.js)
         me: {
-          name: (this.sentName = this.names.classic("player", name)),
+          // a signed-in player is their card's name on the pitch (PROTOCOL.md 3b), in
+          // classic words until the pitch is known to be all 2.1 (pitch-names.js)
+          name: (this.sentName = this.names.classic("player", cardName ?? name)),
           level: game.level,
           ...throwEntry(game.throwLevel),
           ...this.announcement(null),
@@ -435,6 +470,9 @@ export class Pitch {
     room.on("refused", (e) => this.onRefused(e));
     room.on("cast", (e) => this.onCast(e));
     room.on("error", (e) => this.note("pitch", e.code));
+    // 2.1: a busy house copy sends this player on to the next (PROTOCOL.md 4b)
+    room.on("house", ({ go }) => this.toHouseCopy(go));
+    room.on("card", (c) => this.onCard(c));
     room.on("failed", (err) => {
       if (this.ready) this.joinFailed(err);
     });
@@ -523,6 +561,86 @@ export class Pitch {
     }
     this.renderLobby();
     this.lookForReplay();
+    this.mountFinding();
+  }
+
+  // ---------- finding a game (2.1, while socialOn("pitches")) ----------
+
+  // A house copy that would make this player wait named the next: the page opens it,
+  // with the same name and options, and nothing else is said (PROTOCOL.md 4b).
+  toHouseCopy(go) {
+    if (this.wentOn || !PITCH_CODE.test(go ?? "")) return;
+    this.wentOn = true;
+    clearTimeout(this.stuckTimer);
+    clearInterval(this.timer);
+    clearInterval(this.aimTimer);
+    this.mode = "gone";
+    this.note("house-copy", go);
+    const u = new URL(location.href);
+    u.pathname = `/p/${go}`;
+    goTo(u.toString());
+  }
+
+  // joined's answer about the card: one that ran out is asked for again, once, and the
+  // player joins again with it; any other refusal leaves them a guest on this pitch.
+  async onCard(c) {
+    this.note("card", c?.taken ? "taken" : (c?.why ?? "?"));
+    if (c?.taken || c?.why !== "expired" || this.cardRenewed || !this.cardKeep)
+      return;
+    this.cardRenewed = true;
+    const token = await this.cardKeep.renew();
+    if (token) this.room?.rejoin();
+  }
+
+  // A member's card as the lobby shows it: { king: "Beach king", country } or null.
+  cardShown(id) {
+    const c = cardOf(this.room?.members.find((m) => m.id === id));
+    if (!c) return null;
+    this.kingNames ??= new Map(
+      (() => {
+        try {
+          return kingChoices(this.game.engine);
+        } catch {
+          return [];
+        }
+      })(),
+    );
+    const king = this.kingNames.get(c.king);
+    return { king: king ? `${king} king` : null, country: c.country };
+  }
+
+  // The pitch's place and WATCH THIS PITCH under the lobby's link (src/ui/pitch-place.js).
+  async mountFinding() {
+    if (!this.pitches || !this.finding || this.observe || this.placeUi) return;
+    if (!this.lobby?.setFinding) return;
+    let signedIn = false;
+    if (this.accounts) {
+      try {
+        const acc = await accountApi({
+          base: this.accountUrl,
+          ...(this.fetch ? { fetch: this.fetch } : {}),
+        }).me();
+        signedIn = !!acc;
+      } catch {
+        signedIn = false;
+      }
+    }
+    if (this.placeUi) return;
+    this.placeUi = pitchPlace({
+      code: this.code,
+      api: this.finding,
+      places: accountApi({
+        base: this.accountUrl,
+        ...(this.fetch ? { fetch: this.fetch } : {}),
+      }),
+      engine: this.game.engine,
+      signedIn,
+      house: !!this.room?.doc?.house,
+      scene: () => optionsOf(this.room?.doc).scene,
+      key: () => this.room?.key ?? null,
+    });
+    this.lobby.setFinding(this.placeUi.el);
+    this.placeUi.refresh();
   }
 
   // Between matches, a pitch that has had one offers its last finished match
@@ -724,6 +842,7 @@ export class Pitch {
       });
     }
     let code = err instanceof PitchError ? err.code : "error";
+    if (code === "house") return this.toHouseCopy(err.go);
     if (code === "bad-pitch" || code === "bad-member") code = "bad-room";
     // the host took this browser off the pitch (now, or before: it is refused again)
     if (code === "replaced" && (err.kicked || this.room?.kicked))
@@ -1367,6 +1486,9 @@ export class Pitch {
         r.status === "open",
       teamName: (side) => this.teamNameOf(side),
       seatName: (id) => this.seatName(id),
+      // 2.1: the others' cards and the bot mark (socialOn("pitches"))
+      bots: !!this.pitches,
+      cardOf: this.pitches ? (id) => this.cardShown(id) : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
       series: this.lobbySeries(),

@@ -40,16 +40,18 @@ test("a part is on only when the file says exactly true", () => {
   assert.deepEqual(readSocial(versionsFile(release)), { accounts: true });
   assert.deepEqual(
     readSocial(
-      versionsFile(release, { social: { accounts: true, kidMode: true } }),
+      versionsFile(release, {
+        social: { accounts: true, kidMode: true, pitches: true },
+      }),
     ),
-    { accounts: true, kidMode: true },
+    { accounts: true, kidMode: true, pitches: true },
   );
 });
 
 test("the local override: 127.0.0.1 and localhost only, known names only", () => {
   assert.deepEqual(
-    [...forcedSocial("?social=accounts,kidMode", "127.0.0.1")],
-    ["accounts", "kidMode"],
+    [...forcedSocial("?social=accounts,kidMode,pitches", "127.0.0.1")],
+    ["accounts", "kidMode", "pitches"],
   );
   assert.deepEqual(
     [...forcedSocial("?social=accounts", "localhost")],

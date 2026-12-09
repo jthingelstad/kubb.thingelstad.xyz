@@ -90,6 +90,12 @@
   }
 
   function look() {
+    // taken off the page (the game's Playing now, 2.1, src/ui/playing-now.js): done
+    if (!section.isConnected) {
+      clearInterval(timer);
+      timer = null;
+      return;
+    }
     if (busy || document.hidden) return;
     busy = true;
     var ctl =

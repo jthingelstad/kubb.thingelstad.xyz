@@ -93,10 +93,11 @@ may go on first, so long as nothing a 2.0 app sees changes). Each starts `false`
 pull request that releases a part sets it `true`. Accounts went on for everyone on the
 web in web 1.45.0 (Jamie, 2026-12-09); Kid mode is still off:
 
-| Switch     | On means                                                                                                                              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts"). |
-| `kidMode`  | Kid is its own offline mode on the home menu and leaves the level row, which is Beginner, Club and Pro.                               |
+| Switch     | On means                                                                                                                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts").                                                                |
+| `kidMode`  | Kid is its own offline mode on the home menu and leaves the level row, which is Beginner, Club and Pro.                                                                                              |
+| `pitches`  | Finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3 joins with the player's card, the house pitches, Playing now's join and watch, pitches near me, a pitch's place and Watch a pitch. |
 
 The 2.0 apps ignore the block (a reader ignores fields it does not know). The web reads
 `social` and nothing else here, once a page, through `socialOn(name)` in

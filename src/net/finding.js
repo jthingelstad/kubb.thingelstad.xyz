@@ -1,0 +1,404 @@
+// Finding a game (Throwing Wood 2.1, the plan's "Finding a game"; Jamie, 2026-12-08),
+// behind socialOn("pitches") (src/net/social.js): the house pitches, Playing now, pitches
+// near me, a pitch's place for its maker, Watch a pitch, and the player card a signed-in
+// player shows on a pitch (protocol revision 3). The wire is the pitch server's GET /open
+// (backend/pitch-server/PROTOCOL.md section 5 "open") and the api's place, near, watch
+// and card-token calls (backend/api/API.md); docs/MULTIPLAYER.md "Finding a game" says
+// how the game uses them. Nothing here decides what the server does not decide again.
+//
+//   readOpen(answer)                 GET /open's answer, checked: { games, house, join,
+//                                    watch }, a section null when the server sent none
+//   fetchOpen({ pitchUrl, fetch })   one GET of the list (no cookie, no-store)
+//   houseNames(engine)               the engine's house names (pitch.houseNames), or {}
+//   findingApi({ base, fetch })      the api's calls (the sign-in cookie, same origin)
+//   cardKeeper({ api, now })         the signed-in player's card token, kept in memory
+//   makerProof(code, key)            the maker's proof of a pitch's member key (sha256)
+//
+// The words a person reads are FIND_WORDS, in one place (docs/SYSTEM.md "Words").
+// "Bot" is the word in these new pieces (Jamie, 2026-12-08: "'bot' is a better name than
+// 'computer'"); the rest of the game says "computer" until the rename lands everywhere.
+import { apiCall, ApiError } from "./api.js";
+
+export const HOUSE_LEVELS = Object.freeze(["beginner", "club", "pro"]);
+export const LEVEL_WORD = Object.freeze({
+  beginner: "Beginner",
+  club: "Club",
+  pro: "Pro",
+  mixed: "Mixed",
+});
+// The same pattern as the pitch server's and src/net/pitch-client.js PITCH_CODE.
+const CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
+// A country as the card carries it: a few words of letters, at most 60 characters.
+const COUNTRY = /^[\p{L}][\p{L}\p{M} .'()-]{0,59}$/u;
+
+// Poll the list this often while it is on screen (PROTOCOL.md: "every 30 s or so").
+export const OPEN_EVERY_MS = 30000;
+// A card token is asked for again when it has less than this left (API.md "The card
+// token": "a client keeps one until it has under five minutes left").
+export const CARD_RENEW_MS = 5 * 60 * 1000;
+
+export const FIND_WORDS = {
+  playingNow: "Playing now",
+  houseTitle: "House pitches",
+  houseLead:
+    "Always open, with bots ready at each level. Open one and play at once; people play together and bots fill the empty seats.",
+  houseLine: (name, level) =>
+    name ? `${name} · ${LEVEL_WORD[level]}` : LEVEL_WORD[level],
+  onNow: (n) =>
+    n === 0 ? "Nobody on now" : n === 1 ? "1 on now" : `${n} on now`,
+  joinTitle: "Join a game",
+  joinNone: "No open games want players right now.",
+  watchTitle: "Watch a game",
+  watchNone: "No open games are under way right now.",
+  seatsFree: (n) => (n === 1 ? "1 seat free" : `${n} seats free`),
+  bots: (level) => (level ? `${LEVEL_WORD[level] ?? level} bots` : "No bots"),
+  score: (s) => (s ? `${s.A} to ${s.B}` : "Score not shown"),
+  players: (n) => (n === 1 ? "1 player" : `${n} players`),
+  open: "Open",
+  join: "Join",
+  watch: "Watch",
+  offline: "The games playing now could not be loaded just now.",
+  looking: "Looking for games...",
+  nearTitle: "Pitches near me",
+  nearLead:
+    "Pitches their makers listed, nearest first by your card's city. Anyone can open one.",
+  nearSignIn:
+    "Sign in and make your player card in Settings to see pitches near your city.",
+  nearNone: "No listed pitches near your city yet.",
+  nearLine: (p) =>
+    [
+      p.town?.name,
+      typeof p.km === "number" ? `${Math.round(p.km)} km` : null,
+      p.regulars === 1 ? "1 regular" : `${p.regulars ?? 0} regulars`,
+      p.games === 1 ? "1 game" : `${p.games ?? 0} games`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  watchingTitle: "Pitches you watch",
+  watchingNone: "You watch no pitches yet. Tap WATCH in a pitch's lobby.",
+  watchingNote:
+    "Your iPhone tells you when someone joins a pitch you watch. The web does not send alerts yet.",
+  unwatch: "Stop",
+  aPitch: "A pitch",
+  bot: "BOT",
+  botSpoken: "bot",
+  signedIn: "Signed in",
+  // a pitch's place, in its lobby (src/ui/pitch-place.js)
+  placeTitle: "This pitch's place",
+  placeLead:
+    "Give this pitch a name and its town. Listed, it shows in Pitches near me for anyone nearby.",
+  placeNone: "No place yet.",
+  placeEdit: "SET ITS PLACE",
+  placeSave: "SAVE",
+  placeCancel: "CANCEL",
+  placeName: "Name",
+  placeShuffle: "SHUFFLE",
+  placeTown: "Town",
+  placeTownPrompt: "Search for its town",
+  placeListed: "Pitches near me",
+  placeListedNote:
+    "Listed pitches show to players near its town. Unlisted is the default.",
+  placeSaved: "Saved.",
+  placeWords: {
+    "not-maker": "Only the player who made this pitch can set its place.",
+    "bad-name": "That name cannot be used. Shuffle for another.",
+    "bad-town": "Pick a town from the list.",
+    "signed-out": "Sign in to set this pitch's place.",
+    "slow-down": "Too many changes. Wait a few minutes and try again.",
+  },
+  listed: "Listed",
+  unlisted: "Unlisted",
+  watchPitch: "WATCH THIS PITCH",
+  watchingPitch: "WATCHING",
+  watchPitchNote:
+    "Your iPhone tells you when someone joins. The web does not send alerts yet.",
+};
+
+const whole = (n, max = 1e6) =>
+  Number.isInteger(n) && n >= 0 && n <= max ? n : null;
+const levelOf = (v) => (HOUSE_LEVELS.includes(v) || v === "mixed" ? v : null);
+const countryOf = (v) => (typeof v === "string" && COUNTRY.test(v) ? v : null);
+
+function scoreOf(s) {
+  if (!s || typeof s !== "object") return null;
+  const A = whole(s.A, 999);
+  const B = whole(s.B, 999);
+  return A === null || B === null ? null : { A, B };
+}
+
+function rowOf(r) {
+  if (!r || typeof r !== "object" || !CODE.test(r.pitch ?? "")) return null;
+  const players = whole(r.players, 64) ?? 0;
+  const seats = whole(r.seats, 64) ?? 0;
+  return {
+    pitch: r.pitch,
+    made: whole(r.made, 2 ** 53) ?? 0,
+    age: whole(r.age, 2 ** 53) ?? 0,
+    players,
+    watchers: whole(r.watchers, 1e5) ?? 0,
+    seats,
+    free: whole(r.free, 64) ?? Math.max(0, seats - players),
+    level: levelOf(r.level),
+    country: countryOf(r.country),
+  };
+}
+
+// GET /open's answer, checked row by row: anything not as PROTOCOL.md says is left out.
+// `house` holds the three houses in order when the server sent them (each the copy a
+// newcomer should open), else null; `join` and `watch` likewise.
+export function readOpen(msg) {
+  const out = { now: null, games: [], house: null, join: null, watch: null };
+  if (!msg || typeof msg !== "object") return out;
+  out.now = whole(msg.now, 2 ** 53);
+  if (Array.isArray(msg.games))
+    out.games = msg.games
+      .filter((g) => g && CODE.test(g.pitch ?? ""))
+      .map((g) => ({
+        ...rowOf(g),
+        state: g.state === "playing" ? "playing" : "waiting",
+      }));
+  if (Array.isArray(msg.house)) {
+    const by = new Map();
+    for (const h of msg.house)
+      if (
+        h &&
+        HOUSE_LEVELS.includes(h.level) &&
+        CODE.test(h.pitch ?? "") &&
+        !by.has(h.level)
+      )
+        by.set(h.level, {
+          pitch: h.pitch,
+          level: h.level,
+          players: whole(h.players, 64) ?? 0,
+          watchers: whole(h.watchers, 1e5) ?? 0,
+          state: h.state === "playing" ? "playing" : "waiting",
+        });
+    out.house = HOUSE_LEVELS.filter((l) => by.has(l)).map((l) => by.get(l));
+  }
+  if (Array.isArray(msg.join))
+    out.join = msg.join.map(rowOf).filter((r) => r && r.free > 0);
+  if (Array.isArray(msg.watch))
+    out.watch = msg.watch
+      .map((r) => {
+        const row = rowOf(r);
+        return row && { ...row, score: scoreOf(r.score) };
+      })
+      .filter(Boolean);
+  return out;
+}
+
+// The list's address from the socket's: wss://host -> https://host/open.
+export const openUrlOf = (pitchUrl) =>
+  String(pitchUrl).replace(/^ws/, "http").replace(/\/+$/, "") + "/open";
+
+export async function fetchOpen({
+  pitchUrl,
+  fetch = globalThis.fetch,
+  timeoutMs = 10000,
+}) {
+  const ctl =
+    typeof AbortController === "function" ? new AbortController() : null;
+  const timer = setTimeout(() => ctl?.abort(), timeoutMs);
+  try {
+    const res = await fetch(openUrlOf(pitchUrl), {
+      cache: "no-store",
+      credentials: "omit",
+      signal: ctl?.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return readOpen(await res.json());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The house pitches' names, the engine's (2.1: pitch.houseNames): { beginner, club,
+// pro }, or {} from an engine without them.
+export function houseNames(engine) {
+  try {
+    const v = engine?.call("pitch.houseNames", {})?.value;
+    const out = {};
+    for (const l of HOUSE_LEVELS)
+      if (typeof v?.[l] === "string" && v[l]) out[l] = v[l];
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+// A pitch's generated name (2.1: pitch.name, themed to its scene): { name, parts } or
+// null. seed: a whole number; parts and lock hold words the maker kept.
+export function pitchName(engine, { scene, seed, parts = null, lock = null }) {
+  try {
+    const v = engine?.call("pitch.name", {
+      scene,
+      seed,
+      ...(parts ? { parts } : {}),
+      ...(lock ? { lock } : {}),
+    })?.value;
+    return typeof v?.name === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- the api ----------
+
+export function findingApi({ base, fetch = globalThis.fetch }) {
+  const call = (name, opts = {}) =>
+    apiCall({ base, call: name, fetch, credentials: "same-origin", ...opts });
+  const path = (code) => `pitch/${encodeURIComponent(code)}/place`;
+  return {
+    // POST account/card-token: { card, expires }
+    cardToken() {
+      return call("account/card-token", { method: "POST" });
+    },
+    // GET pitch/<code>/place: the place, or null before it has one
+    async place(code) {
+      try {
+        return (await call(path(code))).place ?? null;
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "no-place") return null;
+        throw err;
+      }
+    },
+    // PUT pitch/<code>/place: { name, scene, town, listed, proof? } -> the place
+    async setPlace(code, { name, scene, town, listed, proof = null }) {
+      const body = { name, scene, town, listed: listed === true };
+      if (proof) body.proof = proof;
+      return (await call(path(code), { method: "PUT", body })).place;
+    },
+    // GET pitches/near: by the session card's city
+    async near() {
+      const r = await call("pitches/near");
+      return Array.isArray(r.pitches)
+        ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
+        : [];
+    },
+    async watching() {
+      const r = await call("account/watch");
+      return Array.isArray(r.watching)
+        ? r.watching.filter((w) => CODE.test(w?.code ?? ""))
+        : [];
+    },
+    watch(code) {
+      return call(`account/watch/${encodeURIComponent(code)}`, {
+        method: "PUT",
+      });
+    },
+    unwatch(code) {
+      return call(`account/watch/${encodeURIComponent(code)}`, {
+        method: "DELETE",
+      });
+    },
+  };
+}
+
+// The signed-in player's card token (PROTOCOL.md section 3b), in memory only: `get()`
+// the token while it has at least CARD_RENEW_MS left, else null; `ensure()` asks the api
+// for a new one when it has to (signed out or no card: null, never a rejection);
+// `renew()` asks again whatever is kept (a pitch said `expired`). A refresh is started
+// before the kept one runs out, for as long as the keeper is used.
+export function cardKeeper({ api, now = () => Date.now() }) {
+  let token = null;
+  let expires = 0;
+  let asking = null;
+  let none = false; // the api said there is no card to have (signed out, no card)
+  const fresh = () => token && expires - now() >= CARD_RENEW_MS;
+  async function ask() {
+    if (asking) return asking;
+    asking = (async () => {
+      try {
+        const r = await api.cardToken();
+        if (typeof r?.card === "string" && r.card.startsWith("tw1.")) {
+          token = r.card;
+          expires = Number(r.expires) || 0;
+          none = false;
+        }
+      } catch (err) {
+        if (
+          err instanceof ApiError &&
+          ["signed-out", "no-card", "accounts-off"].includes(err.code)
+        ) {
+          token = null;
+          none = true;
+        }
+      } finally {
+        asking = null;
+      }
+      return fresh() ? token : null;
+    })();
+    return asking;
+  }
+  return {
+    get: () => (fresh() ? token : null),
+    async ensure() {
+      if (fresh()) return token;
+      if (none) return null;
+      return ask();
+    },
+    renew() {
+      token = null;
+      none = false;
+      return ask();
+    },
+    forget() {
+      token = null;
+      expires = 0;
+    },
+  };
+}
+
+// ---------- the maker's proof (API.md "Pitch places") ----------
+
+const hex = (buf) =>
+  Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+
+async function sha256(text) {
+  const bytes = new TextEncoder().encode(text);
+  return hex(await globalThis.crypto.subtle.digest("SHA-256", bytes));
+}
+
+// sha256, hex, of `throwing-wood maker <code> <member key>`: what proves this device
+// holds the key of the member whose join made the pitch. The key never leaves the device;
+// the api keeps the hash of this proof as the commitment and compares.
+export function makerProof(code, key) {
+  if (!CODE.test(code ?? "") || typeof key !== "string" || !key)
+    return Promise.resolve(null);
+  return sha256(`throwing-wood maker ${code} ${key}`);
+}
+
+// A member's card as another sees it (PROTOCOL.md 3b): { name, king, country,
+// signedIn } or null.
+export function cardOf(member) {
+  const c = member?.card;
+  if (!c || typeof c !== "object" || c.signedIn !== true) return null;
+  return {
+    name: typeof c.name === "string" ? c.name : null,
+    king: typeof c.king === "string" ? c.king : null,
+    country: countryOf(c.country),
+    signedIn: true,
+  };
+}
+
+// What a card token says (its payload, PROTOCOL.md 3b), read only for the player's own
+// name on the pitch: { name, king, country } or null. The token stays opaque otherwise;
+// the pitch checks its mac.
+export function cardPayload(token) {
+  if (typeof token !== "string") return null;
+  const part = token.split(".")[1];
+  if (!part) return null;
+  try {
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const p = JSON.parse(new TextDecoder().decode(bytes));
+    return typeof p?.name === "string"
+      ? { name: p.name, king: p.king ?? null, country: p.country ?? null }
+      : null;
+  } catch {
+    return null;
+  }
+}

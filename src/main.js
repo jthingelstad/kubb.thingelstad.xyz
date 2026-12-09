@@ -68,6 +68,8 @@ import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
 import { gameInHash } from "./replay/games.js";
 import { showOnlineGames } from "./ui/online-games.js";
+import { playingNow } from "./ui/playing-now.js";
+import { findingApi } from "./net/finding.js";
 import {
   sceneFromQuery,
   sceneId,
@@ -392,6 +394,9 @@ async function bootHome() {
     const kidLink = document.querySelector("[data-kid]");
     if (kidLink) kidLink.hidden = !kidModeOn();
   });
+  // Playing now, pitches near me and the pitches you watch (2.1, while the `pitches`
+  // switch is on: src/ui/playing-now.js), in place of the open games list
+  const finding = mountPlayingNow();
   // Your online games (#games): from the device's list at once, the names judged
   // again once the engine is here
   showOnlineGames(document);
@@ -413,6 +418,7 @@ async function bootHome() {
     document.body.dataset.ready = "1";
     return;
   }
+  finding.then((f) => f?.setEngine(game.engine));
   showOnlineGames(document, { names: game.names });
   addEventListener("hashchange", () => {
     if (location.hash === "#games")
@@ -459,6 +465,37 @@ async function bootHome() {
   document.body.classList.add("home-live");
   if (testing) window.__kubb = { config, engine: game.engine, game, counted };
   document.body.dataset.ready = "1";
+}
+
+// The game's home's Playing now (src/ui/playing-now.js), once the switches have
+// answered and only while `pitches` is on: the open games list in #online goes, and
+// this takes its place. Resolves the panel, or null.
+async function mountPlayingNow() {
+  await socialReady();
+  const server = pitchUrl();
+  if (!socialOn("pitches") || !server) return null;
+  const online = document.getElementById("online");
+  if (!online) return null;
+  online.querySelector("[data-pitchserver]")?.remove();
+  const base = config.apiUrl ?? null;
+  let signedIn = false;
+  if (socialOn("accounts") && base)
+    signedIn = !!(await accountApi({ base })
+      .me()
+      .catch(() => null));
+  // the local overrides travel on the links, as public/js/open-games.js carries them
+  const carry = testing
+    ? ["pitchserver", "api", "social"]
+        .filter((k) => params.get(k))
+        .map((k) => `${k}=${encodeURIComponent(params.get(k))}`)
+        .join("&")
+    : "";
+  return playingNow(online, {
+    pitchUrl: server,
+    carry,
+    api: base ? findingApi({ base }) : null,
+    signedIn,
+  });
 }
 
 // The social switches, waited for at most switchWaitMs (src/net/social.js).
@@ -626,6 +663,11 @@ async function boot() {
       home,
       pitchUrl: pitchUrl(),
       apiUrl: apiUrl(),
+      // 2.1, finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3, cards,
+      // house pitches, a pitch's place and Watch a pitch, while the switch is on
+      pitches: socialOn("pitches"),
+      accounts: socialOn("accounts"),
+      accountUrl: config.apiUrl ?? null,
       sheet: () => openSheet(ui, { game }),
       menu,
       engines,
