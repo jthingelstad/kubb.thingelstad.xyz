@@ -16,6 +16,7 @@ import {
   cardOf,
   cardPayload,
   CARD_RENEW_MS,
+  CARD_LEAD_MS,
   FIND_WORDS,
   findingApi,
   makerProof,
@@ -172,6 +173,7 @@ test("the card token: kept in memory, asked again with under five minutes left",
   let t = 1_000_000;
   let asked = 0;
   let answer = () => ({ card: `tw1.x${asked}.y`, expires: t + 3600_000 });
+  const pending = [];
   const keep = cardKeeper({
     api: {
       cardToken: async () => {
@@ -181,6 +183,10 @@ test("the card token: kept in memory, asked again with under five minutes left",
       },
     },
     now: () => t,
+    timers: {
+      set: (fn, ms) => pending.push({ fn, at: t + ms }) - 1,
+      clear: (i) => (pending[i] = null),
+    },
   });
   assert.equal(keep.get(), null);
   assert.equal(await keep.ensure(), "tw1.x0.y");
@@ -189,6 +195,21 @@ test("the card token: kept in memory, asked again with under five minutes left",
   t += 3600_000 - CARD_RENEW_MS + 1;
   assert.equal(keep.get(), null);
   assert.equal(await keep.ensure(), "tw1.x1.y");
+  // kept fresh while used: a refresh is set a minute before it would go stale (Codex:
+  // a reconnect after ~55 minutes joined with no card)
+  const due = pending.filter(Boolean).at(-1);
+  assert.equal(due.at, t + 3600_000 - CARD_RENEW_MS - CARD_LEAD_MS);
+  t = due.at;
+  due.fn();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(asked, 3);
+  assert.equal(keep.get(), "tw1.x2.y");
+  // a stale token's get() asks for the next one, for the next join
+  t += 3600_000;
+  assert.equal(keep.get(), null);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(asked, 4);
+  assert.equal(keep.get(), "tw1.x3.y");
   // signed out or no card: null, never a rejection, and not asked again until renew
   answer = () => {
     asked++;
@@ -196,7 +217,8 @@ test("the card token: kept in memory, asked again with under five minutes left",
   };
   assert.equal(await keep.renew(), null);
   assert.equal(await keep.ensure(), null);
-  assert.equal(asked, 3);
+  assert.equal(asked, 5);
+  keep.forget();
 });
 
 test("a card's payload names the player; a member view's card is read strictly", () => {

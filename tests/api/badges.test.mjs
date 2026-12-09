@@ -535,6 +535,10 @@ for (const kind of ["memory", "dynamo"]) {
     const job = s.engine.jobs.find((j) => j.facts).facts;
     assert.equal(job.where, "device");
     assert.deepEqual(job.game.actions, [{ type: "throw" }]);
+    // the same match sent again, later (a retry): kept once, counted once
+    s.advance(1000);
+    assert.equal((await send(game(), a.cookie)).status, 200);
+    assert.equal((await rows(s.store, a.id, "match#device#")).length, 1);
     // a guest's, a Kid match, watch mode, an engine before badges: kept as a record,
     // earning nothing
     const before = s.engine.jobs.length;
@@ -551,7 +555,7 @@ for (const kind of ["memory", "dynamo"]) {
     );
     assert.equal(s.engine.jobs.length, before);
     assert.equal((await rows(s.store, a.id, "match#")).length, 1);
-    assert.equal(s.games.length, 5);
+    assert.equal(s.games.length, 6);
     // the engine refusing the log keeps nothing, and the match is kept all the same
     s.engine.rule.facts = { ok: false, why: "does-not-replay" };
     assert.equal((await send(game(), a.cookie)).status, 200);

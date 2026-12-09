@@ -36,6 +36,8 @@ export const OPEN_EVERY_MS = 30000;
 // A card token is asked for again when it has less than this left (API.md "The card
 // token": "a client keeps one until it has under five minutes left").
 export const CARD_RENEW_MS = 5 * 60 * 1000;
+// how long before a card stops being fresh the keeper asks for the next
+export const CARD_LEAD_MS = 60 * 1000;
 
 export const FIND_WORDS = {
   playingNow: "Playing now",
@@ -298,13 +300,33 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
 // the token while it has at least CARD_RENEW_MS left, else null; `ensure()` asks the api
 // for a new one when it has to (signed out or no card: null, never a rejection);
 // `renew()` asks again whatever is kept (a pitch said `expired`). A refresh is started
-// before the kept one runs out, for as long as the keeper is used.
-export function cardKeeper({ api, now = () => Date.now() }) {
+// CARD_LEAD_MS before the kept one stops being fresh, and `get()` on a stale token starts
+// one, so a reconnect after most of an hour still shows a card (a join without one makes
+// the member a guest); `forget()` stops it.
+export function cardKeeper({
+  api,
+  now = () => Date.now(),
+  timers = {
+    set: (fn, ms) => setTimeout(fn, ms),
+    clear: (t) => clearTimeout(t),
+  },
+}) {
   let token = null;
   let expires = 0;
   let asking = null;
+  let timer = null;
   let none = false; // the api said there is no card to have (signed out, no card)
   const fresh = () => token && expires - now() >= CARD_RENEW_MS;
+  function schedule() {
+    if (timer !== null) timers.clear(timer);
+    timer = null;
+    if (!token) return;
+    const wait = Math.max(1000, expires - now() - CARD_RENEW_MS - CARD_LEAD_MS);
+    timer = timers.set(() => {
+      timer = null;
+      ask();
+    }, wait);
+  }
   async function ask() {
     if (asking) return asking;
     asking = (async () => {
@@ -314,6 +336,7 @@ export function cardKeeper({ api, now = () => Date.now() }) {
           token = r.card;
           expires = Number(r.expires) || 0;
           none = false;
+          schedule();
         }
       } catch (err) {
         if (
@@ -331,7 +354,12 @@ export function cardKeeper({ api, now = () => Date.now() }) {
     return asking;
   }
   return {
-    get: () => (fresh() ? token : null),
+    get() {
+      if (fresh()) return token;
+      // stale: this join goes without, the next has one
+      if (token && !none) ask();
+      return null;
+    },
     async ensure() {
       if (fresh()) return token;
       if (none) return null;
@@ -345,6 +373,8 @@ export function cardKeeper({ api, now = () => Date.now() }) {
     forget() {
       token = null;
       expires = 0;
+      if (timer !== null) timers.clear(timer);
+      timer = null;
     },
   };
 }
