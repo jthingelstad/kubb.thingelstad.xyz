@@ -600,7 +600,10 @@ the vendored engine's `core/scenes.lua` by a test). A body is at most 4 KB.
 lower case: else `400 bad-email`), that `over13` is exactly `true` (`400 not-13`), and
 the Cloudflare Turnstile token, server side with the secret key (the widget's site key
 is public and in the web code). `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`)
-is `observe` by default: the answer is logged and nothing is refused. With `enforce`, a
+is `observe` by default: the answer is logged and nothing is refused. The iPhone and
+iPad app get their token from the same widget on the game's host (`/signin/#app=check` in
+a WKWebView, docs/CLIENT.md "Accounts"); app builds from before that check send none, so
+`enforce` refuses them `400 turnstile`. With `enforce`, a
 token that does not pass, is missing or could not be checked is `400 turnstile`. Then
 the limits ("Limits", `429 slow-down`), and the mail. The answer is the same `202 {
 sent: true }` whether the address has an account or not.
