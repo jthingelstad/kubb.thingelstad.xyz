@@ -78,16 +78,36 @@ browserTest(
 
       await guest.waitForSelector("[data-test=welcome]");
       assert.equal(await visible(guest, "lobby"), false, "before the lobby");
-      // who invited them, once the pitch says
+      // the pitch first (2.1.2, the Arriving board): its scene and name, then who
+      // invited them, once the pitch says (the title is the pitch's name when it has
+      // one, else who invited them)
       await guest.waitForFunction(
-        (t) =>
+        ([invited, asked]) =>
           document.querySelector("[data-test=welcome-title]")?.textContent ===
-          t,
-        WELCOME_WORDS.invited("Cheerful Cedar"),
+            invited ||
+          document.querySelector("[data-test=welcome-asked]")?.textContent ===
+            asked,
+        [
+          WELCOME_WORDS.invited("Cheerful Cedar"),
+          WELCOME_WORDS.asked("Cheerful Cedar"),
+        ],
         { timeout: 10000 },
       );
+      assert.equal(
+        await text(guest, "welcome-kicker"),
+        "YOU'RE INVITED · PARK",
+      );
+      assert.equal(await visible(guest, "welcome-scene"), true);
+      await guest.waitForFunction(() =>
+        [...document.querySelectorAll("[data-test=welcome-scene] canvas")].some(
+          (c) => {
+            const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+            for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
+            return false;
+          },
+        ),
+      );
       const card = await text(guest, "welcome");
-      assert.match(card, /KUBB: THROWING WOOD/);
       assert.ok(card.includes(WELCOME_WORDS.kubb), "two sentences on kubb");
       // the auto how-to waits: the card offers it
       assert.equal(await visible(guest, "howto"), false);
@@ -102,7 +122,7 @@ browserTest(
       );
       assert.equal(
         await guest.textContent("[data-test=welcome-you] .you-caption"),
-        "You will be",
+        "You'll play as",
       );
       assert.equal(
         await guest.locator("[data-test=welcome] [data-test*=prev]").count(),
