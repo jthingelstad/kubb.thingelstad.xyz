@@ -445,12 +445,29 @@ browserTest(
         false,
       );
 
+      // a slow listing write: Invite only picked while Open, nearby is still out
+      // waits for it, then takes the place off the list again
+      await maker.route(`**/api/pitch/${code}/place`, async (r) => {
+        if (r.request().method() === "PUT")
+          await new Promise((ok) => setTimeout(ok, 800));
+        await r.continue().catch(() => {});
+      });
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
+      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
+      // both writes land (the slow one first) before the choice settles
+      await maker.waitForTimeout(2500);
+      assert.equal(await vis(), "invite");
+      assert.equal(await listed(), false, "never listed under Invite only");
+      await maker.unroute(`**/api/pitch/${code}/place`);
+
       // now nearby (it has a place), then the unlist fails: it stays nearby
       await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
       await until("nearby");
       assert.equal(await listed(), true);
       await maker.route(`**/api/pitch/${code}/place`, (r) =>
-        r.request().method() === "PUT" ? r.abort() : r.continue(),
+        (r.request().method() === "PUT" ? r.abort() : r.continue()).catch(
+          () => {},
+        ),
       );
       await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
       await maker.waitForFunction(() =>

@@ -128,7 +128,7 @@ export function pitchPlace({
             value,
             key: "visibility",
             labelledBy: "pitch-vis-label",
-            onPick: (v) => pickVisibility(v),
+            onPick: (v) => queueVisibility(v),
           }).el
         : h(
             "span.opt-value",
@@ -149,6 +149,14 @@ export function pitchPlace({
       listed: on,
       proof,
     });
+  }
+
+  // one change at a time: a choice made while a listing write is out waits for it,
+  // so it reads the place that write left (never Invite only over a late listing)
+  let visQueue = Promise.resolve();
+  function queueVisibility(v) {
+    visQueue = visQueue.then(() => pickVisibility(v)).catch(() => {});
+    return visQueue;
   }
 
   async function pickVisibility(v) {
