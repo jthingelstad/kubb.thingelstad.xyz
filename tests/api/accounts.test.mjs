@@ -56,12 +56,14 @@ function setup({
   newsletterFails = false,
   mailFails = false,
   limits = ACCOUNT_LIMITS,
+  // addresses already on the list (signed up on the website's own form)
+  listed = [],
 } = {}) {
   let t = T0;
   const now = () => t;
   const lines = [];
   const mails = [];
-  const list = { calls: [], on: new Set() };
+  const list = { calls: [], on: new Set(listed) };
   const fake = kind === "dynamo" ? fakeDynamo() : null;
   const store =
     kind === "dynamo"
@@ -85,7 +87,10 @@ function setup({
         async subscribe(e) {
           list.calls.push(["subscribe", e]);
           if (newsletterFails) throw new Error("Buttondown said no");
+          // made, or one that was there already (subscribed again)
+          const created = !list.on.has(e);
           list.on.add(e);
+          return { created };
         },
         async unsubscribe(e) {
           list.calls.push(["unsubscribe", e]);
@@ -482,6 +487,81 @@ for (const kind of ["memory", "dynamo"]) {
       );
     // signed out already, or no body: still 204
     assert.equal((await s.call("POST", "/account/signout")).status, 204);
+  });
+
+  test(`${kind}: a refresh racing SIGN OUT EVERYWHERE does not bring the session back`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn();
+    const b = await s.signIn();
+    // both sessions are old enough to be refreshed
+    s.advance((ACCOUNT_LIMITS.sessionTouch + 1) * 1000);
+    const get = s.store.get;
+    let race = true;
+    s.store.get = async (pk, sk) => {
+      const row = await get(pk, sk);
+      if (race && sk.startsWith("session#")) {
+        race = false;
+        // between a's read and its refresh, b signs out everywhere
+        const out = await s.call("POST", "/account/signout", {
+          cookie: b.cookie,
+          body: { everywhere: true },
+        });
+        assert.equal(out.status, 204);
+      }
+      return row;
+    };
+    const late = await s.call("GET", "/account", { cookie: a.cookie });
+    s.store.get = get;
+    assert.equal(late.status, 401);
+    assert.equal(late.json.error, "signed-out");
+    assert.match(late.cookie, /^__Host-tw_session=; .*Max-Age=0/);
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: a.cookie })).status,
+      401,
+    );
+    const id = (await s.signIn()).res.json.account.id;
+    const rows = s.fake
+      ? [...s.fake.items.values()]
+      : [...s.store.items.values()];
+    assert.equal(
+      rows.filter((r) => r.pk === `acct#${id}` && r.sk.startsWith("session#"))
+        .length,
+      1,
+      "only the new sign-in's session",
+    );
+  });
+
+  test(`${kind}: an address already on the list stays on it when the account goes`, async () => {
+    // signed up with the box ticked
+    const s = setup({ kind, listed: [EMAIL] });
+    const one = await s.signIn(EMAIL, { newsletter: true });
+    assert.equal(one.res.json.account.newsletter, true);
+    await s.call("DELETE", "/account", { cookie: one.cookie });
+    assert.deepEqual(s.list.calls, [["subscribe", EMAIL]]);
+    assert.ok(s.list.on.has(EMAIL));
+
+    // NEWSLETTER on later
+    const t = setup({ kind, listed: [EMAIL] });
+    const two = await t.signIn();
+    const on = await t.call("PUT", "/account/newsletter", {
+      cookie: two.cookie,
+      body: { on: true },
+    });
+    assert.equal(on.json.account.newsletter, true);
+    await t.call("DELETE", "/account", { cookie: two.cookie });
+    assert.deepEqual(t.list.calls, [["subscribe", EMAIL]]);
+    assert.ok(t.list.on.has(EMAIL));
+
+    // one this account put there stays its own through off and on again
+    const u = setup({ kind });
+    const three = await u.signIn();
+    for (const v of [true, false, true])
+      await u.call("PUT", "/account/newsletter", {
+        cookie: three.cookie,
+        body: { on: v },
+      });
+    await u.call("DELETE", "/account", { cookie: three.cookie });
+    assert.deepEqual(u.list.calls.at(-1), ["remove", EMAIL]);
   });
 
   test(`${kind}: download my data`, async () => {
@@ -978,8 +1058,9 @@ test("the outside services, over a fake fetch: Turnstile, Buttondown, Open-Meteo
     ]),
     keys,
   });
-  await bd.subscribe(EMAIL);
-  await bd.subscribe(EMAIL); // already there: subscribed again
+  assert.deepEqual(await bd.subscribe(EMAIL), { created: true });
+  // already there: subscribed again, and not this call's
+  assert.deepEqual(await bd.subscribe(EMAIL), { created: false });
   await bd.unsubscribe(EMAIL);
   await bd.remove(EMAIL); // gone already is fine
   await assert.rejects(bd.remove(EMAIL));

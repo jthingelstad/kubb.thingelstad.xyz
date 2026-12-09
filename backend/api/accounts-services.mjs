@@ -32,7 +32,9 @@ export function turnstileVerifier({ fetch = globalThis.fetch, keys }) {
 
 // The Throwing Wood list on Buttondown: add an address (only once its owner has used a
 // sign-in link or code), mark it unsubscribed, or remove it (an account deleted).
-// Each throws when Buttondown did not take it.
+// Each throws when Buttondown did not take it. `subscribe` answers { created }: true
+// when this call put the address on the list, false when it was there already (the
+// website's own form, or this account earlier) and was subscribed again.
 export function buttondownList({ fetch = globalThis.fetch, keys }) {
   async function call(method, url, body) {
     const key = (await keys())?.BUTTONDOWN_API_KEY;
@@ -56,9 +58,10 @@ export function buttondownList({ fetch = globalThis.fetch, keys }) {
       if (res.status === 400 || res.status === 409) {
         const again = await call("PATCH", one(email), { type: "regular" });
         if (!again.ok) throw new Error(`Buttondown answered ${again.status}`);
-        return;
+        return { created: false };
       }
       if (!res.ok) throw new Error(`Buttondown answered ${res.status}`);
+      return { created: true };
     },
     async unsubscribe(email) {
       const res = await call("PATCH", one(email), { type: "unsubscribed" });

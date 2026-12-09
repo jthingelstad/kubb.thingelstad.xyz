@@ -13,7 +13,8 @@
 //   turnstile(token, ip) -> "pass" | "fail"                  Cloudflare's check; throws
 //                                                            when it could not be asked
 //   turnstileMode    "observe" (log the answer, refuse nothing) or "enforce"
-//   newsletter       { subscribe(email), unsubscribe(email), remove(email) } (Buttondown)
+//   newsletter       { subscribe(email) -> { created }, unsubscribe(email), remove(email) }
+//                    (Buttondown; `created` false when the address was on the list already)
 //   places(q, count) -> [{ name, region, country, lat, lon }] (Open-Meteo's geocoding)
 //   names            backend/pitch-server/names.mjs's check over the engine's words
 //   cookie           { name, secure }: "__Host-tw_session" and Secure on https, the
@@ -271,6 +272,9 @@ export function createAccounts({
   const clearCookie = () => ({ "set-cookie": cookieLine("", 0) });
 
   // The session a request carries, refreshed when its last use is an hour old, or null.
+  // The refresh writes only over a row still there, so a session that SIGN OUT
+  // EVERYWHERE, a sign-out or a deleted account took away between the read and the
+  // write stays gone, and the request is signed out (Codex on #306).
   async function sessionOf(req) {
     const c = readCookie(req);
     if (!c) return null;
@@ -280,12 +284,18 @@ export function createAccounts({
     if (!s) return null;
     const t = seconds();
     if (t >= s.made + limits.sessionMax) return null;
-    if (t - s.used >= limits.sessionTouch)
-      await store.put({
-        ...s,
-        used: t,
-        exp: Math.min(t + limits.sessionIdle, s.made + limits.sessionMax),
-      });
+    if (
+      t - s.used >= limits.sessionTouch &&
+      !(await store.put(
+        {
+          ...s,
+          used: t,
+          exp: Math.min(t + limits.sessionIdle, s.made + limits.sessionMax),
+        },
+        { ifPresent: true },
+      ))
+    )
+      return null;
     return { id: c.id, sk };
   }
 
@@ -361,13 +371,16 @@ export function createAccounts({
     return { id, made: true };
   }
 
-  async function setNewsletter(id, on) {
+  // `listed` marks an address this account put on the list, so deleting the account
+  // takes it off; one that was there already (the website's own form) is not the
+  // account's to remove (Codex on #306). Once set it stays through off and on again.
+  async function setNewsletter(id, on, created = false) {
     const row = await store.get(`acct#${id}`, "email");
     if (!row) return;
     await store.put({
       ...row,
       newsletter: on,
-      ...(on ? { listed: true } : {}),
+      ...(on && created ? { listed: true } : {}),
     });
   }
 
@@ -515,8 +528,8 @@ export function createAccounts({
     // the newsletter only now, so nobody can sign up an address that is not theirs
     if (taken.newsletter === true && !acct.newsletter && newsletter) {
       try {
-        await newsletter.subscribe(taken.email);
-        await setNewsletter(id, true);
+        const sub = await newsletter.subscribe(taken.email);
+        await setNewsletter(id, true, sub?.created === true);
         acct = await accountOf(id);
       } catch (error) {
         failed("newsletter", error);
@@ -598,8 +611,10 @@ export function createAccounts({
           "unavailable",
           "The newsletter cannot be changed now.",
         );
+      let created = false;
       try {
-        if (msg.on) await newsletter.subscribe(acct.email);
+        if (msg.on)
+          created = (await newsletter.subscribe(acct.email))?.created === true;
         else await newsletter.unsubscribe(acct.email);
       } catch (error) {
         failed("newsletter", error);
@@ -608,7 +623,7 @@ export function createAccounts({
           "The newsletter cannot be changed now. Try again later.",
         );
       }
-      await setNewsletter(id, msg.on);
+      await setNewsletter(id, msg.on, created);
     }
     return json(200, answer(await accountOf(id)));
   }

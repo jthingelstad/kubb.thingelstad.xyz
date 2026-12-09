@@ -4,7 +4,9 @@
 // the same conditions in both. The rows are API.md "The accounts table".
 //
 //   get(pk, sk) -> item | null            a row past its `exp` is no row (TTL is lazy)
-//   put(item, { ifAbsent }) -> bool       ifAbsent: false when a live row is there
+//   put(item, { ifAbsent, ifPresent })    ifAbsent: false when a live row is there;
+//     -> bool                             ifPresent: false unless a live row is there
+//                                         (a refresh never brings back a deleted row)
 //   take(pk, sk) -> item | null           delete a live row and answer what it held;
 //                                         null when there was none (so only one caller
 //                                         of two at once gets it)
@@ -41,8 +43,9 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       const item = live(pk, sk);
       return item ? structuredClone(item) : null;
     },
-    async put(item, { ifAbsent = false } = {}) {
+    async put(item, { ifAbsent = false, ifPresent = false } = {}) {
       if (ifAbsent && live(item.pk, item.sk)) return false;
+      if (ifPresent && !live(item.pk, item.sk)) return false;
       items.set(k(item.pk, item.sk), structuredClone(item));
       return true;
     },
@@ -92,16 +95,20 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
       );
       return alive(Item, seconds()) ? Item : null;
     },
-    async put(item, { ifAbsent = false } = {}) {
+    async put(item, { ifAbsent = false, ifPresent = false } = {}) {
+      const condition = ifAbsent
+        ? "attribute_not_exists(pk) OR #exp < :now"
+        : ifPresent
+          ? LIVE
+          : null;
       try {
         await client.send(
           new PutCommand({
             TableName: table,
             Item: item,
-            ...(ifAbsent
+            ...(condition
               ? {
-                  ConditionExpression:
-                    "attribute_not_exists(pk) OR #exp < :now",
+                  ConditionExpression: condition,
                   ExpressionAttributeNames: { "#exp": "exp" },
                   ExpressionAttributeValues: { ":now": seconds() },
                 }

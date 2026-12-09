@@ -123,7 +123,11 @@ export async function startPitchServer({
         turnstile: async (token) => (token === "fail" ? "fail" : "pass"),
         turnstileMode: "enforce",
         newsletter: {
-          subscribe: async (e) => void newsletter.add(e),
+          subscribe: async (e) => {
+            const created = !newsletter.has(e);
+            newsletter.add(e);
+            return { created };
+          },
           unsubscribe: async (e) => void newsletter.delete(e),
           remove: async (e) => void newsletter.delete(e),
         },

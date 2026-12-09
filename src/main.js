@@ -39,7 +39,12 @@ import { openSettingsPage } from "./ui/settings.js";
 import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
-import { kidModeOn, kidOptions, kidStart } from "./game/kid-mode.js";
+import {
+  kidModeOn,
+  kidOptions,
+  kidStart,
+  saveForMode,
+} from "./game/kid-mode.js";
 import { h, button } from "./ui/dom.js";
 import { startPitch, tune as pitchTune } from "./net/pitch.js";
 import { WatchView } from "./ui/watch-view.js";
@@ -949,7 +954,11 @@ function startSolo(
   // a match in progress kept on this device: RESUME or NEW MATCH (PLAY NOW too); never
   // one being played in another tab
   // (the newest engine or a live older one: one kept for replays alone is not played on)
-  const { save, old } = keptSave(engines.live());
+  const found = keptSave(engines.live());
+  const { old } = found;
+  // only this mode's: with kidMode on, KID MODE never resumes a regular match nor the
+  // solo card a Kid one; the other's save stays for its own mode (src/game/kid-mode.js)
+  const save = saveForMode(found.save, kid);
   // one made on an older engine than the page carries: told once, plainly, then the
   // normal start (the save is gone, so a reload does not tell it again)
   if (old) {

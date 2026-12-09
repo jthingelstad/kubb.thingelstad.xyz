@@ -9,6 +9,7 @@ import {
   kidOptions,
   kidStart,
   levelShown,
+  saveForMode,
   withoutKid,
 } from "../../src/game/kid-mode.js";
 import { socialOn } from "../../src/net/social.js";
@@ -127,4 +128,27 @@ test("a Kid match is not shareable with the switch on", () => {
   assert.equal(shareable({ trail: kid, need, kidMode: true }), false);
   const club = trailOf({ cpu: "B" });
   assert.equal(shareable({ trail: club, need, kidMode: true }), true);
+});
+
+test("a kept match is offered only to its own mode with the switch on", () => {
+  const kidSave = {
+    id: "1@k",
+    start: JSON.stringify({ opts: { rules: "kid", computer: "kid" } }),
+  };
+  const clubSave = {
+    id: "2@c",
+    start: JSON.stringify({ opts: { computer: "club" } }),
+  };
+  // on: KID MODE offers a Kid match alone, the solo card everything else
+  assert.equal(saveForMode(kidSave, true, true), kidSave);
+  assert.equal(saveForMode(clubSave, true, true), null);
+  assert.equal(saveForMode(clubSave, false, true), clubSave);
+  assert.equal(saveForMode(kidSave, false, true), null);
+  // off: as before, whatever the match
+  for (const kid of [true, false])
+    for (const save of [kidSave, clubSave])
+      assert.equal(saveForMode(save, kid, false), save);
+  assert.equal(saveForMode(null, true, true), null);
+  // the save is not touched
+  assert.equal(kidSave.id, "1@k");
 });
