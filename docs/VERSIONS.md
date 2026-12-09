@@ -50,7 +50,7 @@ browser tab's freshness, never cached.
     "holler": true,
     "errorReports": true
   },
-  "social": { "accounts": false, "kidMode": false },
+  "social": { "accounts": true, "kidMode": false },
   "announcement": null,
   "web": { "version": "1.44.5", "engines": ["1.13.11"] }
 }
@@ -90,7 +90,8 @@ The switches (`FEATURES`), each for a fault found in the field, until a fixed bu
 The social release's switches (`SOCIAL`; Jamie, 2026-12-08: everything new is built dark
 behind switches and goes on as a coordinated 2.1, though a web-only part such as accounts
 may go on first, so long as nothing a 2.0 app sees changes). Each starts `false`, and the
-pull request that releases a part sets it `true`:
+pull request that releases a part sets it `true`. Accounts went on for everyone on the
+web in web 1.45.0 (Jamie, 2026-12-09); Kid mode is still off:
 
 | Switch     | On means                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |

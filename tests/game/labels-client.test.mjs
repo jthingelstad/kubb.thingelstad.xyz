@@ -109,13 +109,15 @@ browserTest("the menu's rows say what they set and show it", async () => {
     const device = await page.$$eval("[data-test=settings] .opt-label", (els) =>
       els.map((e) => e.textContent),
     );
-    // engine 1.4: a person's throw (Easy, Standard, Hard) under the name
+    // engine 1.4: a person's throw (Easy, Standard, Hard) under the name; the
+    // Account rows last, since accounts went on for everyone (2026-12-09)
     assert.deepEqual(device, [
       "Your name",
       "Throw",
       "Sound",
       "Throw side",
       "One key",
+      "Account",
     ]);
     const sound = () =>
       page.$$eval("[data-test=mute] [role=radio]", (els) =>

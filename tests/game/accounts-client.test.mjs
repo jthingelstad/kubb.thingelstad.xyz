@@ -1,6 +1,8 @@
 // Accounts in a real browser, against a fake api on this machine and a fake Turnstile
 // (the page's requests to Cloudflare are answered here and never leave it): with the
-// switch off nothing about accounts shows; with it on (the local ?social=accounts),
+// switch off (a /versions.json answered here with accounts false, since the site's own
+// has them on for everyone: Jamie, 2026-12-09) nothing about accounts shows; with it on
+// (the local ?social=accounts),
 // Settings signs in by email and code, SEND stays off until "I'm 13 or older" is ticked,
 // a first sign-in makes the player card (a name, one of the nine kings, a city from the
 // search), and SIGN OUT, DELETE ACCOUNT and the /signin/ link page do what they say.
@@ -147,8 +149,21 @@ after(async () => {
 
 const count = (page, t) => page.locator(`[data-test=${t}]`).count();
 
+// The site's /versions.json with every social part off, as before accounts went on.
+const SOCIAL_OFF = {
+  "**/versions.json": (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        schema: 1,
+        social: { accounts: false, kidMode: false },
+      }),
+    }),
+};
+
 browserTest("accounts off: Settings shows nothing about them", async () => {
-  const page = await open(env, "/settings/");
+  const page = await open(env, "/settings/", "desktop", { routes: SOCIAL_OFF });
   await page.waitForSelector("[data-test=settings]");
   assert.equal(await count(page, "account"), 0);
   assert.ok(!api.state.calls.length, "the api was not asked");
@@ -341,7 +356,9 @@ browserTest(
 
     // with accounts off the page asks the api nothing
     const before = api.state.calls.length;
-    const off = await open(env, `/signin/#t=${TOKEN}`);
+    const off = await open(env, `/signin/#t=${TOKEN}`, "desktop", {
+      routes: SOCIAL_OFF,
+    });
     assert.match(
       await off.textContent("[data-test=signin-page-lead]"),
       /not open yet/,
