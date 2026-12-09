@@ -2224,8 +2224,13 @@ body.game {
   padding-top: 8px;
   border-top: 2px solid var(--hairline);
 }
+/* a theme's name over its words: the label style (the Names board), not a heading's face */
 .card .name-group-title {
   margin: 0 0 6px;
+  font: 700 14px/1.2 var(--jt-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .name-group-words {
   display: flex;
