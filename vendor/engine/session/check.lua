@@ -239,12 +239,8 @@ local function tryTilt(ctx, sol, ptilt, taps)
 			return false, 5, "a person's release must have zero scatter"
 		end
 	end
-	-- the flick: what the power verdict allows, the length's draw and the tumble's. On the
-	-- Kid meter (lv.flickIn, 0.15.0) every flick below is the one that counts, a soft
-	-- flick's shortfall times flickIn (plan.launch), so its least is the swing's least so
-	-- counted
+	-- the flick: what the power verdict allows, the length's draw and the tumble's
 	local lo, hi = swing.tune.minFlickFrac, 1
-	if lv.flickIn then lo = 1 - lv.flickIn * (1 - lo) end
 	local base = plan.speedFor(effBack)
 	if base <= 0 then
 		if abs(L.speed) > EPS then return false, 6, "no power, yet a speed" end
@@ -519,7 +515,7 @@ local function personThrow(s, a)
 		a = a, L = L, v = v, kubb = kubb, px = stance.x, py = stance.y, tx = target.x, ty = target.y,
 		surface = ts.surface, law = ts.law, aimZ = aimZ, back = sw.back, stop = sw.stop, sky = sw.stop >= st.skyDeg,
 		cant = sw.cant or 0,
-		meter = throw.meterFor(ts), -- the match's (0.15.0: the Kid meter in a Kid match)
+		meter = throw.meterFor(ts), -- the thrower's meter
 	}
 	-- a kubb's planned spin, from its spin
 	-- (a planned spin is any value in range since 0.9; a whole tap gives exactly the
@@ -626,7 +622,7 @@ function check.togo(s, a)
 	if s.togo.acts[side] then return fail("thrown") end
 	if s:togoCpu(side) then return fail("the computer's baton is the engine's") end
 	local setup = tw.match.togoSetup(s.m, side)
-	local ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set, meter = session.meterOf(s.opts) }
+	local ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set }
 	ts.throwLevel = setup.thrower.throw
 	throw.prepare(ts, setup)
 	ts.level = setup.thrower.level

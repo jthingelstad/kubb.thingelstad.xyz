@@ -676,7 +676,7 @@ end
 -- kind "stake" since 1.13.8, painted from the scene `look` names);
 -- wood.sets {} -> { sets = { id = { bands, head, detail, ... } }, order = { id, ... },
 -- names = { id = name } } (order and names, every set with classic, since 1.13.8);
--- wood.field { advantageY, kidY } -> core/field.describe (1.13.8): the pitch's lines and stakes;
+-- wood.field { advantageY } -> core/field.describe (1.13.8): the pitch's lines and stakes;
 -- wood.palette { scene } -> { scene, palette = { ground, wood, stake, ink, ... } } (1.13.7,
 -- core/palette.lua; an id the catalogue does not have is Park's), and with no scene
 -- -> { scenes = { id = palette } }.
@@ -692,8 +692,7 @@ local function woodCall(name, arg)
 		return json.encode { sets = json.object(tw.wood.sets), order = tw.scenes.SETS,
 			names = json.object(tw.scenes.setName) }
 	elseif name == "field" then
-		local adv, kid = tonumber(a.advantageY), tonumber(a.kidY)
-		return json.encode(tw.field.describe { advantageY = adv, kidY = kid })
+		return json.encode(tw.field.describe { advantageY = tonumber(a.advantageY) })
 	elseif name == "palette" then
 		if a.scene == nil then return json.encode { scenes = json.object(tw.palette.scenes) } end
 		local id = tw.palette.scenes[a.scene] and a.scene or "day"

@@ -1,6 +1,20 @@
 [
   {
     "part": "web",
+    "version": "1.51.1",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": ["The game runs on engine 2.1.1. Play is unchanged."]
+  },
+  {
+    "part": "engine",
+    "version": "2.1.1",
+    "date": "2026-12-09",
+    "throws": "same",
+    "notes": ["Play is unchanged. Kid mode is no longer part of the engine."]
+  },
+  {
+    "part": "web",
     "version": "1.51.0",
     "date": "2026-12-09",
     "engine": "2.1.0",

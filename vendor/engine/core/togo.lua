@@ -47,7 +47,7 @@ togo.tune = {
 	arc = true,                               -- a person's baton starts on togo.arc()
 	-- (1.12.0: beginner 1.25 -> 1.8 once its baton took the hand with its tilt apart, whose
 	-- steadier tilt sends its long batons into the king more often)
-	short = { kid = 1.4, beginner = 1.8, club = 1.25, pro = 1.4 }, -- m: the computer's aim by level
+	short = { beginner = 1.8, club = 1.25, pro = 1.4 }, -- m: the computer's aim by level
 }
 
 -- The release a baton to go is thrown at (degrees): the baton's arc at the far knot

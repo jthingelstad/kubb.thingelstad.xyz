@@ -283,10 +283,8 @@ function startDoc(r, o)
 			for i, p in ipairs(opts.teams[side].players) do
 				if p.cpu then
 					-- a computer player in a team (0.17.0): a computer seat, by the host's
-					-- addComputer. The seat keeps the level the host gave it (the setup's entry),
-					-- the level it throws at is the match's: in a Kid match every computer is the
-					-- Kid computer (opts says "kid"), never a seat's level. A setup that no
-					-- longer has it (a start's own options, already the Kid level) sits at club
+					-- addComputer. The seat keeps the level the host gave it (the setup's entry);
+					-- one with none this engine knows sits at club
 					local given = type(setup.teams) == "table" and type(setup.teams[side]) == "table"
 						and type(setup.teams[side].players) == "table" and setup.teams[side].players[i] or nil
 					local level = "club"

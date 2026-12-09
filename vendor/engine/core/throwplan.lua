@@ -173,8 +173,8 @@ plan.tune = {
 	-- whatever the distance, so at 4 m it came in mid-turn, lower end first, and from 5 m
 	-- out upright. Switched on (1.5.0) per thrower, not here: each level in plan.levels and
 	-- each meter in plan.meters carries square (1 on, 0 off; plan.squareFor), on for the
-	-- club and pro computers and a person's Easy, Standard and Hard meters, off for the kid
-	-- and beginner computers and the Kid meter (docs/notes/throw.md "The square arrival").
+	-- club and pro computers and a person's Easy, Standard and Hard meters, off for the
+	-- beginner computer (docs/notes/throw.md "The square arrival").
 	-- With square = 1, a baton planned from flight.tune.nearM out:
 	--   the release attitude  the baton leaves the hand leaning forward by
 	--              plan.releaseTip(the release as it counts): upright at squareUpDeg (6
@@ -293,10 +293,7 @@ plan.tune = {
 -- people on the honest Standard meter win about 40 games in 100 against club, where they won 20
 -- (docs/notes/computer-player.md "Club against a typical player")
 plan.levels = {
-	-- kid (0.15.0, docs/notes/kid-mode.md): the Kid computer, gentle and a little clumsy, set
-	-- in the Gym so a child's hand on the Kid meter wins about three games in four
-	kid      = { powerHalf = 18, releaseHalf = 36, inGain = 0.1, shakeGain = 0.5,  overGain = 0.5,
-		nervesDeg = 1.8, nervesLen = 0.08, tumbleTurns = 0.62, tumbleSd = 0.12, drillScatter = 2.5, square = 0 },
+	-- (the Kid computer, 0.15.0 to 2.1.0, went with Kid mode in 2.1.1: docs/notes/kid-mode.md)
 	beginner = { powerHalf = 15, releaseHalf = 30, inGain = 0.1, shakeGain = 0.5,  overGain = 0.5,
 		nervesDeg = 1.6, nervesLen = 0.06, tumbleTurns = 0.62, tumbleSd = 0.10, drillScatter = 2, square = 0 },
 	club     = { powerHalf = 8,  releaseHalf = 18, inGain = 0.3, shakeGain = 0.75, overGain = 0.75,
@@ -304,7 +301,7 @@ plan.levels = {
 	pro      = { powerHalf = 4,  releaseHalf = 10, inGain = 0.6, shakeGain = 1,    overGain = 1,
 		nervesDeg = 0.5, nervesLen = 0.02, tumbleTurns = 0.50, tumbleSd = 0.035, drillScatter = 0.35, square = 1 },
 }
-plan.LEVELS = { "kid", "beginner", "club", "pro" }
+plan.LEVELS = { "beginner", "club", "pro" }
 
 -- The person's meter (0.13; the owner, 2026-11-21: "player level really should only
 -- mean for the computer opponent. It doesn't mean anything for the human player. The
@@ -333,12 +330,8 @@ plan.LEVELS = { "kid", "beginner", "club", "pro" }
 -- (a person's `throw`: easy, standard, hard; docs/SESSION.md) are three meters that
 -- differ in their bars only: an easier one makes a good throw easier to make and never
 -- makes one fail.
--- plan.tune.meter names the meter the session uses by default; `kid` (0.15.0,
--- docs/notes/kid-mode.md) is the Kid match's: much wider bars at every range, the same
--- honest rule (inside both bars and steady goes where aimed), a gentler pull past the
--- release bar. Set with tools/meterprobe.lua
--- so a small child's hand (the recorded hand, misses times three) fells a lone kubb 6 m
--- away about half the time and a field kubb 3 m away about four times in five.
+-- plan.tune.meter names the meter the session uses by default. (The Kid meter, 0.15.0 to
+-- 2.1.0, went with Kid mode in 2.1.1: docs/notes/kid-mode.md.)
 plan.meters = {
 	standard = {
 		powerHalf8 = 2, releaseHalf8 = 5, widen = 0.45, nearM = 3, farM = 10, narrowMin = 0.5,
@@ -396,19 +389,6 @@ plan.meters = {
 		edgeM = 0.035, kubbPull = 0.15, kubbInGain = 0.3,
 		square = 1,  -- the square arrival (1.5.0; plan.levels "square")
 	},
-	-- the Kid meter (0.15.0): bars about five times the standard's at 6 m and three at 3 m,
-	-- an error inside them counting a fifth as much (a wider bar with the same inGain lets
-	-- more of an error through: inside these the throw goes where aimed), the release's
-	-- pull past its bar about half, the shake past STEADY two thirds, a soft flick's
-	-- shortfall a third (flickIn)
-	kid = {
-		powerHalf8 = 11, releaseHalf8 = 30, widen = 0.3, nearM = 3, farM = 10, narrowMin = 0.5,
-		kubbPower = 1.35, kubbRelease = 1.35,
-		inGain = 0.02, pullPerDeg = 0.08, shakeIn = 0.1, shakeGain = 0.5, overGain = 0.75,
-		nervesDeg = 0, nervesLen = 0, tumbleTurns = 0.50, tumbleSd = 0,
-		flickIn = 0.3,
-		square = 0,  -- the Kid meter keeps the upright release (1.5.0; plan.levels "square")
-	},
 }
 
 -- A person's player levels (1.3.0): the meters a player entry's `throw` may name, easiest
@@ -428,7 +408,7 @@ end
 -- The level-shaped table a person's throw at distance d (m) with projectile ("baton"
 -- or "kubb") is planned and launched on, from meter m (plan.meters). Fills and
 -- returns out (a new table when nil): powerHalf, releaseHalf, inGain (a kubb's:
--- kubbInGain when the meter has one), shakeIn, pullPerDeg (a kubb's: kubbPull), edgeM, flickIn (the Kid meter's: a soft flick's shortfall counts this share), shakeGain, overGain, nervesDeg, nervesLen, tumbleTurns, tumbleSd,
+-- kubbInGain when the meter has one), shakeIn, pullPerDeg (a kubb's: kubbPull), edgeM, shakeGain, overGain, nervesDeg, nervesLen, tumbleTurns, tumbleSd,
 -- square, and meter = m.
 function plan.meterLevel(m, d, projectile, out, speed)
 	out = out or {}
@@ -467,7 +447,6 @@ function plan.meterLevel(m, d, projectile, out, speed)
 		out.inGain = m.kubbInGain or m.inGain
 		out.pullPerDeg = m.kubbPull
 	end
-	out.flickIn = m.flickIn
 	out.nervesDeg, out.nervesLen, out.tumbleTurns, out.tumbleSd = m.nervesDeg, m.nervesLen, m.tumbleTurns, m.tumbleSd
 	out.square = m.square
 	out.meter = m
@@ -1437,10 +1416,6 @@ function plan.launch(sol, r, opts, out)
 	local shake = r.shake or (1 - (r.smoothness or 1))
 	local pull = (r.pull or 1) < 0 and -1 or 1
 	local flick = r.flickFrac or 1
-	-- the Kid meter (0.15.0) forgives a soft flick: its shortfall counts flickIn of itself,
-	-- everywhere the flick counts (speed, verdict, tumble), so the verdict still reads what
-	-- the throw got
-	if lv.flickIn then flick = 1 - lv.flickIn * (1 - flick) end
 	local back = r.back or 0
 	-- power: the backswing, forgiven inside the target, sets the speed; the
 	-- flick delivers its share of it

@@ -854,60 +854,6 @@
       ]
     },
     {
-      "name":"m18-grass-off-A-near-kid","start":"d2cf67d1","turns":3,"winner":{"hits":5,"thrown":5,"turns":3,"winner":"A","winnerName":"Team A"},
-      "actions": [
-        {"hash":"73f4e98a","type":"throw"},
-        {"hash":"66267778","type":"throw"},
-        {"hash":"2bf70c2e","type":"throw"},
-        {"hash":"a956adc5","type":"throw"},
-        {"hash":"e4a1fd64","type":"raise"},
-        {"hash":"2b6da76b","type":"raise"},
-        {"hash":"969c8da5","type":"throw"},
-        {"hash":"3c3c0f5a","type":"throw"},
-        {"hash":"4bae15fd","type":"throw"},
-        {"hash":"6165e585","type":"throw"},
-        {"hash":"67c727f1","type":"throw"},
-        {"hash":"f3f216b9","type":"throw"},
-        {"hash":"8b3cc98d","type":"throw"},
-        {"hash":"102a0f08","type":"throw"}
-      ]
-    },
-    {
-      "name":"m19-sand-light-B-kid","start":"74eb2e68","turns":5,"winner":{"hits":8,"thrown":13,"turns":5,"winner":"B","winnerName":"Team B"},
-      "actions": [
-        {"hash":"0cf79320","type":"throw"},
-        {"hash":"e4a9d704","type":"throw"},
-        {"hash":"72062b3d","type":"throw"},
-        {"hash":"82237a27","type":"throw"},
-        {"hash":"25c301b0","type":"throw"},
-        {"hash":"f830f95d","type":"throw"},
-        {"hash":"0f705f28","type":"throw"},
-        {"hash":"c70923f4","type":"throw"},
-        {"hash":"e359b29d","type":"throw"},
-        {"hash":"96556e40","type":"throw"},
-        {"hash":"d855f287","type":"throw"},
-        {"hash":"9daaf6f9","type":"throw"},
-        {"hash":"d1292024","type":"throw"},
-        {"hash":"42fad682","type":"throw"},
-        {"hash":"2b29c207","type":"throw"},
-        {"hash":"5b887a82","type":"throw"},
-        {"hash":"978cb21a","type":"throw"},
-        {"hash":"18a47a57","type":"throw"},
-        {"hash":"a63c8b03","type":"throw"},
-        {"hash":"611116a3","type":"throw"},
-        {"hash":"83743a94","type":"throw"},
-        {"hash":"a5d3ac73","type":"throw"},
-        {"hash":"1c5ad737","type":"throw"},
-        {"hash":"4cc3e06c","type":"throw"},
-        {"hash":"d67832e6","type":"throw"},
-        {"hash":"6c066b88","type":"throw"},
-        {"hash":"3b97b9df","type":"throw"},
-        {"hash":"8f6b0703","type":"throw"},
-        {"hash":"df3582c5","type":"throw"},
-        {"hash":"6006e621","type":"throw"}
-      ]
-    },
-    {
       "name":"m20-grass-off-A-near-partner","start":"5dd453ed","turns":11,"winner":{"hits":17,"players":[{"hits":11,"name":"Proud Plum","thrown":14},{"hits":6,"name":"Feisty Fir","thrown":14}],"thrown":28,"turns":11,"winner":"B","winnerName":"Team B"},
       "actions": [
         {"hash":"6a325eb4","type":"throw"},

@@ -76,8 +76,7 @@ tune.hand = {
 -- The arm's release (1.8.0; plan.tune "The arm's release", docs/notes/throw.md): the person's
 -- meters whose baton leaves a hinged hand, its lean the arm's angle at the stop and its turn
 -- the arm's rate plus the plan's wrist, instead of the square arrival's lean curve and
--- chosen turn. The Kid meter (square 0: the upright release and its own turns) is
--- not named and keeps the core's; no computer level is touched.
+-- chosen turn. No computer level is touched.
 tune.arm = { "easy", "standard", "hard" }
 
 -- Put the plan's values for the pieces as they are into the core's tables. Applied once,

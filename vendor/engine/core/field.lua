@@ -5,13 +5,13 @@
 --
 --   field.describe(opts) -> { halfWidth, length, center, lineWidth, stakeRadius,
 --     stakeHeight, stakes = { { x, y }, ... }, lines = { { x0, y0, x1, y1 }, ... } }
---   opts (all optional): advantageY (m: the advantage line, dashed), kidY (m: a Kid
---   match's line, dotted, when it is not the advantage line)
+--   opts (all optional): advantageY (m: the advantage line, dashed). (2.1.0's kidY, the
+--   Kid line, went with Kid mode in 2.1.1.)
 --
 -- World metres: x across (-halfWidth to halfWidth), y downfield (0 Team A's baseline,
 -- length Team B's). Each line runs along an axis, its middle on the segment, lineWidth
--- across: the sidelines, the baselines, the centre line dashed, then the advantage and
--- Kid lines when there are any.
+-- across: the sidelines, the baselines, the centre line dashed, then the advantage
+-- line when there is one.
 import "core/tw"
 import "core/pitch"
 
@@ -19,7 +19,6 @@ local field = {
 	lineWidth = 0.012, -- m on the ground
 	dash = 0.24, dashGap = 0.16, -- the centre line: 6 on, 4 off
 	advDash = 0.1, -- the advantage line: 2 on, 2 off
-	kidDot = 0.05, kidGap = 0.09, -- the Kid line: short dots
 }
 
 local min = math.min
@@ -43,7 +42,6 @@ function field.describe(opts)
 	end
 	dashed(P.center, field.dash, field.dashGap)
 	if opts.advantageY then dashed(opts.advantageY, field.advDash, field.advDash) end
-	if opts.kidY and opts.kidY ~= opts.advantageY then dashed(opts.kidY, field.kidDot, field.kidGap) end
 	local stakes = {}
 	for i, s in ipairs(P.stakes) do stakes[i] = { x = s.x, y = s.y } end
 	return {

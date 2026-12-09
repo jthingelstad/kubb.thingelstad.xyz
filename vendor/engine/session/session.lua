@@ -138,11 +138,6 @@ end
 -- rule); and a line no rule knows is cut at a word, never inside one.
 local SHORT = {
 	{ "^.+ resigned: ", "RESIGNED" },
-	-- the Kid rules (0.15.0): the king is stood back up, and a kubb out twice is placed by
-	-- the engine, so neither may read as the standard game's ending or punishment
-	{ "^king down[^;:]*: stood back up", "KING BACK UP" },
-	{ "^out twice: stood at the fair spot", "OUT TWICE: PLACED" },
-	{ "^(%d+) out twice: stood at the fair spot", "%1 OUT TWICE: PLACED" },
 	{ "^king down early", "KING TOO EARLY: GAME OVER" }, { "^king down", "KING DOWN" }, { "^resigned", "RESIGNED" },
 	{ "^missed the king", "KING STANDS" }, { "^missed", "MISS" }, { "^helicopter", "HELICOPTER: DOESN'T COUNT" },
 	{ "^own%-half kubb hit", "OWN HALF HIT: PUT BACK" }, { "^own half hit", "OWN HALF HIT: KUBB OUT" },
@@ -154,8 +149,6 @@ local SHORT = {
 function session.short(s)
 	if not s then return nil end
 	local first = s:match("^[^;]*")
-	-- a Kid baton that only knocked the king down: the king going back up is the news
-	if first == "missed" and s:find("; king down early: stood back up", 1, true) then return "KING BACK UP" end
 	for _, r in ipairs(SHORT) do
 		if first:find(r[1]) then return (first:gsub("^.*$", function(m) return (m:gsub(r[1] .. ".*$", r[2])) end)) end
 	end
@@ -169,25 +162,6 @@ function session.short(s)
 	local up = first:upper():gsub("^%s+", ""):gsub("%s+$", "")
 	if #up > 12 then up = up:sub(1, 13):match("^(.*%S)%s") or up:match("^%S+") end
 	return (up:gsub("[%s:,]+$", ""))
-end
-
--- A Kid match's king knocked down early and stood back up (0.17.0; the ruling's
--- `kingUp`): it is no kubb down. The recording's result counted it in `down` and so
--- flagged a baton that felled only the king "1 DOWN" while the ruling was a miss. Here
--- `down` counts the kubbs only, and a baton's `flag` is theirs ("1 DOWN"), or "KING BACK
--- UP" when it felled none, as session.short says. A kubb's throw keeps no flag (its rest
--- text is its line). Output only: a recording is in no snapshot or hash.
-function session.kingUpResult(r, ruling)
-	if type(r) ~= "table" or type(ruling) ~= "table" then return end
-	local up = false
-	for _, p in ipairs(ruling.parts or {}) do if p.code == "kingUp" then up = true end end
-	if not up then return end
-	local kubbs = 0
-	for _, id in ipairs(r.toppled or {}) do if type(id) == "string" and id:match("^[ab]%d+$") then kubbs = kubbs + 1 end end
-	r.down = kubbs
-	if r.flag ~= nil and r.flag ~= "HELICOPTER" then
-		r.flag = kubbs > 0 and (kubbs .. " DOWN") or "KING BACK UP"
-	end
 end
 
 -- A throw's ruling for its recording (docs/SESSION.md "Rulings"): the words (m.text), the
@@ -423,20 +397,11 @@ local function matchOptions(o)
 			if type(p) == "table" and p.cpu == true then seats = true end
 		end
 	end
-	-- the Kid rules (0.15.0, docs/notes/kid-mode.md): the Kid computer makes the match a
-	-- Kid match (the Kid rules for both sides, the Kid meter for a person); `rules = "kid"`
-	-- asks for them outright (pass and play with two children, later). Kept only for a Kid
-	-- match, so every other match has the snapshot a match always had. Since 0.17.0 a
-	-- computer player in a team is a computer too: with the Kid computer chosen it makes
-	-- the match a Kid match, and in a Kid match every computer player is the Kid computer
-	if o.rules == "kid" or (out.computer == "kid" and (#cpu > 0 or seats)) then out.rules = "kid" end
-	-- (2.1.0) a Kid match is a game of its own on one device, never a shared pitch's
-	-- (docs/notes/kid-mode.md "Its own game, offline"). Computer players in a team are a
-	-- pitch's (pitch/lobby's seats), so a Kid match with one is refused; a pitch on this
-	-- engine never asks for one (pitch/lobby: Kid is not a Computer setting it takes)
-	if out.rules == "kid" and seats then
-		error("newMatch: a Kid match has no computer players in a team (a shared pitch never plays "
-			.. "a Kid match)", 0)
+	-- one set of rules: Kid mode, its rules, meter and computer, was removed in 2.1.1
+	-- (Jamie, 2026-12-09; docs/notes/kid-mode.md). A computer of "kid" is a level this
+	-- engine does not know and throws at club, as any other; asking for rules is refused
+	if o.rules ~= nil then
+		error("newMatch: no rules but the standard (Kid mode was removed in 2.1.1)", 0)
 	end
 	-- Keep a named scene except Park, the default. The match seed and scene
 	-- reproduce its ground, fixtures and flight law on restore.
@@ -455,14 +420,12 @@ local function matchOptions(o)
 			if i > 6 then break end
 			if type(p) == "string" then p = { name = p } end
 			if p.cpu == true then
-				-- a computer player: Beginner, Club or Pro (absent: the match's computer level);
-				-- never Kid, a game of its own (2.1.0: a Kid match has no computer players in a
-				-- team, refused above)
+				-- a computer player: Beginner, Club or Pro (absent: the match's computer level)
 				local level = p.level
 				if level == nil then level = out.computer or autothrow.tune.level end
 				if not session.SEAT_LEVELS[level] then
 					error("newMatch: Team " .. side .. "'s player " .. i .. " is a computer player, whose level is "
-						.. "beginner, club or pro (Kid is a game of its own: new { mode = \"kid\" })", 0)
+						.. "beginner, club or pro", 0)
 				end
 				players[#players + 1] = { name = type(p.name) == "string" and p.name or nil, level = level,
 					key = p.key, cpu = true }
@@ -517,12 +480,11 @@ local function matchOptions(o)
 	end
 	out.teams = teams
 	-- the throw to go (1.4.0; core/togo, docs/SESSION.md "The throw to go"): who throws
-	-- first is thrown for before turn 1. Kept only when asked for (true or "on"), never in
-	-- a Kid match (a child's match starts at once, as it always did) and never when no
-	-- person throws a baton to go (each team's first player throws it: match.togoThrower;
+	-- first is thrown for before turn 1. Kept only when asked for (true or "on") and never
+	-- when no person throws a baton to go (each team's first player throws it: match.togoThrower;
 	-- with the computer first on both, nobody would throw and nobody watch it decided), so
 	-- every other match has the start it always had
-	if (o.togo == true or o.togo == "on") and out.rules ~= "kid" then
+	if o.togo == true or o.togo == "on" then
 		local person = false
 		for _, side in ipairs { "A", "B" } do
 			local whole = false
@@ -542,14 +504,7 @@ end
 -- the caller's start table)
 session.matchOptions = matchOptions
 
--- The meter a match's people throw on (plan.meters): the Kid meter in a Kid match, else
--- nil (plan.tune.meter, the standard one).
-function session.meterOf(opts)
-	return (opts and opts.rules == "kid") and "kid" or nil
-end
-
--- A computer player's levels (0.17.0): Kid is a match's rules, chosen with the
--- match's computer option, never one player's.
+-- A computer player's levels (0.17.0).
 session.SEAT_LEVELS = { beginner = true, club = true, pro = true }
 
 local function isCpu(s, side)
@@ -610,25 +565,12 @@ function Session:groundOf()
 	return self.ground
 end
 
--- Kid mode's door (2.1.0, docs/SESSION.md "Kid matches"): new { mode = "kid", ... } is a
--- match against the Kid computer on this device, the newMatch options with computer =
--- "kid" and the Kid rules, the computer playing `cpu` (absent: Team B). Its start is the
--- very one newMatch { computer = "kid", cpu } makes, so nothing new is kept and a Kid match
--- made either way is the same match.
-function session.kidOptions(o)
-	local c = {}
-	for k, v in pairs(o or {}) do c[k] = v end
-	c.mode, c.computer, c.rules = "match", "kid", "kid"
-	if c.cpu == nil then c.cpu = "B" end
-	return c
-end
-
--- A new session. o.mode = "practice" | "match" | "kid" (2.1.0: session.kidOptions); the
--- rest as matchOptions (match, kid) or { surface, level, set, drill } (practice).
+-- A new session. o.mode = "practice" | "match" (2.1.0's "kid" went with Kid mode in
+-- 2.1.1); the rest as matchOptions (match) or { surface, level, set, drill } (practice).
 function session.new(o)
 	needTune()
 	o = o or {}
-	if o.mode == "kid" then o = session.kidOptions(o) end
+	if o.mode == "kid" then error("new: Kid mode was removed in 2.1.1", 0) end
 	checkScene(o.scene)
 	local s = setmetatable({}, Session)
 	s.kind = (o.mode == "match") and "match" or "practice"
@@ -653,7 +595,7 @@ function session.new(o)
 	s.opts = matchOptions(o)
 	s.seed = s.opts.seed
 	s.ground = newGround(s)
-	s.ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set, meter = session.meterOf(s.opts) }
+	s.ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set }
 	local mode = s.opts.mode or session.modeOf(s.opts)
 	local teams = {}
 	for _, side in ipairs { "A", "B" } do
@@ -922,10 +864,6 @@ local function plainSetup(setup)
 		-- a kubb's place in its round (0.17.0): with `rethrow`, among the kubbs rethrown
 		n = setup.roundN or setup.n, of = setup.roundOf or setup.of, label = setup.label, kingShot = setup.kingShot or false,
 		rethrow = setup.rethrow or false, lineY = setup.lineY, forwardY = setup.forwardY, advY = setup.advY,
-		-- a Kid match (0.15.0): kid is true and kidY is the Kid line (view frame), which
-		-- every kubb and baton at a kubb is thrown from (forwardY is where the thrower
-		-- may stand up to: the Kid line, or the advantage line beyond it)
-		kid = setup.kid, kidY = setup.kidY,
 		targets = setup.targets, batonId = setup.batonId,
 		-- key: the lineup's key for the player (on the web, the pitch member it belongs to)
 		-- cpu (0.17.0): the thrower is a computer (a computer player in a team, or a
@@ -1094,8 +1032,6 @@ function Session:need()
 	out.standing = { A = cmatch.standing(self.m, "A"), B = cmatch.standing(self.m, "B") }
 	out.last = self.m.text and { text = self.m.text, short = session.short(self.m.text) } or nil
 	out.resignPending = self.resignPending
-	-- a Kid match (0.15.0, docs/notes/kid-mode.md): a client may say so on screen
-	if self.kind == "match" and self.opts.rules == "kid" then out.kid = true end
 	return out
 end
 
@@ -1143,7 +1079,7 @@ function Session:aimView()
 		arc = arc,
 		controls = throw.controls(ts),
 		projectile = ts.projectile, drill = ts.drill,
-		lineY = ts.lineY, forwardY = ts.forwardY, advY = ts.advY, advText = ts.advText, kidY = ts.kidY,
+		lineY = ts.lineY, forwardY = ts.forwardY, advY = ts.advY, advText = ts.advText,
 		halfWidth = throw.tune.halfWidth, backMax = throw.tune.backMax,
 		rail = rail,
 		flag = ts.flagText, restText = ts.restText,
@@ -1169,7 +1105,7 @@ function Session:minimap(items)
 	return {
 		pieces = dots,
 		aim = { x0 = ts.playerX, y0 = ts.playerY, x1 = ts.markerX, y1 = ts.markerY },
-		advY = ts.advY, lineY = ts.lineY, kidY = ts.kidY,
+		advY = ts.advY, lineY = ts.lineY,
 		wind = ts.windText and { x = ts.windX, y = ts.windY, text = ts.windText } or nil,
 	}
 end
@@ -1491,7 +1427,6 @@ function Session:applyThrow(a)
 		local m = self.m
 		cmatch.resolve(m, ts.result, not rec.result.legal)
 		rec.result.ruling = session.ruling(m)
-		session.kingUpResult(rec.result, m.ruling)
 		ts.flagText = session.short(m.text)
 		ts.mode = "aim"
 		ts.watching = false
@@ -1559,7 +1494,7 @@ end
 -- The phase starts (or a round starts again): the aim memory a fresh throw state has, and
 -- this client's baton set up.
 function Session:togoBegin()
-	self.ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self:groundOf(), set = self.opts.set, meter = session.meterOf(self.opts) }
+	self.ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self:groundOf(), set = self.opts.set }
 	self.pre = { side = nil, lastThrower = nil, mem = memOf(self.ts) }
 	self.phase = "togo"
 	self.card, self.windInfo, self.settle = nil, nil, nil
@@ -1636,7 +1571,7 @@ end
 function Session:togoFire(a)
 	local side = a.side
 	local setup = cmatch.togoSetup(self.m, side)
-	local ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self.ground, set = self.opts.set, meter = session.meterOf(self.opts) }
+	local ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self.ground, set = self.opts.set }
 	ts.throwLevel = setup.thrower.throw
 	throw.prepare(ts, setup)
 	ts.level = setup.thrower.level
@@ -1711,7 +1646,7 @@ function Session:togoResolve()
 	else
 		cmatch.setFirst(self.m, v.first, result.text)
 		self.togo, self.togoAt = nil, nil
-		self.ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self:groundOf(), set = self.opts.set, meter = session.meterOf(self.opts) }
+		self.ts = throw.new { scene = self.opts.scene, surface = self.opts.surface, ground = self:groundOf(), set = self.opts.set }
 		self.side, self.lastThrower = nil, nil
 		self:advance()
 	end
@@ -2470,7 +2405,7 @@ function session.restore(text, control, opts)
 	s.m.ground = s.ground
 	s.m.game:setObstacles(s.m.ground and s.m.ground.obstacles)
 	s.byHand = s.opts.raising == "hand"
-	s.ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set, meter = session.meterOf(s.opts) }
+	s.ts = throw.new { scene = s.opts.scene, surface = s.opts.surface, ground = s:groundOf(), set = s.opts.set }
 	setMem(s.ts, d.mem or {})
 	s.side, s.lastThrower = d.side, d.lastThrower
 	if d.settle then

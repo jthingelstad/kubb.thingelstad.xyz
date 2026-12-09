@@ -46,7 +46,7 @@ local plays = {
 	-- half and the stance or the kubb was moved; levels: cpu.tune.king
 	["field.king"] = {
 		phase = "field",
-		levels = { "kid", "beginner", "club", "pro" },
+		levels = { "beginner", "club", "pro" },
 		say = "Stood where the baton's line passes wide of the king: moved {wide}.",
 	},
 	-- core/cpu depthSpot (0.12.0); levels: cpu.tune.depth

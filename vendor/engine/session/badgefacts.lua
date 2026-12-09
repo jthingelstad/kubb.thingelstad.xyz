@@ -33,7 +33,7 @@ badgefacts.TOUCH = 0.01
 -- A comeback: the winner was this many baseline kubbs behind at some point.
 badgefacts.BEHIND = 3
 
-local BOT_RANK = { kid = 0, beginner = 1, club = 2, pro = 3 }
+local BOT_RANK = { beginner = 1, club = 2, pro = 3 }
 
 -- Every pair of `list`'s kubbs whose footprints are within TOUCH: the ids that touch one.
 local function touching(list)
@@ -136,7 +136,6 @@ function badgefacts.of(d)
 	local s = r.s
 	local g = s.m.game
 	local opts = s.opts
-	local kid = opts.rules == "kid"
 
 	-- each player's throws, from the sheet
 	local per = {}
@@ -187,7 +186,7 @@ function badgefacts.of(d)
 			local bot = wholeCpu or p.cpu == true
 			local level = nil
 			if bot then
-				level = kid and "kid" or (p.level or opts.computer or autothrow.tune.level)
+				level = p.level or opts.computer or autothrow.tune.level
 				bots[#bots + 1] = { side = side, level = level }
 			else
 				people[side] = people[side] + 1
@@ -206,7 +205,7 @@ function badgefacts.of(d)
 	end
 	local resigned = g.how == "resigned" and (g.winner == "A" and "B" or "A") or nil
 	local match = {
-		date = d.date, season = season, where = d.where, kid = kid,
+		date = d.date, season = season, where = d.where,
 		scene = opts.scene or tw.shared.lobby.OPTION_DEFAULTS.scene, surface = opts.surface,
 		winner = g.winner, how = g.how, turns = g.turn, people = json.object(people),
 		full = people.A == 6 and people.B == 6, bots = bots,
@@ -224,7 +223,7 @@ function badgefacts.of(d)
 		for k in pairs(x.fieldPerThrow) do if k > most then most = k end end
 		for k = 1, most do fpt[k] = x.fieldPerThrow[k] or 0 end
 		local rec = {
-			date = d.date, season = season, where = d.where, kid = kid, scene = match.scene, surface = match.surface,
+			date = d.date, season = season, where = d.where, scene = match.scene, surface = match.surface,
 			full = match.full, turns = g.turn, how = g.how,
 			side = st.side, seat = st.i, name = st.name, key = st.key, bot = st.bot, level = st.level,
 			result = g.winner == st.side and "won" or "lost", resigned = resigned == st.side,

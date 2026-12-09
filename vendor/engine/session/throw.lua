@@ -101,11 +101,11 @@ function throw.levelFor(s)
 	return s.level or s.defaultLevel or throw.level
 end
 -- The meter a person's throw is planned on (plan.meter), whatever throw.levelFor(s) says:
--- the match's (s.meter: the Kid meter in a Kid match), else the thrower's own throw
--- level (s.throwLevel, 1.3.0: a player entry's `throw`, easy, standard or hard), else
--- the standard meter.
+-- the thrower's own throw level (s.throwLevel, 1.3.0: a player entry's `throw`, easy,
+-- standard or hard), else the standard meter. (2.1.0's match meter, the Kid meter, went
+-- with Kid mode in 2.1.1.)
 function throw.meterFor(s)
-	return plan.meter(s.meter or s.throwLevel)
+	return plan.meter(s.throwLevel)
 end
 
 -- ---------- pieces ----------
@@ -410,8 +410,7 @@ local function aimCamera(s, k)
 end
 throw.aimCamera = aimCamera
 
--- (a kubb's is its setup's forwardY too, since 0.15.0: the baseline in a standard match,
--- where it is lineY, and the Kid line in a Kid match)
+-- (a kubb's is its setup's forwardY too, since 0.15.0: the baseline, where it is lineY)
 local function forwardLimit(s)
 	return s.forwardY
 end
@@ -712,7 +711,6 @@ function throw.new(opts)
 		side = nil,             -- the side throwing: the frame the world is built in
 		set = opts.set or throw.tune.set,
 		defaultLevel = opts.level,
-		meter = opts.meter,   -- the meter a person throws on (plan.meters): "kid" in a Kid match, nil the standard
 		throwLevel = opts.throwLevel, -- the person's throw level (1.3.0): "easy" or "hard", nil standard
 		layout = throw.defaultLayout(),
 		items = {}, targets = {}, snaps = {},
@@ -766,8 +764,6 @@ function throw.prepare(s, setup)
 		end
 	end
 	s.lineY, s.forwardY, s.advY = setup.lineY, setup.forwardY or setup.lineY, setup.advY
-	s.kidY = setup.kidY
-	s.kid = setup.kid or nil -- a Kid match: a helicopter counts, so the flag says what it did
 	s.projectile, s.projectileId = setup.projectile, setup.kubb or setup.batonId
 	s.targetIds = setup.targets
 	s.markerNear = setup.markerNear -- (1.4.0) the throw to go's nearest circle
@@ -791,10 +787,6 @@ function throw.prepare(s, setup)
 	local adv = s.forwardY - s.lineY
 	s.advMeters = (setup.projectile == "baton" and adv > 0.05) and adv or nil
 	s.advText = s.advMeters and fmt("ADVANTAGE LINE  %.1f M", s.advMeters) or nil
-	-- a Kid match: the line is the Kid line unless the advantage line is beyond it
-	if s.kidY and s.forwardY - s.lineY > 0.05 and (not s.advY or s.advY <= s.kidY + 1e-9) then
-		s.advText = fmt("KID LINE  %.1f M", s.kidY - s.lineY)
-	end
 	s.markerFixed = false
 	if setup.projectile == "kubb" then
 		if not (s.drill and s.markerSide == setup.side) then
@@ -1585,7 +1577,7 @@ function throw.fire(s, L, how, info)
 		s.items[#s.items + 1] = newItem(resting)
 	end
 	local flag
-	if not legal and not s.kid then flag = "HELICOPTER"
+	if not legal then flag = "HELICOPTER"
 	elseif drilling then flag = nil
 	elseif down > 0 then flag = down .. " DOWN"
 	else flag = "MISS" end

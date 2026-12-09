@@ -108,7 +108,8 @@ palette.scenes = {
 -- world.js), at the values it drew on 2026-12-08. A client that draws less reads less.
 --   sky       the sky's gradient: top, low, and Camping's mid (ground.sky is the colour
 --             the ground fades to; the two differ in Park)
---   cone      the Kid line's cones: cone, band, ink
+--   cone      the Kid line's cones: cone, band, ink. Kid mode went in 2.1.1; the paint stays
+--             through 2.1.x so a look served by a 2.1.1 site and a 2.1.0 app agree
 --   kingWood  (Camping) the king's glowing tones, wood's keys and his halo
 --   baton     (Camping) a baton by moonlight: light, shade and shadeAlpha, end, ring, rim;
 --             (Techno) a baton's light: edge, body, core
