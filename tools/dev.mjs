@@ -17,7 +17,7 @@ import fs from "node:fs";
 import { buildSite } from "./build.mjs";
 import { startPreview } from "./preview.mjs";
 import { LOCAL_PITCH_URL } from "../src/site/site.mjs";
-import { LOCAL_PUSH_KEY } from "./pitch-dev.mjs";
+import { LOCAL_CARD_KEY, LOCAL_PUSH_KEY } from "./pitch-dev.mjs";
 
 const port = Number(process.env.PORT || 4322);
 const PITCH_PORT = 8797;
@@ -69,6 +69,8 @@ if (useWrangler) {
       `PUSH_URL:${apiOrigin}/api/push`,
       "--var",
       `PUSH_SECRET:${LOCAL_PUSH_KEY}`,
+      "--var",
+      `CARD_KEY:${LOCAL_CARD_KEY}`,
     ],
     { cwd: "backend/pitch-server" },
   );

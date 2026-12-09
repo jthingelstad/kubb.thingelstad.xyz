@@ -14,6 +14,11 @@ from a build older than member keys and is refused `update` (section 3a, "Revisi
 gone"). What revision 2 brought is marked "revision 2" where it appears; what a client
 must do, in one list, is section 12, "What the iPhone app mirrors".
 
+**Revision 3** (2026-12-09, Throwing Wood 2.1, the social release) adds player cards
+alone (section 3b): a join that says `rev: 3` may carry a signed-in player's card, and
+its connection is shown the cards of the others. A revision 2 join (the 2.0 apps) is
+answered, and is sent every frame, exactly as before cards, whoever else is on the pitch.
+
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
 engine: clients run it and cross-check hashes, as they do today. The one thing it reads
@@ -198,6 +203,52 @@ already show as "No game here" (the web first offers a kept match from the api);
 try again when a player is back. The object's first load of a pitch it has never held is
 slower than a warm one, which cannot be hidden.
 
+## 3b. Player cards (revision 3)
+
+Accounts are optional (Jamie, 2026-12-08). A signed-in player has a card: a generated
+name, one of the nine kings, a city. Everyone on a pitch with them sees the name, the
+king and the country; the pitch learns the account only to name it to the api, never to
+another player.
+
+- **The card is the api's.** A signed-in client asks the api for one
+  (`POST /api/account/card-token`, backend/api/API.md "The card token") and gets a token
+  good for an hour: `tw1.<payload>.<mac>`, the payload the card's JSON
+  `{ v: 1, acct, name, king, country, city: { name, region }, iat, exp }` (times in
+  seconds) in base64url, the mac HMAC-SHA256 of `tw1.<payload>` under the card key, in
+  base64url (`card.mjs`). The card key is the pitches stack's `throwing-wood/card-key`,
+  the Worker's `CARD_KEY` (`deploy.sh` reads it as it reads `PUSH_SECRET`). The client
+  treats the token as opaque, keeps it in memory, and asks for a new one when it has
+  under five minutes left.
+- **Shown on join.** `{ "t": "join", ..., "rev": 3, "card": "<token>" }`. The pitch
+  checks it as it checks a key: the mac in constant time, `exp` after now and `iat` not
+  more than 5 minutes ahead, the fields' shapes, and the name against the names check as a
+  generated player name (section 6a; a default such as "Player 1" does not pass). Every
+  join sets the member's card again: a join with no card (a guest, a revision 2 join,
+  whose `card` is never read) leaves the member with none.
+- **A card that does not pass never refuses the join.** The member joins as a guest, and
+  its `joined` says why: `card: { taken: false, why, message }`, `why` one of `expired`
+  (ask for a new card and join again), `invalid` (not a card, or not signed with this
+  pitch server's key), `name` (the name fails the names check) and `off` (this pitch
+  server has no card key). A card taken is `card: { taken: true }`. A join without a
+  card gets no `card` field.
+- **What others see.** To a revision 3 connection a member view carries
+  `card: { name, king, country, signedIn: true }` when that member has a card (in
+  `joined`, `state` and `member`). A revision 2 connection is never sent `card`: its
+  frames are byte for byte what a pitch without cards sends it (one frame each, the same
+  `s`). The account id (`acct`) and the city are in no frame, no log line, the open games
+  list nor the `/dev` view: the pitch keeps the card in its `members` record, like a key.
+  A signed-in client sets its `me.name` to its card's name, so a revision 2 member sees
+  the same name; the pitch does not write `me` itself.
+- **Named to the api.** The `start` push carries `accounts`, each seat's account as the
+  cards stood at the start, side by side in the order of the document's match header
+  (`doc.match.players`): `{ "A": ["<acct>"], "B": [null, null] }` (null for a guest or a
+  computer seat). The `keep` push carries the same. They are the start's: a card that
+  changes or goes during the match changes nothing. Left out when no seat has an
+  account (or the header names nobody), so a match of guests pushes exactly what it
+  always did. `act` pushes carry none.
+- One account may hold a card on two members of one pitch (two devices); the pitch does
+  not stop it. Badges (later) count a match once an account.
+
 ## 4. The host
 
 The first player on the pitch is its host. The host starts matches and keeps the open
@@ -294,8 +345,10 @@ engine's own reducers on documents they made.
 ```
 
 - `rev`: the revision this client speaks, an integer, and it must be 2 or more (a
-  revision above the pitch's is taken as the pitch's). Absent, null or 1 is refused
-  `update` (section 3a).
+  revision above the pitch's, 3, is taken as 3; `joined.rev` says which). Absent, null
+  or 1 is refused `update` (section 3a).
+- `card`: revision 3 only, a signed-in player's card (section 3b). Never read on a
+  revision 2 join.
 - `key`: the key the pitch gave this member on its first join (section 3a). Left out on
   that first join; a member is joined only with it.
 - `role`: `player` (the default) or `observer`.
@@ -574,7 +627,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 
 | `t`       | To                                          | Fields                                                                                                |
 | --------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `joined`  | the joiner                                  | `pitch, you, role, host, s, ts, members, limits, v, by, doc?, match, rev, key`                        |
+| `joined`  | the joiner                                  | `pitch, you, role, host, s, ts, members, limits, v, by, doc?, match, rev, key, card?`                 |
 | `state`   | the asker (`resync`)                        | `s, ts, host, members, v, by, doc, match` (always full)                                               |
 | `member`  | everyone else (join), everyone (`me`, away) | `member, host, s, ts`                                                                                 |
 | `left`    | everyone left                               | `id, host, s, ts`, `kicked: true` after a kick                                                        |
@@ -591,6 +644,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `log`     | a joiner or asker given the whole match     | `n, i, of, start?, acts` (section 7a)                                                                 |
 | `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick, `rev` on `update`)      |
 
+`card` in `joined` is revision 3's, only when the join carried a card (section 3b).
 `by` is the member id of the document's last writer (null before any write); `sid` the
 `id` of that write. `m` is the member id of the sender. `members` is sorted by `joined`.
 
@@ -852,17 +906,17 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
 Carry them out in the order given, synchronously where the platform allows (SQLite in a
 Durable Object is synchronous), and serialize each `send` frame once.
 
-| `kind`    | Fields                                                                    | The object does                                                                                                                            |
-| --------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                             |
-| `close`   | `conn, code, reason`                                                      | close that socket                                                                                                                          |
-| `attach`  | `conn, member, role, rev?`                                                | `serializeAttachment({ conn, member, role, rev })` (`member: null` after a leave; `rev`, 2 after a join, handed back in `conns` on waking) |
-| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                    |
-| `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                              |
-| `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                    |
-| `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                         |
-| `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                      |
-| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`); nothing else changes                                                                 |
+| `kind`    | Fields                                                                    | The object does                                                                                                                                 |
+| --------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                                  |
+| `close`   | `conn, code, reason`                                                      | close that socket                                                                                                                               |
+| `attach`  | `conn, member, role, rev?`                                                | `serializeAttachment({ conn, member, role, rev })` (`member: null` after a leave; `rev`, 2 or 3 after a join, handed back in `conns` on waking) |
+| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                         |
+| `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                   |
+| `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                         |
+| `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                              |
+| `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                           |
+| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`); nothing else changes                                                                      |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing` and `alarm` always come last.
@@ -875,26 +929,26 @@ snapshot too) and `doc`. Written whole when present, except the log. Keys are in
 `/dev` view, its log lines and the pushes read neither. `kicked` is member ids; `retired`
 is `[id, key]` of members who left or gave up their place.
 
-| Record      | Shape                                                                                                                                        | Written                                              |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }` | every change                                         |
-| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                                        | each lobby write, and the pitch's own (section 4a)   |
-| `members`   | `[{ id, joined, since, role, me, on, key, addr? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name)                     | member changes                                       |
-| `match`     | `{ n, meta, h0, at, snap0, hosts }` (`snap0`: the first snapshot)                                                                            | each start, and a host change during the match       |
-| `head`      | `{ n, seq, h, snap, over }`                                                                                                                  | each start and action                                |
-| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                               | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                                                                            | each start                                           |
-| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                                           | the join that makes the pitch, each start and action |
-| `unbox`     | a list of `k` to delete from the outbox                                                                                                      | each `pushed` or `dropped` event, and a full outbox  |
+| Record      | Shape                                                                                                                                                                                     | Written                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }`                                              | every change                                         |
+| `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                                                                                     | each lobby write, and the pitch's own (section 4a)   |
+| `members`   | `[{ id, joined, since, role, me, on, key, addr?, card? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name; `card`: `{ acct, name, king, country, exp }`, section 3b) | member changes                                       |
+| `match`     | `{ n, meta, h0, at, snap0, hosts, accounts? }` (`snap0`: the first snapshot; `accounts`: the seats' accounts, section 3b)                                                                 | each start, and a host change during the match       |
+| `head`      | `{ n, seq, h, snap, over }`                                                                                                                                                               | each start and action                                |
+| `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                                                                            | each action                                          |
+| `clearActs` | `true`: drop every stored action before appending                                                                                                                                         | each start                                           |
+| `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                                                                                        | the join that makes the pitch, each start and action |
+| `unbox`     | a list of `k` to delete from the outbox                                                                                                                                                   | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 
-| `topic` | `body`                                                     | When                   |
-| ------- | ---------------------------------------------------------- | ---------------------- |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap }`              | each start             |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`    | each stored action     |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }] }` | the action with `over` |
-| `open`  | `{ pitch, host }`                                          | the pitch is made      |
+| `topic` | `body`                                                                | When                   |
+| ------- | --------------------------------------------------------------------- | ---------------------- |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`              | each start             |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`               | each stored action     |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts? }` | the action with `over` |
+| `open`  | `{ pitch, host }`                                                     | the pitch is made      |
 
 Every push goes through the outbox: it is in the same `persist` as the change it
 reports, and stays there until the object sends `{ type: "pushed", k }` once the AWS
@@ -919,7 +973,8 @@ evening some thousands. The api has a day's cap of its own over every pitch toge
 and a match's end, past a reserve, `429`, which is tried again. `keep` is the kept
 replay, built by the pitch from its own log (no client uploads it): `{ ...meta, h0, log }`
 is the engine's replay when `meta` carries the match's `setup` and `engine`. It has no
-member ids. A `keep` whose replay, measured as the receiver measures it (`replayBytes`:
+member ids. `accounts` (revision 3, section 3b) is each seat's account, signed with the
+push like everything in it; the api keeps it beside the match and never serves it. A `keep` whose replay, measured as the receiver measures it (`replayBytes`:
 ASCII JSON), is over `keepBytes` (256 KB, the receiver's own limit) is not pushed: the
 receiver would not keep it. The pitch logs `keep-too-long` instead.
 
@@ -1058,3 +1113,12 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     `replaced` with `why: "kicked"`, both answers every client already ends on ("This
     pitch is full", "Taken off this pitch"). An invite-only pitch takes any number from
     one address, up to the role limits.
+16. **Player cards** (revision 3, section 3b; the 2.1 apps). A 2.0 build keeps saying
+    `rev: 2` and needs nothing: it is never sent a card. A 2.1 build that is signed in
+    and has a card says `rev: 3` and sends `card`, the token from
+    `POST /api/account/card-token` (a new one when under five minutes are left), with
+    `me.name` its card's name; signed out, `rev: 3` with no `card`. On
+    `joined.card.taken: false` it plays on as a guest and may say `message`; on
+    `why: "expired"` it asks for a new card and joins again on its next reconnect. It
+    shows `member.card` (name, king, country, a signed-in mark) beside the name, and never
+    reads anything else from it.

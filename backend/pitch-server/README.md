@@ -31,6 +31,7 @@ only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
 | File                   | What it is                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------ |
 | `core.mjs`             | the pitch core: pure logic, no Cloudflare APIs (tested in `tests/pitch-server/`)           |
+| `card.mjs`             | player cards (revision 3): the token, its HMAC-SHA256 in JavaScript, its check, pure       |
 | `names.mjs`            | the names check, from `names-words.json` (PROTOCOL.md section 6a)                          |
 | `names-words.json`     | the engine's word lists, written by `tools/names-words.mjs`; never edited                  |
 | `src/worker.mjs`       | the Worker: checks each request and hands it on                                            |
@@ -109,17 +110,21 @@ request is let through. Many players can share one address (a school, a phone ne
 so the limits are set for a crowd, not a person.
 
 Secrets (`cf deploy --secrets-file <file>`). The deployed Worker's `PUSH_SECRET` is AWS
-Secrets Manager's `throwing-wood/push-secret-production`; the committed template
+Secrets Manager's `throwing-wood/push-secret-production`, and its `CARD_KEY`
+`throwing-wood/card-key` (both made by the pitches stack; `deploy.sh` reads both, and
+refuses to deploy when either cannot be read, so the stack with `CardKey` is applied
+before the first deploy of revision 3); the committed template
 `.prod.vars.tpl` names the 1Password item (vault `Otto`) that mirrors it, and `op inject`
 renders the gitignored file from it (`docs/PITCH-SERVER.md`, "Signing keys").
 `.dev.vars` (gitignored) is what `wrangler dev` reads on this machine: copy
 `.dev.vars.tpl` and set any local value (no 1Password item; the dev Worker's were for
 the cloud dev Worker, removed on 2026-12-02).
 
-| Name          | Meaning                                                                                 |
-| ------------- | --------------------------------------------------------------------------------------- |
-| `PUSH_SECRET` | the HMAC key shared with the AWS receiver; unset, no pushes                             |
-| `DEV_KEY`     | the bearer key for `/dev/pitch`; local only (`.dev.vars`), never on the deployed Worker |
+| Name          | Meaning                                                                                                           |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `PUSH_SECRET` | the HMAC key shared with the AWS receiver; unset, no pushes                                                       |
+| `CARD_KEY`    | the key player cards are checked with (PROTOCOL.md section 3b); unset, every card joins as a guest (`why: "off"`) |
+| `DEV_KEY`     | the bearer key for `/dev/pitch`; local only (`.dev.vars`), never on the deployed Worker                           |
 
 A new local key is `openssl rand -hex 24`.
 

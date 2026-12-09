@@ -20,6 +20,8 @@
 //   cookie           { name, secure }: "__Host-tw_session" and Secure on https, the
 //                    stand-in's "tw_session" without Secure on http://127.0.0.1
 //   signinOrigin     where the mailed link points: https://play.throwingwood.com
+//   cardKey() -> string | null   the key player cards are signed with (the pitches
+//                    stack's throwing-wood/card-key, cached), or null: no cards made
 //
 // Codes, tokens and addresses are kept only as hashes where they are keys; nothing here
 // logs an address, a token, a code or an account id. The `product` lines it writes
@@ -27,11 +29,13 @@
 
 import {
   createHash,
+  createHmac,
   randomBytes,
   randomInt,
   timingSafeEqual,
 } from "node:crypto";
 import { ApiError, asciiJson, isObject } from "./checks.mjs";
+import { CARD, signCard } from "../pitch-server/card.mjs";
 
 export const ACCOUNT_LIMITS = Object.freeze({
   bodyBytes: 4 * 1024, // a whole request body to an account route
@@ -46,6 +50,7 @@ export const ACCOUNT_LIMITS = Object.freeze({
   verifiesPerNetworkHour: 60, // links and codes tried from one network an hour
   placesPerNetworkHour: 120, // city searches from one network an hour
   changesPerAccountHour: 60, // card and newsletter changes to one account an hour
+  cardTokensPerAccountHour: 120, // player cards made for one account an hour
   placesMax: 8, // cities a search answers
 });
 
@@ -71,6 +76,7 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/verify": ["POST"],
   "/account": ["GET", "DELETE"],
   "/account/card": ["PUT"],
+  "/account/card-token": ["POST"],
   "/account/newsletter": ["PUT"],
   "/account/signout": ["POST"],
   "/account/export": ["GET"],
@@ -196,6 +202,7 @@ export function createAccounts({
   names,
   cookie = { name: "__Host-tw_session", secure: true },
   signinOrigin = "https://play.throwingwood.com",
+  cardKey = async () => null,
   limits = ACCOUNT_LIMITS,
   now = Date.now,
   random = (n) => randomBytes(n),
@@ -580,6 +587,47 @@ export function createAccounts({
     return json(200, answer(await accountOf(id)));
   }
 
+  // A player card for the pitch (PROTOCOL.md section 3b, API.md "The card token"): the
+  // account's card signed with the key the pitch server shares, good for CARD.ttl. The
+  // pitch shows its name, king and country; the account id in it reaches only the pitch.
+  async function cardToken(req) {
+    const { id, acct } = await signedIn(req);
+    if (!acct.card) fail("no-card", "Make your player card first.");
+    await within(
+      "card-token",
+      hash("acct", id),
+      limits.cardTokensPerAccountHour,
+    );
+    let key = null;
+    try {
+      key = await cardKey();
+    } catch (error) {
+      failed("card key", error);
+    }
+    if (!key)
+      throw new ApiError(
+        "unavailable",
+        "Player cards cannot be made now. Try again later.",
+      );
+    const iat = seconds();
+    const exp = iat + CARD.ttl;
+    const { name, king, city } = acct.card;
+    const card = signCard(
+      {
+        acct: id,
+        name,
+        king,
+        country: city.country,
+        city: { name: city.name, region: city.region },
+        iat,
+        exp,
+      },
+      key,
+      (k, text) => createHmac("sha256", k).update(text).digest(),
+    );
+    return json(200, { card, expires: exp * 1000 });
+  }
+
   async function placesRoute(req) {
     await within("places-net", netKey(req), limits.placesPerNetworkHour);
     const q = (req.query.get("q") ?? "").trim();
@@ -714,6 +762,8 @@ export function createAccounts({
         return verify(req, msg);
       case "/account/card":
         return card(req, msg);
+      case "/account/card-token":
+        return cardToken(req);
       case "/account/newsletter":
         return setNews(req, msg);
       case "/account/signout":

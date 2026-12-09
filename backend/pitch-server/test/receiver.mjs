@@ -13,6 +13,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const RECEIVER_SECRET = "made-up-test-secret-not-used-anywhere";
+// The Worker's CARD_KEY in the tests (vitest.config.mjs), made up like the secret above.
+export const CARD_TEST_KEY = "made-up-card-key-not-used-anywhere";
 
 const fresh = () => ({
   fails: new Map(), // pitch -> { left, status }

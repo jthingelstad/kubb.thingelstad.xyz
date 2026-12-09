@@ -31,6 +31,10 @@
 //   TURNSTILE_MODE   observe (the default: log Turnstile's answer, refuse nothing) or
 //                    enforce
 //   SIGNIN_ORIGIN    where the mailed link points (https://play.throwingwood.com)
+//   CARD_KEY_ARN     the Secrets Manager secret player cards are signed with,
+//                    throwing-wood/card-key (the pitches stack's; the pitch server checks
+//                    them with it), read at run time and cached like the push secret;
+//                    absent, `account/card-token` answers 503 unavailable
 
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
@@ -142,6 +146,12 @@ export function accountsFromEnv(env, { client, read, fetch } = {}) {
     names: NAMES,
     cookie: { name: "__Host-tw_session", secure: true },
     signinOrigin: env.SIGNIN_ORIGIN || "https://play.throwingwood.com",
+    cardKey: env.CARD_KEY_ARN
+      ? cachedSecret({
+          read: (read ?? secretsManagerReader)(env.CARD_KEY_ARN),
+          what: "card key",
+        })
+      : async () => null,
   };
 }
 

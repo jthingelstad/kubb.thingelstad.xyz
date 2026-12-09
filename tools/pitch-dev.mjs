@@ -59,6 +59,9 @@ import { NAMES } from "../backend/pitch-server/names.mjs";
 
 // Not a secret: the key this machine's pitch server and api sign and check pushes with.
 export const LOCAL_PUSH_KEY = "local-dev-pushes-only";
+// Not a secret either: the key this machine's api signs player cards with and its pitch
+// server checks them with (PROTOCOL.md section 3b, API.md "The card token").
+export const LOCAL_CARD_KEY = "local-dev-cards-only";
 export const DEV_ORIGINS = ["http://localhost", "http://127.0.0.1"];
 
 export async function startPitchServer({
@@ -134,6 +137,7 @@ export async function startPitchServer({
         places: fakePlaces(),
         names: NAMES,
         cookie: { name: "tw_session", secure: false },
+        cardKey: async () => LOCAL_CARD_KEY,
         // the mailed link opens the page (the preview), not this api
         signinOrigin: signinOrigin ?? "http://127.0.0.1:4322",
       }
@@ -183,7 +187,7 @@ export async function startPitchServer({
         stored: null,
         conns: [],
         now: Date.now(),
-        options,
+        options: { cardKey: LOCAL_CARD_KEY, ...options },
       });
       p = { code, state: r.state, sockets: new Map(), timer: null };
       live.set(code, p);

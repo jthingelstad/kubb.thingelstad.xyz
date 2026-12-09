@@ -572,6 +572,7 @@ apps call none of them before 2.1.
 | `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account }` and the cookie |
 | `account`            | GET    |                                                  | `200 { account }`                |
 | `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                |
+| `account/card-token` | POST   | (no body)                                        | `200 { card, expires }`          |
 | `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                |
 | `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared        |
 | `account/export`     | GET    |                                                  | `200`, everything kept, as JSON  |
@@ -648,6 +649,22 @@ limits).
 cities, rounded; a search shorter than 2 or longer than 60 characters is `{ places: [] }`.
 The tests and the stand-in search a fixed list (`FAKE_PLACES`).
 
+### The card token
+
+`account/card-token` (signed in, with a card) answers `200 { "card": "<token>",
+"expires": <epoch ms> }`: the account's card signed for the pitch server, good for an
+hour (`CARD.ttl`), which a client sends on its revision 3 `join` (PROTOCOL.md section
+3b). The token is `tw1.<payload>.<mac>`: the payload is the JSON
+`{ "v": 1, "acct": "<account id>", "name", "king", "country", "city": { "name",
+"region" }, "iat", "exp" }` (times in seconds; `country` is the city's) in base64url
+without padding, and the mac is HMAC-SHA256 of the text `tw1.<payload>` under the card
+key, base64url without padding (`backend/pitch-server/card.mjs`, shared by both sides).
+The pitch shows others the name, king and country, and names the account only in its
+signed pushes back here. No card saved yet is `409 no-card`; signed out `401
+signed-out`; no card key (`CARD_KEY_ARN` unset, or it could not be read) `503
+unavailable`. Each call makes a new token; a client keeps one until it has under five
+minutes left. A card changed with `account/card` reaches the pitch with the next token.
+
 ### The newsletter, your data, leaving
 
 `account/newsletter` `{ on: true | false }` adds the address to the Throwing Wood list on
@@ -676,6 +693,7 @@ that cannot be written lets the request in.
 | links and codes tried from one network (`link`, `verify`) | 60 an hour  |
 | city searches from one network                            | 120 an hour |
 | card and newsletter changes to one account                | 60 an hour  |
+| card tokens made for one account                          | 120 an hour |
 | wrong codes a login takes                                 | 5           |
 
 A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
@@ -691,6 +709,15 @@ The Turnstile secret key and the Buttondown key are in the Secrets Manager secre
 `throwing-wood/api-runtime` (made and filled by hand, never by the stack and never read by
 a session: `RUNTIME_SECRET`), read when first needed and cached five minutes like the
 push secret; a value is never logged. The secret's push keys are not used yet.
+
+The card key, `throwing-wood/card-key`, is the pitches stack's own (`CardKey`, generated
+by Secrets Manager, never copied by anyone): the client function reads it
+(`CARD_KEY_ARN`, cached five minutes like the push secret) to sign card tokens, and
+`backend/pitch-server/deploy.sh` puts it on the pitch Worker as `CARD_KEY` to check
+them. The push function has no grant to it. Rotating it ends every card in flight: the
+pitch takes cards signed with the new key only once the Worker is deployed again, so
+rotate it, deploy the Worker at once, and expect players who join in between to join as
+guests (`why: "invalid"`) until their next token.
 
 ## The accounts table
 
@@ -830,7 +857,12 @@ it):
   `open` before a pitch server that sends it is deployed (an untaken push is retried
   for as long as the pitch lives).
 - `keep`: the replay (`meta`, `n`, `h0`, `log`) backed up to `replays/` in the games
-  bucket ("Records"), then kept as the other half, gzipped, a year on. A backup that
+  bucket ("Records"), then kept as the other half, gzipped, a year on. Its `accounts`
+  (PROTOCOL.md section 3b: `{ A: [acct | null], B: [...] }`, each seat's account in the
+  match header's order) is kept beside it, on the half, `replay` and `game#<n>` items, for
+  the badges to come; it is in no answer and not in the replay. A `start`'s `accounts`
+  is in its recorded push and nothing else. Accounts that are not that shape are dropped
+  and the push is taken. A backup that
   fails fails the push (`500 failed`), and the pitch sends it again.
   A replay over 256 KB is answered `200 { ok: true, kept: false, why: "too-long" }`, so
   the pitch stops sending it.
@@ -868,7 +900,7 @@ The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is 
 | ------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
 | `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                  |
-| `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`; gone once whole                                                                         |
+| `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`, `accounts`? (the seats' accounts: "Pushes"); gone once whole                            |
 | `pitch#<code>`                 | `replay`          | the last whole replay, the same fields, and `checked` once its result is verified or refused; a year from its end (served 28 days: "The replay window")                            |
 | `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields and `checked`, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")  |
 | `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |

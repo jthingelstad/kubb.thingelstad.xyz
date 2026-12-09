@@ -34,6 +34,7 @@ import {
   readPush,
   sign,
   signatureValid,
+  accountsOf,
   withSnap,
 } from "../../backend/api/push.mjs";
 import {
@@ -2754,4 +2755,61 @@ test("a pitch's link preview before any match lives as long as the pitch server 
   const open = await h.store.getOpen(CODE);
   assert.equal(LIMITS.openTtl, 30 * 24 * 3600);
   assert.equal(open.exp, Math.floor(T0 / 1000) + LIMITS.openTtl);
+});
+
+// ---------- seat accounts (PROTOCOL.md section 3b) ----------
+
+for (const kind of STORES)
+  test(`${kind}: a keep's seat accounts are kept with the match, and never served`, async () => {
+    const h = harness(kind);
+    const accounts = { A: ["AbCdEfGhIjKlMnOp"], B: [null, "Zz0_-Zz0_-Zz0_-Z"] };
+    const { acts } = matchPushes();
+    // the start carries them too: taken, recorded byte for byte, nothing else from them
+    const st = envelope("start", {
+      n: 1,
+      m: 1,
+      ts: T0,
+      v: 1,
+      doc: {},
+      meta: META,
+      h0: REPLAY.h0,
+      snap: IN_PLAY,
+      accounts,
+    });
+    assert.deepEqual((await h.push(st)).json, { ok: true });
+    for (const a of acts) await h.push(a);
+    const k = envelope("keep", {
+      n: 1,
+      at: T0,
+      started: T0 - 1000,
+      meta: META,
+      h0: REPLAY.h0,
+      log: REPLAY.log.map((e, i) => ({ a: e.a, h: e.h, ts: i })),
+      accounts,
+    });
+    assert.deepEqual((await h.push(k)).json, { ok: true });
+    const kept =
+      kind === "memory"
+        ? h.store.items.get(`pitch#${CODE}|game#0001`)
+        : await h.item(`pitch#${CODE}`, "game#0001", ["accounts", "exp"]);
+    assert.deepEqual(kept.accounts, accounts);
+    const replay = await h.replay();
+    assert.doesNotMatch(JSON.stringify(replay), /AbCdEfGhIjKlMnOp/);
+    const res = await h.call("GET", "/replay", { query: `pitch=${CODE}` });
+    assert.doesNotMatch(res.body, /AbCdEfGhIjKlMnOp/);
+  });
+
+test("seat accounts that are not the pitch's shape are dropped, the push still taken", () => {
+  for (const bad of [
+    "x",
+    { A: ["short"] },
+    { C: [] },
+    { A: Array(13).fill(null) },
+    { A: [null], B: [null] },
+  ])
+    assert.equal(accountsOf(bad), null, JSON.stringify(bad));
+  assert.deepEqual(accountsOf({ A: ["AbCdEfGhIjKlMnOp"] }), {
+    A: ["AbCdEfGhIjKlMnOp"],
+    B: [],
+  });
 });

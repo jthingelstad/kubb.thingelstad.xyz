@@ -8,7 +8,8 @@ import { bindings, defineConfig, exports } from "cf/config";
 // deploy.sh from the same commit:
 //
 // - `production`: the Worker `throwingwood-pitches`, which owns both Durable Object
-//   classes (every live pitch and the open games list) and holds PUSH_SECRET. Its
+//   classes (every live pitch and the open games list) and holds PUSH_SECRET and
+//   CARD_KEY (player cards, PROTOCOL.md section 3b). Its
 //   address, throwingwood-pitches.throwingwood.workers.dev, is the one the apps up to
 //   1.11 carry, so it keeps answering until those builds are gone.
 // - `pitch`: the Worker `pitch`, the address everything new uses,

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Deploys the pitch server's two Workers with nobody at the machine: no 1Password, no
-# prompt. First `throwingwood-pitches`, which owns the objects and gets PUSH_SECRET, then
+# prompt. First `throwingwood-pitches`, which owns the objects and gets PUSH_SECRET and
+# CARD_KEY, then
 # `pitch`, the same code on pitch.throwingwood.workers.dev bound to those objects, with no
 # secret (cloudflare.config.ts, README.md "Two addresses").
 #
@@ -13,12 +14,15 @@
 # - PUSH_SECRET, the Worker's signing key: from the environment when it is set there;
 #   else read from AWS Secrets Manager (`throwing-wood/push-secret-production`) as
 #   AWS_PROFILE (default cloud-engineer) in AWS_REGION (default us-east-1).
+# - CARD_KEY, the key player cards are checked with (PROTOCOL.md section 3b): the same
+#   way, from `throwing-wood/card-key`, which the pitches stack makes (apply the stack
+#   before the first deploy that reads it).
 # - Cloudflare: CLOUDFLARE_API_TOKEN when it is set, else the `cf` login on this machine.
 #
 # A value read from Secrets Manager stays in this process's environment. The aws call's
 # stderr is discarded, nothing prints a value, and the secrets file `cf deploy` is given
-# holds references only (`PUSH_SECRET=${PUSH_SECRET}`), which cf expands from the
-# environment. A supplied value that is empty or an unresolved `{{resolve:...}}`
+# holds references only (`PUSH_SECRET=${PUSH_SECRET}`, `CARD_KEY=${CARD_KEY}`), which cf
+# expands from the environment. A supplied value that is empty or an unresolved `{{resolve:...}}`
 # reference is refused, as is an empty or failed read: neither may replace a working
 # Worker secret. Bump `VERSION` in cloudflare.config.ts first.
 set +x
@@ -71,6 +75,7 @@ take() {
 }
 
 take PUSH_SECRET throwing-wood/push-secret-production
+take CARD_KEY throwing-wood/card-key
 if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && ! resolved "$CLOUDFLARE_API_TOKEN"; then
   echo "deploy: unresolved CLOUDFLARE_API_TOKEN" >&2
   exit 1
@@ -81,7 +86,7 @@ cd "$(dirname "$0")"
 vars="$(mktemp ./.prod.vars.unattended.XXXXXX)"
 trap 'rm -f "$vars"' EXIT INT TERM
 chmod 600 "$vars"
-printf '%s\n' 'PUSH_SECRET=${PUSH_SECRET}' >"$vars"
+printf '%s\n' 'PUSH_SECRET=${PUSH_SECRET}' 'CARD_KEY=${CARD_KEY}' >"$vars"
 # never a DEV_KEY on the deployed Worker: /dev/pitch answers 404 there
 unset DEV_KEY
 # --no: the pinned `cf` in node_modules (npm ci) or nothing. With stdin not a terminal,
@@ -90,6 +95,6 @@ npx --no cf deploy --mode production --secrets-file "$vars" </dev/null
 # The second address. It binds the objects the first deploy just put in place, and it
 # is given no secret: not in a file, not in its environment.
 (
-  unset PUSH_SECRET
+  unset PUSH_SECRET CARD_KEY
   npx --no cf deploy --mode pitch </dev/null
 )

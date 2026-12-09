@@ -118,11 +118,22 @@ export function memoryStore({ now = Date.now } = {}) {
     async putFinal(code, { made, n, snap, exp }) {
       return half(code, { made, n }, { s: snap, exp }, (had) => !had.s);
     },
-    async putKept(code, { made, n, v, data, hash = null, cpu, level, exp }) {
+    async putKept(
+      code,
+      { made, n, v, data, hash = null, cpu, level, accounts = null, exp },
+    ) {
       return half(
         code,
         { made, n },
-        { v, z: data, hash, cpu, level, exp },
+        {
+          v,
+          z: data,
+          hash,
+          cpu,
+          level,
+          ...(accounts ? { accounts } : {}),
+          exp,
+        },
         (had) => !(had.v >= v),
       );
     },
