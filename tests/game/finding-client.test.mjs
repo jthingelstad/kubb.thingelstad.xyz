@@ -399,6 +399,9 @@ browserTest(
     });
     try {
       await signIn(maker, "placer2@example.com", "Mighty Maple");
+      // the place can't be read: no visibility change until it can
+      const blocked = `**/api/pitch/${code}/place`;
+      await maker.route(blocked, (r) => r.abort().catch(() => {}));
       await openPitch(maker, code, "pitches,accounts");
       const vis = () =>
         maker.getAttribute(
@@ -420,6 +423,18 @@ browserTest(
           ).json()
         ).place?.listed ?? false;
       await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
+      await maker.click('[data-test=pitch-visibility] [data-value="open"]');
+      await maker.waitForFunction(() =>
+        /Couldn't check where this pitch is listed/.test(
+          document.body.textContent,
+        ),
+      );
+      assert.equal(await vis(), "invite");
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        false,
+      );
+      await maker.unroute(blocked);
       // Open, nearby opens the editor; Invite only while it is open wins on save
       await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
       await maker.waitForSelector(
