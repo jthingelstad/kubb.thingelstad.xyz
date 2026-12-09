@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.57.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "Who can find it: one choice in About this pitch, Invite only, Open or Open nearby, in place of Who can join and Listed.",
+      "About this pitch moves near the end of the lobby, and SHARE THE LINK sits by the pitch's name."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.56.0",
     "date": "2026-12-09",
     "engine": "2.1.1",
