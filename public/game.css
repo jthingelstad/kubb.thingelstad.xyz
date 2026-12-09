@@ -3675,3 +3675,42 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
 .pitch-streak {
   margin-left: 6px;
 }
+/* THIS PITCH'S GAMES over the card (2.1.2, the "A pitch over time" board) */
+.games-scrim {
+  z-index: 40;
+}
+.pitch-games-sheet {
+  width: min(560px, 100%);
+}
+.pitch-games-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.card p.pitch-games-sub {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.pitch-games-sheet .pitch-game {
+  flex-wrap: nowrap;
+  padding: 6px 0;
+  border-bottom: 2px solid var(--hairline);
+}
+.pitch-game-n {
+  flex: none;
+  min-width: 1.6em;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+}
+.pitch-game-words {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pitch-game-who {
+  color: var(--muted);
+  font-size: 14px;
+}

@@ -26,7 +26,7 @@ import { roomEngine } from "../net/room-engine.js";
 import { youRow } from "./settings.js";
 import { nameRow } from "./name-row.js";
 import { segBar } from "./seg.js";
-import { sceneId, takesScene } from "../render/scenes.js";
+import { sceneId, sceneName, takesScene } from "../render/scenes.js";
 import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
 import { ROW_ORDER, togoUsed } from "./cards.js";
 import { withoutKid } from "../game/kid-mode.js";
@@ -714,6 +714,11 @@ export class Lobby {
       this.showScene();
     }
 
+    // THIS PITCH'S GAMES' head: the pitch's name and its scene
+    this.games.setPitch({
+      name: st.pitchName ?? null,
+      scene: sceneName(this.scene ?? "day"),
+    });
     // anyone on a team, a seat too: START with no person is the engine's to refuse,
     // in its own words (startCheck's `text`)
     const players = shown.A.length + shown.B.length;

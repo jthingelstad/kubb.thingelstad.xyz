@@ -1,37 +1,140 @@
-// A pitch's games (src/replay/games.js), listed in the lobby and on the watch card once
-// a pitch has more than one, grouped by evening (2.1.2, the canvas's "A pitch over
-// time"): each evening under its heading, "TONIGHT · TEAM A 2 · TEAM B 1" or its day's,
-// newest first; each game with REPLAY (its replay, where its own SHARE, score sheet,
-// embed and reel are) and SHARE (its own link, /p/<code>#<n>), and STREAK on the game
-// that ends a run of three or more wins by one side. One game is WATCH THE LAST MATCH, as
-// before.
+// A pitch's games (src/replay/games.js; 2.1.2, the canvas's "A pitch over time"): THIS
+// PITCH'S GAMES in the lobby and on the watch card once the pitch has a game, in place
+// of WATCH THE LAST MATCH, opens the pitch's games over the card: "<Pitch>'s games"
+// with DONE, its scene and how long it stays open, then each evening under its heading
+// ("TONIGHT · TEAM A 2 · TEAM B 1", or its day's), newest first; each game its number,
+// who won (with STREAK on the game that ends a run of three or more wins by one side),
+// who played and how long, REPLAY (its replay, where its own SHARE, score sheet, embed
+// and reel are) and SHARE (its own link, /p/<code>#<n>).
 import { h, button, clear } from "./dom.js";
-import { gameWords, evenings, eveningTitle, streaks } from "../replay/games.js";
+import { evenings, eveningTitle, streaks } from "../replay/games.js";
+
+// A pitch is kept 30 days after its last change (PROTOCOL.md section 4a).
+export const PITCH_KEPT_DAYS = 30;
+
+export const GAMES_WORDS = {
+  open: "THIS PITCH'S GAMES",
+  title: (name) => (name ? `${name}'s games` : "This pitch's games"),
+  done: "DONE",
+  replay: "REPLAY",
+  share: "SHARE",
+  won: (line) => (line.winner ? `Team ${line.winner} won` : "Over"),
+  who: (line) =>
+    [
+      `${line.names.A} v ${line.names.B}`,
+      line.turn ? (line.turn === 1 ? "1 turn" : `${line.turn} turns`) : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  until: (t) =>
+    `open until ${new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
+};
 
 export class GamesList {
-  // link(n): game n's address; watch(n): play game n's replay
-  constructor({ link, now = () => Date.now() }) {
+  // link(n): game n's address; watch(n): play game n's replay; root(): where the sheet
+  // goes; now(): the time
+  constructor({
+    link,
+    now = () => Date.now(),
+    root = () => document.getElementById("ui") ?? document.body,
+  }) {
     this.link = link;
     this.now = now;
+    this.root = root;
     this.watch = null;
-    this.rows = h("div.pitch-games-list", { "data-test": "pitch-games-list" });
+    this.lines = [];
+    this.name = null;
+    this.scene = null;
+    this.sheet = null;
     this.status = h("p.sheet-status", { role: "status" });
     this.el = h(
       "div.pitch-games",
       { "data-test": "pitch-games", hidden: true },
-      h("p.kicker", "THIS PITCH'S GAMES"),
-      this.rows,
-      this.status,
+      button(GAMES_WORDS.open, () => this.open(), "small", {
+        "data-test": "pitch-games-open",
+        "aria-haspopup": "dialog",
+      }),
     );
   }
 
-  // lines: [{ n, v, winner, turn, names }]; shown from two games
+  // the pitch's name and its scene's name, for the sheet's head
+  setPitch({ name = null, scene = null } = {}) {
+    this.name = name;
+    this.scene = scene;
+  }
+
+  // lines: [{ n, v, winner, turn, names }]; THIS PITCH'S GAMES from one game
   set(lines, watch) {
     this.watch = watch;
-    clear(this.rows);
-    const marks = streaks(lines);
-    for (const e of evenings(lines))
-      this.rows.append(
+    this.lines = lines ?? [];
+    this.el.hidden = !this.lines.length;
+    if (this.sheet) this.drawSheet();
+    return !this.el.hidden;
+  }
+
+  open() {
+    if (this.sheet) return;
+    const opener = document.activeElement;
+    const body = h("div.card.pitch-games-sheet", {
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "pitch-games-title",
+      "data-test": "pitch-games-sheet",
+    });
+    const scrim = h("div.scrim.games-scrim", body);
+    const root = this.root();
+    const quieted = [...root.children].filter((el) => !el.inert);
+    const close = () => {
+      if (!this.sheet) return;
+      this.sheet = null;
+      scrim.remove();
+      for (const el of quieted) el.inert = false;
+      if (opener && opener !== document.body && opener.isConnected)
+        opener.focus({ preventScroll: true });
+    };
+    scrim.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      close();
+    });
+    scrim.addEventListener("pointerdown", (e) => {
+      if (e.target === scrim) close();
+    });
+    this.sheet = { body, close };
+    this.drawSheet();
+    root.append(scrim);
+    for (const el of quieted) el.inert = true;
+    requestAnimationFrame(() =>
+      body.querySelector("[data-default]")?.focus({ preventScroll: true }),
+    );
+  }
+
+  drawSheet() {
+    const { body, close } = this.sheet;
+    const marks = streaks(this.lines);
+    const last = Math.max(0, ...this.lines.map((l) => l.v ?? 0));
+    const head = [
+      this.scene,
+      last ? GAMES_WORDS.until(last + PITCH_KEPT_DAYS * 864e5) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    clear(body);
+    body.append(
+      h(
+        "div.pitch-games-head",
+        h(
+          "h2.display",
+          { id: "pitch-games-title" },
+          GAMES_WORDS.title(this.name),
+        ),
+        button(GAMES_WORDS.done, close, "quiet small", {
+          "data-default": true,
+          "data-test": "pitch-games-done",
+        }),
+      ),
+      head ? h("p.pitch-games-sub", head) : null,
+      ...evenings(this.lines).map((e) =>
         h(
           "section.pitch-evening",
           { "data-test": "pitch-evening" },
@@ -42,30 +145,46 @@ export class GamesList {
               h(
                 "li.pitch-game",
                 { "data-test": "pitch-game", "data-n": String(line.n) },
+                h("span.pitch-game-n", String(line.n)),
                 h(
                   "span.pitch-game-words",
-                  gameWords(line),
-                  marks.has(line.n)
-                    ? h(
-                        "span.tag.pitch-streak",
-                        { "data-test": "pitch-streak" },
-                        `STREAK ${marks.get(line.n)}`,
-                      )
-                    : null,
+                  h(
+                    "b",
+                    GAMES_WORDS.won(line),
+                    marks.has(line.n)
+                      ? h(
+                          "span.tag.pitch-streak",
+                          { "data-test": "pitch-streak" },
+                          `STREAK ${marks.get(line.n)}`,
+                        )
+                      : null,
+                  ),
+                  h("span.pitch-game-who", GAMES_WORDS.who(line)),
                 ),
-                button("REPLAY", () => this.watch?.(line.n), "small", {
-                  "data-test": "pitch-game-watch",
-                }),
-                button("SHARE", () => this.share(line.n), "small quiet", {
-                  "data-test": "pitch-game-share",
-                }),
+                button(
+                  GAMES_WORDS.replay,
+                  () => {
+                    close();
+                    this.watch?.(line.n);
+                  },
+                  "small",
+                  { "data-test": "pitch-game-watch" },
+                ),
+                button(
+                  GAMES_WORDS.share,
+                  () => this.share(line.n),
+                  "small quiet",
+                  {
+                    "data-test": "pitch-game-share",
+                  },
+                ),
               ),
             ),
           ),
         ),
-      );
-    this.el.hidden = lines.length < 2;
-    return !this.el.hidden;
+      ),
+      this.status,
+    );
   }
 
   async share(n) {

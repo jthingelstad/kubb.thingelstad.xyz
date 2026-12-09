@@ -805,26 +805,43 @@ browserTest(
       await solo.click("[data-test=winner-lobby]");
       await waitFor(solo, () => !!document.querySelector("[data-test=lobby]"));
     }
-    // the lobby lists both games, in place of WATCH THE LAST MATCH
+    // THIS PITCH'S GAMES, in place of WATCH THE LAST MATCH, opens both games
     await waitFor(
       solo,
-      () =>
-        document.querySelectorAll("[data-test=pitch-game]").length === 2 &&
-        !document.querySelector("[data-test=pitch-games]").hidden,
+      () => !document.querySelector("[data-test=pitch-games]").hidden,
     );
     assert.equal(
       await solo.locator("[data-test=lobby-replay]").isHidden(),
       true,
     );
+    await solo.click("[data-test=pitch-games-open]");
+    await waitFor(
+      solo,
+      () => document.querySelectorAll("[data-test=pitch-game]").length === 2,
+    );
     assert.match(
       await solo.textContent("[data-test=pitch-game][data-n='1']"),
-      /^Game 1 · .+ won/,
+      /^1(Team [AB] won|Over).+ v .+REPLAYSHARE$/,
     );
     // grouped by evening: both games tonight, under tonight's running score
     assert.equal(await solo.locator("[data-test=pitch-evening]").count(), 1);
     assert.match(
       await solo.textContent("[data-test=pitch-evening] .pitch-evening-title"),
       /^TONIGHT · TEAM A \d · TEAM B \d$/,
+    );
+    // its head: the pitch's games, its scene and how long it stays open; DONE
+    assert.match(
+      await solo.textContent("[data-test=pitch-games-sheet] h2"),
+      /games$/,
+    );
+    assert.match(
+      await solo.textContent("[data-test=pitch-games-sheet] .pitch-games-sub"),
+      /^Park · open until \d{1,2} [A-Z][a-z]{2}$/,
+    );
+    await solo.click("[data-test=pitch-games-done]");
+    await waitFor(
+      solo,
+      () => !document.querySelector("[data-test=pitch-games-sheet]"),
     );
     // the lobby's tonight line once the results are verified (the api plays them again)
     await waitFor(solo, () =>
