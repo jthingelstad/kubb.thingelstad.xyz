@@ -78,11 +78,14 @@ export class WatchCard {
     this.closeFn = this.cards.show(this.el, this.game, {
       onClose: () => {
         this.closeFn = null;
+        // THIS PITCH'S GAMES goes with the watch card
+        this.games.close();
       },
     });
   }
 
   hide() {
+    this.games.close();
     if (this.closeFn) this.closeFn();
   }
 

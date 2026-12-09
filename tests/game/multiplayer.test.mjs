@@ -471,7 +471,27 @@ browserTest(
       await host.locator("[data-test=rematch]").textContent(),
       "NEXT GAME",
     );
-    assert.deepEqual(guest.errors, []);
+    // back to the lobby: the guest opens THIS PITCH'S GAMES, and the host's START takes
+    // it away with the lobby (Codex on #336), leaving the match to play
+    await host.click("[data-test=winner-lobby]");
+    for (const p of both)
+      await waitFor(p, () => !!document.querySelector("[data-test=lobby]"));
+    await waitFor(
+      guest,
+      () => !document.querySelector("[data-test=pitch-games]")?.hidden,
+      null,
+      30000,
+    );
+    await guest.click("[data-test=pitch-games-open]");
+    await guest.waitForSelector("[data-test=pitch-games-sheet]");
+    await host.click("[data-test=lobby-start]");
+    for (const p of both) await matchN(p, 3);
+    await waitFor(
+      guest,
+      () =>
+        !document.querySelector("[data-test=pitch-games-sheet]") &&
+        ![...document.getElementById("ui").children].some((el) => el.inert),
+    );
     assert.deepEqual(host.errors, []);
     for (const p of both) await p.context().close();
   },

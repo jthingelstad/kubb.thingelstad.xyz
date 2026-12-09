@@ -111,6 +111,11 @@ export class GamesList {
     );
   }
 
+  // the sheet goes, if it is up (its lobby or watch card closed under it)
+  close() {
+    this.sheet?.close();
+  }
+
   drawSheet() {
     const { body, close } = this.sheet;
     const marks = streaks(this.lines);
