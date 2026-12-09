@@ -339,3 +339,37 @@ test("a refused join is told whose pitch it is: its name, scene and host, checke
   assert.equal(wait.why, "wait");
   assert.deepEqual(wait.pitch, { name: null, scene: "day", host: null });
 });
+
+test("Playing now's rows carry the scene, never the host's city", () => {
+  const h = new Harness({ options: { playingNow: true, cardCity: true } });
+  h.join("a", "anna", r3());
+  h.send("a", {
+    t: "set",
+    base: 0,
+    doc: { teams: { A: [], B: [] }, settings: { scene: "snow" } },
+  });
+  h.send("a", { t: "open", open: { seats: 4, state: "waiting" } });
+  h.tick(1000);
+  const entry = h.listings.at(-1).entry;
+  assert.equal(entry.scene, "snow");
+  const now = entry.made + 1000;
+  const store = new Map();
+  report(store, { pitch: "k7mpq2rstwxy", entry, at: 1 }, now);
+  // an entry from a pitch server before this one has no scene: the default
+  report(
+    store,
+    { pitch: "m3nbv8cxzqrt", entry: { ...entry, scene: undefined }, at: 1 },
+    now,
+  );
+  const rows = [...store.values()];
+  const p = playing(rows, now, { playingNow: true });
+  assert.deepEqual(p.join.map((g) => [g.pitch, g.scene]).sort(), [
+    ["k7mpq2rstwxy", "snow"],
+    ["m3nbv8cxzqrt", "day"],
+  ]);
+  assert.equal(cleanEntry({ ...entry, scene: "moon" }), null);
+  // games stays the seven fields it always was
+  assert.equal("scene" in listing(rows, now)[0], false);
+  // no city anywhere on the list
+  assert.doesNotMatch(JSON.stringify(p), /city|Uppsala/);
+});
