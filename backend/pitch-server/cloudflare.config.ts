@@ -98,6 +98,11 @@ export default defineConfig(({ mode }) => {
         // a Kid match's start refused (PROTOCOL.md "Kid matches"): "on" on release day
         // only, with VERSION bumped; until then every match starts as before
         REFUSE_KID: bindings.text("off"),
+        // the three house pitches and Playing now's sections of GET /open (PROTOCOL.md
+        // "House pitches", section 5 "open"): "on" on release day only, with VERSION
+        // bumped; until then those codes are pitches like any other and /open is as it was
+        HOUSE_PITCHES: bindings.text("off"),
+        PLAYING_NOW: bindings.text("off"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },

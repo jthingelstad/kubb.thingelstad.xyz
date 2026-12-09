@@ -101,7 +101,9 @@ At Cloudflare:
     object awake.
   - `setWebSocketAutoResponse` answers a literal `ping` without waking the object.
 - One `LobbyDO` holds the open-games list (the rooms server's `open` partition in
-  DynamoDB before it).
+  DynamoDB before it), and from 2.1 what Playing now reads from it: the house pitches'
+  counts, open games to join and games under way to watch (PROTOCOL.md section 5
+  "open"; off until release day by `HOUSE_PITCHES` and `PLAYING_NOW`).
 
 In AWS, unchanged: the site and CloudFront, the pitch pages function and the reels
 function. New, in the `throwing-wood-pitches` stack: the api function, its own table
@@ -163,6 +165,14 @@ The full contract, as built, is `backend/pitch-server/PROTOCOL.md`. What it does
   earliest-joined connected player (while a match runs, a player of that match), and back
   to the host it passed from when that one returns (PROTOCOL.md section 4). Observers are
   never host, so they no longer leave and join again. There is no `claim`.
+- **House pitches** (2.1, dark until release day behind `HOUSE_PITCHES`; PROTOCOL.md
+  section 4b): three fixed codes, Beginner, Club and Pro. The pitch writes their lobby
+  itself (the engine's document with the bots at the house's level, open, and a `house`
+  mark), refuses a write that changes the level or the door (`error house`), never
+  idle-wipes them, and lists them in GET /open's `house` while anyone is on. The bots'
+  throws stay the host's client's, as on every pitch, so handing them on is the host's
+  succession: on a house pitch with no host coming back (`hostHome`), and a match whose
+  people all left ends at once rather than after 10 minutes.
 - **The kept replay** is built by the pitch from its own log when the `over` action
   lands, and pushed to AWS. No client uploads it (`keep` is gone).
 - **No engine on the server.** The pitch relays and keeps the log. It does not run the

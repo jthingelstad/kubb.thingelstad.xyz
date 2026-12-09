@@ -37,7 +37,8 @@ only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
 | `src/worker.mjs`       | the Worker: checks each request and hands it on                                            |
 | `src/pitch-do.mjs`     | `PitchDO`, one per pitch code: the core over hibernating sockets and SQLite                |
 | `src/lobby-do.mjs`     | `LobbyDO`, one for all: the open games list                                                |
-| `src/lobby.mjs`        | the list's rules, pure                                                                     |
+| `src/lobby.mjs`        | the list's rules, pure, and Playing now's sections                                         |
+| `src/house.mjs`        | the house pitches' fixed codes and the `HOUSE_PITCHES` and `PLAYING_NOW` switches          |
 | `src/push.mjs`         | pushes to AWS: envelope, signature, backoff, pure                                          |
 | `src/http.mjs`         | the Origin filter and CORS, pure                                                           |
 | `cloudflare.config.ts` | what `cf deploy` deploys                                                                   |
@@ -53,7 +54,9 @@ only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
   (the iPhone app) is let through; 429 past the address's connections (`admit()` in
   `src/worker.mjs`, also where a Turnstile check would go) or, for a pitch not yet made
   or with no player connected, its new pitches; 503 when the pitch holds `SOCKETS_MAX` sockets (PROTOCOL.md section 1).
-- `GET /open`: the open games list, CORS for `ALLOWED_ORIGINS`, cached 5 s.
+- `GET /open`: the open games list, CORS for `ALLOWED_ORIGINS`, cached 5 s; with
+  `HOUSE_PITCHES` or `PLAYING_NOW` on, Playing now's `house`, `join` and `watch` beside
+  `games`, which is unchanged (PROTOCOL.md section 5 "open").
 - `GET /dev/pitch?pitch=<code>` with `Authorization: Bearer <DEV_KEY>`: the object's
   numbers (version, commit order, when it woke and from what, sockets, `s`, head, stored
   actions, outbox, alarm, database size). `POST /dev/pitch?pitch=<code>&op=wipe` closes
@@ -65,30 +68,33 @@ only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
 Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 `wrangler.jsonc` has no `PUSH_URL`, so `npm run dev` never pushes to AWS):
 
-| Name                     | Meaning                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------- |
-| `VERSION`                | shown by `/health` and `/dev/pitch`; change it with each deploy                 |
-| `ALLOWED_ORIGINS`        | comma separated; an origin without a port matches any port (`http://localhost`) |
-| `PUSH_URL`               | the AWS receiver; unset, nothing is pushed and the outbox waits                 |
-| `COMMIT_ORDER`           | `relay-first` (the core's default) or `write-first`                             |
-| `DEV_WRITE_FIRST_PREFIX` | local only: codes starting with it run write first, to compare the two          |
-| `UNKNOWN_PITCH`          | `open` (default) or `refuse`                                                    |
-| `REFUSE_KID`             | `on`: a Kid match's `start` is refused `kid` (PROTOCOL.md "Kid matches"); `off` |
-| `LOG`                    | `1` on the deployed Worker: the everyday log lines are written ("Operate")      |
-| `OBSERVERS_MAX`          | the cap on observers a pitch (the core's default is 20)                         |
-| `ACTS_PER_MINUTE`        | stored actions a minute for a whole pitch (core default 120) ...                |
-| `ACTS_BURST`             | ... after a burst of this many (240)                                            |
-| `STARTS_PER_HOUR`        | matches started an hour on a pitch (30) ...                                     |
-| `STARTS_BURST`           | ... after a burst of this many (10)                                             |
-| `PUSHES_PER_DAY`         | `start` and `act` pushes one pitch makes a day (10 000; PROTOCOL.md "Pushes")   |
-| `PUSH_BYTES_PER_DAY`     | ... and their bytes (268435456, 256 MiB)                                        |
-| `ACTS_MAX`               | actions one match may log (3000)                                                |
-| `SOCKETS_MAX`            | open sockets on one pitch (64)                                                  |
-| `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                       |
-| `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)           |
+| Name                     | Meaning                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| `VERSION`                | shown by `/health` and `/dev/pitch`; change it with each deploy                  |
+| `ALLOWED_ORIGINS`        | comma separated; an origin without a port matches any port (`http://localhost`)  |
+| `PUSH_URL`               | the AWS receiver; unset, nothing is pushed and the outbox waits                  |
+| `COMMIT_ORDER`           | `relay-first` (the core's default) or `write-first`                              |
+| `DEV_WRITE_FIRST_PREFIX` | local only: codes starting with it run write first, to compare the two           |
+| `UNKNOWN_PITCH`          | `open` (default) or `refuse`                                                     |
+| `REFUSE_KID`             | `on`: a Kid match's `start` is refused `kid` (PROTOCOL.md "Kid matches"); `off`  |
+| `HOUSE_PITCHES`          | `on`: the three house pitches and GET /open's `house` (PROTOCOL.md 4b); `off`    |
+| `PLAYING_NOW`            | `on`: GET /open's `join` and `watch` (PROTOCOL.md section 5 "open"); `off`       |
+| `HOUSE_CODES_LOCAL`      | local and tests only: `beginner=<code>,club=<code>,pro=<code>` (`src/house.mjs`) |
+| `LOG`                    | `1` on the deployed Worker: the everyday log lines are written ("Operate")       |
+| `OBSERVERS_MAX`          | the cap on observers a pitch (the core's default is 20)                          |
+| `ACTS_PER_MINUTE`        | stored actions a minute for a whole pitch (core default 120) ...                 |
+| `ACTS_BURST`             | ... after a burst of this many (240)                                             |
+| `STARTS_PER_HOUR`        | matches started an hour on a pitch (30) ...                                      |
+| `STARTS_BURST`           | ... after a burst of this many (10)                                              |
+| `PUSHES_PER_DAY`         | `start` and `act` pushes one pitch makes a day (10 000; PROTOCOL.md "Pushes")    |
+| `PUSH_BYTES_PER_DAY`     | ... and their bytes (268435456, 256 MiB)                                         |
+| `ACTS_MAX`               | actions one match may log (3000)                                                 |
+| `SOCKETS_MAX`            | open sockets on one pitch (64)                                                   |
+| `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                        |
+| `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)            |
 
-None of these is set on either Worker today but `REFUSE_KID`, `off` until release day
-(anything but exactly `on` is off): the defaults are the ones above, each a positive
+None of these is set on either Worker today but `REFUSE_KID`, `HOUSE_PITCHES` and
+`PLAYING_NOW`, each `off` until release day (anything but exactly `on` is off): the defaults are the ones above, each a positive
 integer when set (anything else keeps the default). PROTOCOL.md section 9 says
 what honest play needs of them.
 
@@ -151,6 +157,17 @@ Retiring the old address, once no build that carries it is in use, takes two ste
 transfer of both classes to `pitch` (`exports.durableObject` with `state:
 "expecting-transfer"` there, then `state: "transferred"` here; the storage moves with
 them), then deleting `throwingwood-pitches`, on the owner's word.
+
+## Release day: house pitches and Playing now
+
+Both ship dark (`off` in `cloudflare.config.ts` and `wrangler.jsonc`), so a deploy before
+release day changes nothing a 2.0 app or today's web sees. On release day, once App
+Review has approved the 2.1 builds: set `HOUSE_PITCHES` and `PLAYING_NOW` to `"on"` in
+`cloudflare.config.ts` (and `wrangler.jsonc`, to keep them alike), bump `VERSION`, and
+deploy as below. A house pitch takes its option when its object next builds the pitch
+(after the deploy restarts it); its lobby is made at the next player's join. To turn
+them off again, set `off` and deploy: the codes are ordinary pitches again (idle-wiped
+30 days on), and /open is `{ now, games }`.
 
 ## Deploy with nobody there
 

@@ -162,7 +162,21 @@ export const OPTIONS = Object.freeze({
   // CARD_KEY, the pitches stack's `throwing-wood/card-key`). Null: no card is taken, and
   // a revision 3 join that carries one joins as a guest, told `why: "off"`.
   cardKey: null,
+  // null: an ordinary pitch. "beginner", "club" or "pro": one of the three house pitches
+  // (PROTOCOL.md "House pitches"; the plan's "House pitches", Jamie, 2026-12-08), at that
+  // level: its lobby made by the pitch with the bots at that level, kept for good, and
+  // always in the open games list's `house`. The object sets it for the three fixed codes
+  // only while the Worker's HOUSE_PITCHES is "on" (src/house.mjs); off, those codes are
+  // pitches like any other.
+  house: null,
+  // false: the open games list hears of a pitch only while it is listed, as before.
+  // true (the Worker's PLAYING_NOW "on"): an open game under way is reported to it
+  // whether or not a seat is free, for Playing now's games to watch.
+  playingNow: false,
 });
+
+// The house pitches' levels, the engine's seat levels (its lobby.SEAT_LEVELS).
+export const HOUSE_LEVELS = Object.freeze(["beginner", "club", "pro"]);
 
 export class PitchError extends Error {
   constructor(code, message, extra = {}) {
@@ -186,12 +200,20 @@ export function resolveOptions(options = {}) {
     throw new TypeError(`refuseKid: ${refuseKid}`);
   if (cardKey !== null && (typeof cardKey !== "string" || !cardKey))
     throw new TypeError("cardKey must be a key or null");
+  const house = options.house ?? OPTIONS.house;
+  if (house !== null && !HOUSE_LEVELS.includes(house))
+    throw new TypeError(`house: ${house}`);
+  const playingNow = options.playingNow ?? OPTIONS.playingNow;
+  if (typeof playingNow !== "boolean")
+    throw new TypeError(`playingNow: ${playingNow}`);
   return Object.freeze({
     limits,
     commitOrder,
     unknownPitch,
     refuseKid,
     cardKey,
+    house,
+    playingNow,
   });
 }
 
@@ -955,13 +977,131 @@ function dropMember(cx, id) {
 function abandonIfDue(cx) {
   const { st, now } = cx;
   const since = matchAwaySince(st);
-  if (since === null || now - since < st.opts.limits.abandonMs) return;
+  if (since === null) return;
+  if (now - since < st.opts.limits.abandonMs && !houseMatchLeft(st)) return;
   const M = st.match;
   M.over = true;
   cx.dirty.head = true;
   cx.notes.push({ what: "abandoned", n: M.n, seq: M.seq });
   const doc = freshLobby(st.doc.value, connectedIds(st));
   if (doc) writeFresh(cx, doc);
+}
+
+// ---------- house pitches (PROTOCOL.md "House pitches") ----------
+
+// A house pitch's running match none of whose people is a member any more (each sent
+// `leave`, was taken off or gave up their place): nobody can come back to it as its
+// player, so it ends now rather than after abandonMs, and whoever is in the lobby (a
+// stranger from the open games list) can play. Only a header that names its people.
+function houseMatchLeft(st) {
+  if (!st.opts.house || !running(st)) return false;
+  const people = matchPlayers(st);
+  if (!people || people.size === 0) return false;
+  for (const id of people) if (st.members.has(id)) return false;
+  return true;
+}
+
+// A house pitch's lobby as the pitch makes it: the engine's lobby document (its
+// lobbyOf of nothing) with the bots at the house's level (`settings.computer`: an empty
+// side is the computer's, at that level), the throw to go on (the clients' default for
+// a new pitch), open (on the open games list), and `house`, which marks it: the level,
+// and the name, which comes from the engine's `pitch.houseNames` once the clients carry
+// it (null until then). Every engine since 0.17 keeps a top-level key it does not know
+// (its lobbyOf), so the 2.0 apps keep `house` through every write.
+export function houseDoc(level) {
+  return {
+    v: 1,
+    teams: { A: [], B: [] },
+    options: {},
+    settings: { computer: level, togo: "on" },
+    open: true,
+    started: false,
+    n: 0,
+    match: null,
+    house: { level, name: null },
+  };
+}
+
+// The document `doc` made a house pitch's at `level`, or null when it is one already:
+// a pitch with no document gets houseDoc; one with a document (a code played before
+// the switch went on) keeps its teams and options and gets the house's level, its
+// computer seats at that level, open, and the mark.
+export function houseLobby(doc, level) {
+  if (!isObject(doc)) return houseDoc(level);
+  const out = { ...doc };
+  let changed = false;
+  if (!isObject(out.house) || out.house.level !== level) {
+    out.house = {
+      level,
+      name: isObject(out.house) ? (out.house.name ?? null) : null,
+    };
+    changed = true;
+  }
+  if (!isObject(out.settings) || out.settings.computer !== level) {
+    out.settings = {
+      ...(isObject(out.settings) ? out.settings : {}),
+      computer: level,
+    };
+    changed = true;
+  }
+  if (isObject(out.computers)) {
+    const cs = {};
+    let moved = false;
+    for (const [k, r] of Object.entries(out.computers)) {
+      if (isObject(r) && r.level !== level) {
+        cs[k] = { ...r, level };
+        moved = true;
+      } else cs[k] = r;
+    }
+    if (moved) {
+      out.computers = cs;
+      changed = true;
+    }
+  }
+  if (out.open !== true) {
+    out.open = true;
+    changed = true;
+  }
+  return changed ? out : null;
+}
+
+// Why a lobby write or a start's document does not keep a house pitch what it is, or
+// null when it does: the mark and its level, the bots' level (`settings.computer` and
+// every computer seat's), and open. Refused `house` (section 5): every client takes an
+// error to a write as a write that did not land.
+export function houseProblem(doc, level) {
+  if (!isObject(doc)) return "doc";
+  if (!isObject(doc.house) || doc.house.level !== level) return "house";
+  if (!isObject(doc.settings) || doc.settings.computer !== level)
+    return "level";
+  if (isObject(doc.computers))
+    for (const r of Object.values(doc.computers))
+      if (isObject(r) && r.level !== level) return "level";
+  if (doc.open !== true) return "open";
+  return null;
+}
+
+// The level the bots play at on a pitch, from its lobby document, for the open games
+// list: a house pitch's level; else the level of its computer seats, and of the
+// computer that plays an empty side when one side has people and the other none
+// (`settings.computer`, the engine's default "club"); "mixed" when they differ; null
+// when no bot plays (people on both sides and no seats) or for Kid, which is no level.
+export function docLevel(doc, house = null) {
+  if (house) return house;
+  if (!isObject(doc)) return null;
+  const levels = new Set();
+  if (isObject(doc.computers))
+    for (const r of Object.values(doc.computers))
+      if (isObject(r) && typeof r.level === "string") levels.add(r.level);
+  const teams = isObject(doc.teams) ? doc.teams : {};
+  const size = (side) => (Array.isArray(teams[side]) ? teams[side].length : 0);
+  if ((size("A") === 0) !== (size("B") === 0)) {
+    const c = isObject(doc.settings) ? doc.settings.computer : undefined;
+    levels.add(typeof c === "string" ? c : "club");
+  }
+  const known = [...levels].filter((l) => HOUSE_LEVELS.includes(l));
+  if (known.length !== levels.size || known.length === 0) return null;
+  return known.length === 1 ? known[0] : "mixed";
 }
 
 // The member ids the pitch's own records give a place: the lobby document's teams
@@ -1103,6 +1243,13 @@ function succeed(cx) {
     st.hostAway = null;
     cx.dirty.pitch = true;
   }
+  // A house pitch has no host to come back: its members are strangers who come and
+  // go, so a host that went away does not take the host (and the bots' throws) back
+  // from whoever has it now (PROTOCOL.md "House pitches").
+  if (st.opts.house && st.hostHome !== null) {
+    st.hostHome = null;
+    cx.dirty.pitch = true;
+  }
   const home = st.hostHome === null ? null : st.members.get(st.hostHome);
   if (home?.conn && home.role === "player") {
     const back = st.host !== st.hostHome;
@@ -1121,7 +1268,8 @@ function succeed(cx) {
   if (!next) return false;
   // passed from a host that is away, not gone: it is the one that hosts again on its
   // return (the first such, through any number of hands)
-  if (st.host !== null && st.hostHome === null) st.hostHome = st.host;
+  if (st.host !== null && st.hostHome === null && !st.opts.house)
+    st.hostHome = st.host;
   st.host = next;
   st.hostAway = null;
   cx.dirty.pitch = true;
@@ -1178,7 +1326,12 @@ function onJoin(cx, conn, c, msg) {
   // join cannot tell a pitch that is not being played from one that does not exist.
   if (role === "observer" && !m && (st.fresh || !playerOn(st)))
     throw new PitchError("no-pitch", "Nobody is on this pitch.");
-  if (st.fresh && st.opts.unknownPitch === "refuse" && msg.create !== true)
+  if (
+    st.fresh &&
+    st.opts.unknownPitch === "refuse" &&
+    msg.create !== true &&
+    !st.opts.house
+  )
     throw new PitchError("no-pitch", "There is no such pitch.");
   // Taken off by the host: refused for the pitch's life. `replaced` is what every
   // client already takes as the end (closed for good, "Open somewhere else"); `why`
@@ -1232,7 +1385,7 @@ function onJoin(cx, conn, c, msg) {
       );
     let here = 0;
     for (const x of st.members.values()) if (x.addr === place) here++;
-    if (st.open && here >= L.membersPerPlace)
+    if ((st.open || st.opts.house) && here >= L.membersPerPlace)
       throw new PitchError(
         "full",
         `This pitch has all the members one place can have (${L.membersPerPlace}).`,
@@ -1311,6 +1464,12 @@ function onJoin(cx, conn, c, msg) {
       : { taken: false, why: r.why, message: CARD_WHY[r.why] };
   } else m.card = null;
   if (!m.card) delete m.card;
+  // A house pitch's lobby is the pitch's to make, on its first use (and kept so between
+  // matches): in the joiner's `joined`, as a `doc` to anyone else on.
+  if (st.opts.house && role === "player" && !running(st)) {
+    const doc = houseLobby(st.doc.value, st.opts.house);
+    if (doc) writeFresh(cx, doc);
+  }
   const old = m.conn;
   m.me = me;
   m.conn = conn;
@@ -1584,6 +1743,13 @@ function checkDocWrite(cx, who, msg) {
     throw new PitchError(
       "bad-name",
       "A name here is not one the game makes. Pick names with the game.",
+    );
+  // A house pitch stays at its level and open (PROTOCOL.md "House pitches").
+  const house = cx.st.opts.house;
+  if (house && houseProblem(msg.doc, house))
+    throw new PitchError(
+      "house",
+      "This is a house pitch: its level and its place on the open games list stay as they are.",
     );
 }
 
@@ -2135,15 +2301,41 @@ function onOpen(cx, who, msg) {
       "bad-message",
       "`open` must be { seats, state } or null.",
     );
-  st.open = { made: st.open?.made ?? now, seats: o.seats, state: o.state };
+  // the score so far, for Playing now's games under way (2.1; optional, so every
+  // client before it sends none): { A, B }, whole numbers 0 to SCORE_MAX
+  const score = o.score ?? null;
+  if (score !== null && !isScore(score))
+    throw new PitchError(
+      "bad-message",
+      "`open.score` must be { A, B }, whole numbers, or null.",
+    );
+  st.open = {
+    made: st.open?.made ?? now,
+    seats: o.seats,
+    state: o.state,
+    ...(score ? { score: { A: score.A, B: score.B } } : {}),
+  };
   cx.dirty.pitch = true;
 }
 
-// What the open games list shows of this pitch, or null when it is not listed: open,
-// waiting or playing, someone on it, a free seat, and room for one more player.
+const SCORE_MAX = 999;
+const isScore = (x) =>
+  isObject(x) &&
+  SIDES.every((k) => Number.isInteger(x[k]) && x[k] >= 0 && x[k] <= SCORE_MAX);
+
+// What the open games list holds of this pitch, or null when it holds nothing:
+//
+// - `listed`: today's open games (`games` in GET /open): open, waiting or playing,
+//   someone on it, a free seat, and room for one more player;
+// - with `playingNow`, an open game under way (`state` playing, a player on), listed
+//   or not, for Playing now's games to watch (2.1);
+// - a house pitch while anyone is on it, open or not, for Playing now's `house`.
+//
+// Counts, state, level and score: never a name or a member id.
 export function listingEntry(st) {
   const o = st.open;
-  if (!o || o.state === "over") return null;
+  const house = st.opts.house;
+  if (!house && (!o || o.state === "over")) return null;
   let players = 0;
   let watchers = 0;
   let playerMembers = 0;
@@ -2155,10 +2347,49 @@ export function listingEntry(st) {
       else if (id !== st.host && id !== st.hostHome) evictable = true;
     } else if (m.conn) watchers++;
   }
-  if (players === 0 || players >= o.seats) return null;
-  if (playerMembers >= st.opts.limits.players && !evictable) return null;
-  return { made: o.made, players, watchers, seats: o.seats, state: o.state };
+  const roomy = !(playerMembers >= st.opts.limits.players && !evictable);
+  const listed = Boolean(
+    o && o.state !== "over" && players > 0 && players < o.seats && roomy,
+  );
+  // What Playing now shows besides today's counts, only while one of its switches is
+  // on: with both off an entry is exactly what it was (2.0's list, byte for byte). Each
+  // field only when it says something: `listed` when false, `house`, `level`, `score`.
+  const more = {};
+  if (house || st.opts.playingNow) {
+    if (!listed) more.listed = false;
+    if (house) more.house = house;
+    const level = docLevel(st.doc.value, house);
+    if (level) more.level = level;
+    if (o?.score) more.score = o.score;
+  }
+  if (house) {
+    if (players + watchers === 0) return null;
+    const seats = Math.max(1, LIMITS.seatsMax - seatCount(st.doc.value));
+    return {
+      made: st.made ?? 0,
+      players,
+      watchers,
+      seats: o?.seats ?? seats,
+      // the pitch's own word: a match runs or it does not
+      state: running(st) ? "playing" : "waiting",
+      ...more,
+    };
+  }
+  const watchable = st.opts.playingNow && o.state === "playing" && players > 0;
+  if (!listed && !watchable) return null;
+  return {
+    made: o.made,
+    players,
+    watchers,
+    seats: o.seats,
+    state: o.state,
+    ...more,
+  };
 }
+
+// The computer seats a lobby document holds (engine 0.17's `computers`).
+const seatCount = (doc) =>
+  isObject(doc?.computers) ? Object.keys(doc.computers).length : 0;
 
 const sameEntry = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -2185,8 +2416,10 @@ function settle(cx) {
     cx.dirty.pitch = true;
   }
 
+  // a house pitch is kept for good (PROTOCOL.md "House pitches")
   if (
     !st.fresh &&
+    !st.opts.house &&
     !anyoneOn(st) &&
     now - st.touched >= L.idleMs &&
     st.outbox.size === 0 &&
@@ -2208,7 +2441,7 @@ function nextAlarm(st, now) {
   if (st.listing.entry) due.push(st.listing.at + L.listRefreshMs);
   const owed = owedAt(st);
   if (owed !== null) due.push(Math.max(owed, now + 1));
-  if (!st.fresh && !anyoneOn(st) && st.outbox.size === 0)
+  if (!st.fresh && !st.opts.house && !anyoneOn(st) && st.outbox.size === 0)
     due.push(st.touched + L.idleMs);
   const away = matchAwaySince(st);
   if (away !== null) due.push(Math.max(away + L.abandonMs, now + 1));
