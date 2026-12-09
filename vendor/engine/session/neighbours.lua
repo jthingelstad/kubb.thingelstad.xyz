@@ -48,7 +48,7 @@ neighbours.tune = {
 	thin = 2,             -- a pose every thin / 50 s (2: 25 a second, enough for a far pitch)
 	poseScale = 1000,     -- poses and items to the millimetre (and 0.001 of a quaternion)
 	-- the levels a pitch's two teams are drawn from, by weight: most club, some beginner,
-	-- a few pro, as at an open tournament (Kid is not among them)
+	-- a few pro, as at an open tournament
 	levels = { beginner = 3, club = 5, pro = 2 },
 	players = { 3, 6 },   -- a team's size, drawn
 	maxTurns = 40,        -- a match still going at this turn is resigned

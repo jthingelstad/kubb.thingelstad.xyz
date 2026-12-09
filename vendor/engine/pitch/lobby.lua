@@ -27,9 +27,9 @@
 --     `computers` and reads, cleans and writes exactly as before.
 --   * a person's throw level (since 1.3): a member's `me.throw` (easy, standard or hard)
 --     goes into lineup and matchOptions when easy or hard. No vector's `me` has one.
---   * no Kid pitch (since 2.1): Kid is not on the Computer row and setOptions refuses it;
---     a document an older engine set to Kid keeps it as written but reads and starts as
---     club. No vector names Kid.
+--   * no Kid (since 2.1; Kid mode was removed from the engine in 2.1.1): Kid is not on the
+--     Computer row and setOptions refuses it; a document an older engine set to Kid keeps
+--     it as written but reads and starts as club. No vector names Kid.
 import "core/tw"
 import "version"
 import "session/json"
@@ -51,10 +51,8 @@ lobby.SEATS = 2 * lobby.TEAM_MAX
 lobby.SIDES = { "A", "B" }
 lobby.NAME_MAX = 16
 -- The computer's levels, the Computer row's (2.1.0: Beginner, Club and Pro, the badges'
--- three). Kid was the first from 0.15 to 1.13; since 2.1 it is not a level but a game of
--- its own, played on one device and never on a pitch (Jamie, 2026-12-08: "Kid mode is not
--- a level. It is a specific game mode. And online play should not even be an option in
--- kid mode"; docs/notes/kid-mode.md "Its own game, offline").
+-- three). Kid was the first from 0.15 to 1.13; 2.1.0 took it off the row, and 2.1.1 took
+-- Kid mode out of the engine (Jamie, 2026-12-09; docs/notes/kid-mode.md).
 lobby.LEVELS = { "beginner", "club", "pro" }
 -- The Computer setting an engine from 0.15 to 1.13 could write: kept in a document as
 -- written, read as club (docs/PITCH.md "Differences", 13).
@@ -129,7 +127,7 @@ lobby.MATCH_OPTIONS = {
 	-- (1.4.0) who throws first, thrown for before turn 1 (core/togo); off: Team A first.
 	-- Before Computer, which stays the last row
 	{ "togo", "Throw to go", { { "on", "On" }, { "off", "Off" } } },
-	-- (2.1.0) Beginner, Club and Pro: Kid is a game of its own, never a pitch's
+	-- (2.1.0) Beginner, Club and Pro
 	{ "computer", "Computer", { { "beginner", "Beginner" }, { "club", "Club" }, { "pro", "Pro" } } },
 }
 
@@ -396,8 +394,7 @@ end
 -- have: "cpu:" and a number (the pitch server's member ids are letters, digits, "_" and
 -- "-"). Its record is in the document's top-level `computers`, by seat id:
 --   computers: { "cpu:1": { level: "pro", name: "Bold Birch" }, ... }
--- `level` is Beginner, Club or Pro (Kid is the match's: the Computer option, which makes
--- every computer of a Kid match the Kid computer); `name` a generated player name, absent
+-- `level` is Beginner, Club or Pro; `name` a generated player name, absent
 -- when none is kept (shown as "Computer"). A seat id in a team with no good record, or
 -- a record no team holds, is dropped by lobbyOf, so a document never half-holds one.
 lobby.SEAT_LEVELS = { "beginner", "club", "pro" }

@@ -14,8 +14,10 @@
 --
 -- Jamie, 2026-12-08: badges reward "the kubb a real player is proud of, and the habit of
 -- playing together"; they never punish a missed week. Levels are the game's own three,
--- Beginner, Club and Pro; a badge's first earn is Beginner. Bots earn nothing, a Kid match
--- earns nothing, and a match on one device (against a bot) earns Throws and Matches only.
+-- Beginner, Club and Pro; a badge's first earn is Beginner. Bots earn nothing, and a match
+-- on one device (against a bot) earns Throws and Matches only. (2.1.0 also refused a Kid
+-- match's facts, `kid`; Kid mode went in 2.1.1, and facts stored with `kid: true` still
+-- count for nothing.)
 import "core/tw"
 import "core/scenes"
 import "session/json"
@@ -279,7 +281,7 @@ local MEASURES = {
 	night = function(_, list) return badges.nights(list) end,
 }
 
--- Does this match count toward this badge? A bot's seat and a Kid match never; a match on
+-- Does this match count toward this badge? A bot's seat never (nor 2.1.0's Kid facts); a match on
 -- one device only toward Throws and Matches; a badge with a season only in that season.
 local function counts(def, m, season)
 	if type(m) ~= "table" or m.bot == true or m.kid == true then return false end

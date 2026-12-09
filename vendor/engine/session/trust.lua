@@ -210,12 +210,6 @@ function trust.rebuild(d)
 	else
 		s = session.newFromSetup(d.setup)
 	end
-	-- (2.1.0) a shared match is never a Kid match: Kid is a game of its own on one device
-	-- (docs/notes/kid-mode.md "Its own game, offline"), and a pitch on this engine never
-	-- starts one (pitch/lobby), so a start or setup that makes one is refused
-	if s.kind == "match" and s.opts.rules == "kid" then
-		error("rebuild: a shared match is never a Kid match", 0)
-	end
 	s:setControl(trust.NOBODY)
 	local check = d.check ~= false
 	local out = { total = #d.log, applied = 0, h0ok = true }

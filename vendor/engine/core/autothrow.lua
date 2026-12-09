@@ -45,14 +45,14 @@ autothrow.tune = {
 	                         -- thrower's hand does, not a thing a level's name decides (until
 	                         -- 0.10: beginner 0, club 1, pro 2). One tap is the least that holds
 	                         -- the nose to the touch; the levels differ by their swings' mistakes
-	swingScale = { kid = 1.5, beginner = 2.2, club = 1.5, pro = 1 },
+	swingScale = { beginner = 2.2, club = 1.5, pro = 1 },
 	-- the king shot (0.18.0): one throw from the baseline that ends the game, or loses it
 	-- when it fells a kubb with it (II.B), under the most pressure of any. Its swing's
 	-- mistakes and its nerves are the level's times kingScale, set in the Gym so each
 	-- level's king shots sit in its row (docs/reference/play-levels.json g.kingHit;
 	-- docs/notes/gym.md "The king shot"). The computer throws it on the line before
 	-- (plan.sharedArcFor), whatever field.drive says
-	kingScale = { kid = 1, beginner = 1.4, club = 1.6, pro = 1.3 },
+	kingScale = { beginner = 1.4, club = 1.6, pro = 1.3 },
 	batonShort = 0,          -- m the baton's target is short of the kubb's center: none, the
 	                         -- center, where a player's target snaps (measured 2026-11-15 with
 	                         -- the plan's arcs: a clean baton landing up to 0.2 m past the
@@ -144,7 +144,6 @@ autothrow.tune = {
 	-- centre line p90 0.86 m against 1.25; docs/notes/computer-player.md "The row's depth").
 	-- Pro lays columns (cpu.tune.depth), which this does not reach.
 	inkast = {
-		kid = { spin = 0, hand = 0.6, group = 0, row = 0 },   -- 0.15.0: tossed out, as a beginner, rougher
 		beginner = { spin = 0, hand = 0.5, group = 0, row = 0 },
 		club = { spin = 1, hand = 0.26, group = 1, row = 1, basketY = 4.45, rowCap = 1, rowPast = 0.15 },
 		pro = { spin = 1, hand = 0.06, group = 1, row = 1, basketY = 4.3, rowCap = 1, rowPast = 0.15 },
@@ -179,13 +178,13 @@ autothrow.tune = {
 	-- Gym's side-against-side measurements: --set autothrow.tune.tiltApart=0).
 	tiltApart = 1,
 	apart = {
-		swingScale = { kid = 1.5, beginner = 2.55, club = 1.6, pro = 1 },
-		kingScale = { kid = 1, beginner = 1, club = 1.15, pro = 1.3 },
+		swingScale = { beginner = 2.55, club = 1.6, pro = 1 },
+		kingScale = { beginner = 1, club = 1.15, pro = 1.3 },
 		-- the level's nerves (nervesDeg and nervesLen) and tumble's spread (tumbleSd) times these
-		nerves = { kid = 1, beginner = 0.6, club = 1, pro = 1 },
-		tumble = { kid = 1, beginner = 1, club = 1, pro = 1 },
-		tiltSd = { kid = 7, beginner = 7, club = 5, pro = 3.5 },   -- degrees
-		heli = { kid = 0.02, beginner = 0.015, club = 0.003, pro = 0.001 },
+		nerves = { beginner = 0.6, club = 1, pro = 1 },
+		tumble = { beginner = 1, club = 1, pro = 1 },
+		tiltSd = { beginner = 7, club = 5, pro = 3.5 },   -- degrees
+		heli = { beginner = 0.015, club = 0.003, pro = 0.001 },
 		heliDeg = { 32, 55 },   -- a helicopter's tilt, even between these (over legalTiltDeg)
 	},
 }

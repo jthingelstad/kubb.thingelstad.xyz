@@ -112,10 +112,11 @@ local function game(g)
 	if (g.phase == "over") ~= (g.winner ~= nil) then return "a winner exactly when the game is over" end
 	if not sideOr(g.winner) then return "the winner is not A or B" end
 	if g.phase == "over" and type(g.how) ~= "string" then return "a game over says how" end
-	if g.rules ~= nil and g.rules ~= "kid" then return "not rules the engine knows" end
+	-- (2.1.1) one set of rules: a Kid game (2.1.0 and before) is not one this engine plays
+	if g.rules ~= nil then return "not rules the engine knows" end
 	if not tbl(g.king) or g.king.id ~= "king" or not pose(g.king.pose) then return "the king is not the king" end
-	-- exactly the kubbs a game has: five a side (three by the Kid rules), a1.. and b1..
-	local per = #tw.rules.baseXFor(g.rules)
+	-- exactly the kubbs a game has: five a side, a1.. and b1..
+	local per = #tw.pitch.baseX
 	if not tbl(g.kubbs) or not tbl(g.ids) or #g.ids ~= 2 * per then return "not the kubbs a game has" end
 	local n = 0
 	for _ in pairs(g.kubbs) do n = n + 1 end

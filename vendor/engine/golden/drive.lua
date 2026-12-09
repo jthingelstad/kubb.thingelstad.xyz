@@ -13,7 +13,7 @@
 -- resignation at once and one pending until the team's turn, a person who throws kubbs
 -- near the middle against the pro computer (field.king moves its stance; the driver fails
 -- the match if it never does), and a record-mode game (no physics: the hash of the game
--- file after each event). The Kid matches are m18 and m19. Since 1.5.0 a shared match you do
+-- file after each event). (m18 and m19, the Kid matches, went with Kid mode in 2.1.1.) Since 1.5.0 a shared match you do
 -- not have to trust: m28, a match applied again action by action through applyFrom with the
 -- live check and then rebuilt from its log, and m29, the blind throw to go (commit, then
 -- reveal); and every throw and baton to go of every match is held to the live check as it
@@ -107,26 +107,8 @@ function golden.matches()
 		},
 		near = { 0.35, 0.75, 1.25, 1.9, 2.0 },
 	}
-	-- Since 0.15.0, the Kid rules (core/rules rules.kid): the Kid computer makes a Kid match,
-	-- chosen as a client chooses it. A person (throwing as m13's does, on the Kid meter)
-	-- against the Kid computer ...
-	out[18] = {
-		name = "m18-grass-off-A-near-kid",
-		opts = {
-			mode = "match", cpu = "B", computer = "kid", seed = 1018, surface = "grass",
-			wind = "off", first = "A", start = START, maxTurns = 10,
-		},
-		near = { 0.35, 0.75, 1.25, 1.9, 2.0 },
-	}
-	-- ... and the Kid computer both sides, played to the end (seed 1020: one of its batons
-	-- is a helicopter, which counts).
-	out[19] = {
-		name = "m19-sand-light-B-kid",
-		opts = {
-			mode = "match", cpu = "both", computer = "kid", seed = 1020, surface = "sand",
-			wind = "light", first = "B", start = START, maxTurns = 20,
-		},
-	}
+	-- (m18 and m19, the Kid matches, were retired with Kid mode in 2.1.1: rule.mjs RETIRED.
+	-- The numbers are not reused, so every other match keeps its name.)
 	-- Since 0.17.0, computer players in teams (docs/SESSION.md "Computer players"): a
 	-- person (throwing as m13's does) with a pro computer partner against a team of two
 	-- computers at club and beginner, the kubbs raised by hand ...
@@ -256,7 +238,10 @@ function golden.matches()
 				wind = pitch.wind or "off", first = "A", start = START, maxTurns = 3 },
 		}
 	end
-	return out
+	-- in order, without the retired numbers' holes
+	local list = {}
+	for i = 1, 29 + #pitches do if out[i] then list[#list + 1] = out[i] end end
+	return list
 end
 
 -- Record mode's game for m27: five turns of the worked example (tests/fixtures/record/

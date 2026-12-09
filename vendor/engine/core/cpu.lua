@@ -62,7 +62,7 @@ cpu.tune = {
 	-- instead of the line before (plan.sharedArcFor). Built first for a close group only
 	-- (another standing field kubb within 45 cm, the front one within 5 m); the line for
 	-- every baton beat that side against side, 56.0% at club and 55.0% at pro
-	-- (docs/reference/plays/field.md field.drive). Beginner and kid do not know it
+	-- (docs/reference/plays/field.md field.drive). Beginner does not know it
 	drive = {
 		on = 1, beginner = 0, club = 1, pro = 1,
 	},
@@ -99,7 +99,7 @@ cpu.tune = {
 	-- position is rare between computers and common against a person who throws kubbs near
 	-- the middle
 	king = {
-		on = 1, kid = 1, beginner = 1, club = 1, pro = 1,
+		on = 1, beginner = 1, club = 1, pro = 1,
 		shortFar = 0.12,   -- m across: a king this far or more short of the aim point (shortFrom) ...
 		shortFrom = 1.0,
 		shortNear = 0.3,   -- ... rising to this at the aim point
@@ -350,10 +350,9 @@ local function decideToss(s, r, lname, t)
 	-- inkast.roll: spun to roll toward the sideline (the plan aims short of the spot by
 	-- the roll); a level the inkast table does not name spins drillSpin
 	local spin = ik and ik.spin * side or t.drillSpin
-	-- from the line a kubb is thrown from: the baseline, or in a Kid match (s.kid, 0.15.0)
-	-- the Kid line, which its setup's forwardY is
+	-- from the line a kubb is thrown from: the baseline
 	local intent = { tx = tx, ty = ty, basket = side, spin = spin, arc = plan.arcFor("drill"),
-		standY = (s.kid and s.forwardY) or s.lineY }
+		standY = s.lineY }
 	-- a kubb aimed beside one already down carries out inkast.roll; one aimed at the
 	-- basket or the clear spot nearest it, inkast.corner
 	local play = (how == "row" or how == "into") and "inkast.roll" or "inkast.corner"
@@ -642,7 +641,7 @@ end
 
 -- The decision for match setup s (view frame) at level (a tw.plan level name; default
 -- the thrower's, then autothrow.tune.level). Tosses: the basket (inkast.corner) and the
--- spot in it (inkast.roll), drilled from the baseline (a Kid match's Kid line). Batons: the nearest live target,
+-- spot in it (inkast.roll), drilled from the baseline. Batons: the nearest live target,
 -- at a field the lane with the most kubbs (field.roles), stood behind as far forward as
 -- allowed. Draws only for the basket's coin, from a stream of its own forked from r
 -- (cpu.tune.stream, 1.5.0): r, the throw's stream, is left where it stood.
@@ -666,9 +665,7 @@ end
 -- which needs Choose's own random stream (cpu.tune.stream since 1.5.0, which the raise is
 -- not given yet; the throw's stream must not be drawn from for it: docs/notes/computer-player.md, "Rules this design
 -- keeps"). A level not named here raises apart.
--- Kid (0.15.0, docs/notes/kid-mode.md) raises as simply as a beginner, `first`: never
--- `apart` or `par`, which spread or break up a child's kubbs on purpose.
-cpu.raising = { kid = "first", beginner = "first", club = "apart", pro = "par" }
+cpu.raising = { beginner = "first", club = "apart", pro = "par" }
 
 -- A person's side, when the engine raises for it (RAISING: AUTOMATIC) and as the end
 -- offered first when the person raises by hand: the engine's best advice.

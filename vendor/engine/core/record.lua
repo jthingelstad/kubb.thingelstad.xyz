@@ -87,7 +87,6 @@ end
 function record.new(setup)
 	if type(setup) ~= "table" then fail("new: a game setup table") end
 	if setup.rules ~= nil and setup.rules ~= "standard" then
-		if setup.rules == "kid" then fail("new: record mode has no Kid rules (rules = \"kid\")") end
 		fail("new: rules is \"standard\" (U.S. Championship 4.0) or left out")
 	end
 	local opening = setup.opening or "2-4-6"
