@@ -792,28 +792,39 @@ A seat whose `keep` came from a pitch server without commitments cannot be claim
 ## Pitch places
 
 A pitch's maker can give it a place (Jamie, 2026-12-08; the plan's "Pitches near me"): a
-generated name, its scene, a town picked from the city search, and whether it is listed
-for "near me". A pitch is unlisted by default. `social.mjs` is the code.
+generated name, its scene, where it is, and whether it is listed for "near me". A pitch
+is unlisted by default. `social.mjs` is the code.
 
-| Call                 | Method | Body or query                           | Answer          |
-| -------------------- | ------ | --------------------------------------- | --------------- |
-| `pitch/<code>/place` | GET    |                                         | `200 { place }` |
-| `pitch/<code>/place` | PUT    | `{ name, scene, town, listed, proof? }` | `200 { place }` |
+Where it is is a point, not a town (Jamie, 2026-12-09: "for players having a city the way
+we are doing it today works. For pitches though I think those need to be location based
+using coordinates"). The web takes it from the device's location (USE MY LOCATION) or a
+town from the city search, whose point it sends; the api keeps `[lat, lon]` rounded to
+0.01 degree (about 1 km north to south, less east to west: which part of town, never a
+house), and tells it only to the place's maker.
 
-`place` is `{ code, name, scene, town, listed, regulars, games, last, mine }`: `town` a
-city as the city search gives it, `regulars` the signed-in players who have played there,
+| Call                 | Method | Body or query                                          | Answer          |
+| -------------------- | ------ | ------------------------------------------------------ | --------------- |
+| `pitch/<code>/place` | GET    |                                                        | `200 { place }` |
+| `pitch/<code>/place` | PUT    | `{ name, scene, point: { lat, lon }, listed, proof? }` | `200 { place }` |
+
+`place` is `{ code, name, scene, point, listed, regulars, games, last, mine }`: `point`
+`{ lat, lon }` to 0.01 degree for its maker's session and null for anyone else,
+`regulars` the signed-in players who have played there,
 `games` the matches finished there since it had a place, `last` when the last ended
 (epoch ms, or null), `mine` true only for its maker's session. Anyone with the code reads
 it (`404 no-place` before it has one), as anyone with the code can open the pitch; it
 never names its maker.
 
-`PUT` needs a session (`401 signed-out`). `name` must be a pitch name the word lists
-make: the engine's pitch names, themed to each scene, come with engine 2.1; until
-`names-words.json` has a `pitch` kind a team name is taken (`pitchNameValid`, the seam),
-else `400 bad-name`. `scene` is a scene id (`400 bad-scene`), `listed` a boolean
-(`400 bad-message`), and `town` must come back from the city search as it is
-(`400 bad-town`; the search not answering is `503 unavailable`). The account limit on
-changes applies (`429 slow-down`).
+`PUT` needs a session (`401 signed-out`). `name` must be one of the engine's pitch names
+(2.1, themed to each scene: every name in `backend/pitch-server/pitch-names.json`, which
+`tools/names-words.mjs` writes from the vendored engine and `check` holds to it), or a
+team name a page from before 2.1 made (`pitchNameValid`), else `400 bad-name`. `scene` is
+a scene id (`400 bad-scene`), `listed` a boolean (`400 bad-message`), and `point` an
+object whose `lat` (-90 to 90) and `lon` (-180 to 180) are numbers (`400 bad-point`). A
+body without `point` but with `town`, as the web sent before points (1.47 and earlier), is
+taken when the town comes back from the city search as it is, as that town's point
+(`400 bad-point` otherwise; the search not answering is `503 unavailable`). The account
+limit on changes applies (`429 slow-down`).
 
 **Who the maker is.** Until player cards ride on the pitch (protocol revision 3), the pitch
 cannot tell the api which account made it, and a member id is not a credential. So the
@@ -842,11 +853,14 @@ can claim it again from a new account with the same proof.
 | -------------- | ------ | ------------ | ------------------------- |
 | `pitches/near` | GET    | `?lat=&lon=` | `200 { pitches: [near] }` |
 
-Without `lat` and `lon` the session's card's city is the point; with neither,
-`400 bad-place`. The point is rounded to 0.1 degree, as every point here is. `near` is `{
-code, name, scene, town: { name, region, country }, km, regulars, games, last }`, listed
-pitches only, nearest first, at most 50. The map is in cells of whole degrees (an area is
-`<floor lat>:<floor lon>`, "44:-94"): a listed pitch has one row in its town's cell, and
+`lat` and `lon` are the device's location (the web asks for it only on USE MY LOCATION,
+or when the browser already allows it), rounded to 0.01 degree, used for the search and
+not kept. Without them the session's card's city is the point; with neither,
+`400 bad-place`. `near` is `{ code, name, scene, km, regulars, games, last }`, listed
+pitches only, nearest first, at most 50; `km` whole kilometres, at least 1 (a point is
+kept to about 1 km). A pitch's place never says its town or its point to anyone but its
+maker. The map is in cells of whole degrees (an area is
+`<floor lat>:<floor lon>`, "44:-94"): a listed pitch has one row in its point's cell, and
 a search reads the cell of the point and the eight around it, so it finds every listed
 pitch within about 111 km (less east to west far from the equator), and some further.
 Searches from one network: 120 an hour (`429 slow-down`). No session is needed: listing
@@ -926,30 +940,30 @@ function's reads and writes only the rows Watch a pitch needs (pk `pitch#`, `acc
 without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 (`hash("email", address)`).
 
-| pk                    | sk                                             | What                                                                                                                          |
-| --------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `acct#<id>`           | `email`                                        | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list          |
-| `acct#<id>`           | `card`                                         | `{ name, king, city, country, point, changed }`                                                                               |
-| `acct#<id>`           | `session#<hash>`                               | `{ made, used, exp }` (seconds): a session, by its token's hash                                                               |
-| `email#<hash>`        | `acct`                                         | `{ id }`: which account an address signs in to                                                                                |
-| `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's |
-| `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                         |
-| `limit#<what>#<hash>` | `<window>`                                     | `{ n, exp }`: a limit's counter                                                                                               |
-| `acct#<id>`           | `watch#<code>`                                 | `{ at }`: a pitch the account watches                                                                                         |
-| `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                        |
-| `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch whose place the account made                                                                                |
-| `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                 |
-| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at }`: a kept match's seat record (the engine's `badges.facts`, the member id taken out) ("Badges")                   |
-| `acct#<id>`           | `badge#<id>`                                   | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                     |
-| `acct#<id>`           | `badges`                                       | `{ levels, adornment, b, at }`: the summary the card token carries                                                            |
-| `acct#<id>`           | `season#<yyyy-mm>`                             | a month's counts, added once a match (kept for the seasons to come)                                                           |
-| `pitch#<code>`        | `facts#<made>#<n>`                             | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                            |
-| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                | `{ acct, at }`: a claimed seat; eight days                                                                                    |
-| `device#<hash>`       | `acct`                                         | `{ id }`: which account a push token is with                                                                                  |
-| `pitch#<code>`        | `place`                                        | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }`                                           |
-| `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                             |
-| `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                               |
-| `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                        |
+| pk                    | sk                                             | What                                                                                                                                   |
+| --------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `acct#<id>`           | `email`                                        | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list                   |
+| `acct#<id>`           | `card`                                         | `{ name, king, city, country, point, changed }`                                                                                        |
+| `acct#<id>`           | `session#<hash>`                               | `{ made, used, exp }` (seconds): a session, by its token's hash                                                                        |
+| `email#<hash>`        | `acct`                                         | `{ id }`: which account an address signs in to                                                                                         |
+| `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's          |
+| `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                                  |
+| `limit#<what>#<hash>` | `<window>`                                     | `{ n, exp }`: a limit's counter                                                                                                        |
+| `acct#<id>`           | `watch#<code>`                                 | `{ at }`: a pitch the account watches                                                                                                  |
+| `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                                 |
+| `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch whose place the account made                                                                                         |
+| `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                          |
+| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at }`: a kept match's seat record (the engine's `badges.facts`, the member id taken out) ("Badges")                            |
+| `acct#<id>`           | `badge#<id>`                                   | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                              |
+| `acct#<id>`           | `badges`                                       | `{ levels, adornment, b, at }`: the summary the card token carries                                                                     |
+| `acct#<id>`           | `season#<yyyy-mm>`                             | a month's counts, added once a match (kept for the seasons to come)                                                                    |
+| `pitch#<code>`        | `facts#<made>#<n>`                             | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                     |
+| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                | `{ acct, at }`: a claimed seat; eight days                                                                                             |
+| `device#<hash>`       | `acct`                                         | `{ id }`: which account a push token is with                                                                                           |
+| `pitch#<code>`        | `place`                                        | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs) |
+| `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                      |
+| `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                        |
+| `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                 |
 
 `account/export` carries the account's places (`places`), watched pitches (`watching`),
 devices (`devices`, the tokens with them) and the pitches it is a regular on (`regular`).

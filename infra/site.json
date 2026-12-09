@@ -297,7 +297,7 @@
             "Items": [
               {
                 "Header": "Permissions-Policy",
-                "Value": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+                "Value": "accelerometer=(), camera=(), geolocation=(self), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
                 "Override": true
               }
             ]

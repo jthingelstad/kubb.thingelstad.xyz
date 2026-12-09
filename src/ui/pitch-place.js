@@ -2,22 +2,25 @@
 // "Pitches near me" and "Watch a pitch"; Jamie, 2026-12-08), shown only while
 // socialOn("pitches") (src/net/social.js); docs/MULTIPLAYER.md "Finding a game".
 //
-//   pitchPlace({ code, api, places, engine, signedIn, house, scene, key })
+//   pitchPlace({ code, api, places, engine, signedIn, house, scene, key, locate })
 //     -> { el, refresh() }
 //
-// Everyone sees the pitch's place when it has one (its name, its town, listed or not).
+// Everyone sees the pitch's place when it has one (its name, listed or not); only its
+// maker is told its point.
 // A signed-in player may WATCH it (their iPhone says when someone joins; the web sends no
 // alerts yet). A signed-in player may SET ITS PLACE: a generated name (the engine's
-// pitch.name for the pitch's scene, SHUFFLE for another), a town picked from the city
-// search and whether it is listed for Pitches near me. The api takes it only from the
+// pitch.name for the pitch's scene, SHUFFLE for another), where it is (a point: USE MY
+// LOCATION, or a town from the city search, whose point it takes; Jamie, 2026-12-09:
+// pitches are "location based using coordinates", src/net/where.js) and whether it is
+// listed for Pitches near me. The api takes it only from the
 // pitch's maker, proved by the maker's member key (API.md "Pitch places"): the proof is
 // computed here (makerProof) and the key never leaves this device. A house pitch has no
 // place to set.
 import { h, button, clear } from "./dom.js";
 import { segBar } from "./seg.js";
 import { citySearch } from "./account.js";
-import { cityText } from "../net/account.js";
 import { FIND_WORDS as W, makerProof, pitchName } from "../net/finding.js";
+import { locate as deviceLocation } from "../net/where.js";
 
 const LISTED = [
   ["off", W.unlisted],
@@ -33,11 +36,7 @@ function seed() {
 
 export function placeLine(place) {
   if (!place) return W.placeNone;
-  return [
-    place.name,
-    place.town ? cityText(place.town) : null,
-    place.listed ? W.listed : W.unlisted,
-  ]
+  return [place.name, place.listed ? W.listed : W.unlisted]
     .filter(Boolean)
     .join(" · ");
 }
@@ -51,6 +50,7 @@ export function pitchPlace({
   house = false,
   scene = () => "day",
   key = () => null,
+  locate = deviceLocation,
 }) {
   let place = null;
   let watching = false;
@@ -155,7 +155,36 @@ export function pitchPlace({
       "small quiet",
       { "data-test": "pitch-place-shuffle" },
     );
-    const town = citySearch({ api: places, value: place?.town ?? null });
+    // where it is: the point it has (its maker is told it), the device's, or a town's
+    let point = place?.point ?? null;
+    const whereSaid = h(
+      "p.pitch-place-where",
+      { role: "status", "data-test": "pitch-place-where" },
+      point ? W.placeHereSet : "",
+    );
+    const here = button(W.placeUseHere, () => useHere(), "small", {
+      "data-test": "pitch-place-here",
+    });
+    async function useHere() {
+      here.disabled = true;
+      whereSaid.textContent = "";
+      try {
+        point = await locate();
+        whereSaid.textContent = W.placeHereSet;
+      } catch (err) {
+        whereSaid.textContent =
+          err?.code === "denied" ? W.placeWords.denied : W.placeWords.noFix;
+      } finally {
+        here.disabled = false;
+      }
+    }
+    const town = citySearch({
+      api: places,
+      onPick: (c) => {
+        point = { lat: c.lat, lon: c.lon };
+        whereSaid.textContent = "";
+      },
+    });
     let listed = place?.listed ? "on" : "off";
     const seg = segBar({
       choices: LISTED,
@@ -174,7 +203,9 @@ export function pitchPlace({
     editor.append(
       h("p.opt-note", W.placeLead),
       h("div.opt", h("span.opt-label", W.placeName), nameText, shuffle),
-      h("div.opt", h("span.opt-label", W.placeTown), town.el),
+      h("div.opt", h("span.opt-label", W.placeWhere), here, whereSaid),
+      h("div.opt", h("span.opt-label", W.placeOrTown), town.el),
+      h("p.opt-note", W.placeKept),
       h("div.opt", h("span.opt-label", W.placeListed), seg.el),
       h("p.opt-note", W.placeListedNote),
       h("div.row", cancel, save),
@@ -184,9 +215,8 @@ export function pitchPlace({
 
     async function submit() {
       said.textContent = "";
-      const t = town.value();
-      if (!named?.name || !t) {
-        said.textContent = W.placeWords["bad-town"];
+      if (!named?.name || !point) {
+        said.textContent = W.placeWords["bad-point"];
         return;
       }
       save.disabled = true;
@@ -195,7 +225,7 @@ export function pitchPlace({
         place = await api.setPlace(code, {
           name: named.name,
           scene: sc,
-          town: t,
+          point,
           listed: listed === "on",
           proof,
         });

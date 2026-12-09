@@ -4,7 +4,8 @@
 // the place of the open games list there (public/js/open-games.js), which the reading
 // page keeps.
 //
-//   playingNow(root, { pitchUrl, carry, engine, api, signedIn, fetch })
+//   playingNow(root, { pitchUrl, carry, engine, api, signedIn, fetch, locate,
+//                      locationAllowed })
 //     -> { el, refresh(), setEngine(engine), stop() }
 //
 // - The house pitches first: Beginner, Club and Pro, each with its name (the engine's
@@ -13,8 +14,9 @@
 //   host's country when the host is signed in. JOIN opens the pitch.
 // - Watch: open games under way, with the score so far. WATCH opens it as an observer
 //   (?observe=1, docs/OBSERVER.md).
-// - Pitches near me (signed in, with a card): listed pitches nearest the card's city;
-//   signed out, a line saying where to sign in.
+// - Pitches near me: listed pitches nearest this device (src/net/where.js: asked only on
+//   USE MY LOCATION, or at once when the browser already allows it for this site), else
+//   nearest the signed-in player's card's city; with neither, USE MY LOCATION alone.
 // - Pitches you watch (signed in): each with OPEN and STOP. The web gets no alerts yet;
 //   it says so.
 // GET /open is asked again every 30 seconds while the page is in view.
@@ -25,6 +27,10 @@ import {
   fetchOpen,
   houseNames,
 } from "../net/finding.js";
+import {
+  locate as deviceLocation,
+  locationAllowed as allowedHere,
+} from "../net/where.js";
 
 const link = (text, href, test, cls = "btn small") =>
   h(`a.${cls.split(" ").join(".")}`, { href, "data-test": test }, text);
@@ -38,6 +44,8 @@ export function playingNow(
     api = null,
     signedIn = false,
     fetch = globalThis.fetch,
+    locate = deviceLocation,
+    locationAllowed = allowedHere,
   },
 ) {
   const href = (code, observe = false) => {
@@ -85,14 +93,36 @@ export function playingNow(
   );
   const nearList = h("ul.find-list", { "data-test": "find-near" });
   const nearSaid = h("p.find-none", { "data-test": "find-near-status" });
+  const nearHow = h("p.find-lead", { "data-test": "find-near-how" });
+  const nearUse = h(
+    "button.btn.small",
+    { type: "button", "data-test": "find-near-use", hidden: true },
+    W.nearUse,
+  );
   const nearBox = h(
     "div.find-section",
-    { "data-test": "find-near-box" },
+    { "data-test": "find-near-box", hidden: !api },
     h("h3.find-title", W.nearTitle),
     h("p.find-lead", W.nearLead),
+    nearHow,
     nearList,
     nearSaid,
+    nearUse,
   );
+  // the device's point, once the player has shared it (never kept past the page)
+  let here = null;
+  nearUse.addEventListener("click", async () => {
+    nearUse.disabled = true;
+    try {
+      here = await locate();
+      await near();
+    } catch (err) {
+      nearSaid.textContent =
+        err?.code === "denied" ? W.nearDenied : W.nearNoFix;
+    } finally {
+      nearUse.disabled = false;
+    }
+  });
   const watchingList = h("ul.find-list", { "data-test": "find-watching" });
   const watchingSaid = h("p.find-none");
   const watchingBox = h(
@@ -192,12 +222,23 @@ export function playingNow(
 
   async function near() {
     clear(nearList);
-    if (!signedIn || !api) {
-      nearSaid.textContent = W.nearSignIn;
+    nearHow.textContent = "";
+    if (!api) return;
+    // the browser already allows it: no question, the device's point
+    if (!here && (await locationAllowed()))
+      try {
+        here = await locate();
+      } catch {
+        here = null;
+      }
+    nearUse.hidden = !!here;
+    if (!here && !signedIn) {
+      nearSaid.textContent = W.nearAsk;
       return;
     }
     try {
-      const list = await api.near();
+      const list = await api.near(here);
+      nearHow.textContent = here ? W.nearByHere : W.nearByCity;
       for (const p of list)
         nearList.append(
           row(
@@ -207,9 +248,10 @@ export function playingNow(
         );
       nearSaid.textContent = list.length ? "" : W.nearNone;
     } catch (err) {
+      nearHow.textContent = "";
       nearSaid.textContent =
         err?.code === "bad-place" || err?.code === "signed-out"
-          ? W.nearSignIn
+          ? W.nearAsk
           : W.offline;
     }
   }

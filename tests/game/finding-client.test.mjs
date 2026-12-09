@@ -46,8 +46,15 @@ const over = (social) =>
 
 // off: the site's /versions.json with every social part off (the switch-off path);
 // otherwise the site's own file, which has them on, and ?social= adds nothing to it
-async function newPage(name = "Bold Birch", { off = false } = {}) {
-  const ctx = await env.browser.newContext(VIEWPORTS.desktop);
+async function newPage(
+  name = "Bold Birch",
+  { off = false, where = null } = {},
+) {
+  // where: a device location the browser already shares with the page
+  const ctx = await env.browser.newContext({
+    ...VIEWPORTS.desktop,
+    ...(where ? { geolocation: where, permissions: ["geolocation"] } : {}),
+  });
   if (off) await socialOff(ctx);
   await played(ctx);
   await ctx.addInitScript((n) => {
@@ -147,11 +154,15 @@ browserTest(
       assert.equal(rows[1][1], "kubbhaus2cub");
       assert.ok(rows[1][2].includes("Clubhouse Green · Club"), rows[1][2]);
       assert.ok(rows[1][2].includes("Nobody on now"));
-      // signed out: near me says where to sign in
+      // signed out, no location shared: near me asks for it, and asks the browser nothing
       assert.ok(
         (await page.textContent("[data-test=find-near-status]")).includes(
-          "Sign in",
+          "Use your location",
         ),
+      );
+      assert.equal(
+        await page.$eval("[data-test=find-near-use]", (e) => e.hidden),
+        false,
       );
       await page.click("[data-test=house-club]");
       await page.waitForSelector("[data-test=lobby]", { timeout: 30000 });
@@ -266,6 +277,72 @@ browserTest(
       assert.deepEqual(off.errors, []);
     } finally {
       await close(out, signed, off);
+    }
+  },
+);
+
+browserTest(
+  "a pitch's place is a point: USE MY LOCATION, then it is near a player nearby",
+  async () => {
+    const code = makePitchCode();
+    // two spots in Minneapolis about 4 km apart
+    const maker = await newPage("Mighty Maple", {
+      where: { latitude: 44.97771, longitude: -93.26511 },
+    });
+    const nearby = await newPage("Bold Birch", {
+      where: { latitude: 44.95, longitude: -93.25 },
+    });
+    try {
+      await signIn(maker, "placer@example.com", "Mighty Maple");
+      await openPitch(maker, code, "pitches,accounts");
+      await maker.click("[data-test=pitch-place-edit]");
+      await maker.click("[data-test=pitch-place-here]");
+      await maker.waitForFunction(() =>
+        /about 1 km/.test(
+          document.querySelector("[data-test=pitch-place-where]")
+            ?.textContent ?? "",
+        ),
+      );
+      await maker.click('[data-test=pitch-place-editor] [data-value="on"]');
+      await maker.click("[data-test=pitch-place-save]");
+      await maker.waitForFunction(() =>
+        /Listed/.test(
+          document.querySelector("[data-test=pitch-place]")?.textContent ?? "",
+        ),
+      );
+      // the api kept the point to 0.01 degree, and tells only its maker
+      const mine = await maker.request.get(
+        `${env.base}/api/pitch/${code}/place`,
+      );
+      assert.deepEqual((await mine.json()).place.point, {
+        lat: 44.98,
+        lon: -93.27,
+      });
+
+      // signed out, the browser already sharing: near me lists it at once
+      await nearby.goto(`${env.base}/play/?${over("pitches")}#online`);
+      await nearby.waitForFunction(
+        (c) =>
+          [...document.querySelectorAll("[data-test=find-near] li")].some(
+            (li) => li.querySelector(`a[href*="${c}"]`),
+          ),
+        code,
+        { timeout: 30000 },
+      );
+      const line = await nearby.textContent("[data-test=find-near]");
+      assert.match(line, /4 km/); // 44.98, -93.27 to 44.95, -93.25
+      assert.match(
+        await nearby.textContent("[data-test=find-near-how]"),
+        /where you are/,
+      );
+      assert.equal(
+        await nearby.$eval("[data-test=find-near-use]", (e) => e.hidden),
+        true,
+      );
+      assert.deepEqual(maker.errors, []);
+      assert.deepEqual(nearby.errors, []);
+    } finally {
+      await close(maker, nearby);
     }
   },
 );

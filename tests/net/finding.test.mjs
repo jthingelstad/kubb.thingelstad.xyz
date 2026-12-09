@@ -266,10 +266,16 @@ test("the api calls: the place, near me and the watch list, with the cookie", as
   const api = findingApi({ base: "/api", fetch });
   assert.equal(await api.place("k7mpq2rstwxy"), null);
   assert.equal((await api.near()).length, 1);
+  await api.near({ lat: 44.98, lon: -93.27 });
+  assert.ok(
+    seen.some(
+      ([m, u]) => m === "GET" && u === "/api/pitches/near?lat=44.98&lon=-93.27",
+    ),
+  );
   await api.setPlace("k7mpq2rstwxy", {
     name: "Bold Birch",
     scene: "day",
-    town: { name: "Visby" },
+    point: { lat: 57.64, lon: 18.3 },
     listed: true,
     proof: "ab".repeat(32),
   });
@@ -278,6 +284,8 @@ test("the api calls: the place, near me and the watch list, with the cookie", as
   assert.equal(put[2], "same-origin");
   const body = JSON.parse(put[3]);
   assert.equal(body.listed, true);
+  assert.deepEqual(body.point, { lat: 57.64, lon: 18.3 });
+  assert.ok(!("town" in body));
   assert.equal(body.proof, "ab".repeat(32));
   assert.ok(!("key" in body));
 });

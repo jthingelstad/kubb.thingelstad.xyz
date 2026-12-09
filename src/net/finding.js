@@ -62,15 +62,18 @@ export const FIND_WORDS = {
   offline: "The games playing now could not be loaded just now.",
   looking: "Looking for games...",
   nearTitle: "Pitches near me",
-  nearLead:
-    "Pitches their makers listed, nearest first by your card's city. Anyone can open one.",
-  nearSignIn:
-    "Sign in and make your player card in Settings to see pitches near your city.",
-  nearNone: "No listed pitches near your city yet.",
+  nearLead: "Pitches their makers listed, nearest first. Anyone can open one.",
+  nearByCity: "Nearest to your card's city.",
+  nearByHere: "Nearest to where you are.",
+  nearAsk: "Use your location to see listed pitches near you.",
+  nearUse: "USE MY LOCATION",
+  nearNone: "No listed pitches near you yet.",
+  nearDenied:
+    "The browser did not share your location. Allow it for this site, or make your player card in Settings to search from your city.",
+  nearNoFix: "Your location could not be found just now. Try again.",
   nearLine: (p) =>
     [
-      p.town?.name,
-      typeof p.km === "number" ? `${Math.round(p.km)} km` : null,
+      typeof p.km === "number" ? `${Math.max(1, Math.round(p.km))} km` : null,
       p.regulars === 1 ? "1 regular" : `${p.regulars ?? 0} regulars`,
       p.games === 1 ? "1 game" : `${p.games ?? 0} games`,
     ]
@@ -88,22 +91,33 @@ export const FIND_WORDS = {
   // a pitch's place, in its lobby (src/ui/pitch-place.js)
   placeTitle: "This pitch's place",
   placeLead:
-    "Give this pitch a name and its town. Listed, it shows in Pitches near me for anyone nearby.",
+    "Give this pitch a name and set where it is. Listed, it shows in Pitches near me for anyone nearby.",
   placeNone: "No place yet.",
   placeEdit: "SET ITS PLACE",
   placeSave: "SAVE",
   placeCancel: "CANCEL",
   placeName: "Name",
   placeShuffle: "SHUFFLE",
+  placeWhere: "Where",
+  placeUseHere: "USE MY LOCATION",
+  placeHereSet: "Your location, to about 1 km",
+  placeKept:
+    "Its spot is kept to about 1 km. Others see only how far away it is.",
+  placeOrTown: "Or pick a town",
   placeTown: "Town",
   placeTownPrompt: "Search for its town",
   placeListed: "Pitches near me",
   placeListedNote:
-    "Listed pitches show to players near its town. Unlisted is the default.",
+    "Listed pitches show to players nearby. Unlisted is the default.",
   placeSaved: "Saved.",
   placeWords: {
     "not-maker": "Only the player who made this pitch can set its place.",
     "bad-name": "That name cannot be used. Shuffle for another.",
+    "bad-point": "Set where it is: use your location or pick a town.",
+    denied:
+      "The browser did not share your location. Allow it for this site, or pick a town.",
+    noFix:
+      "Your location could not be found just now. Try again, or pick a town.",
     "bad-town": "Pick a town from the list.",
     "signed-out": "Sign in to set this pitch's place.",
     "slow-down": "Too many changes. Wait a few minutes and try again.",
@@ -264,15 +278,25 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
         throw err;
       }
     },
-    // PUT pitch/<code>/place: { name, scene, town, listed, proof? } -> the place
-    async setPlace(code, { name, scene, town, listed, proof = null }) {
-      const body = { name, scene, town, listed: listed === true };
+    // PUT pitch/<code>/place: { name, scene, point: { lat, lon }, listed, proof? }
+    // -> the place
+    async setPlace(code, { name, scene, point, listed, proof = null }) {
+      const body = {
+        name,
+        scene,
+        point: { lat: point?.lat, lon: point?.lon },
+        listed: listed === true,
+      };
       if (proof) body.proof = proof;
       return (await call(path(code), { method: "PUT", body })).place;
     },
-    // GET pitches/near: by the session card's city
-    async near() {
-      const r = await call("pitches/near");
+    // GET pitches/near: from a point (the device's, src/net/where.js), else by the
+    // session card's city
+    async near(point = null) {
+      const r = await call(
+        "pitches/near",
+        point ? { query: { lat: point.lat, lon: point.lon } } : {},
+      );
       return Array.isArray(r.pitches)
         ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
         : [];

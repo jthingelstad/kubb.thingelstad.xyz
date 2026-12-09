@@ -669,13 +669,17 @@ the game says "computer" until that rename is made everywhere.
   the pitch. Watch: games under way with the score so far; WATCH opens them as an
   observer (`?observe=1`, docs/OBSERVER.md). GET /open is asked every 30 s while the page
   is in view; a section the server did not send is not shown.
-- **Pitches near me** (GET `pitches/near`, by the signed-in card's city). Signed out, a
-  line says to sign in and make a card in Settings. Each listed pitch shows its name, town,
-  distance, regulars and games, with OPEN.
+- **Pitches near me** (GET `pitches/near`). By the device's location (`src/net/where.js`,
+  rounded to 0.01 degree) once the player presses USE MY LOCATION, or at once when the
+  browser already allows it for the site; else, signed in, by the card's city (Jamie,
+  2026-12-09: a player's city stays a city, a pitch is "location based using
+  coordinates"). With neither, a line and USE MY LOCATION. Each listed pitch shows its
+  name, distance, regulars and games, with OPEN.
 - **A pitch's place** (the lobby, under the link). Anyone sees its place when it has one
   (GET `pitch/<code>/place`). A signed-in player may SET ITS PLACE: a name from the
-  engine's `pitch.name` for the pitch's scene (SHUFFLE for another), a town picked from
-  the city search and Listed or Unlisted (unlisted by default). It is sent with the
+  engine's `pitch.name` for the pitch's scene (SHUFFLE for another), where it is (USE MY
+  LOCATION, or a town from the city search, sent as the town's point; kept to about 1 km,
+  told only to its maker) and Listed or Unlisted (unlisted by default). It is sent with the
   maker's proof, sha256 of `throwing-wood maker <code> <member key>`, made on the device
   from the member key it holds (`makerProof`); the key is never sent. The api takes it
   only from the maker (`403 not-maker`, shown in words).
@@ -687,7 +691,7 @@ the game says "computer" until that rename is made everywhere.
 `tests/net/finding.test.mjs` (the reader, the proof against the api's, the keeper, and
 revision 3 and the house redirect against the pitch core) and
 `tests/game/finding-client.test.mjs` (the home, a house pitch, a card seen by another
-player, WATCH) hold it; `tools/pitch-dev.mjs` takes the Worker's switches as `env`.
+player, WATCH, a place set by location and found near) hold it; `tools/pitch-dev.mjs` takes the Worker's switches as `env`.
 
 ## The edges
 

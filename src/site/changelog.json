@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.49.0",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "A pitch's place is now a spot on the map: set it with USE MY LOCATION or by picking a town. It is kept to about 1 km, and others see only how far away it is.",
+      "Pitches near me works signed out too: press USE MY LOCATION to see listed pitches near you.",
+      "Setting a pitch's place no longer refuses the pitch's own name."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.48.0",
     "date": "2026-12-09",
     "engine": "2.1.0",

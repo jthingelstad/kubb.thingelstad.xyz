@@ -124,6 +124,8 @@ ${signup()}`;
 // the web, Jamie, 2026-12-09): docs/CLIENT.md "Accounts" and backend/api/API.md
 // "Accounts" (the mail through SES, Turnstile, the 15 minutes, the 14 and 90 days, the
 // city to 0.1 degree, Open-Meteo, the newsletter only once the link or code is used).
+// A pitch's place and Pitches near me use a point to 0.01 degree (API.md "Pitch places",
+// src/net/where.js); Kid mode counts nothing (src/net/counts.js hush).
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Privacy</h1>
@@ -151,7 +153,8 @@ function privacy({ tinylytics, config = {} }) {
   <p>On a pitch, the others see your card’s name, its king and your country, never your city or your address. With badges, they see your badges too.</p>
   <p>When you play signed in, on a pitch or against a bot, the game keeps what your seat did in that match: how many kubbs each throw knocked down, the result, the date, and the level of any bot. Your badges are counted from those. A Kid mode match is never kept.</p>
   <p>If you watch a pitch, the game keeps which pitches you watch, and on an iPhone or iPad the address Apple gives the app for its notifications. A notification names the pitch and how many are waiting, never who.</p>
-  <p>A pitch you start can have a name, a town you pick and, if you choose, a place on the list of pitches near you. A listed pitch shows its name, its town, how many signed-in players have played there and how often it is played, never who made it.</p>
+  <p>A pitch you start can have a name, where it is and, if you choose, a place on the list of pitches near you. Where it is comes from your device’s location, only when you press USE MY LOCATION, or from a town you pick, and it is kept only to about 1 km. A listed pitch shows its name, how far away it is, how many signed-in players have played there and how often it is played, never who made it or its exact spot.</p>
+  <p>Pitches near me, on the game’s home, uses your device’s location only when you press USE MY LOCATION or have already allowed it for this site; otherwise, signed in, it uses your card’s city. The location goes to the game server rounded to about 1 km, only to find the pitches near it, and is not kept.</p>
   <p>Signing in keeps a cookie in your browser so you stay signed in. It lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE in Settings ends every one of them.</p>
   <p>In Settings, DOWNLOAD MY DATA gives you everything kept about your account, and DELETE ACCOUNT removes your address, your card and everything kept with them (your badges, the pitches you watch and your devices among them), and takes your address off the newsletter if your account put it there.</p>
 </section>
@@ -165,7 +168,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>
-  <p>The game, in your browser and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro, counts how often its screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then it sends those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (web browser, iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and, from the apps, the app’s version. Never your name, a team, a pitch’s link or the page’s address, a score or anything you type. From a Kid match only its start and its end are counted.</p>
+  <p>The game, in your browser and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro, counts how often its screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then it sends those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (web browser, iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and, from the apps, the app’s version. Never your name, a team, a pitch’s link or the page’s address, a score or anything you type. Kid mode counts nothing at all.</p>
   <p>Nothing ties the counts to you or your device. Each day the game makes up a new random number, kept only while it runs (in a browser, while the page is open), so Tinylytics can tell roughly how many devices played that day; Tinylytics does not keep it. The counts are used only to see which parts of the game are played, and they are not used for advertising or tracking.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">
