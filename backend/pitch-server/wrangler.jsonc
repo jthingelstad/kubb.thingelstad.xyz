@@ -44,6 +44,9 @@
     // Pitch codes starting with this send lobby pushes whatever WATCH_PUSH says (local
     // only, for the tests).
     "DEV_WATCH_PREFIX": "wa",
+    // Throwing Wood 2.1.2's switches (PROTOCOL.md), "off" as on the deployed Workers
+    // until the web uses each: a card's city in revision 3 member views (section 3b).
+    "CARD_CITY": "off",
   },
   "observability": { "enabled": false },
 }

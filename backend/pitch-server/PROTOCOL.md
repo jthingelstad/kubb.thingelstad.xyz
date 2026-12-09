@@ -235,10 +235,18 @@ another player.
   `card: { name, king, country, signedIn: true }` when that member has a card (in
   `joined`, `state` and `member`). A revision 2 connection is never sent `card`: its
   frames are byte for byte what a pitch without cards sends it (one frame each, the same
-  `s`). The account id (`acct`) and the city are in no frame, no log line, the open games
-  list nor the `/dev` view: the pitch keeps the card in its `members` record, like a key.
+  `s`). The account id (`acct`) is in no frame, no log line, the open games list nor the
+  `/dev` view, nor is the city but in a revision 3 member view while `CARD_CITY` is on
+  (below): the pitch keeps the card in its `members` record, like a key.
   A signed-in client sets its `me.name` to its card's name, so a revision 2 member sees
   the same name; the pitch does not write `me` itself.
+- **The city** (2026-12-09, Throwing Wood 2.1.2; Jamie: showing a player's city is
+  fine). While the Worker's `CARD_CITY` is exactly `"on"` (`off` on the deployed Workers
+  until the web shows it), a revision 3 member view's `card` also carries the card's
+  `city`, `{ name, region }` (`region` may be `""`), beside `country`, when the card has
+  one: `card: { name, king, country, city: { name, region }, signedIn: true }`. It is
+  additive: a client that does not read it is unchanged. A revision 2 connection never
+  sees it (its frames stay byte for byte as above, the switch on or off).
 - **Named to the api.** The `start` push carries `accounts`, each seat's account as the
   cards stood at the start, side by side in the order of the document's match header
   (`doc.match.players`): `{ "A": ["<acct>"], "B": [null, null] }` (null for a guest or a
@@ -1109,8 +1117,9 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   and `badNames` (section 6a).
 
 `conn` is any string the object gives each socket (kept in its attachment). Options:
-`{ commitOrder, unknownPitch, cardKey, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
-(`cardKey`: the key cards are checked with, section 3b; `house`: null, or a house
+`{ commitOrder, unknownPitch, cardKey, cardCity, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
+(`cardKey`: the key cards are checked with, section 3b; `cardCity`: a card's city in
+revision 3 member views, section 3b; `house`: null, or a house
 pitch's level, section 4b; `houseNext`: on a house pitch, the code of the copy a
 newcomer is sent to, null on the last, section 4b "Nobody waits"; `playingNow`: report games under way to the list, section 5
 "open"; `watchPush`: `lobby` effects, "Watch a pitch"). The core also exports
@@ -1365,7 +1374,9 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     `joined.card.taken: false` it plays on as a guest and may say `message`; on
     `why: "expired"` it asks for a new card and joins again on its next reconnect. It
     shows `member.card` (name, king, country, a signed-in mark) beside the name, and never
-    reads anything else from it.
+    reads anything else from it. Since 2.1.2 it may also read `member.card.city`
+    (`{ name, region }`, present only when the player gave one and the pitch server's
+    `CARD_CITY` is on) for the tap-a-player sheet.
 17. **House pitches and Playing now** (2.1, dark until release day; sections 4b and 5
     "open"). Nothing to change for the 2.0 app: GET /open's `games` is as it was and the
     new sections are keys it does not read; a house pitch is a pitch whose lobby it is

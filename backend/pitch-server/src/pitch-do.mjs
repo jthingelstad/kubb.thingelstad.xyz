@@ -100,6 +100,8 @@ export function pitchOptions(env, code) {
   o.playingNow = playingNowOn(env);
   // Watch a pitch's lobby pushes only when exactly "on" (PROTOCOL.md "Watch a pitch"),
   // or, locally, for a code starting with DEV_WATCH_PREFIX
+  // a card's city in revision 3 member views only when exactly "on" (PROTOCOL.md 3b)
+  o.cardCity = env.CARD_CITY === "on";
   const wa = env.DEV_WATCH_PREFIX;
   o.watchPush = env.WATCH_PUSH === "on" || Boolean(wa && code.startsWith(wa));
   const limits = {};

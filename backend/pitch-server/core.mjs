@@ -173,6 +173,10 @@ export const OPTIONS = Object.freeze({
   // true (the Worker's PLAYING_NOW "on"): an open game under way is reported to it
   // whether or not a seat is free, for Playing now's games to watch.
   playingNow: false,
+  // false: a card's city stays with the pitch (as before). true (the Worker's CARD_CITY
+  // "on"): a revision 3 member view's `card` carries the card's `city` beside `country`
+  // (PROTOCOL.md section 3b; Jamie, 2026-12-09). Revision 2 never sees it.
+  cardCity: false,
   // false: nothing is said when people come to the lobby (today's behaviour). true: a
   // player coming to the lobby is a `lobby` effect, which the object sends on to the
   // api for Watch a pitch (PROTOCOL.md "Watch a pitch"). Off until release day.
@@ -220,6 +224,9 @@ export function resolveOptions(options = {}) {
     throw new TypeError(`playingNow: ${playingNow}`);
   if (typeof watchPush !== "boolean")
     throw new TypeError(`watchPush: ${watchPush}`);
+  const cardCity = options.cardCity ?? OPTIONS.cardCity;
+  if (typeof cardCity !== "boolean")
+    throw new TypeError(`cardCity: ${cardCity}`);
   return Object.freeze({
     limits,
     commitOrder,
@@ -229,6 +236,7 @@ export function resolveOptions(options = {}) {
     houseNext,
     playingNow,
     watchPush,
+    cardCity,
   });
 }
 
@@ -541,7 +549,7 @@ function dispatch(cx, conn, c, msg, bytes) {
 // A member as a connection of revision `rev` is shown it. A revision 3 connection also
 // sees a member's card (`card`: its public fields, never the account), when it has one;
 // a revision 2 connection is shown exactly what it was before cards (PROTOCOL.md 3b).
-const memberView = (id, m, rev = REVISION) => {
+const memberView = (st, id, m, rev = REVISION) => {
   const v = {
     id,
     role: m.role,
@@ -550,13 +558,14 @@ const memberView = (id, m, rev = REVISION) => {
     since: m.since,
     me: m.me,
   };
-  if (rev >= CARD_REVISION && m.card) v.card = publicCard(m.card);
+  if (rev >= CARD_REVISION && m.card)
+    v.card = publicCard(m.card, { city: st.opts.cardCity });
   return v;
 };
 
 const membersView = (st, rev = REVISION) =>
   [...st.members.entries()]
-    .map(([id, m]) => memberView(id, m, rev))
+    .map(([id, m]) => memberView(st, id, m, rev))
     .sort((a, b) => a.joined - b.joined);
 
 const connRev = (st, conn) => st.conns.get(conn)?.rev ?? REVISION;
@@ -1512,6 +1521,7 @@ function onJoin(cx, conn, c, msg) {
           name: r.card.name,
           king: r.card.king,
           country: r.card.country,
+          ...(r.card.city ? { city: r.card.city } : {}),
           ...(r.card.adorn !== undefined ? { adorn: r.card.adorn } : {}),
           ...(r.card.b ? { b: r.card.b } : {}),
           exp: r.card.exp,
@@ -1593,7 +1603,7 @@ function onJoin(cx, conn, c, msg) {
   const told = stamp(cx);
   sendViews(cx, joinedConns(st, { except: conn }), Boolean(m.card), (r) => ({
     t: "member",
-    member: memberView(id, m, r),
+    member: memberView(st, id, m, r),
     host: st.host,
     ...told,
   }));
@@ -1649,7 +1659,7 @@ function tellMe(cx, id, m) {
   const t = stamp(cx);
   sendViews(cx, joinedConns(cx.st), Boolean(m.card), (r) => ({
     t: "member",
-    member: memberView(id, m, r),
+    member: memberView(cx.st, id, m, r),
     host: cx.st.host,
     ...t,
   }));
@@ -1797,7 +1807,7 @@ function onClose(cx, conn) {
   const t = stamp(cx);
   sendViews(cx, joinedConns(st), Boolean(m.card), (r) => ({
     t: "member",
-    member: memberView(c.member, m, r),
+    member: memberView(st, c.member, m, r),
     host: st.host,
     ...t,
   }));
@@ -2846,7 +2856,7 @@ export function rebuildPitch({
     const t = stamp(cx);
     sendViews(cx, joinedConns(st), Boolean(m.card), (r) => ({
       t: "member",
-      member: memberView(id, m, r),
+      member: memberView(st, id, m, r),
       host: st.host,
       ...t,
     }));
