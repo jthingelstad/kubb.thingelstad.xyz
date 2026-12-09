@@ -40,6 +40,16 @@ describe("player cards (revision 3)", () => {
     expect(pitchOptions({ CARD_KEY: "k" }, "abcdefgh").cardKey).toBe("k");
   });
 
+  it("shows a card's city only while CARD_CITY is exactly on", () => {
+    for (const [v, on] of [
+      [undefined, false],
+      ["off", false],
+      ["On", false],
+      ["on", true],
+    ])
+      expect(pitchOptions({ CARD_CITY: v }, "abcdefgh").cardCity).toBe(on);
+  });
+
   it("a mixed pitch: rev 2 sees no card, rev 3 sees it, nobody sees the account", async () => {
     const code = newCode();
     const anna = await join(code, "anna", { create: true }); // a 2.0 app

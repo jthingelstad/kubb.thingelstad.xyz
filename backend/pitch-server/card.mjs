@@ -325,11 +325,17 @@ export function readCard(token, key, now, names = NAMES) {
 }
 
 // What the pitch shows other members of a card (PROTOCOL.md section 3b): never the
-// account's id, nor the city. With badges, the king's adornment and the badges.
-export const publicCard = (card) => ({
+// account's id. With badges, the king's adornment and the badges; with `city` (the
+// Worker's CARD_CITY, revision 3 only), the card's city when it has one.
+const cityOf = (c) =>
+  c && typeof c === "object" && typeof c.name === "string" && c.name
+    ? { name: c.name, region: typeof c.region === "string" ? c.region : "" }
+    : null;
+export const publicCard = (card, { city = false } = {}) => ({
   name: card.name,
   king: card.king,
   country: card.country,
+  ...(city && cityOf(card.city) ? { city: cityOf(card.city) } : {}),
   ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
   ...(badgesOf(card.b) ? { badges: card.b } : {}),
   signedIn: true,
