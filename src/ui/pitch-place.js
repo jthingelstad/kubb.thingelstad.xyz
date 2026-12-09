@@ -183,9 +183,11 @@ export function pitchPlace({
         return;
       }
       // whether it is listed now, read before anything changes (a place not yet
-      // loaded, or one that failed to load, is looked up again first)
+      // loaded, or one that failed to load, is looked up again first). Invite only
+      // must take it off the list, and nearby must put it on; plain Open hides
+      // nothing, so it goes ahead without the api
       if (!placeKnown) await refresh();
-      if (!placeKnown) {
+      if (!placeKnown && v !== "open") {
         said.textContent = W.visUnknown;
         return;
       }
@@ -204,7 +206,7 @@ export function pitchPlace({
       } else {
         // off the nearby list first: a pitch still listed is never shown as
         // Invite only or Open (the listing, not the document, is what nearby reads)
-        await setListed(false);
+        if (placeKnown) await setListed(false);
         await setOpen(v !== "invite");
       }
     } catch (err) {
