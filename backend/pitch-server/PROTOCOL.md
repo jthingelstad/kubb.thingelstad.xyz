@@ -219,7 +219,8 @@ another player.
   (`POST /api/account/card-token`, backend/api/API.md "The card token") and gets a token
   good for an hour: `tw1.<payload>.<mac>`, the payload the card's JSON
   `{ v: 1, acct, name, king, country, city: { name, region }, iat, exp }` (times in
-  seconds) in base64url, the mac HMAC-SHA256 of `tw1.<payload>` under the card key, in
+  seconds; since 2.1.2 a card without a city has neither `country` nor `city`, and a
+  member view's `card` then has no `country`) in base64url, the mac HMAC-SHA256 of `tw1.<payload>` under the card key, in
   base64url (`card.mjs`). The card key is the pitches stack's `throwing-wood/card-key`,
   the Worker's `CARD_KEY` (`deploy.sh` reads it as it reads `PUSH_SECRET`). The client
   treats the token as opaque, keeps it in memory, and asks for a new one when it has

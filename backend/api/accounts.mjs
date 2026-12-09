@@ -596,9 +596,12 @@ export function createAccounts({
       fail("bad-name", "That is not a name the game makes.");
     if (!KINGS.includes(msg.king))
       fail("bad-king", "That is not one of the kings.");
-    const city = cityOf(msg.city);
-    if (!city) fail("bad-city", "Pick a city from the search.");
-    if (!(await searched(city)))
+    // the city is optional (Throwing Wood 2.1.2, the profile's "city optional"): left
+    // out, null or "" saves a card without one, and so without a country or a point
+    const none = msg.city === undefined || msg.city === null || msg.city === "";
+    const city = none ? null : cityOf(msg.city);
+    if (!none && !city) fail("bad-city", "Pick a city from the search.");
+    if (city && !(await searched(city)))
       fail("bad-city", "Pick a city from the search.");
     await store.put({
       pk: `acct#${id}`,
@@ -606,8 +609,8 @@ export function createAccounts({
       name: msg.name,
       king: msg.king,
       city,
-      country: city.country,
-      point: [city.lat, city.lon],
+      country: city ? city.country : null,
+      point: city ? [city.lat, city.lon] : null,
       changed: now(),
     });
     return json(200, answer(await accountOf(id)));
@@ -653,8 +656,13 @@ export function createAccounts({
         acct: id,
         name,
         king,
-        country: city.country,
-        city: { name: city.name, region: city.region },
+        // a card without a city carries neither country nor city
+        ...(city
+          ? {
+              country: city.country,
+              city: { name: city.name, region: city.region },
+            }
+          : {}),
         ...(shown ? { adorn: shown.adorn, b: shown.b } : {}),
         iat,
         exp,

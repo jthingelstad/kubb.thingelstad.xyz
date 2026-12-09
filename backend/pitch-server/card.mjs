@@ -247,7 +247,8 @@ function cardOf(json) {
   if (c.v !== CARD.version) return null;
   if (typeof c.acct !== "string" || !ACCT.test(c.acct)) return null;
   if (typeof c.king !== "string" || !KING.test(c.king)) return null;
-  if (!text(c.country, 60, 1)) return null;
+  // a card without a city (2.1.2) has no country either
+  if (c.country !== undefined && !text(c.country, 60, 1)) return null;
   if (!Number.isSafeInteger(c.iat) || !Number.isSafeInteger(c.exp)) return null;
   if (typeof c.name !== "string") return null;
   const city =
@@ -262,7 +263,7 @@ function cardOf(json) {
     acct: c.acct,
     name: c.name,
     king: c.king,
-    country: c.country,
+    country: c.country ?? null,
     city: city ? { name: city.name, region: city.region ?? "" } : null,
     ...(adorn !== null ? { adorn } : {}),
     ...(b ? { b } : {}),
@@ -280,7 +281,7 @@ export function signCard(card, key, mac = hmacSha256) {
     acct: card.acct,
     name: card.name,
     king: card.king,
-    country: card.country,
+    ...(card.country ? { country: card.country } : {}),
     ...(card.city
       ? { city: { name: card.city.name, region: card.city.region ?? "" } }
       : {}),
@@ -334,7 +335,8 @@ const cityOf = (c) =>
 export const publicCard = (card, { city = false } = {}) => ({
   name: card.name,
   king: card.king,
-  country: card.country,
+  // absent for a card without a city (2.1.2)
+  ...(card.country ? { country: card.country } : {}),
   ...(city && cityOf(card.city) ? { city: cityOf(card.city) } : {}),
   ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
   ...(badgesOf(card.b) ? { badges: card.b } : {}),

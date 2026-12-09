@@ -1188,6 +1188,61 @@ test("the outside services, over a fake fetch: Turnstile, Buttondown, Open-Meteo
 });
 
 for (const kind of ["memory", "dynamo"])
+  test(`${kind}: a card without a city: saved, signed, taken by the pitch, near me asks for a point`, async () => {
+    // the city is optional (Throwing Wood 2.1.2, the profile's "city optional")
+    const s = setup({ kind });
+    const { cookie, res } = await s.signIn();
+    const id = res.json.account.id;
+    const put = (body) => s.call("PUT", "/account/card", { cookie, body });
+    for (const city of [undefined, null, ""]) {
+      const r = await put({ name: NAME, king: "snow", city });
+      assert.equal(r.status, 200, String(city));
+      assert.equal(r.json.account.card.city, null);
+    }
+    // a city given must still be the search's
+    assert.equal(
+      (await put({ name: NAME, king: "snow", city: { name: "My House" } })).json
+        .error,
+      "bad-city",
+    );
+    // the token carries neither country nor city, and the pitch takes it
+    const ok = await s.call("POST", "/account/card-token", { cookie });
+    assert.equal(ok.status, 200);
+    const read = readCard(ok.json.card, CARD_KEY, T0);
+    assert.deepEqual(read.card, {
+      acct: id,
+      name: NAME,
+      king: "snow",
+      country: null,
+      city: null,
+      iat: T0 / 1000,
+      exp: T0 / 1000 + CARD.ttl,
+    });
+    const payload = JSON.parse(
+      Buffer.from(ok.json.card.split(".")[1], "base64url").toString(),
+    );
+    assert.equal("country" in payload, false);
+    assert.equal("city" in payload, false);
+    const h = new Harness({
+      options: { cardKey: CARD_KEY, cardCity: true },
+      now: T0,
+    });
+    const j = h.join("a", "anna", { rev: 3, card: ok.json.card });
+    assert.deepEqual(j.card, { taken: true });
+    assert.deepEqual(j.members[0].card, {
+      name: NAME,
+      king: "snow",
+      signedIn: true,
+    });
+    // pitches near me without a point: the signed-in card has no city to stand in
+    const near = await s.call("GET", "/pitches/near", { cookie });
+    assert.equal(near.json?.error, "bad-place");
+    // and a city can be added again later
+    const back = await put({ name: NAME, king: "snow", city: CITY });
+    assert.deepEqual(back.json.account.card.city, CITY);
+  });
+
+for (const kind of ["memory", "dynamo"])
   test(`${kind}: the card token: signed, an hour, what the pitch reads`, async () => {
     const s = setup({ kind });
     const token = (cookie) => s.call("POST", "/account/card-token", { cookie });
