@@ -844,11 +844,19 @@ browserTest(
       solo,
       () => !document.querySelector("[data-test=pitch-games-sheet]"),
     );
-    // the lobby's tonight line once the results are verified (the api plays them again)
-    await waitFor(solo, () =>
-      /^Tonight: Team A \d · Team B \d$/.test(
-        document.querySelector("[data-test=lobby-tonight]")?.textContent ?? "",
-      ),
+    // the lobby's tonight line counts both games once the api has verified them (it
+    // plays each match again): the page asks again while a result is pending
+    await waitFor(
+      solo,
+      () => {
+        const m = /^Tonight: Team A (\d) · Team B (\d)$/.exec(
+          document.querySelector("[data-test=lobby-tonight]")?.textContent ??
+            "",
+        );
+        return !!m && Number(m[1]) + Number(m[2]) === 2;
+      },
+      null,
+      30000,
     );
     await shot(solo, "lobby-tonight");
 

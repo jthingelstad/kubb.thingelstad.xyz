@@ -216,6 +216,10 @@ function previewOptions(options, mm) {
   };
 }
 
+// Asking again for a pitch's games while a result is being verified (lookAgainForResults)
+export const RESULT_LOOK_MS = 5000;
+export const RESULT_LOOKS = 12;
+
 export class Pitch {
   // env: { game, cards, ui, config, code, home, pitchUrl, apiUrl, sheet?, menu?,
   //        engines?, observe?, togoOff?, WebSocket?, fetch? }
@@ -673,6 +677,32 @@ export class Pitch {
     this.pitchGames = a ? gameLines(a, this.game.names) : this.pitchGames;
     this.lobby?.setGames?.(this.pitchGames ?? [], (n) => this.watchGame(n));
     this.openHashGame();
+    this.lookAgainForResults();
+  }
+
+  // A game whose result is still being verified (the api's `winner: null` until it has
+  // played the match again) counts for nobody in tonight's score: while one is, and the
+  // page is in the lobby, the games are asked for again every RESULT_LOOK_MS, at most
+  // RESULT_LOOKS times, so the score catches up once it is verified.
+  lookAgainForResults() {
+    clearTimeout(this.resultTimer);
+    const lines = this.pitchGames ?? [];
+    // a newer game starts the count again
+    const latest = Math.max(0, ...lines.map((l) => l.n));
+    if (latest !== this.resultLatest) {
+      this.resultLatest = latest;
+      this.resultLooks = 0;
+    }
+    const pending = lines.some((l) => l.winner === null);
+    if (!pending) {
+      this.resultLooks = 0;
+      return;
+    }
+    if ((this.resultLooks ?? 0) >= RESULT_LOOKS) return;
+    this.resultLooks = (this.resultLooks ?? 0) + 1;
+    this.resultTimer = setTimeout(() => {
+      if (this.mode === "lobby") this.lookForReplay();
+    }, RESULT_LOOK_MS);
   }
 
   // `/p/<code>#<n>`: game n's replay, once, on arriving (Jamie, 2026-12-04). A
