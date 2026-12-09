@@ -68,6 +68,8 @@ export function pitchPlace({
   let wantNearby = false;
   // the place was read (none is an answer too): visibility changes wait for it
   let placeKnown = false;
+  // counts reads and writes of the place, newest last
+  let placeSeq = 0;
   const line = h("p.pitch-place-line", { "data-test": "pitch-place" });
   const said = h("p.pitch-place-status", {
     role: "status",
@@ -152,6 +154,7 @@ export function pitchPlace({
       proof,
     });
     placeKnown = true;
+    placeSeq++;
   }
 
   // one write at a time, visibility choices and the editor's SAVE alike: each waits
@@ -235,12 +238,18 @@ export function pitchPlace({
   }
 
   async function refresh() {
+    // only the newest look counts: a read that a later read or write overtook is
+    // dropped, so a slow first look never undoes a listing written since
+    const mine = ++placeSeq;
     try {
-      place = await api.place(code);
-      placeKnown = true;
+      const got = await api.place(code);
+      if (mine === placeSeq) {
+        place = got;
+        placeKnown = true;
+      }
     } catch {
       // not known: the last place read stays, and a visibility change looks again
-      placeKnown = false;
+      if (mine === placeSeq) placeKnown = false;
     }
     if (signedIn) {
       try {
@@ -363,6 +372,7 @@ export function pitchPlace({
             proof: place?.mine ? null : await makerProof(code, key()),
           });
           placeKnown = true;
+          placeSeq++;
         });
         said.textContent = W.placeSaved;
         close();
