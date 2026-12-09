@@ -55,14 +55,13 @@ export const IOS = Object.freeze({
 // as IOS, for that platform's own App Store release (App Review releases each platform
 // on its own, src/site/site.mjs APPLE_TV_IN_STORE and VISION_IN_STORE, which a test holds
 // to these). appStore is null while the platform is not in the App Store; then both
-// floors are null too, so no build is sent to a store that lacks it. Apple TV 2.0.0 is
-// in App Review (2026-12-08): on the day Apple releases it, set its appStore to "2.0.0"
-// and APPLE_TV_IN_STORE to true in the same pull request, and its onlinePlay to "1.9.0"
+// floors are null too, so no build is sent to a store that lacks it. Apple released
+// Apple TV 2.0.0 on 2026-12-09, so its appStore is "2.0.0" and its onlinePlay "1.9.0",
 // as the iPhone's. Vision Pro 2.0.0 is in the App Store and plays no online game yet,
 // so its onlinePlay is null.
 export const TVOS = Object.freeze({
-  appStore: null,
-  onlinePlay: null,
+  appStore: "2.0.0",
+  onlinePlay: "1.9.0",
   supported: null,
 });
 export const VISIONOS = Object.freeze({

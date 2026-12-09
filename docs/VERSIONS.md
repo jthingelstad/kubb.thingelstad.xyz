@@ -34,7 +34,7 @@ browser tab's freshness, never cached.
 {
   "schema": 1,
   "ios": { "appStore": "2.0.0", "onlinePlay": "1.9.0", "supported": null },
-  "tvos": { "appStore": null, "onlinePlay": null, "supported": null },
+  "tvos": { "appStore": "2.0.0", "onlinePlay": "1.9.0", "supported": null },
   "visionos": { "appStore": "2.0.0", "onlinePlay": null, "supported": null },
   "pitch": {
     "servers": [
