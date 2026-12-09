@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open } from "./browser.mjs";
+import { serve, open, pickScene } from "./browser.mjs";
 
 let available = false;
 try {
@@ -79,9 +79,9 @@ browserTest(
         );
       // the engine's card for the scene (pitch.optionRows): Park has no Surface row
       assert.deepEqual(await rows(), [
+        "solo-opt-scene",
         "solo-you",
         "solo-opt-throw",
-        "solo-opt-scene",
         "solo-opt-computer",
         "solo-opt-opening",
         "solo-opt-raising",
@@ -90,18 +90,18 @@ browserTest(
       ]);
       // Black & White is grass alone (engine 1.10.0: a scene, its surface and its set
       // are one unit): no Surface row there either
-      await page.click("[data-test=scene-tile-bw]");
+      await pickScene(page, "solo-scene-change", "solo-scene-picker", "bw");
       assert.deepEqual(await rows(), [
+        "solo-opt-scene",
         "solo-you",
         "solo-opt-throw",
-        "solo-opt-scene",
         "solo-opt-computer",
         "solo-opt-opening",
         "solo-opt-raising",
         "solo-opt-wind",
         "solo-opt-togo",
       ]);
-      await page.click("[data-test=scene-tile-day]");
+      await pickScene(page, "solo-scene-change", "solo-scene-picker", "day");
       assert.equal(await page.locator("[data-test=solo-opt-set]").count(), 0);
       // the foot: HOME quiet first, START the one go, last
       const foot = await page.$$eval(

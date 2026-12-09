@@ -21,6 +21,7 @@ import {
   socialOff,
   pickName,
   chooseWord,
+  pickScene,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -408,7 +409,12 @@ browserTest(
       // no Surface row in any scene (engine 1.10.0: a scene, its surface and its
       // set are one unit), Black & White included: it plays grass
       assert.equal(await has(practice, "menu-surface"), false);
-      await practice.click("[data-test=menu-scene] [data-value=bw]");
+      await pickScene(
+        practice,
+        "menu-scene-plate-change",
+        "menu-scene-picker",
+        "bw",
+      );
       await practice.waitForFunction(
         () => window.__kubb.game.viewData?.scene === "bw",
       );
@@ -417,7 +423,12 @@ browserTest(
         await practice.evaluate(() => window.__kubb.game.viewData.surface),
         "grass",
       );
-      await practice.click("[data-test=menu-scene] [data-value=day]");
+      await pickScene(
+        practice,
+        "menu-scene-plate-change",
+        "menu-scene-picker",
+        "day",
+      );
       // practice has no match: no score sheet, no Raising, no RESIGN
       for (const t of [
         "menu-sheet",

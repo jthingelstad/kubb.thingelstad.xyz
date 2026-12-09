@@ -143,7 +143,7 @@ const observing = params.get("observe") === "1";
   else if (asked === "tv") prefs.set("cam", null);
 }
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
-// pref) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
+// and testScenePick prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
 const testing =
   location.hostname === "127.0.0.1" || location.hostname === "localhost";
@@ -151,6 +151,9 @@ const testing =
 // it (the `testTogo` pref, set by tests/game/browser.mjs; honoured only where
 // `testing` is)
 const togoOff = testing && prefs.get("testTogo", null) === "off";
+// and one not about scene first opens the solo card without the scene picker over it
+// (the `testScenePick` pref, likewise)
+const scenePickOff = testing && prefs.get("testScenePick", null) === "off";
 
 // The anonymous counts (src/net/counts.js, docs/ANALYTICS.md): sent only by the deploy
 // build on the game's own host; a local test reads what would have gone in `counted`.
@@ -458,7 +461,10 @@ async function bootHome() {
     document.body.dataset.ready = "1";
     return;
   }
-  finding.then((f) => f?.setEngine(game.engine));
+  finding.then((f) => {
+    f?.setEngine(game.engine);
+    f?.setGame?.(game);
+  });
   showOnlineGames(document, { names: game.names });
   addEventListener("hashchange", () => {
     if (location.hash === "#games")
@@ -873,8 +879,9 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   // on the share card) only when that card's SHARE is pressed (src/ui/share.js). Not
   // while watching the computer against itself (docs/REEL.md), nor in practice.
   let share = null;
-  const options = () =>
+  const options = ({ sceneFirst = false } = {}) =>
     cards.options((o) => play(o), {
+      sceneFirst,
       home,
       // and your name, this device's too: a generated one, picked in its name row
       names: game.names,
@@ -1039,7 +1046,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     // a pitch behind the options card
     const kept = soloSaved(asked ? { scene: asked } : null);
     game.newPractice({ surface: kept.surface, ...sceneOpt(kept.scene) });
-    options();
+    // scene first (2.1.2): the picker, unless the address asked for a scene
+    options({ sceneFirst: !asked && !scenePickOff });
   };
   const resume = async (offered) => {
     if (!(await own(offered.id))) return begin();

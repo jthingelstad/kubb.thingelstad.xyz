@@ -72,8 +72,17 @@ system" says how it works.
   400 by 240 frame) at 96 by 56 (2x), scaled to the tile's width, on the scene's own
   ground and set; its name under it in Inter 700 14 capitals (no letter spacing; -0.01em
   on a phone, so TOURNAMENT fits), two lines where it needs them (BLACK & WHITE). At
-  least 48 px tall. Chosen: the name ink with paper type and the tile's 3 px shadow. The
-  solo card, the lobby (the host's) and practice's MENU.
+  least 48 px tall. Chosen: the name ink with paper type and the tile's 3 px shadow.
+- **Scene picker** (2.1.2, scene first; `openScenePicker`): "Pick a scene" with CANCEL,
+  the nine tiles in three labelled rows, Everyday, Demanding and Unreal (Inter 700 14
+  capitals, muted, over each row), one line under them about the scene picked ("Snow,
+  Demanding. A pitch that is different at the end of the match from the start.";
+  `SCENE_INFO`), and the go button across the card: "PLAY SNOW" when PLAY A BOT opens on
+  it, DONE from a plate's CHANGE.
+- **Scene plate** (`scenePlate`): the scene's picture (96 by 56), its name (Inter 700 18)
+  and "Demanding · changes as you play" (14 px, muted), CHANGE at the right when it may be
+  changed: the solo card's first row, the lobby's "The match" for every player (CHANGE the
+  host's, never on a house pitch), practice's MENU Scene row.
 - **Header** (`src/game/hud.js`, `public/game.css` `.hud-rail`): one plate 10 px under the
   safe top and 12 px in from the left; padding 5 px (12 px at the left); a grid of the line
   across the top, then the name, the two numbers (chips at least 32 px wide, 6 px apart,
@@ -87,11 +96,11 @@ system" says how it works.
 
 ## Screens
 
-- **Play the computer**: the name row, a rule, Scene (one tile per engine option), then the engine's rows
+- **Play the computer** (2.1.2: PLAY A BOT opens on the scene picker first): the scene plate, the name row, a rule, then the engine's rows
   for the scene (`pitch.optionRows`) in this order: Surface (Black & White only: Grass,
   Sand, Snow), Computer level (Beginner, Club, Pro), Opening, Raising, Wind. No
   Kubbs row: the set is the scene's. HOME quiet at the left, START go at the right. The
-  lobby's options are the same rows, the Scene as the host's tiles.
+  lobby's options are the same rows, the Scene as a plate every player sees.
 - **Menu**: SETTINGS, SCORE SHEET, HOW TO THROW, FEEDBACK as a two by two grid of plain
   buttons, 12 px apart; Raising (a match by hand); BACK TO THE MATCH go across the card
   (BACK TO THE PITCH in practice); RESIGN quiet at the left, HOME quiet at the right; the

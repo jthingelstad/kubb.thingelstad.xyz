@@ -80,7 +80,11 @@ device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard
   set, as on the solo card: `HIDDEN_ROWS` in `src/ui/lobby.js`; the room's set stays as
   it is, Classic unless an older page chose another). The host sets them
   (and the host's choices are remembered as `kubb:pitchOptions` for their next pitch);
-  everyone else reads them.
+  everyone else reads them. The scene is a plate at the top of the match options, the
+  same for every player (web 1.55.0, scene first): its picture, name, group and feeling
+  ("Snow · Demanding · changes as you play"); the host's CHANGE opens the scene picker
+  (three labelled rows, Everyday, Demanding and Unreal), never on a house pitch, which
+  stays on Park. The iPhone mirrors the plate and the picker.
 - **HOME** (quiet) at the left and **START** (go) at the right for the host, allowed with
   at least one player or computer seat on one team (a START the engine's `startCheck`
   refuses for the lineup, a pitch with no person in it, says the engine's own sentence,

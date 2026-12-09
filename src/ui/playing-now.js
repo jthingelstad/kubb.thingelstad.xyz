@@ -21,6 +21,8 @@
 //   it says so.
 // GET /open is asked again every 30 seconds while the page is in view.
 import { h, clear } from "./dom.js";
+import { SCENE_INFO, sceneThumb } from "./scene-tiles.js";
+import { sceneName } from "../render/scenes.js";
 import {
   FIND_WORDS as W,
   OPEN_EVERY_MS,
@@ -73,6 +75,8 @@ export function playingNow(
     return `/p/${code}${q ? `?${q}` : ""}`;
   };
   let names = houseNames(engine);
+  // the game behind the home, which draws the scenes' pictures (setGame)
+  let game = null;
   let last = null;
   let lastAt = null;
   let timer = null;
@@ -198,10 +202,19 @@ export function playingNow(
     watchingBox,
   );
 
-  function row(text, ...acts) {
+  // a row: the pitch's scene as a picture (2.1.2, scene first) when it is known, its
+  // words, its buttons. House pitches stay on Park (Jamie, 2026-12-09).
+  function row(text, acts, scene = null) {
+    const known = scene && Object.hasOwn(SCENE_INFO, scene);
+    const thumb = known
+      ? sceneThumb(game, scene, { width: 128, height: 74 })
+      : null;
+    if (thumb) thumb.setAttribute("title", sceneName(scene));
     return h(
       "li.find-row",
-      h("span.find-text", text),
+      known ? { "data-scene": scene } : {},
+      thumb,
+      h("span.find-text", known ? [`${sceneName(scene)} · `, text] : text),
       h("span.find-acts", ...acts),
     );
   }
@@ -215,7 +228,8 @@ export function playingNow(
         [W.houseLine(names[x.level] ?? null, x.level), W.onNow(x.players)].join(
           " · ",
         ),
-        link(W.open, href(x.pitch), `house-${x.level}`),
+        [link(W.open, href(x.pitch), `house-${x.level}`)],
+        "day",
       );
       li.dataset.level = x.level;
       li.dataset.pitch = x.pitch;
@@ -229,7 +243,8 @@ export function playingNow(
           [W.bots(g.level), W.seatsFree(g.free), g.country]
             .filter(Boolean)
             .join(" · "),
-          link(W.join, href(g.pitch), "find-join-go"),
+          [link(W.join, href(g.pitch), "find-join-go")],
+          g.scene,
         ),
       );
     joinBox.hidden = open.join === null;
@@ -241,12 +256,15 @@ export function playingNow(
           [W.score(g.score), W.bots(g.level), W.players(g.players), g.country]
             .filter(Boolean)
             .join(" · "),
-          link(
-            W.watch,
-            href(g.pitch, true),
-            "find-watch-go",
-            "btn small quiet",
-          ),
+          [
+            link(
+              W.watch,
+              href(g.pitch, true),
+              "find-watch-go",
+              "btn small quiet",
+            ),
+          ],
+          g.scene,
         ),
       );
     watchBox.hidden = open.watch === null;
@@ -317,10 +335,9 @@ export function playingNow(
       nearHow.textContent = here ? W.nearByHere : W.nearByCity;
       for (const p of list)
         nearList.append(
-          row(
-            [p.name ?? W.aPitch, W.nearLine(p)].join(" · "),
+          row([p.name ?? W.aPitch, W.nearLine(p)].join(" · "), [
             link(W.open, href(p.code), "find-near-go"),
-          ),
+          ]),
         );
       nearSaid.textContent = list.length ? "" : W.nearNone;
       nearStart.hidden = !!list.length;
@@ -354,11 +371,10 @@ export function playingNow(
           }
         });
         watchingList.append(
-          row(
-            w.name ?? W.aPitch,
+          row(w.name ?? W.aPitch, [
             link(W.open, href(w.code), "find-watching-go"),
             stop,
-          ),
+          ]),
         );
       }
       watchingSaid.textContent = list.length ? "" : W.watchingNone;
@@ -387,6 +403,10 @@ export function playingNow(
     refresh,
     setEngine(e) {
       names = houseNames(e);
+      if (last) draw(last);
+    },
+    setGame(g) {
+      game = g;
       if (last) draw(last);
     },
     stop() {

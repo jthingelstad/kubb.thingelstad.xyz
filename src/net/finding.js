@@ -28,6 +28,8 @@ export const LEVEL_WORD = Object.freeze({
 });
 // The same pattern as the pitch server's and src/net/pitch-client.js PITCH_CODE.
 const CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
+// A scene's id as the engine's catalogue has them ("day", "tournament")
+const SCENE_ID = /^[a-z]{2,16}$/;
 // A country as the card carries it: a few words of letters, at most 60 characters.
 const COUNTRY = /^[\p{L}][\p{L}\p{M} .'()-]{0,59}$/u;
 
@@ -169,6 +171,10 @@ function rowOf(r) {
     free: whole(r.free, 64) ?? Math.max(0, seats - players),
     level: levelOf(r.level),
     country: countryOf(r.country),
+    // the pitch's scene, when the server lists it (a scene id, else null): Playing
+    // now's picture (2.1.2, scene first)
+    scene:
+      typeof r.scene === "string" && SCENE_ID.test(r.scene) ? r.scene : null,
   };
 }
 

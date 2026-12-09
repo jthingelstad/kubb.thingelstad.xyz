@@ -102,7 +102,7 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/game/stand-pad.js`                                                                      | STAND: where the thrower stands, the plate's map to the ground and back and its words (pure), and `StandPad`, its DOM and pointer ("Standing", below).                                                                                                       |
 | `src/ui/settings.js`                                                                         | The device's settings rows (Your name, Throw, Sound, Throw control, Throw side), shared by MENU and the `/settings/` page ("Settings", below).                                                                                                               |
 | `src/ui/menu.js`                                                                             | `Menu`: the grid (SETTINGS, which opens the device's rows from `src/ui/settings.js`, SCORE SHEET, HOW TO THROW, FEEDBACK), Raising, View when watching, Scene in practice, then back, resign, home ("Match flow").                                           |
-| `src/ui/scene-tiles.js`                                                                      | The Scene as picture tiles (the solo card, the lobby, practice's MENU), from the engine's Scene row.                                                                                                                                                         |
+| `src/ui/scene-tiles.js`                                                                      | The Scene as picture tiles in three labelled rows, the scene picker over the screen, and the scene plate (the solo card, the lobby, practice's MENU, Playing now).                                                                                           |
 | `src/ui/report.js`, `src/net/report.js`                                                      | The report card, and what a report carries and how it is sent (below, and `backend/api/API.md`).                                                                                                                                                             |
 | `src/ui/sheet.js`                                                                            | The score sheet card (below).                                                                                                                                                                                                                                |
 | `src/net/record.js`                                                                          | What a solo or watch match's record carries and how it is sent (`POST /api/game`).                                                                                                                                                                           |
@@ -919,8 +919,9 @@ carries).
   Kid match (`togoUsed`: the engine never throws for who goes first there, and its rows do
   not say so; in the lobby of a pitch on 1.13 whose document says Kid while a computer
   plays). Picking a scene takes its rows and defaults
-  (`throughScene`). The solo card (prefs `solo`, watching the computer takes it), the
-  lobby (the host's tiles; a guest reads the name) and MENU on the practice pitch (prefs
+  (`throughScene`). The solo card (prefs `solo`, watching the computer takes it; PLAY A BOT
+  opens on the scene picker first, web 1.55.0), the lobby (a scene plate every player
+  sees, the host's CHANGE opening the picker) and MENU on the practice pitch (prefs
   `practiceScene`; a change starts the practice again in it) all use it. Every
   `newMatch`, `newPractice` and `setOptions` names the scene, and the page draws what the
   view says (`scene`, `surface`, `set`); kept options go through the scene and may come
