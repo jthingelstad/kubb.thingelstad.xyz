@@ -16,6 +16,7 @@ import { gunzipSync } from "node:zlib";
 import { reelPath } from "../reels/tag.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
 import { replayOpen } from "../../src/replay/window.js";
+import { botTeam } from "../bot-name.mjs";
 
 export const ORIGIN = "https://throwingwood.com";
 // The game's host, where a pitch's page lives (the owner, 2026-12-04): its og:url, image
@@ -137,7 +138,7 @@ export function pitchState({
     if (state.over === true || shown.over) {
       const checked = sameMatch(kept, state) && verified(kept);
       const own = checked ? fromSnap(kept.snap, state.names) : null;
-      return {
+      return withBot({
         ...(own ? { ...own, verified: true } : unverified(shown)),
         state: "over",
         v,
@@ -148,20 +149,20 @@ export function pitchState({
         ),
         match: { n: state.n ?? null, hash: state.hash ?? null },
         computer: computerOf(state),
-      };
+      });
     }
     return { ...shown, state: "playing", v };
   }
   const last = kept ? fromSnap(kept.snap, kept.names) : null;
   if (last)
-    return {
+    return withBot({
       ...(verified(kept) ? { ...last, verified: true } : unverified(last)),
       state: "over",
       v: finite(kept.v) ? kept.v : 0,
       ...withReel(true, watchable(true), reel),
       match: { n: kept.n ?? null, hash: kept.hash ?? null },
       computer: computerOf(kept),
-    };
+    });
   return { state: "none" };
 }
 
@@ -185,6 +186,17 @@ function computerOf(m) {
   const side = m?.cpu;
   if (side !== "A" && side !== "B") return null;
   return { side, level: LEVELS.includes(m.level) ? m.level : null };
+}
+
+// A state whose computer side carries the engine's "Computer" shows it as "<Level> Bot"
+// (backend/bot-name.mjs): on the page, its share card, the embed and the result.
+function withBot(s) {
+  const c = s.computer;
+  if (!c || !s.teams) return s;
+  return {
+    ...s,
+    teams: { ...s.teams, [c.side]: botTeam(s.teams[c.side], c.level) },
+  };
 }
 
 const withReel = (own, replay, reel) => ({
@@ -482,16 +494,13 @@ export function previewOf(s) {
   };
 }
 
-// A match against the computer says so, and at what level (docs/REEL.md "Links and share
-// tags"): "Mighty Maple won, against the computer (club), in 9 turns." or "Computer (club)
-// won, against Mighty Maple, in 9 turns." Null for any other match.
+// A match against the computer says so, naming the bot by its level (docs/REEL.md "Links
+// and share tags"; the computer's side is "<Level> Bot", withBot): "Mighty Maple won,
+// against Club Bot, in 9 turns." or "Pro Bot won, against Mighty Maple, in 9 turns."
+// Null for any other match.
 function againstComputer(s, won) {
-  const c = s.computer;
-  if (!c || !s.winner) return null;
-  const level = c.level ? ` (${c.level})` : "";
-  if (s.winner === c.side)
-    return `${won}${level} won, against ${s.teams[c.side === "A" ? "B" : "A"]}, in ${turns(s.turn)}.`;
-  return `${won} won, against the computer${level}, in ${turns(s.turn)}.`;
+  if (!s.computer || !s.winner) return null;
+  return `${won} won, against ${s.teams[s.winner === "A" ? "B" : "A"]}, in ${turns(s.turn)}.`;
 }
 
 // The image's inputs (src/site/art.mjs pitchCardImage) for a state.

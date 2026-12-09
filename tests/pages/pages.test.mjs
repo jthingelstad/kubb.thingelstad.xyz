@@ -12,6 +12,7 @@ import {
   appBannerTag,
   cardOf,
   embedState,
+  finalLine,
   injectPreview,
   pitchState,
   previewOf,
@@ -310,15 +311,22 @@ test("a finished match shows its result only once verified", () => {
   );
 });
 
-test("a match against the computer says so, and at what level", () => {
+test("a match against the computer says so, naming the bot by its level", () => {
+  // the engine names a side the computer plays alone "Computer" (its default); the
+  // page, its card and the embed show it as "<Level> Bot" (backend/bot-name.mjs)
+  const named = (cpu) => {
+    const snap = JSON.parse(over);
+    snap.save.game.teams[cpu].name = "Computer";
+    return JSON.stringify(snap);
+  };
   const vsComputer = (cpu, level) =>
     pitchState({
-      state: { ...RECORDS.over.state, cpu, level },
+      state: { ...RECORDS.over.state, snap: named(cpu), cpu, level },
       kept: {
         v: M + 5,
         made: M,
         n: 1,
-        snap: over,
+        snap: named(cpu),
         hash: "h9",
         cpu,
         level,
@@ -331,27 +339,57 @@ test("a match against the computer says so, and at what level", () => {
   // the person won
   const person = vsComputer(l, "club");
   assert.deepEqual(person.computer, { side: l, level: "club" });
+  assert.equal(person.teams[l], "Club Bot");
   assert.equal(
     previewOf(person).description,
-    `Final: ${name[w]} won, against the computer (club), in ${overGame.turn} turns. Watch the replay.`,
+    `Final: ${name[w]} won, against Club Bot, in ${overGame.turn} turns. Watch the replay.`,
   );
+  assert.deepEqual(cardOf(person).teams, person.teams);
+  assert.equal(embedState(person, "abcd2345").teams[l], "Club Bot");
   // the computer won
+  const bot = vsComputer(w, "pro");
   assert.equal(
-    previewOf(vsComputer(w, "pro")).description,
-    `Final: ${name[w]} (pro) won, against ${name[l]}, in ${overGame.turn} turns. Watch the replay.`,
+    previewOf(bot).description,
+    `Final: Pro Bot won, against ${name[l]}, in ${overGame.turn} turns. Watch the replay.`,
   );
-  // a level it does not know is left out; no computer, the usual form
+  assert.equal(finalLine(bot), `Final: Pro Bot 1, ${name[l]} 0`);
+  // a level it does not know: "Bot"; no computer, the usual form
   assert.match(
     previewOf(vsComputer(l, "grand")).description,
-    /against the computer, in/,
+    /won, against Bot, in/,
   );
   assert.equal(STATES.over.computer, null);
+  // a computer side under a name of its own keeps it
+  const own = pitchState({
+    kept: {
+      v: M + 5,
+      made: M,
+      n: 1,
+      snap: over,
+      cpu: l,
+      level: "pro",
+      sealed: true,
+    },
+  });
+  assert.equal(own.teams[l], name[l]);
   // the kept replay alone says it too
   assert.deepEqual(
     pitchState({
       kept: { v: M + 5, made: M, n: 1, snap: over, cpu: l, level: "pro" },
     }).computer,
     { side: l, level: "pro" },
+  );
+  assert.equal(
+    resultOf({
+      v: M + 5,
+      made: M,
+      n: 1,
+      snap: named(l),
+      cpu: l,
+      level: "beginner",
+      sealed: true,
+    }).teams[l],
+    "Beginner Bot",
   );
 });
 

@@ -109,7 +109,7 @@ PNG per format. Both formats are H.264 High, yuv420p, 30 fps, AAC sound and fast
     punishment kubb, stood by the other team where they choose. The beat is that kubb's
     second throw (the ruling arrives on the throw that ends the round, which can be
     another kubb's), held on where it was stood: "Riverside's kubb is out twice:
-    Computer puts it at the back" (or "by the middle line", or "places it"). The
+    Club Bot puts it at the back" (or "by the middle line", or "places it"). The
     engine's own placement puts it as deep as it can, on the far baseline.
   - **A big turn as one quick sequence: dropped.** Five to ten similar throws cut
     together cost 6 s or more for what the finished group shows in one hold; a big turn
@@ -300,8 +300,10 @@ else in it assumes two people:
   Rendered as typed, the reel says "YOU WINS" and "You takes the king"
   (`solo-2-you-tall.mp4`), and a public page would say it to everyone. The name on the
   reel is asked for when the match is shared (below), and "You" is not taken as one.
-- **The title card** says the computer's level under its plate (COMPUTER, CLUB): a win
-  against the pro computer is not one against the beginner.
+- **The bot's level is in its name** (since 2.1.2): a side the replay's setup names
+  "Computer" is drawn and captioned as "<Level> Bot" from its players' level (CLUB BOT
+  on the title card, "Pro Bot takes the king"), so a win against the pro computer is not
+  one against the beginner (`withBots` in `backend/reels/render.mjs`).
 
 The end card's `play.throwingwood.com/p/<code>` stays: a shared match gets a code like any
 pitch, and its link shows the replay as the end card's WATCH THE WHOLE MATCH promises.
@@ -778,9 +780,12 @@ together, by their TTL.
   shows the image card: its player card needs an iframe page and is left out. The
   description ends "Watch the highlights."
 
-- A shared match's title is "Riverside vs Computer · Kubb: Throwing Wood" and its
-  description "Final: Riverside won, against the computer (club), in 9 turns. Watch the
-  replay." It needs nothing new of the pages function but the level.
+- A shared match's title is "Riverside vs Club Bot · Kubb: Throwing Wood" and its
+  description "Final: Riverside won, against Club Bot, in 9 turns. Watch the replay."
+  (or "Pro Bot won, against Riverside, ..."). The computer's side, which the engine
+  names "Computer", is shown as "<Level> Bot" on the page, its share card, the embed
+  and the reel (`backend/bot-name.mjs`, Throwing Wood 2.1.2); "Bot" when the level is
+  not known. It needs nothing new of the pages function but the level.
 - The pitch page shows WATCH THE REEL. The embed gains nothing: it stays the replay.
   A blog can link the MP4 or embed it with a `<video>` tag.
 

@@ -15,6 +15,7 @@
 // 30 fps, AAC, faststart) and <out>/edit.json (the edit list, with each moment's
 // still time).
 import { NAMES } from "../pitch-server/names.mjs";
+import { COMPUTER_NAME, botName, isBotName } from "../bot-name.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -267,7 +268,7 @@ export async function renderReel({
   loadFonts(assets);
   fs.mkdirSync(out, { recursive: true });
   const t0 = performance.now();
-  const scan = await scanReplay(replay, { sources });
+  const scan = withBots(await scanReplay(replay, { sources }), replay);
   const teams = shownTeams(scan.teams || scan.end?.teams);
   const edit = pickHighlights(scan);
   // nothing to show: no encoder is started on nothing
@@ -620,9 +621,63 @@ export function stillTimes(edit, frames, facts) {
 export function shownTeams(teams) {
   const side = (k) => {
     const t = teams?.[k];
-    return NAMES.passes("team", t) || NAMES.passes("player", t)
+    return NAMES.passes("team", t) || NAMES.passes("player", t) || isBotName(t)
       ? t
       : `Team ${k}`;
   };
   return { A: side("A"), B: side("B") };
+}
+
+// The bot names a replay's computer sides are shown under: a side the setup names
+// "Computer" (the engine's default for a side the computer plays alone, as in a shared
+// match against the computer) is "<Level> Bot", its level its players' (backend/bot-name.mjs).
+// { A?, B? }: only such sides.
+export function botSides(replay) {
+  const teams = replay?.setup?.teams;
+  const out = {};
+  for (const k of ["A", "B"]) {
+    const t = teams?.[k];
+    if (t?.name !== COMPUTER_NAME) continue;
+    const level = Array.isArray(t.players)
+      ? t.players.find((p) => typeof p?.level === "string")?.level
+      : undefined;
+    out[k] = botName(level);
+  }
+  return out;
+}
+
+// A scan with every "Computer" of a bot side said as its bot name: the teams, the
+// winner's name and each throw's team, so the cards and captions say "Club Bot".
+export function withBots(scan, replay) {
+  const bots = botSides(replay);
+  if (!Object.keys(bots).length) return scan;
+  const teams = (t) =>
+    t
+      ? Object.fromEntries(
+          Object.entries(t).map(([k, v]) => [
+            k,
+            bots[k] && v === COMPUTER_NAME ? bots[k] : v,
+          ]),
+        )
+      : t;
+  const end = scan.end
+    ? {
+        ...scan.end,
+        teams: teams(scan.end.teams),
+        winnerName:
+          scan.end.winnerName === COMPUTER_NAME && bots[scan.end.winner]
+            ? bots[scan.end.winner]
+            : scan.end.winnerName,
+      }
+    : scan.end;
+  return {
+    ...scan,
+    teams: teams(scan.teams),
+    end,
+    throws: scan.throws.map((t) =>
+      bots[t.side] && t.team === COMPUTER_NAME
+        ? { ...t, team: bots[t.side] }
+        : t,
+    ),
+  };
 }
