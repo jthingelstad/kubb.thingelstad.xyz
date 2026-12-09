@@ -268,3 +268,17 @@ describe("listing reports", () => {
     a.close();
   });
 });
+
+describe("Throwing Wood 2.1.2's switches", () => {
+  it("the crowd hollers only while CROWD_HOLLERS is exactly on", () => {
+    for (const [v, on] of [
+      [undefined, false],
+      ["off", false],
+      ["ON", false],
+      ["on", true],
+    ])
+      expect(pitchOptions({ CROWD_HOLLERS: v }, "abcdefgh").crowdShout).toBe(
+        on,
+      );
+  });
+});

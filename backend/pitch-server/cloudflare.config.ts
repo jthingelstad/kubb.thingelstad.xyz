@@ -108,6 +108,8 @@ export default defineConfig(({ mode }) => {
         // Throwing Wood 2.1.2's switches, off until the web uses each (PROTOCOL.md):
         // a card's city in revision 3 member views (section 3b)
         CARD_CITY: bindings.text("off"),
+        // the crowd hollers (section 5 "cast")
+        CROWD_HOLLERS: bindings.text("off"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },
