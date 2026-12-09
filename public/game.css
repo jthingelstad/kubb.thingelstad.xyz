@@ -2222,7 +2222,7 @@ body.game {
 .name-group + .name-group {
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 2px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-top: 2px solid var(--hairline);
 }
 .card .name-group-title {
   margin: 0 0 6px;
