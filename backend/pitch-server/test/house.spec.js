@@ -8,8 +8,21 @@ import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import worker from "../src/worker.mjs";
 import { pitchOptions } from "../src/pitch-do.mjs";
-import { HOUSE_CODES, houseCodes, houseLevel } from "../src/house.mjs";
-import { actMsg, join, member, newCode, raw, waitUntil } from "./helpers.js";
+import {
+  HOUSE_CODES,
+  houseCodes,
+  houseCopy,
+  houseLevel,
+} from "../src/house.mjs";
+import {
+  actMsg,
+  connect,
+  join,
+  member,
+  newCode,
+  raw,
+  waitUntil,
+} from "./helpers.js";
 
 const stub = (code) => env.PITCH.get(env.PITCH.idFromName(code));
 const setEnv = (code, vars) =>
@@ -169,6 +182,65 @@ describe("a house pitch (HOUSE_PITCHES on)", () => {
   });
 });
 
+describe("nobody waits, nobody is taken off (Jamie, 2026-12-08)", () => {
+  it("sends a revision 3 newcomer on from a match under way, and refuses every kick", async () => {
+    const code = await housePitch("club");
+    expect(
+      pitchOptions(
+        { HOUSE_PITCHES: "on", HOUSE_CODES_LOCAL: `club=${code}` },
+        code,
+      ).houseNext,
+    ).toBe(houseCopy(code, 2));
+    const a = await join(code, "anna");
+    const b = await join(code, "bert");
+    a.send({ t: "kick", member: member("bert") });
+    expect(await a.next((f) => f.re === "kick")).toMatchObject({
+      t: "error",
+      code: "house",
+    });
+    const doc = {
+      ...a.joined.doc,
+      teams: { A: [member("anna"), member("bert")], B: [] },
+      started: true,
+      n: 1,
+      match: {
+        n: 1,
+        players: { A: [{ id: member("anna") }, { id: member("bert") }], B: [] },
+        cpu: "B",
+      },
+    };
+    a.send({
+      t: "start",
+      id: "go1",
+      base: 1,
+      doc,
+      n: 1,
+      h: "h0",
+      snap: "S",
+      meta: {},
+    });
+    expect((await a.next((f) => f.re === "start")).t).toBe("ok");
+    const c = await connect(code);
+    c.send({ t: "join", member: member("carl"), rev: 3 });
+    expect(await c.next((f) => f.t === "house")).toEqual({
+      t: "house",
+      go: houseCopy(code, 2),
+      why: "playing",
+    });
+    // the copy it names is the same house, at the same level
+    await setEnv(houseCopy(code, 2), {
+      HOUSE_PITCHES: "on",
+      HOUSE_CODES_LOCAL: `club=${code}`,
+    });
+    const d = await join(houseCopy(code, 2), "carl", { rev: 3 });
+    expect(d.joined.doc).toMatchObject({ house: { level: "club" } });
+    // and anyone may still watch the match under way
+    const w = await join(code, "wim", { role: "observer" });
+    expect(w.joined.t).toBe("joined");
+    for (const x of [a, b, c, d, w]) x.close();
+  });
+});
+
 describe("GET /open with Playing now", () => {
   it("adds house, join and watch beside games, unchanged", async () => {
     const house = await housePitch("club", { PLAYING_NOW: "on" });
@@ -244,7 +316,7 @@ describe("GET /open with Playing now", () => {
     const t = Date.now() + 5_000_000;
     const quiet = newCode("q");
     const r = await lobby().open(t, {
-      houses: [{ pitch: quiet, level: "beginner" }],
+      houses: [{ level: "beginner", pitches: [quiet] }],
       playingNow: false,
     });
     expect(r.house).toEqual([

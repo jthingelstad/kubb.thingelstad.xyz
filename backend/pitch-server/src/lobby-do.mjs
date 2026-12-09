@@ -55,7 +55,7 @@ export class LobbyDO extends DurableObject {
   }
 
   // GET /open whole: `games` as list() gives it, and Playing now's sections that `opts`
-  // asks for ({ houses: [{ pitch, level }] | null, playingNow }; ./lobby.mjs playing).
+  // asks for ({ houses: [{ level, pitches }] | null, playingNow }; ./lobby.mjs playing).
   open(now = Date.now(), opts = {}) {
     this.purge(now);
     const rows = this.rows();

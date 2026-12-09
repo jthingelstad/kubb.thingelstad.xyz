@@ -15,6 +15,14 @@ import {
   listingEntry,
   resolveOptions,
 } from "../../backend/pitch-server/core.mjs";
+import {
+  HOUSE_CODES,
+  houseCopy,
+  houseList,
+  houseNext,
+  houseOf,
+} from "../../backend/pitch-server/src/house.mjs";
+import { houseFor, playing } from "../../backend/pitch-server/src/lobby.mjs";
 
 const HOUSE = "kubbhaus2cub";
 const club = () => new Harness({ code: HOUSE, options: { house: "club" } });
@@ -365,4 +373,196 @@ test("Playing now on: a game under way is reported with its score, full or not",
   // a waiting game is reported only while listed, as before
   h.send("a", { t: "open", open: { seats: 2, state: "waiting" } });
   assert.equal(h.listings.at(-1).entry, null);
+});
+
+// ---------- nobody waits, nobody is taken off (Jamie, 2026-12-08) ----------
+
+const NEXT = houseCopy(HOUSE, 2);
+const copy = (options = {}) =>
+  new Harness({
+    code: HOUSE,
+    options: { house: "club", houseNext: NEXT, ...options },
+  });
+
+// A join's frames, whatever they are (a `house` frame is neither `joined` nor `error`).
+const joinRaw = (h, conn, name, extra = {}) => {
+  h.send(conn, { t: "join", member: id(name), rev: 3, ...extra });
+  return h.take(conn);
+};
+
+test("the copies: 50 a house, each a code of 14, in order, and only while the switch is on", () => {
+  const on = { HOUSE_PITCHES: "on" };
+  const list = houseList(on);
+  assert.deepEqual(
+    list.map((x) => x.level),
+    ["beginner", "club", "pro"],
+  );
+  for (const { level, pitches } of list) {
+    assert.equal(pitches.length, 50);
+    assert.equal(pitches[0], HOUSE_CODES[level]);
+    assert.equal(new Set(pitches).size, 50);
+    pitches.forEach((p, i) => {
+      assert.deepEqual(houseOf(on, p), { level, k: i + 1 });
+      if (i > 0) assert.equal(p.length, 14);
+      assert.equal(houseNext(on, p), pitches[i + 1] ?? null);
+    });
+  }
+  assert.equal(houseCopy(HOUSE_CODES.beginner, 2), "kubbhaus2beg24");
+  assert.equal(houseOf({}, HOUSE_CODES.club), null, "off: no house at all");
+  assert.equal(houseOf(on, houseCopy(HOUSE_CODES.club, 51)), null);
+  assert.equal(houseOf(on, `${HOUSE_CODES.club}22`), null, "copy 0 is none");
+  assert.equal(
+    houseOf({ ...on, HOUSE_COPIES: "3" }, houseCopy(HOUSE, 4)),
+    null,
+  );
+  assert.equal(
+    houseNext({ ...on, HOUSE_COPIES: "3" }, houseCopy(HOUSE, 3)),
+    null,
+  );
+  assert.equal(
+    resolveOptions({ houseNext: NEXT }).houseNext,
+    null,
+    "a house only",
+  );
+  assert.throws(() => resolveOptions({ house: "club", houseNext: "no!" }));
+});
+
+test("a revision 3 newcomer to a match under way is sent to the next copy, and joins nothing", () => {
+  const h = copy();
+  const j = h.join("a", "anna");
+  h.send("a", start(1, 1, { doc: startDoc(j.doc, [id("anna")]) }));
+  const got = joinRaw(h, "c", "carl");
+  assert.deepEqual(got, [{ t: "house", go: NEXT, why: "playing" }]);
+  assert.equal(h.state.members.has(id("carl")), false);
+  assert.equal(h.attached.has("c"), false);
+  // watching it stays open to anyone
+  const w = joinRaw(h, "w", "wim", { role: "observer" });
+  assert.equal(w.at(0).t, "joined");
+  // a person of the match comes back to it as ever
+  h.close("a");
+  const k = joinRaw(h, "a2", "anna", { key: h.keys.get(id("anna")) });
+  assert.equal(k.at(0).t, "joined");
+});
+
+test("revision 2 and the last copy: a newcomer joins and waits, as on any pitch", () => {
+  const h = copy();
+  const j = h.join("a", "anna");
+  h.send("a", start(1, 1, { doc: startDoc(j.doc, [id("anna")]) }));
+  assert.equal(
+    h.join("c", "carl").t,
+    "joined",
+    "revision 2 knows no `house` frame",
+  );
+  const last = copy({ houseNext: null });
+  const l = last.join("a", "anna");
+  last.send("a", start(1, 1, { doc: startDoc(l.doc, [id("anna")]) }));
+  assert.equal(joinRaw(last, "c", "carl").at(0).t, "joined");
+});
+
+test("a revision 3 newcomer to a full lobby is sent on (`full`)", () => {
+  const h = copy();
+  for (let i = 0; i < LIMITS.players; i++) h.join(`p${i}`, `play${i}x`);
+  assert.deepEqual(joinRaw(h, "c", "carl"), [
+    { t: "house", go: NEXT, why: "full" },
+  ]);
+  // on the last copy the pitch answers `full`, as before
+  const last = copy({ houseNext: null });
+  for (let i = 0; i < LIMITS.players; i++) last.join(`p${i}`, `play${i}x`);
+  assert.equal(joinRaw(last, "c", "carl").at(-1).code, "full");
+});
+
+test("nobody is taken off a house pitch: every kick is refused `house`", () => {
+  const h = copy();
+  h.join("a", "anna");
+  h.join("b", "bert");
+  for (const msg of [
+    { t: "kick", member: id("bert") },
+    { t: "kick", member: "nobody" },
+    { t: "kick" },
+  ]) {
+    h.send("a", msg);
+    const f = h.take("a").at(-1);
+    assert.equal(f.t, "error");
+    assert.equal(f.code, "house");
+    assert.equal(f.re, "kick");
+  }
+  h.send("b", { t: "kick", member: id("anna") });
+  assert.equal(h.take("b").at(-1).code, "house");
+  assert.equal(h.state.members.has(id("bert")), true);
+  assert.deepEqual(h.state.kicked, []);
+  assert.deepEqual(h.state.kickedPlaces, []);
+  // an ordinary pitch's host still takes a member off
+  const o = new Harness();
+  o.join("a", "anna");
+  o.join("b", "bert");
+  o.send("a", { t: "kick", member: id("bert") });
+  assert.deepEqual(o.state.kicked, [id("bert")]);
+});
+
+test("GET /open's house entry: a lobby with people first, else a copy nobody plays, else the last", () => {
+  const pitches = ["c1xxxxxxxxxx", "c2xxxxxxxxxx", "c3xxxxxxxxxx"];
+  const at = (entries) => new Map(Object.entries(entries));
+  const e = (players, state = "waiting", seats = 12) => ({
+    players,
+    watchers: 0,
+    seats,
+    state,
+    house: "club",
+  });
+  assert.equal(houseFor(pitches, at({})), pitches[0], "nobody anywhere");
+  assert.equal(
+    houseFor(
+      pitches,
+      at({ [pitches[0]]: e(2, "playing"), [pitches[2]]: e(1) }),
+    ),
+    pitches[2],
+    "people waiting first",
+  );
+  assert.equal(
+    houseFor(pitches, at({ [pitches[0]]: e(2, "playing") })),
+    pitches[1],
+    "else the first idle copy",
+  );
+  assert.equal(
+    houseFor(
+      pitches,
+      at({ [pitches[0]]: e(2, "playing"), [pitches[1]]: e(0) }),
+    ),
+    pitches[1],
+    "watchers only is idle",
+  );
+  assert.equal(
+    houseFor(
+      pitches,
+      at({
+        [pitches[0]]: e(2, "playing"),
+        [pitches[1]]: e(12, "waiting", 12),
+        [pitches[2]]: e(1, "playing"),
+      }),
+    ),
+    pitches[2],
+    "every copy busy: the last",
+  );
+  // through playing(): the rows the pitches report
+  const now = 5_000_000;
+  const row = (pitch, entry) => ({
+    pitch,
+    exp: now + 1,
+    entry: { made: 1, ...entry },
+  });
+  const out = playing(
+    [row(pitches[0], e(2, "playing")), row(pitches[1], e(1))],
+    now,
+    { houses: [{ level: "club", pitches }] },
+  );
+  assert.deepEqual(out.house, [
+    {
+      pitch: pitches[1],
+      level: "club",
+      name: null,
+      players: 1,
+      watchers: 0,
+      state: "waiting",
+    },
+  ]);
 });
