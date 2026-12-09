@@ -428,9 +428,16 @@ export function createAccounts({
     if (!email) fail("bad-email", "That is not an email address.");
     if (msg.over13 !== true)
       fail("not-13", "Accounts are for players 13 and older.");
-    // Turnstile first, so a bot's tries spend no one's limits
-    let checked = "missing";
+    // Turnstile first, so a bot's tries spend no one's limits. It is the website's alone
+    // (Jamie, 2026-12-09: "We don't need bot check for iPhone sign in. Only web."): a
+    // browser always sends Origin with a POST, the apps send none, so a request without
+    // one is an app's, logged as `app` and never refused for want of a token. Its
+    // limits below are its guard (API.md "Signing in").
+    const fromBrowser =
+      typeof req.headers?.origin === "string" && req.headers.origin !== "";
+    let checked = fromBrowser ? "missing" : "app";
     if (
+      fromBrowser &&
       typeof msg.turnstile === "string" &&
       msg.turnstile &&
       msg.turnstile.length <= 4096
@@ -444,7 +451,7 @@ export function createAccounts({
         checked = "error";
       }
     }
-    if (turnstileMode === "enforce" && checked !== "pass") {
+    if (turnstileMode === "enforce" && fromBrowser && checked !== "pass") {
       did("account-start", { turnstile: checked, outcome: "turnstile" });
       fail("turnstile", "The check did not pass. Try again.");
     }

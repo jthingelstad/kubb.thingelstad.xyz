@@ -115,13 +115,18 @@ function setup({
     },
   });
   let ipSeq = 0;
-  async function call(method, path, { body, cookie, ip, query = "" } = {}) {
+  async function call(
+    method,
+    path,
+    { body, cookie, ip, query = "", app = false } = {},
+  ) {
     const res = await api.handle({
       method,
       path: `/api${path}`,
       query: new URLSearchParams(query),
       headers: {
-        origin: ORIGIN,
+        // a browser sends Origin; the apps send none
+        ...(app ? {} : { origin: ORIGIN }),
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
         ...(cookie ? { cookie } : {}),
       },
@@ -690,6 +695,43 @@ test("Turnstile in observe mode refuses nothing and says what it saw", async () 
     },
   });
   assert.equal((await e.start()).json.error, "turnstile");
+});
+
+test("Turnstile is the website's: an app's sign-in carries none and is never refused for it", async () => {
+  const asked = [];
+  const s = setup({
+    turnstile: async (t) => {
+      asked.push(t);
+      return t === "good" ? "pass" : "fail";
+    },
+  });
+  // enforce: a browser without a passing token is refused
+  assert.equal(
+    (await s.start({ turnstile: undefined })).json.error,
+    "turnstile",
+  );
+  // an app (no Origin): no token, or a stray one, and the mail goes
+  assert.equal(
+    (await s.start({ turnstile: undefined }, { app: true })).status,
+    202,
+  );
+  assert.equal(
+    (await s.start({ turnstile: "bad" }, { app: true })).status,
+    202,
+  );
+  assert.deepEqual(asked, [], "an app's token is never sent to Cloudflare");
+  assert.deepEqual(
+    product(s.lines, "account-start").map((l) => [l.turnstile, l.outcome]),
+    [
+      ["missing", "turnstile"],
+      ["app", "sent"],
+      ["app", "sent"],
+    ],
+  );
+  // and an app's starts are held by the same limits
+  for (let i = 2; i < ACCOUNT_LIMITS.linksPerAddressHour; i++)
+    assert.equal((await s.start({}, { app: true })).status, 202);
+  assert.equal((await s.start({}, { app: true })).status, 429);
 });
 
 test("limits: per address, per network, mail a day", async () => {
