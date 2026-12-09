@@ -113,6 +113,19 @@ function seasonAdd(rec) {
   };
 }
 
+// An account's match rows in the order they were kept (`at`, ms), oldest first: the
+// order the engine counts them in (a streak, engine 2.1.2's winStreak, runs in it).
+// store.query gives them by sort key (match#<code>#..., match#device#...), which is
+// not time; rows kept in the same millisecond keep their sort key's order.
+export function keptOrder(rows) {
+  const at = (r) => (Number.isFinite(r.at) ? r.at : 0);
+  return rows
+    .filter((r) => typeof r.sk === "string" && r.sk.startsWith("match#"))
+    .map((r, i) => [r, i])
+    .sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1])
+    .map(([r]) => r);
+}
+
 export function createBadges({
   store,
   pitches,
@@ -142,9 +155,7 @@ export function createBadges({
     const recs = [];
     for (const id of list) {
       const rows = await store.query(`acct#${id}`);
-      recs.push(
-        rows.filter((r) => r.sk.startsWith("match#")).map((r) => r.rec),
-      );
+      recs.push(keptOrder(rows).map((r) => r.rec));
     }
     const out = await ask({ count: { players: recs } });
     if (out.ok !== true || !Array.isArray(out.counts))

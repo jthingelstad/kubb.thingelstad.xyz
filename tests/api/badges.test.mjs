@@ -17,6 +17,8 @@ import {
 import { fakePlaces } from "../../backend/api/accounts-services.mjs";
 import { badgeOf, sign } from "../../backend/api/push.mjs";
 import {
+  createBadges,
+  keptOrder,
   seatCommitment,
   seatProof,
   withApiFields,
@@ -624,4 +626,56 @@ test("the function takes badges only when configured for them", async () => {
       badgesFromEnv({ ...env, ...off }, { client: {}, lambda: {} }),
       null,
     );
+});
+
+test("a recount gives the engine each account's matches in the order they were kept", async () => {
+  // engine 2.1.2's winStreak counts in the list's order, oldest first; the table's
+  // sort key (match#<code>#..., match#device#...) is not time
+  let t = T0;
+  const store = memoryAccountsStore({ now: () => t });
+  const acct = "AbCdEfGhIjKlMnOp";
+  const kept = [
+    ["match#zzzzzzzzzz#0000000000001#0001", "first"],
+    ["match#device#ffff", "second"],
+    ["match#aaaaaaaa#0000000000003#0001", "third"],
+    ["match#device#0000", "fourth"],
+  ];
+  for (const [sk, tag] of kept) {
+    t += 1000;
+    await store.put({ pk: `acct#${acct}`, sk, rec: { tag }, at: t });
+  }
+  // a row kept in the same millisecond as another keeps the sort key's order
+  await store.put({
+    pk: `acct#${acct}`,
+    sk: "match#zzzzzzzzzz#0000000000004#0001",
+    rec: { tag: "fifth" },
+    at: t,
+  });
+  await store.put({ pk: `acct#${acct}`, sk: "badges", levels: 0, at: 0 });
+  const jobs = [];
+  const badges = createBadges({
+    store,
+    pitches: null,
+    now: () => t,
+    runBadges: async (job) => {
+      jobs.push(job);
+      return { ok: true, counts: [{ badges: [] }], adornments: [10, 30, 60] };
+    },
+  });
+  await badges.recount([acct]);
+  assert.deepEqual(
+    jobs[0].count.players[0].map((r) => r.tag),
+    ["first", "second", "third", "fourth", "fifth"],
+  );
+  // and the rule alone: by `at`, then as given; only match rows
+  assert.deepEqual(
+    keptOrder([
+      { sk: "match#b", at: 2 },
+      { sk: "badges", at: 0 },
+      { sk: "match#a", at: 2 },
+      { sk: "match#c", at: 1 },
+      { sk: "badge#played", at: 0 },
+    ]).map((r) => r.sk),
+    ["match#c", "match#b", "match#a"],
+  );
 });
