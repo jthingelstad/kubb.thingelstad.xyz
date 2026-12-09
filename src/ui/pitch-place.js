@@ -151,13 +151,16 @@ export function pitchPlace({
     });
   }
 
-  // one change at a time: a choice made while a listing write is out waits for it,
-  // so it reads the place that write left (never Invite only over a late listing)
-  let visQueue = Promise.resolve();
-  function queueVisibility(v) {
-    visQueue = visQueue.then(() => pickVisibility(v)).catch(() => {});
-    return visQueue;
+  // one write at a time, visibility choices and the editor's SAVE alike: each waits
+  // for the one before and reads the place it left (never Invite only over a late
+  // listing)
+  let writes = Promise.resolve();
+  function serially(fn) {
+    const run = writes.then(fn);
+    writes = run.catch(() => {});
+    return run;
   }
+  const queueVisibility = (v) => serially(() => pickVisibility(v));
 
   async function pickVisibility(v) {
     said.textContent = "";
@@ -322,17 +325,18 @@ export function pitchPlace({
       }
       save.disabled = true;
       try {
-        const proof = place?.mine ? null : await makerProof(code, key());
-        place = await api.setPlace(code, {
-          name: named.name,
-          scene: sc,
-          point,
-          // listed is Who can find it's, read now: Open, nearby (or asked for it
-          // just now and not changed since)
-          listed: access
-            ? access.open() && (wantNearby || !!place?.listed)
-            : !!place?.listed,
-          proof,
+        await serially(async () => {
+          place = await api.setPlace(code, {
+            name: named.name,
+            scene: sc,
+            point,
+            // listed is Who can find it's, read when this write's turn comes:
+            // Open, nearby (or asked for it just now and not changed since)
+            listed: access
+              ? access.open() && (wantNearby || !!place?.listed)
+              : !!place?.listed,
+            proof: place?.mine ? null : await makerProof(code, key()),
+          });
         });
         said.textContent = W.placeSaved;
         close();
