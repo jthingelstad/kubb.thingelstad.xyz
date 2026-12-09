@@ -2,7 +2,7 @@
 path: /faq/
 tab: Questions
 title: Questions
-description: Answers about Kubb: Throwing Wood. Is it free, which rules it plays, playing friends on a phone and a browser, Kid matches, the computer's levels, and who makes it.
+description: Answers about Kubb: Throwing Wood. Is it free, which rules it plays, playing friends on a phone and a browser, Kid mode, the bots' levels, and who makes it.
 lede: What people ask about the game. For help with something that went wrong, the support page says how to reach Jamie.
 ---
 
@@ -14,7 +14,7 @@ Yes. The game is free to play in your browser, the [iPhone and iPad app](/ios/) 
 
 ### Do I need to download anything?
 
-Not on a computer or a phone's browser. The game runs in the browser, with nothing to install and nothing to sign in to. On iPhone and iPad there is also the app.
+Not on a computer or a phone's browser. The game runs in the browser, with nothing to install and no account needed. On iPhone and iPad there is also the app.
 
 ### Which rules does it use?
 
@@ -34,11 +34,11 @@ Yes, in the browser. Any up-to-date browser on a phone, a tablet or a computer p
 
 ### Is there a version for children?
 
-Pick Kid as the computer and the match becomes a Kid match: three base kubbs a side, a line two metres closer to throw from, a wider meter, and nobody loses for knocking the king down early. [How to play](/rules/#kid) says what changes.
+Choose KID MODE on the game's home for a Kid match against a gentle bot: three base kubbs a side, a line two metres closer to throw from, a wider meter, and nobody loses for knocking the king down early. Kid mode is played on one device, never online. [How to play](/rules/#kid) says what changes.
 
-### How good is the computer?
+### How good are the bots?
 
-There are four levels: Kid, Beginner, Club and Pro. Pro was measured against 150 tournament games scored throw by throw. It hits a base kubb from 8 metres about as often as real players do. [The Kubb Engine](/engine/) has the numbers.
+There are three levels: Beginner, Club and Pro. Pro was measured against 150 tournament games scored throw by throw. It hits a base kubb from 8 metres about as often as real players do. [The Kubb Engine](/engine/) has the numbers.
 
 ### Is it real physics?
 

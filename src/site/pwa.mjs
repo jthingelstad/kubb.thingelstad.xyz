@@ -43,7 +43,7 @@ export function manifest({ gameBase = "" } = {}) {
     name: SITE_NAME,
     short_name: "Throwing Wood",
     description:
-      "Kubb, the lawn game, in your browser. Play the computer and practice with no connection; start a pitch and send friends the link.",
+      "Kubb, the lawn game, in your browser. Play a bot and practice with no connection; start a pitch and send friends the link.",
     lang: "en",
     start_url: start,
     scope: "/",

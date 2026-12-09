@@ -52,11 +52,11 @@ browser tab's freshness, never cached.
   },
   "social": {
     "accounts": true,
-    "kidMode": false,
-    "pitches": false,
-    "badges": false,
-    "names": false,
-    "bots": false
+    "kidMode": true,
+    "pitches": true,
+    "badges": true,
+    "names": true,
+    "bots": true
   },
   "announcement": null,
   "web": { "version": "1.44.5", "engines": ["1.13.11"] }
@@ -98,7 +98,9 @@ The social release's switches (`SOCIAL`; Jamie, 2026-12-08: everything new is bu
 behind switches and goes on as a coordinated 2.1, though a web-only part such as accounts
 may go on first, so long as nothing a 2.0 app sees changes). Each starts `false`, and the
 pull request that releases a part sets it `true`. Accounts went on for everyone on the
-web in web 1.45.0 (Jamie, 2026-12-09); Kid mode is still off:
+web in web 1.45.0 (Jamie, 2026-12-09), and every other part in web 1.47.0 (Jamie,
+2026-12-09: "turn on everything you can as long as it doesn't break the 2.0 games"), after
+pitch server 18 and the pitches stack's `Badges` went on:
 
 | Switch     | On means                                                                                                                                                                                             |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

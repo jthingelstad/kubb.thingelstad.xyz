@@ -47,7 +47,7 @@ export function homeData(gameBase = "") {
         name: SITE_NAME,
         url: `${ORIGIN}/`,
         description:
-          "Kubb, the lawn game, with real physics and the U.S. National Kubb Championship rules. Play the computer, start a pitch and send friends the link, or practice.",
+          "Kubb, the lawn game, with real physics and the U.S. National Kubb Championship rules. Play a bot, start a pitch and send friends the link, or practice.",
         image: `${ORIGIN}${SHARE.image}`,
         genre: ["Sports", "Lawn game"],
         gamePlatform: [
