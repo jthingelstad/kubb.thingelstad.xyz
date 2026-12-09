@@ -85,14 +85,18 @@ test("the engine's golden corpus, every hash, under this wasmoon", async () => {
         await playInWorker(dir),
       ]),
     );
-  // 2.1 and, beside it for the App Store's 2.0 apps, 1.13 (each 34 matches, 1289
-  // actions: 2.1's hashes moved with the version alone). 1.13.0: a person's default
+  // 2.1 and, beside it for the App Store's 2.0 apps, 1.13 (34 matches, 1289 actions).
+  // 2.1's hashes moved with the version alone; 2.1.1 retired the two Kid matches, m18
+  // and m19 (the engine's tests/golden/rule.mjs RETIRED), leaving 32 and 1245 actions. 1.13.0: a person's default
   // aims keep the king out of the line. 1.12 was dropped with web 1.25.0, 1.11 with web 1.23.0,
   // 1.10 with web 1.22.0, 1.9 and 1.8 with web 1.21.0 (2026-12-02), 1.7 and 1.5 on
   // 2026-12-01.
   assert.deepEqual(
     played,
-    carried.map(({ version }) => [version, 1289]),
+    carried.map(({ version }) => [
+      version,
+      version.startsWith("2.") ? 1245 : 1289,
+    ]),
   );
   assert.deepEqual(
     carried.map(({ version }) => version.split(".").slice(0, 2).join(".")),
