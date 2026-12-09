@@ -82,3 +82,22 @@ test("a pitch's refusals say the States board's lines", () => {
   ])
     assert.ok(src.includes(line), line);
 });
+
+test("the rest of the Words board: SIT OUT, REPLAY, PLAY AGAIN, STOP THE BOTS, JOIN", () => {
+  const src = (f) =>
+    readFileSync(new URL(`../../src/${f}`, import.meta.url), "utf8");
+  const lobby = src("ui/lobby.js");
+  assert.ok(lobby.includes('button("SIT OUT"'));
+  assert.ok(!lobby.includes('"WATCH INSTEAD"'));
+  assert.ok(!lobby.includes('"WATCH THE LAST MATCH"'));
+  assert.ok(!src("ui/watching.js").includes('"WATCH THE LAST MATCH"'));
+  const cards = src("ui/cards.js");
+  assert.ok(cards.includes('again = "PLAY AGAIN"'));
+  assert.ok(cards.includes('replayLabel = "REPLAY"'));
+  assert.ok(cards.includes('"STOP THE BOTS"'));
+  assert.equal(FIND_WORDS.joinTitle, "Join a pitch");
+  assert.equal(FIND_WORDS.watchTitle, "Watch a pitch");
+  assert.ok(
+    src("ui/playing-now.js").includes("link(W.join, href(x.pitch), `house-"),
+  );
+});

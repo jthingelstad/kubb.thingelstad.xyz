@@ -202,7 +202,8 @@ export class Cards {
     need,
     {
       rematch,
-      again = "REMATCH",
+      // PLAY AGAIN against a bot (the Words board; REMATCH before), NEXT GAME on a pitch
+      again = "PLAY AGAIN",
       lobby = null,
       series = null,
       home,
@@ -210,7 +211,7 @@ export class Cards {
       stop = null,
       sheet = null,
       replay = null,
-      replayLabel = "WATCH REPLAY",
+      replayLabel = "REPLAY",
       first = false,
       back = null,
       teams = null,
@@ -251,7 +252,8 @@ export class Cards {
       : null;
     const stopBtn = stop
       ? button(
-          "STOP",
+          // STOP THE BOTS: the bots playing on home (the Words board; STOP before)
+          "STOP THE BOTS",
           () => {
             stop();
             noteEl?.remove();

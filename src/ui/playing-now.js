@@ -228,7 +228,8 @@ export function playingNow(
         [W.houseLine(names[x.level] ?? null, x.level), W.onNow(x.players)].join(
           " · ",
         ),
-        [link(W.open, href(x.pitch), `house-${x.level}`)],
+        // JOIN, to play (the Words board: OPEN before on house pitch rows)
+        [link(W.join, href(x.pitch), `house-${x.level}`)],
         "day",
       );
       li.dataset.level = x.level;

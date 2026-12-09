@@ -36,12 +36,10 @@ export class WatchCard {
       "data-test": "lobby-last",
       hidden: true,
     });
-    this.replayBtn = button(
-      "WATCH THE LAST MATCH",
-      () => hooks.replay?.(),
-      "small",
-      { "data-test": "lobby-replay", hidden: true },
-    );
+    this.replayBtn = button("REPLAY", () => hooks.replay?.(), "small", {
+      "data-test": "lobby-replay",
+      hidden: true,
+    });
     // the pitch's games, from two (src/ui/games-list.js)
     this.games = new GamesList({
       link: (n) => `${linkOrigin()}/p/${code}#${n}`,
