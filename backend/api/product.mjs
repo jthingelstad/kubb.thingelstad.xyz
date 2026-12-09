@@ -88,7 +88,7 @@ export const PRODUCT_FIELDS = Object.freeze({
   // a sign-in mail was asked for (`account/start`): what Turnstile said, and whether
   // the mail went (never the address)
   "account-start": {
-    turnstile: oneOf(["pass", "fail", "missing", "error"]),
+    turnstile: oneOf(["pass", "fail", "missing", "error", "app"]),
     outcome: oneOf(["sent", "turnstile", "slow-down", "failed"]),
   },
   // a sign-in link or code was used (`account/verify`), and whether it made an account

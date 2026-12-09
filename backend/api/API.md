@@ -601,7 +601,14 @@ lower case: else `400 bad-email`), that `over13` is exactly `true` (`400 not-13`
 the Cloudflare Turnstile token, server side with the secret key (the widget's site key
 is public and in the web code). `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`)
 is `observe` by default: the answer is logged and nothing is refused. With `enforce`, a
-token that does not pass, is missing or could not be checked is `400 turnstile`. Then
+token that does not pass, is missing or could not be checked is `400 turnstile`.
+Turnstile is the website's alone (Jamie, 2026-12-09: "We don't need bot check for iPhone
+sign in. Only web."): a request with no `Origin` header is an app's (a browser always
+sends one with a POST; the apps send none), is logged as `turnstile: "app"`, and is never
+refused for want of a token, in either mode; a token it carries is not checked. Leaving
+out `Origin` is something a script can do too, so an app's start is held only by the
+limits below (per address, per network, mail a day); the apps need no change for
+`enforce`. Then
 the limits ("Limits", `429 slow-down`), and the mail. The answer is the same `202 {
 sent: true }` whether the address has an account or not.
 
@@ -1213,22 +1220,22 @@ on it and any value that is not the plain kind its field takes (a generated name
 capital and a space, so it is never a value), and `tests/api/product.test.mjs` pins the
 list. Adding a field is a decision made there.
 
-| `action`         | When                                               | Fields                                                                                                                         |
-| ---------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `pitch-open`     | a pitch was made (its `open`, the first time)      | none                                                                                                                           |
-| `match-start`    | a match started on a pitch (its `start`, once)     | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                            |
-| `match-over`     | a pitch's match ended and was kept (`keep`, once)  | `engine`, `actions`, `minutes`                                                                                                 |
-| `game`           | a match on one device was kept (`game`)            | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions` |
-| `report`         | a report was kept                                  | `kind`, `mode`, `front`, `engine`                                                                                              |
-| `share`          | a match against the computer was shared, or not    | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                             |
-| `reel`           | a highlight reel was asked for                     | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                            |
-| `replay`         | a kept replay was asked for                        | `outcome` (`found`, `none`)                                                                                                    |
-| `account-start`  | a sign-in mail was asked for (`account/start`)     | `turnstile` (`pass`, `fail`, `missing`, `error`), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`)                       |
-| `account-verify` | a sign-in link or code was used                    | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                           |
-| `account-delete` | an account was deleted                             | none                                                                                                                           |
-| `pitch-place`    | a pitch's place was set (`PUT pitch/<code>/place`) | `listed`, `first` (its maker's first claim)                                                                                    |
-| `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                           |
-| `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                     |
+| `action`         | When                                               | Fields                                                                                                                                         |
+| ---------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pitch-open`     | a pitch was made (its `open`, the first time)      | none                                                                                                                                           |
+| `match-start`    | a match started on a pitch (its `start`, once)     | `engine`, `scene`, `opening`, `raising`, `sides` ("2v1"), `people`, `computers`, `level`, `rematch`                                            |
+| `match-over`     | a pitch's match ended and was kept (`keep`, once)  | `engine`, `actions`, `minutes`                                                                                                                 |
+| `game`           | a match on one device was kept (`game`)            | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions`                 |
+| `report`         | a report was kept                                  | `kind`, `mode`, `front`, `engine`                                                                                                              |
+| `share`          | a match against the computer was shared, or not    | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                                             |
+| `reel`           | a highlight reel was asked for                     | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                                            |
+| `replay`         | a kept replay was asked for                        | `outcome` (`found`, `none`)                                                                                                                    |
+| `account-start`  | a sign-in mail was asked for (`account/start`)     | `turnstile` (`pass`, `fail`, `missing`, `error`, `app`: from an app, which sends none), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`) |
+| `account-verify` | a sign-in link or code was used                    | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                                           |
+| `account-delete` | an account was deleted                             | none                                                                                                                                           |
+| `pitch-place`    | a pitch's place was set (`PUT pitch/<code>/place`) | `listed`, `first` (its maker's first claim)                                                                                                    |
+| `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                                           |
+| `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `other`,
 `unknown`). `people` are the people seated and `computers` the computers playing: each
