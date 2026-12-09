@@ -23,6 +23,7 @@
 // sends it twice from here: it is tried when the match ends and once more on a later
 // load (`tries` is counted before each send, so a send cut off by leaving the page
 // counts), then dropped with a warning.
+import { bot } from "../ui/bot-words.js";
 import { prefs } from "./prefs.js";
 import { compareMinor, majorMinor } from "../engine/registry.js";
 
@@ -163,13 +164,15 @@ export function dropPending(id, store = prefs) {
 
 // The resume card's words (cards.js resume).
 export const RESUME_WORDS = {
-  kicker: "PLAY THE COMPUTER",
+  get kicker() {
+    return bot("PLAY THE COMPUTER");
+  },
   title: "Your match is waiting",
   text: (s, sceneName) => {
     const where = [sceneName, s.turn ? `turn ${s.turn}` : null]
       .filter(Boolean)
       .join(", ");
-    return `A match against the computer is kept on this device${where ? ` (${where})` : ""}. Carry on where you left off, or start a new one.`;
+    return `${bot("A match against the computer is kept on this device")}${where ? ` (${where})` : ""}. Carry on where you left off, or start a new one.`;
   },
   resume: "RESUME",
   fresh: "NEW MATCH",

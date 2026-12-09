@@ -21,6 +21,7 @@
 //                      src/ui/signin.js)
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
+import { bot } from "./ui/bot-words.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
@@ -224,14 +225,16 @@ function offlinePitch() {
     h("h2.display", "You are offline"),
     h(
       "p",
-      "A pitch with friends needs the internet. You can still play the computer or practice.",
+      bot(
+        "A pitch with friends needs the internet. You can still play the computer or practice.",
+      ),
     ),
     h(
       "div.row",
       h(
         "a.btn.go",
         { href: `${location.pathname}?solo=1` },
-        "PLAY THE COMPUTER",
+        bot("PLAY THE COMPUTER"),
       ),
       h("a.btn", { href: "/practice/" }, "PRACTICE"),
       button("TRY AGAIN", reload, "quiet", {
@@ -431,6 +434,12 @@ async function bootHome() {
   socialReady().then(() => {
     const kidLink = document.querySelector("[data-kid]");
     if (kidLink) kidLink.hidden = !kidModeOn();
+    // "Bot" for "computer" while `bots` is on (src/ui/bot-words.js); the page's own
+    // words, from its first paint, are today's
+    for (const el of document.querySelectorAll(
+      '[data-test="home-solo"], [data-test="home-watch"]',
+    ))
+      el.textContent = bot(el.textContent);
   });
   // Playing now, pitches near me and the pitches you watch (2.1, while the `pitches`
   // switch is on: src/ui/playing-now.js), in place of the open games list
@@ -840,9 +849,9 @@ function startSolo(
     told = true;
     let close;
     close = cards.notice({
-      kicker: YIELD_WORDS.kicker,
+      kicker: bot(YIELD_WORDS.kicker),
       title: YIELD_WORDS.title,
-      text: YIELD_WORDS.text,
+      text: bot(YIELD_WORDS.text),
       actions: [[YIELD_WORDS.back, () => close(), "go"]],
       test: "kept-elsewhere",
     });
@@ -1104,7 +1113,7 @@ function startSolo(
     game.newPractice({ surface: kept.surface, ...sceneOpt(kept.scene) });
     let close;
     close = cards.notice({
-      kicker: OLD_SAVE_WORDS.kicker,
+      kicker: bot(OLD_SAVE_WORDS.kicker),
       title: OLD_SAVE_WORDS.title,
       text: OLD_SAVE_WORDS.text,
       actions: [

@@ -32,6 +32,7 @@
 // and the score sheet beside the pitch; at the end the winner card with REPLAY AGAIN and
 // HOME. Read only: nothing here sends anything, and the engine refuses every action
 // from outside while the replay is loaded.
+import { bot } from "../ui/bot-words.js";
 import { h, button } from "../ui/dom.js";
 import { VIEWS, CamBar } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
@@ -140,10 +141,10 @@ function whoActs(need) {
     // a computer player in a team (engine 0.17): its name and level
     if (th?.cpu && th.name && /^cpu:[1-9]\d?$/.test(th.key ?? ""))
       return {
-        text: `${up(th.name)} THROWS · COMPUTER · ${up(th.level)}`,
+        text: `${up(th.name)} THROWS · ${bot("COMPUTER")} · ${up(th.level)}`,
         mine: false,
       };
-    if (need.cpu) return { text: "COMPUTER THROWS", mine: false };
+    if (need.cpu) return { text: bot("COMPUTER THROWS"), mine: false };
     const name = th?.name;
     return { text: `${up(name) || team} THROWS`, mine: false };
   }

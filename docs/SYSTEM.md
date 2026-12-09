@@ -106,6 +106,10 @@ system" says how it works.
 
 ## Computer seats (engine 0.17)
 
+While the social switch `bots` is on (docs/VERSIONS.md), every "computer" a player reads
+here says "bot" instead (`src/ui/bot-words.js` holds the pairs); with it off, the words
+below are the words shown.
+
 The owner, 2026-11-22: "In online play we should be able to add computer players to the
 match, with a specified level. I may have three friends and we want to play a team of
 three computers (two at club and one at pro). Or we want to play 2 v 2 where Tyler and I

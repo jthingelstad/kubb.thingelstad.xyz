@@ -4,6 +4,7 @@
 // advantage line's text, and the plan beside the dial (the ARC and TILT
 // sliders, SIDE VIEW and STAND). The game calls update() once a frame; only
 // changed text touches the DOM.
+import { bot } from "../ui/bot-words.js";
 import { h, button } from "../ui/dom.js";
 import { PlanSlider, captionOf, leanOf } from "./plan-sliders.js";
 import { StandPad, standCaption } from "./stand-pad.js";
@@ -126,7 +127,7 @@ export function headerLine({
   if (kind) parts.push(n && of ? `${kind} ${n} of ${of}` : kind);
   if (count) parts.push(count);
   // a computer player throws (engine 0.17, need.setup.thrower.cpu): "· computer · Pro"
-  if (cpu) parts.push("computer", cpu);
+  if (cpu) parts.push(bot("computer"), cpu);
   // a person's throw level other than Standard (engine 1.3 on): "· easy throw"
   if (throwWord) parts.push(`${throwWord} throw`);
   const t = parts.join(" · ").toLowerCase();
@@ -332,13 +333,13 @@ export class Hud {
       "cpu-speed",
       {
         "data-test": "cpu-speed",
-        "aria-label": "Computer's speed",
+        "aria-label": bot("Computer's speed"),
       },
     );
     this.cpuSkip = button("", () => a.skipCpu?.(), "cpu-skip", {
       "data-test": "cpu-skip",
-      "aria-label": "Skip the computer's turn",
-      title: "Skip the computer's turn",
+      "aria-label": bot("Skip the computer's turn"),
+      title: bot("Skip the computer's turn"),
     });
     this.cpuSkip.innerHTML =
       '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5l9 7-9 7z M12 5l9 7-9 7z" fill="currentColor"/><rect x="20" y="5" width="2.5" height="14" fill="currentColor"/></svg>';
@@ -543,7 +544,10 @@ export class Hud {
       if (this.cache.get(this.cpuSpeed) !== sp) {
         this.cache.set(this.cpuSpeed, sp);
         this.cpuSpeed.textContent = sp;
-        this.cpuSpeed.setAttribute("aria-label", `Computer's speed: ${sp}`);
+        this.cpuSpeed.setAttribute(
+          "aria-label",
+          `${bot("Computer's speed")}: ${sp}`,
+        );
       }
     }
   }
