@@ -640,8 +640,7 @@ export class Lobby {
         this.optionsBox.append(
           h(
             "div.opt.opt-scene",
-            { "data-test": "lobby-opt-scene" },
-            h("span.opt-label", { id: "lobby-label-scene" }, sceneRow[1]),
+            { "data-test": "lobby-opt-scene", "aria-label": sceneRow[1] },
             scenePlate({
               id: this.scene,
               name,

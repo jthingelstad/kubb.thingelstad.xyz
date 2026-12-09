@@ -346,9 +346,14 @@ browserTest(
       await host.click("[data-test=lobby-scene-picker-go]");
       await sceneShown(guest, "Camping");
       assert.equal(await guest.$("[data-test=lobby-scene-change]"), null);
+      // the plate is the row: named for a screen reader, no label over it (the board)
       assert.equal(
-        await guest.textContent("[data-test=lobby-opt-scene] .opt-label"),
+        await guest.getAttribute("[data-test=lobby-opt-scene]", "aria-label"),
         "Scene",
+      );
+      assert.match(
+        await guest.textContent("[data-test=lobby-scene]"),
+        /Camping\s*Everyday · magical/,
       );
       await host.waitForFunction(
         () => window.__kubb.pitch.room.doc?.settings?.scene === "night",
