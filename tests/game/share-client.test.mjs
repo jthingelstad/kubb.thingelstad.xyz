@@ -62,6 +62,11 @@ browserTest(
         null,
         { timeout: 30000, polling: 100 },
       );
+      // the side the game plays, named by its level (2.1.2): "Club Bot wins"
+      assert.match(
+        await page.textContent("[data-test=winner] h2"),
+        /^(Beginner|Club|Pro) Bot wins$/,
+      );
       // the winner card's one SHARE (the 1.0 design) opens the share card, which
       // makes the match's link and its reel
       await page.waitForSelector("[data-test=winner-share]");

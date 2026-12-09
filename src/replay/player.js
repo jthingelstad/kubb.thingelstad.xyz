@@ -32,7 +32,7 @@
 // and the score sheet beside the pitch; at the end the winner card with REPLAY AGAIN and
 // HOME. Read only: nothing here sends anything, and the engine refuses every action
 // from outside while the replay is loaded.
-import { bot } from "../ui/bot-words.js";
+import { bot, botLevelOf } from "../ui/bot-words.js";
 import { h, button } from "../ui/dom.js";
 import { VIEWS, CamBar } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
@@ -667,6 +667,8 @@ export class ReplayPlayer {
       back: this.close,
       sheet: () => openSheet(this.root, { game: g }),
       note: this.info.differs ? DIFFERS : null,
+      // "Club Bot wins", as the match's own winner card said (src/ui/bot-words.js)
+      botLevel: botLevelOf(this.data.start ?? this.data.setup),
     });
     this.onEnd?.();
   }
