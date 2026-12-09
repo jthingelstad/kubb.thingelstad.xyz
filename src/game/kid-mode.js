@@ -47,6 +47,16 @@ export function kidStart(start) {
   }
 }
 
+// The kept match (solo-save.js keptSave's `save`) if the mode being opened may offer it
+// for RESUME, else null: while the switch is on, KID MODE offers only a Kid match and the
+// solo card only a match that is not one, so RESUME never carries a player into the other
+// game (Codex on #306). The other mode's save is left as it is, for that mode to offer.
+// With the switch off every kept match is offered, as before.
+export function saveForMode(save, kid, on = kidModeOn()) {
+  if (!save || !on) return save ?? null;
+  return kidStart(save.start) === !!kid ? save : null;
+}
+
 // The match KID MODE starts: the computer is the Kid computer, on the scene the solo
 // card last kept, with the card's defaults for the rest (raising by hand, 2-4-6, no
 // wind). The throw to go plays no part in a Kid match (the engine skips it).

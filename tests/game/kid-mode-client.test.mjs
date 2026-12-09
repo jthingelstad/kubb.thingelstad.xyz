@@ -199,3 +199,76 @@ browserTest(
     }
   },
 );
+
+// Codex on #306: one match is kept a device, and with the switch on RESUME is offered only
+// to the mode it belongs to: KID MODE never resumes a Club match, nor the solo card a Kid
+// one, and the other mode's save is left kept, not cleared.
+browserTest(
+  "switch on: a kept match is offered for RESUME only by its own mode",
+  async () => {
+    const page = await open(
+      env,
+      "/p/abcdefgh?kid=1&nohowto=1&social=kidMode",
+      "desktop",
+      { prefs: { solo: { scene: "day", computer: "club" }, throwsMade: 5 } },
+    );
+    const kept = () =>
+      page.evaluate(() => {
+        const s = JSON.parse(localStorage.getItem("kubb:soloMatch"));
+        return s ? { id: s.id, rules: JSON.parse(s.start).opts.rules } : null;
+      });
+    const ready = () =>
+      page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+    try {
+      await page.waitForSelector("[data-test=handoff-kid]");
+      await page.waitForFunction(
+        () =>
+          !!localStorage.getItem("kubb:soloMatch") &&
+          localStorage.getItem("kubb:soloMatch") !== "null",
+      );
+      const kid = await kept();
+      assert.equal(kid.rules, "kid");
+      // the solo card: no RESUME of the Kid match, which stays kept
+      await page.goto(`${env.base}/p/abcdefgh?solo=1&nohowto=1&social=kidMode`);
+      await ready();
+      await page.waitForSelector("[data-test=options]");
+      assert.equal(await page.locator("[data-test=resume]").count(), 0);
+      assert.deepEqual(await kept(), kid, "the Kid match is still kept");
+      // KID MODE offers it back
+      await page.goto(`${env.base}/p/abcdefgh?kid=1&nohowto=1&social=kidMode`);
+      await ready();
+      await page.waitForSelector("[data-test=resume]");
+      await page.click("[data-test=resume-go]");
+      await page.waitForFunction(() => window.__kubb.game.mode === "match");
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(window.__kubb.game.engine.snapshot()).opts.rules,
+        ),
+        "kid",
+      );
+      // a Club match kept, then KID MODE: a Kid match at once, no RESUME of the Club one
+      await page.goto(`${env.base}/p/abcdefgh?solo=1&nohowto=1&social=kidMode`);
+      await ready();
+      await page.waitForSelector("[data-test=options]");
+      assert.equal(await page.locator("[data-test=resume]").count(), 0);
+      await page.click("[data-test=start]");
+      await page.waitForFunction(() => {
+        const s = JSON.parse(localStorage.getItem("kubb:soloMatch"));
+        return !!s && JSON.parse(s.start).opts.rules !== "kid";
+      });
+      await page.goto(`${env.base}/p/abcdefgh?kid=1&nohowto=1&social=kidMode`);
+      await ready();
+      await page.waitForSelector("[data-test=handoff-kid]");
+      assert.equal(await page.locator("[data-test=resume]").count(), 0);
+      assert.equal(
+        await page.evaluate(
+          () => JSON.parse(window.__kubb.game.engine.snapshot()).opts.rules,
+        ),
+        "kid",
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);

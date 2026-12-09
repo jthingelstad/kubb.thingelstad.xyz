@@ -622,7 +622,9 @@ works and the box stays off). The answer sets the session cookie.
 days), an opaque random token of 32 bytes beside the account's id; the table keeps only
 the token's hash. A session lasts 14 days from its last use (written at most once an
 hour) and never more than 90 days from its making. A call that needs one and has none
-(or one that ended, or is not ours) is `401 signed-out`, and clears the cookie. Through
+(or one that ended, or is not ours) is `401 signed-out`, and clears the cookie. The hourly
+write is conditional on the session's row still being there, so a session that a sign-out
+removed while a request was reading it stays signed out. Through
 the function URL the cookie comes in the event's `cookies` and goes out in the answer's
 `cookies` (payload 2.0); `fromEvent` and `toResult` in `handler.mjs` carry it. The local
 stand-in's cookie is `tw_session` without Secure, on http://127.0.0.1.
@@ -654,7 +656,9 @@ answer is `503 unavailable` and changes nothing. `account/export` is everything 
 about the account (the account and its sessions' times, never a hash), as a download.
 `DELETE account` deletes every row of the account, its address row and any login in
 flight, ends every session, and asks Buttondown to remove the address when this account
-put it on the list (an address signed up on the website's own form stays). A Buttondown
+put it on the list (an address signed up on the website's own form stays, even when the
+account later ticked the box: a subscribe that finds the address there already is not the
+account's). A Buttondown
 that does not answer is logged; the account is deleted anyway. Kept matches stay, as
 they only ever held generated names.
 
