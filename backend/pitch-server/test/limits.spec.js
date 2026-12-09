@@ -282,3 +282,15 @@ describe("Throwing Wood 2.1.2's switches", () => {
       );
   });
 });
+
+describe("Throwing Wood 2.1.2's PIN switch", () => {
+  it("the PIN only while PITCH_PIN is exactly on", () => {
+    for (const [v, on] of [
+      [undefined, false],
+      ["off", false],
+      ["ON", false],
+      ["on", true],
+    ])
+      expect(pitchOptions({ PITCH_PIN: v }, "abcdefgh").pin).toBe(on);
+  });
+});

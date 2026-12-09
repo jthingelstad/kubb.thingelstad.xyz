@@ -104,6 +104,8 @@ export function pitchOptions(env, code) {
   o.cardCity = env.CARD_CITY === "on";
   // the crowd hollers, only when exactly "on" (PROTOCOL.md section 5 "cast")
   o.crowdShout = env.CROWD_HOLLERS === "on";
+  // the PIN, only when exactly "on" (PROTOCOL.md section 4c)
+  o.pin = env.PITCH_PIN === "on";
   const wa = env.DEV_WATCH_PREFIX;
   o.watchPush = env.WATCH_PUSH === "on" || Boolean(wa && code.startsWith(wa));
   const limits = {};
