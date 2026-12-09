@@ -7,7 +7,8 @@ import { h, button, clear } from "./dom.js";
 import { GamesList } from "./games-list.js";
 import { tonight, tonightWords } from "../replay/games.js";
 import { linkOrigin } from "../site/config.js";
-import { lobbyOf, isSeat } from "../net/lobby.js";
+import { lobbyOf, isSeat, optionsOf } from "../net/lobby.js";
+import { sceneId, sceneName } from "../render/scenes.js";
 
 export class WatchCard {
   // hooks: { replay(), join(), home() }
@@ -118,6 +119,16 @@ export class WatchCard {
   // st: as Lobby.update's
   update(st) {
     const l = lobbyOf(st.doc);
+    let scene = "day";
+    try {
+      scene = sceneId(optionsOf(st.doc).scene);
+    } catch {
+      scene = "day";
+    }
+    this.games.setPitch({
+      name: st.pitchName ?? null,
+      scene: sceneName(scene),
+    });
     const byId = new Map(st.members.map((m) => [m.id, m]));
     clear(this.teamsBox);
     let players = 0;
