@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.54.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "Pick your name with word buttons: tap a word to choose another from its list, grouped by theme, or take one of four names and SHUFFLE THESE for four more.",
+      "Wherever your name shows, CHANGE opens the same picker. SPIN and HOLD are gone."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.53.0",
     "date": "2026-12-09",
     "engine": "2.1.1",

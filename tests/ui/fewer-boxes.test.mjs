@@ -66,5 +66,10 @@ test("groups are rows with hairlines between them", () => {
 
 test("what you press keeps its outline", () => {
   assert.ok(rules(".home-account-card").some((b) => OUTLINE.test(b)));
-  assert.ok(rules(".reel-theme").some((b) => OUTLINE.test(b)));
+  // the name picker's word buttons and names to take (2.1.2, option A)
+  assert.ok(
+    rules(".name-word").some((b) =>
+      /border:\s*var\(--line\) solid var\(--ink\)/.test(b),
+    ),
+  );
 });
