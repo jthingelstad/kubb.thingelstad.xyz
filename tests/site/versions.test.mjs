@@ -143,8 +143,18 @@ test("the App Store's version is the one set by hand, never the repository's", (
   assert.equal(ANNOUNCEMENT, null);
   // the social release's parts are built dark (Jamie, 2026-12-08): each goes on in
   // the pull request that releases it. Accounts went on for everyone on the web
-  // (Jamie, 2026-12-09); Kid mode is still dark.
-  assert.deepEqual({ ...SOCIAL }, { accounts: true, kidMode: false });
+  // (Jamie, 2026-12-09); Kid mode and the rest of 2.1 are still dark.
+  assert.deepEqual(
+    { ...SOCIAL },
+    {
+      accounts: true,
+      kidMode: false,
+      pitches: false,
+      badges: false,
+      names: false,
+      bots: false,
+    },
+  );
   for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL])
     assert.ok(Object.isFrozen(x));
 });
