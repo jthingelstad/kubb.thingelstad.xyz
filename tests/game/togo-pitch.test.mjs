@@ -12,6 +12,11 @@ import { chromium } from "playwright";
 import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
+import { carriedEngines } from "../../tools/lua-bundle.mjs";
+
+// the newest engine, which two web pages play, and 1.13, kept live beside it for the
+// App Store's 2.0 apps (docs/ENGINES.md): a page announces only 1.13 to play on it
+const NEWEST = carriedEngines()[0].mm;
 
 let available = false;
 try {
@@ -131,7 +136,7 @@ async function myTogo(page, ms = 20000) {
 
 const status = (page) => page.textContent("[data-test=status]");
 
-for (const mm of ["1.13"])
+for (const mm of carriedEngines().map((e) => e.mm))
   browserTest(
     `a pitch on ${mm}: throw to go on, both batons blind, one verdict, then the match in step`,
     async () => {
@@ -141,7 +146,7 @@ for (const mm of ["1.13"])
       });
       const guest = await join(code, "Gentle Ginkgo", "portrait");
       try {
-        if (mm !== "1.13") for (const p of [host, guest]) await only(p, [mm]);
+        if (mm !== NEWEST) for (const p of [host, guest]) await only(p, [mm]);
         await host.click("[data-test=join-A]");
         await guest.click("[data-test=join-B]");
         // the host wrote the throw to go on; both read it
@@ -489,7 +494,9 @@ browserTest(
 // QA play-through 2026-12-02: the Throw to go row did nothing in a Kid match (the
 // engine skips the throw to go there). In the lobby it is left out while the match
 // would be a Kid one: Kid on the row of a side the computer plays; with people on both
-// sides and no seat, Kid touches nothing and the row is back.
+// sides and no seat, Kid touches nothing and the row is back. A Kid match is a pitch's
+// on 1.13 alone (2.1 plays none), so the host announces only 1.13, as a 2.0 iPhone
+// beside it would make the pitch play.
 browserTest(
   "the lobby has no Throw to go row while the match is a Kid match",
   async () => {
@@ -504,6 +511,22 @@ browserTest(
           document.querySelector(".lobby-options")?.textContent || "",
         ),
       );
+      const levels = () =>
+        host.$$eval("[data-test=lobby-opt-computer] [data-value]", (bs) =>
+          bs.map((b) => b.dataset.value),
+        );
+      assert.deepEqual(await levels(), ["beginner", "club", "pro"], NEWEST);
+      await only(host, ["1.13"]);
+      await waitFor(host, () => {
+        const p = window.__kubb.pitch;
+        return (
+          p.roomEngine().engine === "1.13" &&
+          !!document.querySelector(
+            "[data-test=lobby-opt-computer] [data-value=kid]",
+          )
+        );
+      });
+      assert.deepEqual(await levels(), ["kid", "beginner", "club", "pro"]);
       assert.equal(await togoRow(), 1, "against a Club computer");
       await host.click("[data-test=lobby-opt-computer] [data-value=kid]");
       await waitFor(

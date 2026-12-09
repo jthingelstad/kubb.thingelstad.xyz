@@ -91,7 +91,7 @@ import { gameInHash, gameLines } from "../replay/games.js";
 import { gameEnded, gameStarted } from "./history.js";
 import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
-import { kidModeOn, levelShown } from "../game/kid-mode.js";
+import { KID, kidModeOn, pitchLevel } from "../game/kid-mode.js";
 import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
 import { UPDATE_WORDS } from "./update-words.js";
@@ -483,9 +483,10 @@ export class Pitch {
       const o = cleanOptions(saved);
       // the computer's level (engine 0.9 on): cleanOptions knows only the five, and
       // an engine before 0.9 ignores it
-      // (a kept Kid is Beginner while Kid mode is its own game: src/game/kid-mode.js)
-      if (LEVELS.includes(saved?.computer))
-        o.computer = levelShown(saved.computer);
+      // (a kept Kid is Beginner while Kid mode is its own game, and on an engine that
+      // lists no Kid, 2.1 on: src/game/kid-mode.js)
+      if (LEVELS.includes(saved?.computer) || saved?.computer === KID)
+        o.computer = pitchLevel(saved.computer, LEVELS);
       // and the scene the host last picked, always named (engine 0.14: the scene
       // decides the surface and set, so a kept surface may come back changed)
       o.scene = previewOptions(saved).scene;

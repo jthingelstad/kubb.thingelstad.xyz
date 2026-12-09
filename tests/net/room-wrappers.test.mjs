@@ -121,8 +121,8 @@ test("constants, lobby arguments and values come from the engine", () => {
   assert.equal(TEAM_MAX, 6);
   assert.equal(SEATS, 12);
   // since 0.9 the computer's level is a match option too (the engine's docs/ROOM.md 9),
-  // since 0.14 the scene leads, since 0.15 Kid is the first level, and since 1.4 the
-  // throw to go stands before the computer
+  // since 0.14 the scene leads, since 1.4 the throw to go stands before the computer;
+  // Kid was the first level from 0.15 to 1.13, and since 2.1 is a game of its own
   assert.deepEqual(
     MATCH_OPTIONS.map(([k]) => k),
     [
@@ -136,7 +136,7 @@ test("constants, lobby arguments and values come from the engine", () => {
       "computer",
     ],
   );
-  assert.deepEqual(LEVELS, ["kid", "beginner", "club", "pro"]);
+  assert.deepEqual(LEVELS, ["beginner", "club", "pro"]);
   const doc = joinTeam(joinTeam(null, "a", "A"), "b", "B");
   const lu = lineup(doc, members);
   const opts = matchOptions(doc, lu, { seed: 42, start: { year: 2026 } });

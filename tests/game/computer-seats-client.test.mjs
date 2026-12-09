@@ -706,7 +706,26 @@ browserTest(
     });
     assert.deepEqual(fit, { over: 0, small: 0, wide: true });
 
-    // Kid: every seat reads Kid, keeping its own level for when Kid goes off
+    // Kid: a pitch on 2.1 plays no Kid match (the engine's 2.1.0: Kid is a game of its
+    // own), so no Kid match switch; on 1.13, kept live for the App Store's 2.0 apps (the
+    // host announces only 1.13, as such an iPhone on the pitch makes it play), every seat
+    // reads Kid, keeping its own level for when Kid goes off
+    assert.equal(
+      await host.locator("[data-key=computer-kid]").count(),
+      0,
+      "2.1: no Kid match switch",
+    );
+    await host.evaluate(() => {
+      const p = window.__kubb.pitch;
+      p.carries = ["1.13"];
+      p.roomKey = null;
+      p.renderLobby();
+    });
+    await waitFor(host, () => {
+      const p = window.__kubb.pitch;
+      p.roomKey = null;
+      return p.roomEngine().engine === "1.13";
+    });
     await host.click("[data-key=computer-kid] .seg-btn[data-value=on]");
     await waitFor(host, () =>
       [...document.querySelectorAll("[data-seat]")].every(

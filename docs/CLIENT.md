@@ -944,9 +944,8 @@ carries).
   and localhost `?social=kidMode`). Kid is not a level (Jamie, 2026-12-08: "Kid mode is
   not a level. It is a specific game mode. And online play should not even be an option
   in kid mode"). With the switch on (`src/game/kid-mode.js`): the solo card's Computer
-  level row is Beginner, Club and Pro (the vendored engine's rows still have Kid, so
-  `withoutKid` takes it out, and a kept Kid shows as Beginner, `levelShown`, which watch
-  takes too); the game's home shows KID MODE (`data-test=home-kid`, in the page hidden,
+  level row is Beginner, Club and Pro (`withoutKid` takes Kid out of a row that has it,
+  and a kept Kid shows as Beginner, `levelShown`, which watch takes too); the game's home shows KID MODE (`data-test=home-kid`, in the page hidden,
   shown by `bootHome`), which opens `/p/<code>?kid=1`: no options card, straight into the
   engine's Kid match against the Kid computer on the scene the solo card kept
   (`kidOptions`), PLAY AGAIN another; and a Kid match never leaves the device: it is not
@@ -954,7 +953,11 @@ carries).
   snapshot's `opts.rules`, `kidStart`), its winner card has no SHARE (`shareable`), a
   pitch's Kid match offers no reel, and nothing asks to sign in. The lobby has no Kid
   (docs/MULTIPLAYER.md "Kid matches"). With the switch off every part of this is as it
-  was, and `?kid=1` is `?solo=1`. Practice is the same either way. The page waits at most
+  was, and `?kid=1` is `?solo=1`. Engine 2.1 lists no Kid on its Computer row; with the
+  switch off the solo card puts it back first (`withKid`, `soloRows`), and the match it
+  starts, `computer` "kid" on one device, is the Kid match 2.1 still plays (the start its
+  `new { mode = "kid" }` makes). This keeps the web as it was until the switch goes on;
+  a pitch on 2.1 plays no Kid match either way (docs/MULTIPLAYER.md "Kid matches"). Practice is the same either way. The page waits at most
   1.5 s for `/versions.json` after the engine has loaded; until it answers, and offline,
   a switch reads as the device last saw it.
 - **Ground impacts and the spin** (engine 0.14; `src/render/impacts.js`). The game asks
