@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.53.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "Fewer boxes: the lobby, your profile, Playing now and the watching card show their groups as rows with thin lines between them, and only what you can press has an outline.",
+      "The watching card now names the bots on each team."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.52.0",
     "date": "2026-12-09",
     "engine": "2.1.1",

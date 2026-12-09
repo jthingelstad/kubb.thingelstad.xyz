@@ -44,6 +44,13 @@ system" says how it works.
 - **Buttons** (`src/ui/dom.js` `button(label, fn, kind)`): go `"go"` (marigold, last in
   its row; across the card when it is the card's main action: `"go wide"`), plain `""`,
   quiet `"quiet"` (no line, no shadow, underlined 2 px 4 px under, the full 44/48 px).
+- **Fewer boxes** (web 1.53.0; the canvas's "Decided, 9 Dec"): outlines are for things
+  you can press. A group is rows with a hairline between them (`--hairline`, ink at 20%,
+  2 px), or a band (a team's label), never a card inside a card: the lobby's teams are
+  two columns with a hairline between them (one over the other, across, on a narrow
+  card with seats), its rows, "You are" and START's foot have hairlines; tags (HOST,
+  BOT, Kid) are a tint with no line; the profile's king has no frame; Playing now's and
+  the watch card's rows have hairlines. `tests/ui/fewer-boxes.test.mjs` holds it.
 - **Segmented bar** (`src/ui/seg.js`): 3 px ink round the bar, radius 6, 2 px ink between
   parts, each part at least 52 px wide with 12 px each side; chosen ink with paper type.
   One Tab stop; arrow keys, Home and End move the choice and pick.
