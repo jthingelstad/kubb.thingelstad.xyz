@@ -1,6 +1,25 @@
 [
   {
     "part": "web",
+    "version": "1.60.0",
+    "date": "2026-12-09",
+    "engine": "2.1.2",
+    "notes": [
+      "The game plays on engine 2.1.2.",
+      "Win streak joins the badges, for 3, 5 and 10 wins in a row, in Best of five's place."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "2.1.2",
+    "date": "2026-12-09",
+    "throws": "same",
+    "notes": [
+      "Play is unchanged. Win streak, for 3, 5 and 10 wins in a row, takes Best of five's place in the badges."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.59.0",
     "date": "2026-12-09",
     "engine": "2.1.1",
