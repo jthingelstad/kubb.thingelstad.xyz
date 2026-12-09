@@ -179,3 +179,15 @@ test("during a Kid match only its start and its end are counted", () => {
   c.action("feedback_sent");
   assert.equal(c.pending().length, 3);
 });
+
+test("Kid mode's page counts nothing, not even a Kid match's start and end", () => {
+  const { c } = make();
+  c.hush();
+  c.setKid(true);
+  c.action("match_started_kid");
+  c.screen("/solo");
+  c.action("match_finished_kid");
+  c.setKid(false);
+  c.action("match_started_solo");
+  assert.deepEqual(c.pending(), []);
+});

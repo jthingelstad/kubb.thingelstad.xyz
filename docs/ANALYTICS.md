@@ -41,7 +41,9 @@ that device in its name (`/tv/...`, `/display/...`, `/vision/...`).
 - **A screen** is counted when it is shown and is another than the last screen counted,
   so a menu, a sheet or a card over a match and back is the same screen.
 - **Kid matches**: only `match_started_kid` and `match_finished_kid` are counted from a
-  Kid match; no screen, scene, level or resign inside one.
+  Kid match; no screen, scene, level or resign inside one. Kid mode, its own game (the
+  `kidMode` switch on, `/p/<code>?kid=1`), counts nothing at all, not even those two
+  (Jamie, 2026-12-09: "Kid mode is just playing").
 - **Never in testing.** The web sends only from the deploy build on
   play.throwingwood.com (`config.counts`, written by `tools/build.mjs` when the game is
   on its own host, and checked against the page's host); every local build and test

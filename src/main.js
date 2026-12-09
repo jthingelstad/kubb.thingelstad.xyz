@@ -590,17 +590,22 @@ async function boot() {
   const asked =
     mode !== "pitch" ? sceneFromQuery(location.search, MATCH_OPTIONS) : null;
   let pitch = null;
-  // Feedback goes to the api: none in this build, no SEND FEEDBACK.
-  const report = apiUrl()
-    ? () =>
-        openReport(ui, {
-          game,
-          mode,
-          config,
-          pitch,
-          url: apiUrl(),
-        })
-    : null;
+  // KID MODE's page (the `kidMode` switch on, src/game/kid-mode.js): "Kid mode is just
+  // playing" (Jamie, 2026-12-09): no FEEDBACK and nothing counted
+  const kidPage = mode === "solo" && params.get("kid") === "1" && kidModeOn();
+  if (kidPage) count.hush();
+  // Feedback goes to the api: none in this build, no SEND FEEDBACK; none in Kid mode.
+  const report =
+    apiUrl() && !kidPage
+      ? () =>
+          openReport(ui, {
+            game,
+            mode,
+            config,
+            pitch,
+            url: apiUrl(),
+          })
+      : null;
   // a shared pitch's finished match is read from its own engine (docs/ENGINES.md)
   const sheet = () =>
     pitch?.openSheet ? pitch.openSheet() : openSheet(ui, { game });
@@ -695,7 +700,7 @@ async function boot() {
         menu,
         asked,
         // KID MODE on the home menu (src/game/kid-mode.js)
-        kid: params.get("kid") === "1" && kidModeOn(),
+        kid: kidPage,
       });
     else startWatch(game, cards, { ...env, menu, asked });
   } else if (navigator.onLine === false) {
