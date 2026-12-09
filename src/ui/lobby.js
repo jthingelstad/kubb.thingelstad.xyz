@@ -329,6 +329,9 @@ export class Lobby {
     clear(this.finding);
     if (el) this.finding.append(el);
     this.finding.hidden = !el;
+    // About this pitch has Who can find it (2.1.2): the options' Who can join goes
+    this.accessInFinding = !!el;
+    this.optKey = null;
   }
 
   // Show WATCH THE LAST MATCH or not.
@@ -597,23 +600,26 @@ export class Lobby {
       this.optKey = key;
       clear(this.optionsBox);
       const access = l.open ? "open" : "invite";
-      this.optionsBox.append(
-        h(
-          "div.opt",
-          { "data-test": "lobby-access" },
-          h("span.opt-label", "Who can join"),
-          isHost
-            ? seg(
-                ACCESS,
-                access,
-                (v) => this.hooks.access?.(v === "open"),
-                "access",
-                "Who can join",
-              ).el
-            : h("span.opt-value", l.open ? "Open" : "Invite only"),
-        ),
-        h("p.access-note", ACCESS_NOTE[access]),
-      );
+      // Who can join, until About this pitch shows Who can find it (2.1.2, with the
+      // pitches switch on; src/ui/pitch-place.js)
+      if (!this.accessInFinding)
+        this.optionsBox.append(
+          h(
+            "div.opt",
+            { "data-test": "lobby-access" },
+            h("span.opt-label", "Who can join"),
+            isHost
+              ? seg(
+                  ACCESS,
+                  access,
+                  (v) => this.hooks.access?.(v === "open"),
+                  "access",
+                  "Who can join",
+                ).el
+              : h("span.opt-value", l.open ? "Open" : "Invite only"),
+          ),
+          h("p.access-note", ACCESS_NOTE[access]),
+        );
       this.optionsBox.append(h("h3", "The match"));
       // the rows are the engine's card for the room's scene (engine 0.14,
       // `pitch.optionRows`): the Scene first, no Surface or Kubbs row (the scene

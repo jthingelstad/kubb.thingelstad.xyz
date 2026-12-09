@@ -678,10 +678,22 @@ the game says "computer" until that rename is made everywhere.
   (GET `pitch/<code>/place`). A signed-in player may SET ITS PLACE: a name from the
   engine's `pitch.name` for the pitch's scene (SHUFFLE for another), where it is (USE MY
   LOCATION, or a town from the city search, sent as the town's point; kept to about 1 km,
-  told only to its maker) and Listed or Unlisted (unlisted by default). It is sent with the
+  told only to its maker); whether it is listed is Who can find it's (below). It is sent with the
   maker's proof, sha256 of `throwing-wood maker <code> <member key>`, made on the device
   from the member key it holds (`makerProof`); the key is never sent. The api takes it
   only from the maker (`403 not-maker`, shown in words).
+- **Who can find it** (web 1.57.0; the canvas's Lobby board, Jamie, 2026-12-09: one
+  visibility choice in place of Who can join and Listed). In About this pitch, with the
+  pitches switch on: **Invite only** (the document invite only, the place unlisted),
+  **Open** (the document open, on Playing now; the place unlisted) or **Open, nearby**
+  (open, and the place listed for Pitches near me). The host picks it; everyone else reads
+  it. The document's half is the host's `open` write as before (section "Who can join"
+  above, which a page without the pitches switch still shows); the listing is the place's
+  `listed`, which only the maker can write (with the maker's proof), so Open, nearby is
+  offered to a signed-in host, and with no place yet it opens the place editor first and
+  lists the place when it is saved. Invite only and Open take a listing off. The
+  choice reads from both halves (`visibilityOf` in `src/ui/pitch-place.js`): invite only
+  whenever the document is. A house pitch has no choice: it is always open.
 - **Follow a pitch** (signed in; the words since web 1.52.0, Jamie, 2026-12-09: "watch"
   means watching live, "follow" means alerts). Every pitch a signed-in player plays on is
   followed for them, but the house pitches (API.md "Watching on its own": the api's routes

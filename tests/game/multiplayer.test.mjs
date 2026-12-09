@@ -1025,8 +1025,9 @@ browserTest(
     const access = () =>
       host.evaluate(
         () =>
-          document.querySelector("[data-test=lobby-access] [aria-checked=true]")
-            ?.textContent,
+          document.querySelector(
+            "[data-test=pitch-visibility] [aria-checked=true]",
+          )?.textContent,
       );
     await waitFor(host, () => window.__kubb.pitch.state().open === true);
     assert.equal(await access(), "Open");
@@ -1079,8 +1080,8 @@ browserTest(
     await home.waitForSelector("[data-test=lobby]", { timeout: 30000 });
     await waitFor(home, () => window.__kubb.pitch?.state().status === "open");
     assert.match(
-      await home.textContent("[data-test=lobby-access]"),
-      /Who can join\s*Open/,
+      await home.textContent("[data-test=pitch-visibility]"),
+      /Who can find it\s*Open/,
     );
     await waitFor(host, () => window.__kubb.pitch.state().members === 2);
     const guestPage = home;
@@ -1121,7 +1122,7 @@ browserTest(
     assert.match(count, /^2 of 12 on the pitch/);
 
     // the host makes it invite only: off the list
-    await host.click("[data-test=lobby-access] [data-value=invite]");
+    await host.click("[data-test=pitch-visibility] [data-value=invite]");
     await waitFor(host, () => window.__kubb.pitch.state().open === false);
     assert.equal(await access(), "Invite only");
     for (let i = 0; i < 20; i++) {
@@ -1132,7 +1133,7 @@ browserTest(
     assert.ok(!rows.some((h) => h.startsWith(`/p/${code}`)));
     await waitFor(guestPage, () =>
       /Invite only/.test(
-        document.querySelector("[data-test=lobby-access]")?.textContent,
+        document.querySelector("[data-test=pitch-visibility]")?.textContent,
       ),
     );
     assert.deepEqual(host.errors, []);

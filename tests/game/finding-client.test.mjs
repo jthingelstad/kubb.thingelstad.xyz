@@ -303,7 +303,21 @@ browserTest(
     try {
       await signIn(maker, "placer@example.com", "Mighty Maple");
       await openPitch(maker, code, "pitches,accounts");
-      await maker.click("[data-test=pitch-place-edit]");
+      // Who can find it (2.1.2): one choice, Invite only to begin with; the lobby's own
+      // Who can join row has given way to it
+      const vis = () =>
+        maker.getAttribute(
+          "[data-test=pitch-visibility] [aria-checked=true]",
+          "data-value",
+        );
+      await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
+      assert.equal(await vis(), "invite");
+      assert.equal(await maker.$("[data-test=lobby-access]"), null);
+      // Open, nearby with no place yet: where it is first, then it is listed
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
+      await maker.waitForSelector(
+        "[data-test=pitch-place-editor]:not([hidden])",
+      );
       await maker.click("[data-test=pitch-place-here]");
       await maker.waitForFunction(() =>
         /about 1 km/.test(
@@ -311,12 +325,17 @@ browserTest(
             ?.textContent ?? "",
         ),
       );
-      await maker.click('[data-test=pitch-place-editor] [data-value="on"]');
       await maker.click("[data-test=pitch-place-save]");
-      await maker.waitForFunction(() =>
-        /Listed/.test(
-          document.querySelector("[data-test=pitch-place]")?.textContent ?? "",
-        ),
+      await maker.waitForFunction(
+        () =>
+          document
+            .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
+            ?.getAttribute("data-value") === "nearby",
+      );
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        true,
+        "Open, nearby is open",
       );
       // the api kept the point to 0.01 degree, and tells only its maker
       const mine = await maker.request.get(
@@ -345,6 +364,22 @@ browserTest(
       );
       assert.equal(
         await nearby.$eval("[data-test=find-near-use]", (e) => e.hidden),
+        true,
+      );
+      // Open: still open, no longer listed for Pitches near me
+      await maker.click('[data-test=pitch-visibility] [data-value="open"]');
+      await maker.waitForFunction(
+        () =>
+          document
+            .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
+            ?.getAttribute("data-value") === "open",
+      );
+      const after = await maker.request.get(
+        `${env.base}/api/pitch/${code}/place`,
+      );
+      assert.equal((await after.json()).place.listed, false);
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
         true,
       );
       assert.deepEqual(maker.errors, []);
