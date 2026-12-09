@@ -606,8 +606,10 @@ the limits ("Limits", `429 slow-down`), and the mail. The answer is the same `20
 sent: true }` whether the address has an account or not.
 
 The mail (from the stack's sender, play@ on throwingwood.com, through its configuration
-set, which does not send to an address that bounced or complained) is plain text with a
-plain HTML twin and no tracking: a link, `https://play.throwingwood.com/signin/#t=<token>`
+set, which does not send to an address that bounced or complained) is plain text with an
+HTML twin dressed as the site (`signin-mail.mjs`: tables and inline styles, a dark palette
+for readers that ask for one, the code copying as six digits) that fetches nothing, so no
+images, web fonts or tracking: a link, `https://play.throwingwood.com/signin/#t=<token>`
 (`SIGNIN_ORIGIN`), and a six-digit code, both good for 15 minutes and once. The token is
 32 random bytes; it is in the fragment, so it never reaches a server's log. A new
 `start` for the same address replaces its login: the last mail's link and code stop
