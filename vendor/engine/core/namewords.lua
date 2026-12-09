@@ -20,8 +20,15 @@ import "core/tw"
 
 local words = {}
 
--- Bump when a list changes, so a client can tell a host it holds other words.
-words.version = 1
+-- Bump when a list or a theme changes, so a client can tell a host it holds other words.
+-- 2: the themes' words (2.1).
+words.version = 2
+
+-- The classic lists: the words a seeded roll draws (namegen.roll: a computer player's name
+-- in a match, the Tournament's neighbours, names.roll). They are frozen: a word added
+-- here changes the names a seeded match makes and so its golden hash, which is a minor
+-- release. A new word goes in a theme (words.themes, below), which every check takes and
+-- the name builder offers, and no seeded match draws.
 
 -- Before a wood (players) or a team noun (teams).
 words.adjectives = {
@@ -85,6 +92,35 @@ words.teams = {
 	"Trolls", "Longboats", "Cloudberries", "Kanelbullar",
 	-- The backyard.
 	 "Lawnmowers", "Sprinklers", "Hammocks", "Campers",
+}
+
+-- Themes (2.1; docs/NAMES.md "Themes"; Jamie, 2026-12-08: "more words, in themes"). Each
+-- groups words of the three lists under one idea, for the name builder's reels: a classic
+-- word may be in a theme, and a word that is in no classic list is a new word (version 2),
+-- which joins its list after the classic words. Every word follows the lists' rules above,
+-- and a word is in one list only. names.words serves each list whole, classic and themed
+-- words together, so a check outside Lua and an older engine's names.extend need no new
+-- field. A theme may leave a list out.
+words.themes = {
+	{ id = "wood", name = "Wood",
+		adjectives = { "Mossy", "Rustic", "Seasoned", "Whittled" },
+		woods = { "Birch", "Cedar", "Maple", "Oak", "Pine", "Spruce", "Catalpa", "Dogwood", "Ironwood", "Locust", "Magnolia", "Mulberry", "Rosewood", "Tupelo" },
+		teams = { "Lumberjacks", "Woodcutters", "Whittlers", "Carvers", "Splinters", "Stumps", "Timbers" } },
+	{ id = "weather", name = "Weather",
+		adjectives = { "Breezy", "Frosty", "Stormy", "Sunny", "Windy", "Cloudy", "Dewy", "Foggy", "Gusty",
+			"Hazy", "Rainy", "Snowy" },
+		teams = { "Icicles", "Puddles", "Raindrops", "Snowdrifts", "Sunbeams", "Whirlwinds" } },
+	{ id = "animals", name = "Animals",
+		adjectives = { "Fluffy", "Feathery" },
+		teams = { "Owls", "Moose", "Badgers", "Foxes", "Otters", "Woodchucks", "Hedgehogs", "Herons",
+			"Magpies", "Puffins", "Reindeer", "Squirrels" } },
+	{ id = "pitch", name = "The pitch",
+		adjectives = { "Backyard", "Muddy", "Leafy" },
+		teams = { "Batons", "Kubbs", "Corners", "Baseliners", "Fielders", "Stakes", "Divots", "Sidelines",
+			"Spinners", "Throwers" } },
+	{ id = "kings", name = "Old kings",
+		adjectives = { "Mighty", "Noble", "Royal", "Valiant", "Crowned", "Regal", "Stately" },
+		teams = { "Kings", "Kingkubbs", "Banners", "Castles", "Crowns", "Jesters", "Knights", "Squires" } },
 }
 
 -- Whole names that are never made, though each word is fine: a pair that reads badly,

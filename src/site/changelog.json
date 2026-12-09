@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "1.46.0",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "A match against the computer, practice and watching now start on the newest engine. Pitches with someone on the iPhone's version 2.0 still play on the engine it carries."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "2.1.0",
+    "date": "2026-12-09",
+    "throws": "same",
+    "notes": [
+      "Play is unchanged. The engine for the next release brings badges, more words for player and team names, names for pitches, and Kid mode as a game of its own."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.45.0",
     "date": "2026-12-09",
     "engine": "1.13.13",

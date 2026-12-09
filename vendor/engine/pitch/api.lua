@@ -15,6 +15,8 @@ import "pitch/lobby"
 import "pitch/seats"
 import "pitch/sync"
 import "pitch/engines"
+import "core/pitchnames"
+import "core/throwplan"
 
 local json, js, lobby, seats, sync = tw.web.json, tw.shared.js, tw.shared.lobby, tw.shared.seats, tw.shared.sync
 local engines = tw.shared.engines
@@ -109,6 +111,51 @@ function R.features()
 end
 function R.rider(a) return sync.rider(a.n, a.seq, a.action, a.bytes, a.client, a.engine) end
 function R.asciiSize(a) return js.asciiSize(a.value) end
+
+-- (2.1) A pitch's name (core/pitchnames, docs/NAMES.md "Pitch names"), drawn from the
+-- client's seed with the engine's own stream (plan.rng), so a seed gives one name on every
+-- client. pitch.name { scene, seed, parts?, lock? }: parts { first, second } is the name the
+-- maker sees now and lock the slots to hold (0 the first word, 1 the second); an open word
+-- is not the one it replaces where another fits. -> { name, scene, parts = { first, second } },
+-- or null when the scene has no lists or the held words make no name. A scene the engine
+-- does not know, or a seed that is not a whole number, is null too (a reducer's "nothing").
+function R.name(a)
+	local pn = tw.pitchnames
+	local scene, seed = a.scene, a.seed
+	if type(scene) ~= "string" or not pn.lists[scene] then return nil end
+	if not (type(seed) == "number" and seed == math.floor(seed) and math.abs(seed) < 2 ^ 53) then return nil end
+	local r = tw.plan.rng(seed)
+	local function rand(n)
+		local k = math.floor(r.next() * n) + 1
+		if k > n then k = n end
+		return k
+	end
+	local keep = {}
+	if json.isObject(a.parts) then
+		keep.was = { first = a.parts.first, second = a.parts.second }
+		if json.isArray(a.lock) then
+			for _, i in ipairs(a.lock) do
+				if i == 0 then keep.first = a.parts.first elseif i == 1 then keep.second = a.parts.second end
+			end
+		end
+	end
+	local text, parts = pn.roll(scene, rand, keep)
+	if not text then return nil end
+	return object { name = text, scene = scene, parts = object { first = parts.first, second = parts.second } }
+end
+-- (2.1) Is `name` a pitch's name: one scene's words (any scene: a pitch keeps its name when
+-- its scene changes) or a house pitch's? -> { ok, scene, house }: scene the first scene whose
+-- words make it, house the level ("beginner", "club", "pro") of a house pitch's name; null
+-- where not.
+function R.checkName(a)
+	local p = tw.pitchnames.parse(a.name)
+	return object { ok = p ~= nil, scene = p and p.scene or NULL, house = p and p.house or NULL }
+end
+-- (2.1) The house pitches' fixed names: { beginner, club, pro }.
+function R.houseNames()
+	local h = tw.pitchnames.house
+	return object { beginner = h.beginner, club = h.club, pro = h.pro }
+end
 
 local pitch = {}
 pitch.calls = R

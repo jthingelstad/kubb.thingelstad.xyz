@@ -27,6 +27,9 @@
 --     `computers` and reads, cleans and writes exactly as before.
 --   * a person's throw level (since 1.3): a member's `me.throw` (easy, standard or hard)
 --     goes into lineup and matchOptions when easy or hard. No vector's `me` has one.
+--   * no Kid pitch (since 2.1): Kid is not on the Computer row and setOptions refuses it;
+--     a document an older engine set to Kid keeps it as written but reads and starts as
+--     club. No vector names Kid.
 import "core/tw"
 import "version"
 import "session/json"
@@ -47,8 +50,15 @@ lobby.TEAM_MAX = 6
 lobby.SEATS = 2 * lobby.TEAM_MAX
 lobby.SIDES = { "A", "B" }
 lobby.NAME_MAX = 16
--- (kid since 0.15.0: the Kid computer, which makes the match a Kid match; docs/notes/kid-mode.md)
-lobby.LEVELS = { "kid", "beginner", "club", "pro" }
+-- The computer's levels, the Computer row's (2.1.0: Beginner, Club and Pro, the badges'
+-- three). Kid was the first from 0.15 to 1.13; since 2.1 it is not a level but a game of
+-- its own, played on one device and never on a pitch (Jamie, 2026-12-08: "Kid mode is not
+-- a level. It is a specific game mode. And online play should not even be an option in
+-- kid mode"; docs/notes/kid-mode.md "Its own game, offline").
+lobby.LEVELS = { "beginner", "club", "pro" }
+-- The Computer setting an engine from 0.15 to 1.13 could write: kept in a document as
+-- written, read as club (docs/PITCH.md "Differences", 13).
+lobby.KID = "kid"
 -- The most the document may grow to while it carries a replay's log (the pitch's limit is
 -- 256 KB): about 600 actions.
 lobby.LOG_BUDGET = 248 * 1024
@@ -82,16 +92,18 @@ end
 -- kept in a document
 local OWN_OK = {
 	-- the computer's level, a game setting (Jamie, 2026-11-20: "yes this should be a real
-	-- per game setting"); absent: club, as before
-	computer = function(v) return includes(lobby.LEVELS, v) end,
+	-- per game setting"); absent: club, as before. Kid (an older engine's) is kept as
+	-- written, so this engine's writes leave the document as that engine left it, and
+	-- read as club (settingsOf)
+	computer = function(v) return includes(lobby.LEVELS, v) or v == lobby.KID end,
 	scene = lobby.isScene,
 	-- the throw to go (1.4.0, core/togo): "on" or "off"; absent: off, the match as before.
 	-- A client that wants it on by default sets it (docs/PITCH.md "The throw to go")
 	togo = function(v) return v == "on" or v == "off" end,
 }
--- taken from setOptions
+-- taken from setOptions (2.1: Kid never)
 local OWN_SET = {
-	computer = OWN_OK.computer,
+	computer = function(v) return includes(lobby.LEVELS, v) end,
 	scene = scenes.known,
 	togo = OWN_OK.togo,
 }
@@ -117,7 +129,8 @@ lobby.MATCH_OPTIONS = {
 	-- (1.4.0) who throws first, thrown for before turn 1 (core/togo); off: Team A first.
 	-- Before Computer, which stays the last row
 	{ "togo", "Throw to go", { { "on", "On" }, { "off", "Off" } } },
-	{ "computer", "Computer", { { "kid", "Kid" }, { "beginner", "Beginner" }, { "club", "Club" }, { "pro", "Pro" } } },
+	-- (2.1.0) Beginner, Club and Pro: Kid is a game of its own, never a pitch's
+	{ "computer", "Computer", { { "beginner", "Beginner" }, { "club", "Club" }, { "pro", "Pro" } } },
 }
 
 -- (1.13.1) a shared pitch's own row, not a match option: one game at a time, or a series
@@ -257,6 +270,16 @@ local function cleanSettings(st)
 		if v ~= nil and OWN_OK[k](v) then out[k], any = v, true end
 	end
 	return any and out or nil
+end
+
+-- The engine's own settings as this engine plays them (2.1): a Computer setting of Kid,
+-- which only an older engine writes, is club, the default, so it is left out. `st` is
+-- lobbyOf's (cleaned) `settings`, or nil.
+local function settingsOf(st)
+	if st == nil or st.computer ~= lobby.KID then return st end
+	local out = object {}
+	for k, v in pairs(st) do if k ~= "computer" then out[k] = v end end
+	return out
 end
 
 function lobby.optionLabel(key, value)
@@ -569,7 +592,7 @@ function lobby.optionsOf(doc)
 	local l = lobby.lobbyOf(doc)
 	local out = object {}
 	for k, v in pairs(l.options) do out[k] = v end
-	local st = l.settings or {}
+	local st = settingsOf(l.settings) or {}
 	for _, k in ipairs(OWN_KEYS) do
 		if st[k] ~= nil then out[k] = st[k] else out[k] = lobby.OPTION_DEFAULTS[k] end
 	end
@@ -835,7 +858,9 @@ function lobby.matchOptions(doc, lu, seed, start)
 	if sr and not l.started then o.first = sr.first end
 	for _, k in ipairs(OPTION_KEYS) do o[k] = l.options[k] end
 	-- the engine's own: only when set, so a pitch without them starts the match it always did
-	for _, k in ipairs(OWN_KEYS) do o[k] = l.settings and l.settings[k] or nil end
+	-- (2.1: a Computer setting of Kid starts at club, the default, so it is not passed)
+	local st = settingsOf(l.settings)
+	for _, k in ipairs(OWN_KEYS) do o[k] = st and st[k] or nil end
 	-- a scene named decides (0.14): the match starts on the scene's surface and set
 	if o.scene ~= nil then o.scene, o.surface, o.set = scenes.resolve(o.scene, o.surface, o.set) end
 	if scenes.get(o.scene).still then o.wind = "off" end

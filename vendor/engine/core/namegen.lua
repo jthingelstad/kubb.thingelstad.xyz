@@ -13,6 +13,11 @@
 --
 -- Names are stored and sent as their text, never as indices, so adding words never
 -- changes a name already held.
+--
+-- Two sets of words (2.1, docs/NAMES.md section 12): the classic lists, which `roll` draws
+-- (a seeded match's computer players and the Tournament's neighbours, so they are frozen),
+-- and the themes' words, which every check takes and the name builder's `spin` and a
+-- `step` with `whole` offer.
 import "core/tw"
 import "core/namewords"
 
@@ -53,15 +58,82 @@ local function shapeOf(kind, id)
 	end
 end
 
--- Word -> true, per list, built once.
+-- A list's words, whole: the classic words (namewords' own lists, which roll draws) and then
+-- each theme's words that are in no classic list, in the themes' order, built once. The
+-- never names are a list of their own and have no themes.
+local full = {}
+local function wordsOf(list)
+	if not full[list] then
+		local out, seen = {}, {}
+		for _, w in ipairs(words[list]) do
+			if not seen[w] then out[#out + 1], seen[w] = w, true end
+		end
+		for _, t in ipairs(words.themes or {}) do
+			for _, w in ipairs(t[list] or {}) do
+				if not seen[w] then out[#out + 1], seen[w] = w, true end
+			end
+		end
+		full[list] = out
+	end
+	return full[list]
+end
+
+-- Word -> true, per list (every word, classic and themed), built once.
 local sets = {}
 local function setOf(list)
 	if not sets[list] then
 		local s = {}
-		for _, w in ipairs(words[list]) do s[w] = true end
+		for _, w in ipairs(wordsOf(list)) do s[w] = true end
 		sets[list] = s
 	end
 	return sets[list]
+end
+
+-- The classic words alone, per list, built once.
+local classicSets = {}
+local function classicOf(list)
+	if not classicSets[list] then
+		local s = {}
+		for _, w in ipairs(words[list]) do s[w] = true end
+		classicSets[list] = s
+	end
+	return classicSets[list]
+end
+
+-- The lists' words, whole (classic then themed): what a check takes and the name builder
+-- offers. Read only.
+function namegen.words(list)
+	assert(words[list], "namegen.words: list")
+	return wordsOf(list)
+end
+
+-- Is `w` a classic word of `list` (one a seeded roll draws, and every release since names
+-- began has: docs/NAMES.md "Themes")?
+function namegen.isClassic(list, w)
+	return classicOf(list)[w] == true
+end
+
+-- The themes: { { id, name, adjectives?, woods?, teams? }, ... } (core/namewords). Read only.
+function namegen.themes()
+	return words.themes or {}
+end
+
+local function themeById(id)
+	for _, t in ipairs(words.themes or {}) do
+		if t.id == id then return t end
+	end
+end
+namegen.theme = themeById
+
+-- The ids of the themes a word of `list` is in, in the themes' order (empty when none).
+function namegen.themesOf(list, w)
+	local out = {}
+	for _, t in ipairs(words.themes or {}) do
+		for _, x in ipairs(t[list] or {}) do
+			if x == w then out[#out + 1] = t.id break end
+		end
+	end
+	return out
 end
 
 -- Words a host gave at run time (namegen.extend, docs/NAMES.md "Words from the host"):
@@ -216,13 +288,99 @@ function namegen.roll(kind, rand, keep)
 	return nil
 end
 
+-- A turn of the name builder's reels (2.1; docs/NAMES.md "Reels"): a name from the whole
+-- lists (classic and themed words) with the client's draw, rand(n) 1..n. `parts` is the name
+-- the reels show now ({ shape = id, [i] = word }, or nil for none) and `lock` the slots to
+-- hold ({ i, ... }, 1-based). The shape of `parts` is kept and every slot not held is drawn
+-- again, a word other than the one it showed where another fits, so spinning all is
+-- `lock` empty and spinning one part is every other slot held. opts:
+--   theme     a theme's id: an open slot draws from that theme's words of its list, where
+--             the theme has one that fits (else from the whole list)
+--   surprise  a whole new name: any shape, nothing held
+-- A held word that is not a word of its list is drawn again. Returns the name and its
+-- parts, or nil when the held words leave no name. Draws nothing a seeded match draws
+-- (namegen.roll is that, and is unchanged).
+function namegen.spin(kind, rand, parts, lock, opts)
+	local shapes = SHAPES[kind]
+	assert(shapes, "namegen.spin: kind")
+	assert(type(rand) == "function", "namegen.spin: rand")
+	opts = opts or {}
+	local was = (not opts.surprise) and parts and shapeOf(kind, parts.shape) or nil
+	local held = {}
+	if was then
+		for _, i in ipairs(lock or {}) do
+			if was.slots[i] and setOf(was.slots[i])[parts[i]] then held[i] = true end
+		end
+	end
+	local theme = opts.theme and themeById(opts.theme) or nil
+	for pass = 1, 2 do -- 1: an open slot changes its word where it can; 2: any word
+		for _ = 1, namegen.tune.tries do
+			local shape = was
+			if not shape then
+				local r, weights = rand(100), namegen.tune.shapes[kind]
+				for _, s in ipairs(shapes) do
+					r = r - (weights[s.id] or 0)
+					if r <= 0 then shape = s break end
+				end
+				shape = shape or shapes[1]
+			end
+			local out = { shape = shape.id }
+			for i in pairs(held) do out[i] = parts[i] end
+			local function room(i)
+				local left = namegen.max[kind] - (#shape.slots - 1)
+				if shape.prefix then left = left - #shape.prefix - 1 end
+				for j, list in ipairs(shape.slots) do
+					if j ~= i then
+						local n = math.huge
+						for _, x in ipairs(wordsOf(list)) do n = math.min(n, #x) end
+						left = left - (out[j] and #out[j] or n)
+					end
+				end
+				return left
+			end
+			local ok = true
+			for i = #shape.slots, 1, -1 do
+				if not out[i] then
+					local list, left = shape.slots[i], room(i)
+					local old = was and parts[i] or nil
+					local function pool(src)
+						local p = {}
+						for _, x in ipairs(src) do
+							if #x <= left and (pass == 2 or x ~= old) then p[#p + 1] = x end
+						end
+						return p
+					end
+					local p = theme and theme[list] and pool(theme[list]) or {}
+					if #p == 0 then p = pool(wordsOf(list)) end
+					if kind == "player" and i == 1 and out[2]
+						and rand(1000) <= namegen.tune.alliterate * 1000 then
+						local letter, same = out[2]:sub(1, 1), {}
+						for _, x in ipairs(p) do
+							if x:sub(1, 1) == letter then same[#same + 1] = x end
+						end
+						if #same > 0 then p = same end
+					end
+					if #p == 0 then ok = false break end
+					out[i] = p[rand(#p)]
+				end
+			end
+			local s = ok and namegen.make(kind, out)
+			if s then return s, out end
+		end
+	end
+	return nil
+end
+
 -- The next word in slot `i` of `parts` (dir 1 or -1), skipping words that would
 -- make the name too long: what a slot picker shows as the player scrolls. Returns
 -- the new name and parts, or nil when no other word fits.
-function namegen.step(kind, parts, i, dir)
+--
+-- `whole` (2.1) steps through the whole list, the themes' words too, as the name builder
+-- does; without it, the classic words alone, as before.
+function namegen.step(kind, parts, i, dir, whole)
 	local shape = shapeOf(kind, parts and parts.shape)
 	assert(shape and shape.slots[i], "namegen.step: slot")
-	local list = words[shape.slots[i]]
+	local list = whole and wordsOf(shape.slots[i]) or words[shape.slots[i]]
 	local at = 0
 	for j, w in ipairs(list) do
 		if w == parts[i] then at = j break end
@@ -310,8 +468,8 @@ function namegen.extend(add, never)
 	return true, counts
 end
 
--- Every name of a kind, sorted: for tools and tests (docs/NAMES.md "Review"), not
--- for a device at play.
+-- Every name of a kind, sorted, from the whole lists (classic and themed words): for tools
+-- and tests (docs/NAMES.md "Review"), not for a device at play.
 function namegen.all(kind)
 	local out = {}
 	for _, shape in ipairs(SHAPES[kind]) do
@@ -321,7 +479,7 @@ function namegen.all(kind)
 				if s then out[#out + 1] = s end
 				return
 			end
-			for _, w in ipairs(words[shape.slots[i]]) do
+			for _, w in ipairs(wordsOf(shape.slots[i])) do
 				parts[i] = w
 				walk(i + 1, parts)
 			end
