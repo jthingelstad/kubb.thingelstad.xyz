@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.56.0",
+    "date": "2026-12-09",
+    "engine": "2.1.1",
+    "notes": [
+      "No Games setting: every START on a pitch is one game, and NEXT GAME plays the next.",
+      "The lobby and the watching card keep tonight's running score, and a new evening starts after an hour with nothing played.",
+      "THIS PITCH'S GAMES lists a pitch's games by evening, with REPLAY and a STREAK mark on a run of three or more wins."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.55.0",
     "date": "2026-12-09",
     "engine": "2.1.1",

@@ -838,6 +838,7 @@ browserTest(
       await solo.textContent("[data-test=pitch-games-sheet] .pitch-games-sub"),
       /^Park · open until \d{1,2} [A-Z][a-z]{2}$/,
     );
+    await shot(solo, "pitch-games");
     await solo.click("[data-test=pitch-games-done]");
     await waitFor(
       solo,
@@ -849,6 +850,7 @@ browserTest(
         document.querySelector("[data-test=lobby-tonight]")?.textContent ?? "",
       ),
     );
+    await shot(solo, "lobby-tonight");
 
     // game 1's link: its replay, after game 2 ended
     const late = await join(code, "Eager Elm", "desktop", {
