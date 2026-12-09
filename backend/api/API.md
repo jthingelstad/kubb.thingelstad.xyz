@@ -140,6 +140,10 @@ optional `hashes` (one an action), `file`, `client`, `engine`. At most 256 KB. A
 matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
 `429 too-many`, which the web takes as any failed send (the match waits on the device
 and is tried once more on a later load). The iPhone app sends no `game`.
+With badges on ("Badges"), a `game` sent with the session's cookie (the web sends it
+`credentials: "same-origin"` only while its `badges` switch is on) also earns that account
+Throws and Matches; a cookie that is not a session, or a badges job that fails, is logged
+and the match is kept all the same.
 
 ### The day's caps
 
@@ -667,6 +671,12 @@ signed pushes back here. No card saved yet is `409 no-card`; signed out `401
 signed-out`; no card key (`CARD_KEY_ARN` unset, or it could not be read) `503
 unavailable`. Each call makes a new token; a client keeps one until it has under five
 minutes left. A card changed with `account/card` reaches the pitch with the next token.
+With badges on ("Badges") the payload also carries `adorn` (the king's adornment step, 0
+to 3) and `b`, the badges with a count: `{ "<badge id>": [count, level] }`, level 0 for
+none to 3 for Pro, at most 40 (`CARD.badgesMax`). A token is at most 1600 characters
+(`CARD.maxChars`, raised from 1024 for these: the pitch server must take the larger cards
+before the api's `Badges` is turned on). The pitch shows others `adorn` and `badges`
+beside the name, king and country; a 2.0 app never reads either.
 
 ### The newsletter, your data, leaving
 
@@ -713,6 +723,68 @@ The Turnstile secret key and the Buttondown key are in the Secrets Manager secre
 a session: `RUNTIME_SECRET`), read when first needed and cached five minutes like the
 push secret; a value is never logged. Its Apple push key (`APNS_KEY_P8`, `APNS_KEY_ID`)
 is read by the push function alone, for Watch a pitch ("Watch a pitch").
+
+## Badges
+
+Throwing Wood 2.1's badges (the plan's "Badges"; Jamie, 2026-12-08), built dark behind
+the pitches stack's `Badges` parameter (`BADGES=on` on the api and reel functions, off by
+default) and the site's `social.badges` switch (docs/VERSIONS.md). Off, `account/badges`
+and `account/claim` answer `503 badges-off`, cards carry no badges and nothing below is
+written. The rules are the engine's (its docs/BADGES.md): the api keeps facts and levels,
+the engine says what they are worth.
+
+- **The jobs.** The api carries no engine. It asks the reel function, which carries every
+  engine, with `{ badges: job }` (synchronous, the share checker's key and its way of
+  waiting: `backend/reels/badges.mjs`). A `facts` job runs the engine's `badges.facts`
+  over a kept replay or a device game and answers each seat's record; a `count` job runs
+  `badges.count` on the newest engine with badges over an account's kept records and
+  answers its badges, levels and adornment step. Only engines 2.1 and later have badges;
+  a match on an older engine is skipped, earning nothing. A Kid match is never sent (the
+  clients record none).
+- **A pitch's match.** Once a kept match's result is verified ("Verified results"), each
+  seat its `keep` push named an account for (`accounts`) keeps its record
+  (`acct#<id>` / `match#<code>#<made>#<n>`), and those accounts are counted again. The
+  seats' records also wait on the pitch eight days (`facts#<made>#<n>`, the member ids
+  taken out) for a guest's claim.
+- **A device match.** A signed-in `game` ("game") keeps the person's seat as
+  `match#device#<time>`, the engine run with `where: "device"`: such a match earns
+  Throws and Matches only.
+- **Never taken away.** A badge's level is kept in `badge#<id>` and only ever goes up: a
+  count that comes out lower (a rule changed, a match taken out) leaves a level shown
+  where it was.
+- **`GET account/badges`** (signed in): `200 { "badges": [{ id, count, level, earned }],
+"levels", "adornment" }`, `level` `null`, `"beginner"`, `"club"` or `"pro"`, `earned`
+  when each level came (seconds), `levels` every level earned summed, `adornment` the
+  king's step 0 to 3 (the engine's `badges.list` `adornments`, 10, 30 and 60 levels). A
+  client takes its own counts from here and others' from their cards.
+- `account/export` carries `matches` (each kept record, an opponent given as a count, never
+  a member id) and `badges` (this answer).
+
+### Claiming a match
+
+A guest who signs in at the badge moment keeps the match just played (the plan's
+"Guests and past games"): `POST account/claim { pitch, n, proof }`, signed in. The device
+proves the seat it played without sending its member key. The pitch server's `keep` push
+carries each person seat's commitment (`seats`, PROTOCOL.md "Pushes"):
+
+    proof       = sha256 hex of "throwing-wood seat <code> <n> <member key>"
+    commitment  = sha256 hex of the proof (its 64 hex characters, as ASCII)
+
+The api keeps the commitments with the match (`badge` on its `half`, `replay` and `game`
+rows) and compares the proof's hash with them in constant time. A proof is one match's
+(its number is in it), and a seat is kept once: the claim row
+(`pitch#<code>` / `claim#<made>#<n>#<side><seat>`) is written only if absent.
+
+- `200 { claimed: true, pending: false, badges, levels, adornment }`: kept and counted.
+- `202 { claimed: true, pending: true }`: the seat is the account's, but the match is not
+  verified yet; it is kept and counted when it is.
+- `400 bad-proof` (not 64 hex), `400 bad-pitch`, `400 bad-message` (`n` not 1 to 9999),
+  `403 not-yours` (no seat has that commitment), `404 expired` (more than seven days after
+  the match ended, `BADGE_LIMITS.claimWindow`), `409 claimed` (the seat had an account, or
+  is claimed, or this account keeps the match already), `409 not-yet` (the match is not
+  kept whole yet: ask again shortly), `429 slow-down` (30 claims an account an hour).
+
+A seat whose `keep` came from a pitch server without commitments cannot be claimed.
 
 ## Pitch places
 
@@ -851,31 +923,36 @@ function's reads and writes only the rows Watch a pitch needs (pk `pitch#`, `acc
 without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 (`hash("email", address)`).
 
-| pk                    | sk               | What                                                                                                                          |
-| --------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `acct#<id>`           | `email`          | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list          |
-| `acct#<id>`           | `card`           | `{ name, king, city, country, point, changed }`                                                                               |
-| `acct#<id>`           | `session#<hash>` | `{ made, used, exp }` (seconds): a session, by its token's hash                                                               |
-| `email#<hash>`        | `acct`           | `{ id }`: which account an address signs in to                                                                                |
-| `login#<hash>`        | `link`           | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's |
-| `login#<hash>`        | `token`          | `{ eh, exp }`: a link's token, to its address's login                                                                         |
-| `limit#<what>#<hash>` | `<window>`       | `{ n, exp }`: a limit's counter                                                                                               |
-| `acct#<id>`           | `watch#<code>`   | `{ at }`: a pitch the account watches                                                                                         |
-| `acct#<id>`           | `device#<hash>`  | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                        |
-| `acct#<id>`           | `made#<code>`    | `{ at }`: a pitch whose place the account made                                                                                |
-| `acct#<id>`           | `played#<code>`  | `{ at }`: a pitch the account is a regular on                                                                                 |
-| `device#<hash>`       | `acct`           | `{ id }`: which account a push token is with                                                                                  |
-| `pitch#<code>`        | `place`          | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }`                                           |
-| `pitch#<code>`        | `watcher#<id>`   | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                             |
-| `pitch#<code>`        | `player#<id>`    | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                               |
-| `near#<area>`         | `pitch#<code>`   | `{ point }`: a listed pitch on the map                                                                                        |
+| pk                    | sk                                            | What                                                                                                                          |
+| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `acct#<id>`           | `email`                                       | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list          |
+| `acct#<id>`           | `card`                                        | `{ name, king, city, country, point, changed }`                                                                               |
+| `acct#<id>`           | `session#<hash>`                              | `{ made, used, exp }` (seconds): a session, by its token's hash                                                               |
+| `email#<hash>`        | `acct`                                        | `{ id }`: which account an address signs in to                                                                                |
+| `login#<hash>`        | `link`                                        | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's |
+| `login#<hash>`        | `token`                                       | `{ eh, exp }`: a link's token, to its address's login                                                                         |
+| `limit#<what>#<hash>` | `<window>`                                    | `{ n, exp }`: a limit's counter                                                                                               |
+| `acct#<id>`           | `watch#<code>`                                | `{ at }`: a pitch the account watches                                                                                         |
+| `acct#<id>`           | `device#<hash>`                               | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                        |
+| `acct#<id>`           | `made#<code>`                                 | `{ at }`: a pitch whose place the account made                                                                                |
+| `acct#<id>`           | `played#<code>`                               | `{ at }`: a pitch the account is a regular on                                                                                 |
+| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<t>` | `{ rec, at }`: a kept match's seat record (the engine's `badges.facts`, the member id taken out) ("Badges")                   |
+| `acct#<id>`           | `badge#<id>`                                  | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                     |
+| `acct#<id>`           | `badges`                                      | `{ levels, adornment, b, at }`: the summary the card token carries                                                            |
+| `acct#<id>`           | `season#<yyyy-mm>`                            | a month's counts, added once a match (kept for the seasons to come)                                                           |
+| `pitch#<code>`        | `facts#<made>#<n>`                            | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                            |
+| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`               | `{ acct, at }`: a claimed seat; eight days                                                                                    |
+| `device#<hash>`       | `acct`                                        | `{ id }`: which account a push token is with                                                                                  |
+| `pitch#<code>`        | `place`                                       | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }`                                           |
+| `pitch#<code>`        | `watcher#<id>`                                | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                             |
+| `pitch#<code>`        | `player#<id>`                                 | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                               |
+| `near#<area>`         | `pitch#<code>`                                | `{ point }`: a listed pitch on the map                                                                                        |
 
 `account/export` carries the account's places (`places`), watched pitches (`watching`),
 devices (`devices`, the tokens with them) and the pitches it is a regular on (`regular`).
 `DELETE account` deletes the watcher rows, the tokens' rows and the regular rows (one
 regular fewer on each place), and takes its places off the map ("Pitch places") before
-the account's own rows. The plan's later rows (a match's facts, badges, seasons) come with
-their features, under the same table.
+the account's own rows, its kept matches, badges and seasons among them ("Badges").
 
 ## Refusals
 
@@ -885,7 +962,8 @@ origin key while the gate is on), `not-found` 404, `method` 405, `too-big` 413,
 `too-many` 429 (a day's cap on `game` or `report`), `failed` 500, `unavailable` 503.
 The account calls add `bad-email`, `not-13`, `turnstile`, `bad-code`, `bad-name`,
 `bad-king` and `bad-city` 400, `signed-out` 401, `expired` 404, `slow-down` 429 and
-`accounts-off` 503 ("Accounts").
+`accounts-off` 503 ("Accounts"). Badges add `bad-proof` 400, `not-yours` 403, `claimed`
+and `not-yet` 409 and `badges-off` 503 ("Badges").
 The message is for a person; clients branch on `error`.
 
 Through CloudFront these arrive as the function wrote them: the distribution's error
@@ -1041,19 +1119,19 @@ pass's four pitches are there for good, listed in `tools/games.mjs` `TEST_PITCHE
 
 The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is in it):
 
-| pk                             | sk                | What                                                                                                                                                                               |
-| ------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over |
-| `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                  |
-| `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`, `accounts`? (the seats' accounts: "Pushes"); gone once whole                            |
-| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields, and `checked` once its result is verified or refused; a year from its end (served 28 days: "The replay window")                            |
-| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields and `checked`, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")  |
-| `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                |
-| `pitch#<code>`                 | `reel#<n>`        | an earlier game's own highlight reel (`n` 4 digits), the same fields, made from `game#<n>`; gone with it                                                                           |
-| `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                               |
-| `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                              |
-| `games#<day>`, `reports#<day>` | `count`           | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                              |
-| `games#<day>`                  | `pushes`          | the day's pushes from the pitch server: `n`, and `b` their signed bytes ("The day's caps"); 3 days                                                                                 |
+| pk                             | sk                | What                                                                                                                                                                                                    |
+| ------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over                      |
+| `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                                       |
+| `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`, `accounts`? (the seats' accounts: "Pushes"), `badge`? (`{ host, series, seats }`: "Badges"); gone once whole |
+| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields, and `checked` once its result is verified or refused; a year from its end (served 28 days: "The replay window")                                                 |
+| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields and `checked`, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                       |
+| `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                                     |
+| `pitch#<code>`                 | `reel#<n>`        | an earlier game's own highlight reel (`n` 4 digits), the same fields, made from `game#<n>`; gone with it                                                                                                |
+| `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                                                    |
+| `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                                                   |
+| `games#<day>`, `reports#<day>` | `count`           | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                                                   |
+| `games#<day>`                  | `pushes`          | the day's pushes from the pitch server: `n`, and `b` their signed bytes ("The day's caps"); 3 days                                                                                                      |
 
 The pitch pages (`backend/pages/`) read `state`, then (unless a match is in play) `open`
 and `replay` (with its `checked`) together, a newer `open` winning over a retained finished match, then `reel`,
