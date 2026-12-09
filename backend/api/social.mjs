@@ -137,8 +137,6 @@ const fail = (code, message, status) => {
   throw new ApiError(code, message, status);
 };
 
-const placeRow = (code) => ({ pk: `pitch#${code}`, sk: "place" });
-
 // A place as the api answers it. `mine` only to its maker.
 function placeAnswer(code, row, mine) {
   return {
@@ -231,8 +229,9 @@ export function createSocial({
         fail("not-maker", "Only the pitch's maker can change this.", 403);
     }
     const area = areaOf(town.lat, town.lon);
-    const row = {
-      ...(had ?? placeRow(code)),
+    // only the fields the maker edits: the counts a keep adds at the same time (games,
+    // regulars, last) are never written back from this call's read
+    const fields = {
       name: msg.name,
       scene: msg.scene,
       town,
@@ -242,26 +241,33 @@ export function createSocial({
       maker: id,
       changed: now(),
     };
-    if (had?.maker) await store.put(row);
-    // the first claim: of two at once, one wins
-    else if (
-      !(await store.put(row, had ? { ifPresent: true } : { ifAbsent: true }))
-    )
+    // the maker it still has, or the first claim: of two at once, one wins
+    const done = await store.edit(
+      `pitch#${code}`,
+      "place",
+      { set: fields },
+      had?.maker ? { equals: { maker: id } } : { missing: ["maker"] },
+    );
+    if (!done)
       fail("not-maker", "Only the pitch's maker can change this.", 403);
-    if (!had?.maker) {
+    const was = done.old;
+    if (!was?.maker) {
       await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at: now() });
     }
-    // its row on the map: in its town's area while listed, nowhere otherwise
-    if (had?.area && (had.area !== area || !msg.listed))
-      await store.del(`near#${had.area}`, `pitch#${code}`);
+    // its row on the map: in its town's area while listed, nowhere otherwise (the area
+    // it had is the row's as the write found it, not this call's read)
+    if (was?.area && (was.area !== area || !msg.listed))
+      await store.del(`near#${was.area}`, `pitch#${code}`);
     if (msg.listed)
       await store.put({
         pk: `near#${area}`,
         sk: `pitch#${code}`,
         point: [town.lat, town.lon],
       });
-    did("pitch-place", { listed: msg.listed, first: !had?.maker });
-    return json(200, { place: placeAnswer(code, row, true) });
+    did("pitch-place", { listed: msg.listed, first: !was?.maker });
+    return json(200, {
+      place: placeAnswer(code, { ...(was ?? {}), ...fields }, true),
+    });
   }
 
   // ---------- near me ----------
@@ -301,6 +307,7 @@ export function createSocial({
       for (const row of await store.query(`near#${area}`))
         found.push({
           code: row.sk.slice("pitch#".length),
+          area,
           km: km(point, row.point),
         });
     found.sort((a, b) => a.km - b.km || (a.code < b.code ? -1 : 1));
@@ -308,8 +315,9 @@ export function createSocial({
     for (const f of found) {
       if (out.length >= limits.nearMax) break;
       const row = await store.get(`pitch#${f.code}`, "place");
-      // a row on the map whose place is gone or unlisted is not listed
-      if (!row?.listed || !row.name) continue;
+      // a row on the map whose place is gone, unlisted or moved to another area (two
+      // changes at once can leave one behind) is not listed
+      if (!row?.listed || !row.name || row.area !== f.area) continue;
       out.push({
         code: f.code,
         name: row.name,
@@ -488,21 +496,25 @@ export function createSocial({
         await dropOwner(r.sk.slice("device#".length), id);
       else if (r.sk.startsWith("played#")) {
         const code = r.sk.slice("played#".length);
-        if (await store.take(`pitch#${code}`, `player#${id}`))
+        // only a player the place counted is taken off it, and never below none
+        if ((await store.take(`pitch#${code}`, `player#${id}`))?.counted)
           await store.tally(
             `pitch#${code}`,
             "place",
             { add: { regulars: -1 } },
-            { ifPresent: true },
+            { ifPresent: true, atLeast: { regulars: 1 } },
           );
       } else if (r.sk.startsWith("made#")) {
         const code = r.sk.slice("made#".length);
-        const p = await store.get(`pitch#${code}`, "place");
-        if (p?.maker === id) {
-          if (p.area) await store.del(`near#${p.area}`, `pitch#${code}`);
-          const { maker: _m, ...rest } = p;
-          await store.put({ ...rest, listed: false });
-        }
+        // only its own fields: the place's counts stay as a keep leaves them
+        const done = await store.edit(
+          `pitch#${code}`,
+          "place",
+          { set: { listed: false }, unset: ["maker"] },
+          { equals: { maker: id } },
+        );
+        if (done?.old?.area)
+          await store.del(`near#${done.old.area}`, `pitch#${code}`);
       }
     }
   }
@@ -615,8 +627,11 @@ export function createWatch({
   }
 
   // A match on the pitch ended (its `keep`, the first time): the place's games and when
-  // it was last played, and each signed-in player's games there (a regular). Best
-  // effort: what fails is logged, and the keep is taken all the same.
+  // it was last played, and each signed-in player's games there (a regular). A player
+  // is counted among the place's regulars once, in the same write that marks their row
+  // `counted`: one who played before the pitch had a place is counted at their first
+  // match after it has one. Best effort: what fails is logged, and the keep is taken
+  // all the same.
   async function keep({ pitch, at, accounts = [] }) {
     try {
       await store.tally(
@@ -634,15 +649,12 @@ export function createWatch({
           add: { games: 1 },
           set: { last: at },
         });
-        if (fresh) {
+        if (fresh)
           await store.put({ pk: `acct#${id}`, sk: `played#${pitch}`, at });
-          await store.tally(
-            `pitch#${pitch}`,
-            "place",
-            { add: { regulars: 1 } },
-            { ifPresent: true },
-          );
-        }
+        await store.countOnce(
+          { pk: `pitch#${pitch}`, sk: `player#${id}`, flag: "counted" },
+          { pk: `pitch#${pitch}`, sk: "place", field: "regulars" },
+        );
       }
     } catch (error) {
       failed("place tally", error);

@@ -15,11 +15,27 @@
 //   count(pk, sk, cap, exp) -> bool       one more on a counter unless `cap` are in
 //   addTry(pk, sk, max) -> number | null  one more wrong try on a live row whose tries
 //                                         are under `max`: the new count, or null
-//   tally(pk, sk, { add, set }, { ifPresent }) -> bool
+//   tally(pk, sk, { add, set }, { ifPresent, atLeast }) -> bool
 //                                         numbers added (a missing one counts from 0)
 //                                         and fields set, in one write; ifPresent: false
 //                                         unless a live row is there (else the row is
-//                                         made); a place's games and regulars
+//                                         made); atLeast { field: n }: false unless each
+//                                         field is at least n (so a count taken back
+//                                         never goes below none); a place's games and
+//                                         regulars
+//   countOnce({ pk, sk, flag }, { pk, sk, field }) -> bool
+//                                         in one transaction: set `flag` true on a live
+//                                         row that has none, and add 1 to `field` on
+//                                         another live row; false, and neither written,
+//                                         when either is missing or the flag is set (a
+//                                         regular counted on a place once)
+//   edit(pk, sk, { set, unset }, { equals, missing }) -> { old } | null
+//                                         set and remove only the named fields, leaving
+//                                         the rest (a place's counts) as they are, the
+//                                         row made when it is not there; equals
+//                                         { field: value } and missing [field] are its
+//                                         conditions; null when they fail, else the row
+//                                         as it was (null when there was none)
 //   claim(pk, sk, field, notAfter, value) -> bool
 //                                         set `field` to `value` on a live row whose
 //                                         `field` is missing or at most `notAfter`:
@@ -33,6 +49,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  TransactWriteCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 
@@ -89,10 +106,12 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       pk,
       sk,
       { add = {}, set = {} } = {},
-      { ifPresent = false } = {},
+      { ifPresent = false, atLeast = {} } = {},
     ) {
       const had = live(pk, sk);
       if (ifPresent && !had) return false;
+      for (const [f, n] of Object.entries(atLeast))
+        if (!(typeof had?.[f] === "number" && had[f] >= n)) return false;
       const next = had ?? { pk, sk };
       for (const [f, n] of Object.entries(add)) next[f] = (next[f] ?? 0) + n;
       Object.assign(next, set);
@@ -106,12 +125,42 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       had[field] = value;
       return true;
     },
+    async countOnce(mark, counter) {
+      const marked = live(mark.pk, mark.sk);
+      const counted = live(counter.pk, counter.sk);
+      if (!marked || !counted || marked[mark.flag] !== undefined) return false;
+      marked[mark.flag] = true;
+      counted[counter.field] = (counted[counter.field] ?? 0) + 1;
+      return true;
+    },
+    async edit(
+      pk,
+      sk,
+      { set = {}, unset = [] } = {},
+      { equals = {}, missing = [] } = {},
+    ) {
+      const had = live(pk, sk);
+      for (const [f, v] of Object.entries(equals))
+        if (had?.[f] === undefined || had[f] !== v) return null;
+      for (const f of missing) if (had && had[f] !== undefined) return null;
+      const old = had ? structuredClone(had) : null;
+      const next = had ?? { pk, sk };
+      Object.assign(next, structuredClone(set));
+      for (const f of unset) delete next[f];
+      items.set(k(pk, sk), next);
+      return { old };
+    },
   };
 }
 
 export function dynamoAccountsStore({ client, table, now = Date.now }) {
   const seconds = () => Math.floor(now() / 1000);
-  const lost = (error) => error?.name === "ConditionalCheckFailedException";
+  const lost = (error) =>
+    error?.name === "ConditionalCheckFailedException" ||
+    (error?.name === "TransactionCanceledException" &&
+      (error.CancellationReasons ?? []).every(
+        (r) => r.Code === "None" || r.Code === "ConditionalCheckFailed",
+      ));
   // a row that is there and not past its `exp`
   const LIVE =
     "attribute_exists(pk) AND (attribute_not_exists(#exp) OR #exp > :now)";
@@ -238,7 +287,7 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
       pk,
       sk,
       { add = {}, set = {} } = {},
-      { ifPresent = false } = {},
+      { ifPresent = false, atLeast = {} } = {},
     ) {
       const names = {};
       const values = {};
@@ -257,9 +306,15 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
         ...(sets.length ? [`SET ${sets.join(", ")}`] : []),
       ];
       if (!parts.length) return true;
+      const conditions = Object.entries(atLeast).map(([f, n], i) => {
+        names[`#l${i}`] = f;
+        values[`:l${i}`] = n;
+        return `#l${i} >= :l${i}`;
+      });
       if (ifPresent) {
         names["#exp"] = "exp";
         values[":now"] = seconds();
+        conditions.unshift(`(${LIVE})`);
       }
       try {
         await client.send(
@@ -267,7 +322,9 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
             TableName: table,
             Key: { pk, sk },
             UpdateExpression: parts.join(" "),
-            ...(ifPresent ? { ConditionExpression: LIVE } : {}),
+            ...(conditions.length
+              ? { ConditionExpression: conditions.join(" AND ") }
+              : {}),
             ExpressionAttributeNames: names,
             ExpressionAttributeValues: values,
           }),
@@ -297,6 +354,96 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
         return true;
       } catch (error) {
         if (lost(error)) return false;
+        throw error;
+      }
+    },
+    async countOnce(mark, counter) {
+      const live = { "#exp": "exp" };
+      const now = { ":now": seconds() };
+      try {
+        await client.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                Update: {
+                  TableName: table,
+                  Key: { pk: mark.pk, sk: mark.sk },
+                  UpdateExpression: "SET #f = :yes",
+                  ConditionExpression: `${LIVE} AND attribute_not_exists(#f)`,
+                  ExpressionAttributeNames: { ...live, "#f": mark.flag },
+                  ExpressionAttributeValues: { ...now, ":yes": true },
+                },
+              },
+              {
+                Update: {
+                  TableName: table,
+                  Key: { pk: counter.pk, sk: counter.sk },
+                  UpdateExpression: "ADD #f :one",
+                  ConditionExpression: LIVE,
+                  ExpressionAttributeNames: { ...live, "#f": counter.field },
+                  ExpressionAttributeValues: { ...now, ":one": 1 },
+                },
+              },
+            ],
+          }),
+        );
+        return true;
+      } catch (error) {
+        if (lost(error)) return false;
+        throw error;
+      }
+    },
+    async edit(
+      pk,
+      sk,
+      { set = {}, unset = [] } = {},
+      { equals = {}, missing = [] } = {},
+    ) {
+      const names = {};
+      const values = {};
+      const sets = Object.entries(set).map(([f, v], i) => {
+        names[`#s${i}`] = f;
+        values[`:s${i}`] = v;
+        return `#s${i} = :s${i}`;
+      });
+      const removes = unset.map((f, i) => {
+        names[`#r${i}`] = f;
+        return `#r${i}`;
+      });
+      const conditions = [
+        ...Object.entries(equals).map(([f, v], i) => {
+          names[`#e${i}`] = f;
+          values[`:e${i}`] = v;
+          return `#e${i} = :e${i}`;
+        }),
+        ...missing.map((f, i) => {
+          names[`#m${i}`] = f;
+          return `attribute_not_exists(#m${i})`;
+        }),
+      ];
+      const parts = [
+        ...(sets.length ? [`SET ${sets.join(", ")}`] : []),
+        ...(removes.length ? [`REMOVE ${removes.join(", ")}`] : []),
+      ];
+      try {
+        const out = await client.send(
+          new UpdateCommand({
+            TableName: table,
+            Key: { pk, sk },
+            UpdateExpression: parts.join(" "),
+            ...(conditions.length
+              ? { ConditionExpression: conditions.join(" AND ") }
+              : {}),
+            ExpressionAttributeNames: names,
+            ...(Object.keys(values).length
+              ? { ExpressionAttributeValues: values }
+              : {}),
+            ReturnValues: "ALL_OLD",
+          }),
+        );
+        return { old: out.Attributes ?? null };
+      } catch (error) {
+        if (lost(error)) return null;
         throw error;
       }
     },

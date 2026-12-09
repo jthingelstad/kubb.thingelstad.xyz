@@ -2,7 +2,8 @@
 // UpdateItem, DeleteItem, Query (on pk alone) and TransactWriteItems, with condition expressions evaluated,
 // to run backend/api/dynamo-store.mjs and backend/reels/aws.mjs as they run on AWS.
 // The grammar is what those files write: attribute_exists / attribute_not_exists,
-// = <> < > <= >=, AND, OR and parentheses; SET a = :v, ... and ADD a :v.
+// = <> < > <= >=, AND, OR and parentheses; SET a = :v, ..., ADD a :v and REMOVE a, ...
+// A transaction takes Put and Update items.
 
 const key = (k) => `${k.pk}|${k.sk}`;
 
@@ -102,7 +103,7 @@ export function evaluate(expr, item, names = {}, values = {}) {
 
 function update(item, expr, names = {}, values = {}) {
   const next = { ...item };
-  const parts = expr.split(/\s+(?=SET\s|ADD\s)/);
+  const parts = expr.split(/\s+(?=SET\s|ADD\s|REMOVE\s)/);
   for (const part of parts) {
     const [verb, ...rest] = part.trim().split(/\s+/);
     const body = rest.join(" ");
@@ -114,6 +115,8 @@ function update(item, expr, names = {}, values = {}) {
         const [a, v] = clause.split(/\s+/);
         const attr = names[a] ?? a;
         next[attr] = (next[attr] ?? 0) + values[v];
+      } else if (verb === "REMOVE") {
+        delete next[names[clause] ?? clause];
       } else throw new Error(`update verb ${verb}`);
     }
   }
@@ -190,7 +193,10 @@ export function fakeDynamo() {
         ExpressionAttributeValues,
       );
       items.set(key(Key), next);
-      return ReturnValues === "UPDATED_NEW" ? { Attributes: copy(next) } : {};
+      if (ReturnValues === "UPDATED_NEW") return { Attributes: copy(next) };
+      if (ReturnValues === "ALL_OLD")
+        return had ? { Attributes: copy(had) } : {};
+      return {};
     },
     DeleteCommand({
       Key,
@@ -226,21 +232,32 @@ export function fakeDynamo() {
       return { Items };
     },
     TransactWriteCommand({ TransactItems }) {
-      const reasons = TransactItems.map(({ Put }) => {
-        const had = items.get(key(Put.Item));
+      const reasons = TransactItems.map(({ Put, Update }) => {
+        const op = Put ?? Update;
+        const had = items.get(key(Put ? Put.Item : Update.Key));
         return evaluate(
-          Put.ConditionExpression,
+          op.ConditionExpression,
           had,
-          Put.ExpressionAttributeNames,
-          Put.ExpressionAttributeValues,
+          op.ExpressionAttributeNames,
+          op.ExpressionAttributeValues,
         )
           ? { Code: "None" }
           : { Code: "ConditionalCheckFailed" };
       });
       if (reasons.some((r) => r.Code !== "None"))
         throw new TransactionCanceledException(reasons);
-      for (const { Put } of TransactItems)
-        items.set(key(Put.Item), copy(Put.Item));
+      for (const { Put, Update } of TransactItems)
+        if (Put) items.set(key(Put.Item), copy(Put.Item));
+        else
+          items.set(
+            key(Update.Key),
+            update(
+              items.get(key(Update.Key)) ?? { ...Update.Key },
+              Update.UpdateExpression,
+              Update.ExpressionAttributeNames,
+              Update.ExpressionAttributeValues,
+            ),
+          );
       return {};
     },
   };
