@@ -1195,6 +1195,12 @@ replay or an observer.
   solo, the menu's). A guest's card is faded with "Sign in to keep these": SIGN IN opens
   the sign-in sheet, then keeps the match (a pitch's by claiming its seat, a solo match by
   sending it again with the cookie).
+- **Win streak** (engine 2.1.2, in Best of five's place: Jamie, 2026-12-09): "Win
+  matches in a row.", levels at 3, 5 and 10, counted by the api over every match it keeps
+  for the account, oldest first (a loss or a resign ends a run). One match cannot tell
+  whether a run goes on, so the moment never adds a match to it (`NOT_ADDED` in
+  `src/net/badges.js`); the api's count shows on the profile. A 2.0 host's best of on
+  1.13 still gives its series to the facts; no badge reads it.
 - **What is new is worked out here.** The engine's `badges.facts` over the match's start
   and log (about four seconds, so in a Web Worker: `src/engine/badges-worker.js`, the
   `badgesUrl` bundle, which takes badges calls only), then `badges.diff` between the

@@ -71,7 +71,7 @@ apps), read by the build, the registry and the reels'
 
 | Command                                      | What it does                                                                                                                                              |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run vendor:sync -- --tag v2.1.1`        | A patch: moves the engine of that minor to the tag (the newest or an older one; an older one stays as pinned).                                            |
+| `npm run vendor:sync -- --tag v2.1.2`        | A patch: moves the engine of that minor to the tag (the newest or an older one; an older one stays as pinned).                                            |
 | `npm run vendor:sync -- --tag v2.1.0 --keep` | A new minor, the old one carried beside it in `vendor/engines/<mm>/`, live.                                                                               |
 | `npm run vendor:sync -- --tag v2.1.0 --drop` | A new minor that replaces the newest and drops it (not done while the rule above stands).                                                                 |
 | `node tools/vendor.mjs retire 1.13`          | A live older engine stops playing new matches; kept for replays until its `replaysUntil`, 28 days on.                                                     |

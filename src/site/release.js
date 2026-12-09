@@ -16,7 +16,10 @@
 // None of it goes on the room wire, the rider or a kept match, replay or share: web and
 // iPhone players are alike there (docs/CLIENT.md "Version and freshness").
 
+// When the app's number and its engine's are the same (2.1.2, the engine taking the
+// apps' number), the label is that one number: "2.1.2".
 export function releaseText({ version, engine }) {
+  if (engine && version === engine) return version;
   return `${version} (${engine || "dev"})`;
 }
 
