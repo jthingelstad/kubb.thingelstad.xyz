@@ -35,6 +35,8 @@
 //                    throwing-wood/card-key (the pitches stack's; the pitch server checks
 //                    them with it), read at run time and cached like the push secret;
 //                    absent, `account/card-token` answers 503 unavailable
+//   BADGES           "on": badges (API.md "Badges"), with ACCOUNTS_TABLE, REELS_FUNCTION and
+//                    REEL_ENGINES; anything else, or absent: off (built dark)
 //   On the push function, Watch a pitch (API.md "Watch a pitch"): ACCOUNTS_TABLE and
 //   RUNTIME_SECRET as above (the watchers, their devices, the push key), and
 //   APNS_TEAM_ID, APNS_TOPIC   the Apple team and the apps' bundle id; without both, a
@@ -157,6 +159,27 @@ export function accountsFromEnv(env, { client, read, fetch } = {}) {
           what: "card key",
         })
       : async () => null,
+  };
+}
+
+// Badges (core.mjs `badges`) from the environment, or null (off): BADGES "on" with the
+// accounts table and the reel function, which carries the engines and runs the jobs.
+export function badgesFromEnv(env, { client, lambda } = {}) {
+  if (
+    env.BADGES !== "on" ||
+    !env.ACCOUNTS_TABLE ||
+    !env.REELS_FUNCTION ||
+    !parseEngines(env.REEL_ENGINES).length
+  )
+    return null;
+  return {
+    store: dynamoAccountsStore({ client, table: env.ACCOUNTS_TABLE }),
+    runBadges: lambdaShareChecker({
+      client: lambda,
+      functionName: env.REELS_FUNCTION,
+      key: "badges",
+      waitMs: LIMITS.verifyWaitMs,
+    }),
   };
 }
 
@@ -408,6 +431,10 @@ export function handler(event) {
               client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
             })
           : null,
+        badges: badgesFromEnv(process.env, {
+          client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+          lambda: new LambdaClient({ maxAttempts: 1 }),
+        }),
         watch: push
           ? watchFromEnv(process.env, {
               client: DynamoDBDocumentClient.from(new DynamoDBClient({})),

@@ -52,6 +52,10 @@
 //   accounts (null: closed)   createAccounts's options (accounts.mjs: its store, mail,
 //                           Turnstile, newsletter and city search); the account routes
 //                           answer 503 accounts-off without them (API.md "Accounts")
+//   badges (null: off)   { store (the accounts table), runBadges(job) } (badges.mjs, API.md
+//                           "Badges"): a verified pitch match's signed-in seats keep their
+//                           facts and badges, and so does a signed-in player's `game`;
+//                           the account routes answer account/badges and account/claim
 //   watch (null: off)    the push function's Watch a pitch: { store (the accounts
 //                           table, accounts-store.mjs), apns (accounts-services.mjs
 //                           apnsSender, or null) } (API.md "Watch a pitch")
@@ -88,6 +92,7 @@ import {
 } from "./checks.mjs";
 import { accountRoute, createAccounts } from "./accounts.mjs";
 import { createWatch } from "./social.mjs";
+import { createBadges } from "./badges.mjs";
 import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
@@ -159,6 +164,7 @@ export function createApi({
   originKey = null,
   accounts = null,
   watch = null,
+  badges = null,
   limits = LIMITS,
   now = Date.now,
   pick = undefined,
@@ -185,9 +191,26 @@ export function createApi({
       name: error?.name,
       message: error?.message,
     });
+  // badges (badges.mjs): off unless the function is configured for them (BADGES=on)
+  const badger = badges
+    ? createBadges({
+        store: badges.store,
+        pitches: store,
+        runBadges: badges.runBadges,
+        now,
+        log,
+      })
+    : null;
   // accounts: createAccounts's options (accounts.mjs) less the log, or null: closed
   const account = accounts
-    ? createAccounts({ now, log, did, pitches: store, ...accounts })
+    ? createAccounts({
+        now,
+        log,
+        did,
+        pitches: store,
+        badges: badger,
+        ...accounts,
+      })
     : null;
   // Watch a pitch's pushes and the places' counts (social.mjs createWatch): the push
   // function's, from `watch` ({ store, apns }), or null: a `lobby` push is taken and
@@ -309,6 +332,20 @@ export function createApi({
       throw new ApiError("failed", "The match could not be kept.");
     }
     did("game", gameFacts(g));
+    // a signed-in player's match on one device earns badges (API.md "Badges"): only
+    // with the session's cookie, never a Kid match; a failure is logged and the match
+    // is kept all the same
+    if (badger && account) {
+      try {
+        const acct = await account.sessionAccount(req);
+        if (acct) {
+          const kept = await badger.deviceGame({ acct, g });
+          log({ event: "badges", kind: "device", badges: kept });
+        }
+      } catch (error) {
+        failed("badges", error);
+      }
+    }
     return json(200, { ok: true });
   }
 
@@ -428,6 +465,13 @@ export function createApi({
     const listed = await store.putChecked(code, { made, n, v: item.v, ok });
     if (listed === "unlisted")
       throw new Error("the match is not on its pitch's list of games yet");
+    // a verified match's badges (API.md "Badges"): the renderer busy or failing throws,
+    // and Lambda asks again; the verdict is kept by then, so it is not checked twice,
+    // and the seats' facts are kept once
+    if (ok && badger) {
+      const kept = await badger.matchKept({ code, item });
+      log({ event: "badges", kind: "pitch", badges: kept });
+    }
     return say(out ? (ok ? "ok" : (out?.why ?? "does-not-replay")) : "had", {
       ...(out && !ok && out.step ? { step: out.step } : {}),
       engine,

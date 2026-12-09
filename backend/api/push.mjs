@@ -161,6 +161,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
         ...body,
         meta: body.meta ?? {},
         accounts: accountsOf(body.accounts),
+        badge: badgeOf(body),
       },
     };
   }
@@ -189,6 +190,51 @@ export function accountsOf(x) {
     out[side] = [...list];
   }
   return any ? out : null;
+}
+
+// What a `keep` carries for badges (PROTOCOL.md "Pushes", API.md "Badges"): `host` the
+// account of the member who started the match, `series` the pitch's best of as the match
+// started ({ of, games: [{ n, win }] }, the games before it), `seats` each seat's key's
+// commitment ({ A: [hex | null], B }, for claiming a match: API.md "Claiming a match").
+// Each part that is not that shape is left out (the push is still taken); null when
+// none is there.
+export function badgeOf(body) {
+  const out = {};
+  if (typeof body?.host === "string" && ACCOUNT.test(body.host))
+    out.host = body.host;
+  const sr = body?.series;
+  if (
+    isObject(sr) &&
+    [3, 5, 7].includes(sr.of) &&
+    Array.isArray(sr.games) &&
+    sr.games.length <= 7 &&
+    sr.games.every(
+      (g) =>
+        isObject(g) &&
+        Number.isSafeInteger(g.n) &&
+        (g.win === "A" || g.win === "B"),
+    )
+  )
+    out.series = {
+      of: sr.of,
+      games: sr.games.map((g) => ({ n: g.n, win: g.win })),
+    };
+  const seats = body?.seats;
+  if (
+    isObject(seats) &&
+    Object.keys(seats).every((k) => k === "A" || k === "B") &&
+    ["A", "B"].every(
+      (side) =>
+        Array.isArray(seats[side] ?? []) &&
+        (seats[side] ?? []).length <= 12 &&
+        (seats[side] ?? []).every(
+          (c) => c === null || (typeof c === "string" && HEX64.test(c)),
+        ),
+    ) &&
+    [...(seats.A ?? []), ...(seats.B ?? [])].some(Boolean)
+  )
+    out.seats = { A: [...(seats.A ?? [])], B: [...(seats.B ?? [])] };
+  return Object.keys(out).length ? out : null;
 }
 
 function checkSnap(snap, limits) {

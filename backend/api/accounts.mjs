@@ -24,6 +24,8 @@
 //                    stack's throwing-wood/card-key, cached), or null: no cards made
 //   pitches          the pitches table's store (core.mjs's), for a pitch's `open` item
 //                    (its maker's commitment) and state (its level); social.mjs
+//   badges           badges.mjs's createBadges, or null: account/badges and
+//                    account/claim answer 503 badges-off, and cards carry no badges
 //
 // Codes, tokens and addresses are kept only as hashes where they are keys; nothing here
 // logs an address, a token, a code or an account id. The `product` lines it writes
@@ -83,6 +85,8 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/newsletter": ["PUT"],
   "/account/signout": ["POST"],
   "/account/export": ["GET"],
+  "/account/badges": ["GET"],
+  "/account/claim": ["POST"],
   "/places": ["GET"],
 });
 
@@ -216,6 +220,7 @@ export function createAccounts({
   signinOrigin = "https://play.throwingwood.com",
   cardKey = async () => null,
   pitches = null,
+  badges = null,
   limits = ACCOUNT_LIMITS,
   socialLimits = SOCIAL_LIMITS,
   now = Date.now,
@@ -651,6 +656,16 @@ export function createAccounts({
     const iat = seconds();
     const exp = iat + CARD.ttl;
     const { name, king, city } = acct.card;
+    // the king's adornment and the badges' counts (API.md "Badges"), for the others on
+    // the pitch to tell what is new for this player at a match's end
+    let shown = null;
+    if (badges) {
+      try {
+        shown = await badges.cardBadges(id);
+      } catch (error) {
+        failed("card badges", error);
+      }
+    }
     const card = signCard(
       {
         acct: id,
@@ -658,6 +673,7 @@ export function createAccounts({
         king,
         country: city.country,
         city: { name: city.name, region: city.region },
+        ...(shown ? { adorn: shown.adorn, b: shown.b } : {}),
         iat,
         exp,
       },
@@ -741,6 +757,15 @@ export function createAccounts({
       ...answer(acct),
       sessions,
       ...(await social.exportOf(id, rows)),
+      // the facts kept from each match, and the badges (API.md "Badges")
+      matches: rows
+        .filter((r) => r.sk.startsWith("match#"))
+        // the other players' accounts as a count: their ids are not this account's
+        .map((r) => ({
+          ...r.rec,
+          opponents: r.rec?.opponents?.length ?? 0,
+        })),
+      ...(badges ? { badges: await badges.mine(id) } : {}),
     });
     return withHeaders(res, {
       "content-disposition":
@@ -774,6 +799,34 @@ export function createAccounts({
     return withHeaders(empty(204), clearCookie());
   }
 
+  // ---------- badges (badges.mjs, API.md "Badges") ----------
+
+  const badgesOn = () => {
+    if (!badges) throw new ApiError("badges-off", "Badges are not open yet.");
+  };
+
+  async function badgesRoute(req) {
+    badgesOn();
+    const { id } = await signedIn(req);
+    return json(200, await badges.mine(id));
+  }
+
+  async function claimRoute(req, msg) {
+    badgesOn();
+    const { id } = await signedIn(req);
+    const out = await badges.claim(id, msg);
+    return json(out.status, out.body);
+  }
+
+  // The account a request's session is for, or null (signed out, or a session that
+  // ended): the `game` call's, which earns a signed-in player badges and never refuses
+  // a match for want of a session.
+  async function sessionAccount(req) {
+    const s = await sessionOf(req);
+    if (!s) return null;
+    return (await accountOf(s.id)) ? s.id : null;
+  }
+
   // ---------- HTTP ----------
 
   // `path` below /api, one of ACCOUNT_ROUTES with a method it takes. `body` already
@@ -783,6 +836,7 @@ export function createAccounts({
       if (path === "/account/link") return link(req);
       if (path === "/account") return get(req);
       if (path === "/account/export") return exportRoute(req);
+      if (path === "/account/badges") return badgesRoute(req);
       if (path === "/places") return placesRoute(req);
     }
     if (req.method === "DELETE" && path === "/account") return remove(req);
@@ -813,11 +867,13 @@ export function createAccounts({
         return setNews(req, msg);
       case "/account/signout":
         return signout(req, msg);
+      case "/account/claim":
+        return claimRoute(req, msg);
     }
     fail("not-found", "There is nothing here.");
   }
 
-  return { handle };
+  return { handle, sessionAccount };
 }
 
 const HEADERS = {

@@ -120,10 +120,13 @@ export const FEATURES = Object.freeze({
 //   revision 3 with a signed-in player's card, the house pitches and Playing now's join
 //   and watch sections, pitches near me, a pitch's place for its maker, and Watch a
 //   pitch. Off, the web joins with revision 2 and shows the open games list as before.
+// - badges: the badge moment at a match's end, the api's badge counts and claims, and the
+//   king's adornment on the player card (docs/CLIENT.md "Badges"). Needs accounts.
 export const SOCIAL = Object.freeze({
   accounts: true,
   kidMode: false,
   pitches: false,
+  badges: false,
 });
 
 // One line an app may show on its first screen, or null (the default): plain text, at

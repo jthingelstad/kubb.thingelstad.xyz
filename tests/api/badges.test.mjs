@@ -1,0 +1,617 @@
+// Badges in the api (backend/api/badges.mjs, API.md "Badges" and "Claiming a match"), on
+// the accounts table in memory and over DynamoDB on a fake: a verified pitch match keeps
+// each signed-in seat's facts with the api's own fields and counts their badges; a level
+// is never taken away; a guest's seat is claimed with the proof of its member key, once;
+// a signed-in player's match on one device earns too, never a Kid match or one from
+// before 2.1; the card carries the adornment and the counts; off, nothing answers. The
+// engine's jobs are a fake here (the reel function's own runner is
+// tests/reel/badges.test.mjs, on the engine).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createApi } from "../../backend/api/core.mjs";
+import { memoryStore } from "../../backend/api/memory-store.mjs";
+import {
+  dynamoAccountsStore,
+  memoryAccountsStore,
+} from "../../backend/api/accounts-store.mjs";
+import { fakePlaces } from "../../backend/api/accounts-services.mjs";
+import { badgeOf, sign } from "../../backend/api/push.mjs";
+import {
+  seatCommitment,
+  seatProof,
+  withApiFields,
+} from "../../backend/api/badges.mjs";
+import { NAMES } from "../../backend/pitch-server/names.mjs";
+import { readCard } from "../../backend/pitch-server/card.mjs";
+import { fakeDynamo } from "./fake-dynamo.mjs";
+
+const T0 = Date.UTC(2026, 11, 9, 18, 0, 0);
+const ORIGIN = "https://play.throwingwood.com";
+const SECRET = "test-push-key";
+const CARD_KEY = "test-card-key-not-a-secret";
+const CODE = "k7mpq2rstw";
+const MADE = T0 - 60_000;
+const GUEST_KEY = "GuestMemberKey0123456789abcdefghij";
+const MPLS = {
+  name: "Minneapolis",
+  region: "Minnesota",
+  country: "United States",
+  lat: 45,
+  lon: -93.3,
+};
+// a final snapshot as gameLine reads it: Team A won on turn 9
+const SNAP = JSON.stringify({ save: { game: { winner: "A", turn: 9 } } });
+
+// The engine's jobs, faked: a match's seats (A1 and B1 people, B2 a bot), and a count
+// that adds up `played` and `double` with levels at 1, 2 and 3 (Club from 2), unless
+// `rule.low` makes every level Beginner (a rule changed for the worse).
+function fakeEngine() {
+  const jobs = [];
+  const rule = { low: false, facts: null };
+  const runBadges = async (job) => {
+    jobs.push(job);
+    if (job.facts) {
+      if (rule.facts) return rule.facts;
+      const base = {
+        date: job.facts.date,
+        season: "2026-12",
+        where: job.facts.where,
+        kid: false,
+        scene: "day",
+        surface: "grass",
+        full: false,
+        turns: 9,
+        how: "king",
+      };
+      const seat = (side, seat, extra) => ({
+        ...base,
+        side,
+        seat,
+        name: "Someone",
+        key: `member-${side}${seat}`,
+        bot: false,
+        result: side === "A" ? "won" : "lost",
+        doubles: 1,
+        throws: 10,
+        field: 6,
+        base: 1,
+        triples: 0,
+        king: side === "A",
+        ...extra,
+      });
+      return {
+        ok: true,
+        engine: "2.1.0",
+        match: { ...base, winner: "A" },
+        seats:
+          job.facts.where === "device"
+            ? [seat("A", 1), seat("B", 1, { bot: true, level: "club" })]
+            : [
+                seat("A", 1),
+                seat("B", 1),
+                seat("B", 2, { bot: true, level: "pro" }),
+              ],
+      };
+    }
+    const lvl = (n) =>
+      rule.low
+        ? n >= 1
+          ? "beginner"
+          : undefined
+        : n >= 3
+          ? "pro"
+          : n >= 2
+            ? "club"
+            : n >= 1
+              ? "beginner"
+              : undefined;
+    return {
+      ok: true,
+      engine: "2.1.0",
+      adornments: [10, 30, 60],
+      counts: job.count.players.map((recs) => {
+        const played = recs.length;
+        const double = recs.reduce((a, r) => a + (r.doubles ?? 0), 0);
+        const badges = [
+          { id: "played", count: played, level: lvl(played) },
+          { id: "double", count: double, level: lvl(double) },
+          { id: "triple", count: 0 },
+        ];
+        return { badges, levels: 0, adornment: 0 };
+      }),
+    };
+  };
+  return { runBadges, jobs, rule };
+}
+
+function setup({ kind = "memory", badges = true } = {}) {
+  let t = T0;
+  const now = () => t;
+  const lines = [];
+  const mails = [];
+  const fake = kind === "dynamo" ? fakeDynamo() : null;
+  const store =
+    kind === "dynamo"
+      ? dynamoAccountsStore({ client: fake, table: "accounts", now })
+      : memoryAccountsStore({ now });
+  const pitches = memoryStore({ now });
+  const engine = fakeEngine();
+  const games = [];
+  const api = createApi({
+    store: pitches,
+    origins: [ORIGIN],
+    now,
+    secret: async () => SECRET,
+    log: (line) => lines.push(line),
+    recordPush: async () => "kept",
+    recordGame: async (g) => games.push(g),
+    verifyMatch: async () => ({ ok: true }),
+    reelEngines: ["2.1", "1.13"],
+    accounts: {
+      store,
+      sendMail: async (m) => mails.push(m),
+      turnstile: async () => "pass",
+      turnstileMode: "enforce",
+      newsletter: null,
+      places: fakePlaces(),
+      names: NAMES,
+      cookie: { name: "__Host-tw_session", secure: true },
+      signinOrigin: ORIGIN,
+      cardKey: async () => CARD_KEY,
+    },
+    badges: badges ? { store, runBadges: engine.runBadges } : null,
+  });
+  let ip = 0;
+  async function call(method, path, { body, cookie } = {}) {
+    const res = await api.handle({
+      method,
+      path: `/api${path}`,
+      query: new URLSearchParams(),
+      headers: { origin: ORIGIN, ...(cookie ? { cookie } : {}) },
+      body:
+        body === undefined
+          ? Buffer.alloc(0)
+          : Buffer.from(JSON.stringify(body)),
+      ip: `10.2.${++ip % 250}.9`,
+    });
+    return { ...res, json: res.body ? JSON.parse(res.body) : null };
+  }
+  async function signIn(email, card = true) {
+    await call("POST", "/account/start", {
+      body: { email, turnstile: "ok", over13: true, newsletter: false },
+    });
+    const token = /#t=([A-Za-z0-9_-]+)/.exec(mails.at(-1).text)[1];
+    const res = await call("POST", "/account/verify", { body: { token } });
+    const cookie = res.headers["set-cookie"].split(";")[0];
+    if (card) {
+      const saved = await call("PUT", "/account/card", {
+        cookie,
+        body: { name: "Brave Birch", king: "day", city: MPLS },
+      });
+      assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    }
+    return { cookie, id: res.json.account.id };
+  }
+  // match n kept on the pitch: its keep push (with the seats' accounts, the starter and
+  // the commitments), its final snapshot, then the verdict
+  async function keepMatch({
+    n = 1,
+    accounts,
+    host = null,
+    seats = undefined,
+    series = undefined,
+    engine: eng = "2.1.0",
+    verify = true,
+  }) {
+    const body = {
+      pitch: CODE,
+      n,
+      at: t,
+      meta: { v: 1, engine: eng.split(".").slice(0, 2).join("."), setup: {} },
+      h0: "0",
+      log: [{ a: { type: "throw" }, h: "1", ts: t }],
+      ...(accounts ? { accounts } : {}),
+      ...(host ? { host } : {}),
+      ...(series ? { series } : {}),
+      seats: seats ?? {
+        A: [null],
+        B: [seatCommitment(seatProof(CODE, n, GUEST_KEY)), null],
+      },
+    };
+    // the replay's engine as the clients write it (its major.minor)
+    const raw = Buffer.from(
+      JSON.stringify({
+        v: 1,
+        pitch: CODE,
+        made: MADE,
+        k: `keep:${n}`,
+        topic: "keep",
+        sent: t,
+        body,
+      }),
+    );
+    const res = await api.handle({
+      method: "POST",
+      path: "/push",
+      query: new URLSearchParams(),
+      headers: {
+        "x-pitch-scope": "production",
+        "x-pitch-signature": sign(raw, SECRET),
+        "idempotency-key": `${CODE}:${MADE}:keep:${n}`,
+      },
+      body: raw,
+    });
+    assert.equal(res.status, 200, res.body);
+    await pitches.putFinal(CODE, { made: MADE, n, snap: SNAP, exp: 9e9 });
+    if (verify) await api.verify({ pitch: CODE, made: MADE, n });
+  }
+  return {
+    api,
+    call,
+    signIn,
+    keepMatch,
+    store,
+    pitches,
+    engine,
+    games,
+    lines,
+    advance: (ms) => (t += ms),
+  };
+}
+
+const rows = async (store, id, prefix) =>
+  (await store.query(`acct#${id}`)).filter((r) => r.sk.startsWith(prefix));
+
+test("a keep's badge parts are read strictly; anything else is left out", () => {
+  const c = "a".repeat(64);
+  assert.deepEqual(
+    badgeOf({
+      host: "AbCdEfGhIjKlMnOp",
+      series: { of: 5, games: [{ n: 1, win: "B" }] },
+      seats: { A: [c], B: [null] },
+    }),
+    {
+      host: "AbCdEfGhIjKlMnOp",
+      series: { of: 5, games: [{ n: 1, win: "B" }] },
+      seats: { A: [c], B: [null] },
+    },
+  );
+  assert.equal(badgeOf({}), null);
+  assert.equal(
+    badgeOf({ host: "x", series: { of: 4, games: [] }, seats: { A: ["no"] } }),
+    null,
+  );
+  assert.deepEqual(badgeOf({ seats: { C: [c] }, host: "AbCdEfGhIjKlMnOp" }), {
+    host: "AbCdEfGhIjKlMnOp",
+  });
+});
+
+test("the api's fields beside a seat's facts", () => {
+  const rec = withApiFields(
+    { side: "A", seat: 1 },
+    {
+      code: CODE,
+      acct: "a1",
+      host: "a1",
+      seated: { A: ["a1", null], B: ["b1", "b1"] },
+      countries: ["Sweden"],
+    },
+  );
+  assert.deepEqual(rec, {
+    side: "A",
+    seat: 1,
+    pitch: CODE,
+    host: true,
+    countries: ["Sweden"],
+    accounts: 2,
+    opponents: ["b1"],
+  });
+});
+
+for (const kind of ["memory", "dynamo"]) {
+  test(`${kind}: a verified pitch match keeps each signed-in seat's facts and counts their badges`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      host: a.id,
+      series: { of: 3, games: [{ n: 0, win: "A" }] },
+    });
+    // the facts job: the replay, the day it ended, a pitch, the series with this game
+    const job = s.engine.jobs.find((j) => j.facts).facts;
+    assert.equal(job.where, "pitch");
+    assert.equal(job.date, "2026-12-09");
+    assert.deepEqual(job.series, {
+      of: 3,
+      games: [
+        { n: 0, win: "A" },
+        { n: 1, win: "A" },
+      ],
+    });
+    const kept = await rows(s.store, a.id, "match#");
+    assert.equal(kept.length, 1);
+    assert.equal(
+      kept[0].sk,
+      `match#${CODE}#${String(MADE).padStart(13, "0")}#0001`,
+    );
+    const rec = kept[0].rec;
+    assert.equal(rec.side, "A");
+    assert.equal(rec.pitch, CODE);
+    assert.equal(rec.host, true);
+    assert.equal(rec.accounts, 1);
+    assert.deepEqual(rec.countries, ["United States"]);
+    assert.deepEqual(rec.opponents, []);
+    // the pitch's member id is never kept
+    assert.equal("key" in rec, false);
+    const season = await s.store.get(`acct#${a.id}`, "season#2026-12");
+    assert.equal(season.matches, 1);
+    assert.equal(season.won, 1);
+    assert.equal(season.doubles, 1);
+    // GET account/badges
+    const mine = await s.call("GET", "/account/badges", { cookie: a.cookie });
+    assert.equal(mine.status, 200);
+    assert.deepEqual(
+      mine.json.badges.map((b) => [b.id, b.count, b.level]).sort(),
+      [
+        ["double", 1, "beginner"],
+        ["played", 1, "beginner"],
+      ],
+    );
+    assert.equal(mine.json.levels, 2);
+    assert.equal(mine.json.adornment, 0);
+    // asked again (Lambda's retry): nothing counted twice
+    await s.api.verify({ pitch: CODE, made: MADE, n: 1 });
+    assert.equal(
+      (await s.store.get(`acct#${a.id}`, "season#2026-12")).matches,
+      1,
+    );
+    // the guest's seat waits on the pitch for a claim, without its member id
+    const facts = await s.store.get(
+      `pitch#${CODE}`,
+      `facts#${String(MADE).padStart(13, "0")}#0001`,
+    );
+    assert.equal(facts.seats.length, 1);
+    assert.equal(facts.seats[0].side, "B");
+    assert.equal("key" in facts.seats[0], false);
+    // nothing logged names an account or a pitch
+    assert.ok(
+      !JSON.stringify(s.lines.filter((l) => l.event === "badges")).includes(
+        a.id,
+      ),
+    );
+  });
+
+  test(`${kind}: a level shown is never taken away, and the card carries the badges`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    await s.keepMatch({ n: 1, accounts: { A: [a.id], B: [null, null] } });
+    await s.keepMatch({ n: 2, accounts: { A: [a.id], B: [null, null] } });
+    let mine = (await s.call("GET", "/account/badges", { cookie: a.cookie }))
+      .json;
+    assert.equal(mine.badges.find((b) => b.id === "played").level, "club");
+    // the rule changes for the worse: the count goes on, the level stays
+    s.engine.rule.low = true;
+    await s.keepMatch({ n: 3, accounts: { A: [a.id], B: [null, null] } });
+    mine = (await s.call("GET", "/account/badges", { cookie: a.cookie })).json;
+    const played = mine.badges.find((b) => b.id === "played");
+    assert.equal(played.count, 3);
+    assert.equal(played.level, "club");
+    assert.ok(played.earned.beginner && played.earned.club);
+    // the signed card: the adornment step and each badge's count and level
+    const tok = await s.call("POST", "/account/card-token", {
+      cookie: a.cookie,
+    });
+    assert.equal(tok.status, 200);
+    assert.ok(tok.json.card.length < 1600);
+    const { card } = readCard(tok.json.card, CARD_KEY, T0);
+    assert.equal(card.adorn, 0);
+    assert.deepEqual(card.b.played, [3, 2]);
+    assert.deepEqual(card.b.double, [3, 2]);
+    assert.equal("triple" in card.b, false);
+  });
+
+  test(`${kind}: a guest claims their seat with the proof of its key, once`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const g = await s.signIn("guest@example.com");
+    const o = await s.signIn("other@example.com");
+    await s.keepMatch({ accounts: { A: [a.id], B: [null, null] } });
+    const claim = (who, body) =>
+      s.call("POST", "/account/claim", { cookie: who.cookie, body });
+    const proof = seatProof(CODE, 1, GUEST_KEY);
+    // signed out, bad shapes, a proof of no seat
+    assert.equal(
+      (
+        await s.call("POST", "/account/claim", {
+          body: { pitch: CODE, n: 1, proof },
+        })
+      ).status,
+      401,
+    );
+    assert.equal(
+      (await claim(g, { pitch: "no", n: 1, proof })).json.error,
+      "bad-pitch",
+    );
+    assert.equal(
+      (await claim(g, { pitch: CODE, n: 1, proof: "abc" })).json.error,
+      "bad-proof",
+    );
+    const wrong = await claim(g, {
+      pitch: CODE,
+      n: 1,
+      proof: seatProof(CODE, 1, "another key"),
+    });
+    assert.equal(wrong.status, 403);
+    assert.equal(wrong.json.error, "not-yours");
+    // another match's proof is not this one's
+    assert.equal(
+      (
+        await claim(g, {
+          pitch: CODE,
+          n: 1,
+          proof: seatProof(CODE, 2, GUEST_KEY),
+        })
+      ).json.error,
+      "not-yours",
+    );
+    const ok = await claim(g, { pitch: CODE, n: 1, proof });
+    assert.equal(ok.status, 200, ok.body);
+    assert.equal(ok.json.claimed, true);
+    assert.equal(ok.json.levels, 2);
+    const rec = (await rows(s.store, g.id, "match#"))[0].rec;
+    assert.equal(rec.side, "B");
+    assert.equal(rec.accounts, 2);
+    assert.deepEqual(rec.opponents, [a.id]);
+    assert.equal(rec.host, false);
+    // once: neither the guest again nor anyone else
+    assert.equal((await claim(g, { pitch: CODE, n: 1, proof })).status, 409);
+    assert.equal(
+      (await claim(o, { pitch: CODE, n: 1, proof })).json.error,
+      "claimed",
+    );
+    assert.equal((await rows(s.store, o.id, "match#")).length, 0);
+    // too late
+    s.advance(8 * 24 * 3600 * 1000);
+    assert.equal(
+      (await claim(o, { pitch: CODE, n: 1, proof })).json.error,
+      "expired",
+    );
+  });
+
+  test(`${kind}: a claim before the match is verified is kept when it is`, async () => {
+    const s = setup({ kind });
+    const g = await s.signIn("guest@example.com");
+    const proof = seatProof(CODE, 1, GUEST_KEY);
+    // not whole yet
+    assert.equal(
+      (
+        await s.call("POST", "/account/claim", {
+          cookie: g.cookie,
+          body: { pitch: CODE, n: 1, proof },
+        })
+      ).json.error,
+      "not-yet",
+    );
+    await s.keepMatch({ accounts: null, verify: false });
+    const early = await s.call("POST", "/account/claim", {
+      cookie: g.cookie,
+      body: { pitch: CODE, n: 1, proof },
+    });
+    assert.equal(early.status, 202);
+    assert.equal(early.json.pending, true);
+    assert.equal((await rows(s.store, g.id, "match#")).length, 0);
+    await s.api.verify({ pitch: CODE, made: MADE, n: 1 });
+    const kept = await rows(s.store, g.id, "match#");
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0].rec.side, "B");
+    assert.equal(
+      (await s.call("GET", "/account/badges", { cookie: g.cookie })).json
+        .levels,
+      2,
+    );
+  });
+
+  test(`${kind}: a signed-in player's match on one device earns; a Kid match, a guest's and an old engine's do not`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const game = (over = {}) => ({
+      g: {
+        mode: "solo",
+        engine: "2.1.0",
+        start: "{}",
+        actions: [{ type: "throw" }],
+        hashes: ["1"],
+        options: {},
+        ...over,
+      },
+    });
+    const send = (body, cookie) =>
+      s.call("POST", "/game", { body, ...(cookie ? { cookie } : {}) });
+    assert.equal((await send(game(), a.cookie)).status, 200);
+    const kept = await rows(s.store, a.id, "match#device#");
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0].rec.where, "device");
+    assert.equal(kept[0].rec.side, "A");
+    const job = s.engine.jobs.find((j) => j.facts).facts;
+    assert.equal(job.where, "device");
+    assert.deepEqual(job.game.actions, [{ type: "throw" }]);
+    // a guest's, a Kid match, watch mode, an engine before badges: kept as a record,
+    // earning nothing
+    const before = s.engine.jobs.length;
+    s.advance(1000);
+    assert.equal((await send(game())).status, 200);
+    assert.equal(
+      (await send(game({ options: { rules: "kid" } }), a.cookie)).status,
+      200,
+    );
+    assert.equal((await send(game({ mode: "watch" }), a.cookie)).status, 200);
+    assert.equal(
+      (await send(game({ engine: "1.13.13" }), a.cookie)).status,
+      200,
+    );
+    assert.equal(s.engine.jobs.length, before);
+    assert.equal((await rows(s.store, a.id, "match#")).length, 1);
+    assert.equal(s.games.length, 5);
+    // the engine refusing the log keeps nothing, and the match is kept all the same
+    s.engine.rule.facts = { ok: false, why: "does-not-replay" };
+    assert.equal((await send(game(), a.cookie)).status, 200);
+    assert.equal((await rows(s.store, a.id, "match#")).length, 1);
+  });
+
+  test(`${kind}: a pitch match on an engine before badges, or with nobody signed in, earns nothing`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      engine: "1.13.13",
+    });
+    assert.equal(s.engine.jobs.length, 0);
+    assert.equal((await rows(s.store, a.id, "match#")).length, 0);
+    await s.keepMatch({ n: 2, accounts: null, seats: { A: [], B: [] } });
+    assert.equal(s.engine.jobs.length, 0);
+  });
+}
+
+test("off: the badge calls answer badges-off, and a card carries none", async () => {
+  const s = setup({ badges: false });
+  const a = await s.signIn("anna@example.com");
+  for (const [method, path] of [
+    ["GET", "/account/badges"],
+    ["POST", "/account/claim"],
+  ]) {
+    const res = await s.call(method, path, {
+      cookie: a.cookie,
+      ...(method === "POST" ? { body: {} } : {}),
+    });
+    assert.equal(res.status, 503);
+    assert.equal(res.json.error, "badges-off");
+  }
+  await s.keepMatch({ accounts: { A: [a.id], B: [null, null] } });
+  assert.equal(s.engine.jobs.length, 0);
+  const tok = await s.call("POST", "/account/card-token", { cookie: a.cookie });
+  const { card } = readCard(tok.json.card, CARD_KEY, T0);
+  assert.equal("adorn" in card, false);
+  assert.equal("b" in card, false);
+});
+
+test("the function takes badges only when configured for them", async () => {
+  const { badgesFromEnv } = await import("../../backend/api/handler.mjs");
+  const env = {
+    BADGES: "on",
+    ACCOUNTS_TABLE: "accounts",
+    REELS_FUNCTION: "arn:reels",
+    REEL_ENGINES: "2.1,1.13",
+  };
+  assert.ok(badgesFromEnv(env, { client: {}, lambda: {} }));
+  for (const off of [
+    { BADGES: "off" },
+    { BADGES: undefined },
+    { ACCOUNTS_TABLE: "" },
+    { REELS_FUNCTION: "" },
+    { REEL_ENGINES: "" },
+  ])
+    assert.equal(
+      badgesFromEnv({ ...env, ...off }, { client: {}, lambda: {} }),
+      null,
+    );
+});

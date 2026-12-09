@@ -124,10 +124,35 @@ export async function makerCommitment(code, key) {
   return sha256hex(await sha256hex(`throwing-wood maker ${code} ${key}`));
 }
 
+// The commitment of the member on one seat of match `n` (backend/api/API.md "Claiming
+// a match"): sha256 of the proof that member's device can make from its key, itself
+// sha256 of "throwing-wood seat <code> <n> <key>". A guest who signs in at the badge
+// moment proves the seat with it, and the api keeps the match for their account.
+export async function seatCommitment(code, n, key) {
+  return sha256hex(await sha256hex(`throwing-wood seat ${code} ${n} ${key}`));
+}
+
 // A push's body as it goes on the wire. An `open` from the outbox names its maker by
 // member id (`by`), for the object alone: here the id goes, and `maker`, the commitment
-// of that member's key (`keyOf(id)`), takes its place when the key is known.
+// of that member's key (`keyOf(id)`), takes its place when the key is known. A `keep`
+// names each person seat's member (`seatIds`) the same way: the ids go, and `seats`,
+// each key's commitment (null for a computer seat or a key not known), takes their place.
 export async function sealPush(topic, body, code, keyOf) {
+  if (topic === "keep" && body && "seatIds" in body) {
+    const { seatIds, ...rest } = body;
+    const seats = {};
+    let any = false;
+    for (const side of ["A", "B"]) {
+      const list = Array.isArray(seatIds?.[side]) ? seatIds[side] : [];
+      seats[side] = [];
+      for (const id of list) {
+        const key = typeof id === "string" ? keyOf(id) : null;
+        if (key) any = true;
+        seats[side].push(key ? await seatCommitment(code, body.n, key) : null);
+      }
+    }
+    return any ? { ...rest, seats } : rest;
+  }
   if (topic !== "open" || !body || !("by" in body)) return body;
   const { by, ...rest } = body;
   const key = typeof by === "string" ? keyOf(by) : null;

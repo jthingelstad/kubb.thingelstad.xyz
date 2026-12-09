@@ -24,7 +24,8 @@
 //                         link (`replay?pitch=&n=`). `accounts` (on the half and
 //                         replay items too) is each seat's account as the keep named
 //                         them ({ A: [acct | null], B }, PROTOCOL.md section 3b): kept for
-//                         badges, never served. A pitch made again under its code
+//                         badges, never served; so is `badge` ({ host?, series?, seats? },
+//                         push.mjs badgeOf, API.md "Badges"). A pitch made again under its code
 //                         replaces an older `made`'s game n, never a newer. A year.
 //                         `checked` { v, ok } on both: the verdict on the match's result
 //                         (putChecked, API.md "Verified results").
@@ -104,6 +105,9 @@ function replayOf(item) {
     cpu: item.cpu ?? null,
     level: item.level ?? null,
     checked: item.checked ?? null,
+    // for badges, never served (API.md "Badges")
+    accounts: item.accounts ?? null,
+    badge: item.badge ?? null,
     exp: item.exp,
   };
 }
@@ -451,7 +455,18 @@ export function dynamoStore({ client, table, now = Date.now }) {
 
     putKept: (
       code,
-      { made, n, v, data, hash = null, cpu, level, accounts = null, exp },
+      {
+        made,
+        n,
+        v,
+        data,
+        hash = null,
+        cpu,
+        level,
+        accounts = null,
+        badge = null,
+        exp,
+      },
     ) =>
       half(
         code,
@@ -464,6 +479,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
           ...(cpu ? { cpu } : {}),
           ...(level ? { level } : {}),
           ...(accounts ? { accounts } : {}),
+          ...(badge ? { badge } : {}),
         },
         {
           condition: "attribute_not_exists(#v) OR #v < :v",
