@@ -187,7 +187,7 @@ browserTest(
 );
 
 browserTest(
-  "a signed-in player's card shows to the others, and WATCH THIS PITCH keeps the pitch",
+  "a signed-in player's card shows to the others, and FOLLOW keeps the pitch",
   async () => {
     const code = makePitchCode();
     const maker = await newPage("Mighty Maple");
@@ -209,15 +209,19 @@ browserTest(
       assert.ok(card.includes("king"), card);
       assert.ok(card.includes("United States"), card);
       assert.ok(await guest.$("[data-test=member-signed-in]"));
-      // the guest has no account: no WATCH; the maker has one
+      // the guest has no account: no FOLLOW, and the line says to sign in; the maker has one
       assert.equal(
         await guest.$eval("[data-test=pitch-watch]", (e) => e.hidden),
         true,
       );
+      assert.equal(
+        await guest.textContent("[data-test=pitch-watch-note]"),
+        "Sign in to follow this pitch.",
+      );
       await maker.waitForSelector("[data-test=pitch-watch]:not([hidden])");
       assert.ok(
         (await maker.textContent("[data-test=pitch-watch-note]")).includes(
-          "Your iPhone tells you when someone joins",
+          "Your iPhone tells you when this one is playing",
         ),
       );
       await maker.click("[data-test=pitch-watch]");
@@ -226,6 +230,10 @@ browserTest(
           document
             .querySelector("[data-test=pitch-watch]")
             .getAttribute("aria-pressed") === "true",
+      );
+      assert.equal(
+        await maker.textContent("[data-test=pitch-watch]"),
+        "FOLLOWING ✓",
       );
       const list = await maker.request.get(`${env.base}/api/account/watch`, {
         headers: { origin: env.base },
