@@ -14,8 +14,8 @@ the engine's.
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                 |
 | `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it. The engine is loaded for the names only.                                                                     |
-| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level with Kid first, opening, raising, wind, throw to go (left out in a Kid match); remembered), then START.                 |
-| `/p/<code>?kid=1`   | Kid mode, while the `kidMode` switch is on: a Kid match against the Kid computer at once, not recorded, no SHARE, no FEEDBACK, nothing counted ("Kid mode, its own game", below). Off, the same as `?solo=1`.                                                                                       |
+| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level (Beginner, Club, Pro), opening, raising, wind, throw to go; remembered), then START.                                    |
+| `/p/<code>?kid=1`   | KID MODE's old link, now the same as `?solo=1` (Kid is gone: "Kid matches", below).                                                                                                                                                                                                                 |
 | `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below). |
 | `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                      |
 | `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                   |
@@ -901,8 +901,8 @@ carries).
   `level`, a player's `level` in a start, `setLevel` before each of a person's throws,
   `me.level` on a pitch), never reset: it changes nothing on 0.13 (the 0.9 engine where it
   counted is no longer carried). A device that never chose one throws at Club. The
-  computer's level is a match option, Computer level (Kid, Beginner, Club, Pro; Kid since
-  engine 0.15, which makes the match a Kid match, below): the solo
+  computer's level is a match option, Computer level (Beginner, Club, Pro; the web offers
+  no Kid, "Kid matches" below): the solo
   card's row (prefs `solo.computer`, passed as `computer` and on the computer's player),
   and on a pitch the host's row (engine 0.9 on). A device's older choices move across
   once: the device level is the `level` pref, else the solo card's old Level, else Club;
@@ -917,8 +917,8 @@ carries).
   names (`src/ui/scene-tiles.js`), no Surface or Kubbs row (no scene leaves a choice), then Computer level, Opening, Raising, Wind and Throw to go (`ROW_ORDER` in `src/ui/cards.js`:
   the engine's rows, the design's order). Throw to go is left out while the match would be a
   Kid match (`togoUsed`: the engine never throws for who goes first there, and its rows do
-  not say so; on the solo card while Kid is picked, in the lobby while Kid is picked and a
-  computer plays). Picking a scene takes its rows and defaults
+  not say so; in the lobby of a pitch on 1.13 whose document says Kid while a computer
+  plays). Picking a scene takes its rows and defaults
   (`throughScene`). The solo card (prefs `solo`, watching the computer takes it), the
   lobby (the host's tiles; a guest reads the name) and MENU on the practice pitch (prefs
   `practiceScene`; a change starts the practice again in it) all use it. Every
@@ -927,43 +927,30 @@ carries).
   back changed (`soloSaved`). The pitch behind the card or lobby is started again in the
   pick (`Game.showScene`); a match draws its view's `scene` through the `Stage`. `?scene=`
   sets it off a pitch. An id the page does not draw is Park.
-- **Kid matches** (engine 0.15, the engine's docs/notes/kid-mode.md). Kid on the Computer
-  row makes the match a Kid match (the engine does the rest: three base kubbs a side, the
-  Kid line, the king stood back up, no punishment kubbs, a helicopter counts, the wide
-  meter). The page draws the Kid line from `aim.kidY` and `minimap.kidY` (dots across the
-  pitch and an orange cone at each end, `drawKidCones` in `src/render/world.js`; on the
-  minimap the same dots and cones), the hand-off says "Kid match · throw from the cones"
-  (the king shot: "Kid match · the king from your line"; `handoffKid`), STAND's caption
-  speaks of the Kid line, and the flag after a throw follows the ruling's codes
-  (`flagFor` in `src/game/rulings.js`): OUT TWICE: PLACED (`placed`), and a counted
-  helicopter shows what it knocked down (`helicopterCounts`). A king stood back up is
-  the engine's own flag since 0.17.0, read as it comes: KING BACK UP, or the kubbs it
-  felled ("1 DOWN"); the page no longer rebuilds it from the ruling. A computer player
-  in a Kid match is the Kid computer, and the lobby's seats read Kid (docs/MULTIPLAYER.md
-  "Computer players").
-  Nothing tells a child they got a punishment or lost when they did not. A kept
-  `computer: "kid"` stays Kid (`soloOptions`).
-- **Kid mode, its own game** (2.1, behind the switch `kidMode`: `/versions.json`'s
-  `social` block, read by `src/net/social.js`, on only when exactly `true`; on 127.0.0.1
-  and localhost `?social=kidMode`). Kid is not a level (Jamie, 2026-12-08: "Kid mode is
-  not a level. It is a specific game mode. And online play should not even be an option
-  in kid mode"). With the switch on (`src/game/kid-mode.js`): the solo card's Computer
-  level row is Beginner, Club and Pro (`withoutKid` takes Kid out of a row that has it,
-  and a kept Kid shows as Beginner, `levelShown`, which watch takes too); the game's home shows KID MODE (`data-test=home-kid`, in the page hidden,
-  shown by `bootHome`), which opens `/p/<code>?kid=1`: no options card, straight into the
-  engine's Kid match against the Kid computer on the scene the solo card kept
-  (`kidOptions`), PLAY AGAIN another; and a Kid match never leaves the device: it is not
-  recorded (`recordMatch` and `resendGame` send nothing for one, known by its first
-  snapshot's `opts.rules`, `kidStart`), its winner card has no SHARE (`shareable`), a
-  pitch's Kid match offers no reel, and nothing asks to sign in. The lobby has no Kid
-  (docs/MULTIPLAYER.md "Kid matches"). With the switch off every part of this is as it
-  was, and `?kid=1` is `?solo=1`. Engine 2.1 lists no Kid on its Computer row; with the
-  switch off the solo card puts it back first (`withKid`, `soloRows`), and the match it
-  starts, `computer` "kid" on one device, is the Kid match 2.1 still plays (the start its
-  `new { mode = "kid" }` makes). This keeps the web as it was until the switch goes on;
-  a pitch on 2.1 plays no Kid match either way (docs/MULTIPLAYER.md "Kid matches"). Practice is the same either way. The page waits at most
-  1.5 s for `/versions.json` after the engine has loaded; until it answers, and offline,
-  a switch reads as the device last saw it.
+- **Kid matches** (engine 0.15 to 1.13, the engine's docs/notes/kid-mode.md). Kid mode is
+  gone from Throwing Wood (Jamie, 2026-12-09: "remove kid mode from throwing wood
+  entirely"; engine 2.1.1 has none): the web offers Kid nowhere, no KID MODE on the home
+  menu and no Kid on any Computer level row, and `?kid=1` is `?solo=1`
+  (`src/game/kid-mode.js`: `withoutKid` takes Kid out of a 1.13 row, and a kept Kid level
+  shows as Beginner, `levelShown`, on the solo card, watch and a new pitch). A match KID
+  MODE kept unfinished on a device is let go without a word, never offered for RESUME
+  (`kidStart`, its first snapshot's `opts.rules`).
+  The App Store's iPhone app (2.0, engine 1.13) still plays Kid, and the web still plays
+  with it: on a pitch on 1.13 whose 2.0 host chose Kid (docs/MULTIPLAYER.md "Kid
+  matches") the engine does the rest (three base kubbs a side, the Kid line, the king
+  stood back up, no punishment kubbs, a helicopter counts, the wide meter). The page draws
+  the Kid line from `aim.kidY` and `minimap.kidY` (dots across the pitch and an orange cone
+  at each end, `drawKidCones` in `src/render/world.js`; on the minimap the same dots and
+  cones), the hand-off says "Kid match · throw from the cones" (the king shot: "Kid match ·
+  the king from your line"; `handoffKid`), STAND's caption speaks of the Kid line, and the
+  flag after a throw follows the ruling's codes (`flagFor` in `src/game/rulings.js`): OUT
+  TWICE: PLACED (`placed`), and a counted helicopter shows what it knocked down
+  (`helicopterCounts`). A king stood back up is the engine's own flag since 0.17.0, read
+  as it comes: KING BACK UP, or the kubbs it felled ("1 DOWN"). A computer player in a Kid
+  match is the Kid computer, and the lobby's seats read Kid (docs/MULTIPLAYER.md
+  "Computer players"). Such a match counts only its start and end and offers no reel.
+  The page waits at most 1.5 s for `/versions.json` after the engine has loaded; until it
+  answers, and offline, a social switch reads as the device last saw it.
 - **Ground impacts and the spin** (engine 0.14; `src/render/impacts.js`). The game asks
   the engine for ground impacts once per engine (`Engine.setImpacts`): Techno rings at
   each `timeline.impacts` entry when playback reaches its `t` (still, fading, with reduced
@@ -1154,7 +1141,7 @@ make an account") and /support/ saying what an account keeps. All of it shows on
 `/versions.json` `social.accounts` being exactly `true` (docs/VERSIONS.md). The page asks
 for that file once at start (never in the embed); until it answers, and on any failure,
 every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
-`?social=accounts,kidMode`) turns parts on for a test. Accounts are optional: every mode
+`?social=accounts,pitches`) turns parts on for a test. Accounts are optional: every mode
 works as before without one.
 
 - **Settings' Account rows** (`accountSection` in `src/ui/account.js`, under a rule after

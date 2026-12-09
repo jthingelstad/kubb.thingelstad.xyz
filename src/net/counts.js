@@ -148,14 +148,6 @@ export class Counter {
     this.lastScreen = null;
     // while a Kid match is on the page: only KID_ACTIONS are counted (setKid)
     this.kid = false;
-    // Kid mode's page counts nothing at all (hush; Jamie, 2026-12-09)
-    this.quiet = false;
-  }
-
-  // Kid mode, its own game (src/game/kid-mode.js): "Kid mode is just playing", so its
-  // page counts nothing from here on, not even its matches' starts and ends.
-  hush() {
-    this.quiet = true;
   }
 
   // A Kid match on the page (true) or not (false): set as a match starts, is resumed or
@@ -166,7 +158,7 @@ export class Counter {
 
   // One more of a listed (kind, name); anything else is dropped.
   count(kind, name) {
-    if (this.quiet || !allowed(kind, name)) return;
+    if (!allowed(kind, name)) return;
     if (this.kid && !(kind === "action" && KID_ACTIONS.includes(name))) return;
     this.onCount?.(kind, name);
     if (!this.on) return;

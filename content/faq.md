@@ -2,7 +2,7 @@
 path: /faq/
 tab: Questions
 title: Questions
-description: Answers about Kubb: Throwing Wood. Is it free, which rules it plays, playing friends on a phone and a browser, Kid mode, the bots' levels, and who makes it.
+description: Answers about Kubb: Throwing Wood. Is it free, which rules it plays, playing friends on a phone and a browser, the bots' levels, and who makes it.
 lede: What people ask about the game. For help with something that went wrong, the support page says how to reach Jamie.
 ---
 
@@ -31,10 +31,6 @@ Yes. The iPhone and iPad app joins the same pitches as the browser. The app need
 ### Can I play on Android or a computer?
 
 Yes, in the browser. Any up-to-date browser on a phone, a tablet or a computer plays the whole game, with a finger, a mouse or the keyboard.
-
-### Is there a version for children?
-
-Choose KID MODE on the game's home for a Kid match against a gentle bot: three base kubbs a side, a line two metres closer to throw from, a wider meter, and nobody loses for knocking the king down early. Kid mode is played on one device, never online. [How to play](/rules/#kid) says what changes.
 
 ### How good are the bots?
 

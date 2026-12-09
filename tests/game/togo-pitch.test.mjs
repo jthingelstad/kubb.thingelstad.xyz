@@ -510,15 +510,13 @@ browserTest(
 // QA play-through 2026-12-02: the Throw to go row did nothing in a Kid match (the
 // engine skips the throw to go there). In the lobby it is left out while the match
 // would be a Kid one: Kid on the row of a side the computer plays; with people on both
-// sides and no seat, Kid touches nothing and the row is back. A Kid match is a pitch's
-// on 1.13 alone (2.1 plays none), so the host announces only 1.13, as a 2.0 iPhone
-// beside it would make the pitch play.
+// sides and no seat, Kid touches nothing and the row is back. Kid is gone from the web
+// (src/game/kid-mode.js), so the web's row never offers it, even on 1.13; a Kid match is
+// a pitch's on 1.13 whose 2.0 iPhone host chose it, written here into the document as
+// that app writes it.
 browserTest(
   "the lobby has no Throw to go row while the match is a Kid match",
   async () => {
-    // The switch-off path: a pitch offers a Kid match only while `kidMode` is off
-    // (src/game/kid-mode.js pitchTakesKid), so both pages take the site's file with
-    // every social part off.
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel", "desktop", {}, { off: true });
     let guest = null;
@@ -536,18 +534,23 @@ browserTest(
         );
       assert.deepEqual(await levels(), ["beginner", "club", "pro"], NEWEST);
       await only(host, ["1.13"]);
-      await waitFor(host, () => {
-        const p = window.__kubb.pitch;
-        return (
-          p.roomEngine().engine === "1.13" &&
-          !!document.querySelector(
-            "[data-test=lobby-opt-computer] [data-value=kid]",
-          )
-        );
-      });
-      assert.deepEqual(await levels(), ["kid", "beginner", "club", "pro"]);
+      await waitFor(
+        host,
+        () => window.__kubb.pitch.roomEngine().engine === "1.13",
+      );
+      assert.deepEqual(
+        await levels(),
+        ["beginner", "club", "pro"],
+        "1.13: no Kid",
+      );
       assert.equal(await togoRow(), 1, "against a Club computer");
-      await host.click("[data-test=lobby-opt-computer] [data-value=kid]");
+      // the 2.0 app's write: the Computer setting Kid
+      await host.evaluate(() =>
+        window.__kubb.pitch.room.update((d) => ({
+          ...d,
+          settings: { ...d.settings, computer: "kid" },
+        })),
+      );
       await waitFor(
         host,
         () => !document.querySelector("[data-test=lobby-opt-togo]"),

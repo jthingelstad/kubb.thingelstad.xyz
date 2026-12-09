@@ -24,7 +24,7 @@ Kubb is the lawn game from Sweden where two teams throw wooden batons at each ot
 | Price      | Free; an account is optional; no ads                                             |
 | Rules      | U.S. National Kubb Championship, 2-4-6 opening                                   |
 | Players    | One player against a bot, or up to six a side online                             |
-| Bot levels | Beginner, Club and Pro, and Kid mode                                             |
+| Bot levels | Beginner, Club and Pro                                                           |
 | Scenes     | Nine, from a park to Mars                                                        |
 | Engine     | The Kubb Engine, one engine for every version, open source under the MIT license |
 | Website    | throwingwood.com                                                                 |

@@ -14,7 +14,7 @@ import { youRow } from "./settings.js";
 import { segBar } from "./seg.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
-import { levelShown, soloRows } from "../game/kid-mode.js";
+import { levelShown, withoutKid } from "../game/kid-mode.js";
 import { sceneTiles } from "./scene-tiles.js";
 import {
   HANDOFF_LINES,
@@ -344,7 +344,7 @@ export class Cards {
   // The card is scene first (engine 0.14, the engine's docs/PITCH.md `optionRows`):
   // its rows are the engine's for the scene picked, `pitch.optionRows({ scene })`:
   // the Scene as picture tiles with the engine's names, no Surface or Kubbs row (a
-  // scene, its surface and its set are one unit, engine 1.10.0), then Computer level (Kid first since 0.15), Opening,
+  // scene, its surface and its set are one unit, engine 1.10.0), then Computer level (Beginner, Club, Pro), Opening,
   // Raising and Wind. Picking another scene takes its rows and its defaults. HOME
   // quiet at the left, START go at the right. game: the Game behind the card, which
   // draws the tiles' pictures (sceneThumb).
@@ -598,7 +598,7 @@ export const soloSaved = (over = null) => {
     ...(over || {}),
   };
   delete o.name;
-  // a kept Kid level is Beginner while Kid mode is its own game (src/game/kid-mode.js)
+  // a kept Kid level is Beginner: Kid is gone (src/game/kid-mode.js)
   o.computer = levelShown(o.computer);
   o.scene = sceneId(o.scene); // one this copy does not draw: the day
   // These are defaults for a fresh local match. Only its own engine can say
@@ -610,12 +610,12 @@ export const soloSaved = (over = null) => {
 
 // The engine's card for a scene (pitch.optionRows): { scene, rows, defaults }. Without
 // a room engine (a test of the card alone) the scene alone and the day's defaults.
-// While Kid mode is its own game (src/game/kid-mode.js) the Computer row has no Kid;
-// otherwise Kid is first on it, whether the engine lists it (1.13) or not (2.1).
+// The Computer row has no Kid, whether the engine lists it (1.13) or not (2.1):
+// Kid is gone (src/game/kid-mode.js).
 export function soloCard(scene) {
   try {
     const card = optionRows(scene);
-    return { ...card, rows: soloRows(card.rows) };
+    return { ...card, rows: withoutKid(card.rows) };
   } catch {
     return {
       scene,

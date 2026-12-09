@@ -98,7 +98,7 @@ import { gameInHash, gameLines } from "../replay/games.js";
 import { gameEnded, gameStarted } from "./history.js";
 import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
-import { KID, kidModeOn, pitchLevel } from "../game/kid-mode.js";
+import { KID, levelShown } from "../game/kid-mode.js";
 import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
 import { UPDATE_WORDS } from "./update-words.js";
@@ -545,10 +545,9 @@ export class Pitch {
       const o = cleanOptions(saved);
       // the computer's level (engine 0.9 on): cleanOptions knows only the five, and
       // an engine before 0.9 ignores it
-      // (a kept Kid is Beginner while Kid mode is its own game, and on an engine that
-      // lists no Kid, 2.1 on: src/game/kid-mode.js)
+      // (a kept Kid is Beginner: Kid is gone, src/game/kid-mode.js)
       if (LEVELS.includes(saved?.computer) || saved?.computer === KID)
-        o.computer = pitchLevel(saved.computer, LEVELS);
+        o.computer = levelShown(saved.computer);
       // and the scene the host last picked, always named (engine 0.14: the scene
       // decides the surface and set, so a kept surface may come back changed)
       o.scene = previewOptions(saved).scene;
@@ -3086,8 +3085,8 @@ export class Pitch {
       embed: data ? () => this.showEmbed(m.n) : null,
       link: this.linkFor(m.n),
       // a highlight reel of it (docs/REEL.md): with its replay only, and never of a
-      // Kid match while Kid mode is its own game (src/game/kid-mode.js)
-      reel: data && !(kidModeOn() && this.kidHere()) ? this.reelFor(m) : null,
+      // Kid match (a 2.0 host's, on 1.13: src/game/kid-mode.js)
+      reel: data && !this.kidHere() ? this.reelFor(m) : null,
       first: arrived,
       teams: arrived
         ? teamsLine(m.players, (s, k, name) => this.headerName(s, k, name))

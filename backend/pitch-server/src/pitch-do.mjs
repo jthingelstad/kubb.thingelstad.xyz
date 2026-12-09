@@ -88,8 +88,6 @@ export function pitchOptions(env, code) {
   if (wf && code.startsWith(wf)) o.commitOrder = "write-first";
   else if (env.COMMIT_ORDER) o.commitOrder = env.COMMIT_ORDER;
   if (env.UNKNOWN_PITCH) o.unknownPitch = env.UNKNOWN_PITCH;
-  // a Kid match refused only when exactly "on" (PROTOCOL.md "Kid matches")
-  o.refuseKid = env.REFUSE_KID === "on";
   // the key player cards are checked with (PROTOCOL.md section 3b): the pitches
   // stack's `throwing-wood/card-key`; unset, every card joins as a guest (`why: "off"`)
   if (typeof env.CARD_KEY === "string" && env.CARD_KEY)

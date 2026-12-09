@@ -9,9 +9,9 @@
 //   socialOn("accounts")     true once the file has said so (or a local test asked
 //                            for it); before the answer is in, what this device last
 //                            saw (kept with the game's prefs), so an installed game
-//                            opened offline keeps Kid mode; a device never told is off
+//                            opened offline keeps its parts; a device never told is off
 //
-// On 127.0.0.1 and localhost alone, `?social=accounts,kidMode` turns the named parts on
+// On 127.0.0.1 and localhost alone, `?social=accounts,pitches` turns the named parts on
 // for a test, whatever the file says (the game's other test hooks have the same rule:
 // src/main.js `testing`). Only the names in SOCIAL_NAMES count.
 import { SOCIAL_NAMES, VERSIONS_SCHEMA } from "../site/versions.mjs";

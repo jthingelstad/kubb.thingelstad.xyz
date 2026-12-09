@@ -117,7 +117,6 @@ export const FEATURES = Object.freeze({
 // Every part on since web 1.47.0 (Jamie, 2026-12-09: "turn on everything you can as long
 // as it doesn't break the 2.0 games"), after pitch server 18 and the pitches stack's
 // Badges went on.
-// - kidMode: Kid as its own offline mode on the home menu, off the level row.
 // - pitches: finding a game online (docs/MULTIPLAYER.md "Finding a game"): protocol
 //   revision 3 with a signed-in player's card, the house pitches and Playing now's join
 //   and watch sections, pitches near me, a pitch's place for its maker, and Watch a
@@ -131,7 +130,6 @@ export const FEATURES = Object.freeze({
 //   the engine's names, prefs and counts keep "computer".
 export const SOCIAL = Object.freeze({
   accounts: true,
-  kidMode: true,
   pitches: true,
   badges: true,
   names: true,
@@ -148,7 +146,9 @@ export const ANNOUNCEMENT = null;
 // ---------- the rest is code: nothing below is set by hand ----------
 
 // The file's own version: raised only when a field changes meaning or goes. A reader
-// ignores fields it does not know, and a file whose `schema` it does not know.
+// ignores fields it does not know, and a file whose `schema` it does not know. A
+// `social` part going is no such change: an absent part is off to every reader, which
+// is what a part taken out means (`kidMode` went in web 1.50.0, with Kid itself).
 export const VERSIONS_SCHEMA = 1;
 
 export const FEATURE_NAMES = Object.freeze(Object.keys(FEATURES));

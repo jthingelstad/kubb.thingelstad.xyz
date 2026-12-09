@@ -36,7 +36,7 @@ import { Engine } from "../../src/engine/index.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
 import { useRoomEngine, optionRows } from "../../src/net/lobby.js";
 import { throughScene, ROW_ORDER } from "../../src/ui/cards.js";
-import { soloRows } from "../../src/game/kid-mode.js";
+import { withoutKid } from "../../src/game/kid-mode.js";
 
 let engine;
 before(async () => {
@@ -688,9 +688,9 @@ test("the verdict's spoken line ends with where the throw came to rest", () => {
 
 // ---------- the options card's rows ----------
 
-// Engine 2.1 lists no Kid on the Computer row; the solo card puts it back first while
-// the kidMode switch is off, and leaves it off while it is on (src/game/kid-mode.js).
-test("the card's rows are the engine's for each scene: no Surface row anywhere, the solo card's Kid first", () => {
+// Engine 2.1 lists no Kid on the Computer row, and the web offers none (Kid is gone,
+// src/game/kid-mode.js).
+test("the card's rows are the engine's for each scene: no Surface row anywhere, no Kid", () => {
   const cat = engine.call("scenes", {});
   for (const s of cat.scenes) {
     const card = optionRows(s.id);
@@ -701,20 +701,7 @@ test("the card's rows are the engine's for each scene: no Surface row anywhere, 
     const levels = (rows) =>
       rows.find(([k]) => k === "computer")[2].map(([v]) => v);
     assert.deepEqual(levels(card.rows), ["beginner", "club", "pro"]);
-    assert.deepEqual(levels(soloRows(card.rows, false)), [
-      "kid",
-      "beginner",
-      "club",
-      "pro",
-    ]);
-    assert.deepEqual(levels(soloRows(card.rows, true)), [
-      "beginner",
-      "club",
-      "pro",
-    ]);
-    // a row that has Kid already (1.13's) keeps it once
-    assert.deepEqual(levels(soloRows(soloRows(card.rows, false), false)), [
-      "kid",
+    assert.deepEqual(levels(withoutKid(card.rows)), [
       "beginner",
       "club",
       "pro",

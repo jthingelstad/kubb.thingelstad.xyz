@@ -115,27 +115,22 @@ docs/SYSTEM.md "Computer seats".
   reads the row, "Bold Birch · computer · Pro". A row whose id `isSeat` says is a seat is
   drawn from `computers`, never looked up as a member; its name shows only where
   `names.check({ document, members })` passes `computers.<id>.name`, else "Computer".
-- **Kid.** The Computer setting is the match's: Kid there with any computer in the match
-  makes a Kid match, every computer plays as the Kid computer, and the seats read Kid
-  (each keeps its own level, which comes back when Kid is switched off). The Computer
-  row is "An empty side plays as" while a side has nobody and no seat; with no empty
-  side and a seat on the pitch it is a "Kid match" Off / On switch; with neither it is
-  not shown.
-- **Kid matches** (2.1, the `kidMode` switch; docs/CLIENT.md "Kid mode, its own game").
-  Kid mode is played on one device and never on a pitch (Jamie, 2026-12-08). With the
-  switch on the lobby offers no Kid: the empty side's row is Beginner, Club and Pro
-  (`withoutKid` over `pitch.optionRows`), there is no "Kid match" switch, and a host's
-  kept Kid goes into a new pitch as Beginner (`levelShown`). A document that already
-  says Kid (written before the switch, or by an older app) keeps the switch, so the
-  host can turn it off, and a Kid match on a pitch offers no reel. The pitch server
-  refuses a Kid match's START with `error kid` once its `REFUSE_KID` is on, on release
-  day (backend/pitch-server/PROTOCOL.md "Kid matches"); the web takes it as a start that
-  did not land and stays in the lobby. With the switch off the lobby is as it was on an
-  engine that lists Kid: a pitch on 1.13 (one with a 2.0 iPhone on it) offers Kid as
-  before. Engine 2.1 lists no Kid and its pitch never plays a Kid match (`setOptions`
-  takes none, an older document's Kid reads as Club), so on a pitch on 2.1 the lobby
-  offers no Kid and no "Kid match" switch whatever the switch says, and a host's kept
-  Kid goes into a new pitch as Beginner (`pitchTakesKid`, `pitchLevel`).
+- **Kid matches.** Kid mode is gone from Throwing Wood (Jamie, 2026-12-09: "remove kid
+  mode from throwing wood entirely"; docs/CLIENT.md "Kid matches"): the web offers no
+  Kid on a pitch, on any engine. The empty side's row is Beginner, Club and Pro
+  (`withoutKid` over `pitch.optionRows`, which takes Kid out of 1.13's row; 2.1's has
+  none), there is no "Kid match" switch to turn on, and a host's kept Kid goes into a new
+  pitch as Beginner (`levelShown`). Engine 2.1 never plays a Kid match on a pitch
+  (`setOptions` takes none, an older document's Kid reads as Club).
+  The App Store's iPhone app (2.0) still plays Kid on a pitch on 1.13, and nothing it
+  does changes (Jamie's rule: never break 2.0). The pitch server takes its Kid match like
+  any other and never refuses one (backend/pitch-server/PROTOCOL.md "Kid matches"). On
+  such a pitch the Computer setting is the match's: Kid there with any computer in the
+  match makes a Kid match, every computer plays as the Kid computer, and the seats read
+  Kid (each keeps its own level, which comes back when Kid is switched off). The web
+  joins and plays it on 1.13 as ever; a web host of a document that already says Kid
+  (with no empty side and a seat on the pitch) sees a "Kid match" Off / On switch only
+  to turn it off, and the match offers no reel.
 - **START.** `lineup` has each seat in its place (`cpu: true`, its level); a side of
   computers only is not empty. `startCheck` refuses a lineup with no person, a team over
   six or a seat's bad level, with `why` and a sentence, `text`, which the lobby shows.
@@ -937,8 +932,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   the host leaves mid-throw of a computer, the next host's browser throws it, and the old
   host comes back in step; the 2 v 2's winner card and score sheet name every player.
   The lobby: a seat added, re-levelled (said once; the keyboard kept), moved across and
-  removed, six a team, START with no person, two full teams on a phone upright, Kid with
-  seats; and the pitch server's refusal of a typed seat name.
+  removed, six a team, START with no person, two full teams on a phone upright, a 2.0 host's Kid
+  with seats on 1.13; and the pitch server's refusal of a typed seat name.
   `KUBB_SEAT_SHOTS=<dir>` saves the screenshots; `KUBB_E2E_PITCH=ws://127.0.0.1:8797
 KUBB_E2E_API=http://127.0.0.1:8798/api` runs them against `npm run dev` (the Worker in
   workerd, whose host passes on after 15 s).
