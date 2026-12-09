@@ -1181,6 +1181,14 @@ works as before without one.
   (GET `account/link`), and SIGN IN (POST `account/verify`) sets the cookie and goes home,
   through the card editor on a first sign-in. With accounts off it says signing in is not
   open and asks the api nothing.
+- **The Apple apps' check** (`src/ui/app-check.js`): Turnstile runs only in a web page, so
+  the iPhone and iPad app load `/signin/#app=check` on the game's host in a WKWebView
+  (Cloudflare's "Mobile implementation"). Inside the app (its `turnstile` message handler,
+  `window.webkit.messageHandlers.turnstile`) the page shows the widget alone ("One quick
+  check") and posts `{ token }` (or `{ lost: true }`, `{ error: "load" }`) to the app,
+  which sends the token with its `account/start`. It asks the api nothing. Outside the app
+  the same address is the ordinary link page. It is the same page on the same host, so the
+  site's CSP and the widget's hostnames need nothing new.
 
 The account's calls (`accountApi`) go to the page's own `/api` with
 `credentials: "same-origin"`, the only api calls that carry a cookie
