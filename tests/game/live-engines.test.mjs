@@ -1,11 +1,12 @@
 // A live older engine on a pitch (docs/ENGINES.md "Play on the newest and the live,
 // replays for 28 days") through the real controller, the built site and the local
-// pitch server and api (tools/pitch-dev.mjs). The site carries no live older engine
-// today, so the built site is given one after it is built: a second engine made at
-// test time (tests/engine/engine-fixture.mjs: the vendored sources with only the
+// pitch server and api (tools/pitch-dev.mjs). The site's own live older engine is used
+// when it carries one (1.13 beside 2.1 since web 1.45.0, for the App Store's 2.0 apps).
+// When it carries none, the built site is given one after it is built: a second engine
+// made at test time (tests/engine/engine-fixture.mjs: the vendored sources with only the
 // version changed, one minor below the newest) as a bundle beside the newest's, marked
 // `live` in every page's engines map as tools/build.mjs marks one pinned live. A web
-// tab and a peer announcing only that engine (an App Store iPhone a minor behind,
+// tab and a peer announcing only that engine (an App Store iPhone a release behind,
 // stood in for by a page that announces less than it carries) play on it; two web tabs
 // play the newest; and the lobby says nothing about versions either way.
 // Skipped with a notice when Playwright's Chromium is not installed.
@@ -18,7 +19,7 @@ import { chromium } from "playwright";
 import { serve, sweep, swing, VIEWPORTS, played } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
-import { bundleText } from "../../tools/lua-bundle.mjs";
+import { bundleText, carriedEngines } from "../../tools/lua-bundle.mjs";
 import { writeEngineTree } from "../engine/engine-fixture.mjs";
 
 let available = false;
@@ -33,57 +34,27 @@ if (!available)
   );
 const browserTest = available ? test : test.skip;
 
-const V = JSON.parse(
+const pinned = JSON.parse(
   fs.readFileSync(new URL("../../vendor/engine.json", import.meta.url), "utf8"),
-).tag.replace(/^v/, "");
+);
+const V = pinned.tag.replace(/^v/, "");
 const [major, minor] = V.split(".").map(Number);
 const NEW = `${major}.${minor}`;
-const OLD = `${major}.${minor - 1}`;
-const OLD_VERSION = `${OLD}.9`;
+// the site's own live older engine, newest first, or none
+const LIVE = carriedEngines().find(
+  (e) => e.mm !== NEW && pinned.older?.[e.mm]?.live === true,
+);
+const OLD = LIVE?.mm ?? `${major}.${minor - 1}`;
+const OLD_VERSION = LIVE?.version ?? `${OLD}.9`;
 
 // The built site at root given a live older engine: its bundle under assets/, and an
 // entry in every page's engines map.
-function addLiveEngine(root) {
-  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "kubb-live-engine-"));
-  try {
-    writeEngineTree(tree, OLD_VERSION);
-    const file = `assets/lua-sources-${OLD}-test.json`;
-    fs.writeFileSync(path.join(root, file), bundleText(tree).text);
-    const block =
-      /(<script type="application\/json" id="kubb-config">)([^<]*)(<\/script>)/;
-    let pages = 0;
-    for (const e of fs.readdirSync(root, {
-      recursive: true,
-      withFileTypes: true,
-    })) {
-      if (!e.isFile() || !e.name.endsWith(".html")) continue;
-      const html = path.join(e.parentPath, e.name);
-      const text = fs.readFileSync(html, "utf8");
-      const m = text.match(block);
-      if (!m) continue;
-      const config = JSON.parse(m[2]);
-      if (!config.engines?.[NEW]) continue;
-      config.engines[OLD] = {
-        version: OLD_VERSION,
-        luaUrl: `/${file}`,
-        live: true,
-      };
-      const json = JSON.stringify(config).replace(/</g, "\\u003c");
-      fs.writeFileSync(html, text.replace(block, `$1${json}$3`));
-      pages++;
-    }
-    if (!pages) throw new Error("no game page with an engines map");
-  } finally {
-    fs.rmSync(tree, { recursive: true, force: true });
-  }
-}
-
 let env, rooms;
 before(async () => {
   if (!available) return;
   rooms = await startPitchServer();
   env = await serve({ build: true });
-  addLiveEngine(env.root);
+  if (!LIVE) addLiveEngine(env.root);
 });
 after(async () => {
   if (env) await env.close();

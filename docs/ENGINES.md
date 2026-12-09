@@ -20,7 +20,14 @@ plays 2.1.
 - **Sync** a new minor with `--keep` (`npm run vendor:sync -- --tag vX.Y.0 --keep --repo
 ../kubb-engine`). The engine it replaces moves to `vendor/engines/<mm>/`, pinned in
   `older` with `live: true`. The build marks it `live` in the page's engines map
-  (`configEngines`, `src/site/config.js`).
+  (`configEngines`, `src/site/config.js`). What follows in the same pull request (web
+  1.45.0, 2.1 beside 1.13): the kept replay fixture moves to the old engine's name and the
+  newest's is written afresh (`tools/replay-fixture.mjs`); the tests that name the carried
+  engines (the registry, the room's engines, the reels' `REEL_ENGINES`, the tools' engines,
+  the version label's "Also plays") name both; browser tests of a pitch play the newest by
+  default and the live older one where a page announces only it; and the new minor's
+  CHANGELOG and docs/CLIENTS.md section say what else the page must do (for 2.1, Kid:
+  docs/CLIENT.md "Kid mode, its own game").
 - **Live** means the page announces it on a pitch beside the newest (`Pitch.carries` is
   `engines.live()`: the newest and each live older engine, newest first), so the room's
   engine (`pitch.engineFor`, "Playing together") is the newest every player and the host
@@ -58,7 +65,8 @@ is in this file's git log.
 `vendor/engine/` is the newest engine, kubb-engine at the tag in `vendor/engine.json`,
 byte for byte, never edited by hand. The supported set is written in that one file (its
 `tag`, and `older`: each older engine by major.minor, `live: true` or `replaysUntil`;
-empty today, web carries 1.13 alone), read by the build, the registry and the reels'
+since web 1.45.0 the newest is 2.1 and `older` holds 1.13, live, for the App Store's 2.0
+apps), read by the build, the registry and the reels'
 `REEL_ENGINES`.
 
 | Command                                      | What it does                                                                                                                                              |
@@ -90,9 +98,9 @@ the iPhone and TV apps read them.
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`pitch.engineFor`; the engine's `docs/PITCH.md` "The room's engine"). The page announces
-the newest and each live older engine, `me = { engine: "1.13+engines", engines:
-["1.13"] }` today (with 1.13 live beside 2.1: `engines: ["2.1", "1.13"]`, and `engine`
-spoken down to the room's, `"1.13+engines"`, on a pitch that plays 1.13). A player whose
+the newest and each live older engine, `me = { engine: "2.1+engines", engines: ["2.1",
+"1.13"] }` today, with `engine` spoken down to the room's, `"1.13+engines"`, on a pitch
+that plays 1.13 (one with a 2.0 iPhone on it). A player whose
 client carries no engine in common (an iPhone build older than every live engine, an
 old tab) leaves the pitch unable to start, and the lobby says so kindly, naming nobody as at fault (`Pitch.blockedText`,
 `src/net/pitch.js`; the words in `src/net/update-words.js`; docs/VERSIONS.md "What a
@@ -143,8 +151,10 @@ with "This match has a name the game did not make, so it cannot be shown."
   match or report on its own engine where the checkout carries it, else on the newest
   (`--engine <mm>` plays all on one); a snapshot of another minor is refused by its
   engine tag, and the tools say so.
-- **Tests**: the newest engine plays the kept replay (`tests/fixtures/replay-north-south.json`,
-  `node tools/replay-fixture.mjs`) on every check and its golden corpus when the engine or
+- **Tests**: each carried engine plays its own kept replay on every check, the newest
+  `tests/fixtures/replay-north-south.json` (`node tools/replay-fixture.mjs`) and an older
+  one `replay-north-south-<mm>.json` (`--engine <mm>`; a sync with `--keep` moves the
+  old newest's fixture to its major.minor's name and the newest's is played afresh), and the newest its golden corpus when the engine or
   wasmoon changed (`npm run golden`); an old match's sentence in every place above is
   `tests/game/engines-client.test.mjs`.
 
