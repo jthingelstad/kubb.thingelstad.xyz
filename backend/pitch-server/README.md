@@ -97,9 +97,9 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                                        |
 | `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)                            |
 
-None of these is set on either Worker today but `REFUSE_KID`, `HOUSE_PITCHES`,
-`PLAYING_NOW` and `WATCH_PUSH`, each `off` until release day (anything but exactly `on`
-is off): the defaults are the ones above, each a positive integer when set (anything
+None of these is set on either Worker today but `REFUSE_KID`, `off` until release day,
+and `HOUSE_PITCHES`, `PLAYING_NOW` and `WATCH_PUSH`, `on` since 18 (anything but exactly
+`on` is off): the defaults are the ones above, each a positive integer when set (anything
 else keeps the default). PROTOCOL.md section 9 says what honest play needs of them.
 
 Rate limiting bindings (`bindings.rateLimit` in `cloudflare.config.ts`, `ratelimits` in

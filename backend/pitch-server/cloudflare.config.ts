@@ -52,7 +52,7 @@ const WORKERS = {
   pitch: { name: "pitch", owner: false },
 } as const;
 // Bump with each deploy; both Workers carry the same code and the same number.
-const VERSION = "17";
+const VERSION = "18";
 const ORIGINS = "https://throwingwood.com,https://play.throwingwood.com";
 const NAMESPACES = { connections: "1001", pitches: "1002" };
 
@@ -99,13 +99,15 @@ export default defineConfig(({ mode }) => {
         // only, with VERSION bumped; until then every match starts as before
         REFUSE_KID: bindings.text("off"),
         // the three house pitches and Playing now's sections of GET /open (PROTOCOL.md
-        // "House pitches", section 5 "open"): "on" on release day only, with VERSION
-        // bumped; until then those codes are pitches like any other and /open is as it was
-        HOUSE_PITCHES: bindings.text("off"),
-        PLAYING_NOW: bindings.text("off"),
-        // Watch a pitch's lobby pushes to the api (PROTOCOL.md "Watch a pitch"): "on"
-        // on release day only, once the api takes the `lobby` topic
-        WATCH_PUSH: bindings.text("off"),
+        // "House pitches", section 5 "open"): on since 18 (Jamie, 2026-12-09: "turn on
+        // everything you can as long as it doesn't break the 2.0 games"). A 2.0 app reads
+        // only /open's `games` and joins at revision 2, which a house copy never sends on
+        HOUSE_PITCHES: bindings.text("on"),
+        PLAYING_NOW: bindings.text("on"),
+        // Watch a pitch's lobby pushes to the api (PROTOCOL.md "Watch a pitch"): on since
+        // 18; the api takes the `lobby` topic. wrangler.jsonc keeps all three `off`: the
+        // Durable Object tests (test/*.spec.js) are written to it and turn each on themselves
+        WATCH_PUSH: bindings.text("on"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },
