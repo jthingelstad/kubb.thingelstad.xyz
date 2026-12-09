@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.50.0",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "Every pitch you play on while signed in is now watched for you, except the house pitches. Your iPhone tells you when someone joins one, and STOP silences a pitch for good."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.49.0",
     "date": "2026-12-09",
     "engine": "2.1.0",

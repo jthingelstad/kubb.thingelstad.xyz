@@ -683,7 +683,9 @@ the game says "computer" until that rename is made everywhere.
   maker's proof, sha256 of `throwing-wood maker <code> <member key>`, made on the device
   from the member key it holds (`makerProof`); the key is never sent. The api takes it
   only from the maker (`403 not-maker`, shown in words).
-- **Watch a pitch** (signed in). WATCH THIS PITCH in the lobby puts the pitch on the
+- **Watch a pitch** (signed in). Every pitch a signed-in player plays on is watched for
+  them, but the house pitches (Jamie, 2026-12-09; API.md "Watching on its own"); STOP or
+  WATCHING silences one for good. WATCH THIS PITCH in the lobby puts the pitch on the
   account's list (PUT `account/watch/<code>`); the home's "Pitches you watch" lists them
   with OPEN and STOP. The web gets no pushes yet (the iPhone and iPad first), and says so
   plainly: "Your iPhone tells you when someone joins. The web does not send alerts yet."

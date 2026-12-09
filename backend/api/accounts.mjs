@@ -790,6 +790,18 @@ export function createAccounts({
     badgesOn();
     const { id } = await signedIn(req);
     const out = await badges.claim(id, msg);
+    // a seat claimed is a pitch played on: it is watched (social.mjs autoWatch)
+    if (out.status === 200 || out.status === 202)
+      try {
+        await social.autoWatch(id, msg.pitch);
+      } catch (error) {
+        log({
+          event: "error",
+          error: "auto-watch",
+          name: error?.name,
+          message: error?.message,
+        });
+      }
     return json(out.status, out.body);
   }
 

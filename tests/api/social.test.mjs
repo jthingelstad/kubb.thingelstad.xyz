@@ -21,6 +21,7 @@ import {
   SOCIAL_LIMITS,
   areaOf,
   areasAround,
+  isHouseCode,
   km,
   makerCommitment,
   makerProof,
@@ -132,7 +133,10 @@ function setup({
       signinOrigin: ORIGIN,
       socialLimits,
     },
-    watch: apns === "off-watch" ? null : { store, apns: sender },
+    watch:
+      apns === "off-watch"
+        ? null
+        : { store, apns: sender, limits: socialLimits },
   });
   let ip = 0;
   async function call(method, path, { body, cookie, query = "" } = {}) {
@@ -463,8 +467,8 @@ for (const kind of ["memory", "dynamo"]) {
     await s.place(a.cookie);
     const list = await s.call("GET", "/account/watch", { cookie: a.cookie });
     assert.deepEqual(list.json.watching, [
-      { code: CODE, name: PITCH_NAME, scene: "beach", at: T0 },
-      { code: OTHER, name: null, scene: null, at: T0 },
+      { code: CODE, name: PITCH_NAME, scene: "beach", at: T0, auto: false },
+      { code: OTHER, name: null, scene: null, at: T0, auto: false },
     ]);
     assert.ok(await s.store.get(`pitch#${CODE}`, `watcher#${a.id}`));
     assert.equal(
@@ -790,6 +794,87 @@ for (const kind of ["memory", "dynamo"]) {
     );
   });
 
+  test(`${kind}: playing on a pitch watches it, never a house pitch or one stopped`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("a@example.com");
+    const b = await s.signIn("b@example.com");
+    const HOUSE = "kubbhaus2cub";
+    const keep = (pitch, n, accounts) =>
+      s.push(
+        "keep",
+        {
+          n,
+          at: T0 + n,
+          started: T0,
+          meta: {},
+          h0: "h",
+          log: [{ a: { t: "x" }, h: "h1", ts: T0 }],
+          accounts,
+        },
+        { pitch },
+      );
+    const list = async (cookie) =>
+      (await s.call("GET", "/account/watch", { cookie })).json.watching.map(
+        (w) => [w.code, w.auto],
+      );
+    // a match on a pitch: both seats with accounts watch it, marked as added for them
+    assert.equal((await keep(CODE, 1, { A: [a.id], B: [b.id] })).status, 200);
+    assert.deepEqual(await list(a.cookie), [[CODE, true]]);
+    assert.deepEqual(await list(b.cookie), [[CODE, true]]);
+    assert.ok(await s.store.get(`pitch#${CODE}`, `watcher#${a.id}`));
+    // a house pitch, any copy: never
+    await keep(HOUSE, 1, { A: [a.id], B: [null] });
+    await keep(`${HOUSE}24`, 1, { A: [a.id], B: [null] });
+    assert.deepEqual(await list(a.cookie), [[CODE, true]]);
+    // stopped: the next match there does not watch it again
+    assert.equal(
+      (await s.call("DELETE", `/account/watch/${CODE}`, { cookie: a.cookie }))
+        .status,
+      204,
+    );
+    await keep(CODE, 2, { A: [a.id], B: [b.id] });
+    assert.deepEqual(await list(a.cookie), []);
+    assert.equal(await s.store.get(`pitch#${CODE}`, `watcher#${a.id}`), null);
+    const ex = (await s.call("GET", "/account/export", { cookie: a.cookie }))
+      .json;
+    assert.deepEqual(ex.unwatched, [{ code: CODE, at: T0 }]);
+    // WATCH by hand takes the stop away, and is the player's own
+    await s.call("PUT", `/account/watch/${CODE}`, { cookie: a.cookie });
+    assert.deepEqual(await list(a.cookie), [[CODE, false]]);
+    assert.equal(await s.store.get(`acct#${a.id}`, `unwatched#${CODE}`), null);
+    // past the limit nothing more is added, and nothing fails
+    const many = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, watchesMax: 1 },
+    });
+    const c = await many.signIn("c@example.com");
+    const keepOn = (pitch) =>
+      many.push(
+        "keep",
+        {
+          n: 1,
+          at: T0,
+          started: T0,
+          meta: {},
+          h0: "h",
+          log: [],
+          accounts: { A: [c.id], B: [null] },
+        },
+        { pitch },
+      );
+    assert.equal((await keepOn(CODE)).status, 200);
+    assert.equal((await keepOn(OTHER)).status, 200);
+    assert.deepEqual(
+      (
+        await many.call("GET", "/account/watch", { cookie: c.cookie })
+      ).json.watching.map((w) => w.code),
+      [CODE],
+    );
+    assert.equal(isHouseCode(HOUSE), true);
+    assert.equal(isHouseCode(`${HOUSE}24`), true);
+    assert.equal(isHouseCode(CODE), false);
+  });
+
   test(`${kind}: download my data and delete the account carry the new rows`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("a@example.com");
@@ -808,8 +893,9 @@ for (const kind of ["memory", "dynamo"]) {
       [[CODE, true]],
     );
     assert.deepEqual(ex.watching, [
-      { code: CODE, name: PITCH_NAME, scene: "beach", at: T0 },
+      { code: CODE, name: PITCH_NAME, scene: "beach", at: T0, auto: false },
     ]);
+    assert.deepEqual(ex.unwatched, []);
     assert.deepEqual(ex.devices, [
       { token: TOKEN_A, platform: "ios", sandbox: false, at: T0 },
     ]);

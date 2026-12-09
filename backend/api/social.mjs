@@ -16,6 +16,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, PITCH_CODE, asciiJson, isObject } from "./checks.mjs";
 import PITCH_NAME_LIST from "../pitch-server/pitch-names.json" with { type: "json" };
+import { houseOf } from "../pitch-server/src/house.mjs";
 
 export const SOCIAL_LIMITS = Object.freeze({
   watchesMax: 50, // pitches one account watches
@@ -25,6 +26,42 @@ export const SOCIAL_LIMITS = Object.freeze({
   watchGap: 3600, // seconds: at most one push a watcher, a pitch, an hour
   watchersPerJoin: 200, // watchers one lobby push reaches, the earliest first
 });
+
+// ---------- watching on its own ----------
+//
+// A signed-in player watches every pitch they play on, without asking (Jamie,
+// 2026-12-09: "you should just automatically get a notification when a player joins any
+// pitch that you have played on. You could then unwatch a pitch"), but never a house
+// pitch (shared and busy) and never one they stopped watching: DELETE
+// account/watch/<code> leaves an `unwatched#<code>` row that only PUT takes away. Past
+// the account's limit nothing more is added. The pushes keep their own guards: never to
+// someone on the pitch, once an hour a pitch at most (createWatch lobby).
+
+// A house pitch's code, any copy, whatever the Worker's switch says now.
+export const isHouseCode = (code) =>
+  houseOf({ HOUSE_PITCHES: "on" }, code) !== null;
+
+// Watch `code` for account `id` as playing there does; true when a watch was added.
+export async function autoWatch(
+  store,
+  id,
+  code,
+  { limits = SOCIAL_LIMITS, now = Date.now } = {},
+) {
+  if (typeof id !== "string" || !PITCH_CODE.test(code ?? "")) return false;
+  if (isHouseCode(code)) return false;
+  if (await store.get(`acct#${id}`, `unwatched#${code}`)) return false;
+  if (await store.get(`acct#${id}`, `watch#${code}`)) return false;
+  const count = (await store.query(`acct#${id}`)).filter((r) =>
+    r.sk.startsWith("watch#"),
+  ).length;
+  if (count >= limits.watchesMax) return false;
+  const at = now();
+  await store.put({ pk: `acct#${id}`, sk: `watch#${code}`, at, auto: true });
+  if (!(await store.get(`pitch#${code}`, `watcher#${id}`)))
+    await store.put({ pk: `pitch#${code}`, sk: `watcher#${id}`, at });
+  return true;
+}
 
 // ---------- the maker ----------
 //
@@ -368,6 +405,8 @@ export function createSocial({
         name: place?.name ?? null,
         scene: place?.scene ?? null,
         at: r.at,
+        // added by playing there, not by WATCH
+        auto: r.auto === true,
       });
     }
     return out;
@@ -394,6 +433,8 @@ export function createSocial({
     }
     const at = had?.at ?? now();
     await store.put({ pk: `acct#${id}`, sk: `watch#${code}`, at });
+    // watched by hand: playing there may add it again later
+    await store.del(`acct#${id}`, `unwatched#${code}`);
     if (!(await store.get(`pitch#${code}`, `watcher#${id}`)))
       await store.put({ pk: `pitch#${code}`, sk: `watcher#${id}`, at });
     if (!had) did("watch", { on: true });
@@ -404,6 +445,8 @@ export function createSocial({
     const { id } = await kit.signedIn(req);
     await store.del(`acct#${id}`, `watch#${code}`);
     await store.del(`pitch#${code}`, `watcher#${id}`);
+    // stopped: playing there again does not watch it again
+    await store.put({ pk: `acct#${id}`, sk: `unwatched#${code}`, at: now() });
     did("watch", { on: false });
     return empty(204);
   }
@@ -487,6 +530,9 @@ export function createSocial({
     return {
       places: made,
       watching: await watching(id),
+      unwatched: rows
+        .filter((r) => r.sk.startsWith("unwatched#"))
+        .map((r) => ({ code: r.sk.slice("unwatched#".length), at: r.at })),
       devices: rows
         .filter((r) => r.sk.startsWith("device#"))
         .map((r) => ({
@@ -552,7 +598,14 @@ export function createSocial({
     return putPlace(req, code, msg);
   }
 
-  return { handle, exportOf, removeAccount, seconds };
+  return {
+    handle,
+    exportOf,
+    removeAccount,
+    seconds,
+    // playing there (a claimed seat, accounts.mjs claimRoute) watches it
+    autoWatch: (id, code) => autoWatch(store, id, code, { limits, now }),
+  };
 }
 
 // ---------- the push function's part ----------
@@ -668,6 +721,8 @@ export function createWatch({
         });
         if (fresh)
           await store.put({ pk: `acct#${id}`, sk: `played#${pitch}`, at });
+        // playing there watches it (autoWatch: never a house pitch or one they stopped)
+        await autoWatch(store, id, pitch, { limits, now });
         await store.countOnce(
           { pk: `pitch#${pitch}`, sk: `player#${id}`, flag: "counted" },
           { pk: `pitch#${pitch}`, sk: "place", field: "regulars" },
