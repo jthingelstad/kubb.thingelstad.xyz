@@ -305,6 +305,8 @@ export class Lobby {
       onClose: () => {
         this.closeFn = null;
         this.game?.showScene?.(null);
+        // THIS PITCH'S GAMES goes with the lobby (a match the host starts)
+        this.games.close();
       },
     });
     this.showScene();
@@ -318,6 +320,7 @@ export class Lobby {
   }
 
   hide() {
+    this.games.close();
     if (this.closeFn) this.closeFn();
   }
 
