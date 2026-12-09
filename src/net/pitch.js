@@ -555,9 +555,8 @@ export class Pitch {
       // the throw to go (engine 1.4): on unless the host last turned it off
       if (this.takesTogo())
         o.togo = this.togoOff || saved?.togo === "off" ? "off" : "on";
-      // best of (engine 1.13.1): the length the host last picked; an older engine
-      // ignores it
-      if (["3", "5", "7"].includes(saved?.games)) o.games = saved.games;
+      // no best of (2.1.2: every START is one game): a length kept from before is left
+      // out, so a new pitch is one game at a time
       const open = new URLSearchParams(location.search).get("open") === "1";
       // the pitch's own name, spun from its scene's words (2.1, accounts and names on); SPIN
       // AGAIN in the lobby turns it again
@@ -1509,36 +1508,10 @@ export class Pitch {
       cardOf: this.pitches ? (id) => this.cardShown(id) : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
-      series: this.lobbySeries(),
     });
     this.lobbyEngine();
     this.rollTeamNames();
     this.startAgain();
-  }
-
-  // A series' standing between its games, for the lobby (engine 1.13.1), or null: only
-  // once a game of it has been played and while it is undecided.
-  lobbySeries() {
-    const sr = seriesOf(this.room?.doc);
-    if (!sr || !sr.played || sr.winner) return null;
-    const name = (side) => {
-      const ids = lobbyOf(this.room.doc).teams[side];
-      return ids.length === 1 && !isSeat(ids[0])
-        ? this.lobbyNameOf(ids[0])
-        : this.teamNameOf(side);
-    };
-    const lead =
-      sr.wins.A > sr.wins.B ? "A" : sr.wins.B > sr.wins.A ? "B" : null;
-    const other = lead === "B" ? "A" : "B";
-    const standing = lead
-      ? `${name(lead)} leads ${sr.wins[lead]}–${sr.wins[other]}`
-      : `level at ${sr.wins.A}–${sr.wins.B}`;
-    // the throw to go, when on, decides who opens (the engine's matchOptions)
-    const opens =
-      optionsOf(this.room.doc).togo === "on"
-        ? ""
-        : ` ${name(sr.first)} throws first.`;
-    return `Best of ${sr.of}: game ${sr.game} is next, ${standing}.${opens}`;
   }
 
   // ---------- the room's engine (docs/ENGINES.md "Playing together") ----------
@@ -3059,46 +3032,21 @@ export class Pitch {
     }
   }
 
-  // A series' line on the winner card (engine 1.13.1), or null: the standing with the
-  // game just won.
-  seriesLine(sr, m) {
-    if (!sr) return null;
-    const score = (lead) =>
-      `${sr.wins[lead]}–${sr.wins[lead === "A" ? "B" : "A"]}`;
-    if (sr.winner) {
-      return `${this.sideName(m, sr.winner)} wins the series ${score(sr.winner)}`;
-    }
-    const lead =
-      sr.wins.A > sr.wins.B ? "A" : sr.wins.B > sr.wins.A ? "B" : null;
-    const standing = lead
-      ? `${this.sideName(m, lead)} leads ${score(lead)}`
-      : `Level at ${score("A")}`;
-    return `Game ${sr.game} of ${sr.of}. ${standing}`;
-  }
-
   winnerCard(need, m, data, arrived) {
     // PLAY AGAIN is every player's (engine 1.13.1; before, the host's REMATCH): the
     // host's browser starts the match. An observer only watches.
     const player = !this.observe;
-    const won = need.winner?.winner;
-    const sr = seriesOf(
-      this.room.doc,
-      won === "A" || won === "B" ? won : null,
-      this.matchMm,
-    );
-    const next = sr && !sr.winner;
+    // No Games setting (2.1.2): every game on a pitch is one game, and NEXT GAME plays
+    // the next (the Words board: PLAY AGAIN against a bot, NEXT GAME on a pitch). A 2.0
+    // host's best of on engine 1.13 plays on underneath (the engine's series), its games
+    // shown here one by one, with no series line.
     this.cards.winner(need, {
       rematch: player ? () => this.rematch(true) : null,
-      again: next ? "NEXT GAME" : "PLAY AGAIN",
+      again: "NEXT GAME",
       lobby: player ? () => this.rematch(false) : null,
-      series: this.seriesLine(sr, m),
       sheet: this.sheet ? () => this.openSheet() : null,
       home: this.home,
-      note: player
-        ? null
-        : next
-          ? "The players start the next game."
-          : "The players can play again.",
+      note: player ? null : "The players start the next game.",
       // a match whose replay is not to be had (yet) has none
       replay: data ? () => this.watch(data) : null,
       // a finished match on another site (src/embed/embed.js): with its replay only

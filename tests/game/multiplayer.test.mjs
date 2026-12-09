@@ -381,11 +381,12 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   }
   for (const p of [host, guest, late])
     await waitFor(p, () => !!document.querySelector("[data-test=winner]"));
-  // (engine 1.13.1) every player has PLAY AGAIN and LOBBY, not only the host
+  // (engine 1.13.1) every player has NEXT GAME (2.1.2's word on a pitch) and LOBBY,
+  // not only the host
   for (const p of [host, guest, late]) {
     assert.equal(
       await p.locator("[data-test=rematch]").textContent(),
-      "PLAY AGAIN",
+      "NEXT GAME",
     );
     assert.equal(await p.locator("[data-test=winner-lobby]").count(), 1);
   }
@@ -432,7 +433,7 @@ const matchN = (p, n) =>
   );
 
 browserTest(
-  "best of 3: NEXT GAME is any player's, the opening alternates, then a new series",
+  "a 2.0 host's best of 3 on the pitch: the web shows its games one by one, NEXT GAME each time, no Games row and no series line",
   async () => {
     const code = makePitchCode();
     const host = await join(code, "Mighty Maple");
@@ -440,59 +441,36 @@ browserTest(
     const both = [host, guest];
     await host.click("[data-test=join-A]");
     await guest.click("[data-test=join-B]");
+    // what a 2.0 host's lobby writes (the web has no Games row since 2.1.2)
     await host.evaluate(async () => {
       await window.__kubb.pitch.setOption("togo", "off");
       await window.__kubb.pitch.setOption("games", "3");
     });
     await waitFor(guest, () => window.__kubb.pitch.room.doc?.series?.of === 3);
-    // the guest reads the Games row's value
-    await waitFor(guest, () =>
-      document
-        .querySelector("[data-test=lobby-opt-games]")
-        ?.textContent.includes("Best of 3"),
-    );
+    for (const p of both)
+      assert.equal(await p.locator("[data-test=lobby-opt-games]").count(), 0);
     await host.click("[data-test=lobby-start]");
     for (const p of both) await matchN(p, 1);
-    // game 1, A opens: the host resigns it, B wins
+    // game 1, A opens: the host resigns it, B wins; one game, NEXT GAME, no series line
     await resign(host, "A", both);
-    assert.equal(
-      await guest.locator("[data-test=winner-series]").textContent(),
-      "Game 1 of 3. Plucky Pine leads 1–0",
-    );
+    assert.equal(await guest.locator("[data-test=winner-series]").count(), 0);
     assert.equal(
       await guest.locator("[data-test=rematch]").textContent(),
       "NEXT GAME",
     );
-    // the guest's NEXT GAME: the host's browser starts game 2, which B opens
+    // the guest's NEXT GAME: the host's browser starts game 2; the engine's series
+    // plays on underneath (B opens game 2, as the 2.0 apps expect)
     await guest.click("[data-test=rematch]");
     for (const p of both) await matchN(p, 2);
     const doc = await host.evaluate(() => window.__kubb.pitch.room.doc);
     assert.deepEqual(doc.series.games, [{ n: 1, win: "B" }]);
-    assert.equal(doc.again, undefined, "START answers PLAY AGAIN");
     await waitFor(host, () => window.__kubb.game.need?.side === "B");
     await resign(guest, "B", both);
-    assert.equal(
-      await host.locator("[data-test=winner-series]").textContent(),
-      "Game 2 of 3. Level at 1–1",
-    );
-    // the host's NEXT GAME: game 3, A opens again
-    await host.click("[data-test=rematch]");
-    for (const p of both) await matchN(p, 3);
-    await waitFor(host, () => window.__kubb.game.need?.side === "A");
-    await resign(host, "A", both);
-    assert.equal(
-      await host.locator("[data-test=winner-series]").textContent(),
-      "Plucky Pine wins the series 2–1",
-    );
+    assert.equal(await host.locator("[data-test=winner-series]").count(), 0);
     assert.equal(
       await host.locator("[data-test=rematch]").textContent(),
-      "PLAY AGAIN",
+      "NEXT GAME",
     );
-    // PLAY AGAIN from the guest: a new series
-    await guest.click("[data-test=rematch]");
-    for (const p of both) await matchN(p, 4);
-    const next = await guest.evaluate(() => window.__kubb.pitch.room.doc);
-    assert.deepEqual(next.series, { of: 3, games: [] });
     assert.deepEqual(guest.errors, []);
     assert.deepEqual(host.errors, []);
     for (const p of both) await p.context().close();
@@ -841,6 +819,18 @@ browserTest(
     assert.match(
       await solo.textContent("[data-test=pitch-game][data-n='1']"),
       /^Game 1 · .+ won/,
+    );
+    // grouped by evening: both games tonight, under tonight's running score
+    assert.equal(await solo.locator("[data-test=pitch-evening]").count(), 1);
+    assert.match(
+      await solo.textContent("[data-test=pitch-evening] .pitch-evening-title"),
+      /^TONIGHT · TEAM A \d · TEAM B \d$/,
+    );
+    // the lobby's tonight line once the results are verified (the api plays them again)
+    await waitFor(solo, () =>
+      /^Tonight: Team A \d · Team B \d$/.test(
+        document.querySelector("[data-test=lobby-tonight]")?.textContent ?? "",
+      ),
     );
 
     // game 1's link: its replay, after game 2 ended

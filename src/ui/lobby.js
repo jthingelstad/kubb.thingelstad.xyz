@@ -10,6 +10,7 @@ import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
 import { GamesList } from "./games-list.js";
+import { tonight, tonightWords } from "../replay/games.js";
 import {
   MATCH_OPTIONS,
   SEAT_LEVELS,
@@ -77,8 +78,9 @@ export function seatSpoken(name, level, place, of, side) {
 export function seatLine(name, level) {
   return `${name} · ${bot("computer")} · ${LEVEL_WORD[level] ?? level}`;
 }
-// the engine's rows the lobby leaves out: the set, which the scene decides
-export const HIDDEN_ROWS = new Set(["set"]);
+// the engine's rows the lobby leaves out: the set, which the scene decides, and Games
+// (2.1.2: every START is one game)
+export const HIDDEN_ROWS = new Set(["set", "games"]);
 export const ACCESS = [
   ["invite", "Invite only"],
   ["open", "Open"],
@@ -245,10 +247,11 @@ export class Lobby {
       this.pitchNameText,
       this.spinNameBtn,
     );
-    // a best-of series' standing between its games (engine 1.13.1)
-    this.seriesEl = h("p.lobby-series", {
+    // tonight's running score on this pitch (2.1.2: no Games setting, every START is
+    // one game; src/replay/games.js tonight), from the pitch's games
+    this.tonightEl = h("p.lobby-tonight", {
       hidden: true,
-      "data-test": "lobby-series",
+      "data-test": "lobby-tonight",
     });
 
     // the pitch's games, from two (src/ui/games-list.js)
@@ -261,6 +264,7 @@ export class Lobby {
       h("p.kicker", `PITCH ${code}  `, this.status),
       this.pitchNameEl,
       h("h2.display", "Pick a side"),
+      this.tonightEl,
       this.you.el,
       this.throwRow,
       this.teamsEl,
@@ -276,7 +280,6 @@ export class Lobby {
       this.games.el,
       this.lastLine,
       this.optionsBox,
-      this.seriesEl,
       this.engineNote,
       this.note,
       h(
@@ -333,9 +336,12 @@ export class Lobby {
 
   // the pitch's games (src/replay/games.js): listed from two, in place of WATCH THE
   // LAST MATCH
-  setGames(lines, watch) {
+  setGames(lines, watch, now = Date.now()) {
     this.gamesOn = this.games.set(lines, watch);
     this.replayBtn.hidden = !this.replayOn || this.gamesOn;
+    const t = tonight(lines, now);
+    this.tonightEl.textContent = t ? tonightWords(t) : "";
+    this.tonightEl.hidden = !t;
   }
 
   // The last match's result once its replay has expired, or null.
@@ -616,8 +622,9 @@ export class Lobby {
       this.scene = scened ? sceneId(options.scene) : "day";
       let rows, unavailable;
       try {
-        // a shared pitch's card: the Games row too (engine 1.13.1)
-        const card = optionRows(this.scene, mm, true);
+        // the pitch's card without the Games row (2.1.2: every START is one game;
+        // a 2.0 host's best of on 1.13 plays on, its games shown one by one)
+        const card = optionRows(this.scene, mm);
         rows = withoutKid(card.rows);
         unavailable = card.unavailable;
       } catch {
@@ -710,8 +717,6 @@ export class Lobby {
     // anyone on a team, a seat too: START with no person is the engine's to refuse,
     // in its own words (startCheck's `text`)
     const players = shown.A.length + shown.B.length;
-    this.seriesEl.hidden = !st.series;
-    this.seriesEl.textContent = st.series ?? "";
     this.startBtn.hidden = !isHost;
     this.startBtn.disabled = players === 0 || st.status !== "open";
     this.waiting.hidden = isHost;
