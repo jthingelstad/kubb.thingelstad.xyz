@@ -106,7 +106,6 @@ import { loadName, saveName } from "./game/player-name.js";
 import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
-import { appCheckAsked, appHandler, bootAppCheck } from "./ui/app-check.js";
 import { mountHomeAccount } from "./ui/home-account.js";
 import {
   startCounts,
@@ -398,18 +397,6 @@ function accountRows(engine, names) {
 // /signin/: the link in a sign-in mail (src/ui/signin.js). The engine only for the
 // player card a first sign-in makes.
 async function bootSignInPage() {
-  // the Apple apps' sign-in check (src/ui/app-check.js): the widget alone, its token
-  // handed to the app
-  const app = appCheckAsked() ? appHandler() : null;
-  if (app) {
-    loading.remove();
-    await bootAppCheck(ui, {
-      turnstile: config.turnstile ?? null,
-      post: (m) => app.postMessage(m),
-    });
-    document.body.dataset.ready = "1";
-    return;
-  }
   await socialReady();
   loading.remove();
   await bootSignIn(ui, {
