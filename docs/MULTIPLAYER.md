@@ -130,7 +130,12 @@ docs/SYSTEM.md "Computer seats".
   host can turn it off, and a Kid match on a pitch offers no reel. The pitch server
   refuses a Kid match's START with `error kid` once its `REFUSE_KID` is on, on release
   day (backend/pitch-server/PROTOCOL.md "Kid matches"); the web takes it as a start that
-  did not land and stays in the lobby. With the switch off the lobby is as it was.
+  did not land and stays in the lobby. With the switch off the lobby is as it was on an
+  engine that lists Kid: a pitch on 1.13 (one with a 2.0 iPhone on it) offers Kid as
+  before. Engine 2.1 lists no Kid and its pitch never plays a Kid match (`setOptions`
+  takes none, an older document's Kid reads as Club), so on a pitch on 2.1 the lobby
+  offers no Kid and no "Kid match" switch whatever the switch says, and a host's kept
+  Kid goes into a new pitch as Beginner (`pitchTakesKid`, `pitchLevel`).
 - **START.** `lineup` has each seat in its place (`cpu: true`, its level); a side of
   computers only is not empty. `startCheck` refuses a lineup with no person, a team over
   six or a seat's bad level, with `why` and a sentence, `text`, which the lobby shows.
@@ -279,7 +284,8 @@ engines beside it: since the owner's rule of 2026-12-08 (`docs/ENGINES.md`) the 
 new minor replaces stays live until a person retires it, and each live older engine,
 once loaded, is registered with the room's logic too (`useOlderEngine`), so its calls
 name its major.minor ("Engine 1.4 on a mixed pitch" and "On a mixed pitch" below describe
-how the page plays one). Today the page carries the newest, 1.13, alone. A pitch plays
+how the page plays one). Today the page carries the newest, 2.1, and 1.13 live beside it
+for the App Store's 2.0 apps (web 1.45.0). A pitch plays
 on the room's engine, the newest every player and the host carry: with an App Store
 iPhone a minor behind, the live older one; among web tabs, the newest. Practice, solo
 and watch start on the newest. A player on a client older than every live engine leaves
@@ -307,11 +313,11 @@ START is refused sees which players need to reload; no match is committed.
 
 ### Engine 1.4 on a mixed pitch
 
-No pitch is mixed today: the site carries 1.13 alone (`docs/ENGINES.md`), and a player
-on any other minor has no engine in common with the web, so START is off and that player
-is told to update. Once a live older engine is carried, a pitch with a player on it is
-played on it, and every control is keyed on the match's engine, so what follows is how
-the page plays a 1.4 or 1.0 room when it carries that engine.
+The site carries 2.1 and, live beside it, 1.13 (`docs/ENGINES.md`): a pitch with a 2.0
+iPhone on it plays 1.13, and a player on any other minor has no engine in common with the
+web, so START is off and that player is told to update. A pitch with a player on a live
+older engine is played on it, and every control is keyed on the match's engine, so what
+follows is how the page plays a 1.4 or 1.0 room when it carries that engine.
 1.4's controls are
 1.5's too, so a 1.4 match looks as a 1.5 one does but for the blind throw to go and
 engine 1.5's checks ("On a mixed pitch", below). The

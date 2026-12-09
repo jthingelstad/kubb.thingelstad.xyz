@@ -13,7 +13,7 @@ import { youRow } from "./settings.js";
 import { segBar } from "./seg.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
-import { levelShown, withoutKid } from "../game/kid-mode.js";
+import { levelShown, soloRows } from "../game/kid-mode.js";
 import { sceneTiles } from "./scene-tiles.js";
 import {
   HANDOFF_LINES,
@@ -609,11 +609,12 @@ export const soloSaved = (over = null) => {
 
 // The engine's card for a scene (pitch.optionRows): { scene, rows, defaults }. Without
 // a room engine (a test of the card alone) the scene alone and the day's defaults.
-// While Kid mode is its own game (src/game/kid-mode.js) the Computer row has no Kid.
+// While Kid mode is its own game (src/game/kid-mode.js) the Computer row has no Kid;
+// otherwise Kid is first on it, whether the engine lists it (1.13) or not (2.1).
 export function soloCard(scene) {
   try {
     const card = optionRows(scene);
-    return { ...card, rows: withoutKid(card.rows) };
+    return { ...card, rows: soloRows(card.rows) };
   } catch {
     return {
       scene,

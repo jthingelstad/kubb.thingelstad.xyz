@@ -4,15 +4,26 @@
 // With it on:
 //
 // - the computer's level is Beginner, Club or Pro: Kid leaves the solo card's row and
-//   the lobby (the vendored engine still lists it, so it is taken out here);
+//   the lobby (1.13's rows still list it, so it is taken out here; 2.1's do not);
 // - KID MODE on the home menu (/p/<code>?kid=1) plays the engine's Kid match on this
 //   device: the computer "kid", which makes it a Kid match (the engine's
 //   docs/notes/kid-mode.md);
 // - a Kid match is never recorded (src/net/record.js), never offers SHARE or a reel,
 //   and asks nobody to sign in.
 //
-// With it off the game is as it was: Kid is the first computer level, and a Kid match is
-// recorded and shared like any other. Practice is the same either way.
+// With it off the game is as it was: Kid is the first computer level on the solo card,
+// and a Kid match is recorded and shared like any other. Practice is the same either way.
+//
+// Engine 2.1 lists no Kid level (its CHANGELOG 2.1.0): its Computer row is Beginner,
+// Club and Pro, and a pitch on it never plays a Kid match. With the switch off the web
+// still offers Kid wherever the engine that plays the match takes it:
+//
+// - the solo card puts Kid back first on the Computer row (withKid): a match against
+//   the computer on one device is the Kid match it always was, `computer` "kid", which
+//   2.1 still starts (the very start its `new { mode = "kid" }` makes);
+// - a pitch offers Kid only on an engine that lists it (pitchTakesKid): a pitch on 1.13,
+//   with a 2.0 iPhone on it, as before; a pitch on 2.1 offers none, and a host's kept
+//   Kid comes in as Beginner there, as it does everywhere with the switch on.
 import { socialOn } from "../net/social.js";
 
 export const KID = "kid";
@@ -31,6 +42,35 @@ export function withoutKid(rows, on = kidModeOn()) {
       : row,
   );
 }
+
+// An options card's rows with Kid first on the Computer row, as the solo card offered it
+// before engine 2.1 took Kid off the engine's row, while the switch is off; the rows as
+// they are otherwise (Kid already there, or the switch on).
+export function withKid(rows, on = kidModeOn()) {
+  if (on || !Array.isArray(rows)) return rows;
+  return rows.map((row) =>
+    row[0] === "computer" &&
+    Array.isArray(row[2]) &&
+    !row[2].some(([v]) => v === KID)
+      ? [row[0], row[1], [[KID, "Kid"], ...row[2]], ...row.slice(3)]
+      : row,
+  );
+}
+
+// The solo card's rows: no Kid while the switch is on, Kid first while it is off.
+export const soloRows = (rows, on = kidModeOn()) =>
+  on ? withoutKid(rows, on) : withKid(rows, on);
+
+// Whether a pitch on an engine whose Computer levels are `levels` (its
+// constants().LEVELS) may play a Kid match: engines 0.15 to 1.13 list Kid, 2.1 does not
+// (its pitch refuses one). While the switch is on no pitch offers one.
+export const pitchTakesKid = (levels, on = kidModeOn()) =>
+  !on && Array.isArray(levels) && levels.includes(KID);
+
+// The Computer level a pitch on that engine starts from a host's kept level: a kept
+// Kid is Beginner where the pitch takes no Kid match.
+export const pitchLevel = (level, levels, on = kidModeOn()) =>
+  level === KID && !pitchTakesKid(levels, on) ? KID_FALLBACK : level;
 
 // A computer level a card may show: a kept "kid" is Beginner while the switch is on.
 export const levelShown = (level, on = kidModeOn()) =>

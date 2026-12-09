@@ -6,6 +6,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { engine } from "./room-engine.mjs";
+import { Engine } from "../../src/engine/index.js";
+import { bundleLua } from "../../tools/lua-bundle.mjs";
+import { addRoomEngine } from "../../src/net/room-engine.js";
 import {
   ENGINE,
   SEAT_LEVELS,
@@ -220,16 +223,39 @@ test("START with no person is refused in the engine's words", () => {
   );
 });
 
-test("a Kid pitch: the seats keep their own level, the match makes every computer Kid", () => {
-  let d = seated();
-  d = setOptions(d, { computer: "kid" });
-  assert.equal(lobbyOf(d).computers["cpu:1"].level, "pro", "kept for later");
-  const o = matchOptions(d, lineup(d, members), { seed: 5, start: null });
-  assert.equal(o.computer, "kid");
-  const s = engine.newMatch(o);
-  assert.ok(s);
-  const v = engine.view();
-  assert.equal(v.need.kid, true, "a Kid match");
+// A Kid pitch is 1.13's (0.15 to 1.13): kept live for the App Store's 2.0 apps, a pitch
+// on it plays Kid as before. Since 2.1 Kid is a game of its own, never a pitch's: the
+// engine takes no Kid from setOptions and reads an older document's Kid as Club.
+test("a Kid pitch on 1.13: the seats keep their own level, the match makes every computer Kid", async () => {
+  const older = await Engine.create({ sources: bundleLua("1.13") });
+  try {
+    assert.equal(addRoomEngine(older), "1.13");
+    let d = seated();
+    d = setOptions(d, { computer: "kid" }, "1.13");
+    assert.equal(lobbyOf(d).computers["cpu:1"].level, "pro", "kept for later");
+    const o = matchOptions(
+      d,
+      lineup(d, members),
+      { seed: 5, start: null },
+      "1.13",
+    );
+    assert.equal(o.computer, "kid");
+    const s = older.newMatch(o);
+    assert.ok(s);
+    assert.equal(older.view().need.kid, true, "a Kid match");
+  } finally {
+    older.lua.global.close();
+  }
+});
+
+test("a pitch on 2.1 plays no Kid match: Kid is not taken, and a 1.13 document's Kid is Club", () => {
+  const d = seated();
+  assert.equal(setOptions(d, { computer: "kid" }), undefined, "not taken");
+  const kept = { ...d, settings: { ...(d.settings ?? {}), computer: "kid" } };
+  const o = matchOptions(kept, lineup(kept, members), { seed: 5, start: null });
+  assert.notEqual(o.computer, "kid");
+  engine.newMatch(o);
+  assert.equal(engine.view().need.kid, undefined, "not a Kid match");
 });
 
 test("a seat's name the engine refuses is shown as Computer (names.check)", () => {
