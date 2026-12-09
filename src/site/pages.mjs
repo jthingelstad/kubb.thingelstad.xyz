@@ -113,11 +113,13 @@ ${signup()}`;
 // "Accounts" (the mail through SES, Turnstile, the 15 minutes, the 14 and 90 days, the
 // city to 0.1 degree, Open-Meteo, the newsletter only once the link or code is used).
 // A pitch's place and Pitches near me use a point to 0.01 degree (API.md "Pitch places",
-// src/net/where.js).
+// src/net/where.js). The apps (2.1): sign-in by the code with no Turnstile token, the
+// session in the Keychain, error reports and the iPhone's MetricKit crashes
+// (throwingwood-ios docs/DISTRIBUTION.md "From 2.1", API.md "An error report from an app").
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Privacy</h1>
-  <p class="lede">Kubb: Throwing Wood is a hobby project. There is no company behind it, just me, Jamie Thingelstad, making a Kubb game for fun. Accounts are optional, there are no ads, and nothing is ever sold. This page says what the game keeps and why, on this website and in the iPhone app.</p>
+  <p class="lede">Kubb: Throwing Wood is a hobby project. There is no company behind it, just me, Jamie Thingelstad, making a Kubb game for fun. Accounts are optional, there are no ads, and nothing is ever sold. This page says what the game keeps and why, on this website and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro.</p>
 </section>
 <section class="frame prose" aria-labelledby="yours">
   <h2 class="display" id="yours">What stays with you</h2>
@@ -135,7 +137,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="account">
   <h2 class="display" id="account">If you make an account</h2>
-  <p>An account is optional. Every part of the game works without one. You make one on the website: you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). Before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
+  <p>An account is optional. Every part of the game works without one. You make one on the website or in the iPhone and iPad app: you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). On the website, before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
   <p>Accounts are for players 13 and older. The game asks you to tick a box saying so and asks nothing else about your age. If I learn that an account belongs to someone under 13, I delete it.</p>
   <p>An account has a player card: a name you pick from the game’s words, one of the nine kings, and a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
   <p>On a pitch, the others see your card’s name, its king and your country, never your city or your address. With badges, they see your badges too.</p>
@@ -144,7 +146,7 @@ function privacy({ tinylytics, config = {} }) {
   <p>The game keeps which pitches you watch: each pitch you play on while signed in, but the house pitches, and any you choose to watch. When you stop watching one, it keeps that too, so playing there again does not start it again. On an iPhone or iPad it keeps the address Apple gives the app for its notifications. A notification names the pitch and how many are waiting, never who.</p>
   <p>A pitch you start can have a name, where it is and, if you choose, a place on the list of pitches near you. Where it is comes from your device’s location, only when you press USE MY LOCATION, or from a town you pick, and it is kept only to about 1 km. A listed pitch shows its name, how far away it is, how many signed-in players have played there and how often it is played, never who made it or its exact spot.</p>
   <p>Pitches near me, on the game’s home, uses your device’s location only when you press USE MY LOCATION or have already allowed it for this site; otherwise, signed in, it uses your card’s city. The location goes to the game server rounded to about 1 km, only to find the pitches near it, and is not kept.</p>
-  <p>Signing in keeps a cookie in your browser so you stay signed in. It lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE in Settings ends every one of them.</p>
+  <p>On the website, signing in keeps a cookie in your browser so you stay signed in. In the iPhone and iPad app, the sign-in is kept in your device’s Keychain instead. Either lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE ends every one of them.</p>
   <p>In Settings, DOWNLOAD MY DATA gives you everything kept about your account, and DELETE ACCOUNT removes your address, your card and everything kept with them (your badges, the pitches you watch and your devices among them), and takes your address off the newsletter if your account put it there.</p>
 </section>
 <section class="frame prose" aria-labelledby="visits">
@@ -154,6 +156,7 @@ function privacy({ tinylytics, config = {} }) {
   <p>The foot of each page here has my photo beside my name. Your browser loads it from Micro.blog, where it is kept, as it would any picture on the web. The game’s own pages don’t show it.</p>
   <p>The site’s hosting keeps a log of requests without IP addresses, for two years. The game server keeps error logs for 30 days.</p>
   <p>When the game in your browser runs into an error of its own, it tells the game server, so I can fix it: the error’s message and where in the game’s code it happened, the game’s version, the part of the game you were in (such as practice or a match against a bot) and the kind of device and browser (such as iPhone and Safari). Never your name, a pitch’s link, the page’s address or anything you type. A browser sends at most a few a day. They go into those error logs, kept for 30 days.</p>
+  <p>The apps for iPhone, iPad, Apple TV and Apple Vision Pro tell the game server about their own errors in the same way: the error and where in the app’s code it happened, the app’s and the game engine’s versions, the kind of device (such as iPhone or Apple TV) and the part of the game you were in. On an iPhone or iPad, if the app crashed, it says so the next time it opens: only what kind of crash it was, never what was on the screen. Never your name, a pitch’s link or anything you type. An app sends at most a few a day, and they go into the same error logs, kept for 30 days.</p>
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>
@@ -168,7 +171,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
-  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. Sign-in mail is sent through Amazon SES, and Cloudflare Turnstile checks that a person, not a program, is asking for it. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
+  <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. Sign-in mail is sent through Amazon SES, and on the website Cloudflare Turnstile checks that a person, not a program, is asking for it. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
   <p>The game asks nothing about you unless you make an account, and then only your email address and a box saying you are 13 or older. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
@@ -204,7 +207,8 @@ function privacy({ tinylytics, config = {} }) {
 // - Names: AGENTS.md "Names". HOW TO THROW is in MENU on both.
 // - What is kept says no more than /privacy/ does ("Playing a match", "If you make an
 //   account", "Questions, or taking a match out"). SIGN IN, DELETE ACCOUNT and
-//   DOWNLOAD MY DATA are the web's Settings words (src/ui/account.js).
+//   DOWNLOAD MY DATA are the web's words (src/ui/account.js) and the iPhone's
+//   (throwingwood-ios Account.swift: SIGN IN on home's masthead, the account card).
 // Nothing here names the App Store or the TestFlight: /ios/ is where the app is got.
 function support({ tinylytics, config = {} }) {
   const mail = `<a href="mailto:${esc(SUPPORT_EMAIL)}">${esc(SUPPORT_EMAIL)}</a>`;
@@ -220,9 +224,9 @@ function support({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="answers">
   <h2 class="display" id="answers">Quick answers</h2>
   <h3>Do I need an account?</h3>
-  <p>No. Every part of the game works without one. An account is optional, for players 13 and older: it keeps your player card. On the web, in Settings, press SIGN IN and enter your email; the game sends a link and a six-digit code.</p>
+  <p>No. Every part of the game works without one. An account is optional, for players 13 and older: it keeps your player card and your badges. Press SIGN IN at the top of the game’s home, on the web or in the iPhone and iPad app, and enter your email; the game sends a link and a six-digit code.</p>
   <h3>How do I delete my account?</h3>
-  <p>In Settings, press DELETE ACCOUNT and confirm. It removes your email, your card and everything kept with them. DOWNLOAD MY DATA, beside it, gives you a copy first.</p>
+  <p>On the web, open Settings; in the iPhone and iPad app, tap your name at the top of the home screen. Press DELETE ACCOUNT and confirm. It removes your email, your card and everything kept with them. DOWNLOAD MY DATA, beside it, gives you a copy first.</p>
   <h3>How do I play a friend?</h3>
   <p>Start a pitch and send its link. On the web, press Start a pitch on the <a href="/#play">home page</a>, then SHARE THE LINK. In the iPhone app, tap PLAY ONLINE, then START A PITCH, then SHARE. Your friend opens the link and picks a side. The iPhone app and the web can share one match, as long as the app is up to date.</p>
   <h3>Can I change my name?</h3>

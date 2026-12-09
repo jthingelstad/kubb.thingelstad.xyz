@@ -1085,7 +1085,14 @@ test("/privacy/ and /support/: accounts, optional, 13 and older", () => {
     /<h3>Do I need an account\?<\/h3>\s*<p>No\. Every part of the game works without one\./,
   );
   assert.match(support, /<h3>How do I delete my account\?<\/h3>/);
-  assert.match(support, /press DELETE ACCOUNT and confirm/);
+  assert.match(support, /Press DELETE ACCOUNT and confirm/);
+  // the 2.1 apps make accounts too (throwingwood-ios docs/DISTRIBUTION.md "From 2.1")
+  assert.match(support, /on the web or in the iPhone and iPad app/);
+  assert.match(privacy, /on the website or in the iPhone and iPad app/);
+  assert.match(privacy, /On the website, before any mail is sent, Cloudflare Turnstile/);
+  assert.match(privacy, /kept in your device’s Keychain instead/);
+  assert.match(privacy, /tell the game server about their own errors/);
+  assert.match(privacy, /if the app crashed, it says so the next time it opens/);
   assert.match(
     support,
     /your email address is kept to sign you in, and no other player ever sees it/,
