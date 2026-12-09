@@ -655,7 +655,11 @@ account, and answers 204 signed in or not.
 word lists make (`backend/pitch-server/names.mjs`, the pitch server's own check over
 `names-words.json`, which `check` holds to the engine: the engine is not loaded here): a
 default name ("Player 1") or anything typed is `400 bad-name`. `king` not one of the nine
-is `400 bad-king`. `city` must be one the city search gives: the function asks the
+is `400 bad-king`. `city` is optional (Throwing Wood 2.1.2, the profile's "city
+optional"): left out, `null` or `""` saves a card without a city, and so without a
+country or a point; `account`'s `card.city` is then `null`, the card token carries
+neither, and `pitches/near` signed in with no point is `400 bad-place`. A city given must
+be one the city search gives: the function asks the
 search again for its name and the card is refused (`400 bad-city`) unless the same city,
 region, country and rounded point come back, so nothing typed reaches another player.
 The search not answering is `503 unavailable`. Change it as often as you like (within the
@@ -672,7 +676,8 @@ The tests and the stand-in search a fixed list (`FAKE_PLACES`).
 hour (`CARD.ttl`), which a client sends on its revision 3 `join` (PROTOCOL.md section
 3b). The token is `tw1.<payload>.<mac>`: the payload is the JSON
 `{ "v": 1, "acct": "<account id>", "name", "king", "country", "city": { "name",
-"region" }, "iat", "exp" }` (times in seconds; `country` is the city's) in base64url
+"region" }, "iat", "exp" }` (times in seconds; `country` is the city's, and a card
+without a city carries neither `country` nor `city`) in base64url
 without padding, and the mac is HMAC-SHA256 of the text `tw1.<payload>` under the card
 key, base64url without padding (`backend/pitch-server/card.mjs`, shared by both sides).
 The pitch shows others the name, king and country, and names the account only in its

@@ -2250,7 +2250,7 @@ function keptCard(c) {
     typeof c.acct === "string" &&
     typeof c.name === "string" &&
     typeof c.king === "string" &&
-    typeof c.country === "string"
+    (typeof c.country === "string" || c.country == null)
   );
 }
 
