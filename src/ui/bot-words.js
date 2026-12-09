@@ -81,11 +81,24 @@ export function botName(level) {
 export const shownSide = (name, level) =>
   name === "Computer" ? botName(level) : name;
 // The level of the side a match's start names "Computer" (a match against the
-// computer: its player's level), else the match's `computer` option, else null.
+// computer: its player's level), else the match's `computer` option, else null. The
+// start is a snapshot as the trail keeps it (JSON text, the options under `opts`), or
+// the options themselves.
 export function botLevelOf(start) {
-  for (const s of ["A", "B"]) {
-    const t = start?.teams?.[s];
-    if (t?.name === "Computer") return t.players?.[0]?.level ?? null;
+  let s = start;
+  if (typeof s === "string")
+    try {
+      s = JSON.parse(s);
+    } catch {
+      return null;
+    }
+  const o = s?.opts && typeof s.opts === "object" ? s.opts : s;
+  for (const side of ["A", "B"]) {
+    const t = o?.teams?.[side];
+    if (t?.name === "Computer") {
+      const level = t.players?.[0]?.level;
+      return typeof level === "string" ? level : null;
+    }
   }
-  return start?.computer ?? null;
+  return typeof o?.computer === "string" ? o.computer : null;
 }
