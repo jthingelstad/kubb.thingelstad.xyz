@@ -157,6 +157,11 @@ browserTest(
     // the facts are worked out off the page: the winner card stays live meanwhile
     await page.waitForSelector("[data-test=badge-moment]", { timeout: 60000 });
     assert.equal(await page.locator(".badge-faded").count(), 1);
+    // nothing on the card reads "null" (a missing button is left out, not written)
+    assert.doesNotMatch(
+      await page.textContent("[data-test=badge-moment]"),
+      /null/,
+    );
     const changes = await page
       .locator("[data-test=badge-change]")
       .allTextContents();
@@ -187,6 +192,10 @@ browserTest(
       ),
     );
     assert.equal(await page.locator(".badge-faded").count(), 0);
+    assert.doesNotMatch(
+      await page.textContent("[data-test=badge-moment]"),
+      /null/,
+    );
     assert.deepEqual(api.state.games.at(-1), {
       signedIn: true,
       mode: "solo",
