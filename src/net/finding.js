@@ -102,7 +102,7 @@ export const FIND_WORDS = {
   botSpoken: "bot",
   signedIn: "Signed in",
   // a pitch's place, in its lobby (src/ui/pitch-place.js)
-  placeTitle: "This pitch's place",
+  placeTitle: "About this pitch",
   placeLead:
     "Give this pitch a name and set where it is. Open, nearby, it shows in Pitches near me for anyone nearby.",
   placeNone: "No place yet.",

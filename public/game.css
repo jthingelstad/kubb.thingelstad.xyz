@@ -3309,6 +3309,12 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
 .tag.signed-in {
   margin-left: 6px;
 }
+/* About this pitch, near the end of the lobby (2.1.2): its own group under a hairline */
+.lobby-finding {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 2px solid var(--hairline);
+}
 .lobby-finding .pitch-place {
   display: flex;
   flex-direction: column;

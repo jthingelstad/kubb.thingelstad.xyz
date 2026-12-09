@@ -261,8 +261,11 @@ export class Lobby {
     this.el = h(
       "div.card.options.lobby",
       { "data-test": "lobby" },
+      // the Lobby board's order (2.1.2): the pitch and SHARE first, then the teams,
+      // then the match, then About this pitch near the end
       h("p.kicker", `PITCH ${code}  `, this.status),
       this.pitchNameEl,
+      h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
       h("h2.display", "Pick a side"),
       this.tonightEl,
       this.you.el,
@@ -270,16 +273,15 @@ export class Lobby {
       this.teamsEl,
       this.said,
       h("div.watch-row", this.watchList, this.sitOut),
-      h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
-      // a pitch's place and WATCH THIS PITCH (2.1, src/ui/pitch-place.js), while
-      // socialOn("pitches")
+      this.games.el,
+      this.lastLine,
+      this.optionsBox,
+      // About this pitch: its place, Who can find it, FOLLOW (2.1, src/ui/pitch-place.js),
+      // while socialOn("pitches")
       (this.finding = h("div.lobby-finding", {
         "data-test": "lobby-finding",
         hidden: true,
       })),
-      this.games.el,
-      this.lastLine,
-      this.optionsBox,
       this.engineNote,
       this.note,
       h(
