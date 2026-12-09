@@ -685,6 +685,96 @@ for (const kind of ["memory", "dynamo"]) {
     );
   });
 
+  test(`${kind}: a player kept before the pitch had a place counts once it has one, and leaving takes back only what was counted`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("a@example.com");
+    const b = await s.signIn("b@example.com");
+    const keep = (n, accounts) =>
+      s.push("keep", {
+        n,
+        at: T0 + n,
+        started: T0,
+        meta: {},
+        h0: "h",
+        log: [{ a: { t: "x" }, h: "h1", ts: T0 }],
+        accounts,
+      });
+    await s.opened();
+    // a and b play before the pitch has a place: nothing to count them on
+    await keep(1, { A: [a.id], B: [b.id] });
+    assert.equal(await s.store.get(`pitch#${CODE}`, "place"), null);
+    await s.place(a.cookie, { listed: true });
+    // a plays again: counted now, once
+    await keep(2, { A: [a.id], B: [null] });
+    await keep(3, { A: [a.id], B: [null] });
+    const regulars = async () =>
+      (await s.call("GET", `/pitch/${CODE}/place`)).json.place.regulars;
+    assert.equal(await regulars(), 1);
+    // b was never counted: leaving takes nothing away
+    assert.equal(
+      (await s.call("DELETE", "/account", { cookie: b.cookie })).status,
+      204,
+    );
+    assert.equal(await regulars(), 1);
+    // a was: one fewer, and never below none
+    assert.equal(
+      (await s.call("DELETE", "/account", { cookie: a.cookie })).status,
+      204,
+    );
+    assert.equal(await regulars(), 0);
+  });
+
+  test(`${kind}: changing a place keeps a keep's counts made while it was changed`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("a@example.com");
+    await s.opened();
+    await s.place(a.cookie, { listed: true });
+    // a match ends between the change's read of the place and its write
+    const get = s.store.get;
+    let armed = true;
+    s.store.get = async (pk, sk) => {
+      const row = await get(pk, sk);
+      if (armed && sk === "place") {
+        armed = false;
+        await s.push("keep", {
+          n: 1,
+          at: T0 + 1,
+          started: T0,
+          meta: {},
+          h0: "h",
+          log: [{ a: { t: "x" }, h: "h1", ts: T0 }],
+          accounts: { A: [a.id], B: [null] },
+        });
+      }
+      return row;
+    };
+    const changed = await s.place(a.cookie, {
+      proof: undefined,
+      scene: "snow",
+      town: VISBY,
+      listed: true,
+    });
+    s.store.get = get;
+    assert.equal(changed.status, 200);
+    const p = (await s.call("GET", `/pitch/${CODE}/place`)).json.place;
+    assert.deepEqual(
+      [p.scene, p.town.name, p.games, p.regulars, p.last],
+      ["snow", "Visby", 1, 1, T0 + 1],
+    );
+    // the map follows the change: off Minneapolis, on in Visby
+    assert.deepEqual(
+      (await s.call("GET", "/pitches/near", { query: "lat=45&lon=-93.3" })).json
+        .pitches,
+      [],
+    );
+    assert.deepEqual(
+      (
+        await s.call("GET", "/pitches/near", { query: "lat=57.6&lon=18.3" })
+      ).json.pitches.map((x) => x.code),
+      [CODE],
+    );
+  });
+
   test(`${kind}: download my data and delete the account carry the new rows`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("a@example.com");

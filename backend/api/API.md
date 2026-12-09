@@ -823,9 +823,14 @@ nothing (`kept: false, why: "off"`); without the Team ID and topic it sends no A
 sets `last`. For each signed-in player it names (`body.accounts`, the seats' accounts of
 PROTOCOL.md section 3b, `{ A: [acct | null], B: [...] }`, read by `seatAccounts` in
 `social.mjs`: each account once, the empty seats left out), it counts that player's games
-there, and their first makes them a regular. A match with no signed-in seat makes no
-regulars. A keep sent again counts nothing twice; a count that fails is
-logged and the keep is taken all the same.
+there, and their first match on a pitch with a place makes them a regular: one
+transaction marks their `player#` row `counted` and adds one to the place's `regulars`,
+so a player who played before the pitch had a place is counted at their next match
+after it has one, and never twice. Deleting an account takes one off `regulars` only for
+a row marked `counted`, and never below none. A match with no signed-in seat makes no
+regulars. A keep sent again counts nothing twice; a count that fails is logged and the
+keep is taken all the same. Changing a place writes only the fields its maker edits
+(an update, never the whole row), so a keep's counts made at the same time are kept.
 
 The card key, `throwing-wood/card-key`, is the pitches stack's own (`CardKey`, generated
 by Secrets Manager, never copied by anyone): the client function reads it
@@ -862,7 +867,7 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `device#<hash>`       | `acct`           | `{ id }`: which account a push token is with                                                                                  |
 | `pitch#<code>`        | `place`          | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }`                                           |
 | `pitch#<code>`        | `watcher#<id>`   | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                             |
-| `pitch#<code>`        | `player#<id>`    | `{ games, first, last }`: a regular                                                                                           |
+| `pitch#<code>`        | `player#<id>`    | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                               |
 | `near#<area>`         | `pitch#<code>`   | `{ point }`: a listed pitch on the map                                                                                        |
 
 `account/export` carries the account's places (`places`), watched pitches (`watching`),
