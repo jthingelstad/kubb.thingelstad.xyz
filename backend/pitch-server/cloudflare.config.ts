@@ -95,9 +95,6 @@ export default defineConfig(({ mode }) => {
         ...(w.owner ? { PUSH_URL: bindings.text(PUSH_URL) } : {}),
         // the lines that are not failures are written too (src/log.mjs)
         LOG: bindings.text("1"),
-        // a Kid match's start refused (PROTOCOL.md "Kid matches"): "on" on release day
-        // only, with VERSION bumped; until then every match starts as before
-        REFUSE_KID: bindings.text("off"),
         // the three house pitches and Playing now's sections of GET /open (PROTOCOL.md
         // "House pitches", section 5 "open"): on since 18 (Jamie, 2026-12-09: "turn on
         // everything you can as long as it doesn't break the 2.0 games"). A 2.0 app reads

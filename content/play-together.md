@@ -19,8 +19,6 @@ A pitch is one game's place, with its own link. Start one, send the link to frie
 
 The host can add bots to either side, each at its own level: Beginner, Club or Pro. Three friends can take on three bots, or two people can each have a Pro bot as a partner. A side nobody joins is played by a bot. Bots are always marked as bots.
 
-Kid mode is played on one device, never on a pitch. [How to play](/rules/#kid) says what changes.
-
 ## While you play
 
 - **Watch every throw.** When it is someone else's turn, you see their aim move as they line up, then the throw itself.

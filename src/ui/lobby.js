@@ -28,7 +28,7 @@ import { segBar } from "./seg.js";
 import { sceneId, takesScene } from "../render/scenes.js";
 import { sceneTiles } from "./scene-tiles.js";
 import { ROW_ORDER, togoUsed } from "./cards.js";
-import { pitchTakesKid, withoutKid } from "../game/kid-mode.js";
+import { withoutKid } from "../game/kid-mode.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
 import { FIND_WORDS } from "../net/finding.js";
 
@@ -567,27 +567,18 @@ export class Lobby {
     // next match's engine's (the computer's level since 0.9), the values the room's.
     // An older engine still loading: the five every engine has (`options`), none of
     // the newest's own, until it is in (the pitch draws the lobby again then).
-    // the Computer row's form: the empty side's level, the Kid match switch, or none
-    // While Kid mode is its own game (src/game/kid-mode.js), and on an engine that lists
-    // no Kid (2.1 on: a pitch on it never plays a Kid match), a pitch has no Kid match:
-    // no switch, and no Kid on the empty side's row; the switch stays only to turn off
-    // a Kid match a document already holds (one set before the switch went on).
-    let levels = null;
-    try {
-      levels = engineConstants(mm).LEVELS;
-    } catch {
-      levels = null;
-    }
-    const noKid = !pitchTakesKid(levels);
+    // the Computer row's form: the empty side's level, the Kid match switch, or none.
+    // Kid is gone (src/game/kid-mode.js): no Kid on the empty side's row, and the
+    // switch only to turn off a Kid match a document already holds (a pitch on 1.13
+    // whose 2.0 host chose Kid: docs/MULTIPLAYER.md "Kid matches").
     const computerRow = emptySide
       ? "empty"
-      : anySeat && (!noKid || options.computer === "kid")
+      : anySeat && options.computer === "kid"
         ? "kid"
         : null;
     const key = JSON.stringify([
       isHost,
       options,
-      noKid,
       l.open,
       mm ?? null,
       loaded,
@@ -618,7 +609,7 @@ export class Lobby {
       // the rows are the engine's card for the room's scene (engine 0.14,
       // `pitch.optionRows`): the Scene first, no Surface or Kubbs row (the scene
       // decides its surface and set, one unit since engine 1.10.0), then
-      // Computer level (Kid first since 0.15), Opening, Raising, Wind, as on the solo
+      // Computer level (never Kid), Opening, Raising, Wind, as on the solo
       // card. An engine without optionRows (none carried today) walks its
       // MATCH_OPTIONS without the set, as before.
       const scened = loaded && takesScene(engineConstants(mm));
@@ -627,7 +618,7 @@ export class Lobby {
       try {
         // a shared pitch's card: the Games row too (engine 1.13.1)
         const card = optionRows(this.scene, mm, true);
-        rows = withoutKid(card.rows, noKid);
+        rows = withoutKid(card.rows);
         unavailable = card.unavailable;
       } catch {
         rows = (
@@ -638,10 +629,7 @@ export class Lobby {
               : MATCH_OPTIONS.filter(([k]) => k in l.options)
         ).filter(([k]) => !HIDDEN_ROWS.has(k));
       }
-      rows = withoutKid(
-        rows.filter(([k]) => !HIDDEN_ROWS.has(k)),
-        noKid,
-      );
+      rows = withoutKid(rows.filter(([k]) => !HIDDEN_ROWS.has(k)));
       const sceneRow = rows.find(([k]) => k === "scene");
       this.tiles?.stop();
       this.tiles = null;

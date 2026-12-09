@@ -27,7 +27,7 @@ plays 2.1.
   the version label's "Also plays") name both; browser tests of a pitch play the newest by
   default and the live older one where a page announces only it; and the new minor's
   CHANGELOG and docs/CLIENTS.md section say what else the page must do (for 2.1, Kid:
-  docs/CLIENT.md "Kid mode, its own game").
+  docs/CLIENT.md "Kid matches").
 - **Live** means the page announces it on a pitch beside the newest (`Pitch.carries` is
   `engines.live()`: the newest and each live older engine, newest first), so the room's
   engine (`pitch.engineFor`, "Playing together") is the newest every player and the host

@@ -22,7 +22,6 @@
 import { apiCall, asciiJson } from "./api.js";
 import { CLIENT } from "./sync.js";
 import { LOG_BUDGET } from "./lobby.js";
-import { kidModeOn, kidStart } from "../game/kid-mode.js";
 
 // As backend/api/checks.mjs LIMITS and backend/reels/check.mjs (the share test checks).
 export const SHARE_LIMITS = Object.freeze({
@@ -94,14 +93,11 @@ export function nameFromMatch(names, start, fallback) {
 }
 
 // Is this a match that may be shared: a finished match of the person (side A) against
-// the computer (side B), with its whole trail? While Kid mode is its own game, never a
-// Kid match.
-export function shareable({ trail, need, kidMode = kidModeOn() }) {
+// the computer (side B), with its whole trail?
+export function shareable({ trail, need }) {
   if (trail?.kind !== "match" || need?.kind !== "over") return false;
   if (typeof trail.start !== "string" || !Array.isArray(trail.actions))
     return false;
-  // never a Kid match while Kid mode is its own game (src/game/kid-mode.js)
-  if (kidMode && kidStart(trail.start)) return false;
   try {
     const cpu = JSON.parse(trail.start)?.opts?.cpu;
     return (

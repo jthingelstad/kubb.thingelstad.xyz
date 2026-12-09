@@ -8,9 +8,8 @@
 //   /settings/         the device's settings, from the web game's page
 //   /p/<code>?solo=1   a match against the computer on this pitch
 //   /p/<code>?watch=1  the computer against itself, match after match
-//   /p/<code>?kid=1    Kid mode: a Kid match against the Kid computer on this device,
-//                      while the `kidMode` switch is on (src/game/kid-mode.js); else
-//                      the same as ?solo=1
+//   /p/<code>?kid=1    the same as ?solo=1 (KID MODE's old link; Kid is gone,
+//                      src/game/kid-mode.js)
 //   /p/<code>?observe=1  a shared pitch watched without a seat (docs/OBSERVER.md)
 //   /p/<code>          a shared pitch: the lobby, then a match with friends
 //                      on the link (src/net/pitch.js, docs/MULTIPLAYER.md),
@@ -40,12 +39,7 @@ import { openSettingsPage } from "./ui/settings.js";
 import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
-import {
-  kidModeOn,
-  kidOptions,
-  kidStart,
-  saveForMode,
-} from "./game/kid-mode.js";
+import { kidStart } from "./game/kid-mode.js";
 import { h, button } from "./ui/dom.js";
 import { startPitch, tune as pitchTune } from "./net/pitch.js";
 import { WatchView } from "./ui/watch-view.js";
@@ -167,16 +161,6 @@ if (config.mode !== "embed")
     onCount: testing ? (kind, name) => counted.push(`${kind}:${name}`) : null,
   });
 const count = counter();
-// Whether the match on the Game is a Kid match (the engine's view says so, 0.15.0):
-// a Kid match counts only its start and its end (docs/ANALYTICS.md).
-const kidMatch = (game) => {
-  try {
-    return !!game.engine.view()?.kid;
-  } catch {
-    return false;
-  }
-};
-
 // the page carries the loading card from its first paint (src/site/layout.mjs LOADING);
 // the game's home has none (its menu is up from the first paint), so a card that is
 // never shown stands in for it
@@ -430,11 +414,7 @@ export const homeTune = {
 
 async function bootHome() {
   count.screen("/home");
-  // KID MODE on the menu, while the switch is on (src/game/kid-mode.js); the link is
-  // in the page, hidden, from its first paint (src/site/landing.mjs homeScreen)
   socialReady().then(() => {
-    const kidLink = document.querySelector("[data-kid]");
-    if (kidLink) kidLink.hidden = !kidModeOn();
     // "Bot" for "computer" while `bots` is on (src/ui/bot-words.js); the page's own
     // words, from its first paint, are today's
     for (const el of document.querySelectorAll(
@@ -603,22 +583,17 @@ async function boot() {
   const asked =
     mode !== "pitch" ? sceneFromQuery(location.search, MATCH_OPTIONS) : null;
   let pitch = null;
-  // KID MODE's page (the `kidMode` switch on, src/game/kid-mode.js): "Kid mode is just
-  // playing" (Jamie, 2026-12-09): no FEEDBACK and nothing counted
-  const kidPage = mode === "solo" && params.get("kid") === "1" && kidModeOn();
-  if (kidPage) count.hush();
-  // Feedback goes to the api: none in this build, no SEND FEEDBACK; none in Kid mode.
-  const report =
-    apiUrl() && !kidPage
-      ? () =>
-          openReport(ui, {
-            game,
-            mode,
-            config,
-            pitch,
-            url: apiUrl(),
-          })
-      : null;
+  // Feedback goes to the api: none in this build, no SEND FEEDBACK.
+  const report = apiUrl()
+    ? () =>
+        openReport(ui, {
+          game,
+          mode,
+          config,
+          pitch,
+          url: apiUrl(),
+        })
+    : null;
   // a shared pitch's finished match is read from its own engine (docs/ENGINES.md)
   const sheet = () =>
     pitch?.openSheet ? pitch.openSheet() : openSheet(ui, { game });
@@ -712,8 +687,6 @@ async function boot() {
         ...env,
         menu,
         asked,
-        // KID MODE on the home menu (src/game/kid-mode.js)
-        kid: kidPage,
       });
     else startWatch(game, cards, { ...env, menu, asked });
   } else if (navigator.onLine === false) {
@@ -845,11 +818,7 @@ const takesThrow = () => {
   }
 };
 
-function startSolo(
-  game,
-  cards,
-  { sheet, record, recording, menu, asked, kid = false },
-) {
+function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   game.seat = { sides: ["A"], cpu: true };
   game.localSide = "A";
   // the computer's turn at 1x, 2x or 4x, or skipped (engine 1.4; Game.cpuFactor)
@@ -889,12 +858,10 @@ function startSolo(
     locks.delete(id);
   };
   const playingId = () => matchId(game.trail?.start);
-  // the counts of a match starting and ending (docs/ANALYTICS.md): a Kid match its
-  // start and end alone; a solo match the screen, its scene and the computer's level
+  // the counts of a match starting and ending (docs/ANALYTICS.md): the screen, its
+  // scene and the computer's level
   let finished = null;
   const countStart = (o) => {
-    count.setKid(kidMatch(game));
-    if (count.kid) return count.action("match_started_kid");
     count.screen("/solo");
     count.action("match_started_solo");
     const scene = sceneAction(currentScene(o.scene));
@@ -972,23 +939,16 @@ function startSolo(
       // the winner card of a match this device played, once a match
       if (finished !== id) {
         finished = id;
-        count.action(
-          kidMatch(game) ? "match_finished_kid" : "match_finished_solo",
-        );
+        count.action("match_finished_solo");
       }
-      // a Kid match while Kid mode is its own game never leaves the device: not
-      // recorded, no SHARE (src/game/kid-mode.js)
-      const kidOnly = kidModeOn() && kidStart(game.trail?.start);
-      // the badge moment (docs/CLIENT.md "Badges"): never a Kid match, never on an
-      // engine before badges; the match goes with the sign-in cookie, so a signed-in
-      // player's earns
-      const badges =
-        !kidOnly && !kidMatch(game) && engineHasBadges(game.engine?.version)
-          ? badgesEnv(game.engine)
-          : null;
+      // the badge moment (docs/CLIENT.md "Badges"): never on an engine before badges;
+      // the match goes with the sign-in cookie, so a signed-in player's earns
+      const badges = engineHasBadges(game.engine?.version)
+        ? badgesEnv(game.engine)
+        : null;
       const trail = game.trail;
       let sentMessage = null;
-      if (!recording || kidOnly) {
+      if (!recording) {
         clearSave(id);
         letGo(id);
       } else {
@@ -1007,13 +967,12 @@ function startSolo(
       }
       share?.destroy();
       share =
-        apiUrl() && !kidOnly && shareable({ trail: game.trail, need })
+        apiUrl() && shareable({ trail: game.trail, need })
           ? new Share({ root: ui, game, url: apiUrl() })
           : null;
       if (testing && window.__kubb) window.__kubb.share = share;
       cards.winner(need, {
-        // Kid mode's PLAY AGAIN is another Kid match, with no card
-        rematch: () => (kid ? playKid() : options()),
+        rematch: () => options(),
         sheet,
         home,
         // SHARE: the share card, which makes the match's link and its reel
@@ -1053,7 +1012,7 @@ function startSolo(
           known: knownFrom(mine),
         },
       ],
-      next: { label: "PLAY AGAIN", run: () => (kid ? playKid() : options()) },
+      next: { label: "PLAY AGAIN", run: () => options() },
       keep: async () => {
         if (!(await b.signIn())) return null;
         if (!message() || !apiUrl()) return null;
@@ -1066,14 +1025,7 @@ function startSolo(
       },
     });
   };
-  // KID MODE: straight into a Kid match, no options card (src/game/kid-mode.js)
-  const playKid = () =>
-    play({
-      ...kidOptions(soloSaved(asked ? { scene: asked } : null), SOLO_DEFAULTS),
-      name: game.playerName,
-    });
   const begin = () => {
-    if (kid) return playKid();
     // PLAY NOW on the landing page (?play=1, src/site/landing.mjs): a device with no
     // kept match options plays at once on FIRST_MATCH, kept as the card's options as
     // START keeps them, so the next PLAY NOW opens the card; else the card as ever.
@@ -1104,7 +1056,6 @@ function startSolo(
       // is entered and leaves the slot (onNeed), so nothing is written here
       game.resumeMatch(save);
       // a match carried on is the same match: the screen again, no new start
-      count.setKid(kidMatch(game));
       count.screen("/solo");
     } catch (err) {
       console.warn("The kept match could not be resumed:", err);
@@ -1120,10 +1071,7 @@ function startSolo(
   // one being played in another tab
   // (the newest engine or a live older one: one kept for replays alone is not played on)
   const found = keptSave(engines.live());
-  const { old } = found;
-  // only this mode's: with kidMode on, KID MODE never resumes a regular match nor the
-  // solo card a Kid one; the other's save stays for its own mode (src/game/kid-mode.js)
-  const save = saveForMode(found.save, kid);
+  const { old, save } = found;
   // one made on an older engine than the page carries: told once, plainly, then the
   // normal start (the save is gone, so a reload does not tell it again)
   if (old) {
@@ -1150,8 +1098,17 @@ function startSolo(
     return;
   }
   if (!save) return begin();
-  matchHeld(save.id).then((held) => {
+  matchHeld(save.id).then(async (held) => {
     if (held) return begin();
+    // a Kid match KID MODE kept before Kid was taken out (src/game/kid-mode.js): let go
+    // without a word, never offered, never recorded
+    if (kidStart(save.start)) {
+      if (await own(save.id)) {
+        clearSave(save.id);
+        letGo(save.id);
+      }
+      return begin();
+    }
     // one that is already over (the page went during its last throw): straight to its
     // winner card, which records it; never offered
     if (save.over) return resume(save);
@@ -1238,7 +1195,7 @@ function startWatch(game, cards, { sheet, record, menu, asked }) {
       seed: Math.floor(Math.random() * 2 ** 31),
       teams: { A: team("North"), B: team("South") },
       cpu: "both",
-      // the card's Computer level for both (Kid makes it a Kid match, engine 0.15)
+      // the card's Computer level for both
       ...(takesComputer() ? { computer: o.computer } : {}),
       first,
       opening: o.opening,

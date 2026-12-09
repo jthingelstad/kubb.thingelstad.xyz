@@ -78,7 +78,6 @@ test("the file has exactly the contract's fields", () => {
   for (const v of Object.values(f.features)) assert.equal(typeof v, "boolean");
   assert.deepEqual(Object.keys(f.social), [
     "accounts",
-    "kidMode",
     "pitches",
     "badges",
     "names",
@@ -149,7 +148,6 @@ test("the App Store's version is the one set by hand, never the repository's", (
     { ...SOCIAL },
     {
       accounts: true,
-      kidMode: true,
       pitches: true,
       badges: true,
       names: true,
@@ -313,7 +311,6 @@ test("it is cached briefly, never for long", () => {
 test("the social switches: exactly the list, each true or false", () => {
   assert.deepEqual(SOCIAL_NAMES, [
     "accounts",
-    "kidMode",
     "pitches",
     "badges",
     "names",
@@ -323,7 +320,6 @@ test("the social switches: exactly the list, each true or false", () => {
   assert.doesNotThrow(() =>
     checkSocial({
       accounts: true,
-      kidMode: false,
       pitches: false,
       badges: false,
       names: false,
@@ -335,7 +331,6 @@ test("the social switches: exactly the list, each true or false", () => {
     () =>
       checkSocial({
         accounts: false,
-        kidMode: false,
         pitches: false,
         badges: true,
         names: false,
@@ -347,9 +342,8 @@ test("the social switches: exactly the list, each true or false", () => {
   assert.throws(
     () =>
       checkSocial({
-        kidMode: false,
-        accounts: false,
         pitches: false,
+        accounts: false,
         badges: false,
         names: false,
         bots: false,
@@ -360,7 +354,6 @@ test("the social switches: exactly the list, each true or false", () => {
     () =>
       checkSocial({
         accounts: "yes",
-        kidMode: false,
         pitches: false,
         badges: false,
         names: false,
@@ -374,7 +367,6 @@ test("the social switches: exactly the list, each true or false", () => {
       checkSettings({
         social: {
           accounts: 1,
-          kidMode: false,
           pitches: false,
           badges: false,
           names: false,
@@ -386,7 +378,6 @@ test("the social switches: exactly the list, each true or false", () => {
   const f = versionsFile(release, {
     social: {
       accounts: true,
-      kidMode: false,
       pitches: false,
       badges: false,
       names: false,
@@ -395,7 +386,6 @@ test("the social switches: exactly the list, each true or false", () => {
   });
   assert.deepEqual(f.social, {
     accounts: true,
-    kidMode: false,
     pitches: false,
     badges: false,
     names: false,

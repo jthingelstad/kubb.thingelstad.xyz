@@ -598,10 +598,8 @@ browserTest(
 browserTest(
   "the lobby: a seat added, re-levelled, moved across and removed; six a team; START with no person; Kid",
   async () => {
-    // The switch-off path: a Kid match on a pitch on 1.13 with seats (below) is offered
-    // only while `kidMode` is off (src/game/kid-mode.js pitchTakesKid), so these pages
-    // take the site's file with every social part off, and read "computer" (with
-    // `bots` on, "bot": the two tests above).
+    // These pages take the site's file with every social part off, and read
+    // "computer" (with `bots` on, "bot": the two tests above).
     const code = makePitchCode();
     const host = await join(code, "Mighty Maple", "portrait", null, {
       off: true,
@@ -725,10 +723,12 @@ browserTest(
     });
     assert.deepEqual(fit, { over: 0, small: 0, wide: true });
 
-    // Kid: a pitch on 2.1 plays no Kid match (the engine's 2.1.0: Kid is a game of its
-    // own), so no Kid match switch; on 1.13, kept live for the App Store's 2.0 apps (the
-    // host announces only 1.13, as such an iPhone on the pitch makes it play), every seat
-    // reads Kid, keeping its own level for when Kid goes off
+    // Kid: gone from the web (src/game/kid-mode.js), so no Kid match switch, on 2.1 or
+    // on 1.13. A pitch on 1.13 is kept live for the App Store's 2.0 apps (the host
+    // announces only 1.13, as such an iPhone on the pitch makes it play), and a 2.0 host
+    // may still choose Kid there: written into the document here as that app writes it,
+    // every seat reads Kid, keeping its own level for when Kid goes off, and the switch
+    // is there only to turn it off
     assert.equal(
       await host.locator("[data-key=computer-kid]").count(),
       0,
@@ -745,7 +745,19 @@ browserTest(
       p.roomKey = null;
       return p.roomEngine().engine === "1.13";
     });
-    await host.click("[data-key=computer-kid] .seg-btn[data-value=on]");
+    assert.equal(
+      await host.locator("[data-key=computer-kid]").count(),
+      0,
+      "1.13: no Kid match switch",
+    );
+    const kidByTwoZero = () =>
+      host.evaluate(() =>
+        window.__kubb.pitch.room.update((d) => ({
+          ...d,
+          settings: { ...d.settings, computer: "kid" },
+        })),
+      );
+    await kidByTwoZero();
     await waitFor(host, () =>
       [...document.querySelectorAll("[data-seat]")].every(
         (r) => r.dataset.level === "kid",
@@ -774,7 +786,11 @@ browserTest(
         (r) => r.dataset.level === "club",
       ),
     );
-    await host.click("[data-key=computer-kid] .seg-btn[data-value=on]");
+    await waitFor(
+      host,
+      () => !document.querySelector("[data-key=computer-kid]"),
+    );
+    await kidByTwoZero();
     await waitFor(
       host,
       () => window.__kubb.pitch.room.doc.settings?.computer === "kid",

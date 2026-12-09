@@ -76,7 +76,6 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `COMMIT_ORDER`           | `relay-first` (the core's default) or `write-first`                                              |
 | `DEV_WRITE_FIRST_PREFIX` | local only: codes starting with it run write first, to compare the two                           |
 | `UNKNOWN_PITCH`          | `open` (default) or `refuse`                                                                     |
-| `REFUSE_KID`             | `on`: a Kid match's `start` is refused `kid` (PROTOCOL.md "Kid matches"); `off`                  |
 | `HOUSE_PITCHES`          | `on`: the three house pitches and GET /open's `house` (PROTOCOL.md 4b); `off`                    |
 | `PLAYING_NOW`            | `on`: GET /open's `join` and `watch` (PROTOCOL.md section 5 "open"); `off`                       |
 | `HOUSE_CODES_LOCAL`      | local and tests only: `beginner=<code>,club=<code>,pro=<code>` (`src/house.mjs`)                 |
@@ -97,8 +96,7 @@ Plain variables (`env` in `cloudflare.config.ts`, `vars` in `wrangler.jsonc`;
 | `PUSH_TRIES_MAX`         | attempts before a push is given up (40, about 2 h 45 min)                                        |
 | `LISTING_GAP_MS`         | at most one report to the open games list a pitch in this long (1000)                            |
 
-None of these is set on either Worker today but `REFUSE_KID`, `off` until release day,
-and `HOUSE_PITCHES`, `PLAYING_NOW` and `WATCH_PUSH`, `on` since 18 (anything but exactly
+None of these is set on either Worker today but `HOUSE_PITCHES`, `PLAYING_NOW` and `WATCH_PUSH`, `on` since 18 (anything but exactly
 `on` is off): the defaults are the ones above, each a positive integer when set (anything
 else keeps the default). PROTOCOL.md section 9 says what honest play needs of them.
 

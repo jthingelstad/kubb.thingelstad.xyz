@@ -80,18 +80,6 @@ function rules({ tinylytics, config = {} }) {
   ${cards}
   </ol>
 </section>
-<section class="frame prose" aria-labelledby="kid">
-  <h2 class="display" id="kid">A Kid match</h2>
-  <p>Play Kid mode and the whole match is gentler, for both sides. It is made for children to have fun with kubb.</p>
-  <ul>
-    <li>Each side has three base kubbs, not five.</li>
-    <li>Throw your kubbs and batons from the Kid line, two metres in front of your own line. A cone marks each end. The king shot is still from your own line.</li>
-    <li>Knock the king down too early and he is stood back up. Nobody loses for it, and the turn goes on.</li>
-    <li>A kubb thrown out twice is stood up for you. There are no punishment kubbs.</li>
-    <li>A baton that spins flat still counts.</li>
-    <li>The meter is wider, so more throws go where you aim.</li>
-  </ul>
-</section>
 <section class="frame prose article" aria-labelledby="the-rules-in-full">
 ${fragment("rules-in-full", config)}
 </section>
@@ -104,7 +92,7 @@ ${signup()}`;
     path: "/rules/",
     title: `How to play Kubb · ${SITE_TITLE}`,
     description:
-      "How to play kubb: the rules in five short cards, then in full, from the 2-4-6 opening to the king shot. And a gentler Kid match.",
+      "How to play kubb: the rules in five short cards, then in full, from the 2-4-6 opening to the king shot.",
     body,
     tinylytics,
     app: APP_STORE_URL ? APP_STORE_ID : null,
@@ -125,7 +113,7 @@ ${signup()}`;
 // "Accounts" (the mail through SES, Turnstile, the 15 minutes, the 14 and 90 days, the
 // city to 0.1 degree, Open-Meteo, the newsletter only once the link or code is used).
 // A pitch's place and Pitches near me use a point to 0.01 degree (API.md "Pitch places",
-// src/net/where.js); Kid mode counts nothing (src/net/counts.js hush).
+// src/net/where.js).
 function privacy({ tinylytics, config = {} }) {
   const body = `<section class="frame intro">
   <h1 class="display">Privacy</h1>
@@ -152,7 +140,7 @@ function privacy({ tinylytics, config = {} }) {
   <p>An account has a player card: a name you pick from the game’s words, one of the nine kings, and a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
   <p>On a pitch, the others see your card’s name, its king and your country, never your city or your address. With badges, they see your badges too.</p>
   <p>When you are signed in, a match you finish against a bot is sent to the game server when it ends, from the website and from the apps, so your badges can count it; it is kept privately, like any recorded match, and is not shared unless you press SHARE AND MAKE THE REEL. Signed out, the apps keep it on your device.</p>
-  <p>When you play signed in, on a pitch or against a bot, the game keeps what your seat did in that match: how many kubbs each throw knocked down, the result, the date, and the level of any bot. Your badges are counted from those. A Kid mode match is never kept.</p>
+  <p>When you play signed in, on a pitch or against a bot, the game keeps what your seat did in that match: how many kubbs each throw knocked down, the result, the date, and the level of any bot. Your badges are counted from those.</p>
   <p>The game keeps which pitches you watch: each pitch you play on while signed in, but the house pitches, and any you choose to watch. When you stop watching one, it keeps that too, so playing there again does not start it again. On an iPhone or iPad it keeps the address Apple gives the app for its notifications. A notification names the pitch and how many are waiting, never who.</p>
   <p>A pitch you start can have a name, where it is and, if you choose, a place on the list of pitches near you. Where it is comes from your device’s location, only when you press USE MY LOCATION, or from a town you pick, and it is kept only to about 1 km. A listed pitch shows its name, how far away it is, how many signed-in players have played there and how often it is played, never who made it or its exact spot.</p>
   <p>Pitches near me, on the game’s home, uses your device’s location only when you press USE MY LOCATION or have already allowed it for this site; otherwise, signed in, it uses your card’s city. The location goes to the game server rounded to about 1 km, only to find the pitches near it, and is not kept.</p>
@@ -169,7 +157,7 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="app-counts">
   <h2 class="display" id="app-counts">Counting in the game</h2>
-  <p>The game, in your browser and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro, counts how often its screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then it sends those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (web browser, iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and, from the apps, the app’s version. Never your name, a team, a pitch’s link or the page’s address, a score or anything you type. Kid mode counts nothing at all.</p>
+  <p>The game, in your browser and in the apps for iPhone, iPad, Apple TV and Apple Vision Pro, counts how often its screens are opened and a few things are done, such as a match started or finished, a scene picked or a pitch made. Now and then it sends those counts to Tinylytics: names from a fixed list and how many of each, with the kind of device (web browser, iPhone, iPad, Mac, Apple TV or Apple Vision Pro) and, from the apps, the app’s version. Never your name, a team, a pitch’s link or the page’s address, a score or anything you type.</p>
   <p>Nothing ties the counts to you or your device. Each day the game makes up a new random number, kept only while it runs (in a browser, while the page is open), so Tinylytics can tell roughly how many devices played that day; Tinylytics does not keep it. The counts are used only to see which parts of the game are played, and they are not used for advertising or tracking.</p>
 </section>
 <section class="frame prose" aria-labelledby="newsletter">

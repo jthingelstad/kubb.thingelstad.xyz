@@ -25,7 +25,7 @@ const release = { version: "1.0.0", engine: "1.13.13" };
 
 test("a part is on only when the file says exactly true", () => {
   assert.deepEqual(
-    readSocial({ schema: 1, social: { accounts: true, kidMode: false } }),
+    readSocial({ schema: 1, social: { accounts: true, pitches: false } }),
     { accounts: true },
   );
   for (const v of ["true", 1, null, {}, [true]])
@@ -39,7 +39,6 @@ test("a part is on only when the file says exactly true", () => {
   // today's file: every part on (accounts on 2026-12-09, the rest with web 1.47.0)
   assert.deepEqual(readSocial(versionsFile(release)), {
     accounts: true,
-    kidMode: true,
     pitches: true,
     badges: true,
     names: true,
@@ -50,7 +49,6 @@ test("a part is on only when the file says exactly true", () => {
       versionsFile(release, {
         social: {
           accounts: true,
-          kidMode: true,
           pitches: true,
           badges: true,
           names: true,
@@ -60,7 +58,6 @@ test("a part is on only when the file says exactly true", () => {
     ),
     {
       accounts: true,
-      kidMode: true,
       pitches: true,
       badges: true,
       names: true,
@@ -71,8 +68,8 @@ test("a part is on only when the file says exactly true", () => {
 
 test("the local override: 127.0.0.1 and localhost only, known names only", () => {
   assert.deepEqual(
-    [...forcedSocial("?social=accounts,kidMode,pitches", "127.0.0.1")],
-    ["accounts", "kidMode", "pitches"],
+    [...forcedSocial("?social=accounts,badges,pitches", "127.0.0.1")],
+    ["accounts", "badges", "pitches"],
   );
   assert.deepEqual(
     [...forcedSocial("?social=accounts", "localhost")],
@@ -93,7 +90,7 @@ test("one ask of /versions.json; off before the answer and on any failure", asyn
   let asked = [];
   const fetch = async (url, opts) => {
     asked.push([url, opts.credentials]);
-    return answer({ schema: 1, social: { accounts: true, kidMode: false } })();
+    return answer({ schema: 1, social: { accounts: true, pitches: false } })();
   };
   const p = startSocial({
     fetch,
@@ -105,7 +102,7 @@ test("one ask of /versions.json; off before the answer and on any failure", asyn
   await p;
   assert.deepEqual(asked, [["/versions.json", "omit"]]);
   assert.equal(socialOn("accounts"), true);
-  assert.equal(socialOn("kidMode"), false);
+  assert.equal(socialOn("pitches"), false);
 
   for (const fetch of [
     async () => {
@@ -143,10 +140,10 @@ test("a slow answer is no answer", async () => {
 
 test("the override turns a part on whatever the file says", async () => {
   await startSocial({
-    fetch: answer({ schema: 1, social: { accounts: false, kidMode: false } }),
-    search: "?social=kidMode",
+    fetch: answer({ schema: 1, social: { accounts: false, pitches: false } }),
+    search: "?social=pitches",
     hostname: "127.0.0.1",
   });
-  assert.equal(socialOn("kidMode"), true);
+  assert.equal(socialOn("pitches"), true);
   assert.equal(socialOn("accounts"), false);
 });

@@ -52,7 +52,6 @@ browser tab's freshness, never cached.
   },
   "social": {
     "accounts": true,
-    "kidMode": true,
     "pitches": true,
     "badges": true,
     "names": true,
@@ -97,7 +96,9 @@ The switches (`FEATURES`), each for a fault found in the field, until a fixed bu
 The social release's switches (`SOCIAL`; Jamie, 2026-12-08: everything new is built dark
 behind switches and goes on as a coordinated 2.1, though a web-only part such as accounts
 may go on first, so long as nothing a 2.0 app sees changes). Each starts `false`, and the
-pull request that releases a part sets it `true`. Accounts went on for everyone on the
+pull request that releases a part sets it `true`. A part taken out goes from the list
+(`kidMode` went in web 1.50.0, with Kid itself; Jamie, 2026-12-09): absent is off to
+every reader, so `schema` stays. Accounts went on for everyone on the
 web in web 1.45.0 (Jamie, 2026-12-09), and every other part in web 1.47.0 (Jamie,
 2026-12-09: "turn on everything you can as long as it doesn't break the 2.0 games"), after
 pitch server 18 and the pitches stack's `Badges` went on:
@@ -105,7 +106,6 @@ pitch server 18 and the pitches stack's `Badges` went on:
 | Switch     | On means                                                                                                                                                                                             |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts").                                                                |
-| `kidMode`  | Kid is its own offline mode on the home menu and leaves the level row, which is Beginner, Club and Pro.                                                                                              |
 | `pitches`  | Finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3 joins with the player's card, the house pitches, Playing now's join and watch, pitches near me, a pitch's place and Watch a pitch. |
 | `badges`   | The badge moment at a match's end, the api's badge counts and claims, and the king's adornment on the player card (docs/CLIENT.md "Badges"). Needs `accounts`.                                       |
 | `names`    | The name builder's reels (the engine's themed words) and a pitch's own name, spun from its scene's words (docs/CLIENT.md). Needs `accounts`, and a pitch server deployed with the themed words.      |
@@ -115,7 +115,7 @@ The 2.0 apps ignore the block (a reader ignores fields it does not know). The we
 `social` and nothing else here, once a page, through `socialOn(name)` in
 `src/net/social.js`: one GET of the page's own `/versions.json` at start, and every part
 is off on any failure (no answer, not JSON, another `schema`, a value that is not
-`true`). On 127.0.0.1 and localhost alone, `?social=accounts,kidMode` turns the named
+`true`). On 127.0.0.1 and localhost alone, `?social=accounts,pitches` turns the named
 parts on for a test. The web reads none of `tvos`, `visionos`, `pitch`, `features` or
 `announcement`: it ships a change by deploying.
 

@@ -14,9 +14,7 @@
 // + actions replay it, and the hashes say where this checkout's engine first goes another
 // way); the end (the winner, how it ended, the last hash); and the game file in Planet Kubb
 // Notation (positions included) with its file name. No user agent, no member id (these
-// matches have none), no address. Practice is not a match and is not recorded, and
-// while Kid mode is its own game (the `kidMode` switch, src/game/kid-mode.js) neither is
-// a Kid match: it never leaves the device.
+// matches have none), no address. Practice is not a match and is not recorded.
 //
 // The whole message is held to GAME_LIMITS.bytes as ASCII JSON. Over it, the parts that
 // only help are dropped in this order (listed in `g.dropped`): the hashes, the game file,
@@ -24,7 +22,6 @@
 import { apiCall, asciiJson } from "./api.js";
 import { CLIENT } from "./sync.js";
 import { luaFor } from "../site/config.js";
-import { kidModeOn, kidStart } from "../game/kid-mode.js";
 
 // Kept in step with backend/api/checks.mjs LIMITS (tests/net/record.test.mjs checks).
 export const GAME_LIMITS = Object.freeze({
@@ -141,8 +138,6 @@ export function recordMatch({
   // the message, just before it is sent (a solo match keeps it until it is kept:
   // src/game/solo-save.js "pending")
   onMessage = null,
-  // Kid mode as its own game (src/game/kid-mode.js): a Kid match is never sent
-  kidMode = kidModeOn(),
   // the sign-in cookie with it (sendGame): badges on
   credentials = "omit",
 }) {
@@ -151,7 +146,6 @@ export function recordMatch({
     if (!url || trail?.kind !== "match" || trail.recorded)
       return Promise.resolve(false);
     if (!GAME_MODES.includes(mode)) return Promise.resolve(false);
-    if (kidMode && kidStart(trail.start)) return Promise.resolve(false);
     trail.recorded = true;
     const record = matchRecord({ game, mode, config, now });
     if (!record) return Promise.resolve(false);
@@ -164,22 +158,16 @@ export function recordMatch({
   }
 }
 
-// Whether a made message is a Kid match's (its options keep `rules: "kid"`).
-export const kidMessage = (message) => message?.g?.options?.rules === "kid";
-
 // Send a record's message as it was made (again, from a later load: solo-save.js).
-// Resolves true when the server kept it, false otherwise; never rejects. A Kid match's
-// left from before Kid mode became its own game is not sent while it is.
+// Resolves true when the server kept it, false otherwise; never rejects.
 export function resendGame({
   url,
   message,
   send = sendGame,
-  kidMode = kidModeOn(),
   credentials = "omit",
 }) {
   try {
     if (!url || !message) return Promise.resolve(false);
-    if (kidMode && kidMessage(message)) return Promise.resolve(false);
     return Promise.resolve()
       .then(() =>
         send(

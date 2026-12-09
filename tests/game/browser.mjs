@@ -200,8 +200,7 @@ export function signedOutAsk(m) {
 
 // The switch-off path of the social release (src/net/social.js): the site's own
 // /versions.json answered with every `social` part false, the rest of the file as
-// built. A test of behaviour that exists only with a switch off (Kid on the Computer
-// row, the open games list, revision 2 joins, "computer" words) passes these routes to
+// built. A test of behaviour that exists only with a switch off (the open games list, revision 2 joins, "computer" words) passes these routes to
 // open() or puts them on a context it makes itself with socialOff(context).
 export const SOCIAL_OFF = Object.freeze({
   "**/versions.json": async (route) => {

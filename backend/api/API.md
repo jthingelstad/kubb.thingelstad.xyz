@@ -748,8 +748,8 @@ the engine says what they are worth.
   over a kept replay or a device game and answers each seat's record; a `count` job runs
   `badges.count` on the newest engine with badges over an account's kept records and
   answers its badges, levels and adornment step. Only engines 2.1 and later have badges;
-  a match on an older engine is skipped, earning nothing. A Kid match is never sent (the
-  clients record none).
+  a match on an older engine is skipped, earning nothing, and a Kid match (a 2.0 app's,
+  on 1.13) earns nothing either.
 - **A pitch's match.** Once a kept match's result is verified ("Verified results"), each
   seat its `keep` push named an account for (`accounts`) keeps its record
   (`acct#<id>` / `match#<code>#<made>#<n>`), and those accounts are counted again. The
