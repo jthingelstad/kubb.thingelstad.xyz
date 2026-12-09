@@ -981,6 +981,38 @@ test("small helpers: addresses, networks, cities, the mail", () => {
   assert.doesNotMatch(mail.html, /<img|<script|utm_/i);
 });
 
+test("the sign-in mail: dressed as the site, fetches nothing, the code copies whole", () => {
+  const link = "https://play.throwingwood.com/signin/#t=a&b<c";
+  const mail = signinMail({ link, code: "012345" });
+  assert.equal(mail.subject, "Sign in to Throwing Wood");
+  // the plain text carries everything without the HTML
+  assert.match(mail.text, /Sign in to Throwing Wood with this link:/);
+  assert.ok(mail.text.includes(link));
+  assert.match(mail.text, /Or type this code: 012 345/);
+  // nothing fetched: no images, web fonts, stylesheets, scripts or frames
+  assert.doesNotMatch(
+    mail.html,
+    /<img|<script|<link|<iframe|@import|url\(|src=|utm_/i,
+  );
+  // the link escaped wherever it is written
+  assert.ok(!mail.html.includes(link));
+  assert.ok(mail.html.includes("#t=a&amp;b&lt;c"));
+  // the code in two groups with nothing between them, so it copies as six digits
+  assert.match(mail.html, /<span>012<\/span><span[^>]*>345<\/span>/);
+  // and in the preview line
+  assert.match(mail.html, /Your code is 012 345/);
+  // the site's colours, one marigold button, and a dark palette
+  for (const colour of ["#16130f", "#f7f0de", "#fbf6ea", "#f2b705"])
+    assert.ok(mail.html.includes(colour), colour);
+  assert.equal(mail.html.match(/class="tw-button"/g).length, 1);
+  assert.match(mail.html, /<meta name="color-scheme" content="light dark">/);
+  assert.match(mail.html, /@media \(prefers-color-scheme: dark\)/);
+  assert.match(mail.html, /\[data-ogsc\]/);
+  // no italics on sans-serif type
+  assert.doesNotMatch(mail.html, /italic|<em>|<i>/i);
+  assert.throws(() => signinMail({ link, code: "12345" }));
+});
+
 test("the function URL's cookies and the viewer's address", () => {
   const req = fromEvent({
     requestContext: { http: { method: "GET", sourceIp: "130.176.1.1" } },

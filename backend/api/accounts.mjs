@@ -41,6 +41,10 @@ import {
 import { ApiError, asciiJson, isObject } from "./checks.mjs";
 import { CARD, signCard } from "../pitch-server/card.mjs";
 import { SOCIAL_LIMITS, createSocial, socialRoute } from "./social.mjs";
+import { signinMail } from "./signin-mail.mjs";
+
+// The sign-in mail (signin-mail.mjs), exported here as before.
+export { signinMail };
 
 export const ACCOUNT_LIMITS = Object.freeze({
   bodyBytes: 4 * 1024, // a whole request body to an account route
@@ -178,35 +182,6 @@ const sameCity = (a, b) =>
 const fail = (code, message) => {
   throw new ApiError(code, message);
 };
-
-// The sign-in mail: plain text and a plain HTML twin, the link and the code, nothing
-// that tracks.
-export function signinMail({ link, code }) {
-  const spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
-  const text = [
-    "Sign in to Throwing Wood with this link:",
-    "",
-    link,
-    "",
-    `Or type this code: ${spaced}`,
-    "",
-    "The link and the code work for 15 minutes, once.",
-    "If you did not ask to sign in, ignore this mail: nothing happens without it.",
-    "",
-    "Throwing Wood",
-  ].join("\n");
-  const html = [
-    "<!DOCTYPE html>",
-    '<html lang="en"><body style="font-family: sans-serif; font-size: 16px; line-height: 1.5">',
-    "<p>Sign in to Throwing Wood with this link:</p>",
-    `<p><a href="${link}">Sign in to Throwing Wood</a></p>`,
-    `<p>Or type this code: <strong style="font-size: 22px; letter-spacing: 2px">${spaced}</strong></p>`,
-    "<p>The link and the code work for 15 minutes, once. If you did not ask to sign in, ignore this mail: nothing happens without it.</p>",
-    "<p>Throwing Wood</p>",
-    "</body></html>",
-  ].join("\n");
-  return { subject: "Sign in to Throwing Wood", text, html };
-}
 
 export function createAccounts({
   store,

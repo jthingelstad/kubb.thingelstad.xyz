@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.46.1",
+    "date": "2026-12-09",
+    "engine": "2.1.0",
+    "notes": [
+      "The sign-in email now looks like the game, with a big SIGN IN button and the code easy to read and copy, in light or dark mail."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.46.0",
     "date": "2026-12-09",
     "engine": "2.1.0",
