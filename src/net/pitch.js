@@ -70,7 +70,7 @@ import {
   senderMay,
 } from "./seats.js";
 import { Lobby, SEAT_SAYS, LEVEL_WORD } from "../ui/lobby.js";
-import { welcomeCard, firstVisit } from "../ui/welcome.js";
+import { welcomeCard, firstVisit, openJoinCode } from "../ui/welcome.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
@@ -102,7 +102,7 @@ import { KID, levelShown } from "../game/kid-mode.js";
 import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
 import { UPDATE_WORDS } from "./update-words.js";
-import { sceneId } from "../render/scenes.js";
+import { sceneId, sceneName } from "../render/scenes.js";
 import { goTo, reload } from "../game/leave-guard.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
 import {
@@ -801,6 +801,20 @@ export class Pitch {
     });
   }
 
+  // JOIN ANOTHER on a pitch that is not there: Join with a code over the card, to the
+  // pitch it names (this address's other parts kept, as a test's overrides travel)
+  joinAnother() {
+    openJoinCode(document.getElementById("ui") ?? document.body, {
+      go: (code) => {
+        const u = new URL(location.href);
+        u.pathname = `/p/${code}`;
+        u.hash = "";
+        u.searchParams.delete("observe");
+        goTo(u.toString());
+      },
+    });
+  }
+
   // ---------- the welcome (src/ui/welcome.js) ----------
 
   showWelcome() {
@@ -810,6 +824,8 @@ export class Pitch {
         name: this.game.playerName,
         setName: (t) => this.setName(t),
         host: null,
+        // the scene's picture, drawn by the game (2.1.2: the pitch first)
+        game: this.game,
         join: () => this.endWelcome(),
         watch: () => this.justWatch(),
         howto: this.howto
@@ -833,6 +849,30 @@ export class Pitch {
     const r = this.room;
     const host = r?.host && r.host !== r.you ? this.lobbyNameOf(r.host) : null;
     this.welcome?.setHost(host);
+    // the pitch first (2.1.2, the Arriving board): its name, scene and who is on a side
+    if (!this.welcome?.setPitch || !r?.doc) return;
+    let scene = "day";
+    try {
+      scene = sceneId(optionsOf(r.doc).scene);
+    } catch {
+      scene = "day";
+    }
+    const l = lobbyOf(r.doc);
+    const here = new Set(r.members.map((m) => m.id));
+    const people = [];
+    for (const side of ["A", "B"])
+      for (const id of l.teams[side])
+        if (id !== r.you && (here.has(id) || isSeat(id)))
+          people.push({
+            name: isSeat(id) ? this.seatName(id) : this.lobbyNameOf(id),
+            side,
+          });
+    this.welcome.setPitch({
+      name: this.pitchName(),
+      scene,
+      sceneName: sceneName(scene),
+      people,
+    });
   }
 
   // JOIN THE GAME: the lobby, where a side is picked.
@@ -938,7 +978,10 @@ export class Pitch {
                   ? ["RELOAD", reload, "go"]
                   : code === "full" && !this.observe
                     ? ["WATCH", () => this.switchRole(true), "go"]
-                    : ["START A PITCH", () => goTo("/p/"), "go"],
+                    : code === "no-pitch" || code === "bad-room"
+                      ? // the States board: JOIN ANOTHER, Join with a code (2.1.2)
+                        ["JOIN ANOTHER", () => this.joinAnother(), "go"]
+                      : ["START A PITCH", () => goTo("/p/"), "go"],
               ["HOME", this.home],
             ],
       test: `join-${code}`,

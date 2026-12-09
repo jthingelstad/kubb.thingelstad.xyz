@@ -3044,7 +3044,7 @@ body.home #pitch {
 body.home.home-live #pitch {
   opacity: 1;
 }
-body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
+body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   display: none !important;
 }
 .home-screen {
@@ -3719,4 +3719,49 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim) {
 .pitch-game-who {
   color: var(--muted);
   font-size: 14px;
+}
+/* Arriving (2.1.2, src/ui/welcome.js): the welcome's pitch first, and Join with a code */
+.welcome-scene canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 192 / 112;
+  margin-bottom: 8px;
+  border-radius: 4px;
+}
+.card p.welcome-asked {
+  margin: 4px 0 0;
+}
+.welcome-people {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 15px;
+}
+.welcome-people li {
+  padding: 4px 0;
+  border-bottom: 2px solid var(--hairline);
+}
+.join-code {
+  width: min(480px, 100%);
+}
+.join-code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.join-code-field {
+  font-family: var(--jt-font-mono);
+  letter-spacing: 0.08em;
+}
+.card p.join-code-said {
+  min-height: 1.4em;
+  margin: 6px 0 10px;
+}
+.join-scrim {
+  z-index: 40;
+}
+.home-online [data-join-code] {
+  width: 100%;
 }

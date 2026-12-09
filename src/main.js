@@ -36,7 +36,7 @@ import {
 } from "./ui/cards.js";
 import { Menu } from "./ui/menu.js";
 import { openSettingsPage } from "./ui/settings.js";
-import { firstVisit } from "./ui/welcome.js";
+import { firstVisit, openJoinCode } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
 import { kidStart } from "./game/kid-mode.js";
@@ -440,6 +440,25 @@ async function bootHome() {
   // Playing now, pitches near me and the pitches you watch (2.1, while the `pitches`
   // switch is on: src/ui/playing-now.js), in place of the open games list
   const finding = mountPlayingNow();
+  // JOIN WITH A CODE (2.1.2, the Arriving board): the whole code or a pasted link, in
+  // one sheet over the home (src/ui/welcome.js); the local overrides travel on the link
+  const joinCode = document.querySelector("[data-join-code]");
+  if (joinCode) {
+    joinCode.hidden = false;
+    joinCode.addEventListener("click", () =>
+      openJoinCode(ui, {
+        go: (code) => {
+          const carry = testing
+            ? ["pitchserver", "api", "social"]
+                .filter((k) => params.get(k))
+                .map((k) => `${k}=${encodeURIComponent(params.get(k))}`)
+                .join("&")
+            : "";
+          location.assign(`/p/${code}${carry ? `?${carry}` : ""}`);
+        },
+      }),
+    );
+  }
   // Your online games (#games): from the device's list at once, the names judged
   // again once the engine is here
   showOnlineGames(document);
