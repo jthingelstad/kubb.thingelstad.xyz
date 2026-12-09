@@ -356,3 +356,55 @@ browserTest(
     await off.context().close();
   },
 );
+
+// The Apple apps' sign-in check (src/ui/app-check.js): inside the app's WKWebView (its
+// `turnstile` message handler) /signin/#app=check shows the widget alone and hands the
+// token to the app; outside it, the same address is the ordinary link page.
+browserTest(
+  "/signin/#app=check: the widget alone, its token handed to the app",
+  async () => {
+    const calls = api.state.calls.length;
+    const page = await open(
+      env,
+      "/signin/?social=accounts#app=check",
+      "portrait",
+      {
+        init: () => {
+          window.__posted = [];
+          window.webkit = {
+            messageHandlers: {
+              turnstile: { postMessage: (m) => window.__posted.push(m) },
+            },
+          };
+        },
+        routes: {
+          "https://challenges.cloudflare.com/**": (route) =>
+            route.fulfill({
+              status: 200,
+              contentType: "text/javascript",
+              body: FAKE_TURNSTILE,
+            }),
+        },
+      },
+    );
+    await page.waitForSelector("[data-test=app-check]");
+    await page.waitForFunction(() => window.__posted.length > 0);
+    assert.deepEqual(await page.evaluate(() => window.__posted), [
+      { token: "XXXX.DUMMY.TOKEN.XXXX" },
+    ]);
+    assert.equal(await count(page, "signin-page"), 0);
+    assert.equal(api.state.calls.length, calls, "the api was not asked");
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  },
+);
+
+browserTest(
+  "/signin/#app=check outside the app is the ordinary link page",
+  async () => {
+    const page = await open(env, "/signin/?social=accounts#app=check");
+    await page.waitForSelector("[data-test=signin-page]");
+    assert.equal(await count(page, "app-check"), 0);
+    await page.context().close();
+  },
+);
