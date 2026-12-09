@@ -15,13 +15,12 @@ import {
 } from "../game/throw-level.js";
 import { prefs } from "../game/prefs.js";
 import { loadName, saveName } from "../game/player-name.js";
-import { nameRow } from "./name-row.js";
-import { nameBuilder } from "./name-reels.js";
+import { nameRow, nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
 
 // The solo card's, the lobby's and the welcome card's one name row: the device's name
-// and SHUFFLE on one line (src/ui/name-row.js; the 1.0 design: word steppers are in
-// Settings only), so it is picked where it is shown; a pick is the device's name
+// and CHANGE, which opens the name picker (src/ui/name-row.js; 2.1.2, the Names
+// board), so it is picked where it is shown; a pick is the device's name
 // everywhere (setName). There is no level here: from engine 0.13 a person throws on
 // one meter (src/game/throw-level.js). `key` names the row for tests (`<key>-you`, its
 // name row `<key>-name`). `caption`: a label over the name ("You are" in the lobby,
@@ -70,14 +69,13 @@ export const SOUND = [
 //     muted, setMuted(on) }
 // render() draws them again after a pick.
 export function deviceRows(dev, render) {
-  // the reels while accounts are on (2.1, src/ui/name-reels.js), else the name row
+  // the name picker (2.1.2: word buttons, four names to take, SHUFFLE THESE)
   const name = nameBuilder({
     names: dev.names,
     kind: "player",
     text: dev.name,
     label: "Your name",
     key: "settings-name",
-    steppers: true,
     onChange: (t) => dev.setName(t),
   });
   const row = (test, label, control, note = null, noteTest = null) =>

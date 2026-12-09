@@ -54,14 +54,15 @@ system" says how it works.
 - **Segmented bar** (`src/ui/seg.js`): 3 px ink round the bar, radius 6, 2 px ink between
   parts, each part at least 52 px wide with 12 px each side; chosen ink with paper type.
   One Tab stop; arrow keys, Home and End move the choice and pick.
-- **Name row** (`src/ui/name-row.js`): the name and SHUFFLE on one line, the name at least
-  `NAME_FIT.text` 200 px wide; Settings only: one stepper a line, chevron buttons 48 px
-  wide, the word box at least `NAME_FIT.word` 120 px, ink with paper type.
-- **Name reels** (`src/ui/name-reels.js`, 2.1, accounts on, in place of the steppers):
-  one reel a line, 3 px ink round it, radius 6: the word as a button (ink with paper type,
-  Inter 700 15 px, at least `NAME_FIT.word` 120 px) and HOLD (Inter 700 14 px capitals, 72
-  px wide; held, ink with paper type); the theme chips (2 px line, Inter 700 15 px, chosen
-  ink); SPIN and SURPRISE ME as plain buttons. Every control 44 px, 48 to a finger.
+- **Name row** (`src/ui/name-row.js`): the name and CHANGE on one line, the name at least
+  `NAME_FIT.text` 200 px wide.
+- **Name picker** (`src/ui/name-row.js`, 2.1.2, the Names board's option A): a button per
+  word (ink with paper type, Inter 700 15 px, at least `NAME_FIT.word` 120 px, the line
+  round it, radius 6) with what it is over it (Inter 700 14 px, muted); four names to take
+  (paper, the line round each; the one taken ink with paper type), two a row on a phone;
+  SHUFFLE THESE a small plain button under them. The word sheet: the words by theme, a
+  hairline between themes, each word a button like a name to take. Every control 44 px,
+  48 to a finger.
 - **Scene tiles** (`src/ui/scene-tiles.js` `sceneTiles`; nine on 1.8, seven on older carried engines): they
   wrap, centred. On a screen under 600 px wide **three a row**, 6 px apart, the row
   reaching 6 px into the card's padding on each side (a tile is a third of the card's
@@ -538,8 +539,7 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
 | accounts       | ACCOUNT_TEXT in `src/ui/account.js` and SIGNIN_TEXT in `src/ui/signin.js` (shown only while accounts are on): Account, SIGN IN, Sign in, Email, I'm 13 or older, Send me the Throwing Wood newsletter, SEND, BACK, Check your mail, SEND A NEW CODE, Your profile, Name, King, `Mars king`, City, SAVE, LATER, EDIT PROFILE, MAKE YOUR PROFILE, Newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA, DELETE ACCOUNT, KEEP IT; the api's refusals in `ACCOUNT_WORDS` (`src/net/account.js`) |
 | winner         | REMATCH, WATCH REPLAY, SCORE SHEET, SHARE, HOME                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | share card     | Share this match, COPY LINK, Copied the link., Could not copy. The link is shown to copy., MAKE A HIGHLIGHT REEL, EMBED, BACK                                                                                                                                                                                                                                                                                                                                                                      |
-| name row       | SHUFFLE; stepper labels Previous first word, Next first word, First word (and second, third)                                                                                                                                                                                                                                                                                                                                                                                                       |
-| name reels     | REEL_TEXT in `src/ui/name-reels.js` (only while accounts are on): SPIN, SURPRISE ME, HOLD, HELD, Words from, Every word, Spin the first word, <word>; Hold <word>; Spin your name; the lobby's SPIN AGAIN, SPIN A NAME, Spin the pitch's name again                                                                                                                                                                                                                                                |
+| name row       | NAME_TEXT in `src/ui/name-row.js`: CHANGE, CANCEL, SAVE, DONE, Tap a word to choose another., Or take one of these, SHUFFLE THESE, Classic, Describing word, Tree, Team word, Choose a describing word, Choose a tree, Choose a team word, `Tree: Birch. Choose another`; the lobby's SPIN AGAIN, Spin the pitch's name again                                                                                                                                                                      |
 | welcome        | `WELCOME_WORDS` in `src/ui/welcome.js`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | lobby          | You are, WATCH INSTEAD, HOME, START; ADD COMPUTER, `Bold Birch · computer · Pro`, Beginner, Club, Pro, ↑, ↓, TO A, TO B, REMOVE; `Kid match: every computer plays as Kid.`; Computer row `An empty side plays as`, `Kid match` (Off, On)                                                                                                                                                                                                                                                           |
 | computer seat  | header line `· computer · Pro`; pill `BOLD BIRCH THROWS · COMPUTER · PRO`; hand-off `Bold Birch throws first · computer · Pro`                                                                                                                                                                                                                                                                                                                                                                     |

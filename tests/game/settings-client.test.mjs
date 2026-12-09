@@ -13,7 +13,15 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, VIEWPORTS, SOCIAL_OFF, socialOff } from "./browser.mjs";
+import {
+  serve,
+  open,
+  VIEWPORTS,
+  SOCIAL_OFF,
+  socialOff,
+  pickName,
+  chooseWord,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 
@@ -49,10 +57,8 @@ const pick = (page, row, value) =>
 
 const text = (page, t) => page.textContent(`[data-test=${t}]`);
 // steps a word on in its stepper (Settings); returns the word it shows then
-async function stepWord(page, key, slot, dir = "next") {
-  await page.click(`[data-test=${key}-${dir}-${slot}]`);
-  return text(page, `${key}-word-${slot}`);
-}
+// the picker's word in `slot`: its sheet, another word (tests/game/browser.mjs)
+const stepWord = (page, key, slot) => chooseWord(page, key, slot);
 // MENU, then its SETTINGS: the device's rows
 async function openSettings(page) {
   await page.click("[data-test=menu]");
@@ -67,9 +73,6 @@ const valid = (page, name) =>
     name,
   );
 
-// The name row with a stepper per word is Settings' while `names` is off; with it on,
-// Settings' name is the reels (tests/game/name-reels-client.test.mjs). The tests of the
-// steppers below take the switch-off path: the site's file with every social part off.
 browserTest(
   "/settings/ from the landing page: a typed name from before is replaced; the rows are kept for the game",
   async () => {
@@ -151,19 +154,15 @@ browserTest(
 );
 
 browserTest(
-  "the first run rolls a name; SHUFFLE rolls a whole new one, with no KEEP; the steppers step one word; the row works by keyboard",
+  "the first run rolls a name; the picker: a button per word opens its words by theme, four names to take, SHUFFLE THESE, by keyboard",
   async () => {
-    // the switch-off path: Settings' steppers (above)
-    const page = await open(env, "/settings/", "desktop", {
-      prefs: {},
-      routes: SOCIAL_OFF,
-    });
+    const page = await open(env, "/settings/", "desktop", { prefs: {} });
     try {
       await page.waitForSelector("[data-test=settings-name]");
       const first = await text(page, "settings-name-text");
       assert.equal(await valid(page, first), true, first);
       assert.equal(await pref(page, "name"), first, "rolled and kept");
-      // the row is a labelled group of native buttons: no picker, no KEEP
+      // a labelled group of native buttons: no text field, no KEEP, no reels or holds
       assert.equal(
         await page.getAttribute("[data-test=settings-name]", "role"),
         "group",
@@ -173,89 +172,123 @@ browserTest(
         "Your name",
       );
       for (const sel of [
+        "input",
         "select",
         "[data-test*=lock]",
+        "[data-test*=hold]",
+        "[data-test*=reel]",
         "button:has-text('KEEP')",
+        "button:has-text('SPIN')",
+        "button:has-text('SURPRISE ME')",
       ])
         assert.equal(
           await page.locator(`[data-test=settings-name] ${sel}`).count(),
           0,
           `no ${sel}`,
         );
+      // a button per word, showing the word, saying what it is
+      const [w0, w1] = first.split(" ");
+      assert.equal(await text(page, "settings-name-word-0"), w0);
+      assert.equal(await text(page, "settings-name-word-1"), w1);
       assert.equal(
         await page.getAttribute(
-          "[data-test=settings-name-prev-0]",
+          "[data-test=settings-name-word-1]",
           "aria-label",
         ),
-        "Previous first word",
+        `Tree: ${w1}. Choose another`,
       );
-      assert.equal(
-        await page.getAttribute(
-          "[data-test=settings-name-next-1]",
-          "aria-label",
-        ),
-        "Next second word",
+      // the tree's sheet: every tree that makes a name with the first word, by theme
+      await page.click("[data-test=settings-name-word-1]");
+      await page.waitForSelector("[data-test=settings-name-sheet]");
+      const sheet = await page.evaluate(() => ({
+        title: document.querySelector("[data-test=settings-name-sheet] h2")
+          .textContent,
+        groups: [
+          ...document.querySelectorAll(
+            "[data-test=settings-name-sheet] .name-group-title",
+          ),
+        ].map((e) => e.textContent),
+        words: [
+          ...document.querySelectorAll("[data-test=settings-name-choice]"),
+        ].map((e) => e.dataset.word),
+        pressed: [
+          ...document.querySelectorAll(
+            "[data-test=settings-name-choice][aria-pressed=true]",
+          ),
+        ].map((e) => e.dataset.word),
+        focus: document.activeElement?.dataset.word,
+      }));
+      assert.equal(sheet.title, "Choose a tree");
+      assert.equal(sheet.groups[0], "Classic");
+      assert.ok(sheet.groups.length > 1, JSON.stringify(sheet.groups));
+      assert.ok(sheet.words.length > 30, `${sheet.words.length} trees`);
+      assert.deepEqual(sheet.pressed, [w1]);
+      assert.equal(sheet.focus, w1, "the sheet opens on the word shown");
+      // every word offered makes a name the engine takes
+      for (const w of sheet.words)
+        assert.equal(await valid(page, `${w0} ${w}`), true, `${w0} ${w}`);
+      const other = sheet.words.find((w) => w !== w1);
+      await page.click(
+        `[data-test=settings-name-choice][data-word="${other}"]`,
       );
-      // SHUFFLE rolls a whole new name: over a few, both words change
-      const firsts = new Set();
-      const seconds = new Set();
-      for (let i = 0; i < 10; i++) {
-        await page.focus("[data-test=settings-name-shuffle]");
-        await page.keyboard.press("Enter");
-        const n = await text(page, "settings-name-text");
-        assert.equal(await valid(page, n), true, n);
-        firsts.add(n.split(" ")[0]);
-        seconds.add(n.split(" ")[1]);
-      }
-      assert.ok(firsts.size > 1 && seconds.size > 1, "both words change");
-      // a stepper steps its word and keeps the other (names.step)
-      const n0 = await text(page, "settings-name-text");
-      const w1 = await stepWord(page, "settings-name", 1, "next");
-      const n1 = await text(page, "settings-name-text");
-      assert.equal(n1, `${n0.split(" ")[0]} ${w1}`);
-      assert.notEqual(n1, n0);
-      const back = await stepWord(page, "settings-name", 1, "prev");
-      assert.equal(back, n0.split(" ")[1], "previous takes it back");
-      // the keyboard reaches every control in order: SHUFFLE, then each word's
-      // previous and next
-      await page.focus("[data-test=settings-name-shuffle]");
-      const order = [];
-      for (let i = 0; i < 4; i++) {
-        await page.keyboard.press("Tab");
-        order.push(
-          await page.evaluate(() => document.activeElement?.dataset.test),
-        );
-      }
-      assert.deepEqual(order, [
-        "settings-name-prev-0",
-        "settings-name-next-0",
-        "settings-name-prev-1",
-        "settings-name-next-1",
-      ]);
-      // Enter on the first word's next: the word moves, the focus stays on it
-      await page.focus("[data-test=settings-name-next-0]");
-      await page.keyboard.press("Enter");
-      const after = await text(page, "settings-name-text");
-      assert.equal(
-        after.split(" ")[0],
-        await text(page, "settings-name-word-0"),
-      );
+      await page.waitForSelector("[data-test=settings-name-sheet]", {
+        state: "detached",
+      });
+      // choosing one word leaves the other alone, and the focus goes back to it
+      assert.equal(await text(page, "settings-name-text"), `${w0} ${other}`);
+      assert.equal(await pref(page, "name"), `${w0} ${other}`);
       assert.equal(
         await page.evaluate(() => document.activeElement?.dataset.test),
-        "settings-name-next-0",
+        "settings-name-word-1",
       );
-      assert.equal(await valid(page, after), true);
-      assert.equal(await pref(page, "name"), after);
+      // Escape closes a sheet and changes nothing
+      await page.keyboard.press("Enter");
+      await page.waitForSelector("[data-test=settings-name-sheet]");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("[data-test=settings-name-sheet]", {
+        state: "detached",
+      });
+      assert.equal(await text(page, "settings-name-text"), `${w0} ${other}`);
+      // four whole names to take; SHUFFLE THESE gives four others
+      const offered = () =>
+        page.$$eval("[data-test=settings-name-suggest] button", (bs) =>
+          bs.map((b) => b.textContent),
+        );
+      const four = await offered();
+      assert.equal(four.length, 4);
+      assert.equal(new Set(four).size, 4);
+      for (const n of four) assert.equal(await valid(page, n), true, n);
+      await page.focus("[data-test=settings-name-shuffle]");
+      await page.keyboard.press("Enter");
+      const next = await offered();
+      assert.equal(next.length, 4);
+      assert.notDeepEqual(next, four);
+      assert.equal(
+        await page.evaluate(() => document.activeElement?.dataset.test),
+        "settings-name-shuffle",
+      );
+      // taking one is the name, pressed among the four
+      await page.focus("[data-test=settings-name-suggest-2]");
+      await page.keyboard.press("Enter");
+      assert.equal(await text(page, "settings-name-text"), next[2]);
+      assert.equal(await pref(page, "name"), next[2]);
+      assert.equal(
+        await page.getAttribute(
+          "[data-test=settings-name-suggest-2]",
+          "aria-pressed",
+        ),
+        "true",
+      );
       // what a screen reader hears when it changes
       assert.match(
         await page.textContent("[data-test=settings-name] [aria-live]"),
-        new RegExp(`^Your name: ${after}$`),
+        new RegExp(`^Your name: ${next[2]}$`),
       );
-      // each stepper is at least 44 px square to a finger
-      const step = await page
-        .locator("[data-test=settings-name-prev-0]")
-        .boundingBox();
-      assert.ok(step.width >= 44 && step.height >= 44, JSON.stringify(step));
+      // each word and each name to take is at least 44 px tall to a finger
+      for (const t of ["settings-name-word-0", "settings-name-suggest-0"]) {
+        const b = await page.locator(`[data-test=${t}]`).boundingBox();
+        assert.ok(b.height >= 44, `${t} ${JSON.stringify(b)}`);
+      }
       assert.deepEqual(page.errors, []);
     } finally {
       await page.context().close();
@@ -494,22 +527,15 @@ browserTest(
           .count(),
         0,
       );
-      // the name and SHUFFLE on one line: no stepper, no KEEP here (Settings has them)
-      for (const t of [
-        "solo-name-prev-0",
-        "solo-name-word-0",
-        "solo-name-lock-0",
-      ])
+      // the name and CHANGE on one line: the picker opens over the card
+      for (const t of ["solo-name-word-0", "solo-name-shuffle"])
         assert.equal(await has(page, t), false, t);
-      await page.click("[data-test=solo-name-shuffle]");
-      await page.waitForFunction(
-        (r) =>
-          document.querySelector("[data-test=solo-name-text]")?.textContent !==
-          r,
-        rolled,
-        { timeout: 5000 },
-      );
-      const picked = await text(page, "solo-name-text");
+      // CANCEL keeps the name
+      await page.click("[data-test=solo-name-change]");
+      await page.click("[data-test=solo-name-pick-suggest-0]");
+      await page.click("[data-test=solo-name-pick-cancel]");
+      assert.equal(await text(page, "solo-name-text"), rolled);
+      const picked = await pickName(page, "solo-name");
       assert.notEqual(picked, rolled);
       assert.equal(await valid(page, picked), true, picked);
       await page.click("[data-test=start]");
@@ -576,14 +602,13 @@ browserTest(
         await page.textContent("[data-test=team-A] .member-name"),
         "Brave Birch",
       );
-      // the name and SHUFFLE on one line, under "You are"
+      // the name and CHANGE on one line, under "You are"
       assert.equal(
         await page.textContent("[data-test=lobby-you] .you-caption"),
         "You are",
       );
-      assert.equal(await has(page, "lobby-name-prev-0"), false);
-      await page.click("[data-test=lobby-name-shuffle]");
-      const now = await text(page, "lobby-name-text");
+      assert.equal(await has(page, "lobby-name-word-0"), false);
+      const now = await pickName(page, "lobby-name");
       assert.notEqual(now, "Brave Birch");
       await page.waitForFunction(
         (n) =>
@@ -600,59 +625,40 @@ browserTest(
   },
 );
 
-// QA, 2026-11-22: on a 320 px window the name row (the name, at least NAME_FIT.text
-// wide, and SHUFFLE on one line) was wider than the card, so SHUFFLE and the
-// steppers' next buttons ran off the screen. SHUFFLE now goes under the name there;
-// on a 390 px phone the two stay on one line.
-browserTest(
-  "the name row and its steppers stay inside a 320 px window",
-  async () => {
-    for (const [width, oneLine] of [
-      [320, false],
-      [390, true],
-    ]) {
-      // the switch-off path: Settings' steppers (above)
-      const page = await open(env, "/settings/", "portrait", {
-        context: { viewport: { width, height: 700 } },
-        routes: SOCIAL_OFF,
+// QA, 2026-11-22: on a 320 px window the name row was wider than the card, so its
+// buttons ran off the screen. The picker's words and names to take wrap inside it.
+browserTest("the name picker stays inside a 320 px window", async () => {
+  for (const width of [320, 390]) {
+    const page = await open(env, "/settings/", "portrait", {
+      context: { viewport: { width, height: 700 } },
+    });
+    try {
+      await page.waitForSelector("[data-test=settings-name-row]");
+      const r = await page.evaluate(() => {
+        const card = document
+          .querySelector("[data-test=settings]")
+          .getBoundingClientRect();
+        const row = document.querySelector("[data-test=settings-name-row]");
+        const out = [...row.querySelectorAll("button")]
+          .map((b) => b.getBoundingClientRect())
+          .filter(
+            (b) => b.right > card.right + 0.5 || b.left < card.left - 0.5,
+          );
+        return {
+          out: out.length,
+          hscroll: document.documentElement.scrollWidth - innerWidth,
+        };
       });
-      try {
-        await page.waitForSelector("[data-test=settings-name-row]");
-        const r = await page.evaluate(() => {
-          const card = document
-            .querySelector("[data-test=settings]")
-            .getBoundingClientRect();
-          const row = document.querySelector("[data-test=settings-name-row]");
-          const out = [...row.querySelectorAll("button")]
-            .map((b) => b.getBoundingClientRect())
-            .filter(
-              (b) => b.right > card.right + 0.5 || b.left < card.left - 0.5,
-            );
-          const name = row.querySelector(".name-text").getBoundingClientRect();
-          const shuffle = row
-            .querySelector("[data-test=settings-name-shuffle]")
-            .getBoundingClientRect();
-          return {
-            out: out.length,
-            sameLine:
-              Math.abs(
-                name.top + name.height / 2 - (shuffle.top + shuffle.height / 2),
-              ) < 12,
-            hscroll: document.documentElement.scrollWidth - innerWidth,
-          };
-        });
-        assert.equal(r.out, 0, `${width}: buttons past the card`);
-        assert.equal(r.hscroll, 0);
-        assert.equal(r.sameLine, oneLine, `${width}: one line`);
-        // the page's one h1 is the card's title (QA, 2026-11-22: it had none)
-        assert.deepEqual(
-          await page.$$eval("h1", (hs) => hs.map((x) => x.textContent)),
-          ["Settings"],
-        );
-        assert.deepEqual(page.errors, []);
-      } finally {
-        await page.context().close();
-      }
+      assert.equal(r.out, 0, `${width}: buttons past the card`);
+      assert.equal(r.hscroll, 0);
+      // the page's one h1 is the card's title (QA, 2026-11-22: it had none)
+      assert.deepEqual(
+        await page.$$eval("h1", (hs) => hs.map((x) => x.textContent)),
+        ["Settings"],
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
     }
-  },
-);
+  }
+});

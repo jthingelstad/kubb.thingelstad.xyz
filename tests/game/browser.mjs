@@ -596,3 +596,38 @@ export async function joinPitch(env, rooms, code, kind = "desktop") {
   );
   return page;
 }
+
+// A name row's CHANGE (src/ui/name-row.js nameRow): opens the picker over the card,
+// takes one of its names to take that is not the name shown, SAVE. The new name.
+export async function pickName(page, key) {
+  const before = await page.textContent(`[data-test=${key}-text]`);
+  await page.click(`[data-test=${key}-change]`);
+  await page.waitForSelector(`[data-test=${key}-pick-card]`);
+  const offered = await page.$$eval(
+    `[data-test=${key}-pick-suggest] button`,
+    (bs) => bs.map((b) => b.textContent),
+  );
+  const i = offered.findIndex((n) => n !== before);
+  await page.click(`[data-test=${key}-pick-suggest-${i}]`);
+  await page.click(`[data-test=${key}-pick-save]`);
+  await page.waitForSelector(`[data-test=${key}-pick-card]`, {
+    state: "detached",
+  });
+  return page.textContent(`[data-test=${key}-text]`);
+}
+
+// The name picker's word in `slot` (src/ui/name-row.js namePicker): its sheet, then the
+// first word there that is not the one shown. The new word.
+export async function chooseWord(page, key, slot) {
+  const was = await page.textContent(`[data-test=${key}-word-${slot}]`);
+  await page.click(`[data-test=${key}-word-${slot}]`);
+  await page.waitForSelector(`[data-test=${key}-sheet]`);
+  const word = await page.$$eval(
+    `[data-test=${key}-choice]`,
+    (bs, w) => bs.map((b) => b.dataset.word).find((x) => x !== w),
+    was,
+  );
+  await page.click(`[data-test=${key}-choice][data-word="${word}"]`);
+  await page.waitForSelector(`[data-test=${key}-sheet]`, { state: "detached" });
+  return word;
+}

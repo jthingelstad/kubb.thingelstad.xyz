@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, skipBadgeMoment } from "./browser.mjs";
+import { serve, open, skipBadgeMoment, pickName } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { devReelEngines, devShareChecker } from "../../tools/reels-dev.mjs";
 
@@ -80,14 +80,12 @@ browserTest(
         0,
       );
       assert.ok(await page.isEnabled("[data-test=share-send]"));
-      // SHUFFLE: the reel's name is a generated one (the name and SHUFFLE alone: no
-      // picker, no KEEP)
+      // CHANGE: the reel's name is a generated one, picked from words (no text field)
       assert.equal(
         await page.locator("[data-test=share-card] select").count(),
         0,
       );
-      await page.click("[data-test=share-name-shuffle]");
-      const chosen = await page.textContent("[data-test=share-name-text]");
+      const chosen = await pickName(page, "share-name");
       assert.notEqual(chosen, played);
       assert.ok(await page.isEnabled("[data-test=share-send]"));
       assert.match(
