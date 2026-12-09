@@ -18,6 +18,11 @@ must do, in one list, is section 12, "What the iPhone app mirrors".
 alone (section 3b): a join that says `rev: 3` may carry a signed-in player's card, and
 its connection is shown the cards of the others. A revision 2 join (the 2.0 apps) is
 answered, and is sent every frame, exactly as before cards, whoever else is on the pitch.
+Since 2026-12-09 (Throwing Wood 2.1.2) revision 3 changes in place, additively, each part
+behind its own switch on the Worker: a card's city (section 3b, `CARD_CITY`), the
+crowd's hollers (section 5 "cast", `CROWD_HOLLERS`) and the optional PIN (section 4c,
+`PITCH_PIN`). There
+is no revision 4: only the web and development builds speak 3.
 
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
@@ -472,6 +477,47 @@ played), its lobby made at the first player's join. The Worker's `HOUSE_COPIES` 
   they can still reach a house code, by a link someone shares or, when a 2.0 host has
   sent `open` there, from `games`; so a busy copy answers them as any pitch does.
 
+## 4c. The PIN (revision 3)
+
+An optional PIN on a pitch, like a meeting passcode: a lock, not a way in (2026-12-09,
+Throwing Wood 2.1.2, the plan's "The PIN"). The long code and the links stay as they
+are; a PIN keeps a link that has gone further than meant from letting anyone new in.
+**Dark until the web uses it**: only while the Worker's `PITCH_PIN` is exactly `"on"`
+(`off` on the deployed Workers and in `wrangler.jsonc`; the core's option `pin`). Off,
+nothing below happens, and a PIN set while it was on is kept but asks nothing.
+
+- **The host sets it.** `{ "t": "pin", "pin": "4071" }` (exactly four digits) or
+  `{ "t": "pin", "pin": null }` to clear it. The host only (`not-host`; an observer gets
+  `observer`), from a connection whose join said `rev: 3`; from a revision 2 connection,
+  or with the switch off, it is the unknown message it always was (`bad-message`). Any
+  other `pin` is `bad-message`. Never on a house pitch: refused `house`.
+- **Only a hash is kept.** The pitch keeps a salted SHA-256 of the digits (a new salt at
+  every change) in its `pitch` record, never the digits, and says them to nobody: the
+  host's own client shows them (the Apple TV under its QR code).
+- **Who is told.** Every revision 3 connection (the setter too) gets
+  `{ "t": "pin", "pin": true | false, "by": "<host>", "ts" }`, unstamped: it does not
+  move `s`, and a revision 2 connection is never sent it. A revision 3 `joined` and
+  `state` carry `pin: true` while the pitch has one (no field when it has none).
+- **A new member carries it.** Every join that would make a new member, as player or
+  observer, carries `pin`: `{ "t": "join", ..., "rev": 3, "pin": "4071" }`. Missing, it
+  is refused `{ "t": "error", "code": "pin", "why": "needed", "message" }`; wrong (or not
+  four digits), `why: "wrong"`. Either way no member is made and nobody is told. A
+  member already on the pitch (its key, section 3a) is never asked, from any device or
+  revision, and a change of PIN takes no one off. A member who left (`leave`, or gave up
+  its place) is new again and is asked.
+- **Five wrong tries wait.** Five wrong PINs from one place (the address, section 3; the
+  connection where no address is known) and every join from there to this pitch is
+  refused `why: "wait"` with `retry`, the ms left, for ten minutes, the right PIN too.
+  A join with no PIN at all is not a try; the right PIN clears the count. The tries are
+  kept in the `pitch` record (at most 64 places, the oldest forgotten first), so a sleep
+  does not refill them, and are never in a frame, a push or a log line.
+- **Revision 2 cannot ask.** A revision 2 join that would make a new member on a pitch
+  with a PIN is refused `{ "t": "error", "code": "update", "rev": 3, "message" }`: the
+  2.0 apps show "Update to play online" and stop. A revision 2 member already on the
+  pitch comes and goes as before, and its frames are byte for byte what they were.
+- **On the open games list.** A pitch with a PIN is still listed, with `pin: true` on
+  its entry (section 5 "open"), so a client can show a lock and ask for the PIN first.
+
 ## 5. Client to pitch
 
 `id`, where a message has one, is the client's own: a string of 1 to 64 of
@@ -499,6 +545,8 @@ played), its lobby made at the first player's join. The Worker's `HOUSE_COPIES` 
   or 1 is refused `update` (section 3a).
 - `card`: revision 3 only, a signed-in player's card (section 3b). Never read on a
   revision 2 join.
+- `pin`: revision 3, the pitch's PIN, four digits as a string (section 4c). Read only
+  when the join would make a new member and the pitch has a PIN.
 - `key`: the key the pitch gave this member on its first join (section 3a). Left out on
   that first join; a member is joined only with it.
 - `role`: `player` (the default) or `observer`.
@@ -687,7 +735,9 @@ is off is refused `observer`, as before.
 ### open: the open games list
 
 `{ "t": "open", "open": { "seats": 12, "state": "waiting" } }`, or `"open": null` to
-take it off. The host only. `seats` 1 to 12; `state` `waiting`, `playing` or `over`.
+take it off. A pitch with a PIN (section 4c) is listed as any other, its entry in
+`games`, `join` and `watch` carrying `pin: true` (on that entry only: an entry without
+one is exactly as before, and the 2.0 apps ignore the key). The host only. `seats` 1 to 12; `state` `waiting`, `playing` or `over`.
 Not answered. The pitch counts the players and watchers itself and lists the game while
 it is open, not `over`, someone is on it, a seat is free and a player could get in.
 Since 2.1 `open` may carry `score`, the score so far for Playing now's games under way:
@@ -874,8 +924,11 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `log`     | a joiner or asker given the whole match     | `n, i, of, start?, acts` (section 7a)                                                                 |
 | `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick, `rev` on `update`)      |
 | `house`   | a revision 3 player's join, a busy house    | `go, why` (unstamped; nothing joined: section 4b "Nobody waits")                                      |
+| `pin`     | revision 3 connections, the PIN changed     | `pin, by, ts` (unstamped; section 4c)                                                                 |
 
 `card` in `joined` is revision 3's, only when the join carried a card (section 3b).
+`pin: true` in `joined` and `state` is revision 3's, only while the pitch has a PIN
+(section 4c).
 `by` is the member id of the document's last writer (null before any write); `sid` the
 `id` of that write. `m` is the member id of the sender. `members` is sorted by `joined`.
 
@@ -896,25 +949,26 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 
 ### Error codes
 
-| `code`           | When                                                                                                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, a field of the wrong shape, or one nested past 32 deep (section 9)                                                                           |
-| `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast)                                                                                          |
-| `rate`           | over the message or cast rate (said once until it slows), a `start` past the pitch's budget of matches (`re: "start"`), a `set` or `join` past its rate (`re: "set"`, `re: "join"`) |
-| `not-joined`     | anything but `ping` or `join` before joining                                                                                                                                        |
-| `bad-member`     | not a member id                                                                                                                                                                     |
-| `bad-role`       | the member is on the pitch with the other role                                                                                                                                      |
-| `already-joined` | this connection is another member                                                                                                                                                   |
-| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                                                                                |
-| `full`           | that role is full and nobody is away                                                                                                                                                |
-| `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)                                                             |
-| `bad-key`        | a join for a member without its key (section 3a)                                                                                                                                    |
-| `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); carries `rev`, the revision it needs                                                                |
-| `observer`       | an observer tried to act, write or cast (but a revision 3 observer's shout while `CROWD_HOLLERS` is on, section 5 "cast")                                                           |
-| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                                                                                   |
-| `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                |
-| `bad-match`      | `start` with a match number that is not the next one                                                                                                                                |
-| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` there (section 4b); only while `HOUSE_PITCHES` is on                    |
+| `code`           | When                                                                                                                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bad-message`    | not JSON, not `{ t }`, an unknown `t`, a field of the wrong shape, or one nested past 32 deep (section 9)                                                                                                  |
+| `too-big`        | over a size limit (the message, the document, a snapshot, an action, `me`, `meta`, a cast)                                                                                                                 |
+| `rate`           | over the message or cast rate (said once until it slows), a `start` past the pitch's budget of matches (`re: "start"`), a `set` or `join` past its rate (`re: "set"`, `re: "join"`)                        |
+| `not-joined`     | anything but `ping` or `join` before joining                                                                                                                                                               |
+| `bad-member`     | not a member id                                                                                                                                                                                            |
+| `bad-role`       | the member is on the pitch with the other role                                                                                                                                                             |
+| `already-joined` | this connection is another member                                                                                                                                                                          |
+| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                                                                                                       |
+| `full`           | that role is full and nobody is away                                                                                                                                                                       |
+| `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)                                                                                    |
+| `bad-key`        | a join for a member without its key (section 3a)                                                                                                                                                           |
+| `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); or a revision 2 join that would make a new member on a pitch with a PIN (section 4c); carries `rev`, the revision it needs |
+| `pin`            | a new member's join to a pitch with a PIN: `why` `needed`, `wrong` or `wait` (with `retry`, ms) (section 4c)                                                                                               |
+| `observer`       | an observer tried to act, write or cast (but a revision 3 observer's shout while `CROWD_HOLLERS` is on, section 5 "cast")                                                                                  |
+| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                                                                                                          |
+| `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                                       |
+| `bad-match`      | `start` with a match number that is not the next one                                                                                                                                                       |
+| `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` there (section 4b); only while `HOUSE_PITCHES` is on                                           |
 
 ## 6a. Names
 
@@ -1065,6 +1119,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | sockets a pitch                          | 64 (option)                                                                                               |
 | a log page                               | 96 KB as JSON (revision 2)                                                                                |
 | log a pitch sends                        | 16 MB a minute (revision 2)                                                                               |
+| wrong PINs from one place                | 5, then it waits 10 minutes (section 4c; 64 places remembered)                                            |
 | members taken off                        | 64 remembered (revision 2), and 64 places (version 11); none on a house pitch                             |
 | members from one place                   | on an open pitch 8, both roles (an address; an IPv6 /64), `full` past it; no cap invite-only (version 11) |
 | from one address                         | 120 new connections and 30 new pitches a minute (a pitch with no player connected counts as new)          |
@@ -1131,10 +1186,10 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
   and `badNames` (section 6a).
 
 `conn` is any string the object gives each socket (kept in its attachment). Options:
-`{ commitOrder, unknownPitch, cardKey, cardCity, crowdShout, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
+`{ commitOrder, unknownPitch, cardKey, cardCity, crowdShout, pin, house, houseNext, playingNow, watchPush, limits: { ...overrides } }`
 (`cardKey`: the key cards are checked with, section 3b; `cardCity`: a card's city in
 revision 3 member views, section 3b; `crowdShout`: a revision 3 observer's shout,
-section 5 "cast"; `house`: null, or a house
+section 5 "cast"; `pin`: the PIN, section 4c; `house`: null, or a house
 pitch's level, section 4b; `houseNext`: on a house pitch, the code of the copy a
 newcomer is sent to, null on the last, section 4b "Nobody waits"; `playingNow`: report games under way to the list, section 5
 "open"; `watchPush`: `lobby` effects, "Watch a pitch"). The core also exports
@@ -1409,3 +1464,12 @@ false`) take `hosts` from the `match` there. `log` is not stamped (it
     seconds, taking `error observer` as "no hollers here" and `error rate` as too soon;
     it shows a shout whose `m` is an observer (the members list says so) in its Crowd
     line, by the watcher's name.
+19. **The PIN** (2.1.2, section 4c; dark until `PITCH_PIN` is on). The 2.0 app needs
+    nothing: a join of a new member to a pitch with a PIN is refused `update`, which it
+    already ends on ("Update to play online"), and a pitch it is already on lets it back.
+    A 2.1.2 client: the host sends `{ t: "pin", pin }` (four digits, or null) and keeps
+    the digits to show; every revision 3 client reads `pin` frames and `joined`/`state`'s
+    `pin: true` for the lock; a join that is refused `pin` asks for the PIN (`needed`),
+    says it was wrong (`wrong`) or says to wait (`wait`, `retry` ms), and joins again on
+    the same socket with `pin` (a join past a few on one socket is `rate`: reconnect); the
+    open games list's `pin: true` shows a lock and asks first.

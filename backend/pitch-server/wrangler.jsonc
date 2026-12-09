@@ -45,10 +45,11 @@
     // only, for the tests).
     "DEV_WATCH_PREFIX": "wa",
     // Throwing Wood 2.1.2's switches (PROTOCOL.md), "off" as on the deployed Workers
-    // until the web uses each: a card's city in revision 3 member views (section 3b) and
-    // the crowd hollers (section 5 "cast").
+    // until the web uses each: a card's city in revision 3 member views (section 3b),
+    // the crowd hollers (section 5 "cast") and the PIN (section 4c).
     "CARD_CITY": "off",
     "CROWD_HOLLERS": "off",
+    "PITCH_PIN": "off",
   },
   "observability": { "enabled": false },
 }

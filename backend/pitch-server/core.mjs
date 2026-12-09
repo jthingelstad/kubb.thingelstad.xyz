@@ -23,7 +23,7 @@
 // a default is dropped, and a lobby write or start naming one is refused.
 
 import { NAMES } from "./names.mjs";
-import { publicCard, readCard } from "./card.mjs";
+import { publicCard, readCard, sha256 } from "./card.mjs";
 
 export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
 export const MEMBER_ID = /^[A-Za-z0-9_-]{8,40}$/;
@@ -126,6 +126,11 @@ export const LIMITS = Object.freeze({
   // match's log is 20 to 60 KB; past the budget `log` is null and the client asks again.
   logBytesPerMinute: 16 * 1024 * 1024, // above the biggest log (3000 actions of 4 KB)
   kickedMax: 64, // members the host has taken off, remembered for the pitch's life
+  // The PIN (2.1.2, PROTOCOL.md section 4c): wrong tries one place may make before it
+  // waits, how long it waits, and how many places' tries the pitch remembers
+  pinTries: 5,
+  pinWaitMs: 10 * 60 * 1000,
+  pinPlacesMax: 64,
   // Members one place (an address; an IPv6 /64) may have on an OPEN pitch (one its host
   // lists on the open games list), both roles together; past it a new member from there
   // is refused `full`. An invite-only pitch has no such cap: a house on one Wi-Fi, six a
@@ -184,6 +189,10 @@ export const OPTIONS = Object.freeze({
   // a revision 3 observer may cast a shout, one in crowdShoutMs, which reaches only
   // revision 3 connections (PROTOCOL.md section 5 "cast"; the plan's "The crowd hollers").
   crowdShout: false,
+  // false: a pitch has no PIN (as before). true (the Worker's PITCH_PIN "on"): the host
+  // of a revision 3 connection may set a four-digit PIN that every new member's join
+  // must carry, a lock and not a way in (PROTOCOL.md section 4c; the plan's "The PIN").
+  pin: false,
   // false: nothing is said when people come to the lobby (today's behaviour). true: a
   // player coming to the lobby is a `lobby` effect, which the object sends on to the
   // api for Watch a pitch (PROTOCOL.md "Watch a pitch"). Off until release day.
@@ -237,6 +246,8 @@ export function resolveOptions(options = {}) {
   const crowdShout = options.crowdShout ?? OPTIONS.crowdShout;
   if (typeof crowdShout !== "boolean")
     throw new TypeError(`crowdShout: ${crowdShout}`);
+  const pin = options.pin ?? OPTIONS.pin;
+  if (typeof pin !== "boolean") throw new TypeError(`pin: ${pin}`);
   return Object.freeze({
     limits,
     commitOrder,
@@ -248,6 +259,7 @@ export function resolveOptions(options = {}) {
     watchPush,
     cardCity,
     crowdShout,
+    pin,
   });
 }
 
@@ -348,6 +360,11 @@ function blank(code, now, opts) {
     // took off: refused a new member for the pitch's life (persisted, at most kickedMax).
     // Never in a frame, a push or a log line.
     kickedPlaces: [],
+    // The PIN (PROTOCOL.md section 4c): { salt, hash } of the four digits, never the
+    // digits, or null; and each place's wrong tries, { place, n, until, t } (persisted,
+    // at most pinPlacesMax). Never in a frame, a push or a log line.
+    pin: null,
+    pinTries: [],
     logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
   };
 }
@@ -547,6 +564,12 @@ function dispatch(cx, conn, c, msg, bytes) {
       return onKick(cx, who, msg);
     case "leave":
       return onLeave(cx, conn, c, who);
+    case "pin":
+      // revision 3's, while the switch is on; to anyone else it is the unknown message
+      // it always was
+      if (cx.st.opts.pin && c.rev >= CARD_REVISION)
+        return onPin(cx, c, who, msg);
+    // falls through
     default:
       throw new PitchError(
         "bad-message",
@@ -674,7 +697,7 @@ export function matchView(st, n, seq, forceFull = false) {
 }
 
 function stateFrame(st, now, rev = REVISION) {
-  return {
+  const f = {
     t: "state",
     s: st.s,
     ts: now,
@@ -685,6 +708,8 @@ function stateFrame(st, now, rev = REVISION) {
     doc: st.doc.value,
     match: matchView(st, null, null, true),
   };
+  if (rev >= CARD_REVISION && hasPin(st)) f.pin = true;
+  return f;
 }
 
 // ---------- revision 2: the log ----------
@@ -1437,6 +1462,9 @@ function onJoin(cx, conn, c, msg) {
       "bad-role",
       `This member joined as ${m.role === "player" ? "a player" : "an observer"}. Leave first, or join with another member id.`,
     );
+  // The PIN (PROTOCOL.md section 4c): a new member's join carries it; one already on the
+  // pitch is never asked again. A revision 2 client cannot ask for one: update.
+  if (!m && hasPin(st)) checkPin(cx, conn, c, msg, rev);
   const me = mergeMe(m ? m.me : {}, msg.me, L);
 
   // Nobody waits on a house pitch (PROTOCOL.md "Nobody waits"): a revision 3 player
@@ -1648,6 +1676,8 @@ function onJoin(cx, conn, c, msg) {
   frame.key = m.key;
   // revision 3: what became of the card this join carried (section 3b)
   if (cardCheck) frame.card = cardCheck;
+  // revision 3: the pitch has a PIN (section 4c)
+  if (rev >= CARD_REVISION && hasPin(st)) frame.pin = true;
   sendWhole(cx, conn, frame);
 }
 
@@ -1684,6 +1714,102 @@ const CARD_WHY = Object.freeze({
     "Your player card has run out. You are playing as a guest until it is renewed.",
   name: "The name on your player card is not one the game makes. You are playing as a guest.",
 });
+
+// ---------- the PIN (PROTOCOL.md section 4c) ----------
+
+const PIN = /^[0-9]{4}$/;
+const PIN_WHY = Object.freeze({
+  needed: "This pitch has a PIN. Ask the host for it.",
+  wrong: "That is not this pitch's PIN.",
+  wait: "Too many tries. Try again in a few minutes.",
+});
+
+// The pitch has a PIN that counts: set, and the switch on (off, a PIN set before is
+// kept but asks nothing).
+const hasPin = (st) => Boolean(st.opts.pin && st.pin);
+
+const hex = (bytes) =>
+  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+function pinHash(code, salt, pin) {
+  return hex(
+    sha256(
+      new TextEncoder().encode(`throwing-wood pin ${code} ${salt} ${pin}`),
+    ),
+  );
+}
+
+// A new member's join to a pitch with a PIN: refused `pin` (why `needed`, `wrong` or
+// `wait`), or `update` for revision 2, and no member is made. Five wrong tries from one
+// place (the address, section 3; the connection where no address is known) and it
+// waits pinWaitMs. A join with no PIN at all is not a try.
+function checkPin(cx, conn, c, msg, rev) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  if (rev < CARD_REVISION)
+    throw new PitchError(
+      "update",
+      "This pitch needs a newer version of the game. Update it to play online.",
+      { rev: CARD_REVISION },
+    );
+  const place = c.addr ?? `conn:${conn}`;
+  let tries = st.pinTries.find((x) => x.place === place);
+  if (tries && tries.until > now)
+    throw new PitchError("pin", PIN_WHY.wait, {
+      why: "wait",
+      retry: tries.until - now,
+    });
+  if (msg.pin === undefined || msg.pin === null)
+    throw new PitchError("pin", PIN_WHY.needed, { why: "needed" });
+  const given = typeof msg.pin === "string" && PIN.test(msg.pin) ? msg.pin : "";
+  if (given && sameKey(pinHash(st.code, st.pin.salt, given), st.pin.hash)) {
+    if (tries) {
+      st.pinTries = st.pinTries.filter((x) => x !== tries);
+      cx.dirty.pitch = true;
+    }
+    return;
+  }
+  if (!tries) {
+    tries = { place, n: 0, until: 0, t: now };
+    st.pinTries.push(tries);
+    // the oldest place forgotten first
+    if (st.pinTries.length > L.pinPlacesMax)
+      st.pinTries = st.pinTries
+        .sort((a, b) => a.t - b.t)
+        .slice(-L.pinPlacesMax);
+  }
+  tries.n += 1;
+  tries.t = now;
+  if (tries.n >= L.pinTries) {
+    tries.n = 0;
+    tries.until = now + L.pinWaitMs;
+  }
+  cx.dirty.pitch = true;
+  throw new PitchError("pin", PIN_WHY.wrong, { why: "wrong" });
+}
+
+// `pin`: the host sets the PIN (four digits) or clears it (null). The pitch keeps a
+// salted hash only, and tells every revision 3 connection whether there is one (an
+// unstamped `pin` frame: a revision 2 connection's `s` never moves for it). Nobody is
+// taken off by a change. Never on a house pitch.
+function onPin(cx, c, who, msg) {
+  const { st, now } = cx;
+  if (who.m.role === "observer")
+    throw new PitchError("observer", "Observers do not set the PIN.");
+  if (who.id !== st.host)
+    throw new PitchError("not-host", "Only the host sets the PIN.");
+  if (st.opts.house) throw new PitchError("house", "A house pitch has no PIN.");
+  const pin = msg.pin;
+  if (pin !== null && !(typeof pin === "string" && PIN.test(pin)))
+    throw new PitchError("bad-message", "`pin` must be four digits, or null.");
+  if (pin === null) st.pin = null;
+  else {
+    const salt = mintKey();
+    st.pin = { salt, hash: pinHash(st.code, salt, pin) };
+  }
+  cx.dirty.pitch = true;
+  const to = joinedConns(st).filter((k) => connRev(st, k) >= CARD_REVISION);
+  send(cx, to, { t: "pin", pin: pin !== null, by: who.id, ts: now });
+}
 
 // The host takes a member off the pitch (never on a house pitch): gone as with `leave`, told `replaced` (with
 // `why: "kicked"`) and closed 4001 as every client already handles, and refused
@@ -2543,6 +2669,8 @@ export function listingEntry(st) {
     seats: o.seats,
     state: o.state,
     ...more,
+    // a pitch with a PIN is still listed, with a lock (section 4c)
+    ...(hasPin(st) ? { pin: true } : {}),
   };
 }
 
@@ -2682,6 +2810,8 @@ const pitchRecord = (st) => ({
   kicked: st.kicked,
   retired: st.retired,
   kickedPlaces: st.kickedPlaces,
+  ...(st.pin ? { pin: st.pin } : {}),
+  ...(st.pinTries.length ? { pinTries: st.pinTries } : {}),
 });
 
 const membersRecord = (st) =>
@@ -2815,6 +2945,15 @@ export function rebuildPitch({
     kicked: Array.isArray(P.kicked) ? P.kicked : [],
     retired: Array.isArray(P.retired) ? P.retired : [],
     kickedPlaces: Array.isArray(P.kickedPlaces) ? P.kickedPlaces : [],
+    pin:
+      isObject(P.pin) &&
+      typeof P.pin.salt === "string" &&
+      typeof P.pin.hash === "string"
+        ? { salt: P.pin.salt, hash: P.pin.hash }
+        : null,
+    pinTries: Array.isArray(P.pinTries)
+      ? P.pinTries.filter((x) => isObject(x) && typeof x.place === "string")
+      : [],
   });
   if (stored.doc)
     st.doc = {

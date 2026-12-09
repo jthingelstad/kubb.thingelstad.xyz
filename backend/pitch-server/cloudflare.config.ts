@@ -110,6 +110,8 @@ export default defineConfig(({ mode }) => {
         CARD_CITY: bindings.text("off"),
         // the crowd hollers (section 5 "cast")
         CROWD_HOLLERS: bindings.text("off"),
+        // the PIN (section 4c)
+        PITCH_PIN: bindings.text("off"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },

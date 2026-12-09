@@ -35,9 +35,11 @@ export function cleanEntry(entry) {
   if (!isCount(players, 1000) || !isCount(watchers, 1000)) return null;
   if (!STATES.includes(state)) return null;
   const out = { made, players, watchers, seats, state };
-  const { listed, house, level, score } = entry;
+  const { listed, house, level, score, pin } = entry;
   if (listed !== undefined && typeof listed !== "boolean") return null;
   if (listed === false) out.listed = false;
+  if (pin !== undefined && typeof pin !== "boolean") return null;
+  if (pin === true) out.pin = true;
   if (house !== undefined && house !== null) {
     if (!LEVELS.includes(house)) return null;
     out.house = house;
@@ -107,6 +109,9 @@ export function listing(rows, now) {
       watchers: e.watchers,
       seats: e.seats,
       state: e.state,
+      // a pitch with a PIN, with a lock (PROTOCOL.md section 4c): a key the 2.0 apps
+      // ignore, on that entry only
+      ...(e.pin ? { pin: true } : {}),
     }));
 }
 
@@ -173,6 +178,7 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
       free: Math.max(0, e.seats - e.players),
       level: e.level ?? null,
       country: null,
+      ...(e.pin ? { pin: true } : {}),
     });
     out.join = live
       .filter((r) => r.entry.listed !== false && r.entry.state === "waiting")
