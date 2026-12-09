@@ -6,8 +6,13 @@
 // The site serves the same answer as /names-words.json (tools/build.mjs, docs/VERSIONS.md
 // "names-words.json"), for the Apple apps to give their engines with names.extend.
 //
-//   node tools/names-words.mjs write    writes it from vendor/engine
-//   node tools/names-words.mjs check    fails when it is not the engine's answer
+// Beside it, backend/pitch-server/pitch-names.json: every name the engine's pitch-name
+// generator makes (2.1, `tw.pitchnames.all()`, the scenes' themed names), which names.words
+// does not carry, so the api can judge a pitch's place's name (backend/api/social.mjs
+// pitchNameValid) as the engine's `pitch.checkName` does.
+//
+//   node tools/names-words.mjs write    writes both from vendor/engine
+//   node tools/names-words.mjs check    fails when either is not the engine's answer
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +25,13 @@ export const WORDS_FILE = path.join(
   "backend",
   "pitch-server",
   "names-words.json",
+);
+
+export const PITCH_NAMES_FILE = path.join(
+  here,
+  "backend",
+  "pitch-server",
+  "pitch-names.json",
 );
 
 // where the site serves the newest engine's words, on throwingwood.com and play.
@@ -40,16 +52,52 @@ export async function engineWords() {
 
 export const wordsText = (w) => `${JSON.stringify(w, null, 2)}\n`;
 
+// Every generated pitch name, sorted, with the engine's version; null for an engine
+// without pitch names (before 2.1).
+export async function enginePitchNames() {
+  const e = await Engine.create({ sources: bundleLua() });
+  try {
+    const text = e.lua.doStringSync(
+      'if not tw.pitchnames then return "" end return table.concat(tw.pitchnames.all(), "\\n")',
+    );
+    const names = String(text ?? "")
+      .split("\n")
+      .filter(Boolean);
+    return names.length ? { engine: e.version, names } : null;
+  } finally {
+    try {
+      e.lua.global.close();
+    } catch {
+      // closed already
+    }
+  }
+}
+export const pitchNamesText = (p) =>
+  `${JSON.stringify(p ?? { engine: null, names: [] }, null, 2)}\n`;
+
 async function main(mode) {
   const text = wordsText(await engineWords());
+  const pitchText = pitchNamesText(await enginePitchNames());
   if (mode === "write") {
     fs.writeFileSync(WORDS_FILE, text);
-    console.log(`wrote ${path.relative(here, WORDS_FILE)}`);
+    fs.writeFileSync(PITCH_NAMES_FILE, pitchText);
+    console.log(
+      `wrote ${path.relative(here, WORDS_FILE)} and pitch-names.json`,
+    );
     return;
   }
   if (mode !== "check") {
     console.error("usage: node tools/names-words.mjs write | check");
     process.exit(2);
+  }
+  const keptPitch = fs.existsSync(PITCH_NAMES_FILE)
+    ? fs.readFileSync(PITCH_NAMES_FILE, "utf8")
+    : "";
+  if (keptPitch !== pitchText) {
+    console.error(
+      `${path.relative(here, PITCH_NAMES_FILE)} is not the vendored engine's pitch names: run node tools/names-words.mjs write`,
+    );
+    process.exit(1);
   }
   const kept = fs.existsSync(WORDS_FILE)
     ? fs.readFileSync(WORDS_FILE, "utf8")

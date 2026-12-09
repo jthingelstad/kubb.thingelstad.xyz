@@ -530,13 +530,17 @@ test("the site stack: edge web ACL, logs, no /ws route, and /api/*", async () =>
 test("the edge's headers: a Permissions-Policy everywhere, the api's errors its own", async () => {
   const site = await json("infra/site.json");
   const R = site.Resources;
-  const { PERMISSIONS_POLICY } = await import("../../infra/embed-response.mjs");
+  const { PERMISSIONS_POLICY, SITE_PERMISSIONS_POLICY } =
+    await import("../../infra/embed-response.mjs");
+  // the site's pages may ask for location (self only); the embed may not
+  assert.match(SITE_PERMISSIONS_POLICY, /geolocation=\(self\)/);
+  assert.match(PERMISSIONS_POLICY, /geolocation=\(\)/);
   assert.deepEqual(
     R.Headers.Properties.ResponseHeadersPolicyConfig.CustomHeadersConfig.Items,
     [
       {
         Header: "Permissions-Policy",
-        Value: PERMISSIONS_POLICY,
+        Value: SITE_PERMISSIONS_POLICY,
         Override: true,
       },
     ],

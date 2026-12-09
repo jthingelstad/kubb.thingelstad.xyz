@@ -15,6 +15,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, PITCH_CODE, asciiJson, isObject } from "./checks.mjs";
+import PITCH_NAME_LIST from "../pitch-server/pitch-names.json" with { type: "json" };
 
 export const SOCIAL_LIMITS = Object.freeze({
   watchesMax: 50, // pitches one account watches
@@ -74,6 +75,21 @@ export function areasAround(lat, lon) {
   return [...out];
 }
 
+// A point as the api keeps one: [lat, lon] rounded to 0.01 degree (about 1 km north to
+// south, less east to west), or null when it is not a point on the Earth. A pitch's
+// place is a point (Jamie, 2026-12-09: a player's city stays a city, a pitch is "location
+// based using coordinates"); 1 km says which part of town without finding a house.
+export const POINT_STEP = 100; // 1 / 0.01 degree
+export function pointOf(lat, lon) {
+  if (typeof lat === "string" && lat.trim() !== "") lat = Number(lat);
+  if (typeof lon === "string" && lon.trim() !== "") lon = Number(lon);
+  if (typeof lat !== "number" || typeof lon !== "number") return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  const r = (v) => Math.round(v * POINT_STEP) / POINT_STEP || 0;
+  return [r(lat), r(lon)];
+}
+
 // Great-circle kilometres between two [lat, lon].
 export function km([lat1, lon1], [lat2, lon2]) {
   const r = (d) => (d * Math.PI) / 180;
@@ -85,16 +101,15 @@ export function km([lat1, lon1], [lat2, lon2]) {
 
 // ---------- names and words ----------
 
-// A pitch's name: generated, never typed (the plan's "Pitch names"). The engine's
-// pitch names, themed to each scene, come with engine 2.1 (`pitch.checkName`); until the
-// word lists carry a `pitch` kind, a name the pitch server's lists make for a team is
-// taken. The seam: names-words.json gaining `shapes.pitch` switches this to it, with no
-// change here.
+// A pitch's name: generated, never typed (the plan's "Pitch names"). The engine's pitch
+// names, themed to each scene (2.1, `pitch.checkName`), are every name in
+// pitch-names.json, which tools/names-words.mjs writes from the vendored engine and
+// `check` holds to it (names.words does not carry them). A team name, which a page from
+// before 2.1 made, is taken too.
+const PITCH_NAMES = new Set(PITCH_NAME_LIST.names ?? []);
 export function pitchNameValid(names, text) {
   if (typeof text !== "string") return false;
-  return names.kinds?.includes("pitch")
-    ? names.valid("pitch", text)
-    : names.valid("team", text);
+  return PITCH_NAMES.has(text) || names.valid("team", text);
 }
 
 const LEVELS = { beginner: "Beginner", club: "Club", pro: "Pro" };
@@ -143,7 +158,11 @@ function placeAnswer(code, row, mine) {
     code,
     name: row.name,
     scene: row.scene,
-    town: row.town,
+    // the point only to its maker: anyone else sees how far it is in near me
+    point:
+      mine && Array.isArray(row.point)
+        ? { lat: row.point[0], lon: row.point[1] }
+        : null,
     listed: row.listed === true,
     regulars: row.regulars ?? 0,
     games: row.games ?? 0,
@@ -214,9 +233,20 @@ export function createSocial({
     if (!scenes.includes(msg.scene)) fail("bad-scene", "That is not a scene.");
     if (typeof msg.listed !== "boolean")
       fail("bad-message", "`listed` must be true or false.");
-    const town = kit.cityOf(msg.town);
-    if (!town || !(await kit.searched(town)))
-      fail("bad-town", "Pick a town from the search.");
+    // where it is: a point (the maker's device, or a spot they chose), or, from a page
+    // made before points, a town the city search gives, taken as its point
+    let point = null;
+    if (msg.point !== undefined) {
+      point = isObject(msg.point)
+        ? pointOf(msg.point.lat, msg.point.lon)
+        : null;
+      if (!point) fail("bad-point", "Give the pitch's `lat` and `lon`.");
+    } else {
+      const town = kit.cityOf(msg.town);
+      if (!town || !(await kit.searched(town)))
+        fail("bad-point", "Give the pitch's `lat` and `lon`.");
+      point = pointOf(town.lat, town.lon);
+    }
     const had = await store.get(`pitch#${code}`, "place");
     // who may set it: the maker it has, or, while it has none, the account that proves
     // it holds the key of the member who made the pitch
@@ -228,14 +258,14 @@ export function createSocial({
       if (!open?.maker || !proves(msg.proof, open.maker))
         fail("not-maker", "Only the pitch's maker can change this.", 403);
     }
-    const area = areaOf(town.lat, town.lon);
+    const area = areaOf(point[0], point[1]);
     // only the fields the maker edits: the counts a keep adds at the same time (games,
     // regulars, last) are never written back from this call's read
     const fields = {
       name: msg.name,
       scene: msg.scene,
-      town,
-      point: [town.lat, town.lon],
+      town: null,
+      point,
       area,
       listed: msg.listed,
       maker: id,
@@ -262,7 +292,7 @@ export function createSocial({
       await store.put({
         pk: `near#${area}`,
         sk: `pitch#${code}`,
-        point: [town.lat, town.lon],
+        point,
       });
     did("pitch-place", { listed: msg.listed, first: !was?.maker });
     return json(200, {
@@ -277,19 +307,10 @@ export function createSocial({
     const q = req.query;
     let point = null;
     if (q.has("lat") || q.has("lon")) {
-      const lat = Number(q.get("lat"));
-      const lon = Number(q.get("lon"));
-      if (
-        !q.get("lat") ||
-        !q.get("lon") ||
-        !Number.isFinite(lat) ||
-        !Number.isFinite(lon) ||
-        Math.abs(lat) > 90 ||
-        Math.abs(lon) > 180
-      )
+      // the device's location, to 0.01 degree as a pitch's point is; not kept
+      point = pointOf(q.get("lat") ?? "", q.get("lon") ?? "");
+      if (!point)
         fail("bad-place", "Give `lat` and `lon`, or sign in with a city.");
-      // to 0.1 degree, as every point here is
-      point = [Math.round(lat * 10) / 10, Math.round(lon * 10) / 10];
     } else {
       let acct = null;
       try {
@@ -322,12 +343,8 @@ export function createSocial({
         code: f.code,
         name: row.name,
         scene: row.scene,
-        town: {
-          name: row.town.name,
-          region: row.town.region,
-          country: row.town.country,
-        },
-        km: Math.round(f.km),
+        // whole kilometres, at least 1: a point is kept to about 1 km
+        km: Math.max(1, Math.round(f.km)),
         regulars: row.regulars ?? 0,
         games: row.games ?? 0,
         last: row.last ?? null,

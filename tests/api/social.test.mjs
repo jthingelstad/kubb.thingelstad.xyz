@@ -30,8 +30,8 @@ import {
 } from "../../backend/api/social.mjs";
 import { watchFromEnv } from "../../backend/api/handler.mjs";
 import { sign } from "../../backend/api/push.mjs";
-import { NAMES, makeNameCheck } from "../../backend/pitch-server/names.mjs";
-import WORDS from "../../backend/pitch-server/names-words.json" with { type: "json" };
+import { NAMES } from "../../backend/pitch-server/names.mjs";
+import PITCH_NAME_LIST from "../../backend/pitch-server/pitch-names.json" with { type: "json" };
 import { fakeDynamo } from "./fake-dynamo.mjs";
 
 const T0 = Date.UTC(2026, 11, 9, 18, 0, 0);
@@ -68,6 +68,8 @@ const VISBY = {
   lat: 57.6,
   lon: 18.3,
 };
+// a pitch's place is a point (Jamie, 2026-12-09), kept to 0.01 degree
+const at = ({ lat, lon }) => ({ lat, lon });
 
 function setup({
   kind = "memory",
@@ -209,7 +211,7 @@ function setup({
       body: {
         name: PITCH_NAME,
         scene: "beach",
-        town: MPLS,
+        point: at(MPLS),
         listed: false,
         proof: PROOF,
         ...extra,
@@ -259,8 +261,14 @@ for (const kind of ["memory", "dynamo"]) {
       [{ name: "Player 1" }, "bad-name"],
       [{ scene: "moon" }, "bad-scene"],
       [{ listed: "yes" }, "bad-message"],
-      [{ town: { ...MPLS, name: "My Street" } }, "bad-town"],
-      [{ town: { ...MPLS, lat: 46 } }, "bad-town"],
+      [{ point: { lat: 91, lon: 0 } }, "bad-point"],
+      [{ point: { lat: 45, lon: 181 } }, "bad-point"],
+      [{ point: { lat: "x", lon: 0 } }, "bad-point"],
+      [{ point: [45, -93.3] }, "bad-point"],
+      [{ point: null }, "bad-point"],
+      // a page from before points sends a town: it must come from the search
+      [{ point: undefined, town: { ...MPLS, name: "My Street" } }, "bad-point"],
+      [{ point: undefined, town: { ...MPLS, lat: 46 } }, "bad-point"],
       [{ proof: makerProof(CODE, "x".repeat(32)) }, "not-maker"],
       [{ proof: "nope" }, "not-maker"],
       [{ proof: undefined }, "not-maker"],
@@ -268,13 +276,15 @@ for (const kind of ["memory", "dynamo"]) {
       const res = await s.place(a.cookie, extra);
       assert.equal(res.json.error, error, JSON.stringify(extra));
     }
-    const made = await s.place(a.cookie);
+    const made = await s.place(a.cookie, {
+      point: { lat: 44.98765, lon: -93.26543 },
+    });
     assert.equal(made.status, 200);
     assert.deepEqual(made.json.place, {
       code: CODE,
       name: PITCH_NAME,
       scene: "beach",
-      town: MPLS,
+      point: { lat: 44.99, lon: -93.27 }, // to 0.01 degree, and only to its maker
       listed: false,
       regulars: 0,
       games: 0,
@@ -285,6 +295,7 @@ for (const kind of ["memory", "dynamo"]) {
     const seen = await s.call("GET", `/pitch/${CODE}/place`);
     assert.equal(seen.status, 200);
     assert.equal(seen.json.place.mine, false);
+    assert.equal(seen.json.place.point, null);
     assert.equal(
       (await s.call("GET", `/pitch/${CODE}/place`, { cookie: b.cookie })).json
         .place.mine,
@@ -301,10 +312,18 @@ for (const kind of ["memory", "dynamo"]) {
     const changed = await s.place(a.cookie, {
       proof: undefined,
       scene: "snow",
-      town: TONKA,
+      point: at(TONKA),
     });
     assert.equal(changed.status, 200);
     assert.equal(changed.json.place.scene, "snow");
+    // a town from the search, as a page from before points sends, is its point
+    const town = await s.place(a.cookie, {
+      proof: undefined,
+      point: undefined,
+      town: MPLS,
+    });
+    assert.equal(town.status, 200);
+    assert.deepEqual(town.json.place.point, { lat: 45, lon: -93.3 });
     // a pitch from a pitch server with no commitment cannot be claimed
     await s.push("open", { host: null }, { pitch: OTHER });
     assert.equal(
@@ -325,6 +344,7 @@ for (const kind of ["memory", "dynamo"]) {
       [
         [false, true],
         [false, false],
+        [false, false],
       ],
     );
   });
@@ -340,7 +360,7 @@ for (const kind of ["memory", "dynamo"]) {
       (
         await s.place(
           a.cookie,
-          { proof: makerProof(OTHER, KEY), town: TONKA },
+          { proof: makerProof(OTHER, KEY), point: at(TONKA) },
           OTHER,
         )
       ).status,
@@ -355,12 +375,7 @@ for (const kind of ["memory", "dynamo"]) {
         code: CODE,
         name: PITCH_NAME,
         scene: "beach",
-        town: {
-          name: "Minneapolis",
-          region: "Minnesota",
-          country: "United States",
-        },
-        km: 0, // the point is rounded to 0.1 degree, as every point here is
+        km: 4, // from 44.98, -93.26 to 45, -93.3
         regulars: 0,
         games: 0,
         last: null,
@@ -369,14 +384,14 @@ for (const kind of ["memory", "dynamo"]) {
     // the other is listed now, and is nearer to Minnetonka
     await s.place(
       a.cookie,
-      { proof: undefined, town: TONKA, listed: true },
+      { proof: undefined, point: at(TONKA), listed: true },
       OTHER,
     );
     res = await near("lat=44.9&lon=-93.5");
     assert.deepEqual(
       res.json.pitches.map((p) => [p.code, p.km]),
       [
-        [OTHER, 0],
+        [OTHER, 1], // at least 1: a point is kept to about 1 km
         [CODE, 19],
       ],
     );
@@ -391,7 +406,7 @@ for (const kind of ["memory", "dynamo"]) {
     );
     await s.place(
       a.cookie,
-      { proof: undefined, town: VISBY, listed: true },
+      { proof: undefined, point: at(VISBY), listed: true },
       OTHER,
     );
     assert.deepEqual((await near("lat=44.98&lon=-93.26")).json.pitches, []);
@@ -751,15 +766,15 @@ for (const kind of ["memory", "dynamo"]) {
     const changed = await s.place(a.cookie, {
       proof: undefined,
       scene: "snow",
-      town: VISBY,
+      point: at(VISBY),
       listed: true,
     });
     s.store.get = get;
     assert.equal(changed.status, 200);
     const p = (await s.call("GET", `/pitch/${CODE}/place`)).json.place;
     assert.deepEqual(
-      [p.scene, p.town.name, p.games, p.regulars, p.last],
-      ["snow", "Visby", 1, 1, T0 + 1],
+      [p.scene, p.point, p.games, p.regulars, p.last],
+      ["snow", null, 1, 1, T0 + 1],
     );
     // the map follows the change: off Minneapolis, on in Visby
     assert.deepEqual(
@@ -1021,21 +1036,17 @@ test("small helpers: areas, distance, the push's words, names, seat accounts, th
     pushText({ people: 3, name: "X", level: "kid" }),
     "3 players on X. Tap to join.",
   );
-  // a team name until the lists have pitch names, then only a pitch name
+  // the engine's pitch names (2.1, every one pitch-names.json lists), and a team name
+  // from a page before them; never anything else
+  for (const n of ["Driftwood Cove", "Frostbite Flats", "Crater Nine"])
+    assert.ok(pitchNameValid(NAMES, n), n);
   assert.ok(pitchNameValid(NAMES, PITCH_NAME));
+  assert.ok(!pitchNameValid(NAMES, "Chalk Lane"), "a pair never made");
+  assert.ok(!pitchNameValid(NAMES, "Driftwood Flats"), "words from two scenes");
+  assert.ok(!pitchNameValid(NAMES, "Sapling Meadow"), "a house pitch's own");
   assert.ok(!pitchNameValid(NAMES, "Brave Kings Hill"));
   assert.ok(!pitchNameValid(NAMES, null));
-  const withPitch = makeNameCheck({
-    ...WORDS,
-    shapes: {
-      ...WORDS.shapes,
-      pitch: [{ prefix: null, slots: ["adjectives", "woods"] }],
-    },
-    max: { ...WORDS.max, pitch: 40 },
-  });
-  assert.ok(withPitch.kinds.includes("pitch"));
-  assert.ok(!pitchNameValid(withPitch, PITCH_NAME));
-  assert.ok(pitchNameValid(withPitch, "Brave Birch"));
+  assert.equal(PITCH_NAME_LIST.engine, "2.1.0");
   assert.deepEqual(seatAccounts({}), []);
   assert.deepEqual(seatAccounts({ accounts: null }), []);
   // the cards' shape (push.mjs accountsOf): each account once, empty seats left out
