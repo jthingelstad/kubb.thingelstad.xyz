@@ -14,7 +14,11 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 // Markdown a test reads (its words are checked), so a change to it runs the tests.
-export const READ_BY_TESTS = ["docs/MULTIPLAYER.md", "docs/ANALYTICS.md"];
+export const READ_BY_TESTS = [
+  "docs/MULTIPLAYER.md",
+  "docs/ANALYTICS.md",
+  "docs/VERSIONS.md",
+];
 
 export const isDocsOnly = (files) =>
   files.length > 0 &&
