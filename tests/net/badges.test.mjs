@@ -21,7 +21,7 @@ import { seatProof as apiProof } from "../../backend/api/badges.mjs";
 
 const sources = bundleLua();
 const SOLO = JSON.parse(
-  fs.readFileSync("tests/fixtures/solo-2.1-seed2.json", "utf8"),
+  fs.readFileSync("tests/fixtures/solo-3.0-seed2.json", "utf8"),
 );
 const inputs = { start: SOLO.start, log: SOLO.log };
 let engine = null;

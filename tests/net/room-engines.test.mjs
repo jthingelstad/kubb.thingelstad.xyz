@@ -33,6 +33,9 @@ import {
   setTeamName,
   lobbyOf,
   joinTeam,
+  setPitch,
+  pitchOf,
+  gameOptions,
 } from "../../src/net/lobby.js";
 import { decide, rider } from "../../src/net/sync.js";
 import { pitchFeatures } from "../../src/net/lobby.js";
@@ -71,14 +74,16 @@ const iphone19 = {
 const iphone09 = { engine: "0.9+engines", engines: ["0.9", "0.8", "0.7"] };
 const member = (id, me) => ({ id, connected: true, me });
 
-// the App Store's iPhone 2.0.0: engine 1.13 alone (kept live here beside 2.1)
+// the App Store's iPhone 2.0.0: engine 1.13 alone (kept live here beside 3.0)
 const iphone20 = { engine: "1.13+engines", engines: ["1.13"] };
+// the 2.1.2 TestFlight apps (build 675): 2.1, with 1.13 beside it
+const iphone212 = { engine: "2.1+engines", engines: ["2.1", "1.13"] };
 
-test("this checkout carries 2.1, with 1.13 live beside it for the 2.0 apps", () => {
-  assert.equal(ENGINE, "2.1");
+test("this checkout carries 3.0, with 2.1 and 1.13 live beside it for the 2.1.2 and 2.0 apps", () => {
+  assert.equal(ENGINE, "3.0");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["2.1", "1.13"],
+    ["3.0", "2.1", "1.13"],
   );
   assert.equal(newest.version, engines[0].version);
   // a match of an engine not registered is looked up on the newest (and refused to play)
@@ -86,10 +91,10 @@ test("this checkout carries 2.1, with 1.13 live beside it for the 2.0 apps", () 
     assert.equal(roomMinor(v), ENGINE, v);
   // what a page says of itself: its engines, newest first, and no app version
   assert.deepEqual(page, {
-    engine: "2.1+engines",
-    engines: ["2.1", "1.13"],
+    engine: "3.0+engines",
+    engines: ["3.0", "2.1", "1.13"],
   });
-  assert.deepEqual(carriedBy(page), ["2.1", "1.13"]);
+  assert.deepEqual(carriedBy(page), ["3.0", "2.1", "1.13"]);
   // what a shared match offers: 1.5's checks, 1.7's sliced throws, 1.8's ground and
   // 1.9's transfer
   for (const f of [
@@ -105,24 +110,64 @@ test("this checkout carries 2.1, with 1.13 live beside it for the 2.0 apps", () 
     assert.ok(newest.has(f), f);
   // the pitch is fixed for the match (engine 1.10.0): no groundDelta
   assert.equal(newest.has("groundDelta"), false);
-  assert.equal(pitchFeatures("2.1").togoBlind, true);
-  assert.equal(pitchFeatures("2.1").engine, "2.1");
-  // an engine not loaded (1.13 is loaded only when a pitch plays on it) says nothing
-  for (const mm of ["1.13", "1.9", "1.8", "1.7", "1.5", "1.4"])
+  assert.equal(pitchFeatures("3.0").togoBlind, true);
+  assert.equal(pitchFeatures("3.0").engine, "3.0");
+  // the pitch's fields apart from the game's (3.0)
+  assert.equal(pitchFeatures("3.0").pitchFixed, true);
+  // an engine not loaded (2.1 and 1.13 are loaded only when a pitch plays on them)
+  // says nothing
+  for (const mm of ["2.1", "1.13", "1.9", "1.8", "1.7", "1.5", "1.4"])
     assert.deepEqual(pitchFeatures(mm), {});
 });
 
-test("a pitch with a 2.0 iPhone plays 1.13; web tabs alone play 2.1", () => {
+test("a pitch with a 2.0 iPhone plays 1.13, with a 2.1.2 one 2.1; web tabs alone play 3.0", () => {
   const two = [member("a", page), member("b", page)];
-  assert.equal(roomEngineFor(doc, two, "a").engine, "2.1");
+  assert.equal(roomEngineFor(doc, two, "a").engine, "3.0");
   const phone = [member("a", page), member("b", iphone20)];
   assert.equal(roomEngineFor(doc, phone, "a").engine, "1.13");
   assert.equal(roomEngineFor(doc, phone, "b").engine, "1.13");
-  // a 2.0 iPhone watching does not hold the pitch back
+  const beta = [member("a", page), member("b", iphone212)];
+  assert.equal(roomEngineFor(doc, beta, "a").engine, "2.1");
+  assert.equal(roomEngineFor(doc, beta, "b").engine, "2.1");
+  // an iPhone watching does not hold the pitch back
   assert.equal(
     roomEngineFor(doc, [...two, member("w", iphone20)], "a").engine,
-    "2.1",
+    "3.0",
   );
+});
+
+// Engine 3.0 (its docs/PITCH.md "The pitch and the game"): the pitch's scene, who can
+// join and name are written by setPitch and read by pitchOf; setOptions is the game's
+// alone and takes no scene, and gameOptions sends one only to an older engine.
+test("3.0: the pitch's fields by setPitch; setOptions takes no scene", () => {
+  const made = setPitch(setOptions(null, { wind: "light" }), {
+    scene: "snow",
+    open: true,
+    name: null,
+  });
+  const p = pitchOf(made);
+  assert.equal(p.scene, "snow");
+  assert.equal(p.open, true);
+  assert.equal(p.name, null);
+  assert.equal(made.settings.scene, "snow", "where 1.13 and 2.1 read it");
+  assert.equal(made.options.wind, "light", "the game's option kept");
+  // the game's options change; the scene does not
+  const d = setOptions(made, {
+    scene: "beach",
+    opening: "2-4-6",
+    raising: "toss",
+  });
+  assert.equal(pitchOf(d ?? made).scene, "snow");
+  assert.equal(
+    setOptions(made, { scene: "beach" }),
+    undefined,
+    "nothing to change",
+  );
+  // and back to Invite only, as a retried making writes it
+  assert.equal(pitchOf(setPitch(made, { open: false })).open, false);
+  assert.deepEqual(gameOptions({ scene: "x", wind: "light" }, "snow"), {
+    wind: "light",
+  });
 });
 
 test("a pitch with an iPhone on 1.9, 1.8, 1.7 or 1.5 has no engine in common since they were dropped", () => {
@@ -343,7 +388,7 @@ test("a side's team name is the document's own key, kept by the engine's reducer
 test("a host writes a game option through the engine negotiated for the lobby; the scene stays the pitch's", async (t) => {
   const mm = ENGINE;
   const calls = t.mock.method(newest, "call");
-  const day = setOptions(null, { scene: "day" }, mm);
+  const day = setPitch(null, { scene: "day" }, mm);
   let stored = day;
   const host = {
     room: { isHost: () => true },
@@ -367,7 +412,11 @@ test("a host writes a game option through the engine negotiated for the lobby; t
   await Pitch.prototype.setOption.call(host, "wind", "light");
   assert.equal(stored.options.wind, "light");
   assert.equal(stored.settings.scene, "day");
-  assert.deepEqual(seen(calls), ["pitch.optionsOf", "pitch.setOptions"]);
+  assert.deepEqual(seen(calls), [
+    "pitch.optionsOf",
+    "pitch.features",
+    "pitch.setOptions",
+  ]);
 
   // A pick delayed by an engine load cannot change a renegotiated catalogue.
   stored = day;

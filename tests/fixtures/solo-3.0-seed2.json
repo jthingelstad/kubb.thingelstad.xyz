@@ -1,0 +1,4612 @@
+{
+  "engine": "3.0.0",
+  "seed": 2,
+  "note": "tools/reel/solo.mjs playSolo(soloSetup(2)) on engine 3.0.0: a person (A) against the Club bot (B)",
+  "start": "{\"engine\":{\"match\":\"3.0\",\"name\":\"kubb-engine\"},\"mem\":{\"drill\":false,\"markerOnId\":\"b3\",\"markerSet\":false,\"markerX\":0.0,\"markerY\":8.0,\"playerX\":0.0,\"playerY\":0.0,\"stanceSet\":false},\"opts\":{\"cpu\":[\"B\"],\"first\":\"A\",\"maxTurns\":40,\"opening\":\"2-4-6\",\"raising\":\"hand\",\"seed\":2,\"set\":\"classic\",\"start\":{\"day\":19,\"hour\":12,\"min\":0,\"month\":11,\"year\":2026},\"surface\":\"grass\",\"teams\":{\"A\":{\"name\":\"Mighty Maple\",\"players\":[{\"level\":\"club\",\"name\":\"Mighty Maple\"}]},\"B\":{\"name\":\"Computer\",\"players\":[{\"level\":\"club\",\"name\":\"Computer\"}]}},\"wind\":\"off\"},\"save\":{\"currentIndex\":1,\"debris\":{\"exact\":[],\"kind\":\"baton\",\"list\":[],\"turn\":1},\"game\":{\"attacker\":\"A\",\"batonIndex\":0,\"batonsLeft\":2,\"batonsTotal\":2,\"defender\":\"B\",\"first\":\"A\",\"firstQueue\":[],\"firstThrows\":0,\"hand\":{\"A\":[],\"B\":[]},\"ids\":[\"a1\",\"a2\",\"a3\",\"a4\",\"a5\",\"b1\",\"b2\",\"b3\",\"b4\",\"b5\"],\"king\":{\"id\":\"king\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":0,\"y\":4}},\"kubbs\":{\"a1\":{\"established\":false,\"half\":\"A\",\"id\":\"a1\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":-2,\"y\":0},\"thrown\":0,\"where\":\"pitch\"},\"a2\":{\"established\":false,\"half\":\"A\",\"id\":\"a2\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":-1,\"y\":0},\"thrown\":0,\"where\":\"pitch\"},\"a3\":{\"established\":false,\"half\":\"A\",\"id\":\"a3\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":0,\"y\":0},\"thrown\":0,\"where\":\"pitch\"},\"a4\":{\"established\":false,\"half\":\"A\",\"id\":\"a4\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":1,\"y\":0},\"thrown\":0,\"where\":\"pitch\"},\"a5\":{\"established\":false,\"half\":\"A\",\"id\":\"a5\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":2,\"y\":0},\"thrown\":0,\"where\":\"pitch\"},\"b1\":{\"established\":false,\"half\":\"B\",\"id\":\"b1\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":-2,\"y\":8},\"thrown\":0,\"where\":\"pitch\"},\"b2\":{\"established\":false,\"half\":\"B\",\"id\":\"b2\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":-1,\"y\":8},\"thrown\":0,\"where\":\"pitch\"},\"b3\":{\"established\":false,\"half\":\"B\",\"id\":\"b3\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":0,\"y\":8},\"thrown\":0,\"where\":\"pitch\"},\"b4\":{\"established\":false,\"half\":\"B\",\"id\":\"b4\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":1,\"y\":8},\"thrown\":0,\"where\":\"pitch\"},\"b5\":{\"established\":false,\"half\":\"B\",\"id\":\"b5\",\"kind\":\"base\",\"pose\":{\"angle\":0,\"standing\":true,\"x\":2,\"y\":8},\"thrown\":0,\"where\":\"pitch\"}},\"opening\":\"2-4-6\",\"phase\":\"batons\",\"punishQueue\":[],\"raisePolicy\":\"apart\",\"rethrowQueue\":[],\"roundThrows\":0,\"sheet\":{\"turns\":[{\"batons\":[],\"inkast\":[],\"inkastOrder\":[],\"n\":1,\"notes\":[],\"side\":\"A\"}]},\"surface\":\"Grass\",\"teams\":{\"A\":{\"name\":\"Mighty Maple\",\"players\":[{\"id\":\"mighty_maple\",\"name\":\"Mighty Maple\"}]},\"B\":{\"name\":\"Computer\",\"players\":[{\"id\":\"computer\",\"name\":\"Computer\"}]}},\"tossSeq\":0,\"turn\":1},\"lineup\":{\"A\":[{\"id\":\"mighty_maple\",\"level\":\"club\"}],\"B\":[{\"id\":\"computer\",\"level\":\"club\"}]},\"mode\":\"Vs Computer\",\"opts\":[],\"order\":{\"A\":{\"ids\":[\"mighty_maple\"],\"start\":1},\"B\":{\"ids\":[\"computer\"],\"start\":1},\"batons\":2,\"deal\":[\"mighty_maple\",\"mighty_maple\"],\"inkaster\":\"mighty_maple\",\"side\":\"A\",\"turn\":1},\"start\":{\"day\":19,\"hour\":12,\"min\":0,\"month\":11,\"year\":2026},\"tossed\":0,\"turn\":1,\"v\":2},\"throws\":0,\"v\":1}",
+  "log": [
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.868866434320786,
+          "speed": 9.399212444582544,
+          "swivel": -0.01356674555113681,
+          "tilt": 7.494005416219808e-16,
+          "tip": 1.171231107653225,
+          "tumble": 7.107318161501669
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 0,
+        "stance": {
+          "set": true,
+          "x": -2,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.28923209408686,
+          "stop": 67.10659930296237
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -2,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 21.955615922110148,
+          "speed": 9.633758688220391,
+          "swivel": 0.0011650746112278729,
+          "tilt": 1.5330415420581721e-15,
+          "tip": 1.0239581023574105,
+          "tumble": 7.367925098877055
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 1,
+        "stance": {
+          "set": true,
+          "x": -2,
+          "y": 0
+        },
+        "swing": {
+          "back": 132.13084123587646,
+          "stop": 58.66847766330437
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -2,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 46.75917969928569,
+          "noseDown": 43.24082030071431,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.324871897291749,
+          "spin": 25,
+          "swivel": -0.009963549954435994,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 2,
+        "stance": {
+          "set": false,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 93.05214113142999,
+          "stop": 133.79589849642846
+        },
+        "target": {
+          "set": false,
+          "x": 1.9,
+          "y": 4.45
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.411075135745364,
+          "speed": 9.318583124322252,
+          "swivel": -0.006749375080110144,
+          "tilt": 6.633260903024565,
+          "tip": 0.38074110516346715,
+          "tumble": 9.404250773660648
+        },
+        "scripted": true,
+        "seq": 3,
+        "stance": {
+          "set": false,
+          "x": 1.8981342535070165,
+          "y": 0
+        },
+        "swing": {
+          "back": 123.25005638215497,
+          "stop": 19.18910794870869
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 1.8981342535070165,
+          "y": 4.476937371968802
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 21.994605303325123,
+          "speed": 9.66079539197083,
+          "swivel": -0.012413758417775513,
+          "tilt": -1.5347625618181833,
+          "tip": 1.5707959839978283,
+          "tumble": 7.046692191279587
+        },
+        "scripted": true,
+        "seq": 4,
+        "stance": {
+          "set": false,
+          "x": 2,
+          "y": 0
+        },
+        "swing": {
+          "back": 124.54921035108636,
+          "stop": 59.97302651662562
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 22.884889464154316,
+          "speed": 9.876865235706324,
+          "swivel": -0.027310920431685187,
+          "tilt": -6.577765071070698,
+          "tip": 1.5707963267948966,
+          "tumble": 7.336969326067953
+        },
+        "scripted": true,
+        "seq": 5,
+        "stance": {
+          "set": false,
+          "x": 2,
+          "y": 0
+        },
+        "swing": {
+          "back": 128.14643531366468,
+          "stop": 64.42444732077158
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 19.541658081159312,
+          "speed": 9.79514329006769,
+          "swivel": -0.011973695042087763,
+          "tilt": 1.7354066366988579,
+          "tip": 1.5054329408424323,
+          "tumble": 6.479190300271215
+        },
+        "scripted": true,
+        "seq": 6,
+        "stance": {
+          "set": false,
+          "x": 2,
+          "y": 0
+        },
+        "swing": {
+          "back": 130.80992731525188,
+          "stop": 48.62497424347794
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 47.430722250752915,
+          "noseDown": 42.569277749247085,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.928500962074814,
+          "spin": 3,
+          "swivel": 0.019155773973929445,
+          "tilt": -7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 7,
+        "stance": {
+          "set": true,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 89.866802561929,
+          "stop": 139.30722250752922
+        },
+        "target": {
+          "set": false,
+          "x": 1.8752898570895193,
+          "y": 4.436002178732306
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 9.076330384959535,
+          "speed": 9.202176179585956,
+          "swivel": 0.002124571660074728,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.31489097425361756,
+          "tumble": 8.59828699229482
+        },
+        "plan": {
+          "release": 21.58310974636568,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 8,
+        "stance": {
+          "set": true,
+          "x": 1.6457209925941492,
+          "y": 0
+        },
+        "swing": {
+          "back": 118.66975773147252,
+          "stop": 18.041923831494955
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 1.6457209925941492,
+          "y": 4.6680426565996385
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 21.94569795564747,
+          "speed": 9.632238826814676,
+          "swivel": 0.0014254195698264597,
+          "tilt": 7.683129676260086e-16,
+          "tip": 1.0187650672611297,
+          "tumble": 7.366236363981817
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 9,
+        "stance": {
+          "set": true,
+          "x": -1,
+          "y": 0
+        },
+        "swing": {
+          "back": 132.22650151351883,
+          "stop": 58.37093866942416
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": -1,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -2,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.08369311602735,
+          "speed": 9.796534889212255,
+          "swivel": 0.03565116510798326,
+          "tilt": -7.632002139684142e-16,
+          "tip": 1.0843946953675256,
+          "tumble": 7.540609475829473
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 10,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 131.97004076659275,
+          "stop": 62.13123937093383
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 20.425913558496916,
+          "speed": 10.017587728381724,
+          "swivel": 0.022798053858338645,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.8862387615111631,
+          "tumble": 7.794401810167424
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 11,
+        "stance": {
+          "set": true,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 129.38282397972762,
+          "stop": 50.77774067549075
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 24.042841277240505,
+          "speed": 10.06686210307211,
+          "swivel": -0.028934040309536002,
+          "tilt": 1.5098146585171751e-15,
+          "tip": 1.2327002866868217,
+          "tumble": 7.849151115378965
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 12,
+        "stance": {
+          "set": true,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 131.51096221922336,
+          "stop": 70.62852383172151
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 23.049609545618406,
+          "speed": 9.590563682697358,
+          "swivel": -0.01593266734546828,
+          "tilt": 7.494005416219808e-16,
+          "tip": 1.1806947948305508,
+          "tumble": 7.319930648295908
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 13,
+        "stance": {
+          "set": true,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 123.28788043024367,
+          "stop": 67.64882863685521
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 46.9268919798634,
+          "noseDown": 43.0731080201366,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.297105328483716,
+          "spin": 25,
+          "swivel": -0.008943264045611727,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 14,
+        "stance": {
+          "set": false,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.61713909056041,
+          "stop": 134.634459899317
+        },
+        "target": {
+          "set": false,
+          "x": 1.9,
+          "y": 4.45
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.46753082425991,
+          "noseDown": 42.53246917574009,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.2795909364342,
+          "spin": 25,
+          "swivel": -0.01044329273443446,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 15,
+        "stance": {
+          "set": false,
+          "x": 1.5369088903563508,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.46158676680705,
+          "stop": 137.33765412129955
+        },
+        "target": {
+          "set": false,
+          "x": 1.5369088903563508,
+          "y": 4.437711665103147
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.23516170184628,
+          "noseDown": 42.76483829815372,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.2311328982713485,
+          "spin": 25,
+          "swivel": -0.012189577370940995,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 16,
+        "stance": {
+          "set": false,
+          "x": 1.2663231295408106,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.37721858080286,
+          "stop": 136.17580850923136
+        },
+        "target": {
+          "set": false,
+          "x": 1.2663231295408106,
+          "y": 4.35952712266377
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.283999466140244,
+          "speed": 9.03576351383858,
+          "swivel": -0.0012033323970007267,
+          "tilt": -3.399179336886036,
+          "tip": 0.36776772741869684,
+          "tumble": 9.979559387187187
+        },
+        "scripted": true,
+        "seq": 17,
+        "stance": {
+          "set": false,
+          "x": 1.2808167159067152,
+          "y": 0
+        },
+        "swing": {
+          "back": 119.77318880010502,
+          "stop": 19.95128126618821
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": 1.2808167159067152,
+          "y": 4.301512476717115
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 9.49620749493702,
+          "speed": 8.807049911393442,
+          "swivel": -0.013044014507144467,
+          "tilt": -0.39442632526850097,
+          "tip": 0.49659094830495015,
+          "tumble": 7.812165388897958
+        },
+        "scripted": true,
+        "seq": 18,
+        "stance": {
+          "set": false,
+          "x": 1.5792207239448541,
+          "y": 0
+        },
+        "swing": {
+          "back": 118.66537572547651,
+          "stop": 25.76401381172129
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 1.5792207239448541,
+          "y": 4.332680794514285
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 22.086764201927828,
+          "speed": 9.468251289006218,
+          "swivel": 0.0028213869522044884,
+          "tilt": 1.373556165587787,
+          "tip": 1.5707963267948966,
+          "tumble": 5.41619040663745
+        },
+        "scripted": true,
+        "seq": 19,
+        "stance": {
+          "set": false,
+          "x": 2,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.04657164699861,
+          "stop": 60.433821009639146
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 23.709785550750833,
+          "speed": 9.79765582298339,
+          "swivel": 0.0027190168592761753,
+          "tilt": -2.0665104322417163,
+          "tip": 1.5707963267948966,
+          "tumble": 7.323407133282888
+        },
+        "scripted": true,
+        "seq": 20,
+        "stance": {
+          "set": false,
+          "x": 2,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.97315145231137,
+          "stop": 68.54892775375417
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 26.463982241323954,
+          "speed": 10.211192901592165,
+          "swivel": 0.006320687189902774,
+          "tilt": 8.082484188173137,
+          "tip": 1.5707963267948966,
+          "tumble": 7.380982667049259
+        },
+        "scripted": true,
+        "seq": 21,
+        "stance": {
+          "set": false,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 130.6483322536092,
+          "stop": 77.39194672397187
+        },
+        "target": {
+          "on": "a2",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 23.04547623597375,
+          "speed": 10.237616248709008,
+          "swivel": -0.023578290681056272,
+          "tilt": -1.6353768828183481,
+          "tip": 1.5707963267948966,
+          "tumble": 7.967707270444976
+        },
+        "scripted": true,
+        "seq": 22,
+        "stance": {
+          "set": false,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 132.84071449226875,
+          "stop": 65.22738117986876
+        },
+        "target": {
+          "on": "a2",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 49.998552650339725,
+          "noseDown": 40.001447349660275,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 6.016630486600078,
+          "spin": 3,
+          "swivel": 0.011269642339083778,
+          "tilt": 1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 23,
+        "stance": {
+          "set": true,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.68651250034281,
+          "stop": 153.10338424139604
+        },
+        "target": {
+          "set": false,
+          "x": -1.8771277641085906,
+          "y": 4.439479944673367
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 48.3719099210812,
+          "noseDown": 41.6280900789188,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 4.896235916286151,
+          "spin": 3,
+          "swivel": 0.01313095404537446,
+          "tilt": -1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 24,
+        "stance": {
+          "set": true,
+          "x": -2.0080992296461386,
+          "y": 0
+        },
+        "swing": {
+          "back": 82.14666461611309,
+          "stop": 148.0815558599238
+        },
+        "target": {
+          "set": false,
+          "x": -2.033797710475735,
+          "y": 4.52956132470959
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 46.6895473443828,
+          "noseDown": 43.3104526556172,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.640986821012342,
+          "spin": 3,
+          "swivel": 0.026767754038118742,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 25,
+        "stance": {
+          "set": true,
+          "x": -2.0080992296461386,
+          "y": 0
+        },
+        "swing": {
+          "back": 82.77634607741439,
+          "stop": 131.895473443828
+        },
+        "target": {
+          "set": false,
+          "x": -2.018723059220463,
+          "y": 4.541748667255539
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 44.00157724407398,
+          "noseDown": 45.99842275592602,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.993403664050938,
+          "spin": 3,
+          "swivel": 0.04257119076036263,
+          "tilt": -7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 26,
+        "stance": {
+          "set": true,
+          "x": -2.0080992296461386,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.1731776128982,
+          "stop": 117.05224832124304
+        },
+        "target": {
+          "set": false,
+          "x": -2.03480365570005,
+          "y": 4.538027199198056
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 48.27152908007675,
+          "noseDown": 41.72847091992325,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 4.839247537090804,
+          "spin": 3,
+          "swivel": 0.02070510189040883,
+          "tilt": -7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 27,
+        "stance": {
+          "set": true,
+          "x": -1.8642307089586334,
+          "y": 0
+        },
+        "swing": {
+          "back": 77.90400813406089,
+          "stop": 147.71529080076755
+        },
+        "target": {
+          "set": false,
+          "x": -1.8604987525279226,
+          "y": 4.125152844916332
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 5.404196565224967,
+          "speed": 9.52215075427356,
+          "swivel": -0.0032675532002296045,
+          "tilt": 0,
+          "tip": 0.33211275723319134,
+          "tumble": 10.8677510315404
+        },
+        "plan": {
+          "release": 13.792959014996146,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 28,
+        "stance": {
+          "set": true,
+          "x": -1.8757897240915986,
+          "y": 0
+        },
+        "swing": {
+          "back": 129.44914219201019,
+          "stop": 19.028659311914765
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": -1.8757897240915986,
+          "y": 4.016147197907627
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 7.393005002232949,
+          "speed": 9.008380323794864,
+          "swivel": 0.0019353384521353665,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.2327982888713092,
+          "tumble": 9.555417277661205
+        },
+        "plan": {
+          "release": 16.494643404088343,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 29,
+        "stance": {
+          "set": true,
+          "x": -2.220132536719887,
+          "y": 0
+        },
+        "swing": {
+          "back": 115.88920482748915,
+          "stop": 13.338359430193378
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": -2.220132536719887,
+          "y": 4.242229573563878
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 20.470143055815917,
+          "speed": 10.26648867409744,
+          "swivel": 0.05988798832741454,
+          "tilt": 7.907012073024343e-16,
+          "tip": 0.8887533466425287,
+          "tumble": 8.062780347924122
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 30,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 133.4379336653354,
+          "stop": 50.92181579074435
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 21.359935244213098,
+          "speed": 10.03861626527486,
+          "swivel": 0.04824063581787212,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.9353427566806984,
+          "tumble": 7.8095887825657
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 31,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 131.2267801876024,
+          "stop": 53.5911923559359
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 21.089335592200136,
+          "speed": 10.309764751027862,
+          "swivel": 0.051782776979655,
+          "tilt": 7.985363336019907e-16,
+          "tip": 0.9211741920335669,
+          "tumble": 8.110864877846812
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 32,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 133.85614133209788,
+          "stop": 52.779393399897
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.58494715127923,
+          "speed": 9.43408360863088,
+          "swivel": 0.027813751371692844,
+          "tilt": 7.494005416219808e-16,
+          "tip": 1.1561663946890846,
+          "tumble": 7.137885830739056
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 33,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.82214137525297,
+          "stop": 66.2434548305411
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.14417393399803,
+          "noseDown": 42.85582606600197,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.32727090306525,
+          "spin": 25,
+          "swivel": -0.008406739631775007,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 34,
+        "stance": {
+          "set": false,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 93.05098438103701,
+          "stop": 135.72086966999018
+        },
+        "target": {
+          "set": false,
+          "x": 1.9,
+          "y": 4.45
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.07371823005166,
+          "noseDown": 42.92628176994834,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.387445672099026,
+          "spin": 25,
+          "swivel": -0.008785015328517939,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 35,
+        "stance": {
+          "set": false,
+          "x": 1.6804412120108296,
+          "y": 0
+        },
+        "swing": {
+          "back": 93.94527384825602,
+          "stop": 135.3685911502583
+        },
+        "target": {
+          "set": false,
+          "x": 1.6804412120108296,
+          "y": 4.504086617492663
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.39433958273605,
+          "noseDown": 42.60566041726395,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.4932454077789705,
+          "spin": 25,
+          "swivel": -0.009781196619670933,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 36,
+        "stance": {
+          "set": false,
+          "x": 1.4941089465219901,
+          "y": 0
+        },
+        "swing": {
+          "back": 94.6271287953123,
+          "stop": 136.97169791368026
+        },
+        "target": {
+          "set": false,
+          "x": 1.4941089465219901,
+          "y": 4.6000000000000005
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 7.0567559026801385,
+          "speed": 9.106888714710768,
+          "swivel": -0.012083408249644977,
+          "tilt": 5.130443945901293,
+          "tip": 0.2504706268367894,
+          "tumble": 8.837599850121938
+        },
+        "scripted": true,
+        "seq": 37,
+        "stance": {
+          "set": false,
+          "x": 1.5056344110786934,
+          "y": 0
+        },
+        "swing": {
+          "back": 119.87927691627448,
+          "stop": 11.663522236507323
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": 1.5056344110786934,
+          "y": 4.571580411325527
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 9.048541812497609,
+          "speed": 9.42944738478269,
+          "swivel": 0.012377374946935131,
+          "tilt": 1.7051825194505452,
+          "tip": 0.4477841628134604,
+          "tumble": 8.556854073511943
+        },
+        "scripted": true,
+        "seq": 38,
+        "stance": {
+          "set": false,
+          "x": 1.519590225805059,
+          "y": 0
+        },
+        "swing": {
+          "back": 124.93735274491515,
+          "stop": 21.558390576199923
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": 1.519590225805059,
+          "y": 4.579621567316501
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 10.225461649071233,
+          "speed": 9.200741182411276,
+          "swivel": 0.01683222738732536,
+          "tilt": 2.269318023300821,
+          "tip": 0.5785346904569535,
+          "tumble": 8.549499599896976
+        },
+        "scripted": true,
+        "seq": 39,
+        "stance": {
+          "set": false,
+          "x": 1.7354067634258175,
+          "y": 0
+        },
+        "swing": {
+          "back": 121.03957745031904,
+          "stop": 27.09811397605254
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 1.7354067634258175,
+          "y": 4.62291141455694
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.378448328116818,
+          "speed": 8.845170280152168,
+          "swivel": 0.010788186336258842,
+          "tilt": 3.8556373973356366,
+          "tip": 0.3773969547785381,
+          "tumble": 9.000334709647806
+        },
+        "scripted": true,
+        "seq": 40,
+        "stance": {
+          "set": false,
+          "x": 1.7354067634258175,
+          "y": 0
+        },
+        "swing": {
+          "back": 116.2137703872671,
+          "stop": 17.863047371280466
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 1.7354067634258175,
+          "y": 4.62291141455694
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 11.338088356500792,
+          "speed": 9.832409491647448,
+          "swivel": -0.007524686036878405,
+          "tilt": 0.18626400309003494,
+          "tip": 0.7075324183020818,
+          "tumble": 6.447940245067741
+        },
+        "scripted": true,
+        "seq": 41,
+        "stance": {
+          "set": false,
+          "x": 1.5248153996379572,
+          "y": 0
+        },
+        "swing": {
+          "back": 128.9865904616259,
+          "stop": 26.295954871089464
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": 1.5248153996379572,
+          "y": 5.421902122771694
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 22.63507277013014,
+          "speed": 10.19790780725727,
+          "swivel": 0.006196607004337811,
+          "tilt": -1.6505530814622682,
+          "tip": 1.5707963267948966,
+          "tumble": 7.283488906615507
+        },
+        "scripted": true,
+        "seq": 42,
+        "stance": {
+          "set": false,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 128.5484394441455,
+          "stop": 63.175363850650704
+        },
+        "target": {
+          "on": "a2",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 47.910463413473195,
+          "noseDown": 42.089536586526805,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.471155246453615,
+          "spin": 3,
+          "swivel": 0.02206002289592609,
+          "tilt": 1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 43,
+        "stance": {
+          "set": true,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 84.29383438586164,
+          "stop": 144.10463413473195
+        },
+        "target": {
+          "set": false,
+          "x": 1.9011346549354493,
+          "y": 4.455443738200702
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -2,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 47.90029521651984,
+          "noseDown": 42.09970478348016,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.750721626644678,
+          "spin": 3,
+          "swivel": 0.03202966961047361,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 44,
+        "stance": {
+          "set": true,
+          "x": 2.4,
+          "y": 0
+        },
+        "swing": {
+          "back": 83.79627153525556,
+          "stop": 144.00295216519845
+        },
+        "target": {
+          "set": false,
+          "x": 2.445259468907027,
+          "y": 4.453755440693319
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 44.70994471777493,
+          "noseDown": 45.29005528222507,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 6.082606904877566,
+          "spin": 3,
+          "swivel": 0.04024285004264309,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 45,
+        "stance": {
+          "set": true,
+          "x": 1.6396814836230567,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.45341325908097,
+          "stop": 119.23413707543008
+        },
+        "target": {
+          "set": false,
+          "x": 1.627702909670255,
+          "y": 4.574144901003415
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 6.479408748100785,
+          "speed": 9.044387295575245,
+          "swivel": 0.004760220709530033,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.12456242607992936,
+          "tumble": 10.027923130041604
+        },
+        "plan": {
+          "release": 14.819659561458913,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 46,
+        "stance": {
+          "set": true,
+          "x": 1.765245924859816,
+          "y": 0
+        },
+        "swing": {
+          "back": 120.44887926066176,
+          "stop": 7.136901300290248
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": 1.765245924859816,
+          "y": 4.102063561628361
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 8.1658927818712,
+          "speed": 8.251002686829054,
+          "swivel": 0.006454393863378437,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.39747695413394923,
+          "tumble": 8.342232295647305
+        },
+        "plan": {
+          "release": 18.022559058949525,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 47,
+        "stance": {
+          "set": true,
+          "x": 2.4,
+          "y": 0
+        },
+        "swing": {
+          "back": 122.73358080806457,
+          "stop": 22.77375192559029
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 2.440834554072252,
+          "y": 4.369897838895103
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -2,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 9.137615872528897,
+          "speed": 8.911571379621488,
+          "swivel": 0.00016261681998279093,
+          "tilt": 0,
+          "tip": 0.36946888097650515,
+          "tumble": 8.305936008163643
+        },
+        "plan": {
+          "release": 21.439940959387975,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 48,
+        "stance": {
+          "set": true,
+          "x": 1.6486229147993852,
+          "y": 0
+        },
+        "swing": {
+          "back": 129.04298107579598,
+          "stop": 21.169007541375095
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": 1.6486229147993852,
+          "y": 4.656062004969705
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 20.653551288690515,
+          "speed": 10.397845317205629,
+          "swivel": 0.05748718017321987,
+          "tilt": 0,
+          "tip": 0.8983565792593075,
+          "tumble": 8.208732173599888
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 49,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 134.70654830162186,
+          "stop": 51.47204048936814
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 20.1688910236957,
+          "speed": 10.171811447811933,
+          "swivel": 0.06383136820653063,
+          "tilt": 7.73547715033271e-16,
+          "tip": 0.8729798271260644,
+          "tumble": 7.957583429829115
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 50,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 132.52234893773237,
+          "stop": 50.01805969438371
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.06156106236483,
+          "speed": 9.473688358069545,
+          "swivel": 0.03623319249535264,
+          "tilt": -7.494005416219808e-16,
+          "tip": 1.0728063791683524,
+          "tumble": 7.1818911078931285
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 51,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 128.48184378751435,
+          "stop": 61.467277761058114
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -2,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.35351735800649,
+          "noseDown": 42.64648264199351,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.232019100589447,
+          "spin": -25,
+          "swivel": 0.027644303682374135,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 52,
+        "stance": {
+          "set": false,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 91.92531613466053,
+          "stop": 136.76758679003245
+        },
+        "target": {
+          "set": false,
+          "x": -1.9,
+          "y": 4.45
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.5262014323733,
+          "noseDown": 42.4737985676267,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.066751079443882,
+          "spin": -25,
+          "swivel": 0.022223252436801136,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 53,
+        "stance": {
+          "set": false,
+          "x": -1.5261303858060398,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.5267656844555,
+          "stop": 137.63100716186645
+        },
+        "target": {
+          "set": false,
+          "x": -1.5261303858060398,
+          "y": 4.216467743271519
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 46.89089476132536,
+          "noseDown": 43.10910523867464,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 5.889986591125098,
+          "spin": -25,
+          "swivel": 0.0251966675138073,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 54,
+        "stance": {
+          "set": false,
+          "x": -1.2887830812520007,
+          "y": 0
+        },
+        "swing": {
+          "back": 88.7158651684932,
+          "stop": 134.45447380662682
+        },
+        "target": {
+          "set": false,
+          "x": -1.2887830812520007,
+          "y": 4.0250384692551995
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.34668155703957,
+          "noseDown": 42.65331844296043,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 5.819438300885353,
+          "spin": -25,
+          "swivel": 0.024342254434057974,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 55,
+        "stance": {
+          "set": false,
+          "x": -0.952680442389928,
+          "y": 0
+        },
+        "swing": {
+          "back": 88.27169045635338,
+          "stop": 136.73340778519784
+        },
+        "target": {
+          "set": false,
+          "x": -0.952680442389928,
+          "y": 3.9473158544012437
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.01313474081743,
+          "noseDown": 42.98686525918257,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 5.813141561625358,
+          "spin": -25,
+          "swivel": 0.02379370079444465,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 56,
+        "stance": {
+          "set": false,
+          "x": -0.952680442389928,
+          "y": 0
+        },
+        "swing": {
+          "back": 87.79856137599712,
+          "stop": 135.06567370408715
+        },
+        "target": {
+          "set": false,
+          "x": -0.952680442389928,
+          "y": 3.9473158544012437
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 5.6179960103228135,
+          "speed": 8.67128836173241,
+          "swivel": -0.009753029797124304,
+          "tilt": 8.984475740362143,
+          "tip": 0.21933558355918328,
+          "tumble": 10.028943105348707
+        },
+        "scripted": true,
+        "seq": 57,
+        "stance": {
+          "set": false,
+          "x": -1.0103987095000027,
+          "y": 0
+        },
+        "swing": {
+          "back": 118.55959379290589,
+          "stop": 14.127573328592012
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": -1.0103987095000027,
+          "y": 4.037380401537398
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.623812275622033,
+          "speed": 9.083301859625792,
+          "swivel": -0.007380951669306172,
+          "tilt": -4.766666913063454,
+          "tip": 0.42994552610603165,
+          "tumble": 9.663930821816686
+        },
+        "scripted": true,
+        "seq": 58,
+        "stance": {
+          "set": false,
+          "x": -1.446006639550175,
+          "y": 0
+        },
+        "swing": {
+          "back": 120.6277757361035,
+          "stop": 24.560520182156637
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -1.446006639550175,
+          "y": 4.098108890499276
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 5.04483427331158,
+          "speed": 9.155699243842015,
+          "swivel": -0.015506372879076835,
+          "tilt": 8.715915591079362,
+          "tip": 0.1143628850751105,
+          "tumble": 10.12978789705721
+        },
+        "scripted": true,
+        "seq": 59,
+        "stance": {
+          "set": false,
+          "x": -1.446006639550175,
+          "y": 0
+        },
+        "swing": {
+          "back": 121.5974549988383,
+          "stop": 6.665630170604375
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -1.446006639550175,
+          "y": 4.098108890499276
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 9.147126549644447,
+          "speed": 9.139422101817354,
+          "swivel": -0.002597123422727364,
+          "tilt": 10.178439926848476,
+          "tip": 0.45842009233083525,
+          "tumble": 9.160776634345755
+        },
+        "scripted": true,
+        "seq": 60,
+        "stance": {
+          "set": false,
+          "x": -1.7104985864926154,
+          "y": 0
+        },
+        "swing": {
+          "back": 121.49860298865904,
+          "stop": 24.850650477991465
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -1.7104985864926154,
+          "y": 4.228240452330223
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 21.658473701055215,
+          "speed": 9.522697529835867,
+          "swivel": -0.014165934755051552,
+          "tilt": -0.8805524226355015,
+          "tip": 1.5694378351032812,
+          "tumble": 8.071403871035502
+        },
+        "scripted": true,
+        "seq": 61,
+        "stance": {
+          "set": false,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 123.20680919283745,
+          "stop": 58.29236850527607
+        },
+        "target": {
+          "on": "a2",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 22.783142629531763,
+          "speed": 11.03698365667432,
+          "swivel": 0.008322511217368477,
+          "tilt": 4.219487800201328,
+          "tip": 1.5707963267948966,
+          "tumble": 6.871666110868376
+        },
+        "scripted": true,
+        "seq": 62,
+        "stance": {
+          "set": false,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 139.65816402071104,
+          "stop": 63.915713147658806
+        },
+        "target": {
+          "on": "a2",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 47.838366098674804,
+          "noseDown": 42.161633901325196,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.3412438542337926,
+          "spin": 3,
+          "swivel": 0.023850427722902523,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 63,
+        "stance": {
+          "set": true,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.76848069649107,
+          "stop": 143.38366098674803
+        },
+        "target": {
+          "set": false,
+          "x": -1.8927612080983818,
+          "y": 4.47041056257207
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 46.097928490324904,
+          "noseDown": 43.902071509675096,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.8321481751471635,
+          "spin": 3,
+          "swivel": 0.03950002828958778,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 64,
+        "stance": {
+          "set": true,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 86.46874775357433,
+          "stop": 125.97928490324905
+        },
+        "target": {
+          "set": false,
+          "x": 1.9298787209158763,
+          "y": 4.44984884290956
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 45.883331075915216,
+          "noseDown": 44.116668924084784,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 6.155231737687596,
+          "spin": 3,
+          "swivel": 0.03608650843462523,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 65,
+        "stance": {
+          "set": true,
+          "x": 1.3765609740027152,
+          "y": 0
+        },
+        "swing": {
+          "back": 94.78770675675469,
+          "stop": 123.8333107591522
+        },
+        "target": {
+          "set": false,
+          "x": 1.3864508958280943,
+          "y": 4.576550776567311
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 45.66519816804473,
+          "noseDown": 44.33480183195527,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.615376809083803,
+          "spin": 3,
+          "swivel": 0.03399330801151944,
+          "tilt": 1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 66,
+        "stance": {
+          "set": true,
+          "x": 1.3531508825252465,
+          "y": 0
+        },
+        "swing": {
+          "back": 82.51706794700027,
+          "stop": 121.65198168044736
+        },
+        "target": {
+          "set": false,
+          "x": 1.3460028759528584,
+          "y": 4.276310602089762
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 46.296802521177256,
+          "noseDown": 43.703197478822744,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.134614066981268,
+          "spin": 3,
+          "swivel": 0.032373946104510755,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 67,
+        "stance": {
+          "set": true,
+          "x": 0.7119065025691556,
+          "y": 0
+        },
+        "swing": {
+          "back": 85.38083719843232,
+          "stop": 127.96802521177256
+        },
+        "target": {
+          "set": false,
+          "x": 0.7157201486789303,
+          "y": 4.497009149313223
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -2,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 7.012589704817333,
+          "speed": 8.746262876805206,
+          "swivel": 0.0034738373617537836,
+          "tilt": -7.494005416219808e-16,
+          "tip": 0.17394234685467427,
+          "tumble": 9.489849710629649
+        },
+        "plan": {
+          "release": 15.601280976794051,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 68,
+        "stance": {
+          "set": true,
+          "x": 1.4853450928239564,
+          "y": 0
+        },
+        "swing": {
+          "back": 111.9446802095217,
+          "stop": 9.966162353373505
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": 1.4853450928239564,
+          "y": 4.167471211447201
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 8.815125009201182,
+          "speed": 9.228868953978644,
+          "swivel": -0.002372064402129193,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.4186324789840482,
+          "tumble": 8.961607326727481
+        },
+        "plan": {
+          "release": 20.05198622923893,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 69,
+        "stance": {
+          "set": true,
+          "x": 0.6801810215229082,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.63833962230045,
+          "stop": 23.985874212885093
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": 0.6801810215229082,
+          "y": 4.539915165626689
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 20.759123940307056,
+          "speed": 9.802979688702539,
+          "swivel": 0.05610523739514271,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.9038843503716161,
+          "tumble": 7.547770364152011
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 70,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.35654823377482,
+          "stop": 51.78875844421776
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.59304619408983,
+          "speed": 9.267925583481166,
+          "swivel": 0.027707735149214145,
+          "tilt": 7.494005416219808e-16,
+          "tip": 1.1565904595789993,
+          "tumble": 6.953265802794928
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 71,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 124.71027020510337,
+          "stop": 66.2677519589729
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.622632877727206,
+          "speed": 8.715206506219701,
+          "swivel": 0.02732044636605054,
+          "tilt": 2.2482016248659424e-15,
+          "tip": 1.1581396147116538,
+          "tumble": 6.339133494726634
+        },
+        "plan": {
+          "release": 60.042172678876305,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 72,
+        "stance": {
+          "set": true,
+          "x": -0.2999999999999998,
+          "y": 0
+        },
+        "swing": {
+          "back": 127.22461628940437,
+          "stop": 66.35651200988502
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 22.097947840672,
+          "speed": 9.941138800073587,
+          "swivel": -0.0025711144134780996,
+          "tilt": 1.4988010832439615e-15,
+          "tip": 1.0984829206449538,
+          "tumble": 7.709458556491717
+        },
+        "plan": {
+          "release": 60,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 73,
+        "stance": {
+          "set": true,
+          "x": 1,
+          "y": 0
+        },
+        "swing": {
+          "back": 126.69255914843053,
+          "stop": 62.938435220159974
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": 1,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.04506487352717,
+          "noseDown": 42.95493512647283,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.250095040214223,
+          "spin": -25,
+          "swivel": 0.022859602044502925,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 74,
+        "stance": {
+          "set": false,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.56157590761731,
+          "stop": 135.22532436763584
+        },
+        "target": {
+          "set": false,
+          "x": -1.9,
+          "y": 4.45
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.304783700586505,
+          "noseDown": 42.695216299413495,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.330187905622692,
+          "spin": -25,
+          "swivel": 0.027483507915334222,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 75,
+        "stance": {
+          "set": false,
+          "x": -1.669358329056078,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.8807389885964,
+          "stop": 136.5239185029325
+        },
+        "target": {
+          "set": false,
+          "x": -1.669358329056078,
+          "y": 4.5581315857335705
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.26815894253097,
+          "noseDown": 42.73184105746903,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.120327287591602,
+          "spin": -25,
+          "swivel": 0.020996068073673834,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 76,
+        "stance": {
+          "set": false,
+          "x": -1.3096012562787576,
+          "y": 0
+        },
+        "swing": {
+          "back": 91.01494603499765,
+          "stop": 136.34079471265483
+        },
+        "target": {
+          "set": false,
+          "x": -1.3096012562787576,
+          "y": 4.316689961192978
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.219810734245854,
+          "noseDown": 42.780189265754146,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.086852123560294,
+          "spin": -25,
+          "swivel": 0.02209776852624351,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 77,
+        "stance": {
+          "set": false,
+          "x": -1.305871055994631,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.1190891998582,
+          "stop": 136.0990536712293
+        },
+        "target": {
+          "set": false,
+          "x": -1.305871055994631,
+          "y": 4.344199038521932
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 46.96177370319821,
+          "noseDown": 43.03822629680179,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.140867357457342,
+          "spin": -25,
+          "swivel": 0.02162364927440707,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 78,
+        "stance": {
+          "set": false,
+          "x": -1.3101533726576016,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.83462606481271,
+          "stop": 134.80886851599104
+        },
+        "target": {
+          "set": false,
+          "x": -1.3101533726576016,
+          "y": 4.362063811773037
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 6.067983376097397,
+          "speed": 9.20569581527293,
+          "swivel": 0.001659376555154659,
+          "tilt": 7.961987419863991,
+          "tip": 0.21121332412072027,
+          "tumble": 10.775578453144833
+        },
+        "scripted": true,
+        "seq": 79,
+        "stance": {
+          "set": false,
+          "x": -1.5276339153614626,
+          "y": 0
+        },
+        "swing": {
+          "back": 121.85030727511361,
+          "stop": 13.323107695999603
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": -1.5276339153614626,
+          "y": 4.077738064538481
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 7.615512875587325,
+          "speed": 8.91468312365157,
+          "swivel": -0.01582448713832982,
+          "tilt": -7.329396494461486,
+          "tip": 0.3163317488653515,
+          "tumble": 10.170948252455515
+        },
+        "scripted": true,
+        "seq": 80,
+        "stance": {
+          "set": false,
+          "x": -1.685654543101481,
+          "y": 0
+        },
+        "swing": {
+          "back": 117.6678864057691,
+          "stop": 18.91467014291979
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": -1.685654543101481,
+          "y": 4.106094176194893
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.944178365440692,
+          "speed": 9.027379848331616,
+          "swivel": -0.027255441734394047,
+          "tilt": 2.4500963966759928,
+          "tip": 0.43659848486476477,
+          "tumble": 9.541171869633489
+        },
+        "scripted": true,
+        "seq": 81,
+        "stance": {
+          "set": false,
+          "x": -1.2875046603936704,
+          "y": 0
+        },
+        "swing": {
+          "back": 119.08936166035258,
+          "stop": 23.173240582707656
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -1.2875046603936704,
+          "y": 4.311420658304913
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 6.840787803480172,
+          "speed": 7.997742258514731,
+          "swivel": -0.01755102320599347,
+          "tilt": -1.3870583490728658,
+          "tip": 0.23152026728504865,
+          "tumble": 9.808924810032247
+        },
+        "scripted": true,
+        "seq": 82,
+        "stance": {
+          "set": false,
+          "x": -1.2875046603936704,
+          "y": 0
+        },
+        "swing": {
+          "back": 118.4696750621871,
+          "stop": 12.656287772905053
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -1.2875046603936704,
+          "y": 4.311420658304913
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.869365150235955,
+          "speed": 8.762489995810007,
+          "swivel": 0.008041102707829725,
+          "tilt": 7.272180237322336,
+          "tip": 0.4286281042117361,
+          "tumble": 9.141393060181159
+        },
+        "scripted": true,
+        "seq": 83,
+        "stance": {
+          "set": false,
+          "x": -1.2875046603936704,
+          "y": 0
+        },
+        "swing": {
+          "back": 115.49111405058476,
+          "stop": 22.79917450668397
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -1.2875046603936704,
+          "y": 4.311420658304913
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.88885137421404,
+          "speed": 8.722376349309345,
+          "swivel": 0.008369748735232116,
+          "tilt": -1.998427852211742,
+          "tip": 0.430700173027419,
+          "tumble": 7.478628462855871
+        },
+        "scripted": true,
+        "seq": 84,
+        "stance": {
+          "set": false,
+          "x": -1.554400174165104,
+          "y": 0
+        },
+        "swing": {
+          "back": 125.82794090736454,
+          "stop": 20.84069121528039
+        },
+        "target": {
+          "on": "b3",
+          "set": false,
+          "x": -1.554400174165104,
+          "y": 4.569485228760227
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 48.06169949779538,
+          "noseDown": 41.93830050220462,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 6.052728923149257,
+          "spin": 3,
+          "swivel": 0.015639932498046627,
+          "tilt": 1.5011462517609208e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 85,
+        "stance": {
+          "set": true,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 94.11231070766216,
+          "stop": 145.6169949779538
+        },
+        "target": {
+          "set": false,
+          "x": -1.923331575472839,
+          "y": 4.430960526922718
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 47.59799004944695,
+          "noseDown": 42.40200995055305,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.951453398929465,
+          "spin": 3,
+          "swivel": 0.02574334554434242,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 86,
+        "stance": {
+          "set": true,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.48283368564793,
+          "stop": 140.97990049446958
+        },
+        "target": {
+          "set": false,
+          "x": -1.8909489042172207,
+          "y": 4.443584548127838
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 46.970146133632696,
+          "noseDown": 43.029853866367304,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.0352856399837,
+          "spin": 3,
+          "swivel": 0.025920438326431476,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 87,
+        "stance": {
+          "set": true,
+          "x": -1.8914597618913551,
+          "y": 0
+        },
+        "swing": {
+          "back": 76.55944082181915,
+          "stop": 134.70146133632687
+        },
+        "target": {
+          "set": false,
+          "x": -1.8995625011397799,
+          "y": 4.072817825016369
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 48.08071646441021,
+          "noseDown": 41.91928353558979,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.5869849762061445,
+          "spin": 3,
+          "swivel": 0.025850803116530686,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 88,
+        "stance": {
+          "set": true,
+          "x": -1.8914597618913551,
+          "y": 0
+        },
+        "swing": {
+          "back": 85.19603548900658,
+          "stop": 145.8071646441021
+        },
+        "target": {
+          "set": false,
+          "x": -1.8717005322322522,
+          "y": 4.08006073968279
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 47.57654090532837,
+          "noseDown": 42.42345909467163,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.160250421957344,
+          "spin": 3,
+          "swivel": 0.02432803901873628,
+          "tilt": -1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 89,
+        "stance": {
+          "set": true,
+          "x": -1.8914597618913551,
+          "y": 0
+        },
+        "swing": {
+          "back": 84.02128332402536,
+          "stop": 140.7654090532838
+        },
+        "target": {
+          "set": false,
+          "x": -1.8907895534213905,
+          "y": 4.051108136114467
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 2.464649528901022,
+          "speed": 3.6693242541770927,
+          "swivel": 0.010666517495421583,
+          "tilt": 0,
+          "tumble": 7.194445653847696
+        },
+        "plan": {
+          "release": 15,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 90,
+        "stance": {
+          "set": true,
+          "x": -2.0241223464561116,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 64.52519312171444,
+          "stop": 11.449863354326197
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -2.0241223464561116,
+          "y": 4.146809610729491
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 7.364092065609377,
+          "speed": 3.553985182892909,
+          "swivel": -0.0330254851870835,
+          "tilt": 8.0398094350961715e-16,
+          "tumble": 5.292208057614848
+        },
+        "plan": {
+          "release": 15,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 91,
+        "stance": {
+          "set": true,
+          "x": -2.2789448308186153,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 76.8955851938082,
+          "stop": 28.865634204005218
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": -2.2789448308186153,
+          "y": 4.33434793083711
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 3.3254817716477723,
+          "speed": 3.5527609244290588,
+          "swivel": -0.026990113371751622,
+          "tilt": 0,
+          "tumble": 6.072634834706242
+        },
+        "plan": {
+          "release": 15,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 92,
+        "stance": {
+          "set": true,
+          "x": -2.289012933589237,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 60.2137836040902,
+          "stop": 26.3038130850763
+        },
+        "target": {
+          "on": "b4",
+          "set": false,
+          "x": -2.289012933589237,
+          "y": 4.332121045064621
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": -3.7453921034848077,
+          "speed": 8.327339229398495,
+          "swivel": -0.0073050530753999395,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0.03279901706819572
+        },
+        "plan": {
+          "release": 7.519034281581506,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 93,
+        "stance": {
+          "set": true,
+          "x": -2.318730489563404,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 113.14367241633249,
+          "stop": 14.301912941712615
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -2.318730489563404,
+          "y": 5.430197100707374
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 8.820631567472722,
+          "speed": 9.4676485526722,
+          "swivel": 0.032651286805398916,
+          "tilt": 7.896077596579956e-16,
+          "tip": 0.36138954299931386,
+          "tumble": 9.142037297467764
+        },
+        "plan": {
+          "release": 20.43476127223993,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 94,
+        "stance": {
+          "set": true,
+          "x": -0.1499999999999999,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 128.4683687382676,
+          "stop": 20.70609557402227
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 10.20829322970818,
+          "speed": 9.149093961230987,
+          "swivel": -0.02052097285983541,
+          "tilt": -7.494005416219808e-16,
+          "tip": 0.6295694448602248,
+          "tumble": 8.794574805683272
+        },
+        "plan": {
+          "release": 20.405348483684712,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 95,
+        "stance": {
+          "set": true,
+          "x": 2,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 116.81479278376361,
+          "stop": 36.07167210088508
+        },
+        "target": {
+          "on": "b5",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.22350163288392,
+          "noseDown": 42.77649836711608,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.188879122169262,
+          "spin": -25,
+          "swivel": 0.027246183612888518,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 96,
+        "stance": {
+          "set": false,
+          "x": -1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 91.07563609783332,
+          "stop": 136.1175081644196
+        },
+        "target": {
+          "set": false,
+          "x": -1.9,
+          "y": 4.45
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 47.1673784782414,
+          "noseDown": 42.8326215217586,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.0329319098908885,
+          "spin": -25,
+          "swivel": 0.024913793471778,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 97,
+        "stance": {
+          "set": false,
+          "x": -1.8641574473931803,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.43083573782705,
+          "stop": 135.83689239120702
+        },
+        "target": {
+          "set": false,
+          "x": -1.8641574473931803,
+          "y": 4.211364943424119
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 46.54853823717103,
+          "noseDown": 43.45146176282897,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.103943084516647,
+          "spin": -25,
+          "swivel": 0.027157184787099796,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 98,
+        "stance": {
+          "set": false,
+          "x": -1.7390879809182052,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.97045154100334,
+          "stop": 132.74269118585516
+        },
+        "target": {
+          "set": false,
+          "x": -1.7390879809182052,
+          "y": 4.280056794570872
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "launch": {
+          "legal": true,
+          "loft": 46.589506525277294,
+          "noseDown": 43.410493474722706,
+          "rollLand": 0,
+          "scatter": 1,
+          "speed": 6.210317102929785,
+          "spin": -25,
+          "swivel": 0.02377812175439499,
+          "tilt": 0,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "scripted": true,
+        "seq": 99,
+        "stance": {
+          "set": false,
+          "x": -1.7390879809182052,
+          "y": 0
+        },
+        "swing": {
+          "back": 92.69144993930962,
+          "stop": 132.94753262638645
+        },
+        "target": {
+          "set": false,
+          "x": -1.7390879809182052,
+          "y": 4.280056794570872
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "type": "raise"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 5.92210619113536,
+          "speed": 9.26185160519813,
+          "swivel": -0.010858503038545566,
+          "tilt": -2.4156078035142183,
+          "tip": 0.1575328370028505,
+          "tumble": 10.228163922579872
+        },
+        "scripted": true,
+        "seq": 100,
+        "stance": {
+          "set": false,
+          "x": -1.7674151374851719,
+          "y": 0
+        },
+        "swing": {
+          "back": 123.11620398283213,
+          "stop": 8.796659539579966
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": -1.7674151374851719,
+          "y": 4.219314403694163
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 5.212519913283509,
+          "speed": 8.752827353788076,
+          "swivel": -0.014065528011267255,
+          "tilt": 0.22910225258552172,
+          "tip": 0.10856339188446162,
+          "tumble": 9.379085322789786
+        },
+        "scripted": true,
+        "seq": 101,
+        "stance": {
+          "set": false,
+          "x": -2.0532861293744125,
+          "y": 0
+        },
+        "swing": {
+          "back": 115.11174312401434,
+          "stop": 5.6375597398505235
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -2.0532861293744125,
+          "y": 4.19061755149413
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 6.821264247346258,
+          "speed": 8.848644040004789,
+          "swivel": -0.017138798872079256,
+          "tilt": 4.049923623644423,
+          "tip": 0.22983474126623482,
+          "tumble": 10.854888692563815
+        },
+        "scripted": true,
+        "seq": 102,
+        "stance": {
+          "set": false,
+          "x": -2.0354604991992318,
+          "y": 0
+        },
+        "swing": {
+          "back": 116.55083200980862,
+          "stop": 13.046291202990412
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -2.0354604991992318,
+          "y": 4.250212974946554
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 8.00405996947296,
+          "speed": 8.82322749063283,
+          "swivel": 0.013017108725852537,
+          "tilt": 8.447092332371259,
+          "tip": 0.339693859500891,
+          "tumble": 9.197474362975312
+        },
+        "scripted": true,
+        "seq": 103,
+        "stance": {
+          "set": false,
+          "x": -2.025677034647195,
+          "y": 0
+        },
+        "swing": {
+          "back": 116.50164553754713,
+          "stop": 18.917588645059187
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -2.025677034647195,
+          "y": 4.255570443804052
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 6.112292528464765,
+          "speed": 8.92093571038019,
+          "swivel": -0.01409696223129041,
+          "tilt": 5.293344185215113,
+          "tip": 0.17191805121249557,
+          "tumble": 9.600934761575413
+        },
+        "scripted": true,
+        "seq": 104,
+        "stance": {
+          "set": false,
+          "x": -2.043076984943896,
+          "y": 0
+        },
+        "swing": {
+          "back": 117.23068405402596,
+          "stop": 9.138829772679877
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -2.043076984943896,
+          "y": 4.2957279752691155
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "launch": {
+          "legal": true,
+          "loft": 6.86785206309428,
+          "speed": 8.81168075032248,
+          "swivel": -0.007023361282232229,
+          "tilt": 0.5867094386631831,
+          "tip": 0.2338644642819901,
+          "tumble": 10.692361190601291
+        },
+        "scripted": true,
+        "seq": 105,
+        "stance": {
+          "set": false,
+          "x": -2.0476851810447116,
+          "y": 0
+        },
+        "swing": {
+          "back": 116.5951187900395,
+          "stop": 12.43024260518261
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": -2.0476851810447116,
+          "y": 4.356780465726627
+        },
+        "type": "throw"
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 46.97817316029226,
+          "noseDown": 43.02182683970774,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.575219184398017,
+          "spin": 3,
+          "swivel": 0.02110098252801953,
+          "tilt": -1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 106,
+        "stance": {
+          "set": true,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 90.78025446110775,
+          "stop": 134.78173160292258
+        },
+        "target": {
+          "set": false,
+          "x": 1.8717489847075193,
+          "y": 4.437940500602126
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 49.27938563090129,
+          "noseDown": 40.72061436909871,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.60948567189938,
+          "spin": 3,
+          "swivel": 0.012066350198557315,
+          "tilt": 1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 107,
+        "stance": {
+          "set": true,
+          "x": 1.9,
+          "y": 0
+        },
+        "swing": {
+          "back": 82.41951421617077,
+          "stop": 150.90561515369842
+        },
+        "target": {
+          "set": false,
+          "x": 1.9014524398185313,
+          "y": 4.465105629805476
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 49.225584496869594,
+          "noseDown": 40.774415503130406,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 4.775959772130583,
+          "spin": 3,
+          "swivel": 0.01439886566237821,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 108,
+        "stance": {
+          "set": true,
+          "x": 1.576798838818392,
+          "y": 0
+        },
+        "swing": {
+          "back": 80.20184024464582,
+          "stop": 151.3404119928884
+        },
+        "target": {
+          "set": false,
+          "x": 1.5845300231072514,
+          "y": 4.086558717158036
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "drill",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 44.78579292104753,
+          "noseDown": 45.21420707895247,
+          "rollLand": 0,
+          "scatter": 0,
+          "speed": 5.484706973166055,
+          "spin": 3,
+          "swivel": 0.048906435510663676,
+          "tilt": 1.4988010832439615e-15,
+          "tumble": 0,
+          "wobble": 0
+        },
+        "plan": {
+          "release": 135,
+          "spin": 0
+        },
+        "scripted": false,
+        "seq": 109,
+        "stance": {
+          "set": true,
+          "x": 1.576798838818392,
+          "y": 0
+        },
+        "swing": {
+          "back": 81.26225965738399,
+          "stop": 118.73447973875079
+        },
+        "target": {
+          "set": false,
+          "x": 1.601981621197371,
+          "y": 4.112367959082471
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": -1,
+          "sideV": 1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 5.201687901669069,
+          "speed": 3.5503974239817158,
+          "swivel": 0.7181741502420431,
+          "tilt": 7.807126615722938e-16,
+          "tumble": 8.560052980208047
+        },
+        "plan": {
+          "release": 13.385612194460217,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 110,
+        "stance": {
+          "set": true,
+          "x": 0.8999999999999999,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 75.90739160024015,
+          "stop": 32.28378599885515
+        },
+        "target": {
+          "on": "b1",
+          "set": false,
+          "x": 1.6521594362356447,
+          "y": 4.218979469616909
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 1,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": -1.4915412275898805,
+          "speed": 5.170677496673383,
+          "swivel": 0.2588006138950483,
+          "tilt": 7.494005416219808e-16,
+          "tumble": 1.6536012534953317
+        },
+        "plan": {
+          "release": 8.479984911538244,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 111,
+        "stance": {
+          "set": true,
+          "x": 1.1999999999999997,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 80.45948022927405,
+          "stop": 19.66474608986877
+        },
+        "target": {
+          "on": "a1",
+          "set": false,
+          "x": 1.5718490539804617,
+          "y": 4.741003209773419
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 0,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 9.187568086960628,
+          "speed": 9.469724870136067,
+          "swivel": 0.026022738084066063,
+          "tilt": 7.899865278682183e-16,
+          "tip": 0.5535170553254832,
+          "tumble": 9.144344316872061
+        },
+        "plan": {
+          "release": 20.43476127223993,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 112,
+        "stance": {
+          "set": true,
+          "x": -0.1499999999999999,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 128.48858586858367,
+          "stop": 31.714191158659474
+        },
+        "target": {
+          "on": "b2",
+          "set": false,
+          "x": 0,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": 1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 8.5587631464429,
+          "speed": 8.554639059081502,
+          "swivel": -0.01741178307318602,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.226842001230203,
+          "tumble": 8.13118507109505
+        },
+        "plan": {
+          "release": 20.418422789610545,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 113,
+        "stance": {
+          "set": true,
+          "x": 2.1,
+          "y": 3.430514771239773
+        },
+        "swing": {
+          "back": 118.27014856654503,
+          "stop": 12.997089286792061
+        },
+        "target": {
+          "on": "b5",
+          "set": false,
+          "x": 2,
+          "y": 8
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -2,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 6.699784744456497,
+          "speed": 9.358468721024712,
+          "swivel": -0.02558938629623577,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.5490693119235143,
+          "tumble": 10.772472017036236
+        },
+        "plan": {
+          "release": 13.6,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 114,
+        "stance": {
+          "set": true,
+          "x": 0,
+          "y": 0
+        },
+        "swing": {
+          "back": 121.96318972516418,
+          "stop": 31.459354233369496
+        },
+        "target": {
+          "on": "king",
+          "set": false,
+          "x": 0,
+          "y": 4
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 1,
+          "sideV": -1,
+          "steady": true
+        }
+      }
+    },
+    {
+      "a": {
+        "how": "baton",
+        "input": "pointer",
+        "launch": {
+          "legal": true,
+          "loft": 5.0429206739366235,
+          "speed": 9.858057942792914,
+          "swivel": -0.0018047165793809781,
+          "tilt": 7.494005416219808e-16,
+          "tip": 0.2877632586242084,
+          "tumble": 11.327571152334238
+        },
+        "plan": {
+          "release": 13.6,
+          "tilt": 0
+        },
+        "scripted": false,
+        "seq": 115,
+        "stance": {
+          "set": true,
+          "x": 0,
+          "y": 0
+        },
+        "swing": {
+          "back": 122.64662249195905,
+          "stop": 16.487620218098726
+        },
+        "target": {
+          "on": "king",
+          "set": false,
+          "x": 0,
+          "y": 4
+        },
+        "type": "throw",
+        "verdicts": {
+          "powerV": -1,
+          "releaseV": 0,
+          "sideV": 0,
+          "steady": true
+        }
+      }
+    }
+  ]
+}

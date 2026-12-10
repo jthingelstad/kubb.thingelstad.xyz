@@ -49,8 +49,9 @@ function themed(kind) {
   throw new Error(`no themed ${kind} name`);
 }
 
-test("the engines: 2.1 has the themed words, 1.13 does not", () => {
-  assert.equal(ENGINE, "2.1");
+test("the engines: 2.1 and later have the themed words, 1.13 does not", () => {
+  assert.equal(ENGINE, "3.0");
+  assert.equal(themedEngine("3.0"), true);
   assert.equal(themedEngine("2.1"), true);
   assert.equal(themedEngine("2.10"), true);
   assert.equal(themedEngine("1.13"), false);
@@ -166,7 +167,7 @@ test("a match on 1.13 takes every lineup name in classic words", () => {
       assert.equal(valid13("player", pl.name), true);
 });
 
-test("a pitch's name: spun from its scene, kept by 1.13's and 2.1's reducers, never typed", () => {
+test("a pitch's name: spun from its scene, kept by 1.13's and the newest's reducers, never typed", () => {
   const n1 = spinPitchName("beach", 5);
   assert.ok(n1?.name);
   assert.equal(n1.scene, "beach");
@@ -182,8 +183,9 @@ test("a pitch's name: spun from its scene, kept by 1.13's and 2.1's reducers, ne
   }).value;
   assert.equal(on13.pitchName, n1.name);
   assert.equal(older.call("pitch.lobbyOf", { doc }).value.pitchName, n1.name);
-  // and 2.1's; the name stays when the scene changes
-  assert.equal(setOptions(doc, { scene: "snow" }).pitchName, n1.name);
+  // and the newest's: the name stays through a game option's write (3.0's setOptions
+  // takes no scene: the scene is the pitch's)
+  assert.equal(setOptions(doc, { raising: "auto" }).pitchName, n1.name);
   // typed text in the document is never shown, nor written
   assert.equal(pitchNameOf({ ...doc, pitchName: "Typed Text" }), null);
   assert.equal(withPitchName(doc, "Typed Text"), null);

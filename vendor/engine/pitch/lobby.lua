@@ -27,6 +27,10 @@
 --     `computers` and reads, cleans and writes exactly as before.
 --   * a person's throw level (since 1.3): a member's `me.throw` (easy, standard or hard)
 --     goes into lineup and matchOptions when easy or hard. No vector's `me` has one.
+--   * the pitch and the game (since 3.0): a pitch's scene, who can join and its name are
+--     the pitch's, set when it is made and never changed (setPitch, pitchOf); setOptions
+--     no longer takes a scene. They stay where engine 1.13 reads them (settings.scene,
+--     open, pitchName), so a 2.0 app sees the same pitch.
 --   * no Kid (since 2.1; Kid mode was removed from the engine in 2.1.1): Kid is not on the
 --     Computer row and setOptions refuses it; a document an older engine set to Kid keeps
 --     it as written but reads and starts as club. No vector names Kid.
@@ -37,6 +41,7 @@ import "pitch/js"
 import "core/scenes"
 import "core/namegen"
 import "core/throwplan"
+import "core/pitchnames"
 
 local json, js, scenes, namegen, plan = tw.web.json, tw.shared.js, tw.scenes, tw.namegen, tw.plan
 local NULL, object = json.null, json.object
@@ -99,10 +104,11 @@ local OWN_OK = {
 	-- A client that wants it on by default sets it (docs/PITCH.md "The throw to go")
 	togo = function(v) return v == "on" or v == "off" end,
 }
--- taken from setOptions (2.1: Kid never)
+-- taken from setOptions (2.1: Kid never). The scene is not (3.0): it is the pitch's, set
+-- when the pitch is made (setPitch) and never by the host's options; a document's scene
+-- is kept as it stands.
 local OWN_SET = {
 	computer = function(v) return includes(lobby.LEVELS, v) end,
-	scene = scenes.known,
 	togo = OWN_OK.togo,
 }
 
@@ -554,7 +560,7 @@ function lobby.setOptions(doc, options)
 	local st = object {}
 	for _, k in ipairs(OWN_KEYS) do
 		local v = get(options, k)
-		if truthy(options) and v ~= nil and OWN_SET[k](v) then st[k] = v else st[k] = had[k] end
+		if truthy(options) and v ~= nil and OWN_SET[k] and OWN_SET[k](v) then st[k] = v else st[k] = had[k] end
 		if st[k] ~= had[k] then changed = true end
 	end
 	-- a scene decides: the surface and the set held to the scene's (0.14)
@@ -639,11 +645,93 @@ function lobby.optionRows(scene, pitch)
 end
 
 -- The host's choice: open (anyone may join from the home page's list) or invite only.
--- Between matches or during one.
+-- Between matches or during one. Since 3.0 who can join is the pitch's, fixed when it is
+-- made (setPitch): no 3.0 client sends this. It stays for the pitch server, which still
+-- takes a 2.0 host's switch (engine 1.13's setAccess) until 2.0 is gone.
 function lobby.setAccess(doc, open)
 	local l = lobby.lobbyOf(doc)
 	if truthy(doc) and l.open == truthy(open) then return nil end
 	l.open = truthy(open)
+	return l
+end
+
+-- ---------- the pitch and the game (since 3.0) ----------
+--
+-- Throwing Wood 3.0's nouns are players, pitches and games (Jamie, 2026-12-10). A pitch's
+-- scene, its mode (Invite only, Open, or Open, nearby) and an optional PIN are set when it
+-- is made and never change; a game's options are the host's, set before each START. The
+-- pitch's fields keep the places engine 1.13 (the App Store's 2.0 apps) reads them from,
+-- so the document's shape is unchanged:
+--   scene  settings.scene  (one the engine lists)
+--   open   open            (true: listed, Open or Open, nearby; false: Invite only)
+--   name   pitchName       (a name pitch.checkName takes)
+--   pin    not in the document: the pitch server keeps its salted hash
+-- Whether the pitch is Open or Open, nearby, its place, its owner and whether it is a
+-- lasting or a couch pitch are the api's pitch record; no reducer reads them.
+lobby.PITCH_NAME_KEY = "pitchName"
+lobby.PITCH_FIELDS = {
+	object { key = "scene", at = "settings.scene" },
+	object { key = "open", at = "open" },
+	object { key = "name", at = lobby.PITCH_NAME_KEY },
+	object { key = "pin", at = NULL },
+}
+-- The game's: what setOptions takes (the host's, before each START) and the bots
+-- (addComputer and the seat calls). surface, set and wind follow the pitch's scene.
+lobby.GAME_OPTIONS = { "opening", "raising", "togo", "computer", "wind", "surface", "set" }
+
+local function pitchName(name)
+	return type(name) == "string" and tw.pitchnames.parse(name) ~= nil
+end
+
+-- The pitch's fields as the document holds them: { scene, open, name, house }. scene: the
+-- one written (a well formed id this engine does not list as written; none: "day"); name:
+-- the pitchName when it is a pitch's name, else null (a document is anyone's to write);
+-- house: a house pitch's level, else null.
+function lobby.pitchOf(doc)
+	local l = lobby.lobbyOf(doc)
+	local scene = get(l.settings, "scene")
+	local name = l[lobby.PITCH_NAME_KEY]
+	local level = get(l.house, "level")
+	return object {
+		scene = scene ~= nil and scene or "day",
+		open = l.open,
+		name = pitchName(name) and name or NULL,
+		house = includes(lobby.LEVELS, level) and level or NULL,
+	}
+end
+
+-- The pitch's fields written: `pitch` { scene?, open?, name? }, from the pitch record when
+-- the pitch server opens the pitch, or the maker's client on the document's first write.
+-- Each field is taken only when valid (a scene the engine lists and has not retired, a
+-- boolean, a pitch's name) and the rest are left as they are; the scene holds the surface
+-- and the set to its own, as a scene always has (difference 10). At any time: what it
+-- writes is the pitch's, which a running match does not read. Nothing when nothing
+-- valid would change.
+function lobby.setPitch(doc, pitch)
+	local l = lobby.lobbyOf(doc)
+	local changed = false
+	local scene = get(pitch, "scene")
+	if scenes.known(scene) and not scenes.unavailable(scene) then
+		if get(l.settings, "scene") ~= scene then
+			local st = object {}
+			for k, v in pairs(l.settings or {}) do st[k] = v end
+			st.scene = scene
+			l.settings, changed = st, true
+		end
+		local o = l.options
+		local _, surface, set = scenes.resolve(scene, o.surface, o.set)
+		local wind = scenes.get(scene).still and "off" or o.wind
+		if surface ~= o.surface or set ~= o.set or wind ~= o.wind then
+			o.surface, o.set, o.wind, changed = surface, set, wind, true
+		end
+	end
+	local open = get(pitch, "open")
+	if type(open) == "boolean" and open ~= l.open then l.open, changed = open, true end
+	local name = get(pitch, "name")
+	if pitchName(name) and l[lobby.PITCH_NAME_KEY] ~= name then
+		l[lobby.PITCH_NAME_KEY], changed = name, true
+	end
+	if truthy(doc) and not changed then return nil end
 	return l
 end
 

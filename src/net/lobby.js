@@ -142,7 +142,27 @@ export const joinTeam = (doc, id, side) => write("joinTeam", { doc, id, side });
 // client's rewrite keeps).
 export const setOptions = (doc, options, mm) =>
   write("setOptions", { doc, options }, mm);
+// A 2.0 pitch's switch (engine 1.13 and 2.1). Since 3.0 who can join is the pitch's,
+// written once by setPitch; a 3.0 client sends no setAccess.
 export const setAccess = (doc, open) => write("setAccess", { doc, open });
+// The pitch's own fields (engine 3.0, its docs/PITCH.md "The pitch and the game"):
+// { scene, open, name }, written on the document's first write, never changed after.
+// Each field is taken only when valid; null when nothing changes.
+export const setPitch = (doc, pitch, mm) =>
+  write("setPitch", { doc, pitch }, mm);
+// The pitch's fields as the document holds them: { scene, open, name, house }.
+export const pitchOf = (doc, mm) => roomCall("pitchOf", { doc }, mm);
+// Does engine `mm` hold the pitch's fields apart from the game's (3.0, `pitchFixed`)? On
+// such an engine setOptions takes no scene and a pitch is made with setPitch.
+export const pitchFixed = (mm) => pitchFeatures(mm).pitchFixed === true;
+// The game's options for setOptions on engine `mm`: an engine before 3.0 holds the
+// surface and set to a scene each write names (0.14), so the pitch's scene goes with
+// them there; a 3.0 engine is sent no scene.
+export function gameOptions(options, scene, mm) {
+  const { scene: _drop, ...game } = options ?? {};
+  void _drop;
+  return pitchFixed(mm) ? game : { ...game, scene };
+}
 export const pruneTeams = (doc, present) =>
   write("pruneTeams", { doc, present });
 

@@ -33,11 +33,11 @@ test("a page built before the set has a set of one", () => {
 });
 
 test("the build names one bundle per carried engine; the newest keeps its name", async () => {
-  // this checkout carries 2.1 and, live beside it for the 2.0 apps, 1.13
-  // (docs/ENGINES.md)
+  // this checkout carries 3.0 and, live beside it, 2.1 (the 2.1.2 TestFlight builds)
+  // and 1.13 (the App Store's 2.0 apps) (docs/ENGINES.md)
   assert.deepEqual(
     carriedEngines().map((e) => e.mm),
-    ["2.1", "1.13"],
+    ["3.0", "2.1", "1.13"],
   );
   const asked = [];
   const asset = async (from, name) => {
@@ -144,11 +144,11 @@ test("room calls go to the page's one engine and refuse any other", async () => 
   const newest = await Engine.create({ sources: bundleLua() });
   try {
     useRoomEngine(newest);
-    assert.equal(ENGINE, "2.1");
+    assert.equal(ENGINE, "3.0");
     assert.equal(roomEngine(), newest);
     assert.equal(roomEngine("0.6"), null);
-    assert.equal(roomCall("constants").ENGINE, "2.1");
-    assert.equal(engineConstants().ENGINE, "2.1");
+    assert.equal(roomCall("constants").ENGINE, "3.0");
+    assert.equal(engineConstants().ENGINE, "3.0");
     assert.throws(() => roomCall("constants", {}, "0.6"), /no engine 0\.6/);
   } finally {
     newest.lua.global.close();
