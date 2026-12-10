@@ -2216,8 +2216,11 @@ function checkDocWrite(cx, who, msg) {
       "This is a house pitch: its level and its place on the open games list stay as they are.",
     );
   // A 3.0 pitch keeps its name, scene and who can join (PROTOCOL.md "The pitch record").
+  // a write on an older version is never written (it is answered `no` with the
+  // document), so only a current one is judged: a stale one gets its retry
   if (
     fixedRecord(cx.st) &&
+    msg.base === cx.st.doc.v &&
     recordProblem(cx.st.record, cx.st.doc.value, msg.doc, whoRev(cx.st, who))
   )
     throw new PitchError(
@@ -2274,10 +2277,11 @@ function onSet(cx, conn, c, who, msg) {
       "Only the host changes the lobby while a match is played.",
     );
   // The game's options are the host's (Throwing Wood 3.0; the engine's GAME_OPTIONS and
-  // the bot seats): anyone else's write that changes one is refused, as above.
+  // the bot seats): anyone else's write that changes one is refused, as above. A write
+  // on an older version is answered `no` first, so its client retries on the new one.
+  if (msg.base !== cx.st.doc.v) return refuseWrite(cx, conn, msg);
   if (who.id !== cx.st.host && gameChanged(cx.st.doc.value, msg.doc))
     throw new PitchError("not-host", "Only the host sets the game's options.");
-  if (msg.base !== cx.st.doc.v) return refuseWrite(cx, conn, msg);
   writeDoc(cx, who, msg);
   const st = cx.st;
   const t = stamp(cx);

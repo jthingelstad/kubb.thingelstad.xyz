@@ -583,6 +583,9 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   names, which side a bot sits on, the series' length) is refused `not-host`. Only keys
   both documents hold are compared, so an older engine that drops a key it does not know
   is not refused. Taking one's own seat, changing teams and a team's name stay anyone's.
+- **A write on an older version** is answered `no` with the document before either
+  check (`fixed`, `not-host` for an option), so the client retries it on the new one,
+  as before.
 
 ## 5. Client to pitch
 

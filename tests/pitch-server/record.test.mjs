@@ -284,6 +284,39 @@ test("the game's options are the host's on every pitch: another player's write c
   assert.equal(h.take("a").at(-1).t, "ok");
 });
 
+test("a write on an older version is answered `no`, not `not-host` or `fixed`, so it retries", () => {
+  const h = new Harness();
+  read(h, fixed());
+  const doc = h.join("a", "anna", r3()).doc;
+  h.join("b", "bert", r3());
+  // the host changes an option (v 2)
+  h.send("a", {
+    t: "set",
+    id: "w",
+    base: 1,
+    doc: { ...doc, options: { opening: "on" } },
+  });
+  assert.equal(h.take("a").at(-1).t, "ok");
+  h.take("b");
+  // bert's seat, written on v 1 with the old option
+  h.send("b", {
+    t: "set",
+    id: "s",
+    base: 1,
+    doc: {
+      ...doc,
+      options: { opening: "off" },
+      teams: { A: [id("bert")], B: [] },
+    },
+  });
+  const f = h.take("b").at(-1);
+  assert.equal(f.t, "no");
+  assert.equal(f.v, 2);
+  // a 3.0 write on an older version whose open differs is `no` too
+  h.send("b", { t: "set", id: "s", base: 1, doc: { ...doc, open: true } });
+  assert.equal(h.take("b").at(-1).t, "no");
+});
+
 test("gameChanged and recordProblem, directly", () => {
   assert.equal(gameChanged(null, { options: { a: 1 } }), false);
   assert.equal(gameChanged({ options: {} }, { options: { a: 1 } }), false);
