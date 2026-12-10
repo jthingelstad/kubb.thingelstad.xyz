@@ -47,6 +47,7 @@
 -- allowed: no name, id, line or other text is refused and nothing disagrees.
 import "core/tw"
 import "core/namegen"
+import "core/typednames"
 import "core/notation"
 import "core/wind"
 import "core/throwplan"
@@ -196,23 +197,31 @@ for _, s in ipairs(DEFAULTS) do IS_DEFAULT[s] = true end
 nc.DEFAULTS = DEFAULTS
 function nc.isDefault(s) return type(s) == "string" and IS_DEFAULT[s] == true end
 
--- names.valid's answer: ok (a generated name of the kind), default (the engine's own).
-local function judge(kind, text)
-	if type(text) ~= "string" then return false, false end
-	return namegen.parse(kind, text) ~= nil, nc.isDefault(text)
+-- names.valid's answer: ok (a generated name of the kind), default (the engine's own); and
+-- (3.0) typed: a player's name in the shape core/typednames allows (docs/NAMES.md section
+-- 13), which the api vouched for before the pitch server wrote it. A team's name and a
+-- bot's are generated only. `generated` (3.0) holds a player's name to the generated words
+-- alone, for a bot's seat.
+local function judge(kind, text, generated)
+	if type(text) ~= "string" then return false, false, false end
+	local ok, def = namegen.parse(kind, text) ~= nil, nc.isDefault(text)
+	if ok or def or generated or kind ~= "player" then return ok, def, false end
+	local typed = tw.typednames.valid("player", text)
+	return typed, false, typed
 end
 nc.judge = judge
 
 -- A name at `from`. A team's name on a side of one player is that player's name (the
 -- pitch's matchOptions, renameStart), so it passes as either: `as` says "player" then.
-local function name(rep, from, text, kind, solo)
-	local ok, def = judge(kind, text)
+local function name(rep, from, text, kind, solo, generated)
+	local ok, def, typed = judge(kind, text, generated)
 	local as = nil
 	if kind == "team" and solo and not (ok or def) then
-		local pok, pdef = judge("player", text)
-		if pok or pdef then ok, def, as = pok, pdef, "player" end
+		local pok, pdef, ptyped = judge("player", text)
+		if pok or pdef then ok, def, typed, as = pok, pdef, ptyped, "player" end
 	end
-	rep.names[#rep.names + 1] = { text = textOf(text), from = from, kind = kind, as = as, ok = ok, default = def }
+	rep.names[#rep.names + 1] = { text = textOf(text), from = from, kind = kind, as = as, ok = ok, default = def,
+		typed = typed }
 	if not (ok or def) then
 		refuse(rep, from, text, kind, type(text) == "string" and "not a generated name" or "not text")
 	end
@@ -626,7 +635,7 @@ function nc.document(doc, members)
 			for _, id in ipairs(list(teams[s])) do
 				local r = type(id) == "string" and comps[id] or nil
 				if type(r) == "table" and r.name ~= nil and not rawequal(r.name, NULL) then
-					name(rep, "computers." .. id .. ".name", r.name, "player", false)
+					name(rep, "computers." .. id .. ".name", r.name, "player", false, true)
 				end
 			end
 		end

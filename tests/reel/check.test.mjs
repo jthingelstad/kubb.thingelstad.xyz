@@ -103,12 +103,11 @@ test("check: a renamed side under a generated name replays", async () => {
 test("check: a typed name, You, or a team's name is refused: Pick a name", async () => {
   for (const name of ["Ann", "You", "a".repeat(17), "Wobbly Towers"]) {
     const out = await check(share(await renamed({ A: name })));
-    // the engine's names.check finds it first; sidesOf's own check stands behind it
-    assert.deepEqual(
-      out,
-      { ok: false, why: "name", step: "names-check" },
-      name,
-    );
+    // the engine's names.check finds it first, or (a typed shape engine 3.0.1 takes,
+    // which no api has vouched for: a share keeps generated names) sidesOf's own check
+    assert.equal(out.ok, false, name);
+    assert.equal(out.why, "name", name);
+    assert.ok(["names-check", "name"].includes(out.step), name);
   }
 });
 

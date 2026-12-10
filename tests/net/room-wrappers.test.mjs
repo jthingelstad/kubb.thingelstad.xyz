@@ -145,7 +145,7 @@ test("constants, lobby arguments and values come from the engine", () => {
   assert.equal(opts.teams.B.players[0].key, "b");
   assert.equal(sideOf(doc, "b"), "B");
   assert.equal(cleanName("  Bo   B  "), "Bo B");
-  assert.equal(cleanName("x".repeat(15) + "🪵"), "x".repeat(15));
+  assert.equal(cleanName("x".repeat(23) + "🪵"), "x".repeat(23));
   assert.equal(cleanOptions({ surface: "sand" }).surface, "sand");
   assert.equal(optionLabel("surface", "sand"), "Sand");
   assert.deepEqual(openListing(setAccess(doc, true), members), {

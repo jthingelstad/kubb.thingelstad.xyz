@@ -155,12 +155,15 @@ function R.name(a)
 	return object { name = text, scene = scene, parts = object { first = parts.first, second = parts.second } }
 end
 -- (2.1) Is `name` a pitch's name: one scene's words (any scene: a pitch keeps its name when
--- its scene changes) or a house pitch's? -> { ok, scene, house }: scene the first scene whose
--- words make it, house the level ("beginner", "club", "pro") of a house pitch's name; null
--- where not.
+-- its scene changes) or a house pitch's? -> { ok, scene, house, typed }: scene the first scene
+-- whose words make it, house the level ("beginner", "club", "pro") of a house pitch's name;
+-- null where not. (3.0.1) typed: true when it is not a made name but one a maker may type
+-- (core/typednames, names.typed), which is ok too; its why is names.typed's.
 function R.checkName(a)
 	local p = tw.pitchnames.parse(a.name)
-	return object { ok = p ~= nil, scene = p and p.scene or NULL, house = p and p.house or NULL }
+	local typed = p == nil and tw.typednames.valid("pitch", a.name)
+	return object { ok = p ~= nil or typed, scene = p and p.scene or NULL, house = p and p.house or NULL,
+		typed = typed }
 end
 -- (2.1) The house pitches' fixed names: { beginner, club, pro }.
 function R.houseNames()

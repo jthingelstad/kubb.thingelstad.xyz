@@ -19,7 +19,13 @@
 --                                                         -> { text, parts, reels, spun }
 --   names.themes   {}                                     -> { version, themes }
 --   names.bot      { pitch, match, seat }                 -> { name, parts, king }
---   names.fallback { kind, text }                         -> { text, changed }
+--   names.fallback { kind, text, scene? }                 -> { text, changed, typed }
+-- 3.0.1, typed names (docs/NAMES.md section 13, core/typednames):
+--   names.typed      { kind, text }                       -> { ok, text, why, generated }
+--   names.typedRules {}                                   -> { rules, min, max, maxDigits, letters, ... }
+-- 3.0.2, tags (docs/NAMES.md section 14, core/tags):
+--   names.tag        { text }                             -> { ok, tag }
+--   names.tagRules   {}                                   -> { prefix, alphabet, length }
 -- names.step and names.choices take `whole = true` to offer the themes' words too.
 --
 -- parts is { shape, words = [word, ...] }: the shape's id (namegen.shapes) and a word per
@@ -32,6 +38,9 @@
 import "core/tw"
 import "core/namegen"
 import "core/namewords"
+import "core/typednames"
+import "core/tags"
+import "core/pitchnames"
 import "core/throwplan"
 import "core/scenes"
 import "session/json"
@@ -556,16 +565,57 @@ function R.bot(a)
 	return object { name = name, parts = partsOut("player", namegen.parse("player", name)), king = king }
 end
 
--- The same name in classic words alone (docs/NAMES.md "Themes", "Older clients"): each word
--- that is only a theme's is put in place by a classic word of its list, the same one on
--- every client (from the word's FNV-1a, stepping on until the name can be made), so an
--- engine that has only the classic words (1.13.10, the App Store's 2.0, takes no served
--- words) takes the name. { text, changed }; text null when `text` is not a name of this
--- kind.
+-- Every player name in classic words alone, sorted, built once: a typed name's fallback.
+local CLASSIC
+local function classicPlayers()
+	if CLASSIC then return CLASSIC end
+	CLASSIC = {}
+	for _, n in ipairs(namegen.all("player")) do
+		local p = namegen.parse("player", n)
+		local classic = true
+		for i, list in ipairs(shapeOf("player", p.shape).slots) do
+			classic = classic and namegen.isClassic(list, p[i])
+		end
+		if classic then CLASSIC[#CLASSIC + 1] = n end
+	end
+	return CLASSIC
+end
+
+-- The name an older engine takes for this one (docs/NAMES.md "Themes", "Older clients",
+-- section 13), the same on every client:
+--   * a generated player or team name: the same name in classic words alone. Each word that
+--     is only a theme's is put in place by a classic word of its list (from the word's
+--     FNV-1a, stepping on until the name can be made), so an engine that has only the
+--     classic words (1.13.10, the App Store's 2.0, takes no served words) takes the name.
+--   * (3.0.1) a typed player name (names.typed): a classic player name, from the typed
+--     text's FNV-1a, so 1.13 and 2.1 (which take generated names alone) take it.
+--   * (3.0.1) kind "pitch": a made pitch name as it is; a typed one, a made name of `scene`
+--     (a scene with pitch names; else every scene's), from the text's FNV-1a, for a pitch on
+--     2.1, whose engine takes made pitch names alone. A house pitch's name as it is.
+-- { text, changed, typed }; text null when `text` is none of those (and a team name is never
+-- typed).
 function R.fallback(a)
+	if a.kind == "pitch" then
+		if tw.pitchnames.parse(a.text) then return object { text = a.text, changed = false, typed = false } end
+		if not tw.typednames.valid("pitch", a.text) then return object { text = NULL, changed = false, typed = false } end
+		local scene = a.scene
+		if scene ~= nil and not json.isNull(scene) then
+			check(type(scene) == "string", "names.fallback: scene is a scene's id")
+		end
+		local all = tw.pitchnames.all(type(scene) == "string" and tw.pitchnames.lists[scene] and scene or nil)
+		local at = tonumber(tw.web.fnv("pitch|" .. a.text), 16) % #all
+		return object { text = all[at + 1], changed = true, typed = true }
+	end
 	local kind = kindOf("names.fallback", a)
 	local parts = namegen.parse(kind, a.text)
-	if not parts then return object { text = NULL, changed = false } end
+	if not parts then
+		if kind == "player" and tw.typednames.valid("player", a.text) then
+			local all = classicPlayers()
+			local at = tonumber(tw.web.fnv("typed|" .. a.text), 16) % #all
+			return object { text = all[at + 1], changed = true, typed = true }
+		end
+		return object { text = NULL, changed = false, typed = false }
+	end
 	local shape = shapeOf(kind, parts.shape)
 	local changed = false
 	for i, list in ipairs(shape.slots) do
@@ -581,10 +631,69 @@ function R.fallback(a)
 				try[i] = ws[(at + k) % #ws + 1]
 				if namegen.make(kind, try) then parts[i] = try[i] found = true break end
 			end
-			if not found then return object { text = NULL, changed = true } end
+			if not found then return object { text = NULL, changed = true, typed = false } end
 		end
 	end
-	return object { text = namegen.make(kind, parts), changed = changed }
+	return object { text = namegen.make(kind, parts), changed = changed, typed = false }
+end
+
+-- 3.0.1: typed names (docs/NAMES.md section 13, core/typednames).
+
+-- A name a person typed, held to the shape every part of the game keeps: kind "player" (a
+-- signed-in player's own name) or "pitch" (a pitch its maker names). text is the name in its
+-- clean form (white space made one space and trimmed, curly apostrophes and dashes made
+-- plain), the form to check, keep and send; null when it is not UTF-8 text. ok and why
+-- (a code of names.typedRules' why, null when ok) are for that clean text. generated: it is
+-- a name the engine makes of the kind (a player's name, or a scene's or a house pitch's),
+-- which passes every check whatever ok says. Only the shape: the api judges the words.
+-- { ok, text, why, generated }.
+function R.typed(a)
+	local kind = a.kind
+	check(kind == "player" or kind == "pitch", "names.typed: kind is \"player\" or \"pitch\"")
+	local text = tw.typednames.clean(a.text)
+	if not text then return object { ok = false, text = NULL, why = "text", generated = false } end
+	local ok, why = tw.typednames.check(kind, text)
+	local generated = (kind == "player" and namegen.parse("player", text) ~= nil)
+		or (kind == "pitch" and tw.pitchnames.parse(text) ~= nil)
+	return object { ok = ok, text = text, why = why or NULL, generated = generated }
+end
+
+-- The rules names.typed holds a name to, as data, for a check written outside Lua (the api,
+-- the pitch server): core/typednames.rules(). Built once.
+local TYPED
+function R.typedRules()
+	if TYPED then return TYPED end
+	local r = tw.typednames.rules()
+	local function pairsOut(list)
+		local out = {}
+		for i, p in ipairs(list) do out[i] = { p[1], p[2] } end
+		return out
+	end
+	TYPED = object {
+		rules = r.rules, kinds = r.kinds, min = r.min, max = r.max, maxDigits = r.maxDigits,
+		letters = pairsOut(r.letters), digits = pairsOut(r.digits), punctuation = r.punctuation,
+		fold = pairsOut(r.fold), botWords = r.botWords, staffWords = r.staffWords, gameRuns = r.gameRuns,
+		linkRuns = r.linkRuns, why = r.why, house = object(r.house), never = r.never,
+		defaults = { table.unpack(DEFAULTS) },
+	}
+	return TYPED
+end
+
+-- 3.0.2: tags (docs/NAMES.md section 14, core/tags).
+
+-- A player's or a pitch's tag checked: "#" and 8 characters of the alphabet, given with or
+-- without the "#" and in any case. tag is its one form ("#" and capitals), null when the
+-- text is not a tag. The api makes tags and keeps them unique; this checks the form alone.
+-- { ok, tag }.
+function R.tag(a)
+	local t = tw.tags.check(a.text)
+	return object { ok = t ~= nil, tag = t or NULL }
+end
+
+-- The form names.tag holds a tag to, as data, for a check or a maker written outside Lua
+-- (the api, the pitch server, the JavaScript and Swift clients).
+function R.tagRules()
+	return object { prefix = tw.tags.PREFIX, alphabet = tw.tags.ALPHABET, length = tw.tags.LENGTH }
 end
 
 names.calls = R

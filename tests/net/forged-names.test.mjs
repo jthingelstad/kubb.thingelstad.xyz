@@ -19,7 +19,7 @@ const REPLAY = JSON.parse(
   ),
 );
 // exactly the forgery: one field of the saved game, the options left generated
-const forge = (snapText, text = "Typed Text") => {
+const forge = (snapText, text = "Typed@Text") => {
   const s = JSON.parse(snapText);
   s.save.game.teams.A.name = text;
   return JSON.stringify(s);
@@ -30,7 +30,7 @@ const FORGED_REPLAY = { ...REPLAY, snap: FORGED_SNAP };
 test("the forgery keeps the options generated: only the saved game differs", () => {
   const s = JSON.parse(FORGED_SNAP);
   assert.equal(s.opts.teams.A.name, "Mighty Maple");
-  assert.equal(s.save.game.teams.A.name, "Typed Text");
+  assert.equal(s.save.game.teams.A.name, "Typed@Text");
   assert.equal(engine.call("names.check", { snap: REPLAY.snap }).allowed, true);
   const out = engine.call("names.check", { snap: FORGED_SNAP });
   assert.equal(out.allowed, false);
@@ -49,7 +49,7 @@ test("a pitch's snapshot: the strict door refuses the forgery and changes nothin
     (err) => {
       assert.ok(err instanceof NamesRefused);
       // the error names places, never the text
-      assert.ok(!err.message.includes("Typed Text"), err.message);
+      assert.ok(!err.message.includes("Typed@Text"), err.message);
       assert.match(err.message, /save\.game\.teams\.A\.name/);
       return true;
     },
@@ -73,10 +73,10 @@ test("a pitch's document: a refused name is not among the places that pass", () 
     document: {
       v: 1,
       teams: { A: ["a", "b"], B: ["c"] },
-      teamNames: { A: "Typed Team", B: "Wobbly Towers" },
+      teamNames: { A: "Typed@Team", B: "Wobbly Towers" },
     },
     members: [
-      { id: "a", me: { name: "Typed Text" } },
+      { id: "a", me: { name: "Typed@Text" } },
       { id: "b", me: { name: "Mighty Maple" } },
     ],
   });
