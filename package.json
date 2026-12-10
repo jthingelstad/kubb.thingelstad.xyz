@@ -21,6 +21,7 @@
     "preview": "node tools/preview.mjs",
     "dev": "node tools/dev.mjs",
     "images": "node tools/render-images.mjs",
+    "art": "node tools/render-art.mjs",
     "api:bundle": "node tools/api-bundle.mjs",
     "pages:bundle": "node tools/pages-bundle.mjs",
     "reels:bundle": "node tools/reels-bundle.mjs",
