@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.70.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "On a computer or a wide tablet, the lobby fills the screen in two columns: the teams on the left, the match and About this pitch on the right, with START always in reach."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.69.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

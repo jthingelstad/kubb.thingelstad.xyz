@@ -285,39 +285,52 @@ export class Lobby {
       link: (n) => `${linkOrigin()}/p/${code}#${n}`,
     });
     this.el = h(
-      "div.card.options.lobby",
+      "div.card.options.lobby.lobby-cols",
       { "data-test": "lobby" },
       // the Lobby board's order (2.1.2): the pitch and SHARE first, then the teams,
-      // then the match, then About this pitch near the end
-      h("p.kicker", `PITCH ${code}  `, this.status),
-      this.pitchNameEl,
-      h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
-      h("h2.display", "Pick a side"),
-      this.tonightEl,
-      this.you.el,
-      this.throwRow,
-      this.teamsEl,
-      this.hollerRow,
-      this.said,
-      h("div.watch-row", this.watchList, this.sitOut),
-      this.games.el,
-      this.lastLine,
-      this.optionsBox,
-      // About this pitch: its place, Who can find it, FOLLOW (2.1, src/ui/pitch-place.js),
-      // while socialOn("pitches")
-      (this.finding = h("div.lobby-finding", {
-        "data-test": "lobby-finding",
-        hidden: true,
-      })),
-      this.engineNote,
-      this.note,
+      // then the match, then About this pitch near the end. Three groups that are
+      // nothing on a narrow screen (display: contents, so the order is the one above);
+      // on a wide one the Desktop board's two columns: the pitch and its teams at the
+      // left, tonight's games, the match and About this pitch at the right, the notes
+      // and START across both (game.css .lobby-cols)
       h(
-        "div.row.start-row",
-        button("HOME", () => hooks.home(), "quiet", {
-          "data-test": "lobby-home",
-        }),
-        this.waiting,
-        this.startBtn,
+        "div.lobby-main",
+        h("p.kicker", `PITCH ${code}  `, this.status),
+        this.pitchNameEl,
+        h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
+        h("h2.display", "Pick a side"),
+        this.tonightEl,
+        this.you.el,
+        this.throwRow,
+        this.teamsEl,
+        this.hollerRow,
+        this.said,
+        h("div.watch-row", this.watchList, this.sitOut),
+      ),
+      h(
+        "div.lobby-side",
+        this.games.el,
+        this.lastLine,
+        this.optionsBox,
+        // About this pitch: its place, Who can find it, FOLLOW (2.1,
+        // src/ui/pitch-place.js), while socialOn("pitches")
+        (this.finding = h("div.lobby-finding", {
+          "data-test": "lobby-finding",
+          hidden: true,
+        })),
+      ),
+      h(
+        "div.lobby-tail",
+        this.engineNote,
+        this.note,
+        h(
+          "div.row.start-row",
+          button("HOME", () => hooks.home(), "quiet", {
+            "data-test": "lobby-home",
+          }),
+          this.waiting,
+          this.startBtn,
+        ),
       ),
     );
     this.optKey = null;

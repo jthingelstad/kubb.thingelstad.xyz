@@ -1063,6 +1063,24 @@ browserTest("the lobby on a phone, as a guest", async () => {
   const land = await join(code, "Delightful Pine", "landscape");
   await shot(land, "lobby-guest-landscape");
   assert.ok(await land.locator("[data-test=waiting]").isVisible());
+  // a phone: one column, the board's order (the games and the match under the teams)
+  const cols = (p) =>
+    p.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const teams = box(".lobby .teams");
+      const match = box("[data-test=lobby-options]");
+      const start = box(".start-row");
+      return {
+        beside: match.left >= teams.right,
+        startBelow: start.top >= teams.bottom,
+      };
+    });
+  assert.equal((await cols(guest)).beside, false, "a phone: one column");
+  // a wide screen (the Desktop board): the match and About this pitch beside the teams,
+  // START across the foot
+  const c = await cols(host);
+  assert.equal(c.beside, true, "a desktop: two columns");
+  assert.equal(c.startBelow, true);
   for (const p of [host, guest, land]) await p.context().close();
 });
 
