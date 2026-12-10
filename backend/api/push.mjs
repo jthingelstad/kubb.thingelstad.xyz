@@ -90,6 +90,12 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       bad("`body.maker` must be a sha256, hex.");
     return { pitch, made, k, topic, sent, body: { pitch, host, maker } };
   }
+  // the pitch server reads a pitch's record when the pitch opens (API.md "Pushes",
+  // Throwing Wood 3.0): nothing in the body but the code, and nothing kept
+  if (topic === "record") {
+    if (!/^record:\d{1,16}$/.test(k)) bad("A record's key is record:<time>.");
+    return { pitch, made, k, topic, sent, body: { pitch } };
+  }
   // people came to the pitch's lobby (API.md "Watch a pitch"): how many players are on
   // it, and, from the pitch servers that know them, the signed-in accounts among them
   if (topic === "lobby") {
@@ -165,7 +171,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       },
     };
   }
-  bad("`topic` must be start, act, keep, open or lobby.");
+  bad("`topic` must be start, act, keep, open, lobby or record.");
 }
 
 // Each seat's account, as the pitch names them in a `start` or `keep` (PROTOCOL.md

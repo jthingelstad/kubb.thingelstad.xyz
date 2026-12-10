@@ -1,0 +1,488 @@
+// The pitch record (Throwing Wood 3.0; backend/api/social.mjs, API.md "The pitch
+// record"): making a lasting pitch and a couch pitch, reading it back, the owner's PIN,
+// pulling up stakes, account/pitches, the 90-day fade, and the signed `record` read the
+// pitch server makes when a pitch opens. Every route over the memory table and over the
+// DynamoDB table on a fake; nothing here calls out.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { test } from "node:test";
+import { createApi } from "../../backend/api/core.mjs";
+import { memoryStore } from "../../backend/api/memory-store.mjs";
+import {
+  dynamoAccountsStore,
+  memoryAccountsStore,
+} from "../../backend/api/accounts-store.mjs";
+import { fakePlaces } from "../../backend/api/accounts-services.mjs";
+import {
+  SOCIAL_LIMITS,
+  fadedAt,
+  makerCommitment,
+  makerProof,
+  pinHashOf,
+} from "../../backend/api/social.mjs";
+import { sign } from "../../backend/api/push.mjs";
+import { NAMES } from "../../backend/pitch-server/names.mjs";
+import { fakeDynamo } from "./fake-dynamo.mjs";
+
+const T0 = Date.UTC(2026, 11, 10, 18, 0, 0);
+const DAY = 24 * 3600 * 1000;
+const ORIGIN = "https://play.throwingwood.com";
+const SECRET = "test-push-key";
+const NAME = "Brave Kings";
+const POINT = { lat: 45, lon: -93.3 };
+
+function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
+  let t = T0;
+  const now = () => t;
+  const lines = [];
+  const mails = [];
+  const fake = kind === "dynamo" ? fakeDynamo() : null;
+  const store =
+    kind === "dynamo"
+      ? dynamoAccountsStore({ client: fake, table: "accounts", now })
+      : memoryAccountsStore({ now });
+  const pitches = memoryStore({ now });
+  const api = createApi({
+    store: pitches,
+    origins: [ORIGIN],
+    now,
+    secret: async () => SECRET,
+    log: (line) => lines.push(line),
+    accounts: {
+      store,
+      sendMail: async (m) => mails.push(m),
+      turnstile: async () => "pass",
+      turnstileMode: "enforce",
+      newsletter: null,
+      places: fakePlaces(),
+      names: NAMES,
+      cookie: { name: "__Host-tw_session", secure: true },
+      signinOrigin: ORIGIN,
+      socialLimits,
+    },
+    watch: { store, apns: null, limits: socialLimits },
+  });
+  let ip = 0;
+  async function call(method, path, { body, cookie, from } = {}) {
+    const res = await api.handle({
+      method,
+      path: `/api${path}`,
+      query: new URLSearchParams(),
+      headers: { origin: ORIGIN, ...(cookie ? { cookie } : {}) },
+      body:
+        body === undefined
+          ? Buffer.alloc(0)
+          : Buffer.from(JSON.stringify(body)),
+      ip: from ?? `10.1.${++ip % 250}.9`,
+    });
+    return { ...res, json: res.body ? JSON.parse(res.body) : null };
+  }
+  async function signIn(email) {
+    const s = await call("POST", "/account/start", {
+      body: { email, turnstile: "ok", over13: true, newsletter: false },
+    });
+    assert.equal(s.status, 202);
+    const token = /#t=([A-Za-z0-9_-]+)/.exec(mails.at(-1).text)[1];
+    const res = await call("POST", "/account/verify", { body: { token } });
+    assert.equal(res.status, 200);
+    return {
+      cookie: res.headers["set-cookie"].split(";")[0],
+      id: res.json.account.id,
+    };
+  }
+  async function push(topic, pitch, body, { k, made = T0 } = {}) {
+    const raw = Buffer.from(
+      JSON.stringify({
+        v: 1,
+        pitch,
+        made,
+        k,
+        topic,
+        sent: t,
+        body: { pitch, ...body },
+      }),
+    );
+    const res = await api.handle({
+      method: "POST",
+      path: "/push",
+      query: new URLSearchParams(),
+      headers: {
+        "x-pitch-scope": "production",
+        "x-pitch-signature": sign(raw, SECRET),
+        "idempotency-key": `${pitch}:${made}:${k}`,
+      },
+      body: raw,
+    });
+    return { ...res, json: JSON.parse(res.body) };
+  }
+  const make = (cookie, body) =>
+    call("POST", "/pitches", {
+      cookie,
+      body: { name: NAME, scene: "beach", mode: "invite", ...body },
+    });
+  const record = (pitch) =>
+    push("record", pitch, {}, { k: `record:${t}`, made: t });
+  const keep = (pitch, n, accounts) =>
+    push(
+      "keep",
+      pitch,
+      {
+        n,
+        at: t,
+        started: T0,
+        meta: {},
+        h0: "h",
+        log: [{ a: { t: "x" }, h: "h1", ts: T0 }],
+        ...(accounts ? { accounts } : {}),
+      },
+      { k: `keep:${n}` },
+    );
+  return {
+    call,
+    signIn,
+    push,
+    make,
+    record,
+    keep,
+    store,
+    pitches,
+    lines,
+    advance: (ms) => (t += ms),
+    now,
+  };
+}
+
+const product = (lines, action) =>
+  lines.filter((l) => l.event === "product" && l.action === action);
+
+test("fadedAt: pulled up, 90 days from the last game or the making, never a couch pitch", () => {
+  const f = SOCIAL_LIMITS.fadeMs;
+  assert.equal(fadedAt({ made: T0 }, T0 + f - 1), null);
+  assert.equal(fadedAt({ made: T0 }, T0 + f), T0 + f);
+  assert.equal(fadedAt({ made: T0, last: T0 + DAY }, T0 + f), null);
+  assert.equal(fadedAt({ made: T0, faded: T0 + 5 }, T0 + 6), T0 + 5);
+  assert.equal(fadedAt({ made: T0, couch: true }, T0 + 10 * f), null);
+  // a place from before 3.0 fades from its last change
+  assert.equal(fadedAt({ changed: T0 }, T0 + f), T0 + f);
+});
+
+test("pinHashOf is the pitch server's hash", () => {
+  const want = createHash("sha256")
+    .update("throwing-wood pin k7mpq2rstwab salt 1234")
+    .digest("hex");
+  assert.equal(pinHashOf("k7mpq2rstwab", "salt", "1234"), want);
+});
+
+for (const kind of ["memory", "dynamo"]) {
+  test(`${kind}: making a lasting pitch: the checks, the code, the owner's answer`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    // signed out: only a couch pitch
+    assert.equal((await s.make(null)).status, 401);
+    const bad = async (body, error) =>
+      assert.equal((await s.make(a.cookie, body)).json.error, error);
+    await bad({ name: "Not A Name" }, "bad-name");
+    await bad({ scene: "moon" }, "bad-scene");
+    await bad({ mode: "secret" }, "bad-mode");
+    await bad({ mode: "nearby" }, "bad-point");
+    await bad({ mode: "open", point: POINT }, "bad-point");
+    await bad({ pin: "12345" }, "bad-pin");
+    await bad({ pin: 1234 }, "bad-pin");
+    await bad({ couch: "yes" }, "bad-message");
+
+    const made = await s.make(a.cookie, {
+      mode: "nearby",
+      point: POINT,
+      pin: "0427",
+    });
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    const p = made.json.pitch;
+    assert.match(p.code, /^[2-9a-hjkmnp-z]{12}$/);
+    assert.deepEqual(
+      { ...p, code: null },
+      {
+        code: null,
+        name: NAME,
+        scene: "beach",
+        mode: "nearby",
+        open: true,
+        couch: false,
+        listed: true,
+        pin: true,
+        pinCode: "0427",
+        point: POINT,
+        made: T0,
+        last: null,
+        games: 0,
+        regulars: 0,
+        faded: null,
+        mine: true,
+      },
+    );
+    assert.equal(product(s.lines, "pitch-make").at(-1).kind, "nearby");
+    assert.equal(product(s.lines, "pitch-make").at(-1).pin, true);
+    // the log never names the pitch or the PIN
+    assert.ok(!JSON.stringify(s.lines).includes(p.code));
+    assert.ok(!JSON.stringify(s.lines).includes("0427"));
+
+    // the owner reads its PIN and place; anyone else, neither
+    const mine = (await s.call("GET", `/pitch/${p.code}`, { cookie: a.cookie }))
+      .json.pitch;
+    assert.equal(mine.pinCode, "0427");
+    assert.deepEqual(mine.players, []);
+    for (const cookie of [b.cookie, null]) {
+      const theirs = (await s.call("GET", `/pitch/${p.code}`, { cookie })).json
+        .pitch;
+      assert.equal(theirs.mine, false);
+      assert.equal(theirs.pin, true);
+      assert.equal("pinCode" in theirs, false);
+      assert.equal(theirs.point, null);
+    }
+    // invite only, no PIN
+    const inv = (await s.make(a.cookie, { mode: "invite" })).json.pitch;
+    assert.equal(inv.open, false);
+    assert.equal(inv.listed, false);
+    assert.equal(inv.pin, false);
+    assert.notEqual(inv.code, p.code);
+
+    // a 3.0 pitch's place is fixed when it is made
+    const put = await s.call("PUT", `/pitch/${p.code}/place`, {
+      cookie: a.cookie,
+      body: {
+        name: NAME,
+        scene: "day",
+        point: POINT,
+        listed: false,
+        proof: makerProof(p.code, "AbCdEfGhIjKlMnOpQrStUvWxYz012345"),
+      },
+    });
+    assert.equal(put.json.error, "fixed");
+
+    // unknown codes have no record
+    assert.equal(
+      (await s.call("GET", "/pitch/zz9mpq2rstzz")).json.error,
+      "no-pitch",
+    );
+  });
+
+  test(`${kind}: the making limit: 20 a day an account`, async () => {
+    const s = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, pitchesPerAccountDay: 2 },
+    });
+    const a = await s.signIn("maker@example.com");
+    assert.equal((await s.make(a.cookie)).status, 201);
+    assert.equal((await s.make(a.cookie)).status, 201);
+    assert.equal((await s.make(a.cookie)).status, 429);
+  });
+
+  test(`${kind}: a couch pitch: no sign-in, invite only, no owner, never listed`, async () => {
+    const s = setup({ kind });
+    const bad = async (body, error) =>
+      assert.equal(
+        (await s.make(null, { couch: true, ...body })).json.error,
+        error,
+      );
+    await bad({ mode: "open" }, "bad-mode");
+    await bad({ point: POINT }, "bad-point");
+    await bad({ pin: "1234" }, "bad-pin");
+    const made = await s.make(null, { couch: true });
+    assert.equal(made.status, 201);
+    const p = made.json.pitch;
+    assert.equal(p.couch, true);
+    assert.equal(p.mode, "invite");
+    assert.equal(p.open, false);
+    assert.equal(p.mine, false);
+    assert.equal(p.pin, false);
+    assert.equal(product(s.lines, "pitch-make").at(-1).kind, "couch");
+    // the record the pitch server reads
+    const r = await s.record(p.code);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.json.pitch, {
+      name: NAME,
+      scene: "beach",
+      open: false,
+      couch: true,
+      opened: null,
+      faded: false,
+      pin: null,
+    });
+    // its first opening is remembered, and only the first
+    assert.equal(
+      (
+        await s.push(
+          "open",
+          p.code,
+          { host: null, maker: makerCommitment("x".repeat(43)) },
+          { k: "open", made: T0 + 5 },
+        )
+      ).status,
+      200,
+    );
+    assert.equal((await s.record(p.code)).json.pitch.opened, T0 + 5);
+    // a couch pitch's games count, nobody's
+    const a = await s.signIn("player@example.com");
+    await s.keep(p.code, 1, { A: [a.id], B: [null] });
+    const row = await s.store.get(`pitch#${p.code}`, "place");
+    assert.equal(row.games, 1);
+    assert.equal(row.regulars, 0);
+    assert.equal(
+      (await s.call("GET", "/account/pitches", { cookie: a.cookie })).json
+        .pitches.length,
+      0,
+    );
+    // a couch pitch does not fade at 90 days: the pitch server ends it
+    s.advance(200 * DAY);
+    assert.equal((await s.record(p.code)).json.pitch.faded, false);
+    // nobody can pull it up
+    const c = await s.signIn("player@example.com");
+    assert.equal(
+      (await s.call("DELETE", `/pitch/${p.code}`, { cookie: c.cookie })).json
+        .error,
+      "not-owner",
+    );
+  });
+
+  test(`${kind}: the record read: a PIN's hash, no record, a faded pitch`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const p = (await s.make(a.cookie, { mode: "open", pin: "9001" })).json
+      .pitch;
+    const r = (await s.record(p.code)).json.pitch;
+    assert.equal(r.open, true);
+    assert.equal(r.pin.salt.length, 32);
+    assert.equal(r.pin.hash, pinHashOf(p.code, r.pin.salt, "9001"));
+    assert.ok(!JSON.stringify(r).includes("9001"));
+    // a code with no record: null, and it opens as a pitch from before 3.0
+    assert.equal((await s.record("zz9mpq2rstzz")).json.pitch, null);
+    // a bad key
+    assert.equal(
+      (await s.push("record", p.code, {}, { k: "nope", made: T0 })).status,
+      400,
+    );
+    // 90 days with no game
+    s.advance(SOCIAL_LIMITS.fadeMs);
+    assert.equal((await s.record(p.code)).json.pitch.faded, true);
+  });
+
+  test(`${kind}: pull up stakes: only the owner, at once, history kept`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    const p = (await s.make(a.cookie, { mode: "nearby", point: POINT })).json
+      .pitch;
+    await s.keep(p.code, 1, { A: [a.id], B: [b.id] });
+    assert.equal(
+      (await s.call("GET", "/account/pitches", { cookie: b.cookie })).json
+        .pitches.length,
+      1,
+    );
+    assert.equal((await s.call("DELETE", `/pitch/${p.code}`)).status, 401);
+    assert.equal(
+      (await s.call("DELETE", `/pitch/${p.code}`, { cookie: b.cookie })).json
+        .error,
+      "not-owner",
+    );
+    const del = await s.call("DELETE", `/pitch/${p.code}`, {
+      cookie: a.cookie,
+    });
+    assert.equal(del.status, 204);
+    assert.equal(product(s.lines, "pitch-stakes").length, 1);
+    // again: nothing more is logged
+    await s.call("DELETE", `/pitch/${p.code}`, { cookie: a.cookie });
+    assert.equal(product(s.lines, "pitch-stakes").length, 1);
+    const got = (await s.call("GET", `/pitch/${p.code}`)).json.pitch;
+    assert.equal(got.faded, T0);
+    assert.equal(got.listed, false);
+    assert.equal(got.games, 1);
+    assert.equal((await s.record(p.code)).json.pitch.faded, true);
+    // off every list and the map
+    for (const who of [a, b])
+      assert.equal(
+        (await s.call("GET", "/account/pitches", { cookie: who.cookie })).json
+          .pitches.length,
+        0,
+      );
+    const area = (await s.store.get(`pitch#${p.code}`, "place")).area;
+    assert.equal(await s.store.get(`near#${area}`, `pitch#${p.code}`), null);
+    // the players' history stays
+    assert.ok(await s.store.get(`pitch#${p.code}`, `player#${b.id}`));
+    assert.ok(await s.store.get(`acct#${b.id}`, `played#${p.code}`));
+  });
+
+  test(`${kind}: account/pitches: made, played and followed; newest game first; the cap; the fade`, async () => {
+    const s = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, pitchesMax: 3 },
+    });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    assert.equal((await s.call("GET", "/account/pitches")).status, 401);
+    const one = (await s.make(a.cookie)).json.pitch;
+    s.advance(1000);
+    const two = (await s.make(b.cookie)).json.pitch;
+    s.advance(1000);
+    const three = (await s.make(b.cookie)).json.pitch;
+    s.advance(1000);
+    // a plays on two, follows three
+    await s.keep(two.code, 1, { A: [a.id], B: [b.id] });
+    // three is followed by hand
+    assert.equal(
+      (
+        await s.call("PUT", `/account/watch/${three.code}`, {
+          cookie: a.cookie,
+        })
+      ).status < 300,
+      true,
+    );
+    const list = (await s.call("GET", "/account/pitches", { cookie: a.cookie }))
+      .json.pitches;
+    assert.deepEqual(
+      list.map((p) => [p.code, p.mine, p.played, p.followed]),
+      [
+        [two.code, false, true, true],
+        [three.code, false, false, true],
+        [one.code, true, false, false],
+      ],
+    );
+    assert.equal("pinCode" in list[0], false);
+    // the cap
+    s.advance(1000);
+    await s.make(a.cookie);
+    assert.equal(
+      (await s.call("GET", "/account/pitches", { cookie: a.cookie })).json
+        .pitches.length,
+      3,
+    );
+    // 90 days on, only the pitch with a game since is left
+    s.advance(SOCIAL_LIMITS.fadeMs - 5000);
+    await s.keep(one.code, 2, { A: [a.id], B: [null] });
+    s.advance(10_000);
+    const again = await s.signIn("maker@example.com"); // the session has ended
+    const left = (
+      await s.call("GET", "/account/pitches", { cookie: again.cookie })
+    ).json.pitches;
+    assert.deepEqual(
+      left.map((p) => p.code),
+      [one.code],
+    );
+    // a faded pitch's link says so
+    assert.ok((await s.call("GET", `/pitch/${two.code}`)).json.pitch.faded);
+  });
+
+  test(`${kind}: couch pitches: 30 an hour from one network`, async () => {
+    const s = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, couchPerNetworkHour: 1 },
+    });
+    const from = "10.9.9.9";
+    const go = () =>
+      s.call("POST", "/pitches", {
+        from,
+        body: { name: NAME, scene: "beach", couch: true },
+      });
+    assert.equal((await go()).status, 201);
+    assert.equal((await go()).status, 429);
+  });
+}

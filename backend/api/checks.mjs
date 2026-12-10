@@ -380,12 +380,13 @@ export const shareHash = (g) =>
     .update(asciiJson([g.start, g.log]))
     .digest("hex");
 
-// A fresh pitch code for a shared match: 10 of the code alphabet, as the client makes.
-// `pick(n)` is a whole number from 0 to n - 1: crypto.randomInt unless a test gives one.
+// A fresh pitch code: 10 of the code alphabet for a shared match, 12 (as the clients
+// make one) for a pitch the api makes (social.mjs). `pick(n)` is a whole number from 0
+// to n - 1: crypto.randomInt unless a test gives one.
 const CODE_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
-export function newPitchCode(pick = randomInt) {
+export function newPitchCode(pick = randomInt, length = 10) {
   let code = "";
-  for (let i = 0; i < 10; i++)
+  for (let i = 0; i < length; i++)
     code += CODE_ALPHABET[pick(CODE_ALPHABET.length)];
   return code;
 }
