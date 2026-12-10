@@ -1189,8 +1189,15 @@ on this machine), and only for a match on an engine with badges (2.1 and later,
 `engineHasBadges` in `src/game/badge-flow.js`). Never for a Kid match, a 1.13 match, a
 replay or an observer.
 
-- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): after the winner card,
-  each player's card turns over in turn, yours first. Each card is the Badges board's
+- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): at a match's end,
+  before the winner card (the MatchEnd board, 2.1.2: `momentThenWinner` in
+  `src/game/badge-flow.js`), each player's card turns over in turn, yours first. It waits
+  for a tap: NEXT (the one go button) goes to the next card and then the winner card,
+  SKIP straight to it; nothing moves on by itself. The winner card shows at once when the
+  match made nothing new or the facts failed, and after 8 s when they are slow (a moment
+  ready later is not shown). The game's header and controls hide under it as under a
+  card. A local browser test not about badges plays without it (the `testMoment` pref,
+  `tests/game/browser.mjs`). Each card is the Badges board's
   moment: NEW LEVEL (NEW LEVELS for more than one; BADGES on a guest's), the player's
   small king and name, the new level's coin at 120 px, "Double · Club", on your own card
   "Your 20th double. The bar starts again toward Pro." (a badge's words on anyone
@@ -1198,11 +1205,9 @@ replay or an observer.
   the engine's words ("Triple, Club"), and on your own card ALSO CLOSER: the two badges
   this match did not move that are nearest their next level (`alsoCloser`). ALL BADGES
   (yours, signed in) opens the Badges board on the new level's badge. Computer seats sit
-  out. With nothing new it skips straight past; one tap skips; NEXT GAME is always one
-  tap away (on a pitch, the rematch; solo, the menu's). A guest's card is faded with SIGN
-  IN TO KEEP THESE, a plain button (the one go button is NEXT GAME): it opens the sign-in
-  sheet, then keeps the match (a pitch's by claiming its seat, a solo match by sending it
-  again with the cookie).
+  out. A guest's own card is drawn plain with SIGN IN TO KEEP THESE across it, a plain
+  button (another guest's card is faded): it opens the sign-in sheet, then keeps the match
+  (a pitch's by claiming its seat, a solo match by sending it again with the cookie).
 - **The Badges board** (`src/ui/badges-board.js`, the design's Badges board, 2.1.2): every
   badge from the engine's `badges.list`, with the api's counts and when each level came
   (`account/badges` `earned`). A badge's **coin** is its picture at its level

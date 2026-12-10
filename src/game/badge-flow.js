@@ -54,3 +54,42 @@ export async function runBadgeMoment({
   }
   return open(root, { players: list, list: defs, next, keep });
 }
+
+// The end of a match (the MatchEnd board, 2.1.2): the badge moment first, then the winner
+// card. `start({ open })` runs the moment (runBadgeMoment) with this `open`; the winner
+// card shows when the moment closes, at once when nothing is new or anything failed,
+// and after `waitMs` if the facts are slow (a moment ready after that is not shown, so
+// it never comes over the winner card). onOpen: just before the moment opens (the
+// caller's status cue goes). Returns { winner } to show it early.
+export const MOMENT_WAIT_MS = 8000;
+export function momentThenWinner(
+  start,
+  winner,
+  { waitMs = MOMENT_WAIT_MS, open = openBadgeMoment, onOpen = null } = {},
+) {
+  let shown = false;
+  const show = () => {
+    if (shown) return;
+    shown = true;
+    clearTimeout(timer);
+    winner();
+  };
+  const timer = setTimeout(show, waitMs);
+  Promise.resolve()
+    .then(() =>
+      start({
+        open: (root, o) => {
+          if (shown) return null;
+          // the status cue ("Your turn") goes, as it does for a card
+          onOpen?.();
+          return open(root, { ...o, onClose: show });
+        },
+      }),
+    )
+    .then((m) => {
+      if (!m) show();
+      else clearTimeout(timer);
+    })
+    .catch(() => show());
+  return { winner: show };
+}

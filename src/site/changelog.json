@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.63.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "At the end of a match, new badges come first and wait for you: NEXT goes on to the winner card.",
+      "If you played as a guest, the badges card shows what you would have earned, with a button to sign in and keep them."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.62.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

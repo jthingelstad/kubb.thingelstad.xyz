@@ -175,6 +175,7 @@ body.game {
    way out. A status cue leaves it. */
 #ui:has(
     > .scrim,
+    > .badge-moment,
     .card-layer > .scrim,
     .menu-scrim,
     .sheet-scrim,
@@ -188,6 +189,7 @@ body.game {
    tray, SKIP, the coach and the caption go with the header */
 #ui:has(
     > .scrim,
+    > .badge-moment,
     .card-layer > .scrim,
     .menu-scrim,
     .sheet-scrim,
@@ -4046,4 +4048,8 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   justify-content: space-between;
   gap: 8px;
   font-size: 14px;
+}
+/* the MatchEnd board: a guest's own card is crisp, SIGN IN TO KEEP THESE across it */
+.badge-keep .btn {
+  width: 100%;
 }
