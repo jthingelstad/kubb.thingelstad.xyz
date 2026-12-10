@@ -82,6 +82,29 @@ export function pitchNameOk(name) {
   }
 }
 
+// What the PIN gate may show from a `pin` refusal's `pitch` (PROTOCOL.md 4c): the pitch
+// server sends only names the game makes, and the engine judges them again here, as every
+// name from outside is (docs/MULTIPLAYER.md "Names"). The pitch's name by pitch.checkName,
+// the host's by names.check (`check`, the page engine's call); either refused is null,
+// and the gate's words fall back to "the host".
+export function pinPitchShown(pitch, check) {
+  const name = pitchNameOk(pitch?.name) ? pitch.name : null;
+  let host = null;
+  if (typeof pitch?.host === "string" && pitch.host) {
+    try {
+      const out = check({
+        document: {},
+        members: [{ id: "host", me: { name: pitch.host } }],
+      });
+      if (out?.allowed === true && out.names?.some((n) => n.ok))
+        host = pitch.host;
+    } catch {
+      // not judged: not shown
+    }
+  }
+  return { scene: pitch?.scene ?? null, name, host };
+}
+
 // The name to show for a pitch's document: a house pitch's fixed name, else the
 // document's `pitchName` when the engine takes it, else null.
 export function pitchNameOf(doc) {
