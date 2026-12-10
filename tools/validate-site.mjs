@@ -228,7 +228,6 @@ for (const mark of [
   'data-pitch="?watch=1"',
   `href="${base}/practice/"`,
   `href="${base}/settings/"`,
-  "data-access",
   `data-game="${base}"`,
 ])
   assert.ok(
@@ -241,11 +240,15 @@ for (const mark of [
   'data-pitch="?watch=1"',
   'href="/practice/"',
   'href="/settings/"',
-  "data-access",
   'href="#online"',
   "data-install",
 ])
   assert.ok(launcher.includes(mark), `/play/ has ${mark}`);
+// who can find a pitch is asked when it is made, on the pitch (web 1.74.0), not here
+assert.ok(
+  !landing.includes("data-access") && !launcher.includes("data-access"),
+  "/ and /play/ ask nothing about a new pitch",
+);
 assert.ok(launcher.includes('src="/js/start.js"'), "/play/ runs start.js");
 assert.ok(
   /<canvas id="pitch"/.test(launcher) &&
