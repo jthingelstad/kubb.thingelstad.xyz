@@ -2930,7 +2930,7 @@ body.embed .replay-controls {
   }
   /* the newest shout only: on a touchscreen the plan block stands at the
      left edge under it, and on the left a clock (layout.js planAt) */
-  .holler-pops > .shout:not(:last-child) {
+  .holler-pops > .shout:has(~ .shout) {
     display: none;
   }
   /* the raise and punishment panel: a bar under the near baseline, the
