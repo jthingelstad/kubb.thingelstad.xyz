@@ -1120,3 +1120,181 @@ browserTest(
     }
   },
 );
+
+browserTest(
+  "your pitches (3.0): the list on the home, a pitch's card, the owner's PIN and PULL UP STAKES",
+  async () => {
+    const maker = await newPage("Mighty Maple");
+    const other = await newPage("Bold Birch");
+    const headers = { origin: env.base };
+    const home = `${env.base}/play/?${over("pitches,accounts")}#online`;
+    try {
+      await signIn(maker, testAddress("yours-maker"), "Mighty Maple");
+      await signIn(other, testAddress("yours-other"), "Bold Birch");
+      const made = await maker.request.post(`${env.base}/api/pitches`, {
+        headers,
+        data: {
+          name: "Acorn Field",
+          scene: "night",
+          mode: "open",
+          pin: "0420",
+        },
+      });
+      assert.equal(made.status(), 201, await made.text());
+      const { code } = (await made.json()).pitch;
+      // the other player follows it
+      const follow = await other.request.put(
+        `${env.base}/api/account/watch/${code}`,
+        { headers },
+      );
+      assert.ok(follow.status() < 300, await follow.text());
+
+      // the maker's home: the pitch, marked YOURS, its scene first
+      await maker.goto(home);
+      await maker.waitForSelector(
+        `[data-test=find-yours] li[data-code="${code}"]`,
+        { timeout: 30000 },
+      );
+      const row = `[data-test=find-yours] li[data-code="${code}"]`;
+      assert.ok(await maker.$(`${row} [data-test=find-mine]`));
+      assert.equal(await maker.$(`${row} [data-test=find-unwatch]`), null);
+      assert.match(await maker.textContent(row), /Acorn Field/);
+      assert.match(await maker.textContent(row), /No games yet/);
+      // its card: the name, scene and mode, no regulars yet, the PIN for the owner
+      await maker.click(`${row} [data-test=find-yours-card]`);
+      await maker.waitForSelector("[data-test=pitch-card-name]");
+      assert.equal(
+        await maker.textContent("[data-test=pitch-card-name]"),
+        "Acorn Field",
+      );
+      assert.equal(
+        await maker.textContent("[data-test=pitch-card-line]"),
+        "Camping · Open",
+      );
+      assert.equal(
+        await maker.textContent("[data-test=pitch-card-games]"),
+        "No games played here yet",
+      );
+      assert.match(
+        await maker.textContent("[data-test=pitch-card-pin]"),
+        /0420/,
+      );
+      assert.match(
+        await maker.textContent("[data-test=pitch-card-regulars]"),
+        /No regulars yet/,
+      );
+      assert.ok(
+        (
+          await maker.getAttribute("[data-test=pitch-card-open]", "href")
+        ).startsWith(`/p/${code}`),
+      );
+      // PULL UP STAKES asks first; KEEP IT goes back
+      await maker.click("[data-test=pitch-card-stakes]");
+      await maker.waitForSelector("[data-test=stakes-title]");
+      assert.equal(
+        await maker.evaluate(() => document.activeElement?.dataset.test),
+        "stakes-no",
+      );
+      await maker.click("[data-test=stakes-no]");
+      await maker.waitForSelector("[data-test=pitch-card-pin]");
+      await maker.click("[data-test=pitch-card-stakes]");
+      await maker.click("[data-test=stakes-yes]");
+      await maker.waitForSelector("[data-test=pitch-card-faded]");
+      assert.equal(await maker.$("[data-test=pitch-card-open]"), null);
+      assert.equal(await maker.$("[data-test=pitch-card-stakes]"), null);
+      // faded at once: the record says so, and the list lets it go
+      const rec = await maker.request.get(`${env.base}/api/pitch/${code}`, {
+        headers,
+      });
+      assert.ok((await rec.json()).pitch.faded);
+      await maker.click("[data-test=pitch-card-done]");
+      await maker.waitForFunction(
+        (c) =>
+          !document.querySelector(
+            `[data-test=find-yours] li[data-code="${c}"]`,
+          ),
+        code,
+      );
+      assert.match(
+        await maker.textContent("[data-test=find-yours-status]"),
+        /No pitches yet/,
+      );
+
+      // signed out: no list
+      const guest = await newPage("Jolly Pine");
+      try {
+        await guest.goto(home);
+        await guest.waitForSelector("[data-test=playing-now]", {
+          timeout: 30000,
+        });
+        assert.equal(
+          await guest.$eval("[data-test=find-yours-box]", (e) => e.hidden),
+          true,
+        );
+      } finally {
+        await close(guest);
+      }
+      assert.deepEqual(maker.errors, []);
+    } finally {
+      await close(maker, other);
+    }
+  },
+);
+
+browserTest(
+  "your pitches (3.0): a pitch you follow has UNFOLLOW, and its card no PIN and no PULL UP STAKES",
+  async () => {
+    const maker = await newPage("Mighty Maple");
+    const other = await newPage("Bold Birch");
+    const headers = { origin: env.base };
+    try {
+      await signIn(maker, testAddress("follow-maker"), "Mighty Maple");
+      await signIn(other, testAddress("follow-other"), "Bold Birch");
+      const made = await maker.request.post(`${env.base}/api/pitches`, {
+        headers,
+        data: {
+          name: "Acorn Green",
+          scene: "beach",
+          mode: "invite",
+          pin: "1234",
+        },
+      });
+      assert.equal(made.status(), 201, await made.text());
+      const { code } = (await made.json()).pitch;
+      await other.request.put(`${env.base}/api/account/watch/${code}`, {
+        headers,
+      });
+      await other.goto(`${env.base}/play/?${over("pitches,accounts")}#online`);
+      const row = `[data-test=find-yours] li[data-code="${code}"]`;
+      await other.waitForSelector(row, { timeout: 30000 });
+      assert.equal(await other.$(`${row} [data-test=find-mine]`), null);
+      assert.ok(await other.$(`${row} [data-test=find-unwatch]`));
+      await other.click(`${row} [data-test=find-yours-card]`);
+      await other.waitForSelector("[data-test=pitch-card-name]");
+      assert.equal(
+        await other.textContent("[data-test=pitch-card-line]"),
+        "Beach · Invite only",
+      );
+      assert.equal(await other.$("[data-test=pitch-card-pin]"), null);
+      assert.equal(await other.$("[data-test=pitch-card-stakes]"), null);
+      assert.ok(await other.$("[data-test=pitch-card-open]"));
+      // Escape closes it
+      await other.keyboard.press("Escape");
+      await other.waitForFunction(
+        () => !document.querySelector("[data-test=pitch-card]"),
+      );
+      // UNFOLLOW: it leaves the list
+      await other.click(`${row} [data-test=find-unwatch]`);
+      await other.waitForFunction(
+        (c) =>
+          !document.querySelector(
+            `[data-test=find-yours] li[data-code="${c}"]`,
+          ),
+        code,
+      );
+      assert.deepEqual(other.errors, []);
+    } finally {
+      await close(maker, other);
+    }
+  },
+);

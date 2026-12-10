@@ -389,6 +389,9 @@ function accountRows(engine, names) {
           badges: socialOn("badges")
             ? badgesApi({ base: config.apiUrl })
             : null,
+          pitches: socialOn("pitches")
+            ? findingApi({ base: config.apiUrl })
+            : null,
         })
       : null;
 }
@@ -571,6 +574,7 @@ async function mountPlayingNow() {
     carry,
     api: base ? findingApi({ base }) : null,
     signedIn,
+    sheetRoot: ui,
   });
 }
 

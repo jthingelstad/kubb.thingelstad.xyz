@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.77.0",
+    "date": "2026-12-10",
+    "engine": "3.0.0",
+    "notes": [
+      "Your pitches: one list on the home of the pitches you made, play on and follow. Tap a name to see who plays there and how many games they have had.",
+      "A pitch you made shows its PIN, and you can pull up stakes. Profiles show the pitches a player plays on most."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.76.0",
     "date": "2026-12-10",
     "engine": "3.0.0",

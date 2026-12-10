@@ -829,9 +829,29 @@ the game says "computer" until that rename is made everywhere.
   and records keep the name `watch`); UNFOLLOW or FOLLOWING stops one for good. FOLLOW in
   the lobby puts the pitch on the account's list (PUT `account/watch/<code>`) and reads
   FOLLOWING ✓ (pressed) while it is there; signed out, the lobby says "Sign in to follow
-  this pitch." The home's "Pitches you follow" lists them with OPEN and UNFOLLOW. There is
+  this pitch." The home's "Your pitches" lists them with OPEN and UNFOLLOW. There is
   one alert, "<Pitch> is playing" (the api's push). The web gets no pushes yet (the iPhone
   and iPad first), and says so plainly.
+- **Your pitches** (signed in; web 1.77.0, Throwing Wood 3.0): one list on the home, in
+  Playing now, of the pitches the player made, plays on and follows (`GET
+/api/account/pitches`), the latest game first, at most 50; faded pitches leave it. It
+  took the place of "Pitches you follow". Each row: the scene's picture, the name (a
+  button that opens the pitch's card), YOURS on the ones the player made, "Last game
+  <day> · you played <n>" (or "No games yet"), OPEN, and UNFOLLOW on a followed pitch the
+  player did not make. A signed-out player sees no list.
+- **A pitch's card** (web 1.77.0, `src/ui/pitch-card.js`): the player profile's sheet,
+  built from `GET /api/pitch/<code>`: the scene's picture, the name, "<Scene> · <Mode>",
+  "<n> games played here", REGULARS (up to 12: king, name, their games there; none for a
+  couch pitch) and OPEN. The owner alone (`mine`) sees the PIN's digits ("Only you see
+  it.") and PULL UP STAKES, which asks first ("Pull up stakes on <name>?") with KEEP IT
+  the go button and PULL UP STAKES quiet; then `DELETE /api/pitch/<code>`, and the card
+  says the pitch has faded and the list lets it go at once. A 404 is no record, whatever
+  its body.
+- **Pitches on a profile** (web 1.77.0): your own profile (Settings' Account rows) shows
+  PITCHES YOU PLAY ON MOST, your top three by your games there (`plays` on
+  account/pitches). Another player's whole profile (VIEW PROFILE) shows PLAYS MOST ON,
+  from their card's `pitches` (pitch server 25: Open and Open, nearby pitches only, up to
+  three, names only; API.md "The card token"). A card without it shows no row.
 - **The States board's lines** (web 1.52.0; the iPhone says the same words): Playing now
   shows three grey rows until the first answer; "Nobody is on a pitch right now. The house
   pitches always have bots." with START A PITCH when nobody is on a pitch to join or
@@ -985,6 +1005,12 @@ keep these the same, or the two disagree on screen:
   changes game options (`not-host`). A `faded` join refusal shows "This pitch has
   faded." with its name and scene. A 404 from `GET /api/pitch/<code>` is no record,
   whatever its body.
+- Your pitches, a pitch's card and pitches on a profile (web 1.77.0, under "Finding a
+  game"): one list from `GET /api/account/pitches` (latest game first, YOURS on made
+  ones, UNFOLLOW on followed ones you did not make, none signed out); the card from `GET
+/api/pitch/<code>` with the owner's PIN and PULL UP STAKES (KEEP IT is the go button;
+  `DELETE /api/pitch/<code>`, faded at once); your top three pitches by `plays`; another
+  player's from their card's `pitches`, only ever Open pitches, read as optional.
 - Making a pitch (web 1.74.0, "Making a pitch" under "The lobby"): one card for the new
   pitch's maker, in this order: the scene (the grouped tiles, then the Name and SHUFFLE),
   Who can find it (Invite only, Open, Open, nearby; nearby with USE MY LOCATION or a
