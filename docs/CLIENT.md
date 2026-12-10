@@ -47,7 +47,11 @@ a link to Settings. It stays hidden until the api answers; PLAY ONLINE, PRACTICE
 and PLAY THE COMPUTER (the go button) on a card at the foot, WATCH THE COMPUTER, the
 install button (or the iPhone's Share line) and the version under them. PLAY ONLINE opens
 the online card in the foot card's place by CSS `:target` alone (`#online`): who can
-join, START A PITCH, the open games, BACK. Behind it `bootHome` (`src/main.js`) plays the
+join, START A PITCH, the open games, BACK. On a screen at least 1100 px wide and 600 px
+tall (2.1.2, the Desktop board) the title is a bar across the top and the two cards stand
+side by side at the foot, the menu at the left and Play online (with Playing now) at the
+right, so there is no PLAY ONLINE and no BACK there; YOUR ONLINE GAMES takes Play online's
+place. Behind it `bootHome` (`src/main.js`) plays the
 computer against the computer, as the iPhone's home does (`homeTune`: Pro against Pro, the
 Park, raising by itself, no wind, at most 40 turns, the next match 2.2 s after one ends).
 It is scenery: `game.scenery` draws no minimap, meter, aim circle or arc, `noCards`

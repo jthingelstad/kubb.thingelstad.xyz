@@ -35,8 +35,11 @@ test("the game's home: the menu at once, a match behind it, nothing of the match
       });
       await page.goto(`${env.base}/play/`);
       // the menu is the page's own: up before the client has loaded
+      // (a wide screen, the Desktop board: Play online stands beside the menu, so no
+      // PLAY ONLINE to open it)
+      const wide = view === "desktop";
       for (const t of [
-        "home-online",
+        wide ? "home-start" : "home-online",
         "home-practice",
         "home-solo",
         "home-watch",
@@ -96,7 +99,20 @@ test("the game's home: the menu at once, a match behind it, nothing of the match
         `${view}: nothing sent: ${posted}`,
       );
 
-      // PLAY ONLINE: the online card in the foot card's place, BACK the menu again
+      // PLAY ONLINE: the online card in the foot card's place, BACK the menu again;
+      // on a wide screen both stand side by side, with no PLAY ONLINE and no BACK
+      if (wide) {
+        assert.ok(!(await page.locator("[data-test=home-online]").isVisible()));
+        assert.ok(!(await page.locator("[data-test=home-back]").isVisible()));
+        const [m, o] = await page.evaluate(() =>
+          [".home-main", ".home-online"].map((s) =>
+            document.querySelector(s).getBoundingClientRect().toJSON(),
+          ),
+        );
+        assert.ok(o.left >= m.right, `${view}: Play online beside the menu`);
+        await ctx.close();
+        continue;
+      }
       await page.click("[data-test=home-online]");
       // the keyboard is the menu's: the arrow keys move Who can join, as radios do
       await page.focus('[data-access] input[value="invite"]');
