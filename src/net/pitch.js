@@ -519,8 +519,10 @@ export class Pitch {
     // the PIN (2.1.2, PROTOCOL.md 4c): asked for before a new member is made; whether
     // the pitch has one
     room.on("pin-ask", (a) => this.askPin(a));
-    room.on("pin", () => {
-      if (!this.room?.pinOn) this.pinDigits = null;
+    // the digits this device set are forgotten once the pitch has none, or another
+    // member (a host after this one) set a new PIN
+    room.on("pin", ({ on, by }) => {
+      if (!on || (by && by !== this.room?.you)) this.pinDigits = null;
       this.pinUi?.update();
     });
     room.on("failed", (err) => {

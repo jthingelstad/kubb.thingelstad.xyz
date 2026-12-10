@@ -547,8 +547,11 @@ export class PitchClient {
       case "cast":
         return this.emit("cast", { from: m.m, d: m.d, ts: m.ts, s: m.s });
       // the pitch's PIN set or cleared (PROTOCOL.md 4c): unstamped
+      // (every one is passed on, with who set it: a new PIN in place of an old one says
+      // true again)
       case "pin":
-        return this.setPinOn(m.pin === true, m.by ?? null);
+        this.pinOn = m.pin === true;
+        return this.emit("pin", { on: this.pinOn, by: m.by ?? null });
       case "error":
         return this.onError(m);
       case "log":
