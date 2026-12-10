@@ -20,6 +20,7 @@ import {
 } from "../../src/net/lobby.js";
 import { Names } from "../../src/game/names.js";
 import {
+  pinPitchShown,
   pitchNameOf,
   pitchSafeName,
   spinPitchName,
@@ -193,4 +194,25 @@ test("a pitch's name: spun from its scene, kept by 1.13's and 2.1's reducers, ne
   const house = { ...lobbyOf(null), house: { level: "club", name: null } };
   assert.equal(pitchNameOf(house), "Clubhouse Green");
   assert.equal(withPitchName(house, n1.name), null);
+});
+
+test("the PIN gate shows only names the engine takes (Codex on iOS #229)", () => {
+  const spun = spinPitchName("beach", 5).name;
+  const check = (a) => engine.call("names.check", a);
+  assert.deepEqual(
+    pinPitchShown({ name: spun, scene: "beach", host: "Mighty Maple" }, check),
+    { name: spun, scene: "beach", host: "Mighty Maple" },
+  );
+  assert.deepEqual(
+    pinPitchShown(
+      { name: "Typed Text", scene: "day", host: "Typed Host" },
+      check,
+    ),
+    { name: null, scene: "day", host: null },
+  );
+  assert.deepEqual(pinPitchShown(null, check), {
+    name: null,
+    scene: null,
+    host: null,
+  });
 });

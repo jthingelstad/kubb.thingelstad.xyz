@@ -116,6 +116,7 @@ import { sceneId, sceneName } from "../render/scenes.js";
 import { goTo, reload } from "../game/leave-guard.js";
 import { apartNames, playerDefault, teamDefault } from "../game/names.js";
 import {
+  pinPitchShown,
   pitchNameOf,
   pitchSafeName,
   spinPitchName,
@@ -987,7 +988,9 @@ export class Pitch {
     }
     this.welcomeClose?.();
     const gate = pinGate(this.ui, {
-      pitch,
+      pitch: pinPitchShown(pitch, (a) =>
+        this.game.engine.call("names.check", a),
+      ),
       game: this.game,
       onJoin: (digits) => this.room?.joinWithPin(digits),
       // a player may watch instead; watching asks for the PIN too
