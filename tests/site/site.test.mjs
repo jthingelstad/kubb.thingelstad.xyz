@@ -1859,6 +1859,11 @@ test("/privacy/: the apps' anonymous counts", () => {
     privacy,
     /Never your name, a team, a pitch’s link or the page’s address, a score or anything you type\./,
   );
+  // accounts made are counted, never whose (account_created, docs/ANALYTICS.md)
+  assert.match(
+    privacy,
+    /When an account is made, it counts that one was made, never whose\./,
+  );
   assert.match(privacy, /Nothing ties the counts to you or your device\./);
   assert.match(privacy, /with Tinylytics/);
 });
