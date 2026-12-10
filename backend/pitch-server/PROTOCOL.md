@@ -237,6 +237,10 @@ another player.
   pitch server's key), `name` (the name fails the names check) and `off` (this pitch
   server has no card key). A card taken is `card: { taken: true }`. A join without a
   card gets no `card` field.
+- **The king is the avatar** (2.1.2): a card's `king` is one of the 28 avatar ids
+  (`<scene>-<piece>` with an optional `-b`, such as `neon-kubb-b`; the api holds it to
+  `public/art/manifest.json`), or a scene id alone from a card saved before the avatars
+  (that scene's king). The pitch checks only its shape; the mac proves the api chose it.
 - **What others see.** To a revision 3 connection a member view carries
   `card: { name, king, country, signedIn: true }` when that member has a card (in
   `joined`, `state` and `member`). A revision 2 connection is never sent `card`: its

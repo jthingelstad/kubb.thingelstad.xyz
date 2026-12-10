@@ -654,8 +654,13 @@ account, and answers 204 signed in or not.
 `account/card` saves `{ name, king, city }`. `name` must be a player name the engine's
 word lists make (`backend/pitch-server/names.mjs`, the pitch server's own check over
 `names-words.json`, which `check` holds to the engine: the engine is not loaded here): a
-default name ("Player 1") or anything typed is `400 bad-name`. `king` not one of the nine
-is `400 bad-king`. `city` is optional (Throwing Wood 2.1.2, the profile's "city
+default name ("Player 1") or anything typed is `400 bad-name`. `king` is the card's avatar
+(Throwing Wood 2.1.2; Jamie, 2026-12-09: any of the 28): one of the 28 ids in
+`public/art/manifest.json`'s `avatars[].id` (`<scene>-<piece>` with an optional `-b`, such
+as `day-king` or `neon-kubb-b`; `AVATARS` in `accounts.mjs`, held to the manifest by a
+test), or, as a card saved before the avatars says, one of the nine scene ids alone (that
+scene's king: `mars` is `mars-king`). Anything else, a URL or an upload included, is
+`400 bad-king`. `city` is optional (Throwing Wood 2.1.2, the profile's "city
 optional"): left out, `null` or `""` saves a card without a city, and so without a
 country or a point; `account`'s `card.city` is then `null`, the card token carries
 neither, and `pitches/near` signed in with no point is `400 bad-place`. A city given must

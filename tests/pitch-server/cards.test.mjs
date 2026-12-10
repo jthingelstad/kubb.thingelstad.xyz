@@ -330,3 +330,21 @@ test("the keep push carries what badges need: the starter's account, the series,
     false,
   );
 });
+
+test("a card's king: a scene id alone or an avatar id; never anything else", () => {
+  // the api holds a card to the 28 avatars (backend/api/accounts.mjs AVATARS); the pitch
+  // reads the shape, and the mac proves the api signed it
+  for (const king of ["snow", "mars-king", "neon-kubb-b", "tournament-baton"])
+    assert.equal(readCard(card({ king }), KEY, NOW).card?.king, king, king);
+  for (const king of [
+    "Snow",
+    "day--king",
+    "day-king-b-c",
+    "-day",
+    "day-",
+    "https://x",
+    "a".repeat(25),
+    "",
+  ])
+    assert.equal(readCard(card({ king }), KEY, NOW).why, "invalid", king);
+});

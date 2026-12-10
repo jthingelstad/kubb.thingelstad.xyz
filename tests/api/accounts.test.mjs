@@ -10,6 +10,7 @@ import { createApi } from "../../backend/api/core.mjs";
 import { memoryStore } from "../../backend/api/memory-store.mjs";
 import {
   ACCOUNT_LIMITS,
+  AVATARS,
   KINGS,
   cityOf,
   emailOf,
@@ -1004,6 +1005,63 @@ test("the nine kings are the engine's scenes", () => {
   assert.deepEqual([...ids].sort(), [...KINGS].sort());
   assert.equal(KINGS.length, 9);
 });
+
+test("the 28 avatars are the art manifest's, exactly", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync("public/art/manifest.json", "utf8"),
+  );
+  assert.deepEqual(
+    [...AVATARS],
+    manifest.avatars.map((a) => a.id),
+  );
+  assert.equal(AVATARS.length, 28);
+  for (const id of AVATARS) assert.match(id, /^[a-z]+(-[a-z]+){1,2}$/);
+});
+
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: the card's king: any of the 28 avatars, or a scene id as before; nothing else`, async () => {
+    const s = setup({ kind });
+    const { cookie, res } = await s.signIn();
+    const id = res.json.account.id;
+    const put = (king) =>
+      s.call("PUT", "/account/card", {
+        cookie,
+        body: { name: NAME, king, city: CITY },
+      });
+    for (const king of AVATARS) {
+      const r = await put(king);
+      assert.equal(r.status, 200, king);
+      assert.equal(r.json.account.card.king, king);
+    }
+    // a card saved before the avatars (a scene id alone) still saves
+    for (const king of KINGS) assert.equal((await put(king)).status, 200, king);
+    for (const king of [
+      "neon-baton-b",
+      "day-queen",
+      "moon-king",
+      "Day-King",
+      "day-king ",
+      "https://example.org/me.png",
+      "data:image/png;base64,AAAA",
+      "",
+      null,
+      7,
+      undefined,
+    ]) {
+      const r = await put(king);
+      assert.equal(r.status, 400, String(king));
+      assert.equal(r.json.error, "bad-king", String(king));
+    }
+    // the token carries it, and the pitch takes it
+    await put("neon-kubb-b");
+    const ok = await s.call("POST", "/account/card-token", { cookie });
+    assert.equal(readCard(ok.json.card, CARD_KEY, T0).card.king, "neon-kubb-b");
+    const h = new Harness({ options: { cardKey: CARD_KEY }, now: T0 });
+    const j = h.join("a", "anna", { rev: 3, card: ok.json.card });
+    assert.deepEqual(j.card, { taken: true });
+    assert.equal(j.members[0].card.king, "neon-kubb-b");
+    assert.equal(j.members[0].id.length > 0 && typeof id, "string");
+  });
 
 test("small helpers: addresses, networks, cities, the mail", () => {
   assert.equal(emailOf("  A.B+c@Example.Org "), "a.b+c@example.org");
