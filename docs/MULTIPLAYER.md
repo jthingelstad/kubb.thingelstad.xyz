@@ -784,9 +784,11 @@ still finds the pitch; with a PIN, someone new needs the link and the PIN to pla
   (optional)", four numbers and SAVE, or CLEAR (`pinRow`). It goes as
   `{ t: "pin", pin }` (`PitchClient.setPin`). The digits stay in this page's memory only,
   shown in the field once the pitch says it has a PIN, for the life of the page (never
-  stored). Every other player reads "This pitch has a PIN. Ask the host." A host on
-  another device, or after a reload, sees that the pitch has one and may type a new one
-  or CLEAR. Never on a house pitch.
+  stored), and forgotten when another member sets a new one or the page comes back from
+  a drop (a PIN set meanwhile would not be known here). Every other player reads "This
+  pitch has a PIN. Ask the host." A host without the digits (another device, a reload,
+  after a drop) reads "This pitch has a PIN. Type four numbers to change it, or CLEAR."
+  Never on a house pitch.
 - **Arriving** (`pinGate`): a join refused `pin` makes no member, and the page stands a
   card over itself: the scene, "YOU'RE INVITED · PARK", the pitch's name, "Mighty
   Maple's pitch has a PIN. Ask them for it.", four boxes, JOIN, a number pad on a
