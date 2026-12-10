@@ -24,6 +24,17 @@
 // turnstile, slow-down, expired, bad-code, signed-out, bad-name, bad-king, bad-city,
 // accounts-off, or the network's own (timeout, closed, unavailable).
 import { apiCall, ApiError } from "./api.js";
+import { counter } from "./counts.js";
+
+// An account the api made just now: its `created` (ms) within ten minutes of this
+// device's clock. The api makes the account at the first verify, so a sign-in to an
+// account made before is never counted again; a device clock off by more than that
+// misses one (the count is a count, not a record).
+export const MADE_WINDOW_MS = 10 * 60_000;
+export function madeNow(account, at = Date.now()) {
+  const c = account?.created;
+  return Number.isFinite(c) && Math.abs(at - c) <= MADE_WINDOW_MS;
+}
 
 // An address worth sending a code to: a name, an at sign, a domain with a dot, no spaces, at most
 // 254 characters. The api checks again; this only keeps SEND off until it could work.
@@ -61,7 +72,7 @@ export const accountWords = (err) =>
   ACCOUNT_WORDS[err?.code] ??
   "Could not reach the server. Check the connection and try again.";
 
-export function accountApi({ base, fetch = globalThis.fetch }) {
+export function accountApi({ base, fetch = globalThis.fetch, now = Date.now }) {
   const call = (call, opts = {}) =>
     apiCall({ base, call, fetch, credentials: "same-origin", ...opts });
   return {
@@ -85,7 +96,13 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
             email: String(args.email ?? "").trim(),
             code: cleanCode(args.code),
           };
-      return call("account/verify", { body });
+      return call("account/verify", { body }).then((answer) => {
+        // the first sign-in of an address makes its account: counted, never whose
+        // (docs/ANALYTICS.md account_created)
+        if (madeNow(answer?.account, now()))
+          counter().action("account_created");
+        return answer;
+      });
     },
     async me() {
       try {

@@ -70,6 +70,7 @@ export const ACTIONS = Object.freeze([
   "old_data_refused",
   "feedback_sent",
   "watch_started", // the computer against itself (the web's alone)
+  "account_created", // the first sign-in of an address makes its account (never whose)
 ]);
 
 const SCENES = [

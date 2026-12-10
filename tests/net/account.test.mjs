@@ -10,9 +10,12 @@ import {
   cityText,
   cleanCode,
   linkToken,
+  MADE_WINDOW_MS,
+  madeNow,
   validCode,
   validEmail,
 } from "../../src/net/account.js";
+import { startCounts } from "../../src/net/counts.js";
 
 test("SEND stays off until the box is ticked, the address looks right and the check passed", () => {
   const ok = { email: "player@example.com", over13: true, turnstile: "tok" };
@@ -69,7 +72,7 @@ test("a city reads as name, region, country", () => {
   assert.equal(cityText(null), "");
 });
 
-function fakeApi(answers) {
+function fakeApi(answers, now = Date.now) {
   const calls = [];
   const fetch = async (url, opts) => {
     const u = new URL(url, "http://127.0.0.1");
@@ -90,7 +93,7 @@ function fakeApi(answers) {
       },
     };
   };
-  return { calls, api: accountApi({ base: "/api", fetch }) };
+  return { calls, api: accountApi({ base: "/api", fetch, now }) };
 }
 
 const account = {
@@ -208,4 +211,38 @@ test("signed out is null; every other refusal is the api's code in the game's wo
   assert.match(accountWords({ code: "closed" }), /Could not reach/);
   const off = fakeApi({ "GET /api/account": [503, { error: "accounts-off" }] });
   await assert.rejects(off.api.me(), { code: "accounts-off" });
+});
+
+test("an account made by this sign-in is counted once, never whose (account_created)", async () => {
+  const seen = [];
+  startCounts(null, { onCount: (kind, name) => seen.push(`${kind}:${name}`) });
+  const at = Date.parse("2026-12-10T12:00:00Z");
+  // made at the verify: counted
+  const made = { ...account, created: at - 2000 };
+  const a = fakeApi(
+    { "POST /api/account/verify": [200, { account: made }] },
+    () => at,
+  );
+  await a.api.verify({ token: "t".repeat(20) });
+  assert.deepEqual(seen, ["action:account_created"]);
+  // an account made before (yesterday, or an old date-only value): not counted again
+  for (const created of [at - 864e5, "2026-12-08", undefined]) {
+    const b = fakeApi(
+      {
+        "POST /api/account/verify": [200, { account: { ...account, created } }],
+      },
+      () => at,
+    );
+    await b.api.verify({ email: "player@example.com", code: "123456" });
+  }
+  assert.deepEqual(seen, ["action:account_created"]);
+  // a refused code counts nothing
+  const c = fakeApi(
+    { "POST /api/account/verify": [400, { error: "bad-code" }] },
+    () => at,
+  );
+  await assert.rejects(c.api.verify({ email: "a@b.cd", code: "000000" }));
+  assert.deepEqual(seen, ["action:account_created"]);
+  assert.equal(madeNow({ created: at + MADE_WINDOW_MS }, at), true);
+  assert.equal(madeNow({ created: at - MADE_WINDOW_MS - 1 }, at), false);
 });
