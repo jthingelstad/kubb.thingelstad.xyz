@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.80.1",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "A lasting pitch's tag now shows under its name in the lobby, with COPY."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.80.0",
     "date": "2026-12-10",
     "engine": "3.0.2",

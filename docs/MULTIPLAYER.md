@@ -1092,6 +1092,11 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   resync or a replay is checked (again for each new state). A failed fetch or `ok: false`
   keeps the bundled words and shows nothing. Names are still generated from the bundled
   words alone.
+- Tags (3.0, docs/CLIENT.md "Tags", backend/api/API.md "Tags"): a tag line, small under
+  its name with COPY, on the profile, the lobby's player sheet, the lobby under the
+  pitch's name (the document's `pitchTag`, none on a Quick Pitch), the pitch's card and
+  each kept game; Find by tag, and the tag's screen from `GET /api/tag/<TAG>`; a game
+  is shared by its tag's link. A 404 from the lookup is nothing found, whatever its body.
 - Badges (3.0, docs/VERSIONS.md "/badges.json" and its "What the Apple apps mirror"):
   every badge comes from `https://throwingwood.com/badges.json`, the engine's
   `badges.list` only when it cannot be had. Draw any badge it names, of any kind, with

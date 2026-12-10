@@ -1207,7 +1207,7 @@ with its `#` and a page shows it as it comes; an address carries the 8 character
 
 - **The tag line** (`src/ui/tag-line.js`): small under a name, with COPY. On your
   profile in Settings (`account.tag`), the lobby's player sheet (the card's `t`), the
-  pitch's card (`pitch.tag`; a Quick Pitch has none), each line of THIS PITCH'S GAMES and
+  lobby under the pitch's name (the document's `pitchTag`, `pitchTagRow`), the pitch's card (`pitch.tag`; a Quick Pitch has none), each line of THIS PITCH'S GAMES and
   the replay's bar (the replay answer's `tag`; never in an embed).
 - **`/t/<TAG>`** (`src/ui/tag-page.js`, served from `/tag/index.html` by the viewer
   request function, a game page on play.): GET `tag/<TAG>`, then the player (name,

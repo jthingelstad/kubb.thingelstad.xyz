@@ -2182,6 +2182,8 @@ export class Pitch {
       nameOf: (id) => this.lobbyNameOf(id),
       // the pitch's own name (2.1, accounts and names on) and whether the host may spin it
       pitchName: this.pitchName(),
+      // a lasting pitch's tag (3.0), shown under its name while names are
+      pitchTag: namesOn() ? (r.doc?.pitchTag ?? null) : null,
       // a 3.0 pitch's name stays (PROTOCOL.md 4d): no SPIN AGAIN
       spinName:
         namesOn() &&
