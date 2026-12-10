@@ -653,6 +653,14 @@ browserTest(
       );
       await maker.waitForTimeout(600);
       assert.equal(await maker.locator("[data-test=lobby-holler]").count(), 0);
+      // a member on no side (SIT OUT): their lobby holler by their name under Watching
+      await guest.click("[data-test=sit-out]");
+      await guest.waitForSelector("[data-test=watchers] [data-member]");
+      await guest.waitForTimeout(800); // the gap between one browser's hollers
+      await guest.click("[data-test=lobby-hollers] [data-shout='GOOD GAME!']");
+      await guest.waitForSelector(
+        "[data-test=watchers] [data-member] [data-test=lobby-holler]:has-text('GOOD GAME!')",
+      );
       // nobody mutes a bot
       await maker
         .locator("[data-seat] [data-test=player-name]")

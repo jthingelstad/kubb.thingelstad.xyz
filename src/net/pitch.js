@@ -3778,6 +3778,9 @@ export class Pitch {
       this.momentRow.hide();
       return;
     }
+    // the match is over (a king's throw lands before the need says so): no row over
+    // the winner card
+    if (game.need?.kind === "over") this.momentRow.hide();
     // who aims the throw in flight: the name the moment row says
     const need = game.need;
     if (need?.kind === "throw" && game.phase === "aim")
