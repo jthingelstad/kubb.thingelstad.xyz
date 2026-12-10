@@ -41,6 +41,22 @@ export const CARD_RENEW_MS = 5 * 60 * 1000;
 // how long before a card stops being fresh the keeper asks for the next
 export const CARD_LEAD_MS = 60 * 1000;
 
+// "today", "yesterday", "Sunday" within the week, else "3 Jan": when a pitch's last game was
+export function dayWords(at, now = Date.now()) {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = (x) => {
+    const t = new Date(x);
+    t.setHours(0, 0, 0, 0);
+    return t.getTime();
+  };
+  const days = Math.round((day(now) - day(at)) / 86400000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return d.toLocaleDateString("en-US", { weekday: "long" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
 export const FIND_WORDS = {
   playingNow: "Playing now",
   houseTitle: "House pitches",
@@ -88,6 +104,20 @@ export const FIND_WORDS = {
       typeof p.km === "number" ? `${Math.max(1, Math.round(p.km))} km` : null,
       p.regulars === 1 ? "1 regular" : `${p.regulars ?? 0} regulars`,
       p.games === 1 ? "1 game" : `${p.games ?? 0} games`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  // Your pitches (3.0): one list of the pitches you made, play on and follow
+  yourTitle: "Your pitches",
+  yourLead:
+    "Pitches you made, play on and follow, the latest game first. Tap a name to see who plays there.",
+  yourNone:
+    "No pitches yet. START A PITCH, or play on one signed in, and it shows here.",
+  yourMade: "YOURS",
+  yourLine: (p) =>
+    [
+      p.last ? `Last game ${dayWords(p.last)}` : "No games yet",
+      p.plays === 1 ? "you played 1" : p.plays ? `you played ${p.plays}` : null,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -346,6 +376,20 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
         ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
         : [];
     },
+    // GET account/pitches (3.0): the pitches the player made, plays on and follows,
+    // the most recent game first, at most 50, each with `mine`, `played`, `followed` and
+    // `plays` (their own games there)
+    async myPitches() {
+      const r = await call("account/pitches");
+      return Array.isArray(r.pitches)
+        ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
+        : [];
+    },
+    // DELETE pitch/<code> (3.0): the owner pulls up stakes. The pitch fades at once;
+    // its games stay.
+    pullUpStakes(code) {
+      return call(`pitch/${encodeURIComponent(code)}`, { method: "DELETE" });
+    },
     async watching() {
       const r = await call("account/watch");
       return Array.isArray(r.watching)
@@ -470,7 +514,7 @@ export function makerProof(code, key) {
 }
 
 // A member's card as another sees it (PROTOCOL.md 3b): { name, king, country,
-// signedIn } or null.
+// signedIn, city?, badges?, pitches? } or null.
 export function cardOf(member) {
   const c = member?.card;
   if (!c || typeof c !== "object" || c.signedIn !== true) return null;
@@ -486,6 +530,12 @@ export function cardOf(member) {
   if (city) out.city = city;
   const badges = badgesOf(c.badges);
   if (badges) out.badges = badges;
+  // the pitches they play on most (3.0: Open pitches only, names only), when the card
+  // carries them
+  const pitches = Array.isArray(c.pitches)
+    ? c.pitches.filter((x) => shortText(x) && x).slice(0, 3)
+    : [];
+  if (pitches.length) out.pitches = pitches;
   return out;
 }
 

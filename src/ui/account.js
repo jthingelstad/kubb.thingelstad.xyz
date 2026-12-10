@@ -36,6 +36,8 @@ import { mountTurnstile } from "../net/turnstile.js";
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
   section: "Account",
+  pitchesMost: "PITCHES YOU PLAY ON MOST",
+  pitchGames: (n) => (n === 1 ? "1 game" : `${n} games`),
   signedOut:
     "Optional. An account keeps your profile and your badges. Your email is never shown to other players.",
   signIn: "SIGN IN",
@@ -600,6 +602,15 @@ export function saveFile(name, data) {
 
 // ---------- Settings' Account rows ----------
 
+// The pitches you play on most: account/pitches' `plays`, most first, then the latest
+// game, three at most; none you have not played on.
+export function topPlayed(list, n = 3) {
+  return (Array.isArray(list) ? list : [])
+    .filter((p) => Number.isSafeInteger(p?.plays) && p.plays > 0)
+    .sort((a, b) => b.plays - a.plays || (b.last ?? 0) - (a.last ?? 0))
+    .slice(0, n);
+}
+
 // root: where the sheets open (the page's #ui). device: the device's settings
 // (src/ui/settings.js prefsDevice or the game's), for the name a new card starts from
 // and to take the card's name when it is saved. save(name, data): a download (tests).
@@ -615,10 +626,14 @@ export function accountSection({
   // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
   // card's avatar and the BADGES row under it show
   badges = null,
+  // the pitch record's calls (src/net/finding.js findingApi), while pitches are on
+  // (socialOn("pitches")): the profile's pitches played on most show
+  pitches = null,
 }) {
   const el = h("div.account", { "data-test": "account" });
   let account;
   let mine = null; // the api's badges answer, once in
+  let played = []; // the pitches the account plays on most (3.0), once in
   const said = status("account-status");
 
   const kingName = (id) => (id ? avatarName(id, kingChoices(engine)) : null);
@@ -681,6 +696,24 @@ export function accountSection({
               onAll: (start) =>
                 openBadges(root, { list: badgeList(), mine, start }),
             })
+          : null,
+        // the pitches you play on most: your games there, top three (3.0)
+        played.length
+          ? h(
+              "div.account-pitches",
+              { "data-test": "account-pitches" },
+              h("span.opt-label", T.pitchesMost),
+              h(
+                "ul.find-list",
+                played.map((p) =>
+                  h(
+                    "li.find-row",
+                    h("span.find-text", p.name),
+                    h("span.opt-note", T.pitchGames(p.plays)),
+                  ),
+                ),
+              ),
+            )
           : null,
         h(
           "p.opt-note",
@@ -803,6 +836,14 @@ export function accountSection({
     .me()
     .then((acc) => {
       set(acc);
+      if (acc && pitches)
+        pitches
+          .myPitches()
+          .then((list) => {
+            played = topPlayed(list);
+            if (account) draw();
+          })
+          .catch(() => {});
       if (acc && badges)
         badges
           .mine()

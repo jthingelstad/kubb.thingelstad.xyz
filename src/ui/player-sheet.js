@@ -28,6 +28,8 @@ export const PLAYER_TEXT = {
   done: "DONE",
   kicker: "PLAYER",
   badges: "BADGES",
+  // the pitches they play on most (3.0): Open pitches only, from their card
+  pitches: "PLAYS MOST ON",
   team: (t) => `Team ${t}`,
   levels: (n) => `${n} ${n === 1 ? "level" : "levels"} of badges`,
   levelsOf: (n, of) => `${n} of ${of} levels`,
@@ -255,6 +257,19 @@ export function openPlayerSheet(
           )
         : null,
     );
+    const pitches = who.card?.pitches ?? [];
+    if (pitches.length)
+      append(
+        h(
+          "div.player-badges.player-pitches",
+          { "data-test": "player-pitches" },
+          h("span.opt-label", T.pitches),
+          h(
+            "ul.find-list",
+            pitches.map((name) => h("li.find-row", h("span.find-text", name))),
+          ),
+        ),
+      );
     requestAnimationFrame(() =>
       body.querySelector("[data-default]")?.focus({ preventScroll: true }),
     );

@@ -5,7 +5,7 @@
 // page keeps.
 //
 //   playingNow(root, { pitchUrl, carry, engine, api, signedIn, fetch, locate,
-//                      locationAllowed })
+//                      locationAllowed, sheetRoot })
 //     -> { el, refresh(), setEngine(engine), stop() }
 //
 // - The house pitches first: Beginner, Club and Pro, each with its name (the engine's
@@ -17,10 +17,14 @@
 // - Pitches near me: listed pitches nearest this device (src/net/where.js: asked only on
 //   USE MY LOCATION, or at once when the browser already allows it for this site), else
 //   nearest the signed-in player's card's city; with neither, USE MY LOCATION alone.
-// - Pitches you follow (signed in): each with OPEN and UNFOLLOW. The web gets no alerts yet;
-//   it says so.
+// - Your pitches (signed in; Throwing Wood 3.0): one list of the pitches you made, play on
+//   and follow (GET /api/account/pitches), the latest game first, at most 50, the ones you
+//   made marked YOURS; faded pitches are not in it. The name opens the pitch's card
+//   (src/ui/pitch-card.js); OPEN goes to it, UNFOLLOW stops following one you did not
+//   make. Signed out there is no list. It took the place of Pitches you follow.
 // GET /open is asked again every 30 seconds while the page is in view.
 import { lockIcon, PIN_WORDS } from "./pin.js";
+import { openPitchCard } from "./pitch-card.js";
 import { h, clear } from "./dom.js";
 import { SCENE_INFO, sceneThumb } from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
@@ -69,6 +73,8 @@ export function playingNow(
     fetch = globalThis.fetch,
     locate = deviceLocation,
     locationAllowed = allowedHere,
+    // where a pitch's card opens (the page's #ui)
+    sheetRoot = globalThis.document?.body ?? null,
   },
 ) {
   const href = (code, observe = false) => {
@@ -175,13 +181,13 @@ export function playingNow(
       nearUse.disabled = false;
     }
   });
-  const watchingList = h("ul.find-list", { "data-test": "find-watching" });
-  const watchingSaid = h("p.find-none");
+  const watchingList = h("ul.find-list", { "data-test": "find-yours" });
+  const watchingSaid = h("p.find-none", { "data-test": "find-yours-status" });
   const watchingBox = h(
     "div.find-section",
-    { "data-test": "find-watching-box", hidden: !signedIn },
-    h("h3.find-title", W.watchingTitle),
-    h("p.find-lead", W.watchingNote),
+    { "data-test": "find-yours-box", hidden: !signedIn },
+    h("h3.find-title", W.yourTitle),
+    h("p.find-lead", W.yourLead),
     watchingList,
     watchingSaid,
   );
@@ -367,35 +373,79 @@ export function playingNow(
     }
   }
 
+  // Your pitches: the name is a button that opens the pitch's card
   async function watching() {
-    clear(watchingList);
-    if (!signedIn || !api) return;
+    if (!signedIn || !api) {
+      clear(watchingList);
+      watchingBox.hidden = true;
+      return;
+    }
+    watchingBox.hidden = false;
     try {
-      const list = await api.watching();
-      for (const w of list) {
-        const stop = h(
-          "button.btn.small.quiet",
-          { type: "button", "data-test": "find-unwatch" },
-          W.unwatch,
+      const list = await api.myPitches();
+      clear(watchingList);
+      for (const p of list) {
+        const acts = [link(W.open, href(p.code), "find-yours-go")];
+        if (p.followed && !p.mine) {
+          const stop = h(
+            "button.btn.small.quiet",
+            { type: "button", "data-test": "find-unwatch" },
+            W.unwatch,
+          );
+          stop.addEventListener("click", async () => {
+            stop.disabled = true;
+            try {
+              await api.unwatch(p.code);
+              watching();
+            } catch {
+              stop.disabled = false;
+            }
+          });
+          acts.push(stop);
+        }
+        const name = h(
+          "button.find-name",
+          {
+            type: "button",
+            "data-test": "find-yours-card",
+            onclick: () =>
+              sheetRoot &&
+              openPitchCard(sheetRoot, {
+                code: p.code,
+                api,
+                game,
+                href: href(p.code),
+                onFaded: () => watching(),
+              }),
+          },
+          p.name ?? W.aPitch,
         );
-        stop.addEventListener("click", async () => {
-          stop.disabled = true;
-          try {
-            await api.unwatch(w.code);
-            watching();
-          } catch {
-            stop.disabled = false;
-          }
-        });
-        watchingList.append(
-          row(w.name ?? W.aPitch, [
-            link(W.open, href(w.code), "find-watching-go"),
-            stop,
-          ]),
+        const li = row(
+          [
+            name,
+            p.mine
+              ? h(
+                  "span.tag.find-mine",
+                  { "data-test": "find-mine" },
+                  W.yourMade,
+                )
+              : null,
+            h("span.find-sub", " · ", W.yourLine(p)),
+          ],
+          acts,
+          p.scene,
+          p.pin,
         );
+        li.dataset.code = p.code;
+        watchingList.append(li);
       }
-      watchingSaid.textContent = list.length ? "" : W.watchingNone;
-    } catch {
+      watchingSaid.textContent = list.length ? "" : W.yourNone;
+    } catch (err) {
+      clear(watchingList);
+      if (err?.code === "signed-out") {
+        watchingBox.hidden = true;
+        return;
+      }
       watchingSaid.textContent = W.offline;
     }
   }

@@ -3146,7 +3146,15 @@ body.home #pitch {
 body.home.home-live #pitch {
   opacity: 1;
 }
-body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
+body.home
+  #ui
+  > :not(
+    .home-screen,
+    .account-scrim,
+    .name-scrim,
+    .join-scrim,
+    .pitch-card-scrim
+  ) {
   display: none !important;
 }
 .home-screen {
@@ -4654,4 +4662,70 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 }
 .find-pin .pin-lock {
   margin-right: 3px;
+}
+/* Your pitches (3.0): the name opens the pitch's card; YOURS marks the ones you made */
+.find-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 800;
+  color: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tag.find-mine {
+  margin-left: 6px;
+}
+/* a pitch's card (3.0): the player profile's sheet, with the pitch's scene for a king */
+.pitch-card .player-who .scene-thumb {
+  flex: none;
+  width: 96px;
+  height: 56px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+}
+.pitch-card-said,
+.pitch-card-faded {
+  margin: 0;
+  font-size: 15px;
+}
+.pitch-card-pin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.pitch-card-digits {
+  font-size: 24px;
+  letter-spacing: 0.12em;
+}
+.pitch-card-section,
+.pitch-card-yours {
+  margin: 0;
+  padding: 0 18px;
+}
+.pitch-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pitch-card-section .player-king {
+  flex: none;
+}
+.pitch-card-foot {
+  gap: 10px;
+  padding: 0 18px;
+}
+.pitch-card-foot > .btn.go {
+  margin-left: auto;
+}
+.account-pitches,
+.player-pitches {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
