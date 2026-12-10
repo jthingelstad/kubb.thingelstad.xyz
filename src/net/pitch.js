@@ -3638,6 +3638,9 @@ export class Pitch {
   onStatus() {
     const s = this.room.status;
     this.openKey = null; // a new connection (or a new host) says it again
+    // joined, the first time or after a drop that asked for the PIN again: the gate goes
+    // (onReady covers only the first)
+    if (s === "open") this.closePinGate({ welcome: !this.ready });
     if (s === "replaced")
       return this.joinFailed(
         new PitchError(this.room.kicked ? "kicked" : "replaced", ""),
