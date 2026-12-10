@@ -23,8 +23,16 @@
 // The server's count wins wherever they differ, and a level once shown never goes.
 import { apiCall, ApiError } from "./api.js";
 
-export const LEVEL_NAMES = { beginner: "Beginner", club: "Club", pro: "Pro" };
+export const LEVEL_NAMES = {
+  beginner: "Beginner",
+  club: "Club",
+  pro: "Pro",
+  // a badge with one level (the served list's event, first and build badges)
+  one: "Got it",
+};
 const LEVELS = ["beginner", "club", "pro"];
+// a level's rank: 1 to 3, a one-level badge's "one" 1, anything else 0
+const rankOf = (l) => (l === "one" ? 1 : LEVELS.indexOf(l) + 1);
 // the families a match's own facts add up (the engine's badges.DEVICE_FAMILIES too)
 const LOCAL_FAMILIES = new Set(["throws", "matches"]);
 // Badges the moment never adds this match to: a count that is not a sum of matches.
@@ -72,7 +80,7 @@ export function knownFrom(x) {
       if (typeof b?.id === "string")
         out[b.id] = [
           Number.isSafeInteger(b.count) ? b.count : 0,
-          LEVELS.indexOf(b.level) + 1,
+          rankOf(b.level),
         ];
     return out;
   }
@@ -81,10 +89,11 @@ export function knownFrom(x) {
   return out;
 }
 
-const levelMap = (known) => {
+// the engine's own badges only: the served list's others are the api's to count
+const levelMap = (known, defs) => {
   const out = {};
   for (const [id, [, l]] of Object.entries(known))
-    if (l >= 1 && l <= 3) out[id] = LEVELS[l - 1];
+    if (defs.has(id) && l >= 1 && l <= 3) out[id] = LEVELS[l - 1];
   return out;
 };
 
@@ -156,8 +165,8 @@ export async function badgeMoment({ call, inputs, where, date, players = [] }) {
       after[b.id] = [n, Math.max(lvl, reached(def.levels, n))];
     }
     const diff = await call("badges.diff", {
-      before: levelMap(known),
-      after: levelMap(after),
+      before: levelMap(known, defs),
+      after: levelMap(after, defs),
     });
     out.push({
       side: rec.side,

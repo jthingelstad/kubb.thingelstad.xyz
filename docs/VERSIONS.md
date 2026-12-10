@@ -340,6 +340,74 @@ fetches it as it fetches look.json, keeps the last good text, and keeps its bund
 on any failure; it shows a received holler only when it is on the list it holds
 (docs/MULTIPLAYER.md, "What the iPhone app mirrors").
 
+## /badges.json
+
+Every badge, served (the owner, 2026-12-10: "I would like to have badges be server focused
+so that we can add new badges WITHOUT an App Store release cycle"). The engine's badges
+(`badges.list`, kind `play`: what a match's facts add up) with the server's own laid over
+them, `src/badges/badges-over.json`: badges the api counts from what it keeps, which no
+engine needs to know. Written by `tools/build.mjs` (`engineServed` in
+`tools/badges-list.mjs`, from `src/badges/served.js`), never by hand, and served at
+`https://throwingwood.com/badges.json` and the same path on play.throwingwood.com with
+`Cache-Control: public, max-age=300, s-maxage=60`. `validate:site` holds the built file
+to the newest engine's list and the over file, and every icon it names to a file;
+`tools/deploy.mjs` checks the live bytes; `tests/badges/served.test.mjs` holds the over
+file to its rules.
+
+The object:
+
+- `v` (1), `families` (the engine's four, then `special`), `familyNames`, `levels`
+  (`beginner`, `club`, `pro`, `one`), `levelNames` (`one` is "Got it"), `adornments`
+  (the king's steps, 10, 30 and 60 levels) and `icons.sizes` (64, 128, 256, 512).
+- `badges`, the engine's first in its order, then the over file's: `{ id, kind, family,
+name, words, levels, icon }`. `kind` is `play` (the engine's), `count`, `event`,
+  `first` or `build` (the api's: API.md "Badges"). `levels` is `{ beginner, club, pro }`
+  (the count each level needs) or, for a badge had or not, `{ one: 1 }`. `icon` is a
+  path template, `/art/badges/<id>-{level}-{size}.png`, on the list's own host.
+
+**Adding a badge without an app release**: an entry in `src/badges/badges-over.json` of a
+kind the api already counts (an id of letters only, at most 24, the pitch server's card
+rule; at most 40 badges in all, what a card holds), its picture in `tools/art/art.json`
+and `npm run art`, and a pull request. Merged, the site serves it, the api counts it and
+every client that reads this list shows it. A new kind (something the api does not count
+yet) is an api change first, in the same pull request; still no app release.
+
+### What the Apple apps mirror
+
+The iPhone, iPad, Apple TV and Vision Pro apps, from the first 3.0 build:
+
+1. **Fetch** over HTTPS a plain GET of `https://throwingwood.com/badges.json`, as
+   look.json is fetched: ephemeral session, no cookies, 10 s, 200 only, at most 64 KB,
+   at launch and back at the front when last read more than 6 hours ago (30 minutes after
+   a failed ask); the last good text is kept on the device.
+2. **Check** it before keeping it: `v` is 1 and `badges` a list of at most 40. Keep each
+   badge whose `id` is 1 to 24 letters, `name` 1 to 32 characters, `words` at most 140,
+   and `levels` at least one of `beginner`, `club`, `pro`, `one` as a whole number; drop
+   the others, and a badge listed twice after its first. A family not in `families` is
+   added after them.
+3. **Draw any badge the list names**, whatever its `kind`, including kinds the app has
+   never heard of: name, words, family, its levels, its icon. A badge's levels are the
+   ones its `levels` names, in the order `beginner`, `club`, `pro`, `one`: three pips or
+   one. A one-level badge shows no bar and no counts: "Got it" (`levelNames.one`) and the
+   day it came, or "Not yet". "N of M levels" sums every badge's own levels.
+4. **Icons**: a badge the app bundles art for draws its bundled art; any other draws
+   `icon` with `{level}` and `{size}` filled in (the smallest of `icons.sizes` that covers
+   the pixels drawn), from the list's host, cached like any image. The ring is in the
+   picture.
+5. **Levels from the api**: `GET account/badges` and a card's `badges` may name any id in
+   the list. `level` `"one"` is rank 1 (a card's `b` already carries 1). A level the app
+   cannot place (an id the list it holds lacks) is not drawn, never a crash.
+6. **Failure means the engine's list**: offline, a failed fetch, a file that is not JSON
+   or not version 1: use the kept text, else the engine's `badges.list` (all `play`, three
+   levels). Show nothing either way.
+7. **The badge moment stays the engine's**: what a match just added is worked out from
+   the engine's own badges at a match's end, as now. The api's kinds show on the board
+   from the next `account/badges`.
+8. **Tester**: a TestFlight build sends the header `x-throwing-wood-channel: testflight`
+   on every signed-in api call (`Bundle.main.appStoreReceiptURL` ending in
+   `sandboxReceipt`, or the app's own build flag); an App Store build sends none. The api
+   keeps it once (API.md "Badges").
+
 ## What a pitch says
 
 When a member's build is too old to share an engine with the rest, the pitch cannot start

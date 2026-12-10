@@ -92,6 +92,7 @@ import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
 import { resendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
 import { takeServedLook } from "./render/look.js";
+import { loadBadgeList } from "./net/badge-list.js";
 import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom } from "./net/badges.js";
@@ -290,6 +291,8 @@ function badgesEnv(engine) {
   if (!socialOn("badges") || !socialOn("accounts") || !apiUrl()) return null;
   // a local browser test not about badges plays its matches without the moment
   if (momentOff) return null;
+  // the served badge list (/badges.json), fetched once, for the board after the match
+  loadBadgeList();
   badgesCall ??= badgesCaller({
     workerUrl: config.badgesUrl ?? null,
     luaUrl: config.engines?.[engines.newest]?.luaUrl ?? config.luaUrl,

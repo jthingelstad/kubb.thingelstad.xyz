@@ -1,6 +1,6 @@
 // Badges (Throwing Wood 2.1, the social release; Jamie, 2026-12-08; the plan's "Badges"):
 // what a signed-in player earns across their matches. The rules are the engine's
-// (session/badges.lua and session/badgefacts.lua, the engine's docs/BADGES.md); this keeps
+// (session/badges.lua and session/badgefacts.lua, the engine's docs/VERSIONS.md "/badges.json"); this keeps
 // each signed-in seat's facts, works their badges out from them on the engine (the reel
 // function, which carries the engines, as it verifies a result: backend/reels/badges.mjs)
 // and keeps the levels, never taking one away. The contract is API.md "Badges" and
@@ -20,6 +20,12 @@
 //   await b.mine(acct)                  GET account/badges's answer
 //   await b.claim(acct, msg)            POST account/claim's answer
 //   await b.cardBadges(acct)            { adorn, b } for the signed card, or null
+//   await b.settle(acct)                the served badges (src/badges/badges-over.json:
+//                 count, event, first and build) counted again from the account's rows,
+//                 and the card's summary of every badge written; mine() and recount()
+//                 run it, and the account's making and a pitch's making call it
+//   await b.noteChannel(acct, channel)  an app build said what it is (a TestFlight
+//                 build: "testflight"), kept once for the Tester badge
 //
 // Nothing here logs an account id, a pitch code or a name. A Kid match earns nothing and
 // is never sent here (the clients never record one); a match on an engine before 2.1 has
@@ -29,6 +35,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, PITCH_CODE, isObject } from "./checks.mjs";
 import { gameLine } from "./push.mjs";
 import { hasBadges, majorMinor } from "../reels/tag.mjs";
+import OVER from "../../src/badges/badges-over.json" with { type: "json" };
+import { CHANNELS, levelAt, stepsOf } from "../../src/badges/served.js";
 
 export const BADGE_LIMITS = Object.freeze({
   claimWindow: 7 * 24 * 3600, // seconds after a match ends that a guest may claim it
@@ -37,7 +45,72 @@ export const BADGE_LIMITS = Object.freeze({
 });
 
 const LEVELS = ["beginner", "club", "pro"];
-const rank = (l) => LEVELS.indexOf(l) + 1; // 0 none, 1 Beginner, 2 Club, 3 Pro
+// 0 none, 1 Beginner, 2 Club, 3 Pro; a one-level badge's level ("one", the served
+// list's) is 1
+const rank = (l) => (l === "one" ? 1 : LEVELS.indexOf(l) + 1);
+
+// The served badges the api counts (src/badges/badges-over.json; docs/VERSIONS.md "/badges.json"): count,
+// event, first and build. The engine counts its own ("play").
+export const SERVED = Object.freeze(
+  (OVER.badges ?? []).filter((b) =>
+    ["count", "event", "first", "build"].includes(b.kind),
+  ),
+);
+
+// The day a time (ms) falls on in Central time, "YYYY-MM-DD": an event's days are
+// America/Chicago's, so a match at 10 PM on July 11 Central (03:00 UTC on July 12)
+// is July 11's.
+const CENTRAL = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Chicago",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export const centralDay = (ms) => CENTRAL.format(new Date(ms));
+
+// What a served badge's count is for one account, from its rows (the accounts table's
+// acct#<id> rows, `keptOrder`'s and the rest), or null for a first badge (lined up, not
+// counted). A kept match row's time is `t`, when the match ended (rows kept before 3.0
+// have none: when it was kept, `at`).
+export function servedCount(def, rows) {
+  const matches = rows.filter(
+    (r) => typeof r.sk === "string" && r.sk.startsWith("match#"),
+  );
+  const when = (r) => (Number.isFinite(r.t) ? r.t : r.at);
+  if (def.kind === "count") {
+    if (def.count === "pitchesMade")
+      return rows.filter((r) => r.sk?.startsWith("made#")).length;
+    if (def.count === "pitchesPlayed") {
+      const codes = new Set();
+      for (const r of rows)
+        if (r.sk?.startsWith("played#"))
+          codes.add(r.sk.slice("played#".length));
+      for (const r of matches)
+        if (
+          !r.sk.startsWith("match#device#") &&
+          typeof r.rec?.pitch === "string"
+        )
+          codes.add(r.rec.pitch);
+      return codes.size;
+    }
+    return 0;
+  }
+  if (def.kind === "event") {
+    const e = def.event;
+    return matches.filter((r) => {
+      if (r.rec?.scene !== e.scene || !Number.isFinite(when(r))) return false;
+      const day = centralDay(when(r));
+      return day >= e.from && day <= e.to;
+    }).length;
+  }
+  if (def.kind === "build") {
+    const seen = rows.find((r) => r.sk === `channel#${def.build.channel}`);
+    if (!seen) return 0;
+    return matches.filter((r) => Number.isFinite(r.at) && r.at >= seen.at)
+      .length;
+  }
+  return null;
+}
 
 // ---------- claiming a match ----------
 //
@@ -81,7 +154,7 @@ const fail = (code, message) => {
   throw new ApiError(code, message);
 };
 
-// The api's own fields beside a seat's facts (the engine's docs/BADGES.md "The facts"):
+// The api's own fields beside a seat's facts (the engine's docs/VERSIONS.md "/badges.json" "The facts"):
 // the pitch, whether this player started the match, the countries and number of the
 // signed-in players seated, and the signed-in players on the other team.
 export function withApiFields(rec, { code, acct, host, seated, countries }) {
@@ -165,33 +238,121 @@ export function createBadges({
     for (let i = 0; i < list.length; i++) {
       const id = list[i];
       const counted = out.counts[i]?.badges ?? [];
-      const summary = {};
-      let levels = 0;
       for (const b of counted) {
         if (typeof b?.id !== "string") continue;
         const had = await store.get(`acct#${id}`, `badge#${b.id}`);
         const level = Math.max(rank(had?.level), rank(b.level));
         const count = Number.isSafeInteger(b.count) ? b.count : 0;
-        levels += level;
-        if (count > 0 || level > 0) summary[b.id] = [count, level];
-        if (!had && count === 0 && level === 0) continue;
-        if (had && had.count === count && rank(had.level) === level) continue;
-        const earned = { ...(had?.earned ?? {}) };
-        for (let l = 1; l <= level; l++) earned[LEVELS[l - 1]] ??= t;
-        await store.put({
-          pk: `acct#${id}`,
-          sk: `badge#${b.id}`,
-          id: b.id,
+        await keepLevel(
+          id,
+          b.id,
+          had,
           count,
-          ...(level ? { level: LEVELS[level - 1] } : {}),
-          earned,
-          changed: t,
-        });
+          level ? LEVELS[level - 1] : null,
+          t,
+        );
       }
-      let adornment = 0;
-      steps.forEach((at, k) => {
-        if (levels >= at) adornment = k + 1;
-      });
+      await settle(id, steps);
+    }
+  }
+
+  // A badge's row written when its count or level moved: a level only ever goes up, and
+  // each level's time is kept the first time it is reached.
+  // `t` in ms; `earned` and `changed` are kept in seconds, as API.md says (rows kept
+  // before 2026-12-10 hold ms, which the clients read too).
+  async function keepLevel(id, badge, had, count, level, ms = now()) {
+    const t = Math.floor(ms / 1000);
+    const r = Math.max(rank(had?.level), rank(level));
+    const name = r === rank(level) ? level : had?.level;
+    if (!had && count === 0 && r === 0) return;
+    if (had && had.count === count && rank(had.level) === r) return;
+    const earned = { ...(had?.earned ?? {}) };
+    if (name === "one") earned.one ??= t;
+    else for (let l = 1; l <= r; l++) earned[LEVELS[l - 1]] ??= t;
+    await store.put({
+      pk: `acct#${id}`,
+      sk: `badge#${badge}`,
+      id: badge,
+      count,
+      ...(r ? { level: name } : {}),
+      earned,
+      changed: t,
+    });
+  }
+
+  // ---------- the served badges (count, event, first, build) ----------
+
+  // A first badge's place in line, taken once and atomically: the account's own mark
+  // first (one try an account, ever), then one more on the badge's line unless `n` are
+  // in (a conditional write: never past n, however many ask at once). After n the line
+  // is closed for good. Accounts from before a badge take their place the first time
+  // the api settles their badges (their making, a match, their badges read).
+  // True when it wrote the badge.
+  async function lineUp(id, def, rows) {
+    if (
+      rows.some((r) => r.sk === `badge#${def.id}` || r.sk === `first#${def.id}`)
+    )
+      return false; // tried before: in line, or too late
+    const eligible =
+      def.first.of === "accounts"
+        ? rows.some((r) => r.sk === "email")
+        : rows.some((r) => r.sk?.startsWith("made#"));
+    if (!eligible) return false;
+    const t = now();
+    const mine = await store.put(
+      { pk: `acct#${id}`, sk: `first#${def.id}`, at: t },
+      { ifAbsent: true },
+    );
+    if (!mine) return false; // another call for this account got here first
+    const won = await store.count(`first#${def.id}`, "line", def.first.n, null);
+    log({ event: "badges", badges: won ? "first-won" : "first-closed" });
+    if (!won) return false;
+    await keepLevel(id, def.id, null, 1, "one", t);
+    return true;
+  }
+
+  // The served badges counted again, then the summary the card and the list read: every
+  // badge row's count and level, the levels summed, the adornment's step.
+  async function settle(id, steps = [10, 30, 60]) {
+    let rows = await store.query(`acct#${id}`);
+    const t = now();
+    let moved = false;
+    for (const def of SERVED) {
+      if (def.kind === "first") {
+        if (await lineUp(id, def, rows)) moved = true;
+        continue;
+      }
+      const count = servedCount(def, rows);
+      if (count === null) continue;
+      const had = rows.find((r) => r.sk === `badge#${def.id}`) ?? null;
+      const r = levelAt(def, count);
+      const level = r ? stepsOf(def)[r - 1] : null;
+      if (!had && count === 0) continue;
+      if (had && had.count === count && rank(had.level) >= r) continue;
+      await keepLevel(id, def.id, had, count, level, t);
+      moved = true;
+    }
+    if (moved) rows = await store.query(`acct#${id}`);
+    const summary = {};
+    let levels = 0;
+    for (const r of rows) {
+      if (!r.sk?.startsWith("badge#")) continue;
+      const l = rank(r.level);
+      const count = Number.isSafeInteger(r.count) ? r.count : 0;
+      levels += l;
+      if (count > 0 || l > 0) summary[r.id] = [count, l];
+    }
+    let adornment = 0;
+    steps.forEach((at, k) => {
+      if (levels >= at) adornment = k + 1;
+    });
+    const had = rows.find((r) => r.sk === "badges");
+    const same =
+      had &&
+      had.levels === levels &&
+      had.adornment === adornment &&
+      JSON.stringify(had.b ?? {}) === JSON.stringify(summary);
+    if (!same)
       await store.put({
         pk: `acct#${id}`,
         sk: "badges",
@@ -200,16 +361,38 @@ export function createBadges({
         b: summary,
         at: t,
       });
-    }
+  }
+
+  // An app build saying what it is (API.md "Badges": the Tester badge), kept once.
+  // kept once per account; this function's warm instances skip the write after that
+  const noted = new Set();
+  async function noteChannel(id, channel) {
+    if (!ACCOUNT.test(id ?? "") || !CHANNELS.includes(channel)) return false;
+    const key = `${id}#${channel}`;
+    if (noted.has(key)) return false;
+    const fresh = await store.put(
+      { pk: `acct#${id}`, sk: `channel#${channel}`, at: now() },
+      { ifAbsent: true },
+    );
+    if (noted.size > 5000) noted.clear();
+    noted.add(key);
+    return fresh;
   }
 
   // One seat's record kept for an account, once (a verdict asked again keeps nothing
   // twice), with its season's counts added the first time.
-  async function keep(id, sk, full) {
+  // `t`: when the match ended (ms), for an event badge's days (servedCount).
+  async function keep(id, sk, full, t = null) {
     // the seat's member id (the setup's `key`) is the pitch's, never kept here
     const { key: _key, ...rec } = full;
     const fresh = await store.put(
-      { pk: `acct#${id}`, sk, rec, at: now() },
+      {
+        pk: `acct#${id}`,
+        sk,
+        rec,
+        at: now(),
+        ...(Number.isFinite(t) ? { t } : {}),
+      },
       { ifAbsent: true },
     );
     if (fresh && typeof rec.season === "string")
@@ -293,6 +476,7 @@ export function createBadges({
           seated,
           countries: countryList,
         }),
+        item.v,
       );
       kept.push(id);
     }
@@ -343,6 +527,7 @@ export function createBadges({
         seated,
         countries,
       }),
+      item.v,
     );
   }
 
@@ -376,7 +561,7 @@ export function createBadges({
     if (!rec) return "none";
     // keyed by the match itself, not the time it came in, so the same match sent again
     // (a retry, a replayed request) is kept once and earns once (keep is ifAbsent)
-    await keep(acct, deviceMatchKey(g), rec);
+    await keep(acct, deviceMatchKey(g), rec, t);
     await recount([acct]);
     return "kept";
   }
@@ -384,6 +569,18 @@ export function createBadges({
   // ---------- the account's calls ----------
 
   async function mine(id) {
+    // the served badges brought up to date first (a pitch made, a place in line);
+    // the list is answered whatever happens to that
+    try {
+      await settle(id);
+    } catch (error) {
+      log({
+        event: "error",
+        error: "badges settle",
+        name: error?.name,
+        message: error?.message,
+      });
+    }
     const rows = await store.query(`acct#${id}`);
     const sum = rows.find((r) => r.sk === "badges") ?? null;
     const badges = rows
@@ -481,5 +678,14 @@ export function createBadges({
     };
   }
 
-  return { matchKept, deviceGame, mine, claim, cardBadges, recount };
+  return {
+    matchKept,
+    deviceGame,
+    mine,
+    claim,
+    cardBadges,
+    recount,
+    settle,
+    noteChannel,
+  };
 }

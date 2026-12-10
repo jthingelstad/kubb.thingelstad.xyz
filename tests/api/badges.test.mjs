@@ -164,12 +164,20 @@ function setup({ kind = "memory", badges = true } = {}) {
     badges: badges ? { store, runBadges: engine.runBadges } : null,
   });
   let ip = 0;
-  async function call(method, path, { body, cookie } = {}) {
+  async function call(
+    method,
+    path,
+    { body, cookie, headers = {}, origin = ORIGIN } = {},
+  ) {
     const res = await api.handle({
       method,
       path: `/api${path}`,
       query: new URLSearchParams(),
-      headers: { origin: ORIGIN, ...(cookie ? { cookie } : {}) },
+      headers: {
+        ...(origin ? { origin } : {}),
+        ...(cookie ? { cookie } : {}),
+        ...headers,
+      },
       body:
         body === undefined
           ? Buffer.alloc(0)
@@ -356,10 +364,14 @@ for (const kind of ["memory", "dynamo"]) {
       mine.json.badges.map((b) => [b.id, b.count, b.level]).sort(),
       [
         ["double", 1, "beginner"],
+        // the served badges (src/badges/badges-over.json): the first account is in
+        // the First 100, and one pitch played is on the way to Pitch hopper
+        ["firstHundred", 1, "one"],
+        ["pitchHopper", 1, null],
         ["played", 1, "beginner"],
       ],
     );
-    assert.equal(mine.json.levels, 2);
+    assert.equal(mine.json.levels, 3);
     assert.equal(mine.json.adornment, 0);
     // asked again (Lambda's retry): nothing counted twice
     await s.api.verify({ pitch: CODE, made: MADE, n: 1 });
@@ -459,7 +471,7 @@ for (const kind of ["memory", "dynamo"]) {
     const ok = await claim(g, { pitch: CODE, n: 1, proof });
     assert.equal(ok.status, 200, ok.body);
     assert.equal(ok.json.claimed, true);
-    assert.equal(ok.json.levels, 2);
+    assert.equal(ok.json.levels, 3); // with First 100
     const rec = (await rows(s.store, g.id, "match#"))[0].rec;
     assert.equal(rec.side, "B");
     assert.equal(rec.accounts, 2);
@@ -515,7 +527,7 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(
       (await s.call("GET", "/account/badges", { cookie: g.cookie })).json
         .levels,
-      2,
+      3, // with First 100
     );
   });
 
@@ -578,6 +590,62 @@ for (const kind of ["memory", "dynamo"]) {
     s.engine.rule.facts = { ok: false, why: "does-not-replay" };
     assert.equal((await send(game(), a.cookie)).status, 200);
     assert.equal((await rows(s.store, a.id, "match#")).length, 1);
+  });
+
+  test(`${kind}: an app from TestFlight says so in a header, and its matches earn Tester`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const game = {
+      g: {
+        mode: "solo",
+        engine: "2.1.0",
+        start: "{}",
+        actions: [{ type: "throw" }],
+        hashes: ["1"],
+        options: {},
+      },
+    };
+    // a match before the header is no test build's
+    assert.equal(
+      (await s.call("POST", "/game", { body: game, cookie: a.cookie })).status,
+      200,
+    );
+    const tester = async () =>
+      (
+        await s.call("GET", "/account/badges", { cookie: a.cookie })
+      ).json.badges.find((b) => b.id === "tester");
+    assert.equal(await tester(), undefined);
+    // a browser (it sends Origin) is never a test build, whatever it says
+    await s.call("GET", "/account/badges", {
+      cookie: a.cookie,
+      headers: { "x-throwing-wood-channel": "testflight" },
+    });
+    assert.equal(await s.store.get(`acct#${a.id}`, "channel#testflight"), null);
+    // an unknown channel is not kept
+    await s.call("GET", "/account/badges", {
+      cookie: a.cookie,
+      origin: null,
+      headers: { "x-throwing-wood-channel": "beta" },
+    });
+    assert.equal(await s.store.get(`acct#${a.id}`, "channel#beta"), null);
+    s.advance(1000);
+    await s.call("GET", "/account/badges", {
+      cookie: a.cookie,
+      origin: null,
+      headers: { "x-throwing-wood-channel": "TestFlight" },
+    });
+    assert.ok(await s.store.get(`acct#${a.id}`, "channel#testflight"));
+    assert.equal(await tester(), undefined);
+    // the next kept match earns it, one level, for good
+    s.advance(1000);
+    const again = { g: { ...game.g, start: '{"n":2}' } };
+    assert.equal(
+      (await s.call("POST", "/game", { body: again, cookie: a.cookie })).status,
+      200,
+    );
+    const got = await tester();
+    assert.equal(got.level, "one");
+    assert.equal(got.count, 1);
   });
 
   test(`${kind}: a pitch match on an engine before badges, or with nobody signed in, earns nothing`, async () => {

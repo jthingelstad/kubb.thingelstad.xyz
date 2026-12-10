@@ -265,6 +265,7 @@ for (const [route, file] of [
   ["/names-words.json", "names-words.json"],
   ["/look.json", "look.json"],
   ["/hollers.json", "hollers.json"],
+  ["/badges.json", "badges.json"],
   ...(ordered.includes(associationKey)
     ? [["/" + associationKey, associationKey]]
     : []),

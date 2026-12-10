@@ -2,13 +2,15 @@
 // wasmoon's WebAssembly Lua VM, the Lua sources (tools/lua-bundle.mjs), the
 // pages from src/site/, and the files written from them (sitemap.xml,
 // robots.txt, llms.txt, .well-known/security.txt, revision.json, version.json, versions.json,
-// names-words.json, look.json, and the installed game's manifest.webmanifest and sw.js:
+// names-words.json, look.json, badges.json, and the installed game's manifest.webmanifest and sw.js:
 // src/site/pwa.mjs).
 //
 // names-words.json is the newest vendored engine's own names.words answer (its hash is
 // the engine's), for the Apple apps to give their engines (names.extend, docs/VERSIONS.md
 // "names-words.json"); written from the engine here, never by hand. look.json is the same
 // engine's look.make of the web's recolouring (tools/look.mjs, docs/VERSIONS.md "/look.json").
+// badges.json is that engine's badges.list with src/badges/badges-over.json laid over it
+// (tools/badges-list.mjs, docs/VERSIONS.md "/badges.json").
 //
 // version.json is the release (src/site/release.js): the web game's version
 // (package.json), the web commit (GITHUB_SHA in CI, else git rev-parse HEAD)
@@ -42,6 +44,7 @@ import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
 import { liveEngines } from "./vendor.mjs";
 import { NAMES_WORDS_PATH, engineWords, wordsText } from "./names-words.mjs";
 import { LOOK_PATH, engineLook, lookText } from "./look.mjs";
+import { BADGES_PATH, badgesText, engineServed } from "./badges-list.mjs";
 import {
   MANIFEST_PATH,
   SW_PATH,
@@ -326,6 +329,8 @@ export async function buildSite({
   await fs.writeFile("dist" + NAMES_WORDS_PATH, wordsText(await engineWords()));
   // the newest engine's look with the web's recolouring, for every client (docs/VERSIONS.md)
   await fs.writeFile("dist" + LOOK_PATH, lookText(await engineLook()));
+  // every badge, the engine's and the served ones, for every client (docs/VERSIONS.md "/badges.json")
+  await fs.writeFile("dist" + BADGES_PATH, badgesText(await engineServed()));
   if (!quiet)
     console.log(
       `Built ${PAGES.length} pages${production ? " (deploy build)" : ""}; pitch server ${config.pitchUrl ?? "none"}; Lua ${config.luaUrl ?? "not bundled yet"}`,

@@ -55,7 +55,8 @@ export function cacheControl(key) {
     key === "versions.json" ||
     key === "names-words.json" ||
     key === "look.json" ||
-    key === "hollers.json"
+    key === "hollers.json" ||
+    key === "badges.json"
   )
     return BRIEF;
   // The build puts a content hash in every name under assets/.

@@ -24,6 +24,7 @@ import { segBar } from "./seg.js";
 import { kingPicker, kingChoices } from "./king-picker.js";
 import { avatarImg, avatarName } from "./art.js";
 import { badgesRow, openBadges } from "./badges-board.js";
+import { badgeList as servedBadges, loadBadgeList } from "../net/badge-list.js";
 import {
   accountWords,
   canSend,
@@ -637,7 +638,8 @@ export function accountSection({
   const said = status("account-status");
 
   const kingName = (id) => (id ? avatarName(id, kingChoices(engine)) : null);
-  // every badge, as the newest engine lists it (badges.list), read once
+  // every badge: the served list (/badges.json, src/net/badge-list.js) once it is in,
+  // else the newest engine's (badges.list, read once)
   let defs;
   const badgeList = () => {
     if (defs === undefined) {
@@ -648,7 +650,7 @@ export function accountSection({
         defs = null;
       }
     }
-    return defs;
+    return servedBadges(defs);
   };
 
   function draw() {
@@ -859,7 +861,7 @@ export function accountSection({
     .then((acc) => {
       loadPlayed(acc);
       set(acc);
-      if (acc && badges)
+      if (acc && badges) {
         badges
           .mine()
           .then((b) => {
@@ -867,6 +869,10 @@ export function accountSection({
             if (account) draw();
           })
           .catch(() => {});
+        loadBadgeList().then((l) => {
+          if (l && mine && account) draw();
+        });
+      }
     })
     .catch((err) => {
       set(null);

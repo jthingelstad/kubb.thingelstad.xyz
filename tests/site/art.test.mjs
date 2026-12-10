@@ -13,6 +13,8 @@ import {
   openEngine,
   poseItem,
 } from "../../tools/render-art.mjs";
+import { servedList, stepsOf } from "../../src/badges/served.js";
+import { badgesOver } from "../../tools/badges-list.mjs";
 
 const manifest = JSON.parse(
   fs.readFileSync(path.join(ART_DIR, "manifest.json"), "utf8"),
@@ -34,15 +36,22 @@ test("the manifest names every avatar and every badge at every level, on the new
   const E = await openEngine();
   assert.equal(manifest.engine, E.version);
   assert.deepEqual(manifest.sizes, SIZES);
-  const want = E.badges.badges.flatMap((b) =>
-    E.badges.levels.map((l) => `${b.id}-${l}`),
+  // the served list's badges (the engine's, then src/badges/badges-over.json's), each
+  // at its own levels: three, or one
+  const served = servedList(E.badges, badgesOver());
+  const want = served.badges.flatMap((b) =>
+    stepsOf(b).map((l) => `${b.id}-${l}`),
   );
   assert.deepEqual(
     manifest.badges.map((b) => b.id),
     want,
   );
   for (const b of manifest.badges)
-    assert.equal(b.scene, data.levelScenes[b.level]);
+    assert.equal(
+      b.scene,
+      data.badges[b.badge]?.scene ?? data.levelScenes[b.level],
+      b.id,
+    );
   // every scene's king, kubb and baton, and Techno's kubb in Team B's colour
   const scenes = E.scenes.map((s) => s.id);
   for (const s of scenes)

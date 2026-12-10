@@ -14,6 +14,7 @@
 //     keep      () -> Promise<words | null>: sign in and keep the match (a guest's)
 //   -> the moment ({ el, close }) or null when nothing is new (or anything failed)
 import { badgeMoment, todayUtc } from "../net/badges.js";
+import { badgeList } from "../net/badge-list.js";
 import { openBadgeMoment } from "../ui/badge-moment.js";
 
 // Whether an engine version ("2.1.0" or "2.1") has badges: 2.1 and later.
@@ -46,8 +47,8 @@ export async function runBadgeMoment({
       date: todayUtc(now()),
       players,
     });
-    // every badge (the coins, the bars and ALL BADGES)
-    defs = await call("badges.list", {});
+    // every badge (the coins, the bars and ALL BADGES): the served list when it is in
+    defs = badgeList(await call("badges.list", {}));
   } catch (err) {
     console.warn("No badge moment:", err?.message ?? err);
     return null;

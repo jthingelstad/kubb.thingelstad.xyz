@@ -792,11 +792,44 @@ the engine says what they are worth.
 - **Never taken away.** A badge's level is kept in `badge#<id>` and only ever goes up: a
   count that comes out lower (a rule changed, a match taken out) leaves a level shown
   where it was.
+- **The served badges** (3.0; the owner, 2026-12-10: new badges with no App Store
+  release). Besides the engine's, the api counts the badges of
+  `src/badges/badges-over.json` (the site serves both at `/badges.json`, docs/VERSIONS.md
+  "/badges.json") from the rows it keeps, settling an account's whenever it is counted
+  again, makes an account, and answers `account/badges`. By kind:
+  - `count`: levels at counts. `pitchesMade` counts the account's `made#` rows (every
+    pitch it made, and every pre-3.0 place it made). `pitchesPlayed` counts the
+    different pitches it played a kept match on: its `played#` rows and its pitch match
+    rows' `rec.pitch`.
+  - `event`: one level, a kept match on the badge's `scene` on one of its days. The day
+    is the match's in US Central time: the row's `t` (when the match ended, ms: a pitch
+    match's verdict time, a device match's arrival), else its `at`, as a date in
+    `America/Chicago` (`centralDay`, `Intl.DateTimeFormat` `en-CA`). A match at 10 PM
+    Central on July 11 is July 12 in UTC and still counts as the 11th.
+  - `first`: one level, the first `n` of `accounts` (every account) or `pitchMakers`
+    (accounts with a `made#` row). An account tries once: its own mark
+    (`first#<badge>`, put if absent), then one more on the badge's line
+    (`first#<badge>` / `line`, a conditional add while `n` is under the badge's `n`), so
+    however many ask at once the line never passes `n`, and one account never takes two
+    places. Once full it is closed for good. Accounts from before the badge take their
+    place the first time the api settles them (their badges read, a match counted), in
+    that order: at deploy on 2026-12-10 the table held one account and one maker, so
+    this is the backfill.
+  - `build`: one level, a kept match after a build of the badge's `channel` said so. An
+    app from TestFlight sends `x-throwing-wood-channel: testflight` on its signed-in
+    calls; the api keeps it once (`channel#testflight`, `{ at }`) and ignores it from a
+    browser (any request with `Origin`) or for a channel it does not know. Tester counts
+    the account's kept matches from then on. It is the app's own word, not a proof: a
+    thank-you badge, nothing rides on it. Earned from the first 3.0 TestFlight build;
+    no backfill.
+    A one-level badge's `level` is `"one"` (rank 1 in `levels` and on a card). A served
+    badge's level is never lowered either.
 - **`GET account/badges`** (signed in): `200 { "badges": [{ id, count, level, earned }],
-"levels", "adornment" }`, `level` `null`, `"beginner"`, `"club"` or `"pro"`, `earned`
-  when each level came (seconds), `levels` every level earned summed, `adornment` the
-  king's step 0 to 3 (the engine's `badges.list` `adornments`, 10, 30 and 60 levels). A
-  client takes its own counts from here and others' from their cards.
+"levels", "adornment" }`, `level` `null`, `"beginner"`, `"club"`, `"pro"` or `"one"`,
+  `earned` when each level came (seconds; rows kept before 2026-12-10 hold ms, which the
+  clients read too), `levels` every level earned summed, `adornment` the king's step 0 to
+  3 (the engine's `badges.list` `adornments`, 10, 30 and 60 levels). `id` is any badge of
+  `/badges.json`. A client takes its own counts from here and others' from their cards.
 - `account/export` carries `matches` (each kept record, an opponent given as a count, never
   a member id) and `badges` (this answer).
 
@@ -1195,8 +1228,11 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                                                                                                                                                              |
 | `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch the account made (3.0), or whose place it made                                                                                                                                                                                                    |
 | `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                                                                                                                                                       |
-| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at }`: a kept match's seat record (the engine's `badges.facts`, the member id taken out) ("Badges")                                                                                                                                                         |
+| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at, t }`: a kept match's seat record, `t` when the match ended (since 2026-12-10) (the engine's `badges.facts`, the member id taken out) ("Badges")                                                                                                         |
 | `acct#<id>`           | `badge#<id>`                                   | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                                                                                                                                                           |
+| `acct#<id>`           | `first#<badge>`                                | `{ at }`: the account's one try at a first-N badge's line                                                                                                                                                                                                           |
+| `first#<badge>`       | `line`                                         | `{ n }`: how many have a first-N badge, never past its `n`                                                                                                                                                                                                          |
+| `acct#<id>`           | `channel#<channel>`                            | `{ at }`: when an app of that build channel (`testflight`) first said so                                                                                                                                                                                            |
 | `acct#<id>`           | `badges`                                       | `{ levels, adornment, b, at }`: the summary the card token carries                                                                                                                                                                                                  |
 | `acct#<id>`           | `season#<yyyy-mm>`                             | a month's counts, added once a match (kept for the seasons to come)                                                                                                                                                                                                 |
 | `pitch#<code>`        | `facts#<made>#<n>`                             | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                                                                                                                                                  |

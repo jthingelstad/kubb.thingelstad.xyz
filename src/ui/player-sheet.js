@@ -11,15 +11,15 @@
 //                | { kind: "bot", level, team? }
 //                card: a member's card as the pitch shows it (PROTOCOL.md 3b: king,
 //                country, city?, badges?)
-//     list       the engine's badges.list, or null (a match on an engine before badges)
+//     list       the badge list (src/net/badge-list.js: served, or the engine's), or
+//                null (a match on an engine before badges)
 //     sceneNames [[id, name]] for the avatar's name (kingChoices)
 //     mute       { on, set(on) } | null: MUTE HOLLERS (the Hollers board), this device's
 //                alone; never for a bot or yourself
 //   -> { el, close }
 import { h, button, clear } from "./dom.js";
 import { avatarImg, avatarName } from "./art.js";
-import { badgesModel, coin, pips } from "./badges-board.js";
-import { LEVEL_NAMES } from "../net/badges.js";
+import { badgesModel, coin, pips, levelWord } from "./badges-board.js";
 import { botName } from "./bot-words.js";
 
 export const PLAYER_TEXT = {
@@ -74,9 +74,6 @@ export function topBadges(model, n = 5) {
     .slice(0, n)
     .map((x) => x.b);
 }
-
-const levelWord = (l) =>
-  l > 0 ? LEVEL_NAMES[["beginner", "club", "pro"][l - 1]] : "";
 
 export function openPlayerSheet(
   root,
@@ -184,10 +181,10 @@ export function openPlayerSheet(
                 "li",
                 {
                   "data-badge": b.id,
-                  title: `${b.name}, ${levelWord(b.level)}`,
+                  title: `${b.name}, ${levelWord(b.level, b.steps)}`,
                 },
-                coin(b.id, b.level, 48),
-                pips(b.level, 8),
+                coin(b.id, b.level, 48, b.steps),
+                pips(b.level, 8, b.steps.length),
               ),
             ),
           )
@@ -249,7 +246,7 @@ export function openPlayerSheet(
                     "data-badge": b.id,
                     "data-level": b.level,
                   },
-                  coin(b.id, b.level, 46),
+                  coin(b.id, b.level, 46, b.steps),
                   h("span", b.name),
                 ),
               ),

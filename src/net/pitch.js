@@ -142,6 +142,7 @@ import { socialOn } from "./social.js";
 const namesOn = () => socialOn("accounts") && socialOn("names");
 import { counter, sceneAction } from "./counts.js";
 import { knownFrom, momentSeries, seatProof } from "./badges.js";
+import { badgeList } from "./badge-list.js";
 import {
   engineHasBadges,
   momentThenWinner,
@@ -1090,6 +1091,8 @@ export class Pitch {
     } catch {
       list = null;
     }
+    // the served list when it is in (src/net/badge-list.js), on an engine with badges
+    if (list) list = badgeList(list);
     const team = side === "A" || side === "B" ? side : null;
     let who;
     if (isSeat(id)) who = { kind: "bot", level: level ?? "club", team };

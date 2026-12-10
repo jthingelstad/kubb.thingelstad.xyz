@@ -5,7 +5,8 @@
     "avatar": { "tone": "#16130f", "ink": "#16130f" },
     "beginner": { "tone": "#ecd09a", "ink": "#16130f" },
     "club": { "tone": "#f2b705", "ink": "#16130f" },
-    "pro": { "tone": "#16130f", "ink": "#16130f" }
+    "pro": { "tone": "#16130f", "ink": "#16130f" },
+    "one": { "tone": "#7fd1bd", "ink": "#16130f" }
   },
   "avatars": [
     {
@@ -2319,6 +2320,266 @@
         "512": {
           "path": "badges/yearOfKubb-pro-512.png",
           "sha256": "10ca175e032adf7156474ca9ec2de4e45ce43b56bb9cb1afbe30e7c8bd9bf3ba"
+        }
+      }
+    },
+    {
+      "id": "pitchMaker-beginner",
+      "badge": "pitchMaker",
+      "family": "together",
+      "level": "beginner",
+      "scene": "day",
+      "drawing": "5ed4fab6cbf56e99bc6b80a25475c9acc5fcf2ad5edc6d378a492b092b6e2ae3",
+      "files": {
+        "64": {
+          "path": "badges/pitchMaker-beginner-64.png",
+          "sha256": "3c73fa8bdfae4e5bccc7db97dfc1064bbe3117bdadff3568029454e7318fc564"
+        },
+        "128": {
+          "path": "badges/pitchMaker-beginner-128.png",
+          "sha256": "29848698f677ba44f702513206d1c7785bd7871787f7ae0f6114b27e99d7865b"
+        },
+        "256": {
+          "path": "badges/pitchMaker-beginner-256.png",
+          "sha256": "b6839e40c2e919e01cdbac524fe7919053acd6c3e1aeba91a7d72de70fc05b68"
+        },
+        "512": {
+          "path": "badges/pitchMaker-beginner-512.png",
+          "sha256": "f7533e6fb9a05ca3d838eefb97cbb55948819d362da17106a077463d9a8a3ee2"
+        }
+      }
+    },
+    {
+      "id": "pitchMaker-club",
+      "badge": "pitchMaker",
+      "family": "together",
+      "level": "club",
+      "scene": "tournament",
+      "drawing": "a04fe9a3477a59817a7bfb02e6423ec4a36adc66b7f021c8ffaef985fcd10dd6",
+      "files": {
+        "64": {
+          "path": "badges/pitchMaker-club-64.png",
+          "sha256": "7c14804f0c7d956f5031b3b4f8b5d5a3d3e89121a2c16627ce80b0e6373f7330"
+        },
+        "128": {
+          "path": "badges/pitchMaker-club-128.png",
+          "sha256": "5cf9032a7cae0a4f1ee1c91f8bd44b2a11d7dc67c0518bf3443c57a2ddb148b8"
+        },
+        "256": {
+          "path": "badges/pitchMaker-club-256.png",
+          "sha256": "e1b123704a1155851eb85e39680ec5c3095b1ca7514744aa883dc41dcb4c3e9b"
+        },
+        "512": {
+          "path": "badges/pitchMaker-club-512.png",
+          "sha256": "c175e31f8c05d1fdee545573aad3c9d2c8918a9fb0ebb1cf7be03ed24cd73843"
+        }
+      }
+    },
+    {
+      "id": "pitchMaker-pro",
+      "badge": "pitchMaker",
+      "family": "together",
+      "level": "pro",
+      "scene": "mars",
+      "drawing": "55587eab0e55536cca4d7e6f7c5c2779a3440efadfe3c4e051f408fe61ef9f79",
+      "files": {
+        "64": {
+          "path": "badges/pitchMaker-pro-64.png",
+          "sha256": "4498641c7ba52b7f81327339ac0d47a2ddeca6d9450f8709514a879188cc25ef"
+        },
+        "128": {
+          "path": "badges/pitchMaker-pro-128.png",
+          "sha256": "b15c055e1526f42ef3b474a0bb2b90344354886266fd02a73235ecf4ae2ae5dd"
+        },
+        "256": {
+          "path": "badges/pitchMaker-pro-256.png",
+          "sha256": "276a97992e142dcfd1289ed6b7c54b4fd2b2e519112faca4225b469f246dd64c"
+        },
+        "512": {
+          "path": "badges/pitchMaker-pro-512.png",
+          "sha256": "5e753ac225eab54e58d427762c24a62310607dd71e2652b6d9523b8793549d96"
+        }
+      }
+    },
+    {
+      "id": "pitchHopper-beginner",
+      "badge": "pitchHopper",
+      "family": "rhythm",
+      "level": "beginner",
+      "scene": "day",
+      "drawing": "87f3af5ba9a1352fb022e4edead1e34ad6e36f6a52b56df40541922c6acfd03b",
+      "files": {
+        "64": {
+          "path": "badges/pitchHopper-beginner-64.png",
+          "sha256": "d4536027bb0399f069314c1e5532676f77eb9fcb7dd1b5a762b0dfc84a74502c"
+        },
+        "128": {
+          "path": "badges/pitchHopper-beginner-128.png",
+          "sha256": "37ba7203687ca77c8a70c9c94a859b00a8e916baaf2b4a4e22804581521014ca"
+        },
+        "256": {
+          "path": "badges/pitchHopper-beginner-256.png",
+          "sha256": "142d78609206604683b6de6ebe7c601292bcd97d0ba97d93ab11a58a392ce079"
+        },
+        "512": {
+          "path": "badges/pitchHopper-beginner-512.png",
+          "sha256": "6bf41e205188b02a905b375cc089150e6d282ab3aeb209a91db202d20978e021"
+        }
+      }
+    },
+    {
+      "id": "pitchHopper-club",
+      "badge": "pitchHopper",
+      "family": "rhythm",
+      "level": "club",
+      "scene": "tournament",
+      "drawing": "d805fe3d86d6a7bfab4ab8168c0f9acc77defa97ef982e4954ec9c27e1344283",
+      "files": {
+        "64": {
+          "path": "badges/pitchHopper-club-64.png",
+          "sha256": "c5dde5655502ee0f29bdeaa8bf1c461fee5fcacdf232a95f43a3f39e3aa56a78"
+        },
+        "128": {
+          "path": "badges/pitchHopper-club-128.png",
+          "sha256": "b3a7b769636e1022f06f1198178239fcc5e7959310035081c94d73c000e32726"
+        },
+        "256": {
+          "path": "badges/pitchHopper-club-256.png",
+          "sha256": "a03745164aa0051fa8f8aff2a3532f5bbf8495d902df290de8480825ca272e5b"
+        },
+        "512": {
+          "path": "badges/pitchHopper-club-512.png",
+          "sha256": "ff673a92b750495ff6893a513ee255585265295ab486badc9978c239596f8cba"
+        }
+      }
+    },
+    {
+      "id": "pitchHopper-pro",
+      "badge": "pitchHopper",
+      "family": "rhythm",
+      "level": "pro",
+      "scene": "mars",
+      "drawing": "55e3d71be4f9b11686d84068e6636c66485503572d3531aa4200ec2867c12f7a",
+      "files": {
+        "64": {
+          "path": "badges/pitchHopper-pro-64.png",
+          "sha256": "93581fec1ee6683a48a61ea4d61d598003fbda15f7a26233f891f07051c14201"
+        },
+        "128": {
+          "path": "badges/pitchHopper-pro-128.png",
+          "sha256": "a560f11a310bafe67eab9d65314c3f624d0c597c822a9ec663644dc489ada28e"
+        },
+        "256": {
+          "path": "badges/pitchHopper-pro-256.png",
+          "sha256": "d45aae0c35b2d0b2d0fcb26c9b62c79af619433477add64836a5cbc8d71c1b3f"
+        },
+        "512": {
+          "path": "badges/pitchHopper-pro-512.png",
+          "sha256": "8a53052ec1dec2840a5852922627fc1ea7908c1c03103195fc8a5da7699d69a5"
+        }
+      }
+    },
+    {
+      "id": "usNationals-one",
+      "badge": "usNationals",
+      "family": "special",
+      "level": "one",
+      "scene": "tournament",
+      "drawing": "7036977d92e3b09b20bbc86b60748c68eaeb27baac3c1788de5bed699f6889cf",
+      "files": {
+        "64": {
+          "path": "badges/usNationals-one-64.png",
+          "sha256": "a0bd477ed2c22720a928124db65f5559b17eb7946349db36194cd12325df1809"
+        },
+        "128": {
+          "path": "badges/usNationals-one-128.png",
+          "sha256": "a0732f4d34c4b1fc5a424702440296f52ca852e77082a8c7694ffc85922ec9aa"
+        },
+        "256": {
+          "path": "badges/usNationals-one-256.png",
+          "sha256": "f118d7dfebe001166da807a4cae42eafdb2b1bd43442a8a6b378402c14b1d438"
+        },
+        "512": {
+          "path": "badges/usNationals-one-512.png",
+          "sha256": "4328a17e4238835887cdd3e0d9c5f85f5a13c441b224ee4179a265c562e23a02"
+        }
+      }
+    },
+    {
+      "id": "firstHundred-one",
+      "badge": "firstHundred",
+      "family": "special",
+      "level": "one",
+      "scene": "night",
+      "drawing": "e390a63d25499fb4cbb794f21e9cffe56d1feb63870a12a519d2abda115c37c7",
+      "files": {
+        "64": {
+          "path": "badges/firstHundred-one-64.png",
+          "sha256": "86bfdb6c0598672aca7f1e6c547885183b19539c34cbb639bd359253b8adfb36"
+        },
+        "128": {
+          "path": "badges/firstHundred-one-128.png",
+          "sha256": "dfa96febac6d146b6f720de269e431123063f3e606b4bcba69da01d7dc708b71"
+        },
+        "256": {
+          "path": "badges/firstHundred-one-256.png",
+          "sha256": "0aa5f0e85cce311cc210ba6f28c0498884cef024cac5c50dc69e76ead6b3edda"
+        },
+        "512": {
+          "path": "badges/firstHundred-one-512.png",
+          "sha256": "48aa2ba6cd8410c55ff98bf71a1251513657dd9d1b02129825d86deb882dafca"
+        }
+      }
+    },
+    {
+      "id": "firstMakers-one",
+      "badge": "firstMakers",
+      "family": "special",
+      "level": "one",
+      "scene": "night",
+      "drawing": "8a9efaa6bed9bc69f1732c4411ec05cee76a72f3cbfbd03b91ac756382b5d660",
+      "files": {
+        "64": {
+          "path": "badges/firstMakers-one-64.png",
+          "sha256": "fd3160932e765240d3f27efbaabb590b3584f5ec070b0d2573326bf50c4ffe77"
+        },
+        "128": {
+          "path": "badges/firstMakers-one-128.png",
+          "sha256": "75b1e1ddb52a2c6013847f71dee4d0c7a44a9a32e0dfae224c3b286aa3a64dc2"
+        },
+        "256": {
+          "path": "badges/firstMakers-one-256.png",
+          "sha256": "4ff804102ccc4b29b22bde57a778029fd370eec42747fedcbeccb6187bc21404"
+        },
+        "512": {
+          "path": "badges/firstMakers-one-512.png",
+          "sha256": "ca18e8bf7a6adfefd4d282f236fd4f3338fff319aee1f7b2acf2e7fb21b3749c"
+        }
+      }
+    },
+    {
+      "id": "tester-one",
+      "badge": "tester",
+      "family": "special",
+      "level": "one",
+      "scene": "neon",
+      "drawing": "8a13fa268bfb6414816e1bd0c9949752be41fc54848598a9f9a79b2422661713",
+      "files": {
+        "64": {
+          "path": "badges/tester-one-64.png",
+          "sha256": "f690c19170a9feb031f5174427c9a2a2e7c900b5bd211384748127824fd8cb19"
+        },
+        "128": {
+          "path": "badges/tester-one-128.png",
+          "sha256": "181ac0e22924d2a3499d598a31edc00e4866ecc840cb9bc0e1cff44fbf2c4a18"
+        },
+        "256": {
+          "path": "badges/tester-one-256.png",
+          "sha256": "016dec5cdd50727ad5c7836f45414cd8cc3e10ce56c7b34a1390f24c7b0215aa"
+        },
+        "512": {
+          "path": "badges/tester-one-512.png",
+          "sha256": "b7b199c0af428497c903ea5595184f5c41dd79b2c3086a0d41be1f9e2475db0a"
         }
       }
     }
