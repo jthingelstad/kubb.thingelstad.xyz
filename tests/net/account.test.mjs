@@ -243,6 +243,18 @@ test("an account made by this sign-in is counted once, never whose (account_crea
   );
   await assert.rejects(c.api.verify({ email: "a@b.cd", code: "000000" }));
   assert.deepEqual(seen, ["action:account_created"]);
-  assert.equal(madeNow({ created: at + MADE_WINDOW_MS }, at), true);
-  assert.equal(madeNow({ created: at - MADE_WINDOW_MS - 1 }, at), false);
+  const acct = (o) => ({ account: { ...account, ...o } });
+  assert.equal(madeNow(acct({ created: at + MADE_WINDOW_MS }), at), true);
+  assert.equal(madeNow(acct({ created: at - MADE_WINDOW_MS - 1 }), at), false);
+  // a profile already made: a sign-in again, not the account's making
+  assert.equal(
+    madeNow(acct({ created: at - 1000, card: { name: "Brave Birch" } }), at),
+    false,
+  );
+  // the api's own word, when it gives it, wins either way
+  assert.equal(
+    madeNow({ ...acct({ created: at - 1000 }), made: false }, at),
+    false,
+  );
+  assert.equal(madeNow({ ...acct({ created: 0 }), made: true }, at), true);
 });
