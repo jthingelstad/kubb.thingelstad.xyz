@@ -107,6 +107,7 @@ import { loadName, saveName } from "./game/player-name.js";
 import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
+import { bootTvSignIn } from "./ui/tv-signin.js";
 import { mountHomeAccount } from "./ui/home-account.js";
 import { bootTagPage } from "./ui/tag-page.js";
 import { findTagForm } from "./ui/find-tag.js";
@@ -432,6 +433,20 @@ async function bootSignInPage() {
   document.body.dataset.ready = "1";
 }
 
+// /tv/#<code>: a phone signs in an Apple TV (src/ui/tv-signin.js). No engine.
+async function bootTvPage() {
+  await socialReady();
+  loading.remove();
+  await bootTvSignIn(ui, {
+    on: socialOn("accounts") && !!config.apiUrl,
+    api: config.apiUrl ? accountApi({ base: config.apiUrl }) : null,
+    turnstile: config.turnstile ?? null,
+    home,
+  });
+  if (testing) window.__kubb = { config };
+  document.body.dataset.ready = "1";
+}
+
 // /t/<TAG>: what a tag names (src/ui/tag-page.js), from GET /api/tag/<TAG>. The engine
 // only for a player's badges and avatar names, or for WATCH, which plays a kept game's
 // replay on this page over a Game made then (as the embed does).
@@ -688,6 +703,7 @@ async function boot() {
   if (config.mode === "settings") return bootSettings();
   if (config.mode === "signin") return bootSignInPage();
   if (config.mode === "tag") return bootTag();
+  if (config.mode === "tv") return bootTvPage();
   const engine = await makeEngine();
   // the social switches (src/net/social.js), which have almost always answered by now:
   // waited for a moment at most, then read as the device last saw them

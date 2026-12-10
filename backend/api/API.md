@@ -570,19 +570,22 @@ pitches stack with the table is applied. The web shows nothing about accounts un
 `/versions.json`'s `social.accounts` is `true` (the web's `src/net/social.js`). The Apple
 apps call none of them before 2.1.
 
-| Call                 | Method | Body or query                                    | Answer                                 |
-| -------------------- | ------ | ------------------------------------------------ | -------------------------------------- |
-| `account/start`      | POST   | `{ email, turnstile, over13: true, newsletter }` | `202 { sent: true }`                   |
-| `account/link`       | GET    | `?t=<token>`                                     | `200 { email }`                        |
-| `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account, made }` and the cookie |
-| `account`            | GET    |                                                  | `200 { account }`                      |
-| `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                      |
-| `account/card-token` | POST   | (no body)                                        | `200 { card, expires }`                |
-| `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                      |
-| `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared              |
-| `account/export`     | GET    |                                                  | `200`, everything kept, as JSON        |
-| `account`            | DELETE |                                                  | `204`, the cookie cleared              |
-| `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`               |
+| Call                 | Method | Body or query                                    | Answer                                                            |
+| -------------------- | ------ | ------------------------------------------------ | ----------------------------------------------------------------- |
+| `account/start`      | POST   | `{ email, turnstile, over13: true, newsletter }` | `202 { sent: true }`                                              |
+| `account/link`       | GET    | `?t=<token>`                                     | `200 { email }`                                                   |
+| `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account, made }` and the cookie                            |
+| `account`            | GET    |                                                  | `200 { account }`                                                 |
+| `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                                                 |
+| `account/card-token` | POST   | (no body)                                        | `200 { card, expires }`                                           |
+| `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                                                 |
+| `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared                                         |
+| `account/tv`         | POST   | (no body)                                        | `201 { code, poll, expires, every }`                              |
+| `account/tv/confirm` | POST   | `{ code }`                                       | `200 { confirmed: true }`                                         |
+| `account/tv/poll`    | POST   | `{ code, poll }`                                 | `200 { waiting: true }` or `200 { account, made }` and the cookie |
+| `account/export`     | GET    |                                                  | `200`, everything kept, as JSON                                   |
+| `account`            | DELETE |                                                  | `204`, the cookie cleared                                         |
+| `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`                                          |
 
 The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
 me", "Watch a pitch"); they are closed the same way.
@@ -652,6 +655,30 @@ stand-in's cookie is `tw_session` without Secure, on http://127.0.0.1.
 
 `account/signout` ends this session, or with `everywhere: true` every session of the
 account, and answers 204 signed in or not.
+
+### Signing in a TV
+
+An Apple TV has no keyboard worth typing an address on, so it signs in by a code that a
+signed-in phone confirms (Throwing Wood 3.0; Jamie, 2026-12-10: "bring accounts to Apple
+TV which we should do", a code on the TV confirmed from a phone). `account/tv` (no
+session) answers `201 { code, poll, expires, every }`: `code` is 8 characters of the
+tags' alphabet (no 0, O, 1, I, L or U), shown on the TV and in its QR code of
+`https://play.throwingwood.com/tv/#<code>`; `poll` is 32 random bytes the TV keeps to
+itself; `expires` is ten minutes on (epoch ms, `deviceTtl`); `every` the seconds between
+polls (5). The table keeps only the code's hash and the secret's (`device#<hash>`, `pair`,
+gone at `exp`).
+
+`account/tv/confirm` `{ code }` needs the phone's session (`401 signed-out`): the
+code as typed, in either case, with spaces, dashes or a `#`. A code that is not one,
+has run out, or was confirmed already is `404 expired`; else the TV's code is this
+account's, `200 { confirmed: true }`. The web's `/tv/` page asks first, naming the
+account's card: "Sign in the Apple TV as <name>?".
+
+`account/tv/poll` `{ code, poll }` answers `200 { waiting: true }` until the code is
+confirmed, then, once, `200 { account, made: false }` with a new session's cookie, as
+`account/verify` does; the code is gone after. A wrong secret, an unknown or used code is
+`404 expired`. The TV's session is like any other: 14 days from its last use, 90 at
+most, ended by SIGN OUT EVERYWHERE and by deleting the account.
 
 ### The card
 
@@ -730,18 +757,21 @@ In the accounts table, like the day's caps (`limit#<what>#<hash>`, a counter an 
 a day, gone a little after its window). A limit reached is `429 slow-down`. A counter
 that cannot be written lets the request in.
 
-| Limit (`ACCOUNT_LIMITS`)                                  | Value       |
-| --------------------------------------------------------- | ----------- |
-| sign-in mails to one address                              | 5 an hour   |
-| sign-in mails asked for from one network                  | 20 an hour  |
-| sign-in mails, every address together                     | 2000 a day  |
-| links and codes tried from one network (`link`, `verify`) | 60 an hour  |
-| city searches from one network                            | 120 an hour |
-| card and newsletter changes to one account                | 60 an hour  |
-| typed names new to one account's card ("Typed names")     | 5 a day     |
-| typed names one account has Claude Haiku judge            | 20 a day    |
-| card tokens made for one account                          | 120 an hour |
-| wrong codes a login takes                                 | 5           |
+| Limit (`ACCOUNT_LIMITS`)                                  | Value        |
+| --------------------------------------------------------- | ------------ |
+| sign-in mails to one address                              | 5 an hour    |
+| sign-in mails asked for from one network                  | 20 an hour   |
+| sign-in mails, every address together                     | 2000 a day   |
+| links and codes tried from one network (`link`, `verify`) | 60 an hour   |
+| city searches from one network                            | 120 an hour  |
+| card and newsletter changes to one account                | 60 an hour   |
+| typed names new to one account's card ("Typed names")     | 5 a day      |
+| typed names one account has Claude Haiku judge            | 20 a day     |
+| card tokens made for one account                          | 120 an hour  |
+| TV codes asked for from one network (`account/tv`)        | 10 an hour   |
+| TV codes one account confirms or tries                    | 10 an hour   |
+| TV polls from one network                                 | 1500 an hour |
+| wrong codes a login takes                                 | 5            |
 
 A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
 The device's address is CloudFront's `CloudFront-Viewer-Address` when the origin request
@@ -1147,8 +1177,8 @@ player.
 | `account/watch`        | GET    |                                        | `200 { watching: [watch] }`   |
 | `account/watch/<code>` | PUT    |                                        | `200 { watch: { code, at } }` |
 | `account/watch/<code>` | DELETE |                                        | `204`                         |
-| `account/device`       | PUT    | `{ token, platform: "ios", sandbox? }` | `204`                         |
-| `account/device`       | DELETE | `{ token }`                            | `204`                         |
+| `account/tv`           | PUT    | `{ token, platform: "ios", sandbox? }` | `204`                         |
+| `account/tv`           | DELETE | `{ token }`                            | `204`                         |
 
 All need a session. `watch` is `{ code, name, scene, at, auto }`, the name and scene from
 the pitch's place (null without one), `auto` true when playing there added it. A faded
@@ -1516,6 +1546,7 @@ list. Adding a field is a decision made there.
 | `account-start`  | a sign-in mail was asked for (`account/start`)     | `turnstile` (`pass`, `fail`, `missing`, `error`, `app`: from an app, which sends none), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`) |
 | `account-verify` | a sign-in link or code was used                    | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                                           |
 | `account-delete` | an account was deleted                             | none                                                                                                                                           |
+| `account-device` | a TV's code was asked for, confirmed or used       | `step` (`start`, `confirm`, `signed-in`), `outcome` (`ok`, `expired`)                                                                          |
 | `pitch-place`    | a pitch's place was set (`PUT pitch/<code>/place`) | `listed`, `first` (its maker's first claim)                                                                                                    |
 | `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                                           |
 | `pitch-make`     | a pitch was made (`POST pitches`)                  | `kind` (`quick`, `invite`, `open`, `nearby`), `pin`                                                                                            |

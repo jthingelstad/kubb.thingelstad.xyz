@@ -42,7 +42,13 @@ import { ApiError, asciiJson, isObject } from "./checks.mjs";
 import { CARD, signCard } from "../pitch-server/card.mjs";
 import { SOCIAL_LIMITS, createSocial, socialRoute } from "./social.mjs";
 import { signinMail } from "./signin-mail.mjs";
-import { createTags, playerTarget } from "./tags.mjs";
+import {
+  TAG_ALPHABET,
+  TAG_LENGTH,
+  createTags,
+  newTag,
+  playerTarget,
+} from "./tags.mjs";
 import { TYPED_LIMITS, createTypedNames } from "./typed-names.mjs";
 
 // The sign-in mail (signin-mail.mjs), exported here as before.
@@ -64,6 +70,12 @@ export const ACCOUNT_LIMITS = Object.freeze({
   // a typed name for the card at most this often a day (API.md "Typed names")
   renamesPerAccountDay: TYPED_LIMITS.renamesPerAccountDay,
   cardTokensPerAccountHour: 120, // player cards made for one account an hour
+  // signing in a TV (API.md "Signing in a TV")
+  deviceTtl: 10 * 60, // seconds a TV's code is good for
+  devicePollSeconds: 5, // how often the TV asks whether it was confirmed
+  devicesPerNetworkHour: 10, // TV codes asked for from one network an hour
+  deviceConfirmsPerAccountHour: 10, // TV codes one account confirms (or tries) an hour
+  devicePollsPerNetworkHour: 1500, // TV asks from one network an hour (two TVs at 5 s)
   placesMax: 8, // cities a search answers
 });
 
@@ -109,6 +121,9 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/card-token": ["POST"],
   "/account/newsletter": ["PUT"],
   "/account/signout": ["POST"],
+  "/account/tv": ["POST"],
+  "/account/tv/confirm": ["POST"],
+  "/account/tv/poll": ["POST"],
   "/account/export": ["GET"],
   "/account/badges": ["GET"],
   "/account/claim": ["POST"],
@@ -133,6 +148,17 @@ const EMAIL =
 const CODE = /^[0-9]{6}$/;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/; // 32 random bytes, base64url
 const ID = /^[A-Za-z0-9_-]{16}$/; // 12 random bytes, base64url
+
+// A TV's code (API.md "Signing in a TV"): a tag's 8 characters, typed or scanned with
+// spaces, dashes, a "#" or in lower case; null when it is not one.
+export function deviceCode(text) {
+  if (typeof text !== "string" || text.length > 20) return null;
+  const c = text.replace(/[\s#-]/g, "").toUpperCase();
+  return c.length === TAG_LENGTH &&
+    [...c].every((ch) => TAG_ALPHABET.includes(ch))
+    ? c
+    : null;
+}
 
 export const hash = (kind, value) =>
   createHash("sha256").update(`${kind}:${value}`).digest("hex");
@@ -679,6 +705,78 @@ export function createAccounts({
     return withHeaders(json(200, { ...answer(acct), made }), headers);
   }
 
+  // ---------- signing in a TV (API.md "Signing in a TV") ----------
+
+  // The TV asks for a code (no session: a TV has no keyboard for mail). It shows the code
+  // and a QR code of play.throwingwood.com/tv/#<code>; a signed-in phone confirms it; the
+  // TV, polling with the secret only it holds, then takes a session of its own.
+  async function deviceStart(req) {
+    await within("device-net", netKey(req), limits.devicesPerNetworkHour);
+    const code = newTag().slice(1);
+    const poll = random(32).toString("base64url");
+    const exp = seconds() + limits.deviceTtl;
+    await store.put({
+      pk: `device#${hash("device", code)}`,
+      sk: "pair",
+      ph: hash("poll", poll),
+      exp,
+    });
+    did("account-device", { step: "start", outcome: "ok" });
+    return json(201, {
+      code,
+      poll,
+      expires: exp * 1000,
+      every: limits.devicePollSeconds,
+    });
+  }
+
+  // The phone, signed in, confirms the code its TV shows: the TV is then signed in as
+  // this account. Only a code still waiting; one account tries at most ten an hour.
+  async function deviceConfirm(req, msg) {
+    const { id } = await signedIn(req);
+    await within(
+      "device-confirm",
+      hash("acct", id),
+      limits.deviceConfirmsPerAccountHour,
+    );
+    const code = deviceCode(msg.code);
+    const pk = code ? `device#${hash("device", code)}` : null;
+    const pair = pk ? await store.get(pk, "pair") : null;
+    if (!pair || pair.acct) {
+      did("account-device", { step: "confirm", outcome: "expired" });
+      fail("expired", "That TV code has run out. Start again on the TV.");
+    }
+    if (!(await store.put({ ...pair, acct: id }, { ifPresent: true }))) {
+      did("account-device", { step: "confirm", outcome: "expired" });
+      fail("expired", "That TV code has run out. Start again on the TV.");
+    }
+    did("account-device", { step: "confirm", outcome: "ok" });
+    return json(200, { confirmed: true });
+  }
+
+  // The TV asks, with its code and secret: still waiting, or (once) its session.
+  async function devicePoll(req, msg) {
+    await within("device-poll", netKey(req), limits.devicePollsPerNetworkHour);
+    const code = deviceCode(msg.code);
+    const poll =
+      typeof msg.poll === "string" && TOKEN.test(msg.poll) ? msg.poll : null;
+    const pk = code && poll ? `device#${hash("device", code)}` : null;
+    const pair = pk ? await store.get(pk, "pair") : null;
+    if (!pair || !sameHash(pair.ph, hash("poll", poll)))
+      fail("expired", "That TV code has run out. Start again on the TV.");
+    if (!pair.acct) return json(200, { waiting: true });
+    // once: of two polls at the same moment, one signs in
+    const taken = await store.take(pk, "pair");
+    if (!taken?.acct || !sameHash(taken.ph, pair.ph))
+      fail("expired", "That TV code has run out. Start again on the TV.");
+    const acct = await accountOf(taken.acct);
+    if (!acct)
+      fail("expired", "That TV code has run out. Start again on the TV.");
+    const headers = await newSession(taken.acct);
+    did("account-device", { step: "signed-in", outcome: "ok" });
+    return withHeaders(json(200, { ...answer(acct), made: false }), headers);
+  }
+
   async function get(req) {
     const { acct } = await signedIn(req);
     return json(200, answer(acct));
@@ -1015,6 +1113,12 @@ export function createAccounts({
         return setNews(req, msg);
       case "/account/signout":
         return signout(req, msg);
+      case "/account/tv":
+        return deviceStart(req);
+      case "/account/tv/confirm":
+        return deviceConfirm(req, msg);
+      case "/account/tv/poll":
+        return devicePoll(req, msg);
       case "/account/claim":
         return claimRoute(req, msg);
     }

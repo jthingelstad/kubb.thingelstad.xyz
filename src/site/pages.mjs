@@ -303,6 +303,14 @@ const GAME_PAGES = {
     // no screen of its own (docs/ANALYTICS.md has no name for it), but the counter is
     // on: an account made from the mail's link counts account_created here
   },
+  // /tv/#<code> (3.0, src/ui/tv-signin.js): a phone signs in an Apple TV; the code is in
+  // the fragment, so this one page serves every TV
+  tv: {
+    path: "/tv/",
+    title: `Sign in a TV · ${SITE_TITLE}`,
+    description: "Sign in an Apple TV to Kubb: Throwing Wood.",
+    pwa: false,
+  },
   // /t/<TAG> (3.0, src/ui/tag-page.js): what a tag names. CloudFront serves this one
   // page for every tag (infra/viewer-request.js); the page reads the tag from its address
   tag: {
@@ -448,6 +456,17 @@ export const PAGES = [
     // screen of its own: docs/ANALYTICS.md has no name for it)
     analytics: false,
     counts: true,
+    sources: ["src"],
+  },
+  {
+    path: "/tv/",
+    file: "tv/index.html",
+    render: game("tv"),
+    game: true,
+    noindex: true,
+    // never the website's counter (the address carries the TV's code)
+    analytics: false,
+    counts: false,
     sources: ["src"],
   },
   {

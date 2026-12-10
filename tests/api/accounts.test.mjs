@@ -1429,3 +1429,137 @@ test("accountsFromEnv reads the card key from CARD_KEY_ARN, else none", async ()
   assert.equal(await some.cardKey(), "the-card-key");
   assert.ok(asked.includes("arn:card"));
 });
+
+// Signing in a TV (API.md "Signing in a TV"): a code on the TV, confirmed by a signed-in
+// phone, then the TV's own session, once.
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: a TV signs in by a code a phone confirms`, async () => {
+    const s = setup({ kind });
+    const { cookie } = await s.signIn();
+    await s.call("PUT", "/account/card", {
+      cookie,
+      body: { name: NAME, king: "neon", city: CITY },
+    });
+    const tv = await s.call("POST", "/account/tv", { app: true });
+    assert.equal(tv.status, 201);
+    const { code, poll, expires, every } = tv.json;
+    assert.match(code, /^[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}$/);
+    assert.equal(expires, T0 + 10 * 60 * 1000);
+    assert.equal(every, 5);
+    // nothing kept holds the code or the secret
+    const rows = JSON.stringify([...(s.store.items?.values() ?? [])]);
+    assert.ok(!rows.includes(code) && !rows.includes(poll));
+    // waiting, until the phone confirms
+    const ask = (body) =>
+      s.call("POST", "/account/tv/poll", { app: true, body });
+    assert.deepEqual((await ask({ code, poll })).json, { waiting: true });
+    // a wrong secret is no code at all
+    assert.equal(
+      (await ask({ code, poll: "A".repeat(43) })).json.error,
+      "expired",
+    );
+    // signed out, the phone confirms nothing
+    const out = await s.call("POST", "/account/tv/confirm", {
+      body: { code },
+    });
+    assert.equal(out.status, 401);
+    // the code as someone types it: lower case, a dash
+    const yes = await s.call("POST", "/account/tv/confirm", {
+      cookie,
+      body: { code: `${code.slice(0, 4).toLowerCase()}-${code.slice(4)}` },
+    });
+    assert.equal(yes.status, 200);
+    assert.deepEqual(yes.json, { confirmed: true });
+    // a second confirm (another account, or again) finds it taken
+    const again = await s.call("POST", "/account/tv/confirm", {
+      cookie,
+      body: { code },
+    });
+    assert.equal(again.json.error, "expired");
+    const got = await ask({ code, poll });
+    assert.equal(got.status, 200);
+    assert.equal(got.json.account.card.name, NAME);
+    assert.equal(got.json.made, false);
+    const tvCookie = s.cookieOf(got);
+    assert.notEqual(tvCookie, cookie);
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: tvCookie, app: true })).json
+        .account.id,
+      got.json.account.id,
+    );
+    // once: the code is gone
+    assert.equal((await ask({ code, poll })).json.error, "expired");
+    // sign out everywhere ends the TV's too
+    await s.call("POST", "/account/signout", {
+      cookie,
+      body: { everywhere: true },
+    });
+    assert.equal(
+      (await s.call("GET", "/account", { cookie: tvCookie, app: true })).status,
+      401,
+    );
+    assert.deepEqual(
+      product(s.lines, "account-device").map((l) => [l.step, l.outcome]),
+      [
+        ["start", "ok"],
+        ["confirm", "ok"],
+        ["confirm", "expired"],
+        ["signed-in", "ok"],
+      ],
+    );
+  });
+
+test("a TV's code lasts ten minutes, and the limits hold", async () => {
+  const s = setup();
+  const { cookie } = await s.signIn();
+  const tv = await s.call("POST", "/account/tv", { app: true });
+  s.advance(10 * 60 * 1000 + 1000);
+  const late = await s.call("POST", "/account/tv/confirm", {
+    cookie,
+    body: { code: tv.json.code },
+  });
+  assert.equal(late.status, 404);
+  assert.equal(late.json.error, "expired");
+  // ten codes an hour from one network
+  for (let i = 0; i < 10; i++)
+    assert.equal(
+      (await s.call("POST", "/account/tv", { app: true, ip: "10.9.9.9" }))
+        .status,
+      201,
+    );
+  assert.equal(
+    (await s.call("POST", "/account/tv", { app: true, ip: "10.9.9.8" })).json
+      .error,
+    "slow-down",
+  );
+  // ten tries an hour for one account: guessing is no way in
+  for (let i = 0; i < 9; i++)
+    assert.equal(
+      (
+        await s.call("POST", "/account/tv/confirm", {
+          cookie,
+          body: { code: "ZZZZZZZZ" },
+        })
+      ).json.error,
+      "expired",
+    );
+  assert.equal(
+    (
+      await s.call("POST", "/account/tv/confirm", {
+        cookie,
+        body: { code: "ZZZZZZZZ" },
+      })
+    ).json.error,
+    "slow-down",
+  );
+  // not a code at all
+  assert.equal(
+    (
+      await s.call("POST", "/account/tv/poll", {
+        app: true,
+        body: { code: "nope", poll: "x" },
+      })
+    ).json.error,
+    "expired",
+  );
+});
