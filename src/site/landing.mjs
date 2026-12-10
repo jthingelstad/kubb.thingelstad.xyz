@@ -158,7 +158,7 @@ function playSection(config = {}) {
         <h3 class="way__title">With friends</h3>
         <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. Each plays on their own screen. A bot plays any empty side.</p>
         <p><a class="more" href="/play-together/">Playing with friends</a></p>
-        <p class="way__go"><a class="button" href="${base}/p/" data-pitch="" data-start>Start a pitch</a></p>
+        <p class="way__go"><a class="button" href="${base}/p/?make=1" data-pitch="?make=1" data-start>Start a pitch</a></p>
       </li>
       <li class="way card">
         <h3 class="way__title">Just throw</h3>
@@ -958,7 +958,7 @@ export function homeScreen(config = {}) {
       <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. A bot plays any empty side.</p>
       <div class="home-row">
         <a class="btn quiet" href="#" data-test="home-back">Back</a>
-        <a class="btn go" href="/p/" data-pitch="" data-start data-test="home-start">Start a pitch</a>
+        <a class="btn go" href="/p/?make=1" data-pitch="?make=1" data-start data-test="home-start">Start a pitch</a>
       </div>
       <button class="btn" type="button" data-join-code data-test="home-join-code" hidden>Join with a code</button>
       <a class="btn quiet" href="#games" data-test="home-games">Your online games</a>

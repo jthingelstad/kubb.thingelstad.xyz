@@ -1202,7 +1202,7 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
   // the pitch, when it is made (2.1.2)
   assert.match(
     play,
-    /<a class="button" href="\/p\/" data-pitch="" data-start>Start a pitch<\/a>/,
+    /<a class="button" href="\/p\/\?make=1" data-pitch="\?make=1" data-start>Start a pitch<\/a>/,
   );
   assert.doesNotMatch(html, /data-access/);
   assert.ok(play.includes('data-pitch="?solo=1"'));

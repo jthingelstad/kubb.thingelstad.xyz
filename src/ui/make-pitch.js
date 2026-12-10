@@ -17,7 +17,8 @@
 // nearby: whether Open, nearby is offered at all (the `pitches` switch and an api).
 // pin: whether the connection can set a PIN (protocol revision 3); false, no PIN step.
 // onMake({ scene, mode, name, pin, point }) is awaited: a throw with an api `code` is
-// said in the card (FIND_WORDS.placeWords), and the card stays to try again.
+// said in the card (MAKE_WORDS.errors, else FIND_WORDS.placeWords), and the card stays
+// to try again.
 //
 // Two kinds of pitch (3.0; Jamie, 2026-12-10). A signed-in maker makes a lasting pitch:
 // every choice above. A guest starts a couch pitch, at once, with no sign-in: the scene
@@ -56,6 +57,14 @@ export const MAKE_WORDS = {
     "Invite only: for the people you send the link to. Sign in to make a lasting pitch: open to others, nearby, or with a PIN.",
   signIn: "SIGN IN",
   notSignedIn: "Not signed in. You can still start this couch pitch.",
+  // the api's answers to MAKE THE PITCH (3.0, POST pitches) the card says itself
+  errors: {
+    "make-signed-out": "You were signed out. Sign in again to make this pitch.",
+    "make-failed": "Couldn't make the pitch. Try again.",
+    "bad-pin": "A PIN is four numbers. Or leave it empty.",
+    "slow-down":
+      "Lots of new pitches from here just now. Wait a while and try again.",
+  },
 };
 const M = MAKE_WORDS;
 
@@ -328,6 +337,7 @@ export function makePitchCard({
       });
     } catch (err) {
       said.textContent =
+        M.errors[err?.code] ??
         W.placeWords[err?.code] ??
         (err?.code === "access" ? W.visFailed : M.failed);
     } finally {
