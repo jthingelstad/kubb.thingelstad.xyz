@@ -152,6 +152,8 @@ export const tune = {
   aimMs: 1000 / aimTune.hz, // the aim's clock while it is this browser's throw
   shoutGapMs: 700, // this browser's shouts at most this often
   crowdGapMs: 2000, // a watcher's, at most this often (the pitch's crowdShoutMs)
+  hollerWaitMax: 4, // hollers held while this browser aims: the newest this many
+  hollerWaitMs: 10000, // and none older than this when the throw is let go
   stuckMs: 8000, // still not connected after this: say so
   watchNoteMs: 7000,
   logWaitMs: 5000, // a head waiting for its log (rebuildMatch): asked again after this
@@ -3782,7 +3784,9 @@ export class Pitch {
       return;
     }
     if (from !== this.you && this.aiming()) {
-      this.hollerWait.push([from, item]);
+      // the newest few, each for a while: a long aim does not save up a flood
+      this.hollerWait.push([from, item, Date.now()]);
+      if (this.hollerWait.length > tune.hollerWaitMax) this.hollerWait.shift();
       return;
     }
     this.pops.pop(from, this.nameOf(from), item);
@@ -3810,8 +3814,10 @@ export class Pitch {
     this.holler.quiet(aiming);
     if (aiming) this.momentRow.hide();
     else if (this.hollerWait.length) {
+      const now = Date.now();
       const held = this.hollerWait.splice(0);
-      for (const [from, item] of held) this.showShout(from, item);
+      for (const [from, item, at] of held)
+        if (now - at <= tune.hollerWaitMs) this.showShout(from, item);
     }
     const game = this.game;
     if (this.mode !== "match") {

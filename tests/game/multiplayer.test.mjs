@@ -342,12 +342,14 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   await waitFor(late, () => document.querySelector(".shout-bar")?.hidden);
   await late.evaluate(() => {
     const p = window.__kubb.pitch;
+    // a long aim saves up only the newest four
+    for (let i = 0; i < 5; i++) p.showShout(p.room.host, { phrase: "TOK!" });
     p.showShout(p.room.host, { phrase: "NICE!" });
     p.onLanded({ flag: "MISS", king: false, inkast: false });
   });
   assert.equal(
     await late.evaluate(() => window.__kubb.pitch.hollerWait.length),
-    1,
+    4,
   );
   assert.equal(await late.locator("[data-test=moment-row]").isVisible(), false);
   await late.evaluate(() => {
