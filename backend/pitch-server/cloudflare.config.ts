@@ -52,7 +52,7 @@ const WORKERS = {
   pitch: { name: "pitch", owner: false },
 } as const;
 // Bump with each deploy; both Workers carry the same code and the same number.
-const VERSION = "20";
+const VERSION = "21";
 const ORIGINS = "https://throwingwood.com,https://play.throwingwood.com";
 const NAMESPACES = { connections: "1001", pitches: "1002" };
 
@@ -107,7 +107,7 @@ export default defineConfig(({ mode }) => {
         WATCH_PUSH: bindings.text("on"),
         // Throwing Wood 2.1.2's switches, off until the web uses each (PROTOCOL.md):
         // a card's city in revision 3 member views (section 3b)
-        CARD_CITY: bindings.text("off"),
+        CARD_CITY: bindings.text("on"),
         // the crowd hollers (section 5 "cast")
         CROWD_HOLLERS: bindings.text("off"),
         // the PIN (section 4c)
