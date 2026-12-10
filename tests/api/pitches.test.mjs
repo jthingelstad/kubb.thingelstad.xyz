@@ -33,7 +33,12 @@ const NAME = "Brave Kings";
 const POINT = { lat: 45, lon: -93.3 };
 const CARD_KEY = "test-card-key-not-a-secret";
 
-function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
+function setup({
+  kind = "memory",
+  socialLimits = SOCIAL_LIMITS,
+  // typed names (backend/api/typed-names.mjs) with a stand-in judge, or null: off
+  typedNames = null,
+} = {}) {
   let t = T0;
   const now = () => t;
   const lines = [];
@@ -62,6 +67,7 @@ function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
       signinOrigin: ORIGIN,
       socialLimits,
       cardKey: async () => CARD_KEY,
+      typedNames,
     },
     watch: { store, apns: null, limits: socialLimits },
   });
@@ -619,3 +625,82 @@ for (const kind of ["memory", "dynamo"]) {
     );
   });
 }
+
+// Typed names (API.md "Typed names"): a player's card name and a lasting pitch's name,
+// judged with a stand-in for Claude Haiku (no test calls the real model).
+test("typed names: the card and a lasting pitch take a judged name, a Quick Pitch never", async () => {
+  const asked = [];
+  const judge = async (kind, list, suggest) => {
+    asked.push(list);
+    const ok = (n) => !/Grumpy/.test(n);
+    return {
+      verdicts: list.map((n) => ({
+        ok: ok(n),
+        reason: ok(n) ? "fine" : "unkind",
+      })),
+      suggestions: suggest ? ["Sunny Sam", "Happy Sam", "Grumpy Two"] : [],
+    };
+  };
+  let on = true;
+  const PLAYER = "Brave Birch"; // a name the game makes
+  const s = setup({ typedNames: { judge, on: () => on } });
+  const a = await s.signIn("typed@example.com");
+  const card = (name) =>
+    s.call("PUT", "/account/card", {
+      cookie: a.cookie,
+      body: { name, king: "mars" },
+    });
+  // a typed name, kept in its clean form
+  const ok = await card("  Sam   the Thrower ");
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(ok.json.account.card.name, "Sam the Thrower");
+  // refused, with suggestions checked again, and the picker not needed
+  const no = await card("Grumpy Gus");
+  assert.equal(no.status, 400);
+  assert.equal(no.json.error, "bad-name");
+  assert.equal(no.json.why, "judged");
+  assert.deepEqual(no.json.suggestions, ["Sunny Sam", "Happy Sam"]);
+  assert.equal(no.json.picker, false);
+  // a made name still passes as before, without an ask
+  const before = asked.length;
+  assert.equal((await card(PLAYER)).status, 200);
+  assert.equal(asked.length, before);
+  // five typed renames a day (the first was one; a refused name is none), then slow down
+  for (const n of ["Sunny Sam", "Happy Sam", "Sam One", "Sam Two"])
+    assert.equal((await card(n)).status, 200, n);
+  assert.equal((await card("Sam Four")).json.error, "slow-down");
+  s.advance(24 * 3600 * 1000);
+  assert.equal((await card("Sam Four")).status, 200);
+
+  // a lasting pitch takes a typed name; a Quick Pitch only a made one
+  const made = await s.make(a.cookie, { name: "Grandma's Garden" });
+  assert.equal(made.status, 201, JSON.stringify(made.json));
+  assert.equal(made.json.pitch.name, "Grandma's Garden");
+  const quick = await s.call("POST", "/pitches", {
+    cookie: a.cookie,
+    body: { name: "Grandma's Garden", scene: "beach", quick: true },
+  });
+  assert.equal(quick.json.error, "bad-name");
+  const rude = await s.make(a.cookie, { name: "Grumpy Grove" });
+  assert.equal(rude.json.why, "judged");
+
+  // switched off: only made names, and the picker
+  on = false;
+  const off = await card("Sam Five");
+  assert.equal(off.json.error, "bad-name");
+  assert.equal(off.json.picker, true);
+  assert.equal((await card(PLAYER)).status, 200);
+  // the private log says the name and the verdict, never the account
+  const checks = s.lines.filter((l) => l.event === "name-check");
+  assert.ok(checks.length > 0);
+  for (const l of checks) {
+    assert.deepEqual(Object.keys(l).sort(), [
+      "event",
+      "kind",
+      "name",
+      "reason",
+      "verdict",
+    ]);
+    assert.ok(!JSON.stringify(l).includes(a.id));
+  }
+});

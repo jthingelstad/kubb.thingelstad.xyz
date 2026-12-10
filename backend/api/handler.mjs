@@ -26,7 +26,8 @@
 //   ACCOUNTS_TABLE   the accounts table (throwing-wood-accounts); absent, the account
 //                    routes answer 503 accounts-off (API.md "Accounts")
 //   RUNTIME_SECRET   the Secrets Manager secret of hand-kept keys, throwing-wood/api-runtime
-//                    (TURNSTILE_SECRET_KEY, BUTTONDOWN_API_KEY), read when first needed
+//                    (TURNSTILE_SECRET_KEY, BUTTONDOWN_API_KEY, ANTHROPIC_API_KEY), read
+//                    when first needed
 //   MAIL_FROM, MAIL_CONFIGURATION_SET   the sign-in mail's sender and SES configuration set
 //   TURNSTILE_MODE   observe (the default: log Turnstile's answer, refuse nothing) or
 //                    enforce
@@ -58,6 +59,8 @@ import {
   turnstileVerifier,
 } from "./accounts-services.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
+import { anthropicClient, haikuJudge } from "./typed-names.mjs";
+import { SOCIAL } from "../../src/site/versions.mjs";
 import { s3Games, s3Pushes, s3Replays, s3Reports } from "./records.mjs";
 import { logLine } from "../log.mjs";
 import { parseEngines } from "../reels/tag.mjs";
@@ -151,6 +154,13 @@ export function accountsFromEnv(env, { client, read, fetch } = {}) {
     newsletter: buttondownList({ fetch, keys }),
     places: openMeteoPlaces({ fetch }),
     names: NAMES,
+    // typed names (typed-names.mjs): Claude Haiku with the runtime secret's
+    // ANTHROPIC_API_KEY, on only while /versions.json's social.typedNames is (one switch
+    // for the api and every client, flipped by a merge, which deploys both)
+    typedNames: {
+      judge: haikuJudge({ keys, makeClient: (key) => anthropicClient(key) }),
+      on: () => SOCIAL.typedNames === true,
+    },
     cookie: { name: "__Host-tw_session", secure: true },
     signinOrigin: env.SIGNIN_ORIGIN || "https://play.throwingwood.com",
     cardKey: env.CARD_KEY_ARN

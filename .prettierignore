@@ -14,6 +14,7 @@ backend/pitch-server/.wrangler/
 backend/pitch-server/.cloudflare/
 # written from the engine by tools/names-words.mjs, checked by npm run check
 backend/pitch-server/names-words.json
+backend/api/typed-rules.json
 # generated from engine colours by tools/render-paints.mjs
 src/render/painted-sets.json
 src/render/scene-paints.json

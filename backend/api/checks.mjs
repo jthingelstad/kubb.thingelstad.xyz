@@ -106,11 +106,12 @@ export const ERROR_KIND = "error";
 
 // A refusal: `code` names it on the wire, `status` is its HTTP status.
 export class ApiError extends Error {
-  constructor(code, message, status = statusOf(code), headers = {}) {
+  constructor(code, message, status = statusOf(code), headers = {}, body = {}) {
     super(message);
     this.code = code;
     this.status = status;
     this.headers = headers; // sent with the refusal (a push's `retry-after`)
+    this.body = body; // more fields of the refusal (a refused typed name's suggestions)
   }
 }
 

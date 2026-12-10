@@ -923,7 +923,11 @@ export function createApi({
       seen.code = error instanceof ApiError ? error.code : "failed";
       if (error instanceof ApiError)
         return withHeaders(
-          json(error.status, { error: error.code, message: error.message }),
+          json(error.status, {
+            ...error.body,
+            error: error.code,
+            message: error.message,
+          }),
           {
             ...(error.code === "forbidden" ? {} : extra),
             ...error.headers,

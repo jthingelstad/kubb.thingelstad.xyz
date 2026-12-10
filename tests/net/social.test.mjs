@@ -53,6 +53,7 @@ test("a part is on only when the file says exactly true", () => {
           badges: true,
           names: true,
           bots: true,
+          typedNames: false,
         },
       }),
     ),

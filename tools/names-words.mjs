@@ -34,6 +34,13 @@ export const PITCH_NAMES_FILE = path.join(
   "pitch-names.json",
 );
 
+export const TYPED_RULES_FILE = path.join(
+  here,
+  "backend",
+  "api",
+  "typed-rules.json",
+);
+
 // where the site serves the newest engine's words, on throwingwood.com and play.
 export const NAMES_WORDS_PATH = "/names-words.json";
 
@@ -72,17 +79,38 @@ export async function enginePitchNames() {
     }
   }
 }
+// The engine's typed-name rules, or null for an engine before 3.0.1.
+export async function engineTypedRules() {
+  const e = await Engine.create({ sources: bundleLua() });
+  try {
+    try {
+      return e.call("names.typedRules", {});
+    } catch {
+      return null;
+    }
+  } finally {
+    try {
+      e.lua.global.close();
+    } catch {
+      // closed already
+    }
+  }
+}
+export const typedRulesText = (r) => `${JSON.stringify(r ?? null, null, 2)}\n`;
+
 export const pitchNamesText = (p) =>
   `${JSON.stringify(p ?? { engine: null, names: [] }, null, 2)}\n`;
 
 async function main(mode) {
   const text = wordsText(await engineWords());
   const pitchText = pitchNamesText(await enginePitchNames());
+  const typedText = typedRulesText(await engineTypedRules());
   if (mode === "write") {
     fs.writeFileSync(WORDS_FILE, text);
     fs.writeFileSync(PITCH_NAMES_FILE, pitchText);
+    fs.writeFileSync(TYPED_RULES_FILE, typedText);
     console.log(
-      `wrote ${path.relative(here, WORDS_FILE)} and pitch-names.json`,
+      `wrote ${path.relative(here, WORDS_FILE)}, pitch-names.json and ${path.relative(here, TYPED_RULES_FILE)}`,
     );
     return;
   }
@@ -96,6 +124,15 @@ async function main(mode) {
   if (keptPitch !== pitchText) {
     console.error(
       `${path.relative(here, PITCH_NAMES_FILE)} is not the vendored engine's pitch names: run node tools/names-words.mjs write`,
+    );
+    process.exit(1);
+  }
+  const keptTyped = fs.existsSync(TYPED_RULES_FILE)
+    ? fs.readFileSync(TYPED_RULES_FILE, "utf8")
+    : "";
+  if (keptTyped !== typedText) {
+    console.error(
+      `${path.relative(here, TYPED_RULES_FILE)} is not the vendored engine's names.typedRules: run node tools/names-words.mjs write`,
     );
     process.exit(1);
   }

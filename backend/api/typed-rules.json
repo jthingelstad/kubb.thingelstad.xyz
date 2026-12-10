@@ -1,0 +1,160 @@
+{
+  "botWords": [
+    "bot",
+    "bots",
+    "robot",
+    "robots",
+    "computer",
+    "computers",
+    "cpu"
+  ],
+  "defaults": [
+    "Computer",
+    "Team A",
+    "Team B",
+    "Player 1",
+    "Player 2",
+    "Player 3",
+    "Player 4",
+    "Player 5",
+    "Player 6"
+  ],
+  "digits": [
+    [
+      48,
+      57
+    ]
+  ],
+  "fold": [
+    [
+      700,
+      39
+    ],
+    [
+      8208,
+      45
+    ],
+    [
+      8209,
+      45
+    ],
+    [
+      8210,
+      45
+    ],
+    [
+      8211,
+      45
+    ],
+    [
+      8216,
+      39
+    ],
+    [
+      8217,
+      39
+    ],
+    [
+      8242,
+      39
+    ]
+  ],
+  "gameRuns": [
+    "throwingwood",
+    "pitchside",
+    "planetkubb",
+    "kubbengine"
+  ],
+  "house": {
+    "beginner": "Sapling Meadow",
+    "club": "Clubhouse Green",
+    "pro": "Baseline Grounds"
+  },
+  "kinds": [
+    "player",
+    "pitch"
+  ],
+  "letters": [
+    [
+      65,
+      90
+    ],
+    [
+      97,
+      122
+    ],
+    [
+      192,
+      214
+    ],
+    [
+      216,
+      246
+    ],
+    [
+      248,
+      447
+    ],
+    [
+      452,
+      591
+    ],
+    [
+      7680,
+      7935
+    ]
+  ],
+  "linkRuns": [
+    "http",
+    "www"
+  ],
+  "max": 24,
+  "maxDigits": 4,
+  "min": 3,
+  "never": [
+    "chalk lane",
+    "daring ash",
+    "dashing ash",
+    "fuzzy chestnut",
+    "fuzzy plum",
+    "fuzzy walnut",
+    "happy pear",
+    "holly rollers",
+    "midsummer kingkubbs",
+    "midsummer kings",
+    "mossy oak",
+    "royal oak",
+    "salty chestnut",
+    "salty walnut",
+    "thundering ash",
+    "tumbling ash",
+    "wandering ash"
+  ],
+  "punctuation": "'-.&",
+  "rules": 1,
+  "staffWords": [
+    "admin",
+    "administrator",
+    "moderator",
+    "official",
+    "staff"
+  ],
+  "why": [
+    "text",
+    "clean",
+    "short",
+    "long",
+    "handle",
+    "link",
+    "character",
+    "letter",
+    "digits",
+    "punctuation",
+    "default",
+    "bot",
+    "staff",
+    "game",
+    "house",
+    "never"
+  ]
+}
