@@ -3534,6 +3534,39 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   }
 }
 
+/* /settings/ with an account (src/ui/settings.js): one column, as the card always was;
+   on a wide screen (2.1.2, the Desktop board's profile page) the device's rows at the
+   left and the account, your profile and your badges at the right */
+.settings-cols,
+.settings-device,
+.settings-account {
+  display: contents;
+}
+@media (min-width: 1100px) and (min-height: 600px) {
+  .settings-page {
+    width: min(1120px, 100%);
+  }
+  .settings-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .settings-device,
+  .settings-account {
+    display: block;
+    min-width: 0;
+  }
+  .settings-account {
+    padding-left: 24px;
+    border-left: 2px solid var(--hairline);
+  }
+  /* the column's own rule: none at its head */
+  .settings-account > hr.rule:first-child {
+    display: none;
+  }
+}
+
 /* A pitch's games (src/ui/games-list.js): each with WATCH and SHARE */
 .pitch-games {
   margin-top: 12px;

@@ -255,20 +255,35 @@ export function settingsCard(
   dev,
   { done, release = null, heading = "h2", account = null },
 ) {
-  const el = h("div.card.menu.settings", {
+  // the page (/settings/, its h1) with an account: on a wide screen the Desktop board's
+  // profile page, the device's rows at the left and the account, your profile and your
+  // badges at the right (game.css .settings-cols); over a match, one column
+  const page = heading === "h1" && !!account;
+  const el = h(`div.card.menu.settings${page ? ".settings-page" : ""}`, {
     "data-test": "settings",
     role: "dialog",
     "aria-label": "Settings",
   });
   const render = () => {
-    el.replaceChildren(
-      h(`${heading}.display`, "Settings"),
+    const device = [
       h(
         "p.opt-note",
         "Kept on this device. The match options are on each match's card.",
       ),
       ...deviceRows(dev, render),
-      ...(account ? [h("hr.rule"), account.el ?? account] : []),
+    ];
+    const acc = account ? [h("hr.rule"), account.el ?? account] : [];
+    el.replaceChildren(
+      h(`${heading}.display`, "Settings"),
+      ...(page
+        ? [
+            h(
+              "div.settings-cols",
+              h("div.settings-device", ...device),
+              h("div.settings-account", ...acc),
+            ),
+          ]
+        : [...device, ...acc]),
       h(
         "div.card-foot",
         release?.text

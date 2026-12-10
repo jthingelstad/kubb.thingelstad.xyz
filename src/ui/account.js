@@ -733,7 +733,8 @@ export function accountSection({
       );
     }
     rows.push(said);
-    el.replaceChildren(...rows);
+    // a row not there (the badges before they are read) is left out, never "null"
+    el.replaceChildren(...rows.filter(Boolean));
   }
 
   function set(next, words = "") {

@@ -762,6 +762,20 @@ browserTest(
     const guest = await newPage("Bold Birch");
     try {
       await signIn(host, testAddress("pin-host"), "Mighty Maple");
+      // Settings on a wide screen (the Desktop board's profile page): the device's rows
+      // at the left, the account and profile at the right, and no stray "null"
+      await host.goto(`${env.base}/settings/?${over("pitches,accounts")}`);
+      await host.waitForSelector("[data-test=account-card]");
+      const [dv, ac] = await host.evaluate(() =>
+        [".settings-device", ".settings-account"].map((s) =>
+          document.querySelector(s).getBoundingClientRect().toJSON(),
+        ),
+      );
+      assert.ok(ac.left >= dv.right, "the account beside the device's rows");
+      assert.doesNotMatch(
+        await host.textContent(".settings-account"),
+        /\bnull\b/,
+      );
       await openPitch(host, code, "pitches,accounts");
       await host.click("[data-test=join-A]");
       // the host's row: empty by default, four numbers and SAVE
