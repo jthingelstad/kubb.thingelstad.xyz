@@ -668,6 +668,18 @@ the game says "computer" until that rename is made everywhere.
   player joins again on a new socket (`rejoin()`); any other refusal leaves them a
   guest. Another member's card shows on its roster row: "<Scene> king · <country>" and a
   signed-in mark (✓). A computer seat carries the BOT mark.
+- **Tap a player** (2.1.2, the Player board; `src/ui/player-sheet.js`). Every name on the
+  lobby's rosters is a button. A member with a card opens a sheet from the bottom: their
+  avatar, name, "<avatar's name> · <city>, <country>" (the card's `city` while the pitch
+  server's `CARD_CITY` is on, else the country alone; never where they are now), "Team B ·
+  31 levels of badges" and their five highest badges (coin and pips, from the card's
+  `badges`), CLOSE and VIEW PROFILE. VIEW PROFILE is their whole profile: the avatar on a
+  wood band, PLAYER and DONE, and every badge's coin by name with "31 of 63 levels", no
+  progress bars (those are your own). A guest's sheet: a grey dashed avatar, "Guest · no
+  profile yet". A computer seat's: "Club Bot", "Plays like a club player". KICK is never
+  on the sheet (it stays on the row). `cardOf` (`src/net/finding.js`) reads the city and
+  badges as strictly as the rest of the card. Not shown yet: "Playing since" and "You and
+  <name>: 4 games, you won 3", which no answer carries today.
 - **House pitches** (PROTOCOL.md 4b). Playing now lists the three houses first, Beginner,
   Club and Pro, each by the engine's name (`pitch.houseNames`) with how many are on it
   now; OPEN goes to the copy GET /open's `house` names. A join that would wait there is

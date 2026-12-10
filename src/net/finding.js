@@ -465,12 +465,40 @@ export function makerProof(code, key) {
 export function cardOf(member) {
   const c = member?.card;
   if (!c || typeof c !== "object" || c.signedIn !== true) return null;
-  return {
+  const out = {
     name: typeof c.name === "string" ? c.name : null,
     king: typeof c.king === "string" ? c.king : null,
     country: countryOf(c.country),
     signedIn: true,
   };
+  // the city (while the pitch server's CARD_CITY is on) and the badges, when the card
+  // carries them (PROTOCOL.md 3b), read as strictly: the Player board's sheet shows them
+  const city = cityOf(c.city);
+  if (city) out.city = city;
+  const badges = badgesOf(c.badges);
+  if (badges) out.badges = badges;
+  return out;
+}
+
+const shortText = (v) => typeof v === "string" && v.length <= 80;
+function cityOf(v) {
+  if (!v || typeof v !== "object" || !shortText(v.name) || !v.name) return null;
+  return { name: v.name, region: shortText(v.region) ? v.region : "" };
+}
+function badgesOf(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const out = {};
+  let n = 0;
+  for (const [id, x] of Object.entries(v)) {
+    if (++n > 40) break;
+    if (!/^[A-Za-z]{1,32}$/.test(id) || !Array.isArray(x) || x.length !== 2)
+      continue;
+    const [count, level] = x;
+    if (!Number.isSafeInteger(count) || count < 0) continue;
+    if (!Number.isInteger(level) || level < 0 || level > 3) continue;
+    out[id] = [count, level];
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 // What a card token says (its payload, PROTOCOL.md 3b), read only for the player's own

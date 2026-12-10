@@ -17,6 +17,7 @@ import {
   REVISION_CARDS,
 } from "./pitch-client.js";
 import { cardKeeper, cardOf, cardPayload, findingApi } from "./finding.js";
+import { openPlayerSheet } from "../ui/player-sheet.js";
 import { accountApi } from "./account.js";
 import { pitchPlace } from "../ui/pitch-place.js";
 import { kingChoices } from "../ui/king-picker.js";
@@ -623,6 +624,42 @@ export class Pitch {
       }
     })();
     return { king: avatarName(c.king, this.kingNames), country: c.country };
+  }
+
+  // A player's sheet (src/ui/player-sheet.js, the Player board): a member's card (their
+  // whole profile behind VIEW PROFILE), a guest's, or a bot seat's. Everything on it is
+  // what the pitch already shows of them (PROTOCOL.md 3b).
+  openPlayer(id, { side = null, level = null } = {}) {
+    this.playerSheet?.close();
+    this.kingNames ??= (() => {
+      try {
+        return kingChoices(this.game.engine);
+      } catch {
+        return [];
+      }
+    })();
+    let list = null;
+    try {
+      list = this.game.engine.call("badges.list", {});
+      if (!list?.badges) list = null;
+    } catch {
+      list = null;
+    }
+    const team = side === "A" || side === "B" ? side : null;
+    let who;
+    if (isSeat(id)) who = { kind: "bot", level: level ?? "club", team };
+    else {
+      const card = cardOf(this.room?.members.find((m) => m.id === id));
+      const name = this.lobbyNameOf(id);
+      who = card
+        ? { kind: "player", name, card, team }
+        : { kind: "guest", name, team };
+    }
+    this.playerSheet = openPlayerSheet(this.ui, {
+      who,
+      list,
+      sceneNames: this.kingNames,
+    });
   }
 
   // The pitch's place and WATCH THIS PITCH under the lobby's link (src/ui/pitch-place.js).
@@ -1591,6 +1628,8 @@ export class Pitch {
       // 2.1: the others' cards and the bot mark (socialOn("pitches"))
       bots: !!this.pitches,
       cardOf: this.pitches ? (id) => this.cardShown(id) : null,
+      // a name opens that player's sheet (the Player board)
+      player: this.pitches ? (id, o) => this.openPlayer(id, o) : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
     });

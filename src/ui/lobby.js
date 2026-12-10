@@ -417,6 +417,7 @@ export class Lobby {
   }
 
   // st: { you, host, members, doc, status, nameOf(id), teamName(side), seatName(id),
+  //   player(id, { side, level? }) (a name opens the Player board's sheet),
   // engine }, engine the major.minor the next match runs on (null when none is
   // carried by all: then the newest's options are shown)
   update(st) {
@@ -529,10 +530,15 @@ export class Lobby {
                   otherFull,
                   hooks: this.hooks,
                   bots: !!st.bots,
+                  // the bot's name opens its sheet (the Player board)
+                  player: st.player
+                    ? () => st.player(r.id, { side, level: r.shownLevel })
+                    : null,
                 })
               : memberRow(byId.get(r.id), st, r.throw, {
                   // the host's TAKE OFF on everyone else's row (PROTOCOL.md `kick`)
                   kick: isHost && open && !r.you ? this.hooks.kick : null,
+                  side,
                 }),
           );
       }
@@ -813,7 +819,10 @@ export class Lobby {
 // down in the team's order, across to the other team, and REMOVE. Everyone else's: one
 // line, "Bold Birch · computer · Pro". Either way one group to a screen reader.
 // r: the row (Lobby.update); o: { side, other, host, otherFull, hooks }.
-function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
+function seatRow(
+  r,
+  { side, other, host, otherFull, hooks, bots = false, player = null },
+) {
   // the bot mark (2.1, while socialOn("pitches"); Jamie, 2026-12-08: "folks should know
   // those are bots")
   // with the `bots` words on, the seat already says "bot": the mark is not said or
@@ -840,7 +849,7 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
     return h(
       "li.member.seat",
       base,
-      h("span.member-name", r.name),
+      nameEl(r.name, player),
       botTag,
       h("span.seat-what", `${kind} · ${LEVEL_WORD[r.shownLevel]}`),
     );
@@ -869,7 +878,7 @@ function seatRow(r, { side, other, host, otherFull, hooks, bots = false }) {
     base,
     h(
       "div.seat-head",
-      h("span.member-name", r.name),
+      nameEl(r.name, player),
       botTag,
       kind ? h("span.seat-what", kind) : null,
     ),
@@ -946,7 +955,19 @@ function takesThrows(mm) {
   }
 }
 
-function memberRow(m, st, throwWord = null, { kick = null } = {}) {
+// A player's name: a button opening their sheet (the Player board) where the page offers
+// it, else the name alone.
+function nameEl(name, open) {
+  return open
+    ? h(
+        "button.member-name.name-btn",
+        { type: "button", "data-test": "player-name", onclick: open },
+        name,
+      )
+    : h("span.member-name", name);
+}
+
+function memberRow(m, st, throwWord = null, { kick = null, side = null } = {}) {
   const tags = [];
   // a signed-in player's card (2.1, protocol revision 3, while socialOn("pitches")):
   // the king and the country beside the name, and a signed-in mark
@@ -961,7 +982,7 @@ function memberRow(m, st, throwWord = null, { kick = null } = {}) {
       title: m.connected ? "Connected" : "Not connected",
       "aria-label": m.connected ? "connected" : "not connected",
     }),
-    h("span.member-name", st.nameOf(m.id)),
+    nameEl(st.nameOf(m.id), st.player ? () => st.player(m.id, { side }) : null),
     card
       ? h(
           "span.member-card",
