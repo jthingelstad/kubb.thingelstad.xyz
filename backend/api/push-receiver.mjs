@@ -228,6 +228,8 @@ export function createPushReceiver({
           await watch.keep({
             pitch: p.pitch,
             at: p.body.at,
+            made: p.made,
+            n: p.body.n,
             accounts: seatAccounts(p.body),
           });
       }

@@ -228,7 +228,9 @@ for (const kind of ["memory", "dynamo"]) {
       "email",
       "id",
       "newsletter",
+      "tag",
     ]);
+    assert.match(a.tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/, "its tag, at its making");
     assert.deepEqual(s.list.calls, [["subscribe", EMAIL]]);
     const parts = v.cookie.split("; ");
     assert.match(
@@ -617,10 +619,21 @@ for (const kind of ["memory", "dynamo"]) {
       ? [...s.fake.items.values()]
       : [...s.store.items.values()];
     assert.deepEqual(
-      rows.filter((r) => !r.pk.startsWith("limit#")),
+      rows.filter(
+        (r) => !r.pk.startsWith("limit#") && !r.pk.startsWith("tag#"),
+      ),
       [],
-      "only the limits' counters are left",
+      "only the limits' counters and the retired tag are left",
     );
+    // the account's tag stays drawn, so it is never used again, naming nobody
+    const retired = rows.filter((r) => r.pk.startsWith("tag#"));
+    assert.equal(retired.length, 1);
+    assert.deepEqual(Object.keys(retired[0]).sort(), [
+      "gone",
+      "kind",
+      "pk",
+      "sk",
+    ]);
     assert.ok(!JSON.stringify(rows).includes(id));
     assert.equal(product(s.lines, "account-delete").length, 1);
     // signing in again makes a new account

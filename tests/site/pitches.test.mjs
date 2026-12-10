@@ -370,7 +370,7 @@ test("the accounts table and the client function's grants for it", () => {
   });
   assert.deepEqual(
     pby.WatchItems.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"],
-    ["pitch#*", "acct#*", "device#*"],
+    ["pitch#*", "acct#*", "device#*", "tag#*"], // tag#: a kept game's tag (API.md "Tags")
   );
   assert.deepEqual(pby.RuntimeSecret.Resource, by.RuntimeSecret.Resource);
   const pushEnv = R.ApiFunction.Properties.Environment.Variables;

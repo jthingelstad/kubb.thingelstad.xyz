@@ -328,7 +328,12 @@
                   "Resource": { "Fn::GetAtt": ["AccountsTable", "Arn"] },
                   "Condition": {
                     "ForAllValues:StringLike": {
-                      "dynamodb:LeadingKeys": ["pitch#*", "acct#*", "device#*"]
+                      "dynamodb:LeadingKeys": [
+                        "pitch#*",
+                        "acct#*",
+                        "device#*",
+                        "tag#*"
+                      ]
                     }
                   }
                 },

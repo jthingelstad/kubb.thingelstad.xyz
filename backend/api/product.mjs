@@ -110,6 +110,8 @@ export const PRODUCT_FIELDS = Object.freeze({
   },
   // a pitch's owner pulled up stakes (`DELETE pitch/<code>`)
   "pitch-stakes": {},
+  // a tag was looked up (`GET tag/<TAG>`, Throwing Wood 3.0): what it named, or none
+  "tag-lookup": { kind: oneOf(["player", "pitch", "game", "none"]) },
   // a pitch was watched, or no longer (`PUT` or `DELETE account/watch/<code>`)
   watch: { on: flag },
   // people came to a watched pitch's lobby (a `lobby` push): its watchers, how many were

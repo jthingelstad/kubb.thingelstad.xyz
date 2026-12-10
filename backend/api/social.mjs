@@ -23,6 +23,15 @@ import {
 } from "./checks.mjs";
 import PITCH_NAME_LIST from "../pitch-server/pitch-names.json" with { type: "json" };
 import { houseOf } from "../pitch-server/src/house.mjs";
+import {
+  createTags,
+  pitchGameTarget,
+  pitchTarget,
+  playerTarget,
+  tagOf,
+} from "./tags.mjs";
+import { resultOfKept } from "./kept.mjs";
+import { replayOpen } from "../../src/replay/window.js";
 
 export const SOCIAL_LIMITS = Object.freeze({
   watchesMax: 50, // pitches one account watches
@@ -39,6 +48,7 @@ export const SOCIAL_LIMITS = Object.freeze({
   regularsShown: 12, // regulars a pitch's card names
   cardPitches: 3, // pitches a player card names, the ones played on most
   playedRead: 200, // played# rows read for them, the most recently first played
+  tagPerNetworkHour: 120, // tag lookups from one network an hour (API.md "Tags")
 });
 
 // ---------- watching on its own ----------
@@ -292,10 +302,17 @@ const newSalt = () =>
 
 // A pitch as the api answers it. `mine` (the owner's session): its point and its PIN's
 // digits. Never names its owner.
-export function pitchAnswer(code, row, { mine = false, now, fadeMs } = {}) {
+export function pitchAnswer(
+  code,
+  row,
+  { mine = false, now, fadeMs, tag = null } = {},
+) {
   const mode = modeOf(row);
   return {
     code,
+    // its tag (API.md "Tags"): null for a Quick Pitch, and for a pitch the backfill
+    // has not reached
+    tag,
     name: row.name,
     scene: row.scene,
     mode,
@@ -321,10 +338,12 @@ export function pitchAnswer(code, row, { mine = false, now, fadeMs } = {}) {
 // "Pushes"): the fields it writes into the lobby document, whether it is a Quick Pitch
 // and has been opened, whether it has faded, and the PIN's salted hash. Null for a code
 // with no record.
-export function serverRecord(row, now, fadeMs) {
+export function serverRecord(row, now, fadeMs, tag = null) {
   if (!isRecord(row)) return null;
   return {
     name: row.name,
+    // the pitch's tag (API.md "Tags"), for the pitch server to write into the document
+    tag,
     scene: row.scene,
     open: openOf(modeOf(row)),
     // made as a 3.0 pitch: its name, scene, mode and PIN are fixed; a place from before
@@ -386,6 +405,7 @@ export function socialRoute(path) {
   if (m) return { name: "pitch/place", methods: ["GET", "PUT"] };
   m = /^\/pitch\/([^/]+)$/.exec(path);
   if (m) return { name: "pitch", methods: ["GET", "DELETE"] };
+  if (/^\/tag\/[^/]+$/.test(path)) return { name: "tag", methods: ["GET"] };
   return null;
 }
 
@@ -517,6 +537,12 @@ export function createSocial({
     }
   }
 
+  // A pitch's tag, or null (a Quick Pitch has none).
+  async function tagOfPitch(code, row) {
+    if (isQuick(row)) return null;
+    return kit.tags.tagFor(pitchTarget(code));
+  }
+
   // A code nobody has used: no record or place, and nothing the pitch server pushed
   // (a pitch a client made itself). Codes are never used again.
   async function freshCode() {
@@ -611,6 +637,15 @@ export function createSocial({
     }
     if (!row) fail("failed", "No pitch code was free. Try again.", 500);
     if (!quick) await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at });
+    // a lasting pitch's tag, at its making; a Quick Pitch has none (API.md "Tags"). One
+    // that fails is given by the backfill.
+    let tag = null;
+    if (!quick)
+      try {
+        tag = await kit.tags.assign(pitchTarget(code));
+      } catch (error) {
+        kit.failed("tag", error);
+      }
     if (row.area)
       await store.put({
         pk: `near#${row.area}`,
@@ -623,6 +658,7 @@ export function createSocial({
         mine: !quick,
         now: now(),
         fadeMs: limits.fadeMs,
+        tag,
       }),
     });
   }
@@ -644,10 +680,12 @@ export function createSocial({
         "card",
       );
       if (!card?.name) continue;
+      const id = r.sk.slice("player#".length);
       out.push({
         name: card.name,
         king: card.king ?? null,
         games: r.games ?? 0,
+        tag: (await kit.tags.tagFor(playerTarget(id))) ?? null,
       });
     }
     return out;
@@ -662,6 +700,7 @@ export function createSocial({
       mine: id !== null && id === row.maker,
       now: now(),
       fadeMs: limits.fadeMs,
+      tag: await tagOfPitch(code, row),
     });
     pitch.players = isQuick(row) ? [] : await regularsOf(code);
     return json(200, { pitch });
@@ -725,7 +764,12 @@ export function createSocial({
             ? await store.get(`pitch#${code}`, `player#${id}`)
             : null;
           return {
-            ...pitchAnswer(code, row, { mine, now: t, fadeMs: limits.fadeMs }),
+            ...pitchAnswer(code, row, {
+              mine,
+              now: t,
+              fadeMs: limits.fadeMs,
+              tag: await tagOfPitch(code, row),
+            }),
             played: c.played,
             followed: c.followed,
             // the account's own games there (its profile's "Pitches you play on most")
@@ -970,6 +1014,7 @@ export function createSocial({
               mine: true,
               now: now(),
               fadeMs: limits.fadeMs,
+              tag: await tagOfPitch(code, p),
             }),
           );
       } else if (r.sk.startsWith("played#")) {
@@ -1033,11 +1078,193 @@ export function createSocial({
     }
   }
 
+  // ---------- lookup by tag (API.md "Tags") ----------
+
+  // GET tag/<TAG>: what a tag names, by kind, to anyone (a tag is safe to show
+  // anywhere). Never a pitch's code but an Open one's, to JOIN; never an account's id.
+  async function lookup(req, raw) {
+    await kit.within("tag-net", kit.netKey(req), limits.tagPerNetworkHour);
+    let text = raw;
+    try {
+      text = decodeURIComponent(raw);
+    } catch {}
+    const tag = tagOf(text);
+    const found = tag ? await kit.tags.resolve(tag) : null;
+    let out = null;
+    if (found?.kind === "player") out = await playerByTag(found);
+    else if (found?.kind === "pitch") out = await pitchByTag(found);
+    else if (found?.kind === "game")
+      out = found.mk ? await deviceGameByTag(found) : await gameByTag(found);
+    did("tag-lookup", { kind: out ? found.kind : "none" });
+    if (!out) fail("no-tag", "Nothing has that tag.", 404);
+    return json(200, { kind: found.kind, tag, ...out });
+  }
+
+  // A player: what the others on a pitch see of their card (its name, avatar, country,
+  // the king's adornment and badges), never their id, address or city.
+  async function playerByTag({ acct, tag }) {
+    const [mail, card, sum] = await Promise.all([
+      store.get(`acct#${acct}`, "email"),
+      store.get(`acct#${acct}`, "card"),
+      store.get(`acct#${acct}`, "badges"),
+    ]);
+    if (!mail) return null;
+    return {
+      player: {
+        tag,
+        name: card?.name ?? null,
+        king: card?.king ?? null,
+        country: card?.country ?? null,
+        ...(sum ? { adorn: sum.adornment ?? 0, badges: sum.b ?? {} } : {}),
+        // the pitches its card names (playedMost: Open ones only, by name)
+        pitches: await playedMost(acct),
+      },
+    };
+  }
+
+  // A pitch: its card. Its code (for JOIN) only when it is Open (or Open, nearby) and
+  // has not faded: an Invite only pitch shows its name and "Invite only" (the code is
+  // the invitation). Never its point, its PIN or its owner.
+  async function pitchByTag({ code, tag }) {
+    const row = await store.get(`pitch#${code}`, "place");
+    if (!isRecord(row) || isQuick(row)) return null;
+    const {
+      code: _code,
+      point: _point,
+      mine: _mine,
+      ...card
+    } = pitchAnswer(code, row, { now: now(), fadeMs: limits.fadeMs, tag });
+    const join =
+      (card.mode === "open" || card.mode === "nearby") && !card.faded;
+    return {
+      pitch: {
+        ...card,
+        join,
+        ...(join ? { code } : {}),
+        players: await regularsOf(code),
+      },
+    };
+  }
+
+  // The pitch a game was played on, as its game shows it: its tag and name when it is
+  // a lasting pitch, else null. Never its code.
+  async function gamePitch(code) {
+    const row = await store.get(`pitch#${code}`, "place");
+    if (!isRecord(row) || isQuick(row)) return null;
+    return { tag: await tagOfPitch(code, row), name: row.name };
+  }
+
+  // Each seat of a kept game: its side, its name (a signed-in player's card name, else
+  // the snapshot's when the game makes it), its tag (signed-in players only) and
+  // whether it is the bot.
+  async function seatsOf(item) {
+    let teams = null;
+    try {
+      teams = JSON.parse(JSON.parse(item.data).snap)?.save?.game?.teams ?? null;
+    } catch {
+      teams = null;
+    }
+    const out = [];
+    for (const side of ["A", "B"]) {
+      const players = Array.isArray(teams?.[side]?.players)
+        ? teams[side].players
+        : [];
+      for (let i = 0; i < players.length; i++) {
+        const acct = item.accounts?.[side]?.[i] ?? null;
+        const bot = item.cpu === side;
+        let name = null;
+        let tag = null;
+        if (typeof acct === "string") {
+          name = (await store.get(`acct#${acct}`, "card"))?.name ?? null;
+          tag = await kit.tags.tagFor(playerTarget(acct));
+        }
+        const said = players[i]?.name;
+        if (
+          !name &&
+          !bot &&
+          typeof said === "string" &&
+          names.valid("player", said)
+        )
+          name = said;
+        out.push({ side, name, tag, bot });
+      }
+    }
+    return out;
+  }
+
+  // A game kept on a pitch: its result (as the replay call's, its winner only once
+  // verified), its players and, inside the replay window, its replay.
+  async function gameByTag({ code, made, n, tag }) {
+    if (!pitches?.getGame) return null;
+    const item = await pitches.getGame(code, n);
+    if (!item || item.made !== made) return null;
+    const open = replayOpen(item.v, now());
+    return {
+      game: {
+        tag,
+        n,
+        at: item.v,
+        sealed: item.sealed === true,
+        pitch: item.sealed ? null : await gamePitch(code),
+        result: resultOfKept(item),
+        players: await seatsOf(item),
+        expired: !open,
+      },
+      replay: open ? JSON.parse(item.data) : null,
+    };
+  }
+
+  // A signed-in player's match on one device against the bot: who won, from the facts
+  // kept with it. It has no replay of its own (sharing it makes one: a sealed pitch's
+  // game, with its own tag).
+  async function deviceGameByTag({ acct, mk, tag }) {
+    const [row, card] = await Promise.all([
+      store.get(`acct#${acct}`, `match#device#${mk}`),
+      store.get(`acct#${acct}`, "card"),
+    ]);
+    if (!row) return null;
+    const rec = isObject(row.rec) ? row.rec : {};
+    const side = rec.side === "A" || rec.side === "B" ? rec.side : null;
+    const other = side === "A" ? "B" : side === "B" ? "A" : null;
+    const winner =
+      rec.result === "won" ? side : rec.result === "lost" ? other : null;
+    return {
+      game: {
+        tag,
+        n: null,
+        at: row.at ?? null,
+        sealed: false,
+        pitch: null,
+        result: side
+          ? {
+              teams: null,
+              winner,
+              turn: null,
+              how: null,
+              computer: other ? { side: other, level: null } : null,
+            }
+          : null,
+        players: [
+          {
+            side,
+            name: card?.name ?? null,
+            tag: await kit.tags.tagFor(playerTarget(acct)),
+            bot: false,
+          },
+          ...(other ? [{ side: other, name: null, tag: null, bot: true }] : []),
+        ],
+        expired: true,
+      },
+      replay: null,
+    };
+  }
+
   // ---------- HTTP ----------
 
   async function handle(req, path, msg) {
     const route = socialRoute(path);
     if (route.name === "pitches/near") return near(req);
+    if (route.name === "tag") return lookup(req, path.slice("/tag/".length));
     if (route.name === "pitches") {
       if (!isObject(msg)) fail("bad-message", "Send an object.");
       return makePitch(req, msg);
@@ -1089,6 +1316,7 @@ export function createWatch({
       name: error?.name,
       message: error?.message,
     });
+  const tags = createTags({ store, now });
 
   // People came to a pitch's lobby: each watcher not on it, not pushed about this pitch
   // in the last hour, gets one push on each of their devices. A token Apple says is no
@@ -1164,7 +1392,15 @@ export function createWatch({
   // `counted`: one who played before the pitch had a place is counted at their first
   // match after it has one. Best effort: what fails is logged, and the keep is taken
   // all the same.
-  async function keep({ pitch, at, accounts = [] }) {
+  async function keep({ pitch, at, made, n, accounts = [] }) {
+    // the game's tag (API.md "Tags"): every game kept on a pitch, a Quick Pitch's
+    // included. One that fails is logged; the backfill gives it.
+    if (Number.isSafeInteger(made) && Number.isSafeInteger(n))
+      try {
+        await tags.assign(pitchGameTarget(pitch, made, n));
+      } catch (error) {
+        failed("game tag", error);
+      }
     try {
       // a Quick Pitch counts its games, and nobody's: it is in no one's pitches
       if (isQuick(await store.get(`pitch#${pitch}`, "place"))) accounts = [];
@@ -1200,11 +1436,12 @@ export function createWatch({
   // The pitch server reads the record when a pitch opens (a signed `record` push):
   // serverRecord, or null for a code with no record.
   async function record({ pitch }) {
-    return serverRecord(
-      await store.get(`pitch#${pitch}`, "place"),
-      now(),
-      limits.fadeMs,
-    );
+    const row = await store.get(`pitch#${pitch}`, "place");
+    const tag =
+      isRecord(row) && !isQuick(row)
+        ? await tags.tagFor(pitchTarget(pitch))
+        : null;
+    return serverRecord(row, now(), limits.fadeMs, tag);
   }
 
   // A pitch was opened (its `open` push): a Quick Pitch remembers its first opening, so
