@@ -299,8 +299,8 @@ const GAME_PAGES = {
     title: `Sign in · ${SITE_TITLE}`,
     description: "Sign in to Kubb: Throwing Wood.",
     pwa: false,
-    // no count of its own (docs/ANALYTICS.md has no name for it)
-    counts: false,
+    // no screen of its own (docs/ANALYTICS.md has no name for it), but the counter is
+    // on: an account made from the mail's link counts account_created here
   },
 };
 
