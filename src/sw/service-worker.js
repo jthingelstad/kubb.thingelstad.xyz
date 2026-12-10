@@ -134,9 +134,11 @@ async function cachedFile(request) {
   return response;
 }
 
-// An avatar or badge icon (src/ui/art.js) at a size not in the cache: from the network,
-// kept for this build; with no network, the same picture at 128 px, which every build
-// caches whole (src/site/pwa.mjs precacheFiles).
+// An avatar or badge icon (src/ui/art.js) not in the cache: from the network, kept for
+// this build (so cache first from then on); with no network, the same picture at any
+// size already kept, the install's 128 px avatars first (src/site/pwa.mjs precacheFiles).
+const ART_SIZES = ["128", "64", "256", "512"];
+
 async function artFile(cache, request, path) {
   try {
     const response = await fetch(request);
@@ -145,10 +147,13 @@ async function artFile(cache, request, path) {
       return response;
     }
   } catch {
-    // offline: the 128 px picture below
+    // offline: the same picture at a size already kept, below
   }
-  const floor = await cache.match(path.replace(/-\d+\.png$/, "-128.png"));
-  return floor || fetch(request);
+  for (const size of ART_SIZES) {
+    const kept = await cache.match(path.replace(/-\d+\.png$/, `-${size}.png`));
+    if (kept) return kept;
+  }
+  return fetch(request);
 }
 
 self.addEventListener("fetch", (event) => {
