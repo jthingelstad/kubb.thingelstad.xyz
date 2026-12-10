@@ -569,19 +569,19 @@ pitches stack with the table is applied. The web shows nothing about accounts un
 `/versions.json`'s `social.accounts` is `true` (the web's `src/net/social.js`). The Apple
 apps call none of them before 2.1.
 
-| Call                 | Method | Body or query                                    | Answer                           |
-| -------------------- | ------ | ------------------------------------------------ | -------------------------------- |
-| `account/start`      | POST   | `{ email, turnstile, over13: true, newsletter }` | `202 { sent: true }`             |
-| `account/link`       | GET    | `?t=<token>`                                     | `200 { email }`                  |
-| `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account }` and the cookie |
-| `account`            | GET    |                                                  | `200 { account }`                |
-| `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                |
-| `account/card-token` | POST   | (no body)                                        | `200 { card, expires }`          |
-| `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                |
-| `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared        |
-| `account/export`     | GET    |                                                  | `200`, everything kept, as JSON  |
-| `account`            | DELETE |                                                  | `204`, the cookie cleared        |
-| `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`         |
+| Call                 | Method | Body or query                                    | Answer                                 |
+| -------------------- | ------ | ------------------------------------------------ | -------------------------------------- |
+| `account/start`      | POST   | `{ email, turnstile, over13: true, newsletter }` | `202 { sent: true }`                   |
+| `account/link`       | GET    | `?t=<token>`                                     | `200 { email }`                        |
+| `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account, made }` and the cookie |
+| `account`            | GET    |                                                  | `200 { account }`                      |
+| `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                      |
+| `account/card-token` | POST   | (no body)                                        | `200 { card, expires }`                |
+| `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                      |
+| `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared              |
+| `account/export`     | GET    |                                                  | `200`, everything kept, as JSON        |
+| `account`            | DELETE |                                                  | `204`, the cookie cleared              |
+| `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`               |
 
 The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
 me", "Watch a pitch"); they are closed the same way.
@@ -629,7 +629,10 @@ as ..." before the tap, or `404 expired`. `account/verify` takes the token, or t
 address and the code. A wrong code is `400 bad-code`; the fifth wrong code ends the login
 (its link too), and after that it is `404 expired`. A used, replaced or old link or
 code is `404 expired`. Two tries of one login at the same moment: one signs in. The
-first sign-in of an address makes its account. When the box was ticked the address goes
+first sign-in of an address makes its account, and its answer says so: `made` is `true`
+for the sign-in that made the account and `false` for every later one (Throwing Wood
+2.1.2, for the clients' anonymous `account_created` count, docs/ANALYTICS.md; an added
+key, so a client that does not read it is unchanged). When the box was ticked the address goes
 on the Buttondown list then (a list that does not answer is logged; the sign-in still
 works and the box stays off). The answer sets the session cookie.
 

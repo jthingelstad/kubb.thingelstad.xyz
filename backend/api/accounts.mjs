@@ -598,7 +598,9 @@ export function createAccounts({
     }
     const headers = await newSession(id);
     said("ok", { created: made });
-    return withHeaders(json(200, answer(acct)), headers);
+    // `made`: this sign-in made the account (its first), for the clients' anonymous
+    // account_created count; a key the 2.0 apps never read
+    return withHeaders(json(200, { ...answer(acct), made }), headers);
   }
 
   async function get(req) {

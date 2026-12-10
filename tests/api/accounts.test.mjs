@@ -214,6 +214,8 @@ for (const kind of ["memory", "dynamo"]) {
       body: { token: m.token },
     });
     assert.equal(v.status, 200);
+    assert.deepEqual(Object.keys(v.json).sort(), ["account", "made"]);
+    assert.equal(v.json.made, true, "the first sign-in made the account");
     const a = v.json.account;
     assert.match(a.id, /^[A-Za-z0-9_-]{16}$/);
     assert.equal(a.email, EMAIL);
@@ -239,7 +241,7 @@ for (const kind of ["memory", "dynamo"]) {
 
     const me = await s.call("GET", "/account", { cookie: s.cookieOf(v) });
     assert.equal(me.status, 200);
-    assert.deepEqual(me.json, v.json);
+    assert.deepEqual(me.json, { account: v.json.account });
 
     // the link is good once
     const again = await s.call("POST", "/account/verify", {
@@ -996,6 +998,24 @@ test("nothing kept names an address, token or code in the clear but the account'
     ["email"],
   );
 });
+
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: verify says whether this sign-in made the account`, async () => {
+    // for the clients' anonymous account_created count (docs/ANALYTICS.md): true once,
+    // for the first sign-in of an address, false for every one after, by link or code
+    const s = setup({ kind });
+    const first = await s.signIn();
+    assert.equal(first.res.json.made, true);
+    const second = await s.signIn();
+    assert.equal(second.res.json.made, false);
+    assert.equal(second.res.json.account.id, first.res.json.account.id);
+    // another address makes its own
+    const other = await s.signIn("someone.else@example.org");
+    assert.equal(other.res.json.made, true);
+    // GET account answers the account alone, as before
+    const me = await s.call("GET", "/account", { cookie: second.cookie });
+    assert.deepEqual(Object.keys(me.json), ["account"]);
+  });
 
 test("the nine kings are the engine's scenes", () => {
   const lua = fs.readFileSync("vendor/engine/core/scenes.lua", "utf8");
