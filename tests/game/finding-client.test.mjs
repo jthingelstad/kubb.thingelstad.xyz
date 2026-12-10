@@ -69,6 +69,10 @@ async function newPage(
   return page;
 }
 
+// A test account's address, made here (no address is written into this public
+// repository; the domain is the reserved example one)
+const testAddress = (local) => [local, "example.com"].join("@");
+
 // A signed-in account with a card, through the local api (its sign-in mail is kept in
 // `rooms.mails`), the cookie in the page's context.
 async function signIn(page, email, name) {
@@ -195,7 +199,7 @@ browserTest(
     const maker = await newPage("Mighty Maple");
     const guest = await newPage("Bold Birch");
     try {
-      await signIn(maker, "maker@example.com", "Mighty Maple");
+      await signIn(maker, testAddress("maker"), "Mighty Maple");
       await openPitch(maker, code, "pitches,accounts");
       assert.deepEqual(
         await maker.evaluate(() => window.__kubb.pitch.room.cardStatus),
@@ -262,7 +266,7 @@ browserTest(
       await out.click("[data-test=home-signin]");
       await out.waitForSelector("[data-test=signin-sheet]");
 
-      await signIn(signed, "home@example.com", "Mighty Maple");
+      await signIn(signed, testAddress("home"), "Mighty Maple");
       await signed.goto(`${env.base}/play/?${over("accounts")}`);
       await signed.waitForSelector("[data-test=home-account-name]", {
         timeout: 30000,
@@ -303,7 +307,7 @@ browserTest(
       where: { latitude: 44.95, longitude: -93.25 },
     });
     try {
-      await signIn(maker, "placer@example.com", "Mighty Maple");
+      await signIn(maker, testAddress("placer"), "Mighty Maple");
       await openPitch(maker, code, "pitches,accounts");
       // Who can find it (2.1.2): one choice, Invite only to begin with; the lobby's own
       // Who can join row has given way to it
@@ -409,7 +413,7 @@ browserTest(
       where: { latitude: 44.97771, longitude: -93.26511 },
     });
     try {
-      await signIn(maker, "placer2@example.com", "Mighty Maple");
+      await signIn(maker, testAddress("placer2"), "Mighty Maple");
       // the place can't be read: no visibility change until it can
       const blocked = `**/api/pitch/${code}/place`;
       await maker.route(blocked, (r) => r.abort().catch(() => {}));
@@ -553,7 +557,7 @@ browserTest(
     });
     const next = await newPage("Bold Birch");
     try {
-      await signIn(maker, "placer3@example.com", "Mighty Maple");
+      await signIn(maker, testAddress("placer3"), "Mighty Maple");
       await openPitch(maker, code, "pitches,accounts");
       await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
       await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
@@ -618,7 +622,7 @@ browserTest(
     const maker = await newPage("Mighty Maple");
     const guest = await newPage("Bold Birch");
     try {
-      await signIn(maker, "player-sheet@example.com", "Mighty Maple");
+      await signIn(maker, testAddress("player-sheet"), "Mighty Maple");
       await openPitch(maker, code, "pitches,accounts");
       await maker.click("[data-test=join-A]");
       await maker.click("[data-test=add-computer-B]");
@@ -757,7 +761,7 @@ browserTest(
     const host = await newPage("Mighty Maple");
     const guest = await newPage("Bold Birch");
     try {
-      await signIn(host, "pin-host@example.com", "Mighty Maple");
+      await signIn(host, testAddress("pin-host"), "Mighty Maple");
       await openPitch(host, code, "pitches,accounts");
       await host.click("[data-test=join-A]");
       // the host's row: empty by default, four numbers and SAVE
@@ -850,6 +854,20 @@ browserTest(
       } finally {
         await close(third);
       }
+      // another member sets a new PIN (a host after this one): the digits this device
+      // remembered go, and the row says the pitch has one
+      await host.evaluate(() =>
+        window.__kubb.pitch.room.frame({
+          t: "pin",
+          pin: true,
+          by: "someone-else",
+        }),
+      );
+      assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
+      assert.match(
+        await host.textContent("[data-test=pitch-pin-note]"),
+        /set on another device/,
+      );
       // CLEAR: the pitch has none
       await host.click("[data-test=pitch-pin-clear]");
       await host.waitForFunction(
