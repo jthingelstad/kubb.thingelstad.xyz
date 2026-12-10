@@ -95,11 +95,10 @@ export function precacheFiles({ config, assets, dist = "dist" }) {
     if (name.endsWith(".woff2")) files.add(`/shared/fonts/${name}`);
   for (const name of fs.readdirSync(`${dist}/sounds`))
     files.add(`/sounds/${name}`);
-  // every avatar and badge icon at 128 px (src/ui/art.js), about 1.4 MB: offline, a
-  // picture asked for at another size is answered with this one (the worker's artFile)
-  for (const group of ["avatars", "badges"])
-    for (const name of fs.readdirSync(`${dist}/art/${group}`))
-      if (name.endsWith("-128.png")) files.add(`/art/${group}/${name}`);
+  // the 28 avatars at 128 px (src/ui/art.js), about 350 KB, so anyone's avatar shows
+  // offline; badge icons are kept the first time each is shown (the worker's artFile)
+  for (const name of fs.readdirSync(`${dist}/art/avatars`))
+    if (name.endsWith("-128.png")) files.add(`/art/avatars/${name}`);
   files.delete(undefined);
   files.delete(null);
   const list = [...files].sort();

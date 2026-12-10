@@ -1704,8 +1704,8 @@ host alone is the app; throwingwood.com's reading pages are not.
   version hashes every page and file it caches. Install fetches the four pages
   (`precachePages`) and every file they load (`precacheFiles`: the client, its CSS, the
   neighbours' worker, the wasm, each carried engine's Lua bundle, the styles, fonts,
-  sounds, icons, the home's scripts and every avatar and badge icon at 128 px; about
-  6 MB) and fails whole if one fails,
+  sounds, icons, the home's scripts and the 28 avatars at 128 px, about 350 KB of
+  them) and fails whole if one fails,
   or if a game page is not this build's (it must name `BUILD.main`, the client it
   caches: during a deploy, or before CloudFront's copies are invalidated, an older page
   can answer); the browser installs it on a later visit. The deploy publishes `sw.js`
@@ -1718,8 +1718,9 @@ host alone is the app; throwingwood.com's reading pages are not.
     offline" page with a link to the launcher.
   - A cached file: from the cache. A hashed `/assets/` file not cached (a page newer
     than the worker) is fetched and kept.
-  - An avatar or badge icon (`/art/`, `src/ui/art.js`) at a size not cached: fetched
-    and kept; with no network, the same picture at 128 px.
+  - An avatar or badge icon (`/art/`, `src/ui/art.js`) not cached: fetched and kept,
+    then served from the cache; with no network, the same picture at any size already
+    kept. Badge icons are kept the first time each is shown, never at install.
   - Never from the cache: `/api/`, `version.json` (so `src/net/freshness.js` still
     sees a deploy), `versions.json`, `revision.json`, `sw.js` itself, other origins
     (the pitch server), range requests.
