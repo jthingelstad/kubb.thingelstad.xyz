@@ -937,8 +937,11 @@ test("the version label: package.json's version and the newest engine's, never t
     releaseOf("2.3.4", sha, [{ mm: "5.6", version: "5.6.7" }]).text,
     "2.3.4 (5.6.7)",
   );
-  // 1.13 kept live beside 2.1 for the App Store's 2.0 apps (docs/ENGINES.md)
-  assert.equal(release.detail, `Also plays ${carried[1].version}`);
+  // 2.1 and 1.13 kept live beside 3.0 for the 2.1.2 and 2.0 apps (docs/ENGINES.md)
+  assert.equal(
+    release.detail,
+    `Also plays ${carried[1].version} and ${carried[2].version}`,
+  );
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
   assert.equal(releaseOf("0.2.0", sha, two).detail, "Also plays 0.9.0");

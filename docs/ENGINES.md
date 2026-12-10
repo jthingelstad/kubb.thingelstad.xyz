@@ -15,7 +15,8 @@ versions." Engines are versioned by release since then (kubb-engine docs/VERSION
 "Versions follow the release"): the App Store's iPhone 2.0.0 plays engine 1.13, and the
 next minor, 2.1.0, comes with app 2.1.0. So when the web takes 2.1, 1.13 stays live, and
 a pitch with a 2.0.0 iPhone on it plays 1.13 while a pitch of web tabs (or 2.1 iPhones)
-plays 2.1.
+plays 2.1. Since web 1.75.0 the newest is 3.0 (app 3.0), with 2.1 live for the 2.1.2
+apps (TestFlight build 675) and 1.13 for the App Store's 2.0.
 
 - **Sync** a new minor with `--keep` (`npm run vendor:sync -- --tag vX.Y.0 --keep --repo
 ../kubb-engine`). The engine it replaces moves to `vendor/engines/<mm>/`, pinned in
@@ -27,7 +28,10 @@ plays 2.1.
   the version label's "Also plays") name both; browser tests of a pitch play the newest by
   default and the live older one where a page announces only it; and the new minor's
   CHANGELOG and docs/CLIENTS.md section say what else the page must do (for 2.1, Kid:
-  docs/CLIENT.md "Kid matches").
+  docs/CLIENT.md "Kid matches"; for 3.0, the pitch's fields: docs/MULTIPLAYER.md "Making
+  a pitch"). A newest minor of 0 has no minor below it, so `tests/net/live-engines` uses
+  the checkout's live older engine, and a match fixture played on the newest
+  (`tests/fixtures/solo-3.0-seed2.json`, by `tools/reel/solo.mjs`) is written afresh.
 - **Live** means the page announces it on a pitch beside the newest (`Pitch.carries` is
   `engines.live()`: the newest and each live older engine, newest first), so the room's
   engine (`pitch.engineFor`, "Playing together") is the newest every player and the host
@@ -65,8 +69,8 @@ is in this file's git log.
 `vendor/engine/` is the newest engine, kubb-engine at the tag in `vendor/engine.json`,
 byte for byte, never edited by hand. The supported set is written in that one file (its
 `tag`, and `older`: each older engine by major.minor, `live: true` or `replaysUntil`;
-since web 1.45.0 the newest is 2.1 and `older` holds 1.13, live, for the App Store's 2.0
-apps), read by the build, the registry and the reels'
+since web 1.75.0 the newest is 3.0 and `older` holds 2.1 and 1.13, both live, for the
+2.1.2 and the App Store's 2.0 apps), read by the build, the registry and the reels'
 `REEL_ENGINES`.
 
 | Command                                      | What it does                                                                                                                                              |
@@ -98,9 +102,10 @@ the iPhone and TV apps read them.
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`pitch.engineFor`; the engine's `docs/PITCH.md` "The room's engine"). The page announces
-the newest and each live older engine, `me = { engine: "2.1+engines", engines: ["2.1",
-"1.13"] }` today, with `engine` spoken down to the room's, `"1.13+engines"`, on a pitch
-that plays 1.13 (one with a 2.0 iPhone on it). A player whose
+the newest and each live older engine, `me = { engine: "3.0+engines", engines: ["3.0",
+"2.1", "1.13"] }` today, with `engine` spoken down to the room's, `"1.13+engines"` on a
+pitch that plays 1.13 (one with a 2.0 iPhone on it) or `"2.1+engines"` on one with a
+2.1.2 iPhone. A player whose
 client carries no engine in common (an iPhone build older than every live engine, an
 old tab) leaves the pitch unable to start, and the lobby says so kindly, naming nobody as at fault (`Pitch.blockedText`,
 `src/net/pitch.js`; the words in `src/net/update-words.js`; docs/VERSIONS.md "What a

@@ -2,9 +2,9 @@
 // days"): the page announces the newest and every live older engine, so a pitch with a
 // player whose client carries only the older one (the App Store's iPhone, a minor
 // behind) plays on that one, and a pitch of current clients on the newest. The older
-// engine is made at test time (tests/engine/engine-fixture.mjs): the vendored sources
-// with only the version changed, one minor below, so the two play alike but name
-// themselves apart. This file registers it as the room's second engine, so it keeps
+// engine is the checkout's live older one, or, when it carries none, made at test time
+// (tests/engine/engine-fixture.mjs): the vendored sources with only the version
+// changed, one minor below, so the two play alike but name themselves apart. This file registers it as the room's second engine, so it keeps
 // its own module state apart from tests/net/room-engines.test.mjs (the one engine).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -30,12 +30,18 @@ import {
 import { roomMinor } from "../../src/net/room-engine.js";
 import { writeEngineTree } from "../engine/engine-fixture.mjs";
 
-const [current] = carriedEngines();
+// The older engine: the checkout's own live older engine when it carries one (2.1
+// beside 3.0), else one made a minor below the newest (a minor of 0 has none below).
+const [current, kept] = carriedEngines();
 const [major, minor] = current.mm.split(".").map(Number);
-const OLD = `${major}.${minor - 1}`;
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kubb-live-engine-"));
-writeEngineTree(dir, `${OLD}.9`);
-test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+const OLD = kept?.mm ?? `${major}.${minor - 1}`;
+let dir = kept?.dir;
+if (!dir) {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), "kubb-live-engine-"));
+  writeEngineTree(dir, `${OLD}.9`);
+  const made = dir;
+  test.after(() => fs.rmSync(made, { recursive: true, force: true }));
+}
 
 const newest = await Engine.create({ sources: bundleLua(current.dir) });
 const older = await Engine.create({ sources: bundleLua(dir) });

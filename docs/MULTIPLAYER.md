@@ -151,8 +151,14 @@ today both kinds write the document and the pitch server as below.
 
 MAKE THE PITCH (go) and CANCEL (home). MAKE lists the place first (Open, nearby: PUT
 `pitch/<code>/place` with `listed: true` and the maker's proof); a refusal is said in
-the card, which stays, and nothing is written. Then it writes the document (the options
-with the scene, `open`, `pitchName`) and sends the PIN, and the lobby opens. A reload
+the card, which stays, and nothing is written. Then it writes the document and sends the
+PIN, and the lobby opens. On engine 3.0 (web 1.75.0; feature `pitchFixed`) the document
+is the game's options by `setOptions`, which takes no scene, then the pitch's own fields
+by `pitch.setPitch { scene, open, name }`, `open` written both ways; on an older engine
+the scene goes in `setOptions`, then `setAccess` and `pitchName`. Both land where 1.13
+reads them (`settings.scene`, `open`, `pitchName`), so the 2.0 apps see the same pitch. A
+3.0 client never sends `setAccess`, and the host's later option writes send the scene
+only to an older engine (`gameOptions` in `src/net/lobby.js`). A reload
 before MAKE shows the card again. Nothing on the card changes afterwards: the lobby shows
 the scene, Who can find it and the PIN read only, for the host too, and a host who took
 over keeps what the pitch was made with. Local tests not about it make a pitch as before
@@ -956,7 +962,10 @@ keep these the same, or the two disagree on screen:
   the device that set it. The game's options stay the host's. A guest's card makes a
   couch pitch: the scene only, Invite only, no PIN, with SIGN IN for a lasting one (the
   card comes back with every step). The pitch server still takes `open` and `pin`
-  changes from the App Store's 2.0 app.
+  changes from the App Store's 2.0 app. On engine 3.0 (web 1.75.0) the document is made
+  with `setOptions` (the game's options, no scene) and `pitch.setPitch { scene, open,
+name }`, read back with `pitch.pitchOf`; no `setAccess`, and no scene in a later
+  `setOptions` (an older engine's pitch still names it).
 - What a pitch says when a member is too old to share an engine (docs/VERSIONS.md "What a
   pitch says", `src/net/update-words.js`): the host hears who needs to update, everyone
   else that a player does, and nobody is named as at fault.

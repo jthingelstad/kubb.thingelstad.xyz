@@ -1159,7 +1159,7 @@ test("small helpers: areas, distance, the push's words, names, seat accounts, th
   assert.ok(!pitchNameValid(NAMES, "Sapling Meadow"), "a house pitch's own");
   assert.ok(!pitchNameValid(NAMES, "Brave Kings Hill"));
   assert.ok(!pitchNameValid(NAMES, null));
-  assert.equal(PITCH_NAME_LIST.engine, "2.1.2");
+  assert.equal(PITCH_NAME_LIST.engine, "3.0.0");
   assert.deepEqual(seatAccounts({}), []);
   assert.deepEqual(seatAccounts({ accounts: null }), []);
   // the cards' shape (push.mjs accountsOf): each account once, empty seats left out

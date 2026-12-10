@@ -1,7 +1,8 @@
 // A live older engine on a pitch (docs/ENGINES.md "Play on the newest and the live,
 // replays for 28 days") through the real controller, the built site and the local
 // pitch server and api (tools/pitch-dev.mjs). The site's own live older engine is used
-// when it carries one (1.13 beside 2.1 since web 1.45.0, for the App Store's 2.0 apps).
+// when it carries one (2.1 and 1.13 beside 3.0 since web 1.75.0, for the 2.1.2 and the
+// App Store's 2.0 apps; the first of them, 2.1, stands for the older engine).
 // When it carries none, the built site is given one after it is built: a second engine
 // made at test time (tests/engine/engine-fixture.mjs: the vendored sources with only the
 // version changed, one minor below the newest) as a bundle beside the newest's, marked
@@ -53,6 +54,16 @@ const LIVE = carriedEngines().find(
 );
 const OLD = LIVE?.mm ?? `${major}.${minor - 1}`;
 const OLD_VERSION = LIVE?.version ?? `${OLD}.9`;
+// what a page announces: the newest and every live older engine, newest first (3.0, 2.1
+// and 1.13 since web 1.75.0), or the newest and the one made here
+const ALL = LIVE
+  ? [
+      NEW,
+      ...carriedEngines()
+        .filter((e) => e.mm !== NEW && pinned.older?.[e.mm]?.live === true)
+        .map((e) => e.mm),
+    ]
+  : [NEW, OLD];
 
 // The built site at root given a live older engine: its bundle under assets/, and an
 // entry in every page's engines map.
@@ -205,10 +216,10 @@ browserTest(
     const host = await join(code, "Happy Hazel");
     const guest = await join(code, "Lucky Larch");
     try {
-      // what a page carries: the newest and the live older one, newest first
+      // what a page carries: the newest and the live older ones, newest first
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.live()),
-        [NEW, OLD],
+        ALL,
       );
       await seat(host, guest);
       await only(guest, [OLD]);
@@ -264,10 +275,10 @@ browserTest(
       await seat(host, guest);
       await waitFor(
         guest,
-        ([n, o]) =>
+        ([n, all]) =>
           window.__kubb.pitch.room.me.engine === `${n}+engines` &&
-          window.__kubb.pitch.room.me.engines.join() === `${n},${o}`,
-        [NEW, OLD],
+          window.__kubb.pitch.room.me.engines.join() === all,
+        [NEW, ALL.join()],
       );
       assert.equal(await roomEngine(host), NEW);
       await calmLobby(host);

@@ -61,6 +61,9 @@ import {
   compareEngines,
   engineConstants,
   pitchFeatures,
+  setPitch,
+  pitchFixed,
+  gameOptions,
   optionRows,
   ENGINE,
 } from "./lobby.js";
@@ -615,11 +618,17 @@ export class Pitch {
           ? (spinPitchName(sceneId(scene), Math.floor(Math.random() * 2 ** 31))
               ?.name ?? null)
           : null;
-      // the document as made: the options, who can join, the name
+      // the document as made: the game's options, then the pitch's own fields. Engine
+      // 3.0 writes the pitch's with setPitch (scene, who can join, name); an older
+      // engine with the scene in setOptions, setAccess and the name. Who can join is
+      // written both ways: a retry after a failed Open write must land on Invite only.
       const made = ({ scene, open, name }) =>
         this.write((doc) => {
-          let d = setOptions(doc, { ...o, scene }) ?? lobbyOf(doc);
-          // both ways: a retry after a failed Open write must land on Invite only
+          let d = setOptions(doc, gameOptions(o, scene)) ?? lobbyOf(doc);
+          if (pitchFixed())
+            return (
+              setPitch(d, { scene, open: !!open, name: name ?? null }) ?? d
+            );
           d = setAccess(d, !!open) ?? d;
           return name ? (withPitchName(d, name) ?? d) : d;
         });
@@ -1663,8 +1672,8 @@ export class Pitch {
       ...prefs.get("pitchOptions", {}),
       [k]: v,
     });
-    // every write names the scene (engine 0.14): the engine holds the surface and
-    // set to it
+    // before engine 3.0 every write names the scene (0.14): the engine holds the
+    // surface and set to it; 3.0 is sent the game's options alone (gameOptions)
     return this.write((d) => {
       // Someone can join or leave between a pick and its compare-and-set.
       // A stale pick must not change the new catalogue's options.
@@ -1672,7 +1681,7 @@ export class Pitch {
         return;
       return setOptions(
         d,
-        { scene: sceneId(optionsOf(d, mm).scene), [k]: v },
+        gameOptions({ [k]: v }, sceneId(optionsOf(d, mm).scene), mm),
         mm,
       );
     });
@@ -2015,7 +2024,11 @@ export class Pitch {
     this.write((d) =>
       d.settings?.togo
         ? null
-        : setOptions(d, { scene: sceneId(optionsOf(d, mm).scene), togo }, mm),
+        : setOptions(
+            d,
+            gameOptions({ togo }, sceneId(optionsOf(d, mm).scene), mm),
+            mm,
+          ),
     );
   }
 

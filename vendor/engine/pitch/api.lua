@@ -24,6 +24,12 @@ local object, NULL = json.object, json.null
 
 local R = {}
 
+local function pitchFields()
+	local out = {}
+	for i, f in ipairs(lobby.PITCH_FIELDS) do out[i] = object { key = f.key, at = f.at } end
+	return out
+end
+
 -- Every constant a client needs, as the JavaScript exports them, and the engine's own.
 function R.constants()
 	local options = {}
@@ -42,6 +48,8 @@ function R.constants()
 		ENGINE = lobby.ENGINE, SEAT_LEVELS = { table.unpack(lobby.SEAT_LEVELS) },
 		THROW_LEVELS = { table.unpack(tw.plan.THROW_LEVELS) },   -- a person's (me.throw), since 1.3
 		SERIES = { table.unpack(lobby.SERIES) },   -- best of (since 1.13.1)
+		-- (3.0) the pitch's fields and where the document keeps them, and the game's options
+		PITCH_FIELDS = pitchFields(), GAME_OPTIONS = { table.unpack(lobby.GAME_OPTIONS) },
 	}
 end
 
@@ -56,6 +64,9 @@ function R.sideOf(a) return lobby.sideOf(a.doc, a.id) end
 function R.joinTeam(a) return lobby.joinTeam(a.doc, a.id, a.side) end
 function R.setOptions(a) return lobby.setOptions(a.doc, a.options) end
 function R.setAccess(a) return lobby.setAccess(a.doc, a.open) end
+-- the pitch's own fields (since 3.0)
+function R.pitchOf(a) return lobby.pitchOf(a.doc) end
+function R.setPitch(a) return lobby.setPitch(a.doc, a.pitch) end
 function R.openListing(a) return lobby.openListing(a.doc, a.members, a.over) end
 function R.pruneTeams(a) return lobby.pruneTeams(a.doc, a.present) end
 function R.lineup(a) return lobby.lineup(a.doc, a.members) end
@@ -107,7 +118,7 @@ end
 -- lists is one every player has.
 function R.features()
 	return object { applyFrom = true, rebuild = true, togoBlind = true, reasons = true, snapshotEngine = true,
-		decideVerify = true, series = true, engine = lobby.ENGINE }
+		decideVerify = true, series = true, pitchFixed = true, engine = lobby.ENGINE }
 end
 function R.rider(a) return sync.rider(a.n, a.seq, a.action, a.bytes, a.client, a.engine) end
 function R.asciiSize(a) return js.asciiSize(a.value) end

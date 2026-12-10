@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "1.75.0",
+    "date": "2026-12-10",
+    "engine": "3.0.0",
+    "notes": [
+      "The game now runs on engine 3.0. Pitches with the 2.0 and 2.1 iPhone and iPad apps still play."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "3.0.0",
+    "date": "2026-12-10",
+    "throws": "same",
+    "notes": [
+      "Play is unchanged. A pitch keeps the scene, who can join and the name it was made with, and each game's options stay the host's."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.74.0",
     "date": "2026-12-10",
     "engine": "2.1.2",
