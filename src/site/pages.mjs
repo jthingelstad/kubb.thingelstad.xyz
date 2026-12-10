@@ -310,6 +310,8 @@ const GAME_PAGES = {
     title: `Sign in a TV · ${SITE_TITLE}`,
     description: "Sign in an Apple TV to Kubb: Throwing Wood.",
     pwa: false,
+    // the address carries the TV's code: nothing counted here
+    counts: false,
   },
   // /t/<TAG> (3.0, src/ui/tag-page.js): what a tag names. CloudFront serves this one
   // page for every tag (infra/viewer-request.js); the page reads the tag from its address
