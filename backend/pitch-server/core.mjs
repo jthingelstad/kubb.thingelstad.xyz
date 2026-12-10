@@ -152,9 +152,9 @@ export const LIMITS = Object.freeze({
   // ... and a running match none of whose people has been on for 10 minutes is ended,
   // the pitch back in its lobby, so whoever is on can play (it waited for them before).
   abandonMs: 10 * 60 * 1000,
-  // A couch pitch (Throwing Wood 3.0: the api's pitch record says `couch`) ends 24 hours
+  // A Quick Pitch (Throwing Wood 3.0: the api's pitch record says `quick`) ends 24 hours
   // after the last person leaves it, not 30 days; its games are kept (the api's).
-  couchIdleMs: 24 * 3600 * 1000,
+  quickIdleMs: 24 * 3600 * 1000,
 });
 
 // The owner's open calls (docs/PITCH-SERVER.md section 11), each a named option with
@@ -1416,7 +1416,7 @@ function onJoin(cx, conn, c, msg) {
   if (!ROLES.includes(role))
     throw new PitchError("bad-message", "`role` is player or observer.");
   // A pitch that has faded (PROTOCOL.md "The pitch record"): pulled up, 90 days with no
-  // game, or a couch pitch that ended. Revision 2 cannot say so: no-pitch, as a code
+  // game, or a Quick Pitch that ended. Revision 2 cannot say so: no-pitch, as a code
   // nobody has used.
   if (recordFaded(st)) {
     if (rev >= CARD_REVISION)
@@ -2033,7 +2033,7 @@ function onClose(cx, conn) {
 // ---------- the pitch record (Throwing Wood 3.0) ----------
 //
 // The api keeps each 3.0 pitch's record (backend/api/API.md "The pitch record"): its
-// name, scene, who can join (`open`), whether it is a couch pitch, whether it has faded
+// name, scene, who can join (`open`), whether it is a Quick Pitch, whether it has faded
 // and its PIN's salted hash. The object reads it when a pitch opens (a signed `record`
 // read, src/pitch-do.mjs) and hands it in as a `record` event. A record that is `fixed`
 // (made as a 3.0 pitch) writes its fields into the lobby where the engine's PITCH_FIELDS
@@ -2053,7 +2053,7 @@ export function cleanRecord(r) {
     scene: str(r.scene, 40),
     open: typeof r.open === "boolean" ? r.open : null,
     fixed: r.fixed === true,
-    couch: r.couch === true,
+    quick: r.quick === true,
     opened: Number.isSafeInteger(r.opened) ? r.opened : null,
     faded: r.faded === true,
     pin:
@@ -2067,18 +2067,18 @@ export function cleanRecord(r) {
 
 const fixedRecord = (st) => Boolean(st.record?.fixed) && !st.opts.house;
 
-// Faded: pulled up or 90 days with no game (the api says), or a couch pitch that was
+// Faded: pulled up or 90 days with no game (the api says), or a Quick Pitch that was
 // opened and has since ended (the object wiped it 24 hours after the last person left,
 // so it is fresh again).
 export const recordFaded = (st) =>
   Boolean(st.record) &&
   !st.opts.house &&
   (st.record.faded ||
-    (st.fresh && st.record.couch && st.record.opened !== null));
+    (st.fresh && st.record.quick && st.record.opened !== null));
 
 // How long the pitch is kept with nobody on it.
 const idleOf = (st) =>
-  st.record?.couch ? st.opts.limits.couchIdleMs : st.opts.limits.idleMs;
+  st.record?.quick ? st.opts.limits.quickIdleMs : st.opts.limits.idleMs;
 
 // The record read. The PIN is a 3.0 pitch's from its making: the record's hash, or none.
 function onRecord(cx, record) {

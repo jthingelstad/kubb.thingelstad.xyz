@@ -232,17 +232,17 @@ export const FADED_WORDS = {
   text: "Nobody has played here in a long time. Its games are kept, but no new game starts here. Start a pitch of your own.",
 };
 
-// POST pitches' body (API.md "The pitch record"): a couch pitch is its name and scene
+// POST pitches' body (API.md "The pitch record"): a Quick Pitch is its name and scene
 // alone; a lasting one its mode, a point only when nearby, a PIN only when given
 export function pitchBody({
-  couch,
+  quick,
   name,
   scene,
   mode,
   pin = null,
   point = null,
 }) {
-  if (couch) return { name, scene, couch: true };
+  if (quick) return { name, scene, quick: true };
   return {
     name,
     scene,
@@ -741,7 +741,7 @@ export class Pitch {
   }
 
   // The making card before the pitch exists: MAKE THE PITCH asks the api for it
-  // (POST pitches: a lasting pitch signed in, a couch pitch as a guest), then this page
+  // (POST pitches: a lasting pitch signed in, a Quick Pitch as a guest), then this page
   // takes its code. Resolves true once made; CANCEL goes home.
   makeRecord() {
     const saved = prefs.get("pitchOptions", {});
@@ -788,7 +788,7 @@ export class Pitch {
       nearby: true,
       signedIn,
       pin: true,
-      // a guest makes a couch pitch, or signs in here for a lasting one: the card
+      // a guest makes a Quick Pitch, or signs in here for a lasting one: the card
       // comes back, signed in, on the scene picked
       onSignIn: async (sc) => {
         if (!(await this.signIn())) return false;
@@ -805,9 +805,9 @@ export class Pitch {
         // the api takes only a name from the engine's lists: with names off the card
         // has none, so the pitch takes one spun from the scene's words
         const pitchName = name ?? spin(sc)?.name ?? null;
-        const couch = !signedIn;
+        const quick = !signedIn;
         const body = pitchBody({
-          couch,
+          quick,
           name: pitchName,
           scene: sc,
           mode,
@@ -828,7 +828,7 @@ export class Pitch {
         });
         this.takeCode(rec.code);
         this.fixed = true;
-        this.madePin = couch ? null : pin || null;
+        this.madePin = quick ? null : pin || null;
         this.pinDigits = this.madePin;
         this.madeWith = {
           scene: typeof rec.scene === "string" ? rec.scene : sc,
@@ -866,7 +866,7 @@ export class Pitch {
   // The card over a new pitch's lobby, for its maker. MAKE THE PITCH lists it first
   // (Open, nearby: the place, from the maker's proof), then writes the document (the
   // scene, open or invite only, the name), then the PIN; a refused listing leaves the
-  // card up and nothing written. A guest's card makes a couch pitch (3.0): the scene
+  // card up and nothing written. A guest's card makes a Quick Pitch (3.0): the scene
   // only, Invite only, unless they sign in on it. The choices go into the document and
   // the pitch server as today; the api's pitch record (a later step) takes them from
   // the same onMake.
@@ -909,7 +909,7 @@ export class Pitch {
       // a PIN is set only over revision 3 (PROTOCOL.md 4c): with the pitches switch off
       // this page joins with 2, so the card offers none
       pin: (room.rev ?? 0) >= REVISION_CARDS,
-      // 3.0 (Jamie, 2026-12-10): a guest starts a couch pitch (Invite only, no PIN, never
+      // 3.0 (Jamie, 2026-12-10): a guest starts a Quick Pitch (Invite only, no PIN, never
       // listed) or signs in here for a lasting one; the card comes back, signed in, on
       // the scene picked
       onSignIn:
@@ -1534,7 +1534,7 @@ export class Pitch {
   }
 
   // A 3.0 pitch whose record has faded (90 days with no game, its maker pulled up
-  // stakes, or a couch pitch a day after its last player left): the card says so on
+  // stakes, or a Quick Pitch a day after its last player left): the card says so on
   // the pitch's own scene, under its name (PROTOCOL.md 4d)
   showFaded(pitch) {
     const scene = sceneId(pitch?.scene ?? "day");

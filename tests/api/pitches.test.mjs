@@ -1,5 +1,5 @@
 // The pitch record (Throwing Wood 3.0; backend/api/social.mjs, API.md "The pitch
-// record"): making a lasting pitch and a couch pitch, reading it back, the owner's PIN,
+// record"): making a lasting pitch and a Quick Pitch, reading it back, the owner's PIN,
 // pulling up stakes, account/pitches, the 90-day fade, and the signed `record` read the
 // pitch server makes when a pitch opens. Every route over the memory table and over the
 // DynamoDB table on a fake; nothing here calls out.
@@ -158,13 +158,13 @@ function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
 const product = (lines, action) =>
   lines.filter((l) => l.event === "product" && l.action === action);
 
-test("fadedAt: pulled up, 90 days from the last game or the making, never a couch pitch", () => {
+test("fadedAt: pulled up, 90 days from the last game or the making, never a Quick Pitch", () => {
   const f = SOCIAL_LIMITS.fadeMs;
   assert.equal(fadedAt({ made: T0 }, T0 + f - 1), null);
   assert.equal(fadedAt({ made: T0 }, T0 + f), T0 + f);
   assert.equal(fadedAt({ made: T0, last: T0 + DAY }, T0 + f), null);
   assert.equal(fadedAt({ made: T0, faded: T0 + 5 }, T0 + 6), T0 + 5);
-  assert.equal(fadedAt({ made: T0, couch: true }, T0 + 10 * f), null);
+  assert.equal(fadedAt({ made: T0, quick: true }, T0 + 10 * f), null);
   // a place from before 3.0 fades from its last change
   assert.equal(fadedAt({ changed: T0 }, T0 + f), T0 + f);
 });
@@ -181,7 +181,7 @@ for (const kind of ["memory", "dynamo"]) {
     const s = setup({ kind });
     const a = await s.signIn("maker@example.com");
     const b = await s.signIn("other@example.com");
-    // signed out: only a couch pitch
+    // signed out: only a Quick Pitch
     assert.equal((await s.make(null)).status, 401);
     const bad = async (body, error) =>
       assert.equal((await s.make(a.cookie, body)).json.error, error);
@@ -192,7 +192,7 @@ for (const kind of ["memory", "dynamo"]) {
     await bad({ mode: "open", point: POINT }, "bad-point");
     await bad({ pin: "12345" }, "bad-pin");
     await bad({ pin: 1234 }, "bad-pin");
-    await bad({ couch: "yes" }, "bad-message");
+    await bad({ quick: "yes" }, "bad-message");
 
     const made = await s.make(a.cookie, {
       mode: "nearby",
@@ -210,7 +210,7 @@ for (const kind of ["memory", "dynamo"]) {
         scene: "beach",
         mode: "nearby",
         open: true,
-        couch: false,
+        quick: false,
         listed: true,
         pin: true,
         pinCode: "0427",
@@ -280,25 +280,25 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await s.make(a.cookie)).status, 429);
   });
 
-  test(`${kind}: a couch pitch: no sign-in, invite only, no owner, never listed`, async () => {
+  test(`${kind}: a Quick Pitch: no sign-in, invite only, no owner, never listed`, async () => {
     const s = setup({ kind });
     const bad = async (body, error) =>
       assert.equal(
-        (await s.make(null, { couch: true, ...body })).json.error,
+        (await s.make(null, { quick: true, ...body })).json.error,
         error,
       );
     await bad({ mode: "open" }, "bad-mode");
     await bad({ point: POINT }, "bad-point");
     await bad({ pin: "1234" }, "bad-pin");
-    const made = await s.make(null, { couch: true });
+    const made = await s.make(null, { quick: true });
     assert.equal(made.status, 201);
     const p = made.json.pitch;
-    assert.equal(p.couch, true);
+    assert.equal(p.quick, true);
     assert.equal(p.mode, "invite");
     assert.equal(p.open, false);
     assert.equal(p.mine, false);
     assert.equal(p.pin, false);
-    assert.equal(product(s.lines, "pitch-make").at(-1).kind, "couch");
+    assert.equal(product(s.lines, "pitch-make").at(-1).kind, "quick");
     // the record the pitch server reads
     const r = await s.record(p.code);
     assert.equal(r.status, 200);
@@ -307,7 +307,7 @@ for (const kind of ["memory", "dynamo"]) {
       scene: "beach",
       open: false,
       fixed: true,
-      couch: true,
+      quick: true,
       opened: null,
       faded: false,
       pin: null,
@@ -325,7 +325,7 @@ for (const kind of ["memory", "dynamo"]) {
       200,
     );
     assert.equal((await s.record(p.code)).json.pitch.opened, T0 + 5);
-    // a couch pitch's games count, nobody's
+    // a Quick Pitch's games count, nobody's
     const a = await s.signIn("player@example.com");
     await s.keep(p.code, 1, { A: [a.id], B: [null] });
     const row = await s.store.get(`pitch#${p.code}`, "place");
@@ -336,7 +336,7 @@ for (const kind of ["memory", "dynamo"]) {
         .pitches.length,
       0,
     );
-    // a couch pitch does not fade at 90 days: the pitch server ends it
+    // a Quick Pitch does not fade at 90 days: the pitch server ends it
     s.advance(200 * DAY);
     assert.equal((await s.record(p.code)).json.pitch.faded, false);
     // nobody can pull it up
@@ -501,10 +501,10 @@ for (const kind of ["memory", "dynamo"]) {
     const invite = await named("Acorn Grove", "invite");
     const other = await named("Acorn Commons", "open");
     const quiet = await named("Brave Kings", "open");
-    const couch = (
+    const quick = (
       await s.call("POST", "/pitches", {
         cookie: b.cookie,
-        body: { name: NAME, scene: "beach", couch: true },
+        body: { name: NAME, scene: "beach", quick: true },
       })
     ).json.pitch;
     let n = 0;
@@ -519,7 +519,7 @@ for (const kind of ["memory", "dynamo"]) {
     await play(nearby, 5);
     await play(other, 1);
     await play(quiet, 2);
-    await play(couch, 4); // a couch pitch counts nobody's games
+    await play(quick, 4); // a Quick Pitch counts nobody's games
     // pulled up: faded, off the card
     assert.equal(
       (await s.call("DELETE", `/pitch/${quiet.code}`, { cookie: b.cookie }))
@@ -571,16 +571,16 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal("pitches" in publicCard(read.card), false);
   });
 
-  test(`${kind}: couch pitches: 30 an hour from one network`, async () => {
+  test(`${kind}: Quick Pitches: 30 an hour from one network`, async () => {
     const s = setup({
       kind,
-      socialLimits: { ...SOCIAL_LIMITS, couchPerNetworkHour: 1 },
+      socialLimits: { ...SOCIAL_LIMITS, quickPerNetworkHour: 1 },
     });
     const from = "10.9.9.9";
     const go = () =>
       s.call("POST", "/pitches", {
         from,
-        body: { name: NAME, scene: "beach", couch: true },
+        body: { name: NAME, scene: "beach", quick: true },
       });
     assert.equal((await go()).status, 201);
     assert.equal((await go()).status, 429);

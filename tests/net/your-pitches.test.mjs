@@ -71,10 +71,7 @@ test("a pitch's card: its scene and mode, its games, never a code", () => {
     "Beach · Open, nearby",
   );
   assert.equal(pitchLine({ scene: "moon", mode: "invite" }), "Invite only");
-  assert.equal(
-    pitchLine({ scene: "day", couch: true }),
-    "Park · One device, passed around",
-  );
+  assert.equal(pitchLine({ scene: "day", quick: true }), "Park · Quick Pitch");
   assert.equal(PITCH_CARD_TEXT.games(0), "No games played here yet");
   assert.equal(PITCH_CARD_TEXT.games(1), "1 game played here");
   assert.equal(PITCH_CARD_TEXT.games(12), "12 games played here");

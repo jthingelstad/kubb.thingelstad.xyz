@@ -34,7 +34,7 @@ export const SOCIAL_LIMITS = Object.freeze({
   // the pitch record (Throwing Wood 3.0, "The pitch record" below)
   fadeMs: 90 * 24 * 3600 * 1000, // a pitch with no game this long has faded
   pitchesPerAccountDay: 20, // lasting pitches one account makes a day
-  couchPerNetworkHour: 30, // couch pitches made from one network an hour
+  quickPerNetworkHour: 30, // Quick Pitches made from one network an hour
   pitchesMax: 50, // pitches account/pitches lists
   regularsShown: 12, // regulars a pitch's card names
   cardPitches: 3, // pitches a player card names, the ones played on most
@@ -224,7 +224,7 @@ export function seatAccounts(body) {
 // Jamie, 2026-12-10: "the real nouns are players with their account, the pitches that
 // games are played on, and then games themselves." A pitch is made once, by a signed-in
 // player who owns it, with its scene, its mode (Invite only, Open, or Open, nearby with
-// a place) and an optional PIN, and none of them changes. Or anyone makes a couch pitch:
+// a place) and an optional PIN, and none of them changes. Or anyone makes a Quick Pitch:
 // no owner, Invite only, never listed, no place or PIN.
 //
 // The record is the pitch's `place` row (pk `pitch#<code>`, sk `place`), grown: the
@@ -238,14 +238,18 @@ export function seatAccounts(body) {
 //
 //   made     when it was made (epoch ms); absent on a place from before 3.0
 //   mode     "invite" | "open" | "nearby"; absent before 3.0
-//   couch    true for a couch pitch
+//   quick    true for a Quick Pitch
 //   pin      the four digits, said only to the owner; pinSalt and pinHash the pitch
 //            server's own salted hash of them (core.mjs pinHash), for the pitch server
 //   faded    when its owner pulled up stakes (epoch ms)
-//   opened   a couch pitch: when the pitch server first opened it (its `open` push)
+//   opened   a Quick Pitch: when the pitch server first opened it (its `open` push)
 
 export const MODES = Object.freeze(["invite", "open", "nearby"]);
 const PIN = /^[0-9]{4}$/;
+
+// A Quick Pitch (Jamie, 2026-12-10: "lets officially call ephemeral pitches "Quick
+// Pitch"."): made with no sign-in, for the people its link is sent to.
+export const isQuick = (row) => row?.quick === true;
 
 // A pitch record, not a place from before 3.0 that nobody owns.
 export const isRecord = (row) =>
@@ -266,11 +270,11 @@ export const openOf = (mode) =>
       : null;
 
 // When the pitch faded (epoch ms), or null: pulled up, or 90 days (fadeMs) with no game
-// since its last or its making. A couch pitch never fades this way: it ends 24 hours
+// since its last or its making. A Quick Pitch never fades this way: it ends 24 hours
 // after the last person leaves it, which only the pitch server knows.
 export function fadedAt(row, now, fadeMs = SOCIAL_LIMITS.fadeMs) {
   if (Number.isSafeInteger(row?.faded)) return row.faded;
-  if (!row || row.couch) return null;
+  if (!row || isQuick(row)) return null;
   const from = row.last ?? row.made ?? row.changed ?? null;
   return Number.isSafeInteger(from) && now >= from + fadeMs
     ? from + fadeMs
@@ -296,7 +300,7 @@ export function pitchAnswer(code, row, { mine = false, now, fadeMs } = {}) {
     scene: row.scene,
     mode,
     open: openOf(mode),
-    couch: row.couch === true,
+    quick: isQuick(row),
     listed: row.listed === true,
     pin: typeof row.pin === "string",
     ...(mine && typeof row.pin === "string" ? { pinCode: row.pin } : {}),
@@ -314,7 +318,7 @@ export function pitchAnswer(code, row, { mine = false, now, fadeMs } = {}) {
 }
 
 // What the pitch server reads when a pitch opens (a signed `record` push: API.md
-// "Pushes"): the fields it writes into the lobby document, whether it is a couch pitch
+// "Pushes"): the fields it writes into the lobby document, whether it is a Quick Pitch
 // and has been opened, whether it has faded, and the PIN's salted hash. Null for a code
 // with no record.
 export function serverRecord(row, now, fadeMs) {
@@ -326,7 +330,7 @@ export function serverRecord(row, now, fadeMs) {
     // made as a 3.0 pitch: its name, scene, mode and PIN are fixed; a place from before
     // 3.0 (false) keeps its lobby's own
     fixed: Number.isSafeInteger(row.made),
-    couch: row.couch === true,
+    quick: isQuick(row),
     opened: row.opened ?? null,
     faded: fadedAt(row, now, fadeMs) !== null,
     pin:
@@ -527,11 +531,11 @@ export function createSocial({
   }
 
   // POST pitches: make a pitch. Signed in, a lasting pitch the account owns; with
-  // `couch: true`, a couch pitch anyone makes.
+  // `quick: true`, a Quick Pitch anyone makes.
   async function makePitch(req, msg) {
-    const couch = msg.couch === true;
-    if (msg.couch !== undefined && typeof msg.couch !== "boolean")
-      fail("bad-message", "`couch` must be true or false.");
+    if (msg.quick !== undefined && typeof msg.quick !== "boolean")
+      fail("bad-message", "`quick` must be true or false.");
+    const quick = msg.quick === true;
     if (!pitchNameValid(names, msg.name))
       fail("bad-name", "That is not a name the game makes.");
     if (!scenes.includes(msg.scene)) fail("bad-scene", "That is not a scene.");
@@ -539,18 +543,18 @@ export function createSocial({
     let mode = "invite";
     let point = null;
     let pin = null;
-    if (couch) {
+    if (quick) {
       // Invite only, never listed, no owner, place or PIN
       if (msg.mode !== undefined && msg.mode !== "invite")
-        fail("bad-mode", "A couch pitch is Invite only.");
+        fail("bad-mode", "A Quick Pitch is Invite only.");
       if (msg.point !== undefined && msg.point !== null)
-        fail("bad-point", "A couch pitch has no place.");
+        fail("bad-point", "A Quick Pitch has no place.");
       if (msg.pin !== undefined && msg.pin !== null)
-        fail("bad-pin", "A couch pitch has no PIN.");
+        fail("bad-pin", "A Quick Pitch has no PIN.");
       await kit.within(
-        "couch-net",
+        "quick-net",
         kit.netKey(req),
-        limits.couchPerNetworkHour,
+        limits.quickPerNetworkHour,
       );
     } else {
       ({ id } = await kit.signedIn(req));
@@ -597,7 +601,7 @@ export function createSocial({
         regulars: 0,
         last: null,
         changed: at,
-        ...(couch ? { couch: true } : { maker: id }),
+        ...(quick ? { quick: true } : { maker: id }),
         ...(pin
           ? { pin, pinSalt: salt, pinHash: pinHashOf(code, salt, pin) }
           : {}),
@@ -606,17 +610,17 @@ export function createSocial({
       if (await store.put(item, { ifAbsent: true })) row = item;
     }
     if (!row) fail("failed", "No pitch code was free. Try again.", 500);
-    if (!couch) await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at });
+    if (!quick) await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at });
     if (row.area)
       await store.put({
         pk: `near#${row.area}`,
         sk: `pitch#${code}`,
         point,
       });
-    did("pitch-make", { kind: couch ? "couch" : mode, pin: Boolean(pin) });
+    did("pitch-make", { kind: quick ? "quick" : mode, pin: Boolean(pin) });
     return json(201, {
       pitch: pitchAnswer(code, row, {
-        mine: !couch,
+        mine: !quick,
         now: now(),
         fadeMs: limits.fadeMs,
       }),
@@ -659,7 +663,7 @@ export function createSocial({
       now: now(),
       fadeMs: limits.fadeMs,
     });
-    pitch.players = row.couch ? [] : await regularsOf(code);
+    pitch.players = isQuick(row) ? [] : await regularsOf(code);
     return json(200, { pitch });
   }
 
@@ -685,7 +689,7 @@ export function createSocial({
 
   // GET account/pitches: the pitches the account made, plays on and follows, at most
   // pitchesMax, the most recent game first (a pitch with none by its making), the made
-  // ones marked. A pitch that has faded, a couch pitch and a code from before 3.0 with
+  // ones marked. A pitch that has faded, a Quick Pitch and a code from before 3.0 with
   // no record are left out.
   async function myPitches(req) {
     const { id } = await kit.signedIn(req);
@@ -714,7 +718,7 @@ export function createSocial({
       const part = await Promise.all(
         list.slice(i, i + 25).map(async ([code, c]) => {
           const row = await store.get(`pitch#${code}`, "place");
-          if (!isRecord(row) || row.couch) return null;
+          if (!isRecord(row) || isQuick(row)) return null;
           if (fadedAt(row, t, limits.fadeMs) !== null) return null;
           const mine = row.maker === id;
           const me = c.played
@@ -741,7 +745,7 @@ export function createSocial({
 
   // The names of the pitches an account plays on most (its games there, then its last
   // game), for its player card (accounts.mjs cardToken; API.md "The card token"): at
-  // most limits.cardPitches, only Open and Open, nearby pitches, never a couch pitch,
+  // most limits.cardPitches, only Open and Open, nearby pitches, never a Quick Pitch,
   // one with no record or one that has faded. An Invite only pitch is a private group's,
   // and its name does not travel on a card (Jamie's coordinator, 2026-12-10).
   async function playedMost(id) {
@@ -756,7 +760,7 @@ export function createSocial({
         rows.slice(i, i + 25).map(async (r) => {
           const code = r.sk.slice("played#".length);
           const row = await store.get(`pitch#${code}`, "place");
-          if (!isRecord(row) || row.couch) return null;
+          if (!isRecord(row) || isQuick(row)) return null;
           if (fadedAt(row, t, limits.fadeMs) !== null) return null;
           const mode = modeOf(row);
           if (mode !== "open" && mode !== "nearby") return null;
@@ -1162,10 +1166,8 @@ export function createWatch({
   // all the same.
   async function keep({ pitch, at, accounts = [] }) {
     try {
-      // a couch pitch counts its games, and nobody's: it is in no one's pitches
-      const couch =
-        (await store.get(`pitch#${pitch}`, "place"))?.couch === true;
-      if (couch) accounts = [];
+      // a Quick Pitch counts its games, and nobody's: it is in no one's pitches
+      if (isQuick(await store.get(`pitch#${pitch}`, "place"))) accounts = [];
       await store.tally(
         `pitch#${pitch}`,
         "place",
@@ -1205,17 +1207,17 @@ export function createWatch({
     );
   }
 
-  // A pitch was opened (its `open` push): a couch pitch remembers its first opening, so
-  // the pitch server can tell a couch pitch that ended (its room cleared 24 hours after
+  // A pitch was opened (its `open` push): a Quick Pitch remembers its first opening, so
+  // the pitch server can tell a Quick Pitch that ended (its room cleared 24 hours after
   // the last person left) from one nobody has opened yet.
   async function opened({ pitch, made }) {
     const row = await store.get(`pitch#${pitch}`, "place");
-    if (row?.couch !== true || row.opened) return;
+    if (!isQuick(row) || row.opened) return;
     await store.edit(
       `pitch#${pitch}`,
       "place",
       { set: { opened: made } },
-      { equals: { couch: true }, missing: ["opened"] },
+      { equals: { quick: true }, missing: ["opened"] },
     );
   }
 

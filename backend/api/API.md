@@ -704,7 +704,7 @@ From Throwing Wood 3.0 the payload may also carry `p`: the names of the pitches 
 player plays on most (their games there, then their last game), at most three
 (`CARD.pitchesMax`), names only, never a code. Only Open and Open, nearby pitches are
 named: an Invite only pitch is a private group's, and its name does not travel on a card.
-A couch pitch, a faded one and a code with no record are never named. A player with none
+A Quick Pitch, a faded one and a code with no record are never named. A player with none
 gets a card without `p`. The pitch checks each name as it checks a pitch's own name and
 shows the others `pitches` (PROTOCOL.md section 3b); a client reads a card without it as
 before.
@@ -833,18 +833,18 @@ account read it as before.
 
 | Call              | Method | Body                                                                    | Answer                     |
 | ----------------- | ------ | ----------------------------------------------------------------------- | -------------------------- |
-| `pitches`         | POST   | `{ name, scene, mode, point?, pin? }` or `{ name, scene, couch: true }` | `201 { pitch }`            |
+| `pitches`         | POST   | `{ name, scene, mode, point?, pin? }` or `{ name, scene, quick: true }` | `201 { pitch }`            |
 | `pitch/<code>`    | GET    |                                                                         | `200 { pitch }`            |
 | `pitch/<code>`    | DELETE |                                                                         | `204` (pull up stakes)     |
 | `account/pitches` | GET    |                                                                         | `200 { pitches: [pitch] }` |
 
-`pitch` is `{ code, name, scene, mode, open, couch, listed, pin, pinCode?, point, made,
+`pitch` is `{ code, name, scene, mode, open, quick, listed, pin, pinCode?, point, made,
 last, games, regulars, faded, mine }`:
 
 - `mode` `invite` (Invite only), `open` (Open) or `nearby` (Open nearby: on the map), or
   null for a place from before 3.0 that is not listed (its lobby says); `open` is what the
   pitch server writes into the game document (false, true, or null for "leave it");
-- `couch` true for a couch pitch; `listed` true when it is on the map;
+- `quick` true for a Quick Pitch; `listed` true when it is on the map;
 - `pin` whether it has a PIN, and `pinCode` the four digits, for the owner's session only
   (Claude's call in the plan: "The owner sees their pitch's PIN on its card; nobody else
   does");
@@ -855,7 +855,7 @@ last, games, regulars, faded, mine }`:
 
 It never names its owner. `GET pitch/<code>` adds `players`, the regulars its card names:
 at most 12, most games first, each `{ name, king, games }` from their card (none for a
-couch pitch). A code with no record is `404 no-pitch`: a pitch from before 3.0, or one a
+Quick Pitch). A code with no record is `404 no-pitch`: a pitch from before 3.0, or one a
 2.0 app made itself, which keeps today's 30-day room. A pitch's games are the `replay`
 call's (`?pitch=<code>`, then `&n=`), as before.
 
@@ -869,7 +869,7 @@ call's (`?pitch=<code>`, then `&n=`), as before.
   `{ lat, lon }` (kept to 0.01 degree, as "Pitch places") and no other mode takes one
   (`400 bad-point`); `pin` is four digits as a string, or absent (`400 bad-pin`). Twenty
   a day an account (`429 slow-down`).
-- A couch pitch (`couch: true`) needs no session: Invite only (`mode` absent or
+- A Quick Pitch (`quick: true`) needs no session: Invite only (`mode` absent or
   `invite`), no owner, no place, no PIN, never listed. Thirty an hour from one network
   (`429 slow-down`). It ends 24 hours after the last person leaves it (the pitch server
   says so: PROTOCOL.md), and its games are kept. It is in nobody's `account/pitches`.
@@ -885,7 +885,7 @@ leaves every list and the map, its link says it has faded (the pitch server refu
 join with `faded`), and its games stay as history (a year, as replays). Pulling up
 stakes (`DELETE pitch/<code>`, the owner's session only: `403 not-owner` for anyone else)
 fades it at once, the same way; nobody's history changes (Jamie, 2026-12-10: "That
-should not change any history for players that played on the pitch."). A couch pitch
+should not change any history for players that played on the pitch."). A Quick Pitch
 does not fade this way.
 
 **`account/pitches`** needs a session: the pitches the account made, plays on (a
@@ -893,7 +893,7 @@ does not fade this way.
 with none by its making), each `pitch` with `played` and `followed`, `mine` marking
 the ones it made, and `plays`, the account's own games there (0 for one it only made or
 follows), from which its profile shows the pitches it plays on most. A faded pitch, a
-couch pitch and a code with no record are left out. Another player's pitches reach a
+Quick Pitch and a code with no record are left out. Another player's pitches reach a
 profile only on their card (`p`, "The card token"), Open pitches alone.
 
 **Before 3.0.** A place with a maker is that account's pitch (Claude's call in the plan):
@@ -1084,7 +1084,7 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `pitch#<code>`        | `facts#<made>#<n>`                             | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                                                                                                                                                  |
 | `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                | `{ acct, at }`: a claimed seat; eight days                                                                                                                                                                                                                          |
 | `device#<hash>`       | `acct`                                         | `{ id }`: which account a push token is with                                                                                                                                                                                                                        |
-| `pitch#<code>`        | `place`                                        | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs); the 3.0 record adds `made`, `mode`, `couch`, `pin`, `pinSalt`, `pinHash`, `faded`, `opened` (a couch pitch's first opening) |
+| `pitch#<code>`        | `place`                                        | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs); the 3.0 record adds `made`, `mode`, `quick`, `pin`, `pinSalt`, `pinHash`, `faded`, `opened` (a Quick Pitch's first opening) |
 | `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                                                                                                                                                   |
 | `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                                                                                                                                                     |
 | `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                                                                                                                                              |
@@ -1235,12 +1235,12 @@ it):
 - `record` (a read, Throwing Wood 3.0: `{ pitch }`): the pitch server reads a pitch's
   record when it opens. Nothing is kept and the day's cap does not apply; the answer is
   `200 { ok: true, pitch: <record> }`, the record
-  `{ name, scene, open, fixed, couch, opened, faded, pin }` (`open` true, false or null;
+  `{ name, scene, open, fixed, quick, opened, faded, pin }` (`open` true, false or null;
   `fixed` true for a 3.0 pitch, whose name, scene, mode and PIN are fixed, false for a
-  place from before 3.0; `opened` a couch pitch's first opening,
+  place from before 3.0; `opened` a Quick Pitch's first opening,
   epoch ms, or null; `faded` a boolean; `pin` `{ salt, hash }` or null), or `pitch: null`
   for a code with no record (it opens as a pitch from before 3.0). A read that fails is
-  `503 unavailable`. An `open` push also marks a couch pitch's first opening. This function
+  `503 unavailable`. An `open` push also marks a Quick Pitch's first opening. This function
   must take `record` before a pitch server that sends it is deployed.
 
 Every push that was taken answers `200 { "ok": true }`; one already had adds
@@ -1353,7 +1353,7 @@ list. Adding a field is a decision made there.
 | `account-delete` | an account was deleted                             | none                                                                                                                                           |
 | `pitch-place`    | a pitch's place was set (`PUT pitch/<code>/place`) | `listed`, `first` (its maker's first claim)                                                                                                    |
 | `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                                           |
-| `pitch-make`     | a pitch was made (`POST pitches`)                  | `kind` (`couch`, `invite`, `open`, `nearby`), `pin`                                                                                            |
+| `pitch-make`     | a pitch was made (`POST pitches`)                  | `kind` (`quick`, `invite`, `open`, `nearby`), `pin`                                                                                            |
 | `pitch-stakes`   | an owner pulled up stakes (`DELETE pitch/<code>`)  | none                                                                                                                                           |
 | `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
 

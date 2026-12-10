@@ -1,7 +1,7 @@
 // The pitch record (Throwing Wood 3.0; PROTOCOL.md "The pitch record"): the object reads
 // the api's record when a pitch opens and hands it to the core as a `record` event. A 3.0
 // pitch's name, scene and who can join are written into the lobby by the pitch and held
-// there; its PIN is the record's; a faded pitch turns joins away; a couch pitch ends 24
+// there; its PIN is the record's; a faded pitch turns joins away; a Quick Pitch ends 24
 // hours after the last person leaves; and the game's options are the host's on every
 // pitch. A 2.0 host's setAccess is still taken, and a pitch with no record is as before.
 import { test } from "node:test";
@@ -33,7 +33,7 @@ const fixed = (extra = {}) => ({
   scene: "beach",
   open: false,
   fixed: true,
-  couch: false,
+  quick: false,
   opened: null,
   faded: false,
   pin: null,
@@ -64,7 +64,7 @@ test("cleanRecord takes only what it knows", () => {
     scene: null,
     open: null,
     fixed: false,
-    couch: false,
+    quick: false,
     opened: null,
     faded: false,
     pin: null,
@@ -188,26 +188,26 @@ test("a faded pitch turns every join away: `faded` with its name and scene, `no-
   assert.equal(h.state.members.size, 0);
 });
 
-test("a couch pitch: ends 24 hours after the last person leaves, then has faded", () => {
+test("a Quick Pitch: ends 24 hours after the last person leaves, then has faded", () => {
   const h = new Harness();
-  const couch = fixed({ couch: true });
-  read(h, couch);
+  const quick = fixed({ quick: true });
+  read(h, quick);
   assert.equal(h.join("a", "anna", r3()).t, "joined");
   h.close("a");
-  h.tick(LIMITS.couchIdleMs - 1000);
+  h.tick(LIMITS.quickIdleMs - 1000);
   assert.equal(h.wiped, 0);
   h.tick(1000);
   assert.equal(h.wiped, 1, "wiped after a day, not 30");
   assert.equal(h.state.fresh, true);
   // the api remembers it was opened: the link says it has faded
-  read(h, { ...couch, opened: 1 });
+  read(h, { ...quick, opened: 1 });
   h.send("b", { t: "join", member: id("bert"), rev: 3 });
   assert.equal(errorOf(h, "b").code, "faded");
 });
 
-test("a couch pitch nobody has opened yet opens, even where unknown codes are refused", () => {
+test("a Quick Pitch nobody has opened yet opens, even where unknown codes are refused", () => {
   const h = new Harness({ options: { unknownPitch: "refuse" } });
-  read(h, fixed({ couch: true }));
+  read(h, fixed({ quick: true }));
   assert.equal(h.join("a", "anna", r3()).t, "joined");
   const plain = new Harness({ options: { unknownPitch: "refuse" } });
   plain.send("a", { t: "join", member: id("anna"), rev: 3 });

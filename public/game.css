@@ -3897,7 +3897,7 @@ body.home
 .make-pitch-step > h3.opt-label {
   margin: 0;
 }
-/* a guest's SIGN IN (the couch pitch step): its own width, under MAKE THE PITCH's */
+/* a guest's SIGN IN (the Quick Pitch step): its own width, under MAKE THE PITCH's */
 .make-pitch-step > .btn {
   justify-self: start;
 }

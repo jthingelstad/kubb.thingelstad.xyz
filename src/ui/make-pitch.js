@@ -21,7 +21,7 @@
 // to try again.
 //
 // Two kinds of pitch (3.0; Jamie, 2026-12-10). A signed-in maker makes a lasting pitch:
-// every choice above. A guest starts a couch pitch, at once, with no sign-in: the scene
+// every choice above. A guest starts a Quick Pitch, at once, with no sign-in: the scene
 // only; it is Invite only, never listed, with no place and no PIN. The card says so and
 // offers SIGN IN: onSignIn(scene) opens the sign-in sheet and, once signed in, the
 // caller shows the card again for a lasting pitch, on the scene picked. With accounts
@@ -52,11 +52,11 @@ export const MAKE_WORDS = {
   making: "MAKING…",
   cancel: "CANCEL",
   failed: "Could not reach the server. Check the connection and try again.",
-  couch: "Couch pitch",
-  couchNote:
-    "Invite only: for the people you send the link to. Sign in to make a lasting pitch: open to others, nearby, or with a PIN.",
+  quick: "Quick Pitch",
+  quickNote:
+    "For the friends you send the link to. It ends a day after everyone leaves. Sign in to make a pitch that lasts: open to others, nearby, or with a PIN.",
   signIn: "SIGN IN",
-  notSignedIn: "Not signed in. You can still start this couch pitch.",
+  notSignedIn: "Not signed in. You can still start a Quick Pitch.",
   // the api's answers to MAKE THE PITCH (3.0, POST pitches) the card says itself
   errors: {
     "make-signed-out": "You were signed out. Sign in again to make this pitch.",
@@ -88,9 +88,9 @@ export function makePitchCard({
   const modes = nearby
     ? VISIBILITY
     : VISIBILITY.filter(([v]) => v !== "nearby");
-  // a guest's pitch is a couch pitch: Invite only, no PIN, nothing listed
-  const couch = !signedIn && !!onSignIn;
-  let chosen = !couch && modes.some(([v]) => v === mode) ? mode : "invite";
+  // a guest's pitch is a Quick Pitch: Invite only, no PIN, nothing listed
+  const quick = !signedIn && !!onSignIn;
+  let chosen = !quick && modes.some(([v]) => v === mode) ? mode : "invite";
   let named = name?.(picked, null) ?? null;
   let point = null;
 
@@ -223,8 +223,8 @@ export function makePitchCard({
     if (e.key === "Enter") make();
   });
 
-  // a guest: the couch pitch's note, and SIGN IN for a lasting one
-  const signInBtn = couch
+  // a guest: the Quick Pitch's note, and SIGN IN for a lasting one
+  const signInBtn = quick
     ? button(
         M.signIn,
         async () => {
@@ -274,12 +274,12 @@ export function makePitchCard({
       tiles.el,
       nameRow,
     ),
-    couch
+    quick
       ? h(
           "section.make-pitch-step",
-          { "data-test": "make-pitch-couch" },
-          h("h3.opt-label", M.couch),
-          h("p.opt-note", M.couchNote),
+          { "data-test": "make-pitch-quick" },
+          h("h3.opt-label", M.quick),
+          h("p.opt-note", M.quickNote),
           signInBtn,
         )
       : [
@@ -311,7 +311,7 @@ export function makePitchCard({
   async function make() {
     if (busy) return;
     said.textContent = "";
-    const pin = couch || !pinOffered ? "" : pinInput.value;
+    const pin = quick || !pinOffered ? "" : pinInput.value;
     if (pin && !isPin(pin)) {
       said.textContent = M.badPin;
       return;

@@ -469,7 +469,7 @@ browserTest(
 );
 
 browserTest(
-  "making a pitch: a refused listing makes nothing and the card stays; a guest starts a couch pitch",
+  "making a pitch: a refused listing makes nothing and the card stays; a guest starts a Quick Pitch",
   async () => {
     const code = makePitchCode();
     const maker = await newPage("Mighty Maple", {
@@ -517,24 +517,24 @@ browserTest(
         true,
       );
 
-      // a guest (3.0; Jamie, 2026-12-10): a couch pitch at once, no sign-in wall. The
+      // a guest (3.0; Jamie, 2026-12-10): a Quick Pitch at once, no sign-in wall. The
       // scene only: Invite only, no PIN, nothing listed; SIGN IN offers a lasting one
       const other = makePitchCode();
       await out.goto(`${env.base}/p/${other}?${over("pitches,accounts")}`);
       await out.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
       assert.match(
-        await out.textContent("[data-test=make-pitch-couch]"),
-        /Couch pitch.*Invite only.*Sign in to make a lasting pitch/s,
+        await out.textContent("[data-test=make-pitch-quick]"),
+        /Quick Pitch.*friends you send the link to.*Sign in to make a pitch that lasts/s,
       );
       assert.equal(await out.$(".make-pitch .seg"), null, "no mode to pick");
       assert.equal(await out.$("[data-test=make-pitch-pin]"), null, "no PIN");
-      // SIGN IN opens the sign-in sheet; closing it keeps the couch card
+      // SIGN IN opens the sign-in sheet; closing it keeps the Quick Pitch card
       await out.click("[data-test=make-pitch-sign-in-go]");
       await out.waitForSelector("[data-test=signin-sheet]");
       // a tap outside the sheet closes it
       await out.click(".account-scrim", { position: { x: 4, y: 4 } });
       await out.waitForFunction(() =>
-        /You can still start this couch pitch/.test(
+        /You can still start a Quick Pitch/.test(
           document.querySelector("[data-test=make-pitch-said]")?.textContent ??
             "",
         ),
@@ -559,7 +559,7 @@ browserTest(
         await out.evaluate(() => window.__kubb.pitch.room.doc.settings?.scene),
         "snow",
       );
-      // no place for a couch pitch
+      // no place for a Quick Pitch
       const none = await out.request.get(
         `${env.base}/api/pitch/${other}/place`,
       );
@@ -1071,7 +1071,7 @@ browserTest(
       assert.equal(pitch.scene, "night");
       assert.equal(pitch.mode, "open");
       assert.equal(pitch.pin, true);
-      assert.equal(pitch.couch, false);
+      assert.equal(pitch.quick, false);
       assert.ok(Number.isSafeInteger(pitch.made));
       // the document holds what the record does; the name stays (no SPIN AGAIN)
       await maker.waitForFunction(
@@ -1091,12 +1091,12 @@ browserTest(
       assert.equal(await maker.evaluate(() => window.__kubb.pitch.fixed), true);
       assert.deepEqual(maker.errors, []);
 
-      // a guest's couch pitch: the scene and its name only, no sign-in
-      const couchFrom = makePitchCode();
+      // a guest's quick pitch: the scene and its name only, no sign-in
+      const quickFrom = makePitchCode();
       await guest.goto(
-        `${env.base}/p/${couchFrom}?make=1&${over("pitches,accounts")}`,
+        `${env.base}/p/${quickFrom}?make=1&${over("pitches,accounts")}`,
       );
-      await guest.waitForSelector("[data-test=make-pitch-couch]", {
+      await guest.waitForSelector("[data-test=make-pitch-quick]", {
         timeout: 30000,
       });
       await guest.click("[data-test=make-pitch-go]");
@@ -1104,14 +1104,14 @@ browserTest(
       await guest.waitForFunction(
         () => window.__kubb.pitch?.state().status === "open",
       );
-      const couch = await guest.evaluate(() => window.__kubb.pitch.code);
-      assert.notEqual(couch, couchFrom);
-      const c = await guest.request.get(`${env.base}/api/pitch/${couch}`, {
+      const quick = await guest.evaluate(() => window.__kubb.pitch.code);
+      assert.notEqual(quick, quickFrom);
+      const c = await guest.request.get(`${env.base}/api/pitch/${quick}`, {
         headers: { origin: env.base },
       });
       assert.equal(c.status(), 200, await c.text());
       const cp = (await c.json()).pitch;
-      assert.equal(cp.couch, true);
+      assert.equal(cp.quick, true);
       assert.equal(cp.mode, "invite");
       assert.equal(cp.pin, false);
       assert.deepEqual(guest.errors, []);

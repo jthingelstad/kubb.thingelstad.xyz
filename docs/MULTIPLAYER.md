@@ -139,20 +139,22 @@ stay with the pitch. The game's options are in the lobby." In order:
 
 **Two kinds of pitch** (3.0; Jamie, 2026-12-10). With accounts on, a signed-in maker
 makes a **lasting pitch**: every step above. A guest is never stopped at a sign-in wall:
-their card makes a **couch pitch**, the scene and its name only, then "Couch pitch" with
-"Invite only: for the people you send the link to. Sign in to make a lasting pitch: open
-to others, nearby, or with a PIN." and SIGN IN. A couch pitch is Invite only, never
+their card makes a **Quick Pitch** (Jamie, 2026-12-10: "lets officially call ephemeral
+pitches "Quick Pitch". Drop the couch term."), the
+scene and its name only, then "Quick Pitch" with "For the friends you send the link to.
+It ends a day after everyone leaves. Sign in to make a pitch that lasts: open to others,
+nearby, or with a PIN." and SIGN IN. A Quick Pitch is Invite only, never
 listed, with no place and no PIN. SIGN IN opens the sign-in sheet; signed in, the card
 comes back with every step, on the scene picked; closed, it says "Not signed in. You can
-still start this couch pitch." With accounts off there is no sign-in and the card asks
-every step it can, as in web 1.74.0. How long a couch pitch lasts is the pitch server's
+still start a Quick Pitch." With accounts off there is no sign-in and the card asks
+every step it can, as in web 1.74.0. How long a Quick Pitch lasts is the pitch server's
 (24 hours after the last person leaves, PROTOCOL.md 4d).
 
 **The pitch record** (web 1.76.0; API.md "The pitch record", PROTOCOL.md 4d). START A
 PITCH links go to `/p/?make=1` (the home's buttons, Playing now's, a join error's), and
 with the `pitches` and `accounts` switches on and engine 3.0 the card comes **before** the
 page joins anything. MAKE THE PITCH sends `POST /api/pitches`: signed in, `{ name, scene,
-mode, point? (nearby only), pin? }`; a guest, `{ name, scene, couch: true }` (with names
+mode, point? (nearby only), pin? }`; a guest, `{ name, scene, quick: true }` (with names
 off the name is spun from the scene's words, as the api takes only the engine's names).
 The api answers the pitch and its 12-letter code; the page takes that code as its address
 (`/p/<code>`, `make` and `open` dropped) and joins it, its first join carrying the PIN like
@@ -842,7 +844,7 @@ the game says "computer" until that rename is made everywhere.
 - **A pitch's card** (web 1.77.0, `src/ui/pitch-card.js`): the player profile's sheet,
   built from `GET /api/pitch/<code>`: the scene's picture, the name, "<Scene> · <Mode>",
   "<n> games played here", REGULARS (up to 12: king, name, their games there; none for a
-  couch pitch) and OPEN. The owner alone (`mine`) sees the PIN's digits ("Only you see
+  Quick Pitch) and OPEN. The owner alone (`mine`) sees the PIN's digits ("Only you see
   it.") and PULL UP STAKES, which asks first ("Pull up stakes on <name>?") with KEEP IT
   the go button and PULL UP STAKES quiet; then `DELETE /api/pitch/<code>`, and the card
   says the pitch has faded and the list lets it go at once. A 404 is no record, whatever
@@ -999,7 +1001,7 @@ keep these the same, or the two disagree on screen:
   gap in `s` or a hash that differs; no `keep`, no host claims.
 - The pitch record (web 1.76.0, "The pitch record" under "The lobby"): START A PITCH shows
   the making card before any join; MAKE THE PITCH is `POST /api/pitches` (lasting signed
-  in, couch as a guest), then the page joins the api's code with the PIN on its first
+  in, a Quick Pitch as a guest), then the page joins the api's code with the PIN on its first
   join, and the host writes the game's options and `setPitch` with the record's fields.
   On a 3.0 pitch: no `pin` frame, no scene or name change (no SPIN AGAIN); only the host
   changes game options (`not-host`). A `faded` join refusal shows "This pitch has
@@ -1018,7 +1020,7 @@ keep these the same, or the two disagree on screen:
   writes the document and the PIN. In the lobby the scene plate (no CHANGE), Who can find
   it and the PIN are read only for everyone, the host too; the PIN's SHOW and HIDE only on
   the device that set it. The game's options stay the host's. A guest's card makes a
-  couch pitch: the scene only, Invite only, no PIN, with SIGN IN for a lasting one (the
+  Quick Pitch: the scene only, Invite only, no PIN, with SIGN IN for a lasting one (the
   card comes back with every step). The pitch server still takes `open` and `pin`
   changes from the App Store's 2.0 app. On engine 3.0 (web 1.75.0) the document is made
   with `setOptions` (the game's options, no scene) and `pitch.setPitch { scene, open,
