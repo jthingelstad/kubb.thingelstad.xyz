@@ -538,6 +538,77 @@ browserTest(
   },
 );
 
+// Codex on iOS #219: Invite only and Open took the place off the nearby list first, a
+// write that is its maker's alone (the api tells the point only to the maker). A host
+// who took over after the maker left was refused and could not change who can join at
+// all. Now the access write goes through, and the listing stays the maker's.
+browserTest(
+  "Who can find it: a host who did not make the place still sets who can join",
+  async () => {
+    const code = makePitchCode();
+    const maker = await newPage("Mighty Maple", {
+      where: { latitude: 44.97771, longitude: -93.26511 },
+    });
+    const next = await newPage("Bold Birch");
+    try {
+      await signIn(maker, "placer3@example.com", "Mighty Maple");
+      await openPitch(maker, code, "pitches,accounts");
+      await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
+      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
+      await maker.waitForSelector(
+        "[data-test=pitch-place-editor]:not([hidden])",
+      );
+      await maker.click("[data-test=pitch-place-here]");
+      await maker.waitForFunction(() =>
+        /about 1 km/.test(
+          document.querySelector("[data-test=pitch-place-where]")
+            ?.textContent ?? "",
+        ),
+      );
+      await maker.click("[data-test=pitch-place-save]");
+      await maker.waitForFunction(
+        () =>
+          document
+            .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
+            ?.getAttribute("data-value") === "nearby",
+      );
+      await openPitch(next, code, "pitches,accounts");
+      await maker.context().close();
+      // the pitch hands the host on
+      await next.waitForFunction(
+        () => {
+          const s = window.__kubb.pitch.state();
+          return s.host === s.you;
+        },
+        null,
+        { timeout: 60000 },
+      );
+      await next.waitForSelector(
+        '[data-test=pitch-visibility] [data-value="invite"]',
+      );
+      await next.click('[data-test=pitch-visibility] [data-value="invite"]');
+      await next.waitForFunction(
+        () => window.__kubb.pitch.state().open === false,
+        null,
+        { timeout: 10000 },
+      );
+      assert.equal(
+        await next.textContent("[data-test=pitch-place-status]"),
+        "",
+        "no refusal",
+      );
+      // the listing is still its maker's to take off
+      const place = await (
+        await next.request.get(`${env.base}/api/pitch/${code}/place`)
+      ).json();
+      assert.equal(place.place.listed, true);
+      assert.deepEqual(next.errors, []);
+    } finally {
+      await close(next);
+    }
+  },
+);
+
 browserTest(
   "tap a name (the Player board): a player's sheet and profile, a guest's, a bot's",
   async () => {
