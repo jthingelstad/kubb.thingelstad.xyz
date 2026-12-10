@@ -575,6 +575,65 @@ browserTest(
   },
 );
 
+// Listed, then the document not written: the listing is undone, and a try again as
+// Invite only leaves nothing in Pitches near me.
+browserTest(
+  "making a pitch: listed nearby but not made, the listing is taken back",
+  async () => {
+    const code = makePitchCode();
+    const maker = await newPage("Mighty Maple", {
+      where: { latitude: 44.97771, longitude: -93.26511 },
+      make: true,
+    });
+    try {
+      await signIn(maker, testAddress("placer4"), "Mighty Maple");
+      await maker.goto(`${env.base}/p/${code}?${over("pitches,accounts")}`);
+      await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      // the document write fails, as a lost connection's would
+      await maker.evaluate(() => {
+        window.__kubb.pitch.write = async () => null;
+      });
+      await maker.click('.make-pitch .seg [data-value="nearby"]');
+      await maker.click("[data-test=make-pitch-here]");
+      await maker.waitForFunction(() =>
+        /about 1 km/.test(
+          document.querySelector("[data-test=make-pitch-where]")?.textContent ??
+            "",
+        ),
+      );
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForFunction(() =>
+        /Couldn't make the pitch/.test(
+          document.querySelector("[data-test=make-pitch-said]")?.textContent ??
+            "",
+        ),
+      );
+      const placeOf = async () =>
+        (
+          await (
+            await maker.request.get(`${env.base}/api/pitch/${code}/place`)
+          ).json()
+        ).place;
+      assert.equal((await placeOf()).listed, false, "taken back");
+      // again, as Invite only, with the write working
+      await maker.evaluate(() => {
+        delete window.__kubb.pitch.write;
+      });
+      await maker.click('.make-pitch .seg [data-value="invite"]');
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForSelector("[data-test=lobby]");
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        false,
+      );
+      assert.equal((await placeOf()).listed, false, "still not listed");
+      assert.deepEqual(maker.errors, []);
+    } finally {
+      await close(maker);
+    }
+  },
+);
+
 // 2.1.2 (Jamie, 2026-12-10): a pitch's scene, who can find it and its PIN are chosen
 // when it is made and never change. A host who took over from its maker keeps them, and
 // the lobby offers nobody a way to change them; the game's options stay the host's.

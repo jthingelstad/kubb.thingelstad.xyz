@@ -673,6 +673,8 @@ export class Pitch {
       }
     }
     if (this.mode !== "lobby" || this.room !== room) return;
+    // a place this card listed (Open, nearby) whose pitch was not yet made
+    let listedAs = null;
     const card = makePitchCard({
       choices,
       scene: sceneId(options.scene),
@@ -727,17 +729,30 @@ export class Pitch {
       onPreview: (scene) => this.game.showScene?.(scene),
       onCancel: () => this.home(),
       onMake: async ({ scene, mode, name, pin, point }) => {
-        if (mode === "nearby") {
-          const proof = await makerProof(this.code, room.key ?? null);
-          await this.finding.setPlace(this.code, {
-            name,
-            scene,
-            point,
-            listed: true,
-            proof,
+        const place = async (p, listed) =>
+          this.finding.setPlace(this.code, {
+            ...p,
+            listed,
+            proof: await makerProof(this.code, room.key ?? null),
           });
+        if (mode === "nearby") {
+          await place({ name, scene, point }, true);
+          listedAs = { name, scene, point };
+        } else if (listedAs) {
+          // an earlier try listed it, then failed: this pitch is not nearby
+          await place(listedAs, false);
+          listedAs = null;
         }
         const ok = await made({ scene, open: mode !== "invite", name });
+        // the document was not written: nothing stays listed for a pitch not made
+        if (!ok && listedAs) {
+          try {
+            await place(listedAs, false);
+            listedAs = null;
+          } catch {
+            // kept in listedAs: the next try unlists it first
+          }
+        }
         // the scene this host picks first next time, as the lobby kept it before
         if (ok)
           prefs.set("pitchOptions", {
