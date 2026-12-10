@@ -3454,6 +3454,59 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   }
 }
 
+/* a wide screen (2.1.2, the Desktop board): the title is a bar across the top, and the
+   play card and Play online stand side by side at the foot, nothing behind a tap;
+   Your online games takes Play online's place (#games, by :target) */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .home-title {
+    width: min(1180px, 100%);
+    align-items: center;
+  }
+  .home-foot {
+    grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
+    grid-template-areas:
+      "offline offline"
+      "main online";
+    align-items: end;
+    width: min(1180px, 100%);
+    margin-inline: auto;
+  }
+  .home-foot .home-offline {
+    grid-area: offline;
+    width: 100%;
+  }
+  .home-foot .home-panel {
+    width: 100%;
+    margin: 0;
+  }
+  .home-main,
+  .home-foot:has(.home-online:target) .home-main {
+    display: grid;
+    grid-area: main;
+  }
+  .home-online:not(.home-games) {
+    display: grid;
+    grid-area: online;
+    max-height: calc(100dvh - 220px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .home-games:target {
+    grid-area: online;
+  }
+  .home-foot:has(.home-games:target) .home-online:not(.home-games) {
+    display: none;
+  }
+  /* nothing to go back to, nor to open: the two stand side by side */
+  .home-online [data-test="home-back"],
+  .home-pair [data-test="home-online"] {
+    display: none;
+  }
+  .home-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* A pitch's games (src/ui/games-list.js): each with WATCH and SHARE */
 .pitch-games {
   margin-top: 12px;

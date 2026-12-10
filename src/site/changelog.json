@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.71.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "On a computer, the home shows Play online and Playing now beside the menu, with nothing behind an extra click."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.70.0",
     "date": "2026-12-10",
     "engine": "2.1.2",
