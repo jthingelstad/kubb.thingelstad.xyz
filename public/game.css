@@ -3508,22 +3508,30 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 }
 
 /* the solo card on a wide screen (2.1.2, the Desktop board; src/ui/cards.js): the nine
-   scenes at the left and the picked scene and the options at the right, one screen */
-.solo-wide {
-  width: min(1120px, 100%);
-}
-.solo-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
-  gap: 28px;
-  align-items: start;
-}
-.solo-side {
-  padding-left: 24px;
-  border-left: 2px solid var(--hairline);
-}
+   scenes at the left and the picked scene and the options at the right, one screen.
+   A card opened wide that the window then narrows (a tablet turned upright) stacks the
+   tiles over the options, so the scenes can still be picked */
 .solo-scenes .opt-label {
   margin: 0 0 6px;
+}
+.solo-side {
+  margin-top: 12px;
+}
+@media (min-width: 1100px) and (min-height: 600px) {
+  .solo-wide {
+    width: min(1120px, 100%);
+  }
+  .solo-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .solo-side {
+    margin-top: 0;
+    padding-left: 24px;
+    border-left: 2px solid var(--hairline);
+  }
 }
 
 /* A pitch's games (src/ui/games-list.js): each with WATCH and SHARE */
