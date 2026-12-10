@@ -13,6 +13,7 @@
 //   makeNameCheck(words) -> { valid(kind, text), passes(kind, text), teamPasses(text, n),
 //                             kinds, hash, version, rules }
 //   NAMES                   the check over names-words.json
+//   typedOutline(text)      a typed name's outline (Throwing Wood 3.0), below
 import WORDS from "./names-words.json" with { type: "json" };
 
 export function makeNameCheck(w) {
@@ -55,3 +56,22 @@ export function makeNameCheck(w) {
 }
 
 export const NAMES = makeNameCheck(WORDS);
+
+// A typed name's outline (Throwing Wood 3.0, the engine's core/typednames): a name a
+// signed-in player typed for themselves, which only the api judges (backend/api/API.md
+// "Typed names") and vouches for by signing the player's card. The pitch takes one only
+// from a card it checked, so it holds it to the outline alone: 3 to 24 UTF-16 units (the
+// engine's typednames.MIN and MAX, and its lobby's longest member name since 3.0.1), no
+// space at either end or two together, no control character.
+export const TYPED_MIN = 3;
+export const TYPED_MAX = 24;
+export function typedOutline(text) {
+  return (
+    typeof text === "string" &&
+    text.length >= TYPED_MIN &&
+    text.length <= TYPED_MAX &&
+    text === text.trim() &&
+    !text.includes("  ") &&
+    !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text)
+  );
+}

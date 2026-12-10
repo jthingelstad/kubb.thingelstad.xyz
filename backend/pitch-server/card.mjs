@@ -29,7 +29,7 @@
 // alphabet (backend/api/API.md "Tags"): one that is not is left off. The member view's
 // card shows it as `tag`.
 
-import { NAMES } from "./names.mjs";
+import { NAMES, typedOutline } from "./names.mjs";
 import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
 
 export const CARD = Object.freeze({
@@ -333,7 +333,8 @@ export function signCard(card, key, mac = hmacSha256) {
 //   "off"      no key to check it with (this pitch server checks no cards)
 //   "invalid"  not a card, or not signed with the key
 //   "expired"  signed, and past its `exp` (or made in the future)
-//   "name"     signed, and its name is not one the game makes (names.mjs)
+//   "name"     signed, and its name is neither one the game makes (names.mjs) nor a
+//              typed name's outline (Throwing Wood 3.0: the api judged it, typedOutline)
 export function readCard(token, key, now, names = NAMES) {
   if (typeof key !== "string" || !key) return { why: "off" };
   if (typeof token !== "string" || token.length > CARD.maxChars)
@@ -356,7 +357,12 @@ export function readCard(token, key, now, names = NAMES) {
   const t = Math.floor(now / 1000);
   if (card.exp <= t || card.iat > t + CARD.skew || card.exp <= card.iat)
     return { why: "expired" };
-  if (!names.valid("player", card.name)) return { why: "name" };
+  // a typed name is never one of the engine's names for no name ("Player 1")
+  if (
+    !names.valid("player", card.name) &&
+    (!typedOutline(card.name) || names.isDefault(card.name))
+  )
+    return { why: "name" };
   return { card };
 }
 

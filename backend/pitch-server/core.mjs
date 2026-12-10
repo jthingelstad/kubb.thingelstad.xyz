@@ -22,7 +22,7 @@
 // reads is names (PROTOCOL.md "Names"): a member's name that is not a generated name or
 // a default is dropped, and a lobby write or start naming one is refused.
 
-import { NAMES } from "./names.mjs";
+import { NAMES, typedOutline } from "./names.mjs";
 import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
 import { publicCard, readCard, sha256 } from "./card.mjs";
 
@@ -601,7 +601,9 @@ const memberView = (st, id, m, rev = REVISION) => {
     connected: Boolean(m.conn),
     joined: m.joined,
     since: m.since,
-    me: m.me,
+    // a revision 2 connection (2.1 and older, which take generated names alone) never
+    // sees a typed name (PROTOCOL.md "Typed names"): the member is "Player n" to it
+    me: rev >= CARD_REVISION ? m.me : checkedMe(m.me),
   };
   if (rev >= CARD_REVISION && m.card)
     v.card = publicCard(m.card, { city: st.opts.cardCity });
@@ -1253,8 +1255,11 @@ function standInOpen(st) {
 
 // ---------- members ----------
 
-function mergeMe(me, fields, L) {
-  if (fields === undefined) return me;
+// `typed`: the member's typed name (typedOf), or null; undefined leaves the name
+// unchecked, for a join, which checks it once it has read the card.
+function mergeMe(me, fields, L, typed) {
+  if (fields === undefined)
+    return typed === undefined ? me : checkedMe(me, typed);
   if (!isObject(fields))
     throw new PitchError("bad-message", "`me` must be an object.");
   shallow(fields, "`me`", L);
@@ -1268,18 +1273,54 @@ function mergeMe(me, fields, L) {
       "too-big",
       `A member's fields are limited to ${L.meBytes} bytes.`,
     );
-  return checkedMe(next);
+  return typed === undefined ? next : checkedMe(next, typed);
 }
 
-// A member's fields with its name checked (PROTOCOL.md "Names"): a `name` that is not a
+// A member's fields with its name checked (PROTOCOL.md "Names", "Typed names"): a `name` that is not a
 // generated player name or one of the engine's defaults is dropped, never refused, so
 // the member stays and everyone (the member too) shows them as "Player n", the
-// engine's name for a player with none.
-export function checkedMe(me) {
+// engine's name for a player with none. On a 3.0 pitch a member signed in with a typed
+// name (`typed`, typedOf) keeps that one name too, and no other typed one.
+export function checkedMe(me, typed = null) {
   if (!isObject(me) || !("name" in me) || NAMES.passes("player", me.name))
     return me;
+  if (typeof typed === "string" && me.name === typed) return me;
   const out = { ...me };
   delete out.name;
+  return out;
+}
+
+// A member's typed name (Throwing Wood 3.0, PROTOCOL.md "Typed names"): its signed card's
+// name, on a 3.0 pitch (its record `fixed`), when that is not a name the game makes but a
+// typed name the api judged; else null. The pitch takes a typed name from nowhere else.
+export function typedOf(st, m) {
+  const name = m?.card?.name;
+  return fixedRecord(st) &&
+    typeof name === "string" &&
+    !NAMES.valid("player", name) &&
+    typedOutline(name)
+    ? name
+    : null;
+}
+
+// An engine that takes typed names: 3.0 and later (a start's `meta.engine`, "3.0").
+const takesTyped = (engine) =>
+  typeof engine === "string" && Number(/^(\d+)\./.exec(engine)?.[1]) >= 3;
+
+// The typed names a lobby write or a start may carry: its members' (typedOf), when the
+// match is on an engine that takes them (a start's own `meta.engine`; a `set`, the
+// running or last match's, or any while there has been none). Never on a 2.1 or 1.13
+// match: their clients name a typed player by the engine's names.fallback.
+export function typedAllowed(st, msg) {
+  const out = new Set();
+  if (!fixedRecord(st)) return out;
+  const engine =
+    msg?.t === "start" ? msg.meta?.engine : (st.match?.meta?.engine ?? "3");
+  if (!takesTyped(engine)) return out;
+  for (const m of st.members.values()) {
+    const t = typedOf(st, m);
+    if (t) out.add(t);
+  }
   return out;
 }
 
@@ -1287,11 +1328,13 @@ export function checkedMe(me) {
 // the document's team names (`teamNames`, a generated team name each), its computer
 // seats' names (`computers[id].name`, engine 0.17: player names), the match header's
 // players (`doc.match.players`), and a start's `meta`: its players and its setup's teams
-// (a side of one is named after its player). [] when every one passes.
-export function badNames(doc, meta = null) {
+// (a side of one is named after its player). [] when every one passes. A player's name
+// in `typed` (typedAllowed) passes too; a team's or a computer seat's never does.
+export function badNames(doc, meta = null, typed = new Set()) {
   const bad = [];
+  const person = (n) => NAMES.passes("player", n) || typed.has(n);
   const player = (n) => {
-    if (n !== undefined && !NAMES.passes("player", n)) bad.push(n);
+    if (n !== undefined && !person(n)) bad.push(n);
   };
   if (isObject(doc?.teamNames))
     for (const v of Object.values(doc.teamNames))
@@ -1306,14 +1349,24 @@ export function badNames(doc, meta = null) {
   // name, absent when the seat keeps none
   if (isObject(doc?.computers))
     for (const r of Object.values(doc.computers))
-      if (isObject(r)) player(r.name);
+      if (
+        isObject(r) &&
+        r.name !== undefined &&
+        !NAMES.passes("player", r.name)
+      )
+        bad.push(r.name);
   sides(meta?.players);
   const teams = meta?.setup?.teams;
   if (isObject(teams))
     for (const t of Object.values(teams)) {
       if (!isObject(t)) continue;
       const ps = Array.isArray(t.players) ? t.players : [];
-      if (t.name !== undefined && !NAMES.teamPasses(t.name, ps.length))
+      // a side of one is named after its player, typed or not
+      if (
+        t.name !== undefined &&
+        !NAMES.teamPasses(t.name, ps.length) &&
+        !(ps.length === 1 && typed.has(t.name))
+      )
         bad.push(t.name);
       for (const p of ps) player(p?.name);
     }
@@ -1487,7 +1540,8 @@ function onJoin(cx, conn, c, msg) {
   // The PIN (PROTOCOL.md section 4c): a new member's join carries it; one already on the
   // pitch is never asked again. A revision 2 client cannot ask for one: update.
   if (!m && hasPin(st)) checkPin(cx, conn, c, msg, rev);
-  const me = mergeMe(m ? m.me : {}, msg.me, L);
+  // checked once the card is read (typedOf), below
+  const me = mergeMe(m ? m.me : {}, msg.me, L, undefined);
 
   // Nobody waits on a house pitch (PROTOCOL.md "Nobody waits"): a revision 3 player
   // who would wait here goes to the next copy of the house instead, told where.
@@ -1613,7 +1667,7 @@ function onJoin(cx, conn, c, msg) {
   // runs (read before `since` moves)
   const arrived =
     role === "player" && (isNew || (!old && now - m.since >= WATCH.awayMs));
-  m.me = me;
+  m.me = checkedMe(me, typedOf(st, m));
   m.conn = conn;
   if (place) m.addr = place;
   m.since = now;
@@ -1648,7 +1702,11 @@ function onJoin(cx, conn, c, msg) {
   if (opened)
     queuePush(cx, "open", "open", {
       pitch: st.code,
-      host: typeof me.name === "string" ? me.name : null,
+      // a generated name only: a link's preview never shows a typed one
+      host:
+        typeof m.me.name === "string" && NAMES.passes("player", m.me.name)
+          ? m.me.name
+          : null,
       by: id,
     });
   if (st.opts.watchPush && arrived && !running(st)) {
@@ -1717,7 +1775,7 @@ function onJoin(cx, conn, c, msg) {
 // several `me` in a burst reach the others as one.
 function onMe(cx, c, who, msg) {
   const L = cx.st.opts.limits;
-  who.m.me = mergeMe(who.m.me, msg.me ?? {}, L);
+  who.m.me = mergeMe(who.m.me, msg.me ?? {}, L, typedOf(cx.st, who.m));
   cx.dirty.members = true;
   if (!take(c.me, L.meRate, L.meBurst, cx.now)) {
     c.owedMe = true;
@@ -1743,7 +1801,7 @@ const CARD_WHY = Object.freeze({
   invalid: "Your player card could not be checked. You are playing as a guest.",
   expired:
     "Your player card has run out. You are playing as a guest until it is renewed.",
-  name: "The name on your player card is not one the game makes. You are playing as a guest.",
+  name: "The name on your player card cannot be used here. You are playing as a guest.",
 });
 
 // ---------- the PIN (PROTOCOL.md section 4c) ----------
@@ -1784,15 +1842,23 @@ function pinPreview(st) {
       ? st.doc.value
       : {};
   const name = doc.pitchName;
-  const host = st.host ? st.members.get(st.host)?.me?.name : undefined;
+  const hostM = st.host ? st.members.get(st.host) : undefined;
+  const host = hostM?.me?.name;
   return {
+    // a 3.0 pitch's typed name is its record's, which the api judged
     name:
       typeof name === "string" &&
-      (PITCH_NAMES.has(name) || NAMES.valid("team", name))
+      (PITCH_NAMES.has(name) ||
+        NAMES.valid("team", name) ||
+        (fixedRecord(st) && name === st.record.name))
         ? name
         : null,
     scene: docScene(doc),
-    host: typeof host === "string" && NAMES.valid("player", host) ? host : null,
+    host:
+      typeof host === "string" &&
+      (NAMES.valid("player", host) || host === typedOf(st, hostM))
+        ? host
+        : null,
   };
 }
 
@@ -2228,7 +2294,13 @@ function checkDocWrite(cx, who, msg) {
       "too-big",
       `The document is limited to ${L.docBytes} bytes.`,
     );
-  if (badNames(msg.doc, msg.t === "start" ? msg.meta : null).length)
+  if (
+    badNames(
+      msg.doc,
+      msg.t === "start" ? msg.meta : null,
+      typedAllowed(cx.st, msg),
+    ).length
+  )
     throw new PitchError(
       "bad-name",
       "A name here is not one the game makes. Pick names with the game.",
@@ -3262,7 +3334,10 @@ export function rebuildPitch({
       since: r.since,
       role: r.role,
       // a name kept from before names were checked is dropped as a new one would be
-      me: checkedMe(r.me),
+      me: checkedMe(
+        r.me,
+        keptCard(r.card) ? typedOf(st, { card: r.card }) : null,
+      ),
       conn: null,
       key: keyed ? r.key : mintKey(),
       ...(typeof r.addr === "string" ? { addr: r.addr } : {}),

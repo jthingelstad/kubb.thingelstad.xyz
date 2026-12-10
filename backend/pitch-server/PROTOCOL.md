@@ -227,14 +227,15 @@ another player.
   under five minutes left.
 - **Shown on join.** `{ "t": "join", ..., "rev": 3, "card": "<token>" }`. The pitch
   checks it as it checks a key: the mac in constant time, `exp` after now and `iat` not
-  more than 5 minutes ahead, the fields' shapes, and the name against the names check as a
-  generated player name (section 6a; a default such as "Player 1" does not pass). Every
+  more than 5 minutes ahead, the fields' shapes, and the name: a generated player name
+  (section 6a), or (Throwing Wood 3.0) a typed name in its outline (section 6b); a default
+  such as "Player 1" passes as neither. Every
   join sets the member's card again: a join with no card (a guest, a revision 2 join,
   whose `card` is never read) leaves the member with none.
 - **A card that does not pass never refuses the join.** The member joins as a guest, and
   its `joined` says why: `card: { taken: false, why, message }`, `why` one of `expired`
   (ask for a new card and join again), `invalid` (not a card, or not signed with this
-  pitch server's key), `name` (the name fails the names check) and `off` (this pitch
+  pitch server's key), `name` (the name is neither generated nor a typed name's outline) and `off` (this pitch
   server has no card key). A card taken is `card: { taken: true }`. A join without a
   card gets no `card` field.
 - **The king is the avatar** (2.1.2): a card's `king` is one of the 28 avatar ids
@@ -249,7 +250,8 @@ another player.
   `/dev` view, nor is the city but in a revision 3 member view while `CARD_CITY` is on
   (below): the pitch keeps the card in its `members` record, like a key.
   A signed-in client sets its `me.name` to its card's name, so a revision 2 member sees
-  the same name; the pitch does not write `me` itself.
+  the same name; the pitch does not write `me` itself. A typed name is the exception
+  (section 6b): a revision 2 member never sees one.
 - **The city** (2026-12-09, Throwing Wood 2.1.2; Jamie: showing a player's city is
   fine). While the Worker's `CARD_CITY` is exactly `"on"` (`off` on the deployed Workers
   until the web shows it), a revision 3 member view's `card` also carries the card's
@@ -524,8 +526,9 @@ nothing below happens, and a PIN set while it was on is kept but asks nothing.
   wrong (or not four digits), `why: "wrong"`. Either way no member is made and nobody is
   told. `pitch` (on every `pin` refusal, `wait` too) is what the welcome card shows
   before the PIN, `{ "name", "scene", "host" }`: the document's `pitchName` when it is
-  a name the game makes, else null; its scene (`settings.scene`, one of the nine, else
-  `"day"`); the host's generated name, else null. Nothing in it is more than the link's
+  a name the game makes or a 3.0 pitch's record's (typed or not), else null; its scene
+  (`settings.scene`, one of the nine, else `"day"`); the host's generated name, or their
+  card's typed name on a 3.0 pitch (section 6b), else null. Nothing in it is more than the link's
   own preview shows. A
   member already on the pitch (its key, section 3a) is never asked, from any device or
   revision, and a change of PIN takes no one off. A member who left (`leave`, or gave up
@@ -1065,8 +1068,9 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 
 ## 6a. Names
 
-Every player and team name is generated from the engine's word lists (the engine's
-docs/NAMES.md); none is typed. A client is not proof, so the pitch checks every name it
+Every team name, and every player name but a signed-in player's own on a 3.0 pitch
+(section 6b), is generated from the engine's word lists (the engine's docs/NAMES.md). A
+client is not proof, so the pitch checks every name it
 can see, in JavaScript (`names.mjs`), against `names-words.json`, the engine's own
 `names.words` answer (written from the vendored engine by `tools/names-words.mjs` and
 held to it by `npm run check`; its `hash` is the engine's, so a client can tell it holds
@@ -1102,6 +1106,38 @@ old build, or anyone writing their own messages) joins and plays, and everyone, 
 included, sees it as "Player n". Refusing it would lock it out; dropping it keeps it in
 without its text. A document or a start naming a typed name is refused, because no
 honest client sends one: a page checks its lineup and team names before START.
+
+## 6b. Typed names (Throwing Wood 3.0)
+
+From 3.0 a signed-in player may type their own name, and a lasting pitch's maker its
+name. The api judges both before it keeps them (backend/api/API.md "Typed names"); the
+pitch judges no words. It takes a typed player name from one place, the player's signed
+card, and a typed pitch name from one, the pitch record (section 4d), and only on a 3.0
+pitch (its record `fixed`).
+
+- **The card.** A card's `name` may be a typed name in its outline (`typedOutline`,
+  `names.mjs`): 3 to 24 UTF-16 units (the engine's `typednames.MIN` and `MAX`), no space
+  at either end or two together, no control or format character, and not one of the
+  engine's names for no name. The mac proves the api judged it.
+- **`me.name`.** On a 3.0 pitch a member signed in with a typed name keeps it as their
+  `me.name`; any other typed `me.name` is dropped as in section 6a ("Player n"). A join
+  without the card drops it. On a pitch from before 3.0 a typed name is dropped, card or
+  not.
+- **Revision 2 never sees one.** A member view to a revision 2 connection (2.1, 1.13 and
+  the App Store's 2.0, which take generated names alone) carries `me` without a typed
+  name, so that member is "Player n" there.
+- **Documents and starts.** A player's name in `match.players`, `meta.players` and
+  `meta.setup.teams[side].players` (and a side of one's team name) may be a typed name
+  that a member's card carries, when the match's engine takes typed names: 3.0 and later
+  (a `start`'s own `meta.engine`; for a `set`, the running or last match's, or any while
+  there has been none). On a 2.1 or 1.13 match the clients write the engine's
+  `names.fallback` for a typed player instead, a generated name, and a typed one is refused
+  `bad-name`. Team names and computer seats' names are never typed.
+- **Never in a link's preview.** The `open` push's `host` is a generated name or null.
+  The PIN card (section 4c) may show the host's typed name and the pitch's typed name: it
+  is shown only to someone holding the link.
+- **Longest.** A typed name is at most 24; a generated one stays at most 16, on every
+  engine.
 
 ## 7. Resume
 

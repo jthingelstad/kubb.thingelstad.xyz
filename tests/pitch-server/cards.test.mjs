@@ -91,8 +91,28 @@ test("a card is read when signed and in date, and refused otherwise", () => {
     readCard(card({ iat: NOW / 1000 + CARD.skew + 10 }), KEY, NOW).why,
     "expired",
   );
-  assert.equal(readCard(card({ name: "Typed Name" }), KEY, NOW).why, "name");
-  assert.equal(readCard(card({ name: "Player 1" }), KEY, NOW).why, "name");
+  // Throwing Wood 3.0: a typed name the api judged, signed, in its outline
+  assert.equal(
+    readCard(card({ name: "Typed Name" }), KEY, NOW).card.name,
+    "Typed Name",
+  );
+  assert.equal(
+    readCard(card({ name: "Grandma's 2nd" }), KEY, NOW).card.name,
+    "Grandma's 2nd",
+  );
+  for (const name of [
+    "Player 1",
+    "Computer",
+    "Ab",
+    "x".repeat(25),
+    " Leading",
+    "Trailing ",
+    "Two  Spaces",
+    "Line\nBreak",
+    "Zero\u200bWidth",
+    "",
+  ])
+    assert.equal(readCard(card({ name }), KEY, NOW).why, "name", name);
   for (const bad of [
     "",
     42,
@@ -192,7 +212,7 @@ test("a card that does not pass: the join goes on as a guest, with why", () => {
     [card({}, "someone else's key"), "invalid", options],
     ["not a card", "invalid", options],
     [{ acct: ACCT }, "invalid", options],
-    [card({ name: "Not A Real Name" }), "name", options],
+    [card({ name: "Player 1" }), "name", options],
     [card(), "off", {}],
   ]) {
     const h = new Harness({ options: opts });
