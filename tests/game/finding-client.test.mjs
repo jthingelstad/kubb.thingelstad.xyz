@@ -804,7 +804,33 @@ browserTest(
         /That's not the PIN\. Check with Mighty Maple\./,
       );
       assert.equal(await guest.textContent("[data-test=pin-boxes]"), "1111");
-      // the right one, typed: in, and the lobby
+      // Enter on a focused CANCEL is CANCEL's, never JOIN
+      const joinsBefore = await guest.evaluate(
+        () => window.__kubb.pitch.room.pinJoins,
+      );
+      await guest.focus("[data-test=pin-cancel]");
+      await guest.evaluate(() => {
+        const b = document.querySelector("[data-test=pin-cancel]");
+        b.onclick = null;
+        window.__cancelled = 0;
+        b.addEventListener(
+          "click",
+          (e) => {
+            e.stopImmediatePropagation();
+            window.__cancelled++;
+          },
+          true,
+        );
+      });
+      await guest.keyboard.press("Enter");
+      assert.equal(await guest.evaluate(() => window.__cancelled), 1);
+      assert.equal(
+        await guest.evaluate(() => window.__kubb.pitch.room.pinJoins),
+        joinsBefore,
+        "no join from CANCEL's Enter",
+      );
+      // the right one, typed in the boxes: in, and the lobby
+      await guest.focus("[data-test=pin-boxes]");
       for (let i = 0; i < 4; i++) await guest.keyboard.press("Backspace");
       await guest.keyboard.type("4071");
       await guest.keyboard.press("Enter");
