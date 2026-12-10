@@ -6,8 +6,11 @@
 //
 //   gameInHash("#2")                 -> 2 (null for anything else)
 //   gameLink(origin, code, 2)        -> "https://play.throwingwood.com/p/<code>#2"
-//   gameLines(answer, names)         -> [{ n, v, winner, turn, names: { A, B } }]
+//   gameLines(answer, names)         -> [{ n, v, winner, turn, names: { A, B }, tag }]
+//                                       (tag: the game's, "#K7QM3RXT", or null: 3.0)
 //   gameWords(line)                  -> "Game 2 · Lucky Larch won · 18 turns"
+
+import { readTag } from "../net/tags.js";
 
 export const MOST_GAMES = 9999; // the api's bound on a match number
 
@@ -44,6 +47,7 @@ export function gameLines(answer, names = null) {
       winner: g.winner === "A" || g.winner === "B" ? g.winner : null,
       turn: Number.isInteger(g.turn) && g.turn > 0 ? g.turn : null,
       names: { A: side("A"), B: side("B") },
+      tag: readTag(g.tag),
     });
   }
   return out.sort((a, b) => a.n - b.n);

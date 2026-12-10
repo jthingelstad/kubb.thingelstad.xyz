@@ -21,6 +21,7 @@ import { h, button, clear } from "./dom.js";
 import { avatarImg, avatarName } from "./art.js";
 import { badgesModel, coin, pips, levelWord } from "./badges-board.js";
 import { botName } from "./bot-words.js";
+import { tagLine } from "./tag-line.js";
 
 export const PLAYER_TEXT = {
   close: "CLOSE",
@@ -158,6 +159,8 @@ export function openPlayerSheet(
         h(
           "span.player-words",
           h("span.display.player-name", { id: "player-sheet-name" }, who.name),
+          // their tag (3.0: the public card's `tag`, from the signed card's `t`), when the card carries one
+          tagLine(who.card?.tag, { test: "player-tag" }),
           h(
             "span.player-line",
             { "data-test": "player-line" },
@@ -219,6 +222,7 @@ export function openPlayerSheet(
               { id: "player-sheet-name" },
               who.name,
             ),
+            tagLine(who.card?.tag, { test: "player-tag" }),
             h("span.player-line", cardLine(who.card, sceneNames)),
           ),
         ),

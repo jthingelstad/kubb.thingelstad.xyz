@@ -33,6 +33,7 @@ import {
   validEmail,
 } from "../net/account.js";
 import { mountTurnstile } from "../net/turnstile.js";
+import { tagLine } from "./tag-line.js";
 
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
@@ -682,6 +683,8 @@ export function accountSection({
               { "data-test": "account-card" },
               king,
               h("span.account-name", c.name),
+              // the player's tag (3.0), small under the name, with COPY
+              tagLine(account.tag, { test: "account-tag" }),
               h(
                 "span.account-detail",
                 [kingName(c.king), cityText(c.city)]

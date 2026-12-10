@@ -8,6 +8,9 @@
 //   /og/<code>.png   that pitch's share image; the static one, /share/kubb.png,
 //                    is what it falls back to
 //   /p, /p/          302 to a pitch with a new code (for a browser without scripts)
+//   /t/<TAG>         what a tag names (3.0): any tag, 8 characters of the tag alphabet
+//                    in any case, serves the one tag page, /tag/index.html, which
+//                    reads the tag from its address (src/net/tags.js tagInPath)
 //   /web, /web/      301 to /#play, keeping the query: the web game's page was
 //                    folded into the landing page (the 1.0 design, 2026-11-21)
 //   /x/         /x/index.html
@@ -18,8 +21,8 @@
 // empty in this file, which the preview runs, and tools/site-template.mjs writes the
 // function twice into infra/site.json, with PLAY set and without, chosen by the site
 // stack's PlayHost parameter ("playHost" in infra/deployment.json). With PLAY set:
-//   on throwingwood.com, the game's pages (GAME_PAGE below: /p/, /e/, /practice/,
-//   /settings/, /signin/, /pitch/, /embed/, /play/) answer 301 to the same path and query on
+//   on throwingwood.com, the game's pages (GAME_PAGE below: /p/, /e/, /t/, /practice/,
+//   /settings/, /signin/, /tag/, /pitch/, /embed/, /play/) answer 301 to the same path and query on
 //   PLAY, /play/ to its root;
 //   on PLAY, / is the launcher (/play/index.html), the game's pages and every file
 //   are served as they are, and any other page answers 301 to throwingwood.com.
@@ -41,7 +44,8 @@ var MOVED_HOSTS = {
 };
 var SITE_HOST = "throwingwood.com";
 var PLAY = "";
-var GAME_PAGE = /^\/(p|e|practice|settings|signin|pitch|embed|play)(\/|$)/;
+var GAME_PAGE =
+  /^\/(p|e|t|practice|settings|signin|tag|pitch|embed|play)(\/|$)/;
 var BOTH_PAGE = /^\/pitchside\/stats(\/|$)/;
 
 // A code is 8 to 24 characters from the alphabet below, the pitch code's
@@ -56,6 +60,7 @@ var BOTH_PAGE = /^\/pitchside\/stats(\/|$)/;
 // bucket serves when the function cannot answer. Only `pitch` and `v` reach
 // the function or the cache key; the page's own query (?solo=1) stays in the
 // browser's address.
+var TAG_PAGE = "/tag/index.html";
 var PITCH_ROUTES = [
   [/^\/p\/([2-9a-hjkmnp-z]{8,24})\/?$/, "/pitch/index.html"],
   [/^\/e\/([2-9a-hjkmnp-z]{8,24})\/?$/, "/embed/index.html"],
@@ -145,6 +150,11 @@ function handler(event) {
         "cache-control": { value: "no-store" },
       },
     };
+  }
+  // A tag (src/net/tags.js TAG_RULES), "#" left out of the address, in any case
+  if (/^\/t\/[2-9a-hjkmnp-tv-zA-HJKMNP-TV-Z]{8}\/?$/.test(uri)) {
+    request.uri = TAG_PAGE;
+    return request;
   }
   for (var r = 0; r < PITCH_ROUTES.length; r++) {
     var m = uri.match(PITCH_ROUTES[r][0]);

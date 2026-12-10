@@ -5,10 +5,14 @@
 // ("TONIGHT · TEAM A 2 · TEAM B 1", or its day's), newest first; each game its number,
 // who won (with STREAK on the game that ends a run of three or more wins by one side),
 // who played and how long, REPLAY (its replay, where its own SHARE, score sheet, embed
-// and reel are) and SHARE (its own link, /p/<code>#<n>).
+// and reel are) and SHARE (its own link: /t/<TAG> when the game has a tag, 3.0, else
+// /p/<code>#<n>). Each game's tag shows small under its words, with COPY.
 import { h, button, clear } from "./dom.js";
 import { evenings, eveningTitle, streaks } from "../replay/games.js";
 import { shownSide } from "./bot-words.js";
+import { tagLine } from "./tag-line.js";
+import { tagLink } from "../net/tags.js";
+import { linkOrigin } from "../site/config.js";
 
 // A pitch is kept 30 days after its last change (PROTOCOL.md section 4a).
 export const PITCH_KEPT_DAYS = 30;
@@ -167,6 +171,7 @@ export class GamesList {
                       : null,
                   ),
                   h("span.pitch-game-who", GAMES_WORDS.who(line)),
+                  tagLine(line.tag, { test: "pitch-game-tag" }),
                 ),
                 button(
                   GAMES_WORDS.replay,
@@ -194,8 +199,14 @@ export class GamesList {
     );
   }
 
+  // game n's link: its tag's page when it has a tag, else the pitch's link with #<n>
+  linkFor(n) {
+    const line = this.lines.find((l) => l.n === n);
+    return tagLink(linkOrigin(), line?.tag) ?? this.link(n);
+  }
+
   async share(n) {
-    const url = this.link(n);
+    const url = this.linkFor(n);
     try {
       if (navigator.share) {
         await navigator.share({ title: `Kubb: Throwing Wood, game ${n}`, url });

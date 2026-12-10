@@ -961,6 +961,7 @@ export function homeScreen(config = {}) {
         <a class="btn go" href="/p/?make=1" data-pitch="?make=1" data-start data-test="home-start">Start a pitch</a>
       </div>
       <button class="btn" type="button" data-join-code data-test="home-join-code" hidden>Join with a code</button>
+      <div class="home-find-tag" data-find-tag data-test="home-find-tag" hidden></div>
       <a class="btn quiet" href="#games" data-test="home-games">Your online games</a>
       ${openGames(config.pitchUrl, "")}
     </section>

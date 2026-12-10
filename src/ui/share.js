@@ -127,6 +127,7 @@ export class Share {
       code: s.code,
       url: this.url,
       link: true,
+      tag: s.tag ?? null,
       ...this.ws,
     });
     for (const b of this.buttons) this.reel.buttons.add(b);

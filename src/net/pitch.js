@@ -116,6 +116,7 @@ import {
   replayFrom,
 } from "../replay/fetch.js";
 import { gameInHash, gameLines } from "../replay/games.js";
+import { tagLink } from "./tags.js";
 import { gameEnded, gameStarted } from "./history.js";
 import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
@@ -3906,7 +3907,7 @@ export class Pitch {
       menu: this.menu,
       close: () => this.endReplay(),
       embed: () => this.showEmbed(data.n),
-      link: this.linkFor(data.n),
+      link: this.linkFor(data.n, data.tag),
       reel: this.reelFor(data),
       engine,
     });
@@ -3939,9 +3940,13 @@ export class Pitch {
     return `${EMBED_ORIGIN}/p/${this.code}`;
   }
 
-  // One game's address: the pitch's with `#<n>` (src/replay/games.js).
-  linkFor(n) {
-    return n ? `${this.link}#${n}` : this.link;
+  // One game's address: its tag's page when the game has a tag (3.0: the replay's
+  // `tag`, else its line in the pitch's games), else the pitch's with `#<n>`
+  // (src/replay/games.js).
+  linkFor(n, tag = null) {
+    const t =
+      tag ?? (n ? this.pitchGames?.find?.((l) => l.n === n)?.tag : null);
+    return tagLink(EMBED_ORIGIN, t) ?? (n ? `${this.link}#${n}` : this.link);
   }
 
   reelFor(m) {
@@ -3956,6 +3961,8 @@ export class Pitch {
       n: Number.isInteger(m.n) && m.n > 0 ? m.n : null,
       match: { n: m.n, hash: m.hash ?? null },
       known: m.n === this.arrivedOver ? this.pageReel : null,
+      // the game's tag (3.0): its link is then /t/<TAG>
+      tag: m.tag ?? this.pitchGames?.find?.((l) => l.n === m.n)?.tag ?? null,
       fetch: this.fetch ?? null,
     });
     return this.reel;

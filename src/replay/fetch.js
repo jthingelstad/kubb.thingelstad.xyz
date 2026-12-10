@@ -3,7 +3,7 @@
 // match, and the one an embed or a share image can use with nothing but the code.
 //
 //   const r = await fetchReplay({ url: config.apiUrl, code });
-//   // { v, n, setup, h0, log, snap, hash, players, cpu, at, kept, sealed } or null
+//   // { v, n, setup, h0, log, snap, hash, players, cpu, at, kept, sealed, tag } or null
 //
 // Null when the pitch keeps no replay (a match in progress, none finished yet, a pitch
 // gone), when what came back is not one this build can play, or when the server cannot
@@ -13,6 +13,7 @@
 // against the computer, a pitch that is watched and never joined.
 import { apiCall } from "../net/api.js";
 import { isReplay } from "../net/lobby.js";
+import { readTag } from "../net/tags.js";
 
 // `n`: one game of the pitch (src/replay/games.js), else its last.
 export async function fetchReplay({
@@ -33,6 +34,8 @@ export function replayFrom(a, check = isReplay) {
     at: a.at ?? null,
     kept: a.v ?? null,
     sealed: a.sealed === true,
+    // the match's tag (3.0, "#K7QM3RXT"), or null: shown on the replay, and its link
+    tag: readTag(a.tag),
   };
 }
 
