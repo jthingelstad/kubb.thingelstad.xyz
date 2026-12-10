@@ -4068,3 +4068,9 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 .badge-keep .btn {
   width: 100%;
 }
+/* the city picked, with REMOVE beside it (optional since 2.1.2) */
+.account-city-picked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

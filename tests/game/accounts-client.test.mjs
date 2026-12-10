@@ -243,13 +243,21 @@ browserTest(
     const save = page.locator("[data-test=card-save]");
     assert.equal(await save.isDisabled(), true);
     await page.click("[data-test=king-tile-mars-kubb]");
-    assert.equal(await save.isDisabled(), true, "and a city");
+    // the city is optional (2.1.2): an avatar is enough to save
+    assert.equal(await save.isDisabled(), false, "an avatar is enough");
+    assert.equal(await page.isHidden("[data-test=card-city-remove]"), true);
     await page.fill("[data-test=card-city-search]", "Sai");
     await page.click("[data-test=card-place-0]");
     assert.equal(
       await page.textContent("[data-test=card-city]"),
       "Saint Paul, Minnesota, United States",
     );
+    // REMOVE takes it off again, and back on
+    await page.click("[data-test=card-city-remove]");
+    assert.equal(await page.isHidden("[data-test=card-city]"), true);
+    assert.equal(await save.isDisabled(), false);
+    await page.fill("[data-test=card-city-search]", "Sai");
+    await page.click("[data-test=card-place-0]");
     // the name is the picker: a name taken from the four, inside the profile's card
     await page.click("[data-test=card-name-suggest-1]");
     const shuffled = await page.textContent("[data-test=card-name-text]");
@@ -307,6 +315,24 @@ browserTest(
     );
     await page.reload();
     await page.waitForSelector("[data-test=account-card]");
+
+    // EDIT PROFILE: the city taken off (optional, 2.1.2); the profile reads "Mars kubb"
+    await page.click("[data-test=account-edit]");
+    await page.waitForSelector("[data-test=card-editor]");
+    await page.click("[data-test=card-city-remove]");
+    await page.click("[data-test=card-save]");
+    await page.waitForFunction(
+      () => !document.querySelector("[data-test=card-editor]"),
+    );
+    assert.equal(api.state.account.card.city, null);
+    assert.match(
+      await page.textContent("[data-test=account-card]"),
+      /Mars kubb/,
+    );
+    assert.doesNotMatch(
+      await page.textContent("[data-test=account-card]"),
+      /Saint Paul/,
+    );
 
     await page.click("[data-test=account-signout]");
     await page.waitForSelector("[data-test=account-signin]");
