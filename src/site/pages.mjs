@@ -434,9 +434,10 @@ export const PAGES = [
     render: game("signin"),
     game: true,
     noindex: true,
-    // never the website's counter, and no count of its own (docs/ANALYTICS.md has no
-    // name for it)
+    // never the website's counter; the game's counts for account_created alone (no
+    // screen of its own: docs/ANALYTICS.md has no name for it)
     analytics: false,
+    counts: true,
     sources: ["src"],
   },
   {
