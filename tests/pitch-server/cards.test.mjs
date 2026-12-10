@@ -348,3 +348,45 @@ test("a card's king: a scene id alone or an avatar id; never anything else", () 
   ])
     assert.equal(readCard(card({ king }), KEY, NOW).why, "invalid", king);
 });
+
+test("a card's pitches (3.0): pitch names alone, at most three, each once; shown as `pitches`", () => {
+  const read = (p) => readCard(card({ p }), KEY, NOW).card;
+  assert.deepEqual(read(["Acorn Field", "Brave Kings"]).p, [
+    "Acorn Field",
+    "Brave Kings",
+  ]);
+  // a name the game does not make, a code, a non-string: left off; the card stands
+  assert.deepEqual(
+    read(["Acorn Field", "k7mpq2rstwab", "Anything I Like", 7, "Acorn Field"])
+      .p,
+    ["Acorn Field"],
+  );
+  assert.equal("p" in read(["nope"]), false);
+  assert.equal("p" in read("Acorn Field"), false);
+  assert.deepEqual(
+    read(["Acorn Field", "Acorn Green", "Acorn Grove", "Acorn Commons"]).p,
+    ["Acorn Field", "Acorn Green", "Acorn Grove"],
+  );
+  // the others on the pitch see them as `pitches`; a card without any, as before
+  const c = read(["Acorn Green", "Acorn Field"]);
+  assert.deepEqual(publicCard(c).pitches, ["Acorn Green", "Acorn Field"]);
+  assert.equal("pitches" in publicCard(read(undefined)), false);
+  const h = new Harness({ options });
+  h.join("a", "anna", rev3());
+  const b = h.join("b", "bert", rev3({ card: card({ p: ["Acorn Green"] }) }));
+  assert.deepEqual(b.members.find((m) => m.id === id("bert")).card.pitches, [
+    "Acorn Green",
+  ]);
+  // with three, badges and a city, a card is well inside the token's size
+  const big = card({
+    p: ["Acorn Commons", "Acorn Field", "Acorn Green"],
+    adorn: 3,
+    b: Object.fromEntries(
+      Array.from({ length: CARD.badgesMax }, (_, i) => [
+        "badge" + "abcdefghijklmnopqrstuvwxyz"[i % 26].repeat(1 + (i >> 4)),
+        [999, 3],
+      ]),
+    ),
+  });
+  assert.ok(big.length < CARD.maxChars, String(big.length));
+});

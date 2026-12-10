@@ -1585,6 +1585,8 @@ function onJoin(cx, conn, c, msg) {
           ...(r.card.city ? { city: r.card.city } : {}),
           ...(r.card.adorn !== undefined ? { adorn: r.card.adorn } : {}),
           ...(r.card.b ? { b: r.card.b } : {}),
+          // the pitches the player plays on most (3.0; card.mjs `p`)
+          ...(r.card.p ? { p: r.card.p } : {}),
           exp: r.card.exp,
         }
       : null;

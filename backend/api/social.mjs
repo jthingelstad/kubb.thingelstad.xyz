@@ -37,6 +37,8 @@ export const SOCIAL_LIMITS = Object.freeze({
   couchPerNetworkHour: 30, // couch pitches made from one network an hour
   pitchesMax: 50, // pitches account/pitches lists
   regularsShown: 12, // regulars a pitch's card names
+  cardPitches: 3, // pitches a player card names, the ones played on most
+  playedRead: 200, // played# rows read for them, the most recently first played
 });
 
 // ---------- watching on its own ----------
@@ -715,10 +717,15 @@ export function createSocial({
           if (!isRecord(row) || row.couch) return null;
           if (fadedAt(row, t, limits.fadeMs) !== null) return null;
           const mine = row.maker === id;
+          const me = c.played
+            ? await store.get(`pitch#${code}`, `player#${id}`)
+            : null;
           return {
             ...pitchAnswer(code, row, { mine, now: t, fadeMs: limits.fadeMs }),
             played: c.played,
             followed: c.followed,
+            // the account's own games there (its profile's "Pitches you play on most")
+            plays: me?.games ?? 0,
           };
         }),
       );
@@ -730,6 +737,42 @@ export function createSocial({
         (a.code < b.code ? -1 : 1),
     );
     return json(200, { pitches: found.slice(0, limits.pitchesMax) });
+  }
+
+  // The names of the pitches an account plays on most (its games there, then its last
+  // game), for its player card (accounts.mjs cardToken; API.md "The card token"): at
+  // most limits.cardPitches, only Open and Open, nearby pitches, never a couch pitch,
+  // one with no record or one that has faded. An Invite only pitch is a private group's,
+  // and its name does not travel on a card (Jamie's coordinator, 2026-12-10).
+  async function playedMost(id) {
+    const rows = (await store.query(`acct#${id}`))
+      .filter((r) => r.sk.startsWith("played#"))
+      .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+      .slice(0, limits.playedRead);
+    const t = now();
+    const found = [];
+    for (let i = 0; i < rows.length; i += 25) {
+      const part = await Promise.all(
+        rows.slice(i, i + 25).map(async (r) => {
+          const code = r.sk.slice("played#".length);
+          const row = await store.get(`pitch#${code}`, "place");
+          if (!isRecord(row) || row.couch) return null;
+          if (fadedAt(row, t, limits.fadeMs) !== null) return null;
+          const mode = modeOf(row);
+          if (mode !== "open" && mode !== "nearby") return null;
+          const me = await store.get(`pitch#${code}`, `player#${id}`);
+          return { name: row.name, games: me?.games ?? 0, last: me?.last ?? 0 };
+        }),
+      );
+      for (const p of part) if (p) found.push(p);
+    }
+    found.sort((a, b) => b.games - a.games || b.last - a.last);
+    const names = [];
+    for (const p of found) {
+      if (names.length >= limits.cardPitches) break;
+      if (!names.includes(p.name)) names.push(p.name);
+    }
+    return names;
   }
 
   // ---------- near me ----------
@@ -1018,6 +1061,8 @@ export function createSocial({
     seconds,
     // playing there (a claimed seat, accounts.mjs claimRoute) watches it
     autoWatch: (id, code) => autoWatch(store, id, code, { limits, now }),
+    // the pitches a player card names (accounts.mjs cardToken)
+    playedMost,
   };
 }
 
