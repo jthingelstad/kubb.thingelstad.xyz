@@ -20,6 +20,7 @@ import { cardKeeper, cardOf, cardPayload, findingApi } from "./finding.js";
 import { accountApi } from "./account.js";
 import { pitchPlace } from "../ui/pitch-place.js";
 import { kingChoices } from "../ui/king-picker.js";
+import { avatarName } from "../ui/art.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
   lobbyOf,
@@ -611,17 +612,14 @@ export class Pitch {
   cardShown(id) {
     const c = cardOf(this.room?.members.find((m) => m.id === id));
     if (!c) return null;
-    this.kingNames ??= new Map(
-      (() => {
-        try {
-          return kingChoices(this.game.engine);
-        } catch {
-          return [];
-        }
-      })(),
-    );
-    const king = this.kingNames.get(c.king);
-    return { king: king ? `${king} king` : null, country: c.country };
+    this.kingNames ??= (() => {
+      try {
+        return kingChoices(this.game.engine);
+      } catch {
+        return [];
+      }
+    })();
+    return { king: avatarName(c.king, this.kingNames), country: c.country };
   }
 
   // The pitch's place and WATCH THIS PITCH under the lobby's link (src/ui/pitch-place.js).

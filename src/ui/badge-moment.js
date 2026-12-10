@@ -13,7 +13,7 @@
 //              after ("Kept. These are yours."), null when nothing came of it
 //   m is null when nothing is new, else { el, close, at() }
 import { h, button } from "./dom.js";
-import { drawKing } from "./king-picker.js";
+import { AVATAR_ADORNMENT, avatarImg, badgeImg } from "./art.js";
 import { changeWords } from "../net/badges.js";
 
 export const MOMENT_TEXT = {
@@ -32,7 +32,9 @@ const T = MOMENT_TEXT;
 // Who has something new to show: a player with no change sits out too.
 export const momentPlayers = (players) =>
   (players ?? []).filter(
-    (p) => p.changes?.length || p.adornment?.to > p.adornment?.from,
+    (p) =>
+      p.changes?.length ||
+      (AVATAR_ADORNMENT && p.adornment?.to > p.adornment?.from),
   );
 
 export function openBadgeMoment(
@@ -72,21 +74,20 @@ export function openBadgeMoment(
   function draw() {
     const p = list[i];
     const faded = p.guest;
-    const king = h("canvas.badge-king", {
-      width: 96,
-      height: 96,
-      "data-test": "badge-king",
-      "data-adorn": p.adorn ?? 0,
+    const king = avatarImg(p.king ?? "day", 96, {
+      adorn: faded ? 0 : (p.adorn ?? 0),
     });
-    drawKing(king, p.king ?? "day", { adorn: faded ? 0 : (p.adorn ?? 0) });
+    king.classList.add("badge-king");
+    king.dataset.test = "badge-king";
     const lines = p.changes.map((c) =>
       h(
         `li.badge-change.badge-${c.to}`,
         { "data-test": "badge-change", "data-badge": c.id },
-        changeWords(c),
+        badgeImg(c.id, c.to, 52),
+        h("span", changeWords(c)),
       ),
     );
-    if (!faded && p.adornment?.to > p.adornment?.from)
+    if (AVATAR_ADORNMENT && !faded && p.adornment?.to > p.adornment?.from)
       lines.push(
         h(
           "li.badge-change.badge-adorn",
