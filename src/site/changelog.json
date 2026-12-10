@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.65.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "A city on your profile is now optional. Leave it out, or take it off with REMOVE."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.64.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

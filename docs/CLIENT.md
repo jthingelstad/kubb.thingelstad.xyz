@@ -1139,7 +1139,7 @@ works as before without one.
 
 - **Settings' Account rows** (`accountSection` in `src/ui/account.js`, under a rule after
   the device's rows, in MENU's Settings and on `/settings/`): signed out, one line and SIGN
-  IN; signed in, the card (its name, "<Scene> king · <city>"), "Signed in as <email>. No
+  IN; signed in, the card (its name, "<Scene> king · <city>", or "<Scene> king" with no city), "Signed in as <email>. No
   other player sees it.", EDIT PROFILE, the Newsletter row (On, Off), SIGN OUT, SIGN OUT
   EVERYWHERE, DOWNLOAD MY DATA (the api's export as `throwing-wood-account.json`) and
   DELETE ACCOUNT, quiet, with a confirming card (KEEP IT, DELETE ACCOUNT).
@@ -1154,8 +1154,10 @@ works as before without one.
 - **Your profile** (`openCardEditor`; "profile", never "card", since web 1.52.0), after a first sign-in and from EDIT PROFILE: the
   name picker (`nameBuilder`, "Names" above), the avatars as tiles (`src/ui/king-picker.js`, "Avatars and badge
   icons" below; all 28 since web 1.64.0, `AVATARS_PICKABLE` `"all"`; a card kept as a scene's id
-  shows picked as that scene's king) and a city picked from the api's search
-  (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's
+  shows picked as that scene's king) and, optionally (web 1.65.0, API.md "city optional"),
+  a city picked from the api's search (`/api/places`), with REMOVE to take it off; SAVE
+  (PUT `account/card`) once an avatar is picked. With no city, Pitches near me asks for
+  the device's location. A saved card's name becomes the device's
   name too. Nothing on the card is typed.
 - **`/signin/`** (`src/ui/signin.js`): the mail's link is `/signin/#t=<token>`; the token
   leaves the address bar as soon as it is read, the page shows "Sign in as <email>?"

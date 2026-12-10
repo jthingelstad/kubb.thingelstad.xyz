@@ -13,6 +13,7 @@
 //                   (unticked), the Turnstile check, then the six-digit code
 //   openCardEditor(root, { api, names, engine, account, name, first, onSaved })
 //                   the player card: the name row, the nine kings, a city search
+//                   (optional since 2.1.2: REMOVE takes it off)
 //
 // Accounts are optional and for players 13 and older; no birth date is asked or kept.
 // Nothing typed here reaches another player: the card's name is generated, its king is
@@ -70,6 +71,8 @@ export const ACCOUNT_TEXT = {
   name: "Name",
   king: "Avatar",
   city: "City",
+  cityOptional: "Optional.",
+  cityRemove: "REMOVE",
   cityPrompt: "Search for your city",
   cityNone: "No city by that name. Try another spelling.",
   save: "SAVE",
@@ -353,9 +356,21 @@ export function citySearch({
   const shown = h("p.account-city", { "data-test": "card-city" });
   const list = h("div.account-places", { "data-test": "card-places" });
   const said = status("card-city-status");
+  // REMOVE: no city on the card (optional since 2.1.2: the profile's "city optional")
+  const remove = button(
+    T.cityRemove,
+    () => {
+      picked = null;
+      draw();
+      onPick?.(null);
+    },
+    "quiet small",
+    { "data-test": "card-city-remove" },
+  );
   const draw = () => {
     shown.textContent = picked ? cityText(picked) : "";
     shown.hidden = !picked;
+    remove.hidden = !picked;
   };
   let timer = 0;
   let asked = 0;
@@ -397,7 +412,13 @@ export function citySearch({
   }
   draw();
   return {
-    el: h("div.account-city-search", shown, field, said, list),
+    el: h(
+      "div.account-city-search",
+      h("div.account-city-picked", shown, remove),
+      field,
+      said,
+      list,
+    ),
     value: () => picked,
   };
 }
@@ -441,7 +462,8 @@ export function openCardEditor(
   });
   let king = card?.king ?? null;
   const update = () => {
-    save.disabled = !(king && city.value());
+    // a name and a king; the city is optional
+    save.disabled = !king;
   };
   const kings = kingPicker({
     choices: kingChoices(engine),
@@ -472,6 +494,7 @@ export function openCardEditor(
       "div.opt",
       { "data-test": "card-city-row" },
       h("span.opt-label", T.city),
+      h("p.opt-note", T.cityOptional),
       city.el,
     ),
     said,
@@ -494,7 +517,7 @@ export function openCardEditor(
       const r = await api.saveCard({
         name: row.text,
         king,
-        city: city.value(),
+        city: city.value() ?? null,
       });
       onSaved?.(r.account);
       ov.close();
