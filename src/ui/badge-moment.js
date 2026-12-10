@@ -72,7 +72,9 @@ export const topChange = (changes) =>
 export function alsoCloser(model, changes, n = 2) {
   const changed = new Set((changes ?? []).map((c) => c.id));
   return model.badges
-    .filter((b) => !changed.has(b.id) && b.level < 3 && b.count > 0)
+    .filter(
+      (b) => !changed.has(b.id) && b.level < b.steps.length && b.count > 0,
+    )
     .map((b) => ({ b, p: progress(b) }))
     .filter((x) => x.p.toNext)
     .sort((x, y) => y.p.pct - x.p.pct)

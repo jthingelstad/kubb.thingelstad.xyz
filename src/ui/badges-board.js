@@ -1,13 +1,17 @@
 // The Badges board (Throwing Wood 2.1.2, behind socialOn("badges"); the design's Badges
 // board): every badge with its coin, its pips and the way to its next level.
 //
-//   badgesModel(list, mine)      the board from the engine's badges.list and the api's
-//                                badges (account/badges) or a { id: [count, level] } map
+//   badgesModel(list, mine)      the board from the badge list (src/net/badge-list.js:
+//                                the served /badges.json, or the engine's badges.list)
+//                                and the api's badges (account/badges) or a
+//                                { id: [count, level] } map; a badge has three levels
+//                                or one (`steps`), and any id or kind the list names
+//                                shows
 //   progress(badge)              { pct, toNext, more } for one of the model's badges
 //   newestBadges(model, n)       the badges whose newest level came last, newest first
-//   coin(id, level, px)          the badge's picture at its level (src/ui/art.js), the
-//                                beginner's in grey with a dashed ring while not yet
-//   pips(level, px)              three marks, one inked per level
+//   coin(id, level, px, steps)   the badge's picture at its level (src/ui/art.js), the
+//                                first level's in grey with a dashed ring while not yet
+//   pips(level, px, n)           a mark per level (three, or one), one inked per level
 //   bar(pct)                     the way from this level to the next
 //   openBadges(root, { list, mine, start })   the Badges sheet; `start` a badge's id
 //                                opens on that badge
@@ -20,6 +24,7 @@
 import { h, button, clear } from "./dom.js";
 import { badgeImg } from "./art.js";
 import { LEVEL_NAMES, knownFrom } from "../net/badges.js";
+import { levelAt, stepsOf } from "../badges/served.js";
 
 const LEVELS = ["beginner", "club", "pro"];
 
@@ -36,6 +41,7 @@ export const BADGE_TEXT = {
   toNext: (n, at, level) => `${n} of ${at} to ${LEVEL_NAMES[level]}`,
   more: (n, level) => `${n} more to ${LEVEL_NAMES[level]}`,
   allThree: "All three levels",
+  gotIt: "Got it",
   none: "No badges yet. Play a match to start one.",
 };
 const T = BADGE_TEXT;
@@ -74,17 +80,10 @@ export function countWords(id, n) {
 // When a level came, as the board says it: "21 Nov" (the api's seconds)
 export function reachedOn(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return T.reached;
-  const d = new Date(seconds * 1000);
+  // a row the api kept in ms before 2026-12-10
+  const d = new Date(seconds > 1e11 ? seconds : seconds * 1000);
   return `${T.reached} ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
 }
-
-const levelOf = (levels, n) => {
-  let l = 0;
-  LEVELS.forEach((name, i) => {
-    if (Number.isFinite(levels?.[name]) && n >= levels[name]) l = i + 1;
-  });
-  return l;
-};
 
 export function badgesModel(list, mine) {
   const defs = Array.isArray(list?.badges) ? list.badges : [];
@@ -96,15 +95,21 @@ export function badgesModel(list, mine) {
     ]),
   );
   const badges = defs.map((d) => {
+    const steps = stepsOf(d).length ? stepsOf(d) : LEVELS;
     const [count, had] = known[d.id] ?? [0, 0];
     // a level once shown never goes (the api's rule): the higher of the two
-    const level = Math.max(had, levelOf(d.levels, count));
+    const level = Math.min(
+      steps.length,
+      Math.max(had, levelAt({ levels: d.levels }, count)),
+    );
     return {
       id: d.id,
+      kind: d.kind ?? "play",
       family: d.family,
       name: d.name,
       words: d.words,
       levels: d.levels,
+      steps,
       count,
       level,
       earned: earned.get(d.id) ?? {},
@@ -117,7 +122,7 @@ export function badgesModel(list, mine) {
   return {
     badges,
     levels: badges.reduce((n, b) => n + b.level, 0),
-    of: badges.length * LEVELS.length,
+    of: badges.reduce((n, b) => n + b.steps.length, 0),
     started: badges.filter((b) => b.count > 0 || b.level > 0).length,
     families: order
       .map((f) => ({
@@ -130,11 +135,15 @@ export function badgesModel(list, mine) {
 }
 
 // The way from this level to the next ("12 of 20 to Club"); a Pro badge has none.
+// A one-level badge has no way to show: it is had or not.
 export function progress(b) {
-  if (b.level >= 3) return { pct: 100, toNext: null, more: null, next: null };
-  const next = LEVELS[b.level];
+  const steps = b.steps ?? LEVELS;
+  if (b.level >= steps.length)
+    return { pct: 100, toNext: null, more: null, next: null };
+  const next = steps[b.level];
   const at = b.levels?.[next];
-  const from = b.level === 0 ? 0 : (b.levels?.[LEVELS[b.level - 1]] ?? 0);
+  if (steps.length === 1) return { pct: 0, toNext: null, more: null, next };
+  const from = b.level === 0 ? 0 : (b.levels?.[steps[b.level - 1]] ?? 0);
   if (!Number.isFinite(at)) return { pct: 0, toNext: null, more: null, next };
   const span = Math.max(1, at - from);
   const pct = Math.max(
@@ -151,8 +160,9 @@ export function progress(b) {
 
 // Newest level first: the latest `earned` time of each badge with a level.
 export function newestBadges(model, n = 4) {
+  const sec = (v) => (v > 1e11 ? v / 1000 : v);
   const last = (b) =>
-    Math.max(0, ...Object.values(b.earned).filter(Number.isFinite));
+    Math.max(0, ...Object.values(b.earned).filter(Number.isFinite).map(sec));
   return model.badges
     .filter((b) => b.level > 0)
     .map((b, i) => ({ b, t: last(b), i }))
@@ -161,23 +171,23 @@ export function newestBadges(model, n = 4) {
     .map((x) => x.b);
 }
 
-export function coin(id, level, px) {
-  const at = level > 0 ? LEVELS[level - 1] : "beginner";
+export function coin(id, level, px, steps = LEVELS) {
+  const at = level > 0 ? steps[level - 1] : steps[0];
   const img = badgeImg(id, at, px);
   const el = img ?? h("span.coin-blank");
   el.classList.add("coin");
   if (level === 0) el.classList.add("coin-not-yet");
   el.style.width = `${px}px`;
   el.style.height = `${px}px`;
-  el.dataset.level = LEVELS[level - 1] ?? "none";
+  el.dataset.level = steps[level - 1] ?? "none";
   return el;
 }
 
-export function pips(level, px = 10) {
+export function pips(level, px = 10, n = 3) {
   const el = h(
     "span.pips",
     { "aria-hidden": "true" },
-    LEVELS.map((_, i) => h(`span.pip${i < level ? ".on" : ""}`)),
+    Array.from({ length: n }, (_, i) => h(`span.pip${i < level ? ".on" : ""}`)),
   );
   el.style.setProperty("--pip", `${px}px`);
   return el;
@@ -191,8 +201,16 @@ export function bar(pct, big = false) {
   );
 }
 
-const levelWord = (level) =>
-  level > 0 ? LEVEL_NAMES[LEVELS[level - 1]] : T.notYet;
+export const levelWord = (level, steps = LEVELS) =>
+  level > 0 ? (LEVEL_NAMES[steps[level - 1]] ?? steps[level - 1]) : T.notYet;
+
+// what a row says under a badge with no way left to show
+const doneWords = (b) =>
+  b.steps.length === 1
+    ? b.level
+      ? T.gotIt
+      : b.words
+    : `${countWords(b.id, b.count)} · ${T.allThree.toLowerCase()}`;
 
 function listRow(b, open) {
   const p = progress(b);
@@ -203,19 +221,19 @@ function listRow(b, open) {
       "button.badges-row",
       {
         type: "button",
-        "aria-label": `${b.name}, ${levelWord(b.level)}`,
+        "aria-label": `${b.name}, ${levelWord(b.level, b.steps)}`,
         onclick: () => open(b.id),
       },
-      coin(b.id, b.level, 52),
+      coin(b.id, b.level, 52, b.steps),
       h(
         "span.badges-row-words",
-        h("span.badges-row-top", h("b", b.name), pips(b.level)),
-        bar(p.pct),
         h(
-          "span.badges-row-next",
-          p.toNext ??
-            `${countWords(b.id, b.count)} · ${T.allThree.toLowerCase()}`,
+          "span.badges-row-top",
+          h("b", b.name),
+          pips(b.level, 10, b.steps.length),
         ),
+        b.steps.length > 1 ? bar(p.pct) : null,
+        h("span.badges-row-next", p.toNext ?? doneWords(b)),
       ),
     ),
   );
@@ -223,44 +241,52 @@ function listRow(b, open) {
 
 function detail(b) {
   const p = progress(b);
+  const one = b.steps.length === 1;
   return h(
     "div.badge-detail",
     { "data-test": "badge-detail", "data-badge": b.id },
-    coin(b.id, b.level, 148),
+    coin(b.id, b.level, 148, b.steps),
     h("h2.display", { id: "badges-title" }, b.name),
     h("p.badge-detail-words", b.words ?? ""),
-    pips(b.level, 14),
-    h("p.badge-detail-level.display", levelWord(b.level)),
-    h(
-      "div.badge-detail-way",
-      b.level < 3 ? bar(p.pct, true) : null,
-      h(
-        "p.badge-detail-counts",
-        h(
-          "span",
-          h("b", String(b.count)),
-          countWords(b.id, b.count).replace(/^\d+/, ""),
-        ),
-        h("span.badge-detail-more", p.more ?? T.allThree),
-      ),
-    ),
-    h(
-      "ol.badge-levels",
-      LEVELS.map((name, i) => {
-        const got = b.level > i;
-        const at = b.levels?.[name];
-        return h(
-          `li.badge-level${got ? "" : ".not-yet"}`,
-          { "data-test": "badge-level", "data-level": name },
+    pips(b.level, 14, b.steps.length),
+    h("p.badge-detail-level.display", levelWord(b.level, b.steps)),
+    one
+      ? h(
+          "p.badge-detail-counts",
+          h("span", b.level ? reachedOn(b.earned?.one) : T.notYet),
+        )
+      : h(
+          "div.badge-detail-way",
+          b.level < b.steps.length ? bar(p.pct, true) : null,
           h(
-            "span",
-            h("b", LEVEL_NAMES[name]),
-            Number.isFinite(at) ? ` · ${countWords(b.id, at)}` : "",
+            "p.badge-detail-counts",
+            h(
+              "span",
+              h("b", String(b.count)),
+              countWords(b.id, b.count).replace(/^\d+/, ""),
+            ),
+            h("span.badge-detail-more", p.more ?? T.allThree),
           ),
-          h("span", got ? reachedOn(b.earned?.[name]) : T.notYet),
-        );
-      }),
-    ),
+        ),
+    one
+      ? null
+      : h(
+          "ol.badge-levels",
+          b.steps.map((name, i) => {
+            const got = b.level > i;
+            const at = b.levels?.[name];
+            return h(
+              `li.badge-level${got ? "" : ".not-yet"}`,
+              { "data-test": "badge-level", "data-level": name },
+              h(
+                "span",
+                h("b", LEVEL_NAMES[name]),
+                Number.isFinite(at) ? ` · ${countWords(b.id, at)}` : "",
+              ),
+              h("span", got ? reachedOn(b.earned?.[name]) : T.notYet),
+            );
+          }),
+        ),
   );
 }
 
@@ -377,12 +403,12 @@ export function badgesRow({ list, mine, onAll }) {
                 "button.badges-newest-btn",
                 {
                   type: "button",
-                  "aria-label": `${b.name}, ${levelWord(b.level)}`,
+                  "aria-label": `${b.name}, ${levelWord(b.level, b.steps)}`,
                   onclick: () => onAll?.(b.id),
                 },
-                coin(b.id, b.level, 62),
+                coin(b.id, b.level, 62, b.steps),
                 h("b", b.name),
-                h("span", levelWord(b.level)),
+                h("span", levelWord(b.level, b.steps)),
               ),
             ),
           ),

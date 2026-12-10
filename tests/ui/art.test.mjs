@@ -11,6 +11,8 @@ import {
   avatarId,
   avatarName,
 } from "../../src/ui/art.js";
+import { stepsOf } from "../../src/badges/served.js";
+import { badgesOver } from "../../tools/badges-list.mjs";
 
 const manifest = JSON.parse(
   readFileSync(new URL("../../public/art/manifest.json", import.meta.url)),
@@ -87,5 +89,11 @@ test("every badge at every level has its icon", () => {
       ),
       id,
     );
-  assert.equal(ART_LIST.badges.length, 63);
+  // the engine's 21 at three levels each, and the served list's own
+  // (src/badges/badges-over.json) at theirs
+  const over = badgesOver().badges.reduce((n, b) => n + stepsOf(b).length, 0);
+  assert.equal(ART_LIST.badges.length, 63 + over);
+  for (const b of badgesOver().badges)
+    for (const l of stepsOf(b))
+      assert.ok(ART_LIST.badges.includes(`${b.id}-${l}`), `${b.id}-${l}`);
 });

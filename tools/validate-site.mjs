@@ -30,6 +30,8 @@ import { COLLECTOR as COUNTS_COLLECTOR } from "../src/net/counts.js";
 import { IOS, PITCH_SERVERS, versionsFile } from "../src/site/versions.mjs";
 import { NAMES_WORDS_PATH, WORDS_FILE, wordsText } from "./names-words.mjs";
 import { LOOK_MAX, LOOK_PATH, lookText, madeLook } from "./look.mjs";
+import { BADGES_PATH, badgesText, engineServed } from "./badges-list.mjs";
+import { iconFile, stepsOf } from "../src/badges/served.js";
 import { Engine } from "../src/engine/index.js";
 import { bundleLua } from "./lua-bundle.mjs";
 
@@ -522,6 +524,24 @@ for (const file of files.filter((f) => TEXT.includes(path.extname(f)))) {
       // closed already
     }
   }
+}
+// /badges.json (docs/VERSIONS.md "/badges.json"): served on both hosts, the newest engine's badges with the
+// over file's laid over them, each with its icons in public/art/badges.
+{
+  assert.ok(resolves(BADGES_PATH), `${BADGES_PATH} does not resolve`);
+  const text = await read(BADGES_PATH.slice(1));
+  assert.equal(
+    text,
+    badgesText(await engineServed()),
+    "badges.json is not the engine's list with the over file",
+  );
+  const served = JSON.parse(text);
+  for (const b of served.badges)
+    for (const level of stepsOf(b))
+      for (const size of served.icons.sizes) {
+        const file = iconFile(b, level, size);
+        assert.ok(resolves(file), `${b.id}: no icon ${file}`);
+      }
 }
 const markdown = (
   await walk(

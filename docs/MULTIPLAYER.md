@@ -1076,6 +1076,12 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   resync or a replay is checked (again for each new state). A failed fetch or `ok: false`
   keeps the bundled words and shows nothing. Names are still generated from the bundled
   words alone.
+- Badges (3.0, docs/VERSIONS.md "/badges.json" and its "What the Apple apps mirror"):
+  every badge comes from `https://throwingwood.com/badges.json`, the engine's
+  `badges.list` only when it cannot be had. Draw any badge it names, of any kind, with
+  its own levels (three, or one: "Got it"), and its icon from the list's template when
+  the app has no art for it. `level` `"one"` is rank 1. A TestFlight build sends
+  `x-throwing-wood-channel: testflight` on its signed-in api calls.
 - HOLLER: the list below, in this order, exactly (its one source is
   `src/net/hollers.json`, read by the sheet, the moment row, the lobby, the receiver and
   the tests, and served at `https://throwingwood.com/hollers.json`, docs/VERSIONS.md

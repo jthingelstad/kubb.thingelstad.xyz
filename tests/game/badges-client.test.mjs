@@ -348,3 +348,86 @@ browserTest(
     await page.context().close();
   },
 );
+
+browserTest(
+  "a badge the build has never heard of shows from the served list: name, words, icon",
+  async () => {
+    api.state.session = true;
+    api.state.mine = {
+      badges: [
+        {
+          id: "lanternWalk",
+          count: 1,
+          level: "one",
+          earned: { one: 1765000000 },
+        },
+      ],
+      levels: 1,
+      adornment: 0,
+    };
+    // the site's own list with one more badge, of a kind no client knows yet
+    const routes = {
+      "**/badges.json": async (route) => {
+        const res = await route.fetch();
+        const list = await res.json();
+        list.badges.push({
+          id: "lanternWalk",
+          kind: "someday",
+          family: "special",
+          name: "Lantern walk",
+          words: "Play a match after dark.",
+          levels: { one: 1 },
+          icon: "/art/badges/tester-{level}-{size}.png",
+        });
+        await route.fulfill({ response: res, json: list });
+      },
+    };
+    const page = await open(
+      env,
+      "/settings/?social=accounts,badges",
+      "desktop",
+      {
+        routes,
+      },
+    );
+    await page
+      .context()
+      .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
+    await page.reload();
+    await page.waitForSelector(
+      "[data-test=badges-newest][data-badge=lanternWalk]",
+    );
+    await page.click("[data-test=badges-all]");
+    const row = page.locator("[data-test=badges-item][data-badge=lanternWalk]");
+    await row.waitFor();
+    assert.match(await row.textContent(), /Lantern walk/);
+    assert.match(await row.textContent(), /Got it/);
+    assert.equal(await row.locator(".pip").count(), 1);
+    assert.match(
+      await row.locator("img").getAttribute("src"),
+      /\/art\/badges\/tester-one-\d+\.png$/,
+    );
+    // the Special family is the list's, after the engine's four
+    assert.equal(
+      await page
+        .locator("[data-test=badges-family]")
+        .evaluateAll((els) => els.at(-1).dataset.family),
+      "special",
+    );
+    await row.locator("button").click();
+    await page.waitForSelector(
+      "[data-test=badge-detail][data-badge=lanternWalk]",
+    );
+    assert.match(
+      await page.textContent("[data-test=badge-detail]"),
+      /Play a match after dark\./,
+    );
+    assert.deepEqual(
+      page.errors.filter((e) => !/status of 40[14]/.test(e)),
+      [],
+    );
+    api.state.session = false;
+    api.state.mine = { badges: [], levels: 0, adornment: 0 };
+    await page.context().close();
+  },
+);

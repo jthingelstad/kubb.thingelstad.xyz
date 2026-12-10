@@ -4,7 +4,8 @@
 // its ring built in; src/ui/art-list.json is its short list of what there is.
 //
 //   avatarImg(king, cssPx)          a card's avatar as an <img>, any size
-//   badgeImg(badge, level, cssPx)   a badge's icon at a level (beginner, club, pro)
+//   badgeImg(badge, level, cssPx)   a badge's icon at a level (beginner, club, pro, one)
+//   registerBadgeIcons(list)        the served list's icons for badges the build lacks
 //   avatarId(king)                  the avatar a card's `king` shows
 //   avatarChoices(sceneNames)       what the profile's picker offers, as [id, name]
 //   avatarName(king, sceneNames)    "Park king", "Techno kubb B"
@@ -57,12 +58,37 @@ export function avatarImg(king, cssPx, { alt = null } = {}) {
   return picture("avatars", avatarId(king), cssPx, "avatar", alt);
 }
 
-// A badge at a level, or null for one the art does not have (a newer engine's).
+// Badges this build has no art for, from the served list (src/net/badge-list.js): their
+// icon template ("/art/badges/<id>-{level}-{size}.png") and sizes, by id.
+const SERVED = new Map();
+export function registerBadgeIcons(list) {
+  const sizes = Array.isArray(list?.icons?.sizes) ? list.icons.sizes : SIZES;
+  for (const b of list?.badges ?? [])
+    if (typeof b?.icon === "string" && b.icon)
+      SERVED.set(b.id, { icon: b.icon, sizes });
+}
+
+// A badge at a level, or null for one the art does not have (a newer engine's, before
+// the served list names its icon).
 export function badgeImg(badge, level, cssPx, { alt = null } = {}) {
   const id = `${badge}-${level}`;
-  return BADGES.has(id)
-    ? picture("badges", id, cssPx, "badge-icon", alt)
-    : null;
+  if (BADGES.has(id)) return picture("badges", id, cssPx, "badge-icon", alt);
+  const s = SERVED.get(badge);
+  if (!s) return null;
+  const sized = (px) =>
+    s.sizes.find((n) => n >= px) ?? s.sizes[s.sizes.length - 1];
+  const src = (px) =>
+    s.icon.replace("{level}", level).replace("{size}", String(sized(px)));
+  return h("img.badge-icon", {
+    src: src(cssPx),
+    srcset: [1, 2, 3].map((d) => `${src(cssPx * d)} ${d}x`).join(", "),
+    width: cssPx,
+    height: cssPx,
+    alt: alt ?? "",
+    decoding: "async",
+    draggable: "false",
+    "data-art": id,
+  });
 }
 
 const PIECES = { king: "king", kubb: "kubb", baton: "baton" };

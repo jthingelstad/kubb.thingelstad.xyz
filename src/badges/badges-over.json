@@ -1,0 +1,65 @@
+{
+  "about": "The badges that are not the engine's (Throwing Wood 3.0; Jamie, 2026-12-10: badges from the server, so a new one needs no App Store release). The site serves the newest engine's badges.list with these laid over it at /badges.json (src/badges/served.js, docs/VERSIONS.md, /badges.json); the api counts them (backend/api/badges.mjs). Adding one: an entry here, its picture in tools/art/art.json and `npm run art`, a pull request. An id is letters only, at most 24 (the pitch server's card rule), and the list holds at most 40 badges. kind: count (levels at counts of `count`: pitchesMade, pitchesPlayed), event (one level: a kept match on `scene` between `from` and `to`, America/Chicago days, both included), first (one level: the first `n` of `of`: accounts, pitchMakers), build (one level: a kept match from an app build of `channel`: testflight).",
+  "families": { "special": "Special" },
+  "levelNames": { "one": "Got it" },
+  "badges": [
+    {
+      "id": "pitchMaker",
+      "kind": "count",
+      "family": "together",
+      "name": "Pitch maker",
+      "words": "Make a pitch for your crew.",
+      "levels": { "beginner": 1, "club": 5, "pro": 20 },
+      "count": "pitchesMade"
+    },
+    {
+      "id": "pitchHopper",
+      "kind": "count",
+      "family": "rhythm",
+      "name": "Pitch hopper",
+      "words": "Play a match on lots of different pitches.",
+      "levels": { "beginner": 3, "club": 10, "pro": 30 },
+      "count": "pitchesPlayed"
+    },
+    {
+      "id": "usNationals",
+      "kind": "event",
+      "family": "special",
+      "name": "US Nationals 2027",
+      "words": "Play on the Tournament scene July 9 to 11, 2027, the days of the US National Kubb Championship.",
+      "levels": { "one": 1 },
+      "event": {
+        "scene": "tournament",
+        "from": "2027-07-09",
+        "to": "2027-07-11"
+      }
+    },
+    {
+      "id": "firstHundred",
+      "kind": "first",
+      "family": "special",
+      "name": "First 100",
+      "words": "One of the first 100 players with an account.",
+      "levels": { "one": 1 },
+      "first": { "of": "accounts", "n": 100 }
+    },
+    {
+      "id": "firstMakers",
+      "kind": "first",
+      "family": "special",
+      "name": "First 25 makers",
+      "words": "One of the first 25 players to make a pitch.",
+      "levels": { "one": 1 },
+      "first": { "of": "pitchMakers", "n": 25 }
+    },
+    {
+      "id": "tester",
+      "kind": "build",
+      "family": "special",
+      "name": "Tester",
+      "words": "Play a match on a test build of the app. Thanks for the help!",
+      "levels": { "one": 1 },
+      "build": { "channel": "testflight" }
+    }
+  ]
+}

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.78.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "Six new badges: Pitch maker, Pitch hopper, First 100, First 25 makers, Tester and US Nationals 2027. Some have just one level: you have it or you don't."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.77.2",
     "date": "2026-12-10",
     "engine": "3.0.2",

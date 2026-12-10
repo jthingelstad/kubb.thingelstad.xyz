@@ -332,7 +332,23 @@ export function createAccounts({
     const acct = await accountOf(s.id);
     if (!acct)
       throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
+    await noteChannel(req, s.id);
     return { ...s, acct };
+  }
+
+  // The app's build channel (API.md "Badges", the Tester badge): an app from TestFlight
+  // sends `x-throwing-wood-channel: testflight` on its signed-in calls, kept once. A
+  // browser (it sends Origin) is never a test build. A claim, not a proof.
+  async function noteChannel(req, id) {
+    const channel = req.headers?.["x-throwing-wood-channel"];
+    if (!badges || typeof channel !== "string") return;
+    if (typeof req.headers?.origin === "string" && req.headers.origin !== "")
+      return;
+    try {
+      await badges.noteChannel(id, channel.trim().toLowerCase());
+    } catch (error) {
+      failed("channel", error);
+    }
   }
 
   async function newSession(id) {
@@ -638,6 +654,14 @@ export function createAccounts({
         acct = await accountOf(id);
       } catch (error) {
         failed("newsletter", error);
+      }
+    }
+    // a new account may take a place in a first-N line (API.md "Badges")
+    if (made && badges) {
+      try {
+        await badges.settle(id);
+      } catch (error) {
+        failed("badges settle", error);
       }
     }
     const headers = await newSession(id);

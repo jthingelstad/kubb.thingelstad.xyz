@@ -33,6 +33,8 @@ import { bundleLua } from "./lua-bundle.mjs";
 import { Stage } from "../src/render/scenes.js";
 import { setSpriteMaker } from "../src/render/glow.js";
 import { SIZES as PIECE_SIZES } from "../src/render/world.js";
+import { servedList, stepsOf } from "../src/badges/served.js";
+import { badgesOver } from "./badges-list.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ART_DIR = path.join(root, "public", "art");
@@ -155,7 +157,7 @@ async function sceneGround(E, id, cache) {
 
 // Everything drawn, in the order the manifest lists it: { group, id, scene, pieces,
 // camera, ring, meta }.
-export function pictures(data, E) {
+export function pictures(data, E, over = badgesOver()) {
   const sceneIds = E.scenes.map((s) => s.id);
   const out = [];
   for (const a of data.avatars) {
@@ -174,35 +176,41 @@ export function pictures(data, E) {
       },
     });
   }
-  const want = E.badges.badges.map((b) => b.id);
+  // the engine's badges and the served ones (src/badges/badges-over.json), each at
+  // every level it has: a one-level badge ("one") in its own scene and ring
+  const all = servedList(E.badges, over).badges;
+  const want = all.map((b) => b.id);
   const have = Object.keys(data.badges);
   const missing = want.filter((id) => !have.includes(id));
   const extra = have.filter((id) => !want.includes(id));
   if (missing.length || extra.length)
     throw new Error(
-      `art: tools/art/art.json's badges must be the engine's (${E.version}): ` +
+      `art: tools/art/art.json's badges must be the engine's (${E.version}) and the over file's: ` +
         [
           missing.length && `missing ${missing.join(", ")}`,
-          extra.length && `not the engine's ${extra.join(", ")}`,
+          extra.length && `not listed ${extra.join(", ")}`,
         ]
           .filter(Boolean)
           .join("; "),
     );
-  for (const b of E.badges.badges) {
+  for (const b of all) {
     const spec = data.badges[b.id];
-    for (const level of E.badges.levels) {
+    for (const level of stepsOf(b)) {
       const shot = spec[level] ?? spec.shot;
+      const scene = spec.scene ?? data.levelScenes[level];
+      if (!sceneIds.includes(scene))
+        throw new Error(`art: badge ${b.id}: no scene for ${level}`);
       out.push({
         group: "badges",
         id: `${b.id}-${level}`,
-        scene: data.levelScenes[level],
+        scene,
         shot: typeof shot === "string" ? data.shots[shot] : shot,
         ring: data.rings[level],
         meta: {
           badge: b.id,
           family: b.family,
           level,
-          scene: data.levelScenes[level],
+          scene,
         },
       });
     }
@@ -538,8 +546,14 @@ export async function contactSheet(out) {
   const rows = (list) => Math.ceil(list.length / cols);
   const av = pics.filter((p) => p.group === "avatars");
   const bd = pics.filter((p) => p.group === "badges");
-  // badges: one row per badge, its three levels at 128, then at 32
-  const bRows = bd.length / 3;
+  // badges: one row per badge, its levels (three, or one) at 128, then at 32
+  const byBadge = [];
+  for (const p of bd) {
+    const last = byBadge[byBadge.length - 1];
+    if (last && last[0].meta.badge === p.meta.badge) last.push(p);
+    else byBadge.push([p]);
+  }
+  const bRows = byBadge.length;
   const W = Math.max(cols * cell, 3 * cell + 3 * (small + pad) + 260) + pad;
   const H =
     pad + rows(av) * cell + rows(av) * (small + pad) + 24 + bRows * cell + pad;
@@ -570,8 +584,8 @@ export async function contactSheet(out) {
     );
   y += rows(av) * (small + pad) + 24;
   for (let r = 0; r < bRows; r++) {
-    for (let j = 0; j < 3; j++) {
-      const pic = bd[r * 3 + j];
+    for (let j = 0; j < byBadge[r].length; j++) {
+      const pic = byBadge[r][j];
       ctx.drawImage(await one(pic, big), pad + j * cell, y);
       ctx.drawImage(
         await one(pic, small),
@@ -581,7 +595,7 @@ export async function contactSheet(out) {
     }
     ctx.fillStyle = data.sheet.ink;
     ctx.fillText(
-      bd[r * 3].meta.badge,
+      byBadge[r][0].meta.badge,
       pad + 3 * cell + 3 * (small + pad) + 8,
       y + big / 2 + 5,
     );
