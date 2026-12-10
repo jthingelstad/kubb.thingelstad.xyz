@@ -1221,8 +1221,10 @@ it):
   `WATCH_PUSH` on is deployed.
 - `record` (a read, Throwing Wood 3.0: `{ pitch }`): the pitch server reads a pitch's
   record when it opens. Nothing is kept and the day's cap does not apply; the answer is
-  `200 { ok: true, pitch: <record> }`, the record `{ name, scene, open, couch, opened,
-faded, pin }` (`open` true, false or null; `opened` a couch pitch's first opening,
+  `200 { ok: true, pitch: <record> }`, the record
+  `{ name, scene, open, fixed, couch, opened, faded, pin }` (`open` true, false or null;
+  `fixed` true for a 3.0 pitch, whose name, scene, mode and PIN are fixed, false for a
+  place from before 3.0; `opened` a couch pitch's first opening,
   epoch ms, or null; `faded` a boolean; `pin` `{ salt, hash }` or null), or `pitch: null`
   for a code with no record (it opens as a pitch from before 3.0). A read that fails is
   `503 unavailable`. An `open` push also marks a couch pitch's first opening. This function
