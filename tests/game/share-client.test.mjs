@@ -102,8 +102,11 @@ browserTest(
       // the reel card for the new code, with its link, asking for the reel
       await page.waitForSelector("[data-test=reel-card]", { timeout: 30000 });
       const link = await page.textContent("[data-test=reel-link]");
-      const code = link.match(/throwingwood\.com\/p\/([2-9a-hjkmnp-z]+)/)?.[1];
-      assert.ok(code, link);
+      // a kept game's link is its tag's page (3.0), else the pitch's
+      assert.match(
+        link,
+        /throwingwood\.com\/(t\/[2-9A-HJKMNP-TV-Z]{8}|p\/[2-9a-hjkmnp-z]+)/,
+      );
       assert.equal(await page.locator("[data-test=reel-copy]").count(), 1);
       // asked once the server says it renders (one render started, for this code)
       await page.waitForFunction(
@@ -120,7 +123,8 @@ browserTest(
       // the reel card says how it goes; the winner card keeps its one SHARE
       assert.equal(await page.textContent("[data-test=winner-share]"), "SHARE");
       assert.equal(asked.length, 1);
-      assert.equal(asked[0].room, code);
+      const code = asked[0].room;
+      if (link.includes("/p/")) assert.ok(link.includes(`/p/${code}`), link);
       // the shared pitch is sealed, and its replay keeps the name picked on the card
       const state = await rooms.api.store.getState(code);
       assert.equal(state.sealed, true);
