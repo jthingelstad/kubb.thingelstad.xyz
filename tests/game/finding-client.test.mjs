@@ -787,8 +787,12 @@ browserTest(
       );
       assert.equal(await guest.isDisabled("[data-test=pin-join]"), true);
       // a wrong PIN: said, the digits stay
-      for (const d of "1111")
-        await guest.click(`[data-test=pin-pad] [data-key="${d}"]`);
+      // a computer types (the number pad is a touchscreen's)
+      assert.equal(
+        await guest.locator("[data-test=pin-pad]").isVisible(),
+        false,
+      );
+      await guest.keyboard.type("1111");
       await guest.click("[data-test=pin-join]");
       await guest.waitForSelector("[data-test=pin-said]:not([hidden])");
       assert.match(
