@@ -34,7 +34,9 @@ export const CARD = Object.freeze({
 });
 
 const ACCT = /^[A-Za-z0-9_-]{16}$/;
-const KING = /^[a-z]{1,16}$/;
+// a card's king: a scene id alone (a card from before the avatars), or one of the avatars,
+// `<scene>-<piece>` with an optional `-b` (the api holds it to the exact list)
+const KING = /^(?=.{1,24}$)[a-z]+(-[a-z]+){0,2}$/;
 const BADGE_ID = /^[A-Za-z]{1,24}$/;
 
 // A card's badges as the api signs them, checked, or null (left off the card).

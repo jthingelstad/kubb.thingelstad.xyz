@@ -78,6 +78,23 @@ export const KINGS = Object.freeze([
   "mars",
 ]);
 
+// The avatars a card may show (Throwing Wood 2.1.2; Jamie, 2026-12-09: any of the 28):
+// engine renders shipped as static files, `<scene>-<piece>` with an optional `-b`, exactly
+// public/art/manifest.json's `avatars[].id` (held to it by tests/api/accounts.test.mjs).
+// Never free text, an upload or a URL.
+export const AVATARS = Object.freeze(
+  KINGS.flatMap((scene) => [
+    `${scene}-king`,
+    `${scene}-kubb`,
+    ...(scene === "neon" ? ["neon-kubb-b"] : []),
+    `${scene}-baton`,
+  ]),
+);
+// A card's `king`: one of the 28 avatars, or, as a card saved before them still says, a
+// scene id alone (its king: "mars" is "mars-king").
+export const cardKing = (v) =>
+  typeof v === "string" && (AVATARS.includes(v) || KINGS.includes(v));
+
 // The routes, by path below /api, and the methods each takes.
 export const ACCOUNT_ROUTES = Object.freeze({
   "/account/start": ["POST"],
@@ -594,8 +611,8 @@ export function createAccounts({
     await within("change", hash("acct", id), limits.changesPerAccountHour);
     if (typeof msg.name !== "string" || !names.valid("player", msg.name))
       fail("bad-name", "That is not a name the game makes.");
-    if (!KINGS.includes(msg.king))
-      fail("bad-king", "That is not one of the kings.");
+    if (!cardKing(msg.king))
+      fail("bad-king", "That is not one of the avatars.");
     // the city is optional (Throwing Wood 2.1.2, the profile's "city optional"): left
     // out, null or "" saves a card without one, and so without a country or a point
     const none = msg.city === undefined || msg.city === null || msg.city === "";
