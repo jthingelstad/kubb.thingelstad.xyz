@@ -303,6 +303,7 @@ for (const kind of ["memory", "dynamo"]) {
       name: NAME,
       scene: "beach",
       open: false,
+      fixed: true,
       couch: true,
       opened: null,
       faded: false,
@@ -351,6 +352,7 @@ for (const kind of ["memory", "dynamo"]) {
       .pitch;
     const r = (await s.record(p.code)).json.pitch;
     assert.equal(r.open, true);
+    assert.equal(r.fixed, true);
     assert.equal(r.pin.salt.length, 32);
     assert.equal(r.pin.hash, pinHashOf(p.code, r.pin.salt, "9001"));
     assert.ok(!JSON.stringify(r).includes("9001"));

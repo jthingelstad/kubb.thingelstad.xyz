@@ -303,6 +303,9 @@ export function serverRecord(row, now, fadeMs) {
     name: row.name,
     scene: row.scene,
     open: openOf(modeOf(row)),
+    // made as a 3.0 pitch: its name, scene, mode and PIN are fixed; a place from before
+    // 3.0 (false) keeps its lobby's own
+    fixed: Number.isSafeInteger(row.made),
     couch: row.couch === true,
     opened: row.opened ?? null,
     faded: fadedAt(row, now, fadeMs) !== null,
