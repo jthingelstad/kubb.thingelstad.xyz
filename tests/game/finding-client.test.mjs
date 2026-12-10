@@ -1031,6 +1031,74 @@ browserTest(
 );
 
 browserTest(
+  "typed names (3.0): the making card types a lasting pitch's name; the api's refusal sends it back to SHUFFLE",
+  async () => {
+    const from = makePitchCode();
+    const maker = await newPage("Mighty Maple");
+    try {
+      await signIn(maker, testAddress("typed-maker"), "Mighty Maple");
+      await maker.goto(
+        `${env.base}/p/${from}?make=1&${over("pitches,accounts,typedNames")}`,
+      );
+      await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      // SHUFFLE first; TYPE A NAME swaps to the box
+      assert.equal(
+        await maker
+          .locator("[data-test=make-pitch-name-typed-field]")
+          .isHidden(),
+        true,
+      );
+      await maker.click("[data-test=make-pitch-name-swap]");
+      assert.equal(
+        await maker.locator("[data-test=make-pitch-shuffle]").isHidden(),
+        true,
+      );
+      await maker.fill("[data-test=make-pitch-name-typed]", "Ab");
+      assert.equal(
+        await maker.textContent("[data-test=make-pitch-name-typed-said]"),
+        "That name is too short.",
+      );
+      // MAKE with a short name: nothing asked
+      await maker.click("[data-test=make-pitch-go]");
+      assert.equal(
+        await maker.evaluate(() => !!window.__kubb.pitch.room),
+        false,
+      );
+      // this machine's api has typed names off (/versions.json): refused with the
+      // picker, so the card goes back to SHUFFLE and says why
+      await maker.fill("[data-test=make-pitch-name-typed]", "Grandma's Garden");
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForFunction(() =>
+        /Pick a name the game makes/.test(
+          document.querySelector("[data-test=make-pitch-said]")?.textContent ??
+            "",
+        ),
+      );
+      assert.equal(
+        await maker
+          .locator("[data-test=make-pitch-name-typed-field]")
+          .isHidden(),
+        true,
+      );
+      assert.equal(
+        await maker.locator("[data-test=make-pitch-shuffle]").isVisible(),
+        true,
+      );
+      assert.equal(
+        await maker.evaluate(() => !!window.__kubb.pitch.room),
+        false,
+      );
+      // the made name goes through as before
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForSelector("[data-test=lobby]");
+      assert.deepEqual(maker.errors, []);
+    } finally {
+      await maker.context().close();
+    }
+  },
+);
+
+browserTest(
   "the pitch record (3.0): START A PITCH asks the api for the pitch, then joins its code",
   async () => {
     const from = makePitchCode();
