@@ -821,6 +821,26 @@ browserTest(
         await guest.locator("[data-test=pitch-pin-input]").isVisible(),
         false,
       );
+      // a join that then fails for good (a full pitch, say): its notice, not the gate
+      const third = await newPage("Gentle Ginkgo");
+      try {
+        await third.goto(`${env.base}/p/${code}?${over("pitches")}`);
+        await third.waitForSelector("[data-test=pin-gate]", { timeout: 30000 });
+        await third.evaluate(() => {
+          const p = window.__kubb.pitch;
+          p.joinFailed(Object.assign(new Error("Full."), { code: "full" }));
+        });
+        assert.equal(await third.locator("[data-test=pin-gate]").count(), 0);
+        assert.equal(
+          await third.evaluate(() =>
+            [...document.querySelectorAll("#ui > *")].some((e) => e.inert),
+          ),
+          false,
+          "nothing left inert",
+        );
+      } finally {
+        await close(third);
+      }
       // CLEAR: the pitch has none
       await host.click("[data-test=pitch-pin-clear]");
       await host.waitForFunction(
