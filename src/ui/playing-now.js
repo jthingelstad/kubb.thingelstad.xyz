@@ -20,6 +20,7 @@
 // - Pitches you follow (signed in): each with OPEN and UNFOLLOW. The web gets no alerts yet;
 //   it says so.
 // GET /open is asked again every 30 seconds while the page is in view.
+import { lockIcon, PIN_WORDS } from "./pin.js";
 import { h, clear } from "./dom.js";
 import { SCENE_INFO, sceneThumb } from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
@@ -204,7 +205,7 @@ export function playingNow(
 
   // a row: the pitch's scene as a picture (2.1.2, scene first) when it is known, its
   // words, its buttons. House pitches stay on Park (Jamie, 2026-12-09).
-  function row(text, acts, scene = null) {
+  function row(text, acts, scene = null, pin = false) {
     const known = scene && Object.hasOwn(SCENE_INFO, scene);
     const thumb = known
       ? sceneThumb(game, scene, { width: 128, height: 74 })
@@ -214,7 +215,20 @@ export function playingNow(
       "li.find-row",
       known ? { "data-scene": scene } : {},
       thumb,
-      h("span.find-text", known ? [`${sceneName(scene)} · `, text] : text),
+      h(
+        "span.find-text",
+        known ? [`${sceneName(scene)} · `, text] : text,
+        // a pitch with a PIN (2.1.2, the Pin board): a lock and "PIN"
+        pin
+          ? h(
+              "span.find-pin",
+              { "data-test": "find-pin" },
+              " · ",
+              lockIcon(),
+              PIN_WORDS.playingNow,
+            )
+          : null,
+      ),
       h("span.find-acts", ...acts),
     );
   }
@@ -246,6 +260,7 @@ export function playingNow(
             .join(" · "),
           [link(W.join, href(g.pitch), "find-join-go")],
           g.scene,
+          g.pin,
         ),
       );
     joinBox.hidden = open.join === null;
@@ -266,6 +281,7 @@ export function playingNow(
             ),
           ],
           g.scene,
+          g.pin,
         ),
       );
     watchBox.hidden = open.watch === null;

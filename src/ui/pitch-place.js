@@ -60,6 +60,8 @@ export function pitchPlace({
   locate = deviceLocation,
   // the document's side of Who can find it: { open(), host(), set(open) }, or null
   access = null,
+  // the PIN row (src/ui/pin.js pinRow), or null
+  pin = null,
 }) {
   let place = null;
   let watching = false;
@@ -106,6 +108,7 @@ export function pitchPlace({
     line,
     visBox,
     visNote,
+    pin?.el ?? null,
     h("div.row", watchBtn, editBtn),
     watchNote,
     editor,
@@ -398,5 +401,12 @@ export function pitchPlace({
 
   draw();
   // update(): the document changed (Who can find it's open or invite only)
-  return { el, refresh, update: () => drawVisibility() };
+  return {
+    el,
+    refresh,
+    update: () => {
+      drawVisibility();
+      pin?.update();
+    },
+  };
 }

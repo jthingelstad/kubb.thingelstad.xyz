@@ -33,6 +33,8 @@ before(async () => {
   if (!available) return;
   rooms = await startPitchServer({
     env: { HOUSE_PITCHES: "on", PLAYING_NOW: "on", HOUSE_COPIES: "3" },
+    // the PIN (PROTOCOL.md 4c): asks nothing until a host sets one
+    options: { pin: true },
   });
   env = await serve({ build: true, api: rooms.httpUrl });
 });
@@ -744,6 +746,89 @@ browserTest(
       assert.deepEqual(guest.errors, []);
     } finally {
       await close(maker, guest);
+    }
+  },
+);
+
+browserTest(
+  "the PIN (the Pin board): the host sets one; someone new is asked, a wrong PIN says so, the right one joins",
+  async () => {
+    const code = makePitchCode();
+    const host = await newPage("Mighty Maple");
+    const guest = await newPage("Bold Birch");
+    try {
+      await signIn(host, "pin-host@example.com", "Mighty Maple");
+      await openPitch(host, code, "pitches,accounts");
+      await host.click("[data-test=join-A]");
+      // the host's row: empty by default, four numbers and SAVE
+      await host.waitForSelector("[data-test=pitch-pin-input]");
+      assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
+      await host.fill("[data-test=pitch-pin-input]", "4071");
+      assert.equal(
+        await host.inputValue("[data-test=pitch-pin-input]"),
+        "4071",
+      );
+      await host.click("[data-test=pitch-pin-save]");
+      await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
+      assert.equal(
+        await host.inputValue("[data-test=pitch-pin-input]"),
+        "4071",
+      );
+      assert.match(
+        await host.textContent("[data-test=pitch-pin-note]"),
+        /Anyone new needs the link and this PIN/,
+      );
+      // someone new: the gate, the pitch and its host, no member made
+      await guest.goto(`${env.base}/p/${code}?${over("pitches")}`);
+      await guest.waitForSelector("[data-test=pin-gate]", { timeout: 30000 });
+      assert.match(
+        await guest.textContent("[data-test=pin-has]"),
+        /Mighty Maple's pitch has a PIN\. Ask them for it\./,
+      );
+      assert.equal(await guest.isDisabled("[data-test=pin-join]"), true);
+      // a wrong PIN: said, the digits stay
+      for (const d of "1111")
+        await guest.click(`[data-test=pin-pad] [data-key="${d}"]`);
+      await guest.click("[data-test=pin-join]");
+      await guest.waitForSelector("[data-test=pin-said]:not([hidden])");
+      assert.match(
+        await guest.textContent("[data-test=pin-said]"),
+        /That's not the PIN\. Check with Mighty Maple\./,
+      );
+      assert.equal(await guest.textContent("[data-test=pin-boxes]"), "1111");
+      // the right one, typed: in, and the lobby
+      for (let i = 0; i < 4; i++) await guest.keyboard.press("Backspace");
+      await guest.keyboard.type("4071");
+      await guest.keyboard.press("Enter");
+      await guest.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+        null,
+        { timeout: 15000 },
+      );
+      assert.equal(await guest.locator("[data-test=pin-gate]").count(), 0);
+      await guest.waitForSelector("[data-test=lobby]");
+      // a player who is not the host is told, never shown the digits
+      await guest.waitForSelector("[data-test=pitch-pin-note]");
+      assert.match(
+        await guest.textContent("[data-test=pitch-pin-note]"),
+        /This pitch has a PIN\. Ask the host\./,
+      );
+      assert.equal(
+        await guest.locator("[data-test=pitch-pin-input]").isVisible(),
+        false,
+      );
+      // CLEAR: the pitch has none
+      await host.click("[data-test=pitch-pin-clear]");
+      await host.waitForFunction(
+        () => window.__kubb.pitch.room.pinOn === false,
+      );
+      await guest.waitForFunction(
+        () => window.__kubb.pitch.room.pinOn === false,
+      );
+      assert.deepEqual(host.errors, []);
+      assert.deepEqual(guest.errors, []);
+    } finally {
+      await close(host, guest);
     }
   },
 );

@@ -184,6 +184,8 @@ function rowOf(r) {
     // now's picture (2.1.2, scene first)
     scene:
       typeof r.scene === "string" && SCENE_ID.test(r.scene) ? r.scene : null,
+    // the pitch has a PIN (PROTOCOL.md 4c): a lock, and its welcome asks for it
+    pin: r.pin === true,
   };
 }
 

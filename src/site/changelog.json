@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.69.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "A host can put a four-number PIN on a pitch. Anyone new needs the link and the PIN to play or watch, and people already there stay.",
+      "Playing now shows a lock on a pitch with a PIN."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.68.1",
     "date": "2026-12-10",
     "engine": "2.1.2",
