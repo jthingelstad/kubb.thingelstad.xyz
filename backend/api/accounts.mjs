@@ -43,6 +43,7 @@ import { CARD, signCard } from "../pitch-server/card.mjs";
 import { SOCIAL_LIMITS, createSocial, socialRoute } from "./social.mjs";
 import { signinMail } from "./signin-mail.mjs";
 import { createTags, playerTarget } from "./tags.mjs";
+import { TYPED_LIMITS, createTypedNames } from "./typed-names.mjs";
 
 // The sign-in mail (signin-mail.mjs), exported here as before.
 export { signinMail };
@@ -60,6 +61,8 @@ export const ACCOUNT_LIMITS = Object.freeze({
   verifiesPerNetworkHour: 60, // links and codes tried from one network an hour
   placesPerNetworkHour: 120, // city searches from one network an hour
   changesPerAccountHour: 60, // card and newsletter changes to one account an hour
+  // a typed name for the card at most this often a day (API.md "Typed names")
+  renamesPerAccountDay: TYPED_LIMITS.renamesPerAccountDay,
   cardTokensPerAccountHour: 120, // player cards made for one account an hour
   placesMax: 8, // cities a search answers
 });
@@ -214,6 +217,8 @@ export function createAccounts({
   cardKey = async () => null,
   pitches = null,
   badges = null,
+  // typed names (typed-names.mjs): { judge, on }, or null: only made names
+  typedNames = null,
   limits = ACCOUNT_LIMITS,
   socialLimits = SOCIAL_LIMITS,
   now = Date.now,
@@ -431,6 +436,29 @@ export function createAccounts({
     return found.some((c) => sameCity(c, city));
   }
 
+  // A name a person sent (API.md "Typed names"): a name the game makes (`made`) as it
+  // is; a typed one, from a signed-in account, judged by typed-names.mjs and kept in its
+  // clean form. Refused: 400 bad-name with `why`, `suggestions` and `picker`.
+  const typed = typedNames
+    ? createTypedNames({ store, now, log, ...typedNames })
+    : null;
+  async function nameOf(kind, text, id, made) {
+    if (typeof text === "string" && made(text)) return text;
+    if (!typed || typeof text !== "string" || id == null)
+      fail("bad-name", "That is not a name the game makes.");
+    const r = await typed.check(kind, text, {
+      within: (what, cap, span) => within(what, hash("acct", id), cap, span),
+    });
+    if (r.ok) return r.text;
+    throw new ApiError(
+      "bad-name",
+      r.message,
+      400,
+      {},
+      { why: r.why, suggestions: r.suggestions, picker: r.picker },
+    );
+  }
+
   // pitch places, near me, the watch list and devices (social.mjs)
   const social = createSocial({
     store,
@@ -449,6 +477,7 @@ export function createAccounts({
       hash,
       tags,
       failed,
+      nameOf,
       changesPerHour: limits.changesPerAccountHour,
     },
   });
@@ -624,10 +653,8 @@ export function createAccounts({
   }
 
   async function card(req, msg) {
-    const { id } = await signedIn(req);
+    const { id, acct } = await signedIn(req);
     await within("change", hash("acct", id), limits.changesPerAccountHour);
-    if (typeof msg.name !== "string" || !names.valid("player", msg.name))
-      fail("bad-name", "That is not a name the game makes.");
     if (!cardKing(msg.king))
       fail("bad-king", "That is not one of the avatars.");
     // the city is optional (Throwing Wood 2.1.2, the profile's "city optional"): left
@@ -637,10 +664,21 @@ export function createAccounts({
     if (!none && !city) fail("bad-city", "Pick a city from the search.");
     if (city && !(await searched(city)))
       fail("bad-city", "Pick a city from the search.");
+    // the name last, once the rest is fine: a typed one may ask Claude Haiku
+    const made = (t) => names.valid("player", t);
+    const name = await nameOf("player", msg.name, id, made);
+    // a typed name that is new to the card counts against the day's renames
+    if (!made(name) && acct.card?.name !== name)
+      await within(
+        "rename",
+        hash("acct", id),
+        limits.renamesPerAccountDay,
+        24 * 3600,
+      );
     await store.put({
       pk: `acct#${id}`,
       sk: "card",
-      name: msg.name,
+      name,
       king: msg.king,
       city,
       country: city ? city.country : null,

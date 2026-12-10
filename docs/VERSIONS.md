@@ -55,7 +55,8 @@ browser tab's freshness, never cached.
     "pitches": true,
     "badges": true,
     "names": true,
-    "bots": true
+    "bots": true,
+    "typedNames": false
   },
   "announcement": null,
   "web": { "version": "1.44.5", "engines": ["1.13.11"] }
@@ -103,13 +104,14 @@ web in web 1.45.0 (Jamie, 2026-12-09), and every other part in web 1.47.0 (Jamie
 2026-12-09: "turn on everything you can as long as it doesn't break the 2.0 games"), after
 pitch server 18 and the pitches stack's `Badges` went on:
 
-| Switch     | On means                                                                                                                                                                                             |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts").                                                                |
-| `pitches`  | Finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3 joins with the player's card, the house pitches, Playing now's join and watch, pitches near me, a pitch's place and Watch a pitch. |
-| `badges`   | The badge moment at a match's end, the api's badge counts and claims (docs/CLIENT.md "Badges"). Needs `accounts`.                                                                                    |
-| `names`    | The name builder's reels (the engine's themed words) and a pitch's own name, spun from its scene's words (docs/CLIENT.md). Needs `accounts`, and a pitch server deployed with the themed words.      |
-| `bots`     | "Bot" for "computer" in every word the game's pages show (`src/ui/bot-words.js`): PLAY A BOT, Bot level, a seat's " · bot". The engine's names, prefs and counts keep "computer".                    |
+| Switch       | On means                                                                                                                                                                                                                                                                                                 |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accounts`   | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts").                                                                                                                                                                    |
+| `pitches`    | Finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3 joins with the player's card, the house pitches, Playing now's join and watch, pitches near me, a pitch's place and Watch a pitch.                                                                                                     |
+| `badges`     | The badge moment at a match's end, the api's badge counts and claims (docs/CLIENT.md "Badges"). Needs `accounts`.                                                                                                                                                                                        |
+| `names`      | The name builder's reels (the engine's themed words) and a pitch's own name, spun from its scene's words (docs/CLIENT.md). Needs `accounts`, and a pitch server deployed with the themed words.                                                                                                          |
+| `bots`       | "Bot" for "computer" in every word the game's pages show (`src/ui/bot-words.js`): PLAY A BOT, Bot level, a seat's " · bot". The engine's names, prefs and counts keep "computer".                                                                                                                        |
+| `typedNames` | (3.0) A signed-in player types their own name and each lasting pitch's name, judged by the api (backend/api/API.md "Typed names", which sends the name to Claude Haiku). The api reads the same switch: off, it takes only names the game makes. Built dark until /privacy/ says so (Jamie, 2026-12-10). |
 
 The 2.0 apps ignore the block (a reader ignores fields it does not know). The web reads
 `social` and nothing else here, once a page, through `socialOn(name)` in

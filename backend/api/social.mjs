@@ -420,7 +420,7 @@ export function createSocial({
   store,
   pitches = null,
   names,
-  kit, // from accounts.mjs: { signedIn, within, netKey, searched, failed, hash }
+  kit, // from accounts.mjs: { signedIn, within, netKey, searched, failed, hash, nameOf }
   scenes,
   limits = SOCIAL_LIMITS,
   now = Date.now,
@@ -562,8 +562,12 @@ export function createSocial({
     if (msg.quick !== undefined && typeof msg.quick !== "boolean")
       fail("bad-message", "`quick` must be true or false.");
     const quick = msg.quick === true;
-    if (!pitchNameValid(names, msg.name))
+    // a Quick Pitch takes a name the game makes; a lasting one's maker may type one,
+    // judged below once they are known (API.md "Typed names")
+    const made = pitchNameValid(names, msg.name);
+    if (!made && (quick || typeof msg.name !== "string"))
       fail("bad-name", "That is not a name the game makes.");
+    let name = msg.name;
     if (!scenes.includes(msg.scene)) fail("bad-scene", "That is not a scene.");
     let id = null;
     let mode = "invite";
@@ -599,6 +603,10 @@ export function createSocial({
           fail("bad-pin", "A PIN is four digits.");
         pin = msg.pin;
       }
+      if (!made)
+        name = await kit.nameOf("pitch", msg.name, id, (t) =>
+          pitchNameValid(names, t),
+        );
       await kit.within(
         "make",
         kit.hash("acct", id),
@@ -615,7 +623,7 @@ export function createSocial({
       const item = {
         pk: `pitch#${code}`,
         sk: "place",
-        name: msg.name,
+        name,
         scene: msg.scene,
         mode,
         listed: mode === "nearby",

@@ -657,8 +657,9 @@ account, and answers 204 signed in or not.
 
 `account/card` saves `{ name, king, city }`. `name` must be a player name the engine's
 word lists make (`backend/pitch-server/names.mjs`, the pitch server's own check over
-`names-words.json`, which `check` holds to the engine: the engine is not loaded here): a
-default name ("Player 1") or anything typed is `400 bad-name`. `king` is the card's avatar
+`names-words.json`, which `check` holds to the engine: the engine is not loaded here), or,
+while typed names are on, a name the player typed, judged as "Typed names" says and kept
+in its clean form; a default name ("Player 1") or anything else is `400 bad-name`. `king` is the card's avatar
 (Throwing Wood 2.1.2; Jamie, 2026-12-09: any of the 28): one of the 28 ids in
 `public/art/manifest.json`'s `avatars[].id` (`<scene>-<piece>` with an optional `-b`, such
 as `day-king` or `neon-kubb-b`; `AVATARS` in `accounts.mjs`, held to the manifest by a
@@ -737,6 +738,8 @@ that cannot be written lets the request in.
 | links and codes tried from one network (`link`, `verify`) | 60 an hour  |
 | city searches from one network                            | 120 an hour |
 | card and newsletter changes to one account                | 60 an hour  |
+| typed names new to one account's card ("Typed names")     | 5 a day     |
+| typed names one account has Claude Haiku judge            | 20 a day    |
 | card tokens made for one account                          | 120 an hour |
 | wrong codes a login takes                                 | 5           |
 
@@ -749,7 +752,8 @@ is guessed at most 25 times an hour in a million.
 
 ### The keys
 
-The Turnstile secret key and the Buttondown key are in the Secrets Manager secret
+The Turnstile secret key, the Buttondown key and the Anthropic key (`ANTHROPIC_API_KEY`,
+"Typed names") are in the Secrets Manager secret
 `throwing-wood/api-runtime` (made and filled by hand, never by the stack and never read by
 a session: `RUNTIME_SECRET`), read when first needed and cached five minutes like the
 push secret; a value is never logged. Its Apple push key (`APNS_KEY_P8`, `APNS_KEY_ID`)
@@ -822,6 +826,69 @@ rows) and compares the proof's hash with them in constant time. A proof is one m
 
 A seat whose `keep` came from a pitch server without commitments cannot be claimed.
 
+## Typed names (Throwing Wood 3.0)
+
+A signed-in player types their own name (`account/card`) and the name of each lasting
+pitch they make (`POST pitches`), and names must stay family friendly with nobody
+reviewing them (Jamie, 2026-12-10). Guests and Quick Pitches keep the names the game
+makes. `backend/api/typed-names.mjs` judges a name in three gates, cheapest first:
+
+1. **The shape**, the engine's own rules (`names.typed`, kubb-engine `docs/NAMES.md`
+   section 13): 3 to 24 letters (Latin scripts only), digits (at most 4), spaces and
+   `' - . &` between them; no link, email or handle; nothing posing as a bot, as the
+   people who run the game, as the game or as the engine's own names. The api runs a
+   port of the rules over `typed-rules.json` (the engine's `names.typedRules`, written
+   by `tools/names-words.mjs` at a vendor sync and held to the engine by `check`), and
+   `tests/api/typed-names.test.mjs` holds the port to the engine's `names.typed` on a
+   corpus. A name is checked and kept in its clean form (white space made one space and
+   trimmed, curly apostrophes and dashes made plain), never as sent.
+2. **A short word list** (`typed-words.json`): words never fine, found through
+   look-alike spellings (accents, digits for letters, spaces, repeated letters). Roots
+   that cannot hide inside an ordinary word are found anywhere; the rest only as a whole
+   word, so Scunthorpe and Hancock pass.
+3. **Claude Haiku** (`claude-haiku-5-5`, effort low, a JSON schema answer): is it
+   family friendly, a reason of a few words, and, when it is not, three family-friendly
+   names close to it. Each suggestion goes through all three gates again (the shape, the
+   list, then one more ask for all of them together), and only those that pass are
+   offered. The name is sent as data, alone: nothing about the player goes with it. A
+   refusal by the model itself is a no. When Haiku cannot answer (no key, the network, a
+   cut or odd answer), the name is refused and the client offers the picker. About
+   $0.0002 an ask.
+
+A name the game makes passes without any of it. Each verdict is kept 30 days in the
+accounts table (`typed#<kind>#<hash of the name>`, `verdict`, with the suggestions), so
+saving a name again, or taking a suggestion, asks nothing. An account has at most 20
+names judged a day, and a card takes at most 5 typed names new to it a day ("Limits").
+
+**Refused** is `400 bad-name` with three more fields:
+
+```json
+{
+  "error": "bad-name",
+  "message": "That name is not family friendly.",
+  "why": "judged",
+  "suggestions": ["Sunny Sam", "Happy Sam"],
+  "picker": false
+}
+```
+
+`why` is one of the engine's codes (`short`, `long`, `handle`, `link`, `character`,
+`letter`, `digits`, `punctuation`, `clean`, `text`, `default`, `bot`, `staff`, `game`,
+`house`, `never`), or `words` (the list), `judged` (Haiku), `unavailable` (Haiku could not
+answer) or `off` (typed names are switched off). `message` says it in plain words for the
+player. `suggestions` (0 to 3) are names this call has judged fine: a client shows them as
+taps, and sending one back passes without another ask. `picker` true: offer the name
+picker (the game's own names) instead.
+
+**The switch** is `/versions.json`'s `social.typedNames` (docs/VERSIONS.md): the api
+imports the same `SOCIAL` from `src/site/versions.mjs`, so one merge turns typed names on
+or off for the api and every client together. Off, only made names pass (`why: "off"`,
+`picker: true`). It ships off.
+
+**The private log.** Each judged name is a `name-check` line ("Logs"): the kind, the name,
+the verdict (`ok`, `refused`, `words`, `error`) and the reason, for spot checks. Never the
+account, its email or anything else that says who, and never a `product` line.
+
 ## The pitch record (Throwing Wood 3.0)
 
 The plan "Throwing Wood 3.0: Players, Pitches, Games" (Jamie, 2026-12-10): a pitch is the
@@ -861,8 +928,9 @@ call's (`?pitch=<code>`, then `&n=`), as before.
 
 **Making one.** The api makes the code: 12 of the code alphabet, one with no record, no
 `open` item and no state, so a code is never used again (records are never deleted).
-`name` is one of the engine's pitch names (`400 bad-name`), `scene` a scene id
-(`400 bad-scene`).
+`name` is one of the engine's pitch names, or for a lasting pitch while typed names are on
+a name its maker typed, judged once as "Typed names" says (`400 bad-name`; a Quick Pitch
+takes only the engine's names); `scene` a scene id (`400 bad-scene`).
 
 - A lasting pitch needs a session (`401 signed-out`) and becomes the account's (`made#`
   row). `mode` is `invite`, `open` or `nearby` (`400 bad-mode`); `nearby` needs `point`
@@ -1364,7 +1432,7 @@ format: each line the code writes is one record, `{ timestamp, level, requestId,
 message }`, with the line itself as the object `message`, so a query reads its fields as
 `message.event`, `message.route` and so on. Lambda's own lines are records too (the
 `platform.report` one has the duration and memory). The lines are written by `logLine`
-(`backend/log.mjs`). Six kinds, told apart by `event`:
+(`backend/log.mjs`). Seven kinds, told apart by `event`:
 
 | `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1372,6 +1440,7 @@ message }`, with the line itself as the object `message`, so a query reads its f
 | `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`                                                                                                                                                                                                                                          |
 | `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `verify`       | a finished match's result checked ("Verified results")                | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                            |
+| `name-check`   | a typed name was judged ("Typed names")                               | `kind` (`player`, `pitch`), `name` (the clean text), `verdict` (`ok`, `refused`, `words`, `error`), `reason` (Haiku's few words, the word the list found, or the error's name). Never who asked                                                                                                                                                                                                                                                       |
 | `error`        | something of ours failed (level ERROR)                                | `error` (where), `name`, `message`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `client-error` | the web game or an Apple app hit an error (an error report, "report") | `source`, `message`, `stack`, `sig` (12 hex: a hash of the source, the message and the stack's first frame, the same for every report of one error), `version`, `commit` (the web), `build` (an app), `engine` (the full version), `front` (`web`, `ios`, `tvos`, `visionos`, or `unknown` when none was named), `mode`, `os`, `browser`, `installed`; any of the optional ones may be absent. Level INFO: it is the game's error, not the function's |
 

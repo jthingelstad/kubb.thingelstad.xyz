@@ -246,7 +246,10 @@ snapshot's fields: the lobby with `names.check({ document, members })`, every sn
 through the strict `restore`, every replay with `names: "check"`. The pitch server checks
 too (`backend/pitch-server/names.mjs`, from `names-words.json`, which
 `tools/names-words.mjs` writes and `check` holds to the engine). docs/CLIENT.md "Names",
-docs/MULTIPLAYER.md "Names".
+docs/MULTIPLAYER.md "Names". From 3.0, behind `/versions.json`'s `social.typedNames`
+(built dark), a signed-in player may type their own name and a lasting pitch's name; the
+api judges each (`backend/api/typed-names.mjs`: the engine's shape rules, a word list,
+Claude Haiku) before it is kept (API.md "Typed names").
 
 ## The game in the browser
 
