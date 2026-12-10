@@ -95,7 +95,11 @@ import { takeServedLook } from "./render/look.js";
 import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom } from "./net/badges.js";
-import { engineHasBadges, runBadgeMoment } from "./game/badge-flow.js";
+import {
+  engineHasBadges,
+  momentThenWinner,
+  runBadgeMoment,
+} from "./game/badge-flow.js";
 import { loadName, saveName } from "./game/player-name.js";
 import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
@@ -142,8 +146,8 @@ const observing = params.get("observe") === "1";
     prefs.set("cam", asked);
   else if (asked === "tv") prefs.set("cam", null);
 }
-// The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo
-// and testScenePick prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
+// The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo,
+// testScenePick and testMoment prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
 const testing =
   location.hostname === "127.0.0.1" || location.hostname === "localhost";
@@ -154,6 +158,9 @@ const togoOff = testing && prefs.get("testTogo", null) === "off";
 // and one not about scene first opens the solo card without the scene picker over it
 // (the `testScenePick` pref, likewise)
 const scenePickOff = testing && prefs.get("testScenePick", null) === "off";
+// and one not about badges ends its matches on the winner card, with no badge moment
+// before it (the `testMoment` pref, likewise)
+const momentOff = testing && prefs.get("testMoment", null) === "off";
 
 // The anonymous counts (src/net/counts.js, docs/ANALYTICS.md): sent only by the deploy
 // build on the game's own host; a local test reads what would have gone in `counted`.
@@ -278,6 +285,8 @@ const neighbours = config.neighboursUrl
 let badgesCall = null;
 function badgesEnv(engine) {
   if (!socialOn("badges") || !socialOn("accounts") || !apiUrl()) return null;
+  // a local browser test not about badges plays its matches without the moment
+  if (momentOff) return null;
   badgesCall ??= badgesCaller({
     workerUrl: config.badgesUrl ?? null,
     luaUrl: config.engines?.[engines.newest]?.luaUrl ?? config.luaUrl,
@@ -996,32 +1005,40 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           ? new Share({ root: ui, game, url: apiUrl() })
           : null;
       if (testing && window.__kubb) window.__kubb.share = share;
-      cards.winner(need, {
-        rematch: () => options(),
-        sheet,
-        home,
-        // SHARE: the share card, which makes the match's link and its reel
-        shareMatch: share,
-        // "Club Bot wins": the computer's side by its level
-        botLevel: botLevelOf(game.trail?.start),
-      });
+      const winner = () =>
+        cards.winner(need, {
+          rematch: () => options(),
+          sheet,
+          home,
+          // SHARE: the share card, which makes the match's link and its reel
+          shareMatch: share,
+          // "Club Bot wins": the computer's side by its level
+          botLevel: botLevelOf(game.trail?.start),
+        });
+      // the badge moment first, then the winner card (the MatchEnd board)
       if (badges && trail?.kind === "match")
-        soloMoment(badges, trail, () => sentMessage);
+        momentThenWinner(
+          ({ open }) => soloMoment(badges, trail, () => sentMessage, open),
+          winner,
+          { onOpen: () => cards.dropCue() },
+        );
+      else winner();
     }
   };
   // The badge moment of a match on this device: the person's card, with what they
   // have from the api (a guest's faded, "Sign in to keep these": signing in sends the
   // match again, with the cookie, for the api to count).
-  const soloMoment = async (b, trail, message) => {
+  const soloMoment = async (b, trail, message, open) => {
     let mine = null;
     try {
       mine = await b.api.mine();
     } catch {
       mine = null;
     }
-    runBadgeMoment({
+    return runBadgeMoment({
       root: ui,
       call: b.call,
+      open,
       inputs: {
         start: trail.start,
         log: trail.actions.map((a, i) => ({
@@ -1038,7 +1055,6 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           known: knownFrom(mine),
         },
       ],
-      next: { label: "PLAY AGAIN", run: () => options() },
       keep: async () => {
         if (!(await b.signIn())) return null;
         if (!message() || !apiUrl()) return null;

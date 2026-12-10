@@ -121,8 +121,11 @@ import { socialOn } from "./social.js";
 const namesOn = () => socialOn("accounts") && socialOn("names");
 import { counter, sceneAction } from "./counts.js";
 import { knownFrom, momentSeries, seatProof } from "./badges.js";
-import { engineHasBadges, runBadgeMoment } from "../game/badge-flow.js";
-import { openBadgeMoment } from "../ui/badge-moment.js";
+import {
+  engineHasBadges,
+  momentThenWinner,
+  runBadgeMoment,
+} from "../game/badge-flow.js";
 
 const SNAPSHOT_BYTES = 64 * 1024; // the existing pitch wire limit
 const utf8 = new TextEncoder();
@@ -1984,7 +1987,7 @@ export class Pitch {
   // false): back to the lobby to change teams or options. `win` is the side this
   // browser's own engine saw win.
   rematch(again = true) {
-    this.moment?.close?.();
+    this.moment?.close?.(true);
     const win = this.game?.need?.kind === "over" ? this.winSide() : null;
     this.write((d) => backToLobby(d, this.local.n, win, again));
   }
@@ -2012,8 +2015,8 @@ export class Pitch {
   // A new match's log, kept here so its replay can be watched at its end without asking
   // the api; null when this browser has not seen every action.
   newLog(n, h0, meta) {
-    // a new match: the last one's badge moment, if still up, goes
-    this.moment?.close?.();
+    // a new match: the last one's badge moment, if still up, goes (no winner card after)
+    this.moment?.close?.(true);
     this.acts = [];
     this.h0 = h0;
     this.meta = meta;
@@ -3054,9 +3057,15 @@ export class Pitch {
         this.kidHere() ? "match_finished_kid" : "match_finished_online",
       );
     }
-    this.winnerCard(need, m, data, arrived);
-    // the badge moment, after the winner is shown, once a match (docs/CLIENT.md "Badges")
-    if (!arrived) this.badgeMoment(need, m, data);
+    // the badge moment first, then the winner card, once a match (the MatchEnd board;
+    // docs/CLIENT.md "Badges"); the winner card at once when there is no moment
+    const winner = () => {
+      // still this match's end (not the lobby, not the next match)
+      if (this.mode === "match" && this.local.n === m.n)
+        this.winnerCard(need, m, data, arrived);
+    };
+    if (arrived) winner();
+    else this.badgeMoment(need, m, data, winner);
     // `/p/<code>#<n>` opened on a pitch whose last match is over and not yet back in
     // the lobby (everyone left at the winner card): game n's replay, as in the lobby
     if (arrived) this.openHashGame();
@@ -3147,17 +3156,24 @@ export class Pitch {
 
   // ---------- the badge moment (docs/CLIENT.md "Badges") ----------
 
-  // After the winner card, each player's card turns over with the badges this match made
-  // new (src/game/badge-flow.js). Only for a player of a match this browser saw whole, on
+  // At a match's end, before the winner card, each player's card turns over with the
+  // badges this match made new (src/game/badge-flow.js, momentThenWinner); `winner` shows
+  // the winner card when the moment closes, or at once when there is none. Only for a player of a match this browser saw whole, on
   // an engine with badges (2.1: never on a 1.13 match), never a Kid match, never an
   // observer; once a match. Yours from the api, the others' from their cards on the
   // pitch (a member with no card is a guest); bots sit out.
-  async badgeMoment(need, m, data) {
+  badgeMoment(need, m, data, winner) {
     const b = this.badges;
-    if (!b || !data || this.observe || this.refused) return;
-    if (!engineHasBadges(this.matchMm) || this.kidHere()) return;
-    if (!this.sideHere() || this.momentFor === m.n) return;
+    if (!b || !data || this.observe || this.refused) return winner();
+    if (!engineHasBadges(this.matchMm) || this.kidHere()) return winner();
+    if (!this.sideHere() || this.momentFor === m.n) return winner();
     this.momentFor = m.n;
+    momentThenWinner(({ open }) => this.runMoment(m, data, b, open), winner, {
+      onOpen: () => this.cards?.dropCue?.(),
+    });
+  }
+
+  async runMoment(m, data, b, openMoment) {
     let mine = null;
     try {
       mine = await b.api.mine();
@@ -3186,8 +3202,6 @@ export class Pitch {
     // for the account by the seat's proof, quietly (backend/api/API.md "Claiming a match")
     if (mine && meSeat && !members.find((x) => x.id === this.you)?.card)
       this.claimMatch(m.n).catch(() => {});
-    const sr = seriesOf(this.room?.doc, this.winSide(), this.matchMm);
-    const player = !this.observe;
     this.moment = await runBadgeMoment({
       root: this.ui,
       call: b.call,
@@ -3203,18 +3217,10 @@ export class Pitch {
       },
       where: "pitch",
       players,
-      // still this match's winner card once the facts are in (not the lobby, not the
-      // next match)
+      // still this match's end once the facts are in (not the lobby, not the next match)
       open: (root, o) =>
         this.mode === "match" && this.local.n === m.n
-          ? openBadgeMoment(root, o)
-          : null,
-      next:
-        player && this.mode === "match"
-          ? {
-              label: sr && !sr.winner ? "NEXT GAME" : "PLAY AGAIN",
-              run: () => this.rematch(true),
-            }
+          ? openMoment(root, o)
           : null,
       keep: async () => {
         if (!(await b.signIn())) return null;
@@ -3224,6 +3230,7 @@ export class Pitch {
           : "Kept. These are yours.";
       },
     });
+    return this.moment;
   }
 
   // This seat of match n kept for the signed-in account (POST account/claim), with the

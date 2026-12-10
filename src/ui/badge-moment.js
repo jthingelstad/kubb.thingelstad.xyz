@@ -3,18 +3,22 @@
 // player's card turns over in turn, yours first, and the badges this match made new flip
 // in on it, "Triple, Club". Bots sit out. A guest's card shows what the match would have
 // given them, faded; on your own, "Sign in to keep these" opens the sign-in sheet and
-// keeps the match (src/net/badges.js claim). One tap skips; NEXT GAME is always one tap
-// away; a match with nothing new never shows it.
+// keeps the match (src/net/badges.js claim). It comes before the winner card and waits
+// for a tap (the MatchEnd board): NEXT goes to the next card and then the winner card,
+// SKIP straight to it; a match with nothing new never shows it.
 //
 // Each card is the Badges board's moment: the new level's coin, "Double · Club", how far
 // to the next, and on your own card ALSO CLOSER (the two badges nearest their next level)
 // and ALL BADGES (src/ui/badges-board.js).
 //
-//   const m = openBadgeMoment(root, { players, list, next, keep, autoMs })
+//   const m = openBadgeMoment(root, { players, list, next, keep, autoMs, onClose })
 //     players  badgeMoment's answer (src/net/badges.js)
 //     list     the engine's badges.list (names, words, levels); without it the card
 //              shows the changes alone
-//     next     { label, run } | null: NEXT GAME (or PLAY AGAIN), the winner card's own
+//     next     { label, run } | null: a go button for the last card in NEXT's place
+//              (none at a match's end: the winner card follows)
+//     onClose  () => void: the moment closed by NEXT, SKIP or Escape (the winner card)
+//     autoMs   on to the next card by itself after this long (0, the default: never)
 //     keep()   -> Promise<string | null>: sign in and keep this match; the words to say
 //              after ("Kept. These are yours."), null when nothing came of it
 //   m is null when nothing is new, else { el, close, at() }
@@ -46,8 +50,7 @@ export const MOMENT_TEXT = {
   allThree: "All three levels.",
   signIn: "SIGN IN TO KEEP THESE",
   skip: "SKIP",
-  done: "DONE",
-  more: "NEXT CARD",
+  next: "NEXT",
 };
 const T = MOMENT_TEXT;
 const LEVELS = ["beginner", "club", "pro"];
@@ -82,7 +85,14 @@ export const momentPlayers = (players) =>
 
 export function openBadgeMoment(
   root,
-  { players, list: defs = null, next = null, keep = null, autoMs = 2600 } = {},
+  {
+    players,
+    list: defs = null,
+    next = null,
+    keep = null,
+    autoMs = 0,
+    onClose = null,
+  } = {},
 ) {
   const list = momentPlayers(players);
   if (!list.length) return null;
@@ -102,11 +112,13 @@ export function openBadgeMoment(
     },
     h("div.card.badge-card", kicker, face, count, step),
   );
-  const close = () => {
+  // quiet: the match moved on under it (a new match, the lobby): no winner card after
+  const close = (quiet = false) => {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
     el.remove();
+    if (!quiet) onClose?.();
   };
   const go = (n) => {
     clearTimeout(timer);
@@ -117,7 +129,9 @@ export function openBadgeMoment(
 
   function draw() {
     const p = list[i];
-    const faded = p.guest;
+    // another player's guest card is faded; your own is drawn plain, with the way to
+    // keep it (the MatchEnd board)
+    const faded = p.guest && !p.me;
     const king = avatarImg(p.king ?? "day", 32);
     king.classList.add("badge-king");
     king.dataset.test = "badge-king";
@@ -258,24 +272,27 @@ export function openBadgeMoment(
     step.replaceChildren(
       ...present(
         allBtn,
-        button(T.skip, close, "quiet", { "data-test": "badge-skip" }),
-        last
-          ? null
-          : button(T.more, () => go(i + 1), "", { "data-test": "badge-next" }),
-        next
+        button(T.skip, () => close(), "quiet", { "data-test": "badge-skip" }),
+        // NEXT: the next card, then the winner card (the MatchEnd board); the one go
+        // button. A caller's own `next` (NEXT GAME) takes the last card's place.
+        last && next
           ? button(
               next.label,
               () => {
-                close();
+                close(true);
                 next.run();
               },
               "go",
               { "data-test": "badge-next-game", "data-default": true },
             )
-          : last
-            ? button(T.done, close, "go", { "data-test": "badge-done" })
-            : null,
+          : button(T.next, () => go(i + 1), "go", {
+              "data-test": "badge-next",
+              "data-default": true,
+            }),
       ),
+    );
+    requestAnimationFrame(() =>
+      step.querySelector("[data-default]")?.focus({ preventScroll: true }),
     );
     // on to the next card by itself, but never past your own sign-in
     if (!last && !keepBtn && autoMs > 0)

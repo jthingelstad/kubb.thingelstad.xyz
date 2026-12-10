@@ -107,8 +107,9 @@ after(async () => {
   if (api) await api.close();
 });
 
-// A match against the bot, resigned at its first throw: over at once.
-async function playAndResign(page) {
+// A match against the bot, resigned at its first throw: over at once. `winner`: wait for
+// the winner card (false: the badge moment comes first, the MatchEnd board).
+async function playAndResign(page, { winner = true } = {}) {
   await page.click("[data-test=start]");
   await page.waitForFunction(() => window.__kubb.game.need?.kind === "throw");
   await page.evaluate(() => window.__kubb.game.resign("A"));
@@ -121,7 +122,7 @@ async function playAndResign(page) {
     null,
     { timeout: 30000, polling: 100 },
   );
-  await page.waitForSelector("[data-test=winner]");
+  if (winner) await page.waitForSelector("[data-test=winner]");
 }
 
 // The switch-off path: the site's file with every social part off, accounts turned on
@@ -148,6 +149,8 @@ browserTest(
     const page = await open(
       env,
       "/p/abcdefgh?solo=1&nohowto=1&social=accounts,badges",
+      "desktop",
+      { prefs: { testMoment: "on" } },
     );
     await page
       .context()
@@ -158,10 +161,16 @@ browserTest(
           body: FAKE_TURNSTILE,
         }),
       );
-    await playAndResign(page);
-    // the facts are worked out off the page: the winner card stays live meanwhile
+    await playAndResign(page, { winner: false });
+    // the badge moment comes first (the MatchEnd board): the winner card waits behind it
     await page.waitForSelector("[data-test=badge-moment]", { timeout: 60000 });
-    assert.equal(await page.locator(".badge-faded").count(), 1);
+    assert.equal(await page.locator("[data-test=winner]").count(), 0);
+    // your own guest card is plain (the MatchEnd board), with what it would have given
+    assert.equal(await page.locator(".badge-faded").count(), 0);
+    assert.match(
+      await page.textContent("[data-test=badge-moment]"),
+      /This match would have given you/,
+    );
     // nothing on the card reads "null" (a missing button is left out, not written)
     assert.doesNotMatch(
       await page.textContent("[data-test=badge-moment]"),
@@ -239,12 +248,18 @@ browserTest(
       signedIn: true,
       mode: "solo",
     });
-    // PLAY AGAIN on the moment is the winner card's
-    assert.equal(
-      await page.textContent("[data-test=badge-next-game]"),
-      "PLAY AGAIN",
+    // NEXT is the moment's one go button, and it waits for the tap: still there
+    // after the old 2.6 s
+    assert.equal(await page.textContent("[data-test=badge-next]"), "NEXT");
+    assert.match(
+      (await page.getAttribute("[data-test=badge-next]", "class")) ?? "",
+      /\bgo\b/,
     );
-    await page.click("[data-test=badge-skip]");
+    await page.waitForTimeout(3000);
+    assert.equal(await page.locator("[data-test=badge-moment]").count(), 1);
+    assert.equal(await page.locator("[data-test=winner]").count(), 0);
+    // NEXT past the last card: the winner card, with PLAY AGAIN
+    await page.click("[data-test=badge-next]");
     assert.equal(await page.locator("[data-test=badge-moment]").count(), 0);
     await page.waitForSelector("[data-test=rematch]");
     // a guest's badges answer is the api's 401, which the browser logs; nothing else
