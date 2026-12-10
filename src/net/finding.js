@@ -349,7 +349,7 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
       return (await call(path(code), { method: "PUT", body })).place;
     },
     // POST pitches (3.0, API.md "The pitch record"): a lasting pitch, signed in,
-    // { name, scene, mode, point?, pin? }, or a couch pitch, { name, scene, couch: true }
+    // { name, scene, mode, point?, pin? }, or a Quick Pitch, { name, scene, quick: true }
     // -> the pitch, its `code` the api's
     async makePitch(body) {
       return (await call("pitches", { method: "POST", body })).pitch ?? null;

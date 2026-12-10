@@ -87,8 +87,8 @@ system" says how it works.
   (640 px at most) with three steps under it, each under a 2 px hairline: Scene (the
   grouped tiles and the Name row with SHUFFLE), Who can find it (the segmented bar, its
   note, and the place for Open, nearby), PIN to get in (optional); MAKE THE PITCH across
-  the card and CANCEL in the foot. A guest's card (a couch pitch, 3.0) has Scene, then a
-  Couch pitch step (its note and a small SIGN IN) in place of the other two.
+  the card and CANCEL in the foot. A guest's card (a Quick Pitch, 3.0) has Scene, then a
+  Quick Pitch step (its note and a small SIGN IN) in place of the other two.
 - **Header** (`src/game/hud.js`, `public/game.css` `.hud-rail`): one plate 10 px under the
   safe top and 12 px in from the left; padding 5 px (12 px at the left); a grid of the line
   across the top, then the name, the two numbers (chips at least 32 px wide, 6 px apart,

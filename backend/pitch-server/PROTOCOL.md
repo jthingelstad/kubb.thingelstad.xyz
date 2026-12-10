@@ -548,7 +548,7 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
 - **Read when the pitch opens.** Before a connection is taken, the object asks the api
   for the record by a signed push read (topic `record`, below "Pushes"), at most once in
   30 s and never while a player is on, and hands the answer to the core as a `record`
-  event: `{ name, scene, open, fixed, couch, opened, faded, pin }`. `fixed` is a pitch
+  event: `{ name, scene, open, fixed, quick, opened, faded, pin }`. `fixed` is a pitch
   made by 3.0 (`POST pitches`); a place from before 3.0 has a record too, but only
   `faded` is held to. No answer (no push configured, the api down, 3 s) and the pitch
   opens on what it already holds; the read is logged `record-failed`. A house pitch never
@@ -575,8 +575,8 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   `message` "This pitch has faded." and `pitch`, `{ "name", "scene" }`, for the card that
   says so; revision 2 is refused `no-pitch`. Members on it when it fades are not put off;
   the next read happens only once nobody is on. Its games stay (replays, history).
-- **A couch pitch** (`couch: true`; made with no sign-in, invite only, never listed, no
-  owner, place or PIN) ends 24 hours after the last person leaves (`couchIdleMs`, not
+- **A Quick Pitch** (`quick: true`; made with no sign-in, invite only, never listed, no
+  owner, place or PIN) ends 24 hours after the last person leaves (`quickIdleMs`, not
   section 4a's 30 days), and its kept games stay. The api marks the record `opened` when
   the pitch is made (its `open` push); once wiped, the pitch finds it fresh with an
   `opened` record and answers `faded`.
@@ -1213,7 +1213,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | host grace                               | 15 s                                                                                                      |
 | open listing refresh                     | every 5 minutes while listed                                                                              |
 | a pitch nobody is on                     | wiped 30 days after its last change (section 4a); a house pitch never (section 4b)                        |
-| a couch pitch nobody is on               | wiped 24 hours after its last change (`couchIdleMs`, section 4d)                                          |
+| a Quick Pitch nobody is on               | wiped 24 hours after its last change (`quickIdleMs`, section 4d)                                          |
 | a fresh lobby                            | for a player who joins after an hour with no player on (section 4a)                                       |
 | a running match nobody of it is on       | ended after 10 minutes (section 4a)                                                                       |
 

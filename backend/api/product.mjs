@@ -102,10 +102,10 @@ export const PRODUCT_FIELDS = Object.freeze({
   // a pitch's place was set by its maker (`PUT pitch/<code>/place`): listed or not, and
   // whether this was the first time
   "pitch-place": { listed: flag, first: flag },
-  // a pitch was made (`POST pitches`, Throwing Wood 3.0): a couch pitch, or a lasting
+  // a pitch was made (`POST pitches`, Throwing Wood 3.0): a Quick Pitch, or a lasting
   // one's mode, and whether it has a PIN
   "pitch-make": {
-    kind: oneOf(["couch", "invite", "open", "nearby"]),
+    kind: oneOf(["quick", "invite", "open", "nearby"]),
     pin: flag,
   },
   // a pitch's owner pulled up stakes (`DELETE pitch/<code>`)

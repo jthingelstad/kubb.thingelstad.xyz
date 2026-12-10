@@ -38,7 +38,7 @@ test("makePitch posts the body to pitches and answers the pitch", async () => {
   const rec = await api.makePitch({
     name: "Oak Hollow",
     scene: "day",
-    couch: true,
+    quick: true,
   });
   assert.equal(rec.code, CODE);
   assert.equal(calls.length, 1);
@@ -48,7 +48,7 @@ test("makePitch posts the body to pitches and answers the pitch", async () => {
   assert.deepEqual(JSON.parse(calls[0].init.body), {
     name: "Oak Hollow",
     scene: "day",
-    couch: true,
+    quick: true,
   });
 });
 
@@ -74,25 +74,25 @@ test("pitchRecord: a 404 is no record, even CloudFront's HTML; other failures th
   await assert.rejects(() => down.pitchRecord(CODE), { code: "unavailable" });
 });
 
-test("pitchBody: a couch pitch is its name and scene; a lasting one its mode, point and PIN", () => {
+test("pitchBody: a Quick Pitch is its name and scene; a lasting one its mode, point and PIN", () => {
   assert.deepEqual(
     pitchBody({
-      couch: true,
+      quick: true,
       name: "N",
       scene: "night",
       mode: "open",
       pin: "1234",
       point: { lat: 1, lon: 2 },
     }),
-    { name: "N", scene: "night", couch: true },
+    { name: "N", scene: "night", quick: true },
   );
   assert.deepEqual(
-    pitchBody({ couch: false, name: "N", scene: "day", mode: "invite" }),
+    pitchBody({ quick: false, name: "N", scene: "day", mode: "invite" }),
     { name: "N", scene: "day", mode: "invite" },
   );
   assert.deepEqual(
     pitchBody({
-      couch: false,
+      quick: false,
       name: "N",
       scene: "day",
       mode: "open",
@@ -104,7 +104,7 @@ test("pitchBody: a couch pitch is its name and scene; a lasting one its mode, po
   );
   assert.deepEqual(
     pitchBody({
-      couch: false,
+      quick: false,
       name: "N",
       scene: "day",
       mode: "nearby",

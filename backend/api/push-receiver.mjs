@@ -154,7 +154,7 @@ export function createPushReceiver({
         ? "kept"
         : "had";
       if (recorded === "kept") did("pitch-open");
-      // a couch pitch remembers its first opening (social.mjs opened); best effort
+      // a Quick Pitch remembers its first opening (social.mjs opened); best effort
       if (watch?.opened)
         try {
           await watch.opened({ pitch: p.pitch, made: p.made });

@@ -15,7 +15,7 @@ const record = (extra = {}) => ({
   scene: "beach",
   open: false,
   fixed: true,
-  couch: false,
+  quick: false,
   opened: null,
   faded: false,
   pin: null,

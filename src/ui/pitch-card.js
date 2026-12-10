@@ -39,7 +39,7 @@ export const PITCH_CARD_TEXT = {
       : n === 1
         ? "1 game played here"
         : `${n} games played here`,
-  couch: "One device, passed around",
+  quick: "Quick Pitch",
   regulars: "REGULARS",
   regularsNone:
     "No regulars yet. Signed-in players who play here show up here.",
@@ -62,7 +62,7 @@ const T = PITCH_CARD_TEXT;
 export function pitchLine(p) {
   const scene =
     p?.scene && Object.hasOwn(SCENE_INFO, p.scene) ? sceneName(p.scene) : null;
-  const mode = p?.couch ? T.couch : (T.modes[p?.mode] ?? null);
+  const mode = p?.quick ? T.quick : (T.modes[p?.mode] ?? null);
   return [scene, mode].filter(Boolean).join(" · ");
 }
 
@@ -181,7 +181,7 @@ export function openPitchCard(
         ),
       );
     const players = Array.isArray(p.players) ? p.players : [];
-    const regulars = p.couch
+    const regulars = p.quick
       ? null
       : h(
           "div.pitch-card-section",
