@@ -316,7 +316,8 @@ browserTest(
     await page.reload();
     await page.waitForSelector("[data-test=account-card]");
 
-    // EDIT PROFILE: the city taken off (optional, 2.1.2); the profile reads "Mars kubb"
+    // EDIT PROFILE: the city taken off (optional, 2.1.2); the profile's line is the
+    // avatar alone (the Camping king, set above), with no city
     await page.click("[data-test=account-edit]");
     await page.waitForSelector("[data-test=card-editor]");
     await page.click("[data-test=card-city-remove]");
@@ -327,7 +328,7 @@ browserTest(
     assert.equal(api.state.account.card.city, null);
     assert.match(
       await page.textContent("[data-test=account-card]"),
-      /Mars kubb/,
+      /Camping king$/,
     );
     assert.doesNotMatch(
       await page.textContent("[data-test=account-card]"),

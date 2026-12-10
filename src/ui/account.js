@@ -342,6 +342,8 @@ export function citySearch({
   value = null,
   onPick = null,
   delayMs = 300,
+  // REMOVE beside a picked city (the profile's, optional since 2.1.2): onPick(null)
+  removable = false,
 }) {
   let picked = value;
   const field = h("input.account-field", {
@@ -370,7 +372,7 @@ export function citySearch({
   const draw = () => {
     shown.textContent = picked ? cityText(picked) : "";
     shown.hidden = !picked;
-    remove.hidden = !picked;
+    remove.hidden = !removable || !picked;
   };
   let timer = 0;
   let asked = 0;
@@ -473,7 +475,12 @@ export function openCardEditor(
       update();
     },
   });
-  const city = citySearch({ api, value: card?.city ?? null, onPick: update });
+  const city = citySearch({
+    api,
+    value: card?.city ?? null,
+    onPick: update,
+    removable: true,
+  });
   update();
   body.replaceChildren(
     h("h2.display", T.cardTitle),

@@ -318,6 +318,15 @@ browserTest(
       await maker.waitForSelector(
         "[data-test=pitch-place-editor]:not([hidden])",
       );
+      // the town search here has no REMOVE (the profile's alone: a pitch's place needs one)
+      assert.equal(
+        await maker
+          .locator(
+            "[data-test=pitch-place-editor] [data-test=card-city-remove]",
+          )
+          .isHidden(),
+        true,
+      );
       await maker.click("[data-test=pitch-place-here]");
       await maker.waitForFunction(() =>
         /about 1 km/.test(
