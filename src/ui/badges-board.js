@@ -56,7 +56,7 @@ export const BADGE_UNITS = {
   beatPro: ["win", "wins"],
   fullPitch: ["game", "games"],
   regular: ["game", "games"],
-  threeCountries: ["country", "countries"],
+  threeCountries: ["match", "matches"],
   host: ["game", "games"],
   rivals: ["game", "games"],
   kubbNight: ["night", "nights"],

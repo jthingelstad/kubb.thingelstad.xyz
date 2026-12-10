@@ -70,6 +70,8 @@ test("every badge the engine lists has words for what it counts", async () => {
   assert.equal(countWords("double", 25), "25 doubles");
   assert.equal(countWords("double", 1), "1 double");
   assert.equal(countWords("someNewBadge", 3), "3");
+  // a badge counted in matches says matches (Three countries: matches with three)
+  assert.equal(countWords("threeCountries", 5), "5 matches");
 });
 
 test("the model: levels of 63, badges started, families in the engine's order", async () => {
