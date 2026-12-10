@@ -693,6 +693,10 @@ export class Pitch {
               if (this.mode !== "lobby" || this.room !== room) return true;
               closeCard();
               this.making = null;
+              // the pitch knows a member's account only from its join: ask for the
+              // card again and join with it, before anything is written
+              await this.joinSignedIn(room);
+              if (this.mode !== "lobby" || this.room !== room) return true;
               // the pitch's panel was drawn signed out (FOLLOW): draw it again
               if (this.placeUi) {
                 this.placeUi = null;
@@ -759,6 +763,23 @@ export class Pitch {
       onClose: () => card.close(),
     });
     this.making = { close: closeCard };
+  }
+
+  // Signed in while on the pitch (the making card): the card token kept while signed
+  // out is renewed and the pitch joined again with it, so the games played here carry
+  // the account (PROTOCOL.md 3b). Waits, a few seconds at most, for the pitch to be open.
+  async joinSignedIn(room) {
+    if (!this.cardKeep || !this.pitches) return;
+    let token = null;
+    try {
+      token = await this.cardKeep.renew();
+    } catch {
+      token = null;
+    }
+    if (!token || this.room !== room) return;
+    room.rejoin();
+    for (let i = 0; i < 40 && room.status !== "open"; i++)
+      await new Promise((r) => setTimeout(r, 100));
   }
 
   // ---------- finding a game (2.1, while socialOn("pitches")) ----------
