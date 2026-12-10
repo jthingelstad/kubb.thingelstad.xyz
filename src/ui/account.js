@@ -20,7 +20,8 @@
 import { h, button } from "./dom.js";
 import { nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
-import { drawKing, kingPicker, kingChoices } from "./king-picker.js";
+import { kingPicker, kingChoices } from "./king-picker.js";
+import { avatarImg, avatarName } from "./art.js";
 import {
   accountWords,
   canSend,
@@ -72,7 +73,6 @@ export const ACCOUNT_TEXT = {
   cityNone: "No city by that name. Try another spelling.",
   save: "SAVE",
   later: "LATER",
-  kingOf: (name) => `${name} king`,
   levels: (n) => `${n} badge ${n === 1 ? "level" : "levels"} earned`,
 };
 const T = ACCOUNT_TEXT;
@@ -413,7 +413,6 @@ export function openCardEditor(
     first = false,
     onSaved = null,
     onClose = null,
-    adorn = 0,
   },
 ) {
   const card = account?.card ?? null;
@@ -446,7 +445,6 @@ export function openCardEditor(
   };
   const kings = kingPicker({
     choices: kingChoices(engine),
-    adorn,
     value: king,
     onPick: (v) => {
       king = v;
@@ -593,8 +591,7 @@ export function accountSection({
   let mine = null; // the api's badges answer, once in
   const said = status("account-status");
 
-  const kingName = (id) =>
-    kingChoices(engine).find(([v]) => v === id)?.[1] ?? null;
+  const kingName = (id) => (id ? avatarName(id, kingChoices(engine)) : null);
 
   function draw() {
     const rows = [h("span.opt-label", T.section)];
@@ -614,13 +611,9 @@ export function accountSection({
       const c = account.card;
       let king = null;
       if (c && badges) {
-        king = h("canvas.account-king", {
-          width: 64,
-          height: 64,
-          "data-test": "account-king",
-          "data-adorn": mine?.adornment ?? 0,
-        });
-        drawKing(king, c.king, { adorn: mine?.adornment ?? 0 });
+        king = avatarImg(c.king, 64, { adorn: mine?.adornment ?? 0 });
+        king.classList.add("account-king");
+        king.dataset.test = "account-king";
       }
       rows.push(
         c
@@ -631,10 +624,7 @@ export function accountSection({
               h("span.account-name", c.name),
               h(
                 "span.account-detail",
-                [
-                  kingName(c.king) && T.kingOf(kingName(c.king)),
-                  cityText(c.city),
-                ]
+                [kingName(c.king), cityText(c.city)]
                   .filter(Boolean)
                   .join(" · "),
               ),
@@ -736,7 +726,6 @@ export function accountSection({
       account,
       name: device?.name,
       first,
-      adorn: mine?.adornment ?? 0,
       onSaved: (acc) => {
         set(acc);
         if (acc?.card?.name) device?.setName?.(acc.card.name);

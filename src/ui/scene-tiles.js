@@ -113,6 +113,9 @@ export function sceneTiles({
   // player card's kings: src/ui/king-picker.js); and the group's data-key
   paint = null,
   dataKey = "scene",
+  // a tile's picture as an element of its own (the profile's avatars: src/ui/art.js),
+  // in place of a canvas
+  image = null,
   // three labelled rows and the picked scene's line (2.1.2, scene first)
   grouped = false,
 }) {
@@ -123,12 +126,16 @@ export function sceneTiles({
       : choices[0][0];
   const canvases = [];
   const btns = choices.map(([v, label]) => {
-    const canvas = h("canvas", {
-      width: 192,
-      height: 112,
-      "aria-hidden": "true",
-    });
-    canvases.push([canvas, v]);
+    const pic = image?.(v);
+    if (pic) pic.setAttribute("aria-hidden", "true");
+    const canvas =
+      pic ??
+      h("canvas", {
+        width: 192,
+        height: 112,
+        "aria-hidden": "true",
+      });
+    if (!pic) canvases.push([canvas, v]);
     return h(
       "button.tile",
       {

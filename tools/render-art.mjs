@@ -388,6 +388,22 @@ async function drawingHash(pic, E, cache) {
 
 export const fileOf = (pic, size) => `${pic.group}/${pic.id}-${size}.png`;
 
+// The web's own short list of the pictures (src/ui/art.js reads it): the ids and what
+// each shows, without the manifest's hashes. Written beside the manifest, checked with it.
+export const LIST = path.join(root, "src", "ui", "art-list.json");
+export function artList(manifest) {
+  return {
+    engine: manifest.engine,
+    sizes: manifest.sizes,
+    avatars: manifest.avatars.map(({ id, scene, piece, team }) =>
+      team ? { id, scene, piece, team } : { id, scene, piece },
+    ),
+    badges: manifest.badges.map((b) => b.id),
+  };
+}
+const listText = (manifest) =>
+  format(JSON.stringify(artList(manifest)), { parser: "json" });
+
 export async function renderAll({ write = true } = {}) {
   const data = JSON.parse(fs.readFileSync(DATA, "utf8"));
   const E = await openEngine();
@@ -437,6 +453,7 @@ export async function renderAll({ write = true } = {}) {
       path.join(ART_DIR, "manifest.json"),
       await format(JSON.stringify(manifest), { parser: "json" }),
     );
+    fs.writeFileSync(LIST, await listText(manifest));
     await contactSheet(SHEET);
   }
   return { manifest, pngs, pics };
@@ -496,6 +513,13 @@ export async function checkArt() {
       if (!files.has(`${g}/${f}`))
         problems.push(`public/art/${g}/${f}: not in the manifest`);
   }
+  if (
+    !fs.existsSync(LIST) ||
+    fs.readFileSync(LIST, "utf8") !== (await listText(manifest))
+  )
+    problems.push(
+      "src/ui/art-list.json differs from the manifest: run npm run art",
+    );
   return problems;
 }
 

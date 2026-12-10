@@ -11,7 +11,7 @@
 // Until the api answers nothing shows, and an api that does not answer leaves it hidden:
 // the home never waits on it. The email address is never shown here (it is in Settings).
 import { h, clear } from "./dom.js";
-import { drawKing } from "./king-picker.js";
+import { avatarImg } from "./art.js";
 import { ACCOUNT_TEXT, openSignIn } from "./account.js";
 
 export const HOME_ACCOUNT_TEXT = {
@@ -81,13 +81,9 @@ export async function mountHomeAccount({
       );
       return;
     }
-    const king = h("canvas.home-account-king", {
-      width: 64,
-      height: 64,
-      "aria-hidden": "true",
-      "data-adorn": adorn,
-    });
-    drawKing(king, card.king, { adorn });
+    const king = avatarImg(card.king, 32, { adorn });
+    king.classList.add("home-account-king");
+    king.setAttribute("aria-hidden", "true");
     el.append(
       h(
         "a.home-account-card",

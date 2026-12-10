@@ -1510,6 +1510,15 @@ body.game {
   aspect-ratio: 96 / 56;
   height: auto;
 }
+/* the profile's avatars (src/ui/king-picker.js, src/ui/art.js): round renders with
+   their ring built in, centred on the tile */
+.avatar-tiles .tile img.avatar {
+  display: block;
+  width: min(72%, 96px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: 8px auto;
+}
 .tile-name {
   display: flex;
   flex: 1;
@@ -3539,9 +3548,27 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 .badge-faded {
   opacity: 0.5;
 }
+/* the avatars are round and carry their own ring (src/ui/art.js) */
 .badge-king,
-.account-king {
-  border-radius: 8px;
+.account-king,
+.home-account-king {
+  border-radius: 50%;
+}
+/* the badges' adornment, while art.js AVATAR_ADORNMENT is on: a marigold halo, one
+   ring more for each step */
+.avatar.adorned {
+  box-shadow: 0 0 0 3px var(--marigold);
+}
+.avatar.adorned[data-adorn="2"] {
+  box-shadow:
+    0 0 0 3px var(--marigold),
+    0 0 0 6px var(--ink);
+}
+.avatar.adorned[data-adorn="3"] {
+  box-shadow:
+    0 0 0 3px var(--marigold),
+    0 0 0 6px var(--ink),
+    0 0 0 9px var(--marigold);
 }
 .badge-list {
   list-style: none;
@@ -3558,6 +3585,16 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   border-radius: 6px;
   padding: 4px 12px;
   background: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* a badge's icon at its level, round with its ring (src/ui/art.js) */
+.badge-icon {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  margin-left: -6px;
 }
 .badge-change.badge-club {
   background: var(--marigold);

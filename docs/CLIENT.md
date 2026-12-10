@@ -1152,8 +1152,9 @@ works as before without one.
   always-pass test key in every other (`turnstileKey` in `src/site/site.mjs`). Then the
   six-digit code (SIGN IN, SEND A NEW CODE).
 - **Your profile** (`openCardEditor`; "profile", never "card", since web 1.52.0), after a first sign-in and from EDIT PROFILE: the
-  name picker (`nameBuilder`, "Names" above), the nine kings as tiles (`src/ui/king-picker.js`, the engine's Scene row, each
-  king drawn on its scene's ground) and a city picked from the api's search
+  name picker (`nameBuilder`, "Names" above), the avatars as tiles (`src/ui/king-picker.js`, "Avatars and badge
+  icons" below; the nine scene kings while `AVATARS_PICKABLE` is `"kings"`, all 28 at
+  `"all"`) and a city picked from the api's search
   (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's
   name too. Nothing on the card is typed.
 - **`/signin/`** (`src/ui/signin.js`): the mail's link is `/signin/#t=<token>`; the token
@@ -1215,11 +1216,22 @@ replay or an observer.
   (backend/api/API.md "Claiming a match").
 - **A solo match** is sent with `credentials: "same-origin"` while badges are on, so a
   signed-in player's device match earns Throws and Matches (API.md "game").
-- **The king's adornment** (`ADORN` and `drawKing` in `src/ui/king-picker.js`): steps 1 to
-  3, from `adornment` (`account/badges`, a card's `adorn`), drawn as a simple mark on the
-  player card, the king picker and the badge moment: a band, a cape, a gold crown. The
-  seam for Jamie's art is `drawKing`'s `adorn` branch. Settings' account rows show the
-  king with it and "N badge levels earned".
+- **The king's adornment**: steps 1 to 3, from `adornment` (`account/badges`, a card's
+  `adorn`), carried on every avatar as `data-adorn`. It is not drawn over the avatars
+  and the badge moment does not say it while `AVATAR_ADORNMENT` (`src/ui/art.js`) is
+  false, Jamie's call (2026-12-09); true marks it as a marigold halo (`.avatar.adorned`).
+  Settings' account rows show the avatar and "N badge levels earned".
+- **Avatars and badge icons** (`src/ui/art.js`): renders of the engine's own pieces and
+  scenes (Jamie, 2026-12-09), drawn by `npm run art` (`tools/render-art.mjs`, the list
+  in `tools/art/art.json`) into `public/art/` at 64, 128, 256 and 512 px, round with
+  their ring built in, with `manifest.json` (each id, its files and their sha256, the
+  engine) for every client and `src/ui/art-list.json`, the web's short list. `check`
+  redraws them and fails on any difference. An avatar id is `<scene>-<piece>`
+  (`neon-kubb-b` the one team-B kubb); a card's `king` is an avatar id or, from before the
+  28, a scene id, shown as that scene's king (`avatarId`). Sizes: the home chip 32 css
+  px, Settings' account row 64, the picker's tiles 96, the badge moment's king 96 and
+  each badge's icon 52; the `<img>` picks the file by `srcset`. A badge icon is
+  `<badge>-<level>` (`badgeImg`), Beginner on Park, Club on the Tournament, Pro on Mars.
 
 `tests/net/badges.test.mjs` and `tests/game/badges-client.test.mjs` (a fake api, all on
 this machine) hold it; the api's side is `tests/api/badges.test.mjs`.
