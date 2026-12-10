@@ -4,7 +4,8 @@
 //   1. vendor:check   vendor/engine is kubb-engine's tagged release byte for byte,
 //                     and the pitch server's names-words.json is its names.words
 //   2. shared:check   the vendored shared type and sites.json are current
-//   3. infra/site.json carries infra/viewer-request.js and the CSP
+//   3. infra/site.json carries infra/viewer-request.js and the CSP, and the avatars
+//      and badge icons in public/art/ are a fresh drawing (tools/render-art.mjs)
 //   4. node --test    every *.test.mjs under tests/. The engine's whole golden
 //                     corpus under wasmoon (tests/engine/golden.test.mjs, minutes)
 //                     is among them only when the engine, wasmoon or their host
@@ -89,6 +90,7 @@ if (runs("static")) {
   node("names-words", "tools/names-words.mjs", "check");
   node("shared:check", "tools/shared.mjs", "check");
   node("infra/site.json", "tools/site-template.mjs", "check");
+  node("art", "tools/render-art.mjs", "--check");
 }
 if (runs("tests") || runs("golden")) {
   const golden = part === "tests" ? null : goldenDue();
