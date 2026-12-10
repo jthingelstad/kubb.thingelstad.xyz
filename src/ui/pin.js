@@ -192,8 +192,13 @@ export function pinGate(
   const onKey = (e) => {
     if (/^\d$/.test(e.key)) press(e.key);
     else if (e.key === "Backspace") press("back");
-    else if (e.key === "Enter") go();
-    else if (e.key === "Escape") onCancel();
+    else if (e.key === "Enter") {
+      // a focused JUST WATCH or CANCEL (or a pad key) takes its own Enter
+      const f = document.activeElement;
+      if (f && f !== joinBtn && f.tagName === "BUTTON" && scrim.contains(f))
+        return;
+      go();
+    } else if (e.key === "Escape") onCancel();
     else return;
     e.preventDefault();
     e.stopPropagation();
