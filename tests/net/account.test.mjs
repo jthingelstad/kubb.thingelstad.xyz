@@ -242,3 +242,24 @@ test("an account made by this sign-in is counted once, never whose (account_crea
   assert.equal(madeNow({ account, made: "yes" }), false);
   assert.equal(madeNow(null), false);
 });
+
+test("an expired link, code or TV code reads as expired when CloudFront sends its HTML 404", async () => {
+  // through CloudFront a 404's body is the site's /404.html: no JSON, so only the status
+  const { api } = fakeApi({
+    "GET /api/account/link": [404, undefined],
+    "POST /api/account/verify": [404, undefined],
+    "POST /api/account/tv/confirm": [404, undefined],
+  });
+  await assert.rejects(api.link("t".repeat(20)), { code: "expired" });
+  await assert.rejects(api.verify({ token: "t".repeat(20) }), {
+    code: "expired",
+  });
+  await assert.rejects(
+    api.confirmDevice("K7QM3RXT"),
+    (err) => err.code === "expired" && /run out/.test(accountWords(err)),
+  );
+  // other calls keep the api's own code
+  await assert.rejects(api.saveCard({ name: "x", king: "k" }), {
+    code: "not-found",
+  });
+});

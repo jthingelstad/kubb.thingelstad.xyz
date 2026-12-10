@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.79.1",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "A sign-in link or code that has run out now says so, instead of saying the server could not be reached."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.79.0",
     "date": "2026-12-10",
     "engine": "3.0.2",
