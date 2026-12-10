@@ -866,8 +866,22 @@ browserTest(
       assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
       assert.match(
         await host.textContent("[data-test=pitch-pin-note]"),
-        /set on another device/,
+        /This pitch has a PIN\. Type four numbers to change it/,
       );
+      // set again here, then back after a drop: the digits are not shown as the pitch's
+      await host.fill("[data-test=pitch-pin-input]", "5555");
+      await host.click("[data-test=pitch-pin-save]");
+      await host.waitForFunction(
+        () =>
+          document.querySelector("[data-test=pitch-pin-input]").value ===
+          "5555",
+      );
+      await host.evaluate(() => {
+        const r = window.__kubb.pitch.room;
+        r.setStatus("reconnecting");
+        r.setStatus("open");
+      });
+      assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
       // CLEAR: the pitch has none
       await host.click("[data-test=pitch-pin-clear]");
       await host.waitForFunction(

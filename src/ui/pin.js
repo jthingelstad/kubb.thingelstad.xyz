@@ -46,8 +46,7 @@ export const PIN_WORDS = {
   rowNoteOn:
     "Anyone new needs the link and this PIN. People already here stay.",
   rowHas: "This pitch has a PIN. Ask the host.",
-  rowHasHost:
-    "This pitch has a PIN, set on another device. Type four numbers to change it, or CLEAR.",
+  rowHasHost: "This pitch has a PIN. Type four numbers to change it, or CLEAR.",
   playingNow: "PIN",
 };
 const W = PIN_WORDS;

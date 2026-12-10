@@ -3643,6 +3643,12 @@ export class Pitch {
     // joined, the first time or after a drop that asked for the PIN again: the gate goes
     // (onReady covers only the first)
     if (s === "open") this.closePinGate({ welcome: !this.ready });
+    // back after a drop: a PIN set meanwhile by another host would not be known here, so
+    // the digits this device remembered are not shown as the pitch's any more
+    if (s === "open" && this.ready && this.pinDigits) {
+      this.pinDigits = null;
+      this.pinUi?.update();
+    }
     if (s === "replaced")
       return this.joinFailed(
         new PitchError(this.room.kicked ? "kicked" : "replaced", ""),
