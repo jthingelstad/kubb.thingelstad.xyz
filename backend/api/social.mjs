@@ -779,6 +779,8 @@ export function createSocial({
     for (const r of rows) {
       const code = r.sk.slice("watch#".length);
       const place = await store.get(`pitch#${code}`, "place");
+      // a faded pitch leaves every list; the row stays, history is unchanged
+      if (fadedAt(place, now(), limits.fadeMs) !== null) continue;
       out.push({
         code,
         name: place?.name ?? null,
@@ -801,10 +803,8 @@ export function createSocial({
     await kit.within("change", kit.hash("acct", id), kit.changesPerHour);
     const had = await store.get(`acct#${id}`, `watch#${code}`);
     if (!had) {
-      const count = (await store.query(`acct#${id}`)).filter((r) =>
-        r.sk.startsWith("watch#"),
-      ).length;
-      if (count >= limits.watchesMax)
+      // faded pitches are not counted: they are on no list
+      if ((await watching(id)).length >= limits.watchesMax)
         fail(
           "too-many",
           `You can watch ${limits.watchesMax} pitches. Stop watching one first.`,

@@ -380,6 +380,12 @@ for (const kind of ["memory", "dynamo"]) {
         .pitches.length,
       1,
     );
+    await s.call("PUT", `/account/watch/${p.code}`, { cookie: b.cookie });
+    const followed = async () =>
+      (
+        await s.call("GET", "/account/watch", { cookie: b.cookie })
+      ).json.watching.map((w) => w.code);
+    assert.deepEqual(await followed(), [p.code]);
     assert.equal((await s.call("DELETE", `/pitch/${p.code}`)).status, 401);
     assert.equal(
       (await s.call("DELETE", `/pitch/${p.code}`, { cookie: b.cookie })).json
@@ -406,6 +412,9 @@ for (const kind of ["memory", "dynamo"]) {
           .pitches.length,
         0,
       );
+    assert.deepEqual(await followed(), []);
+    // the follow itself stays (history), and is not counted against the cap
+    assert.ok(await s.store.get(`acct#${b.id}`, `watch#${p.code}`));
     const area = (await s.store.get(`pitch#${p.code}`, "place")).area;
     assert.equal(await s.store.get(`near#${area}`, `pitch#${p.code}`), null);
     // the players' history stays
