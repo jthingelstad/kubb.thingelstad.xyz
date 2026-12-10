@@ -19,6 +19,7 @@
 //   await acc.signOut(everywhere)          {}
 //   await acc.exportData()                 everything kept about the account
 //   await acc.remove()                     {}
+//   await acc.confirmDevice(code)          { confirmed: true }  (404 expired; the TV's)
 //
 // Each rejects an ApiError (src/net/api.js) whose code is the api's: bad-email, not-13,
 // turnstile, slow-down, expired, bad-code, signed-out, bad-name, bad-king, bad-city,
@@ -55,7 +56,8 @@ export const ACCOUNT_WORDS = {
   "not-13": "Accounts are for players 13 and older.",
   turnstile: "The check did not go through. Try again.",
   "slow-down": "Too many tries. Wait a few minutes and try again.",
-  expired: "That code or link has run out. Send a new one.",
+  expired:
+    "That code or link has run out. Send a new one, or start again on the TV.",
   "bad-code": "That code is not right. Check the mail and try again.",
   "signed-out": "You are signed out.",
   "bad-name": "That name cannot be used. Shuffle for another.",
@@ -131,6 +133,10 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
     },
     exportData() {
       return call("account/export");
+    },
+    // (3.0) a TV's code, confirmed by this signed-in phone (API.md "Signing in a TV")
+    confirmDevice(code) {
+      return call("account/tv/confirm", { body: { code } });
     },
     remove() {
       return call("account", { method: "DELETE" });

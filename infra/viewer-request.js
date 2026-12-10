@@ -45,7 +45,7 @@ var MOVED_HOSTS = {
 var SITE_HOST = "throwingwood.com";
 var PLAY = "";
 var GAME_PAGE =
-  /^\/(p|e|t|practice|settings|signin|tag|pitch|embed|play)(\/|$)/;
+  /^\/(p|e|t|practice|settings|signin|tag|tv|pitch|embed|play)(\/|$)/;
 var BOTH_PAGE = /^\/pitchside\/stats(\/|$)/;
 
 // A code is 8 to 24 characters from the alphabet below, the pitch code's

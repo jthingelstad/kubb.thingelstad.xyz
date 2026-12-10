@@ -99,6 +99,11 @@ export const PRODUCT_FIELDS = Object.freeze({
   },
   // an account was deleted (`DELETE account`)
   "account-delete": {},
+  // a TV was signed in by a code a phone confirmed (API.md "Signing in a TV")
+  "account-device": {
+    step: oneOf(["start", "confirm", "signed-in"]),
+    outcome: oneOf(["ok", "expired"]),
+  },
   // a pitch's place was set by its maker (`PUT pitch/<code>/place`): listed or not, and
   // whether this was the first time
   "pitch-place": { listed: flag, first: flag },

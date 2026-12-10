@@ -50,6 +50,7 @@ test("the whole list: every action and the fields it may carry", () => {
       "account-start": ["turnstile", "outcome"],
       "account-verify": ["via", "outcome", "created"],
       "account-delete": [],
+      "account-device": ["step", "outcome"],
       "pitch-place": ["listed", "first"],
       "pitch-make": ["kind", "pin"],
       "pitch-stakes": [],
