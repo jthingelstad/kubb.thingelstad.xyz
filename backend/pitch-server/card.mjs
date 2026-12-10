@@ -12,7 +12,7 @@
 // keyed by the card key (`throwing-wood/card-key`, the pitches stack's; CARD_KEY on the
 // Worker), of the ASCII text `tw1.<payload>`, base64url without padding. The card:
 //
-//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, iat, exp }
+//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, p?, iat, exp }
 //
 // `acct` the account's id (16 of base64url), `name` its generated player name, `king` a
 // scene id, `country` the country of its city, `city` the city's name and region (for
@@ -21,8 +21,12 @@
 // "Badges"; Throwing Wood 2.1): the king's adornment step and each badge the player has,
 // `{ <badge id>: [count, level] }` (level 0 to 3, Beginner to Pro), so the others on the
 // pitch can tell what a match made new for them. A card without them is a card as before.
+// `p` (Throwing Wood 3.0) names the pitches the player plays on most, at most three, each
+// a pitch name the game makes (checked as the pitch's own name is); a name that is not one
+// is left off, and a card without `p` is a card as before.
 
 import { NAMES } from "./names.mjs";
+import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
 
 export const CARD = Object.freeze({
   version: 1,
@@ -31,6 +35,7 @@ export const CARD = Object.freeze({
   skew: 300, // seconds a card's `iat` may be ahead of the pitch's clock
   maxChars: 1600, // a token longer than this is not a card (with badges: about 1000)
   badgesMax: 40, // badges one card names
+  pitchesMax: 3, // pitches one card names (`p`)
 });
 
 const ACCT = /^[A-Za-z0-9_-]{16}$/;
@@ -62,6 +67,22 @@ function badgesOf(b) {
     out[id] = [v[0], v[1]];
   }
   return out;
+}
+// A card's pitches (`p`), checked: the pitch names the game makes (pitch-names.json, or a
+// team name from before 2.1, as core.mjs checks a pitch's name), at most CARD.pitchesMax,
+// each once. Null when none pass (left off the card).
+const PITCH_NAMES = new Set(PITCH_NAME_LIST.names ?? []);
+function pitchesOf(p, names = NAMES) {
+  if (!Array.isArray(p)) return null;
+  const out = [];
+  for (const x of p.slice(0, CARD.pitchesMax))
+    if (
+      typeof x === "string" &&
+      (PITCH_NAMES.has(x) || names.valid("team", x)) &&
+      !out.includes(x)
+    )
+      out.push(x);
+  return out.length ? out : null;
 }
 const adornOf = (x) => (Number.isInteger(x) && x >= 0 && x <= 3 ? x : null);
 
@@ -261,6 +282,7 @@ function cardOf(json) {
     return null;
   const adorn = adornOf(c.adorn);
   const b = badgesOf(c.b);
+  const p = pitchesOf(c.p);
   return {
     acct: c.acct,
     name: c.name,
@@ -269,6 +291,7 @@ function cardOf(json) {
     city: city ? { name: city.name, region: city.region ?? "" } : null,
     ...(adorn !== null ? { adorn } : {}),
     ...(b ? { b } : {}),
+    ...(p ? { p } : {}),
     iat: c.iat,
     exp: c.exp,
   };
@@ -276,7 +299,7 @@ function cardOf(json) {
 
 // The token for a card (the api's side; `mac(key, text)` may be node:crypto's, which
 // must give the same 32 bytes as hmacSha256). `card` is { acct, name, king, country,
-// city: { name, region } | null, iat, exp }, times in seconds.
+// city: { name, region } | null, adorn?, b?, p?, iat, exp }, times in seconds.
 export function signCard(card, key, mac = hmacSha256) {
   const body = {
     v: CARD.version,
@@ -289,6 +312,7 @@ export function signCard(card, key, mac = hmacSha256) {
       : {}),
     ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
     ...(badgesOf(card.b) ? { b: badgesOf(card.b) } : {}),
+    ...(pitchesOf(card.p) ? { p: pitchesOf(card.p) } : {}),
     iat: card.iat,
     exp: card.exp,
   };
@@ -342,5 +366,6 @@ export const publicCard = (card, { city = false } = {}) => ({
   ...(city && cityOf(card.city) ? { city: cityOf(card.city) } : {}),
   ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
   ...(badgesOf(card.b) ? { badges: card.b } : {}),
+  ...(pitchesOf(card.p) ? { pitches: pitchesOf(card.p) } : {}),
   signedIn: true,
 });

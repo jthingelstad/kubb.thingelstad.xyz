@@ -22,6 +22,7 @@ import {
 } from "../../backend/api/social.mjs";
 import { sign } from "../../backend/api/push.mjs";
 import { NAMES } from "../../backend/pitch-server/names.mjs";
+import { publicCard, readCard } from "../../backend/pitch-server/card.mjs";
 import { fakeDynamo } from "./fake-dynamo.mjs";
 
 const T0 = Date.UTC(2026, 11, 10, 18, 0, 0);
@@ -30,6 +31,7 @@ const ORIGIN = "https://play.throwingwood.com";
 const SECRET = "test-push-key";
 const NAME = "Brave Kings";
 const POINT = { lat: 45, lon: -93.3 };
+const CARD_KEY = "test-card-key-not-a-secret";
 
 function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
   let t = T0;
@@ -59,6 +61,7 @@ function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
       cookie: { name: "__Host-tw_session", secure: true },
       signinOrigin: ORIGIN,
       socialLimits,
+      cardKey: async () => CARD_KEY,
     },
     watch: { store, apns: null, limits: socialLimits },
   });
@@ -480,6 +483,92 @@ for (const kind of ["memory", "dynamo"]) {
     );
     // a faded pitch's link says so
     assert.ok((await s.call("GET", `/pitch/${two.code}`)).json.pitch.faded);
+  });
+
+  test(`${kind}: each pitch's own games; the card names the Open pitches played on most`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    const card = await s.call("PUT", "/account/card", {
+      cookie: a.cookie,
+      body: { name: "Brave Birch", king: "day" },
+    });
+    assert.equal(card.status, 200, JSON.stringify(card.json));
+    const named = (name, mode, extra = {}) =>
+      s.make(b.cookie, { name, mode, ...extra }).then((r) => r.json.pitch);
+    const open = await named("Acorn Field", "open");
+    const nearby = await named("Acorn Green", "nearby", { point: POINT });
+    const invite = await named("Acorn Grove", "invite");
+    const other = await named("Acorn Commons", "open");
+    const quiet = await named("Brave Kings", "open");
+    const couch = (
+      await s.call("POST", "/pitches", {
+        cookie: b.cookie,
+        body: { name: NAME, scene: "beach", couch: true },
+      })
+    ).json.pitch;
+    let n = 0;
+    const play = async (pitch, times) => {
+      for (let i = 0; i < times; i++) {
+        s.advance(1000);
+        await s.keep(pitch.code, ++n, { A: [a.id], B: [b.id] });
+      }
+    };
+    await play(invite, 9); // the most, and Invite only: never on the card
+    await play(open, 3);
+    await play(nearby, 5);
+    await play(other, 1);
+    await play(quiet, 2);
+    await play(couch, 4); // a couch pitch counts nobody's games
+    // pulled up: faded, off the card
+    assert.equal(
+      (await s.call("DELETE", `/pitch/${quiet.code}`, { cookie: b.cookie }))
+        .status,
+      204,
+    );
+    const list = (await s.call("GET", "/account/pitches", { cookie: a.cookie }))
+      .json.pitches;
+    assert.deepEqual(Object.fromEntries(list.map((p) => [p.name, p.plays])), {
+      "Acorn Field": 3,
+      "Acorn Green": 5,
+      "Acorn Grove": 9,
+      "Acorn Commons": 1,
+    });
+    // b made them and played each as often: a's plays, b's too
+    const mine = (await s.call("GET", "/account/pitches", { cookie: b.cookie }))
+      .json.pitches;
+    assert.equal(mine.find((p) => p.code === open.code).plays, 3);
+    const token = (
+      await s.call("POST", "/account/card-token", { cookie: a.cookie })
+    ).json.card;
+    const read = readCard(token, CARD_KEY, s.now());
+    assert.deepEqual(read.card.p, [
+      "Acorn Green",
+      "Acorn Field",
+      "Acorn Commons",
+    ]);
+    // the others on the pitch see the names, never a code
+    assert.deepEqual(publicCard(read.card).pitches, [
+      "Acorn Green",
+      "Acorn Field",
+      "Acorn Commons",
+    ]);
+    assert.ok(!token.includes(open.code));
+  });
+
+  test(`${kind}: a card with no pitch played carries no p`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    await s.call("PUT", "/account/card", {
+      cookie: a.cookie,
+      body: { name: "Brave Birch", king: "day" },
+    });
+    const token = (
+      await s.call("POST", "/account/card-token", { cookie: a.cookie })
+    ).json.card;
+    const read = readCard(token, CARD_KEY, s.now());
+    assert.equal("p" in read.card, false);
+    assert.equal("pitches" in publicCard(read.card), false);
   });
 
   test(`${kind}: couch pitches: 30 an hour from one network`, async () => {

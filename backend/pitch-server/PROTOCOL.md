@@ -270,6 +270,11 @@ another player.
   (`{ "<badge id>": [count, level] }`, at most 40; backend/api/API.md "The card token");
   a token is at most 1600 characters. A revision 3 member view's `card` then adds `adorn`
   and `badges`. A revision 2 connection sees neither.
+- **Pitches on the card** (Throwing Wood 3.0). A card token may carry `p`, the names of
+  up to three pitches the player plays on most (Open and Open, nearby pitches only;
+  backend/api/API.md "The card token"). Each must be a pitch name the game makes, as a
+  pitch's own name is checked; one that is not is left off, and the card stands. A
+  revision 3 member view's `card` then adds `pitches`. No code is ever on a card.
 - **What a kept match tells the api for badges.** The `keep` push adds `host` (the
   starter's account, when signed in), `series` (`{ of, games }`, when the match is one of
   a series) and `seats`: per side, each seat's commitment to its member key,

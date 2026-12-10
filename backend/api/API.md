@@ -700,6 +700,14 @@ none to 3 for Pro, at most 40 (`CARD.badgesMax`). A token is at most 1600 charac
 (`CARD.maxChars`, raised from 1024 for these: the pitch server must take the larger cards
 before the api's `Badges` is turned on). The pitch shows others `adorn` and `badges`
 beside the name, king and country; a 2.0 app never reads either.
+From Throwing Wood 3.0 the payload may also carry `p`: the names of the pitches the
+player plays on most (their games there, then their last game), at most three
+(`CARD.pitchesMax`), names only, never a code. Only Open and Open, nearby pitches are
+named: an Invite only pitch is a private group's, and its name does not travel on a card.
+A couch pitch, a faded one and a code with no record are never named. A player with none
+gets a card without `p`. The pitch checks each name as it checks a pitch's own name and
+shows the others `pitches` (PROTOCOL.md section 3b); a client reads a card without it as
+before.
 
 ### The newsletter, your data, leaving
 
@@ -882,8 +890,11 @@ does not fade this way.
 
 **`account/pitches`** needs a session: the pitches the account made, plays on (a
 `played#` row) and follows (`watch#`), at most 50, the most recent game first (a pitch
-with none by its making), each `pitch` with `played` and `followed`, and `mine` marking
-the ones it made. A faded pitch, a couch pitch and a code with no record are left out.
+with none by its making), each `pitch` with `played` and `followed`, `mine` marking
+the ones it made, and `plays`, the account's own games there (0 for one it only made or
+follows), from which its profile shows the pitches it plays on most. A faded pitch, a
+couch pitch and a code with no record are left out. Another player's pitches reach a
+profile only on their card (`p`, "The card token"), Open pitches alone.
 
 **Before 3.0.** A place with a maker is that account's pitch (Claude's call in the plan):
 its record has `mode` `nearby` when listed and null otherwise (its lobby keeps saying

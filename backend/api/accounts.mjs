@@ -670,6 +670,14 @@ export function createAccounts({
         failed("card badges", error);
       }
     }
+    // the pitches the player plays on most, by name (social.mjs playedMost): a card
+    // that cannot read them goes without
+    let pitchNames = [];
+    try {
+      pitchNames = await social.playedMost(id);
+    } catch (error) {
+      failed("card pitches", error);
+    }
     const card = signCard(
       {
         acct: id,
@@ -683,6 +691,7 @@ export function createAccounts({
             }
           : {}),
         ...(shown ? { adorn: shown.adorn, b: shown.b } : {}),
+        ...(pitchNames.length ? { p: pitchNames } : {}),
         iat,
         exp,
       },
