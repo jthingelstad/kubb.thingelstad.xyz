@@ -40,7 +40,9 @@
 // the cookie is `tw_session` without Secure (a __Host- cookie needs https). Watch a
 // pitch's Apple pushes go nowhere: each is kept in `apnsSent` ({ token, sandbox, text,
 // pitch }) and logged; a pitch made with `options.watchPush` sends its `lobby` pushes
-// to this api at once (no gap between them here).
+// to this api at once (no gap between them here). Typed names (API.md "Typed names")
+// follow /versions.json's social.typedNames, as the api's do, and are judged here with
+// no network: every name is fine but one with "grumpy" in it (`localJudge`).
 
 import http from "node:http";
 import { pathToFileURL } from "node:url";
@@ -66,11 +68,24 @@ import {
 import { pushRequest, sealPush } from "../backend/pitch-server/src/push.mjs";
 import { corsHeaders } from "../backend/pitch-server/src/http.mjs";
 import { createApi } from "../backend/api/core.mjs";
+
+// The local api's typed-name judge (typed-names.mjs's judge contract): never Haiku.
+async function localJudge(kind, list, suggest) {
+  return {
+    verdicts: list.map((n) =>
+      /grumpy/i.test(n)
+        ? { ok: false, reason: "local: grumpy" }
+        : { ok: true, reason: "local" },
+    ),
+    suggestions: suggest ? ["Happy Grandma", "Grandma Jo", "Sunny Gran"] : [],
+  };
+}
 import { memoryStore } from "../backend/api/memory-store.mjs";
 import { memoryRecords } from "../backend/api/records.mjs";
 import { memoryAccountsStore } from "../backend/api/accounts-store.mjs";
 import { fakePlaces } from "../backend/api/accounts-services.mjs";
 import { NAMES } from "../backend/pitch-server/names.mjs";
+import { SOCIAL } from "../src/site/versions.mjs";
 
 // Not a secret: the key this machine's pitch server and api sign and check pushes with.
 export const LOCAL_PUSH_KEY = "local-dev-pushes-only";
@@ -156,6 +171,10 @@ export async function startPitchServer({
         },
         places: fakePlaces(),
         names: NAMES,
+        typedNames: {
+          judge: localJudge,
+          on: () => SOCIAL.typedNames === true,
+        },
         cookie: { name: "tw_session", secure: false },
         cardKey: async () => LOCAL_CARD_KEY,
         // the mailed link opens the page (the preview), not this api

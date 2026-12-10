@@ -810,7 +810,8 @@ export class Pitch {
       name: namesOn() ? (sc, parts) => spin(sc, parts) : null,
       // 3.0: a lasting pitch's maker may type its name (the api judges it)
       typed: namesOn() && socialOn("typedNames"),
-      names: this.names,
+      // this.names is set only after the record is made: the game's own door
+      names: this.game.names,
       places: account,
       onPreview: (sc) => this.game.showScene?.(sc),
       onCancel: () => this.home(),
