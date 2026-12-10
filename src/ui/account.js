@@ -782,7 +782,10 @@ export function accountSection({
       set(r.account ?? account);
     } catch (err) {
       said.textContent = accountWords(err);
-      if (err?.code === "signed-out") set(null, accountWords(err));
+      if (err?.code === "signed-out") {
+        loadPlayed(null);
+        set(null, accountWords(err));
+      }
     }
   }
 
@@ -791,6 +794,7 @@ export function accountSection({
       api,
       turnstile,
       onSignedIn: (acc) => {
+        loadPlayed(acc);
         set(acc);
         if (!acc?.card) editCard(true);
       },
@@ -813,9 +817,27 @@ export function accountSection({
     });
   }
 
+  // The pitches played on most belong to one account: cleared when it changes, fetched
+  // for the new one, and an earlier account's late answer is dropped.
+  let playedFor = 0;
+  function loadPlayed(acc) {
+    const mine = ++playedFor;
+    played = [];
+    if (!acc || !pitches) return;
+    pitches
+      .myPitches()
+      .then((list) => {
+        if (mine !== playedFor) return;
+        played = topPlayed(list);
+        if (account) draw();
+      })
+      .catch(() => {});
+  }
+
   async function signOut(everywhere) {
     try {
       await api.signOut(everywhere);
+      loadPlayed(null);
       set(null, everywhere ? "Signed out on every device." : "Signed out.");
     } catch (err) {
       said.textContent = accountWords(err);
@@ -835,15 +857,8 @@ export function accountSection({
   api
     .me()
     .then((acc) => {
+      loadPlayed(acc);
       set(acc);
-      if (acc && pitches)
-        pitches
-          .myPitches()
-          .then((list) => {
-            played = topPlayed(list);
-            if (account) draw();
-          })
-          .catch(() => {});
       if (acc && badges)
         badges
           .mine()
