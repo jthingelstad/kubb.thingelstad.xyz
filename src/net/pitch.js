@@ -619,7 +619,8 @@ export class Pitch {
       const made = ({ scene, open, name }) =>
         this.write((doc) => {
           let d = setOptions(doc, { ...o, scene }) ?? lobbyOf(doc);
-          if (open) d = setAccess(d, true) ?? d;
+          // both ways: a retry after a failed Open write must land on Invite only
+          d = setAccess(d, !!open) ?? d;
           return name ? (withPitchName(d, name) ?? d) : d;
         });
       // Making a pitch (2.1.2; Jamie, 2026-12-10): its scene, who can find it and a PIN
@@ -736,8 +737,15 @@ export class Pitch {
             proof: await makerProof(this.code, room.key ?? null),
           });
         if (mode === "nearby") {
-          await place({ name, scene, point }, true);
-          listedAs = { name, scene, point };
+          // a listing needs a name: with names off the card has none, so the listing
+          // takes one spun from the scene's words (the document keeps none)
+          const listed =
+            name ??
+            spinPitchName(sceneId(scene), Math.floor(Math.random() * 2 ** 31))
+              ?.name ??
+            null;
+          await place({ name: listed, scene, point }, true);
+          listedAs = { name: listed, scene, point };
         } else if (listedAs) {
           // an earlier try listed it, then failed: this pitch is not nearby
           await place(listedAs, false);
