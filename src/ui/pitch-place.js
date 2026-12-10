@@ -208,8 +208,11 @@ export function pitchPlace({
         await setListed(true);
       } else {
         // off the nearby list first: a pitch still listed is never shown as
-        // Invite only or Open (the listing, not the document, is what nearby reads)
-        if (placeKnown) await setListed(false);
+        // Invite only or Open (the listing, not the document, is what nearby reads).
+        // Only where this member made the place (the api tells its point only to its
+        // maker): a host who did not still sets who can join, as before 2.1.2, and the
+        // listing stays its maker's
+        if (placeKnown && place?.point) await setListed(false);
         await setOpen(v !== "invite");
       }
     } catch (err) {

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.68.1",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "A player who takes over as host can again choose who can join the pitch."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.68.0",
     "date": "2026-12-10",
     "engine": "2.1.2",
