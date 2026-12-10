@@ -811,6 +811,15 @@ browserTest(
       );
       assert.equal(await guest.locator("[data-test=pin-gate]").count(), 0);
       await guest.waitForSelector("[data-test=lobby]");
+      // asked again on a later reconnect (its place given up): the gate goes once that
+      // join is taken, not only on the first
+      await guest.evaluate(() => {
+        const p = window.__kubb.pitch;
+        p.askPin({ why: "needed", retry: null, pitch: null });
+        p.room.setStatus("reconnecting");
+        p.room.setStatus("open");
+      });
+      assert.equal(await guest.locator("[data-test=pin-gate]").count(), 0);
       // a player who is not the host is told, never shown the digits
       await guest.waitForSelector("[data-test=pitch-pin-note]");
       assert.match(
