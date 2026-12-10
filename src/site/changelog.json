@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.72.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "On a computer, Play a bot shows all nine scenes beside the match's options on one screen."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.71.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

@@ -15,7 +15,13 @@ import { segBar } from "./seg.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
 import { levelShown, withoutKid } from "../game/kid-mode.js";
-import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
+import {
+  openScenePicker,
+  scenePlate,
+  sceneTiles,
+  SCENE_TEXT,
+} from "./scene-tiles.js";
+import { WIDE_QUERY } from "./wide.js";
 import {
   HANDOFF_LINES,
   handoffCpu,
@@ -408,6 +414,10 @@ export class Cards {
     let card = soloCard(values.scene);
     const sceneRow = card.rows.find(([k]) => k === "scene");
     const sceneName = (v) => sceneRow[2].find(([c]) => c === v)?.[1] ?? v;
+    // a wide screen (2.1.2, the Desktop board): scene first and the options on one
+    // screen, the nine tiles at the left and the picked scene and options at the right,
+    // so no picker over it (game.css .solo-wide)
+    const wide = !!globalThis.matchMedia?.(WIDE_QUERY)?.matches;
     // the scene picked, as a plate at the top; CHANGE opens the picker (2.1.2)
     const plateBox = h("div.opt.opt-scene", { "data-test": "solo-opt-scene" });
     const pickScene = (v) => {
@@ -442,7 +452,7 @@ export class Cards {
           name: sceneName(values.scene),
           game,
           test: "solo-scene",
-          change: () => openPicker(() => SCENE_TEXT.done),
+          change: wide ? null : () => openPicker(() => SCENE_TEXT.done),
         }),
       );
     drawPlate();
@@ -490,15 +500,33 @@ export class Cards {
       close();
       onStart({ ...o, name: current });
     };
+    const tiles = wide
+      ? sceneTiles({
+          choices: sceneRow[2],
+          value: values.scene,
+          game,
+          grouped: true,
+          labelledBy: "solo-scenes-title",
+          test: "solo-tile",
+          onPick: (v) => pickScene(v),
+        })
+      : null;
+    const options = [plateBox, you.el, throwRow, h("hr.rule"), rowsBox];
     const el = h(
-      "div.card.options",
+      `div.card.options${wide ? ".solo-wide" : ""}`,
       { "data-test": "options" },
       h("h2.display", bot("Play the computer")),
-      plateBox,
-      you.el,
-      throwRow,
-      h("hr.rule"),
-      rowsBox,
+      wide
+        ? h(
+            "div.solo-cols",
+            h(
+              "div.solo-scenes",
+              h("p.opt-label", { id: "solo-scenes-title" }, SCENE_TEXT.pick),
+              tiles.el,
+            ),
+            h("div.solo-side", ...options),
+          )
+        : options,
       h(
         "div.card-foot.start-row",
         button("HOME", home, "quiet", { "data-test": "solo-home" }),
@@ -511,10 +539,12 @@ export class Cards {
     const close = this.show(el, null, {
       onClose: () => {
         stopName?.();
+        tiles?.stop();
       },
     });
-    // PLAY A BOT opens on the scene picker; CANCEL there goes home
-    if (sceneFirst)
+    // PLAY A BOT opens on the scene picker; CANCEL there goes home (a wide screen
+    // has the tiles on the card itself)
+    if (sceneFirst && !wide)
       openPicker(
         (name) => `PLAY ${name.toUpperCase()}`,
         (ok) => {
