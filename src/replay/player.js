@@ -37,6 +37,7 @@ import { h, button } from "../ui/dom.js";
 import { VIEWS, CamBar } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
 import { openSheet, knownLines } from "../ui/sheet.js";
+import { tagLine } from "../ui/tag-line.js";
 import { fetchReplay } from "./fetch.js";
 import { engineFor, majorMinor } from "../engine/registry.js";
 
@@ -334,7 +335,13 @@ export class ReplayPlayer {
     this.bar = h(
       "div.replay-bar",
       { "data-test": "replay-bar" },
-      h("div.replay-head", h("span.replay-kicker", "REPLAY"), this.count),
+      h(
+        "div.replay-head",
+        h("span.replay-kicker", "REPLAY"),
+        this.count,
+        // the match's tag (3.0), with COPY; never in another site's frame
+        this.embedded ? null : tagLine(this.data?.tag, { test: "replay-tag" }),
+      ),
       this.note,
       h(
         "div.replay-controls",

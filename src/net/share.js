@@ -22,6 +22,7 @@
 import { apiCall, asciiJson } from "./api.js";
 import { CLIENT } from "./sync.js";
 import { LOG_BUDGET } from "./lobby.js";
+import { readTag } from "./tags.js";
 
 // As backend/api/checks.mjs LIMITS and backend/reels/check.mjs (the share test checks).
 export const SHARE_LIMITS = Object.freeze({
@@ -218,6 +219,8 @@ export function shareStep(s, e) {
           phase: "shared",
           code: a.code,
           v: Number.isInteger(a.v) ? a.v : null,
+          // the shared game's tag (3.0), whose page is then its link
+          tag: readTag(a.tag),
           why: null,
         };
       return { ...s, phase: "refused", why: known(a.why) };
@@ -256,6 +259,7 @@ export function shareView(s) {
     retry: false,
     form: false,
     code: s.code,
+    tag: s.tag ?? null,
   };
   if (s.phase === "idle") return { ...view, form: true };
   if (s.phase === "sending")

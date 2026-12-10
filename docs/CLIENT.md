@@ -20,6 +20,7 @@ the engine's.
 | `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                      |
 | `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                   |
 | `/signin/#t=<t>`    | Where a sign-in mail's link lands, while accounts are on ("Accounts", below): "Sign in as <email>?" and SIGN IN.                                                                                                                                                                                    |
+| `/t/<TAG>`          | What a tag names (3.0, while accounts are on: "Tags", below): a player, a pitch or a game, with WATCH for a kept game's replay.                                                                                                                                                                     |
 
 `/p/<code>?observe=1` is a shared pitch watched without a seat (WATCH on the open games
 list): in step at once, mid-match or not, it never acts or hosts and has its own card
@@ -1174,6 +1175,31 @@ works as before without one.
   (GET `account/link`), and SIGN IN (POST `account/verify`) sets the cookie and goes home,
   through the card editor on a first sign-in. With accounts off it says signing in is not
   open and asks the api nothing.
+
+### Tags
+
+Every player, lasting pitch and kept game has a tag (3.0, backend/api/API.md "Tags"):
+`#` and 8 characters of `23456789ABCDEFGHJKMNPQRSTVWXYZ` (`#K7QM3RXT`). The api carries it
+with its `#` and a page shows it as it comes; an address carries the 8 characters
+(`src/net/tags.js`, which writes out the engine's `names.tagRules`).
+
+- **The tag line** (`src/ui/tag-line.js`): small under a name, with COPY. On your
+  profile in Settings (`account.tag`), the lobby's player sheet (the card's `t`), the
+  pitch's card (`pitch.tag`; a Quick Pitch has none), each line of THIS PITCH'S GAMES and
+  the replay's bar (the replay answer's `tag`; never in an embed).
+- **`/t/<TAG>`** (`src/ui/tag-page.js`, served from `/tag/index.html` by the viewer
+  request function, a game page on play.): GET `tag/<TAG>`, then the player (name,
+  avatar, country, badges, the pitches they play on most), the pitch (its card, JOIN to
+  `/p/<code>` only for an Open one; an Invite only pitch shows no code) or the game (who
+  won, its players by name and tag, its pitch by name and tag, WATCH while the replay is
+  kept, which plays it on the page over a Game made then). Nothing found is "Nothing has
+  that tag." with Find by tag; a slow-down or a failure is one sentence.
+- **Find by tag** (`src/ui/find-tag.js`): on the home's Play online card while accounts
+  are on, and on the tag page. It takes the tag with or without `#`, in any case; a
+  wrong one says so without asking the api.
+- **Sharing a game** shares `https://play.throwingwood.com/t/<TAG>` when the game has a
+  tag (THIS PITCH'S GAMES' SHARE, the replay's and winner card's link, a shared match's
+  reel card); else `/p/<code>#<n>` as before. `/p/` and `/e/` links keep working.
 
 The account's calls (`accountApi`) go to the page's own `/api` with
 `credentials: "same-origin"`, the only api calls that carry a cookie

@@ -18,6 +18,8 @@
 //                      site's frame (src/embed/embed.js)
 //   /signin/#t=<token> a sign-in link from the mail (accounts, while they are on:
 //                      src/ui/signin.js)
+//   /t/<TAG>           what a tag names, a player, pitch or game (3.0, while accounts
+//                      are on: src/ui/tag-page.js); a game's WATCH plays its replay here
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
 import { bot, botLevelOf, unbot } from "./ui/bot-words.js";
@@ -106,6 +108,12 @@ import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
 import { mountHomeAccount } from "./ui/home-account.js";
+import { bootTagPage } from "./ui/tag-page.js";
+import { findTagForm } from "./ui/find-tag.js";
+import { tagApi, tagInPath } from "./net/tags.js";
+import { kingChoices } from "./ui/king-picker.js";
+import { startReplay, problemText } from "./replay/player.js";
+import { isReplay } from "./net/lobby.js";
 import {
   startCounts,
   counter,
@@ -424,6 +432,74 @@ async function bootSignInPage() {
   document.body.dataset.ready = "1";
 }
 
+// /t/<TAG>: what a tag names (src/ui/tag-page.js), from GET /api/tag/<TAG>. The engine
+// only for a player's badges and avatar names, or for WATCH, which plays a kept game's
+// replay on this page over a Game made then (as the embed does).
+async function bootTag() {
+  await socialReady();
+  loading.remove();
+  let game = null;
+  let player = null;
+  const shown = await bootTagPage(ui, {
+    on: socialOn("accounts") && !!apiUrl(),
+    api: apiUrl() ? tagApi({ base: apiUrl() }) : null,
+    tag: tagInPath(location.pathname),
+    engine: () => makeEngine(),
+    sceneNames: (engine) => kingChoices(engine),
+    badgeList: (engine) => {
+      const r = engine.call("badges.list", {}) ?? null;
+      return r?.badges ? r : (r?.value ?? null);
+    },
+    watch: async (data, back) => {
+      const engine = await makeEngine();
+      if (!isReplay(data)) return { problem: problemText("old") };
+      if (!game) {
+        game = new Game({
+          engine,
+          canvas,
+          ui,
+          sound: null,
+          cards: new Cards(ui),
+          neighbours,
+        });
+        game.onError = fail;
+        game.start();
+      }
+      const p = await startReplay({
+        data,
+        engines,
+        game,
+        root: ui,
+        close: () => {
+          player?.destroy();
+          player = null;
+          back();
+        },
+      });
+      if (!p) return { problem: problemText("old") };
+      if (p.problem) return { problem: problemText(p.problem) };
+      player = p;
+      count.screen("/replay");
+      if (testing) (window.__kubb ??= {}).replay = p;
+      return { ok: true };
+    },
+    home,
+    go: (code) => location.assign(`/t/${code}${carryLocal()}`),
+  });
+  if (testing) window.__kubb = { config, counted, tag: shown };
+  document.body.dataset.ready = "1";
+}
+
+// The local test overrides a link on this page carries on (127.0.0.1 and localhost).
+function carryLocal() {
+  if (!testing) return "";
+  const carry = ["pitchserver", "api", "social"]
+    .filter((k) => params.get(k))
+    .map((k) => `${k}=${encodeURIComponent(params.get(k))}`)
+    .join("&");
+  return carry ? `?${carry}` : "";
+}
+
 // ---------- the game's home ----------
 
 // The game's home (play.throwingwood.com/; the owner, 2026-12-04: "That should take us
@@ -460,6 +536,16 @@ async function bootHome() {
       turnstile: config.turnstile ?? null,
       root: ui,
     }).catch((err) => console.warn("The account status did not show:", err));
+    // Find by tag (3.0): a tag typed or pasted goes to its page, /t/<TAG>
+    const find = document.querySelector("[data-find-tag]");
+    if (find) {
+      find.replaceChildren(
+        findTagForm({
+          go: (code) => location.assign(`/t/${code}${carryLocal()}`),
+        }),
+      );
+      find.hidden = false;
+    }
   });
   // Playing now, pitches near me and the pitches you watch (2.1, while the `pitches`
   // switch is on: src/ui/playing-now.js), in place of the open games list
@@ -601,6 +687,7 @@ async function boot() {
   if (config.mode === "embed") return bootEmbed();
   if (config.mode === "settings") return bootSettings();
   if (config.mode === "signin") return bootSignInPage();
+  if (config.mode === "tag") return bootTag();
   const engine = await makeEngine();
   // the social switches (src/net/social.js), which have almost always answered by now:
   // waited for a moment at most, then read as the device last saw them

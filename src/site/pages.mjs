@@ -303,6 +303,15 @@ const GAME_PAGES = {
     // no screen of its own (docs/ANALYTICS.md has no name for it), but the counter is
     // on: an account made from the mail's link counts account_created here
   },
+  // /t/<TAG> (3.0, src/ui/tag-page.js): what a tag names. CloudFront serves this one
+  // page for every tag (infra/viewer-request.js); the page reads the tag from its address
+  tag: {
+    path: "/tag/",
+    title: `A tag · ${SITE_TITLE}`,
+    description:
+      "A player, a pitch or a game of Kubb: Throwing Wood, found by its tag.",
+    pwa: false,
+  },
 };
 
 function game(mode) {
@@ -437,6 +446,18 @@ export const PAGES = [
     noindex: true,
     // never the website's counter; the game's counts for account_created alone (no
     // screen of its own: docs/ANALYTICS.md has no name for it)
+    analytics: false,
+    counts: true,
+    sources: ["src"],
+  },
+  {
+    path: "/tag/",
+    file: "tag/index.html",
+    render: game("tag"),
+    game: true,
+    noindex: true,
+    // never the website's counter: the page's address carries the tag; the game's
+    // counts (a game's WATCH counts /replay), from a fixed list, never read it
     analytics: false,
     counts: true,
     sources: ["src"],

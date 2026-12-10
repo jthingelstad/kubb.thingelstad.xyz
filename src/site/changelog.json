@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.79.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "Players, pitches and games now have a tag, like #K7QM3RXT. It shows small under the name, with a button to copy it.",
+      "Find by tag on the home opens any player, pitch or game. Sharing a game shares its tag's link."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.78.0",
     "date": "2026-12-10",
     "engine": "3.0.2",

@@ -4729,3 +4729,102 @@ body.home
   flex-direction: column;
   gap: 4px;
 }
+
+/* ---------- tags (3.0, src/ui/tag-line.js, src/ui/tag-page.js, src/ui/find-tag.js) ---------- */
+
+/* a tag, small and quiet under its name, with COPY */
+.tag-line {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.tag-text {
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+.tag-copy {
+  padding: 1px 6px;
+  border: 2px solid var(--hairline);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.tag-copy:hover,
+.tag-copy:focus-visible {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.tag-copy[data-copied] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* the tag's page: the profile's sheet, standing in the middle of the page */
+.scrim > .tag-page {
+  margin: auto;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.tag-scrim[hidden] {
+  display: none;
+}
+.tag-page .pitch-card-said {
+  margin: 0;
+  font-weight: 700;
+}
+.tag-page-section {
+  padding: 0 18px;
+}
+.tag-page .player-foot {
+  gap: 10px;
+  padding: 0 18px;
+}
+.tag-page .player-foot .btn.go {
+  margin-left: auto;
+}
+.tag-row-words {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* Find by tag: on the home's Play online card, and on the tag page */
+.home-find-tag[hidden] {
+  display: none;
+}
+.find-tag {
+  display: grid;
+  gap: 4px;
+}
+.find-tag-row {
+  display: flex;
+  gap: 8px;
+}
+.find-tag-row .find-tag-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+  text-transform: uppercase;
+}
+.find-tag-row .btn {
+  flex: none;
+}
+.find-tag-said {
+  margin: 0;
+  font-size: 14px;
+}
+.find-tag-said:empty {
+  display: none;
+}

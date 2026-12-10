@@ -16,6 +16,7 @@
 // shown: every reelTune.pollMs while the reel renders, once more on coming back.
 import { h, button, clear } from "./dom.js";
 import { EMBED_ORIGIN } from "./embed.js";
+import { tagLink } from "../net/tags.js";
 import { counter } from "../net/counts.js";
 import {
   reelFileName,
@@ -52,7 +53,8 @@ export class Reel {
   // render); known: the page's own word that the reel is done (reelFromPage); link:
   // show the pitch's link and COPY LINK in every state (a match just shared, whose link
   // is new); n: one game of the pitch, whose own reel this is (/p/<code>#<n>; null: the
-  // pitch's, as a shared match against the computer has); fetch: for tests.
+  // pitch's, as a shared match against the computer has); tag: the game's tag (3.0),
+  // whose page, /t/<TAG>, is then the link; fetch: for tests.
   constructor({
     root,
     game = null,
@@ -62,9 +64,10 @@ export class Reel {
     match = null,
     known = null,
     link = false,
+    tag = null,
     fetch = null,
   }) {
-    Object.assign(this, { root, game, code, url, n, match, link });
+    Object.assign(this, { root, game, code, url, n, match, link, tag });
     this.ws = fetch ? { fetch } : {};
     this.state = reelStart(known);
     this.buttons = new Set();
@@ -345,7 +348,10 @@ export class Reel {
   }
 
   pageLink() {
-    return `${EMBED_ORIGIN}/p/${this.code}${this.n ? `#${this.n}` : ""}`;
+    return (
+      tagLink(EMBED_ORIGIN, this.tag) ??
+      `${EMBED_ORIGIN}/p/${this.code}${this.n ? `#${this.n}` : ""}`
+    );
   }
 
   copyButton(status) {

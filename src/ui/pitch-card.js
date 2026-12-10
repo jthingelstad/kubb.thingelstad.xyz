@@ -23,6 +23,7 @@ import { SCENE_INFO, sceneThumb } from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
 import { FIND_WORDS as W } from "../net/finding.js";
 import { FADED_WORDS } from "../net/pitch.js";
+import { tagLine } from "./tag-line.js";
 
 export const PITCH_CARD_TEXT = {
   kicker: "PITCH",
@@ -145,6 +146,8 @@ export function openPitchCard(
             { id: "pitch-card-name", "data-test": "pitch-card-name" },
             p.name ?? W.aPitch,
           ),
+          // the pitch's tag (3.0); a Quick Pitch has none
+          tagLine(p.tag, { test: "pitch-card-tag" }),
           h(
             "span.player-line",
             { "data-test": "pitch-card-line" },

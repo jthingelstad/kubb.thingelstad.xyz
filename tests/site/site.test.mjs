@@ -1523,8 +1523,10 @@ test("robots.txt: crawlers stay off per-match addresses, link previews do not", 
     "Disallow: /e/",
     "Disallow: /og/",
     "Disallow: /reels/",
+    "Disallow: /t/",
     "Disallow: /pitch/",
     "Disallow: /embed/",
+    "Disallow: /tag/",
     "Allow: /",
   ]);
   // the preview fetchers: a complete group of their own, nothing disallowed
