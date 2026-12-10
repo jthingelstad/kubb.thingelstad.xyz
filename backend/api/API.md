@@ -853,7 +853,9 @@ makes. `backend/api/typed-names.mjs` judges a name in three gates, cheapest firs
    offered. The name is sent as data, alone: nothing about the player goes with it. A
    refusal by the model itself is a no. When Haiku cannot answer (no key, the network, a
    cut or odd answer), the name is refused and the client offers the picker. About
-   $0.0002 an ask.
+   $0.0002 an ask. A name that insults or targets a real person is refused; a famous
+   person's name on its own is not, because it is often a real player's own name too, and
+   the bar is family friendly, not who someone is.
 
 A name the game makes passes without any of it. Each verdict is kept 30 days in the
 accounts table (`typed#<kind>#<hash of the name>`, `verdict`, with the suggestions), so
