@@ -117,6 +117,7 @@ browserTest("the menu's rows say what they set and show it", async () => {
       "Words from",
       "Throw",
       "Sound",
+      "Hollers",
       "Throw side",
       "One key",
       "Account",
@@ -131,6 +132,13 @@ browserTest("the menu's rows say what they set and show it", async () => {
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), true);
     await page.click("[data-test=mute] >> text=On");
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), false);
+    // Hollers (the Hollers board): on unless turned off, kept on this device
+    await page.click("[data-test=hollers] >> text=Off");
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("kubb:hollers")),
+      '"off"',
+    );
+    await page.click("[data-test=hollers] >> text=On");
     await page.click("[data-test=settings-done]");
     // at the foot, small: the version label, the newest engine in the parentheses,
     // and no "Also plays" line, since the site carries the newest engine alone

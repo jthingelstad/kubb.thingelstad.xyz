@@ -2048,6 +2048,9 @@ export class Game {
               ? r.verdicts
               : null,
           restText: tg ? tg.rest : r.restText,
+          // for the hollers' moment row (src/net/pitch.js): the king fell, a kubb thrown in
+          king: !tg && p.bursts.some((b) => b.kind === "king" && !b.takenBack),
+          inkast: !tg && !!p.rec.marker,
           age: 0,
         };
       } else {
@@ -2894,7 +2897,14 @@ export class Game {
     const ck =
       cl == null ? "" : `${Math.round(cl)}:${Math.round(cw)}:${Math.round(ct)}`;
     const L = this.L;
-    const key = `${r.left}:${r.right}:${rw}:${L?.tall}:${L?.meter}:${L?.meterSide}:${ck}:${!!this.advShown}`;
+    // a wide screen whose minimap stands at the top left: HOLLER (src/ui/holler.js)
+    // starts past it (game.css .shout-bar)
+    const m = L?.minimap;
+    const mapClear =
+      m && !L.tall && m.x < 120 && m.y < 140
+        ? Math.round(m.x + m.width + 8)
+        : 0;
+    const key = `${r.left}:${r.right}:${rw}:${L?.tall}:${L?.meter}:${L?.meterSide}:${ck}:${!!this.advShown}:${mapClear}`;
     if (this.roomKey === key) return;
     this.roomKey = key;
     root.classList?.toggle("center-placed", !!ck);
@@ -2921,6 +2931,7 @@ export class Game {
     root.classList?.toggle("meter-room", !!(r.left || r.right));
     root.style.setProperty("--meter-l", `${r.left}px`);
     root.style.setProperty("--meter-r", `${r.right}px`);
+    root.style.setProperty("--map-clear", `${mapClear}px`);
   }
 
   resizeIfNeeded() {

@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.67.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "After each throw, three hollers that fit it are a tap away. Every holler is now on one sheet, and pops up from the name of whoever sent it.",
+      "Holler between games in the lobby, mute one player's hollers from their sheet, or turn hollers off in Settings.",
+      "No HOLLER button while you aim, so nothing covers your throw."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.66.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

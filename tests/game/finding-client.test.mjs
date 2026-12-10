@@ -625,6 +625,42 @@ browserTest(
       );
       await maker.keyboard.press("Escape");
       assert.equal(await maker.locator("[data-test=player-sheet]").count(), 0);
+      // hollers between games (the Hollers board): on the sender's row, for everyone
+      await guest.click("[data-test=lobby-hollers] [data-shout='READY!']");
+      await maker.waitForSelector(
+        "li[data-member]:has-text('Bold Birch') [data-test=lobby-holler]:has-text('READY!')",
+      );
+      // MUTE HOLLERS from their sheet: theirs stop here only, and the sheet says so
+      await maker
+        .locator("[data-member] [data-test=player-name]", {
+          hasText: "Bold Birch",
+        })
+        .click();
+      await maker.click("[data-test=player-mute]");
+      assert.match(
+        await maker.textContent("[data-test=player-muted]"),
+        /They are not told/,
+      );
+      assert.equal(
+        await maker.textContent("[data-test=player-mute]"),
+        "UNMUTE HOLLERS",
+      );
+      await maker.click("[data-test=player-close]");
+      await guest.waitForTimeout(4200); // READY! has gone, and the gap between hollers
+      await guest.click("[data-test=lobby-hollers] [data-shout='HANG ON']");
+      await guest.waitForSelector(
+        "[data-test=lobby-holler]:has-text('HANG ON')",
+      );
+      await maker.waitForTimeout(600);
+      assert.equal(await maker.locator("[data-test=lobby-holler]").count(), 0);
+      // nobody mutes a bot
+      await maker
+        .locator("[data-seat] [data-test=player-name]")
+        .first()
+        .click();
+      await maker.waitForSelector("[data-test=player-sheet][data-kind=bot]");
+      assert.equal(await maker.locator("[data-test=player-mute]").count(), 0);
+      await maker.keyboard.press("Escape");
       assert.deepEqual(maker.errors, []);
       assert.deepEqual(guest.errors, []);
     } finally {

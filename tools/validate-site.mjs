@@ -491,6 +491,14 @@ for (const file of files.filter((f) => TEXT.includes(path.extname(f)))) {
     }
   }
 }
+// /hollers.json (docs/VERSIONS.md "/hollers.json"): the web's own list, byte for byte
+{
+  assert.ok(resolves("/hollers.json"), "/hollers.json does not resolve");
+  const served = await read("hollers.json");
+  const own = await fs.readFile("src/net/hollers.json", "utf8");
+  assert.equal(served, own, "hollers.json is not src/net/hollers.json");
+}
+
 // /look.json (docs/VERSIONS.md "/look.json"): served on both hosts, the newest vendored
 // engine's look.make of the web's recolouring, which that engine's look.apply takes whole.
 {

@@ -749,6 +749,8 @@ async function boot() {
       howto: (onDone) => howto(onDone),
       // the badge moment at a match's end, while badges are on
       badges: observing ? null : badgesEnv(game.engine),
+      // Settings' Hollers (the Hollers board): off, no HOLLER and no holler shown
+      hollersOn: () => prefs.get("hollers", "on") !== "off",
     });
     if (testing) window.__kubb.pitch = pitch;
   }

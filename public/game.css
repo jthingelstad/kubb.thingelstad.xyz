@@ -2364,71 +2364,53 @@ body.game {
 }
 .shout-bar {
   position: absolute;
-  left: calc(var(--safe-left) + 12px + var(--meter-l));
+  /* past the minimap where it stands at the top left (game.js --map-clear) */
+  left: max(
+    calc(var(--safe-left) + 12px + var(--meter-l)),
+    var(--map-clear, 0px)
+  );
   top: calc(var(--safe-top) + 92px);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   max-width: calc(100% - 24px - var(--meter-l) - var(--meter-r));
 }
-/* HOLLER's panel (src/ui/holler.js): placed by the script clear of the tray and
-   the meter, scrolling inside itself where the room is short. The phrases one
-   group at a time under a segmented bar, the emoji in their own grid: under the
-   phrases when narrow, beside them when wide. */
-.holler-panel {
-  position: absolute;
-  z-index: 6;
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  padding: 10px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: var(--line) solid var(--ink);
-  border-radius: var(--radius-card, 8px);
-  background: var(--paper);
-  box-shadow: 5px 5px 0 var(--ink);
+/* HOLLER's sheet (src/ui/holler.js, the Hollers board): from the bottom, the emoji
+   on top, then each group's phrases in a row. It never opens while you aim, so it
+   never has to keep clear of the meter. */
+.holler-scrim {
+  z-index: 45;
+  justify-content: flex-end;
+  padding-bottom: 0;
 }
-.holler-panel[hidden] {
-  display: none;
+.scrim > .holler-sheet {
+  margin: auto auto 0;
 }
-.holler-panel.wide {
-  grid-template-columns: minmax(0, 1fr) 156px;
-  align-items: start;
-}
-.holler-words {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-.holler-tabs {
+.holler-sheet {
+  box-sizing: border-box;
   display: flex;
-  width: 100%;
+  flex-direction: column;
+  gap: 10px;
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 18px calc(var(--safe-bottom) + 20px);
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--paper);
 }
-.holler-tab.seg-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 2px;
-  font-size: 12px;
-  letter-spacing: 0;
+.holler-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-/* a narrow panel puts the four groups two by two, so no name is cut */
-.holler-panel.tight .holler-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.holler-head h2 {
+  margin: 0;
 }
-.holler-panel.tight .holler-tab {
-  min-height: 36px;
-}
-.holler-panel.tight .holler-tab:nth-child(3) {
-  border-left: 0;
-}
-.holler-panel.tight .holler-tab:nth-child(n + 3) {
-  border-top: 2px solid var(--ink);
-}
-.holler-tab[aria-pressed="true"] {
-  background: var(--ink);
-  color: var(--paper);
+.holler-group .opt-label {
+  display: block;
+  margin: 2px 0 6px;
 }
 .holler-phrases {
   display: grid;
@@ -2465,16 +2447,16 @@ body.game {
   overflow-wrap: anywhere;
 }
 /* each group its own edge colour, so a glance tells them apart */
-.holler-w[data-group="cheers"] {
+.holler-group[data-group="cheers"] .holler-w {
   border-left-color: #2f8f4e;
 }
-.holler-w[data-group="groans"] {
+.holler-group[data-group="groans"] .holler-w {
   border-left-color: #3a6fb0;
 }
-.holler-w[data-group="banter"] {
+.holler-group[data-group="banter"] .holler-w {
   border-left-color: var(--violet);
 }
-.holler-w[data-group="calls"] {
+.holler-group[data-group="calls"] .holler-w {
   border-left-color: var(--power);
 }
 .holler-e {
@@ -2482,18 +2464,41 @@ body.game {
   font-size: 26px;
   line-height: 1;
 }
-.shouts {
+/* hollers pop at the top, each with its sender's name (the Hollers board) */
+.holler-pops {
   position: absolute;
-  top: calc(var(--safe-top) + 146px);
-  left: calc(var(--safe-left) + 12px + var(--meter-l));
+  top: calc(var(--safe-top) + 92px);
+  left: 50%;
+  z-index: 7;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  width: min(420px, 90%);
+  transform: translateX(-50%);
   pointer-events: none;
+}
+.holler-float {
+  position: absolute;
+  top: 40px;
+  font-size: 40px;
+  animation: holler-float 2.6s ease-out forwards;
+}
+@keyframes holler-float {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-120px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holler-float {
+    animation: none;
+    opacity: 0;
+  }
 }
 .shout {
   padding: 2px 10px 4px;
@@ -2614,7 +2619,7 @@ body.game {
 /* the advantage line and the shouts give the bottom to the replay */
 .replaying .adv,
 .replaying .shout-bar,
-.replaying .holler-panel {
+.replaying .moment-row {
   display: none;
 }
 .teams-line {
@@ -2867,7 +2872,7 @@ body.embed .replay-controls {
   .replaying .cam-bar {
     top: calc(var(--below-rail) + 42px);
   }
-  .shouts {
+  .holler-pops {
     top: calc(var(--below-rail) + 96px);
   }
   .adv {
@@ -2925,7 +2930,7 @@ body.embed .replay-controls {
   }
   /* the newest shout only: on a touchscreen the plan block stands at the
      left edge under it, and on the left a clock (layout.js planAt) */
-  .shouts > .shout:not(:last-child) {
+  .holler-pops > .shout:not(:last-child) {
     display: none;
   }
   /* the raise and punishment panel: a bar under the near baseline, the
@@ -4229,4 +4234,85 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   font-size: 12px;
   font-weight: 700;
   line-height: 1.1;
+}
+/* the moment row (the Hollers board): after a throw lands, three hollers that fit it
+   and MORE, over the bottom of the pitch for four seconds, its bar running down */
+.moment-row {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 16px);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 24px));
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+.moment-row[hidden] {
+  display: none;
+}
+.card p.moment-kicker,
+.moment-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.moment-items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.moment-items .holler-btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.moment-bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+.moment-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ink);
+  transition-property: width;
+  transition-timing-function: linear;
+}
+/* the lobby's hollers between games, and one shown on its sender's row */
+.lobby-hollers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.lobby-hollers[hidden] {
+  display: none;
+}
+.lobby-hollers .holler-btn {
+  border-left-width: 2px;
+}
+.lobby-holler {
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--marigold);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 14px;
+  animation: shout-in 0.18s ease-out;
+}
+.player-muted {
+  margin: 0;
 }
