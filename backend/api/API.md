@@ -818,7 +818,7 @@ the engine says what they are worth.
     this is the backfill.
   - `build`: one level, a kept match after a build of the badge's `channel` said so. An
     app from TestFlight sends `x-throwing-wood-channel: testflight` on its signed-in
-    calls; the api keeps it once (`channel#testflight`, `{ at }`) and ignores it from a
+    calls, `POST /api/game` included; the api keeps it once (`channel#testflight`, `{ at }`) and ignores it from a
     browser (any request with `Origin`) or for a channel it does not know. Tester counts
     the account's kept matches from then on. It is the app's own word, not a proof: a
     thank-you badge, nothing rides on it. Earned from the first 3.0 TestFlight build;

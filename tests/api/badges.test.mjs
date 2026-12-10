@@ -648,6 +648,32 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(got.count, 1);
   });
 
+  test(`${kind}: a TestFlight build whose first call sends a match earns Tester for it`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const sent = await s.call("POST", "/game", {
+      cookie: a.cookie,
+      origin: null,
+      headers: { "x-throwing-wood-channel": "testflight" },
+      body: {
+        g: {
+          mode: "solo",
+          engine: "2.1.0",
+          start: "{}",
+          actions: [{ type: "throw" }],
+          hashes: ["1"],
+          options: {},
+        },
+      },
+    });
+    assert.equal(sent.status, 200);
+    assert.ok(await s.store.get(`acct#${a.id}`, "channel#testflight"));
+    const got = (
+      await s.call("GET", "/account/badges", { cookie: a.cookie })
+    ).json.badges.find((b) => b.id === "tester");
+    assert.equal(got?.level, "one");
+  });
+
   test(`${kind}: making a pitch takes a First 25 makers place at once`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("anna@example.com");
