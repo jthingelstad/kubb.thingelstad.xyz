@@ -4,14 +4,14 @@
 // is what the page needs for the badge moment at a match's end:
 //
 //   const b = badgesApi({ base })
-//   await b.mine()                      { badges, levels, adornment }, or null signed out
+//   await b.mine()                      { badges, levels }, or null signed out
 //   await b.claim({ pitch, n, proof })  { claimed, pending, ... } (the api's answer)
 //   await seatProof(code, n, key)       the proof of a seat (sha256 hex of
 //                                       "throwing-wood seat <code> <n> <key>")
 //   knownFrom(answer)                   { <id>: [count, level] } from mine()'s answer or
 //                                       a card's `badges`
 //   await badgeMoment({ call, inputs, where, date, players })
-//       -> [{ side, seat, name, me, guest, king, adorn, changes, adornment, after }]
+//       -> [{ side, seat, name, me, guest, king, changes, after }]
 //       the match's facts on its own engine (`call(method, args)`, maybe a worker's),
 //       each person seat's badges before (`players[i].known`, {} for a guest) and after
 //       this match, and what changed (badges.diff). Bots sit out.
@@ -164,11 +164,9 @@ export async function badgeMoment({ call, inputs, where, date, players = [] }) {
       seat: rec.seat,
       name: p.name ?? rec.name,
       king: p.king ?? null,
-      adorn: p.adorn ?? 0,
       me: !!p.me,
       guest: !!p.guest,
       changes: diff?.changes ?? [],
-      adornment: diff?.adornment ?? { from: 0, to: 0 },
       // the counts with this match added ({ id: [count, level] }): the moment's bars
       after,
     });

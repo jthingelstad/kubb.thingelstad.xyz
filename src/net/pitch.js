@@ -3176,7 +3176,6 @@ export class Pitch {
           seat: i + 1,
           name: card?.name ?? p.name,
           king: card?.king ?? null,
-          adorn: card?.adorn ?? (me && mine ? mine.adornment : 0),
           me,
           guest: me ? !mine : !card,
           known: me && mine ? knownFrom(mine) : knownFrom(card?.badges),

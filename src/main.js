@@ -432,7 +432,6 @@ async function bootHome() {
     mountHomeAccount({
       el: document.querySelector("[data-home-account]"),
       api: accountApi({ base: apiUrl() }),
-      badges: socialOn("badges") ? badgesApi({ base: apiUrl() }) : null,
       turnstile: config.turnstile ?? null,
       root: ui,
     }).catch((err) => console.warn("The account status did not show:", err));
@@ -1036,7 +1035,6 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           name: game.playerName,
           me: true,
           guest: !mine,
-          adorn: mine?.adornment ?? 0,
           known: knownFrom(mine),
         },
       ],

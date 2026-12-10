@@ -16,12 +16,6 @@ import LIST from "./art-list.json" with { type: "json" };
 // 2026-12-09: any avatar can be picked), once the api takes them.
 export const AVATARS_PICKABLE = "kings";
 
-// The badges' adornment of the king (a band, a cape, a golden crown at 10, 30 and 60
-// levels) is not drawn over the avatars: Jamie's to decide (2026-12-09). Every avatar
-// carries its step as `data-adorn`; true marks it (`.adorned`, game.css) and says it on
-// the badge moment.
-export const AVATAR_ADORNMENT = false;
-
 export const ART_LIST = LIST;
 const SIZES = LIST.sizes;
 const AVATARS = new Map(LIST.avatars.map((a) => [a.id, a]));
@@ -57,12 +51,10 @@ function picture(group, id, cssPx, cls, alt) {
   });
 }
 
-export function avatarImg(king, cssPx, { alt = null, adorn = 0 } = {}) {
-  const img = picture("avatars", avatarId(king), cssPx, "avatar", alt);
-  const step = Number.isInteger(adorn) ? Math.max(0, Math.min(3, adorn)) : 0;
-  img.dataset.adorn = String(step);
-  if (AVATAR_ADORNMENT && step > 0) img.classList.add("adorned");
-  return img;
+// The avatar alone: no adornment is drawn over it (Jamie, 2026-12-09: "Approved: drop
+// the king adornment (crown, cape, gold crown) from avatars in 2.1.2").
+export function avatarImg(king, cssPx, { alt = null } = {}) {
+  return picture("avatars", avatarId(king), cssPx, "avatar", alt);
 }
 
 // A badge at a level, or null for one the art does not have (a newer engine's).

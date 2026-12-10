@@ -19,7 +19,7 @@
 //              after ("Kept. These are yours."), null when nothing came of it
 //   m is null when nothing is new, else { el, close, at() }
 import { h, button } from "./dom.js";
-import { AVATAR_ADORNMENT, avatarImg, badgeImg } from "./art.js";
+import { avatarImg, badgeImg } from "./art.js";
 import { LEVEL_NAMES, changeWords } from "../net/badges.js";
 import {
   BADGE_UNITS,
@@ -48,7 +48,6 @@ export const MOMENT_TEXT = {
   skip: "SKIP",
   done: "DONE",
   more: "NEXT CARD",
-  adornment: [null, "A band on the crown", "A cape", "A golden crown"],
 };
 const T = MOMENT_TEXT;
 const LEVELS = ["beginner", "club", "pro"];
@@ -79,11 +78,7 @@ export function alsoCloser(model, changes, n = 2) {
 
 // Who has something new to show: a player with no change sits out too.
 export const momentPlayers = (players) =>
-  (players ?? []).filter(
-    (p) =>
-      p.changes?.length ||
-      (AVATAR_ADORNMENT && p.adornment?.to > p.adornment?.from),
-  );
+  (players ?? []).filter((p) => p.changes?.length);
 
 export function openBadgeMoment(
   root,
@@ -123,9 +118,7 @@ export function openBadgeMoment(
   function draw() {
     const p = list[i];
     const faded = p.guest;
-    const king = avatarImg(p.king ?? "day", 32, {
-      adorn: faded ? 0 : (p.adorn ?? 0),
-    });
+    const king = avatarImg(p.king ?? "day", 32);
     king.classList.add("badge-king");
     king.dataset.test = "badge-king";
     const model = defs ? badgesModel(defs, p.after ?? {}) : null;
@@ -147,14 +140,6 @@ export function openBadgeMoment(
         h("span", changeWords(c)),
       ),
     );
-    if (AVATAR_ADORNMENT && !faded && p.adornment?.to > p.adornment?.from)
-      lines.push(
-        h(
-          "li.badge-change.badge-adorn",
-          { "data-test": "badge-adorn" },
-          T.adornment[p.adornment.to],
-        ),
-      );
     let leadEl = null;
     if (lead) {
       const way = progress(lead);

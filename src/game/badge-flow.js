@@ -8,7 +8,7 @@
 //     call      badgesCaller's call (src/engine/badges-host.js)
 //     inputs    the replay's: { setup | start, h0?, log, players? }
 //     where     "pitch" | "device"
-//     players   [{ side?, seat?, name, king, adorn, me, guest, known }]: a pitch's seats
+//     players   [{ side?, seat?, name, king, me, guest, known }]: a pitch's seats
 //               (a seat with no `side` stands for the one person on a device)
 //     next      { label, run }: the winner card's NEXT GAME
 //     keep      () -> Promise<words | null>: sign in and keep the match (a guest's)

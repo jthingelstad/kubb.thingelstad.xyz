@@ -121,8 +121,8 @@ export const FEATURES = Object.freeze({
 //   revision 3 with a signed-in player's card, the house pitches and Playing now's join
 //   and watch sections, pitches near me, a pitch's place for its maker, and Watch a
 //   pitch. Off, the web joins with revision 2 and shows the open games list as before.
-// - badges: the badge moment at a match's end, the api's badge counts and claims, and the
-//   king's adornment on the player card (docs/CLIENT.md "Badges"). Needs accounts.
+// - badges: the badge moment at a match's end, the api's badge counts and claims
+//   (docs/CLIENT.md "Badges"). Needs accounts.
 // - names: the name builder's reels (the engine's themed words) and a pitch's own name
 //   spun from its scene's words. Needs accounts, and a pitch server deployed with the
 //   themed words (it checks names and cards with names-words.json).

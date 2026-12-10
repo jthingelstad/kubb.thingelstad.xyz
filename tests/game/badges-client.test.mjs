@@ -189,9 +189,10 @@ browserTest(
     );
     // no ALL BADGES for a guest
     assert.equal(await page.locator("[data-test=badge-all]").count(), 0);
+    // the avatar alone, no adornment (Jamie, 2026-12-09)
     assert.equal(
       await page.getAttribute("[data-test=badge-king]", "data-adorn"),
-      "0",
+      null,
     );
     // the match went once, as a guest's
     assert.deepEqual(api.state.games, [{ signedIn: false, mode: "solo" }]);
