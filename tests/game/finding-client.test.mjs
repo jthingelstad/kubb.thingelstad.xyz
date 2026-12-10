@@ -1191,9 +1191,9 @@ browserTest(
       // PULL UP STAKES asks first; KEEP IT goes back
       await maker.click("[data-test=pitch-card-stakes]");
       await maker.waitForSelector("[data-test=stakes-title]");
-      assert.equal(
-        await maker.evaluate(() => document.activeElement?.dataset.test),
-        "stakes-no",
+      // the focus moves on the next frame
+      await maker.waitForFunction(
+        () => document.activeElement?.dataset.test === "stakes-no",
       );
       await maker.click("[data-test=stakes-no]");
       await maker.waitForSelector("[data-test=pitch-card-pin]");
