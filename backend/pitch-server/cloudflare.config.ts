@@ -52,7 +52,7 @@ const WORKERS = {
   pitch: { name: "pitch", owner: false },
 } as const;
 // Bump with each deploy; both Workers carry the same code and the same number.
-const VERSION = "22";
+const VERSION = "23";
 const ORIGINS = "https://throwingwood.com,https://play.throwingwood.com";
 const NAMESPACES = { connections: "1001", pitches: "1002" };
 
@@ -111,7 +111,7 @@ export default defineConfig(({ mode }) => {
         // the crowd hollers (section 5 "cast")
         CROWD_HOLLERS: bindings.text("on"),
         // the PIN (section 4c)
-        PITCH_PIN: bindings.text("off"),
+        PITCH_PIN: bindings.text("on"),
         CONNECT_LIMIT: bindings.rateLimit({
           namespace: NAMESPACES.connections,
           simple: { limit: LIMITS.connections, period: 60 },
