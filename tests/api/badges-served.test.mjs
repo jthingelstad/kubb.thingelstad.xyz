@@ -142,6 +142,33 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(s.lines.filter((l) => l.badges === "first-won").length, n);
   });
 
+  test(`${kind}: a failed first-N write leaves nothing behind, and the next settle takes the place`, async () => {
+    const s = setup(kind);
+    const id = ID(1);
+    await s.store.put({ pk: `acct#${id}`, sk: "email", email: "x" });
+    let fail = true;
+    const flaky = {
+      ...s.store,
+      async takePlace(args) {
+        if (fail) throw new Error("ProvisionedThroughputExceededException");
+        return s.store.takePlace(args);
+      },
+    };
+    const badges = createBadges({
+      store: flaky,
+      pitches: null,
+      runBadges: async () => ({ ok: true, counts: [] }),
+    });
+    await assert.rejects(badges.settle(id));
+    assert.equal(await s.store.get(`acct#${id}`, "first#firstHundred"), null);
+    assert.equal(await s.store.get("first#firstHundred", "line"), null);
+    assert.equal(await s.badge(id, "firstHundred"), null);
+    fail = false;
+    await badges.settle(id);
+    assert.equal((await s.badge(id, "firstHundred")).level, "one");
+    assert.equal((await s.store.get("first#firstHundred", "line")).n, 1);
+  });
+
   test(`${kind}: the first makers line takes only accounts that made a pitch`, async () => {
     const s = setup(kind);
     const a = ID(1);

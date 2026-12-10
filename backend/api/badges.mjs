@@ -282,33 +282,53 @@ export function createBadges({
 
   // ---------- the served badges (count, event, first, build) ----------
 
-  // A first badge's place in line, taken once and atomically: the account's own mark
-  // first (one try an account, ever), then one more on the badge's line unless `n` are
-  // in (a conditional write: never past n, however many ask at once). After n the line
-  // is closed for good. Accounts from before a badge take their place the first time
-  // the api settles their badges (their making, a match, their badges read).
-  // True when it wrote the badge.
+  // A first badge's place in line, taken once and atomically: the account's mark, one
+  // more on the badge's line unless `n` are in, and the badge itself, in one write
+  // (store.takePlace): never past n however many ask at once, one place an account, and
+  // a failed write leaves nothing behind, so the next settle tries again. A line found
+  // full marks the account too late, for good. Accounts from before a badge take their
+  // place the first time the api settles their badges (their making, a match, their
+  // badges read). True when it wrote the badge.
   async function lineUp(id, def, rows) {
     if (
       rows.some((r) => r.sk === `badge#${def.id}` || r.sk === `first#${def.id}`)
     )
-      return false; // tried before: in line, or too late
+      return false; // in line, or too late
     const eligible =
       def.first.of === "accounts"
         ? rows.some((r) => r.sk === "email")
         : rows.some((r) => r.sk?.startsWith("made#"));
     if (!eligible) return false;
     const t = now();
-    const mine = await store.put(
-      { pk: `acct#${id}`, sk: `first#${def.id}`, at: t },
-      { ifAbsent: true },
-    );
-    if (!mine) return false; // another call for this account got here first
-    const won = await store.count(`first#${def.id}`, "line", def.first.n, null);
-    log({ event: "badges", badges: won ? "first-won" : "first-closed" });
-    if (!won) return false;
-    await keepLevel(id, def.id, null, 1, "one", t);
-    return true;
+    const s = Math.floor(t / 1000);
+    const won = await store.takePlace({
+      mark: { pk: `acct#${id}`, sk: `first#${def.id}`, at: t },
+      line: { pk: `first#${def.id}`, sk: "line" },
+      cap: def.first.n,
+      award: {
+        pk: `acct#${id}`,
+        sk: `badge#${def.id}`,
+        id: def.id,
+        count: 1,
+        level: "one",
+        earned: { one: s },
+        changed: s,
+      },
+    });
+    if (won) {
+      log({ event: "badges", badges: "first-won" });
+      return true;
+    }
+    // lost: the line is full (closed for good), or another call for this account won
+    const line = await store.get(`first#${def.id}`, "line");
+    if ((line?.n ?? 0) >= def.first.n) {
+      const late = await store.put(
+        { pk: `acct#${id}`, sk: `first#${def.id}`, at: t, late: true },
+        { ifAbsent: true },
+      );
+      if (late) log({ event: "badges", badges: "first-closed" });
+    }
+    return false;
   }
 
   // The served badges counted again, then the summary the card and the list read: every

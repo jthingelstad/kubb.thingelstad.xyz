@@ -807,13 +807,14 @@ the engine says what they are worth.
     `America/Chicago` (`centralDay`, `Intl.DateTimeFormat` `en-CA`). A match at 10 PM
     Central on July 11 is July 12 in UTC and still counts as the 11th.
   - `first`: one level, the first `n` of `accounts` (every account) or `pitchMakers`
-    (accounts with a `made#` row). An account tries once: its own mark
-    (`first#<badge>`, put if absent), then one more on the badge's line
-    (`first#<badge>` / `line`, a conditional add while `n` is under the badge's `n`), so
-    however many ask at once the line never passes `n`, and one account never takes two
-    places. Once full it is closed for good. Accounts from before the badge take their
-    place the first time the api settles them (their badges read, a match counted), in
-    that order: at deploy on 2026-12-10 the table held one account and one maker, so
+    (accounts with a `made#` row). A place is one transaction (`store.takePlace`): the
+    account's mark (`first#<badge>`), one more on the badge's line (`first#<badge>` /
+    `line`, while `n` is under the badge's `n`) and the badge row, all or nothing. However
+    many ask at once the line never passes `n`, one account never takes two places, and a
+    failed write leaves nothing behind for the next settle to trip on. An account that
+    finds the line full is marked late (`late: true`), and the line stays closed for
+    good. Accounts from before the badge take their place the first time the api
+    settles them (their badges read, a match counted), in that order: at deploy on 2026-12-10 the table held one account and one maker, so
     this is the backfill.
   - `build`: one level, a kept match after a build of the badge's `channel` said so. An
     app from TestFlight sends `x-throwing-wood-channel: testflight` on its signed-in
@@ -1230,7 +1231,7 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                                                                                                                                                       |
 | `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at, t }`: a kept match's seat record, `t` when the match ended (since 2026-12-10) (the engine's `badges.facts`, the member id taken out) ("Badges")                                                                                                         |
 | `acct#<id>`           | `badge#<id>`                                   | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                                                                                                                                                           |
-| `acct#<id>`           | `first#<badge>`                                | `{ at }`: the account's one try at a first-N badge's line                                                                                                                                                                                                           |
+| `acct#<id>`           | `first#<badge>`                                | `{ at, late? }`: the account's place in a first-N badge's line, or `late` when it came after the line was full                                                                                                                                                      |
 | `first#<badge>`       | `line`                                         | `{ n }`: how many have a first-N badge, never past its `n`                                                                                                                                                                                                          |
 | `acct#<id>`           | `channel#<channel>`                            | `{ at }`: when an app of that build channel (`testflight`) first said so                                                                                                                                                                                            |
 | `acct#<id>`           | `badges`                                       | `{ levels, adornment, b, at }`: the summary the card token carries                                                                                                                                                                                                  |

@@ -13,6 +13,11 @@
 //   del(pk, sk)                           delete, whatever is there
 //   query(pk) -> [item]                   every live row of one pk, by sk
 //   count(pk, sk, cap, exp) -> bool       one more on a counter unless `cap` are in
+//   takePlace({ mark, line, cap, award }) -> bool
+//                                         a first-N badge, all or nothing in one write:
+//                                         `mark` and `award` put where absent, one more
+//                                         on `line` (n) unless `cap` are in; false and
+//                                         nothing written when any of them fails
 //   addTry(pk, sk, max) -> number | null  one more wrong try on a live row whose tries
 //                                         are under `max`: the new count, or null
 //   tally(pk, sk, { add, set }, { ifPresent, atLeast }) -> bool
@@ -123,6 +128,15 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       if (!had || (had[field] !== undefined && had[field] > notAfter))
         return false;
       had[field] = value;
+      return true;
+    },
+    async takePlace({ mark, line, cap, award }) {
+      const had = live(line.pk, line.sk);
+      if (live(mark.pk, mark.sk) || live(award.pk, award.sk)) return false;
+      if (had && had.n >= cap) return false;
+      items.set(k(mark.pk, mark.sk), structuredClone(mark));
+      items.set(k(line.pk, line.sk), { ...line, n: (had?.n ?? 0) + 1 });
+      items.set(k(award.pk, award.sk), structuredClone(award));
       return true;
     },
     async countOnce(mark, counter) {
@@ -349,6 +363,45 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
               ":before": notAfter,
               ":now": seconds(),
             },
+          }),
+        );
+        return true;
+      } catch (error) {
+        if (lost(error)) return false;
+        throw error;
+      }
+    },
+    async takePlace({ mark, line, cap, award }) {
+      const absent = "attribute_not_exists(pk)";
+      try {
+        await client.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              {
+                Put: {
+                  TableName: table,
+                  Item: mark,
+                  ConditionExpression: absent,
+                },
+              },
+              {
+                Update: {
+                  TableName: table,
+                  Key: { pk: line.pk, sk: line.sk },
+                  UpdateExpression: "ADD #n :one",
+                  ConditionExpression: "attribute_not_exists(#n) OR #n < :cap",
+                  ExpressionAttributeNames: { "#n": "n" },
+                  ExpressionAttributeValues: { ":one": 1, ":cap": cap },
+                },
+              },
+              {
+                Put: {
+                  TableName: table,
+                  Item: award,
+                  ConditionExpression: absent,
+                },
+              },
+            ],
           }),
         );
         return true;
