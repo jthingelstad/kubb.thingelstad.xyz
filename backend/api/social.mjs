@@ -425,8 +425,13 @@ export function createSocial({
   limits = SOCIAL_LIMITS,
   now = Date.now,
   did = () => {},
+  // an account made a pitch (its `made#` row is in): its badges settled (badges.mjs,
+  // First 25 makers takes its place now). Best effort, logged by the caller: the
+  // pitch is made whatever happens to it.
+  made = async () => {},
 }) {
   const seconds = () => Math.floor(now() / 1000);
+  const madeBy = (id) => made(id).catch(() => {});
 
   // ---------- a pitch's place ----------
 
@@ -508,6 +513,7 @@ export function createSocial({
     const was = done.old;
     if (!was?.maker) {
       await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at: now() });
+      await madeBy(id);
     }
     // its row on the map: in its town's area while listed, nowhere otherwise (the area
     // it had is the row's as the write found it, not this call's read)
@@ -644,7 +650,10 @@ export function createSocial({
       if (await store.put(item, { ifAbsent: true })) row = item;
     }
     if (!row) fail("failed", "No pitch code was free. Try again.", 500);
-    if (!quick) await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at });
+    if (!quick) {
+      await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at });
+      await madeBy(id);
+    }
     // a lasting pitch's tag, at its making; a Quick Pitch has none (API.md "Tags"). One
     // that fails is given by the backfill.
     let tag = null;

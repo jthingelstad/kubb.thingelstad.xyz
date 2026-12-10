@@ -484,6 +484,14 @@ export function createAccounts({
     limits: socialLimits,
     now,
     did,
+    made: async (id) => {
+      if (!badges) return;
+      try {
+        await badges.settle(id);
+      } catch (error) {
+        failed("badges settle", error);
+      }
+    },
     kit: {
       signedIn,
       within,
