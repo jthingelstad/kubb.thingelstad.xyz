@@ -38,6 +38,8 @@ import {
   PITCHSIDE_TESTFLIGHT_URL,
   TESTFLIGHT_URL,
   ref,
+  WEEKLY,
+  WEEKLY_BUILD_ISSUE,
   TURNSTILE_ORIGIN,
 } from "../../src/site/site.mjs";
 import { NEWSLETTER_PAGES, signup } from "../../src/site/newsletter.mjs";
@@ -899,6 +901,27 @@ test("links to Jamie's other sites carry ?ref=kubb-<placement>", () => {
   assert.equal(
     ref("https://x.test/?a=1", "footer"),
     "https://x.test/?a=1&ref=kubb-footer",
+  );
+});
+
+test("the Weekly Thing is linked from the footer and /engine/, each with its own ref", () => {
+  assert.equal(WEEKLY.url, "https://weekly.thingelstad.com/");
+  assert.ok(
+    footer(null, "/").includes(
+      '<a href="https://weekly.thingelstad.com/?ref=kubb-footer">Weekly Thing</a>',
+    ),
+  );
+  const engine = PAGES.find((p) => p.path === "/engine/").render({
+    config: {},
+  });
+  assert.ok(
+    engine.includes(
+      `<a href="${WEEKLY_BUILD_ISSUE}?ref=kubb-engine">Weekly Thing 356, Throwing Wood</a>`,
+    ),
+  );
+  assert.equal(
+    WEEKLY_BUILD_ISSUE,
+    "https://weekly.thingelstad.com/archive/356/",
   );
 });
 
