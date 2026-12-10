@@ -648,6 +648,22 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(got.count, 1);
   });
 
+  test(`${kind}: making a pitch takes a First 25 makers place at once`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const made = await s.call("POST", "/pitches", {
+      cookie: a.cookie,
+      body: { name: "Brave Kings", scene: "beach", mode: "invite" },
+    });
+    assert.equal(made.status, 201, made.body);
+    const b = await s.store.get(`acct#${a.id}`, "badge#firstMakers");
+    assert.equal(b?.level, "one");
+    assert.equal(
+      (await s.store.get(`acct#${a.id}`, "badge#pitchMaker")).level,
+      "beginner",
+    );
+  });
+
   test(`${kind}: a pitch match on an engine before badges, or with nobody signed in, earns nothing`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("anna@example.com");

@@ -120,7 +120,16 @@ const config = readConfig();
 if (config.mode !== "embed") await takeOldStorage();
 // The social release's switches (src/net/social.js): one ask of /versions.json, every
 // part off until it answers, and off on any failure. Never in the embed.
-if (config.mode !== "embed") startSocial();
+if (config.mode !== "embed") {
+  startSocial();
+  // the served badge list (/badges.json, src/net/badge-list.js) once badges are on: the
+  // board, a player's sheet (an observer's too) and the moment draw from it
+  socialReady()
+    .then(() => {
+      if (socialOn("badges")) loadBadgeList();
+    })
+    .catch(() => {});
+}
 const ui = document.getElementById("ui");
 const canvas = document.getElementById("pitch");
 const params = new URLSearchParams(location.search);
@@ -291,8 +300,6 @@ function badgesEnv(engine) {
   if (!socialOn("badges") || !socialOn("accounts") || !apiUrl()) return null;
   // a local browser test not about badges plays its matches without the moment
   if (momentOff) return null;
-  // the served badge list (/badges.json), fetched once, for the board after the match
-  loadBadgeList();
   badgesCall ??= badgesCaller({
     workerUrl: config.badgesUrl ?? null,
     luaUrl: config.engines?.[engines.newest]?.luaUrl ?? config.luaUrl,
