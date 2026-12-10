@@ -4774,7 +4774,8 @@ body.home
   margin: auto;
   border-bottom: 3px solid var(--ink);
   border-radius: 20px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .tag-scrim[hidden] {
   display: none;
