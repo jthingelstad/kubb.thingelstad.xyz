@@ -74,7 +74,8 @@ test("a themed name's classic form is a name 1.13 takes; a classic name is uncha
   }
   assert.equal(names.classic("player", "Mighty Maple"), "Mighty Maple");
   assert.equal(names.classic("player", "Player 2"), "Player 2");
-  assert.equal(names.classic("player", "Typed Text"), "Typed Text");
+  // a typed name (3.0.1) goes to 1.13 as a classic stand-in (names.fallback)
+  assert.equal(valid13("player", names.classic("player", "Typed Text")), true);
 });
 
 // A Pitch over a stand-in room: members announce what they carry, as the pitch's
@@ -186,9 +187,9 @@ test("a pitch's name: spun from its scene, kept by 1.13's and the newest's reduc
   // and the newest's: the name stays through a game option's write (3.0's setOptions
   // takes no scene: the scene is the pitch's)
   assert.equal(setOptions(doc, { raising: "auto" }).pitchName, n1.name);
-  // typed text in the document is never shown, nor written
-  assert.equal(pitchNameOf({ ...doc, pitchName: "Typed Text" }), null);
-  assert.equal(withPitchName(doc, "Typed Text"), null);
+  // text the typed rules refuse (3.0.1) is never shown, nor written
+  assert.equal(pitchNameOf({ ...doc, pitchName: "Typed@Text" }), null);
+  assert.equal(withPitchName(doc, "Typed@Text"), null);
   assert.equal(withPitchName(doc, n1.name), null, "nothing changes");
   // no name while a match runs
   assert.equal(withPitchName({ ...doc, started: true }, again.name), null);
@@ -207,7 +208,7 @@ test("the PIN gate shows only names the engine takes (Codex on iOS #229)", () =>
   );
   assert.deepEqual(
     pinPitchShown(
-      { name: "Typed Text", scene: "day", host: "Typed Host" },
+      { name: "Typed@Text", scene: "day", host: "Typed@Host" },
       check,
     ),
     { name: null, scene: "day", host: null },
