@@ -10,7 +10,6 @@ import {
   cityText,
   cleanCode,
   linkToken,
-  MADE_WINDOW_MS,
   madeNow,
   validCode,
   validEmail,
@@ -72,7 +71,7 @@ test("a city reads as name, region, country", () => {
   assert.equal(cityText(null), "");
 });
 
-function fakeApi(answers, now = Date.now) {
+function fakeApi(answers) {
   const calls = [];
   const fetch = async (url, opts) => {
     const u = new URL(url, "http://127.0.0.1");
@@ -93,7 +92,7 @@ function fakeApi(answers, now = Date.now) {
       },
     };
   };
-  return { calls, api: accountApi({ base: "/api", fetch, now }) };
+  return { calls, api: accountApi({ base: "/api", fetch }) };
 }
 
 const account = {
@@ -216,45 +215,30 @@ test("signed out is null; every other refusal is the api's code in the game's wo
 test("an account made by this sign-in is counted once, never whose (account_created)", async () => {
   const seen = [];
   startCounts(null, { onCount: (kind, name) => seen.push(`${kind}:${name}`) });
-  const at = Date.parse("2026-12-10T12:00:00Z");
-  // made at the verify: counted
-  const made = { ...account, created: at - 2000 };
-  const a = fakeApi(
-    { "POST /api/account/verify": [200, { account: made }] },
-    () => at,
-  );
+  // the api's verify says it made the account: counted
+  const a = fakeApi({
+    "POST /api/account/verify": [200, { account, made: true }],
+  });
   await a.api.verify({ token: "t".repeat(20) });
   assert.deepEqual(seen, ["action:account_created"]);
-  // an account made before (yesterday, or an old date-only value): not counted again
-  for (const created of [at - 864e5, "2026-12-08", undefined]) {
-    const b = fakeApi(
-      {
-        "POST /api/account/verify": [200, { account: { ...account, created } }],
-      },
-      () => at,
-    );
+  // a sign-in to an account made before, or an answer without `made` (however new the
+  // account's created looks): not counted
+  for (const answer of [
+    { account, made: false },
+    { account: { ...account, created: Date.now() } },
+  ]) {
+    const b = fakeApi({ "POST /api/account/verify": [200, answer] });
     await b.api.verify({ email: "player@example.com", code: "123456" });
   }
   assert.deepEqual(seen, ["action:account_created"]);
   // a refused code counts nothing
-  const c = fakeApi(
-    { "POST /api/account/verify": [400, { error: "bad-code" }] },
-    () => at,
-  );
+  const c = fakeApi({
+    "POST /api/account/verify": [400, { error: "bad-code" }],
+  });
   await assert.rejects(c.api.verify({ email: "a@b.cd", code: "000000" }));
   assert.deepEqual(seen, ["action:account_created"]);
-  const acct = (o) => ({ account: { ...account, ...o } });
-  assert.equal(madeNow(acct({ created: at + MADE_WINDOW_MS }), at), true);
-  assert.equal(madeNow(acct({ created: at - MADE_WINDOW_MS - 1 }), at), false);
-  // a profile already made: a sign-in again, not the account's making
-  assert.equal(
-    madeNow(acct({ created: at - 1000, card: { name: "Brave Birch" } }), at),
-    false,
-  );
-  // the api's own word, when it gives it, wins either way
-  assert.equal(
-    madeNow({ ...acct({ created: at - 1000 }), made: false }, at),
-    false,
-  );
-  assert.equal(madeNow({ ...acct({ created: 0 }), made: true }, at), true);
+  assert.equal(madeNow({ account, made: true }), true);
+  assert.equal(madeNow({ account }), false);
+  assert.equal(madeNow({ account, made: "yes" }), false);
+  assert.equal(madeNow(null), false);
 });
