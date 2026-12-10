@@ -14,8 +14,16 @@
 //      themedEngine(mm)                    whether engine major.minor mm has the themes
 //      themesSafe({ engine, members, you, carriedOf })
 //                                          may a themed name go on this pitch now
-//      pitchSafeName(names, kind, text, safe)
+//      typedSafe({ engine, members, you, carriedOf })
+//                                          may a typed name go on this pitch now
+//      pitchSafeName(names, kind, text, safe, typed)
 //                                          the name to send
+//
+//    (3.0) A signed-in player's typed name (backend/pitch-server/PROTOCOL.md "Typed
+//    names") goes the same way, one engine on: only when the next match's engine is 3.0
+//    or later and every other member carries one (typedSafe). Else the engine's
+//    names.fallback, a classic generated name, the same on every client, so a 2.1 or
+//    1.13 document never holds a typed name.
 //
 // 2. A pitch's own name (the plan's "Pitch names", Jamie, 2026-12-08): spun by its maker
 //    from its scene's words (pitch.name), kept in the pitch's document as the top-level
@@ -34,6 +42,8 @@ import { lobbyOf } from "./lobby.js";
 
 // The first engine with the themed words and the reels.
 export const THEMES_FROM = "2.1";
+// The first engine that takes typed names (3.0, its core/typednames).
+export const TYPED_FROM = "3.0";
 
 export function themedEngine(mm) {
   if (typeof mm !== "string" || !/^\d+\.\d+$/.test(mm)) return false;
@@ -49,8 +59,25 @@ export function themesSafe({ engine, members = [], you = null, carriedOf }) {
   );
 }
 
-export function pitchSafeName(names, kind, text, safe) {
-  if (safe || typeof text !== "string") return text;
+const typedEngine = (mm) =>
+  typeof mm === "string" &&
+  /^\d+\.\d+$/.test(mm) &&
+  compareMinor(mm, TYPED_FROM) >= 0;
+
+export function typedSafe({ engine, members = [], you = null, carriedOf }) {
+  if (!typedEngine(engine)) return false;
+  return members.every(
+    (m) => m.id === you || typedEngine((carriedOf(m) ?? [])[0]),
+  );
+}
+
+// `safe` themesSafe, `typed` typedSafe. A name the engine does not make (a typed one)
+// goes as it is only when `typed`; names.classic gives its fallback otherwise.
+export function pitchSafeName(names, kind, text, safe, typed = false) {
+  if (typeof text !== "string") return text;
+  if (!names.passes(kind, text))
+    return typed ? text : names.classic(kind, text);
+  if (safe) return text;
   return names.classic(kind, text);
 }
 

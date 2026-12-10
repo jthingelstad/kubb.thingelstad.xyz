@@ -368,6 +368,14 @@ nowhere. It can sit on a side and play; START puts it in the match as "Player n"
 writes a team name or starts a match naming a typed name, the pitch refuses the write
 (`error bad-name`). Others never see its text.
 
+**Typed names (3.0).** A signed-in player's typed name comes only from their signed card,
+and only on a pitch made through the api's record (PROTOCOL.md "Typed names"): the pitch
+server keeps that one typed `me.name` and no other, shows it to revision 3 connections
+alone (revision 2 sees "Player n"), and takes it in a write or start only on a 3.0 match.
+A page sends it only when `typedSafe` says every other member carries 3.0; otherwise it
+sends `names.fallback`'s classic name (docs/CLIENT.md "Names", "Typed names"). Team names
+and computer seats are never typed.
+
 **Two members with one name** are told apart in the lobby only: the second (by the
 pitch's join order) shows "II", the third "III" (`apartNames`); the name itself is
 never changed.
@@ -1007,6 +1015,14 @@ keep these the same, or the two disagree on screen:
   changes game options (`not-host`). A `faded` join refusal shows "This pitch has
   faded." with its name and scene. A 404 from `GET /api/pitch/<code>` is no record,
   whatever its body.
+- Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
+  the card editor and the making card (lasting pitches only) offer a typed name beside
+  the picker or SHUFFLE; the engine's `names.typed` checks its shape as it is typed, in the
+  api's `TYPED_WORDS`; the api's `400 bad-name` gives `why`, up to three `suggestions`
+  shown as chips that fill the box, and `picker` (true: back to the picker, with the
+  why's words). The device's name stays generated. On a pitch the typed name goes only
+  when the next match is on 3.0 and every other member carries 3.0, else
+  `names.fallback`'s classic name.
 - Your pitches, a pitch's card and pitches on a profile (web 1.77.0, under "Finding a
   game"): one list from `GET /api/account/pitches` (latest game first, YOURS on made
   ones, UNFOLLOW on followed ones you did not make, none signed out); the card from `GET

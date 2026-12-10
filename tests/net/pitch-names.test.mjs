@@ -25,6 +25,7 @@ import {
   pitchSafeName,
   spinPitchName,
   themedEngine,
+  typedSafe,
   withPitchName,
 } from "../../src/net/pitch-names.js";
 import { Pitch } from "../../src/net/pitch.js";
@@ -218,4 +219,46 @@ test("the PIN gate shows only names the engine takes (Codex on iOS #229)", () =>
     scene: null,
     host: null,
   });
+});
+
+// Typed names (3.0, docs/CLIENT.md "Names"): a typed name goes as it is only when the
+// next match is on 3.0 and every other member carries 3.0; otherwise names.fallback's
+// classic name, which 2.1's and 1.13's checks take.
+test("a typed name goes as it is only where every member's engine takes it", () => {
+  const carried = { a: ["3.0", "2.1"], b: ["3.0"], c: ["2.1", "1.13"] };
+  const carriedOf = (m) => carried[m.id];
+  const on = (engine, ids) =>
+    typedSafe({
+      engine,
+      members: ids.map((id) => ({ id })),
+      you: "a",
+      carriedOf,
+    });
+  assert.equal(on("3.0", ["a", "b"]), true);
+  assert.equal(on("3.0", ["a", "b", "c"]), false);
+  assert.equal(on("2.1", ["a", "b"]), false);
+  assert.equal(on(null, ["a"]), false);
+  assert.equal(on("3", ["a"]), false);
+
+  const typed = "Grandma Jo";
+  assert.equal(names.passes("player", typed), false);
+  assert.equal(pitchSafeName(names, "player", typed, true, true), typed);
+  const fell = pitchSafeName(names, "player", typed, true, false);
+  assert.notEqual(fell, typed);
+  assert.equal(fell, names.classic("player", typed));
+  assert.equal(names.passes("player", fell), true);
+  assert.equal(valid13("player", fell), true);
+  // a generated name is unchanged by the typed switch
+  const made = names.roll("player").text;
+  assert.equal(pitchSafeName(names, "player", made, true, true), made);
+});
+
+test("the engine's typed check: cleaned, refused with a why, null before 3.0", () => {
+  const ok = names.typed("player", "  Grandma   Jo ");
+  assert.equal(ok.ok, true);
+  assert.equal(ok.text, "Grandma Jo");
+  assert.equal(names.typed("player", "Ab").why, "short");
+  assert.equal(names.typed("player", "x@y").why, "handle");
+  const old = new Names(older, { seed: () => 1 });
+  assert.equal(old.typed("player", "Grandma Jo"), null);
 });

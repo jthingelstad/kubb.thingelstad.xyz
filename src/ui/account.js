@@ -16,10 +16,14 @@
 //                   (optional since 2.1.2: REMOVE takes it off)
 //
 // Accounts are optional and for players 13 and older; no birth date is asked or kept.
-// Nothing typed here reaches another player: the card's name is generated, its king is
-// picked, and its city is picked from the api's search answers.
+// The card's name is generated, its king is picked, and its city is picked from the
+// api's search answers. From 3.0, while socialOn("typedNames"), the player may type their
+// name instead (src/ui/typed-name.js); the api judges it before it is kept, and nothing
+// else typed here reaches another player.
 import { h, button } from "./dom.js";
 import { nameBuilder } from "./name-row.js";
+import { typedNameField, TYPED_WORDS } from "./typed-name.js";
+import { socialOn } from "../net/social.js";
 import { segBar } from "./seg.js";
 import { kingPicker, kingChoices } from "./king-picker.js";
 import { avatarImg, avatarName } from "./art.js";
@@ -440,6 +444,7 @@ export function openCardEditor(
     first = false,
     onSaved = null,
     onClose = null,
+    typed = socialOn("typedNames"),
   },
 ) {
   const card = account?.card ?? null;
@@ -452,7 +457,10 @@ export function openCardEditor(
   // The name: the picker as Settings has it (src/ui/name-row.js: a button per word,
   // four names to take and SHUFFLE THESE; the canvas's Names board, option A), which
   // gives a generated name's text.
-  const nameText = card?.name ?? name;
+  // A typed name (3.0) opens on the field; a generated one on the picker.
+  const cardTyped =
+    typeof card?.name === "string" && !names.passes("player", card.name);
+  const nameText = cardTyped ? name : (card?.name ?? name);
   const row = nameBuilder({
     names,
     kind: "player",
@@ -460,6 +468,30 @@ export function openCardEditor(
     label: "Your name",
     key: "card-name",
   });
+  let typing = false;
+  const field = typed
+    ? typedNameField({
+        names,
+        kind: "player",
+        text: cardTyped ? card.name : "",
+        label: "Your name",
+        key: "card-name",
+        onPicker: () => showTyping(false),
+      })
+    : null;
+  const swap = typed
+    ? button("", () => showTyping(!typing), "small quiet", {
+        "data-test": "card-name-swap",
+      })
+    : null;
+  function showTyping(on) {
+    typing = !!on && !!field;
+    if (!field) return;
+    row.el.hidden = typing;
+    field.el.hidden = !typing;
+    swap.textContent = typing ? TYPED_WORDS.pick : TYPED_WORDS.type;
+    if (typing) field.focus();
+  }
   const said = status("card-status");
   const save = button(T.save, () => go(), "go", {
     "data-default": true,
@@ -494,6 +526,8 @@ export function openCardEditor(
       { "data-test": "card-name-row" },
       h("span.opt-label", T.name),
       row.el,
+      field?.el,
+      swap,
     ),
     h(
       "div.opt",
@@ -518,22 +552,30 @@ export function openCardEditor(
     ),
   );
   kings.el.setAttribute("aria-labelledby", "card-king-label");
+  if (field) showTyping(cardTyped);
   let busy = false;
   async function go() {
     if (busy || save.disabled) return;
+    if (typing && !field.check()) return;
     busy = true;
     save.disabled = true;
     said.textContent = "Saving...";
     try {
       const r = await api.saveCard({
-        name: row.text,
+        name: typing ? field.text : row.text,
         king,
         city: city.value() ?? null,
       });
       onSaved?.(r.account);
       ov.close();
     } catch (err) {
-      said.textContent = accountWords(err);
+      // a typed name the api refused: said under the field, with its suggestions; when
+      // it sent the player back to the picker, said here
+      if (typing && field.refused(err))
+        said.textContent = typing
+          ? ""
+          : (TYPED_WORDS.why[err.body.why] ?? err.message);
+      else said.textContent = accountWords(err);
       update();
     } finally {
       busy = false;
@@ -816,7 +858,9 @@ export function accountSection({
       first,
       onSaved: (acc) => {
         set(acc);
-        if (acc?.card?.name) device?.setName?.(acc.card.name);
+        // the device keeps generated names alone: a typed card name stays the card's
+        if (acc?.card?.name && names?.passes?.("player", acc.card.name))
+          device?.setName?.(acc.card.name);
         onCard?.(acc);
       },
     });

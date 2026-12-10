@@ -4829,3 +4829,49 @@ body.home
 .find-tag-said:empty {
   display: none;
 }
+/* ---------- a typed name (3.0, src/ui/typed-name.js): the box, what the engine says
+   of it as it is typed, and the api's suggestions as chips. It spans the option's
+   whole width, as the name row does. ---------- */
+.opt > .typed-name,
+.make-pitch-name-row > .typed-name {
+  flex: 1 0 100%;
+}
+.make-pitch-name-row:has(> .typed-name:not([hidden])) {
+  flex-wrap: wrap;
+}
+.typed-name {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.typed-name-input {
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  /* the scene's field, as the PIN and the city search */
+  background: var(--field);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 20px;
+}
+.typed-name-said {
+  margin: 0;
+}
+.typed-name-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.typed-name-chips[hidden] {
+  display: none;
+}
+.typed-name-try {
+  font-weight: 700;
+}
+.typed-name[hidden] {
+  display: none;
+}

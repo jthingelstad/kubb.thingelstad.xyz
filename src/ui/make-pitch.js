@@ -26,7 +26,14 @@
 // offers SIGN IN: onSignIn(scene) opens the sign-in sheet and, once signed in, the
 // caller shows the card again for a lasting pitch, on the scene picked. With accounts
 // off (no onSignIn) the card asks every choice it can, as before.
+//
+// Typing the name (3.0, socialOn("typedNames")): a lasting pitch's maker may type its
+// name instead of SHUFFLE (`typed` true and `names`, the engine's names door; the field
+// is src/ui/typed-name.js). The api judges it on MAKE THE PITCH; a refusal is said under
+// the field with its suggestions, or sends the maker back to SHUFFLE. A Quick Pitch's
+// name is always the scene's words.
 import { h, button } from "./dom.js";
+import { typedNameField, TYPED_WORDS } from "./typed-name.js";
 import { segBar } from "./seg.js";
 import { sceneTiles } from "./scene-tiles.js";
 import { citySearch } from "./account.js";
@@ -78,6 +85,8 @@ export function makePitchCard({
   pin: pinOffered = true,
   onSignIn = null,
   name = null,
+  typed = false,
+  names = null,
   places = null,
   locate = deviceLocation,
   onPreview = null,
@@ -120,20 +129,49 @@ export function makePitchCard({
   const nameText = h("span.make-pitch-name", {
     "data-test": "make-pitch-name",
   });
+  const shuffle = button(
+    M.shuffle,
+    () => {
+      named = name(picked, named?.parts ?? null) ?? named;
+      drawName();
+    },
+    "small quiet",
+    { "data-test": "make-pitch-shuffle" },
+  );
+  // typing the name: a lasting pitch only
+  let typing = false;
+  const field =
+    name && typed && names && !quick
+      ? typedNameField({
+          names,
+          kind: "pitch",
+          label: M.name,
+          key: "make-pitch-name",
+          onPicker: () => showTyping(false),
+        })
+      : null;
+  const swap = field
+    ? button("", () => showTyping(!typing), "small quiet", {
+        "data-test": "make-pitch-name-swap",
+      })
+    : null;
+  function showTyping(on) {
+    if (!field) return;
+    typing = !!on;
+    nameText.hidden = typing;
+    shuffle.hidden = typing;
+    field.el.hidden = !typing;
+    swap.textContent = typing ? TYPED_WORDS.pick : TYPED_WORDS.type;
+    if (typing) field.focus();
+  }
   const nameRow = name
     ? h(
         "div.opt.make-pitch-name-row",
         h("span.opt-label", M.name),
         nameText,
-        button(
-          M.shuffle,
-          () => {
-            named = name(picked, named?.parts ?? null) ?? named;
-            drawName();
-          },
-          "small quiet",
-          { "data-test": "make-pitch-shuffle" },
-        ),
+        shuffle,
+        field?.el,
+        swap,
       )
     : null;
   function drawName() {
@@ -324,6 +362,7 @@ export function makePitchCard({
       said.textContent = W.placeWords["bad-point"];
       return;
     }
+    if (typing && !field.check()) return;
     busy = true;
     makeBtn.disabled = true;
     makeBtn.textContent = M.making;
@@ -331,11 +370,20 @@ export function makePitchCard({
       await onMake({
         scene: picked,
         mode: chosen,
-        name: named?.name ?? null,
+        name: typing ? field.text : (named?.name ?? null),
         pin: pin || null,
         point: chosen === "nearby" ? point : null,
       });
     } catch (err) {
+      // a typed name the api refused: said under the field, with its suggestions (or
+      // here, when it sent the maker back to SHUFFLE)
+      if (typing && field.refused(err)) {
+        // picker: the field closed (onPicker), so its words go here
+        if (!typing)
+          said.textContent =
+            TYPED_WORDS.why[err.body.why] ?? TYPED_WORDS.why.never;
+        return;
+      }
       said.textContent =
         M.errors[err?.code] ??
         W.placeWords[err?.code] ??
@@ -348,6 +396,7 @@ export function makePitchCard({
   }
 
   drawName();
+  showTyping(false);
   drawMode();
   onPreview?.(picked);
   return {
