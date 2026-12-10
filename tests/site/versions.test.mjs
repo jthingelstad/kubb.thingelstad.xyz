@@ -300,8 +300,13 @@ test("it stays tiny", () => {
 
 test("it is cached briefly, never for long", () => {
   // names-words.json, the newest engine's name words for the apps, the same
-  // and look.json, the served look
-  for (const key of ["versions.json", "names-words.json", "look.json"]) {
+  // and look.json, the served look, and hollers.json, the hollers' list
+  for (const key of [
+    "versions.json",
+    "names-words.json",
+    "look.json",
+    "hollers.json",
+  ]) {
     const c = cacheControl(key);
     assert.equal(c, "public, max-age=300, s-maxage=60", key);
     assert.doesNotMatch(c, /immutable/, key);

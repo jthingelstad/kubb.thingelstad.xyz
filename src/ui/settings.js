@@ -66,7 +66,7 @@ export const SOUND = [
 
 // The rows for a device:
 //   { names, name, setName(t), meterSide, setMeterSide(v), oneKey, setOneKey(on),
-//     muted, setMuted(on) }
+//     muted, setMuted(on), hollers, setHollers(on) }
 // render() draws them again after a pick.
 export function deviceRows(dev, render) {
   // the name picker (2.1.2: word buttons, four names to take, SHUFFLE THESE)
@@ -131,6 +131,23 @@ export function deviceRows(dev, render) {
           ),
         )
       : null,
+    // Hollers on a shared pitch (the Hollers board): off, none sent or shown here
+    dev.setHollers
+      ? row(
+          "hollers",
+          "Hollers",
+          seg(
+            SOUND,
+            dev.hollers ? "on" : "off",
+            (v) => {
+              dev.setHollers(v === "on");
+              render();
+            },
+            "hollers",
+            "Hollers",
+          ),
+        )
+      : null,
     row(
       "menu-side",
       "Throw side",
@@ -192,6 +209,12 @@ export function prefsDevice(store = prefs, names) {
     setMuted(on) {
       this.muted = !!on;
       store.set("muted", this.muted);
+    },
+    // Hollers (the Hollers board): off, no HOLLER and no holler shown on this device
+    hollers: store.get("hollers", "on") !== "off",
+    setHollers(on) {
+      this.hollers = !!on;
+      store.set("hollers", on ? "on" : "off");
     },
   };
 }

@@ -6,13 +6,15 @@
 // sheet says there is no profile yet; a bot's says how it plays. KICK is never here (it
 // stays on the lobby row, so looking at someone is never one tap from removing them).
 //
-//   openPlayerSheet(root, { who, list, sceneNames })
+//   openPlayerSheet(root, { who, list, sceneNames, mute })
 //     who        { kind: "player", name, card, team? } | { kind: "guest", name, team? }
 //                | { kind: "bot", level, team? }
 //                card: a member's card as the pitch shows it (PROTOCOL.md 3b: king,
 //                country, city?, badges?)
 //     list       the engine's badges.list, or null (a match on an engine before badges)
 //     sceneNames [[id, name]] for the avatar's name (kingChoices)
+//     mute       { on, set(on) } | null: MUTE HOLLERS (the Hollers board), this device's
+//                alone; never for a bot or yourself
 //   -> { el, close }
 import { h, button, clear } from "./dom.js";
 import { avatarImg, avatarName } from "./art.js";
@@ -30,6 +32,9 @@ export const PLAYER_TEXT = {
   levels: (n) => `${n} ${n === 1 ? "level" : "levels"} of badges`,
   levelsOf: (n, of) => `${n} of ${of} levels`,
   guest: "Guest · no profile yet",
+  mute: "MUTE HOLLERS",
+  unmute: "UNMUTE HOLLERS",
+  muted: "Muted: their hollers stop on your screen only. They are not told.",
   plays: {
     beginner: "Plays like a beginner",
     club: "Plays like a club player",
@@ -71,7 +76,10 @@ export function topBadges(model, n = 5) {
 const levelWord = (l) =>
   l > 0 ? LEVEL_NAMES[["beginner", "club", "pro"][l - 1]] : "";
 
-export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
+export function openPlayerSheet(
+  root,
+  { who, list = null, sceneNames = [], mute = null },
+) {
   const opener = document.activeElement;
   const body = h("div.player-sheet", {
     role: "dialog",
@@ -103,7 +111,7 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
     if (who.kind === "guest") {
       const king = avatarImg("day-king", 40);
       king.classList.add("player-guest-king");
-      body.append(
+      append(
         h(
           "div.player-who",
           king,
@@ -117,12 +125,12 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
             h("span.player-line.muted", T.guest),
           ),
         ),
-        foot(false),
+        ...foot(false),
       );
       return;
     }
     if (who.kind === "bot") {
-      body.append(
+      append(
         h(
           "div.player-who",
           h("span.player-bot", { "aria-hidden": "true" }, "BOT"),
@@ -136,7 +144,7 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
             h("span.player-line.muted", T.plays[who.level] ?? ""),
           ),
         ),
-        foot(false),
+        ...foot(false),
       );
       return;
     }
@@ -182,7 +190,7 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
             ),
           )
         : null,
-      foot(true),
+      ...foot(true),
     );
   }
 
@@ -253,19 +261,39 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
   }
 
   function foot(more) {
-    return h(
-      "div.player-foot",
-      button(T.close, close, "quiet", {
-        "data-test": "player-close",
-        "data-default": !more || undefined,
-      }),
-      more
-        ? button(T.view, full, "", {
-            "data-test": "player-view",
-            "data-default": true,
-          })
-        : null,
-    );
+    // MUTE HOLLERS beside VIEW PROFILE (the Hollers board): this device's alone
+    const said = h("p.player-muted.muted", { "data-test": "player-muted" });
+    const muteBtn = mute
+      ? button(
+          mute.on ? T.unmute : T.mute,
+          () => {
+            mute.set(!mute.on);
+            mute.on = !mute.on;
+            muteBtn.textContent = mute.on ? T.unmute : T.mute;
+            said.textContent = mute.on ? T.muted : "";
+          },
+          "quiet small",
+          { "data-test": "player-mute", "aria-pressed": String(!!mute.on) },
+        )
+      : null;
+    if (mute?.on) said.textContent = T.muted;
+    return [
+      h(
+        "div.player-foot",
+        button(T.close, close, "quiet", {
+          "data-test": "player-close",
+          "data-default": !more || undefined,
+        }),
+        muteBtn,
+        more
+          ? button(T.view, full, "", {
+              "data-test": "player-view",
+              "data-default": true,
+            })
+          : null,
+      ),
+      mute ? said : null,
+    ];
   }
 
   scrim.addEventListener("keydown", (e) => {

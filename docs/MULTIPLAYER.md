@@ -633,19 +633,36 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   then each is watched for half a second, 4 s at most (`src/game/lift.js` `liftPace`;
   0.7 s a kubb before web 0.17.0, when raises were not watched). The rest is the value
   from before the pitch server, and online play keeps it (the owner, 2026-11-21).
-- **HOLLER** (`src/ui/holler.js` over `src/net/hollers.js`): HOLLER under the rail
-  opens a panel of 24 phrases in four groups (CHEERS, GROANS, BANTER, CALLS, one group
-  at a time on a segmented bar) and 12 emoji; one tap on one sends it and closes the
-  panel. The panel stands where it covers neither the tray nor the meter
-  (`hollerPlace`, `hollerKeep`) and scrolls inside itself where it is short; Escape or
-  a press outside closes it. A phrase is the cast `{ t: "shout", w }`, an emoji
-  `{ t: "shout", e }` with no `w`, each with `all: true`, so the observer feed's
-  thinning never drops it (at most one each 0.7 s from a browser, spending the aim's
-  slot). It shows for 2.6 s under the rail as the sender's name and the phrase, or the
-  emoji drawn large, on every screen including the sender's. A receiver draws only an
-  exact member of the list and drops anything else without a word, so no text a player
-  could write ever reaches a screen. Observers cannot cast. The list is under "What the
-  iPhone app mirrors".
+- **HOLLER** (`src/ui/holler.js` over `src/net/hollers.js`; 2.1.2, the Hollers board):
+  three parts, none of them ever over the throw.
+  - **The moment row**: when a throw lands, everyone but the next thrower gets three
+    hollers that fit what it did, and MORE, for 4 s under a bar that runs down; a tap
+    sends one and the row goes. The kicker names the thrower ("BRAVE BIRCH KNOCKED ONE
+    DOWN"). The kinds come from the throw's result: the king fell (`king`), a kubb thrown
+    in (`tight`), two or more down (`double`), one down (`kubb`), a miss (`miss`); a
+    helicopter, a ruling or the throw to go gets none (`momentKind`). MORE opens the sheet.
+  - **The sheet**: HOLLER under the rail opens one sheet from the bottom with the 12
+    emoji on top and each group's phrases in a row (CHEERS, GROANS, CALLS, BANTER; no
+    tabs). One tap sends it and closes the sheet; CLOSE, Escape or a press outside closes
+    it. There is no HOLLER while this browser aims, so the sheet never has to keep clear
+    of the meter.
+  - **Pops**: a holler pops at the top from its sender's name for 2.6 s (four at most),
+    an emoji floating up as it fades, on every screen including the sender's. Hollers
+    heard while this browser aims wait until the throw is let go.
+  - **Between games**, the lobby has its own four (READY!, ONE MORE?, GOOD GAME!, HANG
+    ON), each shown on its sender's row for 4 s.
+  - **MUTE HOLLERS** on a person's sheet (tap a player) stops their hollers on this
+    screen only, for this visit; they are not told. **Hollers** in Settings (On or Off,
+    kept on the device) turns them all off here: no HOLLER, no row, nothing shown.
+
+  A phrase is the cast `{ t: "shout", w }`, an emoji `{ t: "shout", e }` with no `w`,
+  each with `all: true`, so the observer feed's thinning never drops it (at most one each
+  0.7 s from a browser, spending the aim's slot). A receiver draws only an exact member of
+  the list (the sheet's, the lobby's, or a retired word an older app still sends) and
+  drops anything else without a word, so no text a player could write ever reaches a
+  screen. Observers cannot cast. The list is `src/net/hollers.json`, served at
+  `/hollers.json` (docs/VERSIONS.md "/hollers.json"), and is under "What the iPhone app
+  mirrors".
 
 ## Finding a game
 
@@ -893,14 +910,17 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   keeps the bundled words and shows nothing. Names are still generated from the bundled
   words alone.
 - HOLLER: the list below, in this order, exactly (its one source is
-  `src/net/hollers.json`, read by the panel, the receiver and the tests; copy it from
-  there). A phrase is sent as the cast `{ "t": "shout", "w": "<phrase>" }`, an emoji as
-  `{ "t": "shout", "e": "<emoji>" }` with no `w`, with `all: true`, at most one each
-  0.7 s, spending the aim's slot. A receiver shows a `w` only when it is exactly one of
-  the 24 phrases and an `e` only when it is exactly one of the 12 emoji, and drops
-  anything else silently: never draw text that is not on the list. Observers send none.
-  An app on an older list (the iPhone's App Store 1.0.0 knows only NICE!, OOH!, TOK!
-  and UNLUCKY) shows nothing for the others.
+  `src/net/hollers.json`, read by the sheet, the moment row, the lobby, the receiver and
+  the tests, and served at `https://throwingwood.com/hollers.json`, docs/VERSIONS.md
+  "/hollers.json"; read it from there). A phrase is sent as the cast
+  `{ "t": "shout", "w": "<phrase>" }`, an emoji as `{ "t": "shout", "e": "<emoji>" }`
+  with no `w`, with `all: true`, at most one each 0.7 s, spending the aim's slot. A
+  receiver shows a `w` only when it is exactly one of the sheet's 21 phrases, the
+  lobby's four or a retired word, and an `e` only when it is exactly one of the 12 emoji,
+  and drops anything else silently: never draw text that is not on the list. Observers
+  send none. An app on an older list (the iPhone's App Store 1.0.0 knows only NICE!,
+  OOH!, TOK! and UNLUCKY) shows nothing for the others. The moment row's three for each
+  kind are the file's `moments`; nothing sends a retired word.
 - Protocol revision 2 (2026-11-28, `backend/pitch-server/PROTOCOL.md` section 3a and its
   numbered list in section 12, "What the iPhone app mirrors"), the only revision the
   pitch takes since 2026-12-01 (a join that does not say `rev: 2` is refused `update`):
@@ -936,12 +956,15 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   from another place is refused `replaced` with `why: "kicked"` (a kick in the host's own
   place binds the member id only).
 
-  | Group  | Phrases                                                                                    |
-  | ------ | ------------------------------------------------------------------------------------------ |
-  | Cheers | `NICE!`, `NICE STICK!`, `HOLY COW!`, `LIGHTS OUT!`, `YOU CAN DO IT!`, `NEXT ONE!`          |
-  | Groans | `OOH!`, `UNLUCKY`, `OH NO!`, `TICKLED IT!`, `KNOCKERHEAD!`, `SO CLOSE!`                    |
-  | Banter | `SHORT PORCH!`, `WOOD ON WOOD!`, `CHERRY PICKED!`, `NO PRESSURE`, `WATCH THIS`, `TOO EASY` |
-  | Calls  | `TOK!`, `DOUBLE!`, `WOODPILE!`, `IN THE BASKET!`, `EIGHT METER!`, `KING SHOT!`             |
+  | Group  | Phrases                                                                           |
+  | ------ | --------------------------------------------------------------------------------- |
+  | Cheers | `NICE!`, `NICE STICK!`, `HOLY COW!`, `LIGHTS OUT!`, `YOU CAN DO IT!`, `NEXT ONE!` |
+  | Groans | `OOH!`, `UNLUCKY`, `OH NO!`, `TICKLED IT!`, `SO CLOSE!`                           |
+  | Calls  | `TOK!`, `DOUBLE!`, `WOODPILE!`, `IN THE BASKET!`, `EIGHT METER!`, `KING SHOT!`    |
+  | Banter | `WOOD ON WOOD!`, `NO PRESSURE`, `WATCH THIS`, `TOO EASY`                          |
+  | Lobby  | `READY!`, `ONE MORE?`, `GOOD GAME!`, `HANG ON`                                    |
+
+  Retired, shown but never sent: `SHORT PORCH!`, `KNOCKERHEAD!`, `CHERRY PICKED!`.
 
   Emoji: 🎯 🔥 🎉 😮 😬 😅 😭 😏 😂 👀 👑 🪵
 

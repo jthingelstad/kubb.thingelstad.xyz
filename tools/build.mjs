@@ -314,6 +314,9 @@ export async function buildSite({
     }) + "\n",
   );
   await fs.writeFile("dist/version.json", JSON.stringify(release) + "\n");
+  // /hollers.json: the hollers' fixed list as the web plays it (src/net/hollers.json),
+  // read by the apps (docs/VERSIONS.md "/hollers.json")
+  await fs.copyFile("src/net/hollers.json", "dist/hollers.json");
   // what is current, for an app to tell its player to update (docs/VERSIONS.md)
   await fs.writeFile(
     "dist/versions.json",

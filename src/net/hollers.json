@@ -15,26 +15,7 @@
     {
       "id": "groans",
       "name": "Groans",
-      "phrases": [
-        "OOH!",
-        "UNLUCKY",
-        "OH NO!",
-        "TICKLED IT!",
-        "KNOCKERHEAD!",
-        "SO CLOSE!"
-      ]
-    },
-    {
-      "id": "banter",
-      "name": "Banter",
-      "phrases": [
-        "SHORT PORCH!",
-        "WOOD ON WOOD!",
-        "CHERRY PICKED!",
-        "NO PRESSURE",
-        "WATCH THIS",
-        "TOO EASY"
-      ]
+      "phrases": ["OOH!", "UNLUCKY", "OH NO!", "TICKLED IT!", "SO CLOSE!"]
     },
     {
       "id": "calls",
@@ -47,6 +28,11 @@
         "EIGHT METER!",
         "KING SHOT!"
       ]
+    },
+    {
+      "id": "banter",
+      "name": "Banter",
+      "phrases": ["WOOD ON WOOD!", "NO PRESSURE", "WATCH THIS", "TOO EASY"]
     }
   ],
   "emoji": [
@@ -62,5 +48,14 @@
     "👀",
     "👑",
     "🪵"
-  ]
+  ],
+  "lobby": ["READY!", "ONE MORE?", "GOOD GAME!", "HANG ON"],
+  "moments": {
+    "kubb": ["NICE STICK!", "🔥", "WOOD ON WOOD!"],
+    "double": ["DOUBLE!", "HOLY COW!", "🎉"],
+    "miss": ["SO CLOSE!", "TICKLED IT!", "😬"],
+    "king": ["KING SHOT!", "LIGHTS OUT!", "👑"],
+    "tight": ["WOODPILE!", "IN THE BASKET!", "🎯"]
+  },
+  "retired": ["CHERRY PICKED!", "KNOCKERHEAD!", "SHORT PORCH!"]
 }

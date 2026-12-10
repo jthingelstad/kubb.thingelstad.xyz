@@ -78,8 +78,15 @@ import { WatchView } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
-import { HollerBar } from "../ui/holler.js";
-import { hollerOf, hollerCast } from "./hollers.js";
+import { HollerBar, HollerPops, MomentRow } from "../ui/holler.js";
+import {
+  HOLLER_MOMENTS,
+  MOMENT_WORDS,
+  hollerCast,
+  hollerOf,
+  itemOf,
+  momentKind,
+} from "./hollers.js";
 import {
   EXPIRED_LAST,
   EXPIRED_REPLAY,
@@ -143,7 +150,6 @@ export const AWAY_WORDS = {
 export const tune = {
   tickMs: 200, // the controller's clock: drain, seats, the open listing
   aimMs: 1000 / aimTune.hz, // the aim's clock while it is this browser's throw
-  shoutMs: 2600, // a shout stays up this long
   shoutGapMs: 700, // this browser's shouts at most this often
   stuckMs: 8000, // still not connected after this: say so
   watchNoteMs: 7000,
@@ -453,6 +459,8 @@ export class Pitch {
             spinName: () => this.spinPitchName(),
             option: (k, v) => this.setOption(k, v),
             access: (open) => this.setAccess(open),
+            // hollers between games (the Hollers board): never an observer's
+            holler: this.observe ? null : (item) => this.shout(item),
             start: () => this.start(),
             kick: (id) => this.askKick(id),
             share: () => this.share(),
@@ -655,10 +663,20 @@ export class Pitch {
         ? { kind: "player", name, card, team }
         : { kind: "guest", name, team };
     }
+    // MUTE HOLLERS (the Hollers board): a person's, never a bot's or your own
+    this.muted ??= new Set();
+    const mute =
+      who.kind !== "bot" && id !== this.you && this.hollersShown()
+        ? {
+            on: this.muted.has(id),
+            set: (on) => (on ? this.muted.add(id) : this.muted.delete(id)),
+          }
+        : null;
     this.playerSheet = openPlayerSheet(this.ui, {
       who,
       list,
       sceneNames: this.kingNames,
+      mute,
     });
   }
 
@@ -1608,6 +1626,7 @@ export class Pitch {
     const r = this.room;
     this.placeUi?.update?.();
     if (this.welcoming) this.welcomeHost();
+    this.lobby.hollersShown?.(!this.observe && this.hollersShown());
     this.lobby.update({
       you: r.you,
       host: r.host,
@@ -2635,7 +2654,7 @@ export class Pitch {
   }
 
   afterEnter() {
-    this.holler.hide(this.observe);
+    this.holler.hide(this.observe || !this.hollersShown());
     this.aimOut.reset();
   }
 
@@ -3444,7 +3463,7 @@ export class Pitch {
     if (from === "match") {
       // back where the match was (the snapshot the Game held is the engine's now: the
       // replay played on it), then the pitch as it is now
-      this.holler.hide(this.observe);
+      this.holler.hide(this.observe || !this.hollersShown());
       this.syncView();
       if (this.overSnap) this.adoptSnap(this.overSnap);
       this.catchUp(true);
@@ -3615,6 +3634,7 @@ export class Pitch {
     this.refreshSeat();
     this.publishOpen();
     this.renderNet();
+    this.hollerFrame();
   }
 
   // May this browser's aim go out now: its own throw in a match.
@@ -3684,20 +3704,32 @@ export class Pitch {
 
   buildHud() {
     this.net = h("div.hud.net", { "data-test": "net", hidden: true });
-    this.shouts = h("ul.shouts", { "aria-live": "polite" });
+    // hollers (the Hollers board): HOLLER and its sheet, the moment row after a throw,
+    // and each holler popping from its sender's name at the top
+    this.pops = new HollerPops();
     this.holler = new HollerBar({
       ui: this.ui,
-      layout: () => this.game.L,
       send: (item) => this.shout(item),
     });
-    this.ui.append(this.net, this.holler.bar, this.holler.panel, this.shouts);
+    this.momentRow = new MomentRow({
+      send: (item) => this.shout(item),
+      more: () => this.holler.openSheet(),
+    });
+    this.hollerWait = []; // hollers heard while this browser aims, shown at its release
+    this.muted ??= new Set(); // members whose hollers this browser does not show
+    this.ui.append(this.net, this.holler.bar, this.momentRow.el, this.pops.el);
+  }
+
+  // Hollers On in Settings (the device's choice; on unless turned off)
+  hollersShown() {
+    return this.hollersOn ? this.hollersOn() !== false : true;
   }
 
   // item: { phrase } or { emoji } from src/net/hollers.json
   shout(item) {
     const now = Date.now();
     if (now - this.lastShout < tune.shoutGapMs) return;
-    if (this.observe || !this.room) return;
+    if (this.observe || !this.room || !this.hollersShown()) return;
     this.lastShout = now;
     this.aimOut.spend(performance.now());
     // all: a holler is never thinned from the observer feed as an aim sample can be
@@ -3705,18 +3737,77 @@ export class Pitch {
     this.showShout(this.you, item);
   }
 
-  showShout(from, { phrase, emoji }) {
-    const li = h(
-      "li.shout",
-      { "data-from": from, ...(emoji ? { "data-emoji": "" } : {}) },
-      h("span.shout-name", this.nameOf(from)),
-      emoji
-        ? h("span.shout-emoji", { role: "img", "aria-label": emoji }, emoji)
-        : h("span.shout-word", phrase),
-    );
-    this.shouts.append(li);
-    while (this.shouts.children.length > 4) this.shouts.firstChild.remove();
-    setTimeout(() => li.remove(), tune.shoutMs);
+  // A holler heard (or sent): in the lobby on its sender's row; in a match from the
+  // sender's name at the top, held while this browser aims; never from a muted member,
+  // nor with Hollers off.
+  showShout(from, item) {
+    if (!this.hollersShown() || this.muted?.has(from)) return;
+    if (this.mode !== "match") {
+      this.lobby?.holler?.(from, item);
+      return;
+    }
+    if (from !== this.you && this.aiming()) {
+      this.hollerWait.push([from, item]);
+      return;
+    }
+    this.pops.pop(from, this.nameOf(from), item);
+  }
+
+  // Each frame: quiet while this browser aims (no HOLLER, no moment row); what was held
+  // shows once the throw is let go; a throw that landed offers its moment row.
+  hollerFrame() {
+    if (!this.holler) return;
+    // Settings' Hollers turned off or on (the in-game menu too): at once
+    const on = this.hollersShown();
+    if (on !== this.hollersWere) {
+      if (this.hollersWere !== undefined)
+        this.holler.hide(!on || this.observe || this.mode !== "match");
+      this.hollersWere = on;
+      this.lobby?.hollersShown?.(on && !this.observe);
+      if (!on) this.momentRow.hide();
+    }
+    const aiming = this.aiming();
+    this.holler.quiet(aiming);
+    if (aiming) this.momentRow.hide();
+    else if (this.hollerWait.length) {
+      const held = this.hollerWait.splice(0);
+      for (const [from, item] of held) this.showShout(from, item);
+    }
+    const game = this.game;
+    if (this.mode !== "match") {
+      this.momentRow.hide();
+      return;
+    }
+    // who aims the throw in flight: the name the moment row says
+    const need = game.need;
+    if (need?.kind === "throw" && game.phase === "aim")
+      this.aimer = this.throwerName(need);
+    const r = game.result;
+    if (!r || r === this.landedSeen) return;
+    this.landedSeen = r;
+    this.onLanded(r);
+  }
+
+  throwerName(need) {
+    const th = need?.setup?.thrower;
+    if (!th) return null;
+    if (th.key) return this.nameOf(th.key);
+    if (th.cpu) return th.name || botName(th.level);
+    return th.name ?? null;
+  }
+
+  // A throw came to rest: three hollers that fit it for everyone but the next thrower
+  onLanded(r) {
+    if (this.observe || this.refused || !this.hollersShown()) return;
+    if (this.holler.hiddenBy) return; // no HOLLER here (an observer, a refused engine)
+    if (this.game.need?.kind === "over" || this.aiming()) return;
+    const kind = momentKind({ flag: r.flag, king: r.king, inkast: r.inkast });
+    if (!kind) return;
+    const who = (this.aimer ?? "").toUpperCase();
+    this.momentRow.show({
+      kicker: [who, MOMENT_WORDS[kind]].filter(Boolean).join(" "),
+      items: HOLLER_MOMENTS[kind].map(itemOf),
+    });
   }
 
   renderNet() {

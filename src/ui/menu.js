@@ -9,6 +9,7 @@
 // not drawn: its rows stay as they were, under the grid). A match's own options are
 // not here: they are set on the solo card or in the lobby; Raising is the part-way
 // choice the raise panel also offers (REST OF GAME, BY HAND).
+import { prefs } from "../game/prefs.js";
 import { h, button, clear } from "./dom.js";
 import { seg, settingsCard } from "./settings.js";
 import { sceneId } from "../render/scenes.js";
@@ -49,6 +50,11 @@ function gameDevice(game, sound) {
     get muted() {
       return sound?.muted;
     },
+    // Hollers (the Hollers board): the device's choice, read by a pitch each time
+    get hollers() {
+      return prefs.get("hollers", "on") !== "off";
+    },
+    setHollers: (on) => prefs.set("hollers", on ? "on" : "off"),
     setMuted: sound
       ? (on) => {
           sound.unlock();

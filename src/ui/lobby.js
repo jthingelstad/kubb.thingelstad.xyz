@@ -32,6 +32,7 @@ import { ROW_ORDER, togoUsed } from "./cards.js";
 import { withoutKid } from "../game/kid-mode.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
 import { FIND_WORDS } from "../net/finding.js";
+import { HOLLER_LOBBY } from "../net/hollers.js";
 
 // "Computer level", as the iPhone app and the solo card say it (the engine's label
 // is "Computer")
@@ -256,6 +257,29 @@ export class Lobby {
       "data-test": "lobby-tonight",
     });
 
+    // hollers between games (the Hollers board): READY!, ONE MORE?, GOOD GAME!, HANG ON,
+    // each shown on its sender's row for four seconds
+    this.hollerRow = h(
+      "div.lobby-hollers",
+      {
+        role: "group",
+        "aria-label": "Holler",
+        "data-test": "lobby-hollers",
+        hidden: !hooks.holler,
+      },
+      HOLLER_LOBBY.map((w) =>
+        h(
+          "button.holler-btn.holler-w",
+          {
+            type: "button",
+            "data-shout": w,
+            onclick: () => hooks.holler?.({ phrase: w }),
+          },
+          w,
+        ),
+      ),
+    );
+
     // the pitch's games, from two (src/ui/games-list.js)
     this.games = new GamesList({
       link: (n) => `${linkOrigin()}/p/${code}#${n}`,
@@ -273,6 +297,7 @@ export class Lobby {
       this.you.el,
       this.throwRow,
       this.teamsEl,
+      this.hollerRow,
       this.said,
       h("div.watch-row", this.watchList, this.sitOut),
       this.games.el,
@@ -296,6 +321,25 @@ export class Lobby {
       ),
     );
     this.optKey = null;
+  }
+
+  // A lobby holler: on its sender's row for four seconds (the Hollers board)
+  holler(from, { phrase, emoji }) {
+    const row = this.el.querySelector(`li[data-member="${CSS.escape(from)}"]`);
+    if (!row) return;
+    row.querySelector(".lobby-holler")?.remove();
+    const said = h(
+      "span.lobby-holler",
+      { "data-test": "lobby-holler" },
+      phrase ?? emoji,
+    );
+    row.append(said);
+    setTimeout(() => said.remove(), 4000);
+  }
+
+  // hollers on or off here (Settings' Hollers, an observer)
+  hollersShown(on) {
+    this.hollerRow.hidden = !on;
   }
 
   get shown() {

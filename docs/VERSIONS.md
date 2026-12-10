@@ -323,6 +323,21 @@ The iPhone, iPad, Apple TV and Vision Pro apps, from the first build on engine 1
 5. **A look from a newer engine** (a scene, set or key the app's engine does not have) is
    refused whole, and that app draws its bundled look until it updates.
 
+## /hollers.json
+
+The hollers' list as the web plays it (2.1.2, the Hollers board): `src/net/hollers.json`,
+copied by `tools/build.mjs` and served at `https://throwingwood.com/hollers.json` and the
+same path on play.throwingwood.com, with `Cache-Control: public, max-age=300,
+s-maxage=60`, as versions.json. `validate:site` holds the built file to the source and
+`tools/deploy.mjs` checks the live bytes. A new word reaches an app without an update.
+
+The object: `groups` (each `id`, `name`, `phrases`, in the sheet's order), `emoji`,
+`lobby` (between games), `moments` (`kubb`, `double`, `miss`, `king`, `tight`: three
+each for the moment row) and `retired` (shown when received, never offered). An app
+fetches it as it fetches look.json, keeps the last good text, and keeps its bundled list
+on any failure; it shows a received holler only when it is on the list it holds
+(docs/MULTIPLAYER.md, "What the iPhone app mirrors").
+
 ## What a pitch says
 
 When a member's build is too old to share an engine with the rest, the pitch cannot start

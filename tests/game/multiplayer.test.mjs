@@ -310,31 +310,80 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   assert.equal(await late.locator("[data-test=lobby]").count(), 0);
   assert.deepEqual(late.errors, []);
 
-  // a holler reaches the others: a phrase from the Calls group, then an emoji
-  assert.equal(await guest.textContent("[data-test=shout]"), "HOLLER");
-  await guest.click("[data-test=shout]");
-  await guest.click(".holler-tab[data-group=calls]");
-  await guest.click("[data-shout='TOK!']");
+  // hollers (the Hollers board). The late arrival watches, never aims: HOLLER opens
+  // one sheet, every group in a row, no tabs
+  assert.equal(await late.textContent("[data-test=shout]"), "HOLLER");
+  await late.click("[data-test=shout]");
+  assert.deepEqual(
+    await late.$$eval(".holler-group", (gs) => gs.map((g) => g.dataset.group)),
+    ["cheers", "groans", "calls", "banter"],
+  );
+  assert.equal(await late.locator(".holler-tab").count(), 0);
+  await late.click("[data-shout='TOK!']");
   assert.equal(
-    await guest.locator("[data-test=holler-panel]").isVisible(),
-    false,
+    await late.locator("[data-test=holler-panel]").count(),
+    0,
     "one tap sends and closes",
   );
-  await waitFor(host, () =>
-    [...document.querySelectorAll(".shout")].some(
+  // it pops from the sender's name, on its own screen and the others' (held on a
+  // screen whose player aims, until the throw is let go)
+  const popped = (word) =>
+    [...document.querySelectorAll(".holler-pops .shout")].some(
       (e) =>
-        e.textContent.includes("Gentle Ginkgo") &&
-        e.textContent.includes("TOK!"),
+        e.textContent.includes("Faithful Fir") && e.textContent.includes(word),
+    ) || window.__kubb.pitch.hollerWait.length > 0;
+  for (const p of [late, host, guest]) await waitFor(p, popped, "TOK!");
+  // while this browser aims: no HOLLER, hollers held, no moment row
+  await late.evaluate(() => {
+    const p = window.__kubb.pitch;
+    p.aimingWas = p.aiming;
+    p.aiming = () => true;
+  });
+  await waitFor(late, () => document.querySelector(".shout-bar")?.hidden);
+  await late.evaluate(() => {
+    const p = window.__kubb.pitch;
+    p.showShout(p.room.host, { phrase: "NICE!" });
+    p.onLanded({ flag: "MISS", king: false, inkast: false });
+  });
+  assert.equal(
+    await late.evaluate(() => window.__kubb.pitch.hollerWait.length),
+    1,
+  );
+  assert.equal(await late.locator("[data-test=moment-row]").isVisible(), false);
+  await late.evaluate(() => {
+    const p = window.__kubb.pitch;
+    p.aiming = p.aimingWas;
+  });
+  await waitFor(late, () =>
+    [...document.querySelectorAll(".holler-pops .shout")].some((e) =>
+      e.textContent.includes("NICE!"),
     ),
   );
-  await guest.waitForTimeout(750); // the gap between one browser's hollers
-  await guest.click("[data-test=shout]");
-  await guest.click("[data-shout-e='🪵']");
-  await waitFor(host, () =>
-    [...document.querySelectorAll(".shout[data-emoji]")].some((e) =>
-      e.textContent.includes("🪵"),
-    ),
+  assert.equal(await late.locator("[data-test=shout]").isVisible(), true);
+  // the moment row: after a throw that knocked two down, three that fit and MORE
+  await late.evaluate(() =>
+    window.__kubb.pitch.onLanded({
+      flag: "2 DOWN",
+      king: false,
+      inkast: false,
+    }),
   );
+  const row = late.locator("[data-test=moment-row]");
+  await row.waitFor({ state: "visible" });
+  assert.match(
+    await late.textContent("[data-test=moment-kicker]"),
+    /KNOCKED DOWN MORE THAN ONE$/,
+  );
+  assert.deepEqual(
+    await row
+      .locator(".moment-btn")
+      .evaluateAll((bs) => bs.map((b) => b.textContent)),
+    ["DOUBLE!", "HOLY COW!", "🎉"],
+  );
+  await late.waitForTimeout(750); // the gap between one browser's hollers
+  await row.locator("[data-shout-e='🎉']").click();
+  assert.equal(await row.isVisible(), false, "a tap sends and the row goes");
+  for (const p of [late, host, guest]) await waitFor(p, popped, "🎉");
   // a cast that is not on the list is never drawn
   const drawn = await host.locator(".shout").count();
   await guest.evaluate(() => {
