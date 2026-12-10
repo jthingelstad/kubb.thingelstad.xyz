@@ -3802,3 +3802,264 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 .home-online [data-join-code] {
   width: 100%;
 }
+/* The Badges board (2.1.2, src/ui/badges-board.js): a coin, its pips, the way to the next
+   level; the Badges sheet, one badge, the profile's BADGES row and the moment's lead */
+.coin {
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+}
+.coin-blank {
+  box-sizing: border-box;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+.coin-not-yet {
+  filter: grayscale(1) opacity(0.6);
+  outline: 3px dashed var(--ink);
+  outline-offset: 1px;
+}
+.pips {
+  display: inline-flex;
+  gap: 3px;
+}
+.pip {
+  box-sizing: border-box;
+  width: var(--pip, 10px);
+  height: var(--pip, 10px);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--field);
+}
+.pip.on {
+  background: var(--ink);
+}
+.badge-bar {
+  display: block;
+  box-sizing: border-box;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--field);
+  overflow: hidden;
+}
+.badge-bar.big {
+  height: 16px;
+}
+.badge-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.badges-scrim {
+  z-index: 45;
+}
+.badges-sheet {
+  width: min(480px, 100%);
+}
+.badges-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.card p.badges-sub {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.badges-family .opt-label {
+  display: block;
+  padding: 10px 0 2px;
+}
+.badges-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.badges-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid var(--hairline);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.badges-row-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.badges-row-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.badges-row-top b {
+  flex: 1;
+}
+.badges-row-next {
+  color: var(--muted);
+  font-size: 14px;
+}
+.badge-detail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.badge-detail h2 {
+  margin: 0;
+}
+.card p.badge-detail-words,
+.card p.badge-detail-level {
+  margin: 0;
+}
+.badge-detail-level {
+  font-size: 24px;
+}
+.badge-detail-way {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: stretch;
+  text-align: left;
+}
+.card p.badge-detail-counts {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 14px;
+}
+.badge-detail-more {
+  color: var(--muted);
+}
+.badge-levels {
+  align-self: stretch;
+  list-style: none;
+  margin: 0;
+  padding: 8px 0 0;
+  text-align: left;
+}
+.badge-level {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 2px solid var(--hairline);
+  font-size: 15px;
+}
+.badge-level:last-child {
+  border-bottom: 0;
+}
+.badge-level.not-yet {
+  color: var(--muted);
+}
+.badges-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+}
+.badges-profile-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.badges-profile-levels {
+  color: var(--muted);
+  font-size: 14px;
+}
+.badges-newest {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.badges-newest-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+.badges-newest-btn span {
+  color: var(--muted);
+}
+.badge-who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.badge-who .badge-king {
+  width: 32px;
+  height: 32px;
+}
+.badge-lead {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.badge-lead h3 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1;
+}
+.card p.badge-said {
+  margin: 0;
+  font-size: 15px;
+}
+.badge-way {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+}
+.badge-closer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  width: 100%;
+  padding-top: 6px;
+  text-align: left;
+}
+.badge-closer-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.badge-closer-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}

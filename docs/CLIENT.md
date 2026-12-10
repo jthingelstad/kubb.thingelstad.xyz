@@ -1190,12 +1190,35 @@ on this machine), and only for a match on an engine with badges (2.1 and later,
 replay or an observer.
 
 - **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): after the winner card,
-  each player's card turns over in turn, yours first, naming new badges and level-ups in
-  the engine's words ("Triple, Club"). Computer seats sit out. With nothing new it skips
-  straight past; one tap skips; NEXT GAME is always one tap away (on a pitch, the rematch;
-  solo, the menu's). A guest's card is faded with "Sign in to keep these": SIGN IN opens
-  the sign-in sheet, then keeps the match (a pitch's by claiming its seat, a solo match by
-  sending it again with the cookie).
+  each player's card turns over in turn, yours first. Each card is the Badges board's
+  moment: NEW LEVEL (NEW LEVELS for more than one; BADGES on a guest's), the player's
+  small king and name, the new level's coin at 120 px, "Double · Club", on your own card
+  "Your 20th double. The bar starts again toward Pro." (a badge's words on anyone
+  else's), the bar to the next level ("25 of 150 to Pro"), the match's other changes in
+  the engine's words ("Triple, Club"), and on your own card ALSO CLOSER: the two badges
+  this match did not move that are nearest their next level (`alsoCloser`). ALL BADGES
+  (yours, signed in) opens the Badges board on the new level's badge. Computer seats sit
+  out. With nothing new it skips straight past; one tap skips; NEXT GAME is always one
+  tap away (on a pitch, the rematch; solo, the menu's). A guest's card is faded with SIGN
+  IN TO KEEP THESE, a plain button (the one go button is NEXT GAME): it opens the sign-in
+  sheet, then keeps the match (a pitch's by claiming its seat, a solo match by sending it
+  again with the cookie).
+- **The Badges board** (`src/ui/badges-board.js`, the design's Badges board, 2.1.2): every
+  badge from the engine's `badges.list`, with the api's counts and when each level came
+  (`account/badges` `earned`). A badge's **coin** is its picture at its level
+  (`badgeImg`, 52 px in a list, 62 on the profile, 120 in the moment, 148 alone); one not
+  yet started is the Beginner picture in grey with a dashed ring. Three **pips** under it
+  ink in one per level, and the **bar** measures from this level to the next only ("12 of
+  20 to Club"); a Pro badge says its total and "all three levels" instead. The profile
+  (Settings' account rows) has the BADGES row: "8 of 63 levels", the four badges whose
+  newest level came last (name and level), and ALL BADGES. ALL BADGES opens the sheet:
+  "8 of 63 levels · 7 of 21 badges started", each family (the engine's order and names)
+  with a row per badge (coin, name, pips, bar, the way to the next); a row opens the one
+  badge: its coin, name and words, pips, its level, the big bar with "25 doubles" and "50
+  more to Pro", and a row per level, "Beginner · 1 double", "Reached 21 Nov" or "Not yet".
+  BADGES goes back; DONE or Escape closes. What each badge counts ("doubles", "wins") is
+  the web's `BADGE_UNITS` until the engine carries it; a badge it does not name shows its
+  numbers alone. The apps take the same words.
 - **Win streak** (engine 2.1.2, in Best of five's place: Jamie, 2026-12-09): "Win
   matches in a row.", levels at 3, 5 and 10, counted by the api over every match it keeps
   for the account, oldest first (a loss or a resign ends a run). One match cannot tell
@@ -1220,7 +1243,7 @@ replay or an observer.
   `adorn`), carried on every avatar as `data-adorn`. It is not drawn over the avatars
   and the badge moment does not say it while `AVATAR_ADORNMENT` (`src/ui/art.js`) is
   false, Jamie's call (2026-12-09); true marks it as a marigold halo (`.avatar.adorned`).
-  Settings' account rows show the avatar and "N badge levels earned".
+  Settings' account rows show the avatar and the BADGES row (the Badges board above).
 - **Avatars and badge icons** (`src/ui/art.js`): renders of the engine's own pieces and
   scenes (Jamie, 2026-12-09), drawn by `npm run art` (`tools/render-art.mjs`, the list
   in `tools/art/art.json`) into `public/art/` at 64, 128, 256 and 512 px, round with
@@ -1229,12 +1252,12 @@ replay or an observer.
   redraws them and fails on any difference. An avatar id is `<scene>-<piece>`
   (`neon-kubb-b` the one team-B kubb); a card's `king` is an avatar id or, from before the
   28, a scene id, shown as that scene's king (`avatarId`). Sizes: the home chip 32 css
-  px, Settings' account row 64, the picker's tiles 96, the badge moment's king 96 and
-  each badge's icon 52; the `<img>` picks the file by `srcset`. A badge icon is
+  px, Settings' account row 64, the picker's tiles 96, the badge moment's king 32, and a
+  badge's coin 52, 62, 120 or 148 (the Badges board); the `<img>` picks the file by `srcset`. A badge icon is
   `<badge>-<level>` (`badgeImg`), Beginner on Park, Club on the Tournament, Pro on Mars.
 
-`tests/net/badges.test.mjs` and `tests/game/badges-client.test.mjs` (a fake api, all on
-this machine) hold it; the api's side is `tests/api/badges.test.mjs`.
+`tests/net/badges.test.mjs`, `tests/ui/badges-board.test.mjs` and
+`tests/game/badges-client.test.mjs` (a fake api, all on this machine) hold it; the api's side is `tests/api/badges.test.mjs`.
 
 ## Replays
 
