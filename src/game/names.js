@@ -20,6 +20,9 @@
 //   names.classic(kind, text)          the name in classic words alone (names.fallback,
 //                                      engine 2.1.0): what goes on a pitch that plays on
 //                                      an engine without the themed words (1.13)
+//   names.typed(kind, text)            { ok, text, why, generated } (engine 3.0.1): a name
+//                                      a person typed, held to the engine's shape (kind
+//                                      "player" or "pitch"); null on an older engine
 //
 // kind is "player" or "team". A side of one player is named after that player, so a
 // team name there is checked as a player's (teamPasses). Slots are 0-based, parts
@@ -154,6 +157,14 @@ export class Names {
   // plays on one. A classic name comes back as it is; so does anything that is not a
   // name of the kind (the pitch drops it as it would have), and every name on an engine
   // without the call (before 2.1.0, which has only the classic words).
+  typed(kind, text) {
+    try {
+      return this.call("typed", { kind, text });
+    } catch {
+      return null; // an engine before 3.0.1
+    }
+  }
+
   classic(kind, text) {
     if (typeof text !== "string") return text;
     try {

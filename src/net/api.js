@@ -16,10 +16,13 @@
 const BACKSLASH = String.fromCharCode(92);
 
 export class ApiError extends Error {
-  constructor(code, message, status = null) {
+  // body: the refusal's other fields, as the api sent them ({} when none), such as a
+  // typed name's `why`, `suggestions` and `picker` (backend/api/API.md "Typed names")
+  constructor(code, message, status = null, body = {}) {
     super(message);
     this.code = code;
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -107,5 +110,6 @@ export async function apiCall({
     code,
     typeof data?.message === "string" ? data.message : `HTTP ${res.status}`,
     res.status,
+    data && typeof data === "object" && !Array.isArray(data) ? data : {},
   );
 }

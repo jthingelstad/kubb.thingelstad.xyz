@@ -1036,7 +1036,8 @@ matches them.
 No name is typed anywhere on the web (the owner, 2026-11-21; the engine's docs/NAMES.md,
 section 10). Every player and team name is a generated one, made from the engine's word
 lists through its `names.*` calls (the engine's docs/SESSION.md "Names"). A name is kept
-and sent as its text.
+and sent as its text. The one exception is 3.0's typed names, below, built dark behind
+`social.typedNames`.
 
 - **The device's name** (`loadName` in `src/game/player-name.js`, prefs `name`). The
   first run rolls one: `names.roll` with a seed from the browser's own randomness
@@ -1046,6 +1047,26 @@ and sent as its text.
   never shown. A once-generated name that lost a word for safety keeps the word still in
   its list (`names.roll` with both words as locks). `saveName` keeps only a generated
   name. The solo card's old `solo.name` is dropped unread.
+- **Typed names** (3.0, Jamie, 2026-12-10; only while `socialOn("typedNames")`, off in
+  `/versions.json` until the privacy words go up). A signed-in player may type the name
+  on their card (the profile's card editor, `openCardEditor` in `src/ui/account.js`), and
+  a lasting pitch's maker its name (the making card, `src/ui/make-pitch.js`; a Quick
+  Pitch's name is always the scene's words). Both use one field, `typedNameField` in
+  `src/ui/typed-name.js`: TYPE A NAME beside the picker or SHUFFLE swaps to it (PICK WITH
+  WORDS swaps back); as it is typed, the engine's `names.typed` (`Names.typed`, engine
+  3.0) says what is wrong with its shape in the api's own words (`TYPED_WORDS.why`,
+  held equal to `backend/api/typed-names.mjs` by `tests/ui/typed-name.test.mjs`). The
+  family-friendly check is the api's, on SAVE or MAKE THE PITCH (API.md "Typed names"): a
+  `400 bad-name` carries `why`, up to three `suggestions` (shown as chips that fill the
+  box) and `picker` (true: the api could not judge it, so the field closes and the picker
+  is back). `ApiError.body` keeps those fields; `makeError` passes them on.
+  The device's name stays generated: a typed card name is the card's alone, never saved
+  as the `name` pref. On a pitch the page sends the typed name only when `typedSafe`
+  (`src/net/pitch-names.js`): the next match is on 3.0 and every other member carries
+  3.0; otherwise `names.classic` sends `names.fallback`'s classic name (a typed player
+  name maps to a fixed classic one), which a 2.1 or 1.13 check takes. The pitch server
+  keeps a typed `me.name` only when it is the member's signed card's name, on a 3.0
+  pitch (PROTOCOL.md "Typed names").
 - **The name picker** (`namePicker` and `nameRow` in `src/ui/name-row.js`; web 1.54.0,
   the canvas's Names board, option A, Jamie, 2026-12-09: "Names nobody types"). Nobody
   types a name: it is words from the engine's lists, which are the safety policy. The
@@ -1168,8 +1189,9 @@ works as before without one.
   shows picked as that scene's king) and, optionally (web 1.65.0, API.md "city optional"),
   a city picked from the api's search (`/api/places`), with REMOVE to take it off; SAVE
   (PUT `account/card`) once an avatar is picked. With no city, Pitches near me asks for
-  the device's location. A saved card's name becomes the device's
-  name too. Nothing on the card is typed.
+  the device's location. A saved card's generated name becomes the device's
+  name too. Nothing on the card is typed, except a typed name (3.0, "Typed names" above,
+  only while `socialOn("typedNames")`), which stays the card's alone.
 - **`/signin/`** (`src/ui/signin.js`): the mail's link is `/signin/#t=<token>`; the token
   leaves the address bar as soon as it is read, the page shows "Sign in as <email>?"
   (GET `account/link`), and SIGN IN (POST `account/verify`) sets the cookie and goes home,

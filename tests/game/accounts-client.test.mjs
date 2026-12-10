@@ -87,6 +87,15 @@ function fakeApi() {
           : send(401, { error: "signed-out" });
       case "PUT /api/account/card":
         if (!signedIn) return send(401, { error: "signed-out" });
+        // the api's typed-name refusal (API.md "Typed names"), for one name
+        if (body.name === "Grumpy Grandma")
+          return send(400, {
+            error: "bad-name",
+            message: "That name is not family friendly.",
+            why: "judged",
+            suggestions: ["Happy Grandma", "Grandma Jo", "Sunny Gran"],
+            picker: false,
+          });
         state.account = { ...state.account, card: body };
         return send(200, { account: state.account });
       case "GET /api/places":
@@ -403,5 +412,93 @@ browserTest(
     );
     assert.equal(api.state.calls.length, before);
     await off.context().close();
+  },
+);
+
+browserTest(
+  "typed names (3.0): the profile types a name, the api's refusal gives chips, the device keeps its own",
+  async () => {
+    // a first sign-in, so the profile opens
+    api.state.account = null;
+    api.state.session = false;
+    const ctx = await env.browser.newContext({
+      viewport: { width: 1280, height: 768 },
+    });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(e.message));
+    await fakeCloudflare(page);
+    await page.goto(`${env.base}/settings/?social=accounts,typedNames`);
+    await page.waitForSelector("body[data-ready='1']");
+    const device = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("kubb:name")),
+    );
+    await page.click("[data-test=account-signin]");
+    await page.waitForFunction(() =>
+      document
+        .querySelector("[data-test=signin-turnstile]")
+        ?.textContent.includes("check passed"),
+    );
+    await page.fill("[data-test=signin-email]", EMAIL);
+    await page.check("[data-test=signin-13]");
+    await page.click("[data-test=signin-send]");
+    await page.fill("[data-test=signin-code]", "123456");
+    await page.click("[data-test=signin-verify]");
+    await page.waitForSelector("[data-test=card-editor]");
+    if (await page.isVisible("[data-test=card-save]:disabled"))
+      await page.click("[data-test=king-tile-mars-kubb]");
+
+    // the picker first; TYPE A NAME swaps to the box
+    assert.equal(
+      await page.isHidden("[data-test=card-name-typed-field]"),
+      true,
+    );
+    assert.equal(
+      await page.textContent("[data-test=card-name-swap]"),
+      "TYPE A NAME",
+    );
+    await page.click("[data-test=card-name-swap]");
+    assert.equal(await page.isVisible("[data-test=card-name-typed]"), true);
+    assert.equal(
+      await page.textContent("[data-test=card-name-swap]"),
+      "PICK WITH WORDS",
+    );
+    // the engine's shape check, as it is typed
+    await page.fill("[data-test=card-name-typed]", "Ab");
+    assert.equal(
+      await page.textContent("[data-test=card-name-typed-said]"),
+      "That name is too short.",
+    );
+    // the api's refusal: its words and three chips
+    await page.fill("[data-test=card-name-typed]", "Grumpy Grandma");
+    await page.click("[data-test=card-save]");
+    await page.waitForSelector("[data-test=card-name-typed-chip]");
+    assert.equal(
+      await page.textContent("[data-test=card-name-typed-said]"),
+      "That name is not family friendly.",
+    );
+    assert.equal(await count(page, "card-name-typed-chip"), 3);
+    await page.click("[data-test=card-name-typed-chip] >> nth=1");
+    assert.equal(
+      await page.inputValue("[data-test=card-name-typed]"),
+      "Grandma Jo",
+    );
+    await page.click("[data-test=card-save]");
+    await page.waitForSelector("[data-test=account-card]");
+    assert.equal(api.state.account.card.name, "Grandma Jo");
+    // the device's name stays a generated one
+    assert.equal(
+      await page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name"))),
+      device,
+    );
+    // EDIT PROFILE opens a typed name on the box
+    await page.click("[data-test=account-edit]");
+    await page.waitForSelector("[data-test=card-editor]");
+    assert.equal(
+      await page.inputValue("[data-test=card-name-typed]"),
+      "Grandma Jo",
+    );
+    assert.deepEqual(page.errors, []);
+    await ctx.close();
   },
 );

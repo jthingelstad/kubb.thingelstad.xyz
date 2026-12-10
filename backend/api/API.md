@@ -921,6 +921,11 @@ imports the same `SOCIAL` from `src/site/versions.mjs`, so one merge turns typed
 or off for the api and every client together. Off, only made names pass (`why: "off"`,
 `picker: true`). It ships off.
 
+**The privacy words are settled** (Jamie, 2026-12-10): "A name you type is checked by
+Claude, an AI from Anthropic, to keep the game family friendly; only the name is sent."
+They go on `/privacy/`, with `/support/`'s names answer changed to match, in the pull
+request that turns the switch on, and not before.
+
 **The private log.** Each judged name is a `name-check` line ("Logs"): the kind, the name,
 the verdict (`ok`, `refused`, `words`, `error`) and the reason, for spot checks. Never the
 account, its email or anything else that says who, and never a `product` line.

@@ -131,6 +131,7 @@ import {
   pinPitchShown,
   pitchNameOf,
   pitchSafeName,
+  typedSafe,
   spinPitchName,
   themedEngine,
   themesSafe,
@@ -269,6 +270,10 @@ export function makeError(err) {
         : code === "bad-pin"
           ? "bad-pin"
           : "make-failed";
+  // a typed name's refusal keeps the api's why, suggestions and picker (API.md "Typed
+  // names"): the card says them under the name
+  if (code === "bad-name" && err?.body && typeof err.body === "object")
+    e.body = err.body;
   return e;
 }
 
@@ -467,6 +472,9 @@ export class Pitch {
         cardName = cardPayload(token)?.name ?? null;
       }
     }
+    // a signed-in player is their card's name on the pitch, typed (3.0) or made; the
+    // device's name is a guest's
+    this.cardName = cardName;
     try {
       this.room = connect({
         url: this.pitchUrl,
@@ -495,7 +503,7 @@ export class Pitch {
           // classic words until the pitch is known to be all 2.1 (pitch-names.js)
           name: (this.sentName = this.names.classic(
             "player",
-            cardName ?? name,
+            this.ownName(name),
           )),
           level: game.level,
           ...throwEntry(game.throwLevel),
@@ -800,6 +808,9 @@ export class Pitch {
         return true;
       },
       name: namesOn() ? (sc, parts) => spin(sc, parts) : null,
+      // 3.0: a lasting pitch's maker may type its name (the api judges it)
+      typed: namesOn() && socialOn("typedNames"),
+      names: this.names,
       places: account,
       onPreview: (sc) => this.game.showScene?.(sc),
       onCancel: () => this.home(),
@@ -1723,8 +1734,16 @@ export class Pitch {
     this.welcome?.setName(name);
     if (name === this.name) return;
     this.name = name;
-    this.sentName = this.wireName(name);
-    this.room?.setMe({ name: this.sentName });
+    const w = this.wireName(this.ownName(name));
+    if (w === this.sentName) return;
+    this.sentName = w;
+    this.room?.setMe({ name: w });
+  }
+
+  // This player's own name on the pitch: their card's when signed in (PROTOCOL.md 3b,
+  // typed or made), else the device's.
+  ownName(name = this.name) {
+    return this.cardName ?? name;
   }
 
   // ---------- names and the 1.13 engine (src/net/pitch-names.js) ----------
@@ -1745,7 +1764,26 @@ export class Pitch {
   // The device's name as this browser sends it onto the pitch: in classic words
   // (names.fallback) unless themesSafe.
   wireName(text, kind = "player") {
-    return pitchSafeName(this.names, kind, text, this.themesSafe());
+    return pitchSafeName(
+      this.names,
+      kind,
+      text,
+      this.themesSafe(),
+      this.typedSafe(),
+    );
+  }
+
+  // May a typed name (3.0) go on this pitch now: the next match's engine and every
+  // other member's take typed names (pitch-names.js typedSafe).
+  typedSafe() {
+    const r = this.room;
+    if (!r || r.status !== "open") return false;
+    return typedSafe({
+      engine: this.roomEngine().engine,
+      members: r.members,
+      you: r.you,
+      carriedOf: (m) => carriedBy(m.me),
+    });
   }
 
   // Send the name again when what the pitch may take changed (a member on 1.13 came or
@@ -1754,7 +1792,7 @@ export class Pitch {
   sayName() {
     const room = this.room;
     if (!room || this.observe || this.name == null) return;
-    const w = this.wireName(this.name);
+    const w = this.wireName(this.ownName());
     if (w === this.sentName) return;
     this.sentName = w;
     room.setMe({ name: w });

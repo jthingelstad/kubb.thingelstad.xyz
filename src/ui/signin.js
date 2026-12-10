@@ -132,7 +132,9 @@ export async function bootSignIn(
         name: deviceName(n),
         first: true,
         onSaved: (acc) => {
-          if (acc?.card?.name) setDeviceName(n, acc.card.name);
+          // the device keeps generated names alone (a typed card name is the card's)
+          if (acc?.card?.name && n.passes("player", acc.card.name))
+            setDeviceName(n, acc.card.name);
         },
         onClose: home,
       });
