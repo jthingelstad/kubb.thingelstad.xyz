@@ -160,7 +160,8 @@ export class PitchDO extends DurableObject {
     this.lobbyLast = -Infinity; // when the last `lobby` push went
     this.lobbySent = 0; // `lobby` pushes sent (the tests)
     this.wiping = null;
-    this.recordTried = -Infinity; // when the record was last asked for
+    this.recordTried = -Infinity;
+    this.recordReading = null; // when the record was last asked for
     this.bornAt = Date.now();
     this.woke = { stored: false, sockets: 0 };
     // A literal "ping" is answered "pong" by the runtime without waking the object.
@@ -290,13 +291,24 @@ export class PitchDO extends DurableObject {
   // "Pushes") when a connection comes to a pitch no player is on, at most once in
   // recordGapMs, and handed to the core. No answer in recordWaitMs, or a refusal: the
   // pitch keeps the record it has (none: a pitch from before 3.0).
+  // Every connection waits for a read in flight (two at once at an empty pitch must not
+  // let the second join before a faded record or its PIN is known); a new read only
+  // once the gap since the last has passed.
   async readRecord(code) {
+    if (this.recordReading) return this.recordReading;
     if (!this.pushConfigured() || !this.state) return;
     if (this.state.opts.house || playerOn(this.state)) return;
     const now = this.clock();
     const last = Math.max(this.state.recordAt ?? -Infinity, this.recordTried);
     if (now - last < OBJECT.recordGapMs) return;
     this.recordTried = now;
+    this.recordReading = this.fetchRecord(code, now).finally(() => {
+      this.recordReading = null;
+    });
+    return this.recordReading;
+  }
+
+  async fetchRecord(code, now) {
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), OBJECT.recordWaitMs);
     let record;

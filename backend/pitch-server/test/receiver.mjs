@@ -7,7 +7,10 @@
 //                                        with that retry-after (seconds) when given;
 //                                        { delayMs, delayPitch } holds that pitch's answers
 //                                        (kept per pitch: the test files run side by side,
-//                                        and one file's control must not undo another's)
+//                                        and one file's control must not undo another's);
+//                                        { recordPitch, record, recordDelayMs } is the record
+//                                        the api answers for that pitch's `record` read
+//                                        (PROTOCOL.md 4d; null, no record, when not given)
 //   GET  https://receiver.test/received?pitch=  what it took for one pitch
 //   POST https://receiver.test/reset
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -19,6 +22,8 @@ export const CARD_TEST_KEY = "made-up-card-key-not-used-anywhere";
 const fresh = () => ({
   fails: new Map(), // pitch -> { left, status }
   delays: new Map(), // pitch -> ms
+  records: new Map(), // pitch -> { record, delayMs }
+  reads: [], // the `record` reads, { pitch, k }: not pushes, so not in attempts
   taken: new Map(),
   attempts: [],
   bad: 0,
@@ -44,6 +49,11 @@ export async function receiver(request) {
         retryAfter: c.retryAfter ?? null,
       });
     if (c.delayPitch) state.delays.set(c.delayPitch, c.delayMs ?? 0);
+    if (c.recordPitch)
+      state.records.set(c.recordPitch, {
+        record: c.record ?? null,
+        delayMs: c.recordDelayMs ?? 0,
+      });
     return json({ ok: true });
   }
   if (url.pathname === "/reset") {
@@ -56,6 +66,7 @@ export async function receiver(request) {
     return json({
       taken: [...state.taken.values()].filter((m) => m.pitch === pitch),
       attempts: state.attempts.filter((a) => a.pitch === pitch),
+      reads: state.reads.filter((a) => a.pitch === pitch),
       bad: state.bad,
     });
   }
@@ -73,6 +84,13 @@ export async function receiver(request) {
   }
   const msg = JSON.parse(raw);
   const key = request.headers.get("idempotency-key");
+  // the api's answer to a record read (backend/api/push-receiver.mjs): kept nowhere
+  if (msg.topic === "record") {
+    state.reads.push({ pitch: msg.pitch, k: msg.k });
+    const r = state.records.get(msg.pitch);
+    if (r?.delayMs) await new Promise((res) => setTimeout(res, r.delayMs));
+    return json({ ok: true, pitch: r?.record ?? null });
+  }
   state.attempts.push({ key, pitch: msg.pitch, k: msg.k, topic: msg.topic });
   if (key !== `${msg.pitch}:${msg.made}:${msg.k}`)
     return json({ error: "bad key" }, 400);
