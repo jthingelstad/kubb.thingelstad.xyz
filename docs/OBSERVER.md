@@ -44,8 +44,11 @@ An observer:
 - never becomes host (the host runs the computer and keeps the open listing): the pitch
   server hands the host only to players, so an observer has nothing to do about it. When
   only observers are left on a pitch it has no host until a player comes back;
-- has no HOLLER and sends no aim: the server takes no cast from an observer. It still
-  hears every cast, thinned to about 10 a second except each release's frame;
+- sends no aim. At revision 3 (`socialOn("pitches")`) it has HOLLER and the moment
+  row, at most one holler each 2 s, shown in everyone's Crowd line (docs/MULTIPLAYER.md
+  "Being there", the crowd); a pitch whose `CROWD_HOLLERS` is off refuses the cast
+  `observer` and HOLLER goes. At revision 2 it has no HOLLER. It still hears every
+  cast, thinned to about 10 a second except each release's frame;
 - sees the hand-off card (the 1.0 design's short card: a title, one line, one go
   button) with the team's name, never "Your turn": "North’s turn", the line of what
   they face, and WATCH, closing by itself. The same for every browser with no side (a

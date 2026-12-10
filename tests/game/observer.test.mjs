@@ -248,7 +248,15 @@ browserTest(
       "[data-test=lobby-start]",
     ])
       assert.equal(await obs.locator(sel).count(), 0, sel);
-    assert.equal(await obs.locator("[data-test=shout]").isVisible(), false);
+    // HOLLER: a watcher at revision 3 may holler (the crowd hollers); this pitch
+    // takes none (CROWD_HOLLERS off), so the first refused cast takes HOLLER away
+    await waitFor(
+      obs,
+      () => document.querySelector(".shout-bar")?.hidden === false,
+    );
+    await obs.click("[data-test=shout]");
+    await obs.click("[data-shout='TOK!']");
+    await waitFor(obs, () => document.querySelector(".shout-bar")?.hidden);
     assert.ok(await obs.locator("[data-test=view]").isVisible());
     assert.ok(await obs.locator("[data-test=cam-hint]").isVisible());
     assert.equal(await obs.locator("[data-test=cam-reset]").isVisible(), false);
@@ -608,6 +616,111 @@ browserTest(
       for (const p of pages) assert.deepEqual(p.errors, []);
     } finally {
       for (const p of pages) await p.context().close();
+    }
+  },
+);
+
+browserTest(
+  "the crowd hollers (2.1.2): a watcher's holler goes in the Crowd line; a pitch that takes none hides HOLLER",
+  async () => {
+    // a pitch server with CROWD_HOLLERS on (the deployed one has it off until the web
+    // sends them)
+    const crowdRooms = await startPitchServer({
+      options: { crowdShout: true },
+    });
+    const q = (r) =>
+      `nohowto=1&social=pitches&pitchserver=${encodeURIComponent(r.url)}&api=${encodeURIComponent(r.apiUrl)}`;
+    const pages = [];
+    try {
+      for (const [r, on] of [
+        [crowdRooms, true],
+        [rooms, false],
+      ]) {
+        const code = makePitchCode();
+        const host = await open(
+          `${env.base}/p/${code}?${q(r)}`,
+          "desktop",
+          "Happy Hazel",
+        );
+        pages.push(host);
+        await host.waitForSelector("[data-test=lobby]", { timeout: 30000 });
+        await host.click("[data-test=join-A]");
+        await waitFor(host, () => window.__kubb.pitch.state().side === "A");
+        await host.click("[data-test=lobby-start]");
+        await waitFor(host, () => window.__kubb.pitch.state().mode === "match");
+        const obs = await open(
+          `${env.base}/p/${code}?${q(r)}&observe=1`,
+          "landscape",
+          "Lively Linden",
+        );
+        pages.push(obs);
+        await obs.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+        await waitFor(obs, () => window.__kubb.pitch?.state().mode === "match");
+        // a watcher at revision 3 has HOLLER
+        await waitFor(
+          obs,
+          () => document.querySelector(".shout-bar")?.hidden === false,
+        );
+        await obs.click("[data-test=shout]");
+        await obs.click("[data-shout='HOLY COW!']");
+        if (on) {
+          // the players see it in the Crowd line, by name, with how many watch;
+          // never as a pop over the players' names
+          await waitFor(host, () =>
+            /Lively Linden: HOLY COW!/.test(
+              document.querySelector("[data-test=crowd-line]")?.textContent,
+            ),
+          );
+          assert.match(
+            await host.textContent("[data-test=crowd-line]"),
+            /1 watching/,
+          );
+          assert.equal(
+            await host.locator(".holler-pops .shout").count(),
+            0,
+            "no pop",
+          );
+          // the watcher's own screen too
+          assert.match(
+            await obs.textContent("[data-test=crowd-line]"),
+            /Lively Linden: HOLY COW!/,
+          );
+          // a second within two seconds is not sent
+          await obs.click("[data-test=shout]");
+          await obs.click("[data-shout-e='🎉']");
+          await host.waitForTimeout(600);
+          assert.doesNotMatch(
+            await host.textContent("[data-test=crowd-line]"),
+            /🎉/,
+          );
+          // the moment row is the watcher's too
+          await obs.evaluate(() =>
+            window.__kubb.pitch.onLanded({
+              flag: "MISS",
+              king: false,
+              inkast: false,
+            }),
+          );
+          await obs.waitForSelector("[data-test=moment-row]", {
+            state: "visible",
+          });
+        } else {
+          // refused `observer`: no hollers from the crowd here, so HOLLER goes
+          await waitFor(
+            obs,
+            () => document.querySelector(".shout-bar")?.hidden === true,
+          );
+          assert.equal(
+            await host.locator("[data-test=crowd-line]:visible").count(),
+            0,
+          );
+        }
+        assert.deepEqual(obs.errors, []);
+        assert.deepEqual(host.errors, []);
+      }
+    } finally {
+      for (const p of pages) await p.context().close();
+      await crowdRooms.close();
     }
   },
 );

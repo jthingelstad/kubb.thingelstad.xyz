@@ -9,6 +9,9 @@
 //               next thrower. A tap sends one and the row goes.
 //   HollerPops  a holler pops from the sender's name at the top of the screen; an emoji
 //               floats up and fades. No list under the rail.
+//   CrowdLine   the watchers' hollers (2.1.2, the crowd hollers): one line at the top,
+//               "Jolly Pine: HOLY COW! · Witty Elm 🎉 · 6 watching", never a pop over
+//               the players' names.
 //
 // Only items of src/net/hollers.json ever reach these: { phrase } or { emoji }.
 import { h, button } from "./dom.js";
@@ -19,6 +22,8 @@ export const HOLLER_TEXT = {
   title: "Holler",
   close: "CLOSE",
   more: "MORE",
+  crowd: "Crowd",
+  watching: (n) => `${n} watching`,
 };
 const T = HOLLER_TEXT;
 
@@ -26,6 +31,8 @@ export const hollerTune = {
   momentMs: 4000, // the moment row's time
   popMs: 2600, // a holler's time at the top
   pops: 4, // at most this many at once
+  crowdMs: 6000, // a watcher's holler in the Crowd line
+  crowdShown: 2, // the newest this many
 };
 
 const itemButton = (item, onclick, cls = "") =>
@@ -229,8 +236,8 @@ export class HollerPops {
         : h("span.shout-word", phrase),
     );
     this.el.append(li);
-    while (this.el.children.length > hollerTune.pops)
-      this.el.firstChild.remove();
+    const shown = this.el.querySelectorAll(".shout");
+    for (let i = 0; i < shown.length - hollerTune.pops; i++) shown[i].remove();
     setTimeout(() => li.remove(), hollerTune.popMs);
     if (emoji) {
       const f = h("span.holler-float", { "aria-hidden": "true" }, emoji);
@@ -239,5 +246,64 @@ export class HollerPops {
       setTimeout(() => f.remove(), hollerTune.popMs);
     }
     return li;
+  }
+}
+
+// The Crowd line: the watchers' newest hollers and how many watch, shown while a
+// watcher's holler is fresh.
+export class CrowdLine {
+  constructor() {
+    this.items = []; // [{ name, item, at }]
+    this.watching = 0;
+    this.timer = 0;
+    this.el = h("p.crowd-line", {
+      hidden: true,
+      "aria-live": "polite",
+      "data-test": "crowd-line",
+    });
+  }
+
+  add(name, item, now = Date.now()) {
+    this.items.push({ name, item, at: now });
+    this.items = this.items.slice(-hollerTune.crowdShown);
+    this.render(now);
+  }
+
+  setWatching(n) {
+    if (n === this.watching) return;
+    this.watching = n;
+    if (!this.el.hidden) this.render();
+  }
+
+  render(now = Date.now()) {
+    clearTimeout(this.timer);
+    this.items = this.items.filter((x) => now - x.at < hollerTune.crowdMs);
+    this.el.hidden = !this.items.length;
+    if (!this.items.length) return this.el.replaceChildren();
+    const parts = [];
+    this.items.forEach(({ name, item }, i) => {
+      if (i) parts.push(" · ");
+      parts.push(
+        h(
+          "span.crowd-said",
+          { "data-emoji": item.emoji ? "" : null },
+          item.emoji ? `${name} ${item.emoji}` : `${name}: ${item.phrase}`,
+        ),
+      );
+    });
+    if (this.watching) parts.push(` · ${T.watching(this.watching)}`);
+    this.el.replaceChildren(
+      h("span.crowd-label", { "aria-hidden": "true" }, "👀 "),
+      h("span.opt-label", `${T.crowd} `),
+      ...parts,
+    );
+    const left = Math.min(...this.items.map((x) => x.at + hollerTune.crowdMs));
+    this.timer = setTimeout(() => this.render(), Math.max(50, left - now));
+  }
+
+  clear() {
+    clearTimeout(this.timer);
+    this.items = [];
+    this.render();
   }
 }

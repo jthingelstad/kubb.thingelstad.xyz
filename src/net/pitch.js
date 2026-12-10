@@ -78,7 +78,7 @@ import { WatchView } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
-import { HollerBar, HollerPops, MomentRow } from "../ui/holler.js";
+import { CrowdLine, HollerBar, HollerPops, MomentRow } from "../ui/holler.js";
 import {
   HOLLER_MOMENTS,
   MOMENT_WORDS,
@@ -151,6 +151,7 @@ export const tune = {
   tickMs: 200, // the controller's clock: drain, seats, the open listing
   aimMs: 1000 / aimTune.hz, // the aim's clock while it is this browser's throw
   shoutGapMs: 700, // this browser's shouts at most this often
+  crowdGapMs: 2000, // a watcher's, at most this often (the pitch's crowdShoutMs)
   stuckMs: 8000, // still not connected after this: say so
   watchNoteMs: 7000,
   logWaitMs: 5000, // a head waiting for its log (rebuildMatch): asked again after this
@@ -499,7 +500,16 @@ export class Pitch {
     room.on("ok", (e) => this.onOk(e));
     room.on("refused", (e) => this.onRefused(e));
     room.on("cast", (e) => this.onCast(e));
-    room.on("error", (e) => this.note("pitch", e.code));
+    room.on("error", (e) => {
+      this.note("pitch", e.code);
+      // a watcher's holler refused: this pitch takes none from the crowd (its
+      // CROWD_HOLLERS is off), so no HOLLER here
+      if (e.code === "observer" && e.re === "cast" && this.observe) {
+        this.crowdRefused = true;
+        this.holler?.hide(true);
+        this.momentRow?.hide();
+      }
+    });
     // 2.1: a busy house copy sends this player on to the next (PROTOCOL.md 4b)
     room.on("house", ({ go }) => this.toHouseCopy(go));
     room.on("card", (c) => this.onCard(c));
@@ -2654,7 +2664,7 @@ export class Pitch {
   }
 
   afterEnter() {
-    this.holler.hide(this.observe || !this.hollersShown());
+    this.holler.hide(!this.mayHoller() || !this.hollersShown());
     this.aimOut.reset();
   }
 
@@ -3463,7 +3473,7 @@ export class Pitch {
     if (from === "match") {
       // back where the match was (the snapshot the Game held is the engine's now: the
       // replay played on it), then the pitch as it is now
-      this.holler.hide(this.observe || !this.hollersShown());
+      this.holler.hide(!this.mayHoller() || !this.hollersShown());
       this.syncView();
       if (this.overSnap) this.adoptSnap(this.overSnap);
       this.catchUp(true);
@@ -3717,7 +3727,25 @@ export class Pitch {
     });
     this.hollerWait = []; // hollers heard while this browser aims, shown at its release
     this.muted ??= new Set(); // members whose hollers this browser does not show
+    // the watchers' hollers, at the head of the pops (2.1.2, the crowd hollers)
+    this.crowd = new CrowdLine();
+    this.pops.el.prepend(this.crowd.el);
     this.ui.append(this.net, this.holler.bar, this.momentRow.el, this.pops.el);
+  }
+
+  // May this browser holler: a player, or a watcher at revision 3 on a pitch that has
+  // not refused the crowd's hollers (PROTOCOL.md section 5 "cast")
+  mayHoller() {
+    if (!this.observe) return true;
+    return !this.crowdRefused && (this.room?.rev ?? 0) >= REVISION_CARDS;
+  }
+
+  // Is this member a watcher (an observer: their hollers go in the Crowd line)
+  isWatcher(id) {
+    if (id === this.you) return !!this.observe;
+    return this.room?.members?.some(
+      (m) => m.id === id && m.role === "observer",
+    );
   }
 
   // Hollers On in Settings (the device's choice; on unless turned off)
@@ -3728,8 +3756,9 @@ export class Pitch {
   // item: { phrase } or { emoji } from src/net/hollers.json
   shout(item) {
     const now = Date.now();
-    if (now - this.lastShout < tune.shoutGapMs) return;
-    if (this.observe || !this.room || !this.hollersShown()) return;
+    const gap = this.observe ? tune.crowdGapMs : tune.shoutGapMs;
+    if (now - this.lastShout < gap) return;
+    if (!this.mayHoller() || !this.room || !this.hollersShown()) return;
     this.lastShout = now;
     this.aimOut.spend(performance.now());
     // all: a holler is never thinned from the observer feed as an aim sample can be
@@ -3744,6 +3773,12 @@ export class Pitch {
     if (!this.hollersShown() || this.muted?.has(from)) return;
     if (this.mode !== "match") {
       this.lobby?.holler?.(from, item);
+      return;
+    }
+    // a watcher's: the Crowd line, never over the players' names (nor held: it is
+    // not over the throw)
+    if (this.isWatcher(from)) {
+      this.crowd.add(this.nameOf(from), item);
       return;
     }
     if (from !== this.you && this.aiming()) {
@@ -3761,11 +3796,16 @@ export class Pitch {
     const on = this.hollersShown();
     if (on !== this.hollersWere) {
       if (this.hollersWere !== undefined)
-        this.holler.hide(!on || this.observe || this.mode !== "match");
+        this.holler.hide(!on || !this.mayHoller() || this.mode !== "match");
       this.hollersWere = on;
       this.lobby?.hollersShown?.(on && !this.observe);
       if (!on) this.momentRow.hide();
     }
+    // how many watch, for the Crowd line
+    this.crowd.setWatching(
+      this.room?.members?.filter((m) => m.role === "observer" && m.connected)
+        .length ?? 0,
+    );
     const aiming = this.aiming();
     this.holler.quiet(aiming);
     if (aiming) this.momentRow.hide();
@@ -3801,8 +3841,8 @@ export class Pitch {
 
   // A throw came to rest: three hollers that fit it for everyone but the next thrower
   onLanded(r) {
-    if (this.observe || this.refused || !this.hollersShown()) return;
-    if (this.holler.hiddenBy) return; // no HOLLER here (an observer, a refused engine)
+    if (!this.mayHoller() || this.refused || !this.hollersShown()) return;
+    if (this.holler.hiddenBy) return; // no HOLLER here (a refused engine, the crowd's)
     if (this.game.need?.kind === "over" || this.aiming()) return;
     const kind = momentKind({ flag: r.flag, king: r.king, inkast: r.inkast });
     if (!kind) return;
