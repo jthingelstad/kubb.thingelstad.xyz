@@ -1239,11 +1239,9 @@ replay or an observer.
   (backend/api/API.md "Claiming a match").
 - **A solo match** is sent with `credentials: "same-origin"` while badges are on, so a
   signed-in player's device match earns Throws and Matches (API.md "game").
-- **The king's adornment**: steps 1 to 3, from `adornment` (`account/badges`, a card's
-  `adorn`), carried on every avatar as `data-adorn`. It is not drawn over the avatars
-  and the badge moment does not say it while `AVATAR_ADORNMENT` (`src/ui/art.js`) is
-  false, Jamie's call (2026-12-09); true marks it as a marigold halo (`.avatar.adorned`).
-  Settings' account rows show the avatar and the BADGES row (the Badges board above).
+- **No adornment**: the avatar is drawn alone, and the badge moment says nothing of the
+  api's `adornment` or a card's `adorn` (Jamie, 2026-12-09: "Approved: drop the king
+  adornment (crown, cape, gold crown) from avatars in 2.1.2"). Settings' account rows show the avatar and the BADGES row (the Badges board above).
 - **Avatars and badge icons** (`src/ui/art.js`): renders of the engine's own pieces and
   scenes (Jamie, 2026-12-09), drawn by `npm run art` (`tools/render-art.mjs`, the list
   in `tools/art/art.json`) into `public/art/` at 64, 128, 256 and 512 px, round with

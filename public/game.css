@@ -3554,22 +3554,6 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 .home-account-king {
   border-radius: 50%;
 }
-/* the badges' adornment, while art.js AVATAR_ADORNMENT is on: a marigold halo, one
-   ring more for each step */
-.avatar.adorned {
-  box-shadow: 0 0 0 3px var(--marigold);
-}
-.avatar.adorned[data-adorn="2"] {
-  box-shadow:
-    0 0 0 3px var(--marigold),
-    0 0 0 6px var(--ink);
-}
-.avatar.adorned[data-adorn="3"] {
-  box-shadow:
-    0 0 0 3px var(--marigold),
-    0 0 0 6px var(--ink),
-    0 0 0 9px var(--marigold);
-}
 .badge-list {
   list-style: none;
   margin: 0;

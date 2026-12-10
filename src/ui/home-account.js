@@ -2,8 +2,8 @@
 // visible on the main screen not hidden in options"). Beside the Settings gear in the
 // home's title, while accounts are on (socialOn("accounts")):
 //
-//   signed in, with a card   the card's king (with its adornment while badges are on) and
-//                            its name, a link to Settings, where the Account rows are
+//   signed in, with a card   the card's avatar and its name,
+//                           , a link to Settings, where the Account rows are
 //   signed in, no card       MAKE YOUR CARD, the same link
 //   signed out               SIGN IN, which opens the sign-in sheet over the home; once
 //                            signed in the status is drawn again
@@ -25,14 +25,12 @@ export const HOME_ACCOUNT_TEXT = {
 export async function mountHomeAccount({
   el,
   api,
-  badges = null,
   turnstile = null,
   root,
   settingsHref = "/settings/",
 }) {
   if (!el || !api) return null;
   let account;
-  let adorn = 0;
 
   function draw() {
     clear(el);
@@ -55,7 +53,6 @@ export async function mountHomeAccount({
                 turnstile,
                 onSignedIn: (acc) => {
                   account = acc ?? null;
-                  refreshAdorn().then(draw);
                   draw();
                 },
               }),
@@ -81,7 +78,7 @@ export async function mountHomeAccount({
       );
       return;
     }
-    const king = avatarImg(card.king, 32, { adorn });
+    const king = avatarImg(card.king, 32);
     king.classList.add("home-account-king");
     king.setAttribute("aria-hidden", "true");
     el.append(
@@ -102,16 +99,6 @@ export async function mountHomeAccount({
     );
   }
 
-  async function refreshAdorn() {
-    if (!badges || !account) return;
-    try {
-      const mine = await badges.mine();
-      adorn = Number.isInteger(mine?.adornment) ? mine.adornment : 0;
-    } catch {
-      // the king without its adornment
-    }
-  }
-
   draw();
   try {
     account = (await api.me()) ?? null;
@@ -119,7 +106,6 @@ export async function mountHomeAccount({
     // no answer: say nothing rather than something wrong
     return { el, account: () => undefined };
   }
-  await refreshAdorn();
   draw();
   return { el, account: () => account };
 }

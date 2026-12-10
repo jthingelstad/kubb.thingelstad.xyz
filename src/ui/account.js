@@ -583,7 +583,7 @@ export function accountSection({
   onCard = null,
   save = saveFile,
   // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
-  // king on the card wears its adornment, and the BADGES row shows under it
+  // card's avatar and the BADGES row under it show
   badges = null,
 }) {
   const el = h("div.account", { "data-test": "account" });
@@ -624,7 +624,7 @@ export function accountSection({
       const c = account.card;
       let king = null;
       if (c && badges) {
-        king = avatarImg(c.king, 64, { adorn: mine?.adornment ?? 0 });
+        king = avatarImg(c.king, 64);
         king.classList.add("account-king");
         king.dataset.test = "account-king";
       }

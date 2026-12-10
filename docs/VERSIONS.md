@@ -107,7 +107,7 @@ pitch server 18 and the pitches stack's `Badges` went on:
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `accounts` | Signing in with an email (the api's `account` routes), the player card, and the Account rows in Settings (docs/CLIENT.md "Accounts").                                                                |
 | `pitches`  | Finding a game (docs/MULTIPLAYER.md "Finding a game"): revision 3 joins with the player's card, the house pitches, Playing now's join and watch, pitches near me, a pitch's place and Watch a pitch. |
-| `badges`   | The badge moment at a match's end, the api's badge counts and claims, and the king's adornment on the player card (docs/CLIENT.md "Badges"). Needs `accounts`.                                       |
+| `badges`   | The badge moment at a match's end, the api's badge counts and claims (docs/CLIENT.md "Badges"). Needs `accounts`.                                                                                    |
 | `names`    | The name builder's reels (the engine's themed words) and a pitch's own name, spun from its scene's words (docs/CLIENT.md). Needs `accounts`, and a pitch server deployed with the themed words.      |
 | `bots`     | "Bot" for "computer" in every word the game's pages show (`src/ui/bot-words.js`): PLAY A BOT, Bot level, a seat's " · bot". The engine's names, prefs and counts keep "computer".                    |
 
