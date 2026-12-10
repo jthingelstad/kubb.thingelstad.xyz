@@ -253,10 +253,11 @@ Roll back by deploying the previous commit.
   | `outbox-full`    | the outbox at its bound: its oldest pushes dropped                                                                      | `pitch`, `dropped`, `held`                                                         |
   | `push-capped`    | a `start` or `act` not pushed: the pitch's day of pushes is spent (PROTOCOL.md "Pushes"); the first and every hundredth | `pitch`, `k`, `capped` (since the pitch woke)                                      |
   | `listing-failed` | the open games list did not take a report                                                                               | `pitch`, `message`                                                                 |
+  | `record-failed`  | the api did not answer the pitch's record read; the pitch opens on what it holds (PROTOCOL.md 4d)                       | `pitch`, `status`                                                                  |
   | `alarm-failed`   | the alarm could not be set or cleared                                                                                   | `pitch`, `message`                                                                 |
 
   The failures (`push-failed`, `push-dropped`, `keep-too-long`, `outbox-full`,
-  `push-capped`, `listing-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
+  `push-capped`, `listing-failed`, `record-failed`, `alarm-failed`) are always written; the rest only where `LOG` is `1` (the deployed
   Worker; not `wrangler dev` or the tests). Nothing is written on the relay path, and no
   line has a name, a member id or a frame. `npx wrangler tail throwingwood-pitches` shows
   them live (the objects' lines, and the old address's); `npx wrangler tail pitch` the

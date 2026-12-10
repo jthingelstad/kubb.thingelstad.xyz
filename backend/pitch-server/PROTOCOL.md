@@ -533,6 +533,57 @@ nothing below happens, and a PIN set while it was on is kept but asks nothing.
 - **On the open games list.** A pitch with a PIN is still listed, with `pin: true` on
   its entry (section 5 "open"), so a client can show a lock and ask for the PIN first.
 
+## 4d. The pitch record (Throwing Wood 3.0)
+
+A 3.0 pitch is made before anyone joins it: the api's `POST pitches` keeps its record,
+`pitch#<code>` (backend/api/API.md "The pitch record"), and answers the code. The pitch
+reads that record and holds to it. Revision 3 grows; there is no revision 4, and a pitch
+the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it was.
+
+- **Read when the pitch opens.** Before a connection is taken, the object asks the api
+  for the record by a signed push read (topic `record`, below "Pushes"), at most once in
+  30 s and never while a player is on, and hands the answer to the core as a `record`
+  event: `{ name, scene, open, fixed, couch, opened, faded, pin }`. `fixed` is a pitch
+  made by 3.0 (`POST pitches`); a place from before 3.0 has a record too, but only
+  `faded` is held to. No answer (no push configured, the api down, 3 s) and the pitch
+  opens on what it already holds; the read is logged `record-failed`. A house pitch never
+  reads one. The record is kept in the `pitch` record, so a sleep needs no new read.
+- **The pitch writes its lobby.** The first player's join to a fixed pitch whose lobby
+  is not written yet writes it, as the pitch's own write (`by: null`, section 4a), from
+  the record: `settings.scene`, `open` and `pitchName`, the three fields of the engine's
+  `lobby.PITCH_FIELDS`. The pitch writes nothing else: the scene's surface, set and wind
+  are the clients' (`setPitch`, the engine's CLIENTS.md). A lobby already written keeps
+  its `open`; a scene or name that differs from the record is put back at the next join.
+- **The scene and the name stay.** A `set` or `start` on a fixed pitch whose document
+  changes the scene or the name is refused `fixed` (its `re` and `id`), and nothing is
+  written. So is one that changes `open` from a revision 3 connection. A revision 2
+  host's `setAccess` (the 2.0 apps' Invite only and Open) is still taken (the engine's
+  CLIENTS.md 3.0.0), and changes only the document, never the record; a later write that
+  keeps the document's `open` is taken from anyone.
+- **The PIN is the record's.** A fixed pitch made with a PIN has its salted hash from
+  the record (the api keeps the digits for the owner; the pitch never sees them), and
+  section 4c's rules hold, the first join too: the maker's own client carries the PIN
+  like anyone new. A `pin` frame on a fixed pitch is refused `fixed`: a 3.0 pitch's PIN
+  is set when it is made. Like all of section 4c, only while `PITCH_PIN` is on.
+- **A faded pitch answers so.** A pitch whose record has faded (90 days with no game, or
+  its owner pulled up stakes) takes no join. Revision 3 is refused `faded`, with
+  `message` "This pitch has faded." and `pitch`, `{ "name", "scene" }`, for the card that
+  says so; revision 2 is refused `no-pitch`. Members on it when it fades are not put off;
+  the next read happens only once nobody is on. Its games stay (replays, history).
+- **A couch pitch** (`couch: true`; made with no sign-in, invite only, never listed, no
+  owner, place or PIN) ends 24 hours after the last person leaves (`couchIdleMs`, not
+  section 4a's 30 days), and its kept games stay. The api marks the record `opened` when
+  the pitch is made (its `open` push); once wiped, the pitch finds it fresh with an
+  `opened` record and answers `faded`.
+- **The record waives `unknownPitch: "refuse"`**: a code the api made opens without
+  `create`.
+- **The game's options are the host's**, on every pitch, record or none, match or no
+  match: a `set` or `start` from a player who is not host that changes a game option
+  (`options`, the settings other than the pitch's own fields, the bot seats' levels and
+  names, which side a bot sits on, the series' length) is refused `not-host`. Only keys
+  both documents hold are compared, so an older engine that drops a key it does not know
+  is not refused. Taking one's own seat, changing teams and a team's name stay anyone's.
+
 ## 5. Client to pitch
 
 `id`, where a message has one, is the client's own: a string of 1 to 64 of
@@ -611,7 +662,9 @@ document. The document is the lobby only: never the match's snapshot or log. At 
 
 While a match runs (one has started and its last action has not come with `over`), only
 the host may write: another player's `set` is answered `error not-host` (`re: "set"`, its
-`id`), as a write refused, and nothing is written or relayed. Every client already takes it
+`id`), as a write refused, and nothing is written or relayed. At any time, a write from a
+player who is not host that changes a game option is refused the same way (section 4d),
+and a write that changes a 3.0 pitch's scene or name is refused `fixed`. Every client already takes it
 so: the web's write fails and says "The pitch did not take that. Try again." (since
 revision 2's web, "Only the host changes the pitch during a match."), the iPhone app's
 `update` throws. Between matches every player writes, as before. No honest client writes
@@ -981,16 +1034,18 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `bad-member`     | not a member id                                                                                                                                                                                            |
 | `bad-role`       | the member is on the pitch with the other role                                                                                                                                                             |
 | `already-joined` | this connection is another member                                                                                                                                                                          |
-| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`                                                                                                                       |
+| `no-pitch`       | an observer at a pitch nobody has used; or `unknownPitch: "refuse"` without `create`; or a revision 2 join to a faded pitch (section 4d)                                                                   |
 | `full`           | that role is full and nobody is away                                                                                                                                                                       |
 | `replaced`       | this member connected somewhere else (then closed, 4001); with `why: "kicked"`, the host took it off (section 5 `kick`)                                                                                    |
 | `bad-key`        | a join for a member without its key (section 3a)                                                                                                                                                           |
 | `update`         | a join that does not say `rev: 2`: a build from before revision 2 (section 3a); or a revision 2 join that would make a new member on a pitch with a PIN (section 4c); carries `rev`, the revision it needs |
 | `pin`            | a new member's join to a pitch with a PIN: `why` `needed`, `wrong` or `wait` (with `retry`, ms) (section 4c)                                                                                               |
 | `observer`       | an observer tried to act, write or cast (but a revision 3 observer's shout while `CROWD_HOLLERS` is on, section 5 "cast")                                                                                  |
-| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs                                                                                                          |
+| `not-host`       | `start`, `open` or `kick` from someone not host; a `set` from someone not host while a match runs, or one that changes a game option (section 4d)                                                          |
 | `bad-name`       | a `set` or `start` naming a name the game does not make (section 6a)                                                                                                                                       |
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                                       |
+| `faded`          | a revision 3 join to a pitch whose record has faded, with `pitch: { name, scene }` (section 4d)                                                                                                            |
+| `fixed`          | a `set` or `start` that changes a 3.0 pitch's scene or name, or its `open` from revision 3; a `pin` frame on a 3.0 pitch (section 4d)                                                                      |
 | `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` there (section 4b); only while `HOUSE_PITCHES` is on                                           |
 
 ## 6a. Names
@@ -1150,6 +1205,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | host grace                               | 15 s                                                                                                      |
 | open listing refresh                     | every 5 minutes while listed                                                                              |
 | a pitch nobody is on                     | wiped 30 days after its last change (section 4a); a house pitch never (section 4b)                        |
+| a couch pitch nobody is on               | wiped 24 hours after its last change (`couchIdleMs`, section 4d)                                          |
 | a fresh lobby                            | for a player who joins after an hour with no player on (section 4a)                                       |
 | a running match nobody of it is on       | ended after 10 minutes (section 4a)                                                                       |
 
@@ -1250,7 +1306,7 @@ is `[id, key]` of members who left or gave up their place.
 
 | Record      | Shape                                                                                                                                                                                     | Written                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces }`                                              | every change                                         |
+| `pitch`     | `{ code, made, s, host, hostAway, hostHome, playerGone, matchLeft, open, listing, alarmAt, touched, budget, kicked, retired, kickedPlaces, record, recordAt }`                            | every change                                         |
 | `doc`       | `{ v, by, sid, text }` (`text`: the document as JSON)                                                                                                                                     | each lobby write, and the pitch's own (section 4a)   |
 | `members`   | `[{ id, joined, since, role, me, on, key, addr?, card? }]` (`on`: connected; `key`: the member's key; `addr`: its place's name; `card`: `{ acct, name, king, country, exp }`, section 3b) | member changes                                       |
 | `match`     | `{ n, meta, h0, at, snap0, hosts, accounts? }` (`snap0`: the first snapshot; `accounts`: the seats' accounts, section 3b)                                                                 | each start, and a host change during the match       |
@@ -1336,6 +1392,15 @@ waits for it to end, and only the newest waiting goes then. A push not taken is 
 `lobby-failed`. It names no member; its `accounts` let the api push none of the watchers
 already on the pitch. The api must take the topic before `WATCH_PUSH` is turned on
 (backend/api/API.md "Pushes").
+
+### The record read
+
+Not a push the api keeps, and not through the outbox: when a pitch opens (section 4d),
+the object signs one envelope as every push, topic `record`, `k` `record:<the object's
+clock>`, body `{ pitch }`, and waits at most 3 s for the answer `{ ok: true, pitch:
+<record or null> }`. Anything else (a 503 `unavailable`, no answer) is logged
+`record-failed` and the pitch opens on what it holds. The api must take the topic before
+this pitch server is deployed (backend/api/API.md "Pushes").
 
 ### On the wire to AWS
 

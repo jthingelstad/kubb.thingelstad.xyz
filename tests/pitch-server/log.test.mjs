@@ -23,6 +23,7 @@ test("a failure is always written; the rest only when LOG is on", () => {
       ["warn", "outbox-full"],
       ["warn", "push-capped"],
       ["warn", "listing-failed"],
+      ["warn", "record-failed"],
       ["warn", "lobby-failed"],
       ["error", "alarm-failed"],
     ],

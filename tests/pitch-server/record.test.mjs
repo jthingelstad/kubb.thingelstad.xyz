@@ -1,0 +1,302 @@
+// The pitch record (Throwing Wood 3.0; PROTOCOL.md "The pitch record"): the object reads
+// the api's record when a pitch opens and hands it to the core as a `record` event. A 3.0
+// pitch's name, scene and who can join are written into the lobby by the pitch and held
+// there; its PIN is the record's; a faded pitch turns joins away; a couch pitch ends 24
+// hours after the last person leaves; and the game's options are the host's on every
+// pitch. A 2.0 host's setAccess is still taken, and a pitch with no record is as before.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Harness, id } from "./harness.mjs";
+import {
+  LIMITS,
+  cleanRecord,
+  gameChanged,
+  recordLobby,
+  recordProblem,
+  step,
+} from "../../backend/pitch-server/core.mjs";
+import { createHash } from "node:crypto";
+
+// as the api makes it (backend/api/social.mjs pinHashOf)
+const pinHashOf = (code, salt, pin) =>
+  createHash("sha256")
+    .update(`throwing-wood pin ${code} ${salt} ${pin}`)
+    .digest("hex");
+
+const DAY = 24 * 3600 * 1000;
+const NAME = "Acorn Commons";
+const SALT = "AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+const r3 = (extra = {}) => ({ rev: 3, ...extra });
+
+const fixed = (extra = {}) => ({
+  name: NAME,
+  scene: "beach",
+  open: false,
+  fixed: true,
+  couch: false,
+  opened: null,
+  faded: false,
+  pin: null,
+  ...extra,
+});
+
+function read(h, record, dt = 0) {
+  h.now += dt;
+  const r = step(h.state, { type: "record", record, now: h.now });
+  h.apply(r.effects);
+  return r.effects;
+}
+
+const errorOf = (h, conn) => h.take(conn).findLast((f) => f.t === "error");
+
+test("cleanRecord takes only what it knows", () => {
+  assert.equal(cleanRecord(null), null);
+  assert.equal(cleanRecord("x"), null);
+  const r = cleanRecord({
+    ...fixed(),
+    pin: { salt: "short", hash: "z" },
+    opened: 1.5,
+    extra: 1,
+  });
+  assert.deepEqual(r, { ...fixed(), pin: null });
+  assert.deepEqual(cleanRecord({ name: 3, open: "yes" }), {
+    name: null,
+    scene: null,
+    open: null,
+    fixed: false,
+    couch: false,
+    opened: null,
+    faded: false,
+    pin: null,
+  });
+});
+
+test("a 3.0 pitch's lobby is written by the pitch from its record, at the first join", () => {
+  const h = new Harness();
+  const effects = read(h, fixed());
+  assert.equal(
+    effects.some((e) => e.kind === "persist"),
+    false,
+    "a pitch nobody has played stays fresh",
+  );
+  const j = h.join("a", "anna", r3());
+  assert.equal(j.v, 1);
+  assert.equal(j.by, null);
+  assert.deepEqual(j.doc, recordLobby(null, cleanRecord(fixed())));
+  assert.equal(j.doc.settings.scene, "beach");
+  assert.equal(j.doc.pitchName, NAME);
+  assert.equal(j.doc.open, false);
+  // kept with the pitch, and read back after a sleep
+  assert.deepEqual(h.store.pitch.record, cleanRecord(fixed()));
+  h.wake();
+  assert.deepEqual(h.state.record, cleanRecord(fixed()));
+  // nothing written again for the next player
+  assert.equal(h.join("b", "bert", r3()).v, 1);
+});
+
+test("a document from before keeps its teams, options and who can join, and takes the scene and name", () => {
+  const doc = {
+    v: 1,
+    teams: { A: ["x"], B: [] },
+    options: { opening: "on" },
+    settings: { computer: "pro", scene: "day" },
+    open: true,
+  };
+  assert.equal(
+    recordLobby({ ...doc, open: undefined }, cleanRecord(fixed())).open,
+    false,
+  );
+  const out = recordLobby(doc, cleanRecord(fixed()));
+  assert.deepEqual(out, {
+    ...doc,
+    settings: { computer: "pro", scene: "beach" },
+    pitchName: NAME,
+  });
+  assert.equal(recordLobby(out, cleanRecord(fixed())), null);
+  // open is left alone when the record does not say
+  assert.equal(
+    recordLobby({ ...out, open: true }, cleanRecord(fixed({ open: null }))),
+    null,
+  );
+});
+
+test("the scene and the name stay the record's; who can join too, but a 2.0 host's setAccess", () => {
+  const h = new Harness();
+  read(h, fixed());
+  const base = h.join("a", "anna", r3()).doc;
+  h.join("b", "bert"); // a 2.0 app, revision 2
+  for (const doc of [
+    { ...base, settings: { scene: "night" } },
+    { ...base, settings: {} },
+    { ...base, pitchName: "Acorn Field" },
+    { ...base, open: true },
+  ]) {
+    h.send("a", { t: "set", id: "w", base: 1, doc });
+    const f = errorOf(h, "a");
+    assert.equal(f?.code, "fixed", JSON.stringify(doc));
+  }
+  assert.equal(h.state.doc.v, 1);
+  // anna (3.0) hosts; the record's open is false. A 2.0 host's setAccess: pass the host
+  h.close("a");
+  h.tick(LIMITS.hostGraceMs);
+  assert.equal(h.state.host, id("bert"));
+  h.take("b");
+  h.send("b", { t: "set", id: "w", base: 1, doc: { ...base, open: true } });
+  const opened = h.take("b").at(-1);
+  assert.equal(opened.t, "ok", JSON.stringify(opened));
+  // a 3.0 write that keeps the document's open is taken; the record is unchanged
+  h.join("a", "anna", r3());
+  h.send("a", {
+    t: "set",
+    id: "w",
+    base: 2,
+    doc: { ...base, open: true, teams: { A: [id("anna")], B: [] } },
+  });
+  const kept = h.take("a").at(-1);
+  assert.equal(kept.t, "ok", JSON.stringify(kept));
+  assert.equal(h.state.record.open, false);
+});
+
+test("a 3.0 pitch's PIN is its record's: asked of the first player too, never changed by a frame", () => {
+  const h = new Harness({ options: { pin: true } });
+  const pin = { salt: SALT, hash: pinHashOf(h.code, SALT, "0427") };
+  read(h, fixed({ pin }));
+  h.send("a", { t: "join", member: id("anna"), rev: 3 });
+  const f = errorOf(h, "a");
+  assert.equal(f.code, "pin");
+  assert.equal(f.why, "needed");
+  assert.equal(f.pitch.name, NAME, "the welcome card names the record's pitch");
+  assert.equal(f.pitch.scene, "beach");
+  assert.equal(h.join("a", "anna", r3({ pin: "0427" })).t, "joined");
+  h.send("a", { t: "pin", pin: null });
+  assert.equal(errorOf(h, "a").code, "fixed");
+  assert.deepEqual(h.state.pin, pin);
+  // a 2.0 app cannot give it
+  h.send("b", { t: "join", member: id("bert"), rev: 2 });
+  assert.equal(errorOf(h, "b").code, "update");
+});
+
+test("a faded pitch turns every join away: `faded` with its name and scene, `no-pitch` for 2.0", () => {
+  const h = new Harness();
+  read(h, fixed({ faded: true }));
+  h.send("a", { t: "join", member: id("anna"), rev: 3 });
+  const f = errorOf(h, "a");
+  assert.equal(f.code, "faded");
+  assert.deepEqual(f.pitch, { name: NAME, scene: "beach" });
+  h.send("b", { t: "join", member: id("bert"), rev: 2 });
+  assert.equal(errorOf(h, "b").code, "no-pitch");
+  assert.equal(h.state.members.size, 0);
+});
+
+test("a couch pitch: ends 24 hours after the last person leaves, then has faded", () => {
+  const h = new Harness();
+  const couch = fixed({ couch: true });
+  read(h, couch);
+  assert.equal(h.join("a", "anna", r3()).t, "joined");
+  h.close("a");
+  h.tick(LIMITS.couchIdleMs - 1000);
+  assert.equal(h.wiped, 0);
+  h.tick(1000);
+  assert.equal(h.wiped, 1, "wiped after a day, not 30");
+  assert.equal(h.state.fresh, true);
+  // the api remembers it was opened: the link says it has faded
+  read(h, { ...couch, opened: 1 });
+  h.send("b", { t: "join", member: id("bert"), rev: 3 });
+  assert.equal(errorOf(h, "b").code, "faded");
+});
+
+test("a couch pitch nobody has opened yet opens, even where unknown codes are refused", () => {
+  const h = new Harness({ options: { unknownPitch: "refuse" } });
+  read(h, fixed({ couch: true }));
+  assert.equal(h.join("a", "anna", r3()).t, "joined");
+  const plain = new Harness({ options: { unknownPitch: "refuse" } });
+  plain.send("a", { t: "join", member: id("anna"), rev: 3 });
+  assert.equal(errorOf(plain, "a").code, "no-pitch");
+});
+
+test("a place from before 3.0 only fades: its lobby, PIN and scene stay its own", () => {
+  const h = new Harness({ options: { pin: true } });
+  read(h, fixed({ fixed: false, open: null }));
+  const j = h.join("a", "anna", r3());
+  assert.equal(j.doc, null, "nothing written");
+  h.send("a", {
+    t: "set",
+    id: "w",
+    base: 0,
+    doc: { settings: { scene: "night" } },
+  });
+  assert.equal(h.take("a").at(-1).t, "ok");
+  h.send("a", { t: "pin", pin: "1234" });
+  assert.equal(h.take("a").at(-1).t, "pin");
+  read(h, fixed({ fixed: false, faded: true }));
+  h.send("b", { t: "join", member: id("bert"), rev: 3 });
+  assert.equal(errorOf(h, "b").code, "faded");
+});
+
+test("the game's options are the host's on every pitch: another player's write changing one is refused", () => {
+  const h = new Harness();
+  h.join("a", "anna", r3());
+  h.join("b", "bert", r3());
+  const base = {
+    v: 1,
+    teams: { A: [id("anna")], B: ["cpu:1"] },
+    computers: { "cpu:1": { level: "club" } },
+    options: { opening: "off", raising: "auto" },
+    settings: { computer: "club", togo: "on", scene: "day" },
+    series: { of: 3, games: [] },
+    open: false,
+  };
+  h.send("a", { t: "set", id: "w", base: 0, doc: base });
+  assert.equal(h.take("a").at(-1).t, "ok");
+  h.take("b");
+  for (const doc of [
+    { ...base, options: { ...base.options, opening: "on" } },
+    { ...base, settings: { ...base.settings, togo: "off" } },
+    { ...base, settings: { ...base.settings, scene: "night" } },
+    { ...base, computers: { "cpu:1": { level: "pro" } } },
+    { ...base, teams: { A: [id("anna"), "cpu:1"], B: [] } },
+    { ...base, series: { of: 5, games: [] } },
+  ]) {
+    h.send("b", { t: "set", id: "w", base: 1, doc });
+    const f = errorOf(h, "b");
+    assert.equal(f?.code, "not-host", JSON.stringify(doc));
+  }
+  // their own seat, and a key an engine adds or drops, are anyone's
+  h.send("b", {
+    t: "set",
+    id: "w",
+    base: 1,
+    doc: {
+      ...base,
+      teams: { A: [id("anna"), id("bert")], B: ["cpu:1"] },
+      options: { ...base.options, wind: "off" },
+      settings: { computer: "club" },
+    },
+  });
+  assert.equal(h.take("b").at(-1).t, "ok");
+  // the host changes them
+  h.send("a", {
+    t: "set",
+    id: "w",
+    base: 2,
+    doc: { ...base, options: { ...base.options, opening: "on" } },
+  });
+  assert.equal(h.take("a").at(-1).t, "ok");
+});
+
+test("gameChanged and recordProblem, directly", () => {
+  assert.equal(gameChanged(null, { options: { a: 1 } }), false);
+  assert.equal(gameChanged({ options: {} }, { options: { a: 1 } }), false);
+  assert.equal(gameChanged({ options: { a: 1 } }, { options: {} }), false);
+  assert.equal(gameChanged({ options: { a: 1 } }, { options: { a: 2 } }), true);
+  const rec = cleanRecord(fixed());
+  const ok = recordLobby(null, rec);
+  assert.equal(recordProblem(rec, ok, ok), null);
+  assert.equal(recordProblem(rec, ok, { ...ok, open: true }), "open");
+  assert.equal(recordProblem(rec, ok, { ...ok, open: true }, 2), null);
+  assert.equal(
+    recordProblem(rec, { ...ok, open: true }, { ...ok, open: true }),
+    null,
+  );
+  assert.equal(recordProblem(rec, ok, null), "doc");
+});

@@ -72,6 +72,11 @@ export const OBJECT = Object.freeze({
   unjoinedMs: 5000, // a socket that has not joined in this long may make way for one
   listingGapMs: 1000, // LISTING_GAP_MS: reports to the lobby, at most one in this long
   watchGapMs: 60_000, // WATCH_GAP_MS: `lobby` pushes to the api, at most one in this long
+  // The pitch's record (PROTOCOL.md "The pitch record"): read from the api when a
+  // connection comes to a pitch no player is on, at most once in this long, and given
+  // up after recordWaitMs (the pitch opens on the record it has, or as before 3.0)
+  recordGapMs: 30_000,
+  recordWaitMs: 3000,
 });
 
 const positive = (v) => {
@@ -155,6 +160,7 @@ export class PitchDO extends DurableObject {
     this.lobbyLast = -Infinity; // when the last `lobby` push went
     this.lobbySent = 0; // `lobby` pushes sent (the tests)
     this.wiping = null;
+    this.recordTried = -Infinity; // when the record was last asked for
     this.bornAt = Date.now();
     this.woke = { stored: false, sockets: 0 };
     // A literal "ping" is answered "pong" by the runtime without waking the object.
@@ -245,6 +251,7 @@ export class PitchDO extends DurableObject {
     // worked out before the room is counted, so nothing awaits between the count and
     // the accept (concurrent upgrades would otherwise all pass room())
     const addr = await placeHash(request, this.env.PUSH_SECRET, code);
+    await this.readRecord(code);
     const refused = (await this.makes(request)) ?? this.room();
     if (refused) return refused;
     const [client, server] = Object.values(new WebSocketPair());
@@ -277,6 +284,47 @@ export class PitchDO extends DurableObject {
       return new Response("too many new pitches", { status: 429 });
     }
     return null;
+  }
+
+  // The pitch's record, read from the api (a signed `record` push it answers: API.md
+  // "Pushes") when a connection comes to a pitch no player is on, at most once in
+  // recordGapMs, and handed to the core. No answer in recordWaitMs, or a refusal: the
+  // pitch keeps the record it has (none: a pitch from before 3.0).
+  async readRecord(code) {
+    if (!this.pushConfigured() || !this.state) return;
+    if (this.state.opts.house || playerOn(this.state)) return;
+    const now = this.clock();
+    const last = Math.max(this.state.recordAt ?? -Infinity, this.recordTried);
+    if (now - last < OBJECT.recordGapMs) return;
+    this.recordTried = now;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), OBJECT.recordWaitMs);
+    let record;
+    try {
+      const req = await pushRequest({
+        url: this.env.PUSH_URL,
+        secret: this.env.PUSH_SECRET,
+        pitch: code,
+        made: this.made ?? now,
+        k: `record:${now}`,
+        topic: "record",
+        body: { pitch: code },
+        sent: now,
+      });
+      const res = await fetch(req.url, { ...req.init, signal: abort.signal });
+      const json = res.ok ? await res.json() : null;
+      if (json?.ok === true && "pitch" in json) record = json.pitch;
+      else await res.body?.cancel();
+      if (record === undefined)
+        say(this.env, "record-failed", { pitch: code, status: res.status });
+    } catch {
+      say(this.env, "record-failed", { pitch: code, status: 0 });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (this.wiping) await this.wiping;
+    if (record !== undefined && this.state)
+      this.handle({ type: "record", record });
   }
 
   // Room for one more socket: at most SOCKETS_MAX, every member's and some to spare.

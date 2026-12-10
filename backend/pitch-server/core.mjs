@@ -152,6 +152,9 @@ export const LIMITS = Object.freeze({
   // ... and a running match none of whose people has been on for 10 minutes is ended,
   // the pitch back in its lobby, so whoever is on can play (it waited for them before).
   abandonMs: 10 * 60 * 1000,
+  // A couch pitch (Throwing Wood 3.0: the api's pitch record says `couch`) ends 24 hours
+  // after the last person leaves it, not 30 days; its games are kept (the api's).
+  couchIdleMs: 24 * 3600 * 1000,
 });
 
 // The owner's open calls (docs/PITCH-SERVER.md section 11), each a named option with
@@ -366,6 +369,12 @@ function blank(code, now, opts) {
     // at most pinPlacesMax). Never in a frame, a push or a log line.
     pin: null,
     pinTries: [],
+    // The pitch's record (Throwing Wood 3.0, PROTOCOL.md "The pitch record"), as the api
+    // answered the object's `record` read when the pitch opened: cleanRecord's, or null
+    // for a pitch with none (from before 3.0, or never read); and when it was read
+    // (persisted with the pitch once it is played)
+    record: null,
+    recordAt: null,
     logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
   };
 }
@@ -486,6 +495,7 @@ export function step(st, event) {
   } else if (event.type === "close") onClose(cx, event.conn);
   else if (event.type === "pushed" || event.type === "dropped")
     onPushed(cx, event.k);
+  else if (event.type === "record") onRecord(cx, event.record);
   else if (event.type === "tick") {
     // nothing but what settle does
   } else throw new TypeError(`unknown event ${event.type}`);
@@ -1405,6 +1415,16 @@ function onJoin(cx, conn, c, msg) {
   const role = msg.role ?? "player";
   if (!ROLES.includes(role))
     throw new PitchError("bad-message", "`role` is player or observer.");
+  // A pitch that has faded (PROTOCOL.md "The pitch record"): pulled up, 90 days with no
+  // game, or a couch pitch that ended. Revision 2 cannot say so: no-pitch, as a code
+  // nobody has used.
+  if (recordFaded(st)) {
+    if (rev >= CARD_REVISION)
+      throw new PitchError("faded", "This pitch has faded.", {
+        pitch: { name: st.record.name, scene: st.record.scene },
+      });
+    throw new PitchError("no-pitch", "There is no such pitch.");
+  }
   const id = msg.member;
   if (typeof id !== "string" || !MEMBER_ID.test(id))
     throw new PitchError("bad-member", "That is not a member id.");
@@ -1423,7 +1443,8 @@ function onJoin(cx, conn, c, msg) {
     st.fresh &&
     st.opts.unknownPitch === "refuse" &&
     msg.create !== true &&
-    !st.opts.house
+    !st.opts.house &&
+    !st.record
   )
     throw new PitchError("no-pitch", "There is no such pitch.");
   // Taken off by the host: refused for the pitch's life. `replaced` is what every
@@ -1576,6 +1597,12 @@ function onJoin(cx, conn, c, msg) {
   // matches): in the joiner's `joined`, as a `doc` to anyone else on.
   if (st.opts.house && role === "player" && !running(st)) {
     const doc = houseLobby(st.doc.value, st.opts.house);
+    if (doc) writeFresh(cx, doc);
+  }
+  // A 3.0 pitch's name, scene and who can join are its record's, written into the lobby
+  // by the pitch the same way (PROTOCOL.md "The pitch record").
+  if (fixedRecord(st) && role === "player" && !running(st)) {
+    const doc = recordLobby(st.doc.value, st.record);
     if (doc) writeFresh(cx, doc);
   }
   const old = m.conn;
@@ -1747,7 +1774,12 @@ function docScene(doc) {
   return SCENES.includes(scene) ? scene : "day";
 }
 function pinPreview(st) {
-  const doc = isObject(st.doc.value) ? st.doc.value : {};
+  // a 3.0 pitch's name and scene are its record's, before its lobby is written
+  const doc = fixedRecord(st)
+    ? (recordLobby(st.doc.value, st.record) ?? st.doc.value)
+    : isObject(st.doc.value)
+      ? st.doc.value
+      : {};
   const name = doc.pitchName;
   const host = st.host ? st.members.get(st.host)?.me?.name : undefined;
   return {
@@ -1842,6 +1874,8 @@ function onPin(cx, c, who, msg) {
   if (who.id !== st.host)
     throw new PitchError("not-host", "Only the host sets the PIN.");
   if (st.opts.house) throw new PitchError("house", "A house pitch has no PIN.");
+  if (fixedRecord(st))
+    throw new PitchError("fixed", "This pitch's PIN was set when it was made.");
   const pin = msg.pin;
   if (pin !== null && !(typeof pin === "string" && PIN.test(pin)))
     throw new PitchError("bad-message", "`pin` must be four digits, or null.");
@@ -1994,6 +2028,162 @@ function onClose(cx, conn) {
   }));
 }
 
+// ---------- the pitch record (Throwing Wood 3.0) ----------
+//
+// The api keeps each 3.0 pitch's record (backend/api/API.md "The pitch record"): its
+// name, scene, who can join (`open`), whether it is a couch pitch, whether it has faded
+// and its PIN's salted hash. The object reads it when a pitch opens (a signed `record`
+// read, src/pitch-do.mjs) and hands it in as a `record` event. A record that is `fixed`
+// (made as a 3.0 pitch) writes its fields into the lobby where the engine's PITCH_FIELDS
+// says (settings.scene, open, pitchName) and holds them there; a place from before 3.0
+// (`fixed` false) only fades. No record: a pitch as before.
+
+const SALT = /^[A-Za-z0-9_-]{16,64}$/;
+const HEX64 = /^[0-9a-f]{64}$/;
+
+// The api's record, checked field by field, or null.
+export function cleanRecord(r) {
+  if (!isObject(r)) return null;
+  const str = (v, max) =>
+    typeof v === "string" && v.length > 0 && v.length <= max ? v : null;
+  return {
+    name: str(r.name, 80),
+    scene: str(r.scene, 40),
+    open: typeof r.open === "boolean" ? r.open : null,
+    fixed: r.fixed === true,
+    couch: r.couch === true,
+    opened: Number.isSafeInteger(r.opened) ? r.opened : null,
+    faded: r.faded === true,
+    pin:
+      isObject(r.pin) &&
+      SALT.test(r.pin.salt ?? "") &&
+      HEX64.test(r.pin.hash ?? "")
+        ? { salt: r.pin.salt, hash: r.pin.hash }
+        : null,
+  };
+}
+
+const fixedRecord = (st) => Boolean(st.record?.fixed) && !st.opts.house;
+
+// Faded: pulled up or 90 days with no game (the api says), or a couch pitch that was
+// opened and has since ended (the object wiped it 24 hours after the last person left,
+// so it is fresh again).
+export const recordFaded = (st) =>
+  Boolean(st.record) &&
+  !st.opts.house &&
+  (st.record.faded ||
+    (st.fresh && st.record.couch && st.record.opened !== null));
+
+// How long the pitch is kept with nobody on it.
+const idleOf = (st) =>
+  st.record?.couch ? st.opts.limits.couchIdleMs : st.opts.limits.idleMs;
+
+// The record read. The PIN is a 3.0 pitch's from its making: the record's hash, or none.
+function onRecord(cx, record) {
+  const st = cx.st;
+  st.record = cleanRecord(record);
+  st.recordAt = cx.now;
+  if (fixedRecord(st)) st.pin = st.record.pin;
+  // a pitch nobody has played keeps nothing (it stays fresh); its first join persists
+  if (!st.fresh) cx.dirty.pitch = true;
+}
+
+// The lobby document with the record's fields written, or null when it has them: a
+// pitch with no document gets a fresh lobby, as houseDoc; settings.scene merged into
+// settings, `open` only when the record says (true or false), pitchName.
+export function recordLobby(doc, record) {
+  if (!isObject(doc))
+    return {
+      v: 1,
+      teams: { A: [], B: [] },
+      options: {},
+      settings: record.scene ? { scene: record.scene } : {},
+      open: record.open === true,
+      started: false,
+      n: 0,
+      match: null,
+      ...(record.name ? { pitchName: record.name } : {}),
+    };
+  const out = { ...doc };
+  let changed = false;
+  const settings = isObject(out.settings) ? out.settings : {};
+  if (record.scene && settings.scene !== record.scene) {
+    out.settings = { ...settings, scene: record.scene };
+    changed = true;
+  }
+  // who can join is the record's when the lobby is first written; after that the
+  // document's, which only a 2.0 host's setAccess moves (recordProblem)
+  if (typeof record.open === "boolean" && typeof out.open !== "boolean") {
+    out.open = record.open;
+    changed = true;
+  }
+  if (record.name && out.pitchName !== record.name) {
+    out.pitchName = record.name;
+    changed = true;
+  }
+  return changed ? out : null;
+}
+
+// Why a write `next` (over the document `prev`) does not keep a 3.0 pitch's fields, or
+// null when it does. The scene and the name are the record's. Who can join is the
+// record's too, except that a 2.0 host's setAccess (a revision 2 connection) is still
+// taken (the engine's CLIENTS.md 3.0.0), and a write that leaves it as the document
+// has it is never refused for it. The record itself never changes.
+export function recordProblem(record, prev, next, rev = CARD_REVISION) {
+  if (!isObject(next)) return "doc";
+  const scene = isObject(next.settings) ? next.settings.scene : undefined;
+  if (record.scene && scene !== record.scene) return "scene";
+  if (record.name && next.pitchName !== record.name) return "name";
+  if (
+    typeof record.open === "boolean" &&
+    next.open !== record.open &&
+    !(isObject(prev) && next.open === prev.open) &&
+    rev >= CARD_REVISION
+  )
+    return "open";
+  return null;
+}
+
+// Whether `next` changes a game option `prev` holds (the host's alone): a value in
+// `options` or `settings` both hold (a key one engine does not know and drops is not a
+// change), the bot seats (their levels, names and places in the teams), or the length
+// of a series both hold.
+export function gameChanged(prev, next) {
+  if (!isObject(prev) || !isObject(next)) return false;
+  const both = (a, b) => {
+    if (!isObject(a) || !isObject(b)) return false;
+    for (const k of Object.keys(a))
+      if (k in b && JSON.stringify(a[k]) !== JSON.stringify(b[k])) return true;
+    return false;
+  };
+  if (both(prev.options, next.options)) return true;
+  if (both(prev.settings, next.settings)) return true;
+  const seats = (d) => {
+    const cs = isObject(d.computers) ? d.computers : {};
+    const out = {};
+    for (const k of Object.keys(cs).sort())
+      out[k] = isObject(cs[k])
+        ? { level: cs[k].level ?? null, name: cs[k].name ?? null }
+        : null;
+    const order = {};
+    for (const side of ["A", "B"]) {
+      const t = isObject(d.teams) ? d.teams[side] : null;
+      order[side] = Array.isArray(t)
+        ? t.filter((x) => typeof x === "string" && x.startsWith("cpu:"))
+        : [];
+    }
+    return JSON.stringify([out, order]);
+  };
+  if (seats(prev) !== seats(next)) return true;
+  if (
+    isObject(prev.series) &&
+    isObject(next.series) &&
+    prev.series.of !== next.series.of
+  )
+    return true;
+  return false;
+}
+
 // ---------- the lobby document ----------
 
 function checkDocWrite(cx, who, msg) {
@@ -2025,7 +2215,20 @@ function checkDocWrite(cx, who, msg) {
       "house",
       "This is a house pitch: its level and its place on the open games list stay as they are.",
     );
+  // A 3.0 pitch keeps its name, scene and who can join (PROTOCOL.md "The pitch record").
+  if (
+    fixedRecord(cx.st) &&
+    recordProblem(cx.st.record, cx.st.doc.value, msg.doc, whoRev(cx.st, who))
+  )
+    throw new PitchError(
+      "fixed",
+      "This pitch's name, scene and who can join were set when it was made.",
+    );
 }
+
+// The revision the member's connection speaks.
+const whoRev = (st, who) =>
+  (who.m.conn ? st.conns.get(who.m.conn)?.rev : null) ?? REVISION;
 
 function refuseWrite(cx, conn, msg) {
   const d = cx.st.doc;
@@ -2070,6 +2273,10 @@ function onSet(cx, conn, c, who, msg) {
       "not-host",
       "Only the host changes the lobby while a match is played.",
     );
+  // The game's options are the host's (Throwing Wood 3.0; the engine's GAME_OPTIONS and
+  // the bot seats): anyone else's write that changes one is refused, as above.
+  if (who.id !== cx.st.host && gameChanged(cx.st.doc.value, msg.doc))
+    throw new PitchError("not-host", "Only the host sets the game's options.");
   if (msg.base !== cx.st.doc.v) return refuseWrite(cx, conn, msg);
   writeDoc(cx, who, msg);
   const st = cx.st;
@@ -2754,7 +2961,7 @@ function settle(cx) {
     !st.fresh &&
     !st.opts.house &&
     !anyoneOn(st) &&
-    now - st.touched >= L.idleMs &&
+    now - st.touched >= idleOf(st) &&
     st.outbox.size === 0 &&
     !cx.unbox.length &&
     !Object.values(cx.dirty).some(Boolean)
@@ -2775,7 +2982,7 @@ function nextAlarm(st, now) {
   const owed = owedAt(st);
   if (owed !== null) due.push(Math.max(owed, now + 1));
   if (!st.fresh && !st.opts.house && !anyoneOn(st) && st.outbox.size === 0)
-    due.push(st.touched + L.idleMs);
+    due.push(st.touched + idleOf(st));
   const away = matchAwaySince(st);
   if (away !== null) due.push(Math.max(away + L.abandonMs, now + 1));
   return due.length ? Math.min(...due) : null;
@@ -2858,6 +3065,8 @@ const pitchRecord = (st) => ({
   kickedPlaces: st.kickedPlaces,
   ...(st.pin ? { pin: st.pin } : {}),
   ...(st.pinTries.length ? { pinTries: st.pinTries } : {}),
+  ...(st.record ? { record: st.record } : {}),
+  ...(st.recordAt !== null ? { recordAt: st.recordAt } : {}),
 });
 
 const membersRecord = (st) =>
@@ -3000,6 +3209,8 @@ export function rebuildPitch({
     pinTries: Array.isArray(P.pinTries)
       ? P.pinTries.filter((x) => isObject(x) && typeof x.place === "string")
       : [],
+    record: cleanRecord(P.record),
+    recordAt: Number.isSafeInteger(P.recordAt) ? P.recordAt : null,
   });
   if (stored.doc)
     st.doc = {
