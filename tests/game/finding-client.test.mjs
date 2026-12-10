@@ -537,3 +537,89 @@ browserTest(
     }
   },
 );
+
+browserTest(
+  "tap a name (the Player board): a player's sheet and profile, a guest's, a bot's",
+  async () => {
+    const code = makePitchCode();
+    const maker = await newPage("Mighty Maple");
+    const guest = await newPage("Bold Birch");
+    try {
+      await signIn(maker, "player-sheet@example.com", "Mighty Maple");
+      await openPitch(maker, code, "pitches,accounts");
+      await maker.click("[data-test=join-A]");
+      await maker.click("[data-test=add-computer-B]");
+      await openPitch(guest, code, "pitches");
+      await guest.click("[data-test=join-B]");
+      await guest.waitForSelector("[data-test=member-card]", {
+        timeout: 15000,
+      });
+      // the maker's name, from the guest's lobby: their sheet
+      await guest
+        .locator("[data-member] [data-test=player-name]", {
+          hasText: "Mighty Maple",
+        })
+        .click();
+      await guest.waitForSelector("[data-test=player-sheet][data-kind=player]");
+      assert.match(
+        await guest.textContent("[data-test=player-line]"),
+        /king.*United States/,
+      );
+      assert.match(
+        await guest.textContent("[data-test=player-team]"),
+        /^Team A/,
+      );
+      // never KICK on the sheet
+      assert.equal(
+        await guest
+          .locator("[data-test=player-sheet] [data-test^=kick]")
+          .count(),
+        0,
+      );
+      // VIEW PROFILE: their whole profile, every badge (no bars)
+      await guest.click("[data-test=player-view]");
+      await guest.waitForSelector("[data-test=player-badges]");
+      assert.ok(
+        (await guest.locator("[data-test=player-badge]").count()) >= 21,
+      );
+      assert.match(
+        await guest.textContent("[data-test=player-levels]"),
+        /^\d+ of \d+ levels$/,
+      );
+      assert.equal(
+        await guest.locator("[data-test=player-sheet] .badge-bar").count(),
+        0,
+      );
+      await guest.click("[data-test=player-done]");
+      assert.equal(await guest.locator("[data-test=player-sheet]").count(), 0);
+      // the guest, from the maker's lobby: no profile yet
+      await maker
+        .locator("[data-member] [data-test=player-name]", {
+          hasText: "Bold Birch",
+        })
+        .click();
+      await maker.waitForSelector("[data-test=player-sheet][data-kind=guest]");
+      assert.match(
+        await maker.textContent("[data-test=player-sheet]"),
+        /Guest · no profile yet/,
+      );
+      await maker.click("[data-test=player-close]");
+      // the bot's seat: its level
+      await maker
+        .locator("[data-seat] [data-test=player-name]")
+        .first()
+        .click();
+      await maker.waitForSelector("[data-test=player-sheet][data-kind=bot]");
+      assert.match(
+        await maker.textContent("[data-test=player-sheet]"),
+        /Club Bot.*Plays like a club player/,
+      );
+      await maker.keyboard.press("Escape");
+      assert.equal(await maker.locator("[data-test=player-sheet]").count(), 0);
+      assert.deepEqual(maker.errors, []);
+      assert.deepEqual(guest.errors, []);
+    } finally {
+      await close(maker, guest);
+    }
+  },
+);
