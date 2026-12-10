@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.66.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "Tap a player's name in the lobby to see who they are: their picture, their city if they gave one, and their badges.",
+      "A guest's name says there is no profile yet, and a bot's says how it plays."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.65.0",
     "date": "2026-12-10",
     "engine": "2.1.2",
