@@ -72,6 +72,19 @@ export const accountWords = (err) =>
 export function accountApi({ base, fetch = globalThis.fetch }) {
   const call = (call, opts = {}) =>
     apiCall({ base, call, fetch, credentials: "same-origin", ...opts });
+  // A link, code or TV code that has run out is the api's 404 expired, and through
+  // CloudFront a 404 arrives as the site's HTML /404.html (src/net/tags.js), so on these
+  // calls the status decides, never the body.
+  const expiring = (answer) =>
+    answer.catch((err) => {
+      if (
+        err instanceof ApiError &&
+        err.status === 404 &&
+        err.code !== "expired"
+      )
+        throw new ApiError("expired", err.message, 404, err.body);
+      throw err;
+    });
   return {
     start({ email, turnstile, over13, newsletter }) {
       return call("account/start", {
@@ -84,7 +97,7 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
       });
     },
     link(token) {
-      return call("account/link", { query: { t: token } });
+      return expiring(call("account/link", { query: { t: token } }));
     },
     verify(args) {
       const body = args.token
@@ -93,7 +106,7 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
             email: String(args.email ?? "").trim(),
             code: cleanCode(args.code),
           };
-      return call("account/verify", { body }).then((answer) => {
+      return expiring(call("account/verify", { body })).then((answer) => {
         // the first sign-in of an address makes its account: counted, never whose
         // (docs/ANALYTICS.md account_created)
         if (madeNow(answer)) counter().action("account_created");
@@ -136,7 +149,7 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
     },
     // (3.0) a TV's code, confirmed by this signed-in phone (API.md "Signing in a TV")
     confirmDevice(code) {
-      return call("account/tv/confirm", { body: { code } });
+      return expiring(call("account/tv/confirm", { body: { code } }));
     },
     remove() {
       return call("account", { method: "DELETE" });
