@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.62.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "Badges have their own board: every badge with its picture, a pip for each level and a bar to the next.",
+      "Tap a badge to see each level and the day you reached it. Your profile shows your four newest.",
+      "At the end of a match, a new level shows its picture, how far it is to the next, and the two badges you are closest to."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.61.0",
     "date": "2026-12-09",
     "engine": "2.1.2",

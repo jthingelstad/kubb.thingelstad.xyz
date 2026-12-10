@@ -11,7 +11,7 @@
 //   knownFrom(answer)                   { <id>: [count, level] } from mine()'s answer or
 //                                       a card's `badges`
 //   await badgeMoment({ call, inputs, where, date, players })
-//       -> [{ side, seat, name, me, guest, king, adorn, changes, adornment }]
+//       -> [{ side, seat, name, me, guest, king, adorn, changes, adornment, after }]
 //       the match's facts on its own engine (`call(method, args)`, maybe a worker's),
 //       each person seat's badges before (`players[i].known`, {} for a guest) and after
 //       this match, and what changed (badges.diff). Bots sit out.
@@ -169,6 +169,8 @@ export async function badgeMoment({ call, inputs, where, date, players = [] }) {
       guest: !!p.guest,
       changes: diff?.changes ?? [],
       adornment: diff?.adornment ?? { from: 0, to: 0 },
+      // the counts with this match added ({ id: [count, level] }): the moment's bars
+      after,
     });
   }
   // yours first, then the rest in their seats' order

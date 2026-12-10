@@ -22,6 +22,7 @@ import { nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { kingPicker, kingChoices } from "./king-picker.js";
 import { avatarImg, avatarName } from "./art.js";
+import { badgesRow, openBadges } from "./badges-board.js";
 import {
   accountWords,
   canSend,
@@ -73,7 +74,6 @@ export const ACCOUNT_TEXT = {
   cityNone: "No city by that name. Try another spelling.",
   save: "SAVE",
   later: "LATER",
-  levels: (n) => `${n} badge ${n === 1 ? "level" : "levels"} earned`,
 };
 const T = ACCOUNT_TEXT;
 
@@ -583,7 +583,7 @@ export function accountSection({
   onCard = null,
   save = saveFile,
   // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
-  // king on the card wears its adornment, and the levels earned are said under it
+  // king on the card wears its adornment, and the BADGES row shows under it
   badges = null,
 }) {
   const el = h("div.account", { "data-test": "account" });
@@ -592,6 +592,19 @@ export function accountSection({
   const said = status("account-status");
 
   const kingName = (id) => (id ? avatarName(id, kingChoices(engine)) : null);
+  // every badge, as the newest engine lists it (badges.list), read once
+  let defs;
+  const badgeList = () => {
+    if (defs === undefined) {
+      try {
+        const r = engine?.call("badges.list", {}) ?? null;
+        defs = r?.badges ? r : (r?.value ?? null);
+      } catch {
+        defs = null;
+      }
+    }
+    return defs;
+  };
 
   function draw() {
     const rows = [h("span.opt-label", T.section)];
@@ -628,15 +641,17 @@ export function accountSection({
                   .filter(Boolean)
                   .join(" · "),
               ),
-              badges && mine
-                ? h(
-                    "span.account-detail",
-                    { "data-test": "account-levels" },
-                    T.levels(mine.levels ?? 0),
-                  )
-                : null,
             )
           : h("p.opt-note", T.noCard),
+        // the four newest coins and ALL BADGES (the Badges board)
+        badges && mine && badgeList()
+          ? badgesRow({
+              list: badgeList(),
+              mine,
+              onAll: (start) =>
+                openBadges(root, { list: badgeList(), mine, start }),
+            })
+          : null,
         h(
           "p.opt-note",
           { "data-test": "account-email" },

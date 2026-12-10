@@ -37,6 +37,7 @@ export async function runBadgeMoment({
   open = openBadgeMoment,
 }) {
   let list = [];
+  let defs = null;
   try {
     list = await badgeMoment({
       call,
@@ -45,9 +46,11 @@ export async function runBadgeMoment({
       date: todayUtc(now()),
       players,
     });
+    // every badge (the coins, the bars and ALL BADGES)
+    defs = await call("badges.list", {});
   } catch (err) {
     console.warn("No badge moment:", err?.message ?? err);
     return null;
   }
-  return open(root, { players: list, next, keep });
+  return open(root, { players: list, list: defs, next, keep });
 }

@@ -25,7 +25,12 @@ if (!available)
 const browserTest = available ? test : test.skip;
 
 function fakeApi() {
-  const state = { session: false, games: [], calls: [] };
+  const state = {
+    session: false,
+    games: [],
+    calls: [],
+    mine: { badges: [], levels: 0, adornment: 0 },
+  };
   const account = {
     id: "a1",
     email: "player@example.com",
@@ -69,7 +74,7 @@ function fakeApi() {
           : send(401, { error: "signed-out" });
       case "GET /api/account/badges":
         return signedIn
-          ? send(200, { badges: [], levels: 0, adornment: 0 })
+          ? send(200, state.mine)
           : send(401, { error: "signed-out" });
       default:
         return send(404, { error: "not-found" });
@@ -162,10 +167,28 @@ browserTest(
       await page.textContent("[data-test=badge-moment]"),
       /null/,
     );
-    const changes = await page
-      .locator("[data-test=badge-change]")
-      .allTextContents();
-    assert.ok(changes.includes("Played, Beginner"), changes.join(" | "));
+    // the Badges board's moment: the lead coin and "Played · Beginner", the way to Club
+    assert.equal(await page.textContent("[data-test=badge-kicker]"), "BADGES");
+    assert.equal(
+      await page.textContent("[data-test=badge-title]"),
+      "Played · Beginner",
+    );
+    assert.match(
+      await page.textContent("[data-test=badge-way]"),
+      /^1 of \d+ to Club$/,
+    );
+    assert.ok(
+      await page
+        .locator(".badge-lead img.badge-icon[data-art=played-beginner]")
+        .count(),
+    );
+    // SIGN IN TO KEEP THESE is plain: the one go button is the winner card's
+    assert.doesNotMatch(
+      (await page.getAttribute("[data-test=badge-signin]", "class")) ?? "",
+      /\bgo\b/,
+    );
+    // no ALL BADGES for a guest
+    assert.equal(await page.locator("[data-test=badge-all]").count(), 0);
     assert.equal(
       await page.getAttribute("[data-test=badge-king]", "data-adorn"),
       "0",
@@ -196,6 +219,21 @@ browserTest(
       await page.textContent("[data-test=badge-moment]"),
       /null/,
     );
+    // kept, it is yours: NEW LEVEL, "Your 1st match", and ALL BADGES opens the board on it
+    assert.equal(
+      await page.textContent("[data-test=badge-kicker]"),
+      "NEW LEVEL",
+    );
+    assert.match(
+      await page.textContent(".badge-said"),
+      /^Your 1st match\. The bar starts again toward Club\.$/,
+    );
+    await page.click("[data-test=badge-all]");
+    await page.waitForSelector("[data-test=badge-detail][data-badge=played]");
+    await page.click("[data-test=badges-back]");
+    await page.waitForSelector("[data-test=badges-summary]");
+    await page.click("[data-test=badges-done]");
+    assert.equal(await page.locator("[data-test=badges-sheet]").count(), 0);
     assert.deepEqual(api.state.games.at(-1), {
       signedIn: true,
       mode: "solo",
@@ -213,6 +251,84 @@ browserTest(
       page.errors.filter((e) => !/status of 401/.test(e)),
       [],
     );
+    await page.context().close();
+  },
+);
+
+browserTest(
+  "the profile's BADGES row and the Badges board: the list, one badge and back",
+  async () => {
+    api.state.session = true;
+    api.state.mine = {
+      badges: [
+        {
+          id: "double",
+          count: 25,
+          level: "club",
+          earned: { beginner: 1763683200, club: 1765000000 },
+        },
+        {
+          id: "played",
+          count: 9,
+          level: "beginner",
+          earned: { beginner: 1763000000 },
+        },
+        { id: "winStreak", count: 2, level: null, earned: {} },
+      ],
+      levels: 3,
+      adornment: 0,
+    };
+    const page = await open(env, "/settings/?social=accounts,badges");
+    await page
+      .context()
+      .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
+    await page.reload();
+    await page.waitForSelector("[data-test=badges-row]");
+    assert.match(
+      await page.textContent("[data-test=account-levels]"),
+      /^3 of \d+ levels$/,
+    );
+    assert.deepEqual(
+      await page
+        .locator("[data-test=badges-newest]")
+        .evaluateAll((els) => els.map((e) => e.dataset.badge)),
+      ["double", "played"],
+    );
+    // ALL BADGES: by family, each with its coin, pips, bar and the way to the next
+    await page.click("[data-test=badges-all]");
+    await page.waitForSelector("[data-test=badges-sheet]");
+    assert.match(
+      await page.textContent("[data-test=badges-summary]"),
+      /^3 of \d+ levels · 3 of \d+ badges started$/,
+    );
+    const double = page.locator("[data-test=badges-item][data-badge=double]");
+    assert.match(await double.textContent(), /25 of \d+ to Pro/);
+    assert.equal(await double.locator(".pip.on").count(), 2);
+    const streak = page.locator(
+      "[data-test=badges-item][data-badge=winStreak]",
+    );
+    assert.match(await streak.textContent(), /2 of 3 to Beginner/);
+    assert.equal(await streak.locator(".coin-not-yet").count(), 1);
+    // one badge: its levels, each reached on its day or not yet
+    await double.locator("button").click();
+    await page.waitForSelector("[data-test=badge-detail][data-badge=double]");
+    const levels = await page
+      .locator("[data-test=badge-level]")
+      .allTextContents();
+    assert.match(levels[0], /^Beginner · 1 double/);
+    assert.match(levels[0], /Reached \d+ Nov$/);
+    assert.match(levels[1], /Reached \d+ Dec$/);
+    assert.match(levels[2], /Not yet$/);
+    await page.click("[data-test=badges-back]");
+    await page.waitForSelector("[data-test=badges-summary]");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("[data-test=badges-sheet]").count(), 0);
+    assert.deepEqual(
+      page.errors.filter((e) => !/status of 40[14]/.test(e)),
+      [],
+    );
+    api.state.session = false;
+    api.state.mine = { badges: [], levels: 0, adornment: 0 };
     await page.context().close();
   },
 );
