@@ -569,6 +569,11 @@ browserTest(
         await guest.textContent("[data-test=player-team]"),
         /^Team A/,
       );
+      // the lobby under it is inert while it is up
+      assert.equal(
+        await guest.$eval("[data-test=lobby]", (e) => !!e.closest("[inert]")),
+        true,
+      );
       // never KICK on the sheet
       assert.equal(
         await guest
@@ -592,6 +597,10 @@ browserTest(
       );
       await guest.click("[data-test=player-done]");
       assert.equal(await guest.locator("[data-test=player-sheet]").count(), 0);
+      assert.equal(
+        await guest.$eval("[data-test=lobby]", (e) => !!e.closest("[inert]")),
+        false,
+      );
       // the guest, from the maker's lobby: no profile yet
       await maker
         .locator("[data-member] [data-test=player-name]", {

@@ -82,11 +82,14 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
   });
   const scrim = h("div.scrim.player-scrim", body);
   const append = (...nodes) => body.append(...nodes.filter(Boolean));
+  // the game under it is inert while the sheet is up: no Tab onto TAKE OFF or START
+  const quieted = [...root.children].filter((el) => !el.inert);
   let closed = false;
   const close = () => {
     if (closed) return;
     closed = true;
     scrim.remove();
+    for (const el of quieted) el.inert = false;
     if (opener && opener !== document.body && opener.isConnected)
       opener.focus({ preventScroll: true });
   };
@@ -275,6 +278,7 @@ export function openPlayerSheet(root, { who, list = null, sceneNames = [] }) {
   });
   sheet();
   root.append(scrim);
+  for (const el of quieted) el.inert = true;
   requestAnimationFrame(() =>
     body.querySelector("[data-default]")?.focus({ preventScroll: true }),
   );
