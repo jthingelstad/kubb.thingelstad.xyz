@@ -1001,13 +1001,14 @@ export class Pitch {
     if (why !== "needed") gate.ask(why, retry);
   }
 
-  closePinGate() {
+  // welcome: show the welcome card after (a join taken), not after a failed one
+  closePinGate({ welcome = true } = {}) {
     if (!this.pinGateUi) return;
     this.pinGateUi.close();
     this.pinGateUi = null;
     for (const c of this.pinInert ?? []) c.inert = false;
     this.pinInert = null;
-    if (this.welcoming) this.showWelcome();
+    if (welcome && this.welcoming) this.showWelcome();
   }
 
   // The host's PIN: sent to the pitch and kept in memory on this device only, to show
@@ -1044,6 +1045,9 @@ export class Pitch {
   }
 
   joinFailed(err) {
+    // a join refused after the PIN (full, no-pitch): the notice is the visitor's to
+    // read, not under the gate
+    this.closePinGate({ welcome: false });
     clearTimeout(this.stuckTimer);
     clearInterval(this.timer);
     clearInterval(this.aimTimer);
