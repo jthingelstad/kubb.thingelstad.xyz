@@ -26,19 +26,10 @@
 import { apiCall, ApiError } from "./api.js";
 import { counter } from "./counts.js";
 
-// An account this sign-in made. The api's verify answer says so in `made` when it carries
-// it (it knows: the first verify of an address makes the account); until it does, the
-// account's `created` (ms) within ten minutes of this device's clock and no profile yet
-// stand for it. That stand-in can count twice (a second sign-in to the new account
-// within the ten minutes, before a profile) or miss one (a clock off by more): a count,
-// not a record.
-export const MADE_WINDOW_MS = 10 * 60_000;
-export function madeNow(answer, at = Date.now()) {
-  if (typeof answer?.made === "boolean") return answer.made;
-  const a = answer?.account;
-  const c = a?.created;
-  return !a?.card && Number.isFinite(c) && Math.abs(at - c) <= MADE_WINDOW_MS;
-}
+// An account this sign-in made: the api's verify answer says so in `made` (the first
+// verify of an address makes the account; backend/api/API.md). An answer without it
+// counts nothing.
+export const madeNow = (answer) => answer?.made === true;
 
 // An address worth sending a code to: a name, an at sign, a domain with a dot, no spaces, at most
 // 254 characters. The api checks again; this only keeps SEND off until it could work.
@@ -76,7 +67,7 @@ export const accountWords = (err) =>
   ACCOUNT_WORDS[err?.code] ??
   "Could not reach the server. Check the connection and try again.";
 
-export function accountApi({ base, fetch = globalThis.fetch, now = Date.now }) {
+export function accountApi({ base, fetch = globalThis.fetch }) {
   const call = (call, opts = {}) =>
     apiCall({ base, call, fetch, credentials: "same-origin", ...opts });
   return {
@@ -103,7 +94,7 @@ export function accountApi({ base, fetch = globalThis.fetch, now = Date.now }) {
       return call("account/verify", { body }).then((answer) => {
         // the first sign-in of an address makes its account: counted, never whose
         // (docs/ANALYTICS.md account_created)
-        if (madeNow(answer, now())) counter().action("account_created");
+        if (madeNow(answer)) counter().action("account_created");
         return answer;
       });
     },
