@@ -496,4 +496,34 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await go()).status, 201);
     assert.equal((await go()).status, 429);
   });
+
+  test(`${kind}: faded follows count against no cap`, async () => {
+    const s = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, watchesMax: 1 },
+    });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    const one = (await s.make(a.cookie)).json.pitch;
+    await s.call("PUT", `/account/watch/${one.code}`, { cookie: b.cookie });
+    await s.call("DELETE", `/pitch/${one.code}`, { cookie: a.cookie });
+    // playing on a new pitch follows it, by hand or by playing
+    const two = (await s.make(a.cookie)).json.pitch;
+    await s.keep(two.code, 1, { A: [a.id], B: [b.id] });
+    const list = (await s.call("GET", "/account/watch", { cookie: b.cookie }))
+      .json.watching;
+    assert.deepEqual(
+      list.map((w) => [w.code, w.auto]),
+      [[two.code, true]],
+    );
+    const three = (await s.make(a.cookie)).json.pitch;
+    assert.equal(
+      (
+        await s.call("PUT", `/account/watch/${three.code}`, {
+          cookie: b.cookie,
+        })
+      ).json.error,
+      "too-many",
+    );
+  });
 }

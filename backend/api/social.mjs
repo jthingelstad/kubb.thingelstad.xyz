@@ -64,10 +64,11 @@ export async function autoWatch(
   if (isHouseCode(code)) return false;
   if (await store.get(`acct#${id}`, `unwatched#${code}`)) return false;
   if (await store.get(`acct#${id}`, `watch#${code}`)) return false;
-  const count = (await store.query(`acct#${id}`)).filter((r) =>
-    r.sk.startsWith("watch#"),
-  ).length;
-  if (count >= limits.watchesMax) return false;
+  if (
+    (await liveWatches(store, id, now(), limits.fadeMs)).length >=
+    limits.watchesMax
+  )
+    return false;
   const at = now();
   await store.put({ pk: `acct#${id}`, sk: `watch#${code}`, at, auto: true });
   if (!(await store.get(`pitch#${code}`, `watcher#${id}`)))
@@ -80,6 +81,23 @@ export async function autoWatch(
     return false;
   }
   return true;
+}
+
+// An account's watches whose pitch has not faded, each `{ row, place }`: the list and
+// what the cap counts. A faded pitch's `watch#` row stays (history) but is on no list.
+async function liveWatches(store, id, at, fadeMs = SOCIAL_LIMITS.fadeMs) {
+  const rows = (await store.query(`acct#${id}`)).filter((r) =>
+    r.sk.startsWith("watch#"),
+  );
+  const out = [];
+  for (const row of rows) {
+    const place = await store.get(
+      `pitch#${row.sk.slice("watch#".length)}`,
+      "place",
+    );
+    if (fadedAt(place, at, fadeMs) === null) out.push({ row, place });
+  }
+  return out;
 }
 
 // ---------- the maker ----------
@@ -772,15 +790,14 @@ export function createSocial({
   // ---------- the watch list ----------
 
   async function watching(id) {
-    const rows = (await store.query(`acct#${id}`)).filter((r) =>
-      r.sk.startsWith("watch#"),
-    );
     const out = [];
-    for (const r of rows) {
+    for (const { row: r, place } of await liveWatches(
+      store,
+      id,
+      now(),
+      limits.fadeMs,
+    )) {
       const code = r.sk.slice("watch#".length);
-      const place = await store.get(`pitch#${code}`, "place");
-      // a faded pitch leaves every list; the row stays, history is unchanged
-      if (fadedAt(place, now(), limits.fadeMs) !== null) continue;
       out.push({
         code,
         name: place?.name ?? null,
