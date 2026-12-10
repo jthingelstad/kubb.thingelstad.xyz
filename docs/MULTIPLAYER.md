@@ -62,7 +62,15 @@ Arriving on the link joins the pitch (`config.pitchUrl`, `/ws?pitch=<code>`) und
 browser's member id (`kubb.member` in localStorage) as a `player` with
 `me = { name, level, throw, engine, engines }`. `engine` is the
 vendored engine's major.minor (`"1.4"`), read from `pitch.constants`. `throw` is the
-device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard). The lobby card shows:
+device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard).
+
+On a screen at least 1100 px wide and 600 px tall (2.1.2, the Desktop board) the lobby is
+two columns, one screen high: the pitch, its name, SHARE, You are, Throw, the teams,
+the lobby hollers and Watching at the left; this pitch's games, the match's options and
+About this pitch at the right; the notes and START across the foot. Each column scrolls
+on its own. On anything narrower the same pieces stand in one column, in the order below
+(`.lobby-main`, `.lobby-side`, `.lobby-tail` are `display: contents` there). The watch
+card keeps one column. The lobby card shows:
 
 - **You are**: your name, this device's generated name (`kubb:name`), and CHANGE on one
   line (the name row, which opens the name picker: docs/CLIENT.md "Names"): a pick here or in MENU's Settings is kept

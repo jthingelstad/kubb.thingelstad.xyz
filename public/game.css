@@ -1885,6 +1885,54 @@ body.game {
   width: min(640px, 100%);
   container: lobby / inline-size;
 }
+/* the lobby's three groups (src/ui/lobby.js): nothing on a narrow screen, so its
+   children keep the board's one-column order */
+.lobby-main,
+.lobby-side,
+.lobby-tail {
+  display: contents;
+}
+/* a wide screen (2.1.2, the Desktop board): two columns, the pitch and its teams at
+   the left, tonight's games, the match and About this pitch at the right; the notes
+   and START across both */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .lobby-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    grid-template-areas:
+      "main side"
+      "tail tail";
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: 32px;
+    width: min(1120px, 100%);
+    /* one screen: each column scrolls on its own, START always at the foot */
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
+    margin: auto;
+  }
+  .lobby-main,
+  .lobby-side {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .lobby-main {
+    display: block;
+    grid-area: main;
+    min-width: 0;
+    /* the lobby's container queries measure the column the teams are in */
+    container: lobby / inline-size;
+  }
+  .lobby-side {
+    display: block;
+    grid-area: side;
+    min-width: 0;
+    padding-left: 24px;
+    border-left: 2px solid var(--hairline);
+  }
+  .lobby-tail {
+    display: block;
+    grid-area: tail;
+  }
+}
 /* the pitch's own name under the kicker (2.1, accounts on), in the display face, and
    the host's SPIN AGAIN beside it */
 .lobby-pitch-name {
@@ -2275,7 +2323,8 @@ body.game {
 .you-caption {
   color: var(--muted);
 }
-.options > .you {
+.options > .you,
+.lobby-main > .you {
   margin-top: 6px;
 }
 /* a side of several's team name in the lobby */
