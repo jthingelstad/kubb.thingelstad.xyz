@@ -74,6 +74,32 @@ export function createPushReceiver({
       req.headers["idempotency-key"],
       limits,
     );
+    // a read, not a push: the pitch's record for the pitch server, when the pitch opens
+    // (API.md "Pushes"). Nothing is kept or counted; null without a record (or without
+    // the accounts table), and the pitch opens as a pitch from before 3.0
+    if (p.topic === "record") {
+      let record = null;
+      let failed = false;
+      if (watch)
+        try {
+          record = await watch.record(p.body);
+        } catch (error) {
+          failed = true;
+          log({
+            event: "error",
+            error: "record",
+            name: error?.name,
+            message: error?.message,
+          });
+        }
+      if (failed)
+        throw new ApiError(
+          "unavailable",
+          "The pitch's record could not be read.",
+        );
+      log(pushLine(p, scope, { kept: false, found: record !== null }));
+      return { ok: true, pitch: record };
+    }
     // the day's pushes, every pitch together (API.md "The day's caps")
     const room = await withinDay(p, raw.length);
     if (room === "full") {
@@ -128,6 +154,18 @@ export function createPushReceiver({
         ? "kept"
         : "had";
       if (recorded === "kept") did("pitch-open");
+      // a couch pitch remembers its first opening (social.mjs opened); best effort
+      if (watch?.opened)
+        try {
+          await watch.opened({ pitch: p.pitch, made: p.made });
+        } catch (error) {
+          log({
+            event: "error",
+            error: "opened",
+            name: error?.name,
+            message: error?.message,
+          });
+        }
     } else if (p.topic !== "keep") {
       if (!recordPush)
         throw new ApiError("unavailable", "Pushes are not recorded here.");
