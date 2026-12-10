@@ -223,7 +223,7 @@ assert.equal(
 // in the page, the same ways in on the game's own host
 const launcher = await read("play/index.html");
 for (const mark of [
-  'data-pitch=""',
+  'data-pitch="?make=1"',
   'data-pitch="?solo=1"',
   'data-pitch="?watch=1"',
   `href="${base}/practice/"`,
@@ -235,7 +235,7 @@ for (const mark of [
     `/#play has ${mark}`,
   );
 for (const mark of [
-  'data-pitch=""',
+  'data-pitch="?make=1"',
   'data-pitch="?solo=1"',
   'data-pitch="?watch=1"',
   'href="/practice/"',
