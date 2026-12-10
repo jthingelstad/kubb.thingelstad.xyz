@@ -790,7 +790,8 @@ export class Pitch {
 
   // Signed in while on the pitch (the making card): the card token kept while signed
   // out is renewed and the pitch joined again with it, so the games played here carry
-  // the account (PROTOCOL.md 3b). Waits, a few seconds at most, for the pitch to be open.
+  // the account (PROTOCOL.md 3b). Waits, a few seconds at most, for the new connection's
+  // `joined` (rejoin() leaves the status "open" while its new socket connects).
   async joinSignedIn(room) {
     if (!this.cardKeep || !this.pitches) return;
     let token = null;
@@ -801,7 +802,7 @@ export class Pitch {
     }
     if (!token || this.room !== room) return;
     room.rejoin();
-    for (let i = 0; i < 40 && room.status !== "open"; i++)
+    for (let i = 0; i < 40 && !(room.joined && room.status === "open"); i++)
       await new Promise((r) => setTimeout(r, 100));
   }
 
