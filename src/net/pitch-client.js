@@ -75,6 +75,8 @@ const FINAL = new Set([
   "bad-key",
   // this client speaks a revision the pitch no longer takes: a new page is needed
   "update",
+  // 3.0: the pitch's record has faded (PROTOCOL.md 4d), with `pitch` { name, scene }
+  "faded",
 ]);
 /** The protocol revision this client speaks (PROTOCOL.md section 3a). */
 export const REVISION = 2;
@@ -245,6 +247,8 @@ export class PitchClient {
     // at revision 3, () => the card token or null
     rev = REVISION,
     card = null,
+    // the PIN to send on the first join (3.0: the maker's own, PROTOCOL.md 4d)
+    pin = null,
   }) {
     if (!PITCH_CODE.test(pitch ?? ""))
       throw new PitchError("bad-pitch", "That is not a pitch code.");
@@ -258,7 +262,8 @@ export class PitchClient {
     this.rev = rev === REVISION_CARDS ? REVISION_CARDS : REVISION;
     this.card = typeof card === "function" ? card : null;
     this.cardStatus = null; // joined's `card`: { taken, why?, message? }, or null
-    this.pin = null; // the PIN this player typed, in memory only (PROTOCOL.md 4c)
+    // the PIN this player typed, in memory only (PROTOCOL.md 4c)
+    this.pin = typeof pin === "string" && pin ? pin : null;
     this.pinOn = false; // the pitch has a PIN
     this.pinJoins = 0; // joins with a PIN on this socket
     this.renewed = false; // a refused key has been given up for a new member id once
@@ -1011,7 +1016,18 @@ export class PitchClient {
       return;
     }
     if (!this.joined && FINAL.has(m.code)) {
-      const err = new PitchError(m.code, m.message || "Refused.");
+      const err = new PitchError(
+        m.code,
+        m.message || "Refused.",
+        m.code === "faded" && m.pitch && typeof m.pitch === "object"
+          ? {
+              pitch: {
+                name: typeof m.pitch.name === "string" ? m.pitch.name : null,
+                scene: typeof m.pitch.scene === "string" ? m.pitch.scene : null,
+              },
+            }
+          : {},
+      );
       this.stop();
       this.setStatus("closed");
       if (!this.ever) this.readyReject(err);

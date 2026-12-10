@@ -112,7 +112,7 @@ export function playingNow(
     "div.find-section.find-empty",
     { hidden: true, "data-test": "find-empty" },
     h("p.find-none", W.nobodyOn),
-    link(W.startPitch, "/p/", "find-empty-start", "btn small go"),
+    link(W.startPitch, "/p/?make=1", "find-empty-start", "btn small go"),
   );
   const houseBox = h(
     "div.find-section",
@@ -147,7 +147,7 @@ export function playingNow(
   );
   const nearStart = h(
     "a.btn.small",
-    { href: "/p/", "data-test": "find-near-start", hidden: true },
+    { href: "/p/?make=1", "data-test": "find-near-start", hidden: true },
     W.startPitch,
   );
   const nearBox = h(

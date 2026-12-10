@@ -145,9 +145,33 @@ to others, nearby, or with a PIN." and SIGN IN. A couch pitch is Invite only, ne
 listed, with no place and no PIN. SIGN IN opens the sign-in sheet; signed in, the card
 comes back with every step, on the scene picked; closed, it says "Not signed in. You can
 still start this couch pitch." With accounts off there is no sign-in and the card asks
-every step it can, as in web 1.74.0. How long a couch pitch lasts, and the pitch record
-that a lasting pitch's choices move into, are the api's and the pitch server's (later);
-today both kinds write the document and the pitch server as below.
+every step it can, as in web 1.74.0. How long a couch pitch lasts is the pitch server's
+(24 hours after the last person leaves, PROTOCOL.md 4d).
+
+**The pitch record** (web 1.76.0; API.md "The pitch record", PROTOCOL.md 4d). START A
+PITCH links go to `/p/?make=1` (the home's buttons, Playing now's, a join error's), and
+with the `pitches` and `accounts` switches on and engine 3.0 the card comes **before** the
+page joins anything. MAKE THE PITCH sends `POST /api/pitches`: signed in, `{ name, scene,
+mode, point? (nearby only), pin? }`; a guest, `{ name, scene, couch: true }` (with names
+off the name is spun from the scene's words, as the api takes only the engine's names).
+The api answers the pitch and its 12-letter code; the page takes that code as its address
+(`/p/<code>`, `make` and `open` dropped) and joins it, its first join carrying the PIN like
+anyone's. The pitch server writes the scene, who can find it and the name into the first
+lobby from the record; the maker's page, its host, then writes the game's options and
+`setPitch` with the same three fields, which settles the scene's surface, set and wind and
+changes nothing the record holds. A refusal (`bad-name`, `bad-point`, `slow-down`,
+`signed-out`, any other) is said in the card, which stays. On a pitch the api made
+(`fixed`: this page made it, or the server refused a change `fixed`, said as "This pitch
+keeps the name and scene it was made with.") the page sends no `pin` frame and no scene or
+name change: no SPIN AGAIN. The web does not ask `GET /api/pitch/<code>` on a join (a
+pitch from before 3.0 would log a 404 on every join); `findingApi().pitchRecord` is the
+call, and a code with no record answers 404, from CloudFront as HTML, so the status
+decides. A write that changes a game option from anyone but the host is refused
+`not-host`, said as "Only the host can change that." A faded pitch's join is refused `faded` with its name and scene: the card "This
+pitch has faded." on its scene, under its name, "Nobody has played here in a long time.
+Its games are kept, but no new game starts here. Start a pitch of your own.", START A
+PITCH and HOME. With a switch off, or a link without `make=1` to a pitch nobody has
+written, the card is shown over the new pitch and writes the document as below.
 
 MAKE THE PITCH (go) and CANCEL (home). MAKE lists the place first (Open, nearby: PUT
 `pitch/<code>/place` with `listed: true` and the maker's proof); a refusal is said in
@@ -953,6 +977,14 @@ keep these the same, or the two disagree on screen:
   `id`, `n`, `seq`, `a`, `h`, `snap` (and `over` on the last), resent with the same `id`
   after a reconnect and never waited for; `open` with `{ seats, state }`; `resync` on a
   gap in `s` or a hash that differs; no `keep`, no host claims.
+- The pitch record (web 1.76.0, "The pitch record" under "The lobby"): START A PITCH shows
+  the making card before any join; MAKE THE PITCH is `POST /api/pitches` (lasting signed
+  in, couch as a guest), then the page joins the api's code with the PIN on its first
+  join, and the host writes the game's options and `setPitch` with the record's fields.
+  On a 3.0 pitch: no `pin` frame, no scene or name change (no SPIN AGAIN); only the host
+  changes game options (`not-host`). A `faded` join refusal shows "This pitch has
+  faded." with its name and scene. A 404 from `GET /api/pitch/<code>` is no record,
+  whatever its body.
 - Making a pitch (web 1.74.0, "Making a pitch" under "The lobby"): one card for the new
   pitch's maker, in this order: the scene (the grouped tiles, then the Name and SHUFFLE),
   Who can find it (Invite only, Open, Open, nearby; nearby with USE MY LOCATION or a

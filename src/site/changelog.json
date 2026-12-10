@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.76.0",
+    "date": "2026-12-10",
+    "engine": "3.0.0",
+    "notes": [
+      "A new pitch is made the moment you pick its scene, name and who can find it, and it keeps them. A pitch nobody has played on for a long time says it has faded."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.75.0",
     "date": "2026-12-10",
     "engine": "3.0.0",

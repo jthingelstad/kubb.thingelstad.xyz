@@ -318,6 +318,23 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
       if (proof) body.proof = proof;
       return (await call(path(code), { method: "PUT", body })).place;
     },
+    // POST pitches (3.0, API.md "The pitch record"): a lasting pitch, signed in,
+    // { name, scene, mode, point?, pin? }, or a couch pitch, { name, scene, couch: true }
+    // -> the pitch, its `code` the api's
+    async makePitch(body) {
+      return (await call("pitches", { method: "POST", body })).pitch ?? null;
+    },
+    // GET pitch/<code>: the pitch's record, or null when it has none (a pitch from
+    // before 3.0). A code with no record is a 404 that may be CloudFront's HTML, so
+    // the status decides, not the body.
+    async pitchRecord(code) {
+      try {
+        return (await call(`pitch/${encodeURIComponent(code)}`)).pitch ?? null;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }
+    },
     // GET pitches/near: from a point (the device's, src/net/where.js), else by the
     // session card's city
     async near(point = null) {

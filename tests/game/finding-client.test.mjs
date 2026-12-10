@@ -1029,3 +1029,94 @@ browserTest(
     }
   },
 );
+
+browserTest(
+  "the pitch record (3.0): START A PITCH asks the api for the pitch, then joins its code",
+  async () => {
+    const from = makePitchCode();
+    const maker = await newPage("Mighty Maple");
+    const guest = await newPage("Bold Birch");
+    try {
+      await signIn(maker, testAddress("record-maker"), "Mighty Maple");
+      // a lasting pitch, signed in: Open, with a PIN
+      await maker.goto(
+        `${env.base}/p/${from}?make=1&${over("pitches,accounts")}`,
+      );
+      await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      // the card comes before any join
+      assert.equal(
+        await maker.evaluate(() => !!window.__kubb.pitch.room),
+        false,
+      );
+      await maker.click("[data-test=make-pitch-scene-night]");
+      await maker.click('.make-pitch .seg [data-value="open"]');
+      await maker.fill("[data-test=make-pitch-pin]", "0420");
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForSelector("[data-test=lobby]");
+      await maker.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      const code = await maker.evaluate(() => window.__kubb.pitch.code);
+      assert.match(code, /^[2-9a-hjkmnp-z]{12}$/);
+      assert.notEqual(code, from, "the api's code, not the link's");
+      const url = new URL(maker.url());
+      assert.equal(url.pathname, `/p/${code}`);
+      assert.equal(url.searchParams.get("make"), null);
+      // the api keeps the record: fixed, Open, with a PIN, the maker's
+      const rec = await maker.request.get(`${env.base}/api/pitch/${code}`, {
+        headers: { origin: env.base },
+      });
+      assert.equal(rec.status(), 200, await rec.text());
+      const { pitch } = await rec.json();
+      assert.equal(pitch.scene, "night");
+      assert.equal(pitch.mode, "open");
+      assert.equal(pitch.pin, true);
+      assert.equal(pitch.couch, false);
+      assert.ok(Number.isSafeInteger(pitch.made));
+      // the document holds what the record does; the name stays (no SPIN AGAIN)
+      await maker.waitForFunction(
+        () => window.__kubb.pitch.room.doc?.pitchName != null,
+      );
+      const doc = await maker.evaluate(() => window.__kubb.pitch.room.doc);
+      assert.equal(doc.settings.scene, "night");
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        true,
+      );
+      assert.equal(doc.pitchName, pitch.name);
+      assert.equal(
+        await maker.locator("[data-test=lobby-pitch-name-spin]").isVisible(),
+        false,
+      );
+      assert.equal(await maker.evaluate(() => window.__kubb.pitch.fixed), true);
+      assert.deepEqual(maker.errors, []);
+
+      // a guest's couch pitch: the scene and its name only, no sign-in
+      const couchFrom = makePitchCode();
+      await guest.goto(
+        `${env.base}/p/${couchFrom}?make=1&${over("pitches,accounts")}`,
+      );
+      await guest.waitForSelector("[data-test=make-pitch-couch]", {
+        timeout: 30000,
+      });
+      await guest.click("[data-test=make-pitch-go]");
+      await guest.waitForSelector("[data-test=lobby]");
+      await guest.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      const couch = await guest.evaluate(() => window.__kubb.pitch.code);
+      assert.notEqual(couch, couchFrom);
+      const c = await guest.request.get(`${env.base}/api/pitch/${couch}`, {
+        headers: { origin: env.base },
+      });
+      assert.equal(c.status(), 200, await c.text());
+      const cp = (await c.json()).pitch;
+      assert.equal(cp.couch, true);
+      assert.equal(cp.mode, "invite");
+      assert.equal(cp.pin, false);
+      assert.deepEqual(guest.errors, []);
+    } finally {
+      await close(maker, guest);
+    }
+  },
+);
