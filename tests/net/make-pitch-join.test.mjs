@@ -11,11 +11,13 @@ void engine;
 function pitchWith({ token = "tw1.card", pitches = true } = {}) {
   const room = {
     status: "open",
+    joined: true,
     rejoined: 0,
+    // as PitchClient's: the status stays "open", joined clears until the new joined
     rejoin() {
       this.rejoined++;
-      this.status = "connecting";
-      setTimeout(() => (this.status = "open"), 20);
+      this.joined = false;
+      setTimeout(() => (this.joined = true), 50);
     },
   };
   const p = Object.create(Pitch.prototype);
@@ -36,7 +38,7 @@ test("signed in on the card: the card token is renewed, the pitch joined again a
   await p.joinSignedIn(room);
   assert.equal(p.renewed, 1);
   assert.equal(room.rejoined, 1);
-  assert.equal(room.status, "open");
+  assert.equal(room.joined, true, "waited for the new connection's joined");
 });
 
 test("an account with no card, or the pitches switch off: no join again", async () => {
