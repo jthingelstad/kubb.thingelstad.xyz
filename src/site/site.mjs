@@ -93,6 +93,11 @@ export const OWNER = {
   note: shared.owner.note,
   relMe: shared.owner.rel_me,
 };
+// The Weekly Thing, Jamie's newsletter, from the same list: the footer names it and
+// /engine/ points at the issue that tells how the game was built (WEEKLY_BUILD_ISSUE).
+const weekly = shared.sites.find((site) => site.id === "weekly");
+export const WEEKLY = { name: weekly.name, url: weekly.url };
+export const WEEKLY_BUILD_ISSUE = `${weekly.url}archive/356/`;
 
 // Links to Jamie's other sites carry ?ref=kubb-<placement>, so Tinylytics'
 // Sources report on the far side shows where a click came from. Identity

@@ -29,6 +29,8 @@ import {
   TESTFLIGHT_URL,
   VISION_IN_STORE,
   WEB_REPO,
+  WEEKLY_BUILD_ISSUE,
+  ref,
 } from "./site.mjs";
 
 // A WebP's width and height from its header (VP8X, VP8 or VP8L).
@@ -844,6 +846,7 @@ ${piecesSection(config.pieces)}
 <section class="frame prose" aria-labelledby="open">
   <h2 class="display" id="open">Open source</h2>
   <p>The engine is open source under the MIT license, on GitHub as ${external(ENGINE_REPO, "kubb-engine")}. So are ${external(WEB_REPO, "the web game")}, ${external(IOS_REPO, "the iPhone app")} and ${external(PLAYDATE_REPO, "the Playdate game")}.</p>
+  <p>Jamie wrote about building the game and its engine in his newsletter: <a href="${ref(WEEKLY_BUILD_ISSUE, "engine")}">Weekly Thing 356, Throwing Wood</a>.</p>
 </section>
 ${signup()}`;
   return page({
