@@ -137,7 +137,7 @@ credentials; any answer, `429 too-many` included, is final.
 
 `g`: `mode` (`solo` or `watch`), `start` (the first snapshot), `actions` (at most 4000),
 optional `hashes` (one an action), `file`, `client`, `engine`. At most 256 KB. Answer
-`{ "ok": true }`. Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
+`{ "ok": true }` (and `tag`, the match's, when a signed-in match was kept for badges: "Tags"). Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
 matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
 `429 too-many`, which the web takes as any failed send (the match waits on the device
 and is tried once more on a later load). The iPhone app sends no `game`.
@@ -587,8 +587,8 @@ apps call none of them before 2.1.
 The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
 me", "Watch a pitch"); they are closed the same way.
 
-`account` is `{ id, email, newsletter, card, created }`: `id` 16 characters of
-base64url, `newsletter` a boolean, `card` null until one is saved, else `{ name, king,
+`account` is `{ id, tag, email, newsletter, card, created }`: `id` 16 characters of
+base64url, `tag` the player's tag ("Tags"), `newsletter` a boolean, `card` null until one is saved, else `{ name, king,
 city }`, `created` the time it was made (epoch ms). A `city` is `{ name, region, country,
 lat, lon }` with `lat` and `lon` rounded to 0.1 degree (about 10 km: enough for "near
 me", not enough to find anyone). `king` is a scene id of the engine's catalogue (`day`,
@@ -901,6 +901,54 @@ its record has `mode` `nearby` when listed and null otherwise (its lobby keeps s
 open or not), and it fades from its last game. A place with no maker, and a code with no
 place, stay rooms from before 3.0.
 
+## Tags
+
+The plan's "Tags" (Jamie, 2026-12-10: names "can be changed and are not unique", so each
+player, pitch and game shows a tag that is "immutable and guaranteed unique"; "Tags become
+the unique IDs"). A tag is `#` and 8 characters of `23456789ABCDEFGHJKMNPQRSTVWXYZ`
+(`#K7QM3RXT`), the engine's one form (3.0.2, `names.tag`): the api keeps and answers
+it so, `#` and capitals, and a link or a call's path carries the 8 characters alone. Players,
+pitches and games share one pool, and a tag is never used again. The code is `tags.mjs`.
+
+- **Who gets one.** An account when it is made; a lasting pitch when it is made; a game
+  when the api keeps it: every game on a pitch (a Quick Pitch's too) and a signed-in
+  player's match on one device kept for badges (`game`). A guest, a bot and a Quick Pitch
+  get none. Things made before tags got theirs from one backfill (`tools/tags-backfill.mjs`).
+- **How.** A random tag, put to `tag#<TAG>` only if absent (another draw on a collision,
+  at most 8), then to the thing's own row only if absent: two makers racing keep the first
+  tag and the loser's row is deleted. Primary keys do not change: a tag is how people see
+  and find a thing, never a key, and a pitch's tag is not its code.
+- **Where it travels.** `account`'s `tag`; `pitch`'s `tag` (`pitches`, `pitch/<code>`,
+  `account/pitches`; null for a Quick Pitch); the pitch record push's `pitch.tag`, which the
+  pitch server writes into the game document; `replay`'s `tag` (the match served) and each
+  `games` line's; `game`'s answer `{ ok, tag }` when a signed-in match was kept; `share`'s
+  `tag`; the export's account, pitches and each match. Deleting an account keeps its tags'
+  rows as `{ kind, gone }`, with no account, so they are never used again and find nothing.
+
+| Call        | Method | Query | Answer                                   |
+| ----------- | ------ | ----- | ---------------------------------------- |
+| `tag/<TAG>` | GET    |       | `200 { kind, tag, ... }` or `404 no-tag` |
+
+The tag with or without `#` (`%23`), any case. No session is needed and none changes the
+answer. 120 an hour from one network (`429 slow-down`). The answer by `kind`:
+
+- `player`: `{ player: { tag, name, king, country, adorn?, badges?, pitches } }`,
+  what the card already shows the players on a pitch (`pitches` its `p`), never the account id, address or city.
+- `pitch`: `{ pitch }`, its card (`pitch/<code>`'s, without `code`, `point` and `mine`)
+  with `join`, true for an Open or Open nearby pitch that has not faded, and `players`.
+  Only then does it carry `code`: an Invite only pitch shows its name and mode, never its
+  code, and nobody's PIN.
+- `game`: `{ game: { tag, n, at, sealed, pitch, result, players, expired }, replay }`.
+  `pitch` is `{ tag, name }` (null for a shared match), `result` the kept result
+  (`replay`'s), `players` each seat `{ side, name, tag, bot }` (a guest has a null tag, a
+  bot `bot: true`), and `replay` the kept replay while it is open ("The replay window"),
+  else null with `expired` true. A device match has no replay and `expired` true. It
+  never carries a pitch code.
+
+An unknown tag, a deleted account's and a Quick Pitch's are `404 no-tag`; through
+CloudFront that 404 arrives as the site's `/404.html` ("Refusals"), so a client reads the
+status, not the body. Closed like the account calls (`503 accounts-off`).
+
 ## Pitch places
 
 A pitch's maker can give it a place (Jamie, 2026-12-08; the plan's "Pitches near me"): a
@@ -1058,8 +1106,8 @@ guests (`why: "invalid"`) until their next token.
 `throwing-wood-accounts` (the pitches stack's `AccountsTable`), kept apart from the
 pitches table: on demand, pk and sk, TTL on `exp` (seconds), point-in-time recovery on,
 kept if the stack goes. The client function's role reads and writes it; the push
-function's reads and writes only the rows Watch a pitch needs (pk `pitch#`, `acct#`,
-`device#`: never an address, a login or a limit). A row
+function's reads and writes only the rows Watch a pitch needs and a kept game's tag (pk
+`pitch#`, `acct#`, `device#`, `tag#`: never an address, a login or a limit). A row
 without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 (`hash("email", address)`).
 
@@ -1088,6 +1136,9 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                                                                                                                                                   |
 | `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                                                                                                                                                     |
 | `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                                                                                                                                              |
+| `tag#<TAG>`           | `tag`                                          | `{ kind, acct?, code?, made?, n?, mk?, at }`: what a tag names ("Tags"); `{ kind, gone }` once its account is deleted                                                                                                                                               |
+| `acct#<id>`           | `tag`, `gtag#<match>`                          | `{ tag, at }`: the account's tag; a device match's                                                                                                                                                                                                                  |
+| `pitch#<code>`        | `tag`, `gtag#<made>#<n>`                       | `{ tag, at }`: the pitch's tag; a kept game's                                                                                                                                                                                                                       |
 
 `account/export` carries the account's places (`places`), watched pitches (`watching`),
 the pitches it stopped watching (`unwatched`),
@@ -1106,7 +1157,8 @@ The account calls add `bad-email`, `not-13`, `turnstile`, `bad-code`, `bad-name`
 `bad-king` and `bad-city` 400, `signed-out` 401, `expired` 404, `slow-down` 429 and
 `accounts-off` 503 ("Accounts"). Badges add `bad-proof` 400, `not-yours` 403, `claimed`
 and `not-yet` 409 and `badges-off` 503 ("Badges"). The pitch record adds `bad-mode` and `bad-pin` 400,
-`not-owner` 403, `no-pitch` 404 and `fixed` 409 ("The pitch record").
+`not-owner` 403, `no-pitch` 404 and `fixed` 409 ("The pitch record"). Tags add `no-tag`
+404 ("Tags").
 The message is for a person; clients branch on `error`.
 
 Through CloudFront these arrive as the function wrote them: the distribution's error
@@ -1355,6 +1407,7 @@ list. Adding a field is a decision made there.
 | `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                                           |
 | `pitch-make`     | a pitch was made (`POST pitches`)                  | `kind` (`quick`, `invite`, `open`, `nearby`), `pin`                                                                                            |
 | `pitch-stakes`   | an owner pulled up stakes (`DELETE pitch/<code>`)  | none                                                                                                                                           |
+| `tag-lookup`     | a tag was looked up (`tag/<TAG>`)                  | `kind` (`player`, `pitch`, `game`, `none`)                                                                                                     |
 | `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `other`,

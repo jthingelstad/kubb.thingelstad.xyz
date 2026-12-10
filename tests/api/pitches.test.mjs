@@ -202,10 +202,12 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(made.status, 201, JSON.stringify(made.json));
     const p = made.json.pitch;
     assert.match(p.code, /^[2-9a-hjkmnp-z]{12}$/);
+    assert.match(p.tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/);
     assert.deepEqual(
-      { ...p, code: null },
+      { ...p, code: null, tag: null },
       {
         code: null,
+        tag: null,
         name: NAME,
         scene: "beach",
         mode: "nearby",
@@ -304,6 +306,7 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.pitch, {
       name: NAME,
+      tag: null, // a Quick Pitch has none
       scene: "beach",
       open: false,
       fixed: true,

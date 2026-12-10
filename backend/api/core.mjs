@@ -92,37 +92,15 @@ import {
 } from "./checks.mjs";
 import { accountRoute, createAccounts } from "./accounts.mjs";
 import { createWatch } from "./social.mjs";
-import { createBadges } from "./badges.mjs";
+import { createBadges, deviceMatchKey } from "./badges.mjs";
 import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
 import { logLine } from "../log.mjs";
 import { REEL_TRIES, majorMinor, reelJob, reelTag } from "../reels/tag.mjs";
-import { resultOf } from "../pages/pitch.mjs";
+import { resultOfKept } from "./kept.mjs";
+import { deviceGameTarget, pitchGameTarget } from "./tags.mjs";
 import { replayOpen } from "../../src/replay/window.js";
-
-// A kept replay's result, for an answer past the replay window: the checked team
-// names, the winner, the turn, how, the computer's side (backend/pages/pitch.mjs
-// resultOf), the winner, turn and how only once the result is verified (API.md
-// "Verified results"). Null when it cannot be read.
-function resultOfKept(item) {
-  try {
-    const r = JSON.parse(item.data);
-    if (typeof r?.snap !== "string") return null;
-    return resultOf({
-      v: item.v,
-      made: item.made,
-      n: item.n,
-      snap: r.snap,
-      cpu: item.cpu ?? null,
-      level: item.level ?? null,
-      ...(item.sealed ? { sealed: true } : {}),
-      checked: item.checked ?? null,
-    });
-  } catch {
-    return null;
-  }
-}
 
 // The renderer could not take a share's check in time: answered `why: "busy"`.
 export class ShareBusy extends Error {
@@ -334,19 +312,27 @@ export function createApi({
     did("game", gameFacts(g));
     // a signed-in player's match on one device earns badges (API.md "Badges"): only
     // with the session's cookie, never a Kid match; a failure is logged and the match
-    // is kept all the same
+    // is kept all the same. A match the account keeps gets its tag (API.md "Tags").
+    let tag = null;
     if (badger && account) {
       try {
         const acct = await account.sessionAccount(req);
         if (acct) {
           const kept = await badger.deviceGame({ acct, g });
           log({ event: "badges", kind: "device", badges: kept });
+          if (kept === "kept")
+            tag = await account.tags.assign(
+              deviceGameTarget(
+                acct,
+                deviceMatchKey(g).slice("match#device#".length),
+              ),
+            );
         }
       } catch (error) {
         failed("badges", error);
       }
     }
-    return json(200, { ok: true });
+    return json(200, { ok: true, ...(tag ? { tag } : {}) });
   }
 
   // ---------- kept replays ----------
@@ -381,12 +367,25 @@ export function createApi({
     // match's result and no replay (API.md "replay").
     const expired = !!item && !replayOpen(item.v, now());
     did("replay", { outcome: !item ? "none" : expired ? "expired" : "found" });
+    // each game's tag (API.md "Tags"), for the games of the served match's pitch
+    let tagged = new Map();
+    if (item && account?.tags)
+      try {
+        tagged = await account.tags.gameTags(code, item.made);
+      } catch (error) {
+        failed("replay tags", error);
+      }
     const head = asciiJson({
       pitch: code,
       v: item?.v ?? 0,
       at: item?.v ?? null,
       sealed: !!item?.sealed,
-      games: games.map(gameAnswer),
+      // with tags open (the accounts table): the served match's and each game's
+      ...(account?.tags ? { tag: (item && tagged.get(item.n)) ?? null } : {}),
+      games: games.map((line) => ({
+        ...gameAnswer(line),
+        ...(account?.tags ? { tag: tagged.get(line.n) ?? null } : {}),
+      })),
       ...(expired
         ? { expired: true, n: item.n ?? null, result: resultOfKept(item) }
         : {}),
@@ -629,19 +628,43 @@ export function createApi({
     return !!state?.sealed && !!kept;
   }
 
+  // A shared match's tag: the sealed pitch's one game's, given the first time it is
+  // asked for. Null when tags are closed (no accounts table) or it could not be had.
+  async function sharedTag(code) {
+    if (!account?.tags) return null;
+    try {
+      const item = await store.getReplay(code);
+      if (!item) return null;
+      return await account.tags.assign(
+        pitchGameTarget(code, item.made, item.n),
+      );
+    } catch (error) {
+      failed("share tag", error);
+      return null;
+    }
+  }
+
   async function share(req, msg) {
     const tags = {
       front: frontOf(msg?.g?.client),
       engine: engineOf(msg?.g?.engine),
     };
     // `again`: a match shared before, answered with the code it already has
-    const answer = (code, why, again = false) => {
+    const answer = async (code, why, again = false) => {
       did("share", {
         ...tags,
         outcome: code ? (again ? "again" : "shared") : "refused",
         why,
       });
-      return json(200, { code, v: code ? 1 : 0, ...(why ? { why } : {}) });
+      // the shared game's tag (API.md "Tags"): its link is /t/<tag>, which never
+      // carries the code
+      const tag = code ? await sharedTag(code) : null;
+      return json(200, {
+        code,
+        v: code ? 1 : 0,
+        ...(tag ? { tag } : {}),
+        ...(why ? { why } : {}),
+      });
     };
     const checked = checkShareMessage(msg, req.body.length, limits);
     if (checked.why) return answer(null, checked.why);

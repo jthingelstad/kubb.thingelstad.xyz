@@ -535,7 +535,10 @@ for (const kind of ["memory", "dynamo"]) {
     });
     const send = (body, cookie) =>
       s.call("POST", "/game", { body, ...(cookie ? { cookie } : {}) });
-    assert.equal((await send(game(), a.cookie)).status, 200);
+    const first = await send(game(), a.cookie);
+    assert.equal(first.status, 200);
+    // the match kept is a game with a tag (API.md "Tags")
+    assert.match(first.json.tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/);
     const kept = await rows(s.store, a.id, "match#device#");
     assert.equal(kept.length, 1);
     assert.equal(kept[0].rec.where, "device");
@@ -545,8 +548,15 @@ for (const kind of ["memory", "dynamo"]) {
     assert.deepEqual(job.game.actions, [{ type: "throw" }]);
     // the same match sent again, later (a retry): kept once, counted once
     s.advance(1000);
-    assert.equal((await send(game(), a.cookie)).status, 200);
+    const again = await send(game(), a.cookie);
+    assert.equal(again.status, 200);
+    assert.equal(again.json.tag, first.json.tag);
     assert.equal((await rows(s.store, a.id, "match#device#")).length, 1);
+    const looked = await s.call("GET", `/tag/${first.json.tag.slice(1)}`);
+    assert.equal(looked.status, 200);
+    assert.equal(looked.json.kind, "game");
+    assert.equal(looked.json.game.result.winner !== undefined, true);
+    assert.equal(looked.json.replay, null);
     // a guest's, a Kid match, watch mode, an engine before badges: kept as a record,
     // earning nothing
     const before = s.engine.jobs.length;

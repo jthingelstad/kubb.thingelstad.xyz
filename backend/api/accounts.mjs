@@ -42,6 +42,7 @@ import { ApiError, asciiJson, isObject } from "./checks.mjs";
 import { CARD, signCard } from "../pitch-server/card.mjs";
 import { SOCIAL_LIMITS, createSocial, socialRoute } from "./social.mjs";
 import { signinMail } from "./signin-mail.mjs";
+import { createTags, playerTarget } from "./tags.mjs";
 
 // The sign-in mail (signin-mail.mjs), exported here as before.
 export { signinMail };
@@ -231,6 +232,8 @@ export function createAccounts({
       name: error?.name,
       message: error?.message,
     });
+  // tags (tags.mjs, API.md "Tags"): an account's, a lasting pitch's, a kept game's
+  const tags = createTags({ store, now });
 
   // ---------- limits ----------
 
@@ -344,13 +347,17 @@ export function createAccounts({
 
   // The account as the api answers it, from its email and card rows, or null.
   async function accountOf(id) {
-    const [mail, card] = await Promise.all([
+    const [mail, card, tagRow] = await Promise.all([
       store.get(`acct#${id}`, "email"),
       store.get(`acct#${id}`, "card"),
+      store.get(`acct#${id}`, "tag"),
     ]);
     if (!mail) return null;
     return {
       id,
+      // the account's tag (API.md "Tags"): null only for an account the backfill has
+      // not reached yet
+      tag: tagRow?.tag ?? null,
       email: mail.email,
       newsletter: mail.newsletter === true,
       card: card ? { name: card.name, king: card.king, city: card.city } : null,
@@ -386,6 +393,12 @@ export function createAccounts({
       listed: false,
       created: now(),
     });
+    // its tag, at its making; one that fails is given by the backfill (API.md "Tags")
+    try {
+      await tags.assign(playerTarget(id));
+    } catch (error) {
+      failed("tag", error);
+    }
     return { id, made: true };
   }
 
@@ -434,6 +447,8 @@ export function createAccounts({
       searched,
       cityOf,
       hash,
+      tags,
+      failed,
       changesPerHour: limits.changesPerAccountHour,
     },
   });
@@ -776,13 +791,17 @@ export function createAccounts({
       sessions,
       ...(await social.exportOf(id, rows)),
       // the facts kept from each match, and the badges (API.md "Badges")
-      matches: rows
-        .filter((r) => r.sk.startsWith("match#"))
-        // the other players' accounts as a count: their ids are not this account's
-        .map((r) => ({
-          ...r.rec,
-          opponents: r.rec?.opponents?.length ?? 0,
-        })),
+      matches: await Promise.all(
+        rows
+          .filter((r) => r.sk.startsWith("match#"))
+          // the other players' accounts as a count: their ids are not this account's;
+          // the game's tag where it has one (API.md "Tags")
+          .map(async (r) => ({
+            ...r.rec,
+            opponents: r.rec?.opponents?.length ?? 0,
+            tag: await matchTag(r.sk, rows),
+          })),
+      ),
       ...(badges ? { badges: await badges.mine(id) } : {}),
     });
     return withHeaders(res, {
@@ -791,12 +810,35 @@ export function createAccounts({
     });
   }
 
+  // A kept match's tag, from its row's key: a match on one device (`match#device#<mk>`,
+  // its tag on the account's `gtag#<mk>`) or a game on a pitch
+  // (`match#<code>#<made>#<n>`, its tag on the pitch). Null when it has none.
+  async function matchTag(sk, rows) {
+    const device = /^match#device#(.+)$/.exec(sk);
+    if (device)
+      return rows.find((r) => r.sk === `gtag#${device[1]}`)?.tag ?? null;
+    const m = /^match#([^#]+)#([0-9]+)#([0-9]+)$/.exec(sk);
+    if (!m) return null;
+    try {
+      return (
+        (await store.get(`pitch#${m[1]}`, `gtag#${m[2]}#${m[3]}`))?.tag ?? null
+      );
+    } catch (error) {
+      failed("tag", error);
+      return null;
+    }
+  }
+
   async function remove(req) {
     const { id, acct } = await signedIn(req);
     const eh = hash("email", acct.email);
     const rows = await store.query(`acct#${id}`);
     // the rows elsewhere that name it first: watchers, devices, places, regulars
     await social.removeAccount(id, rows);
+    // its tags stay drawn, naming nobody (API.md "Tags")
+    for (const row of rows)
+      if ((row.sk === "tag" || row.sk.startsWith("gtag#")) && row.tag)
+        await tags.retire(row.tag, row.sk === "tag" ? "player" : "game");
     for (const row of rows) await store.del(row.pk, row.sk);
     await store.del(`email#${eh}`, "acct");
     const login = await store.get(`login#${eh}`, "link");
@@ -903,7 +945,7 @@ export function createAccounts({
     fail("not-found", "There is nothing here.");
   }
 
-  return { handle, sessionAccount };
+  return { handle, sessionAccount, tags };
 }
 
 const HEADERS = {
