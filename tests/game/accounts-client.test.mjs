@@ -5,7 +5,7 @@
 // 2026-12-09) nothing about accounts shows; with it on
 // (the local ?social=accounts),
 // Settings signs in by email and code, SEND stays off until "I'm 13 or older" is ticked,
-// a first sign-in makes the player card (a name, one of the nine kings, a city from the
+// a first sign-in makes the player card (a name, one of the 28 avatars, a city from the
 // search), and SIGN OUT, DELETE ACCOUNT and the /signin/ link page do what they say.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
@@ -237,12 +237,12 @@ browserTest(
     );
     assert.equal(
       await page.locator("[data-test=card-editor] .tile").count(),
-      9,
-      "nine kings",
+      28,
+      "every avatar",
     );
     const save = page.locator("[data-test=card-save]");
     assert.equal(await save.isDisabled(), true);
-    await page.click("[data-test=king-tile-mars]");
+    await page.click("[data-test=king-tile-mars-kubb]");
     assert.equal(await save.isDisabled(), true, "and a city");
     await page.fill("[data-test=card-city-search]", "Sai");
     await page.click("[data-test=card-place-0]");
@@ -266,12 +266,12 @@ browserTest(
     await page.waitForSelector("[data-test=account-card]");
     assert.deepEqual(api.state.account.card, {
       name: shuffled,
-      king: "mars",
+      king: "mars-kubb",
       city: CITY,
     });
     assert.match(
       await page.textContent("[data-test=account-card]"),
-      /Mars king · Saint Paul/,
+      /Mars kubb · Saint Paul/,
     );
     // the card's name is the device's name too
     assert.equal(
@@ -292,6 +292,19 @@ browserTest(
           ?.getAttribute("aria-checked") === "true",
     );
     assert.equal(api.state.account.newsletter, true);
+    // a card kept as a scene's id (made before the 28) shows picked as that scene's king
+    api.state.account.card.king = "night";
+    await page.reload();
+    await page.waitForSelector("[data-test=account-card]");
+    await page.click("[data-test=account-edit]");
+    await page.waitForSelector("[data-test=card-editor]");
+    assert.equal(
+      await page.getAttribute(
+        "[data-test=king-tile-night-king]",
+        "aria-checked",
+      ),
+      "true",
+    );
     await page.reload();
     await page.waitForSelector("[data-test=account-card]");
 

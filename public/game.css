@@ -1514,6 +1514,21 @@ body.game {
 }
 /* the profile's avatars (src/ui/king-picker.js, src/ui/art.js): round renders with
    their ring built in, centred on the tile */
+/* three to a row at every width a scene's tiles take three (TOURNAMENT KUBB wraps
+   under its picture): one scene's king, kubb and baton a row */
+.avatar-tiles > .tile {
+  flex-basis: calc((100% - 12px) / 3);
+}
+@media (min-width: 600px) {
+  .avatar-tiles > .tile {
+    flex-basis: calc((100% - 16px) / 3);
+  }
+}
+@media (max-width: 359px) {
+  .avatar-tiles > .tile {
+    flex-basis: calc((100% - 6px) / 2);
+  }
+}
 .avatar-tiles .tile img.avatar {
   display: block;
   width: min(72%, 96px);

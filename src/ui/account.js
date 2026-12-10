@@ -68,7 +68,7 @@ export const ACCOUNT_TEXT = {
   cardLead:
     "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country.",
   name: "Name",
-  king: "King",
+  king: "Avatar",
   city: "City",
   cityPrompt: "Search for your city",
   cityNone: "No city by that name. Try another spelling.",

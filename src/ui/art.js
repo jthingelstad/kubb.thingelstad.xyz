@@ -11,10 +11,10 @@
 import { h } from "./dom.js";
 import LIST from "./art-list.json" with { type: "json" };
 
-// What a profile can pick. "kings": the nine scene kings, stored as the scene's id (what
-// the api checks before the 28 avatars); "all": every avatar, stored as its id (Jamie,
-// 2026-12-09: any avatar can be picked), once the api takes them.
-export const AVATARS_PICKABLE = "kings";
+// What a profile can pick. "all": every avatar, stored as its id (Jamie, 2026-12-09: any
+// avatar can be picked; the api and pitch server take them since 2026-12-10); "kings":
+// the nine scene kings, stored as the scene's id, as before.
+export const AVATARS_PICKABLE = "all";
 
 export const ART_LIST = LIST;
 const SIZES = LIST.sizes;
@@ -82,5 +82,11 @@ export function avatarName(king, sceneNames = []) {
 export function avatarChoices(sceneNames = [], pickable = AVATARS_PICKABLE) {
   if (pickable !== "all")
     return sceneNames.filter(([s]) => SCENES.has(s)).map(([s, n]) => [s, n]);
-  return LIST.avatars.map((a) => [a.id, avatarName(a.id, sceneNames)]);
+  // a scene's king, kubb and baton to a row of three; Techno's B kubb, the one fourth,
+  // goes last so the rows stay whole
+  const order = [
+    ...LIST.avatars.filter((a) => !a.team || a.team === "A"),
+    ...LIST.avatars.filter((a) => a.team && a.team !== "A"),
+  ];
+  return order.map((a) => [a.id, avatarName(a.id, sceneNames)]);
 }

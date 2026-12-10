@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.64.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "Pick any of 28 pictures for your profile: a king, a kubb or a baton in each scene."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.63.0",
     "date": "2026-12-10",
     "engine": "2.1.2",
