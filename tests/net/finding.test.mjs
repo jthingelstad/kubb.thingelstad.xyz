@@ -107,6 +107,7 @@ test("GET /open's answer is read row by row; anything not as the protocol says g
         free: 8,
         level: "club",
         country: "Sweden",
+        pin: true,
       },
       { pitch: "k7mpq2rstwxz", players: 2, seats: 2, free: 0, level: "pro" },
       {
@@ -140,6 +141,11 @@ test("GET /open's answer is read row by row; anything not as the protocol says g
       ["k7mpq2rstwxy", 8, "club", "Sweden"],
       ["k7mpq2rstwx3", 1, null, null],
     ],
+  );
+  // a pitch with a PIN (PROTOCOL.md 4c) carries pin: true; anything else is false
+  assert.deepEqual(
+    r.join.map((g) => g.pin),
+    [true, false],
   );
   assert.deepEqual(r.watch[0].score, { A: 3, B: 1 });
   assert.equal(r.watch[1].score, null);

@@ -73,6 +73,7 @@ import {
 } from "./seats.js";
 import { Lobby, SEAT_SAYS, LEVEL_WORD } from "../ui/lobby.js";
 import { welcomeCard, firstVisit, openJoinCode } from "../ui/welcome.js";
+import { pinGate, pinRow } from "../ui/pin.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
 import { prefs } from "../game/prefs.js";
@@ -515,6 +516,13 @@ export class Pitch {
     // 2.1: a busy house copy sends this player on to the next (PROTOCOL.md 4b)
     room.on("house", ({ go }) => this.toHouseCopy(go));
     room.on("card", (c) => this.onCard(c));
+    // the PIN (2.1.2, PROTOCOL.md 4c): asked for before a new member is made; whether
+    // the pitch has one
+    room.on("pin-ask", (a) => this.askPin(a));
+    room.on("pin", () => {
+      if (!this.room?.pinOn) this.pinDigits = null;
+      this.pinUi?.update();
+    });
     room.on("failed", (err) => {
       if (this.ready) this.joinFailed(err);
     });
@@ -539,6 +547,7 @@ export class Pitch {
 
   async onReady() {
     clearTimeout(this.stuckTimer);
+    this.closePinGate();
     const room = this.room;
     if (this.lobby.note.textContent.startsWith("Still trying"))
       this.lobby.say("");
@@ -727,6 +736,16 @@ export class Pitch {
         host: () => !!this.room?.isHost(),
         set: (open) => this.setAccess(open),
       },
+      // the PIN (2.1.2): never on a house pitch
+      pin: this.room?.doc?.house
+        ? null
+        : (this.pinUi = pinRow({
+            host: () => !!this.room?.isHost(),
+            on: () => !!this.room?.pinOn,
+            // the digits only once the pitch says it has a PIN (a refused set shows none)
+            digits: () => (this.room?.pinOn ? (this.pinDigits ?? null) : null),
+            set: (pin) => this.setPin(pin),
+          })),
     });
     this.lobby.setFinding(this.placeUi.el);
     this.placeUi.refresh();
@@ -952,6 +971,51 @@ export class Pitch {
       this.lobby.show();
       this.renderLobby();
     }
+  }
+
+  // ---------- the PIN (src/ui/pin.js; PROTOCOL.md 4c) ----------
+
+  // The pitch refused the join for its PIN: needed, wrong or wait. The gate stands over
+  // the page until a join with the right PIN is taken (onReady closes it).
+  askPin({ why, retry, pitch }) {
+    clearTimeout(this.stuckTimer);
+    if (this.pinGateUi) {
+      this.pinGateUi.ask(why, retry);
+      return;
+    }
+    this.welcomeClose?.();
+    const gate = pinGate(this.ui, {
+      pitch,
+      game: this.game,
+      onJoin: (digits) => this.room?.joinWithPin(digits),
+      // a player may watch instead; watching asks for the PIN too
+      onWatch: this.observe ? null : () => this.justWatch(),
+      onCancel: () => this.home(),
+    });
+    this.pinGateUi = gate;
+    // the page under it is inert while it stands (as the other sheets)
+    this.pinInert = [...this.ui.children].filter(
+      (c) => c !== gate.el && !c.inert,
+    );
+    for (const c of this.pinInert) c.inert = true;
+    if (why !== "needed") gate.ask(why, retry);
+  }
+
+  closePinGate() {
+    if (!this.pinGateUi) return;
+    this.pinGateUi.close();
+    this.pinGateUi = null;
+    for (const c of this.pinInert ?? []) c.inert = false;
+    this.pinInert = null;
+    if (this.welcoming) this.showWelcome();
+  }
+
+  // The host's PIN: sent to the pitch and kept in memory on this device only, to show
+  // here for the life of the pitch (never stored)
+  setPin(pin) {
+    if (!this.room?.isHost()) return;
+    if (!this.room.setPin(pin)) return;
+    this.pinDigits = pin;
   }
 
   // JUST WATCH: the same link as an observer (docs/OBSERVER.md). The page joined as a

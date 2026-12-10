@@ -258,6 +258,9 @@ export class PitchClient {
     this.rev = rev === REVISION_CARDS ? REVISION_CARDS : REVISION;
     this.card = typeof card === "function" ? card : null;
     this.cardStatus = null; // joined's `card`: { taken, why?, message? }, or null
+    this.pin = null; // the PIN this player typed, in memory only (PROTOCOL.md 4c)
+    this.pinOn = false; // the pitch has a PIN
+    this.pinJoins = 0; // joins with a PIN on this socket
     this.renewed = false; // a refused key has been given up for a new member id once
     this.kicked = false; // the host took this member off the pitch
     // The running match's start and log, for the engine's rebuild: { n, start: { snap,
@@ -356,6 +359,7 @@ export class PitchClient {
     }
     this.ws = ws;
     this.joined = false;
+    this.pinJoins = 0;
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.lastHeard = this.now();
@@ -401,6 +405,8 @@ export class PitchClient {
       if (typeof token === "string" && token) m.card = token;
     }
     if (this.key) m.key = this.key;
+    // the PIN this player typed (PROTOCOL.md 4c): carried on every join until joined
+    if (this.rev >= REVISION_CARDS && this.pin) m.pin = this.pin;
     if (this.ever) m.v = this.v;
     if (this.at.n != null) {
       m.n = this.at.n;
@@ -540,6 +546,9 @@ export class PitchClient {
         return this.onRefused(m);
       case "cast":
         return this.emit("cast", { from: m.m, d: m.d, ts: m.ts, s: m.s });
+      // the pitch's PIN set or cleared (PROTOCOL.md 4c): unstamped
+      case "pin":
+        return this.setPinOn(m.pin === true, m.by ?? null);
       case "error":
         return this.onError(m);
       case "log":
@@ -697,8 +706,33 @@ export class PitchClient {
     this.whole(m);
   }
 
+  // Whether the pitch has a PIN (a revision 3 `joined`, `state` or `pin` frame)
+  setPinOn(on, by = null) {
+    if (on === this.pinOn) return;
+    this.pinOn = on;
+    this.emit("pin", { on, by });
+  }
+
+  /** Join again with the PIN typed (after a `pin-ask`). A few joins on one socket are
+   *  `rate`, so past three the socket is dropped and dialled again, with the PIN. */
+  joinWithPin(pin) {
+    this.pin = pin;
+    if (this.joined) return;
+    if (++this.pinJoins > 3 || !this.sendRaw(this.joinMessage())) {
+      try {
+        this.ws?.close();
+      } catch {}
+    }
+  }
+
+  /** The host's PIN: four digits, or null to clear it (PROTOCOL.md 4c). */
+  setPin(pin) {
+    return this.send({ t: "pin", pin });
+  }
+
   // joined and state: everything at once.
   whole(m) {
+    if (this.rev >= REVISION_CARDS) this.setPinOn(m.pin === true);
     this.s = m.s ?? this.s;
     this.host = m.host ?? null;
     this.members = [...(m.members ?? [])];
@@ -951,6 +985,16 @@ export class PitchClient {
 
   onError(m) {
     if (m.code === "replaced") return this.replaced(m.why === "kicked");
+    // a pitch with a PIN (PROTOCOL.md 4c): no member made; the page asks for it and
+    // joins again with joinWithPin. why: needed, wrong, or wait (retry ms)
+    if (m.code === "pin" && !this.joined) {
+      this.emit("pin-ask", {
+        why: ["needed", "wrong", "wait"].includes(m.why) ? m.why : "needed",
+        retry: Number.isFinite(m.retry) ? m.retry : null,
+        pitch: m.pitch && typeof m.pitch === "object" ? m.pitch : null,
+      });
+      return;
+    }
     // revision 2: the member id this browser kept is someone else's on this pitch now
     // (the pitch was wiped and made again, or another took the id first): once, a new
     // member id of its own, joined on the same socket

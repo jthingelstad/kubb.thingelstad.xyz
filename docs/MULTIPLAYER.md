@@ -773,6 +773,32 @@ revision 3 and the house redirect against the pitch core) and
 `tests/game/finding-client.test.mjs` (the home, a house pitch, a card seen by another
 player, WATCH, a place set by location and found near) hold it; `tools/pitch-dev.mjs` takes the Worker's switches as `env`.
 
+### The PIN
+
+2.1.2's PIN (the Pin board; PROTOCOL.md section 4c, dark until the pitch server's
+`PITCH_PIN` is on): an optional lock on a pitch, like a meeting passcode. The long link
+still finds the pitch; with a PIN, someone new needs the link and the PIN to play or watch.
+`src/ui/pin.js` draws it; `PitchClient` carries it.
+
+- **The host sets it** in the lobby's place block, under Who can find it: "PIN to get in
+  (optional)", four numbers and SAVE, or CLEAR (`pinRow`). It goes as
+  `{ t: "pin", pin }` (`PitchClient.setPin`). The digits stay in this page's memory only,
+  shown in the field once the pitch says it has a PIN, for the life of the page (never
+  stored). Every other player reads "This pitch has a PIN. Ask the host." A host on
+  another device, or after a reload, sees that the pitch has one and may type a new one
+  or CLEAR. Never on a house pitch.
+- **Arriving** (`pinGate`): a join refused `pin` makes no member, and the page stands a
+  card over itself: the scene, "YOU'RE INVITED · PARK", the pitch's name, "Mighty
+  Maple's pitch has a PIN. Ask them for it.", four boxes, JOIN, a number pad on a
+  touchscreen (a computer types), JUST WATCH and CANCEL. JOIN joins again on the same
+  socket with the PIN (`joinWithPin`; past three on one socket, a new socket). Wrong:
+  "That's not the PIN. Check with Mighty Maple.", the digits staying. Five wrong from one
+  place: "Too many tries. Try again in 10 minutes.", JOIN off until then. JUST WATCH
+  is the observer link, which asks for the PIN too. A member already on the pitch is
+  never asked.
+- **Playing now** shows a lock and "PIN" on a listed pitch whose entry has `pin: true`;
+  its JOIN opens the link, whose welcome asks for the PIN.
+
 ## The edges
 
 - **Late arrival**: a browser that arrives during a match gets the whole match in its
