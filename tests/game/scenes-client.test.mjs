@@ -214,6 +214,17 @@ browserTest(
         ),
       );
       assert.ok(o.left >= t.right, "the options beside the scenes");
+      // the window narrows (a tablet turned upright): the tiles stack over the options,
+      // nothing wider than the screen, then back
+      await page.setViewportSize({ width: 768, height: 1024 });
+      const narrow = await page.evaluate(() => ({
+        over: document.documentElement.scrollWidth - innerWidth,
+        stacked:
+          document.querySelector(".solo-side").getBoundingClientRect().top >=
+          document.querySelector(".solo-scenes").getBoundingClientRect().bottom,
+      }));
+      assert.deepEqual(narrow, { over: 0, stacked: true });
+      await page.setViewportSize({ width: 1280, height: 768 });
       // a tile: the plate, the pitch behind, and the match
       await page.click("[data-test=solo-tile-snow]");
       assert.equal(await plate(page, "solo-scene"), "snow");
