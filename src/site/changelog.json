@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.74.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "A new pitch asks once for its scene, who can find it and a PIN. They stay with the pitch.",
+      "No account? Start a couch pitch for the people you send the link to. Sign in to make a pitch others can find.",
+      "The lobby shows the pitch's choices, and the host still sets each game's options."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.73.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

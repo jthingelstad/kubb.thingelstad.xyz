@@ -346,9 +346,14 @@ browserTest(
   },
 );
 
-async function join(code, name) {
+// make: the page that makes the pitch sees the card that asks its scene (2.1.2)
+async function join(code, name, { make = false } = {}) {
   const ctx = await env.browser.newContext(VIEWPORTS.desktop);
   await played(ctx);
+  if (make)
+    await ctx.addInitScript(() =>
+      localStorage.setItem("kubb:testMakePitch", '"on"'),
+    );
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
@@ -360,6 +365,7 @@ async function join(code, name) {
     `${env.base}/p/${code}?nohowto=1&scene=neon&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
   );
   await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+  if (make) return page;
   await page.waitForSelector("[data-test=lobby]");
   // the name a player picks in the lobby's name row
   await page.evaluate((n) => window.__kubb.game.setPlayerName(n), name);
@@ -379,26 +385,38 @@ const sceneShown = (page, label) =>
   );
 
 browserTest(
-  "a pitch on 0.9 or newer: the host sets the Scene, a guest and a late joiner see it, the match draws it on every page",
+  "a pitch on 0.9 or newer: its maker picks the Scene once, a guest and a late joiner see it, nobody changes it, the match draws it on every page",
   async () => {
     const code = makePitchCode();
-    const host = await join(code, "Happy Hazel");
-    const guest = await join(code, "Lucky Larch");
-    const pages = [host, guest];
+    const host = await join(code, "Happy Hazel", { make: true });
+    const pages = [host];
     try {
-      assert.equal(await plate(host, "lobby-scene"), "day");
-      // CHANGE is the host's only
-      assert.ok(await host.$("[data-test=lobby-scene-change]"));
+      // the card that makes the pitch: the scene first, its tiles grouped as the
+      // scene picker's; ?scene= is never a pitch's (the last pick is, else Park)
+      await host.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
       assert.equal(
-        (await drawn(guest)).page,
+        await host.getAttribute(
+          "[data-test=make-pitch] [role=radio][aria-checked=true]",
+          "data-value",
+        ),
         "day",
-        "?scene= is not a pitch's",
       );
+      await host.click("[data-test=make-pitch-scene-night]");
+      assert.match(
+        await host.textContent("[data-test=make-pitch-scene-line]"),
+        /^Camping, Everyday\./,
+      );
+      await host.click("[data-test=make-pitch-go]");
+      await host.waitForSelector("[data-test=lobby]");
+      await host.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      const guest = await join(code, "Lucky Larch");
+      pages.push(guest);
       await host.click("[data-test=join-A]");
-      await host.click("[data-test=lobby-scene-change]");
-      await host.click("[data-test=lobby-scene-picker] [data-value=night]");
-      await host.click("[data-test=lobby-scene-picker-go]");
       await sceneShown(guest, "Camping");
+      // no CHANGE for anyone: the scene is the pitch's (Jamie, 2026-12-10)
+      assert.equal(await host.$("[data-test=lobby-scene-change]"), null);
       assert.equal(await guest.$("[data-test=lobby-scene-change]"), null);
       // the plate is the row: named for a screen reader, no label over it (the board)
       assert.equal(

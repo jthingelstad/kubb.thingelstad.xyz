@@ -116,7 +116,8 @@ export async function serve({
   // it is about it (its own init script setting `kubb:testScenePick`).
   // Nor does one end its matches on the badge moment (2.1.2, the MatchEnd board: it comes
   // before the winner card and waits for a tap) unless it is about badges (its prefs
-  // setting `testMoment` to "on").
+  // setting `testMoment` to "on"). Nor does a new pitch's maker see the card that makes
+  // it (2.1.2: scene, who can find it, PIN) unless the test sets `testMakePitch`.
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...a) => {
     const ctx = await newContext(...a);
@@ -127,6 +128,8 @@ export async function serve({
         localStorage.setItem("kubb:testScenePick", '"off"');
       if (localStorage.getItem("kubb:testMoment") === null)
         localStorage.setItem("kubb:testMoment", '"off"');
+      if (localStorage.getItem("kubb:testMakePitch") === null)
+        localStorage.setItem("kubb:testMakePitch", '"off"');
     }, togo);
     return ctx;
   };

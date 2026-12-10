@@ -340,7 +340,7 @@ test("a side's team name is the document's own key, kept by the engine's reducer
   );
 });
 
-test("a host reads and writes the picked scene through the engine negotiated for the lobby", async (t) => {
+test("a host writes a game option through the engine negotiated for the lobby; the scene stays the pitch's", async (t) => {
   const mm = ENGINE;
   const calls = t.mock.method(newest, "call");
   const day = setOptions(null, { scene: "day" }, mm);
@@ -354,11 +354,19 @@ test("a host reads and writes the picked scene through the engine negotiated for
       if (d) stored = d;
     },
   };
+  const seen = (mock) => mock.mock.calls.map((c) => c.arguments[0]);
+
+  // The scene was chosen when the pitch was made (src/ui/make-pitch.js): the lobby
+  // cannot change it, and nothing is asked of the engine.
   calls.mock.resetCalls();
   await Pitch.prototype.setOption.call(host, "scene", "snow");
-  assert.equal(stored.settings.scene, "snow");
-  assert.equal(stored.options.surface, "snow");
-  const seen = (mock) => mock.mock.calls.map((c) => c.arguments[0]);
+  assert.equal(stored, day);
+  assert.deepEqual(seen(calls), []);
+
+  calls.mock.resetCalls();
+  await Pitch.prototype.setOption.call(host, "wind", "light");
+  assert.equal(stored.options.wind, "light");
+  assert.equal(stored.settings.scene, "day");
   assert.deepEqual(seen(calls), ["pitch.optionsOf", "pitch.setOptions"]);
 
   // A pick delayed by an engine load cannot change a renegotiated catalogue.
@@ -367,6 +375,6 @@ test("a host reads and writes the picked scene through the engine negotiated for
     host.roomEngine = () => ({ engine: "1.14" });
     return newest;
   };
-  await Pitch.prototype.setOption.call(host, "scene", "snow");
+  await Pitch.prototype.setOption.call(host, "wind", "light");
   assert.equal(stored, day);
 });

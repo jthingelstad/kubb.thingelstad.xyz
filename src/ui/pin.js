@@ -6,10 +6,10 @@
 //                       the arriving card: the pitch, "<host>'s pitch has a PIN", four
 //                       boxes and a number pad, JOIN, JUST WATCH and CANCEL.
 //                       -> { el, ask(why, retry), close() }
-//   pinRow({ host, on, digits, set })
-//                       the lobby's "PIN to get in (optional)": the host types four
-//                       numbers and SAVE, or CLEAR; everyone else is told the pitch has
-//                       one. -> { el, update() }
+//   pinRow({ host, on, digits })
+//                       the lobby's "PIN to get in", read only: None, or a PIN the
+//                       device that set it may SHOW; the PIN is set once, when the
+//                       pitch is made (src/ui/make-pitch.js). -> { el, update() }
 //   lockIcon()          the lock Playing now shows by a pitch with a PIN
 //
 // The digits live in memory only, on the device that set them, for the life of the
@@ -39,14 +39,13 @@ export const PIN_WORDS = {
   rowTitle: "PIN to get in",
   optional: "(optional)",
   none: "None",
-  save: "SAVE",
-  clear: "CLEAR",
-  rowNoteOff:
-    "Leave it empty and anyone with the link gets in. With four numbers here, anyone new needs the link and the PIN. People already here stay.",
-  rowNoteOn:
-    "Anyone new needs the link and this PIN. People already here stay.",
+  show: "SHOW",
+  hide: "HIDE",
+  hidden: "••••",
+  rowNoteNone: "Anyone with the link gets in.",
+  rowNoteOn: "Anyone new needs the link and this PIN.",
   rowHas: "This pitch has a PIN. Ask the host.",
-  rowHasHost: "This pitch has a PIN. Type four numbers to change it, or CLEAR.",
+  rowHasHost: "This pitch has a PIN. Only the device that set it can show it.",
   playingNow: "PIN",
 };
 const W = PIN_WORDS;
@@ -240,79 +239,57 @@ function safeSceneName(id) {
   }
 }
 
-// The lobby's PIN row. host(): this browser is the host; on(): the pitch has a PIN;
-// digits(): the PIN this device set (memory only) or null; set(pin|null) sends it.
-export function pinRow({ host, on, digits, set }) {
-  const input = h("input.pin-input", {
-    type: "text",
-    inputmode: "numeric",
-    maxlength: "4",
-    autocomplete: "off",
-    placeholder: W.none,
-    id: "pitch-pin",
-    "aria-describedby": "pitch-pin-note",
-    "data-test": "pitch-pin-input",
+// The lobby's PIN row, read only (2.1.2; Jamie, 2026-12-10: the PIN is the pitch's,
+// chosen when it is made, src/ui/make-pitch.js). host(): this browser is the host;
+// on(): the pitch has a PIN; digits(): the PIN this device set (memory only) or null.
+// Everyone reads whether it has one; the device that set it may SHOW and HIDE its
+// digits.
+export function pinRow({ host, on, digits }) {
+  let shown = false;
+  const value = h("span.opt-value.pin-value", {
+    "data-test": "pitch-pin-value",
   });
-  const saveBtn = button(W.save, () => save(), "small", {
-    "data-test": "pitch-pin-save",
-  });
-  const clearBtn = button(W.clear, () => clearPin(), "quiet small", {
-    "data-test": "pitch-pin-clear",
-  });
+  const showBtn = button(
+    W.show,
+    () => {
+      shown = !shown;
+      update();
+    },
+    "small quiet",
+    {
+      "data-test": "pitch-pin-show",
+      "aria-controls": "pitch-pin-value",
+    },
+  );
+  value.id = "pitch-pin-value";
   const note = h("p.opt-note", {
     id: "pitch-pin-note",
     "data-test": "pitch-pin-note",
   });
-  const label = h(
-    "label.opt-label",
-    { for: "pitch-pin" },
-    `${W.rowTitle} `,
-    h("span.pin-optional", W.optional),
-  );
-  const hostBox = h("div.pin-row-edit", input, saveBtn, clearBtn);
   const el = h(
     "div.opt.pitch-pin",
     { "data-test": "pitch-pin" },
-    label,
-    hostBox,
+    h("span.opt-label", W.rowTitle),
+    value,
+    showBtn,
     note,
   );
-  input.addEventListener("input", () => {
-    const v = input.value.replace(/\D/g, "").slice(0, 4);
-    if (v !== input.value) input.value = v;
-    saveBtn.disabled = !isPin(v) || v === digits();
-  });
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") save();
-  });
-  function save() {
-    const v = input.value;
-    if (!isPin(v)) return;
-    set(v);
-    update();
-  }
-  function clearPin() {
-    input.value = "";
-    set(null);
-    update();
-  }
   function update() {
     const isHost = host();
     const has = on();
-    const mine = digits();
-    el.hidden = !isHost && !has;
-    label.hidden = !isHost;
-    hostBox.hidden = !isHost;
-    if (isHost && document.activeElement !== input) input.value = mine ?? "";
-    saveBtn.disabled = !isPin(input.value) || input.value === mine;
-    clearBtn.hidden = !has && !mine;
-    note.textContent = !isHost
-      ? W.rowHas
+    const mine = has ? digits() : null;
+    if (!mine) shown = false;
+    value.textContent = !has ? W.none : mine && shown ? mine : W.hidden;
+    showBtn.hidden = !mine;
+    showBtn.textContent = shown ? W.hide : W.show;
+    showBtn.setAttribute("aria-pressed", shown ? "true" : "false");
+    note.textContent = !has
+      ? W.rowNoteNone
       : mine
         ? W.rowNoteOn
-        : has
+        : isHost
           ? W.rowHasHost
-          : W.rowNoteOff;
+          : W.rowHas;
   }
   update();
   return { el, update };

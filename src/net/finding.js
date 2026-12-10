@@ -79,7 +79,7 @@ export const FIND_WORDS = {
   nearByHere: "Nearest to where you are.",
   nearAsk: "Use your location to see listed pitches near you.",
   nearUse: "USE MY LOCATION",
-  nearNone: "No pitches set near you yet. Start one and set its place.",
+  nearNone: "No pitches near you yet. Start one and make it Open, nearby.",
   nearDenied:
     "The browser did not share your location. Allow it for this site, or add a city to your profile in Settings to search from it.",
   nearNoFix: "Your location could not be found just now. Try again.",
@@ -101,25 +101,16 @@ export const FIND_WORDS = {
   bot: "BOT",
   botSpoken: "bot",
   signedIn: "Signed in",
-  // a pitch's place, in its lobby (src/ui/pitch-place.js)
+  // a pitch's place: its lobby (src/ui/pitch-place.js) and the card that makes it
+  // (src/ui/make-pitch.js)
   placeTitle: "About this pitch",
-  placeLead:
-    "Give this pitch a name and set where it is. Open, nearby, it shows in Pitches near me for anyone nearby.",
   placeNone: "No place yet.",
-  placeEdit: "SET ITS PLACE",
-  placeSave: "SAVE",
-  placeCancel: "CANCEL",
-  placeName: "Name",
-  placeShuffle: "SHUFFLE",
   placeWhere: "Where",
   placeUseHere: "USE MY LOCATION",
   placeHereSet: "Your location, to about 1 km",
   placeKept:
     "Its spot is kept to about 1 km. Others see only how far away it is.",
   placeOrTown: "Or pick a town",
-  placeTown: "Town",
-  placeTownPrompt: "Search for its town",
-  placeSaved: "Saved.",
   placeWords: {
     "not-maker": "Only the player who made this pitch can set its place.",
     "bad-name": "That name cannot be used. Shuffle for another.",
@@ -138,8 +129,7 @@ export const FIND_WORDS = {
   visOpen: "Open",
   visNearby: "Open, nearby",
   visSignIn: "Sign in to put this pitch in Pitches near me.",
-  visUnknown: "Couldn't check where this pitch is listed. Try again.",
-  visFailed: "Couldn't change who can join. Try again.",
+  visFailed: "Couldn't make the pitch. Try again.",
   visNote: {
     invite: "Only people with the link can join.",
     open: "On Playing now: anyone can join.",
