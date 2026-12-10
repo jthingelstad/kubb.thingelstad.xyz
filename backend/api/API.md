@@ -983,7 +983,9 @@ player.
 | `account/device`       | DELETE | `{ token }`                            | `204`                         |
 
 All need a session. `watch` is `{ code, name, scene, at, auto }`, the name and scene from
-the pitch's place (null without one), `auto` true when playing there added it.
+the pitch's place (null without one), `auto` true when playing there added it. A faded
+pitch (90 days without a game, or its stakes pulled) leaves the list and is not counted
+against the 50; its `watch#` row stays.
 
 **Watching on its own** (Jamie, 2026-12-09: "you should just automatically get a
 notification when a player joins any pitch that you have played on. You could then
