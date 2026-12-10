@@ -34,6 +34,7 @@ const fixed = (extra = {}) => ({
   open: false,
   fixed: true,
   quick: false,
+  tag: null,
   opened: null,
   faded: false,
   pin: null,
@@ -65,10 +66,45 @@ test("cleanRecord takes only what it knows", () => {
     open: null,
     fixed: false,
     quick: false,
+    tag: null,
     opened: null,
     faded: false,
     pin: null,
   });
+});
+
+test("a lasting pitch's tag (engine 3.0.2): written once into the lobby as pitchTag, and kept", () => {
+  const TAG = "#K7QM3RXT";
+  // only the one form, and never on a Quick Pitch
+  assert.equal(cleanRecord(fixed({ tag: TAG })).tag, TAG);
+  for (const bad of ["K7QM3RXT", "#k7qm3rxt", "#K7QM3RXO", 7])
+    assert.equal(cleanRecord(fixed({ tag: bad })).tag, null);
+  assert.equal(cleanRecord(fixed({ tag: TAG, quick: true })).tag, null);
+  const h = new Harness();
+  read(h, fixed({ tag: TAG }));
+  const base = h.join("a", "anna", r3()).doc;
+  assert.equal(base.pitchTag, TAG);
+  // a lobby written before tags takes it at the next join
+  const before = { ...base };
+  delete before.pitchTag;
+  assert.equal(
+    recordLobby(before, cleanRecord(fixed({ tag: TAG }))).pitchTag,
+    TAG,
+  );
+  assert.equal(
+    recordProblem(cleanRecord(fixed({ tag: TAG })), before, before),
+    null,
+  );
+  // once there, a write that drops or changes it is refused
+  const rec = cleanRecord(fixed({ tag: TAG }));
+  assert.equal(
+    recordProblem(rec, base, { ...base, pitchTag: "#22222222" }),
+    "tag",
+  );
+  assert.equal(recordProblem(rec, base, before), "tag");
+  assert.equal(recordProblem(rec, base, base), null);
+  // no tag on the record: none written
+  assert.equal("pitchTag" in recordLobby(null, cleanRecord(fixed())), false);
 });
 
 test("a 3.0 pitch's lobby is written by the pitch from its record, at the first join", () => {

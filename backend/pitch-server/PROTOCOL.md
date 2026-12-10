@@ -275,6 +275,11 @@ another player.
   backend/api/API.md "The card token"). Each must be a pitch name the game makes, as a
   pitch's own name is checked; one that is not is left off, and the card stands. A
   revision 3 member view's `card` then adds `pitches`. No code is ever on a card.
+- **The player's tag on the card** (Throwing Wood 3.0, engine 3.0.2). A card token may
+  carry `t`, the account's tag in its one form, `#` and 8 of `23456789ABCDEFGHJKMNPQRSTVWXYZ`
+  (backend/api/API.md "Tags"); one in any other form is left off, and the card stands. A
+  revision 3 member view's `card` then adds `tag`. The document never carries a player's
+  tag.
 - **What a kept match tells the api for badges.** The `keep` push adds `host` (the
   starter's account, when signed in), `series` (`{ of, games }`, when the match is one of
   a series) and `seats`: per side, each seat's commitment to its member key,
@@ -548,20 +553,22 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
 - **Read when the pitch opens.** Before a connection is taken, the object asks the api
   for the record by a signed push read (topic `record`, below "Pushes"), at most once in
   30 s and never while a player is on, and hands the answer to the core as a `record`
-  event: `{ name, scene, open, fixed, quick, opened, faded, pin }`. `fixed` is a pitch
+  event: `{ name, scene, open, fixed, quick, tag, opened, faded, pin }` (`tag` the
+  lasting pitch's, in the one form; null on a Quick Pitch). `fixed` is a pitch
   made by 3.0 (`POST pitches`); a place from before 3.0 has a record too, but only
   `faded` is held to. No answer (no push configured, the api down, 3 s) and the pitch
   opens on what it already holds; the read is logged `record-failed`. A house pitch never
   reads one. The record is kept in the `pitch` record, so a sleep needs no new read.
 - **The pitch writes its lobby.** The first player's join to a fixed pitch whose lobby
   is not written yet writes it, as the pitch's own write (`by: null`, section 4a), from
-  the record: `settings.scene`, `open` and `pitchName`, the three fields of the engine's
-  `lobby.PITCH_FIELDS`. The pitch writes nothing else: the scene's surface, set and wind
+  the record: `settings.scene`, `open`, `pitchName` and, when the record has one,
+  `pitchTag` (engine 3.0.2: what its `setPitch` writes once), the fields of the engine's
+  `lobby.PITCH_FIELDS`. A lobby written before tags takes `pitchTag` at the next join. The pitch writes nothing else: the scene's surface, set and wind
   are the clients' (`setPitch`, the engine's CLIENTS.md). A lobby already written keeps
   its `open`; a scene or name that differs from the record is put back at the next join.
 - **The scene and the name stay.** A `set` or `start` on a fixed pitch whose document
-  changes the scene or the name is refused `fixed` (its `re` and `id`), and nothing is
-  written. So is one that changes `open` from a revision 3 connection. A revision 2
+  changes the scene or the name, or drops or changes a `pitchTag` the document holds, is
+  refused `fixed` (its `re` and `id`), and nothing is written. So is one that changes `open` from a revision 3 connection. A revision 2
   host's `setAccess` (the 2.0 apps' Invite only and Open) is still taken (the engine's
   CLIENTS.md 3.0.0), and changes only the document, never the record; a later write that
   keeps the document's `open` is taken from anyone.

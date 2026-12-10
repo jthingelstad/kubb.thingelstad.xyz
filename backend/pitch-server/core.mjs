@@ -1587,6 +1587,7 @@ function onJoin(cx, conn, c, msg) {
           ...(r.card.b ? { b: r.card.b } : {}),
           // the pitches the player plays on most (3.0; card.mjs `p`)
           ...(r.card.p ? { p: r.card.p } : {}),
+          ...(r.card.t ? { t: r.card.t } : {}),
           exp: r.card.exp,
         }
       : null;
@@ -2041,6 +2042,8 @@ function onClose(cx, conn) {
 // (`fixed` false) only fades. No record: a pitch as before.
 
 const SALT = /^[A-Za-z0-9_-]{16,64}$/;
+// a pitch's tag, the engine's one form (core/tags, 3.0.2): "#" and 8 of its alphabet
+const PITCH_TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 // The api's record, checked field by field, or null.
@@ -2054,6 +2057,11 @@ export function cleanRecord(r) {
     open: typeof r.open === "boolean" ? r.open : null,
     fixed: r.fixed === true,
     quick: r.quick === true,
+    // the pitch's tag (backend/api/API.md "Tags"); a Quick Pitch has none
+    tag:
+      r.quick !== true && typeof r.tag === "string" && PITCH_TAG.test(r.tag)
+        ? r.tag
+        : null,
     opened: Number.isSafeInteger(r.opened) ? r.opened : null,
     faded: r.faded === true,
     pin:
@@ -2105,6 +2113,7 @@ export function recordLobby(doc, record) {
       n: 0,
       match: null,
       ...(record.name ? { pitchName: record.name } : {}),
+      ...(record.tag ? { pitchTag: record.tag } : {}),
     };
   const out = { ...doc };
   let changed = false;
@@ -2123,6 +2132,11 @@ export function recordLobby(doc, record) {
     out.pitchName = record.name;
     changed = true;
   }
+  // the pitch's tag, the engine's `pitchTag` (its setPitch writes it once; 3.0.2)
+  if (record.tag && out.pitchTag !== record.tag) {
+    out.pitchTag = record.tag;
+    changed = true;
+  }
   return changed ? out : null;
 }
 
@@ -2136,6 +2150,15 @@ export function recordProblem(record, prev, next, rev = CARD_REVISION) {
   const scene = isObject(next.settings) ? next.settings.scene : undefined;
   if (record.scene && scene !== record.scene) return "scene";
   if (record.name && next.pitchName !== record.name) return "name";
+  // the tag, once the document holds it (a lobby written before tags gets it at the
+  // next join, as recordLobby puts it there)
+  if (
+    record.tag &&
+    isObject(prev) &&
+    prev.pitchTag === record.tag &&
+    next.pitchTag !== record.tag
+  )
+    return "tag";
   if (
     typeof record.open === "boolean" &&
     next.open !== record.open &&

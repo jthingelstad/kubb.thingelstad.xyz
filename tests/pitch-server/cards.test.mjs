@@ -390,3 +390,19 @@ test("a card's pitches (3.0): pitch names alone, at most three, each once; shown
   });
   assert.ok(big.length < CARD.maxChars, String(big.length));
 });
+
+test("a card's tag (3.0, engine 3.0.2): the one form alone; shown as `tag`", () => {
+  const read = (t) => readCard(card({ t }), KEY, NOW).card;
+  assert.equal(read("#K7QM3RXT").t, "#K7QM3RXT");
+  for (const bad of ["K7QM3RXT", "#k7qm3rxt", "#K7QM3RX", "#K7QM3RXO", 7])
+    assert.equal("t" in read(bad), false, String(bad));
+  assert.equal(publicCard(read("#K7QM3RXT")).tag, "#K7QM3RXT");
+  assert.equal("tag" in publicCard(read(undefined)), false);
+  const h = new Harness({ options });
+  h.join("a", "anna", rev3());
+  const b = h.join("b", "bert", rev3({ card: card({ t: "#K7QM3RXT" }) }));
+  assert.equal(
+    b.members.find((m) => m.id === id("bert")).card.tag,
+    "#K7QM3RXT",
+  );
+});

@@ -1308,6 +1308,7 @@ for (const kind of ["memory", "dynamo"])
       city: null,
       iat: T0 / 1000,
       exp: T0 / 1000 + CARD.ttl,
+      t: res.json.account.tag, // the player's tag (API.md "Tags")
     });
     const payload = JSON.parse(
       Buffer.from(ok.json.card.split(".")[1], "base64url").toString(),
@@ -1323,6 +1324,7 @@ for (const kind of ["memory", "dynamo"])
     assert.deepEqual(j.members[0].card, {
       name: NAME,
       king: "snow",
+      tag: res.json.account.tag,
       signedIn: true,
     });
     // pitches near me without a point: the signed-in card has no city to stand in
@@ -1362,6 +1364,7 @@ for (const kind of ["memory", "dynamo"])
       city: { name: CITY.name, region: CITY.region },
       iat: T0 / 1000,
       exp: T0 / 1000 + CARD.ttl,
+      t: res.json.account.tag, // the player's tag (API.md "Tags")
     });
     assert.equal(
       readCard(ok.json.card, CARD_KEY, ok.json.expires).why,
@@ -1376,6 +1379,7 @@ for (const kind of ["memory", "dynamo"])
       name: NAME,
       king: "mars",
       country: CITY.country,
+      tag: res.json.account.tag,
       signedIn: true,
     });
     // GET is not the method

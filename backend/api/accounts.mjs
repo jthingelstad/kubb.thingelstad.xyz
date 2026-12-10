@@ -745,6 +745,8 @@ export function createAccounts({
           : {}),
         ...(shown ? { adorn: shown.adorn, b: shown.b } : {}),
         ...(pitchNames.length ? { p: pitchNames } : {}),
+        // the player's tag (API.md "Tags")
+        ...(acct.tag ? { t: acct.tag } : {}),
         iat,
         exp,
       },

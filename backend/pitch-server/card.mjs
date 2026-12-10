@@ -12,7 +12,8 @@
 // keyed by the card key (`throwing-wood/card-key`, the pitches stack's; CARD_KEY on the
 // Worker), of the ASCII text `tw1.<payload>`, base64url without padding. The card:
 //
-//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, p?, iat, exp }
+//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, p?, t?, iat,
+//     exp }
 //
 // `acct` the account's id (16 of base64url), `name` its generated player name, `king` a
 // scene id, `country` the country of its city, `city` the city's name and region (for
@@ -24,6 +25,9 @@
 // `p` (Throwing Wood 3.0) names the pitches the player plays on most, at most three, each
 // a pitch name the game makes (checked as the pitch's own name is); a name that is not one
 // is left off, and a card without `p` is a card as before.
+// `t` (Throwing Wood 3.0, engine 3.0.2) is the player's tag, "#" and 8 of the tag
+// alphabet (backend/api/API.md "Tags"): one that is not is left off. The member view's
+// card shows it as `tag`.
 
 import { NAMES } from "./names.mjs";
 import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
@@ -84,6 +88,8 @@ function pitchesOf(p, names = NAMES) {
       out.push(x);
   return out.length ? out : null;
 }
+const TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;
+const tagOf = (t) => (typeof t === "string" && TAG.test(t) ? t : null);
 const adornOf = (x) => (Number.isInteger(x) && x >= 0 && x <= 3 ? x : null);
 
 // ---------- SHA-256 and HMAC ----------
@@ -283,6 +289,7 @@ function cardOf(json) {
   const adorn = adornOf(c.adorn);
   const b = badgesOf(c.b);
   const p = pitchesOf(c.p);
+  const t = tagOf(c.t);
   return {
     acct: c.acct,
     name: c.name,
@@ -292,6 +299,7 @@ function cardOf(json) {
     ...(adorn !== null ? { adorn } : {}),
     ...(b ? { b } : {}),
     ...(p ? { p } : {}),
+    ...(t ? { t } : {}),
     iat: c.iat,
     exp: c.exp,
   };
@@ -299,7 +307,7 @@ function cardOf(json) {
 
 // The token for a card (the api's side; `mac(key, text)` may be node:crypto's, which
 // must give the same 32 bytes as hmacSha256). `card` is { acct, name, king, country,
-// city: { name, region } | null, adorn?, b?, p?, iat, exp }, times in seconds.
+// city: { name, region } | null, adorn?, b?, p?, t?, iat, exp }, times in seconds.
 export function signCard(card, key, mac = hmacSha256) {
   const body = {
     v: CARD.version,
@@ -313,6 +321,7 @@ export function signCard(card, key, mac = hmacSha256) {
     ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
     ...(badgesOf(card.b) ? { b: badgesOf(card.b) } : {}),
     ...(pitchesOf(card.p) ? { p: pitchesOf(card.p) } : {}),
+    ...(tagOf(card.t) ? { t: card.t } : {}),
     iat: card.iat,
     exp: card.exp,
   };
@@ -367,5 +376,6 @@ export const publicCard = (card, { city = false } = {}) => ({
   ...(adornOf(card.adorn) !== null ? { adorn: card.adorn } : {}),
   ...(badgesOf(card.b) ? { badges: card.b } : {}),
   ...(pitchesOf(card.p) ? { pitches: pitchesOf(card.p) } : {}),
+  ...(tagOf(card.t) ? { tag: card.t } : {}),
   signedIn: true,
 });
