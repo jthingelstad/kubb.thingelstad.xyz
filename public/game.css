@@ -1948,6 +1948,10 @@ body.game {
   font-size: 24px;
   line-height: 1.02;
 }
+/* a lasting pitch's tag under its name (3.0, src/ui/lobby.js pitchTagRow) */
+.lobby-pitch-tag {
+  margin: 2px 0 0;
+}
 .lobby-status {
   color: #b3123f;
 }

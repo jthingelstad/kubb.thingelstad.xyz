@@ -5,6 +5,7 @@
 // or invite only), the host's match options and START. Built once; update(state)
 // changes only what changed, so picking a name is never interrupted by someone else
 // joining.
+import { tagLine } from "./tag-line.js";
 import { bot, botName } from "./bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
@@ -86,6 +87,29 @@ export const ACCESS_NOTE = {
   invite: "Only people with the link can join.",
   open: "Listed under Open games on the home page: anyone can join.",
 };
+
+// A lasting pitch's tag under its name in the lobby (3.0, the plan's "Tags": "it shows
+// under the pitch's name on its card and in the lobby"), from the document's pitchTag
+// (backend/pitch-server/PROTOCOL.md). Nothing without a name or a tag: a Quick Pitch
+// has no tag. The line is built again only when the tag changes, so COPIED stays.
+export function pitchTagRow() {
+  const el = h("p.lobby-pitch-tag", {
+    hidden: true,
+    "data-test": "lobby-pitch-tag",
+  });
+  let shown;
+  return {
+    el,
+    show(name, tag) {
+      const want = name ? (tag ?? null) : null;
+      if (want === shown) return;
+      shown = want;
+      const line = tagLine(want, { test: "lobby-pitch-tag-line" });
+      el.replaceChildren(...(line ? [line] : []));
+      el.hidden = !line;
+    },
+  };
+}
 
 export class Lobby {
   // hooks: { name(text), team(side|null), option(key, v),
@@ -246,6 +270,8 @@ export class Lobby {
       this.pitchNameText,
       this.spinNameBtn,
     );
+    // a lasting pitch's tag under its name (3.0)
+    this.pitchTag = pitchTagRow();
     // tonight's running score on this pitch (2.1.2: no Games setting, every START is
     // one game; src/replay/games.js tonight), from the pitch's games
     this.tonightEl = h("p.lobby-tonight", {
@@ -293,6 +319,7 @@ export class Lobby {
         "div.lobby-main",
         h("p.kicker", `PITCH ${code}  `, this.status),
         this.pitchNameEl,
+        this.pitchTag.el,
         h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
         h("h2.display", "Pick a side"),
         this.tonightEl,
@@ -494,6 +521,8 @@ export class Lobby {
     if (this.pitchNameText.textContent !== (pn ?? ""))
       this.pitchNameText.textContent = pn ?? "";
     this.spinNameBtn.hidden = !st.spinName;
+    // st.pitchTag: the lasting pitch's tag, or null (a Quick Pitch has none)
+    this.pitchTag.show(pn, st.pitchTag ?? null);
     // a pitch made before its name could be spun has none yet
     const spinWord = pn ? "SPIN AGAIN" : "SPIN A NAME";
     if (this.spinNameBtn.textContent !== spinWord)
