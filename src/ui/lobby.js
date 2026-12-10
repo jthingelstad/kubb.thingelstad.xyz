@@ -324,17 +324,29 @@ export class Lobby {
   }
 
   // A lobby holler: on its sender's row for four seconds (the Hollers board)
+  // (a team's row, or their name under Watching for a member on no side); kept here
+  // and drawn again after each update, which builds those anew
   holler(from, { phrase, emoji }) {
-    const row = this.el.querySelector(`li[data-member="${CSS.escape(from)}"]`);
-    if (!row) return;
-    row.querySelector(".lobby-holler")?.remove();
-    const said = h(
-      "span.lobby-holler",
-      { "data-test": "lobby-holler" },
-      phrase ?? emoji,
-    );
-    row.append(said);
-    setTimeout(() => said.remove(), 4000);
+    this.hollerSaid ??= new Map();
+    this.hollerSaid.set(from, {
+      text: phrase ?? emoji,
+      until: Date.now() + 4000,
+    });
+    this.drawHollers();
+    setTimeout(() => this.drawHollers(), 4050);
+  }
+
+  drawHollers() {
+    for (const e of this.el.querySelectorAll(".lobby-holler")) e.remove();
+    const now = Date.now();
+    for (const [id, { text, until }] of this.hollerSaid ?? []) {
+      if (until <= now) {
+        this.hollerSaid.delete(id);
+        continue;
+      }
+      const at = this.el.querySelector(`[data-member="${CSS.escape(id)}"]`);
+      at?.append(h("span.lobby-holler", { "data-test": "lobby-holler" }, text));
+    }
   }
 
   // hollers on or off here (Settings' Hollers, an observer)
@@ -621,6 +633,7 @@ export class Lobby {
       this.watchList.append(
         h(
           `span.who${m.connected ? "" : ".away"}`,
+          { "data-member": m.id },
           st.nameOf(m.id) +
             (m.id === st.you ? " (you)" : "") +
             (m.id === st.host ? " (host)" : ""),
@@ -804,6 +817,8 @@ export class Lobby {
           : st.status === "reconnecting"
             ? "· RECONNECTING"
             : "";
+    // lobby hollers on the rows just built
+    this.drawHollers();
   }
 
   // The device's name changed (in MENU, or picked here): the row says it.
