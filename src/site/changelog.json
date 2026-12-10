@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.73.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "On a computer, Settings shows your profile and account beside the device's settings."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.72.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

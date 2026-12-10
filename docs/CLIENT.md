@@ -887,7 +887,10 @@ carries).
   (`throw`), One key (`oneKey`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
-  writes the same prefs there; the page loads the engine for the name row only). Game settings (Computer level,
+  writes the same prefs there; the page loads the engine for the name row only; with
+  accounts on, on a screen at least 1100 by 600, the Desktop board's profile page: the
+  device's rows at the left and the Account rows, the profile and its badges at the
+  right, `.settings-cols`; over a match it stays one column). Game settings (Computer level,
   scene, opening, raising, wind, throw to go, and online who can join; a scene brings its
   own surface, kubb set and sounds) live on the match options only: the solo card, the
   practice MENU (scene) and the lobby.
