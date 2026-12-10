@@ -134,7 +134,8 @@ stay with the pitch. The game's options are in the lobby." In order:
    waits.
 3. **PIN to get in (optional)**: four numbers, or empty for none, with "Leave it empty
    and anyone with the link gets in. With four numbers here, anyone new needs the link
-   and the PIN."
+   and the PIN." Offered only over
+   revision 3 (the pitches switch on): revision 2 cannot set a PIN.
 
 **Two kinds of pitch** (3.0; Jamie, 2026-12-10). With accounts on, a signed-in maker
 makes a **lasting pitch**: every step above. A guest is never stopped at a sign-in wall:

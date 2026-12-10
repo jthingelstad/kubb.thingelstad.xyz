@@ -435,6 +435,39 @@ browserTest(
   },
 );
 
+// With the social parts off the page joins with revision 2, which cannot set a PIN
+// (PROTOCOL.md 4c): the card offers none, nor Open, nearby.
+browserTest(
+  "making a pitch with the switch off: no PIN step, no Open, nearby",
+  async () => {
+    const page = await newPage("Mighty Maple", { off: true, make: true });
+    try {
+      const code = makePitchCode();
+      await page.goto(`${env.base}/p/${code}?${over("")}`);
+      await page.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      assert.equal(await page.$("[data-test=make-pitch-pin]"), null);
+      assert.equal(
+        await page.$('.make-pitch .seg [data-value="nearby"]'),
+        null,
+      );
+      await page.click('.make-pitch .seg [data-value="open"]');
+      await page.click("[data-test=make-pitch-go]");
+      await page.waitForSelector("[data-test=lobby]");
+      await page.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 2);
+      assert.equal(
+        await page.evaluate(() => window.__kubb.pitch.state().open),
+        true,
+      );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await close(page);
+    }
+  },
+);
+
 browserTest(
   "making a pitch: a refused listing makes nothing and the card stays; a guest starts a couch pitch",
   async () => {
