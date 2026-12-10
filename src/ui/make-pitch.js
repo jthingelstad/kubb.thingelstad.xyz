@@ -15,6 +15,7 @@
 //
 // name(scene, parts|null) -> { name, parts } or null (null: no names, no Name row).
 // nearby: whether Open, nearby is offered at all (the `pitches` switch and an api).
+// pin: whether the connection can set a PIN (protocol revision 3); false, no PIN step.
 // onMake({ scene, mode, name, pin, point }) is awaited: a throw with an api `code` is
 // said in the card (FIND_WORDS.placeWords), and the card stays to try again.
 //
@@ -65,6 +66,7 @@ export function makePitchCard({
   game = null,
   nearby = false,
   signedIn = false,
+  pin: pinOffered = true,
   onSignIn = null,
   name = null,
   places = null,
@@ -279,17 +281,18 @@ export function makePitchCard({
             modeNote,
             placeBox,
           ),
-          h(
-            "section.make-pitch-step",
+          pinOffered &&
             h(
-              "label.opt-label",
-              { for: "make-pitch-pin" },
-              `${M.pin} `,
-              h("span.pin-optional", M.optional),
+              "section.make-pitch-step",
+              h(
+                "label.opt-label",
+                { for: "make-pitch-pin" },
+                `${M.pin} `,
+                h("span.pin-optional", M.optional),
+              ),
+              pinInput,
+              h("p.opt-note", { id: "make-pitch-pin-note" }, M.pinNote),
             ),
-            pinInput,
-            h("p.opt-note", { id: "make-pitch-pin-note" }, M.pinNote),
-          ),
         ],
     said,
     makeBtn,
@@ -299,7 +302,7 @@ export function makePitchCard({
   async function make() {
     if (busy) return;
     said.textContent = "";
-    const pin = couch ? "" : pinInput.value;
+    const pin = couch || !pinOffered ? "" : pinInput.value;
     if (pin && !isPin(pin)) {
       said.textContent = M.badPin;
       return;

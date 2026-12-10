@@ -680,6 +680,9 @@ export class Pitch {
       game: this.game,
       nearby,
       signedIn,
+      // a PIN is set only over revision 3 (PROTOCOL.md 4c): with the pitches switch off
+      // this page joins with 2, so the card offers none
+      pin: (room.rev ?? 0) >= REVISION_CARDS,
       // 3.0 (Jamie, 2026-12-10): a guest starts a couch pitch (Invite only, no PIN, never
       // listed) or signs in here for a lasting one; the card comes back, signed in, on
       // the scene picked
@@ -690,6 +693,13 @@ export class Pitch {
               if (this.mode !== "lobby" || this.room !== room) return true;
               closeCard();
               this.making = null;
+              // the pitch's panel was drawn signed out (FOLLOW): draw it again
+              if (this.placeUi) {
+                this.placeUi = null;
+                this.pinUi = null;
+                this.lobby?.setFinding?.(null);
+                await this.mountFinding();
+              }
               await this.showMaking({
                 options: { ...options, scene },
                 open,
