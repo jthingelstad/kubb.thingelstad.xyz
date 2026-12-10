@@ -651,6 +651,13 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
     heard while this browser aims wait until the throw is let go.
   - **Between games**, the lobby has its own four (READY!, ONE MORE?, GOOD GAME!, HANG
     ON), each shown on its sender's row for 4 s.
+  - **The crowd** (`CrowdLine`; PROTOCOL.md section 5 "cast", item 18): a watcher
+    (`?observe=1`) at revision 3 gets HOLLER, the sheet and the moment row too, at most
+    one holler each 2 s (`crowdGapMs`). Everyone's screen shows a watcher's holler in
+    the Crowd line at the head of the pops ("Jolly Pine: HOLY COW! · Witty Elm 🎉 · 2
+    watching", the newest two for 6 s), never as a pop over the players' names. A pitch
+    whose `CROWD_HOLLERS` is off refuses the cast `observer`, and that watcher's HOLLER
+    goes for the visit. A watcher at revision 2 has no HOLLER.
   - **MUTE HOLLERS** on a person's sheet (tap a player) stops their hollers on this
     screen only, for this visit; they are not told. **Hollers** in Settings (On or Off,
     kept on the device) turns them all off here: no HOLLER, no row, nothing shown.
@@ -660,7 +667,7 @@ clears when they are back; RECONNECTING, a browser's own drop, comes first.
   0.7 s from a browser, spending the aim's slot). A receiver draws only an exact member of
   the list (the sheet's, the lobby's, or a retired word an older app still sends) and
   drops anything else without a word, so no text a player could write ever reaches a
-  screen. Observers cannot cast. The list is `src/net/hollers.json`, served at
+  screen. A watcher casts a shout only (the crowd, above). The list is `src/net/hollers.json`, served at
   `/hollers.json` (docs/VERSIONS.md "/hollers.json"), and is under "What the iPhone app
   mirrors".
 
@@ -917,8 +924,9 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   with no `w`, with `all: true`, at most one each 0.7 s, spending the aim's slot. A
   receiver shows a `w` only when it is exactly one of the sheet's 21 phrases, the
   lobby's four or a retired word, and an `e` only when it is exactly one of the 12 emoji,
-  and drops anything else silently: never draw text that is not on the list. Observers
-  send none. An app on an older list (the iPhone's App Store 1.0.0 knows only NICE!,
+  and drops anything else silently: never draw text that is not on the list. A
+  watcher sends only at revision 3, at most one each 2 s; a shout whose `m` is a watcher
+  goes in the Crowd line, by name (item 18). An app on an older list (the iPhone's App Store 1.0.0 knows only NICE!,
   OOH!, TOK! and UNLUCKY) shows nothing for the others. The moment row's three for each
   kind are the file's `moments`; nothing sends a retired word.
 - Protocol revision 2 (2026-11-28, `backend/pitch-server/PROTOCOL.md` section 3a and its

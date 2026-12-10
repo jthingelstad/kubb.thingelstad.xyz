@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.68.0",
+    "date": "2026-12-10",
+    "engine": "2.1.2",
+    "notes": [
+      "Watching a pitch? Holler too. Watchers' hollers show in a Crowd line along the top, never over the players."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.67.0",
     "date": "2026-12-10",
     "engine": "2.1.2",

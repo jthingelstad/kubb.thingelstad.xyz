@@ -1142,7 +1142,13 @@ export class PitchClient {
 
   /** Aim or a shout to the other players; `all` reaches observers unthinned. */
   cast(d, all = false) {
-    if (this.role !== "player") return false;
+    // an observer casts only a shout, at revision 3 (the crowd hollers, PROTOCOL.md
+    // section 5 "cast"; refused `observer` while the pitch's CROWD_HOLLERS is off)
+    if (
+      this.role !== "player" &&
+      !(this.rev >= REVISION_CARDS && d?.t === "shout")
+    )
+      return false;
     return this.send(all ? { t: "cast", d, all: true } : { t: "cast", d });
   }
 
