@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.80.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "Signed in, you can type your own name, and a name for each pitch you make. The game checks it's family friendly, and offers names close to it if it can't be used."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.79.1",
     "date": "2026-12-10",
     "engine": "3.0.2",

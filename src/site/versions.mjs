@@ -131,14 +131,14 @@ export const FEATURES = Object.freeze({
 // - typedNames (3.0): a signed-in player types their own name and the name of each pitch
 //   they make, judged by the api (backend/api/API.md "Typed names", which sends the name
 //   to Claude Haiku). The api reads this same switch: off, it takes only names the game
-//   makes. Built dark (Jamie, 2026-12-10): /privacy/ says so before it goes on.
+//   makes. Built dark, then on for 3.0 (Jamie, 2026-12-10), /privacy/ saying so.
 export const SOCIAL = Object.freeze({
   accounts: true,
   pitches: true,
   badges: true,
   names: true,
   bots: true,
-  typedNames: false,
+  typedNames: true,
 });
 
 // One line an app may show on its first screen, or null (the default): plain text, at

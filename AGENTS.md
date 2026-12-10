@@ -239,7 +239,7 @@ report from an app"), while `/versions.json` leaves them on.
 
 ## Names
 
-No name is typed anywhere: every player and team name is generated from the engine's word
+Without an account no name is typed: every player and team name is generated from the engine's word
 lists (`src/game/names.js`, `src/game/player-name.js`, the name row
 `src/ui/name-row.js`). Names from outside are judged by the engine, never by reading a
 snapshot's fields: the lobby with `names.check({ document, members })`, every snapshot
@@ -247,7 +247,7 @@ through the strict `restore`, every replay with `names: "check"`. The pitch serv
 too (`backend/pitch-server/names.mjs`, from `names-words.json`, which
 `tools/names-words.mjs` writes and `check` holds to the engine). docs/CLIENT.md "Names",
 docs/MULTIPLAYER.md "Names". From 3.0, behind `/versions.json`'s `social.typedNames`
-(built dark), a signed-in player may type their own name and a lasting pitch's name; the
+(on since web 1.80.0), a signed-in player may type their own name and a lasting pitch's name; the
 api judges each (`backend/api/typed-names.mjs`: the engine's shape rules, a word list,
 Claude Haiku) before it is kept (API.md "Typed names").
 

@@ -127,8 +127,9 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="pitch">
   <h2 class="display" id="pitch">Playing a match</h2>
-  <p>Every name in the game is made by the game from its own lists of words, such as Mighty Maple or The Lumberjacks. You pick your name from those words; you never type one, so a name says nothing about who you are. The game picks one for you the first time you play, and you can change it whenever you like.</p>
-  <p>A match on a pitch runs through the game’s own server. It gets what the match needs: your name, your team, your throws, the score, and that random number. Everyone on the pitch sees your name and team. The server takes only names the game made: any other name, such as one typed into an older test build of the iPhone app, is not passed on, and that player is shown as Player 1, Player 2 and so on. Live online play passes through Cloudflare on its way between players.</p>
+  <p>The game makes names from its own lists of words, such as Mighty Maple or The Lumberjacks. It picks one for you the first time you play, and you can change it whenever you like. Without an account, you pick your name from those words and never type one, so a name says nothing about who you are.</p>
+  <p>Signed in, you may type your own name, and the name of a pitch you make. A name you type is checked by Claude, an AI from Anthropic, to keep the game family friendly; only the name is sent. The game keeps the answer for 30 days, so the same name is not checked twice. Everyone who sees your profile or your pitch sees the name, so pick one that is fine for anyone to see.</p>
+  <p>A match on a pitch runs through the game’s own server. It gets what the match needs: your name, your team, your throws, the score, and that random number. Everyone on the pitch sees your name and team. The server takes only names the game made or checked: any other name, such as one typed into an older test build of the iPhone app, is not passed on, and that player is shown as Player 1, Player 2 and so on. Live online play passes through Cloudflare on its way between players.</p>
   <p>A host may put a four-number PIN on a pitch. The game’s server keeps only a scrambled form of it (a salted hash), never the digits, and tells no one what it is. The device that set it shows the digits only while that page or app stays open; no device stores them.</p>
   <p>Matches are recorded to help make the game better. A record holds the throws and the players’ names. I keep records privately. They are never published or shared. Practice is not recorded.</p>
   <p>When a match ends, anyone with the pitch’s link can watch its replay for 28 days, names included. After that, until a year after the match, the link shows only how it ended: the team names, who won and in how many turns. An open game’s place in the list on the home page shows only how many are on the pitch and whether the match has started, never names.</p>
@@ -138,16 +139,16 @@ function privacy({ tinylytics, config = {} }) {
 </section>
 <section class="frame prose" aria-labelledby="account">
   <h2 class="display" id="account">If you make an account</h2>
-  <p>An account is optional. Every part of the game works without one. You make one on the website or in the iPhone and iPad app: you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). On the website, before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
+  <p>An account is optional. Every part of the game works without one. You make one on the website or in the iPhone and iPad app (an Apple TV signs in with a code you confirm on a signed-in phone): you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). On the website, before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
   <p>Accounts are for players 13 and older. The game asks you to tick a box saying so and asks nothing else about your age. If I learn that an account belongs to someone under 13, I delete it.</p>
-  <p>An account has a profile: a name you pick from the game’s words, one of the nine kings and, if you like, a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
+  <p>An account has a profile: a name you pick from the game’s words or type yourself, one of the nine kings and, if you like, a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
   <p>On a pitch, the others see your profile’s name, its king and your country, never your city or your address. With badges, they see your badges too.</p>
   <p>When you are signed in, a match you finish against a bot is sent to the game server when it ends, from the website and from the apps, so your badges can count it; it is kept privately, like any recorded match, and is not shared unless you press SHARE AND MAKE THE REEL. Signed out, the apps keep it on your device.</p>
   <p>When you play signed in, on a pitch or against a bot, the game keeps what your seat did in that match: how many kubbs each throw knocked down, the result, the date, and the level of any bot. Your badges are counted from those.</p>
   <p>The game keeps which pitches you watch: each pitch you play on while signed in, but the house pitches, and any you choose to watch. When you stop watching one, it keeps that too, so playing there again does not start it again. On an iPhone or iPad it keeps the address Apple gives the app for its notifications. A notification names the pitch and how many are waiting, never who.</p>
   <p>A pitch you start can have a name, where it is and, if you choose, a place on the list of pitches near you. Where it is comes from your device’s location, only when you press USE MY LOCATION, or from a town you pick, and it is kept only to about 1 km. A listed pitch shows its name, how far away it is, how many signed-in players have played there and how often it is played, never who made it or its exact spot.</p>
   <p>Pitches near me, on the game’s home, uses your device’s location only when you press USE MY LOCATION or have already allowed it for this site; otherwise, signed in, it uses your profile’s city. The location goes to the game server rounded to about 1 km, only to find the pitches near it, and is not kept.</p>
-  <p>On the website, signing in keeps a cookie in your browser so you stay signed in. In the iPhone and iPad app, the sign-in is kept in your device’s Keychain instead. Either lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE ends every one of them.</p>
+  <p>On the website, signing in keeps a cookie in your browser so you stay signed in. In the apps for iPhone, iPad and Apple TV, the sign-in is kept in your device’s Keychain instead. Either lasts 14 days from when you last played and 90 days at most. SIGN OUT EVERYWHERE ends every one of them.</p>
   <p>In Settings, DOWNLOAD MY DATA gives you everything kept about your account, and DELETE ACCOUNT removes your address, your profile and everything kept with them (your badges, the pitches you follow and your devices among them), and takes your address off the newsletter if your account put it there.</p>
 </section>
 <section class="frame prose" aria-labelledby="visits">
@@ -173,13 +174,13 @@ function privacy({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
   <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. Sign-in mail is sent through Amazon SES, and on the website Cloudflare Turnstile checks that a person, not a program, is asking for it. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
-  <p>The game asks nothing about you unless you make an account, and then only your email address and a box saying you are 13 or older. Your name is one you pick from the game’s words. The newsletter asks only for your email address.</p>
+  <p>The game asks nothing about you unless you make an account, and then only your email address and a box saying you are 13 or older. Your name is one you pick from the game’s words or, signed in, one you type. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
   <p>If you want a match taken out of the records, or have a question, <a href="https://www.thingelstad.com/contact/">get in touch</a>. Send the pitch’s link if you have it, and I’ll remove its records.</p>
   <p>If the game starts keeping something new, this page will say so first.</p>
-  <p class="foot__small">Last updated 9 December 2026.</p>
+  <p class="foot__small">Last updated 10 December 2026.</p>
 </section>`;
   return page({
     path: "/privacy/",
@@ -231,7 +232,7 @@ function support({ tinylytics, config = {} }) {
   <h3>How do I play a friend?</h3>
   <p>Start a pitch and send its link. On the web, press Start a pitch on the <a href="/#play">home page</a>, then SHARE THE LINK. In the iPhone app, tap PLAY ONLINE, then START A PITCH, then SHARE. Your friend opens the link and picks a side. The iPhone app and the web can share one match, as long as the app is up to date.</p>
   <h3>Can I change my name?</h3>
-  <p>Yes, in Settings. The game makes every name from its own words, like Mighty Maple. You pick one. You never type one.</p>
+  <p>Yes, in Settings. The game makes names from its own words, like Mighty Maple, and you can pick another. Signed in, you can type your own instead. The game checks a typed name to keep it family friendly, and offers names close to it if it can't be used.</p>
   <h3>Where are the rules?</h3>
   <p>On <a href="/rules/">How to play</a>: kubb in five short cards. Stuck on the throw? MENU has HOW TO THROW.</p>
   <h3>What does the game keep?</h3>

@@ -153,8 +153,8 @@ test("the App Store's version is the one set by hand, never the repository's", (
       badges: true,
       names: true,
       bots: true,
-      // typed names are built dark (Jamie, 2026-12-10), until /privacy/ says so
-      typedNames: false,
+      // typed names, on for 3.0 (Jamie, 2026-12-10), /privacy/ saying so
+      typedNames: true,
     },
   );
   for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL])

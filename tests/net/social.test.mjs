@@ -36,13 +36,15 @@ test("a part is on only when the file says exactly true", () => {
   assert.deepEqual(readSocial(null), {});
   // a name not on the list is never on
   assert.deepEqual(readSocial({ schema: 1, social: { seasons: true } }), {});
-  // today's file: every part on (accounts on 2026-12-09, the rest with web 1.47.0)
+  // today's file: every part on (accounts on 2026-12-09, the rest with web 1.47.0,
+  // typed names with 3.0 on 2026-12-10)
   assert.deepEqual(readSocial(versionsFile(release)), {
     accounts: true,
     pitches: true,
     badges: true,
     names: true,
     bots: true,
+    typedNames: true,
   });
   assert.deepEqual(
     readSocial(

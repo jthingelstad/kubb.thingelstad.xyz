@@ -1036,8 +1036,8 @@ matches them.
 No name is typed anywhere on the web (the owner, 2026-11-21; the engine's docs/NAMES.md,
 section 10). Every player and team name is a generated one, made from the engine's word
 lists through its `names.*` calls (the engine's docs/SESSION.md "Names"). A name is kept
-and sent as its text. The one exception is 3.0's typed names, below, built dark behind
-`social.typedNames`.
+and sent as its text. The one exception is 3.0's typed names, below, behind `social.typedNames`
+(built dark, on since web 1.80.0, 2026-12-10).
 
 - **The device's name** (`loadName` in `src/game/player-name.js`, prefs `name`). The
   first run rolls one: `names.roll` with a seed from the browser's own randomness
