@@ -68,7 +68,9 @@ const plate = (page, test) =>
 browserTest(
   "solo: PLAY A BOT opens on the scene picker, in three labelled rows; the pitch behind shows each tile, the card's plate the pick, the match carries it",
   async () => {
-    const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
+    // (a computer under the wide size: the picker over the card; wide, the tiles are on
+    // the card itself, the next test)
+    const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "laptop", {
       prefs: { solo: { name: "Brave Birch", scene: "neon" } },
       // this test is about scene first (tests/game/browser.mjs)
       init: () => localStorage.setItem("kubb:testScenePick", '"on"'),
@@ -180,6 +182,47 @@ browserTest(
         ),
         "night",
       );
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);
+
+browserTest(
+  "solo on a wide screen (the Desktop board): the nine scenes on the card beside the options, no picker over it",
+  async () => {
+    const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
+      prefs: { solo: { name: "Brave Birch", scene: "day" } },
+      init: () => localStorage.setItem("kubb:testScenePick", '"on"'),
+    });
+    try {
+      await page.waitForSelector("[data-test=options].solo-wide");
+      assert.equal(
+        await page.locator("[data-test=solo-scene-picker]").count(),
+        0,
+      );
+      assert.equal(await page.locator(".solo-scenes button.tile").count(), 9);
+      assert.equal(
+        await page.locator("[data-test=solo-scene-change]").count(),
+        0,
+      );
+      // the tiles at the left of the options
+      const [t, o] = await page.evaluate(() =>
+        [".solo-scenes", ".solo-side"].map((s) =>
+          document.querySelector(s).getBoundingClientRect().toJSON(),
+        ),
+      );
+      assert.ok(o.left >= t.right, "the options beside the scenes");
+      // a tile: the plate, the pitch behind, and the match
+      await page.click("[data-test=solo-tile-snow]");
+      assert.equal(await plate(page, "solo-scene"), "snow");
+      await page.waitForFunction(
+        () => window.__kubb.game.viewData?.scene === "snow",
+      );
+      await page.click("[data-test=start]");
+      await waitPhase(page, "aim", 15000);
+      assert.equal((await matchOpts(page)).scene, "snow");
       assert.deepEqual(page.errors, []);
     } finally {
       await page.context().close();

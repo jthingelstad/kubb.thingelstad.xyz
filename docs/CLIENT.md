@@ -924,7 +924,9 @@ carries).
   not say so; in the lobby of a pitch on 1.13 whose document says Kid while a computer
   plays). Picking a scene takes its rows and defaults
   (`throughScene`). The solo card (prefs `solo`, watching the computer takes it; PLAY A BOT
-  opens on the scene picker first, web 1.55.0), the lobby (a scene plate every player
+  opens on the scene picker first, web 1.55.0; on a screen at least 1100 by 600, the Desktop
+  board's one screen: the nine tiles on the card at the left, the picked scene's plate and
+  the options at the right, no picker and no CHANGE, `WIDE_QUERY` in `src/ui/wide.js`), the lobby (a scene plate every player
   sees, the host's CHANGE opening the picker) and MENU on the practice pitch (prefs
   `practiceScene`; a change starts the practice again in it) all use it. Every
   `newMatch`, `newPractice` and `setOptions` names the scene, and the page draws what the

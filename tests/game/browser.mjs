@@ -10,6 +10,8 @@ import { linearGeometry, armY } from "../../src/render/linear.js";
 
 export const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 768 }, deviceScaleFactor: 1 },
+  // a computer under the wide layouts' size (src/ui/wide.js): one column, as a phone
+  laptop: { viewport: { width: 1024, height: 700 }, deviceScaleFactor: 1 },
   // Headless Chrome keeps a window at least ~500 px wide: a phone is emulated
   // with isMobile and touch, which lays the page out at the device's width.
   portrait: {
