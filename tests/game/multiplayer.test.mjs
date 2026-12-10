@@ -1085,18 +1085,18 @@ browserTest("the lobby on a phone, as a guest", async () => {
 });
 
 browserTest(
-  "an open game: listed on the home page, joined from the list, taken off by the host",
+  "an open game: listed on the home page, joined from the list, taken off when a 2.0 app's host makes it invite only",
   async () => {
     const code = makePitchCode();
     const host = await join(code, "Happy Hazel", "desktop", {
       query: "&open=1",
     });
+    // Who can find it, read only in the lobby (2.1.2: chosen when the pitch is made)
     const access = () =>
       host.evaluate(
         () =>
-          document.querySelector(
-            "[data-test=pitch-visibility] [aria-checked=true]",
-          )?.textContent,
+          document.querySelector("[data-test=pitch-visibility-value]")
+            ?.textContent,
       );
     await waitFor(host, () => window.__kubb.pitch.state().open === true);
     assert.equal(await access(), "Open");
@@ -1190,8 +1190,13 @@ browserTest(
     }
     assert.match(count, /^2 of 12 on the pitch/);
 
-    // the host makes it invite only: off the list
-    await host.click("[data-test=pitch-visibility] [data-value=invite]");
+    // the web offers no change (2.1.2)
+    assert.equal(await host.$("[data-test=pitch-visibility] .seg"), null);
+    // a host on the App Store's 2.0 app still may (its Who can join switch; the pitch
+    // server keeps taking it): the document says invite only, and it is off the list
+    await host.evaluate(() =>
+      window.__kubb.pitch.room.update((d) => ({ ...d, open: false })),
+    );
     await waitFor(host, () => window.__kubb.pitch.state().open === false);
     assert.equal(await access(), "Invite only");
     for (let i = 0; i < 20; i++) {

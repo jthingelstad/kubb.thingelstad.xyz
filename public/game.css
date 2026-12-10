@@ -3338,9 +3338,6 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 .home-online p {
   margin: 0;
 }
-.home-online .access {
-  margin: 0;
-}
 .home-row {
   display: flex;
   justify-content: space-between;
@@ -3876,6 +3873,48 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
 }
 .scene-scrim {
   z-index: 40;
+}
+/* Making a pitch (2.1.2, src/ui/make-pitch.js): the scene picker's card, then who can
+   find it, then the PIN, one step under the other */
+.make-pitch {
+  width: min(640px, 100%);
+}
+.make-pitch-step {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 2px solid var(--hairline);
+}
+.make-pitch-step > h3.opt-label {
+  margin: 0;
+}
+/* a guest's SIGN IN (the couch pitch step): its own width, under MAKE THE PITCH's */
+.make-pitch-step > .btn {
+  justify-self: start;
+}
+.make-pitch-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.make-pitch-name {
+  flex: 1;
+  font-weight: 800;
+}
+.make-pitch-place {
+  display: grid;
+  gap: 8px;
+}
+.make-said:empty {
+  display: none;
+}
+.make-said {
+  margin: 10px 0 0;
+  font-weight: 700;
+}
+.make-pitch > .btn.go {
+  margin-top: 14px;
 }
 /* Playing now's scene pictures */
 .find-row .scene-thumb {
@@ -4581,16 +4620,18 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
     display: none;
   }
 }
-/* the lobby's PIN row */
-.pitch-pin .pin-optional {
+/* the PIN on the card that makes a pitch (src/ui/make-pitch.js) */
+.make-pitch .pin-optional {
   font-weight: 400;
   letter-spacing: 0;
   text-transform: none;
 }
-.pin-row-edit {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* the lobby's PIN row, read only: None, or the dots and SHOW */
+.pitch-pin .pin-value {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 22px;
+  letter-spacing: 4px;
 }
 .pin-input {
   flex: 1;
@@ -4600,7 +4641,8 @@ body.home #ui > :not(.home-screen, .account-scrim, .name-scrim, .join-scrim) {
   padding: 0 12px;
   border: 3px solid var(--ink);
   border-radius: 6px;
-  background: #fff;
+  /* the scene's field, as the city search: white on a dark scene hid the digits */
+  background: var(--field);
   color: var(--ink);
   font-family: var(--display);
   font-weight: 900;

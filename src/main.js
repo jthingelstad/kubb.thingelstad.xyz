@@ -147,7 +147,7 @@ const observing = params.get("observe") === "1";
   else if (asked === "tv") prefs.set("cam", null);
 }
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo,
-// testScenePick and testMoment prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
+// testScenePick, testMakePitch and testMoment prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
 const testing =
   location.hostname === "127.0.0.1" || location.hostname === "localhost";
@@ -158,6 +158,9 @@ const togoOff = testing && prefs.get("testTogo", null) === "off";
 // and one not about scene first opens the solo card without the scene picker over it
 // (the `testScenePick` pref, likewise)
 const scenePickOff = testing && prefs.get("testScenePick", null) === "off";
+// and one not about making a pitch makes a new one without the card that asks its
+// scene, who can find it and a PIN (2.1.2; the `testMakePitch` pref, likewise)
+const makeOff = testing && prefs.get("testMakePitch", null) === "off";
 // and one not about badges ends its matches on the winner card, with no badge moment
 // before it (the `testMoment` pref, likewise)
 const momentOff = testing && prefs.get("testMoment", null) === "off";
@@ -728,6 +731,7 @@ async function boot() {
     pitch = startPitch({
       game,
       togoOff,
+      makeOff,
       cards,
       ui,
       code,
@@ -739,6 +743,18 @@ async function boot() {
       pitches: socialOn("pitches"),
       accounts: socialOn("accounts"),
       accountUrl: config.apiUrl ?? null,
+      // making a pitch needs an account (3.0): the sign-in sheet, true once signed in
+      signIn: socialOn("accounts")
+        ? () =>
+            new Promise((resolve) => {
+              openSignIn(ui, {
+                api: accountApi({ base: apiUrl() }),
+                turnstile: config.turnstile ?? null,
+                onSignedIn: () => resolve(true),
+                onClose: () => setTimeout(() => resolve(false), 0),
+              });
+            })
+        : null,
       sheet: () => openSheet(ui, { game }),
       menu,
       engines,

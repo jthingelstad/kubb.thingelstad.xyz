@@ -81,8 +81,14 @@ system" says how it works.
   it, DONE from a plate's CHANGE.
 - **Scene plate** (`scenePlate`): the scene's picture (96 by 56), its name (Inter 700 18)
   and "Demanding · changes as you play" (14 px, muted), CHANGE at the right when it may be
-  changed: the solo card's first row, the lobby's "The match" for every player (CHANGE the
-  host's, never on a house pitch), practice's MENU Scene row.
+  changed: the solo card's first row, the lobby's "The match" for every player (no CHANGE:
+  the scene is the pitch's, picked when it is made), practice's MENU Scene row.
+- **Making a pitch** (`src/ui/make-pitch.js`, `.make-pitch`): the scene picker's card
+  (640 px at most) with three steps under it, each under a 2 px hairline: Scene (the
+  grouped tiles and the Name row with SHUFFLE), Who can find it (the segmented bar, its
+  note, and the place for Open, nearby), PIN to get in (optional); MAKE THE PITCH across
+  the card and CANCEL in the foot. A guest's card (a couch pitch, 3.0) has Scene, then a
+  Couch pitch step (its note and a small SIGN IN) in place of the other two.
 - **Header** (`src/game/hud.js`, `public/game.css` `.hud-rail`): one plate 10 px under the
   safe top and 12 px in from the left; padding 5 px (12 px at the left); a grid of the line
   across the top, then the name, the two numbers (chips at least 32 px wide, 6 px apart,

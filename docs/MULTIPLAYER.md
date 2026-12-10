@@ -92,9 +92,11 @@ card keeps one column. The lobby card shows:
 - **Watching**: everyone on the pitch on neither team.
 - **SHARE THE LINK**: `navigator.share` where there is one, else the clipboard.
 - **Who can join**: Invite only ("Only people with the link can join.", the default) or
-  Open ("Listed under Open games on the web game’s page: anyone can join."; that list is on the landing page, `/#play`, since the 1.0 design). The host picks;
-  everyone else reads it. Starting a pitch from the landing page (`/#play`) with Open picked arrives as
-  `/p/<code>?open=1`, and the new pitch's host (at `v` 0) writes it open.
+  Open ("Listed under Open games on the web game’s page: anyone can join."; that list is on the landing page, `/#play`, since the 1.0 design).
+  Chosen when the pitch is made ("Making a pitch", below) and read only in the lobby,
+  the host's too (web 1.74.0). An older link, `/p/<code>?open=1`, starts the card on Open.
+  A host on the App Store's 2.0 app may still change it (the pitch server takes the write
+  as before); the lobby shows what the document says.
 - **The match** options, each a segmented bar: the computer's level, surface, opening,
   raising, wind, the throw to go (engine 1.4, "Throw to go", On or Off) and the scene; no kubb set since the 1.0 design (the scene decides the
   set, as on the solo card: `HIDDEN_ROWS` in `src/ui/lobby.js`; the room's set stays as
@@ -102,14 +104,58 @@ card keeps one column. The lobby card shows:
   (and the host's choices are remembered as `kubb:pitchOptions` for their next pitch);
   everyone else reads them. The scene is a plate at the top of the match options, the
   same for every player (web 1.55.0, scene first): its picture, name, group and feeling
-  ("Snow · Demanding · changes as you play"); the host's CHANGE opens the scene picker
-  (three labelled rows, Everyday, Demanding and Unreal), never on a house pitch, which
-  stays on Park. The iPhone mirrors the plate and the picker.
+  ("Snow · Demanding · changes as you play"), with no CHANGE (web 1.74.0): the scene is
+  the pitch's, picked when it is made. A house pitch stays on Park. The other options
+  stay the host's to change, game by game. The iPhone mirrors the plate.
 - **HOME** (quiet) at the left and **START** (go) at the right for the host, allowed with
   at least one player or computer seat on one team (a START the engine's `startCheck`
   refuses for the lineup, a pitch with no person in it, says the engine's own sentence,
   its `text`, in the lobby's note); everyone else reads "Waiting for <host> to start."
   The row stays in reach at the bottom while the card scrolls.
+
+**Making a pitch** (web 1.74.0; Jamie, 2026-12-10: "the pitch and the game are
+different. The pitch is the scene, its mode, a possible PIN code. Those are not
+changeable. A game (progressive open, auto Kubb raise) are per game and changeable by
+the players."). The maker of a new pitch (its host at `v` 0, not a house pitch, not an
+observer) sees one card over the pitch before its lobby (`src/ui/make-pitch.js`), with
+the kicker NEW PITCH, the title "Make your pitch" and the line "Pick these once. They
+stay with the pitch. The game's options are in the lobby." In order:
+
+1. **Scene**: the nine tiles in their three labelled rows and the picked scene's line,
+   as the scene picker draws them; the pitch behind the card shows each pick. The first
+   pick is the host's last scene (`kubb:pitchOptions`), else Park. Under them **Name**:
+   the pitch's name from the scene's words (`pitch.name`) and SHUFFLE; a new scene spins
+   a new name.
+2. **Who can find it**: Invite only (the default), Open, or Open, nearby (offered only
+   with the pitches switch on), with its note under it (the lobby's words). Open, nearby
+   needs a signed-in maker and where the pitch is: USE MY LOCATION, or "Or pick a town"
+   (the city search), and "Its spot is kept to about 1 km. Others see only how far away
+   it is." Signed out, it says "Sign in to put this pitch in Pitches near me." and MAKE
+   waits.
+3. **PIN to get in (optional)**: four numbers, or empty for none, with "Leave it empty
+   and anyone with the link gets in. With four numbers here, anyone new needs the link
+   and the PIN."
+
+**Two kinds of pitch** (3.0; Jamie, 2026-12-10). With accounts on, a signed-in maker
+makes a **lasting pitch**: every step above. A guest is never stopped at a sign-in wall:
+their card makes a **couch pitch**, the scene and its name only, then "Couch pitch" with
+"Invite only: for the people you send the link to. Sign in to make a lasting pitch: open
+to others, nearby, or with a PIN." and SIGN IN. A couch pitch is Invite only, never
+listed, with no place and no PIN. SIGN IN opens the sign-in sheet; signed in, the card
+comes back with every step, on the scene picked; closed, it says "Not signed in. You can
+still start this couch pitch." With accounts off there is no sign-in and the card asks
+every step it can, as in web 1.74.0. How long a couch pitch lasts, and the pitch record
+that a lasting pitch's choices move into, are the api's and the pitch server's (later);
+today both kinds write the document and the pitch server as below.
+
+MAKE THE PITCH (go) and CANCEL (home). MAKE lists the place first (Open, nearby: PUT
+`pitch/<code>/place` with `listed: true` and the maker's proof); a refusal is said in
+the card, which stays, and nothing is written. Then it writes the document (the options
+with the scene, `open`, `pitchName`) and sends the PIN, and the lobby opens. A reload
+before MAKE shows the card again. Nothing on the card changes afterwards: the lobby shows
+the scene, Who can find it and the PIN read only, for the host too, and a host who took
+over keeps what the pitch was made with. Local tests not about it make a pitch as before
+(the `testMakePitch` pref).
 
 **The throw to go** (engine 1.4) is on by default, though the engine's own default is
 off: the host writes `settings.togo` "on" (or "off" when their last pitch had it off)
@@ -730,26 +776,22 @@ the game says "computer" until that rename is made everywhere.
   2026-12-09: a player's city stays a city, a pitch is "location based using
   coordinates"). With neither, a line and USE MY LOCATION. Each listed pitch shows its
   name, distance, regulars and games, with OPEN.
-- **A pitch's place** (the lobby, under the link). Anyone sees its place when it has one
-  (GET `pitch/<code>/place`). A signed-in player may SET ITS PLACE: a name from the
-  engine's `pitch.name` for the pitch's scene (SHUFFLE for another), where it is (USE MY
-  LOCATION, or a town from the city search, sent as the town's point; kept to about 1 km,
-  told only to its maker); whether it is listed is Who can find it's (below). It is sent with the
-  maker's proof, sha256 of `throwing-wood maker <code> <member key>`, made on the device
-  from the member key it holds (`makerProof`); the key is never sent. The api takes it
-  only from the maker (`403 not-maker`, shown in words).
+- **A pitch's place** (the lobby, under the link). Anyone sees its place's name when it
+  has one (GET `pitch/<code>/place`). A place is made only with Open, nearby, when the
+  pitch is made ("Making a pitch" above): the pitch's name, its scene and where it is
+  (USE MY LOCATION, or a town from the city search, sent as the town's point; kept to
+  about 1 km, told only to its maker), listed. It is sent with the maker's proof, sha256
+  of `throwing-wood maker <code> <member key>`, made on the device from the member key it
+  holds (`makerProof`); the key is never sent. The api takes it only from the maker
+  (`403 not-maker`, shown in words). The lobby has no place editor (web 1.74.0).
 - **Who can find it** (web 1.57.0; the canvas's Lobby board, Jamie, 2026-12-09: one
   visibility choice in place of Who can join and Listed). In About this pitch, with the
   pitches switch on: **Invite only** (the document invite only, the place unlisted),
   **Open** (the document open, on Playing now; the place unlisted) or **Open, nearby**
-  (open, and the place listed for Pitches near me). The host picks it; everyone else reads
-  it. The document's half is the host's `open` write as before (section "Who can join"
-  above, which a page without the pitches switch still shows); the listing is the place's
-  `listed`, which only the maker can write (with the maker's proof), so Open, nearby is
-  offered to a signed-in host, and with no place yet it opens the place editor first and
-  lists the place when it is saved. Invite only and Open take a listing off. The
-  choice reads from both halves (`visibilityOf` in `src/ui/pitch-place.js`): invite only
-  whenever the document is. A house pitch has no choice: it is always open.
+  (open, and the place listed for Pitches near me). Chosen when the pitch is made and
+  shown read only to everyone, the host too (web 1.74.0). The value reads from both halves
+  (`visibilityOf` in `src/ui/pitch-place.js`): invite only whenever the document is. A
+  house pitch has no row: it is always open.
 - **Follow a pitch** (signed in; the words since web 1.52.0, Jamie, 2026-12-09: "watch"
   means watching live, "follow" means alerts). Every pitch a signed-in player plays on is
   followed for them, but the house pitches (API.md "Watching on its own": the api's routes
@@ -764,7 +806,7 @@ the game says "computer" until that rename is made everywhere.
   pitches always have bots." with START A PITCH when nobody is on a pitch to join or
   watch; "You're offline. Practice and bots still work." offline; "Couldn't load
   pitches." with TRY AGAIN when a load fails, the last good list kept and dimmed with its
-  time; "No pitches set near you yet. Start one and set its place." under Pitches near
+  time; "No pitches near you yet. Start one and make it Open, nearby." under Pitches near
   me. A join refused says: `no-pitch` "No pitch with that code. It may have closed: a
   pitch closes 30 days after its last game."; `full` "This pitch is full. Watch it: a
   watcher can take a seat when one opens." with WATCH; `kicked` "The host took you off
@@ -779,7 +821,8 @@ the game says "computer" until that rename is made everywhere.
 `tests/net/finding.test.mjs` (the reader, the proof against the api's, the keeper, and
 revision 3 and the house redirect against the pitch core) and
 `tests/game/finding-client.test.mjs` (the home, a house pitch, a card seen by another
-player, WATCH, a place set by location and found near) hold it; `tools/pitch-dev.mjs` takes the Worker's switches as `env`.
+player, WATCH, a pitch made Open, nearby by location and found near, a refused listing,
+and a host who took over finding nothing to change) hold it; `tools/pitch-dev.mjs` takes the Worker's switches as `env`.
 
 ### The PIN
 
@@ -788,15 +831,16 @@ player, WATCH, a place set by location and found near) hold it; `tools/pitch-dev
 still finds the pitch; with a PIN, someone new needs the link and the PIN to play or watch.
 `src/ui/pin.js` draws it; `PitchClient` carries it.
 
-- **The host sets it** in the lobby's place block, under Who can find it: "PIN to get in
-  (optional)", four numbers and SAVE, or CLEAR (`pinRow`). It goes as
-  `{ t: "pin", pin }` (`PitchClient.setPin`). The digits stay in this page's memory only,
-  shown in the field once the pitch says it has a PIN, for the life of the page (never
-  stored), and forgotten when another member sets a new one or the page comes back from
-  a drop (a PIN set meanwhile would not be known here). Every other player reads "This
-  pitch has a PIN. Ask the host." A host without the digits (another device, a reload,
-  after a drop) reads "This pitch has a PIN. Type four numbers to change it, or CLEAR."
-  Never on a house pitch.
+- **The maker sets it** when the pitch is made ("Making a pitch" above): four numbers,
+  or none. It goes as `{ t: "pin", pin }` (`PitchClient.setPin`) once the document is
+  written. The lobby's place block shows it read only, under Who can find it ("PIN to get
+  in", `pinRow`, web 1.74.0): None ("Anyone with the link gets in."), or •••• with SHOW
+  and HIDE on the device that set it ("Anyone new needs the link and this PIN."). The
+  digits stay in this page's memory only (never stored), and are forgotten when another
+  member sets a new one (a 2.0 app's host still may) or the page comes back from a drop.
+  Every other player reads "This pitch has a PIN. Ask the host."; a host without the
+  digits (took over, another device, a reload) reads "This pitch has a PIN. Only the
+  device that set it can show it." Never on a house pitch.
 - **Arriving** (`pinGate`): a join refused `pin` makes no member, and the page stands a
   card over itself: the scene, "YOU'RE INVITED · PARK", the pitch's name, "Mighty
   Maple's pitch has a PIN. Ask them for it.", four boxes, JOIN, a number pad on a
@@ -902,6 +946,16 @@ keep these the same, or the two disagree on screen:
   `id`, `n`, `seq`, `a`, `h`, `snap` (and `over` on the last), resent with the same `id`
   after a reconnect and never waited for; `open` with `{ seats, state }`; `resync` on a
   gap in `s` or a hash that differs; no `keep`, no host claims.
+- Making a pitch (web 1.74.0, "Making a pitch" under "The lobby"): one card for the new
+  pitch's maker, in this order: the scene (the grouped tiles, then the Name and SHUFFLE),
+  Who can find it (Invite only, Open, Open, nearby; nearby with USE MY LOCATION or a
+  town, signed in), PIN to get in (optional); MAKE THE PITCH lists the place first, then
+  writes the document and the PIN. In the lobby the scene plate (no CHANGE), Who can find
+  it and the PIN are read only for everyone, the host too; the PIN's SHOW and HIDE only on
+  the device that set it. The game's options stay the host's. A guest's card makes a
+  couch pitch: the scene only, Invite only, no PIN, with SIGN IN for a lasting one (the
+  card comes back with every step). The pitch server still takes `open` and `pin`
+  changes from the App Store's 2.0 app.
 - What a pitch says when a member is too old to share an engine (docs/VERSIONS.md "What a
   pitch says", `src/net/update-words.js`): the host hears who needs to update, everyone
   else that a player does, and nobody is named as at fault.

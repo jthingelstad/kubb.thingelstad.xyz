@@ -27,7 +27,7 @@ import { youRow } from "./settings.js";
 import { nameRow } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { sceneId, sceneName, takesScene } from "../render/scenes.js";
-import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
+import { scenePlate } from "./scene-tiles.js";
 import { ROW_ORDER, togoUsed } from "./cards.js";
 import { withoutKid } from "../game/kid-mode.js";
 import { THROWS, THROW_WORD, THROW_DEFAULT } from "../game/throw-level.js";
@@ -82,17 +82,13 @@ export function seatLine(name, level) {
 // the engine's rows the lobby leaves out: the set, which the scene decides, and Games
 // (2.1.2: every START is one game)
 export const HIDDEN_ROWS = new Set(["set", "games"]);
-export const ACCESS = [
-  ["invite", "Invite only"],
-  ["open", "Open"],
-];
 export const ACCESS_NOTE = {
   invite: "Only people with the link can join.",
   open: "Listed under Open games on the home page: anyone can join.",
 };
 
 export class Lobby {
-  // hooks: { name(text), team(side|null), option(key, v), access(open),
+  // hooks: { name(text), team(side|null), option(key, v),
   //          start(), share(), home(), menu() }
   constructor(cards, game, hooks, { code, name }) {
     this.cards = cards;
@@ -372,7 +368,8 @@ export class Lobby {
   }
 
   show() {
-    if (this.closeFn) return;
+    // held while the pitch's maker is making it (src/ui/make-pitch.js)
+    if (this.closeFn || this.held) return;
     // (Cards.show closes us when another card takes the screen)
     this.closeFn = this.cards.show(this.el, this.game, {
       onClose: () => {
@@ -681,22 +678,19 @@ export class Lobby {
       clear(this.optionsBox);
       const access = l.open ? "open" : "invite";
       // Who can join, until About this pitch shows Who can find it (2.1.2, with the
-      // pitches switch on; src/ui/pitch-place.js)
+      // pitches switch on; src/ui/pitch-place.js). Read only: it is chosen when the
+      // pitch is made (src/ui/make-pitch.js; Jamie, 2026-12-10)
       if (!this.accessInFinding)
         this.optionsBox.append(
           h(
             "div.opt",
             { "data-test": "lobby-access" },
             h("span.opt-label", "Who can join"),
-            isHost
-              ? seg(
-                  ACCESS,
-                  access,
-                  (v) => this.hooks.access?.(v === "open"),
-                  "access",
-                  "Who can join",
-                ).el
-              : h("span.opt-value", l.open ? "Open" : "Invite only"),
+            h(
+              "span.opt-value",
+              { "data-test": "lobby-access-value" },
+              l.open ? "Open" : "Invite only",
+            ),
           ),
           h("p.access-note", ACCESS_NOTE[access]),
         );
@@ -729,7 +723,7 @@ export class Lobby {
       const sceneRow = rows.find(([k]) => k === "scene");
       if (sceneRow) {
         // the Scene as a plate every player sees (2.1.2, scene first): its picture,
-        // name, group and feeling; the host's CHANGE opens the scene picker
+        // name, group and feeling
         const name =
           sceneRow[2].find(([v]) => v === this.scene)?.[1] ??
           optionLabel("scene", this.scene);
@@ -742,24 +736,10 @@ export class Lobby {
               name,
               game: this.game,
               test: "lobby-scene",
-              // a house pitch stays on Park (Jamie, 2026-12-09): no CHANGE there
-              change:
-                isHost && !st.doc?.house
-                  ? () =>
-                      openScenePicker(
-                        document.getElementById("ui") ?? document.body,
-                        {
-                          choices: sceneRow[2],
-                          value: this.scene,
-                          game: this.game,
-                          go: () => SCENE_TEXT.done,
-                          test: "lobby-scene-picker",
-                          onPick: (v) => {
-                            if (v !== this.scene) this.hooks.option("scene", v);
-                          },
-                        },
-                      )
-                  : null,
+              // the pitch's scene, chosen when it was made (2.1.2; Jamie,
+              // 2026-12-10: "The pitch is the scene, its mode, a possible PIN
+              // code. Those are not changeable."): no CHANGE in the lobby
+              change: null,
             }),
           ),
         );

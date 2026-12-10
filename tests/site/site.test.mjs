@@ -1195,12 +1195,13 @@ test("/: the one landing page, PLAY NOW its one go button, the web game under #p
     JSON.stringify(order),
   );
   const play = html.slice(html.indexOf('id="play"'));
-  // START A PITCH goes to a pitch, not to another page; Who can join beside it
+  // START A PITCH goes to a pitch, not to another page; who can find it is asked on
+  // the pitch, when it is made (2.1.2)
   assert.match(
     play,
     /<a class="button" href="\/p\/" data-pitch="" data-start>Start a pitch<\/a>/,
   );
-  assert.match(play, /<fieldset class="access" data-access hidden>/);
+  assert.doesNotMatch(html, /data-access/);
   assert.ok(play.includes('data-pitch="?solo=1"'));
   assert.ok(play.includes('data-pitch="?watch=1"'));
   assert.ok(play.includes('href="/practice/"'));

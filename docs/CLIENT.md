@@ -929,8 +929,9 @@ carries).
   (`throughScene`). The solo card (prefs `solo`, watching the computer takes it; PLAY A BOT
   opens on the scene picker first, web 1.55.0; on a screen at least 1100 by 600, the Desktop
   board's one screen: the nine tiles on the card at the left, the picked scene's plate and
-  the options at the right, no picker and no CHANGE, `WIDE_QUERY` in `src/ui/wide.js`), the lobby (a scene plate every player
-  sees, the host's CHANGE opening the picker) and MENU on the practice pitch (prefs
+  the options at the right, no picker and no CHANGE, `WIDE_QUERY` in `src/ui/wide.js`), the card that makes a pitch
+  (the grouped tiles, its first step; `src/ui/make-pitch.js`), the lobby (a scene plate
+  every player sees, read only: the scene is the pitch's) and MENU on the practice pitch (prefs
   `practiceScene`; a change starts the practice again in it) all use it. Every
   `newMatch`, `newPractice` and `setOptions` names the scene, and the page draws what the
   view says (`scene`, `surface`, `set`); kept options go through the scene and may come

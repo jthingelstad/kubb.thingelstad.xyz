@@ -50,7 +50,7 @@ const over = (social) =>
 // otherwise the site's own file, which has them on, and ?social= adds nothing to it
 async function newPage(
   name = "Bold Birch",
-  { off = false, where = null } = {},
+  { off = false, where = null, make = false } = {},
 ) {
   // where: a device location the browser already shares with the page
   const ctx = await env.browser.newContext({
@@ -63,6 +63,12 @@ async function newPage(
     localStorage.setItem("kubb:name", JSON.stringify(n));
     localStorage.setItem("kubb:howtoSeen", "true");
   }, name);
+  // make: a new pitch's maker is asked its scene, who can find it and a PIN
+  // (src/ui/make-pitch.js), as a player is
+  if (make)
+    await ctx.addInitScript(() =>
+      localStorage.setItem("kubb:testMakePitch", '"on"'),
+    );
   const page = await ctx.newPage();
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(e.message));
@@ -100,6 +106,36 @@ async function signIn(page, email, name) {
 async function openPitch(page, code, social) {
   await page.goto(`${env.base}/p/${code}?${over(social)}`);
   await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+  await page.waitForSelector("[data-test=lobby]");
+  await page.waitForFunction(
+    () => window.__kubb.pitch?.state().status === "open",
+  );
+}
+
+// A new pitch made through its card (src/ui/make-pitch.js): the scene, who can find it
+// (Open, nearby with the device's location), a PIN; then the lobby.
+async function makePitch(
+  page,
+  code,
+  social,
+  { scene = null, mode = "invite", pin = null } = {},
+) {
+  await page.goto(`${env.base}/p/${code}?${over(social)}`);
+  await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+  await page.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+  if (scene) await page.click(`[data-test=make-pitch-scene-${scene}]`);
+  await page.click(`.make-pitch .seg [data-value="${mode}"]`);
+  if (mode === "nearby") {
+    await page.click("[data-test=make-pitch-here]");
+    await page.waitForFunction(() =>
+      /about 1 km/.test(
+        document.querySelector("[data-test=make-pitch-where]")?.textContent ??
+          "",
+      ),
+    );
+  }
+  if (pin) await page.fill("[data-test=make-pitch-pin]", pin);
+  await page.click("[data-test=make-pitch-go]");
   await page.waitForSelector("[data-test=lobby]");
   await page.waitForFunction(
     () => window.__kubb.pitch?.state().status === "open",
@@ -296,57 +332,68 @@ browserTest(
 );
 
 browserTest(
-  "a pitch's place is a point: USE MY LOCATION, then it is near a player nearby",
+  "a pitch's place is a point: made Open, nearby with USE MY LOCATION, then it is near a player nearby",
   async () => {
     const code = makePitchCode();
     // two spots in Minneapolis about 4 km apart
     const maker = await newPage("Mighty Maple", {
       where: { latitude: 44.97771, longitude: -93.26511 },
+      make: true,
     });
     const nearby = await newPage("Bold Birch", {
       where: { latitude: 44.95, longitude: -93.25 },
     });
     try {
       await signIn(maker, testAddress("placer"), "Mighty Maple");
-      await openPitch(maker, code, "pitches,accounts");
-      // Who can find it (2.1.2): one choice, Invite only to begin with; the lobby's own
-      // Who can join row has given way to it
-      const vis = () =>
-        maker.getAttribute(
-          "[data-test=pitch-visibility] [aria-checked=true]",
+      await maker.goto(`${env.base}/p/${code}?${over("pitches,accounts")}`);
+      await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      // the card asks once: Invite only to begin with, the place only for nearby, and
+      // the town search there has no REMOVE (the profile's alone)
+      assert.equal(
+        await maker.getAttribute(
+          ".make-pitch .seg [aria-checked=true]",
           "data-value",
-        );
-      await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
-      assert.equal(await vis(), "invite");
-      assert.equal(await maker.$("[data-test=lobby-access]"), null);
-      // Open, nearby with no place yet: where it is first, then it is listed
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await maker.waitForSelector(
-        "[data-test=pitch-place-editor]:not([hidden])",
+        ),
+        "invite",
       );
-      // the town search here has no REMOVE (the profile's alone: a pitch's place needs one)
+      assert.equal(
+        await maker.locator("[data-test=make-pitch-place]").isHidden(),
+        true,
+      );
+      await maker.click('.make-pitch .seg [data-value="nearby"]');
       assert.equal(
         await maker
-          .locator(
-            "[data-test=pitch-place-editor] [data-test=card-city-remove]",
-          )
+          .locator("[data-test=make-pitch-place] [data-test=card-city-remove]")
           .isHidden(),
         true,
       );
-      await maker.click("[data-test=pitch-place-here]");
+      // MAKE with no place yet: asked where it is, nothing made
+      await maker.click("[data-test=make-pitch-go]");
+      assert.match(
+        await maker.textContent("[data-test=make-pitch-said]"),
+        /Set where it is/,
+      );
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        false,
+      );
+      await maker.click("[data-test=make-pitch-here]");
       await maker.waitForFunction(() =>
         /about 1 km/.test(
-          document.querySelector("[data-test=pitch-place-where]")
-            ?.textContent ?? "",
+          document.querySelector("[data-test=make-pitch-where]")?.textContent ??
+            "",
         ),
       );
-      await maker.click("[data-test=pitch-place-save]");
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForSelector("[data-test=lobby]");
+      // the lobby shows it, and offers no change
       await maker.waitForFunction(
         () =>
-          document
-            .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
-            ?.getAttribute("data-value") === "nearby",
+          document.querySelector("[data-test=pitch-visibility-value]")
+            ?.textContent === "Open, nearby",
       );
+      assert.equal(await maker.$("[data-test=pitch-visibility] .seg"), null);
+      assert.equal(await maker.$("[data-test=pitch-place-edit]"), null);
       assert.equal(
         await maker.evaluate(() => window.__kubb.pitch.state().open),
         true,
@@ -356,10 +403,9 @@ browserTest(
       const mine = await maker.request.get(
         `${env.base}/api/pitch/${code}/place`,
       );
-      assert.deepEqual((await mine.json()).place.point, {
-        lat: 44.98,
-        lon: -93.27,
-      });
+      const kept = (await mine.json()).place;
+      assert.deepEqual(kept.point, { lat: 44.98, lon: -93.27 });
+      assert.equal(kept.listed, true);
 
       // signed out, the browser already sharing: near me lists it at once
       await nearby.goto(`${env.base}/play/?${over("pitches")}#online`);
@@ -381,22 +427,6 @@ browserTest(
         await nearby.$eval("[data-test=find-near-use]", (e) => e.hidden),
         true,
       );
-      // Open: still open, no longer listed for Pitches near me
-      await maker.click('[data-test=pitch-visibility] [data-value="open"]');
-      await maker.waitForFunction(
-        () =>
-          document
-            .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
-            ?.getAttribute("data-value") === "open",
-      );
-      const after = await maker.request.get(
-        `${env.base}/api/pitch/${code}/place`,
-      );
-      assert.equal((await after.json()).place.listed, false);
-      assert.equal(
-        await maker.evaluate(() => window.__kubb.pitch.state().open),
-        true,
-      );
       assert.deepEqual(maker.errors, []);
       assert.deepEqual(nearby.errors, []);
     } finally {
@@ -406,179 +436,160 @@ browserTest(
 );
 
 browserTest(
-  "Who can find it: a later choice drops a waiting nearby, and a failed unlist keeps it nearby",
+  "making a pitch: a refused listing makes nothing and the card stays; a guest starts a couch pitch",
   async () => {
     const code = makePitchCode();
     const maker = await newPage("Mighty Maple", {
       where: { latitude: 44.97771, longitude: -93.26511 },
+      make: true,
     });
+    const out = await newPage("Bold Birch", { make: true });
     try {
       await signIn(maker, testAddress("placer2"), "Mighty Maple");
-      // the place can't be read: no visibility change until it can
-      const blocked = `**/api/pitch/${code}/place`;
-      await maker.route(blocked, (r) => r.abort().catch(() => {}));
-      await openPitch(maker, code, "pitches,accounts");
-      const vis = () =>
-        maker.getAttribute(
-          "[data-test=pitch-visibility] [aria-checked=true]",
-          "data-value",
-        );
-      const until = (v) =>
-        maker.waitForFunction(
-          (want) =>
-            document
-              .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
-              ?.getAttribute("data-value") === want,
-          v,
-        );
-      const listed = async () =>
-        (
-          await (
-            await maker.request.get(`${env.base}/api/pitch/${code}/place`)
-          ).json()
-        ).place?.listed ?? false;
-      await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await maker.waitForFunction(() =>
-        /Couldn't check where this pitch is listed/.test(
-          document.body.textContent,
-        ),
-      );
-      assert.equal(await vis(), "invite");
-      assert.equal(
-        await maker.evaluate(() => window.__kubb.pitch.state().open),
-        false,
-      );
-      await maker.unroute(blocked);
-      // Open, nearby opens the editor; Invite only while it is open wins on save
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await maker.waitForSelector(
-        "[data-test=pitch-place-editor]:not([hidden])",
-      );
-      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
-      await until("invite");
-      await maker.click("[data-test=pitch-place-here]");
-      await maker.waitForFunction(() =>
-        /about 1 km/.test(
-          document.querySelector("[data-test=pitch-place-where]")
-            ?.textContent ?? "",
-        ),
-      );
-      await maker.click("[data-test=pitch-place-save]");
-      await maker.waitForSelector("[data-test=pitch-place-editor][hidden]", {
-        state: "attached",
-      });
-      assert.equal(await vis(), "invite");
-      assert.equal(await listed(), false, "saved unlisted");
-      assert.equal(
-        await maker.evaluate(() => window.__kubb.pitch.state().open),
-        false,
-      );
-
-      // a slow listing write: Invite only picked while Open, nearby is still out
-      // waits for it, then takes the place off the list again
-      await maker.route(`**/api/pitch/${code}/place`, async (r) => {
-        if (r.request().method() === "PUT")
-          await new Promise((ok) => setTimeout(ok, 800));
-        await r.continue().catch(() => {});
-      });
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
-      // both writes land (the slow one first) before the choice settles
-      await maker.waitForTimeout(2500);
-      assert.equal(await vis(), "invite");
-      assert.equal(await listed(), false, "never listed under Invite only");
-      await maker.unroute(`**/api/pitch/${code}/place`);
-
-      // now nearby (it has a place)
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await until("nearby");
-      assert.equal(await listed(), true);
-
-      // a slow SAVE from the place editor, then Invite only (a quick write): the
-      // save goes first and the unlist after it, so it ends unlisted
-      let puts = 0;
-      await maker.route(`**/api/pitch/${code}/place`, async (r) => {
-        if (r.request().method() === "PUT")
-          await new Promise((ok) => setTimeout(ok, puts++ ? 50 : 1200));
-        await r.continue().catch(() => {});
-      });
-      await maker.click("[data-test=pitch-place-edit]");
-      await maker.waitForSelector(
-        "[data-test=pitch-place-editor]:not([hidden])",
-      );
-      await maker.click("[data-test=pitch-place-save]");
-      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
-      await maker.waitForTimeout(2500);
-      assert.equal(await vis(), "invite");
-      assert.equal(await listed(), false, "a late SAVE never relists it");
-      await maker.unroute(`**/api/pitch/${code}/place`);
-
-      // nearby again, then the unlist fails: it stays nearby
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await until("nearby");
-      assert.equal(await listed(), true);
-      await maker.route(`**/api/pitch/${code}/place`, (r) =>
+      const placeAt = `**/api/pitch/${code}/place`;
+      await maker.route(placeAt, (r) =>
         (r.request().method() === "PUT" ? r.abort() : r.continue()).catch(
           () => {},
         ),
       );
-      await maker.click('[data-test=pitch-visibility] [data-value="invite"]');
+      await maker.goto(`${env.base}/p/${code}?${over("pitches,accounts")}`);
+      await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      await maker.click('.make-pitch .seg [data-value="nearby"]');
+      await maker.click("[data-test=make-pitch-here]");
       await maker.waitForFunction(() =>
-        /Could not reach/.test(
-          document.querySelector(".pitch-place [role=status]")?.textContent ??
-            document.body.textContent,
+        /about 1 km/.test(
+          document.querySelector("[data-test=make-pitch-where]")?.textContent ??
+            "",
         ),
       );
-      assert.equal(await vis(), "nearby");
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForFunction(() =>
+        /Could not reach/.test(
+          document.querySelector("[data-test=make-pitch-said]")?.textContent ??
+            "",
+        ),
+      );
+      assert.ok(await maker.$("[data-test=make-pitch]"), "the card stays");
+      assert.equal(
+        await maker.evaluate(() => window.__kubb.pitch.state().open),
+        false,
+        "nothing written",
+      );
+      // the listing goes through on the next try
+      await maker.unroute(placeAt);
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForSelector("[data-test=lobby]");
       assert.equal(
         await maker.evaluate(() => window.__kubb.pitch.state().open),
         true,
-        "still open: never shown Invite only while listed",
       );
-      assert.equal(await listed(), true);
-      await maker.unroute(`**/api/pitch/${code}/place`);
+
+      // a guest (3.0; Jamie, 2026-12-10): a couch pitch at once, no sign-in wall. The
+      // scene only: Invite only, no PIN, nothing listed; SIGN IN offers a lasting one
+      const other = makePitchCode();
+      await out.goto(`${env.base}/p/${other}?${over("pitches,accounts")}`);
+      await out.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      assert.match(
+        await out.textContent("[data-test=make-pitch-couch]"),
+        /Couch pitch.*Invite only.*Sign in to make a lasting pitch/s,
+      );
+      assert.equal(await out.$(".make-pitch .seg"), null, "no mode to pick");
+      assert.equal(await out.$("[data-test=make-pitch-pin]"), null, "no PIN");
+      // SIGN IN opens the sign-in sheet; closing it keeps the couch card
+      await out.click("[data-test=make-pitch-sign-in-go]");
+      await out.waitForSelector("[data-test=signin-sheet]");
+      // a tap outside the sheet closes it
+      await out.click(".account-scrim", { position: { x: 4, y: 4 } });
+      await out.waitForFunction(() =>
+        /You can still start this couch pitch/.test(
+          document.querySelector("[data-test=make-pitch-said]")?.textContent ??
+            "",
+        ),
+      );
+      assert.ok(await out.$("[data-test=make-pitch]"), "the card stays");
+      await out.click("[data-test=make-pitch-scene-snow]");
+      await out.click("[data-test=make-pitch-go]");
+      await out.waitForSelector("[data-test=lobby]");
+      await out.waitForFunction(
+        () => window.__kubb.pitch?.state().status === "open",
+      );
+      assert.equal(
+        await out.evaluate(() => window.__kubb.pitch.state().open),
+        false,
+        "Invite only",
+      );
+      assert.equal(
+        await out.evaluate(() => window.__kubb.pitch.room.pinOn),
+        false,
+      );
+      assert.equal(
+        await out.evaluate(() => window.__kubb.pitch.room.doc.settings?.scene),
+        "snow",
+      );
+      // no place for a couch pitch
+      const none = await out.request.get(
+        `${env.base}/api/pitch/${other}/place`,
+      );
+      assert.equal(
+        none.ok() ? ((await none.json()).place ?? null) : null,
+        null,
+      );
+      assert.deepEqual(maker.errors, []);
+      assert.deepEqual(out.errors, []);
     } finally {
-      await close(maker);
+      await close(maker, out);
     }
   },
 );
 
-// Codex on iOS #219: Invite only and Open took the place off the nearby list first, a
-// write that is its maker's alone (the api tells the point only to the maker). A host
-// who took over after the maker left was refused and could not change who can join at
-// all. Now the access write goes through, and the listing stays the maker's.
+// 2.1.2 (Jamie, 2026-12-10): a pitch's scene, who can find it and its PIN are chosen
+// when it is made and never change. A host who took over from its maker keeps them, and
+// the lobby offers nobody a way to change them; the game's options stay the host's.
 browserTest(
-  "Who can find it: a host who did not make the place still sets who can join",
+  "made, then fixed: a host who took over sees the pitch as made, with no way to change it",
   async () => {
     const code = makePitchCode();
     const maker = await newPage("Mighty Maple", {
       where: { latitude: 44.97771, longitude: -93.26511 },
+      make: true,
     });
     const next = await newPage("Bold Birch");
     try {
       await signIn(maker, testAddress("placer3"), "Mighty Maple");
-      await openPitch(maker, code, "pitches,accounts");
-      await maker.waitForSelector("[data-test=pitch-visibility]:not([hidden])");
-      await maker.click('[data-test=pitch-visibility] [data-value="nearby"]');
-      await maker.waitForSelector(
-        "[data-test=pitch-place-editor]:not([hidden])",
-      );
-      await maker.click("[data-test=pitch-place-here]");
-      await maker.waitForFunction(() =>
-        /about 1 km/.test(
-          document.querySelector("[data-test=pitch-place-where]")
-            ?.textContent ?? "",
-        ),
-      );
-      await maker.click("[data-test=pitch-place-save]");
-      await maker.waitForFunction(
-        () =>
-          document
-            .querySelector("[data-test=pitch-visibility] [aria-checked=true]")
-            ?.getAttribute("data-value") === "nearby",
-      );
-      await openPitch(next, code, "pitches,accounts");
+      await makePitch(maker, code, "pitches,accounts", {
+        scene: "snow",
+        mode: "nearby",
+        pin: "2468",
+      });
+      const fixed = async (page) => {
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-test=pitch-visibility-value]")
+              ?.textContent === "Open, nearby",
+        );
+        assert.equal(
+          await page.getAttribute("[data-test=lobby-scene]", "data-scene"),
+          "snow",
+        );
+        // nothing to change them with
+        for (const sel of [
+          "[data-test=lobby-scene-change]",
+          "[data-test=pitch-visibility] .seg",
+          "[data-test=lobby-access] .seg",
+          "[data-test=pitch-place-edit]",
+          "[data-test=pitch-pin-input]",
+          "[data-test=pitch-pin-clear]",
+        ])
+          assert.equal(await page.$(sel), null, sel);
+      };
+      await fixed(maker);
+      // the game's options are still the host's
+      assert.ok(await maker.$("[data-test=lobby-opt-wind] .seg"));
+      await next.goto(`${env.base}/p/${code}?${over("pitches,accounts")}`);
+      await next.waitForSelector("[data-test=pin-gate]", { timeout: 30000 });
+      await next.keyboard.type("2468");
+      await next.keyboard.press("Enter");
+      await next.waitForSelector("[data-test=lobby]");
       await maker.context().close();
       // the pitch hands the host on
       await next.waitForFunction(
@@ -589,21 +600,21 @@ browserTest(
         null,
         { timeout: 60000 },
       );
-      await next.waitForSelector(
-        '[data-test=pitch-visibility] [data-value="invite"]',
+      await fixed(next);
+      assert.equal(
+        await next.evaluate(() => window.__kubb.pitch.state().open),
+        true,
       );
-      await next.click('[data-test=pitch-visibility] [data-value="invite"]');
-      await next.waitForFunction(
-        () => window.__kubb.pitch.state().open === false,
-        null,
-        { timeout: 10000 },
+      // the PIN: it has one, and only the device that set it could show it
+      assert.match(
+        await next.textContent("[data-test=pitch-pin-note]"),
+        /This pitch has a PIN\. Only the device that set it can show it\./,
       );
       assert.equal(
-        await next.textContent("[data-test=pitch-place-status]"),
-        "",
-        "no refusal",
+        await next.locator("[data-test=pitch-pin-show]").isVisible(),
+        false,
       );
-      // the listing is still its maker's to take off
+      // still listed: the listing is the pitch's, as made
       const place = await (
         await next.request.get(`${env.base}/api/pitch/${code}/place`)
       ).json();
@@ -758,7 +769,7 @@ browserTest(
   "the PIN (the Pin board): the host sets one; someone new is asked, a wrong PIN says so, the right one joins",
   async () => {
     const code = makePitchCode();
-    const host = await newPage("Mighty Maple");
+    const host = await newPage("Mighty Maple", { make: true });
     const guest = await newPage("Bold Birch");
     try {
       await signIn(host, testAddress("pin-host"), "Mighty Maple");
@@ -776,21 +787,25 @@ browserTest(
         await host.textContent(".settings-account"),
         /\bnull\b/,
       );
-      await openPitch(host, code, "pitches,accounts");
+      // the PIN is asked when the pitch is made (2.1.2), four numbers or none
+      await makePitch(host, code, "pitches,accounts", { pin: "4071" });
       await host.click("[data-test=join-A]");
-      // the host's row: empty by default, four numbers and SAVE
-      await host.waitForSelector("[data-test=pitch-pin-input]");
-      assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
-      await host.fill("[data-test=pitch-pin-input]", "4071");
+      await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
+      // the lobby's row is read only: dots, and SHOW for the device that set it
+      assert.equal(await host.$("[data-test=pitch-pin-input]"), null);
       assert.equal(
-        await host.inputValue("[data-test=pitch-pin-input]"),
+        await host.textContent("[data-test=pitch-pin-value]"),
+        "••••",
+      );
+      await host.click("[data-test=pitch-pin-show]");
+      assert.equal(
+        await host.textContent("[data-test=pitch-pin-value]"),
         "4071",
       );
-      await host.click("[data-test=pitch-pin-save]");
-      await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
+      await host.click("[data-test=pitch-pin-show]");
       assert.equal(
-        await host.inputValue("[data-test=pitch-pin-input]"),
-        "4071",
+        await host.textContent("[data-test=pitch-pin-value]"),
+        "••••",
       );
       assert.match(
         await host.textContent("[data-test=pitch-pin-note]"),
@@ -871,7 +886,7 @@ browserTest(
         /This pitch has a PIN\. Ask the host\./,
       );
       assert.equal(
-        await guest.locator("[data-test=pitch-pin-input]").isVisible(),
+        await guest.locator("[data-test=pitch-pin-show]").isVisible(),
         false,
       );
       // a join that then fails for good (a full pitch, say): its notice, not the gate
@@ -894,8 +909,8 @@ browserTest(
       } finally {
         await close(third);
       }
-      // another member sets a new PIN (a host after this one): the digits this device
-      // remembered go, and the row says the pitch has one
+      // another member sets a new PIN (a 2.0 app's host after this one): the digits
+      // this device remembered go, and the row says the pitch has one
       await host.evaluate(() =>
         window.__kubb.pitch.room.frame({
           t: "pin",
@@ -903,32 +918,17 @@ browserTest(
           by: "someone-else",
         }),
       );
-      assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
+      assert.equal(
+        await host.textContent("[data-test=pitch-pin-value]"),
+        "••••",
+      );
+      assert.equal(
+        await host.locator("[data-test=pitch-pin-show]").isVisible(),
+        false,
+      );
       assert.match(
         await host.textContent("[data-test=pitch-pin-note]"),
-        /This pitch has a PIN\. Type four numbers to change it/,
-      );
-      // set again here, then back after a drop: the digits are not shown as the pitch's
-      await host.fill("[data-test=pitch-pin-input]", "5555");
-      await host.click("[data-test=pitch-pin-save]");
-      await host.waitForFunction(
-        () =>
-          document.querySelector("[data-test=pitch-pin-input]").value ===
-          "5555",
-      );
-      await host.evaluate(() => {
-        const r = window.__kubb.pitch.room;
-        r.setStatus("reconnecting");
-        r.setStatus("open");
-      });
-      assert.equal(await host.inputValue("[data-test=pitch-pin-input]"), "");
-      // CLEAR: the pitch has none
-      await host.click("[data-test=pitch-pin-clear]");
-      await host.waitForFunction(
-        () => window.__kubb.pitch.room.pinOn === false,
-      );
-      await guest.waitForFunction(
-        () => window.__kubb.pitch.room.pinOn === false,
+        /This pitch has a PIN\. Only the device that set it can show it/,
       );
       assert.deepEqual(host.errors, []);
       assert.deepEqual(guest.errors, []);

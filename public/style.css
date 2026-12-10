@@ -837,69 +837,6 @@ main > section.intro + section {
   padding-top: 0.5rem;
 }
 
-/* Who can join, beside START A PITCH (public/js/start.js): the system's
-   segmented bar, two radios joined in one ink outline. The chosen part is ink
-   with paper type (a change of light and dark, not of hue); the group is one Tab
-   stop with the arrow keys inside, as radios are. */
-.access {
-  display: grid;
-  gap: 0.4rem;
-  margin: 0 0 0.9rem;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.access legend {
-  margin-bottom: 0.4rem;
-  padding: 0;
-}
-.access__bar {
-  display: flex;
-  border: var(--line) solid var(--ink);
-  border-radius: var(--radius-control);
-  background: #fff;
-  overflow: hidden;
-}
-.access__bar label {
-  position: relative;
-  flex: 1 1 0;
-  display: flex;
-}
-.access__bar label + label {
-  border-left: 2px solid var(--ink);
-}
-.access__bar input {
-  position: absolute;
-  opacity: 0;
-  inset: 0;
-  margin: 0;
-  cursor: pointer;
-}
-.access__bar span {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--touch);
-  padding: 0 0.75rem;
-  font-weight: 700;
-  font-size: 0.9375rem;
-  text-align: center;
-}
-.access__bar input:checked + span {
-  background: var(--ink);
-  color: var(--paper);
-}
-.access__bar:has(input:focus-visible) {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-.access__note {
-  margin: 0;
-  font-size: var(--jt-size-small);
-  color: var(--muted);
-}
-
 /* Open games (public/js/open-games.js), under the three ways on / */
 .open-games {
   margin-top: 2.4rem;
