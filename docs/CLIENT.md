@@ -1153,8 +1153,8 @@ works as before without one.
   six-digit code (SIGN IN, SEND A NEW CODE).
 - **Your profile** (`openCardEditor`; "profile", never "card", since web 1.52.0), after a first sign-in and from EDIT PROFILE: the
   name picker (`nameBuilder`, "Names" above), the avatars as tiles (`src/ui/king-picker.js`, "Avatars and badge
-  icons" below; the nine scene kings while `AVATARS_PICKABLE` is `"kings"`, all 28 at
-  `"all"`) and a city picked from the api's search
+  icons" below; all 28 since web 1.64.0, `AVATARS_PICKABLE` `"all"`; a card kept as a scene's id
+  shows picked as that scene's king) and a city picked from the api's search
   (`/api/places`); SAVE (PUT `account/card`). A saved card's name becomes the device's
   name too. Nothing on the card is typed.
 - **`/signin/`** (`src/ui/signin.js`): the mail's link is `/signin/#t=<token>`; the token
