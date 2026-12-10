@@ -1315,7 +1315,7 @@ export function typedAllowed(st, msg) {
   const out = new Set();
   if (!fixedRecord(st)) return out;
   const engine =
-    msg?.t === "start" ? msg.meta?.engine : (st.match?.meta?.engine ?? "3");
+    msg?.t === "start" ? msg.meta?.engine : (st.match?.meta?.engine ?? "3.0");
   if (!takesTyped(engine)) return out;
   for (const m of st.members.values()) {
     const t = typedOf(st, m);

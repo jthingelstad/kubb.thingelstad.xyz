@@ -166,6 +166,29 @@ test("a start names a typed player on a 3.0 match, never on a 2.1 or 1.13 one", 
   assert.equal(ok.t, "ok", JSON.stringify(ok));
 });
 
+test("before any match, a write may name a member's typed name on a 3.0 pitch", () => {
+  const h = pitch();
+  const base = h.join(
+    "a",
+    "anna",
+    r3({ card: card(TYPED), me: { name: TYPED } }),
+  ).doc;
+  const doc = (name) => ({
+    ...base,
+    match: { players: { A: [{ id: id("anna"), name }], B: [] } },
+  });
+  h.send("a", { t: "set", id: "w1", base: h.state.doc.v, doc: doc(TYPED) });
+  const ok = lastOf(h, "a");
+  assert.equal(ok.t, "ok", JSON.stringify(ok));
+  h.send("a", {
+    t: "set",
+    id: "w2",
+    base: h.state.doc.v,
+    doc: doc("Someone Else"),
+  });
+  assert.equal(lastOf(h, "a").code, "bad-name");
+});
+
 test("team names and computer seats are never typed", () => {
   const h = pitch();
   const base = h.join(
