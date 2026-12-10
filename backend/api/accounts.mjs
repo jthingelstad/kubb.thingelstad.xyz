@@ -337,7 +337,7 @@ export function createAccounts({
   }
 
   // The app's build channel (API.md "Badges", the Tester badge): an app from TestFlight
-  // sends `x-throwing-wood-channel: testflight` on its signed-in calls, kept once. A
+  // sends `x-throwing-wood-channel: testflight` on its signed-in calls (sending a match included), kept once. A
   // browser (it sends Origin) is never a test build. A claim, not a proof.
   async function noteChannel(req, id) {
     const channel = req.headers?.["x-throwing-wood-channel"];
@@ -968,7 +968,11 @@ export function createAccounts({
   async function sessionAccount(req) {
     const s = await sessionOf(req);
     if (!s) return null;
-    return (await accountOf(s.id)) ? s.id : null;
+    if (!(await accountOf(s.id))) return null;
+    // before the match it sends is kept, so a TestFlight build's first call counts
+    // (Codex on #381)
+    await noteChannel(req, s.id);
+    return s.id;
   }
 
   // ---------- HTTP ----------
