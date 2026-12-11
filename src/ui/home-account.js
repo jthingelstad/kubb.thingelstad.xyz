@@ -3,7 +3,7 @@
 // home's title, while accounts are on (socialOn("accounts")):
 //
 //   signed in, with a card   the card's avatar and its name,
-//                           , a link to Settings, where the Account rows are
+//                           , a link to /settings/, which is then Your profile
 //   signed in, no card       MAKE YOUR CARD, the same link
 //   signed out               SIGN IN, which opens the sign-in sheet over the home; once
 //                            signed in the status is drawn again
@@ -18,7 +18,7 @@ export const HOME_ACCOUNT_TEXT = {
   signIn: "SIGN IN",
   makeCard: "MAKE YOUR PROFILE",
   // read by a screen reader for the signed-in link
-  signedIn: (name) => `Signed in as ${name}. Account settings`,
+  signedIn: (name) => `Signed in as ${name}. Your profile`,
   signedInNoCard: "Signed in. Make your profile in Settings",
 };
 

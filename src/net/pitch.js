@@ -550,7 +550,8 @@ export class Pitch {
             replay: () => this.lastReplay && this.watch(this.lastReplay),
             home: this.home,
           },
-          { code: this.code, name },
+          // signed in with a profile, its name, with no picker (Jamie, 2026-12-10)
+          { code: this.code, name, profile: this.cardName },
         );
 
     // a change of name in MENU (or the first one typed in the lobby): the pitch hears it
@@ -1332,6 +1333,7 @@ export class Pitch {
         names: this.game.names,
         name: this.game.playerName,
         setName: (t) => this.setName(t),
+        profile: this.cardName ?? null,
         host: null,
         // the scene's picture, drawn by the game (2.1.2: the pitch first)
         game: this.game,

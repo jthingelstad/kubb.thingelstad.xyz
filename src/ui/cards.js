@@ -368,6 +368,10 @@ export class Cards {
       name: kept,
       setName = null,
       onName = null,
+      // signed in with a profile (src/game/profile.js): its name, shown with no picker,
+      // and the way to hear it change
+      profile = null,
+      onProfile = null,
       scene = null,
       onScene = null,
       game = null,
@@ -382,6 +386,7 @@ export class Cards {
     const you = youRow("solo", {
       names,
       name: kept,
+      profile,
       setName: (t) => {
         current = t;
         setName?.(t);
@@ -391,6 +396,7 @@ export class Cards {
       current = v;
       you.setName(v);
     });
+    const stopProfile = onProfile?.((p) => you.setProfile(p));
     const values = { ...saved };
     // the person's throw (engine 1.3 on: Easy, Standard, Hard), the device's, under
     // the name: it is the person's, not the match's
@@ -539,6 +545,7 @@ export class Cards {
     const close = this.show(el, null, {
       onClose: () => {
         stopName?.();
+        stopProfile?.();
         tiles?.stop();
       },
     });

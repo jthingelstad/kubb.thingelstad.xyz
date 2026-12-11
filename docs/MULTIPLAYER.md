@@ -74,7 +74,9 @@ card keeps one column. The lobby card shows:
 
 - **You are**: your name, this device's generated name (`kubb:name`), and CHANGE on one
   line (the name row, which opens the name picker: docs/CLIENT.md "Names"): a pick here or in MENU's Settings is kept
-  as the device's name and sent at once (`me.name`). Under it, **Throw**: Easy, Standard
+  as the device's name and sent at once (`me.name`). Signed in with a profile (the pitch
+  has the card, web 1.81.0), the profile's name as plain text with "From your profile."
+  and no CHANGE (docs/CLIENT.md "Your name, signed in"). Under it, **Throw**: Easy, Standard
   or Hard, the device's throw level (the `throw` pref, Standard until picked; the same
   row as the solo card's and Settings'), sent at once as `me.throw` (null for Standard,
   which the pitch server takes as "remove"). Shown only while the room engine has
@@ -1015,6 +1017,17 @@ keep these the same, or the two disagree on screen:
   changes game options (`not-host`). A `faded` join refusal shows "This pitch has
   faded." with its name and scene. A 404 from `GET /api/pitch/<code>` is no record,
   whatever its body.
+- Your name, signed in (web 1.81.0; docs/CLIENT.md "Your name, signed in" and "Settings"):
+  with a profile, the name everywhere the player's own name shows is the profile's, as
+  plain text with "From your profile." and no CHANGE, word buttons or SHUFFLE: the solo
+  card's You row, the lobby's "You are", the welcome card's "You'll play as", Settings
+  (no name row), and the share card ("Reels use names the game makes, so your profile
+  name shows as this one." under the engine's `names.fallback` name for a typed one). A
+  match against the computer starts with the profile's name when the engine's
+  `names.typed` takes it (3.0.1 on), else the device's. Settings is then titled "Your
+  profile": the account rows first, then a "Settings" heading over the device's rows.
+  Signed out, or with no profile yet, all of it is as before, and the device's generated
+  name is the guest's name again.
 - Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
   the card editor and the making card (lasting pitches only) offer a typed name beside
   the picker or SHUFFLE; the engine's `names.typed` checks its shape as it is typed, in the

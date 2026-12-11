@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.81.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "Signed in with a profile, your name is your profile's name everywhere, with no name picker. Change it with EDIT PROFILE.",
+      "Settings is now a part of your profile when you are signed in.",
+      "Matches against the computer are played under your profile's name."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.80.2",
     "date": "2026-12-10",
     "engine": "3.0.2",

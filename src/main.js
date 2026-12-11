@@ -109,6 +109,13 @@ import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
 import { bootTvSignIn } from "./ui/tv-signin.js";
 import { mountHomeAccount } from "./ui/home-account.js";
+import {
+  loadProfile,
+  onProfile,
+  playedName,
+  profileName,
+  setProfile,
+} from "./game/profile.js";
 import { bootTagPage } from "./ui/tag-page.js";
 import { findTagForm } from "./ui/find-tag.js";
 import { tagApi, tagInPath } from "./net/tags.js";
@@ -380,6 +387,13 @@ async function bootSettings() {
   const engine = await makeEngine();
   const names = namesOf(engine);
   await socialReady();
+  // signed in with a profile, the page is Your profile (src/game/profile.js): asked
+  // first, for a moment at most, so the guest's page does not show and then turn
+  loadProfileOnce();
+  await Promise.race([
+    profileAsked,
+    new Promise((done) => setTimeout(done, switchWaitMs)),
+  ]);
   loading.remove();
   openSettingsPage(ui, {
     home,
@@ -405,6 +419,8 @@ function accountRows(engine, names) {
           engine,
           turnstile: config.turnstile ?? null,
           device: dev,
+          // the page's profile name follows what the account rows show
+          onAccount: setProfile,
           badges: socialOn("badges")
             ? badgesApi({ base: config.apiUrl })
             : null,
@@ -689,6 +705,18 @@ async function mountPlayingNow() {
   });
 }
 
+// The signed-in player's profile name (src/game/profile.js), asked of the api once a
+// page, while accounts are on; never waited on by a match. Signed out, no profile or no
+// answer: the guest's view.
+let profileAsked = Promise.resolve(null);
+let profileAsking = false;
+function loadProfileOnce() {
+  if (profileAsking || !socialOn("accounts") || !apiUrl()) return profileAsked;
+  profileAsking = true;
+  profileAsked = loadProfile(accountApi({ base: apiUrl() }));
+  return profileAsked;
+}
+
 // The social switches, waited for at most switchWaitMs (src/net/social.js).
 const switchWaitMs = 1500;
 const switches = () =>
@@ -708,6 +736,8 @@ async function boot() {
   // the social switches (src/net/social.js), which have almost always answered by now:
   // waited for a moment at most, then read as the device last saw them
   await switches();
+  // who is signed in (src/game/profile.js), in the background
+  loadProfileOnce();
   const sound = new Sound(config.sounds || "/sounds/");
   const cards = new Cards(ui);
   const game = new Game({
@@ -1045,11 +1075,14 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     cards.options((o) => play(o), {
       sceneFirst,
       home,
-      // and your name, this device's too: a generated one, picked in its name row
+      // and your name, this device's too: a generated one, picked in its name row;
+      // signed in with a profile, the profile's name, with no picker
       names: game.names,
       name: game.playerName,
       setName: (t) => game.setPlayerName(t),
       onName: (f) => game.onPlayerName(f),
+      profile: profileName(),
+      onProfile,
       // the Scene row: ?scene= over the saved one; the pitch behind shows the pick
       scene: asked,
       onScene: (id) => game.showScene(id),
@@ -1063,15 +1096,18 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     const newest = engines.loaded(engines.newest);
     if (newest && game.engine !== newest) game.useEngine(newest);
     game.showScene(null); // the match's own view carries it now
+    // signed in with a profile, the match is played under the profile's name, typed
+    // (engine 3.0.1 on) or made; else the device's (src/game/profile.js playedName)
+    const you = playedName(game.names, profileName(), o.name);
     const now = new Date();
     game.newMatch({
       seed: Math.floor(Math.random() * 2 ** 31),
       teams: {
         A: {
-          name: o.name,
+          name: you,
           players: [
             {
-              name: o.name,
+              name: you,
               level: game.level,
               // the person's throw (engine 1.3 on), the device's
               ...throwEntry(game.throwLevel, takesThrow()),
@@ -1184,7 +1220,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       where: "device",
       players: [
         {
-          name: game.playerName,
+          name: playedName(game.names, profileName(), game.playerName),
           me: true,
           guest: !mine,
           known: knownFrom(mine),

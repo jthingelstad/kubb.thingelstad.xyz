@@ -10,17 +10,17 @@ the engine's.
 
 `src/main.js` shows the title while wasmoon and the Lua load (`data-test=loading`), then:
 
-| Page                | What it is                                                                                                                                                                                                                                                                                          |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                 |
-| `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it. The engine is loaded for the names only.                                                                     |
-| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level (Beginner, Club, Pro), opening, raising, wind, throw to go; remembered), then START.                                    |
-| `/p/<code>?kid=1`   | KID MODE's old link, now the same as `?solo=1` (Kid is gone: "Kid matches", below).                                                                                                                                                                                                                 |
-| `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below). |
-| `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                      |
-| `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                   |
-| `/signin/#t=<t>`    | Where a sign-in mail's link lands, while accounts are on ("Accounts", below): "Sign in as <email>?" and SIGN IN.                                                                                                                                                                                    |
-| `/t/<TAG>`          | What a tag names (3.0, while accounts are on: "Tags", below): a player, a pitch or a game, with WATCH for a kept game's replay.                                                                                                                                                                     |
+| Page                | What it is                                                                                                                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                    |
+| `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it; signed in with a profile, "Your profile" with Settings as its section. The engine is loaded for the names only. |
+| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level (Beginner, Club, Pro), opening, raising, wind, throw to go; remembered), then START.                                       |
+| `/p/<code>?kid=1`   | KID MODE's old link, now the same as `?solo=1` (Kid is gone: "Kid matches", below).                                                                                                                                                                                                                    |
+| `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below).    |
+| `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                         |
+| `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                      |
+| `/signin/#t=<t>`    | Where a sign-in mail's link lands, while accounts are on ("Accounts", below): "Sign in as <email>?" and SIGN IN.                                                                                                                                                                                       |
+| `/t/<TAG>`          | What a tag names (3.0, while accounts are on: "Tags", below): a player, a pitch or a game, with WATCH for a kept game's replay.                                                                                                                                                                        |
 
 `/p/<code>?observe=1` is a shared pitch watched without a seat (WATCH on the open games
 list): in step at once, mid-match or not, it never acts or hosts and has its own card
@@ -891,7 +891,14 @@ carries).
   writes the same prefs there; the page loads the engine for the name row only; with
   accounts on, on a screen at least 1100 by 600, the Desktop board's profile page: the
   device's rows at the left and the Account rows, the profile and its badges at the
-  right, `.settings-cols`; over a match it stays one column). Game settings (Computer level,
+  right, `.settings-cols`; over a match it stays one column). **Signed in with a
+  profile** (web 1.81.0; Jamie, 2026-12-10: "settings probably should just be a section
+  inside of your profile"), the same card is "Your profile": the Account rows first
+  (avatar, name, tag, badges, EDIT PROFILE, the rest), then a "Settings" heading, "Kept on
+  this device. The match options are on each match's card." and the device's rows with no
+  "Your name" row; on the wide `/settings/` page the profile at the left and its Settings
+  at the right (`.settings-profile`). Signed out, or signed in with no profile yet, it is
+  "Settings" as above. Game settings (Computer level,
   scene, opening, raising, wind, throw to go, and online who can join; a scene brings its
   own surface, kubb set and sounds) live on the match options only: the solo card, the
   practice MENU (scene) and the lobby.
@@ -901,6 +908,22 @@ carries).
   name everywhere (`Game.setPlayerName`, heard through `Game.onPlayerName`; the pitch
   sends it to the room), and a pick in MENU shows in the card's row. The solo card no
   longer saves a name in `solo`, and its old `solo.name` is dropped unread.
+- **Your name, signed in** (web 1.81.0; Jamie, 2026-12-10: the name picker "is only for
+  anonymous players that do not have an account"). `src/game/profile.js` holds the
+  signed-in player's profile name (the card's, typed or made): asked of the api once a
+  page while accounts are on (`loadProfile`, never waited on by a match; on `/settings/`
+  waited for at most 1.5 s so the page does not turn), and told again by the Account rows
+  on every change (`accountSection`'s `onAccount`: signing in or out, a saved profile, a
+  deleted account). With a profile, every place this page shows your own name shows the
+  profile's, as plain text with "From your profile." and no CHANGE, word buttons or
+  SHUFFLE: the solo card's and the welcome card's You row and the lobby's "You are"
+  (`youRow`'s `profile`; the lobby and the welcome card take the name the pitch got from
+  the card, `Pitch.cardName`), Settings (no name row) and the share card (below). A
+  match against the computer is played under it (`playedName`: a made name always, a
+  typed one when the newest engine's `names.typed` takes it, from engine 3.0.1; else the
+  device's), and so it is recorded and shown in the badge moment under it. Changing it is
+  EDIT PROFILE. The device's generated name (`kubb:name`) is never changed by any of this:
+  it is the guest's name and is there again on signing out.
 - **One level: the computer's** (the owner, 2026-11-21, with engine 0.13;
   `src/game/throw-level.js`). From engine 0.13 a level is the computer's standard only:
   every person throws on one meter, the bars going by the throw's distance (the engine's
@@ -1170,7 +1193,8 @@ every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
 works as before without one.
 
 - **Settings' Account rows** (`accountSection` in `src/ui/account.js`, under a rule after
-  the device's rows, in MENU's Settings and on `/settings/`): signed out, one line and SIGN
+  the device's rows, in MENU's Settings and on `/settings/`; signed in with a profile they
+  come first, under "Your profile", "Settings" above): signed out, one line and SIGN
   IN; signed in, the card (its name, "<Scene> king · <city>", or "<Scene> king" with no city), "Signed in as <email>. No
   other player sees it.", EDIT PROFILE, the Newsletter row (On, Off), SIGN OUT, SIGN OUT
   EVERYWHERE, DOWNLOAD MY DATA (the api's export as `throwing-wood-account.json`) and
@@ -1507,7 +1531,11 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   the day and time the match was played (the start carries it, to the minute, and it is
   kept: docs/REEL.md open question 14). Then SHARE AND MAKE THE REEL and NOT NOW. Nothing
   is sent before SHARE. NOT NOW (BACK once sent), Escape and a press outside close it.
-- **The name.** The name row starts with the name the match was played under (the
+- **The name.** Signed in with a profile, no name row: the profile's name as plain text
+  with "From your profile.", or, for a typed profile name (a reel carries only a made
+  name), the engine's made name for it (`names.classic`, `profileShareName`) with "Reels
+  use names the game makes, so your profile name shows as this one." Else the name row
+  starts with the name the match was played under (the
   device's generated name; when that is not a generated name, the device's name now:
   `nameFromMatch`). It offers only generated names, which is what the server's check takes
   (`nameProblem`, as `nameAllowed` in `backend/reels/check.mjs`: a generated player name or

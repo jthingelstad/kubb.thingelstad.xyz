@@ -114,7 +114,7 @@ export function pitchTagRow() {
 export class Lobby {
   // hooks: { name(text), team(side|null), option(key, v),
   //          start(), share(), home(), menu() }
-  constructor(cards, game, hooks, { code, name }) {
+  constructor(cards, game, hooks, { code, name, profile = null }) {
     this.cards = cards;
     this.game = game;
     this.hooks = hooks;
@@ -123,11 +123,13 @@ export class Lobby {
 
     // one "You" row: your name, this device's (src/game/player-name.js), picked here
     // or in MENU; no level, as a person throws on one meter from engine 0.13
-    // (src/game/throw-level.js)
+    // (src/game/throw-level.js). Signed in with a profile, its name (the one this player
+    // is on the pitch), with no picker
     this.names = game.names;
     this.you = youRow("lobby", {
       names: this.names,
       name,
+      profile,
       setName: (t) => hooks.name(t),
       caption: "You are",
     });

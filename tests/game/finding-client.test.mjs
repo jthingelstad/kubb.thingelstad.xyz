@@ -865,16 +865,20 @@ browserTest(
     const guest = await newPage("Bold Birch");
     try {
       await signIn(host, testAddress("pin-host"), "Mighty Maple");
-      // Settings on a wide screen (the Desktop board's profile page): the device's rows
-      // at the left, the account and profile at the right, and no stray "null"
+      // Your profile on a wide screen (signed in with a profile, web 1.81.0): the
+      // profile at the left, its Settings at the right, and no stray "null"
       await host.goto(`${env.base}/settings/?${over("pitches,accounts")}`);
       await host.waitForSelector("[data-test=account-card]");
+      assert.equal(
+        await host.textContent("[data-test=settings-title]"),
+        "Your profile",
+      );
       const [dv, ac] = await host.evaluate(() =>
         [".settings-device", ".settings-account"].map((s) =>
           document.querySelector(s).getBoundingClientRect().toJSON(),
         ),
       );
-      assert.ok(ac.left >= dv.right, "the account beside the device's rows");
+      assert.ok(dv.left >= ac.right, "Settings beside the profile");
       assert.doesNotMatch(
         await host.textContent(".settings-account"),
         /\bnull\b/,

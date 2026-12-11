@@ -2327,6 +2327,16 @@ body.game {
 .you-caption {
   color: var(--muted);
 }
+/* signed in with a profile (src/ui/settings.js youRow): the profile's name, no CHANGE */
+.you-profile {
+  display: grid;
+  gap: 2px;
+}
+.you-profile > .name-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .options > .you,
 .lobby-main > .you {
   margin-top: 6px;
@@ -3543,6 +3553,12 @@ body.home
   }
 }
 
+/* Your profile's Settings section (src/ui/settings.js, signed in with a profile) */
+.card .settings-heading {
+  margin: 4px 0 2px;
+  font-size: 26px;
+}
+
 /* /settings/ with an account (src/ui/settings.js): one column, as the card always was;
    on a wide screen (2.1.2, the Desktop board's profile page) the device's rows at the
    left and the account, your profile and your badges at the right */
@@ -3571,8 +3587,21 @@ body.home
     border-left: 2px solid var(--hairline);
   }
   /* the column's own rule: none at its head */
-  .settings-account > hr.rule:first-child {
+  .settings-account > hr.rule:first-child,
+  .settings-device > hr.rule:first-child {
     display: none;
+  }
+  /* Your profile: the profile at the left, its Settings at the right */
+  .settings-profile {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .settings-profile > .settings-account {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .settings-profile > .settings-device {
+    padding-left: 24px;
+    border-left: 2px solid var(--hairline);
   }
 }
 
