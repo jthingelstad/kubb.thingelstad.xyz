@@ -700,6 +700,49 @@ test("a pitch just made: its host's name from the first moment, round plates, TA
   assert.equal(png.readUInt32BE(16), 1200);
 });
 
+test("a pitch with a name of its own (3.0) is that name while it waits, typed or made", async () => {
+  const open = { made: M, host: "Cheerful Cedar" };
+  const named = pitchState({ open, place: { name: "Bricker Backyard" } });
+  assert.deepEqual(named, {
+    state: "waiting",
+    v: M,
+    host: "Cheerful Cedar",
+    pitch: "Bricker Backyard",
+  });
+  const p = previewOf(named);
+  assert.equal(
+    p.title,
+    "Bricker Backyard is waiting for players · Kubb: Throwing Wood",
+  );
+  assert.match(pitchCardImage(cardOf(named)), />BRICKER BACKYARD</);
+  // its maker's name stays off when it is typed, and the pitch still has its own
+  const typedHost = pitchState({
+    open: { made: M, host: "Anna Smith" },
+    place: { name: "Bricker Backyard" },
+  });
+  assert.equal(typedHost.host, null);
+  assert.equal(cardOf(typedHost).host, "Bricker Backyard");
+  // pulled up, or not one line of text: the maker's name as before
+  for (const place of [
+    { name: "Bricker Backyard", faded: M },
+    { name: "Two\nlines" },
+    { name: " padded " },
+    { name: "x".repeat(41) },
+    { name: null },
+  ])
+    assert.equal(pitchState({ open, place }).pitch, undefined, place.name);
+  // readPitch hands the record's name on
+  const items = {
+    open: { made: M, host: "Cheerful Cedar", exp: 2e9 },
+    place: { name: "Bricker Backyard" },
+  };
+  const read = await readPitch(
+    async (_pk, sk) => items[sk] ?? null,
+    "abcd2345",
+  );
+  assert.equal(pitchState(read).pitch, "Bricker Backyard");
+});
+
 test("readPitch: a match in play costs one read; a finished one reads its open record and replay together, then its reel", async () => {
   const code = "abcd2345";
   const pk = `pitch#${code}`;
@@ -753,6 +796,7 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
     [pk, "state", "sealed,rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
     [pk, "open", "made,host,exp"],
     [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed,checked"],
+    [pk, "place", "name,faded"],
     [pk, "reel", "v,state,wide,exp"],
   ]);
   assert.equal(s.state, "over");
@@ -821,7 +865,11 @@ test("a reused link: a newer open record wins over a retained finished match, th
   const records = await readPitch(item, code);
   const s = pitchState(records);
   assert.deepEqual(s, { state: "waiting", v: later, host: "Cheerful Cedar" });
-  assert.deepEqual(asked, ["state", "open", "replay"], "no reel read for it");
+  assert.deepEqual(
+    asked,
+    ["state", "open", "replay", "place"],
+    "no reel read for it",
+  );
   items.state.sealed = items.replay.sealed = true;
   assert.equal(pitchState(await readPitch(item, code)).state, "over");
   delete items.state.sealed;

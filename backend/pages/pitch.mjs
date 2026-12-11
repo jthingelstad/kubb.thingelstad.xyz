@@ -103,9 +103,11 @@ const unverified = (shown) => ({
 // are null (pieces empty) and the link says only that the match is over. A forged
 // final snapshot never shows a winner.
 //
-//   { state: "waiting", v, host }   a pitch made and not played since (its `open`
-//     record, which the pitch server pushes when the pitch is made: PROTOCOL.md
-//     "Pushes"); host its maker's name, or null when that is not a generated name
+//   { state: "waiting", v, host, pitch? }   a pitch made and not played since (its
+//     `open` record, which the pitch server pushes when the pitch is made: PROTOCOL.md
+//     "Pushes"); host its maker's name, or null when that is not a generated name;
+//     pitch (3.0) the name the pitch was given, from its record (`place`: the api judged
+//     it, typed or made), when it has one and its stakes are not pulled up
 //
 // A pitch with no record at all (made before the pitch server pushed `open`, or wiped)
 // is "none" and the page keeps the site's own preview.
@@ -126,11 +128,13 @@ export function pitchState({
   kept = null,
   reel = null,
   open = null,
+  place = null,
   now = null,
 } = {}) {
   const watchable = (own) => own && (now === null || replayOpen(kept?.v, now));
   // a pitch made after its last match (or with none): waiting, and who made it
-  const waiting = !state?.sealed && !kept?.sealed && openOf(open, state, kept);
+  const waiting =
+    !state?.sealed && !kept?.sealed && openOf(open, state, kept, place);
   if (waiting) return waiting;
   const shown = state ? fromSnap(state.snap, state.names) : null;
   if (shown) {
@@ -168,7 +172,7 @@ export function pitchState({
 
 // A pitch made (its `open` record: { made, host }) and not yet played since: { state:
 // "waiting", v, host }, the host's name only when it is a generated player name.
-function openOf(open, state, kept) {
+function openOf(open, state, kept, place) {
   if (!open || !finite(open.made)) return null;
   const later = (m) => !m || !finite(m.made) || open.made > m.made;
   if (!later(state) || !later(kept)) return null;
@@ -176,7 +180,23 @@ function openOf(open, state, kept) {
     typeof open.host === "string" && NAMES.passes("player", open.host)
       ? open.host
       : null;
-  return { state: "waiting", v: open.made, host };
+  const pitch = placeName(place);
+  return { state: "waiting", v: open.made, host, ...(pitch ? { pitch } : {}) };
+}
+
+// A pitch's own name from its record (3.0, backend/api/social.mjs: the api judged it
+// before keeping it, typed or made), or null: none, pulled up (`faded`), or not text a
+// card can show (one line, at most 40 characters).
+function placeName(place) {
+  if (!place || Number.isSafeInteger(place.faded)) return null;
+  const t = place.name;
+  return typeof t === "string" &&
+    t.trim() === t &&
+    t.length >= 1 &&
+    t.length <= 40 &&
+    !/[\p{Cc}\p{Cf}]/u.test(t)
+    ? t
+    : null;
 }
 
 const LEVELS = ["beginner", "club", "pro"];
@@ -289,7 +309,7 @@ export async function readPitch(item, code) {
   // no more waiting. (An in-play state is not retained under a reused code: it
   // expires 48 hours after its last push, and the pitch is wiped only 30 days after
   // its last change.)
-  const [op, kp] = await Promise.all([
+  const [op, kp, pl] = await Promise.all([
     item(pk, "open", ["made", "host", "exp"]),
     item(pk, "replay", [
       "v",
@@ -303,8 +323,11 @@ export async function readPitch(item, code) {
       "sealed",
       "checked",
     ]),
+    // the pitch's record (3.0): its name, unless its stakes are pulled up
+    item(pk, "place", ["name", "faded"]),
   ]);
   const open = op ? { made: op.made, host: op.host ?? null } : null;
+  const place = pl ? { name: pl.name ?? null, faded: pl.faded ?? null } : null;
   const kept =
     kp && kp.v && kp.s
       ? {
@@ -319,8 +342,8 @@ export async function readPitch(item, code) {
           checked: kp.checked ?? null,
         }
       : null;
-  if (pitchState({ state, kept, open }).state === "waiting")
-    return { state, kept, open };
+  if (pitchState({ state, kept, open, place }).state === "waiting")
+    return { state, kept, open, place };
   const own = pitchState({ state, kept }).replay; // this match's own (no window)
   return {
     state,
@@ -447,6 +470,16 @@ const turns = (n) => `${n} ${n === 1 ? "turn" : "turns"}`;
 // keeps the site's own.
 export function previewOf(s) {
   if (!s || s.state === "none") return null;
+  // a pitch with a name of its own (3.0) is that name: "Bricker Backyard is waiting"
+  if (s.state === "waiting" && s.pitch)
+    return {
+      title: `${s.pitch} is waiting for players · ${SITE_NAME}`,
+      description: "Waiting for players. Join the pitch.",
+      line: "Is waiting for players",
+      host: s.pitch,
+      teams: null,
+      alt: `${s.pitch} is waiting for players: a Kubb pitch from above, set out`,
+    };
   if (s.state === "waiting")
     return s.host
       ? {
