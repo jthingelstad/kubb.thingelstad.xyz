@@ -55,6 +55,8 @@ export class Share {
       game.onPlayerName?.((v) => {
         if (this.profile || this.state.phase !== "idle") return;
         this.name = v;
+        // the card shows the new name too (its draw is kept by phase alone)
+        this.drawn = "";
         if (this.card) this.draw();
       }) ?? null;
     this.message = null; // the share as sent, sent again as it is on TRY AGAIN
@@ -162,8 +164,16 @@ export class Share {
     scrim.addEventListener("pointerdown", (e) => {
       if (e.target === scrim) this.close();
     });
+    // Escape in Settings opened over the card (SETTINGS by the name) closes Settings
+    // alone, back to the card
     const esc = (e) => {
-      if (e.key === "Escape") this.close();
+      if (e.key !== "Escape") return;
+      if (
+        scrim.nextElementSibling ||
+        document.querySelector("[data-test=settings]")
+      )
+        return;
+      this.close();
     };
     this.root.append(scrim);
     const quieted = [...this.root.children].filter(
