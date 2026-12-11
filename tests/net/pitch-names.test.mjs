@@ -24,6 +24,7 @@ import {
   lineupFor,
   pinPitchShown,
   pitchNameOf,
+  pitchNameShown,
   pitchSafeName,
   spinPitchName,
   themedEngine,
@@ -171,12 +172,16 @@ test("a match on 1.13 takes every lineup name in classic words", () => {
       assert.equal(valid13("player", pl.name), true);
 });
 
-test("a pitch's name: spun from its scene, kept by 1.13's and the newest's reducers, never typed", () => {
-  const n1 = spinPitchName("beach", 5);
-  assert.ok(n1?.name);
-  assert.equal(n1.scene, "beach");
-  const again = spinPitchName("beach", 6, n1.parts);
-  assert.notEqual(again.name, n1.name);
+// Jamie, 2026-12-10: "the pitches should either be known by their tag, or a name given
+// to them. Never the name generator."
+test("a pitch's name: a typed one is shown, a spun one never; kept by 1.13's and the newest's reducers", () => {
+  const n1 = { name: "Grandma's Garden" };
+  const again = { name: "Bricker Backyard" };
+  const spun = spinPitchName("beach", 5);
+  assert.ok(spun?.name);
+  assert.equal(pitchNameShown(n1.name), true);
+  assert.equal(pitchNameShown(spun.name), false, "the game's own: its tag");
+  assert.equal(pitchNameOf({ ...lobbyOf(null), pitchName: spun.name }), null);
   const doc = withPitchName(lobbyOf(null), n1.name);
   assert.equal(doc.pitchName, n1.name);
   assert.equal(pitchNameOf(doc), n1.name);
@@ -200,14 +205,19 @@ test("a pitch's name: spun from its scene, kept by 1.13's and the newest's reduc
   const house = { ...lobbyOf(null), house: { level: "club", name: null } };
   assert.equal(pitchNameOf(house), "Clubhouse Green");
   assert.equal(withPitchName(house, n1.name), null);
+  assert.equal(pitchNameShown("Clubhouse Green"), false, "a house's, its own");
 });
 
-test("the PIN gate shows only names the engine takes (Codex on iOS #229)", () => {
+test("the PIN gate shows only names the engine takes (Codex on iOS #229), never a spun one", () => {
   const spun = spinPitchName("beach", 5).name;
   const check = (a) => engine.call("names.check", a);
   assert.deepEqual(
     pinPitchShown({ name: spun, scene: "beach", host: "Mighty Maple" }, check),
-    { name: spun, scene: "beach", host: "Mighty Maple" },
+    { name: null, scene: "beach", host: "Mighty Maple" },
+  );
+  assert.deepEqual(
+    pinPitchShown({ name: "Grandma's Garden", scene: "beach" }, check),
+    { name: "Grandma's Garden", scene: "beach", host: null },
   );
   assert.deepEqual(
     pinPitchShown(

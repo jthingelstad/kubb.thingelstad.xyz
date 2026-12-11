@@ -27,7 +27,7 @@ import { coin } from "./badges-board.js";
 import { botName, shownSide } from "./bot-words.js";
 import { SCENE_INFO } from "./scene-tiles.js";
 import { ACCOUNT_WORDS } from "../net/account.js";
-import { FIND_WORDS } from "../net/finding.js";
+import { pitchTitle, tagUnderTitle } from "../net/finding.js";
 import { FADED_WORDS } from "../net/pitch.js";
 import { EXPIRED_REPLAY } from "../replay/player.js";
 import { readTag, tagCode } from "../net/tags.js";
@@ -199,7 +199,10 @@ export async function bootTagPage(
             { id: "tag-page-name", "data-test": "tag-page-name" },
             name,
           ),
-          tagLine(tagValue, { test: "tag-page-tag" }),
+          // a pitch known by its tag shows it once, as its title
+          tagValue === name
+            ? null
+            : tagLine(tagValue, { test: "tag-page-tag" }),
           ...lines
             .filter(Boolean)
             .map(([text, test]) =>
@@ -290,10 +293,16 @@ export async function bootTagPage(
       p.join === true && typeof p.code === "string" && p.code ? p.code : null;
     clear(body);
     body.append(
-      band("pitch", pic, p.name || FIND_WORDS.aPitch, p.tag ?? a.tag, [
-        [pitchLine(p), "tag-page-line"],
-        [PITCH_CARD_TEXT.games(p.games ?? 0), "tag-page-games"],
-      ]),
+      band(
+        "pitch",
+        pic,
+        pitchTitle({ ...p, tag: p.tag ?? a.tag }),
+        p.tag ?? a.tag,
+        [
+          [pitchLine(p), "tag-page-line"],
+          [PITCH_CARD_TEXT.games(p.games ?? 0), "tag-page-games"],
+        ],
+      ),
     );
     if (faded)
       body.append(
@@ -393,10 +402,10 @@ export async function bootTagPage(
                     ? h(
                         "a.find-text",
                         { href: `/t/${tagCode(pitchTag)}` },
-                        g.pitch.name || FIND_WORDS.aPitch,
+                        pitchTitle(g.pitch),
                       )
-                    : h("span.find-text", g.pitch.name || FIND_WORDS.aPitch),
-                  tagLine(g.pitch.tag),
+                    : h("span.find-text", pitchTitle(g.pitch)),
+                  tagLine(tagUnderTitle(g.pitch)),
                 ),
               ),
             )

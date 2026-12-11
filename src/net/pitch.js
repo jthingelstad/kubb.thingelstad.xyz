@@ -559,7 +559,6 @@ export class Pitch {
             moveSeat: (id, side, index, how) =>
               this.moveSeat(id, side, index, how),
             removeSeat: (id) => this.removeSeat(id),
-            spinName: () => this.spinPitchName(),
             option: (k, v) => this.setOption(k, v),
             // hollers between games (the Hollers board): never an observer's
             holler: this.observe ? null : (item) => this.shout(item),
@@ -706,22 +705,22 @@ export class Pitch {
       // out, so a new pitch is one game at a time
       // ?open=1 (an older link from the web game's page) starts the card on Open
       const open = new URLSearchParams(location.search).get("open") === "1";
-      // the pitch's own name, spun from its scene's words (2.1, accounts and names on)
-      const spin = (scene) =>
-        namesOn()
-          ? (spinPitchName(sceneId(scene), Math.floor(Math.random() * 2 ** 31))
-              ?.name ?? null)
-          : null;
       // the document as made: the game's options, then the pitch's own fields. Engine
       // 3.0 writes the pitch's with setPitch (scene, who can join, name); an older
       // engine with the scene in setOptions, setAccess and the name. Who can join is
       // written both ways: a retry after a failed Open write must land on Invite only.
-      const made = ({ scene, open, name }) =>
+      const made = ({ scene, open, name, tag = null }) =>
         this.write((doc) => {
           let d = setOptions(doc, gameOptions(o, scene)) ?? lobbyOf(doc);
           if (pitchFixed())
             return (
-              setPitch(d, { scene, open: !!open, name: name ?? null }) ?? d
+              setPitch(d, {
+                scene,
+                open: !!open,
+                name: name ?? null,
+                // its tag (engine 3.0.2 writes it once), as the record has it
+                ...(tag ? { tag } : {}),
+              }) ?? d
             );
           d = setAccess(d, !!open) ?? d;
           return name ? (withPitchName(d, name) ?? d) : d;
@@ -744,7 +743,7 @@ export class Pitch {
         this.renderLobby();
         this.mountFinding();
         return this.showMaking({ options: o, open, made });
-      } else made({ scene: o.scene, open, name: spin(o.scene) });
+      } else made({ scene: o.scene, open, name: null });
     }
     this.renderLobby();
     this.lookForReplay();
@@ -807,9 +806,6 @@ export class Pitch {
       signedIn = false;
     }
     if (this.mode !== "lobby") return;
-    const spin = (sc, parts = null) =>
-      spinPitchName(sceneId(sc), Math.floor(Math.random() * 2 ** 31), parts) ??
-      null;
     const card = makePitchCard({
       choices,
       scene: sceneId(scene),
@@ -827,8 +823,8 @@ export class Pitch {
         await this.showRecordCard({ scene: sc, open, resolve });
         return true;
       },
-      name: namesOn() ? (sc, parts) => spin(sc, parts) : null,
-      // 3.0: a lasting pitch's maker may type its name (the api judges it)
+      // 3.0: a lasting pitch's maker may type its name (the api judges it), or leave
+      // it empty and the pitch goes by its tag; nothing is spun (Jamie, 2026-12-10)
       typed: namesOn() && socialOn("typedNames"),
       // this.names is set only after the record is made: the game's own door
       names: this.game.names,
@@ -836,9 +832,8 @@ export class Pitch {
       onPreview: (sc) => this.game.showScene?.(sc),
       onCancel: () => this.home(),
       onMake: async ({ scene: sc, mode, name, pin, point }) => {
-        // the api takes only a name from the engine's lists: with names off the card
-        // has none, so the pitch takes one spun from the scene's words
-        const pitchName = name ?? spin(sc)?.name ?? null;
+        // a typed name, or none: the pitch goes by its tag (a Quick Pitch has none)
+        const pitchName = !signedIn ? null : (name ?? null);
         const quick = !signedIn;
         const body = pitchBody({
           quick,
@@ -867,7 +862,8 @@ export class Pitch {
         this.madeWith = {
           scene: typeof rec.scene === "string" ? rec.scene : sc,
           open: typeof rec.open === "boolean" ? rec.open : mode !== "invite",
-          name: typeof rec.name === "string" ? rec.name : pitchName,
+          name: typeof rec.name === "string" ? rec.name : null,
+          tag: typeof rec.tag === "string" ? rec.tag : null,
         };
         closeCard();
         resolve(true);
@@ -972,14 +968,8 @@ export class Pitch {
               return true;
             }
           : null,
-      name: namesOn()
-        ? (scene, parts) =>
-            spinPitchName(
-              sceneId(scene),
-              Math.floor(Math.random() * 2 ** 31),
-              parts,
-            ) ?? null
-        : null,
+      // no name on this card: nothing is spun (Jamie, 2026-12-10), and a pitch made
+      // here before 3.0's record takes no typed one
       places: accountApi({
         base: this.accountUrl,
         ...(this.fetch ? { fetch: this.fetch } : {}),
@@ -994,8 +984,9 @@ export class Pitch {
             proof: await makerProof(this.code, room.key ?? null),
           });
         if (mode === "nearby") {
-          // a listing needs a name: with names off the card has none, so the listing
-          // takes one spun from the scene's words (the document keeps none)
+          // a listing from before 3.0 needs a name the game makes (PUT place): one
+          // spun from the scene's words, which no list shows (the api answers it as
+          // none) and the document never keeps
           const listed =
             name ??
             spinPitchName(sceneId(scene), Math.floor(Math.random() * 2 ** 31))
@@ -1492,7 +1483,7 @@ export class Pitch {
             face: this.faceOf(id),
           });
     this.welcome.setPitch({
-      name: this.pitchName(),
+      name: this.pitchTitle(),
       scene,
       sceneName: sceneName(scene),
       people,
@@ -1923,30 +1914,16 @@ export class Pitch {
     return pitchNameOf(this.room?.doc ?? null);
   }
 
-  // The maker's spin (on a new pitch) and SPIN AGAIN (the host's, in the lobby): a name
-  // from the scene's words, written into the document's `pitchName`. A pitch keeps it
-  // when its scene changes.
-  async spinPitchName() {
-    const r = this.room;
-    if (!namesOn() || this.fixed || !r?.isHost() || this.mode !== "lobby")
-      return;
-    const doc = r.doc;
-    if (doc?.house || doc?.started) return;
-    const scene = sceneId(optionsOf(doc).scene);
-    const before = doc?.pitchName;
-    let spun = null;
-    for (let i = 0; i < 4; i++) {
-      spun = spinPitchName(
-        scene,
-        Math.floor(Math.random() * 2 ** 31),
-        spun?.parts ?? null,
-      );
-      if (spun?.name && spun.name !== before) break;
-    }
-    if (!spun?.name) return;
-    const ok = await this.write((d) => withPitchName(d, spun.name));
-    this.renderLobby();
-    if (ok) this.lobby?.announce?.(`This pitch is ${spun.name}.`);
+  // Its tag (3.0, the engine's `pitchTag`, from the record), or null.
+  pitchTag() {
+    if (!namesOn()) return null;
+    const t = this.room?.doc?.pitchTag;
+    return typeof t === "string" && t ? t : null;
+  }
+
+  // What the pitch goes by: its name, else its tag, else null.
+  pitchTitle() {
+    return this.pitchName() ?? this.pitchTag();
   }
 
   // The person's throw changed (Settings, MENU, the lobby): me.throw, null for Standard
@@ -2321,18 +2298,10 @@ export class Pitch {
       doc: r.doc,
       status: r.status,
       nameOf: (id) => this.lobbyNameOf(id),
-      // the pitch's own name (2.1, accounts and names on) and whether the host may spin it
+      // the pitch's own name (a typed one, or a house pitch's) and its tag (3.0): a
+      // pitch with no name goes by its tag (Jamie, 2026-12-10)
       pitchName: this.pitchName(),
-      // a lasting pitch's tag (3.0), shown under its name while names are
-      pitchTag: namesOn() ? (r.doc?.pitchTag ?? null) : null,
-      // a 3.0 pitch's name stays (PROTOCOL.md 4d): no SPIN AGAIN
-      spinName:
-        namesOn() &&
-        !this.fixed &&
-        r.isHost() &&
-        !r.doc?.house &&
-        !r.doc?.started &&
-        r.status === "open",
+      pitchTag: this.pitchTag(),
       teamName: (side) => this.teamNameOf(side),
       seatName: (id) => this.seatName(id),
       // 2.1: the others' cards and the bot mark (socialOn("pitches"))

@@ -13,7 +13,7 @@
 // The pure part (backfillTags) is tested in tests/api/tags-backfill.test.mjs.
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { isQuick, isRecord } from "../backend/api/social.mjs";
+import { isRecord } from "../backend/api/social.mjs";
 import {
   createTags,
   deviceGameTarget,
@@ -40,9 +40,9 @@ export function targetsOf(row, nowSeconds) {
   }
   if (pk.startsWith("pitch#")) {
     const code = pk.slice("pitch#".length);
-    // the accounts table's pitch record; a Quick Pitch has no tag
-    if (sk === "place")
-      return isRecord(row) && !isQuick(row) ? [pitchTarget(code)] : [];
+    // the accounts table's pitch record, a Quick Pitch's too (2026-12-10: a pitch with
+    // no name goes by its tag)
+    if (sk === "place") return isRecord(row) ? [pitchTarget(code)] : [];
     // the pitches table's kept games: each game item, and the pitch's replay (a shared
     // match has only that)
     if (
@@ -65,10 +65,13 @@ const KIND = (t) =>
         : "pitchGames";
 
 // rows: an async iterable of both tables' rows. Answers the counts by kind: `had` a tag
-// already, `given` one now (or, on a dry run, would be), and `failed`.
+// already, `given` one now (or, on a dry run, would be), and `failed`. A pitch record's
+// tag is kept on the record too (`store`, the accounts table: its `tag`, which the link
+// previews read), written where it is missing or differs.
 export async function backfillTags({
   rows,
   tags,
+  store = null,
   write = false,
   now = Date.now,
   log = () => {},
@@ -86,11 +89,27 @@ export async function backfillTags({
       seen.add(key);
       const c = counts[KIND(target)];
       try {
-        if (await tags.tagFor(target)) c.had++;
+        let tag = await tags.tagFor(target);
+        if (tag) c.had++;
         else {
-          if (write) await tags.assign(target);
+          if (write) tag = await tags.assign(target);
           c.given++;
         }
+        if (
+          write &&
+          store &&
+          tag &&
+          row.sk === "place" &&
+          row.pk.startsWith("pitch#") &&
+          row.tag !== tag
+        )
+          // only onto the record that is there (never making one)
+          await store.edit(
+            row.pk,
+            "place",
+            { set: { tag } },
+            { equals: { sk: "place" } },
+          );
       } catch (error) {
         c.failed++;
         log(`${KIND(target)}: ${error.message}`);
@@ -99,7 +118,17 @@ export async function backfillTags({
   return counts;
 }
 
-const ROW_FIELDS = ["pk", "sk", "exp", "name", "made", "maker", "quick", "n"];
+const ROW_FIELDS = [
+  "pk",
+  "sk",
+  "exp",
+  "name",
+  "made",
+  "maker",
+  "quick",
+  "n",
+  "tag",
+];
 
 async function* scan(client, ScanCommand, table) {
   let ExclusiveStartKey;
@@ -140,9 +169,8 @@ async function main(argv) {
     throw new Error("infra/deployment.json names no pitches table");
   const accountsTable = "throwing-wood-accounts";
   const client = DynamoDBDocumentClient.from(new DynamoDBClient(settings));
-  const tags = createTags({
-    store: dynamoAccountsStore({ client, table: accountsTable }),
-  });
+  const store = dynamoAccountsStore({ client, table: accountsTable });
+  const tags = createTags({ store });
   async function* rows() {
     yield* scan(client, ScanCommand, accountsTable);
     yield* scan(client, ScanCommand, pitchesTable);
@@ -150,6 +178,7 @@ async function main(argv) {
   const counts = await backfillTags({
     rows: rows(),
     tags,
+    store,
     write,
     log: (line) => console.error(line),
   });

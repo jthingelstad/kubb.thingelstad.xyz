@@ -127,9 +127,11 @@ stay with the pitch. The game's options are in the lobby." In order:
 
 1. **Scene**: the nine tiles in their three labelled rows and the picked scene's line,
    as the scene picker draws them; the pitch behind the card shows each pick. The first
-   pick is the host's last scene (`kubb:pitchOptions`), else Park. Under them **Name**:
-   the pitch's name from the scene's words (`pitch.name`) and SHUFFLE; a new scene spins
-   a new name.
+   pick is the host's last scene (`kubb:pitchOptions`), else Park. Under them, for a
+   lasting pitch while typed names are on, **Name (optional)**: a box to type one, with
+   "Leave it empty and the pitch goes by its tag." under it. Nothing is spun (Jamie,
+   2026-12-10: "the pitches should either be known by their tag, or a name given to them.
+   Never the name generator."). A Quick Pitch has no name: it goes by its tag.
 2. **Who can find it**: Invite only (the default), Open, or Open, nearby (offered only
    with the pitches switch on), with its note under it (the lobby's words). Open, nearby
    needs a signed-in maker and where the pitch is: USE MY LOCATION, or "Or pick a town"
@@ -169,7 +171,8 @@ changes nothing the record holds. A refusal (`bad-name`, `bad-point`, `slow-down
 `signed-out`, any other) is said in the card, which stays. On a pitch the api made
 (`fixed`: this page made it, or the server refused a change `fixed`, said as "This pitch
 keeps the name and scene it was made with.") the page sends no `pin` frame and no scene or
-name change: no SPIN AGAIN. The web does not ask `GET /api/pitch/<code>` on a join (a
+name change. The page writes the record's tag with `setPitch` too, so the lobby shows it
+at once. The web does not ask `GET /api/pitch/<code>` on a join (a
 pitch from before 3.0 would log a 404 on every join); `findingApi().pitchRecord` is the
 call, and a code with no record answers 404, from CloudFront as HTML, so the status
 decides. A write that changes a game option from anyone but the host is refused
@@ -391,20 +394,22 @@ and every other member carries 2.1 or newer, and a host starting a match on 1.13
 every name in it in classic words (docs/CLIENT.md "Names", "Themed words and the 1.13
 engine"). The pitch server, which checks with the newest words, takes either.
 
-**The pitch's own name** (2.1, the plan's "Pitch names"; only while
-`socialOn("accounts")`). When a person makes a pitch, the page spins a name from the
-scene's words (`pitch.name { scene, seed }`, the engine's docs/PITCH.md "Pitch names") and
-writes it into the document's top-level `pitchName` with the host's first options; the
-lobby shows it under the kicker, and the host has SPIN AGAIN ("SPIN A NAME" on a pitch made
-before), which writes a new one between matches (`withPitchName` in
-`src/net/pitch-names.js`). It stays when the scene changes. A house pitch shows its fixed
-name (`pitch.houseNames`, from `house.level`) and has no SPIN AGAIN. The document was
+**The pitch's own name** (3.0; only while `socialOn("accounts")`). A pitch is known by a
+name its maker typed or by its tag, never a spun one (Jamie, 2026-12-10: "Never the name
+generator"). The typed name is the record's, written into the document's top-level
+`pitchName` by the pitch server and the maker's `setPitch`, with the tag as `pitchTag`.
+The lobby's title is the name, with the tag under it, or with no name the tag alone; there
+is no SPIN AGAIN. A name the game spun (2.1 to 3.0's makers, still in old documents and
+records) is never shown: `pitchNameShown` in `src/net/pitch-names.js` takes only what the
+engine's `pitch.checkName` says is typed, and the api answers a spun name as null
+(`backend/pitch-shown.mjs`), so those pitches go by their tags with no migration. The
+lists (Playing now, your pitches, the tag page, the pitch card) show `pitchTitle`: the
+name, else the tag. A house pitch shows its fixed name (`pitch.houseNames`, from
+`house.level`). The document was
 chosen over the api's place (PUT `/api/pitch/<code>/place`, which needs a signed-in maker
 and a town): it is the simplest store that every pitch has, an unknown top-level key every
 engine's reducers keep (1.13's too, checked by `tests/net/pitch-names.test.mjs`), so a 2.0
-iPhone carries it through its writes and never shows it. The pitch server does not check
-it yet, so a page shows it only when the engine's `pitch.checkName` takes it: typed text
-there is never shown.
+iPhone carries it through its writes and never shows it.
 
 ## Engines
 
@@ -1017,7 +1022,7 @@ keep these the same, or the two disagree on screen:
   the making card before any join; MAKE THE PITCH is `POST /api/pitches` (lasting signed
   in, a Quick Pitch as a guest), then the page joins the api's code with the PIN on its first
   join, and the host writes the game's options and `setPitch` with the record's fields.
-  On a 3.0 pitch: no `pin` frame, no scene or name change (no SPIN AGAIN); only the host
+  On a 3.0 pitch: no `pin` frame, no scene or name change; only the host
   changes game options (`not-host`). A `faded` join refusal shows "This pitch has
   faded." with its name and scene. A 404 from `GET /api/pitch/<code>` is no record,
   whatever its body.
@@ -1050,7 +1055,8 @@ keep these the same, or the two disagree on screen:
   `DELETE /api/pitch/<code>`, faded at once); your top three pitches by `plays`; another
   player's from their card's `pitches`, only ever Open pitches, read as optional.
 - Making a pitch (web 1.74.0, "Making a pitch" under "The lobby"): one card for the new
-  pitch's maker, in this order: the scene (the grouped tiles, then the Name and SHUFFLE),
+  pitch's maker, in this order: the scene (the grouped tiles, then Name (optional), typed
+  or empty: nothing is spun since 2026-12-10),
   Who can find it (Invite only, Open, Open, nearby; nearby with USE MY LOCATION or a
   town, signed in), PIN to get in (optional); MAKE THE PITCH lists the place first, then
   writes the document and the PIN. In the lobby the scene plate (no CHANGE), Who can find

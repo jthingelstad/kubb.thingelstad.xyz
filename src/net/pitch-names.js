@@ -25,15 +25,18 @@
 //    names.fallback, a classic generated name, the same on every client, so a 2.1 or
 //    1.13 document never holds a typed name.
 //
-// 2. A pitch's own name (the plan's "Pitch names", Jamie, 2026-12-08): spun by its maker
-//    from its scene's words (pitch.name), kept in the pitch's document as the top-level
-//    key `pitchName` (every engine's lobbyOf keeps an unknown top-level key, so a 1.13
-//    member's writes carry it and a 2.0 iPhone never shows it), shown in the lobby only
-//    when the engine's pitch.checkName takes it (a document is anyone's to write, so a
-//    typed name there is never shown). A house pitch shows its fixed name
-//    (pitch.houseNames). Only while socialOn("accounts") and socialOn("names").
+// 2. A pitch's own name (3.0; Jamie, 2026-12-10: "the pitches should either be known by
+//    their tag, or a name given to them. Never the name generator."): the name its maker
+//    typed, which the api judged and the pitch server wrote from the record, kept in the
+//    pitch's document as the top-level key `pitchName` (every engine's lobbyOf keeps an
+//    unknown top-level key). Shown only when the engine's pitch.checkName says it is
+//    typed: a name the game spun (2.1 to 3.0's makers) is never shown, and the pitch
+//    goes by its tag (`pitchTag`). A house pitch shows its fixed name (pitch.houseNames).
+//    Only while socialOn("accounts") and socialOn("names").
 //
-//      spinPitchName(scene, seed, current?)   { name, scene, parts } or null
+//      spinPitchName(scene, seed, current?)   { name, scene, parts } or null (only a
+//                                             listing from before 3.0 needs one, unseen)
+//      pitchNameShown(name)                   is it a name to show (typed)
 //      pitchNameOf(doc)                       the name to show, or null
 //      withPitchName(doc, name)               the document with it (lobbyOf), or null
 import { compareMinor } from "../engine/registry.js";
@@ -171,13 +174,25 @@ export function pitchNameOk(name) {
   }
 }
 
+// A pitch name to show: one the engine's pitch.checkName takes as typed (3.0.1), never
+// one it makes from a scene's words (Jamie, 2026-12-10: "Never the name generator").
+export function pitchNameShown(name) {
+  if (typeof name !== "string" || !name) return false;
+  try {
+    const r = roomCall("checkName", { name });
+    return r?.ok === true && r.typed === true;
+  } catch {
+    return false;
+  }
+}
+
 // What the PIN gate may show from a `pin` refusal's `pitch` (PROTOCOL.md 4c): the pitch
 // server sends only names the game makes, and the engine judges them again here, as every
 // name from outside is (docs/MULTIPLAYER.md "Names"). The pitch's name by pitch.checkName,
 // the host's by names.check (`check`, the page engine's call); either refused is null,
 // and the gate's words fall back to "the host".
 export function pinPitchShown(pitch, check) {
-  const name = pitchNameOk(pitch?.name) ? pitch.name : null;
+  const name = pitchNameShown(pitch?.name) ? pitch.name : null;
   let host = null;
   if (typeof pitch?.host === "string" && pitch.host) {
     try {
@@ -195,7 +210,8 @@ export function pinPitchShown(pitch, check) {
 }
 
 // The name to show for a pitch's document: a house pitch's fixed name, else the
-// document's `pitchName` when the engine takes it, else null.
+// document's `pitchName` when it is a typed one (pitchNameShown), else null: the pitch
+// goes by its tag.
 export function pitchNameOf(doc) {
   const level = doc?.house?.level;
   if (typeof level === "string") {
@@ -207,7 +223,7 @@ export function pitchNameOf(doc) {
     }
   }
   const name = doc?.[PITCH_NAME_KEY];
-  return pitchNameOk(name) ? name : null;
+  return pitchNameShown(name) ? name : null;
 }
 
 // The document with the pitch's name; null when nothing changes, the name is not one,

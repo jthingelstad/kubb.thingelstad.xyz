@@ -15,8 +15,10 @@
 //     it as buttons to take; `picker` true (no suggestion passed, the check could not
 //     run, or typing is off) sends the player back to the picker.
 //
-//   const field = typedNameField({ names, kind, text, label, key, onPicker })
+//   const field = typedNameField({ names, kind, text, label, key, onPicker, why })
+//   (why: the caller's own words for some why codes, over TYPED_WORDS.why)
 //   field.el / field.text (the clean text, or null when it does not pass the shape)
+//   field.filled (anything typed)
 //   field.check() -> true when the shape passes, else says why and false
 //   field.refused(err) -> true when err was a typed name's refusal, now said
 //   field.focus()
@@ -67,8 +69,10 @@ export function typedNameField({
   label,
   key,
   onPicker = null,
+  why = null,
 }) {
   const id = `${key}-typed`;
+  const WHY = why ? { ...W.why, ...why } : W.why;
   const input = h("input.typed-name-input", {
     type: "text",
     id,
@@ -113,7 +117,7 @@ export function typedNameField({
     const r = shape();
     if (!r) said.textContent = W.hint;
     else if (r.ok) said.textContent = W.ok;
-    else said.textContent = W.why[r.why] ?? W.why.never;
+    else said.textContent = WHY[r.why] ?? WHY.never;
   }
   input.addEventListener("input", live);
 
@@ -142,6 +146,9 @@ export function typedNameField({
   live();
   return {
     el,
+    get filled() {
+      return !!input.value.trim();
+    },
     get text() {
       const r = shape();
       return r?.ok ? r.text : null;
@@ -149,7 +156,7 @@ export function typedNameField({
     check() {
       const r = shape();
       if (r?.ok) return true;
-      said.textContent = r ? (W.why[r.why] ?? W.why.never) : W.why.short;
+      said.textContent = r ? (WHY[r.why] ?? WHY.never) : WHY.short;
       input.focus();
       return false;
     },
@@ -157,8 +164,8 @@ export function typedNameField({
       if (err?.code !== "bad-name" || typeof err.body?.why !== "string")
         return false;
       said.textContent =
-        W.why[err.body.why] ??
-        (typeof err.message === "string" ? err.message : W.why.never);
+        WHY[err.body.why] ??
+        (typeof err.message === "string" ? err.message : WHY.never);
       suggest(err.body.suggestions);
       if (err.body.picker === true) onPicker?.();
       return true;

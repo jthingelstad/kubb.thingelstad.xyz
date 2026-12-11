@@ -3,17 +3,16 @@
 // (progressive open, auto Kubb raise) are per game and changeable by the players.").
 //
 // The card the maker of a new pitch sees once, over the pitch, before its lobby: the
-// scene (the grouped tiles, as the scene picker draws them), the pitch's name spun from
-// the scene's words (SHUFFLE), who can find it (Invite only, Open, or Open, nearby: the
+// scene (the grouped tiles, as the scene picker draws them), an optional typed name, who
+// can find it (Invite only, Open, or Open, nearby: the
 // listing for Pitches near me, which needs a signed-in maker and where the pitch is: USE
 // MY LOCATION or a town), and an optional PIN. MAKE THE PITCH writes them, and the lobby
 // then shows them without a way to change them. The game's options stay in the lobby.
 //
-//   makePitchCard({ choices, scene, mode, game, nearby, signedIn, name, places, locate,
-//                   onPreview, onMake, onCancel })
+//   makePitchCard({ choices, scene, mode, game, nearby, signedIn, typed, names, places,
+//                   locate, onPreview, onMake, onCancel })
 //     -> { el, close() }
 //
-// name(scene, parts|null) -> { name, parts } or null (null: no names, no Name row).
 // nearby: whether Open, nearby is offered at all (the `pitches` switch and an api).
 // pin: whether the connection can set a PIN (protocol revision 3); false, no PIN step.
 // onMake({ scene, mode, name, pin, point }) is awaited: a throw with an api `code` is
@@ -27,13 +26,14 @@
 // caller shows the card again for a lasting pitch, on the scene picked. With accounts
 // off (no onSignIn) the card asks every choice it can, as before.
 //
-// Typing the name (3.0, socialOn("typedNames")): a lasting pitch's maker may type its
-// name instead of SHUFFLE (`typed` true and `names`, the engine's names door; the field
-// is src/ui/typed-name.js). The api judges it on MAKE THE PITCH; a refusal is said under
-// the field with its suggestions, or sends the maker back to SHUFFLE. A Quick Pitch's
-// name is always the scene's words.
+// The name (3.0; Jamie, 2026-12-10: "the pitches should either be known by their tag, or
+// a name given to them. Never the name generator."): nothing is spun. A lasting pitch's
+// maker may type one (socialOn("typedNames"): `typed` true and `names`, the engine's
+// names door; the field is src/ui/typed-name.js), or leave it empty, and the pitch goes
+// by its tag. The api judges a typed one on MAKE THE PITCH; a refusal is said under the
+// field with its suggestions. A Quick Pitch has no name: it goes by its tag.
 import { h, button } from "./dom.js";
-import { typedNameField, TYPED_WORDS } from "./typed-name.js";
+import { typedNameField } from "./typed-name.js";
 import { segBar } from "./seg.js";
 import { sceneTiles } from "./scene-tiles.js";
 import { citySearch } from "./account.js";
@@ -48,7 +48,10 @@ export const MAKE_WORDS = {
   lead: "Pick these once. They stay with the pitch. The game's options are in the lobby.",
   scene: "Scene",
   name: "Name",
-  shuffle: "SHUFFLE",
+  nameNote: "Leave it empty and the pitch goes by its tag.",
+  // the api could not check a name, or typing is off: no name, its tag
+  nameUnchecked:
+    "Names cannot be checked right now. Leave it empty and the pitch goes by its tag.",
   mode: W.visTitle,
   pin: PIN_WORDS.rowTitle,
   optional: PIN_WORDS.optional,
@@ -84,7 +87,6 @@ export function makePitchCard({
   signedIn = false,
   pin: pinOffered = true,
   onSignIn = null,
-  name = null,
   typed = false,
   names = null,
   places = null,
@@ -100,7 +102,6 @@ export function makePitchCard({
   // a guest's pitch is a Quick Pitch: Invite only, no PIN, nothing listed
   const quick = !signedIn && !!onSignIn;
   let chosen = !quick && modes.some(([v]) => v === mode) ? mode : "invite";
-  let named = name?.(picked, null) ?? null;
   let point = null;
 
   const said = h("p.make-said", {
@@ -118,65 +119,36 @@ export function makePitchCard({
     test: "make-pitch-scene",
     onPick: (v) => {
       picked = v;
-      // the name is the scene's words: a new scene, a new name
-      named = name?.(v, null) ?? named;
-      drawName();
       onPreview?.(v);
     },
   });
   picked = tiles.value();
 
-  const nameText = h("span.make-pitch-name", {
-    "data-test": "make-pitch-name",
-  });
-  const shuffle = button(
-    M.shuffle,
-    () => {
-      named = name(picked, named?.parts ?? null) ?? named;
-      drawName();
-    },
-    "small quiet",
-    { "data-test": "make-pitch-shuffle" },
-  );
-  // typing the name: a lasting pitch only
-  let typing = false;
+  // the name: typed, or none (a lasting pitch only, while typing is on)
   const field =
-    name && typed && names && !quick
+    typed && names && !quick
       ? typedNameField({
           names,
           kind: "pitch",
           label: M.name,
           key: "make-pitch-name",
-          onPicker: () => showTyping(false),
+          why: { unavailable: M.nameUnchecked, off: M.nameUnchecked },
         })
       : null;
-  const swap = field
-    ? button("", () => showTyping(!typing), "small quiet", {
-        "data-test": "make-pitch-name-swap",
-      })
-    : null;
-  function showTyping(on) {
-    if (!field) return;
-    typing = !!on;
-    nameText.hidden = typing;
-    shuffle.hidden = typing;
-    field.el.hidden = !typing;
-    swap.textContent = typing ? TYPED_WORDS.pick : TYPED_WORDS.type;
-    if (typing) field.focus();
-  }
-  const nameRow = name
+  const nameRow = field
     ? h(
         "div.opt.make-pitch-name-row",
-        h("span.opt-label", M.name),
-        nameText,
-        shuffle,
-        field?.el,
-        swap,
+        { "data-test": "make-pitch-name" },
+        h(
+          "label.opt-label",
+          { for: "make-pitch-name-typed" },
+          `${M.name} `,
+          h("span.pin-optional", M.optional),
+        ),
+        field.el,
+        h("p.opt-note", { "data-test": "make-pitch-name-note" }, M.nameNote),
       )
     : null;
-  function drawName() {
-    nameText.textContent = named?.name ?? "";
-  }
 
   // who can find it, with the note under it
   const modeNote = h("p.opt-note", { "data-test": "make-pitch-mode-note" });
@@ -362,7 +334,9 @@ export function makePitchCard({
       said.textContent = W.placeWords["bad-point"];
       return;
     }
-    if (typing && !field.check()) return;
+    // an empty name is none: the pitch goes by its tag
+    const typedName = field?.filled ? field : null;
+    if (typedName && !typedName.check()) return;
     busy = true;
     makeBtn.disabled = true;
     makeBtn.textContent = M.making;
@@ -370,20 +344,13 @@ export function makePitchCard({
       await onMake({
         scene: picked,
         mode: chosen,
-        name: typing ? field.text : (named?.name ?? null),
+        name: typedName ? typedName.text : null,
         pin: pin || null,
         point: chosen === "nearby" ? point : null,
       });
     } catch (err) {
-      // a typed name the api refused: said under the field, with its suggestions (or
-      // here, when it sent the maker back to SHUFFLE)
-      if (typing && field.refused(err)) {
-        // picker: the field closed (onPicker), so its words go here
-        if (!typing)
-          said.textContent =
-            TYPED_WORDS.why[err.body.why] ?? TYPED_WORDS.why.never;
-        return;
-      }
+      // a typed name the api refused: said under the field, with its suggestions
+      if (typedName && typedName.refused(err)) return;
       said.textContent =
         M.errors[err?.code] ??
         W.placeWords[err?.code] ??
@@ -395,8 +362,6 @@ export function makePitchCard({
     }
   }
 
-  drawName();
-  showTyping(false);
   drawMode();
   onPreview?.(picked);
   return {

@@ -220,7 +220,7 @@ test("assign draws again on a collision and never answers two tags for one thing
 });
 
 for (const kind of ["memory", "dynamo"]) {
-  test(`${kind}: an account, a lasting pitch and each kept game get tags from one pool; a Quick Pitch none`, async () => {
+  test(`${kind}: an account, a lasting pitch and each kept game get tags from one pool, a Quick Pitch too`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("a@example.com");
     assert.match(a.tag, TAG);
@@ -236,10 +236,17 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(mine.json.pitches[0].tag, p.tag);
     const quick = (
       await s.call("POST", "/pitches", {
-        body: { name: NAME, scene: "day", quick: true },
+        body: { scene: "day", quick: true },
       })
     ).json.pitch;
-    assert.equal(quick.tag, null);
+    // a Quick Pitch has one too (2026-12-10: a pitch with no name goes by its tag),
+    // kept on its record for the link previews, but no tag page answers it
+    assert.match(quick.tag, TAG);
+    assert.equal(
+      (await s.store.get(`pitch#${quick.code}`, "place")).tag,
+      quick.tag,
+    );
+    assert.equal((await s.call("GET", `/tag/${bare(quick.tag)}`)).status, 404);
     // the pitch server reads the record's tag when the pitch opens
     const rec = await s.push("record", p.code, {}, { k: "record:1", made: T0 });
     assert.equal(rec.pitch.tag, p.tag);
@@ -259,7 +266,7 @@ for (const kind of ["memory", "dynamo"]) {
       query: `pitch=${quick.code}`,
     });
     assert.match(quickReplay.json.games[0].tag, TAG);
-    const all = [a.tag, p.tag, ...lines.map((l) => l.tag)];
+    const all = [a.tag, p.tag, quick.tag, ...lines.map((l) => l.tag)];
     assert.equal(new Set(all).size, all.length);
     // the export carries the account's, its pitches' and its games' tags
     const ex = await s.call("GET", "/account/export", { cookie: a.cookie });
@@ -314,7 +321,8 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(o.pitch.point, undefined);
     const i = (await s.call("GET", `/tag/${bare(invite.tag)}`)).json;
     assert.equal(i.pitch.mode, "invite");
-    assert.equal(i.pitch.name, NAME);
+    assert.equal(i.pitch.name, null); // a spun name is never shown: its tag
+    assert.equal(i.pitch.tag, invite.tag);
     assert.equal(i.pitch.join, false);
     assert.equal(i.pitch.code, undefined);
     assert.ok(!JSON.stringify(i).includes(invite.code));
@@ -340,7 +348,7 @@ for (const kind of ["memory", "dynamo"]) {
     const g = res.json.game;
     assert.equal(g.tag, line.tag);
     assert.equal(g.n, 1);
-    assert.deepEqual(g.pitch, { tag: p.tag, name: NAME });
+    assert.deepEqual(g.pitch, { tag: p.tag, name: null });
     assert.equal(g.expired, false);
     assert.ok(res.json.replay?.snap);
     const seated = g.players.find((x) => x.tag === a.tag);

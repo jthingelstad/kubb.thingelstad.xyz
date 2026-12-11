@@ -128,7 +128,7 @@ export class WatchCard {
       scene = "day";
     }
     this.games.setPitch({
-      name: st.pitchName ?? null,
+      name: st.pitchName ?? st.pitchTag ?? null,
       scene: sceneName(scene),
     });
     const byId = new Map(st.members.map((m) => [m.id, m]));

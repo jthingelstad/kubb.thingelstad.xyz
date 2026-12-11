@@ -29,6 +29,7 @@ const T0 = Date.UTC(2026, 11, 10, 18, 0, 0);
 const DAY = 24 * 3600 * 1000;
 const ORIGIN = "https://play.throwingwood.com";
 const SECRET = "test-push-key";
+// a name the game makes: an app before 2026-12-10 still sends one, kept as none
 const NAME = "Brave Kings";
 const POINT = { lat: 45, lon: -93.3 };
 const CARD_KEY = "test-card-key-not-a-secret";
@@ -127,7 +128,8 @@ function setup({
   const make = (cookie, body) =>
     call("POST", "/pitches", {
       cookie,
-      body: { name: NAME, scene: "beach", mode: "invite", ...body },
+      // a pitch made by 3.0 has no name unless its maker typed one
+      body: { scene: "beach", mode: "invite", ...body },
     });
   const record = (pitch) =>
     push("record", pitch, {}, { k: `record:${t}`, made: t });
@@ -214,7 +216,7 @@ for (const kind of ["memory", "dynamo"]) {
       {
         code: null,
         tag: null,
-        name: NAME,
+        name: null, // no name: it goes by its tag
         scene: "beach",
         mode: "nearby",
         open: true,
@@ -250,6 +252,11 @@ for (const kind of ["memory", "dynamo"]) {
       assert.equal("pinCode" in theirs, false);
       assert.equal(theirs.point, null);
     }
+    // a spun name (an app before 2026-12-10) is kept as none: never shown
+    const spun = await s.make(a.cookie, { name: NAME, mode: "open" });
+    assert.equal(spun.status, 201, JSON.stringify(spun.json));
+    assert.equal(spun.json.pitch.name, null);
+    assert.equal((await s.make(a.cookie, { name: null })).status, 201);
     // invite only, no PIN
     const inv = (await s.make(a.cookie, { mode: "invite" })).json.pitch;
     assert.equal(inv.open, false);
@@ -301,6 +308,10 @@ for (const kind of ["memory", "dynamo"]) {
     const made = await s.make(null, { quick: true });
     assert.equal(made.status, 201);
     const p = made.json.pitch;
+    // a Quick Pitch has a tag too, kept on its record, and no name
+    assert.match(p.tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/);
+    assert.equal(p.name, null);
+    assert.equal((await s.make(null, { quick: true, name: NAME })).status, 201);
     assert.equal(p.quick, true);
     assert.equal(p.mode, "invite");
     assert.equal(p.open, false);
@@ -311,8 +322,8 @@ for (const kind of ["memory", "dynamo"]) {
     const r = await s.record(p.code);
     assert.equal(r.status, 200);
     assert.deepEqual(r.json.pitch, {
-      name: NAME,
-      tag: null, // a Quick Pitch has none
+      name: null,
+      tag: p.tag, // a Quick Pitch's tag: it goes by it
       scene: "beach",
       open: false,
       fixed: true,
@@ -503,17 +514,18 @@ for (const kind of ["memory", "dynamo"]) {
       body: { name: "Brave Birch", king: "day" },
     });
     assert.equal(card.status, 200, JSON.stringify(card.json));
-    const named = (name, mode, extra = {}) =>
-      s.make(b.cookie, { name, mode, ...extra }).then((r) => r.json.pitch);
-    const open = await named("Acorn Field", "open");
-    const nearby = await named("Acorn Green", "nearby", { point: POINT });
-    const invite = await named("Acorn Grove", "invite");
-    const other = await named("Acorn Commons", "open");
-    const quiet = await named("Brave Kings", "open");
+    // no names: each goes by its tag
+    const named = (mode, extra = {}) =>
+      s.make(b.cookie, { mode, ...extra }).then((r) => r.json.pitch);
+    const open = await named("open");
+    const nearby = await named("nearby", { point: POINT });
+    const invite = await named("invite");
+    const other = await named("open");
+    const quiet = await named("open");
     const quick = (
       await s.call("POST", "/pitches", {
         cookie: b.cookie,
-        body: { name: NAME, scene: "beach", quick: true },
+        body: { scene: "beach", quick: true },
       })
     ).json.pitch;
     let n = 0;
@@ -537,11 +549,11 @@ for (const kind of ["memory", "dynamo"]) {
     );
     const list = (await s.call("GET", "/account/pitches", { cookie: a.cookie }))
       .json.pitches;
-    assert.deepEqual(Object.fromEntries(list.map((p) => [p.name, p.plays])), {
-      "Acorn Field": 3,
-      "Acorn Green": 5,
-      "Acorn Grove": 9,
-      "Acorn Commons": 1,
+    assert.deepEqual(Object.fromEntries(list.map((p) => [p.tag, p.plays])), {
+      [open.tag]: 3,
+      [nearby.tag]: 5,
+      [invite.tag]: 9,
+      [other.tag]: 1,
     });
     // b made them and played each as often: a's plays, b's too
     const mine = (await s.call("GET", "/account/pitches", { cookie: b.cookie }))
@@ -551,17 +563,11 @@ for (const kind of ["memory", "dynamo"]) {
       await s.call("POST", "/account/card-token", { cookie: a.cookie })
     ).json.card;
     const read = readCard(token, CARD_KEY, s.now());
-    assert.deepEqual(read.card.p, [
-      "Acorn Green",
-      "Acorn Field",
-      "Acorn Commons",
-    ]);
-    // the others on the pitch see the names, never a code
-    assert.deepEqual(publicCard(read.card).pitches, [
-      "Acorn Green",
-      "Acorn Field",
-      "Acorn Commons",
-    ]);
+    // a pitch with no name goes by its tag, which the api offers the card in the
+    // order played most; the card (backend/pitch-server/card.mjs pitchesOf) still takes
+    // only names the game makes, so it carries none until the pitch server takes tags
+    assert.equal("p" in read.card, false);
+    assert.equal("pitches" in publicCard(read.card), false);
     assert.ok(!token.includes(open.code));
   });
 
