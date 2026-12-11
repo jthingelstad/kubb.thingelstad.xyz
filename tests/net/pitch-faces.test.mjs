@@ -94,6 +94,18 @@ test("the acting face is the one the whose-turn line names: a stand-in for one a
   // on the stand-in's own browser it reads YOUR THROW FOR m1: m1's face
   p.room.you = "m2";
   assert.equal(at(["m2", "m3"]), "day-king");
+  // Codex on #403: the header and the moment row name the owner, so they show the
+  // owner's face (actorFace with owner) even while m2 throws for them
+  p.room.you = "m3";
+  assert.equal(p.actorFace(need, { owner: true })?.card?.king, "day-king");
+  p.whoWords = () => ({ text: "M2 THROWS FOR M1", mine: false });
+  const who = p.who(need);
+  assert.equal(
+    who.face?.card?.king,
+    "night-baton",
+    "the status pill: the stand-in",
+  );
+  assert.equal(who.ownerFace?.card?.king, "day-king", "the header: the owner");
 });
 
 test("joining mid-match takes the faces of the players there (onState's enterMatch)", () => {

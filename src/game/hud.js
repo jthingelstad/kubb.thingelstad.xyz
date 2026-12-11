@@ -227,7 +227,7 @@ export class Hud {
       h(
         "div.rail-name",
         { "data-test": "rail-name" },
-        // the thrower's picture on a shared pitch (3.0, st.who.face), then the name
+        // the throw owner's picture on a shared pitch (3.0, st.who.ownerFace), then the name
         h("span.rail-face", { "data-test": "rail-face", hidden: true }),
         h("span.rail-name-text"),
       ),
@@ -421,7 +421,7 @@ export class Hud {
     const nameWords = headerName(rail.name, need);
     this.text(nameText, nameWords);
     name.hidden = nameWords === "";
-    this.face(nameFace, nameWords ? (st.who?.face ?? null) : null, 22);
+    this.face(nameFace, nameWords ? (st.who?.ownerFace ?? null) : null, 22);
     let line = "";
     if (st.practice)
       line = headerLine({
