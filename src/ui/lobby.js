@@ -661,19 +661,26 @@ export class Lobby {
       (m) => !l.teams.A.includes(m.id) && !l.teams.B.includes(m.id),
     );
     clear(this.watchList);
-    this.watchList.append(h("span.opt-label", "Watching "));
-    if (!watching.length) this.watchList.append("nobody");
+    // "Ana Quill (you, host)"; with nobody off the teams, "No one watching" (QA
+    // 2026-12-10)
+    if (!watching.length)
+      this.watchList.append(
+        h("span.watch-none", { "data-test": "watch-none" }, "No one watching"),
+      );
+    else this.watchList.append(h("span.opt-label", "Watching "));
     watching.forEach((m, i) => {
       if (i) this.watchList.append(", ");
+      const marks = [
+        m.id === st.you ? "you" : null,
+        m.id === st.host ? "host" : null,
+      ].filter(Boolean);
       this.watchList.append(
         h(
           `span.who${m.connected ? "" : ".away"}`,
           { "data-member": m.id },
           // a watcher's avatar (a signed-in one's card; 3.0), a guest's grey mark
           st.faceOf ? faceEl(st.faceOf(m.id), "watcher-face") : null,
-          st.nameOf(m.id) +
-            (m.id === st.you ? " (you)" : "") +
-            (m.id === st.host ? " (host)" : ""),
+          st.nameOf(m.id) + (marks.length ? ` (${marks.join(", ")})` : ""),
         ),
       );
     });

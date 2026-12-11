@@ -4735,12 +4735,19 @@ body.home
   letter-spacing: 0;
   text-transform: none;
 }
-/* the lobby's PIN row, read only: None, or the dots and SHOW */
+/* the lobby's PIN row, read only: No PIN in the row's plain type, or the dots and
+   SHOW */
 .pitch-pin .pin-value {
   font-family: var(--display);
   font-weight: 900;
   font-size: 22px;
   letter-spacing: 4px;
+}
+.pitch-pin .pin-value.pin-none {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: inherit;
+  letter-spacing: 0;
 }
 .pin-input {
   flex: 1;

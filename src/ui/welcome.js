@@ -171,7 +171,7 @@ export function welcomeCard({
 
 export const JOIN_WORDS = {
   title: "Join with a code",
-  lead: "The letters at the end of the host's link, or paste the whole link.",
+  lead: "The code at the end of the host's link, or paste the whole link.",
   label: "Pitch code or link",
   join: "JOIN",
   cancel: "CANCEL",
