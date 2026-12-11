@@ -2,7 +2,7 @@
 // the name of each pitch they make, and names stay "completely family friendly" with
 // nobody reviewing them). Only while /versions.json's `social.typedNames` is on, and only
 // for a signed-in player: their own name (the profile card) and a lasting pitch's name
-// (the making card). Since web 1.92.0 (the 3.0 polish) the field stands alone, with no
+// (the making card). Since web 3.0.7 (the 3.0 polish) the field stands alone, with no
 // picker or SHUFFLE beside it.
 //
 // Two checks, as the player types and when they save:

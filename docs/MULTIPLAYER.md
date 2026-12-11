@@ -918,20 +918,20 @@ the game says "computer" until that rename is made everywhere.
   followed for them, but the house pitches (API.md "Watching on its own": the api's routes
   and records keep the name `watch`); UNFOLLOW or FOLLOWING stops one for good. FOLLOW (on
   the pitch's card only since web 1.90.0; the lobby's head picture opens it) puts the pitch on the account's list (PUT `account/watch/<code>`);
-  the card then says "Following" with UNFOLLOW (web 1.92.0). Only a signed-in player
+  the card then says "Following" with UNFOLLOW (web 3.0.7). Only a signed-in player
   follows (Jamie, 2026-12-11: "you can only follow a pitch if you have an account"): a
   guest's card shows neither, with no sign-in prompt in its place, and the api answers
   401 to `PUT account/watch/<code>` without a session. Your pitches lists them under
   Following. There is
   one alert, "<Pitch> is playing" (the api's push). The web gets no pushes yet (the iPhone
   and iPad first), and says so plainly.
-- **Your pitches** (signed in; web 1.77.0, Throwing Wood 3.0; since web 1.92.0 the
+- **Your pitches** (signed in; web 1.77.0, Throwing Wood 3.0; since web 3.0.7 the
   YourPitches board): the pitches the player made, plays on and follows (`GET
 /api/account/pitches`, at most 50; faded pitches leave it), from the profile's SEE ALL,
   in three groups, Made by you, Played on and Following, 10 each then SHOW <n> MORE. Rows
   carry no buttons: a row opens the pitch's card, where OPEN, UNFOLLOW, CHANGE SCENE and
   PULL UP STAKES are. A signed-out player sees no list.
-- **A pitch's card** (web 1.77.0, rebuilt in web 1.92.0 to the 3.0 polish's PitchCard
+- **A pitch's card** (web 1.77.0, rebuilt in web 3.0.7 to the 3.0 polish's PitchCard
   board, `src/ui/pitch-card.js`; docs/CLIENT.md "You, other players and the pitch card"
   has its words), a page of its own with a history entry (back and DONE return to Pick a
   pitch at its scroll and filter; who played here is a page under it), built from `GET /api/pitch/<code>` and `GET
@@ -1188,13 +1188,13 @@ keep these the same, or the two disagree on screen:
   card.
 - Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
   the card editor and the making card (lasting pitches only) take a typed name in a
-  plain field, empty to start (web 1.92.0: no picker or SHUFFLE beside it); the engine's `names.typed` checks its shape as it is typed, in the
+  plain field, empty to start (web 3.0.7: no picker or SHUFFLE beside it); the engine's `names.typed` checks its shape as it is typed, in the
   api's `TYPED_WORDS`; the api's `400 bad-name` gives `why`, up to three `suggestions`
   shown as chips that fill the box, and `picker` (true: the api could not judge it,
   said in the why's words). The device's name stays generated. On a pitch the typed name goes only
   when the next match is on 3.0 and every other member carries 3.0, else
   `names.fallback`'s classic name.
-- **You, other players and the pitch card** (web 1.92.0; docs/CLIENT.md "You, other
+- **You, other players and the pitch card** (web 3.0.7; docs/CLIENT.md "You, other
   players and the pitch card" has every word and number): your profile is the Settings
   sheet signed in (the top: "What players see", EDIT, avatar, name, "<Avatar> · <city>"
   with no country, the tag with COPY and SHARE to `/t/<TAG>`; Badges, 8 newest first and
