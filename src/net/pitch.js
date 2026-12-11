@@ -116,7 +116,7 @@ import {
   replayFrom,
 } from "../replay/fetch.js";
 import { gameInHash, gameLines } from "../replay/games.js";
-import { tagLink } from "./tags.js";
+import { readTag, tagLink } from "./tags.js";
 import { gameEnded, gameStarted } from "./history.js";
 import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
@@ -1914,11 +1914,13 @@ export class Pitch {
     return pitchNameOf(this.room?.doc ?? null);
   }
 
-  // Its tag (3.0, the engine's `pitchTag`, from the record), or null.
+  // Its tag (3.0, the engine's `pitchTag`, from the record), or null. Only a tag in its
+  // one form: a document is anyone's to write, and before 3.0's record the pitch server
+  // does not judge pitchTag, so other text never stands in for the pitch's name.
   pitchTag() {
     if (!namesOn()) return null;
     const t = this.room?.doc?.pitchTag;
-    return typeof t === "string" && t ? t : null;
+    return readTag(t) === t ? t : null;
   }
 
   // What the pitch goes by: its name, else its tag, else null.

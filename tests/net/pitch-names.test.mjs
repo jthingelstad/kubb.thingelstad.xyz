@@ -329,3 +329,31 @@ test("START keeps a typed name the engine passed on its member, on a 3.0 match",
   assert.equal(names.passes("player", two.players.A[0].name), true);
   assert.equal(two.players.A[1].name, made);
 });
+
+// Codex on #408: before 3.0's record the pitch server does not judge pitchTag, so the
+// lobby's title takes the document's tag only in its one form, never other text.
+test("the lobby's tag is a tag or nothing: other text in pitchTag never titles a pitch", async () => {
+  const { Pitch } = await import("../../src/net/pitch.js");
+  const social = await import("../../src/net/social.js");
+  social.resetSocial();
+  await social.startSocial({
+    fetch: null,
+    search: "?social=accounts,names",
+    hostname: "localhost",
+  });
+  try {
+    const p = Object.create(Pitch.prototype);
+    const tagOf = (pitchTag) => {
+      p.room = { doc: { ...lobbyOf(null), pitchTag } };
+      return p.pitchTag();
+    };
+    assert.equal(tagOf("#K7QM3RXT"), "#K7QM3RXT");
+    assert.equal(tagOf("Rude words here"), null);
+    assert.equal(tagOf("#k7qm3rxt"), null, "not in its one form");
+    assert.equal(tagOf(" #K7QM3RXT"), null);
+    assert.equal(tagOf(null), null);
+    assert.equal(tagOf(undefined), null);
+  } finally {
+    social.resetSocial();
+  }
+});
