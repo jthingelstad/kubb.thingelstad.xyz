@@ -168,6 +168,8 @@ export function personSheet(
   { who, list = null, sceneNames = [], mute = null, host = null, view = null },
 ) {
   const guest = who.kind !== "player";
+  // "plain": social pitches off, so no profiles: the name and the host's band only
+  const plain = who.kind === "plain";
   const face = guest
     ? faceImg({}, 64)
     : avatarImg(who.card?.king, 64, { alt: "" });
@@ -206,13 +208,15 @@ export function personSheet(
         h(
           "p.lobby-sheet-name",
           h("span.display", { "data-test": "player-sheet-name" }, who.name),
-          guest ? h("span.lobby-guest", ` · ${T.guest}`) : null,
+          guest && !plain ? h("span.lobby-guest", ` · ${T.guest}`) : null,
         ),
-        guest
-          ? h("p.lobby-sheet-line", T.noProfile)
-          : line
-            ? h("p.lobby-sheet-line", { "data-test": "player-line" }, line)
-            : null,
+        plain
+          ? null
+          : guest
+            ? h("p.lobby-sheet-line", T.noProfile)
+            : line
+              ? h("p.lobby-sheet-line", { "data-test": "player-line" }, line)
+              : null,
         guest ? null : tagLine(who.card?.tag, { test: "player-tag" }),
       ),
     ),

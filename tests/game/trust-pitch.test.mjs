@@ -18,6 +18,7 @@ import {
   VIEWPORTS,
   played,
   signedOutAsk,
+  socialOff,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -63,10 +64,11 @@ after(async () => {
 async function join(
   code,
   name,
-  { kind = "desktop", observe = false, lobby = !observe } = {},
+  { kind = "desktop", observe = false, lobby = !observe, social = true } = {},
 ) {
   const ctx = await env.browser.newContext(VIEWPORTS[kind]);
   await played(ctx);
+  if (!social) await socialOff(ctx);
   const page = await ctx.newPage();
   page.errors = [];
   page.on("console", (m) => {
@@ -447,6 +449,42 @@ browserTest(
       // the lobby is back, with nobody on Team B
       await host.waitForSelector("[data-test=lobby]");
       assert.equal(await host.locator("[data-test=member-kick]").count(), 0);
+      assert.deepEqual(host.errors, []);
+    } finally {
+      await close(host, guest);
+    }
+  },
+);
+
+browserTest(
+  "with social pitches off the host still takes a player off, from a sheet with the name alone",
+  async () => {
+    const code = makePitchCode();
+    const host = await join(code, "Happy Hazel", { social: false });
+    const guest = await join(code, "Gentle Ginkgo", {
+      kind: "portrait",
+      social: false,
+    });
+    try {
+      await host.click("[data-test=join-A]");
+      await guest.click("[data-test=join-B]");
+      await host
+        .locator("[data-member] [data-test=player-name]", {
+          hasText: "Gentle Ginkgo",
+        })
+        .click();
+      await host.waitForSelector("[data-test=player-sheet-band]");
+      // no profiles with the switch off: no guest mark, no profile line, no VIEW PROFILE
+      assert.equal(await host.$(".lobby-sheet .lobby-guest"), null);
+      assert.equal(await host.$(".lobby-sheet-line"), null);
+      assert.equal(await host.$("[data-test=player-view]"), null);
+      await host.click("[data-test=member-kick]");
+      await host.click(
+        `[data-test=kick-ask] button >> text="${KICK_WORDS.yes}"`,
+      );
+      await guest.waitForSelector("[data-test=join-kicked]", {
+        timeout: 15000,
+      });
       assert.deepEqual(host.errors, []);
     } finally {
       await close(host, guest);
