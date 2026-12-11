@@ -90,9 +90,11 @@ test("this checkout carries 3.0, with 2.1 and 1.13 live beside it for the 2.1.2 
   for (const v of ["1.9.1", "1.8.1", "1.7.0", "1.4.1", "1.0.0", "0.9.0", null])
     assert.equal(roomMinor(v), ENGINE, v);
   // what a page says of itself: its engines, newest first, and no app version
+  // since 3.0.3 the whole version, and that it takes bot names
   assert.deepEqual(page, {
-    engine: "3.0+engines",
+    engine: "3.0.3+engines",
     engines: ["3.0", "2.1", "1.13"],
+    features: ["botNames"],
   });
   assert.deepEqual(carriedBy(page), ["3.0", "2.1", "1.13"]);
   // what a shared match offers: 1.5's checks, 1.7's sliced throws, 1.8's ground and

@@ -388,7 +388,7 @@ end
 -- major.minor its matches are pinned to (what a snapshot names), the snapshot's version and
 -- what this engine offers a shared match (docs/SESSION.md "A shared match you do not have
 -- to trust"): a client feature-detects by them, never by comparing versions.
-M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook", "nameReels", "pitchNames" }
+M.FEATURES = { "applyFrom", "rebuild", "togoBlind", "reasons", "snapshotEngine", "slices", "ground", "snapshotTransfer", "servedNames", "servedLook", "nameReels", "pitchNames", "botNames" }
 function M.engineVersion()
 	return { version = tw.engine.version, name = tw.engine.name, match = session.matchEngine,
 		snapshotVersion = session.snapshotVersion, features = { table.unpack(M.FEATURES) } }

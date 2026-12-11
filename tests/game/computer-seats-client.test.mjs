@@ -433,19 +433,19 @@ browserTest(
       (s) => window.__kubb.pitch.room.doc.teams.B[0] === s,
       b,
     );
-    // the guest reads the seats: "Bold Birch BOT · Pro" (the bot mark, `pitches` on, and
-    // the bot words, `bots` on, say "bot" once), one group each
+    // the guest reads the seats: "Pro Bot" (engine 3.0.3: every member here takes bot
+    // names, and a name that says Bot carries no mark or level), one group each
     await waitFor(
       guest,
       (s) => !!document.querySelector(`[data-seat="${s}"]`),
       b,
     );
     const row = await guest.locator(`[data-seat="${b}"]`);
-    assert.match(await row.textContent(), /BOT · Pro$/);
-    assert.doesNotMatch(await row.textContent(), /· bot/);
+    assert.match(await row.textContent(), /Pro Bot$/);
+    assert.doesNotMatch(await row.textContent(), /· bot|BOT/);
     assert.match(
       await row.getAttribute("aria-label"),
-      /^[A-Z][a-z]+ [A-Z][a-z]+, bot, Pro, 1 of 2 in Team B$/,
+      /^Pro Bot, Pro, 1 of 2 in Team B$/,
     );
     assert.equal(
       await guest.locator("[data-test=add-computer-A]").isVisible(),
@@ -487,15 +487,15 @@ browserTest(
     // the header and the pill as they stood while a computer threw (a sample taken as
     // its need came may still show the throw before)
     const shown = seen.cpuShown.find(
-      (x) => /· bot · pro$/i.test(x.rail) && / · BOT · /.test(x.pill),
+      (x) => /· bot · pro$/i.test(x.rail) && /^PRO BOT THROWS$/.test(x.pill),
     );
     assert.ok(shown, "a computer's throw was shown");
     assert.match(shown.rail, /· bot · pro$/i);
-    assert.match(shown.pill, / THROWS · BOT · PRO$/);
+    // every member here takes bot names (engine 3.0.3): the seat is "Pro Bot", and a
+    // name that says Bot carries no mark
+    assert.match(shown.pill, /^PRO BOT THROWS$/);
     assert.ok(
-      seen.cpuShown.some((x) =>
-        / throws first · bot · Pro$/.test(x.handoffCpu),
-      ),
+      seen.cpuShown.some((x) => /^Pro Bot throws first$/.test(x.handoffCpu)),
       "the hand-off names the computer who opens the turn",
     );
     await inStep([host, guest]);
@@ -570,7 +570,7 @@ browserTest(
     await shot(phone, "lobby-guest-390x844");
     assert.match(
       await phone.textContent(`[data-seat="${seats[2]}"]`),
-      /BOT · Pro$/,
+      /(Club|Pro) Bot( 2)?$/,
     );
     // the open listing counts seats
     // an open pitch (2.1.2: chosen when it is made; here the document written as a
@@ -637,7 +637,8 @@ browserTest(
       (s) =>
         document
           .querySelector(`[data-seat="${s}"]`)
-          ?.textContent.endsWith("· computer · Beginner"),
+          ?.textContent.trim()
+          .endsWith("Beginner Bot"),
       s1,
     );
     // the keyboard: the level bar keeps its focus through the redraw
@@ -769,7 +770,7 @@ browserTest(
     );
     await waitFor(guest, () =>
       [...document.querySelectorAll("[data-seat]")].every((r) =>
-        r.textContent.endsWith("· computer · Kid"),
+        r.textContent.endsWith("Bot · Kid"),
       ),
     );
     await host.evaluate(() =>
@@ -829,13 +830,9 @@ browserTest(
       }
     }, s);
     assert.equal(why, "bad-name");
-    // the seat's name is still the one the game made
-    const name = (await docOf(host)).computers[s].name;
-    assert.notEqual(name, "Robo Rick");
-    assert.match(
-      await host.textContent(`[data-seat="${s}"]`),
-      new RegExp(name),
-    );
+    // the seat still has no name of its own (engine 3.0.3): the lineup's shows
+    assert.equal((await docOf(host)).computers[s].name, undefined);
+    assert.match(await host.textContent(`[data-seat="${s}"]`), /Club Bot/);
     await host.ctx.close();
   },
 );

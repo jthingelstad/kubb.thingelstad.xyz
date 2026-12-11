@@ -217,14 +217,25 @@ docs/SYSTEM.md "Computer seats".
 
 - **The seat.** A computer player sits in its team's list in its place in the throwing
   order by a seat id no member can have (`"cpu:1"`), its record in the document's
-  top-level `computers` (`{ level, name }`). The host's ADD COMPUTER writes
-  `pitch.addComputer` (at Club, named by the engine from the host's own draw), the
+  top-level `computers` (`{ level }`; `name` only on a seat from before engine 3.0.3).
+  The host's ADD COMPUTER writes `pitch.addComputer` (at Club, with no name or seed), the
   seat's level bar `setComputerLevel` (Beginner, Club, Pro), ↑ ↓ and TO A / TO B
   `moveComputer` (a place in the order, or last on the other team) and REMOVE
   `removeComputer`, through `src/net/lobby.js` like every lobby write. Everyone else
-  reads the row, "Bold Birch · computer · Pro". A row whose id `isSeat` says is a seat is
-  drawn from `computers`, never looked up as a member; its name shows only where
-  `names.check({ document, members })` passes `computers.<id>.name`, else "Computer".
+  reads the row, "Club Bot" (the level is in the name, so no bot mark) or, for a
+  generated name, "Bold Birch · bot · Pro". A row whose id `isSeat` says is a seat is
+  drawn from `computers`, never looked up as a member.
+- **Bot names (engine 3.0.3).** A seat's name is the lineup's:
+  `pitch.lineup({ doc, members, engine })` with every member on the pitch, watchers too, as the pitch has them
+  (not `speakAs`'s copy), on the next match's engine (`Pitch.lobbyLineup`). When every
+  member announces `me.features: ["botNames"]` with an `engine` naming 3.0.3 or later, a
+  seat with no kept name is named by its level, "Club Bot", "Club Bot 2" for the second
+  of a level on a side; otherwise a generated name rolled from its seat number (what 3.0.0
+  to 3.0.2 take); on 1.13 or 2.1, "Computer". The lobby shows that name and START plays
+  it (`checkedLineup` keeps a bot name on a seat only). The web announces it on join and
+  on every `me` through `pitch.announce` ("3.0.3+engines"). A match against the bot
+  alone (solo, a pitch's empty side) still names that side "Computer", which the share
+  check and older engines require; the page shows it as "Club Bot" (`shownSide`).
 - **Kid matches.** Kid mode is gone from Throwing Wood (Jamie, 2026-12-09: "remove kid
   mode from throwing wood entirely"; docs/CLIENT.md "Kid matches"): the web offers no
   Kid on a pitch, on any engine. The empty side's row is Beginner, Club and Pro

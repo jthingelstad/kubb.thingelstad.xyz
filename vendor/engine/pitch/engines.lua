@@ -86,7 +86,12 @@ function E.carried(me)
 end
 
 -- The presence fields a client that carries `carries` sends while the pitch's engine is
--- `engine`: { engine = "<engine>+engines", engines = [...] }. Without an `engine`, or
+-- `engine`: { engine = "<engine>+engines", engines = [...], features = [...] } (features
+-- since 3.0.3: lobby.FEATURES, what this engine takes beyond its engines). When the pitch's
+-- engine is this engine's own major.minor, `engine` names this engine's whole version
+-- ("3.0.3+engines", since 3.0.3), which an older client rejoining under the same member
+-- id overwrites, so a stale `features` is not believed (lobby.announces). Every engine
+-- reads it as its major.minor and the mark. Without an `engine`, or
 -- with one it does not carry, its newest. Nil when it carries nothing.
 function E.announce(carries, engine)
 	local list = E.list(carries)
@@ -96,7 +101,11 @@ function E.announce(carries, engine)
 	for _, x in ipairs(list) do
 		if x == mm then pick = x end
 	end
-	return object { engine = pick .. E.MARK, engines = list }
+	local features = {}
+	for i, f in ipairs(lobby.FEATURES) do features[i] = f end
+	local own = tw.engine.version
+	local named = (lobby.majorMinor(own) == pick) and own or pick
+	return object { engine = named .. E.MARK, engines = list, features = features }
 end
 
 -- The engine the pitch's next match runs on: the newest major.minor that the host and

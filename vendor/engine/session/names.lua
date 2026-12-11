@@ -26,6 +26,10 @@
 -- 3.0.2, tags (docs/NAMES.md section 14, core/tags):
 --   names.tag        { text }                             -> { ok, tag }
 --   names.tagRules   {}                                   -> { prefix, alphabet, length }
+-- 3.0.3, bot names (docs/NAMES.md section 15, core/botnames):
+--   names.botName    { level, n? }                        -> { name }
+--   names.botRules   {}                                   -> { word, levels, max, names }
+-- and names.valid's `bot`.
 -- names.step and names.choices take `whole = true` to offer the themes' words too.
 --
 -- parts is { shape, words = [word, ...] }: the shape's id (namegen.shapes) and a word per
@@ -40,6 +44,7 @@ import "core/namegen"
 import "core/namewords"
 import "core/typednames"
 import "core/tags"
+import "core/botnames"
 import "core/pitchnames"
 import "core/throwplan"
 import "core/scenes"
@@ -221,6 +226,8 @@ end
 -- is (namegen.valid, exactly); default when it is one of the engine's own names for no name
 -- ("Computer", "Team A", "Player 2"; names.words' defaults), which a boundary also takes.
 -- A client deciding whether its own kept name is still good reads `ok` alone.
+-- bot (3.0.3): it is a bot name ("Club Bot", core/botnames), which a boundary takes only
+-- where the name belongs to a computer (docs/NAMES.md section 15); ok stays false for it.
 function R.valid(a)
 	local kind = kindOf("names.valid", a)
 	local parts = namegen.parse(kind, a.text)
@@ -228,6 +235,7 @@ function R.valid(a)
 		ok = parts ~= nil,
 		parts = parts and partsOut(kind, parts) or NULL,
 		default = type(a.text) == "string" and isDefault[a.text] == true,
+		bot = tw.botnames.valid(a.text),
 	}
 end
 
@@ -694,6 +702,31 @@ end
 -- (the api, the pitch server, the JavaScript and Swift clients).
 function R.tagRules()
 	return object { prefix = tw.tags.PREFIX, alphabet = tw.tags.ALPHABET, length = tw.tags.LENGTH }
+end
+
+-- 3.0.3: bot names (docs/NAMES.md section 15, core/botnames).
+
+-- A computer player's name: its level's word and "Bot", numbered from the second of a level
+-- on a side ("Club Bot", "Club Bot 2"). level is beginner, club or pro; n 1 (the default) to
+-- max. The pitch's lineup names a seat this way itself; a client calls this for a match it
+-- makes without a pitch (the solo card's computer side). { name }.
+function R.botName(a)
+	local level = a.level
+	check(tw.botnames.WORDS[level] ~= nil, "names.botName: level is \"beginner\", \"club\" or \"pro\"")
+	local n = a.n
+	if rawequal(n, NULL) then n = nil end
+	check(n == nil or (type(n) == "number" and n == math.floor(n) and n >= 1 and n <= tw.botnames.MAX),
+		"names.botName: n is a whole number from 1 to " .. tw.botnames.MAX)
+	return object { name = tw.botnames.name(level, n) }
+end
+
+-- The bot names as data, for a check written outside Lua (the pitch server's START check):
+-- the word, each level and its word, the highest number and every name. { word, levels =
+-- [{ level, word }], max, names }.
+function R.botRules()
+	local levels = {}
+	for i, l in ipairs(tw.botnames.LEVELS) do levels[i] = object { level = l, word = tw.botnames.WORDS[l] } end
+	return object { word = tw.botnames.WORD, levels = levels, max = tw.botnames.MAX, names = tw.botnames.all() }
 end
 
 names.calls = R

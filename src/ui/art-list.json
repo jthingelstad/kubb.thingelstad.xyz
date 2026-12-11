@@ -1,5 +1,5 @@
 {
-  "engine": "3.0.2",
+  "engine": "3.0.3",
   "sizes": [64, 128, 256, 512],
   "avatars": [
     { "id": "day-king", "scene": "day", "piece": "king" },

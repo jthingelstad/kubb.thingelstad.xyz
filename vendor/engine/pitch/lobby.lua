@@ -46,6 +46,7 @@ import "core/throwplan"
 import "core/pitchnames"
 import "core/typednames"
 import "core/tags"
+import "core/botnames"
 
 local json, js, scenes, namegen, plan = tw.web.json, tw.shared.js, tw.scenes, tw.namegen, tw.plan
 local NULL, object = json.null, json.object
@@ -405,10 +406,13 @@ end
 -- A computer player sits in a team's list like a member, by a seat id no member can
 -- have: "cpu:" and a number (the pitch server's member ids are letters, digits, "_" and
 -- "-"). Its record is in the document's top-level `computers`, by seat id:
---   computers: { "cpu:1": { level: "pro", name: "Bold Birch" }, ... }
--- `level` is Beginner, Club or Pro; `name` a generated player name, absent
--- when none is kept (shown as "Computer"). A seat id in a team with no good record, or
--- a record no team holds, is dropped by lobbyOf, so a document never half-holds one.
+--   computers: { "cpu:1": { level: "pro" }, "cpu:2": { level: "club", name: "Bold Birch" } }
+-- `level` is Beginner, Club or Pro; `name` a generated player name, absent when none is
+-- kept. Since 3.0.3 a seat added without one keeps none, and the lineup names it by its
+-- level, "Pro Bot" ("Club Bot 2" for the second of a level on a side; core/botnames), so
+-- re-levelling a seat renames it. A kept generated name (a seat from before 3.0.3, or a
+-- host that passes one) stays. A seat id in a team with no good record, or a record no
+-- team holds, is dropped by lobbyOf, so a document never half-holds one.
 lobby.SEAT_LEVELS = { "beginner", "club", "pro" }
 lobby.SEAT_MAX = 99
 
@@ -804,32 +808,16 @@ local function seatCount(l)
 end
 
 -- A computer player on `side` at `level`, at the end of the team's throwing order (move
--- it with moveComputer). Its name: `name` when it is a generated player name, else one
--- rolled from `seed` (a whole number, the host's own random draw; core/namegen through
--- plan.rng, as names.roll), never one another computer seat holds. Its seat id is the
--- lowest "cpu:<n>" free.
+-- it with moveComputer). Its name: `name` when it is a generated player name, kept as it
+-- is; else none, and the lineup names it by its level (since 3.0.3: "Club Bot"). `seed`
+-- is no longer needed and is ignored (before 3.0.3 a name was rolled from it). Its seat
+-- id is the lowest "cpu:<n>" free.
 function lobby.addComputer(doc, side, level, seed, name)
 	local l = lobby.lobbyOf(doc)
 	if l.started then return nil end
 	if not includes(lobby.SIDES, side) or not includes(lobby.SEAT_LEVELS, level) then return nil end
 	if #l.teams[side] >= lobby.TEAM_MAX then return nil end
-	local held = {}
-	for _, r in pairs(l.computers or {}) do if r.name then held[r.name] = true end end
-	if not (type(name) == "string" and namegen.valid("player", name)) then
-		if not (type(seed) == "number" and seed == math.floor(seed) and math.abs(seed) < 2 ^ 53) then return nil end
-		local r = tw.plan.rng(seed)
-		local function rand(n)
-			local k = math.floor(r.next() * n) + 1
-			if k > n then k = n end
-			return k
-		end
-		name = nil
-		for _ = 1, 50 do
-			local text = namegen.roll("player", rand)
-			if text and not held[text] then name = text break end
-		end
-		if not name then return nil end
-	end
+	if not (type(name) == "string" and namegen.valid("player", name)) then name = nil end
 	local id
 	for k = 1, lobby.SEAT_MAX do
 		local c = "cpu:" .. k
@@ -884,12 +872,108 @@ function lobby.removeComputer(doc, id)
 	return l
 end
 
+-- The first engine that names a seat by its level (core/botnames). An engine before it
+-- refuses "Club Bot" in a match, so a match on one names a seat with no name "Computer",
+-- as those engines did.
+lobby.BOT_NAMES_FROM = "3.0"
+
+-- What a client on this engine announces it takes beyond its engines, in `me.features`
+-- (since 3.0.3; pitch.announce adds it). "botNames": it takes "<Level> Bot" as a
+-- computer player's name. A 3.0.0 to 3.0.2 engine refuses that name in a match, and its
+-- major.minor cannot tell those apart, so the lineup gives it only when every member
+-- announces it.
+lobby.FEATURES = { "botNames" }
+-- The first engine whose `features` are believed. The pitch server merges `me` field by
+-- field, so an older client rejoining under the same member id leaves a stale `features`
+-- behind; but every client writes `engine` each time, and from 3.0.3 `engine` names the
+-- whole version ("3.0.3+engines", pitch.announce; "3.0.3" for one engine). So `features`
+-- is believed only while `engine` names a version from FEATURES_FROM on: an older client's
+-- "3.0+engines", "3.0" or "3.0.2" does not.
+lobby.FEATURES_FROM = "3.0.3"
+
+local function engineBefore(v, than)
+	local a, b = tostring(v):match("^(%d+)%.(%d+)$")
+	local c, d = than:match("^(%d+)%.(%d+)$")
+	if not a then return false end
+	a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+	return a < c or (a == c and b < d)
+end
+
+local function versionParts(v)
+	if type(v) ~= "string" then return nil end
+	local a, b, c = v:match("^(%d+)%.(%d+)%.(%d+)")
+	if not a then return nil end
+	return tonumber(a), tonumber(b), tonumber(c)
+end
+
+-- Whether a member's `me` announces `feature` in its `features` list, written by an
+-- engine from FEATURES_FROM on (its `engine` says so; a stale list is not believed).
+function lobby.announces(me, feature)
+	local a, b, c = versionParts(get(me, "engine"))
+	if not a then return false end
+	local x, y, z = versionParts(lobby.FEATURES_FROM)
+	if a ~= x then
+		if a < x then return false end
+	elseif b ~= y then
+		if b < y then return false end
+	elseif c < z then
+		return false
+	end
+	local list = get(me, "features")
+	if type(list) ~= "table" then return false end
+	for _, f in ipairs(list) do
+		if f == feature then return true end
+	end
+	return false
+end
+
+-- Whether every member (players and watchers: a watcher restores the match too)
+-- announces `feature`. True for no members.
+function lobby.allAnnounce(members, feature)
+	for _, m in ipairs(members or {}) do
+		if not lobby.announces(get(m, "me"), feature) then return false end
+	end
+	return true
+end
+
+-- Names for the seats with no kept name while some member does not take bot names: a
+-- generated player name rolled from the seat's own number (core/namegen through
+-- plan.rng), the same on every client and every call, never one another seat holds. So
+-- a seat keeps its name while it stays, and an older engine takes it.
+local function seatNames(l)
+	local held, out = {}, {}
+	for _, r in pairs(l.computers or {}) do if r.name then held[r.name] = true end end
+	for k = 1, lobby.SEAT_MAX do
+		local id = "cpu:" .. k
+		local r = l.computers and l.computers[id]
+		if r and not r.name then
+			local g = plan.rng(k)
+			local function rand(n)
+				local i = math.floor(g.next() * n) + 1
+				if i > n then i = n end
+				return i
+			end
+			for _ = 1, 50 do
+				local text = namegen.roll("player", rand)
+				if text and not held[text] then out[id] = text held[text] = true break end
+			end
+		end
+	end
+	return out
+end
+
 -- Who plays: the lobby's teams with each member's name, the computer on an empty side.
 -- `members`: the pitch's [{ id, me }]; members no longer in the pitch are left out.
 -- Since 0.17 a team's computer seats are in it too, in their places, as { id, name,
 -- level, cpu: true }; a side with only computers is not empty. Returns { players, cpu }
 -- or nil when nobody is on a team.
-function lobby.lineup(doc, members)
+-- A seat with no kept name (since 3.0.3): named by its level when every member announces
+-- "botNames" (lobby.allAnnounce), the first of a level on a side "Club Bot", the next
+-- "Club Bot 2", in throwing order; else a generated name rolled from its seat number
+-- (seatNames), which 3.0.0 to 3.0.2 take. `botNames` (optional): true or false decides
+-- it instead of the members. `engine` (optional): the engine the match will run on
+-- (pitch.engineFor's); one before 3.0 names such a seat "Computer", as those did.
+function lobby.lineup(doc, members, engine, botNames)
 	local l = lobby.lobbyOf(doc)
 	local byId = {}
 	for _, m in ipairs(members or {}) do
@@ -897,14 +981,28 @@ function lobby.lineup(doc, members)
 		local id = get(m, "id")
 		if id ~= nil then byId[id] = m end
 	end
+	local mm = lobby.majorMinor(engine)
+	local old = mm and engineBefore(mm, lobby.BOT_NAMES_FROM)
+	local bots = botNames
+	if type(bots) ~= "boolean" then bots = lobby.allAnnounce(members, "botNames") end
+	local rolled = (not old and not bots) and seatNames(l) or {}
 	local players = object { A = {}, B = {} }
 	for _, s in ipairs(lobby.SIDES) do
+		local count = {}
 		for _, id in ipairs(l.teams[s]) do
 			local m = byId[id]
 			if lobby.isSeat(id) then
-				-- a computer seat (since 0.17): its own name and level, cpu true
+				-- a computer seat (since 0.17): its own name and level, cpu true; a seat with no
+				-- kept name is named as above (3.0.3)
 				local r = l.computers[id]
-				players[s][#players[s] + 1] = object { id = id, name = r.name or "Computer", level = r.level, cpu = true }
+				local name = r.name
+				if not name then
+					count[r.level] = (count[r.level] or 0) + 1
+					if old then name = "Computer"
+					elseif bots then name = tw.botnames.name(r.level, count[r.level])
+					else name = rolled[id] or "Computer" end
+				end
+				players[s][#players[s] + 1] = object { id = id, name = name, level = r.level, cpu = true }
 			elseif m then
 				local me = get(m, "me")
 				local name = lobby.cleanName(get(me, "name"))

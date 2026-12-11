@@ -69,7 +69,7 @@ function R.pitchOf(a) return lobby.pitchOf(a.doc) end
 function R.setPitch(a) return lobby.setPitch(a.doc, a.pitch) end
 function R.openListing(a) return lobby.openListing(a.doc, a.members, a.over) end
 function R.pruneTeams(a) return lobby.pruneTeams(a.doc, a.present) end
-function R.lineup(a) return lobby.lineup(a.doc, a.members) end
+function R.lineup(a) return lobby.lineup(a.doc, a.members, a.engine, a.botNames) end
 -- computer seats (since 0.17)
 function R.addComputer(a) return lobby.addComputer(a.doc, a.side, a.level, a.seed, a.name) end
 function R.setComputerLevel(a) return lobby.setComputerLevel(a.doc, a.id, a.level) end

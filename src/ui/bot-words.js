@@ -102,3 +102,10 @@ export function botLevelOf(start) {
   }
   return typeof o?.computer === "string" ? o.computer : null;
 }
+
+// A name that says Bot itself, as the engine names a computer player since 3.0.3 ("Club
+// Bot", "Club Bot 2"; its core/botnames): shown as it is, with no bot mark and no level
+// beside it (the level is in the name). A generated seat name keeps the mark.
+export const saysBot = (name) =>
+  typeof name === "string" &&
+  /^(Beginner|Club|Pro) Bot( [1-9]\d?)?$/.test(name.trim());

@@ -219,8 +219,10 @@ browserTest(
       // the bots at the house's level, marked as bots once a seat is added
       await page.click("[data-test=join-A]");
       await page.click("[data-test=add-computer-B]");
-      await page.waitForSelector("[data-test=seat-bot]");
-      assert.equal(await page.textContent("[data-test=seat-bot]"), "BOT");
+      // the seat is named by its level (engine 3.0.3), so it carries no bot mark
+      await page.waitForSelector("[data-seat]");
+      assert.match(await page.textContent("[data-seat]"), /Club Bot/);
+      assert.equal(await page.$("[data-test=seat-bot]"), null);
       assert.deepEqual(page.errors, []);
     } finally {
       await close(page);

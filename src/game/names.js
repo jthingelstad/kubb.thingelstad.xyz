@@ -20,6 +20,7 @@
 //   names.classic(kind, text)          the name in classic words alone (names.fallback,
 //                                      engine 2.1.0): what goes on a pitch that plays on
 //                                      an engine without the themed words (1.13)
+//   names.isBot(text)                  a bot name ("Club Bot 2", names.valid's `bot`)
 //   names.typed(kind, text)            { ok, text, why, generated } (engine 3.0.1): a name
 //                                      a person typed, held to the engine's shape (kind
 //                                      "player" or "pitch"); null on an older engine
@@ -93,6 +94,10 @@ export class Names {
       seen.set(text, v);
     }
     return v;
+  }
+
+  isBot(text) {
+    return !!this.valid("player", text)?.bot;
   }
 
   passes(kind, text) {
