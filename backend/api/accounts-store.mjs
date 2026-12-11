@@ -12,6 +12,11 @@
 //                                         of two at once gets it)
 //   del(pk, sk)                           delete, whatever is there
 //   query(pk) -> [item]                   every live row of one pk, by sk
+//   page(pk, prefix, { before, limit }) -> [item]
+//                                         at most `limit` live rows of one pk whose sk
+//                                         starts with `prefix`, the highest sk first,
+//                                         and only those below `before` when it is
+//                                         given (a games log's next page)
 //   count(pk, sk, cap, exp) -> bool       one more on a counter unless `cap` are in
 //   takePlace({ mark, line, cap, award }) -> bool
 //                                         a first-N badge, all or nothing in one write:
@@ -58,6 +63,10 @@ import {
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
 
+// above every character a key here holds: a prefix's last possible key is the prefix
+// and this
+const LAST = String.fromCharCode(0xffff);
+
 const alive = (item, seconds) =>
   !!item && (item.exp === undefined || item.exp === null || item.exp > seconds);
 
@@ -93,6 +102,19 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       return [...items.values()]
         .filter((x) => x.pk === pk && alive(x, seconds()))
         .sort((a, b) => (a.sk < b.sk ? -1 : a.sk > b.sk ? 1 : 0))
+        .map((x) => structuredClone(x));
+    },
+    async page(pk, prefix, { before = null, limit = 20 } = {}) {
+      return [...items.values()]
+        .filter(
+          (x) =>
+            x.pk === pk &&
+            x.sk.startsWith(prefix) &&
+            (before === null || x.sk < before) &&
+            alive(x, seconds()),
+        )
+        .sort((a, b) => (a.sk < b.sk ? 1 : a.sk > b.sk ? -1 : 0))
+        .slice(0, limit)
         .map((x) => structuredClone(x));
     },
     async count(pk, sk, cap, exp) {
@@ -255,6 +277,33 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
         start = page.LastEvaluatedKey;
       } while (start);
       return out.filter((x) => alive(x, seconds()));
+    },
+    // sk BETWEEN the prefix and `before` (or the prefix's last possible key), the
+    // highest first; `before` itself, which BETWEEN takes in, is left out
+    async page(pk, prefix, { before = null, limit = 20 } = {}) {
+      const out = [];
+      let start;
+      do {
+        const page = await client.send(
+          new QueryCommand({
+            TableName: table,
+            KeyConditionExpression: "pk = :pk AND sk BETWEEN :lo AND :hi",
+            ExpressionAttributeValues: {
+              ":pk": pk,
+              ":lo": prefix,
+              ":hi": before ?? prefix + LAST,
+            },
+            ScanIndexForward: false,
+            Limit: limit + 1,
+            ConsistentRead: true,
+            ...(start ? { ExclusiveStartKey: start } : {}),
+          }),
+        );
+        for (const x of page.Items ?? [])
+          if (x.sk !== before && alive(x, seconds())) out.push(x);
+        start = page.LastEvaluatedKey;
+      } while (start && out.length < limit);
+      return out.slice(0, limit);
     },
     async count(pk, sk, cap, exp) {
       try {
