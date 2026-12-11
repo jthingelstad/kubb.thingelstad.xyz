@@ -565,7 +565,7 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   for the record by a signed push read (topic `record`, below "Pushes"), at most once in
   30 s and never while a player is on, and hands the answer to the core as a `record`
   event: `{ name, scene, open, fixed, quick, tag, opened, faded, pin }` (`tag` the
-  lasting pitch's, in the one form; null on a Quick Pitch). `fixed` is a pitch
+  pitch's, in the one form; a Quick Pitch's too from server 31). `fixed` is a pitch
   made by 3.0 (`POST pitches`); a place from before 3.0 has a record too, but only
   `faded` is held to. No answer (no push configured, the api down, 3 s) and the pitch
   opens on what it already holds; the read is logged `record-failed`. A house pitch never
@@ -576,9 +576,12 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   `pitchTag` (engine 3.0.2: what its `setPitch` writes once), the fields of the engine's
   `lobby.PITCH_FIELDS`. A lobby written before tags takes `pitchTag` at the next join. The pitch writes nothing else: the scene's surface, set and wind
   are the clients' (`setPitch`, the engine's CLIENTS.md). A lobby already written keeps
-  its `open`; a scene or name that differs from the record is put back at the next join.
+  its `open`; a scene or name that differs from the record is put back at the next join,
+  and a pitch whose record has no name (made unnamed: it goes by its tag) has any
+  `pitchName` taken out (server 31).
 - **The scene and the name stay.** A `set` or `start` on a fixed pitch whose document
-  changes the scene or the name, or drops or changes a `pitchTag` the document holds, is
+  changes the scene or the name (from server 31, a record with no name holds the
+  document to none), or drops or changes a `pitchTag` the document holds, is
   refused `fixed` (its `re` and `id`), and nothing is written. So is one that changes `open` from a revision 3 connection. A revision 2
   host's `setAccess` (the 2.0 apps' Invite only and Open) is still taken (the engine's
   CLIENTS.md 3.0.0), and changes only the document, never the record; a later write that

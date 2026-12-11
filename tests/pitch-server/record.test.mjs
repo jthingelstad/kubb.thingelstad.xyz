@@ -75,11 +75,11 @@ test("cleanRecord takes only what it knows", () => {
 
 test("a lasting pitch's tag (engine 3.0.2): written once into the lobby as pitchTag, and kept", () => {
   const TAG = "#K7QM3RXT";
-  // only the one form, and never on a Quick Pitch
+  // only the one form; a Quick Pitch's too (server 31)
   assert.equal(cleanRecord(fixed({ tag: TAG })).tag, TAG);
   for (const bad of ["K7QM3RXT", "#k7qm3rxt", "#K7QM3RXO", 7])
     assert.equal(cleanRecord(fixed({ tag: bad })).tag, null);
-  assert.equal(cleanRecord(fixed({ tag: TAG, quick: true })).tag, null);
+  assert.equal(cleanRecord(fixed({ tag: TAG, quick: true })).tag, TAG);
   const h = new Harness();
   read(h, fixed({ tag: TAG }));
   const base = h.join("a", "anna", r3()).doc;
@@ -368,4 +368,27 @@ test("gameChanged and recordProblem, directly", () => {
     null,
   );
   assert.equal(recordProblem(rec, ok, null), "doc");
+});
+
+test("a 3.0 pitch with no name keeps none (server 31): nobody names it in the lobby", () => {
+  const rec = cleanRecord(fixed({ name: null }));
+  assert.equal(rec.name, null);
+  const doc = recordLobby(null, rec);
+  assert.equal("pitchName" in doc, false);
+  // a write that leaves it unnamed is taken; one that names it is refused
+  assert.equal(recordProblem(rec, doc, { ...doc }), null);
+  assert.equal(
+    recordProblem(rec, doc, { ...doc, pitchName: "Anything" }),
+    "name",
+  );
+  // a lobby holding an older name has it taken out at the next join
+  const old = { ...doc, pitchName: "Robin Commons" };
+  assert.equal("pitchName" in recordLobby(old, rec), false);
+  // a named pitch keeps its own
+  const named = cleanRecord(fixed({ name: "Back Yard Kubb" }));
+  assert.equal(recordProblem(named, doc, { ...doc }), "name");
+  assert.equal(
+    recordProblem(named, doc, { ...doc, pitchName: "Back Yard Kubb" }),
+    null,
+  );
 });
