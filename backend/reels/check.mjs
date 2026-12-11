@@ -1,10 +1,11 @@
 // The renderer's check of a shared match against the computer (docs/REEL.md "Sharing a
 // match against the computer", backend/api/API.md "share"). The api function invokes the
-// reel function synchronously with { check: g } and waits; this plays the match through
+// reel function synchronously with { check: g, vouched? } and waits; this plays the match through
 // the engine it was played on, when the function carries that engine, and answers. It
 // writes nothing: the api function keeps what comes back.
 //
-//   checkShare({ g, carried, engines }) ->     carried: backend/reels/carried.mjs's set
+//   checkShare({ g, vouched?, carried, engines }) ->  carried: backend/reels/carried.mjs's
+//                 set; vouched: the typed names the api vouched for (the sharer's own)
 //   checkShare({ g, sources, engine, engines })  (one engine: a set of one) ->
 //     { ok: true, engine, document, replay, actions, throws }   document and replay are
 //                 ASCII JSON text, built by the engine (replayDocument, replayOf)
@@ -41,6 +42,7 @@ import { replayOf, useRoomEngine } from "../../src/net/lobby.js";
 import { asciiJson } from "../api/checks.mjs";
 import { majorMinor } from "./tag.mjs";
 import { carriedLookup } from "./carried.mjs";
+import { typedShown } from "../typed-shown.mjs";
 
 // What a shared match may keep, as the old rooms server held it (the api keeps the
 // replay under its own LIMITS.replayBytes, backend/api/checks.mjs, the same size).
@@ -52,14 +54,23 @@ export const SHARE_KEEP = Object.freeze({
 export const COMPUTER = "Computer";
 
 // A side's name as a share may carry it: a generated player name or one of the
-// engine's defaults ("Player 1", ...), as names.valid says on the match's own engine.
-// The share card offers only generated names (src/ui/share.js), so an honest client
-// never sends another. A side of one player is named after that player, so side A's
-// team name is checked as a player's.
-export function nameAllowed(engine, name) {
+// engine's defaults ("Player 1", ...), as names.valid says on the match's own engine;
+// or a typed name the api vouched for (`vouched`: the signed-in sharer's own card name,
+// backend/api/core.mjs share; Jamie, 2026-12-10: only account holders have typed names)
+// that the match's engine takes (names.typed, 3.0.1 on) and that is free of the
+// never-fine words (backend/typed-shown.mjs). A side of one player is named after that
+// player, so side A's team name is checked as a player's.
+export function nameAllowed(engine, name, vouched = new Set()) {
   if (typeof name !== "string") return false;
   const v = engine.call("names.valid", { kind: "player", text: name });
-  return !!(v.ok || v.default);
+  if (v.ok || v.default) return true;
+  if (!vouched.has(name) || !typedShown(name)) return false;
+  try {
+    const t = engine.call("names.typed", { kind: "player", text: name });
+    return !!t?.ok && t.text === name;
+  } catch {
+    return false; // an engine before 3.0.1 takes no typed name
+  }
 }
 
 const no = (why, step) => ({ ok: false, why, step });
@@ -67,7 +78,7 @@ const no = (why, step) => ({ ok: false, why, step });
 // Side A a person under an allowed name, side B the computer under its own: read from
 // the start's options (before the replay) and the setup the engine made of them. null
 // when they are; "name" for side A's name; else what is wrong.
-function sidesOf(setup, engine) {
+function sidesOf(setup, engine, vouched = new Set()) {
   const cpu = setup?.cpu;
   if (!Array.isArray(cpu) || cpu.length !== 1 || cpu[0] !== "B")
     return "not a person against the computer";
@@ -76,8 +87,8 @@ function sidesOf(setup, engine) {
   if (!a || !Array.isArray(a.players) || a.players.length < 1)
     return "side A has no player";
   if (
-    !nameAllowed(engine, a.name) ||
-    !a.players.every((p) => nameAllowed(engine, p?.name))
+    !nameAllowed(engine, a.name, vouched) ||
+    !a.players.every((p) => nameAllowed(engine, p?.name, vouched))
   )
     return "name";
   if (
@@ -92,6 +103,7 @@ function sidesOf(setup, engine) {
 
 export async function checkShare({
   g,
+  vouched = [],
   carried,
   sources,
   engine,
@@ -127,7 +139,8 @@ export async function checkShare({
     } catch {
       opts = null;
     }
-    const sides = sidesOf(opts, e);
+    const vouchedNames = new Set(vouched);
+    const sides = sidesOf(opts, e, vouchedNames);
     if (sides === "name") return no("name", "name");
     if (sides) return no("does-not-replay", "sides");
     e.call("replayLoad", {
@@ -159,7 +172,7 @@ export async function checkShare({
     if (winner !== g.end.winner || info.thrown !== g.end.throws)
       return no("does-not-replay", "end");
     const { document } = e.call("replayDocument");
-    const after = sidesOf(document?.match?.setup, e);
+    const after = sidesOf(document?.match?.setup, e, vouchedNames);
     if (after === "name") return no("name", "name");
     if (after) return no("does-not-replay", "sides");
     // past the engine's log budget the document drops its log: no replay to keep

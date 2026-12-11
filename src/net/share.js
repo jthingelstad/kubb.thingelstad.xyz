@@ -55,8 +55,8 @@ export const SHARE_WORDS = Object.freeze({
   },
   // signed in with a profile (src/game/profile.js): the name is the profile's, no picker
   fromProfile: "From your profile.",
-  // a typed profile name: a reel carries a name the game makes, the one the engine
-  // gives for it (names.classic, the same on every client)
+  // a typed profile name on an engine before 3.0.1, which takes no typed name: the
+  // reel carries the engine's made name for it (names.classic, the same on every client)
   madeForProfile:
     "Reels use names the game makes, so your profile name shows as this one.",
   why: {
@@ -79,21 +79,28 @@ const FINAL = new Set(["engine", "does-not-replay", "too-long"]);
 // The name as the share card takes it: null when it may go on the reel, else the
 // reason (a key of SHARE_WORDS.name). As the server's check (backend/reels/check.mjs
 // sidesOf): a generated player name, or one of the engine's defaults (names.valid's
-// `ok` or `default`). The card offers only the name row, so an honest page never sends
-// another. names: the engine's door (src/game/names.js).
-export function nameProblem(names, name) {
-  return typeof name === "string" && names.passes("player", name)
-    ? null
-    : "pick";
+// `ok` or `default`), or (engine 3.0.1 on) the signed-in player's own typed name,
+// `profile`, in the engine's shape. A guest's card offers only the name row. names: the
+// engine's door (src/game/names.js).
+export function nameProblem(names, name, profile = null) {
+  if (typeof name !== "string") return "pick";
+  if (names.passes("player", name)) return null;
+  if (name !== profile) return "pick";
+  const t = names.typed?.("player", name);
+  return t?.ok && t.text === name ? null : "pick";
 }
 
 // The name a signed-in player's reel carries: the profile's name when it is one the game
-// makes, else the engine's made name for it (names.classic: a reel is checked to carry a
-// made name, backend/reels/check.mjs). { name, typed } or null with no profile, or when
-// no made name can be found (the guest's row then).
+// makes or (engine 3.0.1 on) a typed name in the engine's shape, which the reel check
+// takes when the api vouches it is the sharer's own (backend/reels/check.mjs nameAllowed;
+// Jamie, 2026-12-10: account holders are their own name everywhere); on an older engine the engine's made name for it
+// (names.classic). { name, typed } (`typed`: the stand-in, not the profile's own) or null
+// with no profile, or when no made name can be found (the guest's row then).
 export function profileShareName(names, profile) {
   if (typeof profile !== "string" || !profile) return null;
   if (names.passes("player", profile)) return { name: profile, typed: false };
+  const own = names.typed?.("player", profile);
+  if (own?.ok && own.text === profile) return { name: profile, typed: false };
   const made = names.classic("player", profile);
   return typeof made === "string" &&
     made !== profile &&
@@ -177,12 +184,14 @@ export function shareMessage({ engine, trail, need, name, id = 1 }) {
 // rejects an ApiError (too-many, failed, bad-message, too-big; timeout, closed,
 // unavailable). A share is idempotent on the server (the same start and log are
 // answered the same code, free), so sending it again after a lost answer is safe and
-// gives one link.
+// gives one link. With the sign-in cookie (same origin): the api vouches for the signed-in
+// sharer's own typed name, the one a reel may carry (backend/api/core.mjs share).
 export function askShare({ url, message, fetch }) {
   return apiCall({
     base: url,
     call: "share",
     body: { g: message.g },
+    credentials: "same-origin",
     timeoutMs: SHARE_LIMITS.waitMs,
     ...(fetch ? { fetch } : {}),
   });

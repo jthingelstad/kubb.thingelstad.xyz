@@ -505,13 +505,15 @@ under the stage throttle.
 - the caps below.
 
 **What the renderer checks.** The rooms function invokes the renderer with
-`InvocationType: RequestResponse` and `{ check: g }`, and waits up to 20 s. The renderer
+`InvocationType: RequestResponse` and `{ check: g }` (with `vouched: [<the signed-in
+sharer's card name>]` when the share carried the sign-in cookie: backend/api/API.md
+"share"), and waits up to 20 s. The renderer
 plays the match through the engine release of that major.minor, from `start`:
 
 1. the start is a new match of a person (side A) against the computer (side B), and
    side A's name is a generated player name or one of the engine's defaults
-   (`names.valid` on the match's engine; else `why: "name"`, since 2026-11-21: no name
-   is typed, the engine's docs/NAMES.md). Before that, the engine's `names.check` judges
+   (`names.valid` on the match's engine), or (3.0) a typed name in `vouched`, the
+   engine's `names.typed` shape and free of the never-fine words; else `why: "name"`. Before that, the engine's `names.check` judges
    the whole start and log (every name and line, both copies of each, since 0.13.4) and
    the replay loads with `names: "check"`: a start that keeps generated names in its
    options and typed text in its saved game is refused `why: "name"` (step

@@ -1090,6 +1090,17 @@ export function createAccounts({
     return s.id;
   }
 
+  // The signed-in account's card name, or null (signed out, a session that ended, no
+  // card): what a share vouches for (API.md "Sharing a match"), so a typed name goes on
+  // a reel only as its own account's, never on the client's word.
+  async function sessionCardName(req) {
+    const s = await sessionOf(req);
+    if (!s) return null;
+    const acct = await accountOf(s.id);
+    const n = acct?.card?.name;
+    return typeof n === "string" && n ? n : null;
+  }
+
   // ---------- HTTP ----------
 
   // `path` below /api, one of ACCOUNT_ROUTES with a method it takes. `body` already
@@ -1142,7 +1153,7 @@ export function createAccounts({
     fail("not-found", "There is nothing here.");
   }
 
-  return { handle, sessionAccount, tags };
+  return { handle, sessionAccount, sessionCardName, tags };
 }
 
 const HEADERS = {

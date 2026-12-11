@@ -1549,9 +1549,11 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   kept: docs/REEL.md open question 14). Then SHARE AND MAKE THE REEL and NOT NOW. Nothing
   is sent before SHARE. NOT NOW (BACK once sent), Escape and a press outside close it.
 - **The name.** Signed in with a profile, no name row: the profile's name as plain text
-  with "From your profile.", or, for a typed profile name (a reel carries only a made
-  name), the engine's made name for it (`names.classic`, `profileShareName`) with "Reels
-  use names the game makes, so your profile name shows as this one." Else the name row
+  with "From your profile.", typed or made (web 1.84.0: the share goes with the sign-in
+  cookie, and the api vouches for the sharer's own card name, the one typed name the
+  reel check takes: backend/api/API.md "share"). On an engine before 3.0.1, which takes
+  no typed name, the engine's made name for it (`names.classic`, `profileShareName`)
+  with "Reels use names the game makes, so your profile name shows as this one." Else the name row
   starts with the name the match was played under (the
   device's generated name; when that is not a generated name, the device's name now:
   `nameFromMatch`). It offers only generated names, which is what the server's check takes

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.84.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "Share a match while signed in, and its highlight reel shows your own profile name."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.83.1",
     "date": "2026-12-10",
     "engine": "3.0.2",

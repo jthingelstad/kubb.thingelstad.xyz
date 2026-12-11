@@ -111,6 +111,54 @@ test("check: a typed name, You, or a team's name is refused: Pick a name", async
   }
 });
 
+// A typed name goes on a reel only as the api vouched for it: the signed-in sharer's own
+// card name (backend/api/core.mjs share; Jamie, 2026-12-10: only account holders have
+// typed names). Never on the client's word, and never one with a never-fine word.
+test("check: a typed name the api vouched for replays; the same name unvouched is refused", async () => {
+  const r = await renamed({ A: "Grandma Jo" });
+  const g = share(r);
+  const own = await checkShare({
+    g,
+    vouched: ["Grandma Jo"],
+    sources,
+    engine: ENGINE,
+    engines: [ENGINE.split(".").slice(0, 2).join(".")],
+  });
+  assert.equal(own.ok, true, own.step);
+  assert.equal(JSON.parse(own.document).match.setup.teams.A.name, "Grandma Jo");
+  const guest = await check(g);
+  assert.deepEqual(
+    { ok: guest.ok, why: guest.why },
+    { ok: false, why: "name" },
+  );
+  const other = await checkShare({
+    g,
+    vouched: ["Someone Else"],
+    sources,
+    engine: ENGINE,
+    engines: [ENGINE.split(".").slice(0, 2).join(".")],
+  });
+  assert.equal(other.ok, false);
+});
+
+test("check: nameAllowed takes a vouched typed name only in the engine's shape and free of the never-fine words", async () => {
+  const e = await Engine.create({ sources });
+  try {
+    const v = (n) => new Set([n]);
+    assert.equal(nameAllowed(e, "Grandma Jo", v("Grandma Jo")), true);
+    assert.equal(nameAllowed(e, "Grandma Jo"), false, "not vouched");
+    assert.equal(
+      nameAllowed(e, "Robot Ann", v("Robot Ann")),
+      false,
+      "a bot word",
+    );
+    assert.equal(nameAllowed(e, "Shit Head", v("Shit Head")), false);
+    assert.equal(nameAllowed(e, "Lake$ide", v("Lake$ide")), false);
+  } finally {
+    e.lua.global.close();
+  }
+});
+
 // the forgery Codex found: the start's options keep the generated name, its saved game
 // carries typed text, which is what a restored match shows
 test("check: a start whose saved game names another side than its options is refused: name", async () => {

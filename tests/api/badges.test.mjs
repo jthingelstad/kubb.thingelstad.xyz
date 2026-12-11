@@ -126,7 +126,7 @@ function fakeEngine() {
   return { runBadges, jobs, rule };
 }
 
-function setup({ kind = "memory", badges = true } = {}) {
+function setup({ kind = "memory", badges = true, checkShare = null } = {}) {
   let t = T0;
   const now = () => t;
   const lines = [];
@@ -149,6 +149,7 @@ function setup({ kind = "memory", badges = true } = {}) {
     recordGame: async (g) => games.push(g),
     verifyMatch: async () => ({ ok: true }),
     reelEngines: ["2.1", "1.13"],
+    ...(checkShare ? { checkShare } : {}),
     accounts: {
       store,
       sendMail: async (m) => mails.push(m),
@@ -590,6 +591,41 @@ for (const kind of ["memory", "dynamo"]) {
     s.engine.rule.facts = { ok: false, why: "does-not-replay" };
     assert.equal((await send(game(), a.cookie)).status, 200);
     assert.equal((await rows(s.store, a.id, "match#")).length, 1);
+  });
+
+  // A typed name goes on a reel only as the api vouched for it (API.md "Sharing a
+  // match"): the share sends the check the signed-in sharer's own card name, and a
+  // guest's share none (Jamie, 2026-12-10: only account holders have typed names).
+  test(`${kind}: a share vouches for the signed-in sharer's card name, a guest's for none`, async () => {
+    const asked = [];
+    const s = setup({
+      kind,
+      checkShare: async (g, opts) => {
+        asked.push(opts);
+        return { ok: false, why: "name" };
+      },
+    });
+    const a = await s.signIn("anna@example.com");
+    const g = {
+      engine: "2.1.0",
+      start: JSON.stringify({ opts: {} }),
+      log: [{ a: { type: "throw" } }],
+      end: { winner: "A", throws: 1 },
+    };
+    const mine = await s.call("POST", "/share", {
+      body: { g },
+      cookie: a.cookie,
+    });
+    assert.equal(mine.status, 200);
+    assert.equal(mine.json.why, "name");
+    assert.deepEqual(asked.at(-1), { vouched: ["Brave Birch"] });
+    s.advance(1000);
+    await s.call("POST", "/share", { body: { g } });
+    assert.deepEqual(asked.at(-1), { vouched: [] });
+    // signed in with no card yet: nothing to vouch for
+    const b = await s.signIn("ben@example.com", false);
+    await s.call("POST", "/share", { body: { g }, cookie: b.cookie });
+    assert.deepEqual(asked.at(-1), { vouched: [] });
   });
 
   test(`${kind}: an app from TestFlight says so in a header, and its matches earn Tester`, async () => {

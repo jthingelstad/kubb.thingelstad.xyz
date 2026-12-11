@@ -82,6 +82,10 @@ export async function checkHandler(
   const t0 = Date.now();
   const out = await checkShare({
     g: event.check,
+    // the signed-in sharer's card name, from the api (backend/api/core.mjs share)
+    vouched: Array.isArray(event.vouched)
+      ? event.vouched.filter((n) => typeof n === "string")
+      : [],
     carried,
     sources,
     engine,
