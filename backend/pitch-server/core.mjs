@@ -1745,18 +1745,20 @@ function onJoin(cx, conn, c, msg) {
   // A pitch just made says so, with the name of the player who made it (the host),
   // so its link's preview is that pitch's from the first moment ("CHEERFUL CEDAR IS
   // WAITING FOR PLAYERS"; backend/pages). The name is the checked one (checkedMe):
-  // a generated player name, or none.
+  // a generated player name, the host's card's typed name, or none.
   // `by` names the member who made it, for the object alone: before sending, the
   // object puts the commitment of that member's key in its place (`maker`) and the id
   // never leaves the pitch (PROTOCOL.md "Pushes", backend/api/API.md "Pitch places").
   if (opened)
     queuePush(cx, "open", "open", {
       pitch: st.code,
-      // a generated name only: a link's preview never shows a typed one
+      // a generated name, or (pitch server 30; Jamie, 2026-12-10: account holders go
+      // by their own names, previews too) the typed name of the host's signed card
       host:
-        typeof m.me.name === "string" && NAMES.passes("player", m.me.name)
+        typedOf(st, m) ??
+        (typeof m.me.name === "string" && NAMES.passes("player", m.me.name)
           ? m.me.name
-          : null,
+          : null),
       by: id,
     });
   if (st.opts.watchPush && arrived && !running(st)) {
