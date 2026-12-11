@@ -19,6 +19,7 @@ import {
   VIEWPORTS,
   landed,
   skipBadgeMoment,
+  openScoreSheet,
 } from "./browser.mjs";
 import { linearGeometry } from "../../src/render/linear.js";
 import { tune as layoutTune } from "../../src/game/layout.js";
@@ -2543,15 +2544,12 @@ browserTest(
         assert.equal(st.action.type, "resign");
         assert.ok(st.action.at?.year, "the resign carries the clock");
         assert.deepEqual(st.finish, st.action.at, "the engine took it");
-        await page.click("[data-test=winner-sheet]");
+        // the end card says no length (the MatchEnd board); the sheet has it when known
+        assert.doesNotMatch(st.card, /min\b/);
+        await openScoreSheet(page);
         const sheet = await page.textContent("[data-test=sheet-text]");
-        if (ahead) {
-          assert.match(st.card, /7 min/);
-          assert.match(sheet, /\[Duration "7m"\]/);
-        } else {
-          assert.doesNotMatch(st.card, /min\b/);
-          assert.doesNotMatch(sheet, /Duration/);
-        }
+        if (ahead) assert.match(sheet, /\[Duration "7m"\]/);
+        else assert.doesNotMatch(sheet, /Duration/);
         // (the record's POST has no api in this test server: its 404 is not the page's)
         assert.deepEqual(
           page.errors.filter((e) => !/Failed to load resource/.test(e)),

@@ -10,7 +10,6 @@
 //     where     "pitch" | "device"
 //     players   [{ side?, seat?, name, king, me, guest, known }]: a pitch's seats
 //               (a seat with no `side` stands for the one person on a device)
-//     next      { label, run }: the winner card's NEXT GAME
 //     keep      () -> Promise<words | null>: sign in and keep the match (a guest's)
 //   -> the moment ({ el, close }) or null when nothing is new (or anything failed)
 import { badgeMoment, todayUtc } from "../net/badges.js";
@@ -56,41 +55,22 @@ export async function runBadgeMoment({
   return open(root, { players: list, list: defs, next, keep });
 }
 
-// The end of a match (the MatchEnd board, 2.1.2): the badge moment first, then the winner
-// card. `start({ open })` runs the moment (runBadgeMoment) with this `open`; the winner
-// card shows when the moment closes, at once when nothing is new or anything failed,
-// and after `waitMs` if the facts are slow (a moment ready after that is not shown, so
-// it never comes over the winner card). onOpen: just before the moment opens (the
-// caller's status cue goes). Returns { winner } to show it early.
-export const MOMENT_WAIT_MS = 8000;
-export function momentThenWinner(
-  start,
-  winner,
-  { waitMs = MOMENT_WAIT_MS, open = openBadgeMoment, onOpen = null } = {},
-) {
-  let shown = false;
-  const show = () => {
-    if (shown) return;
-    shown = true;
-    clearTimeout(timer);
-    winner();
-  };
-  const timer = setTimeout(show, waitMs);
-  Promise.resolve()
+// The end of a match since the 3.0 polish (the MatchEnd board: "one card in place of
+// three"): the end card shows at once, and the badge levels this game earned fill its
+// row when the facts are in (no moment over it). `start({ open })` runs the moment's
+// facts (runBadgeMoment) with this `open`, which hands your own seat to
+// `onMine(changes, list, me)` (me.guest: a guest's, whose strip is the caller's) and
+// shows nothing else.
+export function badgesOnCard(start, onMine) {
+  return Promise.resolve()
     .then(() =>
       start({
-        open: (root, o) => {
-          if (shown) return null;
-          // the status cue ("Your turn") goes, as it does for a card
-          onOpen?.();
-          return open(root, { ...o, onClose: show });
+        open: (_root, o) => {
+          const me = (o?.players ?? []).find((p) => p.me);
+          if (me) onMine(me.changes ?? [], o.list ?? null, me);
+          return { close() {}, el: null };
         },
       }),
     )
-    .then((m) => {
-      if (!m) show();
-      else clearTimeout(timer);
-    })
-    .catch(() => show());
-  return { winner: show };
+    .catch((err) => console.warn("No badge levels:", err?.message ?? err));
 }

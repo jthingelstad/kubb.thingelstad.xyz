@@ -78,25 +78,18 @@ browserTest(
 
       await guest.waitForSelector("[data-test=welcome]");
       assert.equal(await visible(guest, "lobby"), false, "before the lobby");
-      // the pitch first (2.1.2, the Arriving board): its scene and name, then who
-      // invited them, once the pitch says (the title is the pitch's name when it has
-      // one, else who invited them)
+      // the pitch first (the Join board): its scene's picture, its name and line,
+      // then "Jump in as a guest?" over the name the game picked
       await guest.waitForFunction(
-        ([invited, asked]) =>
-          document.querySelector("[data-test=welcome-title]")?.textContent ===
-            invited ||
-          document.querySelector("[data-test=welcome-asked]")?.textContent ===
-            asked,
-        [
-          WELCOME_WORDS.invited("Cheerful Cedar"),
-          WELCOME_WORDS.asked("Cheerful Cedar"),
-        ],
+        () =>
+          /^Park/.test(
+            document.querySelector("[data-test=welcome-pitch-line]")
+              ?.textContent ?? "",
+          ),
+        null,
         { timeout: 10000 },
       );
-      assert.equal(
-        await text(guest, "welcome-kicker"),
-        "YOU'RE INVITED · PARK",
-      );
+      assert.equal(await text(guest, "welcome-title"), WELCOME_WORDS.title);
       assert.equal(await visible(guest, "welcome-scene"), true);
       await guest.waitForFunction(() =>
         [...document.querySelectorAll("[data-test=welcome-scene] canvas")].some(
@@ -109,11 +102,9 @@ browserTest(
           },
         ),
       );
-      const card = await text(guest, "welcome");
-      assert.ok(card.includes(WELCOME_WORDS.kubb), "two sentences on kubb");
       // the auto how-to waits: the card offers it
       assert.equal(await visible(guest, "howto"), false);
-      // their generated name (no steppers, no KEEP, no CHANGE)
+      // their generated name, nothing typed
       const rolled = await text(guest, "welcome-name-text");
       assert.equal(
         await guest.evaluate(
@@ -123,32 +114,12 @@ browserTest(
         true,
       );
       assert.equal(
-        await guest.textContent("[data-test=welcome-you] .you-caption"),
-        "You'll play as",
+        await text(guest, "welcome-name-note"),
+        WELCOME_WORDS.picked,
       );
-      assert.equal(
-        await guest.locator("[data-test=welcome] [data-test*=prev]").count(),
-        0,
-      );
-      // no CHANGE here: a guest changes their name in Settings (Jamie, 2026-12-10)
-      assert.equal(
-        await guest.locator("[data-test=welcome-name-change]").count(),
-        0,
-      );
-      assert.equal(
-        await guest.textContent("[data-test=welcome-name-note]"),
-        "Change your name in Settings.",
-      );
-      // SETTINGS opens Settings over the card; DONE comes back to it
-      await guest.click("[data-test=welcome-name-settings]");
-      await guest.waitForSelector("[data-test=settings-done]");
-      await guest.click("[data-test=settings-done]");
-      await guest.waitForSelector("[data-test=settings]", {
-        state: "detached",
-      });
-      assert.equal(await visible(guest, "welcome"), true);
+      assert.equal(await guest.locator("[data-test=welcome] input").count(), 0);
       const picked = rolled;
-      // the buttons: JOIN THE GAME the one go, JUST WATCH and HOW TO THROW quiet,
+      // the buttons: PLAY AS GUEST the one go, JUST WATCH and HOW TO THROW quiet,
       // each at least 44 px tall to a finger
       const kinds = await guest.$$eval("[data-test=welcome] .btn", (bs) =>
         bs.map((b) => ({

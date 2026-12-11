@@ -6,6 +6,7 @@
 // `cards.who(need)` (set by src/net/pitch.js) says who acts: the engine's cues
 // then name them.
 import { faceImg } from "./art.js";
+import { endCard } from "./end-card.js";
 import { bot, shownSide } from "./bot-words.js";
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button, clear } from "./dom.js";
@@ -35,11 +36,15 @@ export class Cards {
   }
 
   // A card in the middle, over a dimmed pitch. Returns close().
-  show(card, game = null, { modal = true, onClose = null } = {}) {
+  show(
+    card,
+    game = null,
+    { modal = true, onClose = null, scrim: kind = "" } = {},
+  ) {
     this.close();
     // a card over the pitch (the winner, a notice) takes any cue's place
     this.dropCue();
-    const scrim = h("div.scrim", card);
+    const scrim = h(`div.scrim${kind ? `.${kind}` : ""}`, card);
     this.layer.append(scrim);
     // a card dims the pitch: the game draws no meter round it
     this.dims = true;
@@ -347,6 +352,16 @@ export class Cards {
         button(again, rematch, "", { "data-test": "rematch" }),
       );
     return this.show(el);
+  }
+
+  // The end of a game this page played or watched live (the MatchEnd board, 3.0
+  // polish; src/ui/end-card.js): one card at the pitch's foot, the pitch undimmed
+  // above it and MENU (HOME, SCORE SHEET) still there. Returns the card's handle with
+  // close().
+  end(opts) {
+    const c = endCard(opts);
+    const close = this.show(c.el, null, { scrim: "end-scrim" });
+    return { ...c, close };
   }
 
   // ---------- the Backyard ----------

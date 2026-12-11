@@ -2,7 +2,12 @@
 // whole code as the host read it out, or the whole link pasted.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readCode, JOIN_WORDS, WELCOME_WORDS } from "../../src/ui/welcome.js";
+import {
+  readCode,
+  JOIN_WORDS,
+  WELCOME_WORDS,
+  arrivingLine,
+} from "../../src/ui/welcome.js";
 import { makePitchCode, PITCH_CODE } from "../../src/net/pitch-client.js";
 
 test("the whole code, however it was read out", () => {
@@ -46,9 +51,31 @@ test("anything else is no code", () => {
 test("the words", () => {
   assert.equal(JOIN_WORDS.title, "Join with a code");
   assert.equal(JOIN_WORDS.found("k7q2xbm49hft"), "Pitch K7Q2XBM49HFT");
-  assert.equal(WELCOME_WORDS.invitedKicker("Snow"), "YOU'RE INVITED · SNOW");
+  // the Join board's guest card
+  assert.equal(WELCOME_WORDS.title, "Jump in as a guest?");
+  assert.equal(WELCOME_WORDS.picked, "A name we picked for you.");
+  assert.equal(WELCOME_WORDS.join, "PLAY AS GUEST");
   assert.equal(
-    WELCOME_WORDS.asked("Brave Birch"),
-    "Brave Birch asked you to throw wood on their pitch.",
+    WELCOME_WORDS.why("Kelp Cove"),
+    "Sign in to keep this game, earn badges and follow Kelp Cove.",
+  );
+  assert.equal(
+    arrivingLine({
+      sceneName: "Beach",
+      pin: true,
+      people: [{ name: "Sam", side: "A" }],
+    }),
+    "Beach · PIN · Sam playing",
+  );
+  assert.equal(
+    arrivingLine({ sceneName: "Beach", people: [], host: "Sam" }),
+    "Beach · Sam's pitch",
+  );
+  assert.equal(
+    arrivingLine({
+      sceneName: "Park",
+      people: [{ name: "Ana" }, { name: "Jo" }, { name: "Kai" }],
+    }),
+    "Park · Ana and 2 more playing",
   );
 });

@@ -432,12 +432,12 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   }
   for (const p of [host, guest, late])
     await waitFor(p, () => !!document.querySelector("[data-test=winner]"));
-  // (engine 1.13.1) every player has NEXT GAME (2.1.2's word on a pitch) and LOBBY,
-  // not only the host
+  // (engine 1.13.1) every player has PLAY AGAIN (the MatchEnd board's go, on a pitch
+  // too; NEXT GAME before) and LOBBY, not only the host
   for (const p of [host, guest, late]) {
     assert.equal(
       await p.locator("[data-test=rematch]").textContent(),
-      "NEXT GAME",
+      "PLAY AGAIN",
     );
     assert.equal(await p.locator("[data-test=winner-lobby]").count(), 1);
   }
@@ -484,7 +484,7 @@ const matchN = (p, n) =>
   );
 
 browserTest(
-  "a 2.0 host's best of 3 on the pitch: the web shows its games one by one, NEXT GAME each time, no Games row and no series line",
+  "a 2.0 host's best of 3 on the pitch: the web shows its games one by one, PLAY AGAIN each time, no Games row and no series line",
   async () => {
     const code = makePitchCode();
     const host = await join(code, "Mighty Maple");
@@ -502,14 +502,14 @@ browserTest(
       assert.equal(await p.locator("[data-test=lobby-opt-games]").count(), 0);
     await host.click("[data-test=lobby-start]");
     for (const p of both) await matchN(p, 1);
-    // game 1, A opens: the host resigns it, B wins; one game, NEXT GAME, no series line
+    // game 1, A opens: the host resigns it, B wins; one game, PLAY AGAIN, no series line
     await resign(host, "A", both);
     assert.equal(await guest.locator("[data-test=winner-series]").count(), 0);
     assert.equal(
       await guest.locator("[data-test=rematch]").textContent(),
-      "NEXT GAME",
+      "PLAY AGAIN",
     );
-    // the guest's NEXT GAME: the host's browser starts game 2; the engine's series
+    // the guest's PLAY AGAIN: the host's browser starts game 2; the engine's series
     // plays on underneath (B opens game 2, as the 2.0 apps expect)
     await guest.click("[data-test=rematch]");
     for (const p of both) await matchN(p, 2);
@@ -520,7 +520,7 @@ browserTest(
     assert.equal(await host.locator("[data-test=winner-series]").count(), 0);
     assert.equal(
       await host.locator("[data-test=rematch]").textContent(),
-      "NEXT GAME",
+      "PLAY AGAIN",
     );
     // back to the lobby: the guest opens THIS PITCH'S GAMES, and the host's START takes
     // it away with the lobby (Codex on #336), leaving the match to play
@@ -950,28 +950,24 @@ browserTest(
       ),
     );
 
-    // Your online games, on this device's home: both games, newest first
+    // Your games, on this device's home: a guest's games of today, both, newest first,
+    // each opening its replay (src/ui/your-games.js)
     const home = await solo.context().newPage();
     await home.goto(`${env.base}/play/#games`);
-    await home.waitForSelector("[data-test=your-game]");
+    await home.waitForSelector("[data-test=games-row]");
     const rows = await home.evaluate(() =>
-      [...document.querySelectorAll("[data-test=your-game]")].map((li) => ({
-        code: li.dataset.code,
-        n: li.dataset.n,
+      [...document.querySelectorAll("[data-test=games-row]")].map((li) => ({
         href: li
-          .querySelector("[data-test=your-game-watch]")
-          .getAttribute("href"),
+          .querySelector("[data-test=games-row-replay]")
+          ?.getAttribute("href"),
         text: li.textContent,
       })),
     );
     assert.deepEqual(
-      rows.map((r) => [r.code, r.n, r.href]),
-      [
-        [code, "2", `/p/${code}#2`],
-        [code, "1", `/p/${code}#1`],
-      ],
+      rows.map((r) => r.href),
+      [`/p/${code}#2`, `/p/${code}#1`],
     );
-    assert.match(rows[0].text, /You lost/);
+    assert.match(rows[0].text, /Lost/);
 
     for (const p of [solo, late, home]) {
       assert.deepEqual(p.errors ?? [], []);

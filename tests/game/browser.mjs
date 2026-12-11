@@ -235,6 +235,13 @@ export async function socialOff(context) {
   return context;
 }
 
+// The score sheet of a finished match: since the 3.0 polish's end card (the MatchEnd
+// board) it is on MENU, which stays above the card.
+export async function openScoreSheet(page) {
+  await page.click("[data-test=menu]");
+  await page.click("[data-test=menu-sheet]");
+}
+
 // With `badges` on, a finished match may turn the player's card over (the badge moment,
 // docs/CLIENT.md "Badges") on top of the winner card a moment after it shows. A test
 // about something else skips it as a player would (SKIP), whenever it is in the way of

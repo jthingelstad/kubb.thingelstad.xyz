@@ -22,7 +22,7 @@
 //                      are on: src/ui/tag-page.js); a game's WATCH plays its replay here
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
-import { bot, botLevelOf, sideNamesOf } from "./ui/bot-words.js";
+import { bot, botLevelOf, botName } from "./ui/bot-words.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
@@ -65,7 +65,7 @@ import { showUpdate } from "./ui/update.js";
 import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
 import { gameInHash } from "./replay/games.js";
-import { showOnlineGames } from "./ui/online-games.js";
+import { mountYourGames } from "./ui/your-games.js";
 import { flatSceneThumbs, mountPickPitch } from "./ui/pick-pitch.js";
 import { openPitchCard } from "./ui/pitch-card.js";
 import { findingApi, houseNames } from "./net/finding.js";
@@ -101,10 +101,14 @@ import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
 import {
+  badgesOnCard,
   engineHasBadges,
-  momentThenWinner,
   runBadgeMoment,
 } from "./game/badge-flow.js";
+import { soloSides, startScene } from "./game/end-sides.js";
+import { END_TEXT } from "./ui/end-card.js";
+import { openBadges } from "./ui/badges-board.js";
+import { openPlayerSheet } from "./ui/player-sheet.js";
 import { loadName, saveName } from "./game/player-name.js";
 import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
@@ -118,12 +122,18 @@ import {
   profileKing,
   profileName,
   profileSignedIn,
+  onSignedIn,
   setProfile,
 } from "./game/profile.js";
+import {
+  keepGuestGame,
+  sendGuestGames,
+  guestGamesToday,
+} from "./net/guest-games.js";
 import { bootTagPage } from "./ui/tag-page.js";
 import { tagApi, tagInPath } from "./net/tags.js";
 import { kingChoices } from "./ui/king-picker.js";
-import { startReplay, problemText } from "./replay/player.js";
+import { ReplayPlayer, startReplay, problemText } from "./replay/player.js";
 import { isReplay } from "./net/lobby.js";
 import {
   startCounts,
@@ -333,8 +343,12 @@ function badgesEnv(engine) {
         openSignIn(ui, {
           api: accounts,
           turnstile: config.turnstile ?? null,
-          // signing in closes the sheet first: the first answer is the one kept
-          onSignedIn: () => resolve(true),
+          // signing in closes the sheet first: the first answer is the one kept;
+          // the page knows who it is now (and today's guest games go with them)
+          onSignedIn: (acc) => {
+            if (acc) setProfile(acc);
+            resolve(true);
+          },
           onClose: () => setTimeout(() => resolve(false), 0),
         });
       }),
@@ -551,6 +565,7 @@ async function bootHome() {
     }
   })();
   let accountsOn = false;
+  let gamesShow = () => {};
   const pick = root
     ? mountPickPitch(root, {
         base: apiUrl(),
@@ -587,37 +602,63 @@ async function bootHome() {
       turnstile: config.turnstile ?? null,
       root: ui,
       onAccount: (a) => {
+        setProfile(a ?? null);
         pick?.setSignedIn(!!a);
         // signed in, your face (or MAKE YOUR PROFILE) is the way to Settings
         const gear = document.querySelector("[data-home-gear]");
         if (gear) gear.hidden = !!a;
+        gamesShow(a ?? null);
       },
     }).catch((err) => console.warn("The account status did not show:", err));
   });
-  // Your online games (#games): from the device's list at once, the names judged
-  // again once the engine is here
-  showOnlineGames(document);
+  // Your games (#games, src/ui/your-games.js): signed in, the account's log; a guest,
+  // this device's games of today
+  let homeAccount = null;
+  const openCard = (code) =>
+    openPitchCard(ui, {
+      code,
+      api: apiUrl() ? findingApi({ base: apiUrl() }) : null,
+      game: flatSceneThumbs(),
+      href: `/p/${code}${carryLocal()}`,
+    });
+  const games = mountYourGames(document.querySelector("[data-your-games]"), {
+    api: apiUrl() ? accountApi({ base: apiUrl() }) : null,
+    tags: apiUrl() ? tagApi({ base: apiUrl() }) : null,
+    finding: apiUrl() ? findingApi({ base: apiUrl() }) : null,
+    me: () => ({
+      signedIn: accountsOn ? profileSignedIn() : null,
+      tag: homeAccount?.tag ?? null,
+      king: profileKing(),
+    }),
+    guest: () => guestGamesToday(),
+    onSignIn: () => document.querySelector("[data-test=home-signin]")?.click(),
+    openPitch: ({ code }) => openCard(code),
+    sceneName: (id) => sceneName(id) ?? id,
+    backyard: {
+      href: `/p/?solo=1&play=1${carry ? `&${carry}` : ""}`,
+      scene: solo?.scene ?? "day",
+      line: solo?.computer
+        ? `you vs ${botName(solo.computer)}`
+        : "you vs a bot",
+    },
+  });
+  const showGames = () => {
+    if (location.hash === "#games") games?.show();
+  };
+  addEventListener("hashchange", showGames);
+  onProfile(() => showGames());
+  gamesShow = (account) => {
+    homeAccount = account;
+    showGames();
+  };
+  showGames();
   let engine = null;
   try {
     engine = await makeEngine();
   } catch (err) {
     console.warn("The engine did not load on the home:", err);
   }
-  if (engine) {
-    pick?.setHouse(houseNames(engine));
-    const judged = (() => {
-      try {
-        return namesOf(engine);
-      } catch {
-        return null;
-      }
-    })();
-    showOnlineGames(document, { names: judged });
-    addEventListener("hashchange", () => {
-      if (location.hash === "#games")
-        showOnlineGames(document, { names: judged });
-    });
-  }
+  if (engine) pick?.setHouse(houseNames(engine));
   if (testing) window.__kubb = { config, engine, pick, counted };
   document.body.dataset.ready = "1";
 }
@@ -633,6 +674,16 @@ function loadProfileOnce() {
   profileAsked = loadProfile(accountApi({ base: apiUrl() }));
   return profileAsked;
 }
+
+// A guest's games of today go with them once they sign in (the Games board; src/net/
+// guest-games.js): each time the page learns someone is signed in.
+onSignedIn(() => {
+  if (!socialOn("accounts") || !apiUrl()) return;
+  sendGuestGames({
+    url: apiUrl(),
+    claim: (b) => badgesApi({ base: apiUrl() }).claim(b),
+  }).catch(() => {});
+});
 
 // The social switches, waited for at most switchWaitMs (src/net/social.js).
 const switchWaitMs = 1500;
@@ -1070,6 +1121,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           ...(badges ? { credentials: "same-origin" } : {}),
           onMessage: (message) => {
             sentMessage = message;
+            // a guest's game of today, kept to go with them when they sign in
+            if (profileSignedIn() !== true) keepSoloGuest(need, message);
             addPending(id, message);
             clearSave(id);
           },
@@ -1091,27 +1144,136 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
             })
           : null;
       if (testing && window.__kubb) window.__kubb.share = share;
-      const winner = () =>
-        cards.winner(need, {
-          rematch: () => options(),
-          sheet,
-          home,
-          // SHARE: the share card, which makes the match's link and its reel
-          shareMatch: share,
-          // "Club Bot wins": the computer's side by its level
-          botLevel: botLevelOf(game.trail?.start),
-          // "Marta & Club Bot win": a Backyard side of several by its players
-          sides: sideNamesOf(game.trail?.start),
-        });
-      // the badge moment first, then the winner card (the MatchEnd board)
-      if (badges && trail?.kind === "match")
-        momentThenWinner(
+      // the end card (the MatchEnd board, 3.0 polish: one card in place of three);
+      // the badge levels this game earned fill its row when the facts are in
+      const overSnap = game.engine.snapshot();
+      const overTrail = game.trail;
+      const end = () => soloEnd(need, { share, overSnap, overTrail });
+      const card = end();
+      if (badges && trail?.kind === "match") {
+        // a guest: the wood strip at once when the account is known, else once the
+        // badges call says so
+        let guest = false;
+        const strip = () => {
+          if (guest) return;
+          guest = true;
+          card.setGuest(() => keepSolo(badges, () => sentMessage));
+        };
+        if (profileSignedIn() === false) strip();
+        badgesOnCard(
           ({ open }) => soloMoment(badges, trail, () => sentMessage, open),
-          winner,
-          { onOpen: () => cards.dropCue() },
+          (changes, list, me) =>
+            me.guest
+              ? strip()
+              : card.setBadges(changes, {
+                  open: (id) => openBadges(ui, { list, mine: null, start: id }),
+                }),
         );
-      else winner();
+      }
     }
+  };
+  // The end card of a match on this device (src/ui/end-card.js): the Backyard's head,
+  // the sides from the match's start, SHARE (the share card, which makes the match's
+  // link and its reel), REPLAY (the match played again here, src/replay/player.js) and
+  // PLAY AGAIN (the Backyard). A face opens that player's sheet.
+  const soloEnd = (need, { share: sh, overSnap, overTrail }) => {
+    const signed = profileSignedIn() === true;
+    const name = playedName(game.names, profileName(), game.playerName);
+    const sides = soloSides(game.trail?.start, {
+      name,
+      face: signed ? { card: { king: profileKing() } } : {},
+      open: (who) => {
+        let list = null;
+        try {
+          list = game.engine.call("badges.list", {});
+        } catch {
+          list = null;
+        }
+        openPlayerSheet(ui, {
+          who:
+            who.kind === "bot"
+              ? who
+              : signed
+                ? { kind: "player", name, card: { king: profileKing() } }
+                : { kind: "guest", name },
+          list: list?.badges ? list : null,
+        });
+      },
+    });
+    return cards.end({
+      need,
+      me: sides.me,
+      sides,
+      head: { label: END_TEXT.backyard },
+      share: sh ? () => sh.open() : null,
+      replay: () => soloReplay(overSnap, overTrail),
+      again: { run: () => options() },
+    });
+  };
+  // REPLAY on the end card: the match played again from its start on this pitch, then
+  // BACK TO THE PITCH puts the finished match and its end card back.
+  const soloReplay = (overSnap, overTrail) => {
+    cards.close();
+    const p = new ReplayPlayer({
+      game,
+      root: ui,
+      data: {
+        start: overTrail.start,
+        log: overTrail.actions.map((a, i) => ({
+          a,
+          h: overTrail.hashes?.[i] ?? undefined,
+        })),
+        engine: game.engine.version,
+      },
+      menu,
+      home,
+      close: () => {
+        p.destroy();
+        const back = game.onNeed;
+        let shown = false;
+        game.onNeed = (n) => {
+          if (n?.kind !== "over" || shown) return;
+          shown = true;
+          soloEnd(n, { share, overSnap, overTrail });
+        };
+        try {
+          game.adopt(overSnap, overTrail);
+        } finally {
+          game.onNeed = back;
+        }
+        if (!shown && game.need?.kind === "over")
+          soloEnd(game.need, { share, overSnap, overTrail });
+      },
+    });
+    p.start();
+  };
+  // A guest's game on this device, for Your games and to send again at sign-in
+  // (src/net/guest-games.js): the result from the person's side, the bots by name.
+  const keepSoloGuest = (need, message) => {
+    const sides = soloSides(game.trail?.start, { name: game.playerName });
+    const me = sides.me ?? "A";
+    const them = me === "A" ? "B" : "A";
+    const w = need?.winner?.winner;
+    keepGuestGame({
+      kind: "device",
+      won: w === "A" || w === "B" ? w === me : null,
+      vs: sides[them].map((p) => p.name),
+      with: sides[me].filter((p) => p.bot).map((p) => p.name),
+      scene: startScene(game.trail?.start),
+      message,
+    });
+  };
+  // A guest's SIGN IN on the end card: signed in, the match goes again with the cookie
+  // for the api to keep and count.
+  const keepSolo = async (b, message) => {
+    if (!(await b.signIn())) return null;
+    if (!message() || !apiUrl()) return null;
+    const ok = await resendGame({
+      url: apiUrl(),
+      message: message(),
+      credentials: "same-origin",
+    });
+    return ok ? "Kept. This game is yours." : null;
   };
   // The badge moment of a match on this device: the person's card, with what they
   // have from the api (a guest's faded, "Sign in to keep these": signing in sends the
