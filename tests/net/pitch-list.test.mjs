@@ -61,6 +61,11 @@ test("the query: only what is set; By scene asks All with the scene; a place onl
     scene: "mars",
   });
   assert.deepEqual(listQuery({ filter: "all", scene: "nowhere" }), {});
+  // a scene picked under By scene never narrows another filter
+  assert.deepEqual(listQuery({ filter: "all", scene: "mars" }), {});
+  assert.deepEqual(listQuery({ filter: "need", scene: "mars" }), {
+    filter: "need",
+  });
   assert.deepEqual(
     listQuery({ filter: "near", point: { lat: 44.98765, lon: -93.26543 } }),
     { filter: "near", lat: "44.99", lon: "-93.27" },
