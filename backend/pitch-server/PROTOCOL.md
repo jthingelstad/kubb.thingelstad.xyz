@@ -581,7 +581,8 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   `pitchName` taken out (server 31).
 - **The scene and the name stay.** A `set` or `start` on a fixed pitch whose document
   changes the scene or the name (from server 31, a record with no name holds the
-  document to none), or drops or changes a `pitchTag` the document holds, is
+  document to none, though a name the game makes is still taken for the 3.0 iPhone
+  builds that spun one, and taken out at the next join), or drops or changes a `pitchTag` the document holds, is
   refused `fixed` (its `re` and `id`), and nothing is written. So is one that changes `open` from a revision 3 connection. A revision 2
   host's `setAccess` (the 2.0 apps' Invite only and Open) is still taken (the engine's
   CLIENTS.md 3.0.0), and changes only the document, never the record; a later write that
