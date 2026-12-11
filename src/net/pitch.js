@@ -4309,7 +4309,8 @@ export class Pitch {
         if (this.endCard !== card) return;
         if (me.guest) return strip();
         card.setBadges(changes, {
-          open: (id) => openBadges(this.ui, { list, mine: null, start: id }),
+          open: (id) =>
+            openBadges(this.ui, { list, mine: me.after ?? {}, start: id }),
         });
       },
     );

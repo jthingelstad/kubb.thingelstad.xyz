@@ -1424,7 +1424,8 @@ pitch, with, vs }`:
   while the pitch has not faded and is not a Quick Pitch that ended (taken as 24 hours
   with no game and no opening);
 - `with` the players on the account's side but itself, `vs` the other side's (for
-  `watched`, `with` is empty and `vs` is side A then B). A player is `{ name, king, tag,
+  `watched`, `with` is empty, `vs` is side A then B and `split` the number of side A's
+  players at its start, since 2026-12-11). A player is `{ name, king, tag,
 bot, gone }`: an account by its card (and `gone: true`, a null name and the tag it had
   once it is deleted); a bot `"<Level> Bot"` with `bot` its level and no tag; a guest by
   its generated name, no tag.

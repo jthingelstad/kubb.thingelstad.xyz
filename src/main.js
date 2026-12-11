@@ -1169,7 +1169,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
             me.guest
               ? strip()
               : card.setBadges(changes, {
-                  open: (id) => openBadges(ui, { list, mine: null, start: id }),
+                  open: (id) =>
+                    openBadges(ui, { list, mine: me.after ?? {}, start: id }),
                 }),
         );
       }

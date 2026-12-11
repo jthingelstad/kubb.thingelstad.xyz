@@ -136,7 +136,11 @@ export function rowWords(g) {
   const names = (xs) => (Array.isArray(xs) ? xs : []).map(personName);
   if (g?.kind === "watched") {
     const vs = names(g.vs);
-    const half = Math.ceil(vs.length / 2);
+    // the api's `split` is where side A ends; an answer without it, half
+    const half =
+      Number.isSafeInteger(g.split) && g.split >= 0 && g.split <= vs.length
+        ? g.split
+        : Math.ceil(vs.length / 2);
     const sides = vs.length
       ? `${vs.slice(0, half).join(", ")} vs ${vs.slice(half).join(", ")}`
       : "";
