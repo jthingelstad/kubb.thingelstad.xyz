@@ -243,7 +243,11 @@ export class Lobby {
       type: "button",
       "data-test": "lobby-pic",
       "aria-label": "The pitch's card",
-      onclick: () => hooks.pitchCard?.(),
+      onclick: () => {
+        // one of the lobby's sheets: it closes when the lobby does
+        const s = hooks.pitchCard?.();
+        if (s) this.sheet(s);
+      },
     });
     this.pitchNameText = h("span.lobby-pitch-name-text", {
       "data-test": "lobby-pitch-name-text",

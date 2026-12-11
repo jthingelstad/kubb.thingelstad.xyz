@@ -768,6 +768,14 @@ browserTest(
         code,
         { timeout: 10000, polling: 200 },
       );
+      // the head's picture opens the pitch's card, one of the lobby's sheets: it goes
+      // when the lobby does (a match starting), never left over the pitch
+      await maker.click("[data-test=lobby-pic]");
+      await maker.waitForSelector("[data-test=pitch-card]");
+      await maker.evaluate(() => window.__kubb.pitch.lobby.hide());
+      await maker.waitForSelector("[data-test=pitch-card]", {
+        state: "detached",
+      });
       assert.deepEqual(maker.errors, []);
       assert.deepEqual(guest.errors, []);
     } finally {
