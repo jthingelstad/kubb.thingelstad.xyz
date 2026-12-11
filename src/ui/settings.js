@@ -99,9 +99,9 @@ export function youRow(
   };
 }
 
-// A guest's name where it is not changed (a pitch): the name, where to change it and,
-// when `settings` is given, SETTINGS to go there.
-function guestName(key, name, settings) {
+// A guest's name where it is not changed (a pitch, the solo card, the share card): the
+// name, where to change it and, when `settings` is given, SETTINGS to go there.
+export function guestName(key, name, settings) {
   const text = h("span.name-text", { "data-test": `${key}-name-text` }, name);
   return {
     el: h(

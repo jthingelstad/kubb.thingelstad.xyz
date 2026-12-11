@@ -40,7 +40,7 @@ export const SHARE_WORDS = Object.freeze({
     "To make a reel, this match goes to throwingwood.com and gets its own link. Anyone with the link can watch the replay and the reel, for a year.",
   label: "Name on the reel",
   sides:
-    "Your side is shown by this name. The other side is Computer. Nothing else about you is sent.",
+    "Your side is shown by this name. The other side is the bot. Nothing else about you is sent.",
   when: "The score sheet shows the day and time the match was played.",
   share: "SHARE AND MAKE THE REEL",
   notNow: "NOT NOW",

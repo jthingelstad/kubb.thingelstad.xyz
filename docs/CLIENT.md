@@ -903,9 +903,9 @@ carries).
   own surface, kubb set and sounds) live on the match options only: the solo card, the
   practice MENU (scene) and the lobby.
   Turn and throw settings (stand, spin; arc, tilt) live on the throw controls and the
-  engine keeps their scope. The solo card and the lobby show your name as one row, You,
-  holding the name row (`youRow` in `src/ui/settings.js`): a pick there is the device's
-  name everywhere (`Game.setPlayerName`, heard through `Game.onPlayerName`; the pitch
+  engine keeps their scope. The solo card and the lobby show your name as one row, You
+  (`youRow` in `src/ui/settings.js`), with SETTINGS where a guest changes it: a pick in
+  Settings is the device's name everywhere (`Game.setPlayerName`, heard through `Game.onPlayerName`; the pitch
   sends it to the room), and a pick in MENU shows in the card's row. The solo card no
   longer saves a name in `solo`, and its old `solo.name` is dropped unread.
 - **Your name, signed in** (web 1.81.0; Jamie, 2026-12-10: the name picker "is only for
@@ -1130,11 +1130,12 @@ and sent as its text. The one exception is 3.0's typed names, below, behind `soc
   classic words alone). Choosing a word leaves the others alone. Under the words "Or take
   one of these": four different whole names (`names.spin`, a whole new name each, never
   the one shown), and SHUFFLE THESE right under them, which changes only those four.
-  Nothing to hold. Everywhere else a name is picked (the solo card, the host's team names,
-  the share card) the row is the name and CHANGE, which opens the picker over the card
-  with CANCEL and SAVE. On a pitch (the lobby's "You are", the welcome card's "You'll play
-  as") a guest's name is plain text with SETTINGS and "Change your name in Settings.", no
-  CHANGE (`youRow(key, { change: false, settings })`; web 1.82.0, Jamie 2026-12-10). The picker
+  Nothing to hold. The host's team names are the one other place a name is picked: the
+  row is the name and CHANGE, which opens the picker over the card with CANCEL and SAVE.
+  A guest's own name changes only in Settings (Jamie, 2026-12-10): on a pitch (the lobby's
+  "You are", the welcome card's "You'll play as"; web 1.82.0), on the solo card and on the
+  share card (web 1.86.1) it is plain text with SETTINGS and "Change your name in
+  Settings.", no CHANGE (`youRow(key, { change: false, settings })`, `guestName`). The picker
   is a labelled group (`role="group"`, `aria-label` "Your name"); a word button says
   "Tree: Birch. Choose another"; a taken name is pressed among the four; a change is
   announced through an `aria-live` line ("Your name: Mighty Maple"); the sheet opens on the

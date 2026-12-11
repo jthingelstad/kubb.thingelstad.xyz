@@ -382,6 +382,8 @@ export class Cards {
       // and the way to hear it change
       profile = null,
       onProfile = null,
+      // opens Settings, where a guest's name changes (SETTINGS beside the name)
+      settings = null,
       scene = null,
       onScene = null,
       game = null,
@@ -392,11 +394,13 @@ export class Cards {
     const saved = soloSaved(scene ? { scene } : null);
     onScene?.(saved.scene);
     let current = kept;
-    // the name row: the name and SHUFFLE
+    // the name: a guest's plain, with SETTINGS, where it changes (Jamie, 2026-12-10)
     const you = youRow("solo", {
       names,
       name: kept,
       profile,
+      change: false,
+      settings,
       setName: (t) => {
         current = t;
         setName?.(t);

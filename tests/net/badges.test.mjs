@@ -12,6 +12,7 @@ import {
   badgeMoment,
   changeWords,
   knownFrom,
+  momentSelf,
   momentSeries,
   seatProof,
 } from "../../src/net/badges.js";
@@ -193,4 +194,36 @@ test("the flow on the page's own engine when there is no worker, and nothing new
     open: () => "opened",
   });
   assert.equal(none, "opened"); // a refusal is an empty list: the cards decide
+});
+
+// Guest or not at a match's end comes from the account, never from a badges call that
+// failed (QA 2026-12-10: a signed-in player was told "Sign in to keep these" when the
+// call failed): a failure is asked again once, then no moment.
+test("momentSelf: the account says who, a failed call is no moment", async () => {
+  let asked = 0;
+  const failing = {
+    mine: async () => {
+      asked++;
+      throw new Error("503");
+    },
+  };
+  assert.deepEqual(await momentSelf(failing, false), {
+    guest: true,
+    mine: null,
+  });
+  assert.equal(asked, 0, "signed out: not asked");
+  assert.equal(await momentSelf(failing, true), null);
+  assert.equal(asked, 2, "asked again once");
+  assert.equal(await momentSelf(failing, null), null);
+  const mine = { badges: [], levels: 0 };
+  let n = 0;
+  const flaky = {
+    mine: async () => {
+      if (n++ === 0) throw new Error("slow");
+      return mine;
+    },
+  };
+  assert.deepEqual(await momentSelf(flaky, true), { guest: false, mine });
+  const out = { mine: async () => null };
+  assert.deepEqual(await momentSelf(out, null), { guest: true, mine: null });
 });

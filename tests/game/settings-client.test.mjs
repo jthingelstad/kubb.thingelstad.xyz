@@ -19,7 +19,6 @@ import {
   VIEWPORTS,
   SOCIAL_OFF,
   socialOff,
-  pickName,
   chooseWord,
   pickScene,
 } from "./browser.mjs";
@@ -514,7 +513,7 @@ browserTest(
 );
 
 browserTest(
-  "the solo card's You row is the name row: a pick there is the device's and the match's name",
+  "the solo card's You row: a guest's name changes in Settings, and is the device's and the match's name",
   async () => {
     const page = await open(
       env,
@@ -538,16 +537,26 @@ browserTest(
           .count(),
         0,
       );
-      // the name and CHANGE on one line: the picker opens over the card
-      for (const t of ["solo-name-word-0", "solo-name-shuffle"])
+      // a guest's name changes only in Settings (Jamie, 2026-12-10): the name plain, no
+      // picker or CHANGE on the card, and SETTINGS beside it
+      for (const t of [
+        "solo-name-word-0",
+        "solo-name-shuffle",
+        "solo-name-change",
+      ])
         assert.equal(await has(page, t), false, t);
-      // CANCEL keeps the name
-      await page.click("[data-test=solo-name-change]");
-      await page.click("[data-test=solo-name-pick-suggest-0]");
-      await page.click("[data-test=solo-name-pick-cancel]");
-      assert.equal(await text(page, "solo-name-text"), rolled);
-      const picked = await pickName(page, "solo-name");
+      assert.match(await text(page, "solo-name-note"), /Settings/);
+      await page.click("[data-test=solo-name-settings]");
+      await page.waitForSelector(
+        "[data-test=settings] [data-test=settings-name]",
+      );
+      await stepWord(page, "settings-name", 1);
+      const picked = await text(page, "settings-name-text");
       assert.notEqual(picked, rolled);
+      // Escape goes straight back to the card, which shows the new name
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("[data-test=settings]", { state: "detached" });
+      assert.equal(await text(page, "solo-name-text"), picked);
       assert.equal(await valid(page, picked), true, picked);
       await page.click("[data-test=start]");
       await page.waitForFunction(() => window.__kubb.game.mode === "match");

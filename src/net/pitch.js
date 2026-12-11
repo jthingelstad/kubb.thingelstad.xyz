@@ -86,7 +86,7 @@ import { pinGate, pinRow } from "../ui/pin.js";
 import { makePitchCard } from "../ui/make-pitch.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
-import { onProfile, profileName } from "../game/profile.js";
+import { onProfile, profileName, profileSignedIn } from "../game/profile.js";
 import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
@@ -146,7 +146,7 @@ import { socialOn } from "./social.js";
 // server checks names with the words it was deployed with (docs/VERSIONS.md "social").
 const namesOn = () => socialOn("accounts") && socialOn("names");
 import { counter, sceneAction } from "./counts.js";
-import { knownFrom, momentSeries, seatProof } from "./badges.js";
+import { knownFrom, momentSelf, momentSeries, seatProof } from "./badges.js";
 import { badgeList } from "./badge-list.js";
 import {
   engineHasBadges,
@@ -3957,12 +3957,10 @@ export class Pitch {
   }
 
   async runMoment(m, data, b, openMoment) {
-    let mine = null;
-    try {
-      mine = await b.api.mine();
-    } catch {
-      mine = null;
-    }
+    // guest or not from the account, never from a failed badges call (momentSelf)
+    const self = await momentSelf(b.api, profileSignedIn());
+    if (!self) return null;
+    const mine = self.mine;
     const members = this.room?.members ?? [];
     const players = [];
     for (const side of ["A", "B"])
@@ -3976,7 +3974,7 @@ export class Pitch {
           name: card?.name ?? p.name,
           king: card?.king ?? null,
           me,
-          guest: me ? !mine : !card,
+          guest: me ? self.guest : !card,
           known: me && mine ? knownFrom(mine) : knownFrom(card?.badges),
         });
       });

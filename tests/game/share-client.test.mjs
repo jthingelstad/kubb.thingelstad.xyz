@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, skipBadgeMoment, pickName } from "./browser.mjs";
+import { serve, open, skipBadgeMoment } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { devReelEngines, devShareChecker } from "../../tools/reels-dev.mjs";
 
@@ -85,14 +85,20 @@ browserTest(
         0,
       );
       assert.ok(await page.isEnabled("[data-test=share-send]"));
-      // CHANGE: the reel's name is a generated one, picked from words (no text field)
+      // a guest's name changes only in Settings (Jamie, 2026-12-10): no picker here,
+      // and the bot is the other side
       assert.equal(
-        await page.locator("[data-test=share-card] select").count(),
+        await page.locator("[data-test=share-name-change]").count(),
         0,
       );
-      const chosen = await pickName(page, "share-name");
-      assert.notEqual(chosen, played);
-      assert.ok(await page.isEnabled("[data-test=share-send]"));
+      assert.match(
+        await page.textContent("[data-test=share-name-note]"),
+        /Settings/,
+      );
+      assert.match(
+        await page.textContent("[data-test=share-card]"),
+        /The other side is the bot\./,
+      );
       assert.match(
         await page.textContent("[data-test=share-card]"),
         /day and time the match was played/,
@@ -129,7 +135,7 @@ browserTest(
       const state = await rooms.api.store.getState(code);
       assert.equal(state.sealed, true);
       const kept = await rooms.api.store.getReplay(code);
-      assert.ok(kept.data.includes(chosen), chosen);
+      assert.ok(kept.data.includes(played), played);
       assert.deepEqual(page.errors, []);
       const viewer = await open(
         env,
