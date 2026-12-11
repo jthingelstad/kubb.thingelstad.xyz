@@ -26,12 +26,16 @@ import { shownPitchName } from "../pitch-shown.mjs";
 import { houseOf } from "../pitch-server/src/house.mjs";
 import {
   createTags,
+  deviceGameTarget,
   pitchGameTarget,
   pitchTarget,
   playerTarget,
   tagOf,
 } from "./tags.mjs";
 import { resultOfKept } from "./kept.mjs";
+import { gameLine, matchInfo, watchedOf } from "./push.mjs";
+import { NAMES } from "../pitch-server/names.mjs";
+import { botName } from "../bot-name.mjs";
 import { replayOpen } from "../../src/replay/window.js";
 
 export const SOCIAL_LIMITS = Object.freeze({
@@ -50,57 +54,40 @@ export const SOCIAL_LIMITS = Object.freeze({
   cardPitches: 3, // pitches a player card names, the ones played on most
   playedRead: 200, // played# rows read for them, the most recently first played
   tagPerNetworkHour: 120, // tag lookups from one network an hour (API.md "Tags")
+  // the 3.0 polish (API.md "Your games", "Who played here")
+  gamesPage: 20, // games one account/games page lists
+  gamesPerAccountHour: 120, // account/games pages one account reads an hour
+  playersPage: 20, // players one pitch/<code>/players page lists
+  playersPerNetworkHour: 120, // pitch/<code>/players pages from one network an hour
+  watchedMax: 50, // signed-in observers a keep's `watched` names
+  quickEndMs: 24 * 3600 * 1000, // a Quick Pitch ends this long after the last person leaves
 });
 
-// ---------- watching on its own ----------
+// ---------- following ----------
 //
-// A signed-in player watches every pitch they play on, without asking (Jamie,
-// 2026-12-09: "you should just automatically get a notification when a player joins any
-// pitch that you have played on. You could then unwatch a pitch"), but never a house
-// pitch (shared and busy) and never one they stopped watching: DELETE
-// account/watch/<code> leaves an `unwatched#<code>` row that only PUT takes away. Past
-// the account's limit nothing more is added. The pushes keep their own guards: never to
-// someone on the pitch, once an hour a pitch at most (createWatch lobby).
+// A signed-in player follows a pitch only by a tap (Jamie, 2026-12-11: follow only on a
+// tap). From 2026-12-09 to 12-11 playing on a pitch watched it on its own (`watch#`
+// rows with `auto: true`); those rows stay as history but are "Played on", not
+// "Following": no list shows them, the 50 does not count them, and no lobby push goes
+// to them. DELETE account/watch/<code> leaves an `unwatched#<code>` row, as before.
 
 // A house pitch's code, any copy, whatever the Worker's switch says now.
 export const isHouseCode = (code) =>
   houseOf({ HOUSE_PITCHES: "on" }, code) !== null;
 
-// Watch `code` for account `id` as playing there does; true when a watch was added.
-export async function autoWatch(
+// An account's follows whose pitch has not faded, each `{ row, place }`: the list and
+// what the cap counts. A faded pitch's `watch#` row stays (history) but is on no list,
+// and so does one playing there added before follows were taps (`auto`), unless `all`
+// (the export).
+async function liveWatches(
   store,
   id,
-  code,
-  { limits = SOCIAL_LIMITS, now = Date.now } = {},
+  at,
+  fadeMs = SOCIAL_LIMITS.fadeMs,
+  { all = false } = {},
 ) {
-  if (typeof id !== "string" || !PITCH_CODE.test(code ?? "")) return false;
-  if (isHouseCode(code)) return false;
-  if (await store.get(`acct#${id}`, `unwatched#${code}`)) return false;
-  if (await store.get(`acct#${id}`, `watch#${code}`)) return false;
-  if (
-    (await liveWatches(store, id, now(), limits.fadeMs)).length >=
-    limits.watchesMax
-  )
-    return false;
-  const at = now();
-  await store.put({ pk: `acct#${id}`, sk: `watch#${code}`, at, auto: true });
-  if (!(await store.get(`pitch#${code}`, `watcher#${id}`)))
-    await store.put({ pk: `pitch#${code}`, sk: `watcher#${id}`, at });
-  // a STOP at the same moment wins: unwatch writes its marker before it deletes the
-  // rows, so either its deletes come after these writes, or the marker is here to see
-  if (await store.get(`acct#${id}`, `unwatched#${code}`)) {
-    await store.del(`acct#${id}`, `watch#${code}`);
-    await store.del(`pitch#${code}`, `watcher#${id}`);
-    return false;
-  }
-  return true;
-}
-
-// An account's watches whose pitch has not faded, each `{ row, place }`: the list and
-// what the cap counts. A faded pitch's `watch#` row stays (history) but is on no list.
-async function liveWatches(store, id, at, fadeMs = SOCIAL_LIMITS.fadeMs) {
-  const rows = (await store.query(`acct#${id}`)).filter((r) =>
-    r.sk.startsWith("watch#"),
+  const rows = (await store.query(`acct#${id}`)).filter(
+    (r) => r.sk.startsWith("watch#") && (all || r.auto !== true),
   );
   const out = [];
   for (const row of rows) {
@@ -230,6 +217,128 @@ export function seatAccounts(body) {
   ].slice(0, 36);
 }
 
+// ---------- friends and the games log (the 3.0 polish) ----------
+//
+// Friends are the accounts you have shared a game with, on any side (Jamie,
+// 2026-12-11): each pair of seat accounts in a kept game adds one to both of their
+// `with#` rows. A watcher is not a friend. The games log is a row a game for each
+// account in it (API.md "Your games"): a seat on a pitch's game (a `keep`, or a guest
+// seat claimed after signing in), a signed-in match on one device (the Backyard: the
+// `game` call), or a game watched (a keep's `watched`). Its seats hold account ids, a
+// guest's generated name or a bot's level, never a card: names are read when the log is.
+
+const ACCT = /^[A-Za-z0-9_-]{16}$/;
+export const LEVEL_IDS = Object.freeze(["beginner", "club", "pro"]);
+const pad = (x, n) => String(x).padStart(n, "0");
+
+// A log row's key: its game's time (13 digits, so the newest sorts last) and the game's
+// own key, so the same game written again (a keep retried, a claim, a device match sent
+// again) is the same row.
+export const logKey = (at, source) => `log#${pad(at, 13)}#${source}`;
+export const pitchSource = (code, made, n) =>
+  `${code}#${pad(made, 13)}#${pad(n, 4)}`;
+export const deviceSource = (mk) => `device#${mk}`;
+
+// Each seat of a pitch's game as the log keeps it, { A: [seat], B: [seat] }, from the
+// match's start info (`meta`, or a kept replay, which carries it) and its seats'
+// accounts: `{ acct }` a signed-in seat, `{ bot }` a bot's level, `{ name }` a guest's
+// generated name (one the engine's words make), `{}` a seat with neither.
+export function seatsOfMatch(meta, accounts) {
+  const setup = isObject(meta?.setup) ? meta.setup : {};
+  const info = matchInfo(meta);
+  const out = { A: [], B: [] };
+  for (const side of ["A", "B"]) {
+    const players = Array.isArray(setup.teams?.[side]?.players)
+      ? setup.teams[side].players
+      : [];
+    const accts = Array.isArray(accounts?.[side]) ? accounts[side] : [];
+    const n = Math.min(
+      12,
+      Math.max(players.length, accts.length, info.cpu === side ? 1 : 0),
+    );
+    for (let i = 0; i < n; i++) {
+      const p = isObject(players[i]) ? players[i] : {};
+      const a = accts[i];
+      if (typeof a === "string" && ACCT.test(a)) out[side].push({ acct: a });
+      else if (p.cpu === true || info.cpu === side)
+        out[side].push({
+          bot: LEVEL_IDS.includes(p.level) ? p.level : (info.level ?? "club"),
+        });
+      else if (typeof p.name === "string" && NAMES.valid("player", p.name))
+        out[side].push({ name: p.name });
+      else out[side].push({});
+    }
+  }
+  return out;
+}
+
+// A game's log rows and friends: each seat account's row, each pair's `with#` rows, and
+// each watcher's row. `won` is the side's, or null while the result is not verified.
+// Rows are written whole on their key, so writing a game again changes nothing.
+async function logGame(
+  store,
+  tags,
+  { code, at, made, n, seats, gtag, won = {}, watched = [], only = null },
+) {
+  const tagOf = new Map();
+  const tagFor = async (id) => {
+    if (!tagOf.has(id))
+      tagOf.set(id, (await tags.tagFor(playerTarget(id))) ?? null);
+    return tagOf.get(id);
+  };
+  const kept = { A: [], B: [] };
+  const sideOf = new Map();
+  for (const side of ["A", "B"])
+    for (const seat of seats?.[side] ?? []) {
+      if (seat.acct) {
+        kept[side].push({ acct: seat.acct, tag: await tagFor(seat.acct) });
+        if (!sideOf.has(seat.acct)) sideOf.set(seat.acct, side);
+      } else kept[side].push(seat);
+    }
+  const sk = logKey(at, pitchSource(code, made, n));
+  const row = (id, kind, side) => ({
+    pk: `acct#${id}`,
+    sk,
+    at,
+    kind,
+    pitch: code,
+    made,
+    n,
+    gtag: gtag ?? null,
+    side,
+    won: side && typeof won[side] === "boolean" ? won[side] : null,
+    seats: kept,
+  });
+  for (const [id, side] of sideOf)
+    if (!only || only.includes(id)) await store.put(row(id, "pitch", side));
+  if (!only)
+    for (const id of watched)
+      if (!sideOf.has(id)) await store.put(row(id, "watched", null));
+  // friends: every pair once (`only`: these accounts' rows and pairs alone, for a
+  // claimed seat, whose game the others' rows already have)
+  const ids = [...sideOf.keys()];
+  for (const a of ids)
+    for (const b of ids) {
+      if (a === b) continue;
+      if (only && !only.includes(a) && !only.includes(b)) continue;
+      const tag = await tagFor(b);
+      await store.tally(`acct#${a}`, `with#${b}`, {
+        add: { games: 1 },
+        set: { last: at, ...(tag ? { tag } : {}) },
+      });
+    }
+}
+
+// The winner of a kept pitch game from its final snapshot, or null.
+function winnerOf(item) {
+  try {
+    return gameLine({ n: item.n, v: item.v, snap: JSON.parse(item.data).snap })
+      .winner;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- the pitch record (Throwing Wood 3.0) ----------
 //
 // Jamie, 2026-12-10: "the real nouns are players with their account, the pitches that
@@ -288,10 +397,39 @@ export const openOf = (mode) =>
 export function fadedAt(row, now, fadeMs = SOCIAL_LIMITS.fadeMs) {
   if (Number.isSafeInteger(row?.faded)) return row.faded;
   if (!row || isQuick(row)) return null;
-  const from = row.last ?? row.made ?? row.changed ?? null;
+  const from = fadeFrom(row);
   return Number.isSafeInteger(from) && now >= from + fadeMs
     ? from + fadeMs
     : null;
+}
+
+// Where a pitch's 90 days run from: its last game, else its making (a place from before
+// 3.0: its last change), or its opening again (`reopened`, POST pitch/<code>/open-again)
+// when that is later.
+function fadeFrom(row) {
+  const base = row.last ?? row.made ?? row.changed ?? null;
+  if (
+    Number.isSafeInteger(row.reopened) &&
+    (!Number.isSafeInteger(base) || row.reopened > base)
+  )
+    return row.reopened;
+  return base;
+}
+
+// When a pitch will fade (epoch ms), or null: it has faded, or it is a Quick Pitch.
+export function fadesAt(row, now, fadeMs = SOCIAL_LIMITS.fadeMs) {
+  if (!row || isQuick(row) || fadedAt(row, now, fadeMs) !== null) return null;
+  const from = fadeFrom(row);
+  return Number.isSafeInteger(from) ? from + fadeMs : null;
+}
+
+// A Quick Pitch that has ended, as near as the api can tell: the pitch server ends one
+// 24 hours after the last person leaves, and the api sees only its games and its first
+// opening, so one with neither for 24 hours is taken as ended.
+export function quickEnded(row, now, endMs = SOCIAL_LIMITS.quickEndMs) {
+  if (!isQuick(row)) return false;
+  const seen = Math.max(row.last ?? 0, row.opened ?? 0, row.made ?? 0);
+  return now >= seen + endMs;
 }
 
 // The pitch server's PIN hash (backend/pitch-server/core.mjs pinHash): sha256, hex, of
@@ -403,6 +541,8 @@ export function socialRoute(path) {
     return { name: "account/pitches", methods: ["GET"] };
   if (path === "/account/watch")
     return { name: "account/watch", methods: ["GET"] };
+  if (path === "/account/games")
+    return { name: "account/games", methods: ["GET"] };
   if (path === "/account/device")
     return { name: "account/device", methods: ["PUT", "DELETE"] };
   let m = /^\/account\/watch\/([^/]+)$/.exec(path);
@@ -411,11 +551,34 @@ export function socialRoute(path) {
   if (m) return { name: "pitch/place", methods: ["GET", "PUT"] };
   m = /^\/pitch\/([^/]+)\/scene$/.exec(path);
   if (m) return { name: "pitch/scene", methods: ["PUT"] };
+  m = /^\/pitch\/([^/]+)\/players$/.exec(path);
+  if (m) return { name: "pitch/players", methods: ["GET"] };
+  m = /^\/pitch\/([^/]+)\/open-again$/.exec(path);
+  if (m) return { name: "pitch/open-again", methods: ["POST"] };
   m = /^\/pitch\/([^/]+)$/.exec(path);
   if (m) return { name: "pitch", methods: ["GET", "DELETE"] };
   if (/^\/tag\/[^/]+$/.test(path)) return { name: "tag", methods: ["GET"] };
   return null;
 }
+
+// A page's cursor: opaque to the client, base64url JSON here.
+const cursorOf = (value) =>
+  Buffer.from(JSON.stringify(value)).toString("base64url");
+function cursorIn(text) {
+  if (text === null || text === "") return null;
+  try {
+    const v = JSON.parse(Buffer.from(text, "base64url").toString("utf8"));
+    if (isObject(v)) return v;
+  } catch {}
+  fail("bad-cursor", "That is not a cursor this call gave.");
+}
+const offsetOf = (text) => {
+  const c = cursorIn(text);
+  if (c === null) return 0;
+  if (!Number.isSafeInteger(c.o) || c.o < 0 || c.o > 100000)
+    fail("bad-cursor", "That is not a cursor this call gave.");
+  return c.o;
+};
 
 const codeIn = (path) => {
   const m = /^\/(?:account\/watch|pitch)\/([^/]+)/.exec(path);
@@ -729,19 +892,178 @@ export function createSocial({
     return out;
   }
 
+  // A pitch's maker as anyone who can open the pitch sees them: their card's name and
+  // king and their tag, or null (a Quick Pitch, a place nobody claimed, an account
+  // deleted). Never their id, city or address.
+  async function makerOf(row) {
+    if (typeof row?.maker !== "string") return null;
+    const [mail, card] = await Promise.all([
+      store.get(`acct#${row.maker}`, "email"),
+      store.get(`acct#${row.maker}`, "card"),
+    ]);
+    if (!mail) return null;
+    return {
+      name: card?.name ?? null,
+      king: card?.king ?? null,
+      tag: (await kit.tags.tagFor(playerTarget(row.maker))) ?? null,
+    };
+  }
+
+  // What a pitch's card adds to pitchAnswer for a viewer (`viewer` the session's
+  // account, or null): its maker, the viewer's own games there (`you`, signed in only),
+  // how many are on it now (`on`: players and watchers, null without the live read)
+  // and its regulars.
+  async function withCard(code, row, pitch, viewer) {
+    pitch.maker = await makerOf(row);
+    if (viewer)
+      pitch.you = {
+        games:
+          (await store.get(`pitch#${code}`, `player#${viewer}`))?.games ?? 0,
+      };
+    pitch.on = await onNow(code);
+    pitch.players = isQuick(row) ? [] : await regularsOf(code);
+    return pitch;
+  }
+
+  // How many are on a pitch now (players and watchers), from the live read, or null:
+  // filled by the ranked list's live read (API.md "The list of pitches").
+  async function onNow() {
+    return null;
+  }
+
   // GET pitch/<code>: anyone with the code, as anyone with it can open the pitch.
   async function getPitch(req, code) {
     const row = await store.get(`pitch#${code}`, "place");
     if (!isRecord(row)) fail("no-pitch", "This pitch has no record.", 404);
-    const id = row.maker ? await accountOrNull(req) : null;
+    const id = await accountOrNull(req);
     const pitch = pitchAnswer(code, row, {
       mine: id !== null && id === row.maker,
       now: now(),
       fadeMs: limits.fadeMs,
       tag: await tagOfPitch(code, row),
     });
-    pitch.players = isQuick(row) ? [] : await regularsOf(code);
-    return json(200, { pitch });
+    return json(200, { pitch: await withCard(code, row, pitch, id) });
+  }
+
+  // POST pitch/<code>/open-again: the owner opens a faded pitch again (the 3.0 polish).
+  // Its fading is taken away and its 90 days start again from now (`reopened`, which
+  // fadedAt reads), an Open, nearby pitch goes back on the map, and its games and tag
+  // stay as they were.
+  async function openAgain(req, code) {
+    const { id } = await kit.signedIn(req);
+    const row = await store.get(`pitch#${code}`, "place");
+    if (!isRecord(row)) fail("no-pitch", "This pitch has no record.", 404);
+    if (row.maker !== id)
+      fail("not-owner", "Only the pitch's owner can open it again.", 403);
+    if (fadedAt(row, now(), limits.fadeMs) === null)
+      fail("not-faded", "This pitch has not faded.", 409);
+    const at = now();
+    // a 3.0 pitch made Open, nearby is on the map again; a place from before 3.0 keeps
+    // the listing its pulling up took away (its maker lists it again)
+    const relist =
+      Number.isSafeInteger(row.made) &&
+      row.mode === "nearby" &&
+      Array.isArray(row.point) &&
+      typeof row.area === "string";
+    const done = await store.edit(
+      `pitch#${code}`,
+      "place",
+      {
+        set: { reopened: at, changed: at, ...(relist ? { listed: true } : {}) },
+        unset: ["faded"],
+      },
+      { equals: { maker: id } },
+    );
+    if (!done)
+      fail("not-owner", "Only the pitch's owner can open it again.", 403);
+    const kept = { ...done.old, reopened: at, changed: at };
+    delete kept.faded;
+    if (relist) {
+      kept.listed = true;
+      await store.put({
+        pk: `near#${row.area}`,
+        sk: `pitch#${code}`,
+        point: row.point,
+      });
+    }
+    await reopened(code, kept);
+    did("pitch-reopen", {});
+    const pitch = pitchAnswer(code, kept, {
+      mine: true,
+      now: now(),
+      fadeMs: limits.fadeMs,
+      tag: await tagOfPitch(code, kept),
+    });
+    return json(200, { pitch: await withCard(code, kept, pitch, id) });
+  }
+
+  // A pitch opened again: its row on the ranked list (API.md "The list of pitches").
+  async function reopened() {}
+
+  // GET pitch/<code>/players: who played here, accounts only (a guest has no lasting id,
+  // a bot is no one), from the pitch's `player#` rows; the maker first whatever the sort
+  // ("Made it"). No session is needed; with one, `you` marks the session's own row.
+  async function playersOf(req, code) {
+    await kit.within(
+      "players-net",
+      kit.netKey(req),
+      limits.playersPerNetworkHour,
+    );
+    const sort = req.query.get("sort") ?? "games";
+    if (sort !== "games" && sort !== "last")
+      fail("bad-message", "`sort` is games or last.");
+    const offset = offsetOf(req.query.get("cursor"));
+    const row = await store.get(`pitch#${code}`, "place");
+    if (!isRecord(row)) fail("no-pitch", "This pitch has no record.", 404);
+    if (isQuick(row)) return json(200, { players: [], total: 0, next: null });
+    const viewer = await accountOrNull(req);
+    const rows = (await store.query(`pitch#${code}`))
+      .filter((r) => r.sk.startsWith("player#"))
+      .map((r) => ({
+        id: r.sk.slice("player#".length),
+        games: r.games ?? 0,
+        last: r.last ?? null,
+      }));
+    rows.sort((a, b) =>
+      sort === "last"
+        ? (b.last ?? 0) - (a.last ?? 0) ||
+          b.games - a.games ||
+          (a.id < b.id ? -1 : 1)
+        : b.games - a.games ||
+          (b.last ?? 0) - (a.last ?? 0) ||
+          (a.id < b.id ? -1 : 1),
+    );
+    // the maker first, with their games there or none (a maker who never played)
+    let list = rows;
+    if (typeof row.maker === "string") {
+      const mine = rows.find((r) => r.id === row.maker);
+      const maker =
+        mine ??
+        ((await store.get(`acct#${row.maker}`, "email"))
+          ? { id: row.maker, games: 0, last: null }
+          : null);
+      if (maker) list = [maker, ...rows.filter((r) => r.id !== row.maker)];
+    }
+    const page = list.slice(offset, offset + limits.playersPage);
+    const players = [];
+    for (const r of page) {
+      const card = await store.get(`acct#${r.id}`, "card");
+      players.push({
+        name: card?.name ?? null,
+        king: card?.king ?? null,
+        tag: (await kit.tags.tagFor(playerTarget(r.id))) ?? null,
+        games: r.games,
+        last: r.last,
+        maker: r.id === row.maker,
+        you: viewer !== null && r.id === viewer,
+      });
+    }
+    const end = offset + page.length;
+    return json(200, {
+      players,
+      total: list.length,
+      next: end < list.length ? cursorOf({ o: end }) : null,
+    });
   }
 
   // DELETE pitch/<code>: the owner pulls up stakes. It fades at once, as at 90 days:
@@ -805,8 +1127,9 @@ export function createSocial({
 
   // GET account/pitches: the pitches the account made, plays on and follows, at most
   // pitchesMax, the most recent game first (a pitch with none by its making), the made
-  // ones marked. A pitch that has faded, a Quick Pitch and a code from before 3.0 with
-  // no record are left out.
+  // ones marked. A Quick Pitch and a code from before 3.0 with no record are left out,
+  // and so is a pitch played or followed that has faded; the account's own faded
+  // pitches stay, to open again (the 3.0 polish).
   async function myPitches(req) {
     const { id } = await kit.signedIn(req);
     const rows = await store.query(`acct#${id}`);
@@ -827,6 +1150,14 @@ export function createSocial({
     mark("made#", "made");
     mark("played#", "played");
     mark("watch#", "followed");
+    // followed by a tap: a watch playing there added before 3.0's polish is not one
+    for (const r of rows)
+      if (r.sk.startsWith("watch#") && r.auto === true) {
+        const c = codes.get(r.sk.slice("watch#".length));
+        if (c) c.followed = false;
+      }
+    for (const [code, c] of codes)
+      if (!c.made && !c.played && !c.followed) codes.delete(code);
     const t = now();
     const found = [];
     const list = [...codes.entries()];
@@ -835,8 +1166,10 @@ export function createSocial({
         list.slice(i, i + 25).map(async ([code, c]) => {
           const row = await store.get(`pitch#${code}`, "place");
           if (!isRecord(row) || isQuick(row)) return null;
-          if (fadedAt(row, t, limits.fadeMs) !== null) return null;
           const mine = row.maker === id;
+          // the account's own pitch stays when it fades, to open again; one it played
+          // or followed leaves
+          if (!mine && fadedAt(row, t, limits.fadeMs) !== null) return null;
           const me = c.played
             ? await store.get(`pitch#${code}`, `player#${id}`)
             : null;
@@ -851,6 +1184,8 @@ export function createSocial({
             followed: c.followed,
             // the account's own games there (its profile's "Pitches you play on most")
             plays: me?.games ?? 0,
+            // when it will fade (epoch ms), null once it has
+            fadesAt: fadesAt(row, t, limits.fadeMs),
           };
         }),
       );
@@ -962,13 +1297,14 @@ export function createSocial({
 
   // ---------- the watch list ----------
 
-  async function watching(id) {
+  async function watching(id, { all = false } = {}) {
     const out = [];
     for (const { row: r, place } of await liveWatches(
       store,
       id,
       now(),
       limits.fadeMs,
+      { all },
     )) {
       const code = r.sk.slice("watch#".length);
       out.push({
@@ -992,7 +1328,9 @@ export function createSocial({
   async function watch(req, code) {
     const { id } = await kit.signedIn(req);
     await kit.within("change", kit.hash("acct", id), kit.changesPerHour);
-    const had = await store.get(`acct#${id}`, `watch#${code}`);
+    const got = await store.get(`acct#${id}`, `watch#${code}`);
+    // a watch playing there added (`auto`) is not a follow: tapping makes it one
+    const had = got?.auto === true ? null : got;
     if (!had) {
       // faded pitches are not counted: they are on no list
       if ((await watching(id)).length >= limits.watchesMax)
@@ -1003,7 +1341,6 @@ export function createSocial({
     }
     const at = had?.at ?? now();
     await store.put({ pk: `acct#${id}`, sk: `watch#${code}`, at });
-    // watched by hand: playing there may add it again later
     await store.del(`acct#${id}`, `unwatched#${code}`);
     if (!(await store.get(`pitch#${code}`, `watcher#${id}`)))
       await store.put({ pk: `pitch#${code}`, sk: `watcher#${id}`, at });
@@ -1013,8 +1350,8 @@ export function createSocial({
 
   async function unwatch(req, code) {
     const { id } = await kit.signedIn(req);
-    // stopped: playing there again does not watch it again. The marker goes first, so
-    // a watch autoWatch makes at the same moment is either deleted below or sees it
+    // stopped: the marker is kept as before the 3.0 polish, when playing there
+    // watched a pitch
     await store.put({ pk: `acct#${id}`, sk: `unwatched#${code}`, at: now() });
     await store.del(`acct#${id}`, `watch#${code}`);
     await store.del(`pitch#${code}`, `watcher#${id}`);
@@ -1082,8 +1419,9 @@ export function createSocial({
 
   // ---------- download my data, delete the account ----------
 
-  // What export adds about the account: the pitches it made, watches, its devices and
-  // the pitches it is a regular on.
+  // What export adds about the account: the pitches it made, watches, its devices, the
+  // pitches it is a regular on and the accounts it shared games with. Its games log
+  // rows come with the account's own rows.
   async function exportOf(id, rows) {
     const made = [];
     const played = [];
@@ -1106,9 +1444,18 @@ export function createSocial({
         if (p) played.push({ code, games: p.games ?? 0, last: p.last ?? null });
       }
     }
+    // the accounts it shared games with, by tag (never an id)
+    const friends = rows
+      .filter((r) => r.sk.startsWith("with#"))
+      .map((r) => ({
+        tag: r.tag ?? null,
+        games: r.games ?? 0,
+        last: r.last ?? null,
+      }));
     return {
       places: made,
-      watching: await watching(id),
+      watching: await watching(id, { all: true }),
+      with: friends,
       unwatched: rows
         .filter((r) => r.sk.startsWith("unwatched#"))
         .map((r) => ({ code: r.sk.slice("unwatched#".length), at: r.at })),
@@ -1161,6 +1508,198 @@ export function createSocial({
     }
   }
 
+  // ---------- your games (the 3.0 polish) ----------
+
+  // A claimed seat (accounts.mjs claimRoute, a 200 or 202): the game's row in the
+  // account's log and its friends. Its result when the match is verified already, else
+  // null until the verify sets it (createWatch verified).
+  async function claimed(id, { code, item, side, seat }) {
+    if (
+      !item ||
+      !Number.isSafeInteger(item.made) ||
+      !Number.isSafeInteger(item.n)
+    )
+      return;
+    let meta = null;
+    try {
+      meta = JSON.parse(item.data);
+    } catch {}
+    const accounts = {
+      A: [...(item.accounts?.A ?? [])],
+      B: [...(item.accounts?.B ?? [])],
+    };
+    accounts[side][seat - 1] = id;
+    const winner =
+      item.checked?.ok === true && item.checked.v === item.v
+        ? winnerOf(item)
+        : null;
+    await logGame(store, kit.tags, {
+      code,
+      at: item.v,
+      made: item.made,
+      n: item.n,
+      seats: seatsOfMatch(meta, accounts),
+      gtag: await kit.tags.tagFor(pitchGameTarget(code, item.made, item.n)),
+      won: winner ? { A: winner === "A", B: winner === "B" } : {},
+      only: [id],
+    });
+  }
+
+  // A signed-in match on one device kept (core.mjs game, after badges.deviceGame): its
+  // row in the account's log, the Backyard's games. Keyed on the match, so the same
+  // match sent again writes the same row.
+  async function deviceLogged(acct, mk, level = null) {
+    const row = await store.get(`acct#${acct}`, `match#device#${mk}`);
+    if (!row || !Number.isSafeInteger(row.at)) return;
+    const rec = isObject(row.rec) ? row.rec : {};
+    const side = rec.side === "A" || rec.side === "B" ? rec.side : "A";
+    const other = side === "A" ? "B" : "A";
+    const seats = {
+      [side]: [
+        { acct, tag: (await kit.tags.tagFor(playerTarget(acct))) ?? null },
+      ],
+      [other]: [{ bot: LEVEL_IDS.includes(level) ? level : "club" }],
+    };
+    await store.put({
+      pk: `acct#${acct}`,
+      sk: logKey(row.at, deviceSource(mk)),
+      at: row.at,
+      kind: "device",
+      gtag: (await kit.tags.tagFor(deviceGameTarget(acct, mk))) ?? null,
+      side,
+      won: rec.result === "won" ? true : rec.result === "lost" ? false : null,
+      seats: { A: seats.A, B: seats.B },
+    });
+  }
+
+  // A seat of a logged game as a page shows it (API.md "Your games"): a player's card
+  // name, king and tag; a bot by its level; a guest by its generated name; an account
+  // deleted since by the tag it had.
+  function seatShower() {
+    const cards = new Map();
+    return async (seat) => {
+      if (typeof seat?.acct === "string") {
+        if (!cards.has(seat.acct)) {
+          const [mail, card] = await Promise.all([
+            store.get(`acct#${seat.acct}`, "email"),
+            store.get(`acct#${seat.acct}`, "card"),
+          ]);
+          cards.set(
+            seat.acct,
+            mail
+              ? {
+                  name: card?.name ?? null,
+                  king: card?.king ?? null,
+                  tag:
+                    (await kit.tags.tagFor(playerTarget(seat.acct))) ??
+                    seat.tag ??
+                    null,
+                  bot: null,
+                  gone: false,
+                }
+              : {
+                  name: null,
+                  king: null,
+                  tag: seat.tag ?? null,
+                  bot: null,
+                  gone: true,
+                },
+          );
+        }
+        return cards.get(seat.acct);
+      }
+      if (LEVEL_IDS.includes(seat?.bot))
+        return {
+          name: botName(seat.bot),
+          king: null,
+          tag: null,
+          bot: seat.bot,
+          gone: false,
+        };
+      return {
+        name: typeof seat?.name === "string" ? seat.name : null,
+        king: null,
+        tag: null,
+        bot: null,
+        gone: false,
+      };
+    };
+  }
+
+  // GET account/games: the account's games, newest first, a page at a time.
+  async function myGames(req) {
+    const { id } = await kit.signedIn(req);
+    await kit.within("games", kit.hash("acct", id), limits.gamesPerAccountHour);
+    const c = cursorIn(req.query.get("cursor"));
+    let before = null;
+    if (c !== null) {
+      if (typeof c.k !== "string" || !c.k.startsWith("log#"))
+        fail("bad-cursor", "That is not a cursor this call gave.");
+      before = c.k;
+    }
+    const rows = await store.page(`acct#${id}`, "log#", {
+      before,
+      limit: limits.gamesPage + 1,
+    });
+    const list = rows.slice(0, limits.gamesPage);
+    const show = seatShower();
+    const places = new Map();
+    const t = now();
+    const placeOf = async (code) => {
+      if (!places.has(code)) {
+        const row = await store.get(`pitch#${code}`, "place");
+        let pitch = null;
+        if (row) {
+          const faded =
+            fadedAt(row, t, limits.fadeMs) !== null || quickEnded(row, t);
+          pitch = {
+            tag: (isRecord(row) ? await tagOfPitch(code, row) : null) ?? null,
+            name: shownPitchName(row.name),
+            scene: row.scene ?? null,
+            ...(faded ? {} : { code }),
+            faded,
+          };
+        } else
+          pitch = { tag: null, name: null, scene: null, code, faded: false };
+        places.set(code, pitch);
+      }
+      return places.get(code);
+    };
+    const games = [];
+    for (const r of list) {
+      const seats = isObject(r.seats) ? r.seats : {};
+      const A = Array.isArray(seats.A) ? seats.A : [];
+      const B = Array.isArray(seats.B) ? seats.B : [];
+      let mine = [];
+      let theirs = [];
+      if (r.kind === "watched") theirs = [...A, ...B];
+      else {
+        const own = r.side === "B" ? B : A;
+        mine = own.filter((s) => s?.acct !== id);
+        theirs = r.side === "B" ? A : B;
+      }
+      games.push({
+        tag: r.gtag ?? null,
+        at: r.at,
+        kind: r.kind,
+        won: typeof r.won === "boolean" ? r.won : null,
+        pitch:
+          r.kind === "device" || typeof r.pitch !== "string"
+            ? null
+            : await placeOf(r.pitch),
+        with: await Promise.all(mine.map(show)),
+        vs: await Promise.all(theirs.map(show)),
+      });
+    }
+    return json(200, {
+      games,
+      next:
+        rows.length > limits.gamesPage
+          ? cursorOf({ k: list[list.length - 1].sk })
+          : null,
+    });
+  }
+
   // ---------- lookup by tag (API.md "Tags") ----------
 
   // GET tag/<TAG>: what a tag names, by kind, to anyone (a tag is safe to show
@@ -1174,33 +1713,115 @@ export function createSocial({
     const tag = tagOf(text);
     const found = tag ? await kit.tags.resolve(tag) : null;
     let out = null;
-    if (found?.kind === "player") out = await playerByTag(found);
+    const viewer = found ? await accountOrNull(req) : null;
+    if (found?.kind === "player") out = await playerByTag(found, viewer);
     else if (found?.kind === "pitch") out = await pitchByTag(found);
     else if (found?.kind === "game")
-      out = found.mk ? await deviceGameByTag(found) : await gameByTag(found);
+      out = found.mk
+        ? await deviceGameByTag(found, viewer)
+        : await gameByTag(found, viewer);
     did("tag-lookup", { kind: out ? found.kind : "none" });
     if (!out) fail("no-tag", "Nothing has that tag.", 404);
     return json(200, { kind: found.kind, tag, ...out });
   }
 
+  // Games two accounts shared (their `with#` row), or 0.
+  async function gamesWith(viewer, acct) {
+    if (!viewer || viewer === acct) return 0;
+    return (await store.get(`acct#${viewer}`, `with#${acct}`))?.games ?? 0;
+  }
+
+  // The Open and Open, nearby pitches an account made or plays on that have not faded,
+  // each { tag, name, scene, games (theirs there), made (theirs), code }, their most
+  // games first: what its profile lists.
+  async function profilePitches(acct, rows) {
+    const codes = new Map();
+    for (const r of rows) {
+      const made = r.sk.startsWith("made#");
+      if (!made && !r.sk.startsWith("played#")) continue;
+      const code = r.sk.slice(made ? 5 : 7);
+      codes.set(code, (codes.get(code) ?? false) || made);
+    }
+    const t = now();
+    const found = [];
+    const list = [...codes.entries()].slice(0, limits.playedRead);
+    for (let i = 0; i < list.length; i += 25) {
+      const part = await Promise.all(
+        list.slice(i, i + 25).map(async ([code, made]) => {
+          const row = await store.get(`pitch#${code}`, "place");
+          if (!isRecord(row) || isQuick(row)) return null;
+          if (fadedAt(row, t, limits.fadeMs) !== null) return null;
+          const mode = modeOf(row);
+          if (mode !== "open" && mode !== "nearby") return null;
+          const me = await store.get(`pitch#${code}`, `player#${acct}`);
+          return {
+            tag: (await tagOfPitch(code, row)) ?? null,
+            name: shownPitchName(row.name),
+            scene: row.scene ?? null,
+            games: me?.games ?? 0,
+            made: made && row.maker === acct,
+            code,
+            last: me?.last ?? 0,
+          };
+        }),
+      );
+      for (const p of part) if (p) found.push(p);
+    }
+    found.sort(
+      (a, b) =>
+        b.games - a.games || b.last - a.last || (a.code < b.code ? -1 : 1),
+    );
+    return {
+      list: found
+        .slice(0, limits.cardPitches)
+        .map(({ last: _last, ...p }) => p),
+      total: found.length,
+    };
+  }
+
   // A player: what the others on a pitch see of their card (its name, avatar, country,
-  // the king's adornment and badges), never their id, address or city.
-  async function playerByTag({ acct, tag }) {
-    const [mail, card, sum] = await Promise.all([
-      store.get(`acct#${acct}`, "email"),
-      store.get(`acct#${acct}`, "card"),
-      store.get(`acct#${acct}`, "badges"),
-    ]);
+  // the king's adornment and badges), its city when it set one, the Open pitches it
+  // plays on, and the games it shared with the viewer. Never its id or address.
+  async function playerByTag({ acct, tag }, viewer = null) {
+    const rows = await store.query(`acct#${acct}`);
+    const row = (sk) => rows.find((r) => r.sk === sk) ?? null;
+    const mail = row("email");
     if (!mail) return null;
+    const card = row("card");
+    const sum = row("badges");
+    // when each badge was earned at the level it shows (ms)
+    const earned = {};
+    for (const r of rows)
+      if (r.sk.startsWith("badge#") && typeof r.id === "string") {
+        const times = Object.values(isObject(r.earned) ? r.earned : {}).filter(
+          (x) => Number.isFinite(x),
+        );
+        if (times.length) {
+          const t = Math.max(...times);
+          earned[r.id] = t < 1e12 ? t * 1000 : t;
+        }
+      }
+    const city = isObject(card?.city) ? card.city : null;
+    const { list, total } = await profilePitches(acct, rows);
+    const withYou = await gamesWith(viewer, acct);
     return {
       player: {
         tag,
         name: card?.name ?? null,
         king: card?.king ?? null,
         country: card?.country ?? null,
-        ...(sum ? { adorn: sum.adornment ?? 0, badges: sum.b ?? {} } : {}),
+        ...(city?.name
+          ? { city: { name: city.name, region: city.region ?? null } }
+          : {}),
+        ...(sum
+          ? { adorn: sum.adornment ?? 0, badges: sum.b ?? {}, earned }
+          : {}),
         // the pitches its card names (playedMost: Open ones only, by name)
         pitches: await playedMost(acct),
+        // the same pitches whole, for the profile (the 3.0 polish)
+        pitchList: list,
+        pitchesTotal: total,
+        ...(withYou ? { withYou } : {}),
       },
     };
   }
@@ -1243,7 +1864,7 @@ export function createSocial({
   // Each seat of a kept game: its side, its name (a signed-in player's card name, else
   // the snapshot's when the game makes it), its tag (signed-in players only) and
   // whether it is the bot.
-  async function seatsOf(item) {
+  async function seatsOf(item, viewer = null) {
     let teams = null;
     try {
       teams = JSON.parse(JSON.parse(item.data).snap)?.save?.game?.teams ?? null;
@@ -1260,19 +1881,45 @@ export function createSocial({
         const bot = item.cpu === side;
         let name = null;
         let tag = null;
+        let gone = false;
+        let withYou = 0;
         if (typeof acct === "string") {
-          name = (await store.get(`acct#${acct}`, "card"))?.name ?? null;
+          const [mail, card] = await Promise.all([
+            store.get(`acct#${acct}`, "email"),
+            store.get(`acct#${acct}`, "card"),
+          ]);
+          gone = !mail;
+          name = gone ? null : (card?.name ?? null);
           tag = await kit.tags.tagFor(playerTarget(acct));
+          withYou = gone ? 0 : await gamesWith(viewer, acct);
         }
         const said = players[i]?.name;
         if (
           !name &&
+          !gone &&
           !bot &&
           typeof said === "string" &&
           names.valid("player", said)
         )
           name = said;
-        out.push({ side, name, tag, bot });
+        // the bot by its level, "Club Bot" (API.md "Bots are named by level")
+        const level = bot
+          ? LEVEL_IDS.includes(players[i]?.level)
+            ? players[i].level
+            : LEVEL_IDS.includes(item.level)
+              ? item.level
+              : null
+          : null;
+        if (bot) name = botName(level);
+        out.push({
+          side,
+          name,
+          tag,
+          bot,
+          ...(bot ? { level } : {}),
+          ...(gone ? { gone: true } : {}),
+          ...(withYou ? { withYou } : {}),
+        });
       }
     }
     return out;
@@ -1280,7 +1927,7 @@ export function createSocial({
 
   // A game kept on a pitch: its result (as the replay call's, its winner only once
   // verified), its players and, inside the replay window, its replay.
-  async function gameByTag({ code, made, n, tag }) {
+  async function gameByTag({ code, made, n, tag }, viewer = null) {
     if (!pitches?.getGame) return null;
     const item = await pitches.getGame(code, n);
     if (!item || item.made !== made) return null;
@@ -1293,7 +1940,7 @@ export function createSocial({
         sealed: item.sealed === true,
         pitch: item.sealed ? null : await gamePitch(code),
         result: resultOfKept(item),
-        players: await seatsOf(item),
+        players: await seatsOf(item, viewer),
         expired: !open,
       },
       replay: open ? JSON.parse(item.data) : null,
@@ -1303,12 +1950,22 @@ export function createSocial({
   // A signed-in player's match on one device against the bot: who won, from the facts
   // kept with it. It has no replay of its own (sharing it makes one: a sealed pitch's
   // game, with its own tag).
-  async function deviceGameByTag({ acct, mk, tag }) {
+  async function deviceGameByTag({ acct, mk, tag }, viewer = null) {
     const [row, card] = await Promise.all([
       store.get(`acct#${acct}`, `match#device#${mk}`),
       store.get(`acct#${acct}`, "card"),
     ]);
     if (!row) return null;
+    // the bot's level, from the game's row in the account's log (a match from before
+    // the log has none: "Bot")
+    const log = Number.isSafeInteger(row.at)
+      ? await store.get(`acct#${acct}`, logKey(row.at, deviceSource(mk)))
+      : null;
+    const level =
+      [...(log?.seats?.A ?? []), ...(log?.seats?.B ?? [])].find((s) =>
+        LEVEL_IDS.includes(s?.bot),
+      )?.bot ?? null;
+    const withYou = await gamesWith(viewer, acct);
     const rec = isObject(row.rec) ? row.rec : {};
     const side = rec.side === "A" || rec.side === "B" ? rec.side : null;
     const other = side === "A" ? "B" : side === "B" ? "A" : null;
@@ -1327,7 +1984,7 @@ export function createSocial({
               winner,
               turn: null,
               how: null,
-              computer: other ? { side: other, level: null } : null,
+              computer: other ? { side: other, level } : null,
             }
           : null,
         players: [
@@ -1336,8 +1993,19 @@ export function createSocial({
             name: card?.name ?? null,
             tag: await kit.tags.tagFor(playerTarget(acct)),
             bot: false,
+            ...(withYou ? { withYou } : {}),
           },
-          ...(other ? [{ side: other, name: null, tag: null, bot: true }] : []),
+          ...(other
+            ? [
+                {
+                  side: other,
+                  name: botName(level),
+                  tag: null,
+                  bot: true,
+                  level,
+                },
+              ]
+            : []),
         ],
         expired: true,
       },
@@ -1357,6 +2025,7 @@ export function createSocial({
     }
     if (route.name === "account/pitches") return myPitches(req);
     if (route.name === "account/watch") return listWatch(req);
+    if (route.name === "account/games") return myGames(req);
     if (route.name === "account/device")
       return req.method === "PUT" ? putDevice(req, msg) : delDevice(req, msg);
     const code = codeIn(path);
@@ -1370,6 +2039,8 @@ export function createSocial({
       if (!isObject(msg)) fail("bad-message", "Send an object.");
       return changeScene(req, code, msg);
     }
+    if (route.name === "pitch/players") return playersOf(req, code);
+    if (route.name === "pitch/open-again") return openAgain(req, code);
     if (req.method === "GET") return getPlace(req, code);
     if (!isObject(msg)) fail("bad-message", "Send an object.");
     return putPlace(req, code, msg);
@@ -1380,8 +2051,10 @@ export function createSocial({
     exportOf,
     removeAccount,
     seconds,
-    // playing there (a claimed seat, accounts.mjs claimRoute) watches it
-    autoWatch: (id, code) => autoWatch(store, id, code, { limits, now }),
+    // a claimed seat's game in the account's log (accounts.mjs claimRoute)
+    claimed,
+    // a signed-in match on one device in the account's log (core.mjs game)
+    deviceLogged,
     // the pitches a player card names (accounts.mjs cardToken)
     playedMost,
   };
@@ -1437,6 +2110,10 @@ export function createWatch({
       const id = w.sk.slice("watcher#".length);
       // never to someone on the pitch: they caused the join, or are in the lobby
       if (on.has(id)) continue;
+      // only to a follow by a tap: a watch playing there added before the 3.0 polish
+      // (`auto`) is not one (its row may be gone too: the account stopped following)
+      const follow = await store.get(`acct#${id}`, `watch#${pitch}`);
+      if (!follow || follow.auto === true) continue;
       if (!(await store.claim(w.pk, w.sk, "pushed", t - limits.watchGap, t)))
         continue;
       out.pushed++;
@@ -1486,12 +2163,21 @@ export function createWatch({
   // `counted`: one who played before the pitch had a place is counted at their first
   // match after it has one. Best effort: what fails is logged, and the keep is taken
   // all the same.
-  async function keep({ pitch, at, made, n, accounts = [] }) {
+  async function keep({
+    pitch,
+    at,
+    made,
+    n,
+    accounts = [],
+    seats = null,
+    watched = [],
+  }) {
     // the game's tag (API.md "Tags"): every game kept on a pitch, a Quick Pitch's
     // included. One that fails is logged; the backfill gives it.
+    let gtag = null;
     if (Number.isSafeInteger(made) && Number.isSafeInteger(n))
       try {
-        await tags.assign(pitchGameTarget(pitch, made, n));
+        gtag = await tags.assign(pitchGameTarget(pitch, made, n));
       } catch (error) {
         failed("game tag", error);
       }
@@ -1515,8 +2201,6 @@ export function createWatch({
         });
         if (fresh)
           await store.put({ pk: `acct#${id}`, sk: `played#${pitch}`, at });
-        // playing there watches it (autoWatch: never a house pitch or one they stopped)
-        await autoWatch(store, id, pitch, { limits, now });
         await store.countOnce(
           { pk: `pitch#${pitch}`, sk: `player#${id}`, flag: "counted" },
           { pk: `pitch#${pitch}`, sk: "place", field: "regulars" },
@@ -1525,6 +2209,49 @@ export function createWatch({
     } catch (error) {
       failed("place tally", error);
     }
+    // the game in each player's and watcher's log, and its friends (a Quick Pitch's
+    // too: the log is the players', not the pitch's). Its result comes with the verify.
+    if (seats && Number.isSafeInteger(made) && Number.isSafeInteger(n))
+      try {
+        await logGame(store, tags, {
+          code: pitch,
+          at,
+          made,
+          n,
+          seats,
+          gtag,
+          watched: watchedOf(watched, limits.watchedMax),
+        });
+      } catch (error) {
+        failed("games log", error);
+      }
+  }
+
+  // A kept match verified (core.mjs verify): who won, on each seat account's row in
+  // its log, the claimed seats' too. A row the keep has not written yet is left alone.
+  async function verified({ code, item }) {
+    const winner = winnerOf(item);
+    if (!winner || !Number.isSafeInteger(item?.made)) return;
+    const sk = logKey(item.v, pitchSource(code, item.made, item.n));
+    const sides = new Map();
+    for (const side of ["A", "B"])
+      for (const a of item.accounts?.[side] ?? [])
+        if (typeof a === "string" && ACCT.test(a) && !sides.has(a))
+          sides.set(a, side);
+    const claims = `claim#${pad(item.made, 13)}#${pad(item.n, 4)}#`;
+    for (const r of await store.query(`pitch#${code}`))
+      if (r.sk.startsWith(claims) && typeof r.acct === "string") {
+        const side = r.sk.slice(claims.length, claims.length + 1);
+        if ((side === "A" || side === "B") && !sides.has(r.acct))
+          sides.set(r.acct, side);
+      }
+    for (const [id, side] of sides)
+      await store.edit(
+        `acct#${id}`,
+        sk,
+        { set: { won: side === winner } },
+        { equals: { kind: "pitch" } },
+      );
   }
 
   // The pitch server reads the record when a pitch opens (a signed `record` push):
@@ -1549,7 +2276,7 @@ export function createWatch({
     );
   }
 
-  return { lobby, keep, record, opened };
+  return { lobby, keep, verified, record, opened };
 }
 
 const HEADERS = {

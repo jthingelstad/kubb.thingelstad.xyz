@@ -10,7 +10,7 @@ import {
   statePush,
 } from "./push.mjs";
 import { overFacts, startFacts } from "./product.mjs";
-import { seatAccounts } from "./social.mjs";
+import { seatAccounts, seatsOfMatch } from "./social.mjs";
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -231,6 +231,9 @@ export function createPushReceiver({
             made: p.made,
             n: p.body.n,
             accounts: seatAccounts(p.body),
+            // each seat, and the signed-in observers: the players' games log
+            seats: seatsOfMatch(p.body.meta, p.body.accounts),
+            watched: p.body.watched ?? [],
           });
       }
       await askVerify(p);

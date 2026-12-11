@@ -115,6 +115,8 @@ export const PRODUCT_FIELDS = Object.freeze({
   },
   // a pitch's owner pulled up stakes (`DELETE pitch/<code>`)
   "pitch-stakes": {},
+  // an owner opened a faded pitch again (`POST pitch/<code>/open-again`)
+  "pitch-reopen": {},
   // a tag was looked up (`GET tag/<TAG>`, Throwing Wood 3.0): what it named, or none
   "tag-lookup": { kind: oneOf(["player", "pitch", "game", "none"]) },
   // a pitch was watched, or no longer (`PUT` or `DELETE account/watch/<code>`)

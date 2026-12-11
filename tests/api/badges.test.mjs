@@ -478,12 +478,21 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(rec.accounts, 2);
     assert.deepEqual(rec.opponents, [a.id]);
     assert.equal(rec.host, false);
-    // a seat claimed is a pitch played on: the guest now watches it
+    // a seat claimed follows nothing (a follow is a tap: the 3.0 polish), and the
+    // game is in the guest's games log, the host their friend
     const w = await s.call("GET", "/account/watch", { cookie: g.cookie });
+    assert.deepEqual(w.json.watching, []);
+    const games = await s.call("GET", "/account/games", { cookie: g.cookie });
+    assert.equal(games.status, 200, games.body);
+    assert.equal(games.json.games.length, 1);
+    const [game] = games.json.games;
+    assert.equal(game.kind, "pitch");
     assert.deepEqual(
-      w.json.watching.map((x) => [x.code, x.auto]),
-      [[CODE, true]],
+      game.vs.map((p) => p.tag),
+      [(await s.store.get(`acct#${a.id}`, "tag"))?.tag ?? null],
     );
+    assert.equal((await s.store.get(`acct#${g.id}`, `with#${a.id}`))?.games, 1);
+    assert.equal((await s.store.get(`acct#${a.id}`, `with#${g.id}`))?.games, 1);
     // once: neither the guest again nor anyone else
     assert.equal((await claim(g, { pitch: CODE, n: 1, proof })).status, 409);
     assert.equal(
@@ -565,6 +574,23 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(again.status, 200);
     assert.equal(again.json.tag, first.json.tag);
     assert.equal((await rows(s.store, a.id, "match#device#")).length, 1);
+    // the Backyard's game in the account's log, once (API.md "Your games")
+    const logged = await rows(s.store, a.id, "log#");
+    assert.equal(logged.length, 1);
+    assert.equal(logged[0].kind, "device");
+    assert.equal(logged[0].gtag, first.json.tag);
+    const games = (await s.call("GET", "/account/games", { cookie: a.cookie }))
+      .json.games;
+    assert.deepEqual(
+      games.map((g) => [
+        g.kind,
+        g.tag,
+        g.pitch,
+        g.with,
+        g.vs.map((p) => p.name),
+      ]),
+      [["device", first.json.tag, null, [], ["Club Bot"]]],
+    );
     const looked = await s.call("GET", `/tag/${first.json.tag.slice(1)}`);
     assert.equal(looked.status, 200);
     assert.equal(looked.json.kind, "game");

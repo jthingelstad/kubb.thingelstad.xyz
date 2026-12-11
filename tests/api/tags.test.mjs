@@ -121,7 +121,7 @@ function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
     return JSON.parse(res.body);
   }
   // a whole game n on a pitch: its kept replay and the action that ended it
-  async function game(pitch, n, accounts) {
+  async function game(pitch, n, accounts, meta = {}) {
     await push(
       "keep",
       pitch,
@@ -129,7 +129,7 @@ function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
         n,
         at: t,
         started: T0,
-        meta: {},
+        meta,
         h0: "h",
         log: [{ a: { t: "x" }, h: "h1", ts: T0 }],
         ...(accounts ? { accounts } : {}),
@@ -274,7 +274,7 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(ex.json.places[0].tag, p.tag);
   });
 
-  test(`${kind}: GET tag/<TAG> answers a player, never their id, address or city`, async () => {
+  test(`${kind}: GET tag/<TAG> answers a player, never their id or address`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("a@example.com");
     assert.equal((await s.card(a.cookie)).status, 200);
@@ -293,6 +293,8 @@ for (const kind of ["memory", "dynamo"]) {
         king: "day-king",
         country: null,
         pitches: [], // the Open pitches its card names (none played yet)
+        pitchList: [], // the same, whole (the 3.0 polish)
+        pitchesTotal: 0,
       });
     }
     assert.ok(
@@ -361,6 +363,51 @@ for (const kind of ["memory", "dynamo"]) {
     const late = (await s.call("GET", `/tag/${bare(line.tag)}`)).json;
     assert.equal(late.game.expired, true);
     assert.equal(late.replay, null);
+  });
+
+  test(`${kind}: a game's tag names the bot by its level, a deleted player as gone, the games shared with you`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("a@example.com");
+    const b = await s.signIn("b@example.com");
+    await s.card(a.cookie);
+    const p = (await s.make(a.cookie, { mode: "invite" })).json.pitch;
+    await s.game(
+      p.code,
+      1,
+      { A: [a.id], B: [null] },
+      {
+        cpu: "B",
+        setup: { teams: { B: { players: [{ cpu: true, level: "pro" }] } } },
+      },
+    );
+    s.advance(1000);
+    await s.game(p.code, 2, { A: [a.id], B: [b.id] });
+    const lines = (await s.call("GET", "/replay", { query: `pitch=${p.code}` }))
+      .json.games;
+    const tagOfGame = (n) => lines.find((g) => g.n === n).tag;
+    const one = (await s.call("GET", `/tag/${bare(tagOfGame(1))}`)).json.game;
+    assert.deepEqual(
+      one.players.map((x) => [x.side, x.name, x.bot, x.level ?? null]),
+      [
+        ["A", "Mighty Maple", false, null],
+        ["B", "Pro Bot", true, "pro"],
+      ],
+    );
+    assert.equal(one.result.computer.side, "B");
+    const two = await s.call("GET", `/tag/${bare(tagOfGame(2))}`, {
+      cookie: b.cookie,
+    });
+    assert.equal(two.json.game.players.find((x) => x.tag === a.tag).withYou, 1);
+    await s.call("DELETE", "/account", { cookie: b.cookie });
+    const gone = (await s.call("GET", `/tag/${bare(tagOfGame(2))}`)).json.game
+      .players[1];
+    assert.deepEqual(gone, {
+      side: "B",
+      name: null,
+      tag: null,
+      bot: false,
+      gone: true,
+    });
   });
 
   test(`${kind}: an unknown or malformed tag is 404, and lookups are capped by network`, async () => {
