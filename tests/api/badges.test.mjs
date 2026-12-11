@@ -531,13 +531,12 @@ for (const kind of ["memory", "dynamo"]) {
       });
     // kept now, or (the second seat's facts not in yet) when the match is: either way
     // the game is in the log
-    for (const [who, key] of [
-      [g, GUEST_KEY],
-      [h, OTHER_KEY],
-    ]) {
-      const res = await claim(who, key);
+    // at once: each sees the other's claim row, and the pair still counts once
+    for (const res of await Promise.all([
+      claim(g, GUEST_KEY),
+      claim(h, OTHER_KEY),
+    ]))
       assert.ok([200, 202].includes(res.status), res.body);
-    }
     // every pair, once
     for (const [x, y] of [
       [g, h],
