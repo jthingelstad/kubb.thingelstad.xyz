@@ -1703,9 +1703,13 @@ export class Game {
   // The player has started to aim (a press on the pitch, the meter or a tray plate,
   // a slider, STAND or an aim key): the last throw's verdict goes at once, so it never
   // stands over what is aimed at (docs/SYSTEM.md "The verdict").
+  // A cue that waited for the verdict (showCard) goes with it: the player is already
+  // aiming, and a press would have dropped it had it been up.
   aimInput() {
-    if (this.phase === "aim" && this.result && this.mayAct())
+    if (this.phase === "aim" && this.result && this.mayAct()) {
       this.result.age = Math.max(this.result.age, tune.flagFor);
+      this.cardWait = false;
+    }
   }
 
   standAt(fx, fy, phase) {
