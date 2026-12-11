@@ -722,17 +722,31 @@ test("only /e/ may be framed; every other route keeps DENY and 'none'", async ()
   assert.equal(key.HeadersConfig.HeaderBehavior, "none");
 });
 
-test("the pages function reads one table and nothing else; only the distribution invokes it", async () => {
+test("the pages function reads its two tables and nothing else; only the distribution invokes it", async () => {
   const site = await json("infra/site.json");
   const R = site.Resources;
+  // a statement behind a condition (Fn::If, else nothing) counts as itself
   const statements =
-    R.PagesRole.Properties.Policies[0].PolicyDocument.Statement;
+    R.PagesRole.Properties.Policies[0].PolicyDocument.Statement.map(
+      (s) => s["Fn::If"]?.[1] ?? s,
+    );
   const actions = statements.flatMap((s) => [s.Action].flat());
   assert.deepEqual(actions.sort(), [
+    "dynamodb:GetItem",
     "dynamodb:GetItem",
     "logs:CreateLogStream",
     "logs:PutLogEvents",
   ]);
+  // the pitches table and the accounts table (the pitch's record), pitch#* keys alone
+  const reads = statements.filter((s) => s.Action === "dynamodb:GetItem");
+  assert.deepEqual(
+    reads.map((s) => s.Resource["Fn::Sub"].split("table/")[1]).sort(),
+    ["${AccountsTable}", "${PitchTable}"],
+  );
+  for (const s of reads)
+    assert.deepEqual(s.Condition, {
+      "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["pitch#*"] },
+    });
   assert.ok(!JSON.stringify(R.PagesRole).includes("s3:"), "no bucket");
   const grant = R.PagesAccess.Properties.PolicyDocument.Statement;
   assert.equal(grant.length, 1);

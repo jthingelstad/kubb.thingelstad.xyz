@@ -19,6 +19,12 @@
       "AllowedPattern": "^$|^[A-Za-z0-9_.-]+$",
       "Description": "The table the pages and reel functions read: the pitches table (stack throwing-wood-pitches output TableName). Empty leaves both functions out."
     },
+    "AccountsTable": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^[A-Za-z0-9_.-]+$",
+      "Description": "The table holding each pitch's record (sk place: its name, tag and scene), which the pages function reads for a link's preview: the accounts table (stack throwing-wood-pitches output AccountsTableName). Empty leaves the read out: a link previews unnamed."
+    },
     "ReelsCodeKey": {
       "Type": "String",
       "Default": "",
@@ -61,6 +67,12 @@
       "Fn::And": [
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "PagesCodeKey" }, ""] }] },
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "PitchTable" }, ""] }] }
+      ]
+    },
+    "HasPagesPlaces": {
+      "Fn::And": [
+        { "Condition": "HasPages" },
+        { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "AccountsTable" }, ""] }] }
       ]
     },
     "HasReels": {
@@ -873,7 +885,7 @@
       "Type": "AWS::IAM::Role",
       "Condition": "HasPages",
       "Properties": {
-        "Description": "Pitch pages function: reads a pitch's state, kept replay and reel, writes its own logs",
+        "Description": "Pitch pages function: reads a pitch's state, kept replay, reel and record, writes its own logs",
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
           "Statement": [
@@ -902,6 +914,25 @@
                       "dynamodb:LeadingKeys": ["pitch#*"]
                     }
                   }
+                },
+                {
+                  "Fn::If": [
+                    "HasPagesPlaces",
+                    {
+                      "Sid": "ReadPlaces",
+                      "Effect": "Allow",
+                      "Action": "dynamodb:GetItem",
+                      "Resource": {
+                        "Fn::Sub": "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${AccountsTable}"
+                      },
+                      "Condition": {
+                        "ForAllValues:StringLike": {
+                          "dynamodb:LeadingKeys": ["pitch#*"]
+                        }
+                      }
+                    },
+                    { "Ref": "AWS::NoValue" }
+                  ]
                 },
                 {
                   "Sid": "OwnLogs",
@@ -947,6 +978,13 @@
           "MaxConcurrencyPerEnvironment": 8,
           "EnvironmentVariables": {
             "TABLE": { "Ref": "PitchTable" },
+            "ACCOUNTS_TABLE": {
+              "Fn::If": [
+                "HasPagesPlaces",
+                { "Ref": "AccountsTable" },
+                { "Ref": "AWS::NoValue" }
+              ]
+            },
             "SITE": "https://throwingwood.com"
           },
           "TelemetryConfig": {

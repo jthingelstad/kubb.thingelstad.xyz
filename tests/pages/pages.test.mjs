@@ -19,6 +19,7 @@ import {
   SCENE_WORDS,
   readPitch,
   liveItem,
+  pitchLoader,
   resultOf,
   verified,
 } from "../../backend/pages/pitch.mjs";
@@ -1098,4 +1099,60 @@ test("the preview's scene words are the game's", async () => {
   const { sceneName } = await import("../../src/render/scenes.js");
   for (const [id, word] of Object.entries(SCENE_WORDS))
     assert.equal(word, sceneName(id), id);
+});
+
+// The live tables (2026-12-11): the pitch's record lives in the api's accounts table,
+// beside nothing the pitches table holds. A single-store fixture hid that the page read
+// the record from the pitches table, where it never is, so no named pitch ever
+// previewed by its name.
+test("pitchLoader: the open record from the pitches table, the place from the accounts table", async () => {
+  const M = 1765400000000;
+  const code = "abcd2345";
+  const tables = {
+    pitches: {
+      [`pitch#${code}`]: {
+        open: { made: M, host: "Cheerful Cedar", exp: 2e9 },
+      },
+    },
+    accounts: {
+      [`pitch#${code}`]: {
+        place: { name: "TeamSPS Kubb", scene: "tournament" },
+      },
+    },
+  };
+  const asked = [];
+  const get = async (table, { pk, sk }, fields) => {
+    asked.push(`${table} ${sk}`);
+    assert.ok(Array.isArray(fields) && fields.length);
+    return tables[table]?.[pk]?.[sk];
+  };
+  const load = pitchLoader({
+    get,
+    table: "pitches",
+    accounts: "accounts",
+    now: () => M / 1000,
+  });
+  const s = pitchState(await load(code));
+  assert.equal(s.state, "waiting");
+  assert.equal(s.pitch, "TeamSPS Kubb");
+  const p = previewOf(s);
+  assert.equal(p.title, "TeamSPS Kubb");
+  assert.equal(p.description, "Cheerful Cedar invites you · Tournament");
+  // the record is asked of the accounts table alone; nothing else is
+  assert.deepEqual(
+    asked.filter((a) => a.endsWith(" place")),
+    ["accounts place"],
+  );
+  assert.ok(
+    asked
+      .filter((a) => !a.endsWith(" place"))
+      .every((a) => a.startsWith("pitches ")),
+  );
+  // the record in the pitches table is never read as the pitch's
+  tables.pitches[`pitch#${code}`].place = { name: "Wrong Table" };
+  delete tables.accounts[`pitch#${code}`];
+  assert.notEqual(pitchState(await load(code)).pitch, "Wrong Table");
+  // no accounts table: unnamed, as before the record
+  const bare = pitchLoader({ get, table: "pitches", now: () => M / 1000 });
+  assert.equal(pitchState(await bare(code)).pitch ?? null, null);
 });

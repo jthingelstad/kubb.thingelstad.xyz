@@ -322,7 +322,27 @@ export function liveItem(sk, item, now) {
   return item.exp > now ? item : null;
 }
 
-export async function readPitch(item, code) {
+// The page's load(code) over the two tables: `get(table, { pk, sk }, fields)` reads one
+// item. The pitch's state, open record, replays and reels are in `table` (the pitches
+// table); its record, sk "place", in `accounts` (the api's accounts table). Without
+// `accounts` the pitch has no record here and previews unnamed.
+export function pitchLoader({
+  get,
+  table,
+  accounts = null,
+  now = () => Date.now() / 1000,
+}) {
+  const reader = (t) => async (pk, sk, fields) =>
+    liveItem(sk, await get(t, { pk, sk }, fields), now());
+  const item = reader(table);
+  const place = accounts ? reader(accounts) : async () => null;
+  return (code) => readPitch(item, code, { place });
+}
+
+// `place` reads the pitch's record (sk "place"), which the api keeps in the accounts
+// table, not the pitches table `item` reads (main.mjs ACCOUNTS_TABLE); one reader for
+// both where one store holds everything (the api's tests).
+export async function readPitch(item, code, { place: placeItem = item } = {}) {
   const pk = `pitch#${code}`;
   const st = await item(pk, "state", [
     "sealed",
@@ -379,7 +399,7 @@ export async function readPitch(item, code) {
       "checked",
     ]),
     // the pitch's record (3.0): its name and tag, unless its stakes are pulled up
-    item(pk, "place", ["name", "faded", "tag", "scene"]),
+    placeItem(pk, "place", ["name", "faded", "tag", "scene"]),
   ]);
   const open = op ? { made: op.made, host: op.host ?? null } : null;
   const place = pl
