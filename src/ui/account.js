@@ -346,9 +346,14 @@ export function openSignIn(
       role: "status",
       "data-test": "signin-status",
     });
-    const again = button(T.newCode, () => askEmail(address), "quiet you-inline", {
-      "data-test": "signin-again",
-    });
+    const again = button(
+      T.newCode,
+      () => askEmail(address),
+      "quiet you-inline",
+      {
+        "data-test": "signin-again",
+      },
+    );
     const enter = button(T.signIn, () => go(), "go", {
       "data-default": true,
       "data-test": "signin-verify",
@@ -662,9 +667,11 @@ export function openCardEditor(
 export function confirmDelete(root, { api, onGone, tag = null }) {
   return confirmSheet(root, {
     title: T.removeTitle,
-    lines: [T.removeGoes, tag ? T.removeStays(tag) : null, T.removeFinal].filter(
-      Boolean,
-    ),
+    lines: [
+      T.removeGoes,
+      tag ? T.removeStays(tag) : null,
+      T.removeFinal,
+    ].filter(Boolean),
     act: T.remove,
     test: "delete",
     sayFail: (err) => accountWords(err),
@@ -784,7 +791,9 @@ export function accountSection({
 
   function drawTop() {
     if (account === undefined)
-      return [h("p.you-muted", { "data-test": "account-checking" }, "Checking...")];
+      return [
+        h("p.you-muted", { "data-test": "account-checking" }, "Checking..."),
+      ];
     if (account === null)
       return [
         h(
@@ -815,10 +824,7 @@ export function accountSection({
         : h(
             "div.you-top",
             { "data-test": "account-card" },
-            h(
-              "p.you-top-head",
-              h("span.you-label", YOU_TEXT.whatPlayersSee),
-            ),
+            h("p.you-top-head", h("span.you-label", YOU_TEXT.whatPlayersSee)),
             h("p", T.noCard),
             button(T.makeCard, () => editCard(true), "", {
               "data-test": "account-edit",

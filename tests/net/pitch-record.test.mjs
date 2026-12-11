@@ -208,7 +208,10 @@ test("the 3.0 polish's calls: who played here, open again, a tag with the sessio
         })
       : /open-again/.test(url)
         ? json(200, { pitch: { code: CODE, faded: null } })
-        : json(200, { kind: "player", player: { tag: "#KAZHAMV2", name: "Kai" } }),
+        : json(200, {
+            kind: "player",
+            player: { tag: "#KAZHAMV2", name: "Kai" },
+          }),
   );
   const api = findingApi({ base: "/api", fetch });
   const page = await api.pitchPlayers(CODE, { sort: "last", cursor: "c1" });

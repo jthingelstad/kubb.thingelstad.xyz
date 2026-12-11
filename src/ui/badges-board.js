@@ -305,7 +305,11 @@ function detail(b, theirs = false) {
           h("b", one ? b.name : (LEVEL_NAMES[name] ?? name)),
           h(
             "span",
-            got ? gotItOn(b.earned?.[name] ?? b.earned?.at) : i === b.level ? way : T.notYet,
+            got
+              ? gotItOn(b.earned?.[name] ?? b.earned?.at)
+              : i === b.level
+                ? way
+                : T.notYet,
           ),
         );
       }),
@@ -404,7 +408,12 @@ export function openBadges(
         { "data-test": "badges-summary" },
         theirs
           ? T.theirCount(earned.length, model.badges.length)
-          : T.summary(earned.length, model.badges.length, model.levels, model.of),
+          : T.summary(
+              earned.length,
+              model.badges.length,
+              model.levels,
+              model.of,
+            ),
       ),
       segBar({
         choices,

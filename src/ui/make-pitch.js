@@ -114,9 +114,7 @@ export function makePitchCard({
   onCancel,
 }) {
   let picked = choices.some(([v]) => v === scene) ? scene : choices[0][0];
-  const modes = nearby
-    ? M.modes
-    : M.modes.filter(([v]) => v !== "nearby");
+  const modes = nearby ? M.modes : M.modes.filter(([v]) => v !== "nearby");
   // a guest's pitch is a Quick Pitch: Invite only, no PIN, nothing listed
   const quick = !signedIn && !!onSignIn;
   let chosen = !quick && modes.some(([v]) => v === mode) ? mode : "invite";

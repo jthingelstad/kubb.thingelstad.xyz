@@ -62,7 +62,10 @@ test("your pitches: each in one group, made beats played beats following", () =>
     [g.made, g.played, g.following].map((l) => l.map((p) => p.code)),
     [["aaaaaaaa"], ["bbbbbbbb", "dddddddd"], ["cccccccc"]],
   );
-  assert.equal(YOU_TEXT.yourLead(33), "33 pitches. The ones you made come first.");
+  assert.equal(
+    YOU_TEXT.yourLead(33),
+    "33 pitches. The ones you made come first.",
+  );
 });
 
 test("a pitch's line on your profile and in Your pitches", () => {
@@ -128,7 +131,10 @@ test("a pitch's card: its scene and mode, its facts, never a code", () => {
   assert.deepEqual(pitchFacts({ games: 3, on: null }, NOW).rest, []);
   // the risky choice is never the gold one (the Confirms board)
   assert.equal(PITCH_CARD_TEXT.stakes, "PULL UP STAKES");
-  assert.equal(PITCH_CARD_TEXT.stakesTitle("Kelp Cove"), "Pull up stakes at Kelp Cove?");
+  assert.equal(
+    PITCH_CARD_TEXT.stakesTitle("Kelp Cove"),
+    "Pull up stakes at Kelp Cove?",
+  );
   assert.equal(PITCH_CARD_TEXT.follow, "FOLLOW");
   assert.equal(PITCH_CARD_TEXT.unfollow, "UNFOLLOW");
   // a profile, never a card: the word stays off the screen
