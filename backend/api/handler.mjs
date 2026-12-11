@@ -147,6 +147,12 @@ export function runtimeSecrets(env, read = secretsManagerReader) {
 export function accountsFromEnv(env, { client, read, fetch } = {}) {
   if (!env.ACCOUNTS_TABLE || !env.MAIL_FROM) return null;
   const keys = runtimeSecrets(env, read);
+  const cardKey = env.CARD_KEY_ARN
+    ? cachedSecret({
+        read: (read ?? secretsManagerReader)(env.CARD_KEY_ARN),
+        what: "card key",
+      })
+    : async () => null;
   return {
     store: dynamoAccountsStore({ client, table: env.ACCOUNTS_TABLE }),
     sendMail: sesMailer({
@@ -167,21 +173,11 @@ export function accountsFromEnv(env, { client, read, fetch } = {}) {
     },
     cookie: { name: "__Host-tw_session", secure: true },
     signinOrigin: env.SIGNIN_ORIGIN || "https://play.throwingwood.com",
-    cardKey: env.CARD_KEY_ARN
-      ? cachedSecret({
-          read: (read ?? secretsManagerReader)(env.CARD_KEY_ARN),
-          what: "card key",
-        })
-      : async () => null,
-    // who is on each pitch now, the pitch server's signed GET /live (pitch-list.mjs)
-    live: env.PUSH_PROD_SECRET_ARN
-      ? liveReader({
-          key: cachedSecret({
-            read: (read ?? secretsManagerReader)(env.PUSH_PROD_SECRET_ARN),
-          }),
-          fetch,
-          log: logLine,
-        })
+    cardKey,
+    // who is on each pitch now, the pitch server's GET /live (pitch-list.mjs), signed
+    // with the card key (pitch server 34), so this function never holds the push key
+    live: env.CARD_KEY_ARN
+      ? liveReader({ key: cardKey, fetch, log: logLine })
       : null,
   };
 }

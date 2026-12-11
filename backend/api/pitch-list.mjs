@@ -45,9 +45,10 @@ export const foldName = (text) =>
     ? text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
     : "";
 
-// The signature GET /live takes: sha256=<hex HMAC-SHA256 of "live <at>">.
+// The signature GET /live takes (pitch server 34): sha256=<hex HMAC-SHA256 of
+// "throwing-wood live <at>">, keyed by the card key.
 export const liveSignature = (key, at) =>
-  `sha256=${createHmac("sha256", key).update(`live ${at}`).digest("hex")}`;
+  `sha256=${createHmac("sha256", key).update(`throwing-wood live ${at}`).digest("hex")}`;
 
 // The pitch server's live read, kept `liveMs`: a Map of code to its /live row, or null
 // when there is no key, the read fails, answers other than 200 or takes too long (logged
@@ -115,7 +116,8 @@ export function liveReader({
 
 // A lasting Open (or Open nearby) pitch's row in the list index: pk `list#open`, sk
 // `pitch#<code>`. What the list ranks and filters without reading each record; whether
-// it has faded is worked out at read from `last`, `made` and `reopened`.
+// it has faded is worked out at read from `last`, `made`, `changed` (a place from before
+// 3.0 with no game: fadeFrom in social.mjs) and `reopened`.
 export function indexRow(code, row, { shownName, tag = null, mode }) {
   const name = shownName(row.name);
   return {
@@ -127,6 +129,11 @@ export function indexRow(code, row, { shownName, tag = null, mode }) {
     mode,
     made: row.made ?? null,
     last: row.last ?? null,
+    ...(row.made == null &&
+    row.last == null &&
+    Number.isSafeInteger(row.changed)
+      ? { changed: row.changed }
+      : {}),
     games: row.games ?? 0,
     tag: tag ?? row.tag ?? null,
     pin: typeof row.pinHash === "string" || typeof row.pin === "string",

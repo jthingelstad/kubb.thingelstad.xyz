@@ -11,10 +11,11 @@ import {
   memoryAccountsStore,
 } from "../../backend/api/accounts-store.mjs";
 import { fakePlaces } from "../../backend/api/accounts-services.mjs";
-import { SOCIAL_LIMITS } from "../../backend/api/social.mjs";
+import { SOCIAL_LIMITS, fadedAt } from "../../backend/api/social.mjs";
 import {
   LIST_LIMITS,
   foldName,
+  indexRow,
   liveReader,
   liveSignature,
   rankRows,
@@ -28,8 +29,25 @@ import { fakeDynamo } from "./fake-dynamo.mjs";
 const T0 = Date.UTC(2026, 11, 11, 18, 0, 0);
 const DAY = 24 * 3600 * 1000;
 const ORIGIN = "https://play.throwingwood.com";
-const SECRET = "test-push-key";
+const SECRET = "test-card-key";
 const POINT = { lat: 45, lon: -93.3 };
+
+test("indexRow: a place from before 3.0 with no game fades from its last change", () => {
+  const shownName = (n) => n ?? "A pitch";
+  const old = { name: "Old", changed: T0, games: 0 };
+  const row = indexRow("acrnacrn", old, { shownName, mode: "open" });
+  assert.equal(row.changed, T0);
+  assert.equal(fadedAt(row, T0 + 89 * DAY), null);
+  assert.equal(fadedAt(row, T0 + 91 * DAY), fadedAt(old, T0 + 91 * DAY));
+  assert.ok(fadedAt(row, T0 + 91 * DAY) !== null);
+  // a made pitch carries no `changed`: its making counts
+  const made = indexRow(
+    "acrnacrn",
+    { ...old, made: T0 },
+    { shownName, mode: "open" },
+  );
+  assert.equal(made.changed, undefined);
+});
 
 test("foldName: lower case, accents off", () => {
   assert.equal(foldName("Café Ängen"), "cafe angen");
@@ -41,7 +59,7 @@ test("the live signature is the one the pitch server checks", async () => {
   const at = "1795280938959";
   assert.equal(
     liveSignature(SECRET, at),
-    `sha256=${await workerSign(SECRET, `live ${at}`)}`,
+    `sha256=${await workerSign(SECRET, `throwing-wood live ${at}`)}`,
   );
 });
 

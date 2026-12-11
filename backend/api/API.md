@@ -1151,7 +1151,8 @@ pitches, pitchList, pitchesTotal, withYou? } }`, what the card already shows the
   `pitches` are each pitch's typed name, else its tag; the signed card (`card.mjs`
   `pitchesOf`) takes only names the game makes until the pitch server takes these too.
   The 3.0 polish (2026-12-11) adds, beside the fields the 3.0 apps read unchanged:
-  `city` `{ name, region }`, only when the player set one; `earned`, `{ <badge id>: ms }`,
+  `city` `{ name, region }`, whenever the player's card has one, including a city set
+  before this release; saving the card with `city` null removes it; `earned`, `{ <badge id>: ms }`,
   when each badge reached the level `badges` shows; `pitchList`, the same Open and Open
   nearby pitches whole, `{ tag, name, scene, games, made, code }` (`games` the player's
   there, `made` true for one they made), their most games first, at most 3, never one
@@ -1318,7 +1319,7 @@ pitch may take that long to show to others. `tools/list-backfill.mjs` wrote the 
 the pitches made before it (a dry run by default, `--write` to write; it only adds rows).
 
 **Who is on now.** The client function reads the pitch server's `GET /live` (PROTOCOL.md
-"live"), signed with the production push key (`x-live-at`, `x-live-signature`), at most
+"live"), signed with the card key (`x-live-at`, `x-live-signature`; pitch server 34 and later), at most
 once every 5 seconds, waiting at most 2.5 seconds. A failed read (a 404, a timeout, no
 key) is a `warn` line in the log and a list ranked without it; the call never fails for
 it. The same read fills a pitch record's `on` (players and watchers now; 0 for a pitch
