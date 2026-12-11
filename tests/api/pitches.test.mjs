@@ -445,6 +445,74 @@ for (const kind of ["memory", "dynamo"]) {
     assert.ok(await s.store.get(`acct#${b.id}`, `played#${p.code}`));
   });
 
+  test(`${kind}: the owner changes the scene; mode and PIN stay; the record follows`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    const p = (await s.make(a.cookie, { mode: "open", pin: "4321" })).json
+      .pitch;
+    const put = (code, body, cookie) =>
+      s.call("PUT", `/pitch/${code}/scene`, { body, cookie });
+    assert.equal((await put(p.code, { scene: "snow" })).status, 401);
+    const notOwner = await put(p.code, { scene: "snow" }, b.cookie);
+    assert.equal(notOwner.status, 403);
+    assert.equal(notOwner.json.error, "not-owner");
+    assert.equal(
+      (await put(p.code, { scene: "moon" }, a.cookie)).json.error,
+      "bad-scene",
+    );
+    assert.equal(
+      (await put(p.code, "snow", a.cookie)).json.error,
+      "bad-message",
+    );
+    assert.equal(
+      (await put("k7mpq2rstwab", { scene: "snow" }, a.cookie)).status,
+      404,
+    );
+    s.advance(1000);
+    const ok = await put(p.code, { scene: "snow" }, a.cookie);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.json.pitch.scene, "snow");
+    assert.equal(ok.json.pitch.mode, "open");
+    assert.equal(ok.json.pitch.mine, true);
+    assert.equal(ok.json.pitch.pinCode, "4321");
+    assert.equal(ok.json.pitch.tag, p.tag);
+    // the same scene again changes nothing
+    assert.equal((await put(p.code, { scene: "snow" }, a.cookie)).status, 200);
+    const row = await s.store.get(`pitch#${p.code}`, "place");
+    assert.equal(row.scene, "snow");
+    assert.equal(row.mode, "open");
+    assert.equal(row.pin, "4321");
+    // everyone reads it, and so does the pitch server, still fixed
+    assert.equal(
+      (await s.call("GET", `/pitch/${p.code}`)).json.pitch.scene,
+      "snow",
+    );
+    const r = (await s.record(p.code)).json.pitch;
+    assert.equal(r.scene, "snow");
+    assert.equal(r.fixed, true);
+    assert.equal(r.open, true);
+    // a Quick Pitch has no owner
+    const q = (await s.make(null, { quick: true })).json.pitch;
+    assert.equal(
+      (await put(q.code, { scene: "snow" }, a.cookie)).json.error,
+      "not-owner",
+    );
+    // a pitch that has faded keeps its scene
+    await s.call("DELETE", `/pitch/${p.code}`, { cookie: a.cookie });
+    const faded = await put(p.code, { scene: "mars" }, a.cookie);
+    assert.equal(faded.status, 409);
+    assert.equal(faded.json.error, "faded");
+    assert.ok(
+      s.lines.some(
+        (l) =>
+          l.event === "request" &&
+          l.route === "pitch/scene" &&
+          l.method === "PUT",
+      ),
+    );
+  });
+
   test(`${kind}: account/pitches: made, played and followed; newest game first; the cap; the fade`, async () => {
     const s = setup({
       kind,
