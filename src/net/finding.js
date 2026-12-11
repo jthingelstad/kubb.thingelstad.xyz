@@ -18,6 +18,7 @@
 // "Bot" is the word in these new pieces (Jamie, 2026-12-08: "'bot' is a better name than
 // 'computer'"); the rest of the game says "computer" until the rename lands everywhere.
 import { apiCall, ApiError } from "./api.js";
+import { readTag, tagApi } from "./tags.js";
 
 export const HOUSE_LEVELS = Object.freeze(["beginner", "club", "pro"]);
 export const LEVEL_WORD = Object.freeze({
@@ -413,6 +414,37 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
     pullUpStakes(code) {
       return call(`pitch/${encodeURIComponent(code)}`, { method: "DELETE" });
     },
+    // GET pitch/<code>/players (the 3.0 polish): who played here, 20 a page, the maker
+    // first; sort "games" or "last" -> { players, total, next }
+    async pitchPlayers(code, { sort = "games", cursor = null } = {}) {
+      const query = { sort };
+      if (cursor) query.cursor = cursor;
+      const r = await call(`pitch/${encodeURIComponent(code)}/players`, {
+        query,
+      });
+      return {
+        players: Array.isArray(r.players) ? r.players : [],
+        total: Number.isSafeInteger(r.total) ? r.total : 0,
+        next: typeof r.next === "string" && r.next ? r.next : null,
+      };
+    },
+    // POST pitch/<code>/open-again (the 3.0 polish): the owner opens a faded pitch
+    // again -> the pitch as its owner reads it
+    async openAgain(code) {
+      return (
+        (
+          await call(`pitch/${encodeURIComponent(code)}/open-again`, {
+            method: "POST",
+            body: {},
+          })
+        ).pitch ?? null
+      );
+    },
+    // GET tag/<TAG>: a player's, pitch's or game's public card (src/net/tags.js)
+    lookup(tag) {
+      return tagApi({ base, fetch, credentials: "same-origin" }).lookup(tag);
+    },
+    // GET account/watch: the pitches the player follows (401 signed out)
     async watching() {
       const r = await call("account/watch");
       return Array.isArray(r.watching)
@@ -551,6 +583,10 @@ export function cardOf(member) {
   // carries them (PROTOCOL.md 3b), read as strictly: the Player board's sheet shows them
   const city = cityOf(c.city);
   if (city) out.city = city;
+  // the account's tag (PROTOCOL.md "The player's tag on the card"): VIEW PROFILE opens
+  // their Player page from it (src/ui/you.js openPlayer)
+  const tag = readTag(c.tag);
+  if (tag) out.tag = tag;
   const badges = badgesOf(c.badges);
   if (badges) out.badges = badges;
   // the pitches they play on most (3.0: Open pitches only, names only), when the card

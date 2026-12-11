@@ -140,7 +140,11 @@ async function makePitch(
       ),
     );
   }
-  if (pin) await page.fill("[data-test=make-pitch-pin]", pin);
+  if (pin) {
+    // the PIN is Off, then On and its four boxes (the MakePitch board)
+    await page.click('[data-test=make-pitch-pin-row] .seg [data-value="on"]');
+    await page.fill("[data-test=make-pitch-pin]", pin);
+  }
   await page.click("[data-test=make-pitch-go]");
   await page.waitForSelector("[data-test=lobby]");
   await page.waitForFunction(
@@ -867,21 +871,19 @@ browserTest(
           .count(),
         0,
       );
-      // VIEW PROFILE: their whole profile, every badge (no bars)
+      // VIEW PROFILE: their Player page, from their tag (face, name, badges, pitches)
       await guest.click("[data-test=player-view]");
-      await guest.waitForSelector("[data-test=player-badges]");
-      assert.ok(
-        (await guest.locator("[data-test=player-badge]").count()) >= 21,
-      );
-      assert.match(
-        await guest.textContent("[data-test=player-levels]"),
-        /^\d+ of \d+ levels$/,
-      );
+      await guest.waitForSelector("[data-test=player-page-top-name]");
       assert.equal(
-        await guest.locator("[data-test=player-sheet] .badge-bar").count(),
-        0,
+        (await guest.textContent("[data-test=player-page-top-name]")).trim(),
+        "Mighty Maple",
       );
+      await guest.waitForSelector(
+        "[data-test=player-page] [data-test=you-badges]",
+      );
+      await guest.waitForSelector("[data-test=player-page-pitches]");
       await guest.click("[data-test=player-done]");
+      assert.equal(await guest.locator("[data-test=player-page]").count(), 0);
       assert.equal(await guest.locator("[data-test=player-sheet]").count(), 0);
       assert.equal(
         await guest.$eval("[data-test=lobby]", (e) => !!e.closest("[inert]")),
@@ -976,22 +978,22 @@ browserTest(
     const guest = await newPage("Bold Birch");
     try {
       await signIn(host, testAddress("pin-host"), "Mighty Maple");
-      // Your profile on a wide screen (signed in with a profile, web 1.81.0): the
-      // profile at the left, its Settings at the right, and no stray "null"
+      // Your profile (the 3.0 polish's Profile board): one column, its Settings a
+      // section under it at every width, and no stray "null"
       await host.goto(`${env.base}/settings/?${over("pitches,accounts")}`);
       await host.waitForSelector("[data-test=account-card]");
       assert.equal(
         await host.textContent("[data-test=settings-title]"),
         "Your profile",
       );
-      const [dv, ac] = await host.evaluate(() =>
-        [".settings-device", ".settings-account"].map((s) =>
+      const [card, dv] = await host.evaluate(() =>
+        ["[data-test=account-card]", ".settings-device"].map((s) =>
           document.querySelector(s).getBoundingClientRect().toJSON(),
         ),
       );
-      assert.ok(dv.left >= ac.right, "Settings beside the profile");
+      assert.ok(dv.top >= card.bottom, "Settings under the profile");
       assert.doesNotMatch(
-        await host.textContent(".settings-account"),
+        await host.textContent("[data-test=settings]"),
         /\bnull\b/,
       );
       // the PIN is asked when the pitch is made (2.1.2), four numbers or none
@@ -1200,11 +1202,11 @@ browserTest(
       );
       assert.match(
         await maker.textContent("[data-test=make-pitch-name]"),
-        /Name\s*\(optional\)/,
+        /Name\s*\(you can skip it\)/,
       );
       assert.equal(
-        await maker.textContent("[data-test=make-pitch-name-note]"),
-        "Leave it empty and the pitch goes by its tag.",
+        await maker.textContent("[data-test=make-pitch-name-typed-said]"),
+        "Leave it empty and the pitch goes by its tag. We check every name is kind.",
       );
       await maker.fill("[data-test=make-pitch-name-typed]", "Ab");
       assert.equal(
@@ -1301,6 +1303,9 @@ browserTest(
       );
       await maker.click("[data-test=make-pitch-scene-night]");
       await maker.click('.make-pitch .seg [data-value="open"]');
+      await maker.click(
+        '[data-test=make-pitch-pin-row] .seg [data-value="on"]',
+      );
       await maker.fill("[data-test=make-pitch-pin]", "0420");
       await maker.click("[data-test=make-pitch-go]");
       await maker.waitForSelector("[data-test=lobby]");
@@ -1450,13 +1455,13 @@ browserTest(
         await maker.locator("[data-test=pitch-card-tag]").count(),
         0,
       );
-      assert.equal(
+      assert.match(
         await maker.textContent("[data-test=pitch-card-line]"),
-        "Camping · Open",
+        /^Camping · Open · \s*PIN$/,
       );
-      assert.equal(
+      assert.match(
         await maker.textContent("[data-test=pitch-card-games]"),
-        "No games played here yet",
+        /^0 games/,
       );
       // its scene's picture is the same drawn postcard the row shows
       await maker.waitForFunction(
@@ -1499,13 +1504,14 @@ browserTest(
       );
       await maker.click("[data-test=pitch-card-scene-picker-cancel]");
       await maker.waitForSelector(picker, { state: "detached" });
-      assert.match(
+      assert.equal(
         await maker.textContent("[data-test=pitch-card-pin]"),
-        /0420/,
+        "PIN 0420Only you see it.",
       );
       assert.match(
         await maker.textContent("[data-test=pitch-card-regulars]"),
-        /No regulars yet/,
+        // the maker is its first player, before any game
+        /^Played here\s*1 player\s*You\s*0 games$/,
       );
       assert.ok(
         (
@@ -1641,9 +1647,18 @@ browserTest(
       assert.equal(await other.$(`${row} [data-test*=follow]`), null);
       await other.click(`${row} [data-test=pick-row-card]`);
       await other.waitForSelector("[data-test=pitch-card-name]");
-      assert.equal(
+      // its PIN is said by a lock and the word (the PitchCard board), never its digits
+      assert.match(
         await other.textContent("[data-test=pitch-card-line]"),
-        "Beach · Invite only",
+        /^Beach · Invite · \s*PIN$/,
+      );
+      // signed in: the card says it is followed, with UNFOLLOW
+      await other.waitForSelector(
+        "[data-test=pitch-card-following][data-following='1']",
+      );
+      assert.equal(
+        await other.textContent("[data-test=pitch-card-follow]"),
+        "UNFOLLOW",
       );
       assert.equal(await other.$("[data-test=pitch-card-pin]"), null);
       assert.equal(await other.$("[data-test=pitch-card-stakes]"), null);
@@ -1657,6 +1672,36 @@ browserTest(
         () => !document.querySelector("[data-test=pitch-card]"),
       );
       assert.deepEqual(other.errors, []);
+      // a guest (no account) sees neither FOLLOW nor Following on the same card, and
+      // nothing asks them to sign in in its place (Jamie, 2026-12-11: "you can only
+      // follow a pitch if you have an account")
+      const guest = await newPage("Calm Cedar");
+      try {
+        await mockList(guest, () =>
+          listOf([
+            listRow({
+              code,
+              name: "Acorn Green",
+              scene: "beach",
+              mode: "invite",
+            }),
+          ]),
+        );
+        await guest.goto(`${env.base}/play/?${over("pitches,accounts")}`);
+        await guest.waitForSelector(row, { timeout: 30000 });
+        await guest.click(`${row} [data-test=pick-row-card]`);
+        await guest.waitForSelector("[data-test=pitch-card-name]");
+        await guest.waitForSelector("[data-test=pitch-card-games]");
+        assert.equal(await guest.$("[data-test=pitch-card-follow]"), null);
+        assert.equal(await guest.$("[data-test=pitch-card-following]"), null);
+        assert.doesNotMatch(
+          await guest.textContent("[data-test=pitch-card]"),
+          /FOLLOW|Following|SIGN IN/,
+        );
+        assert.deepEqual(guest.errors, []);
+      } finally {
+        await close(guest);
+      }
     } finally {
       await close(maker, other);
     }

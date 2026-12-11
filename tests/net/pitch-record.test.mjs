@@ -197,3 +197,42 @@ test("a faded pitch's refusal is final and carries its name and scene", async ()
   assert.equal(failed, err);
   assert.equal(c.status, "closed");
 });
+
+test("the 3.0 polish's calls: who played here, open again, a tag with the session", async () => {
+  const { fetch, calls } = fakeFetch((url) =>
+    /players/.test(url)
+      ? json(200, {
+          players: [{ name: "Kai", tag: "#KAZHAMV2", games: 4, maker: true }],
+          total: 28,
+          next: "c2",
+        })
+      : /open-again/.test(url)
+        ? json(200, { pitch: { code: CODE, faded: null } })
+        : json(200, { kind: "player", player: { tag: "#KAZHAMV2", name: "Kai" } }),
+  );
+  const api = findingApi({ base: "/api", fetch });
+  const page = await api.pitchPlayers(CODE, { sort: "last", cursor: "c1" });
+  assert.equal(page.total, 28);
+  assert.equal(page.next, "c2");
+  assert.equal(page.players[0].maker, true);
+  assert.match(
+    calls[0].url,
+    new RegExp(`/api/pitch/${CODE}/players\\?sort=last&cursor=c1$`),
+  );
+  assert.equal((await api.openAgain(CODE)).faded, null);
+  assert.equal(calls[1].init.method, "POST");
+  assert.match(calls[1].url, new RegExp(`/api/pitch/${CODE}/open-again$`));
+  // the Player page's lookup carries the session, for "14 games with you"
+  await api.lookup("#KAZHAMV2");
+  assert.match(calls[2].url, /\/api\/tag\/KAZHAMV2$/);
+  assert.equal(calls[2].init.credentials, "same-origin");
+});
+
+test("who played here: an answer missing its parts reads as an empty last page", async () => {
+  const api = findingApi({ base: "/api", fetch: async () => json(200, {}) });
+  assert.deepEqual(await api.pitchPlayers(CODE), {
+    players: [],
+    total: 0,
+    next: null,
+  });
+});

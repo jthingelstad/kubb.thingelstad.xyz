@@ -15,7 +15,8 @@ const words = (o) =>
     .filter((v) => typeof v === "string");
 
 test("a profile, never a card", () => {
-  assert.equal(ACCOUNT_TEXT.editCard, "EDIT PROFILE");
+  // the profile's own EDIT sits beside "What players see" (the Profile board)
+  assert.equal(ACCOUNT_TEXT.editCard, "EDIT");
   assert.equal(ACCOUNT_TEXT.makeCard, "MAKE YOUR PROFILE");
   assert.equal(ACCOUNT_TEXT.cardTitle, "Your profile");
   assert.equal(HOME_ACCOUNT_TEXT.makeCard, "MAKE YOUR PROFILE");

@@ -2,7 +2,8 @@
 // the name of each pitch they make, and names stay "completely family friendly" with
 // nobody reviewing them). Only while /versions.json's `social.typedNames` is on, and only
 // for a signed-in player: their own name (the profile card) and a lasting pitch's name
-// (the pitch card). The picker and SHUFFLE stay the easy way; typing is beside them.
+// (the making card). Since web 1.92.0 (the 3.0 polish) the field stands alone, with no
+// picker or SHUFFLE beside it.
 //
 // Two checks, as the player types and when they save:
 //   * the engine's shape, live (names.typed, src/game/names.js): length, letters,
@@ -13,7 +14,8 @@
 //     word list and Claude Haiku. A refusal (`bad-name`, with `why`, `suggestions` and
 //     `picker`) is said under the field, with up to three family-friendly names close to
 //     it as buttons to take; `picker` true (no suggestion passed, the check could not
-//     run, or typing is off) sends the player back to the picker.
+//     run, or typing is off) calls onPicker when a caller gives one; else the why's
+//     words are said under the field.
 //
 //   const field = typedNameField({ names, kind, text, label, key, onPicker, why })
 //   (why: the caller's own words for some why codes, over TYPED_WORDS.why)
@@ -70,6 +72,9 @@ export function typedNameField({
   key,
   onPicker = null,
   why = null,
+  // the line under the field while nothing is typed (the profile's own words)
+  hint = null,
+  placeholder = null,
 }) {
   const id = `${key}-typed`;
   const WHY = why ? { ...W.why, ...why } : W.why;
@@ -81,7 +86,7 @@ export function typedNameField({
     autocapitalize: "words",
     spellcheck: "false",
     enterkeyhint: "done",
-    placeholder: W.placeholder[kind] ?? "",
+    placeholder: placeholder ?? W.placeholder[kind] ?? "",
     "aria-label": label,
     "aria-describedby": `${id}-said`,
     "data-test": `${key}-typed`,
@@ -115,7 +120,7 @@ export function typedNameField({
     chips.hidden = true;
     chips.replaceChildren();
     const r = shape();
-    if (!r) said.textContent = W.hint;
+    if (!r) said.textContent = hint ?? W.hint;
     else if (r.ok) said.textContent = W.ok;
     else said.textContent = WHY[r.why] ?? WHY.never;
   }

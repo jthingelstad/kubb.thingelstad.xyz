@@ -26,65 +26,90 @@ import { typedNameField, TYPED_WORDS } from "./typed-name.js";
 import { socialOn } from "../net/social.js";
 import { segBar } from "./seg.js";
 import { kingPicker, kingChoices } from "./king-picker.js";
-import { avatarImg, avatarName } from "./art.js";
-import { badgesRow, openBadges } from "./badges-board.js";
+import { avatarChoices, avatarName } from "./art.js";
+import { badgesModel, openBadges } from "./badges-board.js";
+import {
+  PROFILE_PITCHES,
+  SCENE_NAMES,
+  YOU_TEXT,
+  badgeShelf,
+  confirmSheet,
+  kingLine,
+  openYourPitches,
+  pitchRow,
+  profileLine,
+  profileTop,
+  sectionHead,
+  shareTag,
+} from "./you.js";
+import { openPitchCard } from "./pitch-card.js";
 import { badgeList as servedBadges, loadBadgeList } from "../net/badge-list.js";
 import {
   accountWords,
   canSend,
   cityText,
+  cleanCode,
   validCode,
   validEmail,
 } from "../net/account.js";
 import { mountTurnstile } from "../net/turnstile.js";
-import { tagLine } from "./tag-line.js";
 
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
   section: "Account",
-  pitchesMost: "PITCHES YOU PLAY ON MOST",
-  pitchGames: (n) => (n === 1 ? "1 game" : `${n} games`),
+  pitches: "Pitches",
+  earnTitle: "Earn badges",
   signedOut:
-    "Optional. An account keeps your profile and your badges. Your email is never shown to other players.",
+    "Sign in to use your own name, earn badges, keep your pitches and play as you on any device.",
   signIn: "SIGN IN",
   sheetTitle: "Sign in",
   sheetLead:
-    "We will send a link and a six-digit code to your email. No other player ever sees it.",
+    "We send a six-digit code to your email. No player ever sees your email.",
   email: "Email",
   over13: "I'm 13 or older",
-  newsletter: "Send me the Throwing Wood newsletter",
-  send: "SEND",
+  newsletter: "Send me the newsletter",
+  send: "SEND CODE",
+  notNow: "NOT NOW",
   back: "BACK",
-  codeTitle: "Check your mail",
+  codeTitle: "Check your email",
   codeLead: (email) =>
-    `We sent a link and a six-digit code to ${email}. Both work for 15 minutes.`,
+    `We sent a code to ${email}. Type it here, or tap the link in the email.`,
   code: "Six-digit code",
-  newCode: "SEND A NEW CODE",
-  signedInAs: (email) => `Signed in as ${email}. No other player sees it.`,
-  editCard: "EDIT PROFILE",
+  codeWorks: "The code works for 15 minutes.",
+  newCode: "Send a new one",
+  newCodeNow: "Send a new code",
+  codeWrong: "That code didn't work. Check the newest email.",
+  signedInAs: (email) => `Signed in as ${email}.`,
+  linkCopied: "Your profile's link is copied.",
+  editCard: "EDIT",
   makeCard: "MAKE YOUR PROFILE",
-  noCard: "No profile yet.",
+  noCard: "No profile yet. Make one so players see your name and king.",
   newsletterRow: "Newsletter",
   signOut: "SIGN OUT",
   signOutEverywhere: "SIGN OUT EVERYWHERE",
   download: "DOWNLOAD MY DATA",
   remove: "DELETE ACCOUNT",
+  // asking first (the Confirms board)
   removeTitle: "Delete your account?",
-  removeLead:
-    "This removes your email, your profile and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone.",
-  keep: "KEEP IT",
-  // SIGN OUT EVERYWHERE asks first, as DELETE ACCOUNT does (QA 2026-12-10)
+  removeGoes: "Your name, profile, badges and pitches go for good.",
+  removeStays: (tag) =>
+    `Games you played stay in the other players' logs under your tag, ${tag}.`,
+  removeFinal: "This can't be undone.",
   everywhereTitle: "Sign out everywhere?",
   everywhereLead:
-    "This signs you out on every phone and browser, this one too. Your account and profile stay. Sign in again with your email.",
-  stay: "STAY SIGNED IN",
+    "Every phone and browser signed in as you signs out. Your games and badges stay.",
   cardTitle: "Your profile",
-  cardLead:
-    "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country.",
-  name: "Name",
-  king: "Avatar",
+  cardLead: "This is what other players see.",
+  name: "Your name",
+  nameNote: "Your real name or a nickname. We check every name is kind.",
+  unkind: "Pick another name. That one isn't kind.",
+  king: "Your king",
+  kingNote: (name, n) =>
+    name
+      ? `${name}. ${n} to pick from, swipe for more.`
+      : `${n} to pick from, swipe for more.`,
   city: "City",
-  cityOptional: "Optional.",
+  skip: "(you can skip it)",
   cityRemove: "REMOVE",
   cityPrompt: "Search for your city",
   cityNone: "No city by that name. Try another spelling.",
@@ -92,6 +117,9 @@ export const ACCOUNT_TEXT = {
   later: "LATER",
 };
 const T = ACCOUNT_TEXT;
+
+// How many avatars there are to pick from
+const avatarCount = (choices) => avatarChoices(choices).length;
 
 const NEWSLETTER = [
   ["on", "On"],
@@ -161,7 +189,7 @@ export function openSignIn(
     email: startEmail = "",
   },
 ) {
-  const body = h("div.card.account-card", {
+  const body = h("div.card.account-card.you-form", {
     "data-test": "signin-sheet",
     role: "dialog",
     "aria-label": T.sheetTitle,
@@ -193,7 +221,8 @@ export function openSignIn(
     const news = check(T.newsletter, "signin-newsletter");
     const box = h("div.account-turnstile", { "data-test": "signin-turnstile" });
     const said = status("signin-status");
-    const send = button(T.send, () => go(), "go", {
+    // SEND CODE is plain until it can send, then the go button
+    const send = button(T.send, () => go(), "", {
       "data-default": true,
       "data-test": "signin-send",
       disabled: true,
@@ -204,6 +233,7 @@ export function openSignIn(
         over13: over13.input.checked,
         turnstile: token,
       });
+      send.classList.toggle("go", !send.disabled);
     };
     email.addEventListener("input", update);
     email.addEventListener("keydown", (e) => {
@@ -212,7 +242,7 @@ export function openSignIn(
     over13.input.addEventListener("change", update);
     body.replaceChildren(
       h("h2.display", T.sheetTitle),
-      h("p.opt-note", T.sheetLead),
+      h("p.you-muted", T.sheetLead),
       h(
         "label.account-label",
         { for: "signin-email" },
@@ -225,7 +255,7 @@ export function openSignIn(
       said,
       h(
         "div.card-foot",
-        button(T.back, () => ov.close(), "quiet", {
+        button(T.notNow, () => ov.close(), "quiet", {
           "data-test": "signin-back",
         }),
         send,
@@ -281,47 +311,84 @@ export function openSignIn(
     }
   }
 
+  // The code: six boxes over one real field (it takes a paste and the code a phone
+  // offers), the next box ringed in marigold
   function askCode(address) {
-    const code = h("input.account-field.account-code", {
+    const code = h("input.account-code-input", {
       type: "text",
       inputmode: "numeric",
       autocomplete: "one-time-code",
       maxlength: "7",
       spellcheck: "false",
+      "aria-label": T.code,
       "data-test": "signin-code",
       "data-first": true,
       id: "signin-code",
     });
-    const said = status("signin-status");
+    const cells = Array.from({ length: 6 }, () => h("span.account-code-box"));
+    const boxes = h(
+      "div.account-code-boxes",
+      { "data-test": "signin-boxes" },
+      cells,
+      code,
+    );
+    const paint = () => {
+      const digits = cleanCode(code.value).replace(/\D/g, "").slice(0, 6);
+      cells.forEach((c, i) => {
+        c.textContent = digits[i] ?? "";
+        c.classList.toggle(
+          "next",
+          document.activeElement === code && i === Math.min(digits.length, 5),
+        );
+      });
+    };
+    const said = h("p.account-ink", {
+      role: "status",
+      "data-test": "signin-status",
+    });
+    const again = button(T.newCode, () => askEmail(address), "quiet you-inline", {
+      "data-test": "signin-again",
+    });
     const enter = button(T.signIn, () => go(), "go", {
       "data-default": true,
       "data-test": "signin-verify",
       disabled: true,
     });
-    code.addEventListener("input", () => {
+    const update = () => {
       enter.disabled = !validCode(code.value);
+      paint();
+    };
+    code.addEventListener("input", () => {
+      said.textContent = "";
+      update();
     });
+    code.addEventListener("focus", paint);
+    code.addEventListener("blur", paint);
     code.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !enter.disabled) go();
     });
+    const works = h(
+      "p.you-muted",
+      { "data-test": "signin-works" },
+      T.codeWorks,
+      " ",
+      again,
+    );
     body.replaceChildren(
       h("h2.display", T.codeTitle),
-      h("p.opt-note", { "data-test": "signin-sent" }, T.codeLead(address)),
-      h(
-        "label.account-label",
-        { for: "signin-code" },
-        h("span.opt-label", T.code),
-      ),
-      code,
+      h("p.you-muted", { "data-test": "signin-sent" }, T.codeLead(address)),
+      boxes,
       said,
+      works,
       h(
         "div.card-foot",
-        button(T.newCode, () => askEmail(address), "quiet", {
-          "data-test": "signin-again",
+        button(T.back, () => askEmail(address), "quiet", {
+          "data-test": "signin-code-back",
         }),
         enter,
       ),
     );
+    paint();
     let busy = false;
     async function go() {
       if (busy || enter.disabled) return;
@@ -336,8 +403,19 @@ export function openSignIn(
         ov.close();
         onSignedIn?.(account);
       } catch (err) {
-        said.textContent = accountWords(err);
-        enter.disabled = !validCode(code.value);
+        // a wrong code and an old one get the same line, the boxes empty, and SEND A
+        // NEW CODE sits right under it
+        if (err?.code === "bad-code" || err?.code === "expired") {
+          said.textContent = T.codeWrong;
+          code.value = "";
+          again.textContent = T.newCodeNow;
+          works.replaceChildren(again);
+          code.focus();
+          update();
+        } else {
+          said.textContent = accountWords(err);
+          enter.disabled = !validCode(code.value);
+        }
       } finally {
         busy = false;
       }
@@ -453,63 +531,57 @@ export function openCardEditor(
   },
 ) {
   const card = account?.card ?? null;
-  const body = h("div.card.account-card", {
+  const body = h("div.card.account-card.you-form", {
     "data-test": "card-editor",
     role: "dialog",
     "aria-label": T.cardTitle,
   });
   const ov = overlay(root, body, { onClose });
-  // The name: the picker as Settings has it (src/ui/name-row.js: a button per word,
-  // four names to take and SHUFFLE THESE; the canvas's Names board, option A), which
-  // gives a generated name's text.
-  // A typed name (3.0) opens on the field; a generated one on the picker.
-  const cardTyped =
-    typeof card?.name === "string" && !names.passes("player", card.name);
-  const nameText = cardTyped ? name : (card?.name ?? name);
-  const row = nameBuilder({
-    names,
-    kind: "player",
-    text: nameText,
-    label: "Your name",
-    key: "card-name",
-  });
-  let typing = false;
+  // The name (the SignIn board's step 3): a field to type it, judged by the api, while
+  // typed names are on; else the picker the game's own names come from
+  // (src/ui/name-row.js), which gives a generated name's text.
+  const row = typed
+    ? null
+    : nameBuilder({
+        names,
+        kind: "player",
+        text: card?.name ?? name,
+        label: T.name,
+        key: "card-name",
+      });
   const field = typed
     ? typedNameField({
         names,
         kind: "player",
-        text: cardTyped ? card.name : "",
-        label: "Your name",
+        text: card?.name ?? "",
+        label: T.name,
         key: "card-name",
-        onPicker: () => showTyping(false),
+        hint: T.nameNote,
+        why: { words: T.unkind, judged: T.unkind, never: T.unkind },
       })
     : null;
-  const swap = typed
-    ? button("", () => showTyping(!typing), "small quiet", {
-        "data-test": "card-name-swap",
-      })
-    : null;
-  function showTyping(on) {
-    typing = !!on && !!field;
-    if (!field) return;
-    row.el.hidden = typing;
-    field.el.hidden = !typing;
-    swap.textContent = typing ? TYPED_WORDS.pick : TYPED_WORDS.type;
-    if (typing) field.focus();
-  }
   const said = status("card-status");
-  const save = button(T.save, () => go(), "go", {
+  // SAVE is plain until a name passes and a king is picked, then the go button
+  const save = button(T.save, () => go(), "", {
     "data-default": true,
     "data-test": "card-save",
     disabled: true,
   });
   let king = card?.king ?? null;
+  const choices = kingChoices(engine);
+  const kingSaid = h("p.you-muted", { "data-test": "card-king-said" });
   const update = () => {
-    // a name and a king; the city is optional
+    const named = field ? field.text != null : !!row?.text;
     save.disabled = !king;
+    save.classList.toggle("go", !!king && named);
+    kingSaid.textContent = T.kingNote(
+      king ? avatarName(king, choices) : null,
+      avatarCount(choices),
+    );
   };
+  field?.el.addEventListener("input", update);
   const kings = kingPicker({
-    choices: kingChoices(engine),
+    choices,
     value: king,
     onPick: (v) => {
       king = v;
@@ -525,26 +597,25 @@ export function openCardEditor(
   update();
   body.replaceChildren(
     h("h2.display", T.cardTitle),
-    h("p.opt-note", T.cardLead),
+    h("p.you-muted", T.cardLead),
     h(
       "div.opt.opt-name",
       { "data-test": "card-name-row" },
-      h("span.opt-label", T.name),
-      row.el,
+      h("label.opt-label", { for: "card-name-typed" }, T.name),
+      row?.el,
       field?.el,
-      swap,
     ),
     h(
-      "div.opt",
+      "div.opt.you-kings",
       { "data-test": "card-king" },
       h("span.opt-label", { id: "card-king-label" }, T.king),
       kings.el,
+      kingSaid,
     ),
     h(
       "div.opt",
       { "data-test": "card-city-row" },
-      h("span.opt-label", T.city),
-      h("p.opt-note", T.cityOptional),
+      h("span.opt-label", T.city, " ", h("span.you-aside", T.skip)),
       city.el,
     ),
     said,
@@ -557,29 +628,24 @@ export function openCardEditor(
     ),
   );
   kings.el.setAttribute("aria-labelledby", "card-king-label");
-  if (field) showTyping(cardTyped);
   let busy = false;
   async function go() {
     if (busy || save.disabled) return;
-    if (typing && !field.check()) return;
+    if (field && !field.check()) return;
     busy = true;
     save.disabled = true;
     said.textContent = "Saving...";
     try {
       const r = await api.saveCard({
-        name: typing ? field.text : row.text,
+        name: field ? field.text : row.text,
         king,
         city: city.value() ?? null,
       });
       onSaved?.(r.account);
       ov.close();
     } catch (err) {
-      // a typed name the api refused: said under the field, with its suggestions; when
-      // it sent the player back to the picker, said here
-      if (typing && field.refused(err))
-        said.textContent = typing
-          ? ""
-          : (TYPED_WORDS.why[err.body.why] ?? err.message);
+      // a typed name the api refused: said under the field, in one friendly line
+      if (field?.refused(err)) said.textContent = "";
       else said.textContent = accountWords(err);
       update();
     } finally {
@@ -591,83 +657,33 @@ export function openCardEditor(
 
 // ---------- leaving ----------
 
-export function confirmDelete(root, { api, onGone }) {
-  const said = status("delete-status");
-  const body = h(
-    "div.card.account-card",
-    {
-      "data-test": "delete-confirm",
-      role: "alertdialog",
-      "aria-label": T.removeTitle,
-    },
-    h("h2.display", T.removeTitle),
-    h("p", T.removeLead),
-    said,
-  );
-  const ov = overlay(root, body);
-  const remove = button(
-    T.remove,
-    async () => {
-      remove.disabled = true;
-      said.textContent = "Deleting...";
-      try {
-        await api.remove();
-        ov.close();
-        onGone?.();
-      } catch (err) {
-        said.textContent = accountWords(err);
-        remove.disabled = false;
-      }
-    },
-    "go",
-    { "data-test": "delete-yes" },
-  );
-  body.append(
-    h(
-      "div.card-foot",
-      button(T.keep, () => ov.close(), "", {
-        "data-default": true,
-        "data-test": "delete-no",
-      }),
-      remove,
+// DELETE ACCOUNT asks first (the Confirms board): what goes, what stays, CANCEL quiet
+// and DELETE ACCOUNT plain, never marigold.
+export function confirmDelete(root, { api, onGone, tag = null }) {
+  return confirmSheet(root, {
+    title: T.removeTitle,
+    lines: [T.removeGoes, tag ? T.removeStays(tag) : null, T.removeFinal].filter(
+      Boolean,
     ),
-  );
-  return ov;
+    act: T.remove,
+    test: "delete",
+    sayFail: (err) => accountWords(err),
+    onAct: async () => {
+      await api.remove();
+      onGone?.();
+    },
+  });
 }
 
-// SIGN OUT EVERYWHERE's question (DELETE ACCOUNT's pattern): STAY SIGNED IN first and
-// the default, SIGN OUT EVERYWHERE the go. onYes() does it.
+// SIGN OUT EVERYWHERE asks first, the same way. onYes() does it.
 export function confirmSignOutAll(root, { onYes }) {
-  const body = h(
-    "div.card.account-card",
-    {
-      "data-test": "signout-all-confirm",
-      role: "alertdialog",
-      "aria-label": T.everywhereTitle,
-    },
-    h("h2.display", T.everywhereTitle),
-    h("p", T.everywhereLead),
-  );
-  const ov = overlay(root, body);
-  body.append(
-    h(
-      "div.card-foot",
-      button(T.stay, () => ov.close(), "", {
-        "data-default": true,
-        "data-test": "signout-all-no",
-      }),
-      button(
-        T.signOutEverywhere,
-        () => {
-          ov.close();
-          onYes();
-        },
-        "go",
-        { "data-test": "signout-all-yes" },
-      ),
-    ),
-  );
-  return ov;
+  return confirmSheet(root, {
+    title: T.everywhereTitle,
+    lines: [T.everywhereLead],
+    act: T.signOutEverywhere,
+    test: "signout-all",
+    onAct: async () => onYes(),
+  });
 }
 
 // Everything the api keeps about the account, as a file.
@@ -686,18 +702,20 @@ export function saveFile(name, data) {
 
 // ---------- Settings' Account rows ----------
 
-// The pitches you play on most: account/pitches' `plays`, most first, then the latest
-// game, three at most; none you have not played on.
-export function topPlayed(list, n = 3) {
-  return (Array.isArray(list) ? list : [])
-    .filter((p) => Number.isSafeInteger(p?.plays) && p.plays > 0)
-    .sort((a, b) => b.plays - a.plays || (b.last ?? 0) - (a.last ?? 0))
-    .slice(0, n);
-}
-
 // root: where the sheets open (the page's #ui). device: the device's settings
 // (src/ui/settings.js prefsDevice or the game's), for the name a new card starts from
 // and to take the card's name when it is saved. save(name, data): a download (tests).
+//
+// The 3.0 polish (the canvas's Profile and Settings boards) splits it in two, which
+// Settings places around the device's rows (src/ui/settings.js settingsCard):
+//   top    signed in: "What players see" with EDIT, the face, name, king and city, the
+//          tag with COPY and SHARE; the badges' shelf; Pitches (three, SEE ALL). Signed
+//          out: the "Earn badges" card with SIGN IN.
+//   tail   signed in: "Account": who is signed in, the newsletter, SIGN OUT, SIGN OUT
+//          EVERYWHERE, DOWNLOAD MY DATA, and DELETE ACCOUNT quiet at the end. Signed
+//          out: nothing.
+// `el` holds both, for a caller that places them together. listen(fn) runs fn each time
+// they are drawn again.
 export function accountSection({
   root,
   api,
@@ -712,19 +730,33 @@ export function accountSection({
   onAccount = null,
   save = saveFile,
   // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
-  // card's avatar and the BADGES row under it show
+  // badges' shelf shows
   badges = null,
   // the pitch record's calls (src/net/finding.js findingApi), while pitches are on
-  // (socialOn("pitches")): the profile's pitches played on most show
+  // (socialOn("pitches")): the profile's Pitches show
   pitches = null,
+  // the scenes' pictures for a pitch card's scene picker (src/ui/pick-pitch.js
+  // flatSceneThumbs), or null
+  game = null,
+  // a pitch's link from its code (the page's local overrides carried)
+  pitchHref = (code) => `/p/${code}`,
 }) {
-  const el = h("div.account", { "data-test": "account" });
+  const top = h("div.account.account-top", { "data-test": "account" });
+  const tail = h("div.account.account-tail", { "data-test": "account-tail" });
+  const el = h("div.account-both", top, tail);
   let account;
   let mine = null; // the api's badges answer, once in
-  let played = []; // the pitches the account plays on most (3.0), once in
+  let listed = null; // account/pitches (3.0), once in
   const said = status("account-status");
+  const listeners = new Set();
 
-  const kingName = (id) => (id ? avatarName(id, kingChoices(engine)) : null);
+  const sceneNames = () => {
+    try {
+      return engine ? kingChoices(engine) : SCENE_NAMES;
+    } catch {
+      return SCENE_NAMES;
+    }
+  };
   // every badge: the served list (/badges.json, src/net/badge-list.js) once it is in,
   // else the newest engine's (badges.list, read once)
   let defs;
@@ -740,82 +772,114 @@ export function accountSection({
     return servedBadges(defs);
   };
 
-  function draw() {
-    const rows = [h("span.opt-label", T.section)];
-    if (account === undefined) {
-      rows.push(h("p.opt-note", "Checking..."));
-    } else if (account === null) {
-      rows.push(
-        h("p.opt-note", T.signedOut),
+  const openCard = (p) =>
+    openPitchCard(root, {
+      code: p.code,
+      api: pitches,
+      game,
+      href: pitchHref(p.code),
+      onFaded: () => loadPitches(account),
+      onChanged: () => loadPitches(account),
+    });
+
+  function drawTop() {
+    if (account === undefined)
+      return [h("p.you-muted", { "data-test": "account-checking" }, "Checking...")];
+    if (account === null)
+      return [
         h(
-          "div.row",
+          "section.you-earn",
+          { "data-test": "account-earn" },
+          h("h3.display", T.earnTitle),
+          h("p", T.signedOut),
           button(T.signIn, () => signIn(), "", {
             "data-test": "account-signin",
           }),
         ),
+      ];
+    const c = account.card;
+    const parts = [
+      c
+        ? profileTop({
+            name: c.name,
+            king: c.king,
+            line: kingLine(c.king, c.city, sceneNames()),
+            tag: account.tag,
+            edit: () => editCard(false),
+            share: async () => {
+              const got = await shareTag(account.tag);
+              if (got === "copied") said.textContent = T.linkCopied;
+            },
+            test: "account-card",
+          })
+        : h(
+            "div.you-top",
+            { "data-test": "account-card" },
+            h(
+              "p.you-top-head",
+              h("span.you-label", YOU_TEXT.whatPlayersSee),
+            ),
+            h("p", T.noCard),
+            button(T.makeCard, () => editCard(true), "", {
+              "data-test": "account-edit",
+            }),
+          ),
+    ];
+    if (badges && mine && badgeList()) {
+      const list = badgeList();
+      const model = badgesModel(list, mine);
+      parts.push(
+        badgeShelf({
+          model,
+          own: true,
+          onAll: () => openBadges(root, { list, mine }),
+          onBadge: (id) => openBadges(root, { list, mine, start: id }),
+        }),
       );
-    } else {
-      const c = account.card;
-      let king = null;
-      if (c && badges) {
-        king = avatarImg(c.king, 64);
-        king.classList.add("account-king");
-        king.dataset.test = "account-king";
-      }
-      rows.push(
-        c
-          ? h(
-              "div.account-summary",
-              { "data-test": "account-card" },
-              king,
-              h("span.account-name", c.name),
-              // the player's tag (3.0), small under the name, with COPY
-              tagLine(account.tag, { test: "account-tag" }),
-              h(
-                "span.account-detail",
-                [kingName(c.king), cityText(c.city)]
-                  .filter(Boolean)
-                  .join(" · "),
-              ),
-            )
-          : h("p.opt-note", T.noCard),
-        // the four newest coins and ALL BADGES (the Badges board)
-        badges && mine && badgeList()
-          ? badgesRow({
-              list: badgeList(),
-              mine,
-              onAll: (start) =>
-                openBadges(root, { list: badgeList(), mine, start }),
-            })
-          : null,
-        // the pitches you play on most: your games there, top three (3.0)
-        played.length
-          ? h(
-              "div.account-pitches",
-              { "data-test": "account-pitches" },
-              h("span.opt-label", T.pitchesMost),
-              h(
-                "ul.find-list",
-                played.map((p) =>
-                  h(
-                    "li.find-row",
-                    h("span.find-text", p.name),
-                    h("span.opt-note", T.pitchGames(p.plays)),
-                  ),
-                ),
-              ),
-            )
-          : null,
+    }
+    if (pitches && listed) {
+      const rows = listed.slice(0, PROFILE_PITCHES);
+      parts.push(
         h(
-          "p.opt-note",
+          "section.you-section",
+          { "data-test": "account-pitches" },
+          sectionHead(T.pitches, listed.length ? String(listed.length) : null),
+          rows.length
+            ? h(
+                "ul.you-rows",
+                rows.map((p) =>
+                  pitchRow(p, {
+                    line: profileLine(p),
+                    open: openCard,
+                    test: "account-pitch",
+                  }),
+                ),
+              )
+            : h("p.you-empty", YOU_TEXT.noPitchesOwn),
+          listed.length > PROFILE_PITCHES
+            ? button(
+                YOU_TEXT.seeAll(listed.length),
+                () => openYourPitches(root, { list: listed, open: openCard }),
+                "you-wide",
+                { "data-test": "account-pitches-all" },
+              )
+            : null,
+        ),
+      );
+    }
+    return parts;
+  }
+
+  function drawTail() {
+    if (!account) return [said];
+    return [
+      h(
+        "section.you-section.account-section",
+        h("h3.you-label.you-ink.settings-heading", T.section),
+        h(
+          "p.you-muted",
           { "data-test": "account-email" },
           T.signedInAs(account.email),
-        ),
-        h(
-          "div.row",
-          button(c ? T.editCard : T.makeCard, () => editCard(false), "", {
-            "data-test": "account-edit",
-          }),
         ),
         h(
           "div.opt",
@@ -830,7 +894,7 @@ export function accountSection({
           }).el,
         ),
         h(
-          "div.menu-grid.account-grid",
+          "div.account-stack",
           button(T.signOut, () => signOut(false), "", {
             "data-test": "account-signout",
           }),
@@ -838,32 +902,33 @@ export function accountSection({
             T.signOutEverywhere,
             () => confirmSignOutAll(root, { onYes: () => signOut(true) }),
             "",
-            {
-              "data-test": "account-signout-all",
-            },
+            { "data-test": "account-signout-all" },
           ),
           button(T.download, () => download(), "", {
             "data-test": "account-download",
           }),
-        ),
-        h(
-          "div.row",
           button(
             T.remove,
             () =>
               confirmDelete(root, {
                 api,
+                tag: account?.tag,
                 onGone: () => set(null, "Your account is deleted."),
               }),
             "quiet",
             { "data-test": "account-delete" },
           ),
         ),
-      );
-    }
-    rows.push(said);
-    // a row not there (the badges before they are read) is left out, never "null"
-    el.replaceChildren(...rows.filter(Boolean));
+      ),
+      said,
+    ];
+  }
+
+  function draw() {
+    // a part not there (the badges before they are read) is left out, never "null"
+    top.replaceChildren(...drawTop().filter(Boolean));
+    tail.replaceChildren(...drawTail().filter(Boolean));
+    for (const fn of listeners) fn();
   }
 
   function set(next, words = "") {
@@ -880,7 +945,7 @@ export function accountSection({
     } catch (err) {
       said.textContent = accountWords(err);
       if (err?.code === "signed-out") {
-        loadPlayed(null);
+        loadPitches(null);
         set(null, accountWords(err));
       }
     }
@@ -891,7 +956,7 @@ export function accountSection({
       api,
       turnstile,
       onSignedIn: (acc) => {
-        loadPlayed(acc);
+        loadPitches(acc);
         set(acc);
         if (!acc?.card) editCard(true);
       },
@@ -916,18 +981,18 @@ export function accountSection({
     });
   }
 
-  // The pitches played on most belong to one account: cleared when it changes, fetched
-  // for the new one, and an earlier account's late answer is dropped.
-  let playedFor = 0;
-  function loadPlayed(acc) {
-    const mine = ++playedFor;
-    played = [];
+  // The pitches belong to one account: cleared when it changes, fetched for the new one,
+  // and an earlier account's late answer is dropped.
+  let pitchesFor = 0;
+  function loadPitches(acc) {
+    const ask = ++pitchesFor;
+    listed = null;
     if (!acc || !pitches) return;
     pitches
       .myPitches()
       .then((list) => {
-        if (mine !== playedFor) return;
-        played = topPlayed(list);
+        if (ask !== pitchesFor) return;
+        listed = list;
         if (account) draw();
       })
       .catch(() => {});
@@ -936,7 +1001,7 @@ export function accountSection({
   async function signOut(everywhere) {
     try {
       await api.signOut(everywhere);
-      loadPlayed(null);
+      loadPitches(null);
       set(null, everywhere ? "Signed out on every device." : "Signed out.");
     } catch (err) {
       said.textContent = accountWords(err);
@@ -956,7 +1021,7 @@ export function accountSection({
   api
     .me()
     .then((acc) => {
-      loadPlayed(acc);
+      loadPitches(acc);
       set(acc);
       if (acc && badges) {
         badges
@@ -977,8 +1042,14 @@ export function accountSection({
     });
   return {
     el,
+    top,
+    tail,
     get account() {
       return account;
+    },
+    listen(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
     },
   };
 }

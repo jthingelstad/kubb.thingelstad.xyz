@@ -63,7 +63,12 @@ test("tag page: a player: name, avatar, country, badges, pitches and tag", async
         king: "beach-king",
         country: "Sweden",
         badges: { throws: [120, 2] },
-        pitches: ["Quiet Fjord", "Lucky Larch"],
+        pitches: 2,
+        pitchesTotal: 2,
+        pitchList: [
+          { tag: "#P2TCH5XY", name: "Quiet Fjord", scene: "beach", games: 4, made: true },
+          { tag: "#P3TCH5XY", name: null, scene: "snow", games: 2 },
+        ],
       },
     }),
     {
@@ -75,7 +80,8 @@ test("tag page: a player: name, avatar, country, badges, pitches and tag", async
   assert.deepEqual(asked, ["#K7QM3RXT"]);
   assert.equal(shown.state, "player");
   assert.equal(text(byTest(root, "tag-page-name")), "Mighty Maple");
-  assert.equal(text(byTest(root, "tag-page-line")), "Beach king · Sweden");
+  // the city only when they set one, never the country (the Player board)
+  assert.equal(text(byTest(root, "tag-page-line")), "Beach king");
   assert.equal(
     root.querySelector("[data-art]").dataset.art,
     "beach-king",
@@ -84,12 +90,13 @@ test("tag page: a player: name, avatar, country, badges, pitches and tag", async
   const tag = byTest(root, "tag-page-tag");
   assert.equal(text(tag.querySelector(".tag-text")), "#K7QM3RXT");
   assert.ok(byTest(root, "tag-page-badges"));
+  // each pitch by its name, else its tag, and a row opens it
+  const rows = allByTest(root, "tag-page-pitch");
   assert.deepEqual(
-    allByTest(root, "tag-page-pitches")[0]
-      .querySelectorAll(".find-text")
-      .map(text),
-    ["Quiet Fjord", "Lucky Larch"],
+    rows.map((r) => text(byTest(r, "you-row-name"))),
+    ["Quiet Fjord", "#P3TCH5XY"],
   );
+  assert.match(text(rows[0]), /Beach · made it · 4 games/);
   // no JOIN, no WATCH on a player
   assert.equal(byTest(root, "tag-page-join"), null);
   assert.equal(byTest(root, "tag-page-watch"), null);
@@ -114,7 +121,7 @@ test("tag page: a player with no badges and no engine still shows", async () => 
   assert.equal(byTest(root, "tag-page-pitches"), null);
   // nothing under the card is said in plain words, not an empty strip
   assert.match(text(byTest(root, "tag-page-badges-none")), /No badges yet/);
-  assert.match(text(byTest(root, "tag-page-pitches-none")), /No open pitches/);
+  assert.match(text(byTest(root, "tag-page-pitches-none")), /No pitches yet/);
 });
 
 const card = (o) => ({
@@ -141,7 +148,7 @@ test("tag page: an Open pitch: its card, its regulars, JOIN to its link", async 
   );
   assert.equal(text(byTest(root, "tag-page-name")), "Quiet Fjord");
   assert.equal(text(byTest(root, "tag-page-line")), "Beach · Open");
-  assert.equal(text(byTest(root, "tag-page-games")), "3 games played here");
+  assert.equal(text(byTest(root, "tag-page-games")), "3 games");
   assert.equal(
     text(byTest(root, "tag-page-tag").querySelector(".tag-text")),
     "#P2TCH5XY",
@@ -154,7 +161,7 @@ test("tag page: an Open pitch: its card, its regulars, JOIN to its link", async 
   assert.equal(text(join), T.join);
 });
 
-test("tag page: an Invite only pitch shows its name and Invite only, never a code", async () => {
+test("tag page: an Invite pitch shows its name and Invite, never a code", async () => {
   const { root } = await page(
     found({
       kind: "pitch",
@@ -162,7 +169,7 @@ test("tag page: an Invite only pitch shows its name and Invite only, never a cod
       pitch: card({ mode: "invite", join: false, players: [] }),
     }),
   );
-  assert.equal(text(byTest(root, "tag-page-line")), "Beach · Invite only");
+  assert.equal(text(byTest(root, "tag-page-line")), "Beach · Invite");
   assert.equal(byTest(root, "tag-page-join"), null);
   assert.equal(
     text(byTest(root, "tag-page-regulars")).includes(T.regularsNone),

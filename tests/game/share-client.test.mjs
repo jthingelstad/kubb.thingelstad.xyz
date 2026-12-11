@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, skipBadgeMoment, chooseWord } from "./browser.mjs";
+import { serve, open, skipBadgeMoment } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { devReelEngines, devShareChecker } from "../../tools/reels-dev.mjs";
 
@@ -98,9 +98,15 @@ browserTest(
       // SETTINGS opens over the card; a name picked there is the card's at once
       await page.click("[data-test=share-name-settings]");
       await page.waitForSelector(
-        "[data-test=settings] [data-test=settings-name]",
+        "[data-test=settings] [data-test=settings-name-row]",
       );
-      await chooseWord(page, "settings-name", 1);
+      await page.click("[data-test=settings-name-shuffle]");
+      await page.waitForFunction(
+        (n) =>
+          document.querySelector("[data-test=settings-name-text]")
+            ?.textContent !== n,
+        played,
+      );
       const picked = await page.textContent("[data-test=settings-name-text]");
       assert.notEqual(picked, played);
       // the card's redraw under Settings leaves the focus there (not on SHARE)

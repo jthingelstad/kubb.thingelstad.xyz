@@ -19,7 +19,6 @@ import {
   VIEWPORTS,
   SOCIAL_OFF,
   socialOff,
-  chooseWord,
   pickScene,
 } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
@@ -57,14 +56,24 @@ const pick = (page, row, value) =>
 
 const text = (page, t) => page.textContent(`[data-test=${t}]`);
 const visible = (page, t) => page.locator(`[data-test=${t}]`).isVisible();
-// steps a word on in its stepper (Settings); returns the word it shows then
-// the picker's word in `slot`: its sheet, another word (tests/game/browser.mjs)
-const stepWord = (page, key, slot) => chooseWord(page, key, slot);
+// Settings' SHUFFLE: a new made name; returns it
+async function shuffleName(page, before) {
+  await page.click("[data-test=settings-name-shuffle]");
+  await page.waitForFunction(
+    (n) =>
+      document.querySelector("[data-test=settings-name-text]")?.textContent !==
+      n,
+    before,
+  );
+  return text(page, "settings-name-text");
+}
 // MENU, then its SETTINGS: the device's rows
 async function openSettings(page) {
   await page.click("[data-test=menu]");
   await page.click("[data-test=menu-settings]");
-  await page.waitForSelector("[data-test=settings] [data-test=settings-name]");
+  await page.waitForSelector(
+    "[data-test=settings] [data-test=settings-name-row]",
+  );
 }
 const valid = (page, name) =>
   page.evaluate(
@@ -96,7 +105,7 @@ browserTest(
     try {
       await page.goto(env.base + "/");
       await page.click('a[href="/settings/"]');
-      await page.waitForSelector("[data-test=settings-name]");
+      await page.waitForSelector("[data-test=settings-name-row]");
       // the typed name is never shown: a generated one stands in its place
       const shown = await text(page, "settings-name-text");
       assert.notEqual(shown, "Aspen");
@@ -115,12 +124,10 @@ browserTest(
         "menu-level",
       ])
         assert.equal(await has(page, t), false, t);
-      // the second word stepped on: the first stays
+      // SHUFFLE spins another made name (the Settings board)
       const before = await text(page, "settings-name-text");
-      const word = await stepWord(page, "settings-name", 1);
-      assert.notEqual(word, before.split(" ")[1]);
-      const picked = await text(page, "settings-name-text");
-      assert.equal(picked.split(" ")[1], word);
+      const picked = await shuffleName(page, before);
+      assert.equal(await valid(page, picked), true, picked);
       assert.equal(await pref(page, "name"), picked);
       await pick(page, "menu-side", "left");
       await pick(page, "mute", "off");
@@ -155,141 +162,43 @@ browserTest(
 );
 
 browserTest(
-  "the first run rolls a name; the picker: a button per word opens its words by theme, four names to take, SHUFFLE THESE, by keyboard",
+  "the first run rolls a name; Settings shows it by the guest's face with SHUFFLE, which spins another, by keyboard",
   async () => {
     const page = await open(env, "/settings/", "desktop", { prefs: {} });
     try {
-      await page.waitForSelector("[data-test=settings-name]");
+      await page.waitForSelector("[data-test=settings-name-row]");
       const first = await text(page, "settings-name-text");
       assert.equal(await valid(page, first), true, first);
       assert.equal(await pref(page, "name"), first, "rolled and kept");
-      // a labelled group of native buttons: no text field, no KEEP, no reels or holds
-      assert.equal(
-        await page.getAttribute("[data-test=settings-name]", "role"),
-        "group",
-      );
-      assert.equal(
-        await page.getAttribute("[data-test=settings-name]", "aria-label"),
-        "Your name",
-      );
-      for (const sel of [
-        "input",
-        "select",
-        "[data-test*=lock]",
-        "[data-test*=hold]",
-        "[data-test*=reel]",
-        "button:has-text('KEEP')",
-        "button:has-text('SPIN')",
-        "button:has-text('SURPRISE ME')",
-      ])
+      // the 3.0 polish's Settings board: no word pickers, no text field, no picker
+      // sheet; the name, the face it plays with and SHUFFLE
+      for (const sel of ["input", "select", ".name-word", ".name-suggest"])
         assert.equal(
-          await page.locator(`[data-test=settings-name] ${sel}`).count(),
+          await page.locator(`[data-test=settings-name-row] ${sel}`).count(),
           0,
           `no ${sel}`,
         );
-      // a button per word, showing the word, saying what it is
-      const [w0, w1] = first.split(" ");
-      assert.equal(await text(page, "settings-name-word-0"), w0);
-      assert.equal(await text(page, "settings-name-word-1"), w1);
       assert.equal(
-        await page.getAttribute(
-          "[data-test=settings-name-word-1]",
-          "aria-label",
-        ),
-        `Tree: ${w1}. Choose another`,
+        await page.textContent("[data-test=settings-name-shuffle]"),
+        "SHUFFLE",
       );
-      // the tree's sheet: every tree that makes a name with the first word, by theme
-      await page.click("[data-test=settings-name-word-1]");
-      await page.waitForSelector("[data-test=settings-name-sheet]");
-      const sheet = await page.evaluate(() => ({
-        title: document.querySelector("[data-test=settings-name-sheet] h2")
-          .textContent,
-        groups: [
-          ...document.querySelectorAll(
-            "[data-test=settings-name-sheet] .name-group-title",
-          ),
-        ].map((e) => e.textContent),
-        words: [
-          ...document.querySelectorAll("[data-test=settings-name-choice]"),
-        ].map((e) => e.dataset.word),
-        pressed: [
-          ...document.querySelectorAll(
-            "[data-test=settings-name-choice][aria-pressed=true]",
-          ),
-        ].map((e) => e.dataset.word),
-        focus: document.activeElement?.dataset.word,
-      }));
-      assert.equal(sheet.title, "Choose a tree");
-      assert.equal(sheet.groups[0], "Classic");
-      assert.ok(sheet.groups.length > 1, JSON.stringify(sheet.groups));
-      assert.ok(sheet.words.length > 30, `${sheet.words.length} trees`);
-      assert.deepEqual(sheet.pressed, [w1]);
-      assert.equal(sheet.focus, w1, "the sheet opens on the word shown");
-      // every word offered makes a name the engine takes
-      for (const w of sheet.words)
-        assert.equal(await valid(page, `${w0} ${w}`), true, `${w0} ${w}`);
-      const other = sheet.words.find((w) => w !== w1);
-      await page.click(
-        `[data-test=settings-name-choice][data-word="${other}"]`,
-      );
-      await page.waitForSelector("[data-test=settings-name-sheet]", {
-        state: "detached",
-      });
-      // choosing one word leaves the other alone, and the focus goes back to it
-      assert.equal(await text(page, "settings-name-text"), `${w0} ${other}`);
-      assert.equal(await pref(page, "name"), `${w0} ${other}`);
-      assert.equal(
-        await page.evaluate(() => document.activeElement?.dataset.test),
-        "settings-name-word-1",
-      );
-      // Escape closes a sheet and changes nothing
-      await page.keyboard.press("Enter");
-      await page.waitForSelector("[data-test=settings-name-sheet]");
-      await page.keyboard.press("Escape");
-      await page.waitForSelector("[data-test=settings-name-sheet]", {
-        state: "detached",
-      });
-      assert.equal(await text(page, "settings-name-text"), `${w0} ${other}`);
-      // four whole names to take; SHUFFLE THESE gives four others
-      const offered = () =>
-        page.$$eval("[data-test=settings-name-suggest] button", (bs) =>
-          bs.map((b) => b.textContent),
-        );
-      const four = await offered();
-      assert.equal(four.length, 4);
-      assert.equal(new Set(four).size, 4);
-      for (const n of four) assert.equal(await valid(page, n), true, n);
+      assert.ok(await page.$("[data-test=settings-name-row] .you-face"));
       await page.focus("[data-test=settings-name-shuffle]");
       await page.keyboard.press("Enter");
-      const next = await offered();
-      assert.equal(next.length, 4);
-      assert.notDeepEqual(next, four);
-      assert.equal(
-        await page.evaluate(() => document.activeElement?.dataset.test),
-        "settings-name-shuffle",
+      await page.waitForFunction(
+        (n) =>
+          document.querySelector("[data-test=settings-name-text]")
+            ?.textContent !== n,
+        first,
       );
-      // taking one is the name, pressed among the four
-      await page.focus("[data-test=settings-name-suggest-2]");
-      await page.keyboard.press("Enter");
-      assert.equal(await text(page, "settings-name-text"), next[2]);
-      assert.equal(await pref(page, "name"), next[2]);
-      assert.equal(
-        await page.getAttribute(
-          "[data-test=settings-name-suggest-2]",
-          "aria-pressed",
-        ),
-        "true",
-      );
-      // what a screen reader hears when it changes
-      assert.match(
-        await page.textContent("[data-test=settings-name] [aria-live]"),
-        new RegExp(`^Your name: ${next[2]}$`),
-      );
-      // each word and each name to take is at least 44 px tall to a finger
-      for (const t of ["settings-name-word-0", "settings-name-suggest-0"]) {
-        const b = await page.locator(`[data-test=${t}]`).boundingBox();
-        assert.ok(b.height >= 44, `${t} ${JSON.stringify(b)}`);
-      }
+      const next = await text(page, "settings-name-text");
+      assert.equal(await valid(page, next), true, next);
+      assert.equal(await pref(page, "name"), next);
+      // SHUFFLE is at least 44 px tall to a finger
+      const b = await page
+        .locator("[data-test=settings-name-shuffle]")
+        .boundingBox();
+      assert.ok(b.height >= 44, JSON.stringify(b));
       assert.deepEqual(page.errors, []);
     } finally {
       await page.context().close();
@@ -322,7 +231,7 @@ browserTest(
         ["hard", -1, "false"],
       ]);
       // the bar after it is one Tab stop away: Shift+Tab from it lands on the chosen part
-      await page.focus("[data-test=mute] .seg-btn[aria-checked=true]");
+      await page.focus("[data-test=menu-side] .seg-btn[aria-checked=true]");
       await page.keyboard.press("Shift+Tab");
       assert.equal(
         await page.evaluate(() => document.activeElement.dataset.value),
@@ -446,7 +355,12 @@ browserTest(
         "BACK TO THE PITCH",
       );
       await practice.click("[data-test=menu-settings]");
-      for (const t of ["settings-name", "menu-side", "menu-one-key", "mute"])
+      for (const t of [
+        "settings-name-row",
+        "menu-side",
+        "menu-one-key",
+        "mute",
+      ])
         assert.ok(await has(practice, t), `Settings has ${t}`);
       assert.equal(
         await practice.textContent("[data-test=settings-name-text]"),
@@ -484,7 +398,7 @@ browserTest(
         "menu-surface",
         "menu-scene",
         "menu-level",
-        "settings-name",
+        "settings-name-row",
       ])
         assert.equal(await has(solo, t), false, `match MENU has no ${t}`);
       // Raising: Automatic hands every raise to the engine, as REST OF GAME does
@@ -554,8 +468,7 @@ browserTest(
       // rematch) shows it
       await openSettings(page);
       assert.equal(await text(page, "settings-name-text"), rolled);
-      await stepWord(page, "settings-name", 1);
-      const fromMenu = await text(page, "settings-name-text");
+      const fromMenu = await shuffleName(page, rolled);
       // Escape closes Settings, then the menu
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");

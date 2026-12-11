@@ -2,7 +2,7 @@
 // section 8: "Each client measures its widest name in its own font"). In a real browser
 // with the game's own fonts loaded, every name the engine can make (names.all, players
 // and teams) is measured in the type of: the name row's text (NAME_FIT.text), each
-// word in its Settings stepper (NAME_FIT.word), the lobby's team title, and the
+// word's button in the name picker (NAME_FIT.word), Settings' guest name, the lobby's team title, and the
 // header, whose name breaks between words, so its widest word must fit the narrowest
 // header's name (a phone held upright, beside the two numbers and MENU). The longest
 // name in characters is not the widest, so all are measured.
@@ -78,8 +78,12 @@ browserTest(
           }
           return best;
         };
-        const text = document.querySelector("[data-test=settings-name-text]");
-        const pick = document.querySelector("[data-test=settings-name-word-0]");
+        // the name picker's type (src/ui/name-row.js: the name's text and a word's
+        // button, in the lobby and the profile's editor); Settings' guest row is the
+        // name beside its face and SHUFFLE (the 3.0 polish's Settings board)
+        const text = probe('<span class="name-text">X</span>').firstChild;
+        const pick = probe('<button class="name-word">X</button>').firstChild;
+        const guest = document.querySelector("[data-test=settings-name-text]");
         const words = new Set();
         for (const s of [...all.player, ...all.team])
           for (const w of s.split(" ")) words.add(w);
@@ -118,8 +122,10 @@ browserTest(
           railRoom,
           textMin: parseFloat(getComputedStyle(text).minWidth),
           rowWidth: document
-            .querySelector("[data-test=settings-name]")
+            .querySelector("[data-test=settings-name-row]")
             .getBoundingClientRect().width,
+          guestWord: widest(fontOf(guest), [...words]),
+          guestRoom: guest.getBoundingClientRect().width,
           fontsLoaded: [...document.fonts].filter((f) => f.status === "loaded")
             .length,
         };
@@ -137,6 +143,8 @@ browserTest(
       // a stepper's word box shows its widest word with its padding
       assert.ok(m.word.w + m.pickPad <= NAME_FIT.word, JSON.stringify(m.word));
       assert.ok(m.pickMin >= m.word.w + m.pickPad, `stepper ${m.pickMin}`);
+      // Settings' guest name breaks between words: each word fits beside the face
+      assert.ok(m.guestWord.w <= m.guestRoom, JSON.stringify(m.guestWord));
       // the lobby's team title fits a team's column on a phone
       assert.ok(m.team.w <= m.rowWidth, JSON.stringify(m.team));
       // the header breaks the name between words: each word fits the narrowest one
