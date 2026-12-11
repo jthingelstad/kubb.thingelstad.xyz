@@ -12,6 +12,7 @@ import {
   askShare,
   nameFromMatch,
   nameProblem,
+  profileShareName,
   shareMessage,
   shareStart,
   shareStep,
@@ -107,6 +108,18 @@ test("share: the name row starts with the match's name, else the device's", () =
     "Lucky Larch",
   );
   assert.equal(nameFromMatch(names, "not json", "Lucky Larch"), "Lucky Larch");
+});
+
+test("share: signed in with a profile, the reel carries its name, or the made name for a typed one", () => {
+  assert.equal(profileShareName(names, null), null);
+  assert.deepEqual(profileShareName(names, "Lucky Larch"), {
+    name: "Lucky Larch",
+    typed: false,
+  });
+  const typed = profileShareName(names, "King Thing");
+  assert.equal(typed.typed, true);
+  assert.equal(typed.name, names.classic("player", "King Thing"));
+  assert.equal(nameProblem(names, typed.name), null, "a name the reel takes");
 });
 
 test("share: only a finished match against the computer may be shared", () => {

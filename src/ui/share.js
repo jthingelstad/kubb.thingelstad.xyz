@@ -17,11 +17,13 @@ import { Reel } from "./reel.js";
 import { counter } from "../net/counts.js";
 import { REEL_WORDS } from "../net/reel.js";
 import { nameRow } from "./name-row.js";
+import { profileName } from "../game/profile.js";
 import {
   SHARE_WORDS,
   askShare,
   nameFromMatch,
   nameProblem,
+  profileShareName,
   shareMessage,
   shareStart,
   shareStep,
@@ -41,6 +43,10 @@ export class Share {
     // device's when that is not one)
     this.names = game.names;
     this.name = nameFromMatch(this.names, this.trail?.start, game.playerName);
+    // signed in with a profile (src/game/profile.js): the profile's name, or the made
+    // name a reel carries for a typed one, with no picker (Jamie, 2026-12-10)
+    this.profile = profileShareName(this.names, profileName());
+    if (this.profile) this.name = this.profile.name;
     this.message = null; // the share as sent, sent again as it is on TRY AGAIN
     this.buttons = new Set();
     this.card = null;
@@ -229,17 +235,34 @@ export class Share {
     const W = SHARE_WORDS;
     // the name row (src/ui/name-row.js): only a generated name can be picked, so the
     // server's check (backend/reels/check.mjs) is never what stops an honest page
-    const row = nameRow({
-      names: this.names,
-      kind: "player",
-      text: this.name,
-      label: W.label,
-      key: "share-name",
-      onChange: (t) => {
-        this.name = t;
-        check(false);
-      },
-    });
+    // signed in with a profile, the name as plain text and where it comes from
+    const row = this.profile
+      ? {
+          el: h(
+            "div.you-profile",
+            { "data-test": "share-profile" },
+            h(
+              "span.name-text",
+              { "data-test": "share-profile-name" },
+              this.profile.name,
+            ),
+            h(
+              "p.opt-note",
+              this.profile.typed ? W.madeForProfile : W.fromProfile,
+            ),
+          ),
+        }
+      : nameRow({
+          names: this.names,
+          kind: "player",
+          text: this.name,
+          label: W.label,
+          key: "share-name",
+          onChange: (t) => {
+            this.name = t;
+            check(false);
+          },
+        });
     const say = h("p.reel-text.share-say", {
       role: "status",
       "data-test": "share-say",

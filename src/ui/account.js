@@ -3,7 +3,7 @@
 // only while socialOn("accounts") (src/net/social.js); with it off, nothing about
 // accounts shows anywhere. The api is src/net/account.js; docs/CLIENT.md "Accounts".
 //
-//   accountSection({ root, api, names, engine, turnstile, device, onCard })
+//   accountSection({ root, api, names, engine, turnstile, device, onCard, onAccount })
 //                   Settings' Account rows: SIGN IN, or the card with EDIT CARD, the
 //                   newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA and
 //                   DELETE ACCOUNT
@@ -666,6 +666,10 @@ export function accountSection({
   turnstile = null,
   device = null,
   onCard = null,
+  // onAccount(account|null): each time the account the rows show changes (the first
+  // answer, signing in or out, a profile saved, deleting); the page's profile name
+  // (src/game/profile.js setProfile) follows it
+  onAccount = null,
   save = saveFile,
   // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
   // card's avatar and the BADGES row under it show
@@ -821,6 +825,7 @@ export function accountSection({
     account = next;
     draw();
     said.textContent = words;
+    onAccount?.(account ?? null);
   }
 
   async function run(fn) {

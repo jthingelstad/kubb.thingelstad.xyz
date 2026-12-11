@@ -195,7 +195,8 @@ The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (wit
 Every match is recorded to make the game better. A shared pitch's starts and actions are
 pushed by the pitch server to the api; solo and watch matches are sent once by the browser
 when they end (`src/net/record.js`). Practice is not recorded, and the iPhone records no
-match against the computer unless it is shared. Records hold generated names: pull them to
+match against the computer unless it is shared. Records hold generated names, or a signed-in
+player's profile name: pull them to
 `build/games/` (`npm run games:pull`, as `cloud-engineer`), never into git, never publish.
 `npm run games:replay` plays them through this checkout's engine and lists diverging hashes.
 
@@ -249,7 +250,10 @@ too (`backend/pitch-server/names.mjs`, from `names-words.json`, which
 docs/MULTIPLAYER.md "Names". From 3.0, behind `/versions.json`'s `social.typedNames`
 (on since web 1.80.0), a signed-in player may type their own name and a lasting pitch's name; the
 api judges each (`backend/api/typed-names.mjs`: the engine's shape rules, a word list,
-Claude Haiku) before it is kept (API.md "Typed names").
+Claude Haiku) before it is kept (API.md "Typed names"). Signed in with a profile, the
+player's own name in this page is the profile's, with no name picker anywhere, and
+Settings is a section of "Your profile" (`src/game/profile.js`; docs/CLIENT.md "Your
+name, signed in"); the device's generated name is the guest's.
 
 ## The game in the browser
 

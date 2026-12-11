@@ -52,6 +52,8 @@ export function welcomeCard({
   names,
   name,
   setName = null,
+  // signed in with a profile: the name played under, shown with no picker
+  profile = null,
   host = null,
   join,
   watch,
@@ -74,6 +76,7 @@ export function welcomeCard({
     names,
     name,
     setName,
+    profile,
     caption: W.youWillBe,
   });
   const el = h(

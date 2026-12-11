@@ -53,6 +53,12 @@ export const SHARE_WORDS = Object.freeze({
   name: {
     pick: "Pick a name for your side.",
   },
+  // signed in with a profile (src/game/profile.js): the name is the profile's, no picker
+  fromProfile: "From your profile.",
+  // a typed profile name: a reel carries a name the game makes, the one the engine
+  // gives for it (names.classic, the same on every client)
+  madeForProfile:
+    "Reels use names the game makes, so your profile name shows as this one.",
   why: {
     name: "Pick a name for your side.",
     engine:
@@ -79,6 +85,21 @@ export function nameProblem(names, name) {
   return typeof name === "string" && names.passes("player", name)
     ? null
     : "pick";
+}
+
+// The name a signed-in player's reel carries: the profile's name when it is one the game
+// makes, else the engine's made name for it (names.classic: a reel is checked to carry a
+// made name, backend/reels/check.mjs). { name, typed } or null with no profile, or when
+// no made name can be found (the guest's row then).
+export function profileShareName(names, profile) {
+  if (typeof profile !== "string" || !profile) return null;
+  if (names.passes("player", profile)) return { name: profile, typed: false };
+  const made = names.classic("player", profile);
+  return typeof made === "string" &&
+    made !== profile &&
+    names.passes("player", made)
+    ? { name: made, typed: true }
+    : null;
 }
 
 // What the name row starts with: the name the match was played under when it is a

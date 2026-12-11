@@ -498,6 +498,55 @@ browserTest(
       await page.inputValue("[data-test=card-name-typed]"),
       "Grandma Jo",
     );
+    await page.click("[data-test=card-save]");
+    await page.waitForFunction(
+      () => !document.querySelector("[data-test=card-editor]"),
+    );
+
+    // with a profile, Settings is a section of it (Jamie, 2026-12-10): "Your profile",
+    // the profile first, then Settings with no name picker
+    const title = () => page.textContent("[data-test=settings-title]");
+    assert.equal(await title(), "Your profile");
+    assert.equal(await count(page, "settings-name-row"), 0, "no name picker");
+    assert.equal(
+      await page.textContent("[data-test=settings-heading]"),
+      "Settings",
+    );
+    // and after a reload, before anything is tapped
+    await page.reload();
+    await page.waitForSelector("[data-test=account-card]");
+    assert.equal(await title(), "Your profile");
+    assert.equal(await count(page, "settings-name-row"), 0);
+
+    // the solo card: the profile's name, no CHANGE; the match is played under it
+    await page.goto(
+      `${env.base}/p/abcdefgh?solo=1&nohowto=1&social=accounts,typedNames`,
+    );
+    await page.waitForSelector("[data-test=solo-profile-name]:visible");
+    assert.equal(
+      await page.textContent("[data-test=solo-profile-name]"),
+      "Grandma Jo",
+    );
+    assert.equal(await page.isHidden("[data-test=solo-name]"), true);
+    await page.click("[data-test=start]");
+    await page.waitForFunction(() => !!window.__kubb?.game?.trail?.start);
+    assert.equal(
+      await page.evaluate(
+        () => JSON.parse(window.__kubb.game.trail.start).opts.teams.A.name,
+      ),
+      "Grandma Jo",
+    );
+
+    // signed out: Settings again, with the device's own name to pick
+    await page.goto(`${env.base}/settings/?social=accounts,typedNames`);
+    await page.waitForSelector("[data-test=account-signout]");
+    await page.click("[data-test=account-signout]");
+    await page.waitForSelector("[data-test=account-signin]");
+    assert.equal(await title(), "Settings");
+    assert.equal(
+      await page.textContent("[data-test=settings-name-text]"),
+      device,
+    );
     assert.deepEqual(page.errors, []);
     await ctx.close();
   },

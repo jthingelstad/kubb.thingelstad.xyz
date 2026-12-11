@@ -17,6 +17,18 @@ import { prefs } from "../game/prefs.js";
 import { loadName, saveName } from "../game/player-name.js";
 import { nameRow, nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
+import { profileName, onProfile } from "../game/profile.js";
+
+// The words (docs/SYSTEM.md "Words", Settings and the profile).
+export const SETTINGS_TEXT = {
+  title: "Settings",
+  // signed in with a profile (src/game/profile.js): Settings is a section of the profile
+  profileTitle: "Your profile",
+  section: "Settings",
+  kept: "Kept on this device. The match options are on each match's card.",
+  // under the profile's name where a guest has the name picker
+  fromProfile: "From your profile.",
+};
 
 // The solo card's, the lobby's and the welcome card's one name row: the device's name
 // and CHANGE, which opens the name picker (src/ui/name-row.js; 2.1.2, the Names
@@ -25,7 +37,14 @@ import { segBar } from "./seg.js";
 // one meter (src/game/throw-level.js). `key` names the row for tests (`<key>-you`, its
 // name row `<key>-name`). `caption`: a label over the name ("You are" in the lobby,
 // "You will be" on the welcome card); the solo card shows the name alone.
-export function youRow(key, { names, name, setName = null, caption = null }) {
+// profile: the signed-in player's profile name (src/game/profile.js), or null. With one
+// the row is that name as plain text and "From your profile.", no CHANGE (Jamie,
+// 2026-12-10: the name picker is for players without an account); EDIT PROFILE in
+// Settings changes it. setProfile(name|null) switches between the two.
+export function youRow(
+  key,
+  { names, name, setName = null, caption = null, profile = null },
+) {
   const row = nameRow({
     names,
     kind: "player",
@@ -34,17 +53,33 @@ export function youRow(key, { names, name, setName = null, caption = null }) {
     key: `${key}-name`,
     onChange: (t) => setName?.(t),
   });
+  const fixed = h("span.name-text", { "data-test": `${key}-profile-name` });
+  const mine = h(
+    "div.you-profile",
+    { "data-test": `${key}-profile`, role: "group", "aria-label": "Your name" },
+    fixed,
+    h("p.opt-note", SETTINGS_TEXT.fromProfile),
+  );
   const el = h(
     `div.you${caption ? ".boxed" : ""}`,
     { "data-test": `${key}-you` },
     caption ? h("span.opt-label.you-caption", caption) : null,
     row.el,
+    mine,
   );
+  const show = (p) => {
+    const on = typeof p === "string" && p !== "";
+    row.el.hidden = on;
+    mine.hidden = !on;
+    fixed.textContent = on ? p : "";
+  };
+  show(profile);
   return {
     el,
     setName(v) {
       row.set(v);
     },
+    setProfile: show,
   };
 }
 
@@ -65,19 +100,24 @@ export const SOUND = [
 ];
 
 // The rows for a device:
-//   { names, name, setName(t), meterSide, setMeterSide(v), oneKey, setOneKey(on),
+//   { names, name, setName(t), profile, meterSide, setMeterSide(v), oneKey, setOneKey(on),
 //     muted, setMuted(on), hollers, setHollers(on) }
-// render() draws them again after a pick.
-export function deviceRows(dev, render) {
-  // the name picker (2.1.2: word buttons, four names to take, SHUFFLE THESE)
-  const name = nameBuilder({
-    names: dev.names,
-    kind: "player",
-    text: dev.name,
-    label: "Your name",
-    key: "settings-name",
-    onChange: (t) => dev.setName(t),
-  });
+// render() draws them again after a pick. `profile`: the signed-in player's profile
+// name (src/game/profile.js), or null; with one there is no name row (the name is the
+// profile's, changed with EDIT PROFILE).
+export function deviceRows(dev, render, { profile = dev.profile } = {}) {
+  const guest = !profile;
+  // the name picker (2.1.2: word buttons, four names to take, SHUFFLE THESE), a guest's
+  const name =
+    guest &&
+    nameBuilder({
+      names: dev.names,
+      kind: "player",
+      text: dev.name,
+      label: "Your name",
+      key: "settings-name",
+      onChange: (t) => dev.setName(t),
+    });
   const row = (test, label, control, note = null, noteTest = null) =>
     h(
       "div.opt",
@@ -87,13 +127,15 @@ export function deviceRows(dev, render) {
       note ? h("p.opt-note", { "data-test": noteTest }, note) : null,
     );
   return [
-    h(
-      "div.opt.opt-name",
-      { "data-test": "settings-name-row" },
-      h("span.opt-label", "Your name"),
-      name.el,
-    ),
-    h("hr.rule"),
+    guest
+      ? h(
+          "div.opt.opt-name",
+          { "data-test": "settings-name-row" },
+          h("span.opt-label", "Your name"),
+          name.el,
+        )
+      : null,
+    guest ? h("hr.rule") : null,
     // the person's throw (engine 1.3 on): the meter's bars, the device's
     dev.setThrowLevel
       ? row(
@@ -191,6 +233,10 @@ export function prefsDevice(store = prefs, names) {
     setName(t) {
       this.name = saveName(store, names, t);
     },
+    // the signed-in player's profile name, or null (src/game/profile.js)
+    get profile() {
+      return profileName();
+    },
     meterSide: store.get("meterSide", "right") === "left" ? "left" : "right",
     setMeterSide(v) {
       this.meterSide = v === "left" ? "left" : "right";
@@ -251,31 +297,61 @@ export function openSettingsPage(
 // title's element, "h2" over a match, "h1" where the card is the page. account: the
 // Account rows' element (accounts on: src/ui/account.js), kept across redraws, under a
 // rule after the device's rows; null shows nothing about accounts.
+//
+// Signed in with a profile (dev.profile, src/game/profile.js; Jamie, 2026-12-10:
+// "settings probably should just be a section inside of your profile"), the card is
+// "Your profile": the account rows first (avatar, name, tag, badges, EDIT PROFILE, ...),
+// then a "Settings" heading over the device's rows, with no name row. It is drawn again
+// when the profile comes or goes (signing in or out, saving a profile).
 export function settingsCard(
   dev,
   { done, release = null, heading = "h2", account = null },
 ) {
-  // the page (/settings/, its h1) with an account: on a wide screen the Desktop board's
-  // profile page, the device's rows at the left and the account, your profile and your
-  // badges at the right (game.css .settings-cols); over a match, one column
+  // the page (/settings/, its h1) with an account: on a wide screen two columns
+  // (game.css .settings-cols): a guest's device rows at the left and the account at the
+  // right; with a profile, the profile at the left and its Settings at the right. Over a
+  // match, one column.
   const page = heading === "h1" && !!account;
+  const sub = heading === "h1" ? "h2" : "h3";
   const el = h(`div.card.menu.settings${page ? ".settings-page" : ""}`, {
     "data-test": "settings",
     role: "dialog",
-    "aria-label": "Settings",
+    "aria-label": SETTINGS_TEXT.title,
   });
   const render = () => {
-    const device = [
-      h(
-        "p.opt-note",
-        "Kept on this device. The match options are on each match's card.",
-      ),
-      ...deviceRows(dev, render),
-    ];
-    const acc = account ? [h("hr.rule"), account.el ?? account] : [];
-    el.replaceChildren(
-      h(`${heading}.display`, "Settings"),
-      ...(page
+    const profiled = !!account && !!dev.profile;
+    const title = profiled ? SETTINGS_TEXT.profileTitle : SETTINGS_TEXT.title;
+    el.setAttribute("aria-label", title);
+    el.dataset.profile = profiled ? "1" : "0";
+    const note = h("p.opt-note", SETTINGS_TEXT.kept);
+    const rows = deviceRows(dev, render, {
+      profile: profiled ? dev.profile : null,
+    });
+    const accEl = account ? (account.el ?? account) : null;
+    let body;
+    if (profiled) {
+      const settings = [
+        h(
+          `${sub}.settings-heading`,
+          { "data-test": "settings-heading" },
+          SETTINGS_TEXT.section,
+        ),
+        note,
+        ...rows,
+      ];
+      body = page
+        ? [
+            h(
+              "div.settings-cols.settings-profile",
+              h("div.settings-account", accEl),
+              h("div.settings-device", h("hr.rule"), ...settings),
+            ),
+          ]
+        : [accEl, h("hr.rule"), ...settings];
+    } else {
+      const device = [note, ...rows];
+      const acc = accEl ? [h("hr.rule"), accEl] : [];
+      body = page
         ? [
             h(
               "div.settings-cols",
@@ -283,7 +359,11 @@ export function settingsCard(
               h("div.settings-account", ...acc),
             ),
           ]
-        : [...device, ...acc]),
+        : [...device, ...acc];
+    }
+    el.replaceChildren(
+      h(`${heading}.display`, { "data-test": "settings-title" }, title),
+      ...body,
       h(
         "div.card-foot",
         release?.text
@@ -301,10 +381,31 @@ export function settingsCard(
     );
   };
   render();
+  // the profile came or went (src/game/profile.js): drawn again while the card is up;
+  // a card taken away stops listening at the next change
+  let shown = true;
+  const stop = onProfile(() => {
+    if (!shown || (el.isConnected === false && el.dataset.drawn === "1")) {
+      stop();
+      return;
+    }
+    const focused = !!el.contains?.(globalThis.document?.activeElement);
+    render();
+    if (focused)
+      el.querySelector("[data-default]")?.focus({ preventScroll: true });
+  });
+  el.dataset.drawn = "1";
   requestAnimationFrame(() =>
     el.querySelector("[data-default]")?.focus({ preventScroll: true }),
   );
-  return { el, render };
+  return {
+    el,
+    render,
+    destroy() {
+      shown = false;
+      stop();
+    },
+  };
 }
 
 // A row's segmented bar (src/ui/seg.js). key: the row's data-key (the Scene row's

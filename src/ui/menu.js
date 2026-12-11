@@ -12,6 +12,7 @@
 import { prefs } from "../game/prefs.js";
 import { h, button, clear } from "./dom.js";
 import { seg, settingsCard } from "./settings.js";
+import { profileName } from "../game/profile.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
 import { openScenePicker, scenePlate, SCENE_TEXT } from "./scene-tiles.js";
@@ -33,6 +34,10 @@ function gameDevice(game, sound) {
     names: game.names,
     get name() {
       return game.playerName;
+    },
+    // the signed-in player's profile name, or null (src/game/profile.js)
+    get profile() {
+      return profileName();
     },
     setName: (t) => game.setPlayerName(t),
     get meterSide() {
@@ -288,6 +293,7 @@ export class Menu {
 
   closeSettings() {
     if (!this.settings) return;
+    this.settings.destroy?.();
     this.settings.el.remove();
     this.settings = null;
     if (!this.body) return;
@@ -302,6 +308,7 @@ export class Menu {
     if (!this.el) return;
     this.el.remove();
     this.el = null;
+    this.settings?.destroy?.();
     this.settings = null;
     this.body = null;
     this.hooks.game.modal = Math.max(0, this.hooks.game.modal - 1);
