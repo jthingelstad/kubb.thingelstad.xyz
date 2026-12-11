@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.90.0",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "A pitch's lobby is cleaner: the pitch's picture, name and tag at the top, one line for each player, and the game's options folded into one line.",
+      "Tap any player or bot to see them. The host moves players, sets a bot's level or takes someone off the pitch from there.",
+      "ADD BOT lets you pick the bot's level first, and Watching opens a list of everyone watching."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.89.0",
     "date": "2026-12-11",
     "engine": "3.0.3",
