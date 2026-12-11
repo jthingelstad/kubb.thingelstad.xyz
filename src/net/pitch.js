@@ -1166,17 +1166,25 @@ export class Pitch {
           this.faces.set(p.id, this.liveFace(p.id, p.level ?? null) ?? {});
   }
 
-  // The picture of whoever acts now, for the header and the whose-turn line: the
-  // thrower's, a bot's, or the one player of a side that raises or places; none for a
-  // side of several that acts together.
+  // The picture of whoever the whose-turn line names (whoWords), for the header and that
+  // line: the thrower's (YOUR THROW FOR them on this browser), the one throwing for them
+  // when they are away (the engine's shownActor: a teammate or the host), a bot's, or
+  // the one player of a side that raises or places; none for a side of several that
+  // acts together.
   actorFace(need) {
     if (!this.pitches || this.mode !== "match" || !need) return null;
     if (need.kind === "over" || need.kind === "togo") return null;
     const th = need.kind === "throw" ? need.setup?.thrower : null;
-    if (th?.key) return this.faceOf(th.key, th.level ?? null);
     const ctx = this.ctx();
     if (th?.cpu || need.cpu || ctx.cpu === need.side)
       return { bot: th?.level ?? this.botLevel() ?? "club" };
+    if (th?.key) {
+      const mine = !this.refused && mayAct(need, ctx, this.you);
+      const actor = mine ? null : shownActor(need, ctx);
+      return actor && actor !== "cpu" && actor !== th.key
+        ? this.faceOf(actor)
+        : this.faceOf(th.key, th.level ?? null);
+    }
     const actor = shownActor(need, ctx);
     if (!actor) return null;
     if (actor === "cpu") return { bot: this.botLevel() ?? "club" };
@@ -2973,7 +2981,12 @@ export class Pitch {
           this.note("adopt", match.seq, behind ? "behind" : "hash");
           this.adoptMatch(m);
         }
-      } else this.enterMatch(m);
+      } else {
+        // joined or reloaded mid-match: the faces of the players here now (a resync of
+        // the same match keeps the ones taken before)
+        this.takeFaces(m);
+        this.enterMatch(m);
+      }
     } else if (this.mode !== "match" || this.local.n !== match.n) {
       // a resume of a match this page is not in (it cannot be, but be safe)
       this.room.resync();

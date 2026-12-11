@@ -71,3 +71,44 @@ test("the winner card's faces are the winning side's, a whole computer side one 
   ]);
   assert.equal(p.winnerFaces({ winner: {} }, m), null);
 });
+
+// Codex on #403: the whose-turn line names whoever throws for an away thrower (the
+// engine's shownActor), so its face is theirs, not the absent owner's.
+test("the acting face is the one the whose-turn line names: a stand-in for one away", () => {
+  const members = [
+    { id: "m1", card: card("day-king") },
+    { id: "m2", card: card("night-baton") },
+    { id: "m3", card: card("snow-kubb") },
+  ];
+  const p = pitchWith(members);
+  p.room.you = "m3"; // watching
+  const players = { A: [{ id: "m1" }, { id: "m2" }], B: [{ id: "m3" }] };
+  const need = { kind: "throw", side: "A", setup: { thrower: { key: "m1" } } };
+  const at = (connected) => {
+    const ctx = { players, cpu: null, host: "m3", connected };
+    p.ctx = () => ctx;
+    return p.actorFace(need)?.card?.king;
+  };
+  assert.equal(at(["m1", "m2", "m3"]), "day-king", "the thrower, there");
+  assert.equal(at(["m2", "m3"]), "night-baton", "m1 away: m2 throws for them");
+  // on the stand-in's own browser it reads YOUR THROW FOR m1: m1's face
+  p.room.you = "m2";
+  assert.equal(at(["m2", "m3"]), "day-king");
+});
+
+test("joining mid-match takes the faces of the players there (onState's enterMatch)", () => {
+  const p = pitchWith([{ id: "m1", card: card("beach-king") }]);
+  p.mode = "lobby";
+  let entered = null;
+  p.enterMatch = (m) => (entered = m);
+  p.retryTogo = () => {};
+  p.onMembers = () => {};
+  const doc = {
+    started: true,
+    match: { players: { A: [{ id: "m1" }], B: [{ id: "cpu:1", cpu: true }] } },
+  };
+  p.onState({ doc, match: { full: true, n: 1, seq: 0, h: "x", snap: "" } });
+  assert.ok(entered);
+  p.room.members = []; // m1 left
+  assert.equal(p.faceOf("m1").card?.king, "beach-king");
+});
