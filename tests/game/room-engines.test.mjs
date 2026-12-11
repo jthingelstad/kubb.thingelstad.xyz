@@ -202,7 +202,9 @@ browserTest(
       await waitFor(
         guest,
         () =>
-          window.__kubb.pitch.room.me.engine === "3.0+engines" &&
+          // the whole version since engine 3.0.3, with bot names
+          window.__kubb.pitch.room.me.engine === "3.0.3+engines" &&
+          window.__kubb.pitch.room.me.features?.join() === "botNames" &&
           window.__kubb.pitch.room.me.engines.join() === "3.0,2.1,1.13",
       );
       await freeze(watcher, IPHONE_09);
@@ -220,7 +222,7 @@ browserTest(
       const v = await host.evaluate(() => window.__kubb.engine.version);
       assert.deepEqual(
         [h.engine, g.engine, h.announced, g.announced],
-        [v, v, "3.0+engines", "3.0+engines"],
+        [v, v, `${v}+engines`, `${v}+engines`],
       );
       assert.deepEqual(
         await host.evaluate(() => window.__kubb.engines.carried()),

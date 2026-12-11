@@ -276,7 +276,9 @@ browserTest(
       await waitFor(
         guest,
         ([n, all]) =>
-          window.__kubb.pitch.room.me.engine === `${n}+engines` &&
+          // the whole version since engine 3.0.3 ("3.0.3+engines")
+          window.__kubb.pitch.room.me.engine.startsWith(`${n}.`) &&
+          window.__kubb.pitch.room.me.engine.endsWith("+engines") &&
           window.__kubb.pitch.room.me.engines.join() === all,
         [NEW, ALL.join()],
       );

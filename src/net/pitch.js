@@ -2008,8 +2008,10 @@ export class Pitch {
       (x) => x.cpu && x.id === id,
     );
     const n = p?.name;
+    // "Computer" (a 1.13 or 2.1 pitch's seat with no name) is shown as its level's bot
     if (
       typeof n === "string" &&
+      n !== "Computer" &&
       (this.names.isBot(n) || this.names.passes("player", n))
     )
       return n;

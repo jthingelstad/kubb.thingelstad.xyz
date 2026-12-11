@@ -219,9 +219,16 @@ browserTest(
       const newest = await guest.evaluate(() =>
         window.__kubb.engine.version.split(".").slice(0, 2).join("."),
       );
+      // since engine 3.0.3 the announcement names the whole version ("3.0.3+engines")
+      // and says it takes bot names
+      const whole = await guest.evaluate(() => window.__kubb.engine.version);
       await guest.waitForFunction(
-        (mm) => window.__kubb.pitch.room.me.engine === `${mm}+engines`,
-        newest,
+        (v) => window.__kubb.pitch.room.me.engine === `${v}+engines`,
+        whole,
+      );
+      assert.deepEqual(
+        await guest.evaluate(() => window.__kubb.pitch.room.me.features),
+        ["botNames"],
       );
       assert.deepEqual(
         await guest.evaluate(() => window.__kubb.pitch.room.me.engines),
@@ -247,14 +254,14 @@ browserTest(
       );
       await guest.reload();
       await host.waitForFunction(
-        (mm) =>
+        (v) =>
           window.__kubb.pitch.room.members.some(
             (m) =>
               m.id !== window.__kubb.pitch.you &&
               m.connected &&
-              m.me.engine === `${mm}+engines`,
+              m.me.engine === `${v}+engines`,
           ),
-        newest,
+        whole,
       );
       await host.waitForSelector("[data-test=lobby-engine]", {
         state: "hidden",

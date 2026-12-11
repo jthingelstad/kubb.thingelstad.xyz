@@ -770,7 +770,7 @@ browserTest(
     );
     await waitFor(guest, () =>
       [...document.querySelectorAll("[data-seat]")].every((r) =>
-        r.textContent.endsWith("Bot · Kid"),
+        r.textContent.endsWith(" · Kid"),
       ),
     );
     await host.evaluate(() =>
