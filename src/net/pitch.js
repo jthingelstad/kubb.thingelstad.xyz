@@ -2712,6 +2712,8 @@ export class Pitch {
       cpu: fm.cpu ?? null,
     };
     this.match = header.match;
+    // the host gets no `start` frame of its own (onStart): its faces are taken here
+    this.takeFaces(header.match);
     this.newLog(n, hash, meta);
     let r = null;
     try {
