@@ -53,7 +53,7 @@ that takes the whole code as the host read it out ("k7q2 xbm4 9hft": spaces, das
 capitals left out) or a pasted link (the code after `/p/`, whatever comes with it), shows
 "Pitch K7Q2XBM49HFT" as soon as it reads as one, and JOIN opens that pitch; anything else
 says "No pitch with that code. Check the letters, or paste the whole link." under the
-field and keeps the letters (`readCode`), as JOIN ANOTHER. Since web 1.90.0 the home has no
+field and keeps the letters (`readCode`), as JOIN ANOTHER. Since web 1.91.0 the home has no
 sheet: Pick a pitch's one field takes the code, a link or a `#tag` ("Finding a game").
 
 ## The lobby
@@ -848,7 +848,7 @@ api's calls, the card token and the maker's proof), `src/ui/playing-now.js` (the
 mounts it: its head and the pitch's card carry what it said). "Bot" is their word (Jamie, 2026-12-08); the rest of
 the game says "computer" until that rename is made everywhere.
 
-- **Pick a pitch** (web 1.90.0, the 3.0 polish boards; docs/CLIENT.md "The game's home"):
+- **Pick a pitch** (web 1.91.0, the 3.0 polish boards; docs/CLIENT.md "The game's home"):
   the home is one list, `GET /api/pitches/list` (backend/api/API.md), with the Backyard
   first, one field and ten filters. It took the home's place for Playing now, Your
   pitches, Pitches near me and Join with a code; the bullets below on those lists are
@@ -1304,7 +1304,7 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
 
   Emoji: 🎯 🔥 🎉 😮 😬 😅 😭 😏 😂 👀 👑 🪵
 
-- **Pick a pitch and the Backyard** (web 1.90.0; docs/CLIENT.md "The game's home"). The
+- **Pick a pitch and the Backyard** (web 1.91.0; docs/CLIENT.md "The game's home"). The
   home is "Pick a pitch": NEW PITCH, your face (signed out SIGN IN), no logo, no gear. One
   field, "Name, #tag or code": a `#tag` opens `/t/<TAG>`, a code or a pitch link joins, a
   word that is not a tag is a name search (no player names), and a word that could be a

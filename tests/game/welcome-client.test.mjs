@@ -272,7 +272,7 @@ browserTest(
   },
 );
 
-// Join with a code (web 1.90.0, Pick a pitch's one field): the whole code as the host
+// Join with a code (web 1.91.0, Pick a pitch's one field): the whole code as the host
 // read it out, or a pasted link, opens that pitch. A code read out is searched as a name
 // first and joins when no pitch is called that.
 browserTest(
