@@ -141,7 +141,9 @@ export function listQuery({
   if (f && f !== "all") query.filter = f;
   const text = String(q ?? "").trim();
   if (text) query.q = text.slice(0, 40);
-  if (scene && SCENE_ORDER.includes(scene)) query.scene = scene;
+  // the scene only under By scene: a tile picked there never narrows another filter
+  if (filter === "scene" && scene && SCENE_ORDER.includes(scene))
+    query.scene = scene;
   if (level && Object.hasOwn(LEVEL, level)) query.level = level;
   if (
     point &&
