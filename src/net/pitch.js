@@ -1225,6 +1225,8 @@ export class Pitch {
     const team = side === "A" || side === "B" ? side : null;
     let who;
     if (isSeat(id)) who = { kind: "bot", level: level ?? "club", team };
+    else if (lobby && !this.pitches)
+      who = { kind: "plain", name: this.lobbyNameOf(id), team };
     else {
       const card = cardOf(this.room?.members.find((m) => m.id === id));
       const name = this.lobbyNameOf(id);
@@ -2482,10 +2484,9 @@ export class Pitch {
       cardOf: this.pitches ? (id) => this.cardShown(id) : null,
       // the picture before each name (3.0): a card's avatar, a guest's grey mark
       faceOf: this.pitches ? (id) => this.faceOf(id) : null,
-      // a name opens that player's sheet (the Player board)
-      player: this.pitches
-        ? (id, o) => this.openPlayer(id, { ...o, lobby: true })
-        : null,
+      // a name opens that player's sheet (the Player board); with social pitches off it
+      // is the name alone, so the host can still move or remove a player
+      player: (id, o) => this.openPlayer(id, { ...o, lobby: true }),
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
       // the owner may change the scene between games (3.0, server 32)
