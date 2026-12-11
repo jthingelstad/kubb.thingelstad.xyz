@@ -12,7 +12,6 @@ import {
   botName,
   shownSide,
   botLevelOf,
-  unbot,
 } from "../../src/ui/bot-words.js";
 import { seatLine, seatSpoken } from "../../src/ui/lobby.js";
 import { handoffCpu } from "../../src/ui/handoff-words.js";
@@ -103,24 +102,13 @@ test("every bot word says bot, never computer", () => {
   }
 });
 
-test("the home menu paints the bot words, and goes back to today's with bots off", async () => {
-  // src/main.js bootHome: unbot() over these two links' own text
+test("Pick a pitch never says the computer: the Backyard is you and bots", () => {
+  // src/site/landing.mjs homeScreen (3.0 polish): no Play a bot or Watch the bots
+  // buttons any more; the Backyard row's line says the bot by its level
   const page = homeScreen();
-  for (const [key, words, before] of [
-    ["home-solo", "Play a bot", "Play the computer"],
-    ["home-watch", "Watch the bots", "Watch the computer"],
-  ]) {
-    const m = page.match(new RegExp(`data-test="${key}">([^<]*)<`));
-    assert.equal(m?.[1], words, key);
-    assert.equal(BOT_WORDS[before], words, key);
-  }
-  await switches(false);
-  assert.equal(unbot("Play a bot"), "Play the computer");
-  assert.equal(unbot("Watch the bots"), "Watch the computer");
-  assert.equal(unbot("PRACTICE"), "PRACTICE");
-  resetSocial();
-  await switches(true);
-  assert.equal(unbot("Play a bot"), "Play a bot");
+  assert.doesNotMatch(page, /computer/i);
+  assert.match(page, /data-test="pick-backyard"/);
+  assert.match(page, /you vs a bot/);
 });
 
 test("<Level> Bot: the side the game plays, by its level", async () => {
