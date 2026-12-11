@@ -1382,6 +1382,13 @@ browserTest(
         await maker.textContent("[data-test=pitch-card-games]"),
         "No games played here yet",
       );
+      // its scene's picture is drawn (flat, as the list draws it: no match behind)
+      await maker.waitForFunction(() => {
+        const c = document.querySelector("[data-test=pitch-card] canvas");
+        if (!c) return false;
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        return d.some((a, i) => i % 4 === 3 && a > 0);
+      });
       assert.match(
         await maker.textContent("[data-test=pitch-card-pin]"),
         /0420/,
