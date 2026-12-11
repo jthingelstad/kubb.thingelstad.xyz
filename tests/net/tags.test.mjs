@@ -105,6 +105,14 @@ test("tags: the lookup asks /api/tag/<8 characters> and reads each answer", asyn
   assert.equal(ok.asked[0].url, "/api/tag/K7QM3RXT");
   assert.equal(ok.asked[0].init.method, "GET");
   assert.equal(ok.asked[0].init.credentials, "omit");
+  // Your games' one game carries the viewer's sign-in ("14 games with you")
+  const mine = fakeFetch(200, player);
+  await tagApi({
+    base: "/api",
+    fetch: mine.fetch,
+    credentials: "same-origin",
+  }).lookup("K7QM3RXT");
+  assert.equal(mine.asked[0].init.credentials, "same-origin");
   // unknown: a 404, through CloudFront the site's HTML, so the status decides
   for (const html of [false, true]) {
     const none = fakeFetch(404, { error: "no-tag" }, { html });
