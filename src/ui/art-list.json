@@ -31,6 +31,7 @@
     { "id": "mars-kubb", "scene": "mars", "piece": "kubb" },
     { "id": "mars-baton", "scene": "mars", "piece": "baton" }
   ],
+  "bots": ["bot-beginner", "bot-club", "bot-pro"],
   "badges": [
     "double-beginner",
     "double-club",

@@ -1,5 +1,5 @@
 {
-  "about": "What tools/render-art.mjs draws (npm run art). A shot is pieces posed on the ground (kind kubb, king, baton or stake; x, y in metres on the pitch, Team A's baseline at y 0; yaw, tilt toward dir in degrees, 90 lying; lift in metres; team A or B) and a camera (azimuth and elevation in degrees from the pieces' middle, 0 azimuth is +x, 270 is behind Team A's baseline; distance in metres; fill, how much of the picture's inner circle the pieces fill). Avatars name a scene and a shot; badges a shot, or one per level, and draw in their level's scene (levelScenes), or in their own `scene`: a one-level badge from src/badges/badges-over.json, ringed `one`. The rings are the only colours not the engine's: the boards' level tones, an ink edge outside.",
+  "about": "What tools/render-art.mjs draws (npm run art). A shot is pieces posed on the ground (kind kubb, king, baton or stake; x, y in metres on the pitch, Team A's baseline at y 0; yaw, tilt toward dir in degrees, 90 lying; lift in metres; team A or B) and a camera (azimuth and elevation in degrees from the pieces' middle, 0 azimuth is +x, 270 is behind Team A's baseline; distance in metres; fill, how much of the picture's inner circle the pieces fill). Avatars name a scene and a shot; badges a shot, or one per level, and draw in their level's scene (levelScenes), or in their own `scene`: a one-level badge from src/badges/badges-over.json, ringed `one`. The rings are the only colours not the engine's: the boards' level tones, an ink edge outside. Bots: one avatar per level, the `bots.shot` in the level's scene and ring (bot-<level>), shown beside a bot's name.",
   "levelScenes": {
     "beginner": "day",
     "club": "tournament",
@@ -127,6 +127,31 @@
         "elevation": 40,
         "distance": 1.8,
         "fill": 0.72
+      }
+    },
+    "bot": {
+      "pieces": [
+        {
+          "kind": "kubb",
+          "x": 0,
+          "y": 4,
+          "yaw": 25,
+          "team": "B"
+        },
+        {
+          "kind": "baton",
+          "x": 0.02,
+          "y": 3.78,
+          "yaw": 35,
+          "tilt": 90,
+          "dir": 125
+        }
+      ],
+      "camera": {
+        "azimuth": 245,
+        "elevation": 30,
+        "distance": 2.0,
+        "fill": 0.66
       }
     }
   },
@@ -1369,5 +1394,8 @@
         }
       }
     }
+  },
+  "bots": {
+    "shot": "bot"
   }
 }

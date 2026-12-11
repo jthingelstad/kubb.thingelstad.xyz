@@ -684,6 +684,80 @@
       }
     }
   ],
+  "bots": [
+    {
+      "id": "bot-beginner",
+      "level": "beginner",
+      "scene": "day",
+      "drawing": "891fb4a98d57522468e6efde0397c8bb51ae3a49d9f77e5177a89d557f1c69a9",
+      "files": {
+        "64": {
+          "path": "bots/bot-beginner-64.png",
+          "sha256": "01e0fe6f24f452d47af3ce4067ec20e5ebadf706269896998a6900f62aecb424"
+        },
+        "128": {
+          "path": "bots/bot-beginner-128.png",
+          "sha256": "41f8539ea0b67b716d3db1b170f71ea40a037ba50e4fa46259beeb0f38e48c35"
+        },
+        "256": {
+          "path": "bots/bot-beginner-256.png",
+          "sha256": "55d3830b432f77a3c63b1603b2c6ddd932329b1e3bf4905e7c9c4f89e6b7d8c1"
+        },
+        "512": {
+          "path": "bots/bot-beginner-512.png",
+          "sha256": "079501e37b4936fce9306e003fcedc8b2349d1b096a398f35b7665d7d03fe3e7"
+        }
+      }
+    },
+    {
+      "id": "bot-club",
+      "level": "club",
+      "scene": "tournament",
+      "drawing": "597e1fc0cb559880b07abd6dee9f67cb6d0f15078bf6e7cc63547293f57dd052",
+      "files": {
+        "64": {
+          "path": "bots/bot-club-64.png",
+          "sha256": "45de82e7e18188431982915f0e2751416b5b181e6590985133add0d771268833"
+        },
+        "128": {
+          "path": "bots/bot-club-128.png",
+          "sha256": "b5ea1dccec1179ecc27ff7e44a2bb912ffe15cece55a4fc9648e52f62f9f210f"
+        },
+        "256": {
+          "path": "bots/bot-club-256.png",
+          "sha256": "477c8a9dae4c92f40c6e5ff4b6033ff38c31f23fba42d62f2dc9981c9364a346"
+        },
+        "512": {
+          "path": "bots/bot-club-512.png",
+          "sha256": "41814f956820393d16e737b82dc4f047a10a93f64cf17bda3ff5447ad60bb461"
+        }
+      }
+    },
+    {
+      "id": "bot-pro",
+      "level": "pro",
+      "scene": "mars",
+      "drawing": "b314713db62e1eda3f8d08c118fcaeb056f8c25c2038d85be76bbb67d8ddf819",
+      "files": {
+        "64": {
+          "path": "bots/bot-pro-64.png",
+          "sha256": "26671ed52fe3133afb2b98358a646bbe5213a4b21d1698526095b9d62124b1ec"
+        },
+        "128": {
+          "path": "bots/bot-pro-128.png",
+          "sha256": "cce8233fd80e37b6865af4ef939c2f9fa0ecd006612c5b354ca30fc62bbcaa1f"
+        },
+        "256": {
+          "path": "bots/bot-pro-256.png",
+          "sha256": "9d891c469220653535eec93509031daf51642cbfcf345c18d30c169bf6c28801"
+        },
+        "512": {
+          "path": "bots/bot-pro-512.png",
+          "sha256": "89253b8b73f60f5d52cf680c051051ffb6d6e2f73a184265b22092283cd81a69"
+        }
+      }
+    }
+  ],
   "badges": [
     {
       "id": "double-beginner",

@@ -22,6 +22,7 @@
 //   readCode(text)                     the pitch code in a typed code or a pasted link,
 //                                      or null
 //   openJoinCode(root, { go })         the sheet; go(code) on JOIN
+import { faceImg } from "./art.js";
 import { h, button } from "./dom.js";
 import { youRow } from "./settings.js";
 import { sceneThumb } from "./scene-tiles.js";
@@ -132,7 +133,13 @@ export function welcomeCard({
     }
     people.replaceChildren(
       ...pitch.people.map((p) =>
-        h("li", h("b", p.name), ` · ${W.side(p.side)}`),
+        h(
+          "li",
+          // their picture (3.0): a card's avatar, a bot's, a guest's grey mark
+          p.face ? faceImg(p.face, 20) : null,
+          h("b", p.name),
+          ` · ${W.side(p.side)}`,
+        ),
       ),
     );
     people.hidden = !pitch.people.length;

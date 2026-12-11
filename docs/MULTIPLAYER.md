@@ -789,8 +789,10 @@ the game says "computer" until that rename is made everywhere.
   join; its `me.name` is the card's name. `joined`'s answer is kept as the client's
   `cardStatus`: a card that ran out (`why: "expired"`) is asked for again once and the
   player joins again on a new socket (`rejoin()`); any other refusal leaves them a
-  guest. Another member's card shows on its roster row: "<Scene> king · <country>" and a
-  signed-in mark (✓). A computer seat carries the BOT mark.
+  guest. Another member's card shows on its roster row: its avatar before the name (web
+  1.85.0: the picture, no longer "<Scene> king" in words), " · <country>" and a
+  signed-in mark (✓); a guest's row has the grey guest mark. A computer seat carries the
+  BOT mark and its level's bot avatar.
 - **Tap a player** (2.1.2, the Player board; `src/ui/player-sheet.js`). Every name on the
   lobby's rosters is a button. A member with a card opens a sheet from the bottom: their
   avatar, name, "<avatar's name> · <city>, <country>" (the card's `city` while the pitch

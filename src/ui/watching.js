@@ -3,6 +3,7 @@
 // observer has no name box, no team buttons, no options and no START: it watches. It
 // answers the calls the pitch makes on its lobby (src/ui/lobby.js), so Pitch drives
 // either the same way.
+import { faceImg } from "./art.js";
 import { h, button, clear } from "./dom.js";
 import { GamesList } from "./games-list.js";
 import { tonight, tonightWords } from "../replay/games.js";
@@ -165,6 +166,8 @@ export class WatchCard {
       this.watchList.append(
         h(
           `span.who${m.connected ? "" : ".away"}`,
+          // their avatar (3.0): a signed-in watcher's card, a guest's grey mark
+          st.faceOf ? faceImg(st.faceOf(m.id), 18) : null,
           st.nameOf(m.id) + (m.id === st.you ? " (you)" : ""),
         ),
       );

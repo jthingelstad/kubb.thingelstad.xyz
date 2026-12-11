@@ -27,7 +27,6 @@ import { openPlayerSheet } from "../ui/player-sheet.js";
 import { accountApi } from "./account.js";
 import { pitchPlace } from "../ui/pitch-place.js";
 import { kingChoices } from "../ui/king-picker.js";
-import { avatarName } from "../ui/art.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
   lobbyOf,
@@ -1128,18 +1127,62 @@ export class Pitch {
     if (token) this.room?.rejoin();
   }
 
-  // A member's card as the lobby shows it: { king: "Beach king", country } or null.
+  // A member's card as the lobby shows it: { king, country } or null; the lobby draws
+  // the avatar (`king`, src/ui/art.js) before the name, not its words (3.0).
   cardShown(id) {
     const c = cardOf(this.room?.members.find((m) => m.id === id));
     if (!c) return null;
-    this.kingNames ??= (() => {
-      try {
-        return kingChoices(this.game.engine);
-      } catch {
-        return [];
-      }
-    })();
-    return { king: avatarName(c.king, this.kingNames), country: c.country };
+    return { king: c.king ?? null, country: c.country ?? null };
+  }
+
+  // The picture beside a name where a player acts (src/ui/art.js faceImg, Throwing
+  // Wood 3.0): { card } a signed-in member's, { bot: level } a bot seat's, {} a guest's
+  // grey mark. A match keeps each of its players' as it was at START (takeFaces), so
+  // one who drops keeps theirs to the winner card. Only while socialOn("pitches").
+  faceOf(id, level = null) {
+    if (!this.pitches || !id) return null;
+    return this.liveFace(id, level) ?? this.faces?.get(id) ?? {};
+  }
+
+  liveFace(id, level = null) {
+    if (isSeat(id))
+      return {
+        bot:
+          level ??
+          this.room?.doc?.computers?.[id]?.level ??
+          this.botLevel() ??
+          "club",
+      };
+    const card = cardOf(this.room?.members.find((m) => m.id === id));
+    return card ? { card } : null;
+  }
+
+  // Each player's picture as the match starts, by `match.players` id.
+  takeFaces(match) {
+    this.faces = new Map();
+    for (const side of ["A", "B"])
+      for (const p of match?.players?.[side] ?? [])
+        if (typeof p?.id === "string")
+          this.faces.set(p.id, this.liveFace(p.id, p.level ?? null) ?? {});
+  }
+
+  // The picture of whoever acts now, for the header and the whose-turn line: the
+  // thrower's, a bot's, or the one player of a side that raises or places; none for a
+  // side of several that acts together.
+  actorFace(need) {
+    if (!this.pitches || this.mode !== "match" || !need) return null;
+    if (need.kind === "over" || need.kind === "togo") return null;
+    const th = need.kind === "throw" ? need.setup?.thrower : null;
+    if (th?.key) return this.faceOf(th.key, th.level ?? null);
+    const ctx = this.ctx();
+    if (th?.cpu || need.cpu || ctx.cpu === need.side)
+      return { bot: th?.level ?? this.botLevel() ?? "club" };
+    const actor = shownActor(need, ctx);
+    if (!actor) return null;
+    if (actor === "cpu") return { bot: this.botLevel() ?? "club" };
+    if (need.kind !== "throw" && ctx.players[need.side]?.length > 1)
+      return null;
+    return this.faceOf(actor);
   }
 
   // A player's sheet (src/ui/player-sheet.js, the Player board): a member's card (their
@@ -1434,6 +1477,7 @@ export class Pitch {
           people.push({
             name: isSeat(id) ? this.seatName(id) : this.lobbyNameOf(id),
             side,
+            face: this.faceOf(id),
           });
     this.welcome.setPitch({
       name: this.pitchName(),
@@ -2282,6 +2326,8 @@ export class Pitch {
       // 2.1: the others' cards and the bot mark (socialOn("pitches"))
       bots: !!this.pitches,
       cardOf: this.pitches ? (id) => this.cardShown(id) : null,
+      // the picture before each name (3.0): a card's avatar, a guest's grey mark
+      faceOf: this.pitches ? (id) => this.faceOf(id) : null,
       // a name opens that player's sheet (the Player board)
       player: this.pitches ? (id, o) => this.openPlayer(id, o) : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
@@ -2972,6 +3018,7 @@ export class Pitch {
       return;
     }
     this.newLog(n, h, meta);
+    this.takeFaces(doc.match);
     this.enterMatch({
       ...doc.match,
       n,
@@ -3822,6 +3869,22 @@ export class Pitch {
     }
   }
 
+  // The winning side's pictures, by the match's players (3.0), or null.
+  winnerFaces(need, m) {
+    const side = need?.winner?.winner;
+    if (!this.pitches || (side !== "A" && side !== "B")) return null;
+    if (m?.cpu === side) return [{ bot: this.botLevel() ?? "club" }];
+    const ps = m?.players?.[side] ?? [];
+    const out = ps
+      .map((p) =>
+        p?.cpu && !p?.id
+          ? { bot: p.level ?? this.botLevel() ?? "club" }
+          : this.faceOf(p?.id, p?.level ?? null),
+      )
+      .filter(Boolean);
+    return out.length ? out : null;
+  }
+
   winnerCard(need, m, data, arrived) {
     // PLAY AGAIN is every player's (engine 1.13.1; before, the host's REMATCH): the
     // host's browser starts the match. An observer only watches.
@@ -3850,6 +3913,8 @@ export class Pitch {
         ? teamsLine(m.players, (s, k, name) => this.headerName(s, k, name))
         : null,
       botLevel: this.botLevel(),
+      // the winners' pictures over their name (3.0)
+      faces: this.winnerFaces(need, m),
     });
   }
 
@@ -4144,8 +4209,15 @@ export class Pitch {
     return `${away} ${AWAY_WORDS.other(up(this.nameOf(actor)), need.kind)}`;
   }
 
-  // Who acts, for the HUD and the engine's cards.
+  // Who acts, for the HUD and the engine's cards: the words, and (3.0) the picture of
+  // whoever acts (actorFace) for the header and the whose-turn line.
   who(need) {
+    const w = this.whoWords(need);
+    const face = w ? this.actorFace(need) : null;
+    return face ? { ...w, face } : w;
+  }
+
+  whoWords(need) {
     if (this.mode !== "match" || !need || need.kind === "over") return null;
     // the throw to go (engine 1.4): this browser's own baton, else the teams still
     // owing theirs (Game.drawStill says the same while it waits)
@@ -4424,7 +4496,7 @@ export class Pitch {
     // a watcher's: the Crowd line, never over the players' names (nor held: it is
     // not over the throw)
     if (this.isWatcher(from)) {
-      this.crowd.add(this.nameOf(from), item);
+      this.crowd.add(this.nameOf(from), item, Date.now(), this.faceOf(from));
       return;
     }
     if (from !== this.you && this.aiming()) {
@@ -4433,7 +4505,7 @@ export class Pitch {
       if (this.hollerWait.length > tune.hollerWaitMax) this.hollerWait.shift();
       return;
     }
-    this.pops.pop(from, this.nameOf(from), item);
+    this.pops.pop(from, this.nameOf(from), item, this.faceOf(from));
   }
 
   // Each frame: quiet while this browser aims (no HOLLER, no moment row); what was held
@@ -4473,8 +4545,10 @@ export class Pitch {
     if (game.need?.kind === "over") this.momentRow.hide();
     // who aims the throw in flight: the name the moment row says
     const need = game.need;
-    if (need?.kind === "throw" && game.phase === "aim")
+    if (need?.kind === "throw" && game.phase === "aim") {
       this.aimer = this.throwerName(need);
+      this.aimerFace = this.actorFace(need);
+    }
     const r = game.result;
     if (!r || r === this.landedSeen) return;
     this.landedSeen = r;
@@ -4499,6 +4573,7 @@ export class Pitch {
     const who = (this.aimer ?? "").toUpperCase();
     this.momentRow.show({
       kicker: [who, MOMENT_WORDS[kind]].filter(Boolean).join(" "),
+      face: this.aimer ? this.aimerFace : null,
       items: HOLLER_MOMENTS[kind].map(itemOf),
     });
   }

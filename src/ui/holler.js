@@ -14,6 +14,7 @@
 //               the players' names.
 //
 // Only items of src/net/hollers.json ever reach these: { phrase } or { emoji }.
+import { faceImg } from "./art.js";
 import { h, button } from "./dom.js";
 import { HOLLER_GROUPS, HOLLER_EMOJI } from "../net/hollers.js";
 
@@ -178,8 +179,9 @@ export class MomentRow {
     return !this.el.hidden;
   }
 
-  // { kicker, items: [{ phrase } | { emoji }] }
-  show({ kicker, items }) {
+  // { kicker, face?, items: [{ phrase } | { emoji }] }; face: the thrower's picture
+  // (src/ui/art.js faceImg's `who`, 3.0) before the kicker
+  show({ kicker, face = null, items }) {
     clearTimeout(this.timer);
     const pick = (item) => () => {
       this.hide();
@@ -187,7 +189,12 @@ export class MomentRow {
     };
     const bar = h("span.moment-bar", h("span.moment-fill"));
     this.el.replaceChildren(
-      h("p.moment-kicker", { "data-test": "moment-kicker" }, kicker),
+      h(
+        "p.moment-kicker",
+        { "data-test": "moment-kicker" },
+        face ? faceImg(face, 18) : null,
+        kicker,
+      ),
       h(
         "div.moment-items",
         items.map((it) => itemButton(it, pick(it), ".moment-btn")),
@@ -226,10 +233,12 @@ export class HollerPops {
     this.el = h("div.holler-pops", { "aria-live": "polite" });
   }
 
-  pop(from, name, { phrase, emoji }) {
+  // face: the sender's picture (src/ui/art.js faceImg's `who`, 3.0), or null
+  pop(from, name, { phrase, emoji }, face = null) {
     const li = h(
       "div.shout",
       { "data-from": from, ...(emoji ? { "data-emoji": "" } : {}) },
+      face ? faceImg(face, 18) : null,
       h("span.shout-name", name),
       emoji
         ? h("span.shout-emoji", { role: "img", "aria-label": emoji }, emoji)
@@ -253,7 +262,7 @@ export class HollerPops {
 // watcher's holler is fresh.
 export class CrowdLine {
   constructor() {
-    this.items = []; // [{ name, item, at }]
+    this.items = []; // [{ name, item, at, face }]
     this.watching = 0;
     this.timer = 0;
     this.el = h("p.crowd-line", {
@@ -263,8 +272,9 @@ export class CrowdLine {
     });
   }
 
-  add(name, item, now = Date.now()) {
-    this.items.push({ name, item, at: now });
+  // face: the watcher's picture (src/ui/art.js faceImg's `who`, 3.0), or null
+  add(name, item, now = Date.now(), face = null) {
+    this.items.push({ name, item, at: now, face });
     this.items = this.items.slice(-hollerTune.crowdShown);
     this.render(now);
   }
@@ -281,12 +291,13 @@ export class CrowdLine {
     this.el.hidden = !this.items.length;
     if (!this.items.length) return this.el.replaceChildren();
     const parts = [];
-    this.items.forEach(({ name, item }, i) => {
+    this.items.forEach(({ name, item, face }, i) => {
       if (i) parts.push(" · ");
       parts.push(
         h(
           "span.crowd-said",
           { "data-emoji": item.emoji ? "" : null },
+          face ? faceImg(face, 16) : null,
           item.emoji ? `${name} ${item.emoji}` : `${name}: ${item.phrase}`,
         ),
       );
