@@ -723,7 +723,11 @@ rooms table by a second function, in the site stack (`infra/site.json`), not thi
   says "Watch the replay" only when the kept replay is that match (the same `n`, `hash`
   and `snap`, as `lookForKept` in `src/net/pitch.js` checks): a rematch that could not be
   kept leaves the one before it in the room. Its role allows
-  `dynamodb:GetItem` on the rooms table and its own logs, nothing more. It never reads
+  `dynamodb:GetItem` on the rooms table and its own logs, nothing more. (Since web 3.0.5
+  it also reads the pitch's record, `pitch#<code> | place`, for a named pitch's preview:
+  that record is in the api's accounts table, so the role has `dynamodb:GetItem` there
+  too, for `pitch#*` keys alone, and the function gets the table as `ACCOUNTS_TABLE`.
+  IAM has no condition on the sort key, so `pitch#*` is as narrow as it goes.) It never reads
   the private games bucket, never writes, never lists open games. The page's HTML is the
   site's own `/pitch/index.html` or `/embed/index.html`, fetched and kept a minute.
 - **What it says.** `backend/pages/pitch.mjs`: the state (none, waiting, playing, over),

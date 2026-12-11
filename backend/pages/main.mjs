@@ -1,7 +1,9 @@
 // The pages function's entry, on Lambda Web Functions and on this Mac alike: an
 // ordinary Node HTTP server on AWS_LAMBDA_HTTP_ENDPOINT (127.0.0.1:8789 locally).
 //
-//   TABLE   the pitches table (stack throwing-wood-pitches), read with GetItem only
+//   TABLE           the pitches table (stack throwing-wood-pitches), read with GetItem only
+//   ACCOUNTS_TABLE  the accounts table, where a pitch's record (sk "place") lives: its
+//                   name, tag, scene and fading; GetItem only, pitch#* keys only
 //   SITE    the site it serves pages for (https://throwingwood.com)
 //
 // tools/pages-bundle.mjs packages this with resvg's WebAssembly and the display
@@ -11,7 +13,7 @@ import { DynamoDBDocumentClient, GetCommand } from "@aws-sdk/lib-dynamodb";
 import fs from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { liveItem, readPitch } from "./pitch.mjs";
+import { pitchLoader } from "./pitch.mjs";
 import { renderer } from "./render.mjs";
 import { createPages, siteBase } from "./server.mjs";
 
@@ -21,24 +23,24 @@ const site = (process.env.SITE || "https://throwingwood.com").replace(
 );
 const table = process.env.TABLE;
 if (!table) throw new Error("TABLE is not set");
+const accounts = process.env.ACCOUNTS_TABLE || null;
 const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
-// The pitch's state and kept replay (the api function's records): the fields the
-// preview needs, nothing else.
-async function item(pk, sk, fields) {
+// One item's fields the preview needs, nothing else, from one table.
+async function get(tableName, key, fields) {
   const { Item } = await client.send(
     new GetCommand({
-      TableName: table,
-      Key: { pk, sk },
+      TableName: tableName,
+      Key: key,
       ProjectionExpression: fields.map((_, i) => `#f${i}`).join(", "),
       ExpressionAttributeNames: Object.fromEntries(
         fields.map((f, i) => [`#f${i}`, f]),
       ),
     }),
   );
-  return liveItem(sk, Item, Date.now() / 1000);
+  return Item;
 }
-const load = (code) => readPitch(item, code);
+const load = pitchLoader({ get, table, accounts });
 
 // Beside this file in the package; from node_modules when run from the repository.
 async function asset(name, fallback) {

@@ -438,6 +438,38 @@ test("on since 2026-11-21; the site and delivery stacks take the pitches stack's
     ]["dynamodb:LeadingKeys"],
     ["pitch#*"],
   );
+  // the pitch's record (its name for the preview) is read from the accounts table:
+  // GetItem alone, pitch#* keys alone, and only with an AccountsTable (2026-12-11)
+  const places = pages.find((s) => s["Fn::If"]?.[1]?.Sid === "ReadPlaces")[
+    "Fn::If"
+  ];
+  assert.equal(places[0], "HasPagesPlaces");
+  assert.deepEqual(places[2], { Ref: "AWS::NoValue" });
+  assert.equal(places[1].Action, "dynamodb:GetItem");
+  assert.equal(
+    places[1].Resource["Fn::Sub"],
+    "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${AccountsTable}",
+  );
+  assert.deepEqual(places[1].Condition, {
+    "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["pitch#*"] },
+  });
+  assert.match(site.Parameters.AccountsTable.Description, /AccountsTableName/);
+  assert.deepEqual(
+    site.Resources.PagesRevision.Properties.ServiceConfig.EnvironmentVariables
+      .ACCOUNTS_TABLE,
+    {
+      "Fn::If": [
+        "HasPagesPlaces",
+        { Ref: "AccountsTable" },
+        { Ref: "AWS::NoValue" },
+      ],
+    },
+  );
+  // the accounts table is named nowhere else in the site stack
+  assert.equal(JSON.stringify(site).match(/AccountsTable\b/g).length, 4);
+  // the pitches stack gives its name
+  const pitchesStack = await json("infra/pitches.json");
+  assert.ok(pitchesStack.Outputs.AccountsTableName);
   // the pages and reel functions' TABLE, and their roles' table ARNs, are PitchTable
   assert.doesNotMatch(JSON.stringify(site), /RoomsTable/);
   assert.equal(

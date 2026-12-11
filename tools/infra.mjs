@@ -219,6 +219,7 @@ function pitchesFrom(out) {
     domain: new URL(out.ApiUrl).hostname,
     pushSecretArn: out.PushSecretArn || null,
     tableName: out.TableName || null,
+    accountsTableName: out.AccountsTableName || null,
     gamesBucket: out.GamesBucket || null,
     originKeyArn: out.OriginKeyArn || null,
   };
@@ -356,6 +357,9 @@ if (selected.includes("site")) {
       {
         PagesCodeKey: table && site.CodeBucket ? pagesKey : "",
         PitchTable: table && site.CodeBucket ? table : "",
+        // the pitch's record (its name for the link's preview) is the accounts table's
+        AccountsTable:
+          table && site.CodeBucket ? pitches.accountsTableName || "" : "",
         ReelsCodeKey: reelKeys?.codeKey ?? "",
         ReelsLayerKey: reelKeys?.layerKey ?? "",
         ReelEngines: reelKeys ? reelEngines : "",
