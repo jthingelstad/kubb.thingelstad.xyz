@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "3.0.8",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Your profile and Settings are now two pages. Tap your face on Pick a pitch for your profile, or the gear for Settings.",
+      "Signed out, Sign in is right at the top of Pick a pitch.",
+      "Your profile shows the pitches you play on most, with your games there."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.7",
     "date": "2026-12-11",
     "engine": "3.0.3",

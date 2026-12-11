@@ -10,17 +10,17 @@ the engine's.
 
 `src/main.js` shows the title while wasmoon and the Lua load (`data-test=loading`), then:
 
-| Page                | What it is                                                                                                                                                                                                                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                    |
-| `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it; signed in with a profile, "Your profile" with Settings as its section. The engine is loaded for the names only. |
-| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level (Beginner, Club, Pro), opening, raising, wind, throw to go; remembered), then START.                                       |
-| `/p/<code>?kid=1`   | KID MODE's old link, now the same as `?solo=1` (Kid is gone: "Kid matches", below).                                                                                                                                                                                                                    |
-| `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below).    |
-| `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                         |
-| `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                      |
-| `/signin/#t=<t>`    | Where a sign-in mail's link lands, while accounts are on ("Accounts", below): "Sign in as <email>?" and SIGN IN.                                                                                                                                                                                       |
-| `/t/<TAG>`          | What a tag names (3.0, while accounts are on: "Tags", below): a player, a pitch or a game, with WATCH for a kept game's replay.                                                                                                                                                                        |
+| Page                | What it is                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/practice/`        | The open practice pitch: BATONS or KUBBS (the drill), reset, and its scene in MENU.                                                                                                                                                                                                                                                               |
+| `/settings/`        | The device's settings alone (your name in its name row, Throw, Sound, Throw control, Throw side): the same rows as MENU's, from Settings on the web game's page, with DONE back to it; signed in with a profile, the same without the name row (the profile is its own page on Pick a pitch, web 3.0.8). The engine is loaded for the names only. |
+| `/p/<code>?solo=1`  | A match against the computer. The options card first (your name and SHUFFLE; Scene as nine picture tiles; the engine's rows for it: no Surface or Kubbs row, Computer level (Beginner, Club, Pro), opening, raising, wind, throw to go; remembered), then START.                                                                                  |
+| `/p/<code>?kid=1`   | KID MODE's old link, now the same as `?solo=1` (Kid is gone: "Kid matches", below).                                                                                                                                                                                                                                                               |
+| `/p/<code>?watch=1` | The computer against itself, match after match: no options card, the solo card's saved options, North against South. The winner card stays up 20 s (NEXT MATCH, STOP, HOME), then the next match starts by itself, the other team first. Seen in the wide view by default ("The wide view", below).                                               |
+| `/p/<code>`         | A shared pitch: the lobby (your name, Team A or B or watching, a side of several's team name, the host's match options, START), then the match with everyone on the link. docs/MULTIPLAYER.md.                                                                                                                                                    |
+| `/e/<code>`         | The embed: a kept replay alone, for a frame on another site ("The embed", below).                                                                                                                                                                                                                                                                 |
+| `/signin/#t=<t>`    | Where a sign-in mail's link lands, while accounts are on ("Accounts", below): "Sign in as <email>?" and SIGN IN.                                                                                                                                                                                                                                  |
+| `/t/<TAG>`          | What a tag names (3.0, while accounts are on: "Tags", below): a player, a pitch or a game, with WATCH for a kept game's replay.                                                                                                                                                                                                                   |
 
 `/p/<code>?observe=1` is a shared pitch watched without a seat (WATCH on the open games
 list): in step at once, mid-match or not, it never acts or hosts and has its own card
@@ -42,11 +42,18 @@ Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it
 the first paint and the Backyard works before anything loads; `mountPickPitch`
 (`src/ui/pick-pitch.js`, mounted by `bootHome` in `src/main.js`) fills it. Top to foot:
 
-- **The head**: "Pick a pitch", NEW PITCH (`/p/?make=1`: signed in it makes a pitch,
-  signed out a Quick Pitch) and your face, which opens your profile (signed out, SIGN IN;
-  `src/ui/home-account.js`). No logo. A guest (signed out, or accounts off) also has the
-  gear to Settings (the throw, sound, Sign in); signed in it hides, as the face opens the
-  profile, which holds Settings.
+- **The head** (web 3.0.8; Jamie, 2026-12-11: "your profile and the game settings should
+  be two diff things"): "Pick a pitch" on one line, NEW PITCH (`/p/?make=1`: signed in it
+  makes a pitch, signed out a Quick Pitch), the gear to Settings for every player, and
+  your face, which opens Your profile, a page of its own (`src/ui/profile-page.js`);
+  signed out SIGN IN in its place opens the sign-in sheet (`src/ui/home-account.js`), and
+  a first sign-in goes on to the profile page with the card editor over it. Under 600
+  px the face shows alone; wider, the first name beside it. No logo.
+- **Your profile** (`openProfilePage`, `src/ui/profile-page.js`): `youSheet` as a page,
+  on the list's paper with no game behind it, "Profile" and BACK in its head and its own
+  history entry (the browser's back returns to the list), holding `accountSection`'s
+  rows ("You, other players and the pitch card" below) and nothing of Settings. Signing
+  out or deleting the account closes it.
 - **The one field** ("Name, #tag or code", `fieldIntent` in `src/net/pitch-list.js`): a
   `#tag` goes to `/t/<TAG>`, a code or a pitch link joins `/p/<code>`, anything else
   searches the list by name (300 ms after typing stops). A word that could be a code is a
@@ -943,17 +950,14 @@ carries).
   writes the same prefs there). One column at every width (web 3.0.7, the 3.0
   polish's Settings and Profile boards; the wide two-column page is gone). A guest's
   Settings: "Settings", "Kept on this device. Game options are in each game's lobby.",
-  the "Earn badges" card with SIGN IN first while accounts are on, "Your name for now"
+  "Your name for now"
   (the grey guest face, the name and SHUFFLE, which spins a new one from the engine's
   words; "A name we picked for you. Players see it on the pitch."; no word pickers), then
   "This device" and its rows: Sound, Hollers, Throw (its label over a full-width bar),
-  Throw side, One key. **Signed in with a profile** (web 1.81.0; Jamie, 2026-12-10:
-  "settings probably should just be a section inside of your profile"), the same card
-  is "Your profile": the profile's top, badges and Pitches (below, "You, other players
-  and the pitch card"), then "This device" and its rows with no name row, then
-  "Account". The foot is the version line at the left and DONE, a quiet word, at the
-  right. Signed out, or signed in with no profile yet, it is
-  "Settings" as above. Game settings (Computer level,
+  Throw side, One key. **Signed in with a profile** it is the same card without the
+  name row (web 3.0.8: the profile and its Account rows are a page of their own on Pick
+  a pitch, which undid web 1.81.0's "Settings is a section of your profile"). The foot is the version line at the left and DONE, a quiet word, at the
+  right. Game settings (Computer level,
   scene, opening, raising, wind, throw to go, and online who can join; a scene brings its
   own surface, kubb set and sounds) live on the match options only: the solo card, the
   practice MENU (scene) and the lobby.
@@ -1376,9 +1380,11 @@ with the one go button. The words are `YOU_TEXT` (`src/ui/you.js`), `ACCOUNT_TEX
   `src/ui/badges-board.js`): "<n> of <all> badges · <m> of <all> levels", Next up, the
   All / Earned bar, the grid; a badge's sheet shows its levels with "Got it <day>" or
   "<count> of <goal>" and a marigold bar.
-- **Pitches on your profile**: "Pitches" and the count, the first 3 of `GET
-account/pitches` (the latest game first), each "Beach · made it · last game today", "Snow · you played 4 ·
-  yesterday" or "Park · following · Wednesday", then SEE ALL <n>, which opens Your
+- **Pitches on your profile** (web 3.0.8; Jamie, 2026-12-11): "Pitches you play on most"
+  and the count, 3 of `GET account/pitches` (`playedMost`: your games there most first,
+  then the latest game), the name the row's width and "<n> games" at its right
+  (`profileNote`), the line "Beach · made it · last game today", "Snow · yesterday" or
+  "Park · following · Wednesday", then SEE ALL <n>, which opens Your
   pitches. None: "No pitches yet. Pitches you make and play on show here."
 - **Your pitches** (`openYourPitches`, the YourPitches board): "Your pitches", "<n>
   pitches. The ones you made come first.", then Made by you, Played on and Following,

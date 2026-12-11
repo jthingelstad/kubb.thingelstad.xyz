@@ -75,7 +75,7 @@ test("a pitch's line on your profile and in Your pitches", () => {
   );
   assert.equal(
     profileLine({ scene: "snow", plays: 4, last: NOW - DAY }, NOW),
-    "Snow · you played 4 · yesterday",
+    "Snow · yesterday",
   );
   assert.equal(
     profileLine({ scene: "day", followed: true, last: NOW - 3 * DAY }, NOW),

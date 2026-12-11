@@ -1179,13 +1179,32 @@ keep these the same, or the two disagree on screen:
   (no name row), and the share card (the profile's name, typed or made: web 1.84.0, the
   api vouches for the sharer's own card name). A
   match against the computer starts with the profile's name when the engine's
-  `names.typed` takes it (3.0.1 on), else the device's. Settings is then titled "Your
-  profile": the account rows first, then a "Settings" heading over the device's rows.
-  Signed out, or with no profile yet, all of it is as before, and the device's generated
+  `names.typed` takes it (3.0.1 on), else the device's. Settings keeps its title and
+  the device's rows alone (web 3.0.8: the profile is its own page, below). Signed out, or with no profile yet, all of it is as before, and the device's generated
   name is the guest's name again. Every other member with a card is shown by the card's
   name, and START names each by it (web 1.83.0; docs/CLIENT.md "Account names on a
   pitch"), and a profile changed in Settings while on a pitch joins again with the new
   card.
+- **Your profile and Settings, two pages** (web 3.0.8; Jamie, 2026-12-11: "your profile
+  and the game settings should be two diff things. And then I should be able to easily
+  see my profile and login and such on the list of pitches"; this replaces the Profile
+  and Settings boards where they differ). Pick a pitch's head is, left to right, the
+  title on one line, NEW PITCH, the gear, then the face (signed in) or SIGN IN (signed
+  out) in the same place; at 390 points wide all four fit and the face shows alone
+  (wider, the first name beside it). The gear opens Settings for every player, signed in
+  or not. The face opens **Your profile**, a page of its own on the list's paper (no
+  game behind it, not a sheet), "Profile" and BACK in its head, back to the list: the
+  face, name, tag with COPY, the avatar's line and the city, the badges with ALL, the
+  pitches you play on most (your games there most first, then the newest; the name has
+  the row's width and "<n> games" sits at the right; SEE ALL for Your pitches), then
+  who is signed in, the newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA and
+  DELETE ACCOUNT. Nothing from Settings is on it. Signing out or deleting closes it. SIGN
+  IN opens the sign-in sheet over the list; a first sign-in goes on to the profile page
+  with the card editor over it. **Settings** is the device's alone: the throw, sound,
+  haptics, hollers and the rest, with the guest's name for now only when signed out.
+  The iPhone, iPad and Apple TV mirror this: a gear and the face (or Sign in) in the
+  list's toolbar, the profile and Settings as two screens (on the TV, the profile from
+  the face's button and Settings from the gear).
 - Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
   the card editor and the making card (lasting pitches only) take a typed name in a
   plain field, empty to start (web 3.0.7: no picker or SHUFFLE beside it); the engine's `names.typed` checks its shape as it is typed, in the
@@ -1195,10 +1214,10 @@ keep these the same, or the two disagree on screen:
   when the next match is on 3.0 and every other member carries 3.0, else
   `names.fallback`'s classic name.
 - **You, other players and the pitch card** (web 3.0.7; docs/CLIENT.md "You, other
-  players and the pitch card" has every word and number): your profile is the Settings
-  sheet signed in (the top: "What players see", EDIT, avatar, name, "<Avatar> · <city>"
+  players and the pitch card" has every word and number): your profile (a page of its
+  own since web 3.0.8, above; the top: "What players see", EDIT, avatar, name, "<Avatar> · <city>"
   with no country, the tag with COPY and SHARE to `/t/<TAG>`; Badges, 8 newest first and
-  ALL; Pitches, the first 3 of `GET /api/account/pitches` and SEE ALL; This device;
+  ALL; Pitches you play on most, 3 of `GET /api/account/pitches` and SEE ALL;
   Account), a guest's Settings is "Your name for now" with SHUFFLE (no word pickers) over
   This device; Your pitches is three groups (Made by you, Played on, Following; one group
   a pitch, made beats played beats following; 10 a group, then SHOW <n> MORE; "Fades in
