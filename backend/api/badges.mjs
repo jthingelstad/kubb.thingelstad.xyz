@@ -687,7 +687,11 @@ export function createBadges({
     if (!rec) {
       // the match is not verified yet: kept when it is (matchKept)
       log({ event: "badges", badges: "claim-pending" });
-      return { status: 202, body: { claimed: true, pending: true } };
+      return {
+        status: 202,
+        body: { claimed: true, pending: true },
+        seat: { code, item, side, seat },
+      };
     }
     await keepClaimed(id, code, item, rec, facts);
     await recount([id]);
@@ -695,6 +699,8 @@ export function createBadges({
     return {
       status: 200,
       body: { claimed: true, pending: false, ...(await mine(id)) },
+      // the seat, for the account's games log (social.mjs claimed)
+      seat: { code, item, side, seat },
     };
   }
 

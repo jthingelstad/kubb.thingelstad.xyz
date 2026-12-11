@@ -1062,14 +1062,15 @@ export function createAccounts({
     badgesOn();
     const { id } = await signedIn(req);
     const out = await badges.claim(id, msg);
-    // a seat claimed is a pitch played on: it is watched (social.mjs autoWatch)
-    if (out.status === 200 || out.status === 202)
+    // a seat claimed is a game played: it goes in the account's log, with its friends
+    // (API.md "Your games"; following a pitch is a tap since the 3.0 polish)
+    if ((out.status === 200 || out.status === 202) && out.seat)
       try {
-        await social.autoWatch(id, msg.pitch);
+        await social.claimed(id, out.seat);
       } catch (error) {
         log({
           event: "error",
-          error: "auto-watch",
+          error: "games log",
           name: error?.name,
           message: error?.message,
         });
@@ -1153,7 +1154,11 @@ export function createAccounts({
     fail("not-found", "There is nothing here.");
   }
 
-  return { handle, sessionAccount, sessionCardName, tags };
+  // a signed-in match on one device in the account's games log (core.mjs game)
+  const deviceLogged = (acct, mk, level) =>
+    social.deviceLogged(acct, mk, level);
+
+  return { handle, sessionAccount, sessionCardName, tags, deviceLogged };
 }
 
 const HEADERS = {

@@ -73,11 +73,11 @@ function setup({
     watch: { store, apns: null, limits: socialLimits },
   });
   let ip = 0;
-  async function call(method, path, { body, cookie, from } = {}) {
+  async function call(method, path, { body, cookie, from, query = "" } = {}) {
     const res = await api.handle({
       method,
       path: `/api${path}`,
-      query: new URLSearchParams(),
+      query: new URLSearchParams(query),
       headers: { origin: ORIGIN, ...(cookie ? { cookie } : {}) },
       body:
         body === undefined
@@ -428,13 +428,19 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(got.listed, false);
     assert.equal(got.games, 1);
     assert.equal((await s.record(p.code)).json.pitch.faded, true);
-    // off every list and the map
-    for (const who of [a, b])
-      assert.equal(
-        (await s.call("GET", "/account/pitches", { cookie: who.cookie })).json
-          .pitches.length,
-        0,
-      );
+    // off every list and the map, but its owner's: it stays there, faded, to open
+    // again (the 3.0 polish)
+    assert.equal(
+      (await s.call("GET", "/account/pitches", { cookie: b.cookie })).json
+        .pitches.length,
+      0,
+    );
+    const own = (await s.call("GET", "/account/pitches", { cookie: a.cookie }))
+      .json.pitches;
+    assert.deepEqual(
+      own.map((x) => [x.code, x.faded, x.fadesAt]),
+      [[p.code, T0, null]],
+    );
     assert.deepEqual(await followed(), []);
     // the follow itself stays (history), and is not counted against the cap
     assert.ok(await s.store.get(`acct#${b.id}`, `watch#${p.code}`));
@@ -543,7 +549,8 @@ for (const kind of ["memory", "dynamo"]) {
     assert.deepEqual(
       list.map((p) => [p.code, p.mine, p.played, p.followed]),
       [
-        [two.code, false, true, true],
+        // played on is not followed: a follow is a tap (the 3.0 polish)
+        [two.code, false, true, false],
         [three.code, false, false, true],
         [one.code, true, false, false],
       ],
@@ -551,13 +558,14 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal("pinCode" in list[0], false);
     // the cap
     s.advance(1000);
-    await s.make(a.cookie);
+    const four = (await s.make(a.cookie)).json.pitch;
     assert.equal(
       (await s.call("GET", "/account/pitches", { cookie: a.cookie })).json
         .pitches.length,
       3,
     );
-    // 90 days on, only the pitch with a game since is left
+    // 90 days on, only the pitch with a game since is left, and the account's own
+    // that faded (to open again)
     s.advance(SOCIAL_LIMITS.fadeMs - 5000);
     await s.keep(one.code, 2, { A: [a.id], B: [null] });
     s.advance(10_000);
@@ -566,8 +574,11 @@ for (const kind of ["memory", "dynamo"]) {
       await s.call("GET", "/account/pitches", { cookie: again.cookie })
     ).json.pitches;
     assert.deepEqual(
-      left.map((p) => p.code),
-      [one.code],
+      left.map((p) => [p.code, Boolean(p.faded), p.fadesAt === null]),
+      [
+        [one.code, false, false],
+        [four.code, true, true],
+      ],
     );
     // a faded pitch's link says so
     assert.ok((await s.call("GET", `/pitch/${two.code}`)).json.pitch.faded);
@@ -669,6 +680,208 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await go()).status, 429);
   });
 
+  test(`${kind}: a pitch's maker, your games there, who played here, open again`, async () => {
+    const s = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, playersPage: 2 },
+    });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    const c = await s.signIn("third@example.com");
+    for (const [w, name] of [
+      [a, "Brave Birch"],
+      [b, "Mighty Maple"],
+    ])
+      await s.call("PUT", "/account/card", {
+        cookie: w.cookie,
+        body: { name, king: "day" },
+      });
+    const tagOf = async (w) => (await s.store.get(`acct#${w.id}`, "tag")).tag;
+    const p = (await s.make(a.cookie, { mode: "nearby", point: POINT })).json
+      .pitch;
+    s.advance(1000);
+    await s.keep(p.code, 1, { A: [b.id], B: [c.id] });
+    s.advance(1000);
+    await s.keep(p.code, 2, { A: [b.id], B: [c.id] });
+    s.advance(1000);
+    await s.keep(p.code, 3, { A: [c.id], B: [null] });
+    // the maker shows to anyone; `you` only signed in; `on` waits for the live read
+    const maker = {
+      name: "Brave Birch",
+      king: "day",
+      tag: await tagOf(a),
+    };
+    const out = (await s.call("GET", `/pitch/${p.code}`)).json.pitch;
+    assert.deepEqual(out.maker, maker);
+    assert.equal("you" in out, false);
+    assert.equal(out.on, null);
+    const theirs = (
+      await s.call("GET", `/pitch/${p.code}`, { cookie: b.cookie })
+    ).json.pitch;
+    assert.deepEqual(theirs.you, { games: 2 });
+    assert.equal(theirs.maker.tag, maker.tag);
+    assert.ok(!JSON.stringify(theirs).includes(a.id));
+    // who played here: accounts only, the maker first (with no games there), a page at
+    // a time, by games or by the last game
+    const players = (query, cookie) =>
+      s.call("GET", `/pitch/${p.code}/players`, { query, cookie });
+    const one = (await players("sort=games", c.cookie)).json;
+    assert.equal(one.total, 3);
+    assert.deepEqual(
+      one.players.map((x) => [x.name, x.games, x.maker, x.you]),
+      [
+        ["Brave Birch", 0, true, false],
+        [null, 3, false, true],
+      ],
+    );
+    const two = (await players(`sort=games&cursor=${one.next}`)).json;
+    assert.deepEqual(
+      two.players.map((x) => [x.name, x.games, x.tag]),
+      [["Mighty Maple", 2, await tagOf(b)]],
+    );
+    assert.equal(two.next, null);
+    assert.equal(
+      (await players("sort=last")).json.players[1].tag,
+      await tagOf(c),
+    );
+    assert.equal((await players("sort=name")).json.error, "bad-message");
+    assert.equal(
+      (await s.call("GET", "/pitch/k7mpq2rstwab/players")).status,
+      404,
+    );
+    const quick = (
+      await s.call("POST", "/pitches", {
+        body: { scene: "beach", quick: true },
+      })
+    ).json.pitch;
+    await s.keep(quick.code, 1, { A: [b.id], B: [null] });
+    assert.deepEqual(
+      (await s.call("GET", `/pitch/${quick.code}/players`)).json,
+      { players: [], total: 0, next: null },
+    );
+    assert.equal(
+      (await s.call("GET", `/pitch/${quick.code}`)).json.pitch.maker,
+      null,
+    );
+    // open again: the owner's, once it has faded; the 90 days start again
+    const again = (cookie, code = p.code) =>
+      s.call("POST", `/pitch/${code}/open-again`, { cookie, body: {} });
+    assert.equal((await again(null)).status, 401);
+    assert.equal((await again(b.cookie)).json.error, "not-owner");
+    assert.equal((await again(a.cookie)).json.error, "not-faded");
+    assert.equal(
+      (await again(a.cookie, "k7mpq2rstwab")).json.error,
+      "no-pitch",
+    );
+    await s.call("DELETE", `/pitch/${p.code}`, { cookie: a.cookie });
+    const area = (await s.store.get(`pitch#${p.code}`, "place")).area;
+    assert.equal(await s.store.get(`near#${area}`, `pitch#${p.code}`), null);
+    s.advance(DAY);
+    const res = await again(a.cookie);
+    assert.equal(res.status, 200, res.body);
+    assert.equal(res.json.pitch.faded, null);
+    assert.equal(res.json.pitch.mine, true);
+    assert.equal(res.json.pitch.listed, true);
+    assert.equal(res.json.pitch.games, 3);
+    assert.deepEqual(res.json.pitch.maker, maker);
+    assert.ok(await s.store.get(`near#${area}`, `pitch#${p.code}`));
+    assert.equal(product(s.lines, "pitch-reopen").length, 1);
+    const mine = (await s.call("GET", "/account/pitches", { cookie: a.cookie }))
+      .json.pitches;
+    assert.equal(mine[0].fadesAt, s.now() + SOCIAL_LIMITS.fadeMs);
+    // 90 days with no game: it fades again, and opens again
+    s.advance(SOCIAL_LIMITS.fadeMs);
+    assert.ok((await s.call("GET", `/pitch/${p.code}`)).json.pitch.faded);
+    const back = await s.signIn("maker@example.com"); // the session has ended
+    assert.equal((await again(back.cookie)).status, 200);
+    // the owner of an account deleted: no maker
+    await s.call("DELETE", "/account", { cookie: back.cookie });
+    assert.equal(
+      (await s.call("GET", `/pitch/${p.code}`)).json.pitch.maker,
+      null,
+    );
+  });
+
+  test(`${kind}: the tag answer: a profile's city, badges' times, pitches, games with you`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const b = await s.signIn("other@example.com");
+    await s.call("PUT", "/account/card", {
+      cookie: a.cookie,
+      body: { name: "Brave Birch", king: "day" },
+    });
+    const tagOf = async (w) => (await s.store.get(`acct#${w.id}`, "tag")).tag;
+    const bare = (t) => t.slice(1);
+    const open = (await s.make(a.cookie, { mode: "open" })).json.pitch;
+    const invite = (await s.make(a.cookie, { mode: "invite" })).json.pitch;
+    const theirs = (await s.make(b.cookie, { mode: "open" })).json.pitch;
+    let n = 0;
+    for (const [pitch, times] of [
+      [open, 1],
+      [invite, 4],
+      [theirs, 2],
+    ])
+      for (let i = 0; i < times; i++) {
+        s.advance(1000);
+        await s.keep(pitch.code, ++n, { A: [a.id], B: [b.id] });
+      }
+    // a badge row, as badges.mjs keeps it (times in seconds)
+    await s.store.put({
+      pk: `acct#${a.id}`,
+      sk: "badge#streak",
+      id: "streak",
+      count: 3,
+      level: "silver",
+      earned: { bronze: 1_700_000_000, silver: 1_700_000_500 },
+    });
+    await s.store.put({
+      pk: `acct#${a.id}`,
+      sk: "badges",
+      b: { streak: [3, "silver"] },
+      adornment: 1,
+    });
+    const look = (cookie) =>
+      s.call("GET", `/tag/${bare(a.tag ?? "")}`, { cookie });
+    a.tag = await tagOf(a);
+    const out = (await look(null)).json.player;
+    assert.equal("city" in out, false);
+    assert.equal("withYou" in out, false);
+    assert.deepEqual(out.badges, { streak: [3, "silver"] });
+    assert.deepEqual(out.earned, { streak: 1_700_000_500_000 });
+    assert.deepEqual(
+      out.pitchList.map((x) => [x.code, x.games, x.made]),
+      [
+        [theirs.code, 2, false],
+        [open.code, 1, true],
+      ],
+    );
+    assert.equal(out.pitchesTotal, 2);
+    // signed in: the games the viewer shared with them
+    assert.equal((await look(b.cookie)).json.player.withYou, 7);
+    assert.equal("withYou" in (await look(a.cookie)).json.player, false);
+    // the city, only once it is set
+    await s.store.edit(
+      `acct#${a.id}`,
+      "card",
+      {
+        set: {
+          city: {
+            name: "Minneapolis",
+            region: "Minnesota",
+            country: "United States",
+            lat: 45,
+            lon: -93.3,
+          },
+        },
+      },
+      { equals: { sk: "card" } },
+    );
+    assert.deepEqual((await look(null)).json.player.city, {
+      name: "Minneapolis",
+      region: "Minnesota",
+    });
+  });
+
   test(`${kind}: faded follows count against no cap`, async () => {
     const s = setup({
       kind,
@@ -679,14 +892,21 @@ for (const kind of ["memory", "dynamo"]) {
     const one = (await s.make(a.cookie)).json.pitch;
     await s.call("PUT", `/account/watch/${one.code}`, { cookie: b.cookie });
     await s.call("DELETE", `/pitch/${one.code}`, { cookie: a.cookie });
-    // playing on a new pitch follows it, by hand or by playing
+    // playing on a new pitch follows nothing (a follow is a tap: the 3.0 polish), and
+    // a follow by hand takes the one place the faded follow does not count against
     const two = (await s.make(a.cookie)).json.pitch;
     await s.keep(two.code, 1, { A: [a.id], B: [b.id] });
+    assert.deepEqual(
+      (await s.call("GET", "/account/watch", { cookie: b.cookie })).json
+        .watching,
+      [],
+    );
+    await s.call("PUT", `/account/watch/${two.code}`, { cookie: b.cookie });
     const list = (await s.call("GET", "/account/watch", { cookie: b.cookie }))
       .json.watching;
     assert.deepEqual(
       list.map((w) => [w.code, w.auto]),
-      [[two.code, true]],
+      [[two.code, false]],
     );
     const three = (await s.make(a.cookie)).json.pitch;
     assert.equal(

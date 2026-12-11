@@ -168,6 +168,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
         meta: body.meta ?? {},
         accounts: accountsOf(body.accounts),
         badge: badgeOf(body),
+        watched: watchedOf(body.watched),
       },
     };
   }
@@ -196,6 +197,15 @@ export function accountsOf(x) {
     out[side] = [...list];
   }
   return any ? out : null;
+}
+
+// A keep's `watched` (pitch server 33; API.md "Your games"): the signed-in observers on
+// the pitch as the match ended, at most `max` account ids, each once. Anything else, a
+// longer list included, is none (the push is still taken).
+export function watchedOf(list, max = 50) {
+  if (!Array.isArray(list) || list.length > max) return [];
+  if (!list.every((a) => typeof a === "string" && ACCOUNT.test(a))) return [];
+  return [...new Set(list)];
 }
 
 // What a `keep` carries for badges (PROTOCOL.md "Pushes", API.md "Badges"): `host` the

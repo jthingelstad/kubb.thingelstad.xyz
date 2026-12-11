@@ -21,7 +21,7 @@ import {
   SOCIAL_LIMITS,
   areaOf,
   areasAround,
-  autoWatch,
+  createWatch,
   isHouseCode,
   km,
   makerCommitment,
@@ -804,11 +804,10 @@ for (const kind of ["memory", "dynamo"]) {
     );
   });
 
-  test(`${kind}: playing on a pitch watches it, never a house pitch or one stopped`, async () => {
+  test(`${kind}: playing follows nothing; a follow is a tap; an old auto watch is no follow`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("a@example.com");
     const b = await s.signIn("b@example.com");
-    const HOUSE = "kubbhaus2cub";
     const keep = (pitch, n, accounts) =>
       s.push(
         "keep",
@@ -827,88 +826,228 @@ for (const kind of ["memory", "dynamo"]) {
       (await s.call("GET", "/account/watch", { cookie })).json.watching.map(
         (w) => [w.code, w.auto],
       );
-    // a match on a pitch: both seats with accounts watch it, marked as added for them
     assert.equal((await keep(CODE, 1, { A: [a.id], B: [b.id] })).status, 200);
-    assert.deepEqual(await list(a.cookie), [[CODE, true]]);
-    assert.deepEqual(await list(b.cookie), [[CODE, true]]);
-    assert.ok(await s.store.get(`pitch#${CODE}`, `watcher#${a.id}`));
-    // a house pitch, any copy: never
-    await keep(HOUSE, 1, { A: [a.id], B: [null] });
-    await keep(`${HOUSE}24`, 1, { A: [a.id], B: [null] });
-    assert.deepEqual(await list(a.cookie), [[CODE, true]]);
-    // stopped: the next match there does not watch it again
-    assert.equal(
-      (await s.call("DELETE", `/account/watch/${CODE}`, { cookie: a.cookie }))
-        .status,
-      204,
-    );
-    await keep(CODE, 2, { A: [a.id], B: [b.id] });
     assert.deepEqual(await list(a.cookie), []);
+    assert.equal(await s.store.get(`acct#${a.id}`, `watch#${CODE}`), null);
     assert.equal(await s.store.get(`pitch#${CODE}`, `watcher#${a.id}`), null);
-    const ex = (await s.call("GET", "/account/export", { cookie: a.cookie }))
+    // a watch playing there added before the 3.0 polish: "Played on", not followed,
+    // no lobby push, not counted, still in the export
+    await s.store.put({
+      pk: `acct#${b.id}`,
+      sk: `watch#${CODE}`,
+      at: T0,
+      auto: true,
+    });
+    await s.store.put({ pk: `pitch#${CODE}`, sk: `watcher#${b.id}`, at: T0 });
+    await s.call("PUT", "/account/device", {
+      cookie: b.cookie,
+      body: { token: TOKEN_B, platform: "ios" },
+    });
+    assert.deepEqual(await list(b.cookie), []);
+    await s.push("lobby", { people: 1, accounts: [] });
+    assert.equal(s.sent.length, 0);
+    const ex = (await s.call("GET", "/account/export", { cookie: b.cookie }))
       .json;
-    assert.deepEqual(ex.unwatched, [{ code: CODE, at: T0 }]);
-    // WATCH by hand takes the stop away, and is the player's own
-    await s.call("PUT", `/account/watch/${CODE}`, { cookie: a.cookie });
-    assert.deepEqual(await list(a.cookie), [[CODE, false]]);
-    assert.equal(await s.store.get(`acct#${a.id}`, `unwatched#${CODE}`), null);
-    // past the limit nothing more is added, and nothing fails
-    const many = setup({
+    assert.deepEqual(
+      ex.watching.map((w) => [w.code, w.auto]),
+      [[CODE, true]],
+    );
+    // tapping makes it a follow, past a cap the auto row did not count against
+    const one = setup({
       kind,
       socialLimits: { ...SOCIAL_LIMITS, watchesMax: 1 },
     });
-    const c = await many.signIn("c@example.com");
-    const keepOn = (pitch) =>
-      many.push(
-        "keep",
-        {
-          n: 1,
-          at: T0,
-          started: T0,
-          meta: {},
-          h0: "h",
-          log: [],
-          accounts: { A: [c.id], B: [null] },
-        },
-        { pitch },
-      );
-    assert.equal((await keepOn(CODE)).status, 200);
-    assert.equal((await keepOn(OTHER)).status, 200);
+    const c = await one.signIn("c@example.com");
+    await one.store.put({
+      pk: `acct#${c.id}`,
+      sk: `watch#${CODE}`,
+      at: T0,
+      auto: true,
+    });
+    assert.equal(
+      (await one.call("PUT", `/account/watch/${OTHER}`, { cookie: c.cookie }))
+        .status,
+      200,
+    );
+    assert.equal(
+      (await one.call("PUT", `/account/watch/${CODE}`, { cookie: c.cookie }))
+        .json.error,
+      "too-many",
+    );
+    await one.call("DELETE", `/account/watch/${OTHER}`, { cookie: c.cookie });
+    assert.equal(
+      (await one.call("PUT", `/account/watch/${CODE}`, { cookie: c.cookie }))
+        .status,
+      200,
+    );
     assert.deepEqual(
       (
-        await many.call("GET", "/account/watch", { cookie: c.cookie })
-      ).json.watching.map((w) => w.code),
-      [CODE],
+        await one.call("GET", "/account/watch", { cookie: c.cookie })
+      ).json.watching.map((w) => [w.code, w.auto]),
+      [[CODE, false]],
     );
-    // a STOP between autoWatch's check and its writes still wins: the marker is
-    // read again after the writes, which are taken back
-    const d = await many.signIn("d@example.com");
-    const raced = { ...many.store };
-    let once = false;
-    raced.put = async (row, ...rest) => {
-      const out = await many.store.put(row, ...rest);
-      if (!once && row.sk === `watch#${OTHER}` && row.pk === `acct#${d.id}`) {
-        once = true;
-        await many.store.put({
-          pk: `acct#${d.id}`,
-          sk: `unwatched#${OTHER}`,
-          at: T0,
-        });
-      }
-      return out;
-    };
-    raced.get = (...a) => many.store.get(...a);
-    raced.del = (...a) => many.store.del(...a);
-    raced.query = (...a) => many.store.query(...a);
-    assert.equal(await autoWatch(raced, d.id, OTHER), false);
-    assert.equal(await many.store.get(`acct#${d.id}`, `watch#${OTHER}`), null);
-    assert.equal(
-      await many.store.get(`pitch#${OTHER}`, `watcher#${d.id}`),
-      null,
+    // the new follow is pushed about
+    one.advance(1000);
+    await one.call("PUT", "/account/device", {
+      cookie: c.cookie,
+      body: { token: TOKEN_C, platform: "ios" },
+    });
+    await one.push("lobby", { people: 1, accounts: [] });
+    assert.deepEqual(
+      one.sent.map((x) => x.token),
+      [TOKEN_C],
     );
-    assert.equal(isHouseCode(HOUSE), true);
-    assert.equal(isHouseCode(`${HOUSE}24`), true);
+    assert.equal(isHouseCode("kubbhaus2cub"), true);
     assert.equal(isHouseCode(CODE), false);
+  });
+
+  test(`${kind}: the games log: seats, watchers, friends, who won, pages, a deleted account`, async () => {
+    const s = setup({
+      kind,
+      socialLimits: { ...SOCIAL_LIMITS, gamesPage: 1 },
+    });
+    const a = await s.signIn("a@example.com");
+    const b = await s.signIn("b@example.com");
+    const c = await s.signIn("c@example.com");
+    for (const [w, name] of [
+      [a, "Brave Birch"],
+      [b, "Mighty Maple"],
+    ])
+      assert.equal(
+        (
+          await s.call("PUT", "/account/card", {
+            cookie: w.cookie,
+            body: { name, king: "day" },
+          })
+        ).status,
+        200,
+      );
+    const tagOfAcct = async (w) =>
+      (await s.store.get(`acct#${w.id}`, "tag"))?.tag ?? null;
+    const keep = (n, accounts, extra = {}) =>
+      s.push("keep", {
+        n,
+        at: T0 + n,
+        started: T0,
+        meta: {
+          setup: {
+            teams: {
+              A: { players: [{ name: "x" }] },
+              B: { players: [{}, { cpu: true, level: "pro" }] },
+            },
+          },
+        },
+        h0: "h",
+        log: [{ a: { t: "x" }, h: "h1", ts: T0 }],
+        accounts,
+        ...extra,
+      });
+    assert.equal(
+      (await keep(1, { A: [a.id], B: [b.id, null] }, { watched: [c.id, a.id] }))
+        .status,
+      200,
+    );
+    // the same keep again writes nothing more
+    await keep(1, { A: [a.id], B: [b.id, null] }, { watched: [c.id] });
+    await keep(2, { A: [a.id], B: [b.id, null] }, { watched: "nobody" });
+    await keep(3, { A: [b.id], B: [null, null] });
+    // friends: a pair of seat accounts, never a watcher
+    const withRow = (x, y) => s.store.get(`acct#${x.id}`, `with#${y.id}`);
+    assert.equal((await withRow(a, b)).games, 2);
+    assert.equal((await withRow(b, a)).games, 2);
+    assert.equal((await withRow(b, a)).last, T0 + 2);
+    assert.equal(await withRow(a, c), null);
+    assert.equal(await withRow(c, a), null);
+    // who won comes with the verify
+    const watcher = createWatch({ store: s.store, now: s.now });
+    await watcher.verified({
+      code: CODE,
+      item: {
+        made: MADE,
+        n: 1,
+        v: T0 + 1,
+        accounts: { A: [a.id], B: [b.id, null] },
+        data: JSON.stringify({
+          snap: JSON.stringify({ save: { game: { winner: "B", teams: {} } } }),
+        }),
+      },
+    });
+    const games = (w, query = "") =>
+      s.call("GET", "/account/games", { cookie: w.cookie, query });
+    assert.equal((await s.call("GET", "/account/games")).status, 401);
+    const first = (await games(a)).json;
+    assert.equal(first.games.length, 1);
+    assert.ok(first.next);
+    const second = (await games(a, `cursor=${first.next}`)).json;
+    assert.equal(second.next, null);
+    const all = [...first.games, ...second.games];
+    assert.deepEqual(
+      all.map((g) => [g.at, g.kind, g.won]),
+      [
+        [T0 + 2, "pitch", null],
+        [T0 + 1, "pitch", false],
+      ],
+    );
+    const g1 = all[1];
+    assert.deepEqual(g1.with, []);
+    assert.deepEqual(g1.vs, [
+      {
+        name: "Mighty Maple",
+        king: "day",
+        tag: await tagOfAcct(b),
+        bot: null,
+        gone: false,
+      },
+      { name: "Pro Bot", king: null, tag: null, bot: "pro", gone: false },
+    ]);
+    assert.deepEqual(g1.pitch, {
+      tag: null,
+      name: null,
+      scene: null,
+      code: CODE,
+      faded: false,
+    });
+    // b won game 1
+    const bg = [];
+    for (let next = null, i = 0; i < 5; i++) {
+      const page = (await games(b, next ? `cursor=${next}` : "")).json;
+      bg.push(...page.games);
+      next = page.next;
+      if (!next) break;
+    }
+    assert.deepEqual(
+      bg.map((g) => [g.at, g.won]),
+      [
+        [T0 + 3, null],
+        [T0 + 2, null],
+        [T0 + 1, true],
+      ],
+    );
+    // the watcher's row: no side, both teams
+    const cg = (await games(c)).json.games;
+    assert.deepEqual(
+      cg.map((g) => [g.kind, g.won, g.with.length, g.vs.map((p) => p.name)]),
+      [["watched", null, 0, ["Brave Birch", "Mighty Maple", "Pro Bot"]]],
+    );
+    assert.equal((await games(a, "cursor=nope")).json.error, "bad-cursor");
+    // the export carries friends by tag
+    const ex = (await s.call("GET", "/account/export", { cookie: a.cookie }))
+      .json;
+    assert.deepEqual(ex.with, [
+      { tag: await tagOfAcct(b), games: 2, last: T0 + 2 },
+    ]);
+    assert.ok(!JSON.stringify(ex.with).includes(b.id));
+    // a deleted account shows by the tag it had
+    const bTag = await tagOfAcct(b);
+    await s.call("DELETE", "/account", { cookie: b.cookie });
+    const after = (await games(a)).json.games;
+    assert.deepEqual(after[0].vs[0], {
+      name: null,
+      king: null,
+      tag: bTag,
+      bot: null,
+      gone: true,
+    });
   });
 
   test(`${kind}: download my data and delete the account carry the new rows`, async () => {

@@ -321,13 +321,16 @@ export function createApi({
         if (acct) {
           const kept = await badger.deviceGame({ acct, g });
           log({ event: "badges", kind: "device", badges: kept });
-          if (kept === "kept")
-            tag = await account.tags.assign(
-              deviceGameTarget(
-                acct,
-                deviceMatchKey(g).slice("match#device#".length),
-              ),
-            );
+          if (kept === "kept") {
+            const mk = deviceMatchKey(g).slice("match#device#".length);
+            tag = await account.tags.assign(deviceGameTarget(acct, mk));
+            // the Backyard's game in the account's log (API.md "Your games")
+            try {
+              await account.deviceLogged?.(acct, mk, gameFacts(g).level);
+            } catch (error) {
+              failed("games log", error);
+            }
+          }
         }
       } catch (error) {
         failed("badges", error);
@@ -472,6 +475,18 @@ export function createApi({
       const kept = await badger.matchKept({ code, item });
       log({ event: "badges", kind: "pitch", badges: kept });
     }
+    // who won, on the players' rows in their games log (API.md "Your games")
+    if (ok && watcher?.verified)
+      try {
+        await watcher.verified({ code, item });
+      } catch (error) {
+        log({
+          event: "error",
+          error: "games log",
+          name: error?.name,
+          message: error?.message,
+        });
+      }
     return say(out ? (ok ? "ok" : (out?.why ?? "does-not-replay")) : "had", {
       ...(out && !ok && out.step ? { step: out.step } : {}),
       engine,

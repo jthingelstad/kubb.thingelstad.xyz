@@ -985,13 +985,15 @@ The record is the pitch's `place` row in the accounts table, grown (`social.mjs`
 pitch record"), so the regulars, the map, Watch a pitch, the export and deleting an
 account read it as before.
 
-| Call                 | Method | Body                                                                    | Answer                     |
-| -------------------- | ------ | ----------------------------------------------------------------------- | -------------------------- |
-| `pitches`            | POST   | `{ name, scene, mode, point?, pin? }` or `{ name, scene, quick: true }` | `201 { pitch }`            |
-| `pitch/<code>`       | GET    |                                                                         | `200 { pitch }`            |
-| `pitch/<code>`       | DELETE |                                                                         | `204` (pull up stakes)     |
-| `pitch/<code>/scene` | PUT    | `{ scene }`                                                             | `200 { pitch }`            |
-| `account/pitches`    | GET    |                                                                         | `200 { pitches: [pitch] }` |
+| Call                      | Method | Body                                                                    | Answer                             |
+| ------------------------- | ------ | ----------------------------------------------------------------------- | ---------------------------------- |
+| `pitches`                 | POST   | `{ name, scene, mode, point?, pin? }` or `{ name, scene, quick: true }` | `201 { pitch }`                    |
+| `pitch/<code>`            | GET    |                                                                         | `200 { pitch }`                    |
+| `pitch/<code>`            | DELETE |                                                                         | `204` (pull up stakes)             |
+| `pitch/<code>/scene`      | PUT    | `{ scene }`                                                             | `200 { pitch }`                    |
+| `pitch/<code>/open-again` | POST   | `{}`                                                                    | `200 { pitch }`                    |
+| `pitch/<code>/players`    | GET    | query `sort`, `cursor`                                                  | `200 { players: [], total, next }` |
+| `account/pitches`         | GET    |                                                                         | `200 { pitches: [pitch] }`         |
 
 `pitch` is `{ code, name, scene, mode, open, quick, listed, pin, pinCode?, point, made,
 last, games, regulars, faded, mine }`:
@@ -1008,9 +1010,27 @@ last, games, regulars, faded, mine }`:
   there, `regulars` the signed-in players who play there;
 - `faded` when it faded (epoch ms) or null; `mine` true only for the owner's session.
 
-It never names its owner. `GET pitch/<code>` adds `players`, the regulars its card names:
-at most 12, most games first, each `{ name, king, games }` from their card (none for a
-Quick Pitch). A code with no record is `404 no-pitch`: a pitch from before 3.0, or one a
+`pitch` never carries its owner's account id. `GET pitch/<code>` adds (the 3.0 polish,
+2026-12-11):
+
+- `maker`, who made it, `{ name, king, tag }` from their card, to anyone who can open the
+  pitch (Jamie, 2026-12-11), never their city; null for a Quick Pitch, a place nobody
+  claimed and a maker whose account is deleted;
+- `you` `{ games }`, the session's own games there (absent signed out);
+- `on`, how many are on it now (players and watchers), from the pitch server's live
+  read ("The list of pitches"), or null when the api has no live read;
+- `players`, the regulars its card names: at most 12, most games first, each `{ name,
+king, games, tag }` from their card (none for a Quick Pitch).
+
+**Who played here.** `GET pitch/<code>/players?sort=games|last&cursor=` lists the
+accounts that played on the pitch (its `player#` rows: a guest has no lasting id and a bot
+is no one), 20 a page, each `{ name, king, tag, games, last, maker, you }`: the maker
+first whatever the sort (with 0 games when they never played there), then by games (or
+by the last game with `sort=last`), `you` true on the session's own row. `total` counts
+them all, `next` is an opaque cursor for the next page, null on the last. No session is
+needed. 120 an hour from one network (`429 slow-down`). A Quick Pitch lists nobody;
+`404 no-pitch` for a code with no record, `400 bad-message` for another `sort`, `400
+bad-cursor` for a cursor this call did not give. A code with no record is `404 no-pitch`: a pitch from before 3.0, or one a
 2.0 app made itself, which keeps today's 30-day room. A pitch's games are the `replay`
 call's (`?pitch=<code>`, then `&n=`), as before.
 
@@ -1049,6 +1069,14 @@ fades it at once, the same way; nobody's history changes (Jamie, 2026-12-10: "Th
 should not change any history for players that played on the pitch."). A Quick Pitch
 does not fade this way.
 
+**Opening it again** (the 3.0 polish, 2026-12-11). `POST pitch/<code>/open-again` is the
+owner's alone (`401 signed-out`, `403 not-owner`), on a pitch that has faded (`409
+not-faded`; `404 no-pitch` for a code with no record). It takes the fading away and
+starts the 90 days again from now (`reopened` on the record, which `fadedAt` counts from
+when it is later than the last game), puts an Open nearby pitch back on the map, and
+keeps its name, mode, PIN, games and tag. The answer is the pitch as `GET` gives it to
+its owner.
+
 **Changing the scene.** `PUT pitch/<code>/scene` with `{ scene }`, a scene id, is the
 owner's alone: it needs a session (`401 signed-out`) and the account that made the pitch
 (`403 not-owner`; a Quick Pitch has no owner, so it is always that). `400 bad-scene` for
@@ -1065,11 +1093,14 @@ is on the pitch sends the pitch server `{ "t": "record" }` so it reads the recor
 pitch, it reads it when it next opens.
 
 **`account/pitches`** needs a session: the pitches the account made, plays on (a
-`played#` row) and follows (`watch#`), at most 50, the most recent game first (a pitch
-with none by its making), each `pitch` with `played` and `followed`, `mine` marking
-the ones it made, and `plays`, the account's own games there (0 for one it only made or
-follows), from which its profile shows the pitches it plays on most. A faded pitch, a
-Quick Pitch and a code with no record are left out. Another player's pitches reach a
+`played#` row) and follows (a `watch#` row made by a tap: "Watch a pitch"), at most 50,
+the most recent game first (a pitch with none by its making), each `pitch` with `played`
+and `followed`, `mine` marking the ones it made, `plays`, the account's own games there
+(0 for one it only made or follows), from which its profile shows the pitches it plays
+on most, and `fadesAt`, when it will fade (epoch ms; null once it has, and for a Quick
+Pitch). A pitch it played or followed that has faded, a Quick Pitch and a code with no
+record are left out; the account's own pitches stay when they fade, with `faded`, so
+their owner can open them again. Another player's pitches reach a
 profile only on their card (`p`, "The card token"), Open pitches alone.
 
 **Before 3.0.** A place with a maker is that account's pitch (Claude's call in the plan):
@@ -1110,23 +1141,34 @@ pitches and games share one pool, and a tag is never used again. The code is `ta
 | ----------- | ------ | ----- | ---------------------------------------- |
 | `tag/<TAG>` | GET    |       | `200 { kind, tag, ... }` or `404 no-tag` |
 
-The tag with or without `#` (`%23`), any case. No session is needed and none changes the
-answer. 120 an hour from one network (`429 slow-down`). The answer by `kind`:
+The tag with or without `#` (`%23`), any case. No session is needed; with one, the answer
+adds `withYou`, the games the session's account shared with a player (never otherwise
+changed). 120 an hour from one network (`429 slow-down`). The answer by `kind`:
 
-- `player`: `{ player: { tag, name, king, country, adorn?, badges?, pitches } }`,
-  what the card already shows the players on a pitch (`pitches` its `p`), never the account id, address or city.
+- `player`: `{ player: { tag, name, king, country, city?, adorn?, badges?, earned?,
+pitches, pitchList, pitchesTotal, withYou? } }`, what the card already shows the
+  players on a pitch (`pitches` its `p`), never the account id or address.
   `pitches` are each pitch's typed name, else its tag; the signed card (`card.mjs`
   `pitchesOf`) takes only names the game makes until the pitch server takes these too.
+  The 3.0 polish (2026-12-11) adds, beside the fields the 3.0 apps read unchanged:
+  `city` `{ name, region }`, only when the player set one; `earned`, `{ <badge id>: ms }`,
+  when each badge reached the level `badges` shows; `pitchList`, the same Open and Open
+  nearby pitches whole, `{ tag, name, scene, games, made, code }` (`games` the player's
+  there, `made` true for one they made), their most games first, at most 3, never one
+  that faded; `pitchesTotal`, how many there are; and `withYou` (absent signed out, for
+  the player themself, or 0).
 - `pitch`: `{ pitch }`, its card (`pitch/<code>`'s, without `code`, `point` and `mine`)
   with `join`, true for an Open or Open nearby pitch that has not faded, and `players`.
   Only then does it carry `code`: an Invite only pitch shows its name and mode, never its
   code, and nobody's PIN.
 - `game`: `{ game: { tag, n, at, sealed, pitch, result, players, expired }, replay }`.
   `pitch` is `{ tag, name }` (null for a shared match), `result` the kept result
-  (`replay`'s), `players` each seat `{ side, name, tag, bot }` (a guest has a null tag, a
-  bot `bot: true`), and `replay` the kept replay while it is open ("The replay window"),
-  else null with `expired` true. A device match has no replay and `expired` true. It
-  never carries a pitch code.
+  (`replay`'s), `players` each seat `{ side, name, tag, bot, level?, gone?, withYou? }`
+  (a guest has a null tag; a bot `bot: true`, `level` its level and the name "<Level>
+  Bot", "Club Bot", or "Bot" when the level is not known; an account deleted since
+  `gone: true` and a null name), and `replay` the kept replay while it is open ("The
+  replay window"), else null with `expired` true. A device match has no replay and
+  `expired` true. It never carries a pitch code.
 
 An unknown tag, a deleted account's and a Quick Pitch's are `404 no-tag`; through
 CloudFront that 404 arrives as the site's `/404.html` ("Refusals"), so a client reads the
@@ -1225,19 +1267,19 @@ player.
 | `account/tv`           | DELETE | `{ token }`                            | `204`                         |
 
 All need a session. `watch` is `{ code, name, scene, at, auto }`, the name and scene from
-the pitch's place (null without one), `auto` true when playing there added it. A faded
-pitch (90 days without a game, or its stakes pulled) leaves the list and is not counted
-against the 50; its `watch#` row stays.
+the pitch's place (null without one). A faded pitch (90 days without a game, or its
+stakes pulled) leaves the list and is not counted against the 50; its `watch#` row stays.
 
-**Watching on its own** (Jamie, 2026-12-09: "you should just automatically get a
-notification when a player joins any pitch that you have played on. You could then
-unwatch a pitch"). A signed-in player watches every pitch they play on: a `keep` push
-watches it for each seat account it names, and a seat claimed (`account/claim`, 200 or 202) does the same (`autoWatch` in `social.mjs`). Never a house pitch, any copy
-(`isHouseCode`), never one the account stopped watching, and nothing past the limit (no
-error). `DELETE account/watch/<code>` leaves an `unwatched#<code>` row so playing there
-again does not watch it again; `PUT` takes it away. The pushes keep their guards: never
-to someone on the pitch, at most one an hour a watcher a pitch. An account watches at most 50 pitches
-(`400 too-many`); watching one again changes nothing. `token` is the device's APNs token
+**Following only on a tap** (Jamie, 2026-12-11, the 3.0 polish). A pitch is followed only
+by `PUT account/watch/<code>`: playing there follows nothing. From 2026-12-09 to 12-11
+playing on a pitch watched it on its own (a `keep` push, or a seat claimed); those
+`watch#` rows carry `auto: true` and stay as history, but they are "Played on", not
+"Following": `account/watch` and `account/pitches`' `followed` leave them out, they are
+not counted against the 50, and no lobby push goes to them (only the export lists them,
+with `auto`). A tap on one makes it a follow. `DELETE account/watch/<code>` still leaves
+an `unwatched#<code>` row; `PUT` takes it away. The pushes keep their guards: never to
+someone on the pitch, at most one an hour a watcher a pitch. An account follows at most
+50 pitches (`400 too-many`); following one again changes nothing. `token` is the device's APNs token
 in hex (`400 bad-token`), `platform` `ios` for an iPhone or iPad (`400 bad-platform`; the
 Apple TV and Vision Pro get no pushes, web push may follow), `sandbox` true for a build
 that Xcode signed for development. A token belongs to one account: signed in to another,
@@ -1246,7 +1288,8 @@ permission on the first tap of Watch, never at launch.
 
 **The pushes.** The pitch server sends the push function a signed `lobby` push when a
 player comes to a pitch's lobby, at most one a pitch a minute ("Pushes", PROTOCOL.md
-"Watch a pitch"). For each of the pitch's watchers, the earliest 200: one Apple push on
+"Watch a pitch"). For each of the pitch's watchers, the earliest 200, that follows it by
+a tap (not an `auto` row): one Apple push on
 each of their devices, unless they were pushed about this pitch in the last hour (a
 conditional write on the watcher's row, so two pushes at once push once) or are on the
 pitch. Who is on the pitch is the push's `accounts`: the accounts of the signed-in
@@ -1284,6 +1327,54 @@ pitch takes cards signed with the new key only once the Worker is deployed again
 rotate it, deploy the Worker at once, and expect players who join in between to join as
 guests (`why: "invalid"`) until their next token.
 
+## Your games
+
+The 3.0 polish (2026-12-11): a signed-in player's games, on any pitch and in the
+Backyard, and the accounts they played with.
+
+| Call            | Method | Query    | Answer                        |
+| --------------- | ------ | -------- | ----------------------------- |
+| `account/games` | GET    | `cursor` | `200 { games: [game], next }` |
+
+A session is needed (`401 signed-out`). 20 a page, newest first; `next` is an opaque
+cursor for the next page (`400 bad-cursor` for one this call did not give), null on the
+last. 120 pages an hour an account (`429 slow-down`). `game` is `{ tag, at, kind, won,
+pitch, with, vs }`:
+
+- `kind` `pitch` (a seat in a game on a pitch), `device` (a signed-in match on one
+  device: the Backyard, the `game` call) or `watched` (watched on a pitch to its end,
+  signed in);
+- `tag` the game's tag, `at` when it ended (epoch ms), `won` true or false once the
+  result is verified, else null (always null for `watched`);
+- `pitch` `{ tag, name, scene, code, faded }`, or null for a device game; `code` only
+  while the pitch has not faded and is not a Quick Pitch that ended (taken as 24 hours
+  with no game and no opening);
+- `with` the players on the account's side but itself, `vs` the other side's (for
+  `watched`, `with` is empty and `vs` is side A then B). A player is `{ name, king, tag,
+bot, gone }`: an account by its card (and `gone: true`, a null name and the tag it had
+  once it is deleted); a bot `"<Level> Bot"` with `bot` its level and no tag; a guest by
+  its generated name, no tag.
+
+**The rows.** Each game is a row in each account's log (`acct#<id>` `log#<at>#<game>`),
+written whole on its key, so writing it again changes nothing:
+
+- a `keep` push (the push function's `watch.keep`, the first time a match is kept)
+  writes a `pitch` row for each seat account and a `watched` row for each account in its
+  `watched` (pitch server 33: the signed-in observers on the pitch as it ended, at most
+  50 account ids, else none), a Quick Pitch's games too. Each seat is `{ acct, tag }`,
+  `{ bot }` (its level), `{ name }` (a guest's generated name) or `{}`.
+- the verify (`verify`, once the result is checked) sets `won` on each seat account's
+  row and each claimed seat's.
+- a seat claimed (`account/claim`, 200 or 202) writes that account's row, with `won`
+  when the match is verified already.
+- a signed-in match on one device kept for badges (`game`) writes a `device` row, keyed
+  on the match, so sending it again writes the same row.
+
+**Friends** are the accounts you shared a game with, on any side (Jamie, 2026-12-11). At
+each keep (and a claimed seat) every pair of distinct seat accounts adds one to both
+`acct#<a>` `with#<b>` and `acct#<b>` `with#<a>` (`{ games, last }`). A watcher is not a
+friend. They rank a pitch high on the list of pitches.
+
 ## The accounts table
 
 `throwing-wood-accounts` (the pitches stack's `AccountsTable`), kept apart from the
@@ -1303,7 +1394,9 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's                                                                                                                                       |
 | `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                                                                                                                                                               |
 | `limit#<what>#<hash>` | `<window>`                                     | `{ n, exp }`: a limit's counter                                                                                                                                                                                                                                     |
-| `acct#<id>`           | `watch#<code>`                                 | `{ at, auto? }`: a pitch the account watches (`auto` when playing there added it)                                                                                                                                                                                   |
+| `acct#<id>`           | `watch#<code>`                                 | `{ at, auto? }`: a pitch the account follows (`auto` when playing there added it, 2026-12-09 to 12-11: "Played on", not a follow)                                                                                                                                   |
+| `acct#<id>`           | `with#<id>`                                    | `{ games, last, tag }`: an account it shared games with (a friend), the games and the last one's end, the other's tag when written ("Your games")                                                                                                                   |
+| `acct#<id>`           | `log#<at>#<game>`                              | `{ at, kind, pitch?, made?, n?, gtag, side, won, seats }`: a game in the account's log, `at` 13 digits, `<game>` `<code>#<made>#<n>` or `device#<match>` ("Your games")                                                                                             |
 | `acct#<id>`           | `unwatched#<code>`                             | `{ at }`: a pitch the account stopped watching; playing there does not watch it again                                                                                                                                                                               |
 | `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                                                                                                                                                              |
 | `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch the account made (3.0), or whose place it made                                                                                                                                                                                                    |
@@ -1326,11 +1419,14 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `tag`, `gtag#<match>`                          | `{ tag, at }`: the account's tag; a device match's                                                                                                                                                                                                                  |
 | `pitch#<code>`        | `tag`, `gtag#<made>#<n>`                       | `{ tag, at }`: the pitch's tag; a kept game's                                                                                                                                                                                                                       |
 
-`account/export` carries the account's places (`places`), watched pitches (`watching`),
-the pitches it stopped watching (`unwatched`),
-devices (`devices`, the tokens with them) and the pitches it is a regular on (`regular`).
+`account/export` carries the account's places (`places`), watched pitches (`watching`,
+the `auto` rows too), the pitches it stopped watching (`unwatched`),
+devices (`devices`, the tokens with them), the pitches it is a regular on (`regular`) and
+the accounts it shared games with (`with`, `[{ tag, games, last }]`, never an id); its
+games log rows are among its own rows.
 `DELETE account` deletes the watcher rows, the tokens' rows and the regular rows (one
-regular fewer on each place), and takes its places off the map ("Pitch places") before
+regular fewer on each place), its own `with#` and `log#` rows with the account's (a
+partner's `with#` row naming it may stay: every read skips an account that is gone), and takes its places off the map ("Pitch places") before
 the account's own rows, its kept matches, badges and seasons among them ("Badges").
 
 ## Refusals
@@ -1595,6 +1691,7 @@ list. Adding a field is a decision made there.
 | `watch`          | a pitch was watched, or no longer                  | `on`                                                                                                                                           |
 | `pitch-make`     | a pitch was made (`POST pitches`)                  | `kind` (`quick`, `invite`, `open`, `nearby`), `pin`                                                                                            |
 | `pitch-stakes`   | an owner pulled up stakes (`DELETE pitch/<code>`)  | none                                                                                                                                           |
+| `pitch-reopen`   | an owner opened a faded pitch again                | none                                                                                                                                           |
 | `tag-lookup`     | a tag was looked up (`tag/<TAG>`)                  | `kind` (`player`, `pitch`, `game`, `none`)                                                                                                     |
 | `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
 
