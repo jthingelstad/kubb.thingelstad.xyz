@@ -267,6 +267,16 @@ const unzip = (z) => gunzipSync(Buffer.from(z)).toString();
 // answers null for an item missing or expired (backend/pages/main.mjs): the state,
 // and beside a finished match (or with no state) the kept replay's small fields, and
 // beside this match's own replay its reel. A match in play costs one read.
+// An item as the reader keeps it (backend/pages/main.mjs), `now` in epoch seconds: one
+// whose `exp` has passed is gone (DynamoDB deletes it late). A pitch's record (`place`,
+// 3.0) lasts and has no `exp`, so its read asks for none: it is kept as it comes.
+export function liveItem(sk, item, now) {
+  if (!item) return null;
+  if (sk === "place")
+    return item.exp === undefined || item.exp > now ? item : null;
+  return item.exp > now ? item : null;
+}
+
 export async function readPitch(item, code) {
   const pk = `pitch#${code}`;
   const st = await item(pk, "state", [

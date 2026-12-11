@@ -17,6 +17,7 @@ import {
   pitchState,
   previewOf,
   readPitch,
+  liveItem,
   resultOf,
   verified,
 } from "../../backend/pages/pitch.mjs";
@@ -731,6 +732,14 @@ test("a pitch with a name of its own (3.0) is that name while it waits, typed or
     { name: null },
   ])
     assert.equal(pitchState({ open, place }).pitch, undefined, place.name);
+  // the production reader keeps a record with no expiry, and only that kind
+  const now = M / 1000;
+  assert.deepEqual(liveItem("place", { name: "B" }, now), { name: "B" });
+  assert.equal(liveItem("place", { name: "B", exp: now - 1 }, now), null);
+  assert.equal(liveItem("open", { made: M }, now), null);
+  assert.equal(liveItem("open", { made: M, exp: now - 1 }, now), null);
+  assert.ok(liveItem("open", { made: M, exp: now + 1 }, now));
+  assert.equal(liveItem("place", undefined, now), null);
   // readPitch hands the record's name on
   const items = {
     open: { made: M, host: "Cheerful Cedar", exp: 2e9 },
