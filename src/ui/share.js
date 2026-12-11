@@ -301,6 +301,11 @@ export class Share {
       ),
     );
     check(tried);
-    requestAnimationFrame(() => go.focus({ preventScroll: true }));
+    // not from under Settings (SETTINGS beside a guest's name redraws this card as a
+    // name is picked there): the focus stays on what is picked
+    requestAnimationFrame(() => {
+      if (!document.querySelector("[data-test=settings]"))
+        go.focus({ preventScroll: true });
+    });
   }
 }
