@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.81.1",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "A name you typed for yourself now stays yours in the match, instead of turning into Player 1 once it starts."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.81.0",
     "date": "2026-12-10",
     "engine": "3.0.2",

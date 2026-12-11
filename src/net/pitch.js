@@ -132,6 +132,8 @@ import {
   pitchNameOf,
   pitchSafeName,
   typedSafe,
+  checkedLineup,
+  lineupFor,
   spinPitchName,
   themedEngine,
   themesSafe,
@@ -2141,19 +2143,15 @@ export class Pitch {
     }
   }
 
-  // The lineup with every name checked: a player's presence name that is not a
-  // generated name or a default becomes "Player n" (n their place on the side, as
-  // the engine's lineup numbers a player with no name).
+  // The lineup with every name checked (pitch-names.js checkedLineup): a typed name
+  // stays when the engine passed it on its member, as the lobby shows it.
   checkedLineup(lu) {
-    if (!lu) return lu;
-    const players = {};
-    for (const s of ["A", "B"])
-      players[s] = (lu.players[s] ?? []).map((p, k) =>
-        this.names.passes("player", p.name)
-          ? p
-          : { ...p, name: playerDefault(k + 1) },
-      );
-    return { ...lu, players };
+    return checkedLineup(lu, {
+      members: this.room?.members ?? [],
+      passing: this.docNames(),
+      passes: (name) => this.names.passes("player", name),
+      fallback: playerDefault,
+    });
   }
 
   // The lineup with every name in classic words (names.fallback): for a match on an
@@ -2466,6 +2464,8 @@ export class Pitch {
     // a match on an engine without the themed words (1.13) takes every name in classic
     // words, whatever a member last sent (src/net/pitch-names.js)
     if (!themedEngine(mm)) lu = this.classicLineup(lu);
+    // an engine before 3.0 takes no typed name: its stand-in
+    else lu = lineupFor(lu, mm, this.names);
     const ok = startCheck(
       lu.players,
       speakAs(room.members, mm),
