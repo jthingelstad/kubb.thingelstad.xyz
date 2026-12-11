@@ -563,11 +563,11 @@ for (const kind of ["memory", "dynamo"]) {
       await s.call("POST", "/account/card-token", { cookie: a.cookie })
     ).json.card;
     const read = readCard(token, CARD_KEY, s.now());
-    // a pitch with no name goes by its tag, which the api offers the card in the
-    // order played most; the card (backend/pitch-server/card.mjs pitchesOf) still takes
-    // only names the game makes, so it carries none until the pitch server takes tags
-    assert.equal("p" in read.card, false);
-    assert.equal("pitches" in publicCard(read.card), false);
+    // a pitch with no name goes by its tag, in the order played most (the card takes
+    // a tag, a typed name or an old made one: backend/pitch-server/card.mjs pitchesOf)
+    const tags = [nearby.tag, open.tag, other.tag];
+    assert.deepEqual(read.card.p, tags);
+    assert.deepEqual(publicCard(read.card).pitches, tags);
     assert.ok(!token.includes(open.code));
   });
 
