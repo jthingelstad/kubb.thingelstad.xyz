@@ -175,12 +175,26 @@ test("the client function runs behind the edge and can only archive client recor
     undefined,
   );
   assert.doesNotMatch(JSON.stringify(R.ApiRole.Properties.Policies), /CardKey/);
-  assert.ok(!Object.keys(env).some((k) => k.startsWith("PUSH_")));
-  const policy = R.SiteApiRole.Properties.Policies[0].PolicyDocument.Statement;
-  assert.doesNotMatch(
-    JSON.stringify(policy),
-    /PushSecret|games\/pitch|games\/dev/,
+  // the production push key only, to sign its read of the pitch server's GET /live
+  // (API.md "The list of pitches"); it takes no pushes (API_ROUTES site)
+  assert.deepEqual(
+    Object.keys(env).filter((k) => k.startsWith("PUSH_")),
+    ["PUSH_PROD_SECRET_ARN"],
   );
+  assert.deepEqual(env.PUSH_PROD_SECRET_ARN, { Ref: "ProdPushSecret" });
+  const policy = R.SiteApiRole.Properties.Policies[0].PolicyDocument.Statement;
+  assert.deepEqual(
+    policy.filter((s) => s.Sid === "PushSecret"),
+    [
+      {
+        Sid: "PushSecret",
+        Effect: "Allow",
+        Action: "secretsmanager:GetSecretValue",
+        Resource: { Ref: "ProdPushSecret" },
+      },
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(policy), /games\/pitch|games\/dev/);
   assert.deepEqual(policy.find((s) => s.Sid === "RecordGames").Resource, [
     { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
     { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
@@ -370,7 +384,9 @@ test("the accounts table and the client function's grants for it", () => {
   });
   assert.deepEqual(
     pby.WatchItems.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"],
-    ["pitch#*", "acct#*", "device#*", "tag#*"], // tag#: a kept game's tag (API.md "Tags")
+    // tag#: a kept game's tag (API.md "Tags"); list#: a kept game refreshes its pitch's
+    // row on the list of pitches
+    ["pitch#*", "acct#*", "device#*", "tag#*", "list#*"],
   );
   assert.deepEqual(pby.RuntimeSecret.Resource, by.RuntimeSecret.Resource);
   const pushEnv = R.ApiFunction.Properties.Environment.Variables;

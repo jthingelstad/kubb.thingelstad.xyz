@@ -10,7 +10,10 @@
 //                    one-device matches, reports, kept replays' backups
 //   ALLOWED_ORIGINS  comma separated; an origin without a port allows any port
 //   PUSH_PROD_SECRET_ARN  the production Worker's signing key (scope `production`, the
-//                    only scope taken since the dev Worker and the shared key went)
+//                    only scope taken since the dev Worker and the shared key went); the
+//                    push function checks pushes with it, the site function signs its read
+//                    of the pitch server's GET /live with it (API.md "The list of
+//                    pitches"); absent on the site function, the list has no live read
 //   REELS_FUNCTION, REEL_ENGINES   the highlight reel function's ARN and the engine
 //                    major.minors it renders; without both, reels and shares are
 //                    unavailable, and the push function makes no verdicts on results
@@ -63,6 +66,7 @@ import { anthropicClient, haikuJudge } from "./typed-names.mjs";
 import { SOCIAL } from "../../src/site/versions.mjs";
 import { s3Games, s3Pushes, s3Replays, s3Reports } from "./records.mjs";
 import { logLine } from "../log.mjs";
+import { liveReader } from "./pitch-list.mjs";
 import { parseEngines } from "../reels/tag.mjs";
 
 // The origin gate's key when the function is configured to hold to it, else null.
@@ -169,6 +173,16 @@ export function accountsFromEnv(env, { client, read, fetch } = {}) {
           what: "card key",
         })
       : async () => null,
+    // who is on each pitch now, the pitch server's signed GET /live (pitch-list.mjs)
+    live: env.PUSH_PROD_SECRET_ARN
+      ? liveReader({
+          key: cachedSecret({
+            read: (read ?? secretsManagerReader)(env.PUSH_PROD_SECRET_ARN),
+          }),
+          fetch,
+          log: logLine,
+        })
+      : null,
   };
 }
 

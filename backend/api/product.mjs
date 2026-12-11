@@ -25,6 +25,19 @@ const engine = (x) => (typeof x === "string" && MINOR.test(x) ? x : null);
 const SIDES = /^[0-6]v[0-6]$/;
 const sides = (x) => (typeof x === "string" && SIDES.test(x) ? x : null);
 
+// the list of pitches' filters (pitch-list.mjs FILTERS; kept here so this file stays pure)
+const FILTER_NAMES = [
+  "all",
+  "playing",
+  "need",
+  "yours",
+  "following",
+  "played",
+  "house",
+  "near",
+  "new",
+];
+
 const FRONTS = ["web", "ios", "other", "unknown"];
 const front = oneOf(FRONTS);
 
@@ -117,6 +130,8 @@ export const PRODUCT_FIELDS = Object.freeze({
   "pitch-stakes": {},
   // an owner opened a faded pitch again (`POST pitch/<code>/open-again`)
   "pitch-reopen": {},
+  // the list of pitches was read (`GET pitches/list`): the filter and the rows on the page
+  "pitches-list": { filter: oneOf(FILTER_NAMES), n: count(20) },
   // a tag was looked up (`GET tag/<TAG>`, Throwing Wood 3.0): what it named, or none
   "tag-lookup": { kind: oneOf(["player", "pitch", "game", "none"]) },
   // a pitch was watched, or no longer (`PUT` or `DELETE account/watch/<code>`)
