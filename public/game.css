@@ -6634,7 +6634,7 @@ button.games-pitch {
 
 /* Share a pitch (src/ui/share-pitch.js, the Join board's "The owner shares") */
 .share-scrim {
-  z-index: 40;
+  z-index: var(--layer-sheet);
 }
 .card.share-pitch {
   display: grid;
