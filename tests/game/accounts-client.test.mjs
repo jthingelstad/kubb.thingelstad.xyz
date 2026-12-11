@@ -4,9 +4,11 @@
 // in tests/game/browser.mjs, since the site's own has them on for everyone: Jamie,
 // 2026-12-09) nothing about accounts shows; with it on
 // (the local ?social=accounts),
-// Settings signs in by email and code, SEND stays off until "I'm 13 or older" is ticked,
+// Pick a pitch's head signs in by email and code (SIGN IN where the face goes; Jamie,
+// 2026-12-11), SEND stays off until "I'm 13 or older" is ticked,
 // a first sign-in makes the player card (a name, one of the 28 avatars, a city from the
-// search), and SIGN OUT, DELETE ACCOUNT and the /signin/ link page do what they say.
+// search) on Your profile, a page of its own over the list, and SIGN OUT, DELETE
+// ACCOUNT and the /signin/ link page do what they say. Settings is this device's alone.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -159,6 +161,14 @@ after(async () => {
 
 const count = (page, t) => page.locator(`[data-test=${t}]`).count();
 
+// Your profile: the face on Pick a pitch's head opens it
+async function openProfile(page) {
+  await page.click("[data-test=home-account-card]");
+  await page.waitForSelector(
+    "[data-test=profile-page] [data-test=account-card]",
+  );
+}
+
 browserTest("accounts off: Settings shows nothing about them", async () => {
   const page = await open(env, "/settings/", "desktop", { routes: SOCIAL_OFF });
   await page.waitForSelector("[data-test=settings]");
@@ -169,7 +179,7 @@ browserTest("accounts off: Settings shows nothing about them", async () => {
 });
 
 browserTest(
-  "Settings: sign in by code, SEND off until 13 or older is ticked, the first card, sign out, delete",
+  "the head's SIGN IN: by code, SEND off until 13 or older is ticked, the first card on the profile page, sign out, delete",
   async () => {
     const ctx = await env.browser.newContext({
       viewport: { width: 1280, height: 768 },
@@ -178,12 +188,12 @@ browserTest(
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
     const cloudflare = await fakeCloudflare(page);
-    await page.goto(`${env.base}/settings/?social=accounts`);
+    await page.goto(`${env.base}/play/?social=accounts&nohowto=1`);
     await page.waitForSelector("body[data-ready='1']");
-    await page.waitForSelector("[data-test=account-signin]");
+    await page.waitForSelector("[data-test=home-signin]");
     assert.equal(cloudflare.length, 0, "Turnstile waits for the sheet");
 
-    await page.click("[data-test=account-signin]");
+    await page.click("[data-test=home-signin]");
     await page.waitForSelector("[data-test=signin-sheet]");
     await page.waitForFunction(() =>
       document
@@ -244,9 +254,10 @@ browserTest(
     await page.fill("[data-test=signin-code]", "123 456");
     await verify.click();
 
-    // a first sign-in: the card (the SignIn board's step 3), the name a field to type
-    // ("Your real name or a nickname"), no picker
+    // a first sign-in: the card (the SignIn board's step 3) over the profile page, the
+    // name a field to type ("Your real name or a nickname"), no picker
     await page.waitForSelector("[data-test=card-editor]");
+    assert.equal(await count(page, "profile-page"), 1);
     assert.equal(await page.locator("[data-test=card-name-text]").count(), 0);
     assert.equal(await page.inputValue("[data-test=card-name-typed]"), "");
     assert.equal(
@@ -309,7 +320,7 @@ browserTest(
     // a card kept as a scene's id (made before the 28) shows picked as that scene's king
     api.state.account.card.king = "night";
     await page.reload();
-    await page.waitForSelector("[data-test=account-card]");
+    await openProfile(page);
     await page.click("[data-test=account-card-edit]");
     await page.waitForSelector("[data-test=card-editor]");
     assert.equal(
@@ -320,7 +331,7 @@ browserTest(
       "true",
     );
     await page.reload();
-    await page.waitForSelector("[data-test=account-card]");
+    await openProfile(page);
 
     // EDIT: the city taken off (optional, 2.1.2); the profile's line is the
     // avatar alone (the Camping king, set above), with no city
@@ -341,8 +352,10 @@ browserTest(
       /Saint Paul/,
     );
 
+    // signing out closes the profile page: back on the list, SIGN IN in the head
     await page.click("[data-test=account-signout]");
-    await page.waitForSelector("[data-test=account-signin]");
+    await page.waitForSelector("[data-test=home-signin]");
+    assert.equal(await count(page, "profile-page"), 0);
     assert.equal(api.state.session, false);
 
     // sign in again; SIGN OUT EVERYWHERE asks first, as DELETE ACCOUNT does
@@ -351,7 +364,7 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
-    await page.waitForSelector("[data-test=account-signout-all]");
+    await openProfile(page);
     await page.click("[data-test=account-signout-all]");
     await page.waitForSelector("[data-test=signout-all-confirm]");
     await page.click("[data-test=signout-all-no]");
@@ -359,7 +372,7 @@ browserTest(
     assert.equal(api.state.session, true, "STAY SIGNED IN stays");
     await page.click("[data-test=account-signout-all]");
     await page.click("[data-test=signout-all-yes]");
-    await page.waitForSelector("[data-test=account-signin]");
+    await page.waitForSelector("[data-test=home-signin]");
     assert.equal(api.state.session, false);
 
     // sign in again, then delete
@@ -368,7 +381,7 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
-    await page.waitForSelector("[data-test=account-delete]");
+    await openProfile(page);
     await page.click("[data-test=account-delete]");
     await page.waitForSelector("[data-test=delete-confirm]");
     await page.click("[data-test=delete-no]");
@@ -376,7 +389,7 @@ browserTest(
     assert.ok(api.state.account, "KEEP IT keeps it");
     await page.click("[data-test=account-delete]");
     await page.click("[data-test=delete-yes]");
-    await page.waitForSelector("[data-test=account-signin]");
+    await page.waitForSelector("[data-test=home-signin]");
     assert.equal(api.state.account, null);
     assert.deepEqual(page.errors, []);
     await ctx.close();
@@ -442,12 +455,9 @@ browserTest(
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
     await fakeCloudflare(page);
-    await page.goto(`${env.base}/settings/?social=accounts,typedNames`);
+    await page.goto(`${env.base}/play/?social=accounts,typedNames&nohowto=1`);
     await page.waitForSelector("body[data-ready='1']");
-    const device = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("kubb:name")),
-    );
-    await page.click("[data-test=account-signin]");
+    await page.click("[data-test=home-signin]");
     await page.waitForFunction(() =>
       document
         .querySelector("[data-test=signin-turnstile]")
@@ -490,10 +500,10 @@ browserTest(
     await page.waitForSelector("[data-test=account-card]");
     assert.equal(api.state.account.card.name, "Grandma Jo");
     // the device's name stays a generated one
-    assert.equal(
-      await page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name"))),
-      device,
+    const device = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("kubb:name")),
     );
+    assert.ok(device && device !== "Grandma Jo", device);
     // EDIT opens a typed name on the box
     await page.click("[data-test=account-card-edit]");
     await page.waitForSelector("[data-test=card-editor]");
@@ -506,20 +516,14 @@ browserTest(
       () => !document.querySelector("[data-test=card-editor]"),
     );
 
-    // with a profile, Settings is a section of it (Jamie, 2026-12-10): "Your profile",
-    // the profile first, then This device with no name picker
+    // Settings is this device's alone (Jamie, 2026-12-11: "your profile and the game
+    // settings should be two diff things"): signed in, no name picker and no profile
+    await page.goto(`${env.base}/settings/?social=accounts,typedNames`);
+    await page.waitForSelector("[data-test=settings-heading]");
     const title = () => page.textContent("[data-test=settings-title]");
-    assert.equal(await title(), "Your profile");
+    assert.equal(await title(), "Settings");
     assert.equal(await count(page, "settings-name-row"), 0, "no name picker");
-    assert.equal(
-      await page.textContent("[data-test=settings-heading]"),
-      "This device",
-    );
-    // and after a reload, before anything is tapped
-    await page.reload();
-    await page.waitForSelector("[data-test=account-card]");
-    assert.equal(await title(), "Your profile");
-    assert.equal(await count(page, "settings-name-row"), 0);
+    assert.equal(await count(page, "account"), 0, "no profile");
 
     // the Backyard: your seat is the profile's name, no picker; the match is played
     // under it
@@ -541,11 +545,13 @@ browserTest(
       "Grandma Jo",
     );
 
-    // signed out: Settings again, with the device's own name to pick
-    await page.goto(`${env.base}/settings/?social=accounts,typedNames`);
-    await page.waitForSelector("[data-test=account-signout]");
+    // signed out (on the profile page): Settings has the device's own name to pick
+    await page.goto(`${env.base}/play/?social=accounts,typedNames&nohowto=1`);
+    await openProfile(page);
     await page.click("[data-test=account-signout]");
-    await page.waitForSelector("[data-test=account-signin]");
+    await page.waitForSelector("[data-test=home-signin]");
+    await page.goto(`${env.base}/settings/?social=accounts,typedNames`);
+    await page.waitForSelector("[data-test=settings-name-text]");
     assert.equal(await title(), "Settings");
     assert.equal(
       await page.textContent("[data-test=settings-name-text]"),

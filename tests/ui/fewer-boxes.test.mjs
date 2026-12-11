@@ -71,7 +71,7 @@ test("what you press keeps its outline", () => {
       new URL("../../src/ui/home-account.js", import.meta.url),
       "utf8",
     ),
-    /"a\.btn\.home-account-card"/,
+    /"button\.btn\.home-account-card"/,
   );
   // the filters are pills with a 2 px ink line
   assert.ok(

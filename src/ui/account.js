@@ -38,6 +38,8 @@ import {
   openYourPitches,
   pitchRow,
   profileLine,
+  profileNote,
+  playedMost,
   profileTop,
   sectionHead,
   shareTag,
@@ -57,7 +59,8 @@ import { mountTurnstile } from "../net/turnstile.js";
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
   section: "Account",
-  pitches: "Pitches",
+  // the pitches you play on most (Jamie, 2026-12-11), SEE ALL for every one
+  pitches: "Pitches you play on most",
   earnTitle: "Earn badges",
   signedOut:
     "Sign in to use your own name, earn badges, keep your pitches and play as you on any device.",
@@ -843,7 +846,7 @@ export function accountSection({
       );
     }
     if (pitches && listed) {
-      const rows = listed.slice(0, PROFILE_PITCHES);
+      const rows = playedMost(listed, PROFILE_PITCHES);
       parts.push(
         h(
           "section.you-section",
@@ -855,6 +858,7 @@ export function accountSection({
                 rows.map((p) =>
                   pitchRow(p, {
                     line: profileLine(p),
+                    note: profileNote(p),
                     open: openCard,
                     test: "account-pitch",
                   }),
@@ -1052,6 +1056,8 @@ export function accountSection({
     get account() {
       return account;
     },
+    // the card editor; first: a first sign-in's card (the SignIn board's step 3)
+    editCard: (first = false) => editCard(first),
     listen(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

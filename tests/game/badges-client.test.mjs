@@ -280,11 +280,15 @@ browserTest(
       levels: 3,
       adornment: 0,
     };
-    const page = await open(env, "/settings/?social=accounts,badges");
+    const page = await open(env, "/play/?social=accounts,badges&nohowto=1");
     await page
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
+    // Your profile: the face on Pick a pitch's head opens it
+    await page.click(
+      "[data-test=home-account-card], [data-test=home-make-card]",
+    );
     // the profile's shelf: the newest coins first, then ALL (the Profile board)
     await page.waitForSelector("[data-test=you-badges]");
     assert.deepEqual(
@@ -375,7 +379,7 @@ browserTest(
     };
     const page = await open(
       env,
-      "/settings/?social=accounts,badges",
+      "/play/?social=accounts,badges&nohowto=1",
       "desktop",
       {
         routes,
@@ -385,6 +389,10 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
+    // Your profile: the face on Pick a pitch's head opens it
+    await page.click(
+      "[data-test=home-account-card], [data-test=home-make-card]",
+    );
     await page.waitForSelector("[data-test=you-badge][data-badge=lanternWalk]");
     await page.click("[data-test=you-badges-all]");
     await page.click('[data-key=badges-filter] [data-value="all"]');

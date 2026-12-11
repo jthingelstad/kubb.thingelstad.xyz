@@ -13,7 +13,7 @@ const { Engine } = await import("../../src/engine/index.js");
 const { bundleLua } = await import("../../tools/lua-bundle.mjs");
 const { namesOf } = await import("../../src/game/names.js");
 const profile = await import("../../src/game/profile.js");
-const { youRow, deviceRows, settingsCard, SETTINGS_TEXT } =
+const { youRow, deviceRows, settingsCard } =
   await import("../../src/ui/settings.js");
 const engine = await Engine.create({ sources: bundleLua() });
 const names = namesOf(engine);
@@ -128,11 +128,10 @@ test("Settings' rows: the name row for a guest only", () => {
   profile.setProfile(null);
 });
 
-test("signed in with a profile, the card is Your profile: the profile first, then This device", () => {
+test("Settings is this device's alone: signed in, no name row and never the profile", () => {
+  // Jamie, 2026-12-11: the profile and the game's settings are two different pages
   profile.setProfile(null);
-  const account = { el: document.createElement("div") };
-  account.el.dataset.test = "account";
-  const card = settingsCard(device(), { done() {}, account });
+  const card = settingsCard(device(), { done() {} });
   document.body.append(card.el);
   const title = () => byTest(card.el, "settings-title").textContent;
   // a guest: Settings, kept on this device, the name for now with SHUFFLE, This device
@@ -142,36 +141,21 @@ test("signed in with a profile, the card is Your profile: the profile first, the
   assert.ok(byTest(card.el, "settings-name-shuffle"));
   assert.equal(byTest(card.el, "settings-heading").textContent, "This device");
 
+  // signed in with a profile: still Settings, no name picker, no profile in it
   profile.setProfile({ card: { name: TYPED } });
-  assert.equal(title(), SETTINGS_TEXT.profileTitle);
-  assert.equal(title(), "Your profile");
-  assert.equal(card.el.getAttribute("aria-label"), "Your profile");
+  assert.equal(title(), "Settings");
+  assert.equal(card.el.getAttribute("aria-label"), "Settings");
   assert.equal(byTest(card.el, "settings-name-row"), null, "no name picker");
-  assert.equal(byTest(card.el, "settings-kept"), null);
-  const heading = byTest(card.el, "settings-heading");
-  assert.equal(heading.textContent, "This device");
-  const kids = card.el.children;
-  assert.ok(
-    kids.indexOf(account.el) < kids.indexOf(heading.parentNode),
-    "the profile first, then This device",
-  );
+  assert.equal(byTest(card.el, "account"), null, "no profile");
+  assert.equal(byTest(card.el, "settings-heading").textContent, "This device");
   assert.ok(byTest(card.el, "settings-done"));
 
-  // signed out: Settings again, with the guest's name
+  // signed out: the guest's name again
   profile.setProfile(null);
   assert.equal(title(), "Settings");
   assert.ok(byTest(card.el, "settings-name-row"));
   card.destroy();
   card.el.remove();
-});
-
-test("without accounts the card is Settings, whatever the profile", () => {
-  profile.setProfile({ card: { name: TYPED } });
-  const card = settingsCard(device(), { done() {} });
-  assert.equal(byTest(card.el, "settings-title").textContent, "Settings");
-  assert.ok(byTest(card.el, "settings-name-row"), "the name row stays");
-  card.destroy();
-  profile.setProfile(null);
 });
 
 test("on a pitch a guest's name is plain text, changed in Settings", () => {

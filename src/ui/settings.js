@@ -23,12 +23,8 @@ import { faceImg } from "./art.js";
 // The words (docs/SYSTEM.md "Words", Settings and the profile).
 export const SETTINGS_TEXT = {
   title: "Settings",
-  // signed in with a profile (src/game/profile.js): Settings is a section of the profile
-  profileTitle: "Your profile",
-  section: "Settings",
   kept: "Kept on this device. Game options are in each game's lobby.",
-  // the device's rows, under the profile and on a guest's Settings (the canvas's
-  // Profile and Settings boards)
+  // the device's rows (the canvas's Settings board), for every player
   device: "This device",
   // a guest's generated name (the Settings board): the face, the name, SHUFFLE
   nameForNow: "Your name for now",
@@ -329,21 +325,15 @@ export function prefsDevice(store = prefs, names) {
   };
 }
 
-// /settings/: the device's settings as a card of their own, reached from the web
-// game's page, with DONE back to it. The engine is loaded for the names only.
-// account(dev): Settings' Account rows (src/ui/account.js accountSection), or null while
-// accounts are off (src/net/social.js).
-export function openSettingsPage(
-  root,
-  { home, names, release = null, account = null },
-) {
+// /settings/: the device's settings as a card of their own, reached from the gear on
+// the web game's page, with DONE back to it. The engine is loaded for the names only.
+export function openSettingsPage(root, { home, names, release = null }) {
   const dev = prefsDevice(prefs, names);
   // the card is the page: its title is the page's one h1
   const body = settingsCard(dev, {
     done: home,
     release,
     heading: "h1",
-    account: account?.(dev) ?? null,
   });
   root.append(h("div.scrim", body.el));
   const esc = (e) => {
@@ -397,27 +387,19 @@ export function guestNameRow(dev, render) {
   );
 }
 
-// The Settings card. Two shapes (the canvas's Settings and Profile boards):
-//
-// - A guest (signed out, or accounts off): "Settings", "Kept on this device. Game
-//   options are in each game's lobby.", the "Earn badges" card with SIGN IN first while
-//   accounts are on, "Your name for now" with SHUFFLE, "This device" and its rows.
-// - Signed in (Jamie, 2026-12-10: "settings probably should just be a section inside of
-//   your profile"): the profile, "What players see" with EDIT, the badges' shelf and
-//   Pitches (src/ui/account.js accountSection's `top`), then "This device" and its rows,
-//   then "Account" (its `tail`).
+// The Settings card: the device's settings alone (Jamie, 2026-12-11: "your profile and
+// the game settings should be two diff things"; the profile is src/ui/profile-page.js,
+// opened from the face on Pick a pitch). "Settings", "Kept on this device. Game options
+// are in each game's lobby.", for a guest "Your name for now" with SHUFFLE (signed in,
+// the name is the profile's), then "This device" and its rows.
 //
 // The foot holds the version line at the left and DONE, a quiet word, at the right.
-// MENU opens it over the match (src/ui/menu.js) and /settings/ shows it alone. done: DONE
-// (and Escape, which the opener listens for). release: { text } or null. heading: the
-// title's element, "h2" over a match, "h1" where the card is the page. account:
-// accountSection's answer (accounts on), kept across redraws; null shows nothing about
-// accounts. It is drawn again when signing in or out turns it from one shape to the
-// other.
-export function settingsCard(
-  dev,
-  { done, release = null, heading = "h2", account = null },
-) {
+// MENU opens it over the match (src/ui/menu.js) and /settings/ shows it alone, from the
+// gear on Pick a pitch that every player sees. done: DONE (and Escape, which the opener
+// listens for). release: { text } or null. heading: the title's element, "h2" over a
+// match, "h1" where the card is the page. It is drawn again when signing in or out
+// turns the name row on or off.
+export function settingsCard(dev, { done, release = null, heading = "h2" }) {
   const page = heading === "h1";
   const sub = heading === "h1" ? "h2" : "h3";
   const el = h(`div.card.menu.settings${page ? ".settings-page" : ""}`, {
@@ -425,13 +407,14 @@ export function settingsCard(
     role: "dialog",
     "aria-label": SETTINGS_TEXT.title,
   });
-  const signedIn = () =>
-    !!account && (account.account != null ? true : !!dev.profile);
+  // signed in with a profile: the guest's name row goes (the name is the profile's,
+  // changed on Your profile); Settings is the device's settings alone either way
+  const signedIn = () => !!dev.profile;
   let shape = null;
   const render = () => {
     const profiled = signedIn();
     shape = profiled;
-    const title = profiled ? SETTINGS_TEXT.profileTitle : SETTINGS_TEXT.title;
+    const title = SETTINGS_TEXT.title;
     el.setAttribute("aria-label", title);
     el.dataset.profile = profiled ? "1" : "0";
     const rows = deviceRows(dev, render, {
@@ -447,27 +430,13 @@ export function settingsCard(
       ),
       ...rows,
     );
-    const top =
-      account?.top ?? (account?.el && !account.top ? account.el : null);
-    const body = profiled
-      ? [top, device, account?.tail ?? null]
-      : [
-          h(
-            "p.you-muted",
-            { "data-test": "settings-kept" },
-            SETTINGS_TEXT.kept,
-          ),
-          top,
-          guestNameRow(dev, render),
-          device,
-          account?.tail ?? null,
-        ];
+    const body = [
+      h("p.you-muted", { "data-test": "settings-kept" }, SETTINGS_TEXT.kept),
+      profiled ? null : guestNameRow(dev, render),
+      device,
+    ];
     el.replaceChildren(
-      h(
-        `${heading}.display${profiled ? ".you-hidden" : ""}`,
-        { "data-test": "settings-title" },
-        title,
-      ),
+      h(`${heading}.display`, { "data-test": "settings-title" }, title),
       ...body.filter(Boolean),
       h(
         "div.card-foot.settings-foot",
@@ -486,21 +455,15 @@ export function settingsCard(
     );
   };
   render();
-  // signing in or out turns the card from one shape to the other
-  const unlisten = account?.listen?.(() => {
-    if (signedIn() !== shape) render();
-  });
   // the profile came or went (src/game/profile.js): drawn again while the card is up;
   // a card taken away stops listening at the next change
   let shown = true;
   const stop = onProfile(() => {
     if (!shown || (el.isConnected === false && el.dataset.drawn === "1")) {
       stop();
-      unlisten?.();
       return;
     }
-    // the same shape draws nothing new (the profile's name is the account's top,
-    // which draws itself), and a redraw would take the keyboard off its row
+    // the same shape draws nothing new: a redraw would take the keyboard off its row
     if (signedIn() === shape) return;
     const focused = !!el.contains?.(globalThis.document?.activeElement);
     render();
@@ -519,7 +482,6 @@ export function settingsCard(
     destroy() {
       shown = false;
       stop();
-      unlisten?.();
     },
   };
 }

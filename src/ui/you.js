@@ -59,7 +59,6 @@ export const YOU_TEXT = {
   withYou: (n) => (n === 1 ? "1 game with you" : `${n} games with you`),
   games: (n) => (n === 1 ? "1 game" : `${n} games`),
   madeIt: "made it",
-  youPlayed: (n) => `you played ${n}`,
   youPlayHere: "you play here too",
   following: "following",
   lastGame: (when) => `last game ${when}`,
@@ -168,12 +167,23 @@ function pitchName(p) {
 }
 
 // One pitch as a row: the whole row is the tap (no buttons on rows)
-export function pitchRow(p, { line, open = null, test = "you-pitch" }) {
+// note: a few muted words at the right of the name's row (your games there on your
+// profile), so the line under it keeps the row's width
+export function pitchRow(
+  p,
+  { line, note = null, open = null, test = "you-pitch" },
+) {
   const inner = [
     scenePic(p?.scene),
     h(
       "span.you-row-words",
-      pitchName(p),
+      note
+        ? h(
+            "span.you-row-top",
+            pitchName(p),
+            h("span.you-row-note", { "data-test": `${test}-note` }, note),
+          )
+        : pitchName(p),
       h("span.you-row-line", { "data-test": `${test}-line` }, line),
     ),
     open ? chevron() : null,
@@ -804,10 +814,22 @@ export function yourLine(p, group, now = Date.now()) {
     .join(" · ");
 }
 
-// The line under a pitch on your profile: "Beach · made it · last game today"
+// The pitches you play on most, for your profile (Jamie, 2026-12-11): your games there
+// first, then the newest game; the count shows at the row's right (profileNote)
+export function playedMost(list, n = PROFILE_PITCHES) {
+  const plays = (p) => (Number.isSafeInteger(p?.plays) ? p.plays : 0);
+  return (Array.isArray(list) ? list : [])
+    .slice()
+    .sort((a, b) => plays(b) - plays(a) || (b?.last ?? 0) - (a?.last ?? 0))
+    .slice(0, n);
+}
+export const profileNote = (p) =>
+  Number.isSafeInteger(p?.plays) && p.plays > 0 ? T.games(p.plays) : null;
+
+// The line under a pitch on your profile: "Beach · made it · last game today"; your
+// games there are the row's note at the right, not in the line
 export function profileLine(p, now = Date.now()) {
-  // "last game today" after "made it"; the day alone after "you played 4" or
-  // "following" (the Profile board)
+  // "last game today" after "made it"; the day alone after "following" or nothing
   const last = !p.last
     ? T.noGames
     : p.mine
@@ -815,11 +837,9 @@ export function profileLine(p, now = Date.now()) {
       : agoWords(p.last, now);
   const role = p.mine
     ? T.madeIt
-    : p.plays > 0
-      ? T.youPlayed(p.plays)
-      : p.followed
-        ? T.following
-        : null;
+    : !(p.plays > 0) && p.followed
+      ? T.following
+      : null;
   return [sceneWord(p.scene), role, last].filter(Boolean).join(" · ");
 }
 

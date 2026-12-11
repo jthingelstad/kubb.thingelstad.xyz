@@ -37,7 +37,8 @@ import {
   soloSaved,
 } from "./ui/cards.js";
 import { Menu } from "./ui/menu.js";
-import { openSettingsPage } from "./ui/settings.js";
+import { openSettingsPage, prefsDevice } from "./ui/settings.js";
+import { openProfilePage } from "./ui/profile-page.js";
 import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
@@ -401,8 +402,8 @@ async function bootSettings() {
   const engine = await makeEngine();
   const names = namesOf(engine);
   await socialReady();
-  // signed in with a profile, the page is Your profile (src/game/profile.js): asked
-  // first, for a moment at most, so the guest's page does not show and then turn
+  // signed in with a profile, Settings has no name row (src/game/profile.js): asked
+  // first, for a moment at most, so the guest's name row does not show and then go
   loadProfileOnce();
   await Promise.race([
     profileAsked,
@@ -413,17 +414,17 @@ async function bootSettings() {
     home,
     names,
     release: config.release,
-    account: accountRows(engine, names),
   });
   count.screen("/settings");
   if (testing) window.__kubb = { config, engine, names, counted };
   document.body.dataset.ready = "1";
 }
 
-// Settings' Account rows (src/ui/account.js), made each time Settings opens, while
-// accounts are on (socialOn("accounts")); else null and nothing about accounts shows.
+// Your profile's rows (src/ui/account.js), made each time the profile page opens
+// (src/ui/profile-page.js), while accounts are on (socialOn("accounts")); else null.
 // The account's calls go to the page's own /api, with its cookie (src/net/account.js).
-function accountRows(engine, names) {
+// onAccount(account|null) hears each change besides the page's profile name.
+function accountRows(engine, names, onAccount = null) {
   return (dev) =>
     socialOn("accounts") && config.apiUrl
       ? accountSection({
@@ -434,7 +435,10 @@ function accountRows(engine, names) {
           turnstile: config.turnstile ?? null,
           device: dev,
           // the page's profile name follows what the account rows show
-          onAccount: setProfile,
+          onAccount: (a) => {
+            setProfile(a);
+            onAccount?.(a ?? null);
+          },
           badges: socialOn("badges")
             ? badgesApi({ base: config.apiUrl })
             : null,
@@ -567,6 +571,11 @@ async function bootHome() {
   })();
   let accountsOn = false;
   let gamesShow = () => {};
+  // the engine, for the house pitches' names and the profile's name checks
+  const engineReady = makeEngine().catch((err) => {
+    console.warn("The engine did not load on the home:", err);
+    return null;
+  });
   const pick = root
     ? mountPickPitch(root, {
         base: apiUrl(),
@@ -595,20 +604,43 @@ async function bootHome() {
       pick?.setSignedIn(false);
       return;
     }
+    const heard = (a) => {
+      setProfile(a ?? null);
+      pick?.setSignedIn(!!a);
+      gamesShow(a ?? null);
+    };
+    // your face opens Your profile, a page of its own over the list (Jamie,
+    // 2026-12-11: "your profile and the game settings should be two diff things");
+    // the gear to Settings stays for every player
+    const opening = { now: false };
+    const openProfile = async (_account, { first = false } = {}) => {
+      if (opening.now) return;
+      opening.now = true;
+      try {
+        const eng = await engineReady;
+        const names = eng ? namesOf(eng) : null;
+        const section = accountRows(eng, names, (a) => {
+          chip?.set(a);
+          heard(a);
+        })(prefsDevice(prefs, names));
+        if (section) openProfilePage(ui, { section, first });
+      } finally {
+        opening.now = false;
+      }
+    };
+    let chip = null;
     mountHomeAccount({
       el: document.querySelector("[data-home-account]"),
       api: accountApi({ base: apiUrl() }),
       turnstile: config.turnstile ?? null,
       root: ui,
-      onAccount: (a) => {
-        setProfile(a ?? null);
-        pick?.setSignedIn(!!a);
-        // signed in, your face (or MAKE YOUR PROFILE) is the way to Settings
-        const gear = document.querySelector("[data-home-gear]");
-        if (gear) gear.hidden = !!a;
-        gamesShow(a ?? null);
-      },
-    }).catch((err) => console.warn("The account status did not show:", err));
+      openProfile,
+      onAccount: heard,
+    })
+      .then((c) => {
+        chip = c;
+      })
+      .catch((err) => console.warn("The account status did not show:", err));
   });
   // Your games (#games, src/ui/your-games.js): signed in, the account's log; a guest,
   // this device's games of today
@@ -654,12 +686,7 @@ async function bootHome() {
   };
   gamesAgain = showGames;
   showGames();
-  let engine = null;
-  try {
-    engine = await makeEngine();
-  } catch (err) {
-    console.warn("The engine did not load on the home:", err);
-  }
+  const engine = await engineReady;
   if (engine) pick?.setHouse(houseNames(engine));
   if (testing) window.__kubb = { config, engine, pick, counted };
   document.body.dataset.ready = "1";
@@ -766,7 +793,6 @@ async function boot() {
   const menu = new Menu(ui, {
     game,
     sound,
-    account: accountRows(engine, game.names),
     howto: () => howto(),
     home,
     resign: () => {

@@ -56,11 +56,11 @@ const over = (social) =>
 // otherwise the site's own file, which has them on, and ?social= adds nothing to it
 async function newPage(
   name = "Bold Birch",
-  { off = false, where = null, make = false } = {},
+  { off = false, where = null, make = false, kind = "desktop" } = {},
 ) {
   // where: a device location the browser already shares with the page
   const ctx = await env.browser.newContext({
-    ...VIEWPORTS.desktop,
+    ...VIEWPORTS[kind],
     ...(where ? { geolocation: where, permissions: ["geolocation"] } : {}),
   });
   if (off) await socialOff(ctx);
@@ -310,7 +310,7 @@ browserTest(
 );
 
 browserTest(
-  "the home says who is signed in: SIGN IN, then the card's name and king",
+  "the home says who is signed in: Sign in in the head; signed in, the face opens the profile, a page; the gear for everyone",
   async () => {
     const out = await newPage("Bold Birch");
     const signed = await newPage("Mighty Maple");
@@ -319,7 +319,11 @@ browserTest(
       await out.goto(`${env.base}/play/?${over("accounts")}`);
       await out.waitForSelector("[data-test=home-signin]", { timeout: 30000 });
       assert.equal(await out.textContent("[data-test=home-signin]"), "SIGN IN");
-      // a guest keeps the gear to Settings (the Home board: only for guests)
+      // Sign in sits in the head, where a signed-in face goes, and the gear beside it
+      const head = await out.$eval("[data-test=home-signin]", (e) =>
+        Boolean(e.closest(".pick-head")),
+      );
+      assert.ok(head, "Sign in is in Pick a pitch's head");
       assert.ok(await out.locator("[data-test=home-settings]").isVisible());
       await out.click("[data-test=home-signin]");
       await out.waitForSelector("[data-test=signin-sheet]");
@@ -329,18 +333,60 @@ browserTest(
       await signed.waitForSelector("[data-test=home-account-name]", {
         timeout: 30000,
       });
+      // the chip shows the first name; the whole name is its label
       assert.equal(
         await signed.textContent("[data-test=home-account-name]"),
-        "Mighty Maple",
+        "Mighty",
       );
-      assert.equal(
-        await signed.getAttribute("[data-test=home-account-card]", "href"),
-        "/settings/",
+      assert.match(
+        await signed.getAttribute(
+          "[data-test=home-account-card]",
+          "aria-label",
+        ),
+        /Mighty Maple/,
       );
-      // signed in, your face is the way to Settings: no gear
-      assert.equal(
-        await signed.locator("[data-test=home-settings]").isVisible(),
-        false,
+      // the gear to Settings shows signed in too (Jamie, 2026-12-11)
+      assert.ok(await signed.locator("[data-test=home-settings]").isVisible());
+
+      // the face opens Your profile: a page of its own on the list's paper, no game
+      // behind it, with its own history entry
+      const path = new URL(signed.url()).pathname;
+      await signed.click("[data-test=home-account-card]");
+      await signed.waitForSelector("[data-test=profile-page]");
+      await signed.waitForSelector("[data-test=account-card]");
+      assert.equal(new URL(signed.url()).pathname, path, "no game page loads");
+      const look = await signed.$eval("[data-test=profile-page]", (e) => {
+        const r = e.getBoundingClientRect();
+        const scrim = e.closest(".scrim");
+        return {
+          page: e.classList.contains("you-page"),
+          w: r.width,
+          h: r.height,
+          bg: getComputedStyle(scrim).backgroundColor,
+          paper: getComputedStyle(document.body).getPropertyValue("--paper"),
+        };
+      });
+      assert.ok(look.page, "a page, not a sheet");
+      assert.equal(look.w, 1280);
+      assert.equal(look.h, 768);
+      const paper = await signed.evaluate((v) => {
+        const d = document.createElement("div");
+        d.style.color = v;
+        document.body.append(d);
+        const c = getComputedStyle(d).color;
+        d.remove();
+        return c;
+      }, look.paper.trim());
+      assert.equal(look.bg, paper, "the list's paper, not the green game");
+      // Settings is not in it
+      assert.equal(await signed.$("[data-test=settings-heading]"), null);
+      // the browser's back returns to the list
+      await signed.goBack();
+      await signed.waitForSelector("[data-test=profile-page]", {
+        state: "detached",
+      });
+      assert.ok(
+        await signed.locator("[data-test=home-account-card]").isVisible(),
       );
 
       await off.goto(`${env.base}/play/?${over("")}`);
@@ -355,6 +401,44 @@ browserTest(
       assert.deepEqual(off.errors, []);
     } finally {
       await close(out, signed, off);
+    }
+  },
+);
+
+browserTest(
+  "at 390 wide the head keeps its title on one line: NEW PITCH, the gear and the face",
+  async () => {
+    const page = await newPage("Mighty Maple", { kind: "portrait" });
+    try {
+      await signIn(page, testAddress("narrow"), "Mighty Maple");
+      await page.goto(`${env.base}/play/?${over("accounts")}`);
+      await page.waitForSelector("[data-test=home-account-card]", {
+        timeout: 30000,
+      });
+      const m = await page.evaluate(() => {
+        const title = document.querySelector(".pick-title");
+        const line = parseFloat(getComputedStyle(title).lineHeight);
+        const box = (sel) =>
+          document.querySelector(sel)?.getBoundingClientRect() ?? null;
+        return {
+          titleH: title.getBoundingClientRect().height,
+          line,
+          width: innerWidth,
+          gear: box("[data-test=home-settings]"),
+          face: box("[data-test=home-account-card]"),
+          name: getComputedStyle(
+            document.querySelector("[data-test=home-account-name]"),
+          ).display,
+        };
+      });
+      assert.equal(m.width, 390);
+      assert.ok(m.titleH < m.line * 1.5, `one line: ${m.titleH} / ${m.line}`);
+      assert.ok(m.gear && m.gear.width > 0, "the gear shows");
+      assert.ok(m.face.right <= m.width, `the face fits: ${m.face.right}`);
+      assert.equal(m.name, "none", "a phone shows the face alone");
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await close(page);
     }
   },
 );
@@ -978,22 +1062,21 @@ browserTest(
     const guest = await newPage("Bold Birch");
     try {
       await signIn(host, testAddress("pin-host"), "Mighty Maple");
-      // Your profile (the 3.0 polish's Profile board): one column, its Settings a
-      // section under it at every width, and no stray "null"
-      await host.goto(`${env.base}/settings/?${over("pitches,accounts")}`);
+      // Your profile (the 3.0 polish's Profile board, a page of its own since Jamie's
+      // 2026-12-11 call): the face, then the account under it, no Settings, and no
+      // stray "null"
+      await host.goto(`${env.base}/play/?${over("pitches,accounts")}`);
+      await host.click("[data-test=home-account-card]", { timeout: 30000 });
       await host.waitForSelector("[data-test=account-card]");
-      assert.equal(
-        await host.textContent("[data-test=settings-title]"),
-        "Your profile",
-      );
-      const [card, dv] = await host.evaluate(() =>
-        ["[data-test=account-card]", ".settings-device"].map((s) =>
+      const [card, mail] = await host.evaluate(() =>
+        ["[data-test=account-card]", "[data-test=account-email]"].map((s) =>
           document.querySelector(s).getBoundingClientRect().toJSON(),
         ),
       );
-      assert.ok(dv.top >= card.bottom, "Settings under the profile");
+      assert.ok(mail.top >= card.bottom, "the account under the profile");
+      assert.equal(await host.$("[data-test=settings-heading]"), null);
       assert.doesNotMatch(
-        await host.textContent("[data-test=settings]"),
+        await host.textContent("[data-test=profile-page]"),
         /\bnull\b/,
       );
       // the PIN is asked when the pitch is made (2.1.2), four numbers or none

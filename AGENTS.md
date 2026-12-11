@@ -255,9 +255,10 @@ docs/MULTIPLAYER.md "Names". From 3.0, behind `/versions.json`'s `social.typedNa
 (on since web 1.80.0), a signed-in player may type their own name and a lasting pitch's name; the
 api judges each (`backend/api/typed-names.mjs`: the engine's shape rules, a word list,
 Claude Haiku) before it is kept (API.md "Typed names"). Signed in with a profile, the
-player's own name in this page is the profile's, with no name picker anywhere, and
-Settings is a section of "Your profile" (`src/game/profile.js`; docs/CLIENT.md "Your
-name, signed in"); the device's generated name is the guest's.
+player's own name in this page is the profile's, with no name picker anywhere
+(`src/game/profile.js`; docs/CLIENT.md "Your name, signed in"); the device's generated
+name is the guest's. Your profile and Settings are two pages (web 3.0.8): the face on
+Pick a pitch's head opens the profile, the gear Settings, for every player.
 
 ## The game in the browser
 

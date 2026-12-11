@@ -960,8 +960,8 @@ export function homeScreen(config = {}) {
     <h1 class="pick-title">Pick a pitch</h1>
     <div class="pick-tools">
       <a class="btn pick-new" href="/p/?make=1" data-pitch="?make=1" data-start data-test="pick-new">New pitch</a>
-      <div class="pick-account" data-home-account data-test="home-account"></div>
       <a class="btn pick-gear" href="/settings/" aria-label="Settings" data-home-gear data-test="home-settings">${GEAR}</a>
+      <div class="pick-account" data-home-account data-test="home-account"></div>
     </div>
   </header>
   <form class="pick-find" role="search" data-pick-find data-test="pick-find">
