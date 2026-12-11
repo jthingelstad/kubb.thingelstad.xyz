@@ -1122,6 +1122,16 @@ export class PitchClient {
   }
 
   /**
+   * Ask the pitch to read its record again (revision 3, server 32: PROTOCOL.md section
+   * 5 `record`), after the owner changed its scene. Not answered: the new scene comes
+   * as a `doc`. A pitch server before 32 answers `bad-message`, which changes nothing.
+   */
+  askRecord() {
+    if (this.rev < REVISION_CARDS || this.role !== "player") return false;
+    return this.send({ t: "record" });
+  }
+
+  /**
    * Take a member off the pitch for good (the host, revision 2): it is closed and
    * refused whenever it joins again. Not answered; everyone gets `left` with `kicked`.
    */

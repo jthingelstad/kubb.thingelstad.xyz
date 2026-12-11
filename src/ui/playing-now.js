@@ -417,6 +417,7 @@ export function playingNow(
                 game,
                 href: href(p.code),
                 onFaded: () => watching(),
+                onChanged: () => watching(),
               }),
           },
           pitchTitle(p),

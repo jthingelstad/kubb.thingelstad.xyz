@@ -396,6 +396,18 @@ export function findingApi({ base, fetch = globalThis.fetch }) {
         ? r.pitches.filter((p) => CODE.test(p?.code ?? ""))
         : [];
     },
+    // PUT pitch/<code>/scene (3.0): the owner changes the pitch's scene -> the pitch
+    // as its owner reads it
+    async setScene(code, scene) {
+      return (
+        (
+          await call(`pitch/${encodeURIComponent(code)}/scene`, {
+            method: "PUT",
+            body: { scene },
+          })
+        ).pitch ?? null
+      );
+    },
     // DELETE pitch/<code> (3.0): the owner pulls up stakes. The pitch fades at once;
     // its games stay.
     pullUpStakes(code) {

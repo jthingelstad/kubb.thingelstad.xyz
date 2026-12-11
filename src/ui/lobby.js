@@ -707,6 +707,7 @@ export class Lobby {
       mm ?? null,
       loaded,
       computerRow,
+      !!st.ownScene && !l.started,
     ]);
     if (key !== this.optKey) {
       this.optKey = key;
@@ -773,8 +774,13 @@ export class Lobby {
               test: "lobby-scene",
               // the pitch's scene, chosen when it was made (2.1.2; Jamie,
               // 2026-12-10: "The pitch is the scene, its mode, a possible PIN
-              // code. Those are not changeable."): no CHANGE in the lobby
-              change: null,
+              // code. Those are not changeable."), and since 3.0 its owner's to
+              // change between games (Jamie, 2026-12-11: "the owner of a pitch
+              // should be able to change its scene."): CHANGE for the owner alone
+              change:
+                st.ownScene && !l.started && this.hooks.scene
+                  ? () => this.hooks.scene(sceneRow[2], this.scene)
+                  : null,
             }),
           ),
         );

@@ -879,6 +879,15 @@ the game says "computer" until that rename is made everywhere.
   the go button and PULL UP STAKES quiet; then `DELETE /api/pitch/<code>`, and the card
   says the pitch has faded and the list lets it go at once. A 404 is no record, whatever
   its body.
+- **The owner changes the scene** (web 1.89.0, pitch server 32; Jamie, 2026-12-11: "the
+  owner of a pitch should be able to change its scene."): CHANGE SCENE on the owner's
+  pitch card, and CHANGE on the lobby's scene plate for the owner between games (`mine`
+  from `GET /api/pitch/<code>`, asked once on arriving signed in). Both open the scene
+  picker, then `PUT /api/pitch/<code>/scene`; the lobby then sends the pitch server `{
+"t": "record" }`, and the new scene comes as the pitch's own `doc`. A match being
+  played keeps its scene; the next game uses the new one (PROTOCOL.md "The pitch
+  record"). Everyone else sees the scene read only, as before. A lobby whose scene is
+  not the owner's record's yet asks the pitch to read it once a visit.
 - **Pitches on a profile** (web 1.77.0): your own profile (Settings' Account rows) shows
   PITCHES YOU PLAY ON MOST, your top three by your games there (`plays` on
   account/pitches). Another player's whole profile (VIEW PROFILE) shows PLAYS MOST ON,
@@ -1065,6 +1074,10 @@ keep these the same, or the two disagree on screen:
 /api/pitch/<code>` with the owner's PIN and PULL UP STAKES (KEEP IT is the go button;
   `DELETE /api/pitch/<code>`, faded at once); your top three pitches by `plays`; another
   player's from their card's `pitches`, only ever Open pitches, read as optional.
+- The owner changes the scene (web 1.89.0): `PUT /api/pitch/<code>/scene` from the
+  owner's card and lobby, then `{ "t": "record" }` to the pitch (server 32), which writes
+  the new scene into the lobby once no match runs (API.md and PROTOCOL.md "The pitch
+  record").
 - Making a pitch (web 1.74.0, "Making a pitch" under "The lobby"): one card for the new
   pitch's maker, in this order: the scene (the grouped tiles, then Name (optional), typed
   or empty: nothing is spun since 2026-12-10),
