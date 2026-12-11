@@ -103,6 +103,19 @@ browserTest(
       await chooseWord(page, "settings-name", 1);
       const picked = await page.textContent("[data-test=settings-name-text]");
       assert.notEqual(picked, played);
+      // the card's redraw under Settings leaves the focus there (not on SHARE)
+      await page.evaluate(
+        () =>
+          new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))),
+      );
+      assert.ok(
+        await page.evaluate(() =>
+          document
+            .querySelector("[data-test=settings]")
+            ?.contains(document.activeElement),
+        ),
+        "focus stays in Settings",
+      );
       await page.keyboard.press("Escape");
       await page.waitForSelector("[data-test=settings]", { state: "detached" });
       assert.equal(
