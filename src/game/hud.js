@@ -419,6 +419,13 @@ export class Hud {
     const need = st.need;
     const [nameFace, nameText] = name.children;
     const nameWords = headerName(rail.name, need);
+    if (this.cache.get(nameText) !== nameWords) {
+      // a long "Team: thrower" (QA 2026-12-10, "Larch Woodchucks: Plucky Plum" on two
+      // lines): a wide screen sets it a size smaller on one line, cut with an ellipsis
+      // only past that, the whole name its title (game.css .rail-name)
+      name.title = nameWords;
+      name.classList.toggle("long", nameWords.length > 22);
+    }
     this.text(nameText, nameWords);
     name.hidden = nameWords === "";
     this.face(nameFace, nameWords ? (st.who?.ownerFace ?? null) : null, 22);

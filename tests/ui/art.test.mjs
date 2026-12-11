@@ -72,13 +72,17 @@ test("the picker: nine kings kept as scene ids, or all 28 kept as avatar ids", (
   assert.equal(all.length, 28);
   assert.deepEqual(all[0], ["day-king", "Park king"]);
   assert.equal(new Set(all.map(([id]) => id)).size, 28);
-  // a scene's king, kubb and baton a row of three; Techno's B kubb last
-  for (let i = 0; i < 27; i += 3)
+  // a scene's king, kubb and baton a row of three; Techno last, its two kubbs side
+  // by side
+  for (let i = 0; i < 24; i += 3)
     assert.deepEqual(
       all.slice(i, i + 3).map(([id]) => id.split("-")[1]),
       ["king", "kubb", "baton"],
     );
-  assert.deepEqual(all[27], ["neon-kubb-b", "Techno kubb B"]);
+  assert.deepEqual(
+    all.slice(24).map(([, name]) => name),
+    ["Techno king", "Techno kubb A", "Techno kubb B", "Techno baton"],
+  );
 });
 
 test("every badge at every level has its icon", () => {

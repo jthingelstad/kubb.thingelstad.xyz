@@ -1368,7 +1368,8 @@ replay or an observer.
   engine) for every client and `src/ui/art-list.json`, the web's short list. `check`
   redraws them and fails on any difference. An avatar id is `<scene>-<piece>`
   (`neon-kubb-b` the one team-B kubb); a card's `king` is an avatar id or, from before the
-  28, a scene id, shown as that scene's king (`avatarId`). Sizes: the home chip 32 css
+  28, a scene id, shown as that scene's king (`avatarId`). The picker sets each scene's
+  king, kubb and baton to a row, Techno last with its two kubbs side by side. Sizes: the home chip 32 css
   px, Settings' account row 64, the picker's tiles 96, the badge moment's king 32, and a
   badge's coin 52, 62, 120 or 148 (the Badges board); the `<img>` picks the file by `srcset`. A badge icon is
   `<badge>-<level>` (`badgeImg`), Beginner on Park, Club on the Tournament, Pro on Mars.

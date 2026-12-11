@@ -1467,10 +1467,22 @@ export class Game {
     return t;
   }
 
-  // The engine's cards (hand-off, pass, settle), each shown once.
+  // The engine's cards (hand-off, pass, settle), each shown once. A cue stands where
+  // the verdict does (layout.js verdictBox), so while the last throw's verdict is up
+  // the cue waits for it to go (its flagFor, or the first aim input), and the frame
+  // shows it then (QA 2026-12-10: the turn's cue stacked on the verdict).
   showCard() {
     const n = this.need;
+    this.cardWait = false;
     if (!n || !this.cards || this.noCards) return;
+    if (
+      this.result &&
+      this.result.age < tune.flagFor &&
+      (n.card || n.kind === "togo")
+    ) {
+      this.cardWait = true;
+      return;
+    }
     // the throw to go has no engine card: this browser's own baton gets one
     if (n.kind === "togo" && n.side && this.phase === "aim") {
       const key = `togo:${n.round}:${n.side}`;
@@ -1557,6 +1569,8 @@ export class Game {
     else this.drawStill();
     this.autoRaiseTick(dt);
     if (this.result) this.result.age += dt;
+    // a cue that waited for the verdict to go (showCard)
+    if (this.cardWait && !(this.result?.age < tune.flagFor)) this.showCard();
     this.driver?.(dt);
   }
 
@@ -3263,7 +3277,8 @@ export class Game {
     if (this.scenery) {
       this.meterShown = null;
     } else if (!wide && covered) {
-      this.drawMap(aim, this.viewData?.minimap?.pieces || this.items);
+      // nor the minimap, which stood at the left edge behind every card on a wide
+      // screen (QA 2026-12-10)
       this.meterShown = null;
     } else if (!wide) {
       this.drawMap(aim, this.viewData?.minimap?.pieces || this.items);
@@ -3374,7 +3389,9 @@ export class Game {
     });
     this.css();
     const wide = !!this.wide;
-    if (!wide && !this.scenery) {
+    // a card over the flight (MENU) covers the minimap too
+    const covered = this.modal > 0 || !!(this.cards?.open && this.cards.dims);
+    if (!wide && !this.scenery && !covered) {
       const pid = p.rec.projectile && p.rec.projectile.id;
       const proj = s.items.find((it) => it.id === pid);
       this.drawMap(null, s.items, {

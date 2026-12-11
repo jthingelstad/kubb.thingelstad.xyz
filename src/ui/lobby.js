@@ -321,7 +321,7 @@ export class Lobby {
         this.pitchNameEl,
         this.pitchTag.el,
         h("div.share-row", this.shareBtn, this.linkText, this.replayBtn),
-        h("h2.display", "Pick a side"),
+        h("h2.display.lobby-pick", "Pick a side"),
         this.tonightEl,
         this.you.el,
         this.throwRow,
@@ -1087,7 +1087,7 @@ function memberRow(m, st, throwWord = null, { kick = null, side = null } = {}) {
       ? h(
           "span.member-card",
           { "data-test": "member-card" },
-          card.country ? ` · ${card.country}` : "",
+          card.country ? [h("span.sep", " · "), card.country] : "",
           h(
             "span.tag.signed-in",
             {
@@ -1103,7 +1103,8 @@ function memberRow(m, st, throwWord = null, { kick = null, side = null } = {}) {
       ? h(
           "span.member-throw",
           { "data-test": "member-throw" },
-          ` · ${throwWord} throw`,
+          h("span.sep", " · "),
+          `${throwWord} throw`,
         )
       : null,
     tags,

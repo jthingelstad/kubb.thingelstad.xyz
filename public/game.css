@@ -219,6 +219,23 @@ body.game {
   overflow-wrap: normal;
   white-space: normal;
 }
+/* a wide screen keeps the name to one line (QA 2026-12-10: a team and its thrower
+   wrapped to two on desktop): a long one a size smaller, then an ellipsis, the whole
+   name the element's title (src/game/hud.js) */
+@media (min-width: 700px) {
+  .rail-name,
+  .rail-name-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rail-name-text {
+    min-width: 0;
+  }
+  .rail-name.long {
+    font-size: 17px;
+  }
+}
 .rail-score {
   grid-area: score;
   display: flex;
@@ -1516,6 +1533,12 @@ body.game {
    their ring built in, centred on the tile */
 /* three to a row at every width a scene's tiles take three (TOURNAMENT KUBB wraps
    under its picture): one scene's king, kubb and baton a row */
+/* the avatars keep to the card's margins at every width (QA 2026-12-10: at 500 px the
+   scene tiles' reach into the padding ran them past the profile's other rows) */
+.avatar-tiles {
+  width: 100%;
+  margin-inline: 0;
+}
 .avatar-tiles > .tile {
   flex-basis: calc((100% - 12px) / 3);
 }
@@ -2135,6 +2158,11 @@ body.game {
   align-items: center;
   gap: 6px 10px;
   margin-top: 10px;
+}
+/* the lobby's "Pick a side" stands clear of SHARE THE LINK's row over it (QA
+   2026-12-10: the title sat on the button's shadow) */
+.lobby .lobby-pick {
+  margin-top: 16px;
 }
 .card .watchers {
   flex: 1 1 14em;
@@ -3439,6 +3467,23 @@ body.home
 .member-card {
   font-size: 14px;
 }
+/* on a phone a row with a card keeps the name and its HOST or YOU on the first line,
+   then the card and the throw each on a line of their own under the name (QA
+   2026-12-10: at 500 px "· Standard throw HOST" wrapped alone onto a second line) */
+@media (max-width: 599px) {
+  .member:has(.member-card) :is(.member-card, .member-throw) {
+    flex-basis: 100%;
+    order: 8;
+    padding-left: 16px;
+    font-size: 14px;
+  }
+  .member:has(.member-card) .member-throw {
+    order: 9;
+  }
+  .member:has(.member-card) .sep {
+    display: none;
+  }
+}
 .tag.signed-in {
   margin-left: 6px;
 }
@@ -3515,12 +3560,20 @@ body.home
     display: grid;
     grid-area: main;
   }
+  /* Play online reaches up to the title bar and sets its rows a little closer, so
+     at 1280 x 800 its last button, USE MY LOCATION, ends inside the card (QA
+     2026-12-10: it was cut at the card's foot); more than that scrolls in the card */
   .home-online:not(.home-games) {
     display: grid;
     grid-area: online;
-    max-height: calc(100dvh - 220px);
+    gap: 10px;
+    max-height: calc(100dvh - 163px);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .home-online .playing-now h3.display,
+  .home-online .open-games h3.display {
+    margin: 6px 0 4px;
   }
   .home-games:target {
     grid-area: online;

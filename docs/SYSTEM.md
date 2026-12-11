@@ -325,7 +325,10 @@ none`: a press where it is drawn aims as if it were not there), and the first ai
   inside a team, the throw to go, and someone else's turn on a shared pitch.
 - **The computer's turn**: no card. The header, the meter at half strength and its prompt
   as a WATCH tab on the computer's team colour (marigold with ink type, violet with paper
-  type); no WATCH pill. The same for any turn this player watches.
+  type) on the tabbed meter; on the heads-up display (`render/throw-hud.js`) WATCH is its
+  words, light on a dark edge at full strength like the rest (web 1.87.1, QA: violet type
+  on the faded display was lost on Snow); no WATCH pill. The same for any turn this player
+  watches.
 - **The coach** (`src/game/coach.js`, `hud.js` `showCoach`): one inverted ink chip
   (radius 6, Inter 800 15 px capitals) 8 px over the prompt, the SLOW lead on its own line
   inside it; centred over the clock's prompt (moved over, not squeezed, by an open plate
