@@ -358,6 +358,13 @@ test("Pick a pitch: the api down keeps the Backyard; TRY AGAIN; offline dims the
       /Can't reach the pitches right now\.\s*Your Backyard still works\./,
     );
     assert.ok(await page.locator("[data-test=pick-backyard]").isVisible());
+    // a code-shaped name sent while the search fails never joins: it stays, to try again
+    await page.fill("[data-test=pick-field]", "parkgate");
+    await page.press("[data-test=pick-field]", "Enter");
+    await page.waitForTimeout(600);
+    await page.waitForSelector("[data-test=pick-failed]");
+    assert.match(page.url(), /\/play\/\?nohowto=1$/);
+    await page.fill("[data-test=pick-field]", "");
     down = false;
     await page.click("[data-test=pick-try-again]");
     await page.waitForSelector("[data-test=pick-row]");

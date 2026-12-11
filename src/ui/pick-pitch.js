@@ -527,6 +527,10 @@ export function mountPickPitch(
         q = text;
         return ask().then(() => {
           if (q !== text || field.value !== typed) return;
+          // joins only once a search answered with no pitch of that name (or the
+          // filter on asks to sign in, so nothing was searched); a failed search stays,
+          // with its TRY AGAIN
+          if (state !== "ready" && state !== "signed-out") return;
           const found = state === "ready" ? rows : [];
           if (fieldIntent(typed, { rows: found }).kind === "code")
             go(link(`/p/${intent.code}`));
