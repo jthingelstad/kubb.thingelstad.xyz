@@ -11,7 +11,9 @@
 // - Everyone: the name, the scene, the mode (Invite only, Open, Open, nearby), how many
 //   games were played there and its regulars (up to 12, most games first), OPEN.
 // - The owner alone (the api's `mine`): the PIN's digits when it has one, and PULL UP
-//   STAKES. It asks first, with KEEP IT the go button and PULL UP STAKES quiet (the You
+//   STAKES, and CHANGE SCENE (3.0, server 32): the scene picker, then
+//   PUT /api/pitch/<code>/scene; the pitch takes it for its next game. onChanged(code)
+//   runs after. PULL UP STAKES asks first, with KEEP IT the go button and PULL UP STAKES quiet (the You
 //   board's rule for a risky choice); then DELETE /api/pitch/<code>, and the pitch fades
 //   at once. Its games and everyone's history stay. onFaded(code) runs after.
 // - A code with no record is a 404 (which may be CloudFront's HTML): the status decides
@@ -19,7 +21,12 @@
 import { h, button, clear } from "./dom.js";
 import { avatarImg } from "./art.js";
 import { lockIcon } from "./pin.js";
-import { SCENE_INFO, sceneThumb } from "./scene-tiles.js";
+import {
+  SCENE_INFO,
+  SCENE_TEXT,
+  openScenePicker,
+  sceneThumb,
+} from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
 import { FIND_WORDS as W, pitchTitle, tagUnderTitle } from "../net/finding.js";
 import { FADED_WORDS } from "../net/pitch.js";
@@ -48,6 +55,7 @@ export const PITCH_CARD_TEXT = {
   pin: "PIN",
   pinNote: "Only you see it. Tell the players you invite.",
   yours: "You made this pitch.",
+  changeScene: "CHANGE SCENE",
   stakes: "PULL UP STAKES",
   stakesTitle: (name) => `Pull up stakes on ${name}?`,
   stakesLead:
@@ -69,7 +77,14 @@ export function pitchLine(p) {
 
 export function openPitchCard(
   root,
-  { code, api, game = null, onFaded = null, href = `/p/${code}` },
+  {
+    code,
+    api,
+    game = null,
+    onFaded = null,
+    onChanged = null,
+    href = `/p/${code}`,
+  },
 ) {
   const opener = document.activeElement;
   const body = h("div.player-sheet.full.pitch-card", {
@@ -126,7 +141,7 @@ export function openPitchCard(
     focusDefault();
   }
 
-  function draw(p, said = "") {
+  function draw(p, said = "", sceneSaid = "") {
     clear(body);
     const known = p.scene && Object.hasOwn(SCENE_INFO, p.scene);
     const thumb = known
@@ -183,6 +198,22 @@ export function openPitchCard(
           h("span.muted", T.pinNote),
         ),
       );
+    // the owner changes the scene (Jamie, 2026-12-11)
+    if (p.mine && !faded && !p.quick)
+      band.append(
+        h(
+          "div.pitch-card-scene",
+          button(T.changeScene, () => pickScene(p), "quiet small", {
+            "data-test": "pitch-card-scene",
+            "aria-haspopup": "dialog",
+          }),
+          h(
+            "p.muted",
+            { role: "status", "data-test": "pitch-card-scene-said" },
+            sceneSaid,
+          ),
+        ),
+      );
     const players = Array.isArray(p.players) ? p.players : [];
     const regulars = p.quick
       ? null
@@ -229,6 +260,37 @@ export function openPitchCard(
       ].filter(Boolean),
     );
     focusDefault();
+  }
+
+  // CHANGE SCENE: the picker, then the api
+  function pickScene(p) {
+    const choices = Object.keys(SCENE_INFO).map((id) => [id, sceneName(id)]);
+    openScenePicker(root, {
+      choices,
+      value: p.scene,
+      game,
+      go: () => SCENE_TEXT.done,
+      test: "pitch-card-scene-picker",
+      onPick: async (v) => {
+        if (v === p.scene) return;
+        try {
+          const got = await api.setScene(p.code ?? code, v);
+          if (closed) return;
+          const next = { ...p, scene: got?.scene ?? v };
+          draw(next, "", SCENE_TEXT.changed(sceneName(next.scene)));
+          onChanged?.(code);
+        } catch (err) {
+          if (closed) return;
+          draw(
+            p,
+            "",
+            err?.code === "not-owner"
+              ? SCENE_TEXT.changeNotOwner
+              : SCENE_TEXT.changeFailed,
+          );
+        }
+      },
+    });
   }
 
   // PULL UP STAKES asks first

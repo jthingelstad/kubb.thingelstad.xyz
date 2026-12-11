@@ -99,6 +99,10 @@ export const SCENE_TEXT = {
   cancel: "CANCEL",
   done: "DONE",
   changeScene: (name) => `Change the scene, ${name}`,
+  // the owner changes a pitch's scene (3.0, server 32): its card and its lobby
+  changed: (name) => `The scene is now ${name}. The next game uses it.`,
+  changeFailed: "Couldn't change the scene. Try again.",
+  changeNotOwner: "Only the player who made this pitch can change its scene.",
 };
 
 export function sceneTiles({

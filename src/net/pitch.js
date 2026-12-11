@@ -84,6 +84,7 @@ import { Lobby, SEAT_SAYS, LEVEL_WORD } from "../ui/lobby.js";
 import { welcomeCard, firstVisit, openJoinCode } from "../ui/welcome.js";
 import { pinGate, pinRow } from "../ui/pin.js";
 import { makePitchCard } from "../ui/make-pitch.js";
+import { openScenePicker, SCENE_TEXT } from "../ui/scene-tiles.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
 import { onProfile, profileName, profileSignedIn } from "../game/profile.js";
@@ -560,6 +561,8 @@ export class Pitch {
               this.moveSeat(id, side, index, how),
             removeSeat: (id) => this.removeSeat(id),
             option: (k, v) => this.setOption(k, v),
+            // the owner changes the pitch's scene (3.0, server 32)
+            scene: (choices, value) => this.pickScene(choices, value),
             // hollers between games (the Hollers board): never an observer's
             holler: this.observe ? null : (item) => this.shout(item),
             start: () => this.start(),
@@ -1276,6 +1279,78 @@ export class Pitch {
     this.placeUi.refresh();
     // the lobby's own Who can join row gives way to it
     this.renderLobby();
+    if (signedIn) this.loadOwned();
+  }
+
+  // ---------- the owner's scene (3.0, server 32) ----------
+
+  // Whether this account made the pitch (the record's `mine`): its owner may change
+  // the scene, in the lobby between games (Jamie, 2026-12-11: "the owner of a pitch
+  // should be able to change its scene."). Asked once, signed in, on arriving.
+  async loadOwned() {
+    if (!this.finding || this.observe || this.owned !== undefined) return;
+    this.owned = null;
+    let rec = null;
+    try {
+      rec = await this.finding.pitchRecord(this.code);
+    } catch {
+      rec = null;
+    }
+    this.owned =
+      rec?.mine === true && !rec.quick && rec.faded == null && rec.scene
+        ? { scene: rec.scene }
+        : null;
+    this.catchUpScene();
+    this.renderLobby();
+  }
+
+  // The record's scene is not the lobby's yet (the pitch read its record before the
+  // owner changed it, as a pitch reads it at most once in 30 s): ask it to read again,
+  // once a visit, never while a match is played.
+  catchUpScene() {
+    const doc = this.room?.doc;
+    if (!this.owned || this.askedRecord || this.mode !== "lobby") return;
+    if (!doc || doc.started || doc.settings?.scene === this.owned.scene) return;
+    this.askedRecord = true;
+    this.room.askRecord?.();
+  }
+
+  // CHANGE on the lobby's scene: the picker, then PUT pitch/<code>/scene, then the
+  // pitch is asked to read its record again; the new scene comes as the pitch's `doc`.
+  pickScene(choices, value) {
+    if (!this.owned || this.mode !== "lobby" || this.room?.doc?.started) return;
+    openScenePicker(this.ui, {
+      choices,
+      value,
+      game: this.game,
+      go: () => SCENE_TEXT.done,
+      onPreview: (v) => this.game.showScene?.(v),
+      onClose: (ok) => {
+        if (!ok) this.lobby?.showScene?.();
+      },
+      onPick: async (v) => {
+        if (v === value) return;
+        const name = choices.find(([c]) => c === v)?.[1] ?? v;
+        try {
+          const rec = await this.finding.setScene(this.code, v);
+          this.owned = { scene: rec?.scene ?? v };
+          this.room?.askRecord?.();
+          this.lobby?.say(SCENE_TEXT.changed(name));
+        } catch (err) {
+          this.lobby?.showScene?.();
+          this.lobby?.say(
+            err?.code === "not-owner"
+              ? SCENE_TEXT.changeNotOwner
+              : SCENE_TEXT.changeFailed,
+          );
+          if (err?.code === "not-owner" || err?.code === "faded") {
+            this.owned = null;
+            this.renderLobby();
+          }
+        }
+      },
+      test: "lobby-scene-picker",
+    });
   }
 
   // Between matches, a pitch that has had one offers its last finished match
@@ -2337,6 +2412,8 @@ export class Pitch {
       player: this.pitches ? (id, o) => this.openPlayer(id, o) : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
+      // the owner may change the scene between games (3.0, server 32)
+      ownScene: !!this.owned,
     });
     this.lobbyEngine();
     this.rollTeamNames();
@@ -3026,6 +3103,7 @@ export class Pitch {
     }
     if (!doc?.started && this.mode === "match") this.toLobby();
     this.renderLobby();
+    this.catchUpScene();
   }
 
   // The host started a match.
