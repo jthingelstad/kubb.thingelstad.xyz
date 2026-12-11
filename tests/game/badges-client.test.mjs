@@ -124,6 +124,20 @@ async function playAndResign(page, { winner = true } = {}) {
   if (winner) await page.waitForSelector("[data-test=winner]");
 }
 
+// REPLAY on the end card, played to its end, then BACK TO THE PITCH: the end card again
+async function replayAndBack(page) {
+  await page.click("[data-test=watch-replay]");
+  await page.waitForSelector("[data-test=replay-bar]");
+  await page.click("[data-speed='4']").catch(() => {});
+  for (let i = 0; i < 40; i++) {
+    if (await page.locator("[data-test=replay-back-to-pitch]").count()) break;
+    await page.click("[data-test=replay-next]").catch(() => {});
+    await page.waitForTimeout(100);
+  }
+  await page.click("[data-test=replay-back-to-pitch]");
+  await page.waitForSelector("[data-test=winner]");
+}
+
 // The switch-off path: the site's file with every social part off, accounts turned on
 // for this page alone (?social=accounts).
 browserTest("badges off: the winner card alone", async () => {
@@ -177,6 +191,9 @@ browserTest(
       /\bgo\b/,
     );
     assert.equal(await page.locator("[data-test=winner] .btn.go").count(), 1);
+    // REPLAY and back: the card made again keeps the guest's strip
+    await replayAndBack(page);
+    await page.waitForSelector("[data-test=end-signin]");
     // the match went once, as a guest's
     assert.deepEqual(api.state.games, [{ signedIn: false, mode: "solo" }]);
     // SIGN IN: the sheet, a code, then the match again with the cookie
@@ -215,6 +232,9 @@ browserTest(
       await page.textContent("[data-test=end-badge-row]"),
       /Played\s*Beginner/,
     );
+    // REPLAY and back: the card made again keeps the row
+    await replayAndBack(page);
+    await page.waitForSelector("[data-test=end-badge]");
     await page.locator("[data-test=end-badge]").first().click();
     await page.waitForSelector("[data-test=badges-sheet]");
     // the badge opens with the level this game earned, not as one not yet earned
