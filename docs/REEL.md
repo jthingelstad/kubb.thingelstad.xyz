@@ -378,8 +378,8 @@ start.
 | Button on the winner card            | MAKE A HIGHLIGHT REEL (MAKING YOUR REEL while it is checked, then the reel's)                                                                  |
 | Card title                           | Share this match                                                                                                                               |
 | What sharing does                    | To make a reel, this match goes to throwingwood.com and gets its own link. Anyone with the link can watch the replay and the reel, for a year. |
-| The name                             | Name on the reel: the name row (the name and SHUFFLE), starting with the name the match was played under                                       |
-| Under the field                      | Your side is shown by this name. The other side is Computer. Nothing else about you is sent.                                                   |
+| The name                             | Name on the reel: the name the match was played under, plain, with SETTINGS (a guest's changes only there)                                     |
+| Under the field                      | Your side is shown by this name. The other side is the bot. Nothing else about you is sent.                                                    |
 | When it was played                   | The score sheet shows the day and time the match was played.                                                                                   |
 | Card buttons                         | SHARE AND MAKE THE REEL, NOT NOW; after sending TRY AGAIN, BACK                                                                                |
 | `name` (the server refused the name) | Pick a name for your side.                                                                                                                     |
@@ -586,7 +586,7 @@ MAKE A HIGHLIGHT REEL, as on a pitch. For a match against the computer it opens:
 >
 > Name on the reel: [ Riverside ]
 >
-> Your side is shown by this name. The other side is Computer. Nothing else about you is
+> Your side is shown by this name. The other side is the bot. Nothing else about you is
 > sent.
 >
 > SHARE AND MAKE THE REEL · NOT NOW

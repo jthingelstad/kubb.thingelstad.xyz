@@ -97,7 +97,7 @@ import { takeServedLook } from "./render/look.js";
 import { loadBadgeList } from "./net/badge-list.js";
 import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
-import { badgesApi, knownFrom } from "./net/badges.js";
+import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
 import {
   engineHasBadges,
   momentThenWinner,
@@ -113,7 +113,9 @@ import {
   loadProfile,
   onProfile,
   playedName,
+  profileKing,
   profileName,
+  profileSignedIn,
   setProfile,
 } from "./game/profile.js";
 import { bootTagPage } from "./ui/tag-page.js";
@@ -1075,12 +1077,14 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     cards.options((o) => play(o), {
       sceneFirst,
       home,
-      // and your name, this device's too: a generated one, picked in its name row;
-      // signed in with a profile, the profile's name, with no picker
+      // and your name, this device's too: a generated one, shown plain and changed in
+      // Settings (SETTINGS; Jamie, 2026-12-10: a guest's name changes only there);
+      // signed in with a profile, the profile's name
       names: game.names,
       name: game.playerName,
       setName: (t) => game.setPlayerName(t),
       onName: (f) => game.onPlayerName(f),
+      settings: menu ? () => menu.settingsAlone() : null,
       profile: profileName(),
       onProfile,
       // the Scene row: ?scene= over the saved one; the pitch behind shows the pick
@@ -1173,7 +1177,13 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       share?.destroy();
       share =
         apiUrl() && shareable({ trail: game.trail, need })
-          ? new Share({ root: ui, game, url: apiUrl() })
+          ? new Share({
+              root: ui,
+              game,
+              url: apiUrl(),
+              // a guest's name changes in Settings, not on the share card
+              settings: menu ? () => menu.settingsAlone() : null,
+            })
           : null;
       if (testing && window.__kubb) window.__kubb.share = share;
       const winner = () =>
@@ -1199,13 +1209,12 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   // The badge moment of a match on this device: the person's card, with what they
   // have from the api (a guest's faded, "Sign in to keep these": signing in sends the
   // match again, with the cookie, for the api to count).
+  // Guest or not comes from the account (profileSignedIn), never from a badges call that
+  // failed: a call that fails twice shows no moment (momentSelf).
   const soloMoment = async (b, trail, message, open) => {
-    let mine = null;
-    try {
-      mine = await b.api.mine();
-    } catch {
-      mine = null;
-    }
+    const self = await momentSelf(b.api, profileSignedIn());
+    if (!self) return null;
+    const { guest, mine } = self;
     return runBadgeMoment({
       root: ui,
       call: b.call,
@@ -1221,8 +1230,10 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       players: [
         {
           name: playedName(game.names, profileName(), game.playerName),
+          // the player's own king (avatar), signed in; a guest's is the moment's own
+          king: guest ? null : profileKing(),
           me: true,
-          guest: !mine,
+          guest,
           known: knownFrom(mine),
         },
       ],

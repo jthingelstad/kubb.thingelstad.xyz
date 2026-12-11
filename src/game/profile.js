@@ -12,6 +12,9 @@
 // there again on signing out.
 //
 //   profileName()                 the profile's name, or null
+//   profileKing()                 the profile's king (its avatar), or null
+//   profileSignedIn()             true signed in, false signed out, null not known yet
+//                                 (the api not asked, or it did not answer)
 //   setProfile(account)           an account answer (account.card.name), or null
 //   onProfile(f)                  f(name|null) on each change; returns the way to stop
 //   loadProfile(api)              api.me() once (src/net/account.js); a failure is null
@@ -19,13 +22,26 @@
 //                                 the name a solo match is started with
 
 let name = null;
+let king = null;
+let signedIn = null;
 const watch = new Set();
 
 export function profileName() {
   return name;
 }
 
+export function profileKing() {
+  return king;
+}
+
+export function profileSignedIn() {
+  return signedIn;
+}
+
 export function setProfile(account) {
+  signedIn = !!account;
+  const k = account?.card?.king;
+  king = typeof k === "string" && k ? k : null;
   const n = account?.card?.name;
   const next = typeof n === "string" && n.trim() ? n : null;
   if (next === name) return;

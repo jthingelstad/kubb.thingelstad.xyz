@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.86.1",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "At a match's end, a signed-in player is no longer asked to sign in when their badges are slow to load, and their badges show their own avatar.",
+      "Playing a bot or sharing a match, a guest's name is changed in Settings: tap SETTINGS beside it.",
+      "The share card calls the other side the bot."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.86.0",
     "date": "2026-12-10",
     "engine": "3.0.2",

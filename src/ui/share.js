@@ -5,7 +5,8 @@
 // and the reel card (src/ui/reel.js) takes over for it, with its link shown. A match
 // shared once skips the card: the button opens the reel card.
 //
-//   const share = new Share({ root, game, url });   // game: the Game (engine, trail, need)
+//   const share = new Share({ root, game, url, settings });
+//                       // game: the Game (engine, trail, need); settings: opens Settings
 //   share.button("", { "data-test": "..." })        // what cards.winner's `reel` takes
 //   share.open()
 //   share.destroy()
@@ -16,7 +17,7 @@ import { h, button, clear } from "./dom.js";
 import { Reel } from "./reel.js";
 import { counter } from "../net/counts.js";
 import { REEL_WORDS } from "../net/reel.js";
-import { nameRow } from "./name-row.js";
+import { guestName } from "./settings.js";
 import { profileName } from "../game/profile.js";
 import {
   SHARE_WORDS,
@@ -33,8 +34,10 @@ import {
 export class Share {
   // root: the element cards go in; game: the Game whose finished match this is; url:
   // the api's base (src/net/api.js); fetch: for tests.
-  constructor({ root, game, url, fetch = null }) {
-    Object.assign(this, { root, game, url });
+  // settings: opens Settings, where a guest changes their name (Jamie, 2026-12-10: a
+  // guest's name changes only in Settings), or null.
+  constructor({ root, game, url, settings = null, fetch = null }) {
+    Object.assign(this, { root, game, url, settings });
     this.ws = fetch ? { fetch } : {};
     this.trail = game.trail; // the match as it ended, kept if a rematch starts
     this.need = game.need;
@@ -47,6 +50,13 @@ export class Share {
     // name a reel carries for a typed one, with no picker (Jamie, 2026-12-10)
     this.profile = profileShareName(this.names, profileName());
     if (this.profile) this.name = this.profile.name;
+    // a guest's name changed in Settings is the reel's, while nothing is sent yet
+    this.stopName =
+      game.onPlayerName?.((v) => {
+        if (this.profile || this.state.phase !== "idle") return;
+        this.name = v;
+        if (this.card) this.draw();
+      }) ?? null;
     this.message = null; // the share as sent, sent again as it is on TRY AGAIN
     this.buttons = new Set();
     this.card = null;
@@ -177,6 +187,7 @@ export class Share {
   }
 
   destroy() {
+    this.stopName?.();
     this.close();
     this.reel?.destroy();
     this.buttons.clear();
@@ -234,8 +245,8 @@ export class Share {
 
   drawForm(body, tried) {
     const W = SHARE_WORDS;
-    // the name row (src/ui/name-row.js): only a generated name can be picked, so the
-    // server's check (backend/reels/check.mjs) is never what stops an honest page
+    // a guest's generated name as plain text, changed only in Settings (SETTINGS), so the
+    // server's check (backend/reels/check.mjs) is never what stops an honest page;
     // signed in with a profile, the name as plain text and where it comes from
     const row = this.profile
       ? {
@@ -253,17 +264,7 @@ export class Share {
             ),
           ),
         }
-      : nameRow({
-          names: this.names,
-          kind: "player",
-          text: this.name,
-          label: W.label,
-          key: "share-name",
-          onChange: (t) => {
-            this.name = t;
-            check(false);
-          },
-        });
+      : guestName("share", this.name, this.settings);
     const say = h("p.reel-text.share-say", {
       role: "status",
       "data-test": "share-say",

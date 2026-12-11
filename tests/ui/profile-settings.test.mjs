@@ -63,6 +63,20 @@ test("the profile name: an account's card name, else null, heard on each change"
   profile.setProfile(null);
 });
 
+test("the profile keeps the king and whether anyone is signed in", async () => {
+  profile.setProfile(null);
+  assert.equal(profile.profileSignedIn(), false);
+  assert.equal(profile.profileKing(), null);
+  profile.setProfile({ card: { name: TYPED, king: "mars" } });
+  assert.equal(profile.profileSignedIn(), true);
+  assert.equal(profile.profileKing(), "mars");
+  // signed in with no card yet: signed in, no king
+  profile.setProfile({ card: null });
+  assert.equal(profile.profileSignedIn(), true);
+  assert.equal(profile.profileKing(), null);
+  profile.setProfile(null);
+});
+
 test("a solo match is played under the profile's name, typed or made, on this engine", () => {
   assert.equal(profile.playedName(names, null, GUEST), GUEST);
   assert.equal(profile.playedName(names, TYPED, GUEST), TYPED);

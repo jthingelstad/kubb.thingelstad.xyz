@@ -10,6 +10,8 @@
 //                                       "throwing-wood seat <code> <n> <key>")
 //   knownFrom(answer)                   { <id>: [count, level] } from mine()'s answer or
 //                                       a card's `badges`
+//   await momentSelf(b, signedIn)       { guest, mine } for the person on this device, or
+//                                       null when it cannot be told (no moment then)
 //   await badgeMoment({ call, inputs, where, date, players })
 //       -> [{ side, seat, name, me, guest, king, changes, after }]
 //       the match's facts on its own engine (`call(method, args)`, maybe a worker's),
@@ -56,6 +58,25 @@ export function badgesApi({ base, fetch = globalThis.fetch }) {
       return call("account/claim", { body: { pitch, n, proof } });
     },
   };
+}
+
+// Who the badge moment's person on this device is: the account state first
+// (src/game/profile.js profileSignedIn: true, false or null not known), then the api's
+// badges answer. Signed out, a guest with nothing known. Otherwise mine() is asked, and
+// asked again once if it fails: its answer says (null: signed out there, a guest). A
+// call that fails twice is null, and the caller shows no moment: a signed-in player is
+// never told "Sign in to keep these" because the badges call was slow or failed.
+export async function momentSelf(b, signedIn, { tries = 2 } = {}) {
+  if (signedIn === false) return { guest: true, mine: null };
+  for (let i = 0; i < tries; i++) {
+    try {
+      const mine = await b.mine();
+      return { guest: !mine, mine: mine ?? null };
+    } catch {
+      // asked again, then no moment
+    }
+  }
+  return null;
 }
 
 const hex = (buf) =>
