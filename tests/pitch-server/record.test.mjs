@@ -381,6 +381,11 @@ test("a 3.0 pitch with no name keeps none (server 31): nobody names it in the lo
     recordProblem(rec, doc, { ...doc, pitchName: "Anything" }),
     "name",
   );
+  // a made name is still taken, for the 3.0 iPhone builds that spun one (build 696)
+  assert.equal(
+    recordProblem(rec, doc, { ...doc, pitchName: "Acorn Field" }),
+    null,
+  );
   // a lobby holding an older name has it taken out at the next join
   const old = { ...doc, pitchName: "Robin Commons" };
   assert.equal("pitchName" in recordLobby(old, rec), false);

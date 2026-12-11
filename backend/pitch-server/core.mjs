@@ -2269,7 +2269,15 @@ export function recordProblem(record, prev, next, rev = CARD_REVISION) {
   if (!isObject(next)) return "doc";
   const scene = isObject(next.settings) ? next.settings.scene : undefined;
   if (record.scene && scene !== record.scene) return "scene";
-  if ((next.pitchName ?? null) !== (record.name ?? null)) return "name";
+  // a record with no name holds the document to none; a name the game makes is still
+  // taken, for the 3.0 iPhone builds that spun one when the api gave none (build 696:
+  // made from the game's own words, so nothing unjudged), and taken out at the next join
+  const name = next.pitchName ?? null;
+  if (
+    name !== (record.name ?? null) &&
+    !(record.name == null && PITCH_NAMES.has(name))
+  )
+    return "name";
   // the tag, once the document holds it (a lobby written before tags gets it at the
   // next join, as recordLobby puts it there)
   if (
