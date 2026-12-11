@@ -579,6 +579,8 @@ export function confirmSheet(
     foot: [no, yes],
   });
   sheet.sheet.classList.add("you-confirm");
+  // a confirm stands above every sheet and page (game.css --layer-confirm)
+  sheet.el.classList.add("you-confirm-scrim");
   return sheet;
 }
 

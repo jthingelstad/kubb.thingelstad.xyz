@@ -441,8 +441,6 @@ function accountRows(engine, names) {
           pitches: socialOn("pitches")
             ? findingApi({ base: config.apiUrl })
             : null,
-          // a pitch card's scene picker draws the scenes' flat pictures
-          game: flatSceneThumbs(),
           pitchHref: (code) => `/p/${code}${carryLocal()}`,
         })
       : null;

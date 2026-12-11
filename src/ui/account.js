@@ -742,8 +742,7 @@ export function accountSection({
   // the pitch record's calls (src/net/finding.js findingApi), while pitches are on
   // (socialOn("pitches")): the profile's Pitches show
   pitches = null,
-  // the scenes' pictures for a pitch card's scene picker (src/ui/pick-pitch.js
-  // flatSceneThumbs), or null
+  // no longer needed: every scene's picture is src/ui/scene-picture.js's
   game = null,
   // a pitch's link from its code (the page's local overrides carried)
   pitchHref = (code) => `/p/${code}`,

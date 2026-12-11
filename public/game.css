@@ -6740,7 +6740,7 @@ button.games-pitch {
 
 /* the sheet: a fixed head, a body that scrolls, a fixed foot */
 .you-scrim {
-  z-index: 55;
+  z-index: var(--layer-sheet);
   justify-content: flex-end;
   padding-bottom: 0;
   overflow: hidden;
@@ -6860,6 +6860,9 @@ button.games-pitch {
 .you-ask-line {
   margin: 0 0 8px;
   font: 400 16px/1.4 var(--jt-font-body);
+}
+.scrim.you-confirm-scrim {
+  z-index: var(--layer-confirm);
 }
 .you-confirm .you-sheet-foot {
   justify-content: space-between;
