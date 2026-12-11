@@ -1374,7 +1374,7 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   quiet and PLAY AGAIN the go, on a pitch too (it writes `backToLobby` with `again: true`
   as NEXT GAME did; LOBBY quiet beside them); HOME and the score sheet on MENU; no badge
   moment over it. Your games: rows "Won with Kai · vs Jo, Noor", "Lost vs Sam", "Played vs
-  Sam" (not verified), "Watched · Ana vs Lukas", the day "Today", "Yesterday", "Tue", "2
+  Sam" (not verified), "Watched · Ana vs Lukas" (the teams split at the api's `split`), the day "Today", "Yesterday", "Tue", "2
   Dec"; one game "You won" over "Today at 7:40 PM · 2 v 2 · king down on turn 11." (too
   soon: "king down too soon on turn 11.", by a kubb: "king down by a kubb on turn 11.",
   "resigned on turn 11."), "N games with you", REPLAY (only while the tag's answer has a
