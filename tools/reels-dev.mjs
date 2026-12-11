@@ -3,11 +3,12 @@
 // (backend/reels/check.mjs), on each match's own engine among this checkout's
 // (docs/ENGINES.md), with the same wait as on AWS; and its verification of a finished
 // pitch match (backend/reels/verify.mjs, API.md "Verified results"). `npm run dev`
-// renders no reels.
+// renders no reels. Badges' jobs (backend/reels/badges.mjs) run here too.
 import { LIMITS } from "../backend/api/checks.mjs";
 import { ShareBusy } from "../backend/api/core.mjs";
 import { checkShare } from "../backend/reels/check.mjs";
 import { verifyMatch } from "../backend/reels/verify.mjs";
+import { runBadges } from "../backend/reels/badges.mjs";
 import { bundleLua, carriedEngines } from "./lua-bundle.mjs";
 
 // The engines this checkout carries, newest first: REEL_ENGINES as tools/infra.mjs sets it.
@@ -72,6 +73,25 @@ export function devVerifier({
       out.ok ? "ok" : `${out.why} (${out.step})`,
       `${Date.now() - t0} ms`,
     );
+    return out;
+  };
+}
+
+// The reel function's badges job (API.md "Badges"), in this process, on this checkout's
+// engines: what the api's runBadges waits for (backend/api/handler.mjs badgesFromEnv).
+export function devBadgesRunner({
+  vendorDir,
+  log = (...a) => console.log(new Date().toISOString(), ...a),
+} = {}) {
+  const carried = devCarried(vendorDir);
+  return async function run(job) {
+    const t0 = Date.now();
+    const out = await runBadges({
+      job,
+      carried,
+      engines: devReelEngines(vendorDir),
+    });
+    log("badges", out.ok ? "ok" : out.why, `${Date.now() - t0} ms`);
     return out;
   };
 }

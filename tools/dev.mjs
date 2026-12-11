@@ -71,6 +71,12 @@ if (useWrangler) {
       `PUSH_SECRET:${LOCAL_PUSH_KEY}`,
       "--var",
       `CARD_KEY:${LOCAL_CARD_KEY}`,
+      // the switches still off on the deployed Worker, on here so a local pass can try
+      // them (wrangler.jsonc keeps production's): Playing now and the PIN
+      "--var",
+      "PLAYING_NOW:on",
+      "--var",
+      "PITCH_PIN:on",
     ],
     { cwd: "backend/pitch-server" },
   );
