@@ -409,12 +409,15 @@ export function openBackyard(
         lineup.B.map((v, i) => seatRow("B", i, names.B[i], v)),
       ),
     );
-    // SIDES shows the count when it is one of its four
-    for (const b of sideSeg.el.querySelectorAll("[data-value]"))
-      b.setAttribute(
-        "aria-checked",
-        String(b.dataset.value === String(lineup.sides)),
-      );
+    // SIDES shows the count when it is one of its four (the bar's own choice, so its
+    // arrow keys move on from it); a count between them (ADD A BOT grew a side to 4 or
+    // 5) checks none, and the next bigger choice keeps the Tab stop
+    sideSeg.set(String(lineup.sides));
+    if (!SIDES.includes(lineup.sides)) {
+      const up = SIDES.find((n) => n > lineup.sides) ?? SIDES.at(-1);
+      const b = sideSeg.el.querySelector(`[data-value="${up}"]`);
+      if (b) b.tabIndex = 0;
+    }
   };
   drawTeams();
   const sidesEl = h(
