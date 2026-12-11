@@ -425,6 +425,14 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
     await page.click("[data-test=by-add]");
     await page.click("[data-test=by-add-pick-pro]");
     await page.waitForSelector("[data-test=by-seat-A1]");
+    // SIDES follows: 2 v 2 is its choice, so the arrow keys move on from there
+    const sides = "[data-test=by-sides] [aria-checked=true]";
+    assert.equal(await page.getAttribute(sides, "data-value"), "2");
+    assert.equal(
+      await page.getAttribute(`${sides}`, "tabindex"),
+      "0",
+      "the Tab stop is on 2 v 2",
+    );
     await page.click("[data-test=start]");
     await page.waitForFunction(
       () => window.__kubb?.game?.mode === "match",
