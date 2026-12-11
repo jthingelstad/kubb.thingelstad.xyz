@@ -27,10 +27,12 @@ export const OUT_OF_STEP_WORDS = {
 export const KICK_WORDS = {
   button: "TAKE OFF",
   label: (name) => `Take ${name} off this pitch`,
-  title: "Take off this pitch?",
+  title: (name) => `Remove ${name}?`,
   text: (name) =>
     `${name} leaves this pitch and cannot join it again. Anyone else can still join with the link.`,
-  yes: "TAKE OFF",
+  // the act is plain, never marigold; Cancel is the quiet word on the left (the
+  // Confirms board)
+  yes: "REMOVE FROM PITCH",
   no: "CANCEL",
 };
 
@@ -65,23 +67,15 @@ export function outOfStepCard(
 
 // The host's question before a member is taken off (cards.notice); `done` after either
 // answer (the lobby comes back).
-export function kickCard(cards, { code, name, go, done = () => {} }) {
+export function kickCard(cards, { pitch, name, go, done = () => {} }) {
   const W = KICK_WORDS;
   let close = () => {};
   close = cards.notice({
-    kicker: `PITCH ${code}`,
-    title: W.title,
+    // the pitch by its name, else its tag (the Names board); never its code
+    kicker: pitch ?? "",
+    title: W.title(name),
     text: W.text(name),
     actions: [
-      [
-        W.yes,
-        () => {
-          close();
-          go();
-          done();
-        },
-        "go",
-      ],
       [
         W.no,
         () => {
@@ -89,6 +83,15 @@ export function kickCard(cards, { code, name, go, done = () => {} }) {
           done();
         },
         "quiet",
+      ],
+      [
+        W.yes,
+        () => {
+          close();
+          go();
+          done();
+        },
+        "",
       ],
     ],
     test: "kick-ask",

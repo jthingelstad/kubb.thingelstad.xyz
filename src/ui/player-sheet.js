@@ -79,7 +79,7 @@ export function topBadges(model, n = 5) {
 
 export function openPlayerSheet(
   root,
-  { who, list = null, sceneNames = [], mute = null },
+  { who, list = null, sceneNames = [], mute = null, start = "short" },
 ) {
   const opener = document.activeElement;
   const body = h("div.player-sheet", {
@@ -321,7 +321,9 @@ export function openPlayerSheet(
   scrim.addEventListener("pointerdown", (e) => {
     if (e.target === scrim) close();
   });
-  sheet();
+  // start "full": the whole profile at once (the lobby's VIEW PROFILE)
+  if (start === "full" && who.kind === "player") full();
+  else sheet();
   root.append(scrim);
   for (const el of quieted) el.inert = true;
   requestAnimationFrame(() =>
