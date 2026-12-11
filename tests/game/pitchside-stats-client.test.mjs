@@ -3,7 +3,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, VIEWPORTS } from "./browser.mjs";
+import { serve, open, openScoreSheet, VIEWPORTS } from "./browser.mjs";
 import { matchId } from "../../src/game/solo-save.js";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 
@@ -133,7 +133,8 @@ for (const device of ["desktop", "portrait"]) {
         },
       });
       try {
-        await page.locator("[data-test=winner-sheet]").click();
+        await page.waitForSelector("[data-test=winner]");
+        await openScoreSheet(page);
         await page.evaluate(() =>
           sessionStorage.setItem("game-tab-test", "retained"),
         );

@@ -21,8 +21,12 @@ import {
   cardOf,
   cardPayload,
   findingApi,
+  houseNames,
   makerProof,
 } from "./finding.js";
+import { apiCall } from "./api.js";
+import { listQuery, readList } from "./pitch-list.js";
+import { goneCard } from "../ui/gone-pitch.js";
 import { openPlayerSheet } from "../ui/player-sheet.js";
 import { accountApi } from "./account.js";
 import { openPitchCard } from "../ui/pitch-card.js";
@@ -84,10 +88,14 @@ import {
 import { Lobby, SEAT_SAYS, LEVEL_WORD, LOBBY_TEXT } from "../ui/lobby.js";
 import { welcomeCard, firstVisit, openJoinCode } from "../ui/welcome.js";
 import { pinGate } from "../ui/pin.js";
+import { openSharePitch, pinInHash } from "../ui/share-pitch.js";
 import { makePitchCard } from "../ui/make-pitch.js";
 import { SCENE_TEXT } from "../ui/scene-tiles.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
+import { END_TEXT } from "../ui/end-card.js";
+import { openShareCard } from "../ui/cards.js";
+import { openBadges } from "../ui/badges-board.js";
 import { onProfile, profileName, profileSignedIn } from "../game/profile.js";
 import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
@@ -120,6 +128,7 @@ import {
 import { gameInHash, gameLines } from "../replay/games.js";
 import { readTag, tagLink } from "./tags.js";
 import { gameEnded, gameStarted } from "./history.js";
+import { keepGuestGame } from "./guest-games.js";
 import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
 import { Reel } from "../ui/reel.js";
 import { KID, levelShown } from "../game/kid-mode.js";
@@ -152,7 +161,7 @@ import { knownFrom, momentSelf, momentSeries, seatProof } from "./badges.js";
 import { badgeList } from "./badge-list.js";
 import {
   engineHasBadges,
-  momentThenWinner,
+  badgesOnCard,
   runBadgeMoment,
 } from "../game/badge-flow.js";
 
@@ -327,6 +336,19 @@ export class Pitch {
   //   (docs/ENGINES.md). Without it, the Game's engine.
   constructor(env) {
     Object.assign(this, env);
+    // a link that skips the PIN (src/ui/share-pitch.js): its digits are taken once,
+    // and out of the address at once, so they are never kept, copied or shared on
+    this.linkPin = pinInHash(globalThis.location?.hash);
+    if (this.linkPin)
+      try {
+        history.replaceState(
+          history.state,
+          "",
+          location.pathname + location.search,
+        );
+      } catch {
+        // the digits stay in this tab's address; they still go only to the pitch
+      }
     // the page's newest engine, the Game's at the start: the lobby, practice behind it,
     // and a match this browser may not play are drawn from it (docs/ENGINES.md)
     this.newestEngine = env.game?.engine ?? null;
@@ -1584,11 +1606,18 @@ export class Pitch {
   showWelcome() {
     if (!this.welcome)
       this.welcome = welcomeCard({
-        names: this.game.names,
         name: this.game.playerName,
-        setName: (t) => this.setName(t),
         profile: this.cardName ?? null,
-        settings: this.menu ? () => this.menu.settingsAlone() : null,
+        // SIGN IN comes back here, signed in (the Join board)
+        signIn:
+          this.accounts && this.signIn
+            ? async () => {
+                const room = this.room;
+                if (!(await this.signIn())) return;
+                if (room && this.room === room) await this.joinSignedIn(room);
+              }
+            : null,
+        back: () => this.home(),
         host: null,
         // the scene's picture, drawn by the game (2.1.2: the pitch first)
         game: this.game,
@@ -1639,10 +1668,12 @@ export class Pitch {
     // 2026-12-10: it stood in Park, whatever the pitch's scene)
     if (this.welcomeClose) this.game.showScene?.(scene);
     this.welcome.setPitch({
-      name: this.pitchTitle(),
+      // a Quick Pitch's head says so, never its tag (the States board)
+      name: this.record?.quick ? LOBBY_TEXT.quick : this.pitchTitle(),
       scene,
       sceneName: sceneName(scene),
       people,
+      pin: this.record?.pin === true || !!r.pinOn,
     });
   }
 
@@ -1663,6 +1694,15 @@ export class Pitch {
   // the page until a join with the right PIN is taken (onReady closes it).
   askPin({ why, retry, pitch }) {
     clearTimeout(this.stuckTimer);
+    // the link carried the PIN: join with it once, and ask only if it was not it
+    if (why === "needed" && this.linkPin && !this.pinGateUi) {
+      const pin = this.linkPin;
+      this.linkPin = null;
+      if (this.room) {
+        this.room.joinWithPin(pin);
+        return;
+      }
+    }
     if (this.pinGateUi) {
       this.pinGateUi.ask(why, retry);
       return;
@@ -1761,7 +1801,13 @@ export class Pitch {
     // an observer refused for a pitch with nobody on it: a kept match may still be
     // there to watch
     if (code === "no-pitch" && this.observe) return this.nothingToWatch();
-    if (code === "faded") return this.showFaded(err.pitch ?? null);
+    if (code === "faded")
+      return this.showGone(
+        err.pitch?.quick || this.record?.quick ? "quick" : "faded",
+        err.pitch ?? null,
+      );
+    // a dead link (the Join board): what happened, and a game to play instead
+    if (code === "no-pitch") return this.showGone("closed");
     // the States board's lines (the same on the web and iPhone)
     const text = {
       full: "This pitch is full. Watch it: a watcher can take a seat when one opens.",
@@ -1811,24 +1857,51 @@ export class Pitch {
     });
   }
 
-  // A 3.0 pitch whose record has faded (90 days with no game, its maker pulled up
-  // stakes, or a Quick Pitch a day after its last player left): the card says so on
-  // the pitch's own scene, under its name (PROTOCOL.md 4d)
-  showFaded(pitch) {
-    const scene = sceneId(pitch?.scene ?? "day");
+  // A dead link (the Join board, "A dead link"): a pitch the pitch server closed (30
+  // days with no game), a 3.0 pitch whose record faded (90 days with no game, or its
+  // maker pulled up stakes; PROTOCOL.md 4d), or a Quick Pitch a day after its last
+  // player left. One line on what happened, then the Backyard and the top two of the
+  // ranked list, and PICK A PITCH; its maker sees OPEN AGAIN instead.
+  showGone(why, pitch = null) {
+    const rec = this.record;
+    const scene = sceneId(pitch?.scene ?? rec?.scene ?? "day");
     this.game.showScene?.(scene);
-    this.cards.notice({
-      kicker: pitch?.name
-        ? String(pitch.name).toUpperCase()
-        : `PITCH ${this.code}`,
-      title: FADED_WORDS.title,
-      text: FADED_WORDS.text,
-      actions: [
-        ["START A PITCH", () => goTo(START_PITCH), "go"],
-        ["HOME", this.home],
-      ],
-      test: "join-faded",
+    const base = this.accountUrl ?? null;
+    const mine = why === "faded" && rec?.mine === true && !!base;
+    const solo = prefs.get("solo", null);
+    const card = goneCard({
+      scene,
+      why,
+      backyard: {
+        href: "/p/?solo=1&play=1",
+        scene: solo?.scene ?? "day",
+        line: [
+          sceneName(sceneId(solo?.scene ?? "day")),
+          solo?.computer ? `you vs ${botName(solo.computer)}` : "you vs a bot",
+        ].join(" · "),
+      },
+      onBack: () => this.home(),
+      onPick: () => this.home(),
+      openAgain: mine
+        ? async () => {
+            await apiCall({
+              base,
+              call: `pitch/${encodeURIComponent(this.code)}/open-again`,
+              method: "POST",
+              body: {},
+              credentials: "same-origin",
+            });
+            location.reload();
+          }
+        : null,
+      sceneName: (id) => sceneName(sceneId(id)),
+      house: houseNames(this.game.engine),
     });
+    this.cards.show(card.el, this.game, { modal: true });
+    if (mine || !base) return;
+    apiCall({ base, call: "pitches/list", query: listQuery({ filter: "all" }) })
+      .then((answer) => card.setRows(readList(answer).pitches))
+      .catch(() => {});
   }
 
   // ---------- a shared match ----------
@@ -2250,25 +2323,21 @@ export class Pitch {
     if (room.setOpen(info)) this.openKey = key;
   }
 
-  async share() {
-    const url = linkOrigin() + location.pathname;
-    const btn = this.lobby.shareBtn;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "Kubb: Throwing Wood", url });
-        return;
-      }
-    } catch (err) {
-      if (err && err.name === "AbortError") return;
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      btn.textContent = LOBBY_TEXT.copied;
-    } catch {
-      btn.textContent = LOBBY_TEXT.copyFailed;
-      this.lobby.say(`The link is ${url}`);
-    }
-    setTimeout(() => (btn.textContent = LOBBY_TEXT.share), 2000);
+  // SHARE in the lobby (the Join board, "The owner shares"): the sheet with the message,
+  // and for the owner of a pitch with a PIN, "Let the link skip the PIN"
+  // (src/ui/share-pitch.js).
+  share() {
+    const rec = this.record;
+    const owner = rec ? rec.mine === true : !!this.room?.isHost?.();
+    const hasPin = rec?.pin === true || !!this.room?.pinOn;
+    const digits = owner ? (rec?.pinCode ?? this.pinDigits ?? null) : null;
+    openSharePitch(this.ui, {
+      name: rec?.quick ? null : this.pitchTitle(),
+      link: linkOrigin() + location.pathname,
+      pin: digits ?? (hasPin ? true : null),
+      owner: !!digits,
+      maker: owner ? null : (rec?.maker?.name ?? null),
+    });
   }
 
   // A member's name as this page shows it (docs/MULTIPLAYER.md "Names"): their
@@ -3964,6 +4033,7 @@ export class Pitch {
         winner: won === "A" || won === "B" ? won : null,
       });
     }
+    if (this.sideHere() && !this.refused && !arrived) this.keepGuest(need, m);
     // the winner card of a match this device played in, once a match
     // (never an arrival at a match already over: a reload of its result is no finish)
     if (
@@ -4061,54 +4131,175 @@ export class Pitch {
 
   winnerCard(need, m, data, arrived) {
     // PLAY AGAIN is every player's (engine 1.13.1; before, the host's REMATCH): the
-    // host's browser starts the match. An observer only watches.
+    // host's browser starts the match. An observer only watches. One card in place of
+    // three since the 3.0 polish (the MatchEnd board, src/ui/end-card.js): HOME and the
+    // score sheet are on MENU above it; LOBBY stays for a player, the way back to the
+    // lobby without starting the next game.
     const player = !this.observe;
-    // No Games setting (2.1.2): every game on a pitch is one game, and NEXT GAME plays
-    // the next (the Words board: PLAY AGAIN against a bot, NEXT GAME on a pitch). A 2.0
-    // host's best of on engine 1.13 plays on underneath (the engine's series), its games
-    // shown here one by one, with no series line.
-    this.cards.winner(need, {
-      rematch: player ? () => this.rematch(true) : null,
-      again: "NEXT GAME",
-      lobby: player ? () => this.rematch(false) : null,
-      sheet: this.sheet ? () => this.openSheet() : null,
-      home: this.home,
-      note: player ? null : "The players start the next game.",
-      // a match whose replay is not to be had (yet) has none
-      replay: data ? () => this.watch(data) : null,
-      // a finished match on another site (src/embed/embed.js): with its replay only
+    const me = this.sideHere();
+    const shareOpts = {
       embed: data ? () => this.showEmbed(m.n) : null,
       link: this.linkFor(m.n),
       // a highlight reel of it (docs/REEL.md): with its replay only, and never of a
       // Kid match (a 2.0 host's, on 1.13: src/game/kid-mode.js)
       reel: data && !this.kidHere() ? this.reelFor(m) : null,
-      first: arrived,
+    };
+    const rec = this.record;
+    const house = !!this.room?.doc?.house;
+    const label = rec?.quick ? END_TEXT.quick : this.pitchTitle();
+    this.endCard = this.cards.end({
+      need,
+      me,
+      sides: this.endSides(m),
+      head: label ? { label } : null,
+      share: () => openShareCard(this.ui, shareOpts),
+      replay: data ? () => this.watch(data) : null,
+      lead: arrived && data ? "replay" : "again",
+      again: player ? { run: () => this.rematch(true) } : null,
+      extra: player
+        ? [["LOBBY", () => this.rematch(false), "winner-lobby"]]
+        : [],
+      note: player ? null : "The players start the next game.",
       teams: arrived
         ? teamsLine(m.players, (s, k, name) => this.headerName(s, k, name))
         : null,
-      botLevel: this.botLevel(),
-      // the winners' pictures over their name (3.0)
-      faces: this.winnerFaces(need, m),
+    });
+    // FOLLOW: signed in, on a lasting pitch they do not follow yet (only on a tap,
+    // Jamie, 2026-12-11), never a house pitch, a Quick Pitch or one that faded
+    if (
+      this.signedIn &&
+      this.finding &&
+      rec &&
+      !rec.quick &&
+      !house &&
+      rec.faded == null &&
+      label
+    )
+      this.offerFollow(this.endCard, label);
+  }
+
+  // FOLLOW by the pitch's name on the end card, once the api says it is not followed.
+  async offerFollow(card, label) {
+    let list = null;
+    try {
+      list = await this.finding.watching();
+    } catch {
+      return;
+    }
+    if (this.endCard !== card) return;
+    if (list.some((w) => w.code === this.code)) return;
+    card.setFollow(() => this.finding.watch(this.code), label);
+  }
+
+  // The sides of match m as the end card shows them: each player's name and face, a
+  // bot as "<Level> Bot"; a tap opens their sheet (openPlayer).
+  endSides(m) {
+    const out = { A: [], B: [], names: {} };
+    const members = this.room?.members ?? [];
+    for (const side of ["A", "B"]) {
+      const ps = m?.players?.[side] ?? [];
+      ps.forEach((p, k) => {
+        if (!p) return;
+        const bot = (p.cpu && !p.id) || m?.cpu === side || isSeat(p.id);
+        const level = p.level ?? this.botLevel() ?? "club";
+        const card = bot ? null : cardOf(members.find((x) => x.id === p.id));
+        const name = bot
+          ? saysBot(p.name)
+            ? p.name
+            : botName(level)
+          : (card?.name ?? this.headerName(side, k, p.name));
+        out[side].push({
+          name,
+          // an account's first name in the headline ("Kai wins"); a made name whole
+          short: card?.name ? String(card.name).split(" ")[0] : null,
+          face: bot
+            ? { bot: level }
+            : (this.faceOf(p.id, p.level ?? null) ?? {}),
+          open: p.id
+            ? () => this.openPlayer(p.id, { side, level: bot ? level : null })
+            : null,
+        });
+      });
+      out.names[side] =
+        m?.cpu === side ? this.botName() : this.sideName(m, side);
+    }
+    return out;
+  }
+
+  // A guest's seat in game m (signed out, accounts on): kept on this device for Your
+  // games and claimed for the account once they sign in (src/net/guest-games.js), with
+  // the seat's proof worked out now from the member key.
+  async keepGuest(need, m) {
+    if (profileSignedIn() === true || !this.room?.key) return;
+    const me = this.sideHere();
+    const w = need?.winner?.winner;
+    const sides = this.endSides(m);
+    const them = me === "A" ? "B" : "A";
+    let proof = null;
+    try {
+      proof = await seatProof(this.code, m.n, this.room.key);
+    } catch {
+      proof = null;
+    }
+    const rec = this.record;
+    keepGuestGame({
+      kind: "pitch",
+      code: this.code,
+      n: m.n,
+      proof,
+      won: w === "A" || w === "B" ? w === me : null,
+      vs: sides[them].map((p) => p.name),
+      with: sides[me]
+        .filter((p) => p.name !== this.lobbyNameOf(this.you))
+        .map((p) => p.name),
+      pitch: {
+        name: rec?.quick ? null : this.pitchName(),
+        tag: this.pitchTag(),
+        scene: rec?.scene ?? this.room?.doc?.scene ?? null,
+      },
     });
   }
 
-  // ---------- the badge moment (docs/CLIENT.md "Badges") ----------
+  // ---------- the badge levels on the end card (docs/CLIENT.md "Badges") ----------
 
-  // At a match's end, before the winner card, each player's card turns over with the
-  // badges this match made new (src/game/badge-flow.js, momentThenWinner); `winner` shows
-  // the winner card when the moment closes, or at once when there is none. Only for a player of a match this browser saw whole, on
-  // an engine with badges (2.1: never on a 1.13 match), never a Kid match, never an
-  // observer; once a match. Yours from the api, the others' from their cards on the
-  // pitch (a member with no card is a guest); bots sit out.
+  // At a match's end the end card shows at once (the MatchEnd board) and the badge
+  // levels this match made new fill its row when the facts are in
+  // (src/game/badge-flow.js badgesOnCard); a guest sees the wood strip that signs in and
+  // keeps the match. Only for a player of a match this browser saw whole, on an engine
+  // with badges (2.1: never on a 1.13 match), never a Kid match, never an observer; once
+  // a match.
   badgeMoment(need, m, data, winner) {
+    winner();
     const b = this.badges;
-    if (!b || !data || this.observe || this.refused) return winner();
-    if (!engineHasBadges(this.matchMm) || this.kidHere()) return winner();
-    if (!this.sideHere() || this.momentFor === m.n) return winner();
+    if (!b || !data || this.observe || this.refused) return;
+    if (!engineHasBadges(this.matchMm) || this.kidHere()) return;
+    if (!this.sideHere() || this.momentFor === m.n) return;
     this.momentFor = m.n;
-    momentThenWinner(({ open }) => this.runMoment(m, data, b, open), winner, {
-      onOpen: () => this.cards?.dropCue?.(),
-    });
+    const card = this.endCard;
+    if (!card) return;
+    let guest = false;
+    const strip = () => {
+      if (guest || this.endCard !== card) return;
+      guest = true;
+      card.setGuest(async () => {
+        if (!(await b.signIn())) return null;
+        const r = await this.claimMatch(m.n);
+        return r?.pending
+          ? "Kept. Your badges are counted in a moment."
+          : "Kept. This game is yours.";
+      });
+    };
+    if (profileSignedIn() === false) strip();
+    badgesOnCard(
+      ({ open }) => this.runMoment(m, data, b, open),
+      (changes, list, me) => {
+        if (this.endCard !== card) return;
+        if (me.guest) return strip();
+        card.setBadges(changes, {
+          open: (id) => openBadges(this.ui, { list, mine: null, start: id }),
+        });
+      },
+    );
   }
 
   async runMoment(m, data, b, openMoment) {

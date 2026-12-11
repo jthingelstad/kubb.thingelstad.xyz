@@ -3,8 +3,12 @@
 // with a PIN on, someone new needs the link and the PIN to play or watch.
 //
 //   pinGate(root, { pitch, onJoin, onWatch, onCancel, game })
-//                       the arriving card: the pitch, "<host>'s pitch has a PIN", four
-//                       boxes and a number pad, JOIN, JUST WATCH and CANCEL.
+//                       the arriving card (the 3.0 polish's Join board, "The PIN, when
+//                       the link has none"): BACK, the pitch (its picture, name and
+//                       "Beach · PIN · Sam playing"), PIN over four boxes, "Ask Sam for
+//                       it.", a number pad with DELETE, JOIN (lit when all four are
+//                       in) and JUST WATCH. A wrong PIN shakes the boxes: "That is not
+//                       it."
 //                       -> { el, ask(why, retry), close() }
 //   pinRow({ host, on, digits })
 //                       the lobby's "PIN to get in", read only: No PIN, or a PIN the
@@ -19,22 +23,18 @@ import { sceneThumb } from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
 
 export const PIN_WORDS = {
-  kicker: (scene) =>
-    scene ? `YOU'RE INVITED · ${scene.toUpperCase()}` : "YOU'RE INVITED",
+  back: "BACK",
   title: "A pitch with a PIN",
-  has: (host) =>
-    host
-      ? `${host}'s pitch has a PIN. Ask them for it.`
-      : "This pitch has a PIN. Ask the host.",
-  wrong: (host) =>
-    host
-      ? `That's not the PIN. Check with ${host}.`
-      : "That's not the PIN. Check with the host.",
+  label: "PIN",
+  line: (scene, host) =>
+    [scene, "PIN", host ? `${host} playing` : null].filter(Boolean).join(" · "),
+  has: (host) => (host ? `Ask ${host} for it.` : "Ask the host for it."),
+  wrong: () => "That is not it.",
   wait: (min) =>
     `Too many tries. Try again in ${min} minute${min === 1 ? "" : "s"}.`,
   join: "JOIN",
   watch: "JUST WATCH",
-  cancel: "CANCEL",
+  delete: "DELETE",
   boxes: "PIN, four numbers",
   rowTitle: "PIN to get in",
   optional: "(optional)",
@@ -54,6 +54,20 @@ export const PIN_WORDS = {
 const W = PIN_WORDS;
 
 export const isPin = (t) => typeof t === "string" && /^\d{4}$/.test(t);
+
+// A pitch's line as text with a lock before its "PIN" (the Join board: "Beach · 🔒 PIN ·
+// Sam playing"): the parts as nodes for an element's replaceChildren.
+export function withLock(text) {
+  const parts = String(text ?? "").split(" · ");
+  return parts
+    .flatMap((p, i) => [
+      i ? " · " : null,
+      p === "PIN"
+        ? h("span.lobby-pin", h("span.lobby-lock", lockIcon()), p)
+        : p,
+    ])
+    .filter((x) => x !== null);
+}
 
 export function lockIcon() {
   const ns = "http://www.w3.org/2000/svg";
@@ -118,7 +132,7 @@ export function pinGate(
       {
         type: "button",
         "data-key": k,
-        "aria-label": label === "⌫" ? "Delete" : label,
+        "aria-label": k === "back" ? "Delete" : label,
         onclick: () => press(k),
       },
       label,
@@ -129,12 +143,13 @@ export function pinGate(
     ..."123456789".split("").map((d) => key(d)),
     h("span"),
     key("0"),
-    key("back", "⌫"),
+    key("back", W.delete),
   );
+  const hasLine = h("p.pin-has", { "data-test": "pin-has" }, W.has(host));
   let picture = null;
   if (game) {
     try {
-      picture = h("div.welcome-scene", sceneThumb(game, scene));
+      picture = sceneThumb(game, scene);
     } catch {
       picture = null;
     }
@@ -147,30 +162,39 @@ export function pinGate(
       "aria-labelledby": "pin-title",
       "data-test": "pin-gate",
     },
-    picture,
-    h("p.kicker", W.kicker(safeSceneName(scene))),
-    h("h2.display", { id: "pin-title" }, pitch?.name || W.title),
+    button(W.back, () => onCancel(), "plain welcome-back", {
+      "data-test": "pin-cancel",
+    }),
     h(
-      "p.pin-has",
-      { "data-test": "pin-has" },
-      lockIcon(),
-      h("span", W.has(host)),
+      "div.welcome-pitch",
+      h("div.welcome-scene.welcome-pic", { "data-scene": scene }, picture),
+      h(
+        "span.welcome-pitch-text",
+        h(
+          "b.display.welcome-pitch-name",
+          { id: "pin-title" },
+          pitch?.name || W.title,
+        ),
+        h(
+          "span.welcome-pitch-line",
+          ...withLock(W.line(safeSceneName(scene), host)),
+        ),
+      ),
     ),
+    h("label.opt-label.pin-label", W.label),
     field,
+    hasLine,
     said,
-    joinBtn,
     pad,
-    h(
-      "div.card-foot",
-      onWatch
-        ? button(W.watch, () => onWatch(), "quiet", {
+    joinBtn,
+    onWatch
+      ? h(
+          "div.card-foot",
+          button(W.watch, () => onWatch(), "quiet", {
             "data-test": "pin-watch",
-          })
-        : null,
-      button(W.cancel, () => onCancel(), "quiet", {
-        "data-test": "pin-cancel",
-      }),
-    ),
+          }),
+        )
+      : null,
   );
   const scrim = h("div.scrim.pin-scrim", el);
   let waitUntil = 0;
@@ -218,11 +242,16 @@ export function pinGate(
       if (why === "wrong") {
         said.textContent = W.wrong(host);
         said.hidden = false;
+        hasLine.hidden = true;
+        field.classList.remove("shake");
+        void field.offsetWidth;
+        field.classList.add("shake");
       } else if (why === "wait") {
         const ms = Number.isFinite(retry) ? retry : 600000;
         waitUntil = Date.now() + ms;
         said.textContent = W.wait(Math.max(1, Math.ceil(ms / 60000)));
         said.hidden = false;
+        hasLine.hidden = true;
         setTimeout(draw, ms + 50);
       }
       draw();

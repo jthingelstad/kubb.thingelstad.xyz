@@ -1,9 +1,8 @@
-// The badge moment in a real browser, against a fake api on this machine and a fake
-// Turnstile (docs/CLIENT.md "Badges"): with the switch off a finished match shows the
-// winner card alone; with it on (the local ?social=accounts,badges) a guest's match
-// against the bot turns their card over after the winner, faded, with "Sign in to keep
-// these"; signing in from it sends the match again with the cookie; SKIP closes it, and
-// the winner card's PLAY AGAIN stays one tap away. Skipped with a notice when
+// Badges at a match's end in a real browser, against a fake api on this machine and a
+// fake Turnstile (docs/CLIENT.md "Badges"): with the switch off a finished match shows
+// the end card alone; with it on (the local ?social=accounts,badges) a guest's end card
+// carries the wood strip, whose SIGN IN sends the match again with the cookie, and a
+// signed-in player's the badge levels the game earned, in one row. Skipped with a notice when
 // Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -143,9 +142,11 @@ browserTest("badges off: the winner card alone", async () => {
 });
 
 browserTest(
-  "a guest's card turns over faded; signing in from it keeps the match; SKIP and PLAY AGAIN",
+  "the end card: a guest's wood strip signs in and keeps the match; signed in, the badge levels this game earned in one row",
   async () => {
     api.state.games.length = 0;
+    api.state.session = false;
+    api.state.mine = { badges: [], levels: 0, adornment: 0 };
     const page = await open(
       env,
       "/p/abcdefgh?solo=1&nohowto=1&social=accounts,badges",
@@ -161,52 +162,25 @@ browserTest(
           body: FAKE_TURNSTILE,
         }),
       );
-    await playAndResign(page, { winner: false });
-    // the badge moment comes first (the MatchEnd board): the winner card waits behind it
-    await page.waitForSelector("[data-test=badge-moment]", { timeout: 60000 });
-    assert.equal(await page.locator("[data-test=winner]").count(), 0);
-    // your own guest card is plain (the MatchEnd board), with what it would have given
-    assert.equal(await page.locator(".badge-faded").count(), 0);
-    assert.match(
-      await page.textContent("[data-test=badge-moment]"),
-      /This match would have given you/,
-    );
-    // nothing on the card reads "null" (a missing button is left out, not written)
-    assert.doesNotMatch(
-      await page.textContent("[data-test=badge-moment]"),
-      /null/,
-    );
-    // the Badges board's moment: the lead coin and "Played · Beginner", the way to Club
-    assert.equal(await page.textContent("[data-test=badge-kicker]"), "BADGES");
+    await playAndResign(page);
+    // one card in place of three (the MatchEnd board): no moment over it, the guest's
+    // wood strip in place of badges, PLAY AGAIN the one go
+    await page.waitForSelector("[data-test=end-signin]", { timeout: 60000 });
+    assert.equal(await page.locator("[data-test=badge-moment]").count(), 0);
     assert.equal(
-      await page.textContent("[data-test=badge-title]"),
-      "Played · Beginner",
+      await page.textContent(".end-guest-text"),
+      "Sign in and games like this earn badges.",
     );
-    assert.match(
-      await page.textContent("[data-test=badge-way]"),
-      /^1 of \d+ to Club$/,
-    );
-    assert.ok(
-      await page
-        .locator(".badge-lead img.badge-icon[data-art=played-beginner]")
-        .count(),
-    );
-    // SIGN IN TO KEEP THESE is plain: the one go button is the winner card's
+    assert.doesNotMatch(await page.textContent("[data-test=winner]"), /null/);
     assert.doesNotMatch(
-      (await page.getAttribute("[data-test=badge-signin]", "class")) ?? "",
+      (await page.getAttribute("[data-test=end-signin]", "class")) ?? "",
       /\bgo\b/,
     );
-    // no ALL BADGES for a guest
-    assert.equal(await page.locator("[data-test=badge-all]").count(), 0);
-    // the avatar alone, no adornment (Jamie, 2026-12-09)
-    assert.equal(
-      await page.getAttribute("[data-test=badge-king]", "data-adorn"),
-      null,
-    );
+    assert.equal(await page.locator("[data-test=winner] .btn.go").count(), 1);
     // the match went once, as a guest's
     assert.deepEqual(api.state.games, [{ signedIn: false, mode: "solo" }]);
-    // Sign in to keep these: the sheet, a code, then the match again with the cookie
-    await page.click("[data-test=badge-signin]");
+    // SIGN IN: the sheet, a code, then the match again with the cookie
+    await page.click("[data-test=end-signin]");
     await page.waitForSelector("[data-test=signin-sheet]");
     await page.waitForFunction(() =>
       document
@@ -220,54 +194,36 @@ browserTest(
     await page.fill("[data-test=signin-code]", "123456");
     await page.click("[data-test=signin-verify]");
     await page.waitForFunction(() =>
-      /Kept/.test(
-        document.querySelector("[data-test=badge-status]")?.textContent ?? "",
-      ),
+      /Kept/.test(document.querySelector(".end-guest-text")?.textContent ?? ""),
     );
-    assert.equal(await page.locator(".badge-faded").count(), 0);
-    assert.doesNotMatch(
-      await page.textContent("[data-test=badge-moment]"),
-      /null/,
-    );
-    // kept, it is yours: NEW LEVEL, "Your 1st match", and ALL BADGES opens the board on it
-    assert.equal(
-      await page.textContent("[data-test=badge-kicker]"),
-      "NEW LEVEL",
-    );
-    assert.match(
-      await page.textContent(".badge-said"),
-      /^Your 1st match\. The bar starts again toward Club\.$/,
-    );
-    await page.click("[data-test=badge-all]");
-    await page.waitForSelector("[data-test=badge-detail][data-badge=played]");
-    await page.click("[data-test=badges-back]");
-    await page.waitForSelector("[data-test=badges-summary]");
-    await page.click("[data-test=badges-done]");
-    assert.equal(await page.locator("[data-test=badges-sheet]").count(), 0);
+    assert.equal(await page.locator("[data-test=end-signin]").count(), 0);
     assert.deepEqual(api.state.games.at(-1), {
       signedIn: true,
       mode: "solo",
     });
-    // NEXT is the moment's one go button, and it waits for the tap: still there
-    // after the old 2.6 s
-    assert.equal(await page.textContent("[data-test=badge-next]"), "NEXT");
+    // signed in, the next game: its new badge levels in one row; a tap opens the badge
+    await page.click("[data-test=rematch]");
+    await page.waitForSelector("[data-test=start]");
+    await playAndResign(page);
+    await page.waitForSelector("[data-test=end-badge]", { timeout: 60000 });
+    assert.equal(await page.locator("[data-test=end-signin]").count(), 0);
     assert.match(
-      (await page.getAttribute("[data-test=badge-next]", "class")) ?? "",
-      /\bgo\b/,
+      await page.textContent("[data-test=end-badges]"),
+      /New badge levels/,
     );
-    await page.waitForTimeout(3000);
-    assert.equal(await page.locator("[data-test=badge-moment]").count(), 1);
-    assert.equal(await page.locator("[data-test=winner]").count(), 0);
-    // NEXT past the last card: the winner card, with PLAY AGAIN
-    await page.click("[data-test=badge-next]");
-    assert.equal(await page.locator("[data-test=badge-moment]").count(), 0);
-    await page.waitForSelector("[data-test=rematch]");
+    assert.match(
+      await page.textContent("[data-test=end-badge-row]"),
+      /Played\s*Beginner/,
+    );
+    await page.locator("[data-test=end-badge]").first().click();
+    await page.waitForSelector("[data-test=badges-sheet]");
     // a guest's badges answer is the api's 401, which the browser logs; nothing else
     assert.deepEqual(
       page.errors.filter((e) => !/status of 401/.test(e)),
       [],
     );
     await page.context().close();
+    api.state.session = false;
   },
 );
 

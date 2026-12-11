@@ -18,6 +18,7 @@
 //   await acc.setNewsletter(on)            { account }
 //   await acc.signOut(everywhere)          {}
 //   await acc.exportData()                 everything kept about the account
+//   await acc.games(cursor)                { games, next }: Your games, 20 a page
 //   await acc.remove()                     {}
 //   await acc.confirmDevice(code)          { confirmed: true }  (404 expired; the TV's)
 //
@@ -146,6 +147,11 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
     },
     exportData() {
       return call("account/export");
+    },
+    // (3.0 polish) GET account/games: the account's games log, 20 a page, newest
+    // first (API.md "Your games") -> { games, next }
+    games(cursor = null) {
+      return call("account/games", cursor ? { query: { cursor } } : {});
     },
     // (3.0) a TV's code, confirmed by this signed-in phone (API.md "Signing in a TV")
     confirmDevice(code) {

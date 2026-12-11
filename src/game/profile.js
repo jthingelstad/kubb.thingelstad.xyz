@@ -17,6 +17,9 @@
 //                                 (the api not asked, or it did not answer)
 //   setProfile(account)           an account answer (account.card.name), or null
 //   onProfile(f)                  f(name|null) on each change; returns the way to stop
+//   onSignedIn(f)                 f(account) each time the page learns someone is
+//                                 signed in who was not known to be (a sign-in, or the
+//                                 page's first answer); returns the way to stop
 //   loadProfile(api)              api.me() once (src/net/account.js); a failure is null
 //   playedName(names, profile, device)
 //                                 the name a solo match is started with
@@ -25,6 +28,7 @@ let name = null;
 let king = null;
 let signedIn = null;
 const watch = new Set();
+const arrivals = new Set();
 
 export function profileName() {
   return name;
@@ -39,7 +43,9 @@ export function profileSignedIn() {
 }
 
 export function setProfile(account) {
+  const was = signedIn;
   signedIn = !!account;
+  if (signedIn && was !== true) for (const f of [...arrivals]) f(account);
   const k = account?.card?.king;
   king = typeof k === "string" && k ? k : null;
   const n = account?.card?.name;
@@ -47,6 +53,11 @@ export function setProfile(account) {
   if (next === name) return;
   name = next;
   for (const f of [...watch]) f(name);
+}
+
+export function onSignedIn(f) {
+  arrivals.add(f);
+  return () => arrivals.delete(f);
 }
 
 export function onProfile(f) {

@@ -205,19 +205,24 @@ browserTest(
       assert.deepEqual(m.short, []);
       assert.equal(m.go, 1);
       await page.keyboard.press("Escape");
-      // the winner card: REMATCH go across the card, SCORE SHEET plain, SHARE when
-      // there is somewhere to share to, HOME quiet at the foot
+      // the end card (the MatchEnd board, 3.0 polish): SHARE and REPLAY quiet, PLAY
+      // AGAIN the go and last; the pitch undimmed, so the header and MENU stay
       await page.evaluate(() => window.__kubb.game.resign("A"));
       await page.waitForSelector("[data-test=winner]");
       const w = await page.$$eval("[data-test=winner] .btn", (bs) =>
         bs.map((b) => [b.dataset.test, b.className]),
       );
       const kind = Object.fromEntries(w);
-      assert.equal(w[0][0], "rematch");
+      assert.equal(w.at(-1)[0], "rematch");
       assert.match(kind.rematch, /\bgo\b/);
-      assert.doesNotMatch(kind["winner-sheet"], /\b(go|quiet)\b/);
-      assert.match(kind["winner-home"], /\bquiet\b/);
-      assert.equal(w.at(-1)[0], "winner-home");
+      assert.match(kind["watch-replay"], /\bquiet\b/);
+      assert.equal(
+        await page.$eval(
+          "[data-test=rail]",
+          (r) => getComputedStyle(r).visibility,
+        ),
+        "visible",
+      );
       const f = await floor(page, "[data-test=winner]");
       assert.deepEqual(f.small, []);
       assert.equal(f.go, 1);

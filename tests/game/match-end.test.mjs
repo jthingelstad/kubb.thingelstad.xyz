@@ -1,81 +1,110 @@
-// The end of a match (src/game/badge-flow.js momentThenWinner; 2.1.2, the MatchEnd
-// board): the badge moment first, then the winner card when it closes; the winner card
-// at once when nothing is new or anything failed, and after the wait when the facts are
-// slow (a moment ready later is not shown).
+// The end of a match (the 3.0 polish's MatchEnd board, "one card in place of three"):
+// src/game/badge-flow.js badgesOnCard hands your own seat's new badge levels to the end
+// card and shows no moment of its own; src/ui/end-card.js says the result, how and the
+// sides as the board does.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { momentThenWinner } from "../../src/game/badge-flow.js";
+import { badgesOnCard } from "../../src/game/badge-flow.js";
+import { endSentence, endTitle } from "../../src/ui/end-card.js";
 
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
-
-// a stand-in for openBadgeMoment: remembers its onClose, returns a moment
-function opener() {
-  const opened = [];
-  const open = (root, o) => {
-    const m = { close: () => o.onClose?.() };
-    opened.push(m);
-    return m;
-  };
-  return { opened, open };
-}
-
-test("nothing new: the winner card at once", async () => {
-  let shown = 0;
-  momentThenWinner(
-    async () => null,
-    () => shown++,
-    { waitMs: 1000 },
+test("badgesOnCard: your seat's changes, nothing for the others, nothing shown", async () => {
+  const got = [];
+  const r = await new Promise((resolve) =>
+    badgesOnCard(
+      async ({ open }) => {
+        const m = open(null, {
+          players: [
+            { me: false, changes: [{ id: "double", to: "club" }] },
+            {
+              me: true,
+              guest: false,
+              changes: [{ id: "played", to: "beginner" }],
+            },
+          ],
+          list: { badges: [] },
+        });
+        resolve(m);
+        return m;
+      },
+      (changes, list, me) => got.push({ changes, list, me: me.me }),
+    ),
   );
-  await tick();
-  assert.equal(shown, 1);
-});
-
-test("a moment: the winner card only when it closes, and once", async () => {
-  let shown = 0;
-  const { opened, open } = opener();
-  momentThenWinner(
-    async ({ open: o }) => o(null, { players: [] }),
-    () => shown++,
-    { waitMs: 1000, open },
-  );
-  await tick(20);
-  assert.equal(opened.length, 1);
-  assert.equal(shown, 0, "the winner card waits for the moment");
-  opened[0].close();
-  opened[0].close();
-  assert.equal(shown, 1);
-});
-
-test("slow facts: the winner card after the wait, and the late moment is not shown", async () => {
-  let shown = 0;
-  const { opened, open } = opener();
-  let late = null;
-  momentThenWinner(
-    async ({ open: o }) => {
-      await tick(60);
-      late = o(null, { players: [] });
-      return late;
+  assert.equal(r.el, null);
+  assert.deepEqual(got, [
+    {
+      changes: [{ id: "played", to: "beginner" }],
+      list: { badges: [] },
+      me: true,
     },
-    () => shown++,
-    { waitMs: 20, open },
-  );
-  await tick(30);
-  assert.equal(shown, 1);
-  await tick(60);
-  assert.equal(late, null);
-  assert.equal(opened.length, 0);
-  assert.equal(shown, 1);
+  ]);
 });
 
-test("a failure: the winner card", async () => {
-  let shown = 0;
-  momentThenWinner(
+test("badgesOnCard: a failure says nothing to the card", async () => {
+  let called = 0;
+  await badgesOnCard(
     async () => {
-      throw new Error("worker gone");
+      throw new Error("no facts");
     },
-    () => shown++,
-    { waitMs: 1000 },
+    () => called++,
   );
-  await tick();
-  assert.equal(shown, 1);
+  assert.equal(called, 0);
+});
+
+const need = (how, winner, turns, standing = { A: 0, B: 0 }) => ({
+  kind: "over",
+  how,
+  standing,
+  winner: { winner, turns, winnerName: "x" },
+});
+
+test("the sentence: You for your side, the bot by its words, kubbs left", () => {
+  const names = { A: "Marta Lindqvist", B: "Club Bot" };
+  assert.equal(
+    endSentence(
+      need("Marta Lindqvist toppled the king", "A", 9, { A: 2, B: 0 }),
+      {
+        names,
+        me: "A",
+      },
+    ),
+    "You toppled the king on turn 9. Club Bot had 2 kubbs left.",
+  );
+  assert.equal(
+    endSentence(need("Loyal Larch resigned", "B", 1), { names, me: "A" }),
+    "You resigned on turn 1.",
+  );
+  assert.equal(
+    endSentence(need("Computer toppled the king with a kubb", "A", 4), {
+      names,
+      me: null,
+    }),
+    "Club Bot toppled the king with a kubb on turn 4.",
+  );
+  assert.equal(
+    endSentence(need("Kai hit the king too soon", "B", 3), {
+      names: { A: "Brave Birch", B: "Kai Halvorsen" },
+      me: "B",
+    }),
+    "Brave Birch hit the king too soon on turn 3.",
+  );
+});
+
+test("the title: You win! for your side, an account's first name, a made name whole", () => {
+  const sides = {
+    A: [{ name: "Brave Birch" }],
+    B: [{ name: "Kai Halvorsen", short: "Kai" }],
+  };
+  const names = { A: "Brave Birch", B: "Kai Halvorsen" };
+  assert.equal(
+    endTitle(need("", "A", 1), { sides, me: "A", names }),
+    "You win!",
+  );
+  assert.equal(
+    endTitle(need("", "B", 1), { sides, me: "A", names }),
+    "Kai wins",
+  );
+  assert.equal(
+    endTitle(need("", "A", 1), { sides, me: null, names }),
+    "Brave Birch wins",
+  );
 });

@@ -11,7 +11,7 @@
 // A line: { code, n, at (ms, the start), side ("A" | "B"), names: { A, B }, of (a
 // series' length, 1 for one game), game? (its place in the series), winner? ("A" | "B"), end? (ms) }. The names are
 // the ones the game showed, already judged by the engine; they are judged again when
-// shown (src/ui/online-games.js).
+// shown (until web 1.93.0, src/ui/online-games.js; Your games lists the api's log now).
 import { prefs } from "../game/prefs.js";
 import { PITCH_CODE } from "./pitch-client.js";
 

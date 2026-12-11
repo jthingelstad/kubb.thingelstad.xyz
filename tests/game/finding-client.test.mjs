@@ -1010,7 +1010,7 @@ browserTest(
       await guest.waitForSelector("[data-test=pin-gate]", { timeout: 30000 });
       assert.match(
         await guest.textContent("[data-test=pin-has]"),
-        /Mighty Maple's pitch has a PIN\. Ask them for it\./,
+        /^Ask Mighty Maple for it\.$/,
       );
       assert.equal(await guest.isDisabled("[data-test=pin-join]"), true);
       // a wrong PIN: said, the digits stay
@@ -1024,10 +1024,10 @@ browserTest(
       await guest.waitForSelector("[data-test=pin-said]:not([hidden])");
       assert.match(
         await guest.textContent("[data-test=pin-said]"),
-        /That's not the PIN\. Check with Mighty Maple\./,
+        /^That is not it\.$/,
       );
       assert.equal(await guest.textContent("[data-test=pin-boxes]"), "1111");
-      // Enter on a focused CANCEL is CANCEL's, never JOIN
+      // Enter on a focused BACK is BACK's, never JOIN
       const joinsBefore = await guest.evaluate(
         () => window.__kubb.pitch.room.pinJoins,
       );
@@ -1106,6 +1106,58 @@ browserTest(
         }),
       );
       await headPin(host);
+      assert.deepEqual(host.errors, []);
+      assert.deepEqual(guest.errors, []);
+    } finally {
+      await close(host, guest);
+    }
+  },
+);
+
+// The owner shares (the 3.0 polish's Join board): a pitch with a PIN asks one thing, may
+// this link skip it? On, the PIN rides in the link's fragment (#pin=NNNN, never shown),
+// and a friend who opens it goes straight in, the fragment gone from the address.
+browserTest(
+  "a link that skips the PIN: the owner's share sheet, and a friend straight in",
+  async () => {
+    const code = makePitchCode();
+    const host = await newPage("Mighty Maple", { make: true });
+    const guest = await newPage("Bold Birch");
+    try {
+      await signIn(host, testAddress("pin-link"), "Mighty Maple");
+      await makePitch(host, code, "pitches,accounts", { pin: "5302" });
+      await host.click("[data-test=join-A]");
+      await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
+      await host.click("[data-test=share]");
+      await host.waitForSelector("[data-test=share-pitch]");
+      assert.equal(await host.isChecked("[data-test=share-skip]"), true);
+      assert.match(
+        await host.textContent("[data-test=share-note]"),
+        /^Anyone with this link gets in\./,
+      );
+      // the link as shown never carries the digits
+      assert.doesNotMatch(
+        await host.textContent("[data-test=share-link]"),
+        /pin|5302/,
+      );
+      await host.uncheck("[data-test=share-skip]");
+      assert.equal(
+        await host.textContent("[data-test=share-note]"),
+        "They will need the PIN from you.",
+      );
+      await host.click("[data-test=share-close]");
+      assert.equal(await host.locator("[data-test=share-pitch]").count(), 0);
+
+      await guest.goto(`${env.base}/p/${code}?${over("pitches")}#pin=5302`);
+      await guest.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+      await guest.waitForFunction(
+        () => window.__kubb?.pitch?.state().status === "open",
+        null,
+        { timeout: 30000 },
+      );
+      await guest.waitForSelector("[data-test=lobby]");
+      assert.equal(await guest.locator("[data-test=pin-gate]").count(), 0);
+      assert.equal(await guest.evaluate(() => location.hash), "");
       assert.deepEqual(host.errors, []);
       assert.deepEqual(guest.errors, []);
     } finally {
