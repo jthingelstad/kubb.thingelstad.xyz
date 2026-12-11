@@ -102,6 +102,13 @@ system" says how it works.
 
 ## Screens
 
+- **One stacking order** (`public/game.css` `--layer-page`, `--layer-sheet`,
+  `--layer-confirm`): a page (the Backyard) under every sheet; every sheet and picker on
+  one layer, so the one opened last stands over the one that opened it (CHANGE SCENE's
+  picker over a pitch's card, Badges over a profile); a confirm above them all. A new
+  sheet takes `var(--layer-sheet)`, never a number of its own.
+- **A scene's picture** is one thing everywhere (`src/ui/scene-picture.js`,
+  docs/SCENES.md "A scene's picture"): the scene's drawn postcard, cut to the box.
 - **Pick a pitch** (web 1.91.0, the game's home; the 3.0 polish boards): the title at
   the left, NEW PITCH and your face (34 px) or SIGN IN at the right; the one field with a
   magnifier; the filter pills on one scrolling row, 2 px ink border, the picked one ink

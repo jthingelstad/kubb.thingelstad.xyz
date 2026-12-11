@@ -57,11 +57,23 @@ Park's scenery round it; `stage.useLook(null)` still draws the bare picture.
 The share image of a pitch (`/og/`, `pitchCardImage` in `src/site/art.mjs`) is a
 drawing from above of its own, on the scene's ground (`CARD_GROUNDS`).
 
+## A scene's picture
+
+Every screen that shows a scene shows the same picture of it (Jamie, 2026-12-11):
+Pick a pitch's rows, By scene and the Backyard row, a pitch's card, every scene picker,
+Make a pitch, the lobby's head, the welcome and Playing now. `src/ui/scene-picture.js`
+draws each scene's postcard once a page (`src/render/postcard.js`: the bare pitch from
+behind the near baseline, low, looking down to past the far end, on the scene's own
+ground and set, 192 by 112 at 2x), one scene a frame, and every picture of that scene
+shows it cut to its own box. Until it is drawn the picture is the scene's sky over its
+ground (`.scene-pic` in `public/game.css`), never left as that. The Apple apps show
+their own render of the same postcard wherever a scene is shown.
+
 ## Picking one: scene first
 
 Every options card is the engine's card for the scene picked, `pitch.optionRows({ scene
-})`: the Scene first as picture tiles (`src/ui/scene-tiles.js`; nine in rows of three, each the game's own postcard
-of the pitch in that scene, `Game.sceneThumb`, on the scene's own ground and set), no
+})`: the Scene first as picture tiles (`src/ui/scene-tiles.js`; nine in rows of three, each the scene's
+picture), no
 Surface row and no Kubbs row (engine 1.10.0 leaves no scene a choice of either), then
 Computer level, Opening, Raising and Wind. The pitch behind the card or lobby is started again in
 the pick (`Game.showScene`), skin and ground.
