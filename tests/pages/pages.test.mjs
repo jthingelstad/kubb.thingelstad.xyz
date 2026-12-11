@@ -726,7 +726,7 @@ test("a pitch just made: its host's name from the first moment, round plates, TA
   assert.equal(png.readUInt32BE(16), 1200);
 });
 
-test("a pitch with a name of its own (3.0) is that name while it waits, typed or made", async () => {
+test("a pitch with a name of its own (3.0) is that name while it waits; a spun one never", async () => {
   const open = { made: M, host: "Cheerful Cedar" };
   const named = pitchState({ open, place: { name: "Bricker Backyard" } });
   assert.deepEqual(named, {
@@ -757,6 +757,26 @@ test("a pitch with a name of its own (3.0) is that name while it waits, typed or
     { name: null },
   ])
     assert.equal(pitchState({ open, place }).pitch, undefined, place.name);
+  // a name the game made (Jamie, 2026-12-10: "Never the name generator") is never
+  // shown: the pitch goes by its tag, kept on the record (backend/api/social.mjs)
+  const TAGGED = "#K7MPQ2RS";
+  for (const name of ["Acorn Field", "Brave Kings", null]) {
+    const tagged = pitchState({ open, place: { name, tag: TAGGED } });
+    assert.equal(tagged.pitch, TAGGED, name);
+    assert.equal(
+      previewOf(tagged).title,
+      "#K7MPQ2RS is waiting for players · Kubb: Throwing Wood",
+    );
+    // no tag yet (the backfill has not reached it): the maker's name as before
+    assert.equal(pitchState({ open, place: { name } }).pitch, undefined, name);
+  }
+  // a tag that is not one is not shown
+  assert.equal(pitchState({ open, place: { tag: "#nope" } }).pitch, undefined);
+  // pulled up: neither
+  assert.equal(
+    pitchState({ open, place: { tag: TAGGED, faded: M } }).pitch,
+    undefined,
+  );
   // the production reader keeps a record with no expiry, and only that kind
   const now = M / 1000;
   assert.deepEqual(liveItem("place", { name: "B" }, now), { name: "B" });
@@ -765,7 +785,7 @@ test("a pitch with a name of its own (3.0) is that name while it waits, typed or
   assert.equal(liveItem("open", { made: M, exp: now - 1 }, now), null);
   assert.ok(liveItem("open", { made: M, exp: now + 1 }, now));
   assert.equal(liveItem("place", undefined, now), null);
-  // readPitch hands the record's name on
+  // readPitch hands the record's name and tag on
   const items = {
     open: { made: M, host: "Cheerful Cedar", exp: 2e9 },
     place: { name: "Bricker Backyard" },
@@ -775,6 +795,12 @@ test("a pitch with a name of its own (3.0) is that name while it waits, typed or
     "abcd2345",
   );
   assert.equal(pitchState(read).pitch, "Bricker Backyard");
+  items.place = { name: "Acorn Field", tag: TAGGED };
+  const readTag = await readPitch(
+    async (_pk, sk) => items[sk] ?? null,
+    "abcd2345",
+  );
+  assert.equal(pitchState(readTag).pitch, TAGGED);
 });
 
 test("readPitch: a match in play costs one read; a finished one reads its open record and replay together, then its reel", async () => {
@@ -830,7 +856,7 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
     [pk, "state", "sealed,rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
     [pk, "open", "made,host,exp"],
     [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed,checked"],
-    [pk, "place", "name,faded"],
+    [pk, "place", "name,faded,tag"],
     [pk, "reel", "v,state,wide,exp"],
   ]);
   assert.equal(s.state, "over");

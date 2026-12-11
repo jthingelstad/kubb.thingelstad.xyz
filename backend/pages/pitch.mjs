@@ -16,8 +16,12 @@ import { gunzipSync } from "node:zlib";
 import { reelPath } from "../reels/tag.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
 import { typedShown } from "../typed-shown.mjs";
+import { shownPitchName } from "../pitch-shown.mjs";
 import { replayOpen } from "../../src/replay/window.js";
 import { botName, botTeam } from "../bot-name.mjs";
+
+// a tag as the api gives it (backend/api/tags.mjs): "#" and eight of its letters
+const TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;
 
 export const ORIGIN = "https://throwingwood.com";
 // The game's host, where a pitch's page lives (the owner, 2026-12-04): its og:url, image
@@ -196,17 +200,22 @@ function openOf(open, state, kept, place) {
 }
 
 // A pitch's own name from its record (3.0, backend/api/social.mjs: the api judged it
-// before keeping it, typed or made), or null: none, pulled up (`faded`), or not text a
-// card can show (one line, at most 40 characters).
-function placeName(place) {
+// before keeping it), else its tag (Jamie, 2026-12-10: a pitch is known by its tag or a
+// name given to it, never a spun one: backend/pitch-shown.mjs), or null: neither,
+// pulled up (`faded`), or not text a card can show (one line, at most 40 characters).
+export function placeName(place) {
   if (!place || Number.isSafeInteger(place.faded)) return null;
-  const t = place.name;
-  return typeof t === "string" &&
+  const t = shownPitchName(place.name);
+  if (
+    typeof t === "string" &&
     t.trim() === t &&
     t.length >= 1 &&
     t.length <= 40 &&
     !/[\p{Cc}\p{Cf}]/u.test(t)
-    ? t
+  )
+    return t;
+  return typeof place.tag === "string" && TAG.test(place.tag)
+    ? place.tag
     : null;
 }
 
@@ -344,11 +353,13 @@ export async function readPitch(item, code) {
       "sealed",
       "checked",
     ]),
-    // the pitch's record (3.0): its name, unless its stakes are pulled up
-    item(pk, "place", ["name", "faded"]),
+    // the pitch's record (3.0): its name and tag, unless its stakes are pulled up
+    item(pk, "place", ["name", "faded", "tag"]),
   ]);
   const open = op ? { made: op.made, host: op.host ?? null } : null;
-  const place = pl ? { name: pl.name ?? null, faded: pl.faded ?? null } : null;
+  const place = pl
+    ? { name: pl.name ?? null, faded: pl.faded ?? null, tag: pl.tag ?? null }
+    : null;
   const kept =
     kp && kp.v && kp.s
       ? {

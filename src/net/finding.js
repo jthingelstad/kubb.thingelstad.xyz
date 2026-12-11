@@ -292,6 +292,17 @@ export function houseNames(engine) {
   }
 }
 
+// What a pitch goes by (Jamie, 2026-12-10: "the pitches should either be known by their
+// tag, or a name given to them. Never the name generator."): the name its maker typed
+// (the api answers a spun one as null, backend/pitch-shown.mjs), else its tag, else
+// "A pitch". Its tag goes under it only under a name: one known by its tag shows it once.
+export const pitchTitle = (p) =>
+  (typeof p?.name === "string" && p.name) ||
+  (typeof p?.tag === "string" && p.tag) ||
+  FIND_WORDS.aPitch;
+export const tagUnderTitle = (p) =>
+  typeof p?.name === "string" && p.name ? (p.tag ?? null) : null;
+
 // A pitch's generated name (2.1: pitch.name, themed to its scene): { name, parts } or
 // null. seed: a whole number; parts and lock hold words the maker kept.
 export function pitchName(engine, { scene, seed, parts = null, lock = null }) {

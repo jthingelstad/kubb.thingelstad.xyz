@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.87.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "A pitch goes by its tag, or by a name its maker typed. The game no longer makes up pitch names.",
+      "When you make a pitch, its name is optional. Leave it empty and the pitch goes by its tag.",
+      "Quick Pitches get a tag too, and link previews show a pitch's tag when it has no name."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.86.1",
     "date": "2026-12-10",
     "engine": "3.0.2",

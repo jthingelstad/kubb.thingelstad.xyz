@@ -33,6 +33,7 @@ import {
   OPEN_EVERY_MS,
   fetchOpen,
   houseNames,
+  pitchTitle,
 } from "../net/finding.js";
 import {
   locate as deviceLocation,
@@ -358,7 +359,7 @@ export function playingNow(
       nearHow.textContent = here ? W.nearByHere : W.nearByCity;
       for (const p of list)
         nearList.append(
-          row([p.name ?? W.aPitch, W.nearLine(p)].join(" · "), [
+          row([pitchTitle(p), W.nearLine(p)].join(" · "), [
             link(W.open, href(p.code), "find-near-go"),
           ]),
         );
@@ -418,7 +419,7 @@ export function playingNow(
                 onFaded: () => watching(),
               }),
           },
-          p.name ?? W.aPitch,
+          pitchTitle(p),
         );
         const li = row(
           [

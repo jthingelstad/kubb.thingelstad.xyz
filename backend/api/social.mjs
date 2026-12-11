@@ -22,6 +22,7 @@ import {
   newPitchCode,
 } from "./checks.mjs";
 import PITCH_NAME_LIST from "../pitch-server/pitch-names.json" with { type: "json" };
+import { shownPitchName } from "../pitch-shown.mjs";
 import { houseOf } from "../pitch-server/src/house.mjs";
 import {
   createTags,
@@ -262,11 +263,13 @@ const PIN = /^[0-9]{4}$/;
 export const isQuick = (row) => row?.quick === true;
 
 // A pitch record, not a place from before 3.0 that nobody owns.
+// A record made by 3.0 may have no name (Jamie, 2026-12-10: a pitch is known by its
+// tag, or a name its maker typed); a place from before 3.0 always has one.
 export const isRecord = (row) =>
   Boolean(
     row &&
-    row.name &&
-    (Number.isSafeInteger(row.made) || typeof row.maker === "string"),
+    (Number.isSafeInteger(row.made) ||
+      (row.name && typeof row.maker === "string")),
   );
 export const modeOf = (row) =>
   MODES.includes(row?.mode) ? row.mode : row?.listed ? "nearby" : null;
@@ -310,10 +313,10 @@ export function pitchAnswer(
   const mode = modeOf(row);
   return {
     code,
-    // its tag (API.md "Tags"): null for a Quick Pitch, and for a pitch the backfill
-    // has not reached
+    // its tag (API.md "Tags"): null only for a pitch the backfill has not reached
     tag,
-    name: row.name,
+    // its typed name, or null: it goes by its tag (shownPitchName)
+    name: shownPitchName(row.name),
     scene: row.scene,
     mode,
     open: openOf(mode),
@@ -341,7 +344,8 @@ export function pitchAnswer(
 export function serverRecord(row, now, fadeMs, tag = null) {
   if (!isRecord(row)) return null;
   return {
-    name: row.name,
+    // the name the lobby shows: a typed one, never a spun one (null: the tag)
+    name: shownPitchName(row.name),
     // the pitch's tag (API.md "Tags"), for the pitch server to write into the document
     tag,
     scene: row.scene,
@@ -372,7 +376,8 @@ const fail = (code, message, status) => {
 function placeAnswer(code, row, mine) {
   return {
     code,
-    name: row.name,
+    name: shownPitchName(row.name),
+    tag: typeof row.tag === "string" ? row.tag : null,
     scene: row.scene,
     // the point only to its maker: anyone else sees how far it is in near me
     point:
@@ -437,7 +442,7 @@ export function createSocial({
 
   async function getPlace(req, code) {
     const row = await store.get(`pitch#${code}`, "place");
-    if (!row || !row.name)
+    if (!row || (!row.name && !isRecord(row)))
       fail("no-place", "This pitch has no place yet.", 404);
     // `mine` needs the session; a call without one is simply not the maker's
     let mine = false;
@@ -543,9 +548,10 @@ export function createSocial({
     }
   }
 
-  // A pitch's tag, or null (a Quick Pitch has none).
+  // A pitch's tag, or null (the backfill has not reached it). A Quick Pitch has one too
+  // since 2026-12-10: one with no name goes by it.
   async function tagOfPitch(code, row) {
-    if (isQuick(row)) return null;
+    if (!isRecord(row)) return null;
     return kit.tags.tagFor(pitchTarget(code));
   }
 
@@ -568,12 +574,15 @@ export function createSocial({
     if (msg.quick !== undefined && typeof msg.quick !== "boolean")
       fail("bad-message", "`quick` must be true or false.");
     const quick = msg.quick === true;
-    // a Quick Pitch takes a name the game makes; a lasting one's maker may type one,
-    // judged below once they are known (API.md "Typed names")
-    const made = pitchNameValid(names, msg.name);
-    if (!made && (quick || typeof msg.name !== "string"))
+    // a pitch's name is typed or absent (Jamie, 2026-12-10: "Never the name
+    // generator"): no name, or (an app before that) a name the game makes, keeps none,
+    // and the pitch goes by its tag; a lasting pitch's maker may type one, judged below
+    // once they are known (API.md "Typed names"). A Quick Pitch takes no typed name.
+    const none = msg.name === undefined || msg.name === null;
+    const made = !none && pitchNameValid(names, msg.name);
+    if (!none && !made && (quick || typeof msg.name !== "string"))
       fail("bad-name", "That is not a name the game makes.");
-    let name = msg.name;
+    let name = none || made ? null : msg.name;
     if (!scenes.includes(msg.scene)) fail("bad-scene", "That is not a scene.");
     let id = null;
     let mode = "invite";
@@ -609,7 +618,7 @@ export function createSocial({
           fail("bad-pin", "A PIN is four digits.");
         pin = msg.pin;
       }
-      if (!made)
+      if (name !== null)
         name = await kit.nameOf("pitch", msg.name, id, (t) =>
           pitchNameValid(names, t),
         );
@@ -654,15 +663,24 @@ export function createSocial({
       await store.put({ pk: `acct#${id}`, sk: `made#${code}`, at });
       await madeBy(id);
     }
-    // a lasting pitch's tag, at its making; a Quick Pitch has none (API.md "Tags"). One
-    // that fails is given by the backfill.
+    // its tag, at its making, a Quick Pitch's too (API.md "Tags"), kept on the record
+    // as well for the link previews (backend/pages). One that fails is given by the
+    // backfill.
     let tag = null;
-    if (!quick)
-      try {
-        tag = await kit.tags.assign(pitchTarget(code));
-      } catch (error) {
-        kit.failed("tag", error);
+    try {
+      tag = await kit.tags.assign(pitchTarget(code));
+      if (tag) {
+        await store.edit(
+          `pitch#${code}`,
+          "place",
+          { set: { tag } },
+          { equals: { sk: "place" } },
+        );
+        row.tag = tag;
       }
+    } catch (error) {
+      kit.failed("tag", error);
+    }
     if (row.area)
       await store.put({
         pk: `near#${row.area}`,
@@ -804,7 +822,7 @@ export function createSocial({
     return json(200, { pitches: found.slice(0, limits.pitchesMax) });
   }
 
-  // The names of the pitches an account plays on most (its games there, then its last
+  // The names (typed, else tags) of the pitches an account plays on most (its games there, then its last
   // game), for its player card (accounts.mjs cardToken; API.md "The card token"): at
   // most limits.cardPitches, only Open and Open, nearby pitches, never a Quick Pitch,
   // one with no record or one that has faded. An Invite only pitch is a private group's,
@@ -826,7 +844,11 @@ export function createSocial({
           const mode = modeOf(row);
           if (mode !== "open" && mode !== "nearby") return null;
           const me = await store.get(`pitch#${code}`, `player#${id}`);
-          return { name: row.name, games: me?.games ?? 0, last: me?.last ?? 0 };
+          // its typed name, else its tag (a pitch with neither yet is left off)
+          const name =
+            shownPitchName(row.name) ?? (await tagOfPitch(code, row));
+          if (!name) return null;
+          return { name, games: me?.games ?? 0, last: me?.last ?? 0 };
         }),
       );
       for (const p of part) if (p) found.push(p);
@@ -878,12 +900,13 @@ export function createSocial({
       const row = await store.get(`pitch#${f.code}`, "place");
       // a row on the map whose place is gone, unlisted or moved to another area (two
       // changes at once can leave one behind) is not listed
-      if (!row?.listed || !row.name || row.area !== f.area) continue;
+      if (!row?.listed || !isRecord(row) || row.area !== f.area) continue;
       // a pitch that has faded leaves every list (Throwing Wood 3.0)
       if (fadedAt(row, now(), limits.fadeMs) !== null) continue;
       out.push({
         code: f.code,
-        name: row.name,
+        name: shownPitchName(row.name),
+        tag: typeof row.tag === "string" ? row.tag : null,
         scene: row.scene,
         // whole kilometres, at least 1: a point is kept to about 1 km
         km: Math.max(1, Math.round(f.km)),
@@ -908,7 +931,8 @@ export function createSocial({
       const code = r.sk.slice("watch#".length);
       out.push({
         code,
-        name: place?.name ?? null,
+        name: shownPitchName(place?.name),
+        tag: typeof place?.tag === "string" ? place.tag : null,
         scene: place?.scene ?? null,
         at: r.at,
         // added by playing there, not by WATCH
@@ -1168,7 +1192,10 @@ export function createSocial({
   async function gamePitch(code) {
     const row = await store.get(`pitch#${code}`, "place");
     if (!isRecord(row) || isQuick(row)) return null;
-    return { tag: await tagOfPitch(code, row), name: row.name };
+    return {
+      tag: await tagOfPitch(code, row),
+      name: shownPitchName(row.name),
+    };
   }
 
   // Each seat of a kept game: its side, its name (a signed-in player's card name, else
@@ -1354,7 +1381,11 @@ export function createWatch({
     } catch (error) {
       failed("watch state", error);
     }
-    const text = pushText({ people, name: place?.name ?? null, level });
+    const text = pushText({
+      people,
+      name: shownPitchName(place?.name) ?? place?.tag ?? null,
+      level,
+    });
     const t = seconds();
     for (const w of watchers) {
       const id = w.sk.slice("watcher#".length);
@@ -1454,10 +1485,7 @@ export function createWatch({
   // serverRecord, or null for a code with no record.
   async function record({ pitch }) {
     const row = await store.get(`pitch#${pitch}`, "place");
-    const tag =
-      isRecord(row) && !isQuick(row)
-        ? await tags.tagFor(pitchTarget(pitch))
-        : null;
+    const tag = isRecord(row) ? await tags.tagFor(pitchTarget(pitch)) : null;
     return serverRecord(row, now(), limits.fadeMs, tag);
   }
 

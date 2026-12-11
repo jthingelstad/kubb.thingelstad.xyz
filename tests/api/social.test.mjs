@@ -287,7 +287,8 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(made.status, 200);
     assert.deepEqual(made.json.place, {
       code: CODE,
-      name: PITCH_NAME,
+      name: null, // a spun name is never shown: the pitch goes by its tag
+      tag: null, // (none until the backfill reaches it)
       scene: "beach",
       point: { lat: 44.99, lon: -93.27 }, // to 0.01 degree, and only to its maker
       listed: false,
@@ -378,7 +379,8 @@ for (const kind of ["memory", "dynamo"]) {
     assert.deepEqual(res.json.pitches, [
       {
         code: CODE,
-        name: PITCH_NAME,
+        name: null,
+        tag: null,
         scene: "beach",
         km: 4, // from 44.98, -93.26 to 45, -93.3
         regulars: 0,
@@ -463,13 +465,20 @@ for (const kind of ["memory", "dynamo"]) {
         .error,
       "bad-pitch",
     );
-    // a watched pitch with a place shows its name
+    // a watched pitch with a place: a spun name is never shown
     await s.opened();
     await s.place(a.cookie);
     const list = await s.call("GET", "/account/watch", { cookie: a.cookie });
     assert.deepEqual(list.json.watching, [
-      { code: CODE, name: PITCH_NAME, scene: "beach", at: T0, auto: false },
-      { code: OTHER, name: null, scene: null, at: T0, auto: false },
+      {
+        code: CODE,
+        name: null,
+        tag: null,
+        scene: "beach",
+        at: T0,
+        auto: false,
+      },
+      { code: OTHER, name: null, tag: null, scene: null, at: T0, auto: false },
     ]);
     assert.ok(await s.store.get(`pitch#${CODE}`, `watcher#${a.id}`));
     assert.equal(
@@ -568,7 +577,7 @@ for (const kind of ["memory", "dynamo"]) {
     const first = s.sent.find((x) => x.token === TOKEN_A);
     assert.deepEqual(first.body, {
       aps: {
-        alert: { body: "2 players on Brave Kings (Club). Tap to join." },
+        alert: { body: "2 players on a pitch you watch (Club). Tap to join." },
         sound: "default",
         "thread-id": CODE,
       },
@@ -609,7 +618,7 @@ for (const kind of ["memory", "dynamo"]) {
     await s.push("lobby", { people: 1 });
     assert.deepEqual(
       s.sent.at(-1).body.aps.alert.body,
-      "1 player on Brave Kings (Club). Tap to join.",
+      "1 player on a pitch you watch (Club). Tap to join.",
     );
     assert.equal(
       (await s.store.query(`acct#${a.id}`)).filter((r) =>
@@ -920,7 +929,14 @@ for (const kind of ["memory", "dynamo"]) {
       [[CODE, true]],
     );
     assert.deepEqual(ex.watching, [
-      { code: CODE, name: PITCH_NAME, scene: "beach", at: T0, auto: false },
+      {
+        code: CODE,
+        name: null,
+        tag: null,
+        scene: "beach",
+        at: T0,
+        auto: false,
+      },
     ]);
     assert.deepEqual(ex.unwatched, []);
     assert.deepEqual(ex.devices, [

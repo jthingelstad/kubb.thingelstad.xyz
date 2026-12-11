@@ -21,7 +21,7 @@ import { avatarImg } from "./art.js";
 import { lockIcon } from "./pin.js";
 import { SCENE_INFO, sceneThumb } from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
-import { FIND_WORDS as W } from "../net/finding.js";
+import { FIND_WORDS as W, pitchTitle, tagUnderTitle } from "../net/finding.js";
 import { FADED_WORDS } from "../net/pitch.js";
 import { tagLine } from "./tag-line.js";
 
@@ -144,10 +144,10 @@ export function openPitchCard(
           h(
             "span.display.player-name",
             { id: "pitch-card-name", "data-test": "pitch-card-name" },
-            p.name ?? W.aPitch,
+            pitchTitle(p),
           ),
-          // the pitch's tag (3.0); a Quick Pitch has none
-          tagLine(p.tag, { test: "pitch-card-tag" }),
+          // the pitch's tag (3.0) under its name; with no name the tag is its title
+          tagLine(tagUnderTitle(p), { test: "pitch-card-tag" }),
           h(
             "span.player-line",
             { "data-test": "pitch-card-line" },
@@ -242,7 +242,7 @@ export function openPitchCard(
         try {
           await api.pullUpStakes(p.code ?? code);
           onFaded?.(code);
-          draw({ ...p, faded: Date.now() }, T.stakesDone(p.name ?? W.aPitch));
+          draw({ ...p, faded: Date.now() }, T.stakesDone(pitchTitle(p)));
         } catch (err) {
           yes.disabled = false;
           said.textContent =
@@ -261,7 +261,7 @@ export function openPitchCard(
         h(
           "h2.display",
           { id: "pitch-card-name", "data-test": "stakes-title" },
-          T.stakesTitle(p.name ?? W.aPitch),
+          T.stakesTitle(pitchTitle(p)),
         ),
         h("p", T.stakesLead),
         said,

@@ -260,23 +260,17 @@ export class Lobby {
       "data-test": "lobby-engine",
     });
     this.status = h("span.lobby-status");
-    // the pitch's own name (2.1, only while accounts are on: src/net/pitch-names.js),
-    // and the host's SPIN AGAIN, which turns it from the scene's words
+    // what the pitch goes by (3.0; src/net/pitch-names.js): its typed name, else its
+    // tag (Jamie, 2026-12-10: "Never the name generator"), only while accounts are on
     this.pitchNameText = h("span.lobby-pitch-name-text", {
       "data-test": "lobby-pitch-name-text",
-    });
-    this.spinNameBtn = button("SPIN AGAIN", () => hooks.spinName?.(), "small", {
-      "data-test": "lobby-pitch-name-spin",
-      "aria-label": "Spin the pitch's name again",
-      hidden: true,
     });
     this.pitchNameEl = h(
       "p.lobby-pitch-name",
       { hidden: true, "data-test": "lobby-pitch-name" },
       this.pitchNameText,
-      this.spinNameBtn,
     );
-    // a lasting pitch's tag under its name (3.0)
+    // its tag under its name (3.0); a pitch with no name shows its tag once, above
     this.pitchTag = pitchTagRow();
     // tonight's running score on this pitch (2.1.2: no Games setting, every START is
     // one game; src/replay/games.js tonight), from the pitch's games
@@ -521,18 +515,14 @@ export class Lobby {
   // carried by all: then the newest's options are shown)
   update(st) {
     const l = lobbyOf(st.doc);
-    // st.pitchName: the pitch's name or null; st.spinName: the host may spin it again
+    // st.pitchName: the pitch's name or null; st.pitchTag: its tag or null. It goes by
+    // its name, else its tag
     const pn = st.pitchName ?? null;
-    this.pitchNameEl.hidden = !pn && !st.spinName;
-    if (this.pitchNameText.textContent !== (pn ?? ""))
-      this.pitchNameText.textContent = pn ?? "";
-    this.spinNameBtn.hidden = !st.spinName;
-    // st.pitchTag: the lasting pitch's tag, or null (a Quick Pitch has none)
+    const title = pn ?? st.pitchTag ?? null;
+    this.pitchNameEl.hidden = !title;
+    if (this.pitchNameText.textContent !== (title ?? ""))
+      this.pitchNameText.textContent = title ?? "";
     this.pitchTag.show(pn, st.pitchTag ?? null);
-    // a pitch made before its name could be spun has none yet
-    const spinWord = pn ? "SPIN AGAIN" : "SPIN A NAME";
-    if (this.spinNameBtn.textContent !== spinWord)
-      this.spinNameBtn.textContent = spinWord;
     const byId = new Map(st.members.map((m) => [m.id, m]));
     const isHost = st.host === st.you;
     const mySide = l.teams.A.includes(st.you)
@@ -822,7 +812,7 @@ export class Lobby {
 
     // THIS PITCH'S GAMES' head: the pitch's name and its scene
     this.games.setPitch({
-      name: st.pitchName ?? null,
+      name: st.pitchName ?? st.pitchTag ?? null,
       scene: sceneName(this.scene ?? "day"),
     });
     // anyone on a team, a seat too: START with no person is the engine's to refuse,

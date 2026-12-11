@@ -1043,7 +1043,7 @@ browserTest(
 );
 
 browserTest(
-  "typed names (3.0): the making card types a lasting pitch's name; the api's refusal sends it back to SHUFFLE",
+  "typed names (3.0): the making card's name is typed or empty, never spun; a refusal is said under it",
   async () => {
     const from = makePitchCode();
     const maker = await newPage("Mighty Maple");
@@ -1053,17 +1053,28 @@ browserTest(
         `${env.base}/p/${from}?make=1&${over("pitches,accounts,typedNames")}`,
       );
       await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
-      // SHUFFLE first; TYPE A NAME swaps to the box
+      // the box is there at once, optional; nothing spun, no SHUFFLE
       assert.equal(
         await maker
           .locator("[data-test=make-pitch-name-typed-field]")
-          .isHidden(),
+          .isVisible(),
         true,
       );
-      await maker.click("[data-test=make-pitch-name-swap]");
       assert.equal(
-        await maker.locator("[data-test=make-pitch-shuffle]").isHidden(),
-        true,
+        await maker.locator("[data-test=make-pitch-shuffle]").count(),
+        0,
+      );
+      assert.equal(
+        await maker.inputValue("[data-test=make-pitch-name-typed]"),
+        "",
+      );
+      assert.match(
+        await maker.textContent("[data-test=make-pitch-name]"),
+        /Name\s*\(optional\)/,
+      );
+      assert.equal(
+        await maker.textContent("[data-test=make-pitch-name-note]"),
+        "Leave it empty and the pitch goes by its tag.",
       );
       await maker.fill("[data-test=make-pitch-name-typed]", "Ab");
       assert.equal(
@@ -1076,33 +1087,63 @@ browserTest(
         await maker.evaluate(() => !!window.__kubb.pitch.room),
         false,
       );
-      // this machine's api has typed names off (/versions.json): refused with the
-      // picker, so the card goes back to SHUFFLE and says why
-      await maker.fill("[data-test=make-pitch-name-typed]", "Grandma's Garden");
+      // the api refuses one (this machine's stand-in judge: "grumpy"): said under the
+      // box with names to try, and the card stays
+      await maker.fill("[data-test=make-pitch-name-typed]", "Grumpy Garden");
       await maker.click("[data-test=make-pitch-go]");
       await maker.waitForFunction(() =>
-        /Pick a name the game makes/.test(
-          document.querySelector("[data-test=make-pitch-said]")?.textContent ??
-            "",
+        /family friendly/.test(
+          document.querySelector("[data-test=make-pitch-name-typed-said]")
+            ?.textContent ?? "",
         ),
       );
-      assert.equal(
-        await maker
-          .locator("[data-test=make-pitch-name-typed-field]")
-          .isHidden(),
-        true,
-      );
-      assert.equal(
-        await maker.locator("[data-test=make-pitch-shuffle]").isVisible(),
-        true,
+      assert.ok(
+        (await maker
+          .locator("[data-test=make-pitch-name-typed-chip]")
+          .count()) > 0,
       );
       assert.equal(
         await maker.evaluate(() => !!window.__kubb.pitch.room),
         false,
       );
-      // the made name goes through as before
+      // emptied, the pitch is made with no name: it goes by its tag, shown once
+      await maker.fill("[data-test=make-pitch-name-typed]", "");
       await maker.click("[data-test=make-pitch-go]");
       await maker.waitForSelector("[data-test=lobby]");
+      await maker.waitForFunction(
+        () => !!window.__kubb.pitch.room?.doc?.pitchTag,
+      );
+      const doc = await maker.evaluate(() => window.__kubb.pitch.room.doc);
+      assert.equal(doc.pitchName ?? null, null);
+      assert.equal(
+        await maker.textContent("[data-test=lobby-pitch-name-text]"),
+        doc.pitchTag,
+      );
+      assert.equal(
+        await maker.locator("[data-test=lobby-pitch-tag]").isHidden(),
+        true,
+      );
+
+      // a typed name (this machine's api judges it with a stand-in): the lobby's
+      // title, its tag under it
+      await maker.goto(
+        `${env.base}/p/${makePitchCode()}?make=1&${over("pitches,accounts,typedNames")}`,
+      );
+      await maker.waitForSelector("[data-test=make-pitch]", { timeout: 30000 });
+      await maker.fill("[data-test=make-pitch-name-typed]", "Grandma's Garden");
+      await maker.click("[data-test=make-pitch-go]");
+      await maker.waitForSelector("[data-test=lobby]");
+      await maker.waitForFunction(
+        () =>
+          document.querySelector("[data-test=lobby-pitch-name-text]")
+            ?.textContent === "Grandma's Garden",
+      );
+      const named = await maker.evaluate(() => window.__kubb.pitch.room.doc);
+      assert.equal(named.pitchName, "Grandma's Garden");
+      assert.match(
+        await maker.textContent("[data-test=lobby-pitch-tag]"),
+        new RegExp(named.pitchTag),
+      );
       assert.deepEqual(maker.errors, []);
     } finally {
       await maker.context().close();
@@ -1153,9 +1194,9 @@ browserTest(
       assert.equal(pitch.pin, true);
       assert.equal(pitch.quick, false);
       assert.ok(Number.isSafeInteger(pitch.made));
-      // the document holds what the record does; the name stays (no SPIN AGAIN)
+      // the document holds what the record does: no name (nothing is spun), its tag
       await maker.waitForFunction(
-        () => window.__kubb.pitch.room.doc?.pitchName != null,
+        () => window.__kubb.pitch.room.doc?.pitchTag != null,
       );
       const doc = await maker.evaluate(() => window.__kubb.pitch.room.doc);
       assert.equal(doc.settings.scene, "night");
@@ -1163,15 +1204,22 @@ browserTest(
         await maker.evaluate(() => window.__kubb.pitch.state().open),
         true,
       );
-      assert.equal(doc.pitchName, pitch.name);
+      assert.equal(pitch.name, null);
+      assert.equal(doc.pitchName ?? null, null);
+      assert.equal(doc.pitchTag, pitch.tag);
       assert.equal(
-        await maker.locator("[data-test=lobby-pitch-name-spin]").isVisible(),
-        false,
+        await maker.textContent("[data-test=lobby-pitch-name-text]"),
+        pitch.tag,
+      );
+      assert.equal(
+        await maker.locator("[data-test=lobby-pitch-tag]").isHidden(),
+        true,
+        "the tag once",
       );
       assert.equal(await maker.evaluate(() => window.__kubb.pitch.fixed), true);
       assert.deepEqual(maker.errors, []);
 
-      // a guest's quick pitch: the scene and its name only, no sign-in
+      // a guest's quick pitch: the scene only, no sign-in, no name: its tag
       const quickFrom = makePitchCode();
       await guest.goto(
         `${env.base}/p/${quickFrom}?make=1&${over("pitches,accounts")}`,
@@ -1192,6 +1240,8 @@ browserTest(
       assert.equal(c.status(), 200, await c.text());
       const cp = (await c.json()).pitch;
       assert.equal(cp.quick, true);
+      assert.equal(cp.name, null);
+      assert.match(cp.tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/);
       assert.equal(cp.mode, "invite");
       assert.equal(cp.pin, false);
       assert.deepEqual(guest.errors, []);
@@ -1213,15 +1263,12 @@ browserTest(
       await signIn(other, testAddress("yours-other"), "Bold Birch");
       const made = await maker.request.post(`${env.base}/api/pitches`, {
         headers,
-        data: {
-          name: "Acorn Field",
-          scene: "night",
-          mode: "open",
-          pin: "0420",
-        },
+        // no name: it goes by its tag
+        data: { scene: "night", mode: "open", pin: "0420" },
       });
       assert.equal(made.status(), 201, await made.text());
-      const { code } = (await made.json()).pitch;
+      const { code, tag } = (await made.json()).pitch;
+      assert.match(tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/);
       // the other player follows it
       const follow = await other.request.put(
         `${env.base}/api/account/watch/${code}`,
@@ -1238,15 +1285,14 @@ browserTest(
       const row = `[data-test=find-yours] li[data-code="${code}"]`;
       assert.ok(await maker.$(`${row} [data-test=find-mine]`));
       assert.equal(await maker.$(`${row} [data-test=find-unwatch]`), null);
-      assert.match(await maker.textContent(row), /Acorn Field/);
+      assert.ok((await maker.textContent(row)).includes(tag));
       assert.match(await maker.textContent(row), /No games yet/);
-      // its card: the name, scene and mode, no regulars yet, the PIN for the owner
+      // its card: its tag as its title (shown once), scene and mode, no regulars yet,
+      // the PIN for the owner
       await maker.click(`${row} [data-test=find-yours-card]`);
       await maker.waitForSelector("[data-test=pitch-card-name]");
-      assert.equal(
-        await maker.textContent("[data-test=pitch-card-name]"),
-        "Acorn Field",
-      );
+      assert.equal(await maker.textContent("[data-test=pitch-card-name]"), tag);
+      assert.equal(await maker.$("[data-test=pitch-card-tag]"), null);
       assert.equal(
         await maker.textContent("[data-test=pitch-card-line]"),
         "Camping · Open",

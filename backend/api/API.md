@@ -1013,9 +1013,14 @@ call's (`?pitch=<code>`, then `&n=`), as before.
 
 **Making one.** The api makes the code: 12 of the code alphabet, one with no record, no
 `open` item and no state, so a code is never used again (records are never deleted).
-`name` is one of the engine's pitch names, or for a lasting pitch while typed names are on
-a name its maker typed, judged once as "Typed names" says (`400 bad-name`; a Quick Pitch
-takes only the engine's names); `scene` a scene id (`400 bad-scene`).
+`name` is absent or null, or for a lasting pitch while typed names are on a name its maker
+typed, judged once as "Typed names" says (`400 bad-name`; a Quick Pitch takes no typed
+name); `scene` a scene id (`400 bad-scene`). A pitch is known by its tag or a name given
+to it, never a spun one (Jamie, 2026-12-10: "Never the name generator"): one of the
+engine's pitch names (an app from before) is taken and kept as none, and a pitch with no
+name goes by its tag. Every answer's `name` follows the same rule
+(`backend/pitch-shown.mjs`): a name the game made, kept on a pitch from before, is
+answered as null, so those pitches go by their tags with no migration.
 
 - A lasting pitch needs a session (`401 signed-out`) and becomes the account's (`made#`
   row). `mode` is `invite`, `open` or `nearby` (`400 bad-mode`); `nearby` needs `point`
@@ -1063,16 +1068,21 @@ the unique IDs"). A tag is `#` and 8 characters of `23456789ABCDEFGHJKMNPQRSTVWX
 it so, `#` and capitals, and a link or a call's path carries the 8 characters alone. Players,
 pitches and games share one pool, and a tag is never used again. The code is `tags.mjs`.
 
-- **Who gets one.** An account when it is made; a lasting pitch when it is made; a game
-  when the api keeps it: every game on a pitch (a Quick Pitch's too) and a signed-in
-  player's match on one device kept for badges (`game`). A guest, a bot and a Quick Pitch
-  get none. Things made before tags got theirs from one backfill (`tools/tags-backfill.mjs`).
+- **Who gets one.** An account when it is made; a pitch when it is made, a Quick Pitch's
+  too (2026-12-10: a pitch with no name goes by its tag); a game when the api keeps it:
+  every game on a pitch (a Quick Pitch's too) and a signed-in player's match on one device
+  kept for badges (`game`). A guest and a bot get none. A pitch's tag is written on its
+  record too (`pitch#<code>` `place`, `tag`), where the link previews read it
+  (`backend/pages`) with the read they already make. Things made before tags got theirs
+  from the backfill (`tools/tags-backfill.mjs`), which also writes a record's `tag` where
+  it is missing; run it again after this change to tag the Quick Pitches.
 - **How.** A random tag, put to `tag#<TAG>` only if absent (another draw on a collision,
   at most 8), then to the thing's own row only if absent: two makers racing keep the first
   tag and the loser's row is deleted. Primary keys do not change: a tag is how people see
   and find a thing, never a key, and a pitch's tag is not its code.
 - **Where it travels.** `account`'s `tag`; `pitch`'s `tag` (`pitches`, `pitch/<code>`,
-  `account/pitches`; null for a Quick Pitch); the pitch record push's `pitch.tag`, which the
+  `account/pitches`, `pitches/near`, `account/watch`; null only before the backfill reaches
+  it); the pitch record push's `pitch.tag`, which the
   pitch server writes into the game document; `replay`'s `tag` (the match served) and each
   `games` line's; `game`'s answer `{ ok, tag }` when a signed-in match was kept; `share`'s
   `tag`; the export's account, pitches and each match. Deleting an account keeps its tags'
@@ -1087,6 +1097,8 @@ answer. 120 an hour from one network (`429 slow-down`). The answer by `kind`:
 
 - `player`: `{ player: { tag, name, king, country, adorn?, badges?, pitches } }`,
   what the card already shows the players on a pitch (`pitches` its `p`), never the account id, address or city.
+  `pitches` are each pitch's typed name, else its tag; the signed card (`card.mjs`
+  `pitchesOf`) takes only names the game makes until the pitch server takes these too.
 - `pitch`: `{ pitch }`, its card (`pitch/<code>`'s, without `code`, `point` and `mine`)
   with `join`, true for an Open or Open nearby pitch that has not faded, and `players`.
   Only then does it carry `code`: an Invite only pitch shows its name and mode, never its

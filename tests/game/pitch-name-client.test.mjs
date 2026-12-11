@@ -1,9 +1,10 @@
-// A pitch's own name (2.1; src/net/pitch-names.js), in a real browser on this machine:
-// with the names switch off a new pitch's lobby shows no name; with it on, the maker
-// of a new pitch sees its scene-themed name in the lobby, and SPIN AGAIN turns it. The
-// name picker for players and teams is tests/game/settings-client.test.mjs. The pitch
-// server is tools/pitch-dev.mjs. Skipped with a notice when Playwright's Chromium is
-// not installed.
+// A pitch's own name (3.0; src/net/pitch-names.js), in a real browser on this machine:
+// with the names switch off a new pitch's lobby shows no name; with it on, nothing is
+// spun either (a pitch goes by its tag or a typed name: tests/game/finding-client.test.mjs
+// "typed names (3.0)"), and the lobby has no SPIN AGAIN. The name picker for players
+// and teams is tests/game/settings-client.test.mjs. The pitch server is
+// tools/pitch-dev.mjs. Skipped with a notice when Playwright's Chromium is not
+// installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -66,49 +67,29 @@ browserTest("a new pitch: no name with accounts off", async () => {
   await page.context().close();
 });
 
+// Jamie, 2026-12-10: "the pitches should either be known by their tag, or a name given
+// to them. Never the name generator."
 browserTest(
-  "a new pitch with accounts on: its maker sees a scene's name, SPIN AGAIN turns it, a joiner sees it",
+  "a new pitch with accounts on: nothing is spun, and there is no SPIN AGAIN",
   async () => {
     const code = makePitchCode();
     const page = await lobbyPage(code, "&social=accounts,names");
-    const name = page.locator("[data-test=lobby-pitch-name-text]");
-    await page.waitForFunction(
-      () =>
-        document.querySelector("[data-test=lobby-pitch-name-text]")
-          ?.textContent,
+    await page.waitForTimeout(500);
+    assert.equal(
+      await page.evaluate(
+        () => window.__kubb.pitch.room.doc?.pitchName ?? null,
+      ),
       null,
-      { timeout: 10000 },
-    );
-    const first = await name.textContent();
-    assert.match(first, /^[A-Z][a-z]+ [A-Z][a-z]+$/);
-    const spin = page.locator("[data-test=lobby-pitch-name-spin]");
-    assert.equal(await spin.textContent(), "SPIN AGAIN");
-    await spin.click();
-    await page.waitForFunction(
-      (f) =>
-        document.querySelector("[data-test=lobby-pitch-name-text]")
-          ?.textContent !== f,
-      first,
-      { timeout: 10000 },
-    );
-    const second = await name.textContent();
-
-    // another player arriving reads it from the document, with no SPIN AGAIN
-    const other = await lobbyPage(code, "&social=accounts,names");
-    await other.waitForFunction(
-      (n) =>
-        document.querySelector("[data-test=lobby-pitch-name-text]")
-          ?.textContent === n,
-      second,
-      { timeout: 10000 },
     );
     assert.equal(
-      await other.locator("[data-test=lobby-pitch-name-spin]").isHidden(),
+      await page.locator("[data-test=lobby-pitch-name]").isHidden(),
       true,
     );
+    assert.equal(
+      await page.locator("[data-test=lobby-pitch-name-spin]").count(),
+      0,
+    );
     assert.deepEqual(page.errors, []);
-    assert.deepEqual(other.errors, []);
     await page.context().close();
-    await other.context().close();
   },
 );

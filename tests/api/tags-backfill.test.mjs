@@ -52,6 +52,7 @@ test("targetsOf: what should carry a tag", () => {
       "player",
       "pitch",
       "pitch",
+      "pitch", // a Quick Pitch's too (2026-12-10)
       "game",
       "game",
       "game",
@@ -65,7 +66,7 @@ test("a dry run counts and writes nothing; the run gives each one tag; again giv
   const dry = await backfillTags({ rows: rows(), tags, now: () => NOW });
   assert.deepEqual(dry, {
     players: { had: 0, given: 2, failed: 0 },
-    pitches: { had: 0, given: 2, failed: 0 },
+    pitches: { had: 0, given: 3, failed: 0 },
     pitchGames: { had: 0, given: 3, failed: 0 },
     deviceGames: { had: 0, given: 1, failed: 0 },
   });
@@ -81,8 +82,8 @@ test("a dry run counts and writes nothing; the run gives each one tag; again giv
   const tagRows = [...store.items.values()].filter((r) =>
     r.pk.startsWith("tag#"),
   );
-  assert.equal(tagRows.length, 8);
-  assert.equal(new Set(tagRows.map((r) => r.pk)).size, 8);
+  assert.equal(tagRows.length, 9);
+  assert.equal(new Set(tagRows.map((r) => r.pk)).size, 9);
   for (const r of tagRows) assert.ok(await tags.resolve(r.pk.slice(4)));
 
   const again = await backfillTags({
@@ -93,8 +94,41 @@ test("a dry run counts and writes nothing; the run gives each one tag; again giv
   });
   assert.deepEqual(again, {
     players: { had: 2, given: 0, failed: 0 },
-    pitches: { had: 2, given: 0, failed: 0 },
+    pitches: { had: 3, given: 0, failed: 0 },
     pitchGames: { had: 3, given: 0, failed: 0 },
     deviceGames: { had: 1, given: 0, failed: 0 },
   });
+});
+
+test("a pitch record keeps its tag (the link previews read it), only where it is", async () => {
+  const { store, tags } = setup();
+  // the accounts table holds the records; the rest are rows the scan reads
+  for (const r of ROWS.filter((r) => r.sk === "place")) await store.put(r);
+  // one taken away since the scan read it
+  await store.del("pitch#BBBB", "place");
+  await backfillTags({
+    rows: rows(),
+    tags,
+    store,
+    write: true,
+    now: () => NOW,
+  });
+  for (const code of ["AAAA", "CCCC"]) {
+    const tag = await tags.tagFor(pitchTarget(code));
+    assert.match(tag, /^#[2-9A-HJKMNP-TV-Z]{8}$/);
+    assert.equal((await store.get(`pitch#${code}`, "place")).tag, tag);
+  }
+  // never a record made where there was none
+  assert.equal(await store.get("pitch#BBBB", "place"), null);
+  // a dry run writes nothing
+  const fresh = setup();
+  for (const r of ROWS.filter((r) => r.sk === "place"))
+    await fresh.store.put(r);
+  await backfillTags({
+    rows: rows(),
+    tags: fresh.tags,
+    store: fresh.store,
+    now: () => NOW,
+  });
+  assert.equal((await fresh.store.get("pitch#AAAA", "place")).tag, undefined);
 });
