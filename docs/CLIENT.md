@@ -1397,15 +1397,20 @@ account/pitches` (the latest game first), each "Beach · made it · last game to
   rows on the tag page. "Nobody has that tag." or "Couldn't load this player. Check the
   connection and try again." with TRY AGAIN.
 - **The pitch card** (`openPitchCard`, the one way in for every caller: Pick a pitch, the
-  lobby's head, Your pitches, profile rows, a Player page). From `GET pitch/<code>`
+  lobby's head, Your pitches, profile rows, a Player page). It is a page of its own, full screen on a phone and a computer, with the
+  board's head ("Pitch" and DONE) and its own history entry: the browser's back and DONE
+  both return to what opened it (Pick a pitch at the same scroll and filter). Who played
+  here (SEE ALL) is a page under it with BACK, its own history entry too. A picker or a
+  confirm opened from it stands over it: one stacking order, page < sheet < confirm
+  (`--layer-page`, `--layer-sheet`, `--layer-confirm` in `public/game.css`). From `GET pitch/<code>`
   (maker, you, on and players inside `pitch`) with `GET pitch/<code>/players?sort=games`
-  and, signed in, `GET account/watch`. The head: the scene's flat picture, the name (else
+  and, signed in, `GET account/watch`. The head: the scene's picture (`src/ui/scene-picture.js`), the name (else
   the tag: a pitch known by its tag shows it once), "<Scene> · <Invite|Open|Nearby>" and
   a lock before PIN when it has one, the tag with COPY under a name and SHARE (none for a
   Quick Pitch), then "<n> games · last one <day> · <n> on now" ("you played <n>" in the
   second place on a pitch you did not make; "nobody on now"). Made by (not your own): the
   maker's face, name and "made it <when>", opening their page. Played here: the count,
-  the top 4 (you as "You"), "<n> games" each, SEE ALL <n> to a sheet of all of them (Most
+  the top 4 (you as "You"), "<n> games" each, SEE ALL <n> to a page of all of them (Most
   games, Last played; 20 at a time, SHOW <n> MORE; "Made it" on the maker's row); none:
   "Nobody signed in has played here yet." No Played here on a Quick Pitch. **Following**
   (signed in only, Jamie, 2026-12-11: "you can only follow a pitch if you have an

@@ -933,7 +933,8 @@ the game says "computer" until that rename is made everywhere.
   PULL UP STAKES are. A signed-out player sees no list.
 - **A pitch's card** (web 1.77.0, rebuilt in web 1.92.0 to the 3.0 polish's PitchCard
   board, `src/ui/pitch-card.js`; docs/CLIENT.md "You, other players and the pitch card"
-  has its words): built from `GET /api/pitch/<code>` and `GET
+  has its words), a page of its own with a history entry (back and DONE return to Pick a
+  pitch at its scroll and filter; who played here is a page under it), built from `GET /api/pitch/<code>` and `GET
 /api/pitch/<code>/players`: the scene's picture, the name, "<Scene> · <Mode>", the
   facts, Made by, Played here (top 4, SEE ALL), Following (signed in) and OPEN. The
   owner alone (`mine`) sees the band: the scene with CHANGE SCENE, the PIN's digits
