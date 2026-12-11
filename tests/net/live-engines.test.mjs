@@ -81,9 +81,11 @@ test("the registry's live set: the newest and the older engines marked live", ()
 });
 
 test("a page announces the newest and the live older engine", () => {
+  // the whole version and the features (engine 3.0.3: "3.0.3+engines", botNames)
   assert.deepEqual(page, {
-    engine: `${ENGINE}+engines`,
+    engine: `${newest.call("engineVersion").version}+engines`,
     engines: [ENGINE, OLD],
+    features: ["botNames"],
   });
   assert.deepEqual(carriedBy(page), [ENGINE, OLD]);
 });
@@ -108,6 +110,7 @@ test("a page and a player on the older engine alone play the older one, host eit
   assert.deepEqual(announce([ENGINE, OLD], OLD), {
     engine: `${OLD}+engines`,
     engines: [ENGINE, OLD],
+    features: ["botNames"],
   });
   // START on the older engine lets everyone in; on the newest it would not
   const spoken = speakAs(mixed, OLD);

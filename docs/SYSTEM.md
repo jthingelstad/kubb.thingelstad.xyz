@@ -141,9 +141,9 @@ together, six at most, each computer at its own level (the engine's docs/PITCH.m
 "Computer seats"). The lobby's parts (`src/ui/lobby.js` `seatRow`, `game.css` `.seat`):
 
 - **ADD COMPUTER** (plain, small, 17 px) under JOIN in each team's panel, the host's only:
-  a seat last in that team's throwing order at **Club**, its name a generated player name
-  from the host's own draw that nobody on the pitch has (`pitch.addComputer` with
-  `name`; the engine keeps a seat's name unlike the other seats' only). Off when the team holds six, people and seats together;
+  a seat last in that team's throwing order at **Club**, with no name of its own
+  (`pitch.addComputer`, engine 3.0.3): the lineup names it, "Club Bot" (docs/MULTIPLAYER.md
+  "Bot names"). Off when the team holds six, people and seats together;
   the count in the team's head is of both (`3 of 6`).
 - **A seat's row, the host's**, in its place in the team's list (members and seats in
   throwing order), three lines inside the team's panel, 6 px apart, a 2 px ink rule over

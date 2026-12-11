@@ -88,11 +88,19 @@ export function pitchSafeName(names, kind, text, safe, typed = false) {
 // default) stays; a member's typed name stays when the engine's names.check passed it
 // on that member (`members[i].me.name` in `passing`: the pitch server let it through
 // from a signed card, PROTOCOL.md 6b), and so does a member's card name (`cards`, id to
-// name: Pitch.cardNameOf, the name the lobby shows them by); anything else is "Player n"
+// name: Pitch.cardNameOf, the name the lobby shows them by); a computer seat's bot name
+// ("Club Bot", engine 3.0.3: `bot(name)`) stays; anything else is "Player n"
 // (`fallback(n)`).
 export function checkedLineup(
   lu,
-  { members = [], passing, passes, fallback, cards = new Map() },
+  {
+    members = [],
+    passing,
+    passes,
+    bot = () => false,
+    fallback,
+    cards = new Map(),
+  },
 ) {
   if (!lu) return lu;
   const typed = new Map(cards);
@@ -109,7 +117,9 @@ export function checkedLineup(
   const players = {};
   for (const s of ["A", "B"])
     players[s] = (lu.players[s] ?? []).map((p, k) =>
-      passes(p.name) || (!p.cpu && typed.get(p.id) === p.name)
+      passes(p.name) ||
+      (p.cpu && bot(p.name)) ||
+      (!p.cpu && typed.get(p.id) === p.name)
         ? p
         : { ...p, name: fallback(k + 1) },
     );

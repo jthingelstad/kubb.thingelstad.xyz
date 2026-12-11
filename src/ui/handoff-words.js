@@ -7,7 +7,7 @@
 // what the thrower faces, from the engine's own state (the session's need), in
 // plain words: the counts as words up to ten. The design left the line to the
 // engine session, which decided it (2026-11-22).
-import { bot } from "./bot-words.js";
+import { bot, saysBot } from "./bot-words.js";
 
 const COUNT = [
   "no",
@@ -122,6 +122,8 @@ export function handoffTitle(name, mine) {
 const LEVEL = { kid: "Kid", beginner: "Beginner", club: "Club", pro: "Pro" };
 export function handoffCpu(card) {
   if (!card?.throwerCpu || !card.thrower) return null;
+  // "Club Bot throws first": the name says it (engine 3.0.3)
+  if (saysBot(card.thrower)) return `${card.thrower} throws first`;
   const level = LEVEL[card.throwerLevel] ?? card.throwerLevel;
   return `${card.thrower} throws first · ${bot("computer")}${level ? ` · ${level}` : ""}`;
 }

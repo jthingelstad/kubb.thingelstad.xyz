@@ -185,8 +185,9 @@ export function isSeat(id) {
   return v;
 }
 
-// A seat on `side` at `level`, last in its order, named from the host's own `seed` (a
-// whole number) unlike every other seat, or `name` when it is a generated player name.
+// A seat on `side` at `level`, last in its order. Since engine 3.0.3 a host passes no
+// `seed` or `name`: the seat keeps none and the lineup names it ("Club Bot"). `name`, a
+// generated player name, is still kept when given; `seed` is ignored.
 export const addComputer = (doc, side, level, { seed, name } = {}) =>
   write("addComputer", {
     doc,
@@ -230,8 +231,12 @@ export function openListing(doc, members, { over = false } = {}) {
   return value;
 }
 
-// Who plays: { players, cpu } or null when nobody is on a team.
-export const lineup = (doc, members) => roomCall("lineup", { doc, members });
+// Who plays: { players, cpu } or null when nobody is on a team. `members`: every member
+// on the pitch, watchers too, each with its `me`; `engine`: the next match's (engineFor).
+// Since 3.0.3 a seat with no kept name is "Club Bot" when every member announces
+// "botNames", else a generated name from its seat ("Computer" on an engine before 3.0).
+export const lineup = (doc, members, engine = null) =>
+  roomCall("lineup", { doc, members, ...(engine ? { engine } : {}) });
 
 // The engine's newMatch options for a lineup, on engine `mm` (the room's).
 export const matchOptions = (doc, lineup, { seed, start }, mm) =>

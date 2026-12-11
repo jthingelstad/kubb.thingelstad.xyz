@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "1.88.0",
+    "date": "2026-12-10",
+    "engine": "3.0.3",
+    "notes": [
+      "Bots are now named by their level: Beginner Bot, Club Bot, Pro Bot."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "3.0.3",
+    "date": "2026-12-10",
+    "throws": "same",
+    "notes": [
+      "Play is unchanged. A bot is named by its level, like Club Bot, with a number for a second bot of the same level on a team."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.87.2",
     "date": "2026-12-10",
     "engine": "3.0.2",

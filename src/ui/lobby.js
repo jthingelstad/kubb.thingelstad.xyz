@@ -585,6 +585,7 @@ export class Lobby {
           id,
           seat: true,
           name: st.seatName?.(id) ?? botName(comps[id].level),
+          isBot: !!st.seatIsBot?.(id),
           level,
           shownLevel: kid ? "kid" : level,
           first: i === 0,
@@ -919,17 +920,25 @@ function seatRow(
   // with the `bots` words on, the seat already says "bot": the mark is not said or
   // written twice ("Plucky Poplar BOT · Pro")
   const saysBot = bot("computer") !== "computer";
-  const spoken =
-    seatSpoken(r.name, r.shownLevel, r.place, r.of, side) +
-    (bots && !saysBot ? `, ${FIND_WORDS.botSpoken}` : "");
-  const kind = bots && saysBot ? "" : ` · ${bot("computer")}`;
-  const botTag = bots
-    ? h(
-        "span.tag.bot",
-        { "data-test": "seat-bot", "aria-hidden": "true" },
-        FIND_WORDS.bot,
+  // a name that says Bot itself ("Club Bot", engine 3.0.3) carries no mark at all: the
+  // level is in the name (a generated seat name keeps the mark)
+  const named = !!r.isBot;
+  const spoken = named
+    ? seatSpoken(r.name, r.shownLevel, r.place, r.of, side).replace(
+        `, ${bot("computer")},`,
+        ",",
       )
-    : null;
+    : seatSpoken(r.name, r.shownLevel, r.place, r.of, side) +
+      (bots && !saysBot ? `, ${FIND_WORDS.botSpoken}` : "");
+  const kind = named || (bots && saysBot) ? "" : ` · ${bot("computer")}`;
+  const botTag =
+    bots && !named
+      ? h(
+          "span.tag.bot",
+          { "data-test": "seat-bot", "aria-hidden": "true" },
+          FIND_WORDS.bot,
+        )
+      : null;
   const base = {
     role: "group",
     "aria-label": spoken,
@@ -945,7 +954,10 @@ function seatRow(
       face,
       nameEl(r.name, player),
       botTag,
-      h("span.seat-what", `${kind} · ${LEVEL_WORD[r.shownLevel]}`),
+      // "Club Bot" says its level too: the level only where it differs (a Kid match)
+      named && r.shownLevel === r.level
+        ? null
+        : h("span.seat-what", `${kind} · ${LEVEL_WORD[r.shownLevel]}`),
     );
   const k = (what) => `${r.id}:${what}`;
   const level =

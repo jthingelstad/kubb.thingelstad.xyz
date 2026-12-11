@@ -5,7 +5,7 @@
 // takes the pitch's snapshot when this browser is out of step. The rules of who acts and
 // the lobby document's reducers are the engine's (vendor/engine/room/), through
 // src/net/seats.js and lobby.js.
-import { bot, botName, botLevelOf } from "../ui/bot-words.js";
+import { bot, botName, botLevelOf, saysBot } from "../ui/bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { startStamp } from "../game/clock.js";
 import {
@@ -1954,17 +1954,12 @@ export class Pitch {
 
   async addSeat(side, level = "club") {
     if (!this.room?.isHost() || this.mode !== "lobby") return;
-    // the seat's name: a generated player name no one on the pitch has (engine
-    // 0.17.0's addComputer keeps it unlike the other seats' only), from the host's own
-    // draw; the engine rolls one from the seed should this find none
-    const seed = Math.floor(Math.random() * 2 ** 31);
+    // no name and no seed (engine 3.0.3): the seat has none in the document, and the
+    // lineup names it ("Club Bot", or a generated name while a member takes none)
     let id = null;
     const r = await this.write((d) => {
       const before = new Set(Object.keys(lobbyOf(d).computers ?? {}));
-      const out = addComputer(d, side, level, {
-        seed,
-        name: this.freshSeatName(d),
-      });
+      const out = addComputer(d, side, level);
       id = out
         ? (Object.keys(out.computers ?? {}).find((k) => !before.has(k)) ?? null)
         : null;
@@ -1977,21 +1972,6 @@ export class Pitch {
     }
     this.renderLobby();
     if (id) this.lobby.announce(SEAT_SAYS.add(this.seatName(id), side, level));
-  }
-
-  freshSeatName(doc) {
-    const taken = new Set(
-      [
-        ...this.room.members.map((m) => this.shownNames().plain.get(m.id)),
-        ...Object.values(lobbyOf(doc).computers ?? {}).map((c) => c.name),
-        this.name,
-      ].filter(Boolean),
-    );
-    for (let i = 0; i < 20; i++) {
-      const t = this.names.roll("player").text;
-      if (!taken.has(t)) return t;
-    }
-    return undefined;
   }
 
   async seatLevel(id, level) {
@@ -2020,13 +2000,46 @@ export class Pitch {
     if (r) this.lobby.announce(SEAT_SAYS.remove(name));
   }
 
-  // A seat's name as the lobby shows it: the document's when the engine passes it (a
-  // generated player name, names.check's `computers.<id>.name`), else "Computer".
+  // A seat's name as the lobby shows it: the lineup's (engine 3.0.3: "Club Bot" by its
+  // level, a kept generated name, or one rolled from the seat while a member takes no
+  // bot names), when it passes the engine's check; else the level's bot words.
   seatName(id) {
-    const n = this.room?.doc?.computers?.[id]?.name;
-    return typeof n === "string" && this.docNames().has(`computers.${id}.name`)
-      ? n
-      : botName(this.room?.doc?.computers?.[id]?.level);
+    const p = (this.lobbyLineup()?.players?.[this.seatSide(id)] ?? []).find(
+      (x) => x.cpu && x.id === id,
+    );
+    const n = p?.name;
+    if (
+      typeof n === "string" &&
+      (this.names.isBot(n) || this.names.passes("player", n))
+    )
+      return n;
+    return botName(this.room?.doc?.computers?.[id]?.level);
+  }
+
+  seatSide(id) {
+    const t = lobbyOf(this.room?.doc).teams ?? {};
+    return t.A?.includes(id) ? "A" : "B";
+  }
+
+  // The lineup as the lobby shows it and START takes it (pitch.lineup, engine 3.0.3):
+  // every member on the pitch, watchers too, as the pitch has them (not speakAs's
+  // copy), on the next match's engine. Kept while the document, members and engine are
+  // the same.
+  lobbyLineup() {
+    const r = this.room;
+    if (!r?.doc) return null;
+    const engine = this.roomEngine().engine ?? null;
+    const k = this.lineupKey;
+    if (k && k.doc === r.doc && k.members === r.members && k.engine === engine)
+      return k.value;
+    let value = null;
+    try {
+      value = lineup(r.doc, r.members, engine);
+    } catch {
+      value = null;
+    }
+    this.lineupKey = { doc: r.doc, members: r.members, engine, value };
+    return value;
   }
 
   async setOption(k, v) {
@@ -2263,6 +2276,7 @@ export class Pitch {
       members: this.room?.members ?? [],
       passing: this.docNames(),
       passes: (name) => this.names.passes("player", name),
+      bot: (name) => this.names.isBot(name),
       fallback: playerDefault,
       cards,
     });
@@ -2310,6 +2324,8 @@ export class Pitch {
       pitchTag: this.pitchTag(),
       teamName: (side) => this.teamNameOf(side),
       seatName: (id) => this.seatName(id),
+      // the name says Bot itself ("Club Bot", engine 3.0.3): no bot mark beside it
+      seatIsBot: (id) => this.names.isBot(this.seatName(id)),
       // 2.1: the others' cards and the bot mark (socialOn("pitches"))
       bots: !!this.pitches,
       cardOf: this.pitches ? (id) => this.cardShown(id) : null,
@@ -2327,7 +2343,9 @@ export class Pitch {
 
   // ---------- the room's engine (docs/ENGINES.md "Playing together") ----------
 
-  // What this browser announces while the room's engine is `engine` (null: not known).
+  // What this browser announces while the room's engine is `engine` (null: not known):
+  // since engine 3.0.3 { engine: "3.0.3+engines", engines, features: ["botNames"] }, so
+  // every `me` (on join and each speak) says it takes bot names, with the whole version.
   announcement(engine) {
     return announce(this.carries, engine) ?? { engine: ENGINE };
   }
@@ -2340,7 +2358,9 @@ export class Pitch {
     const me = room.me || {};
     if (
       me.engine === a.engine &&
-      JSON.stringify(me.engines ?? null) === JSON.stringify(a.engines ?? null)
+      JSON.stringify(me.engines ?? null) ===
+        JSON.stringify(a.engines ?? null) &&
+      JSON.stringify(me.features ?? null) === JSON.stringify(a.features ?? null)
     )
       return;
     room.setMe(a);
@@ -2547,12 +2567,14 @@ export class Pitch {
     const doc = room.doc;
     // every name the match takes passes the check here first, so an honest host never
     // starts a match the pitch server would refuse (docs/MULTIPLAYER.md "Names")
-    let lu = this.checkedLineup(lineup(doc, room.members));
+    const e = this.roomEngine();
+    // the seats with no kept name are named by the lineup (engine 3.0.3), on the
+    // match's engine, from every member on the pitch
+    let lu = this.checkedLineup(lineup(doc, room.members, e.engine));
     if (!lu) {
       this.lobby.say("Nobody is on a team yet.");
       return;
     }
-    const e = this.roomEngine();
     if (!e.engine) {
       this.note("start-refused", e.missing.length, e.unknown.length);
       this.lobbyEngine();
@@ -4232,12 +4254,19 @@ export class Pitch {
       // a computer player in a team (engine 0.17): its name and level
       // (a side the computer plays whole still says COMPUTER THROWS)
       const th = need.setup?.thrower;
-      if (th?.cpu && ctx.cpu !== need.side)
+      if (th?.cpu && ctx.cpu !== need.side) {
+        const who =
+          (th.key && this.nameOf(th.key)) || th.name || bot("COMPUTER");
+        // "CLUB BOT THROWS": a name that says Bot carries no mark (engine 3.0.3)
         return {
-          text: `${(th.key && this.nameOf(th.key)) || th.name || bot("COMPUTER")} THROWS · ${bot("COMPUTER")} · ${LEVEL_WORD[th.level] ?? th.level ?? ""}`.toUpperCase(),
+          text: (saysBot(who)
+            ? `${who} THROWS`
+            : `${who} THROWS · ${bot("COMPUTER")} · ${LEVEL_WORD[th.level] ?? th.level ?? ""}`
+          ).toUpperCase(),
           mine: false,
           cpu: true,
         };
+      }
       return { text: bot("COMPUTER THROWS"), mine: false };
     }
     const mine = !this.refused && mayAct(need, ctx, this.you);

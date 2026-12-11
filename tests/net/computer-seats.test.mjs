@@ -14,6 +14,7 @@ import {
   SEAT_LEVELS,
   TEAM_MAX,
   addComputer,
+  announce,
   isSeat,
   joinTeam,
   lineup,
@@ -30,6 +31,7 @@ import {
   startMatch,
 } from "../../src/net/lobby.js";
 import { controlFor, mayAct, shownActor } from "../../src/net/seats.js";
+import { checkedLineup } from "../../src/net/pitch-names.js";
 import {
   seatLine,
   seatSpoken,
@@ -68,17 +70,24 @@ test("2 v 2: each person with a pro partner, named, in throwing order", () => {
     A: ["jamie001", "cpu:1"],
     B: ["tyler001", "cpu:2"],
   });
+  // since engine 3.0.3 a seat keeps no name: the lineup names it
   for (const id of ["cpu:1", "cpu:2"]) {
     assert.equal(l.computers[id].level, "pro");
-    assert.equal(
-      engine.call("names.valid", { kind: "player", text: l.computers[id].name })
-        .ok,
-      true,
-    );
+    assert.equal(l.computers[id].name, undefined);
   }
-  assert.notEqual(l.computers["cpu:1"].name, l.computers["cpu:2"].name);
-  // the lineup has each seat in its place, cpu and its level kept
+  // the lineup has each seat in its place, cpu and its level kept; these members
+  // announce no bot names, so each seat has a generated name from its seat
   const lu = lineup(d, members);
+  const seatNames = ["A", "B"].map(
+    (s) => lu.players[s].find((p) => p.cpu).name,
+  );
+  for (const n of seatNames)
+    assert.equal(
+      engine.call("names.valid", { kind: "player", text: n }).ok,
+      true,
+      n,
+    );
+  assert.notEqual(seatNames[0], seatNames[1]);
   assert.equal(lu.cpu, null);
   assert.deepEqual(
     lu.players.A.map((p) => [p.id, !!p.cpu, p.level]),
@@ -109,7 +118,7 @@ test("2 v 2: each person with a pro partner, named, in throwing order", () => {
   });
   assert.deepEqual(s.match.players.B[1], {
     id: "cpu:2",
-    name: l.computers["cpu:2"].name,
+    name: seatNames[1],
     cpu: true,
     level: "pro",
   });
@@ -266,7 +275,8 @@ test("a seat's name the engine refuses is shown as Computer (names.check)", () =
   };
   const out = engine.call("names.check", { document: typed, members: [] });
   const from = (p) => out.names.find((n) => n.from === p);
-  assert.equal(from("computers.cpu:1.name").ok, true);
+  // cpu:1 keeps no name (engine 3.0.3), so there is nothing of it to check
+  assert.equal(from("computers.cpu:1.name"), undefined);
   assert.equal(from("computers.cpu:2.name").ok, false);
   // and the lobby's own lobbyOf drops it
   assert.equal(lobbyOf(typed).computers["cpu:2"].name, undefined);
@@ -329,5 +339,46 @@ test("the room's engine is the people's: a seat carries none, and the engine lea
   assert.deepEqual(
     { engine: raw.engine, missing: raw.missing, unknown: raw.unknown },
     found,
+  );
+});
+
+test("bot names (engine 3.0.3): a seat is named by its level when every member takes them", () => {
+  const d = seated();
+  const taking = members.map((m) => ({
+    ...m,
+    me: { ...m.me, ...announce([ENGINE], ENGINE) },
+  }));
+  assert.deepEqual(announce([ENGINE], ENGINE).features, ["botNames"]);
+  const lu = lineup(d, taking, ENGINE);
+  assert.deepEqual(
+    ["A", "B"].map((s) => lu.players[s].find((p) => p.cpu).name),
+    ["Pro Bot", "Pro Bot"],
+  );
+  // a second seat of a level on a side is numbered
+  const more = addComputer(d, "A", "pro");
+  assert.deepEqual(
+    lineup(more, taking, ENGINE)
+      .players.A.filter((p) => p.cpu)
+      .map((p) => p.name),
+    ["Pro Bot", "Pro Bot 2"],
+  );
+  // one member (or watcher) that does not announce it: generated names
+  const watcher = { id: "watch001", connected: true, me: me("Brave Birch") };
+  const mixed = lineup(d, [...taking, watcher], ENGINE);
+  assert.notEqual(mixed.players.A.find((p) => p.cpu).name, "Pro Bot");
+  // START keeps a bot name on a seat (checkedLineup), and a person's never
+  const checked = checkedLineup(lu, {
+    members: taking,
+    passing: new Set(),
+    passes: () => false,
+    bot: (n) => !!engine.call("names.valid", { kind: "player", text: n }).bot,
+    fallback: (n) => `Player ${n}`,
+  });
+  assert.equal(checked.players.A.find((p) => p.cpu).name, "Pro Bot");
+  assert.equal(checked.players.A[0].name, "Player 1");
+  // the solo card's bot side
+  assert.equal(
+    engine.call("names.botName", { level: "club" }).name,
+    "Club Bot",
   );
 });
