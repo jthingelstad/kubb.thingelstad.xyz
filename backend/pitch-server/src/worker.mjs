@@ -6,7 +6,7 @@
 //   GET /ws?pitch=<code>         WebSocket upgrade, to the pitch's PitchDO by name
 //   GET /open                    the open games list (JSON, CORS for the site origins)
 //   GET /live                    every pitch with someone on it, for the api alone (signed
-//                                with PUSH_SECRET; PROTOCOL.md section 5 "live")
+//                                with CARD_KEY; PROTOCOL.md section 5 "live")
 //   GET|POST /dev/pitch?pitch=   local only: a pitch's stats, or ?op=wipe (needs DEV_KEY,
 //                                which only `wrangler dev`'s .dev.vars sets)
 import { PITCH_CODE } from "../core.mjs";
@@ -72,8 +72,10 @@ async function openGames(request, env, origin, allowed) {
 
 // GET /live (server 33; PROTOCOL.md section 5 "live"): every pitch with someone on it,
 // for the api's ranked list of pitches. The api alone reads it: the request carries
-// `x-live-at` (ms) and `x-live-signature: sha256=<hex HMAC-SHA256 of "live <at>", key
-// PUSH_SECRET>`, `at` within LIVE_SKEW_MS of now. A Worker with no secret (the `pitch`
+// `x-live-at` (ms) and `x-live-signature: sha256=<hex HMAC-SHA256 of "throwing-wood live
+// <at>", key CARD_KEY>` (server 34: the key the api's client function already holds to
+// sign cards, so it never needs the push key), `at` within LIVE_SKEW_MS of now. A Worker
+// with no key (the `pitch`
 // address) answers 404, as does a bad or old signature: nothing says the path exists.
 export const LIVE_SKEW_MS = 5 * 60 * 1000;
 
@@ -82,14 +84,14 @@ export async function liveOk(request, secret, now = Date.now()) {
   const at = request.headers.get("x-live-at") ?? "";
   if (!/^\d{1,15}$/.test(at) || Math.abs(now - Number(at)) > LIVE_SKEW_MS)
     return false;
-  const want = `sha256=${await sign(secret, `live ${at}`)}`;
+  const want = `sha256=${await sign(secret, `throwing-wood live ${at}`)}`;
   return sameKey(request.headers.get("x-live-signature") ?? "", want);
 }
 
 async function livePitches(request, env) {
   if (request.method !== "GET") return text("not found", 404);
   const now = Date.now();
-  if (!(await liveOk(request, env.PUSH_SECRET, now)))
+  if (!(await liveOk(request, env.CARD_KEY, now)))
     return text("not found", 404);
   const lobby = env.LOBBY.get(env.LOBBY.idFromName("open"));
   const pitches = await lobby.live(now);
