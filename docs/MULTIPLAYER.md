@@ -28,24 +28,25 @@ the calls that are not live (replays, reels, shares, reports, records) are the a
 
 A device that has never played (no throw of its own kept: `firstVisit`, the `throwsMade`
 pref the nudge counts) arriving on someone else's pitch sees one card before the lobby
-(the Throwing Wood 1.0 design, "Pitch link welcome"; `src/ui/welcome.js`, its words in
-`WELCOME_WORDS`). Since web 1.58.0 it shows the pitch first (the Arriving board): the
-pitch's scene as a picture, "YOU'RE INVITED · <SCENE>", the pitch's name as its title (or,
-on a pitch with no name, "<host> invited you to a game of kubb", "You’re invited to a game
-of kubb" until the pitch says who hosts), "<host> asked you to throw wood on their pitch.",
-who is already on a side ("Brave Birch · Team A", a bot seat by its name), the landing
-page's two sentences on kubb, "You'll play as" over the device's
-generated name with SETTINGS beside it, no CHANGE (web 1.82.0: changed in Settings, as in the lobby), JOIN THE GAME
-(the lobby), and the quiet JUST WATCH (the same link with `?observe=1`,
-docs/OBSERVER.md) and HOW TO THROW (the how-to, then the welcome again). The page has
-joined the pitch underneath, so the host sees the name (on the Watching line while the
-card is up: a player with no side). JUST WATCH sends `leave` for that player member before
-it opens the link as an observer, so the visitor stays one member (`Pitch.switchRole`;
-JOIN THIS PITCH does the same the other way); JOIN THE GAME keeps the member it is. The host who made the pitch
-(`room.isHost()` at `v` 0) goes straight to the lobby, and a device that has played
-before never sees it; the first visit's automatic HOW TO THROW is not shown on a pitch
-link to a new device (the welcome offers it). Arriving mid-match, the match takes the
-screen; JOIN THE GAME then only closes the card.
+(`src/ui/welcome.js`, its words in `WELCOME_WORDS`). Since web 1.93.0 it is the 3.0
+polish's Join board, "Signed out: play as a guest": BACK (home), the pitch first (its
+scene's picture, its name, else its tag, a Quick Pitch "Quick Pitch", and one line,
+`arrivingLine`: "Beach · 🔒 PIN · Sam playing", the scene's name, a lock for a PIN, then
+who is on a side), "Jump in as a guest?", the device's generated name with its face and
+"A name we picked for you." (nothing is typed), PLAY AS GUEST (the go button: the lobby),
+SIGN IN outlined with "Sign in to keep this game, earn badges and follow <pitch>." under
+it, and the quiet JUST WATCH (the same link with `?observe=1`, docs/OBSERVER.md) and HOW
+TO THROW (the how-to, then the welcome again) at the foot. Signed in, the title is "Jump
+in?", the name is the profile's ("Your profile's name."), the go button PLAY and there is
+no SIGN IN. SIGN IN opens the sign-in sheet and, once signed in, joins with the account.
+The page has joined the pitch underneath, so the host sees the name (on the Watching line
+while the card is up: a player with no side). JUST WATCH sends `leave` for that player
+member before it opens the link as an observer, so the visitor stays one member
+(`Pitch.switchRole`; JOIN THIS PITCH does the same the other way); PLAY AS GUEST keeps the
+member it is. The host who made the pitch (`room.isHost()` at `v` 0) goes straight to the
+lobby, and a device that has played before never sees it; the first visit's automatic HOW
+TO THROW is not shown on a pitch link to a new device (the welcome offers it). Arriving
+mid-match, the match takes the screen; PLAY AS GUEST then only closes the card.
 
 **Join with a code** (web 1.58.0, the Arriving board; `openJoinCode` in
 `src/ui/welcome.js`): a pitch's "No such pitch" card opens one sheet
@@ -990,15 +991,38 @@ still finds the pitch; with a PIN, someone new needs the link and the PIN to pla
   Every other player reads "This pitch has a PIN. Ask the host."; a host without the
   digits (took over, another device, a reload) reads "This pitch has a PIN. Only the
   device that set it can show it." Never on a house pitch.
-- **Arriving** (`pinGate`): a join refused `pin` makes no member, and the page stands a
-  card over itself: the scene, "YOU'RE INVITED · PARK", the pitch's name, "Mighty
-  Maple's pitch has a PIN. Ask them for it.", four boxes, JOIN, a number pad on a
-  touchscreen (a computer types), JUST WATCH and CANCEL. JOIN joins again on the same
-  socket with the PIN (`joinWithPin`; past three on one socket, a new socket). Wrong:
-  "That's not the PIN. Check with Mighty Maple.", the digits staying. Five wrong from one
-  place: "Too many tries. Try again in 10 minutes.", JOIN off until then. JUST WATCH
-  is the observer link, which asks for the PIN too. A member already on the pitch is
-  never asked.
+- **Arriving** (`pinGate`, the 3.0 polish's Join board, "The PIN, when the link has
+  none"): a join refused `pin` makes no member, and the page stands a card over itself:
+  BACK, the pitch's picture, name and line (as the welcome's), "PIN" over four boxes,
+  "Ask Mighty Maple for it.", a number pad on a touchscreen (1 to 9, 0 and DELETE; a
+  computer types), JOIN (lit when all four are in) and JUST WATCH quiet. JOIN joins again
+  on the same socket with the PIN (`joinWithPin`; past three on one socket, a new socket).
+  Wrong: the boxes shake (still under reduced motion) and "That is not it." shows, the
+  digits staying. Five wrong from one place: "Too many tries. Try again in 10 minutes.",
+  JOIN off until then. JUST WATCH is the observer link, which asks for the PIN too. A
+  member already on the pitch is never asked.
+- **A link that skips the PIN** (web 1.93.0, the Join board's "The owner shares"):
+  SHARE in the lobby opens "Share <pitch>" (`src/ui/share-pitch.js`): the message "Come
+  throw some wood on <pitch>." with the link, and for the pitch's owner who knows the
+  digits (the record's `pinCode`, or the PIN this device set) "Let the link skip the
+  PIN", on by default: "Anyone with this link gets in. Turn it off to make them ask you
+  for the PIN." On, the link sent is `/p/<code>#pin=4821`; the link shown never carries
+  the digits. Anyone else sees no box and "They will need the PIN from <maker>."; a pitch
+  with no PIN has neither. SHARE hands the message and link to the device's share sheet,
+  else copies them. A page opened with `#pin=NNNN` takes the digits, removes the fragment
+  from the address at once (`history.replaceState`) and answers the first `pin` refusal
+  with them, once; a wrong one shows the gate as above. The fragment never reaches a
+  server, and the link's preview never shows the PIN or the code.
+- **A dead link** (web 1.93.0, the Join board's "A dead link"; `src/ui/gone-pitch.js`):
+  a pitch the pitch server no longer has (`no-pitch`, 30 days with no game), whose record
+  faded, or a Quick Pitch from another day shows BACK, the pitch's scene faded, "This
+  pitch is gone.", one line ("Nobody played on it for 30 days, so its stakes came up.",
+  "Nobody played on it for a long time, so its stakes came up." for a faded record, "A
+  Quick Pitch lasts a day, so its stakes came up."), "Here are pitches with a game on.",
+  the Backyard row with PLAY, the first two of `GET pitches/list` with JOIN or WATCH, and
+  PICK A PITCH (home). The maker of a faded pitch sees OPEN AGAIN as the go button in
+  place of the list (`POST pitch/<code>/open-again`, API.md), and the page loads again.
+  A bad code is still "No such pitch".
 - **Playing now** shows a lock and "PIN" on a listed pitch whose entry has `pin: true`;
   its JOIN opens the link, whose welcome asks for the PIN.
 
@@ -1038,21 +1062,21 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
   (`replaced`, USE IT HERE reloads): a plain card with a way on. A build with no pitch
   server offers PLAY THE COMPUTER.
 - **The end**: the action that ends the match goes with `over: true`; there is nothing
-  else to send. Everyone gets the winner card at once (it never waits on `ok`), with
-  WATCH REPLAY played from the actions this browser holds. NEXT GAME (PLAY AGAIN before
-  web 1.56.0) is every player's
+  else to send. Everyone gets the end card at once (it never waits on `ok`; docs/CLIENT.md
+  "The end card"), with REPLAY played from the actions this browser holds. PLAY AGAIN
+  (NEXT GAME from web 1.56.0 to 1.92, PLAY AGAIN before) is every player's
   (engine 1.13.1; before, the host's REMATCH): it writes `backToLobby` with the match's
   winner and `again: true`, and the host's browser, seeing `again` between matches,
   starts the next match with the same teams and options at once (`startAgain`, once a
   match number). LOBBY, every player's too, goes back to the lobby without starting, to
-  change teams or options. An observer reads that the players can play again. HOME for
-  everyone.
+  change teams or options. An observer reads that the players can play again. HOME is on
+  MENU.
 - **No Games setting** (web 1.56.0; the canvas's "A pitch over time", Jamie,
   2026-12-09: "a pitch lasts as long as people play"). Every START is one game; the web's
   lobby has no Games row (`HIDDEN_ROWS`, and `optionRows` without `pitch`), the host's
-  kept best-of length is no longer written into a new pitch, and the winner card's go
-  button on a pitch is NEXT GAME (the Words board: PLAY AGAIN against a bot, NEXT GAME on
-  a pitch) with no series line. The pitch keeps the evening's running score instead:
+  kept best-of length is no longer written into a new pitch, and the end card's go
+  button is PLAY AGAIN on a pitch as against a bot (the MatchEnd board; NEXT GAME on a
+  pitch from web 1.56.0 to 1.92) with no series line. The pitch keeps the evening's running score instead:
   "Tonight: Team A 2 · Team B 1" under the lobby's title and on the watch card, from the
   pitch's games (`games` on the api's replay answer: each line's `v` is when the match
   ended, and only a verified result counts). An evening is a run of games with at most
@@ -1337,6 +1361,32 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   "Team A" in the match (a team name must be a generated one); the page shows its players
   joined instead, "Marta & Club Bot" (`sideNamesOf`: the header, the map's summary, the
   winner card).
+
+- **The end of a game, Your games and joining from a link** (web 1.93.0, the 3.0
+  polish's MatchEnd, Games and Join boards; docs/CLIENT.md "The end card" and "A pitch's
+  games and Your games", "The welcome" and "The PIN" above). The end card: one card at the
+  pitch's foot (head: the pitch's name or tag, "Quick Pitch · today only", "Backyard";
+  FOLLOW quiet, signed in, only on a tap), "You win!" or "<name> wins", the one sentence
+  ("You toppled the king on turn 9. Club Bot had 2 kubbs left."), faces and names with
+  "vs" (yours first, each opening that player's profile), the earned levels' row or the
+  guest strip ("Sign in and games like this earn badges.", SIGN IN), then SHARE and REPLAY
+  quiet and PLAY AGAIN the go, on a pitch too (it writes `backToLobby` with `again: true`
+  as NEXT GAME did; LOBBY quiet beside them); HOME and the score sheet on MENU; no badge
+  moment over it. Your games: rows "Won with Kai · vs Jo, Noor", "Lost vs Sam", "Played vs
+  Sam" (not verified), "Watched · Ana vs Lukas", the day "Today", "Yesterday", "Tue", "2
+  Dec"; one game "You won" over "Today at 7:40 PM · 2 v 2 · king down on turn 11." (too
+  soon: "king down too soon on turn 11.", by a kubb: "king down by a kubb on turn 11.",
+  "resigned on turn 11."), "N games with you", REPLAY, SHARE, PLAY HERE AGAIN; a guest's
+  games of today kept on the device and sent once on sign-in. Joining: the welcome
+  ("Jump in as a guest?", "A name we picked for you.", PLAY AS GUEST, SIGN IN with "Sign
+  in to keep this game, earn badges and follow <pitch>."; signed in "Jump in?", PLAY), the
+  PIN card ("Ask <host> for it.", "That is not it.", the boxes shake), the share sheet
+  (the owner's "Let the link skip the PIN", on by default, puts `#pin=NNNN` after the
+  link; an app opening such a link answers the first `pin` refusal with it, once, and
+  never shows or keeps it), and the dead link ("This pitch is gone.", its one line by
+  `no-pitch`, a faded record or a Quick Pitch, the Backyard and two pitches, PICK A PITCH;
+  OPEN AGAIN for the maker of a faded pitch). The link's preview: the pitch's name as the
+  title, "<host> invites you · <Scene>", the scene's ground; never the PIN or the code.
 
 ## Tests
 

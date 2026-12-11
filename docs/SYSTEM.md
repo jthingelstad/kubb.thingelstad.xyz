@@ -127,16 +127,38 @@ system" says how it works.
 - **Settings**: "Settings", "Kept on this device. The match options are on each match's
   card.", YOUR NAME with the steppers, a rule, Sound, Meter, Meter side (and their notes),
   then the version at the left and DONE go at the right.
-- **Winner**: the kicker, "<name> wins" ("Club Bot wins"), how, the stats; PLAY AGAIN (NEXT GAME on a pitch) go across the card;
-  WATCH REPLAY and SCORE SHEET side by side; SHARE across the card; HOME quiet at the foot.
+- **End card** (web 1.93.0, the 3.0 polish's MatchEnd board): at the foot of the
+  pitch, the pitch undimmed above it; the head (the pitch's name, Inter 15 bold muted, FOLLOW
+  quiet at the right), the result in the display face, one sentence of how (Inter 16),
+  the two sides' faces (40 px) and names with "vs", one row of earned badge levels or a
+  guest's wood strip, then SHARE and REPLAY quiet and PLAY AGAIN go (on a pitch too; LOBBY
+  quiet for a player on a pitch). HOME and SCORE SHEET are on MENU.
+- **Winner** (watching the bots, a replay's end, a shared match): the kicker, "<name>
+  wins", how, the stats; NEXT MATCH or REPLAY AGAIN go across the card; SCORE SHEET; HOME
+  quiet at the foot.
+- **Your games** (web 1.93.0, the Games board): BACK, "Your games"; rows of the scene's
+  picture (as Pick a pitch's), the pitch in the display face, the people in Inter 15 and the day at
+  the right; one game: the pitch head, the result, the line, Team A and Team B with 40 px
+  faces (3 px ink) and chevrons, REPLAY and SHARE outlined with no shadow, PLAY HERE AGAIN
+  go; a guest's wood strip (`#ecd09a`) with SIGN IN.
 - **Share this match** (a finished pitch's SHARE): the link and COPY LINK, MAKE A
   HIGHLIGHT REEL and EMBED side by side, BACK quiet.
 - **Raise and punishment panel**: the automatic choices plain at the left (AUTO, AUTO
   ALL, REST OF GAME; BY HAND, REST OF GAME), the confirming action at the right (PLACE IT
   go; END 1 and END 2 for the keyboard).
-- **Welcome** (a pitch link, a device new to the game): the chip KUBB: THROWING WOOD, the
-  title, the two sentences, "You will be" over the name and SHUFFLE in a baton box, JOIN
-  THE GAME go across the card, JUST WATCH and HOW TO THROW quiet.
+- **Welcome** (a pitch link, a device new to the game; web 1.93.0, the Join board):
+  BACK, the pitch (its picture 88 by 56, its name in the display face, the line with a
+  lock before PIN), "Jump in as a guest?", the face and the picked name with "A name we
+  picked for you.", PLAY AS GUEST go across the card, SIGN IN outlined with its one line,
+  JUST WATCH and HOW TO THROW quiet at the foot.
+- **PIN** (the Join board): BACK, the pitch as on the welcome, PIN (capitals) over four
+  50 by 58 boxes, "Ask <host> for it.", a 3 by 4 pad of 56 px keys (3 px ink; DELETE),
+  JOIN go dimmed until four digits are in; a wrong PIN shakes the boxes.
+- **Share a pitch** (the lobby's SHARE): "Share <pitch>", the message and link in a white
+  box, "Let the link skip the PIN" for the owner with its note, SHARE go, CLOSE quiet.
+- **A dead link**: BACK, the scene's picture faded, "This pitch is gone.", the line, the
+  Backyard and two pitches as Pick a pitch's rows, PICK A PITCH outlined (OPEN AGAIN go
+  for its maker).
 - **Lobby** (web 1.90.0, the 3.0 polish's Lobby board): the head (the scene's picture
   72 by 52, the title in the display face at 28, the facts line Inter 15 muted), the tag
   chip (2 px ink, 6 px corners) with COPY underlined, SHARE plain at the right; YOU (the
@@ -576,11 +598,11 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
 | menu           | SETTINGS, SCORE SHEET, HOW TO THROW, FEEDBACK, Raising (By hand, Automatic), BACK TO THE MATCH, BACK TO THE PITCH, RESIGN, HOME                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | settings       | Settings, DONE                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | accounts       | ACCOUNT_TEXT in `src/ui/account.js` and SIGNIN_TEXT in `src/ui/signin.js` (shown only while accounts are on): Account, SIGN IN, Sign in, Email, I'm 13 or older, Send me the Throwing Wood newsletter, SEND, BACK, Check your mail, SEND A NEW CODE, Your profile, Name, King, `Mars king`, City, SAVE, LATER, EDIT PROFILE, MAKE YOUR PROFILE, Newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA, DELETE ACCOUNT, KEEP IT; the api's refusals in `ACCOUNT_WORDS` (`src/net/account.js`)                                                         |
-| winner         | PLAY AGAIN (NEXT GAME on a pitch), REPLAY, SCORE SHEET, SHARE, HOME, STOP THE BOTS (watching the bots)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| winner         | end card `END_TEXT` in `src/ui/end-card.js`: PLAY AGAIN (on a pitch too), REPLAY, SHARE, FOLLOW; the older card NEXT MATCH, SCORE SHEET, HOME, STOP THE BOTS                                                                                                                                                                                                                                                                                                                                                                                               |
 | share card     | Share this match, COPY LINK, Copied the link., Could not copy. The link is shown to copy., MAKE A HIGHLIGHT REEL, EMBED, BACK                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | name row       | NAME_TEXT in `src/ui/name-row.js`: CHANGE, CANCEL, SAVE, DONE, Tap a word to choose another., Or take one of these, SHUFFLE THESE, Classic, Describing word, Tree, Team word, Choose a describing word, Choose a tree, Choose a team word, `Tree: Birch. Choose another`                                                                                                                                                                                                                                                                                   |
 | pick a pitch   | `PICK_WORDS` in `src/net/pitch-list.js` and the filters `FILTERS`; the Backyard `BACKYARD_WORDS` and `BOT_ROWS` in `src/ui/backyard.js`                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| welcome        | `WELCOME_WORDS` in `src/ui/welcome.js`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| welcome        | `WELCOME_WORDS` in `src/ui/welcome.js`, `PIN_WORDS` in `src/ui/pin.js`, `SHARE_TEXT` in `src/ui/share-pitch.js`, `GONE_TEXT` in `src/ui/gone-pitch.js`; Your games `GAMES_TEXT` in `src/ui/your-games.js`                                                                                                                                                                                                                                                                                                                                                  |
 | lobby          | `LOBBY_TEXT` in `src/ui/lobby.js` and `LOBBY_SHEET_TEXT`, `BOT_PLAYS` in `src/ui/lobby-sheets.js`: You, guest, host, SHUFFLE, SHARE, JOIN A, ADD BOT, Level, Watching, and <n> more, This game, OPTIONS, BACK, PLAY, CHANGE SCENE, Quick Pitch, today only; Player, Bot, CLOSE, DONE, CANCEL, VIEW PROFILE, MUTE HOLLERS, You are the host, MOVE TO TEAM B, REMOVE FROM PITCH, REMOVE BOT, Add a bot, Watching · 6, Change scene; SIT OUT, REPLAY; `Kid match: every computer plays as Kid.`; Computer row `An empty side plays as`, `Kid match` (Off, On) |
 | computer seat  | header line `· computer · Pro`; pill `BOLD BIRCH THROWS · COMPUTER · PRO`; hand-off `Bold Birch throws first · computer · Pro`                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | tray           | ARC 22°, DRIVE 3°, DRIVE −5°, TILT 7R, TILT 0, SPIN 1.3L, STAND; spoken Arc, 22 degrees; Arc, 5 degrees down, drive; Tilt, 7 degrees right; Tilt, none; Stand, middle, on the line; the group Throw set-up; DRIVE under ARC's knee                                                                                                                                                                                                                                                                                                                         |

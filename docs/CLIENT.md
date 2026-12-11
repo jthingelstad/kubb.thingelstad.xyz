@@ -889,17 +889,26 @@ carries).
   (AUTO, AUTO ALL, REST OF GAME; BY HAND and REST OF GAME while it raises itself), and the
   one confirming action at the right (PLACE IT, go; raising by hand, END 1 and END 2, out
   of sight until focused). `slots` in `src/ui/cards.js`.
-- **The winner** (the 1.0 design; the 2.1.2 Words board's words): PLAY AGAIN (REMATCH before web 1.59.0) as the one go button across the card (back to
-  the options; on a shared pitch PLAY AGAIN or, in a best-of series, NEXT GAME, every
-  player's, which starts the next match with the same teams, with LOBBY beside the plain
-  buttons and the series' standing under the winner: docs/MULTIPLAYER.md "Best of";
-  WATCH REPLAY leads instead for a browser that arrived after the end), then WATCH REPLAY
-  and SCORE SHEET plain side by side, one SHARE, and HOME quiet at the foot. SHARE on a
-  match against the computer is the share card (src/ui/share.js), which makes the link and
-  the reel; on a finished pitch it opens "Share this match" over the winner card
-  (`openShareCard`): the pitch's link with COPY LINK, MAKE A HIGHLIGHT REEL (its words follow
-  the reel) and EMBED, BACK quiet. Watching the computer: NEXT MATCH, SCORE SHEET, STOP THE BOTS and
-  HOME.
+- **The end card** (web 1.93.0, the 3.0 polish's MatchEnd board: "one card in place of
+  three"; `src/ui/end-card.js`, its words in `END_TEXT`, shown by `Cards.end`): one card at
+  the foot of the pitch, which stays undimmed above it, and MENU stays above it. The head is
+  the pitch's name (else its tag; a Quick Pitch "Quick Pitch · today only", a match
+  against the computer "Backyard") with a quiet FOLLOW for a signed-in player on a pitch
+  they do not follow (FOLLOWING once tapped). Then the result ("You win!", "Kai wins",
+  "Team A wins"), one sentence of how ("You toppled the king on turn 9. Club Bot had 2
+  kubbs left."), the two sides' faces and names with "vs", yours first (every face and
+  name opens that player's profile, `/t/<TAG>`; a guest and a bot open nothing), the
+  badge levels this game earned in one row once the facts are in (a guest sees one wood
+  strip instead: "Sign in and games like this earn badges." with SIGN IN, which keeps
+  the game: "Kept. This game is yours."), and the foot: SHARE and REPLAY quiet, PLAY
+  AGAIN the go (on a pitch too, every player's: docs/MULTIPLAYER.md "The edges"; LOBBY
+  quiet beside them for a player on a pitch; REPLAY leads for a browser that arrived after
+  the end). HOME and SCORE SHEET are on MENU. SHARE on a match against the computer is the
+  share card (src/ui/share.js), which makes the link and the reel; on a finished pitch
+  "Share this match" (`openShareCard`): the game's link with COPY LINK, MAKE A HIGHLIGHT
+  REEL and EMBED, BACK quiet. REPLAY on a match against the computer plays it here.
+  Watching the computer, a replay's end and a shared match keep the older winner card
+  (`Cards.winner`): NEXT MATCH, SCORE SHEET, STOP THE BOTS and HOME.
 - **The menu** (the 1.0 design), from MENU, a word inside the header's plate: a two by two
   grid of plain buttons, SETTINGS, SCORE SHEET (a match), HOW TO THROW and FEEDBACK (with
   an api address); Raising (By hand, Automatic) in a match that raises by hand, for the
@@ -1344,13 +1353,11 @@ on this machine), and only for a match on an engine with badges (2.1 and later,
 `engineHasBadges` in `src/game/badge-flow.js`). Never for a Kid match, a 1.13 match, a
 replay or an observer.
 
-- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): at a match's end,
-  before the winner card (the MatchEnd board, 2.1.2: `momentThenWinner` in
-  `src/game/badge-flow.js`), each player's card turns over in turn, yours first. It waits
-  for a tap: NEXT (the one go button) goes to the next card and then the winner card,
-  SKIP straight to it; nothing moves on by itself. The winner card shows at once when the
-  match made nothing new or the facts failed, and after 8 s when they are slow (a moment
-  ready later is not shown). The game's header and controls hide under it as under a
+- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): since web 1.93.0
+  (the 3.0 polish's MatchEnd board) nothing stands over the end of a match: the end card
+  shows at once and the levels this game earned fill its badge row when the facts are in
+  (`badgesOnCard` in `src/game/badge-flow.js`); a tap on one opens it. Before, each
+  player's card turned over in turn before the winner card. The game's header and controls hide under it as under a
   card. A local browser test not about badges plays without it (the `testMoment` pref,
   `tests/game/browser.mjs`). Each card is the Badges board's
   moment: NEW LEVEL (NEW LEVELS for more than one; BADGES on a guest's), the player's
@@ -1469,7 +1476,7 @@ data, ... })` fetches a replay by its pitch code and plays it. It needs nothing 
   match's own last snapshot instead, with "This replay may differ from the match as
   played."
 
-### A pitch's games and Your online games
+### A pitch's games and Your games
 
 Every match on a pitch is a game of its own with its own replay (Jamie, 2026-12-04:
 "play again should create another game record on that same pitch"; reels and stats
@@ -1487,14 +1494,25 @@ previews as the pitch; the page opens game n's replay once the lobby is up
   score sheet and highlight reel: the reel card asks `reel` with the game's `n`
   (`backend/api/API.md` "reel"), links `/p/<code>#<n>` and saves
   `throwing-wood-<code>-<n>-tall.mp4`.
-- **Your online games** (Jamie, 2026-12-04: on each device, nothing sent): every game
-  this browser plays a side in is kept in `kubb:onlineGames` (`src/net/history.js`, at
-  most 200, newest first) when it starts, with its result when it ends: the pitch code
-  and game number, both sides' names as shown, the side played, a series' length and
-  place, the winner. The game's home lists them under YOUR ONLINE GAMES (`#games`, from
-  the online card; `src/ui/online-games.js`), each with WATCH (its link) and SHARE. The
-  names are judged again by the engine when shown. Under newest engine only, a game from
-  an older engine is listed but its replay says it can no longer be replayed.
+- **Your games** (web 1.93.0, the 3.0 polish's Games board; `src/ui/your-games.js`,
+  words in `GAMES_TEXT`): who you played and where, at `#games` on the game's home (YOUR
+  GAMES at the foot of Pick a pitch; BACK goes home). Signed in it is the api's log (`GET
+account/games`, API.md "Your games"), newest first, 20 a page with SHOW 20 MORE: each
+  row the pitch's scene picture and name (else its tag; "Backyard" for a game on this
+  device), the people ("Won with Kai · vs Jo, Noor", "Lost vs Sam", "Played vs Sam" while
+  a result is not verified, "Watched · Ana vs Lukas") and the day (Today, Yesterday, a
+  weekday this week, else "2 Dec"). A tap opens the one game (`GET tag/<TAG>`): the pitch
+  (a tap opens its card; FOLLOW, signed in, for one you do not follow), "You won", "Today
+  at 7:40 PM · 2 v 2 · king down on turn 11.", the players by team ("You", "14 games with
+  you", a chevron to their profile; none for a guest, a bot or a deleted account, which
+  shows its tag), REPLAY, SHARE (the game's tag link) and PLAY HERE AGAIN (the pitch's
+  lobby). A faded pitch's picture is faded, with no FOLLOW and no PLAY HERE AGAIN. No
+  games: one line and the Backyard row with PLAY. A guest sees this device's games of
+  today (`src/net/guest-games.js`, the `guestGames` pref, at most 8, a game on a pitch
+  opening its replay) and one wood strip, "Sign in to keep your games." with SIGN IN; on sign-in they
+  are sent once for the account (a device game's record again, a pitch seat by its
+  claim) and forgotten. `kubb:onlineGames` (`src/net/history.js`) is still kept for the
+  replays and the pitch's games, but no longer listed.
 
 ## The embed
 
