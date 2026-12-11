@@ -211,9 +211,9 @@ test("momentSelf: the account says who, a failed call is no moment", async () =>
     guest: true,
     mine: null,
   });
-  assert.equal(asked, 0, "signed out: not asked");
+  assert.equal(asked, 1, "signed out: asked once, a failure a guest's moment");
   assert.equal(await momentSelf(failing, true), null);
-  assert.equal(asked, 2, "asked again once");
+  assert.equal(asked, 3, "asked again once");
   assert.equal(await momentSelf(failing, null), null);
   const mine = { badges: [], levels: 0 };
   let n = 0;
@@ -226,4 +226,10 @@ test("momentSelf: the account says who, a failed call is no moment", async () =>
   assert.deepEqual(await momentSelf(flaky, true), { guest: false, mine });
   const out = { mine: async () => null };
   assert.deepEqual(await momentSelf(out, null), { guest: true, mine: null });
+  // signed in since the page loaded (SIGN IN TO KEEP THESE): the account state still
+  // says signed out, the api's answer wins
+  assert.deepEqual(await momentSelf({ mine: async () => mine }, false), {
+    guest: false,
+    mine,
+  });
 });

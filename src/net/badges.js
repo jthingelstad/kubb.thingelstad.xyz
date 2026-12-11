@@ -60,15 +60,17 @@ export function badgesApi({ base, fetch = globalThis.fetch }) {
   };
 }
 
-// Who the badge moment's person on this device is: the account state first
-// (src/game/profile.js profileSignedIn: true, false or null not known), then the api's
-// badges answer. Signed out, a guest with nothing known. Otherwise mine() is asked, and
-// asked again once if it fails: its answer says (null: signed out there, a guest). A
-// call that fails twice is null, and the caller shows no moment: a signed-in player is
-// never told "Sign in to keep these" because the badges call was slow or failed.
+// Who the badge moment's person on this device is: the api's badges answer (mine():
+// null signed out there, a guest), with the account state (src/game/profile.js
+// profileSignedIn: true, false or null not known) for when it fails. mine() is always
+// asked, since a sign-in since the page loaded (SIGN IN TO KEEP THESE) leaves the
+// account state behind. Known signed in or not known, it is asked again once if it
+// fails, and a call that fails twice is null: the caller shows no moment, so a
+// signed-in player is never told "Sign in to keep these" because the badges call was
+// slow or failed. Known signed out, a failed call is a guest's moment.
 export async function momentSelf(b, signedIn, { tries = 2 } = {}) {
-  if (signedIn === false) return { guest: true, mine: null };
-  for (let i = 0; i < tries; i++) {
+  const n = signedIn === false ? 1 : tries;
+  for (let i = 0; i < n; i++) {
     try {
       const mine = await b.mine();
       return { guest: !mine, mine: mine ?? null };
@@ -76,7 +78,7 @@ export async function momentSelf(b, signedIn, { tries = 2 } = {}) {
       // asked again, then no moment
     }
   }
-  return null;
+  return signedIn === false ? { guest: true, mine: null } : null;
 }
 
 const hex = (buf) =>
