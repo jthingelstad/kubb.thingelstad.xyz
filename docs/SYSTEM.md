@@ -139,8 +139,9 @@ system" says how it works.
 - **Your games** (web 1.93.0, the Games board): BACK, "Your games"; rows of the scene's
   picture (as Pick a pitch's), the pitch in the display face, the people in Inter 15 and the day at
   the right; one game: the pitch head, the result, the line, Team A and Team B with 40 px
-  faces (3 px ink) and chevrons, REPLAY and SHARE outlined with no shadow, PLAY HERE AGAIN
-  go; a guest's wood strip (`#ecd09a`) with SIGN IN.
+  faces (3 px ink) and chevrons, REPLAY (when the game keeps one) and SHARE outlined with
+  no shadow, SHARE alone across when there is no REPLAY, PLAY HERE AGAIN go; a log that did
+  not load: the line and TRY AGAIN quiet; a guest's wood strip (`#ecd09a`) with SIGN IN.
 - **Share this match** (a finished pitch's SHARE): the link and COPY LINK, MAKE A
   HIGHLIGHT REEL and EMBED side by side, BACK quiet.
 - **Raise and punishment panel**: the automatic choices plain at the left (AUTO, AUTO

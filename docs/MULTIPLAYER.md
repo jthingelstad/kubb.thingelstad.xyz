@@ -227,7 +227,7 @@ pitch from before 3.0 would log a 404 on every join); `findingApi().pitchRecord`
 call, and a code with no record answers 404, from CloudFront as HTML, so the status
 decides. A write that changes a game option from anyone but the host is refused
 `not-host`, said as "Only the host can change that." A faded pitch's join is refused `faded` with its name and scene: the card "This
-pitch has faded." on its scene, under its name, "Nobody has played here in a long time.
+pitch has faded." on its scene, under its name, "No games here for 90 days.
 Its games are kept, but no new game starts here. Start a pitch of your own.", START A
 PITCH and HOME. With a switch off, or a link without `make=1` to a pitch nobody has
 written, the card is shown over the new pitch and writes the document as below.
@@ -1017,7 +1017,8 @@ still finds the pitch; with a PIN, someone new needs the link and the PIN to pla
   a pitch the pitch server no longer has (`no-pitch`, 30 days with no game), whose record
   faded, or a Quick Pitch from another day shows BACK, the pitch's scene faded, "This
   pitch is gone.", one line ("Nobody played on it for 30 days, so its stakes came up.",
-  "Nobody played on it for a long time, so its stakes came up." for a faded record, "A
+  "No games here for 90 days, so its stakes came up." for a faded record (the api fades
+  a pitch 90 days after its last game, making or reopening), "A
   Quick Pitch lasts a day, so its stakes came up."), "Here are pitches with a game on.",
   the Backyard row with PLAY, the first two of `GET pitches/list` with JOIN or WATCH, and
   PICK A PITCH (home). The maker of a faded pitch sees OPEN AGAIN as the go button in
@@ -1376,15 +1377,18 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   Sam" (not verified), "Watched · Ana vs Lukas", the day "Today", "Yesterday", "Tue", "2
   Dec"; one game "You won" over "Today at 7:40 PM · 2 v 2 · king down on turn 11." (too
   soon: "king down too soon on turn 11.", by a kubb: "king down by a kubb on turn 11.",
-  "resigned on turn 11."), "N games with you", REPLAY, SHARE, PLAY HERE AGAIN; a guest's
-  games of today kept on the device and sent once on sign-in. Joining: the welcome
+  "resigned on turn 11."), "N games with you", REPLAY (only while the tag's answer has a
+  `replay`: never for a Backyard game, none once `expired`), SHARE, PLAY HERE AGAIN; a
+  log that did not load says "Your games did not load. Try again in a moment." with TRY
+  AGAIN, never the empty log's line; a guest's games of today kept on the device and sent
+  once on sign-in. Joining: the welcome
   ("Jump in as a guest?", "A name we picked for you.", PLAY AS GUEST, SIGN IN with "Sign
   in to keep this game, earn badges and follow <pitch>."; signed in "Jump in?", PLAY), the
   PIN card ("Ask <host> for it.", "That is not it.", the boxes shake), the share sheet
   (the owner's "Let the link skip the PIN", on by default, puts `#pin=NNNN` after the
   link; an app opening such a link answers the first `pin` refusal with it, once, and
   never shows or keeps it), and the dead link ("This pitch is gone.", its one line by
-  `no-pitch`, a faded record or a Quick Pitch, the Backyard and two pitches, PICK A PITCH;
+  `no-pitch` ("30 days"), a faded record ("90 days") or a Quick Pitch, the Backyard and two pitches, PICK A PITCH;
   OPEN AGAIN for the maker of a faded pitch). The link's preview: the pitch's name as the
   title, "<host> invites you · <Scene>", the scene's ground; never the PIN or the code.
 
