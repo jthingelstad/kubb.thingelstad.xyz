@@ -236,13 +236,14 @@ for (const mark of [
     landing.slice(landing.indexOf('id="play"')).includes(mark),
     `/#play has ${mark}`,
   );
+// Pick a pitch (web 1.90.0): NEW PITCH, the Backyard row (its lobby, and PLAY at
+// once), YOUR GAMES and Install at the foot
 for (const mark of [
   'data-pitch="?make=1"',
   'data-pitch="?solo=1"',
-  'data-pitch="?watch=1"',
-  'href="/practice/"',
-  'href="/settings/"',
-  'href="#online"',
+  'data-pitch="?solo=1&amp;play=1"',
+  'href="#games"',
+  'data-test="pick-field"',
   "data-install",
 ])
   assert.ok(launcher.includes(mark), `/play/ has ${mark}`);
