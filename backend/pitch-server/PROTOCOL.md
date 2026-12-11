@@ -266,8 +266,14 @@ another player.
   changes or goes during the match changes nothing. Left out when no seat has an
   account (or the header names nobody), so a match of guests pushes exactly what it
   always did. `act` pushes carry none.
-- One account may hold a card on two members of one pitch (two devices); the pitch does
-  not stop it. Badges count a match once an account.
+- One account may hold a card on two members of one pitch (two devices, both connected);
+  the pitch does not stop it. Badges count a match once an account.
+- **Your other device** (3.0). A player joining with a card whose account already has a
+  player member here that is away (the browser or iPad it played on before) takes that
+  member's place: the away member goes as one that gave up its place (`retired`, its key
+  kept; the others get `left`), and if it was the host, or the host it passed from, the
+  arriving member is host. A member seated in a running match is never taken. Logged
+  `own-away`.
 - **Badges on the card.** A card token may carry `adorn` (0 to 3) and `b`
   (`{ "<badge id>": [count, level] }`, at most 40; backend/api/API.md "The card token");
   a token is at most 1600 characters. A revision 3 member view's `card` then adds `adorn`
@@ -1342,7 +1348,7 @@ Durable Object is synchronous), and serialize each `send` frame once.
 | `lobby`   | `people, accounts?`                                                       | a player came to the lobby: a signed `lobby` push to the api, at most one a `WATCH_GAP_MS` ("Watch a pitch"); only with `watchPush` on          |
 | `alarm`   | `at \| null`                                                              | `setAlarm(at)`, or `deleteAlarm()`                                                                                                              |
 | `wipe`    | none                                                                      | `deleteAll()`: the pitch is new again                                                                                                           |
-| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`); nothing else changes                                                                      |
+| `note`    | `what`, and fields                                                        | log it (`keep-too-long`, `outbox-full`, `abandoned`, `own-away`); nothing else changes                                                          |
 
 With `commitOrder: "relay-first"` (the default) the `persist` comes after the frames;
 with `write-first` before them. `push`, `listing`, `lobby` and `alarm` always come last.
