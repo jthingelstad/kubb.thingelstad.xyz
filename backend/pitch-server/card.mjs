@@ -72,20 +72,26 @@ function badgesOf(b) {
   }
   return out;
 }
-// A card's pitches (`p`), checked: the pitch names the game makes (pitch-names.json, or a
-// team name from before 2.1, as core.mjs checks a pitch's name), at most CARD.pitchesMax,
-// each once. Null when none pass (left off the card).
+// A card's pitches (`p`), checked: each as the api names it (Jamie, 2026-12-10: a pitch
+// goes by the name given to it or its tag, never a spun one): a typed name the api
+// judged (the typed outline), its tag, or, on a card from before, a pitch name the game
+// made (pitch-names.json, or a team name from before 2.1). Never anything shaped like a
+// pitch code. At most CARD.pitchesMax, each once. Null when none pass (left off the
+// card).
 const PITCH_NAMES = new Set(PITCH_NAME_LIST.names ?? []);
+const CODE_SHAPE = /^[2-9a-hjkmnp-z]{8,24}$/;
+const pitchShown = (x, names) =>
+  typeof x === "string" &&
+  !CODE_SHAPE.test(x) &&
+  (PITCH_NAMES.has(x) ||
+    names.valid("team", x) ||
+    TAG.test(x) ||
+    typedOutline(x));
 function pitchesOf(p, names = NAMES) {
   if (!Array.isArray(p)) return null;
   const out = [];
   for (const x of p.slice(0, CARD.pitchesMax))
-    if (
-      typeof x === "string" &&
-      (PITCH_NAMES.has(x) || names.valid("team", x)) &&
-      !out.includes(x)
-    )
-      out.push(x);
+    if (pitchShown(x, names) && !out.includes(x)) out.push(x);
   return out.length ? out : null;
 }
 const TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;

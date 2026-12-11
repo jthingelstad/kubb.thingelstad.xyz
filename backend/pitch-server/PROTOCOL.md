@@ -280,8 +280,10 @@ another player.
   and `badges`. A revision 2 connection sees neither.
 - **Pitches on the card** (Throwing Wood 3.0). A card token may carry `p`, the names of
   up to three pitches the player plays on most (Open and Open, nearby pitches only;
-  backend/api/API.md "The card token"). Each must be a pitch name the game makes, as a
-  pitch's own name is checked; one that is not is left off, and the card stands. A
+  backend/api/API.md "The card token"). Each is as the api shows that pitch (from server 31;
+  Jamie, 2026-12-10: a pitch goes by the name given to it or its tag): a typed name in
+  the typed outline, its tag, or on an older card a pitch name the game makes; one that
+  is none of these, or is shaped like a pitch code, is left off, and the card stands. A
   revision 3 member view's `card` then adds `pitches`. No code is ever on a card.
 - **The player's tag on the card** (Throwing Wood 3.0, engine 3.0.2). A card token may
   carry `t`, the account's tag in its one form, `#` and 8 of `23456789ABCDEFGHJKMNPQRSTVWXYZ`
