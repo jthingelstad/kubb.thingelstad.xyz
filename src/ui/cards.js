@@ -10,19 +10,12 @@ import { bot, shownSide } from "./bot-words.js";
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button, clear } from "./dom.js";
 import { prefs } from "../game/prefs.js";
-import { soloOptions, THROWS } from "../game/throw-level.js";
-import { youRow } from "./settings.js";
-import { segBar } from "./seg.js";
+import { soloOptions } from "../game/throw-level.js";
 import { sceneId } from "../render/scenes.js";
 import { optionRows } from "../net/lobby.js";
 import { levelShown, withoutKid } from "../game/kid-mode.js";
-import {
-  openScenePicker,
-  scenePlate,
-  sceneTiles,
-  SCENE_TEXT,
-} from "./scene-tiles.js";
-import { WIDE_QUERY } from "./wide.js";
+import { openBackyard } from "./backyard.js";
+import { profileKing } from "../game/profile.js";
 import {
   HANDOFF_LINES,
   handoffCpu,
@@ -353,225 +346,69 @@ export class Cards {
     return this.show(el);
   }
 
-  // ---------- the solo options ----------
+  // ---------- the Backyard ----------
 
-  // The Computer level row is the computer's, a match option; a person's own level
-  // is not shown (from engine 0.13 a person throws on one meter). name: the
-  // device's name (src/game/player-name.js), a generated one, in the You row's name
-  // row (src/ui/name-row.js): a pick there is the device's name (setName); onName(f)
-  // hears a change made in MENU. names: the engine's door (src/game/names.js).
-  // scene: the Scene's value when the address names one (?scene=), else the saved
-  // one; onScene(id) hears it picked, so the pitch behind the card can show it.
-  //
-  // The card is scene first (engine 0.14, the engine's docs/PITCH.md `optionRows`):
-  // its rows are the engine's for the scene picked, `pitch.optionRows({ scene })`:
-  // the Scene as picture tiles with the engine's names, no Surface or Kubbs row (a
-  // scene, its surface and its set are one unit, engine 1.10.0), then Computer level (Beginner, Club, Pro), Opening,
-  // Raising and Wind. Picking another scene takes its rows and its defaults. HOME
-  // quiet at the left, START go at the right. game: the Game behind the card, which
-  // draws the tiles' pictures (sceneThumb).
+  // The Backyard lobby (3.0 polish, src/ui/backyard.js) in place of the Play a bot card:
+  // you and bots on this device. Its rows are the engine's for the scene picked
+  // (pitch.optionRows: a scene, its surface and its set are one unit, engine 1.10.0).
+  // name: the device's generated name, or profile: a signed-in player's; scene: the
+  // address's ?scene= over the kept one, and onScene(id) hears each scene picked, so the
+  // pitch behind can show it. game: the Game, which draws the scene pictures. throwLevel:
+  // the device's throw, this game's to start. onStart(o) gets the options with the
+  // lineup and this game's throw.
   options(
     onStart,
     {
       home,
-      names,
       name: kept,
-      setName = null,
       onName = null,
-      // signed in with a profile (src/game/profile.js): its name, shown with no picker,
-      // and the way to hear it change
       profile = null,
+      king = null,
       onProfile = null,
-      // opens Settings, where a guest's name changes (SETTINGS beside the name)
-      settings = null,
       scene = null,
       onScene = null,
       game = null,
-      // open on the scene picker first (2.1.2, scene first): PLAY A BOT from home
-      sceneFirst = false,
+      takesThrow = true,
     },
   ) {
     const saved = soloSaved(scene ? { scene } : null);
     onScene?.(saved.scene);
-    let current = kept;
-    // the name: a guest's plain, with SETTINGS, where it changes (Jamie, 2026-12-10)
-    const you = youRow("solo", {
-      names,
-      name: kept,
-      profile,
-      change: false,
-      settings,
-      setName: (t) => {
-        current = t;
-        setName?.(t);
+    const rowsFor = (id) => {
+      const card = soloCard(id);
+      return { ...card, through: (o) => throughScene(o, card) };
+    };
+    // your seat: the profile's name and king when signed in, else the device's name;
+    // either may change while the lobby is up
+    let setYou = null;
+    const youNow = () => ({
+      name: profile || kept,
+      king: profile ? (profileKing() ?? king) : null,
+    });
+    const close = openBackyard(this, {
+      saved,
+      rowsFor,
+      you: youNow(),
+      onYou: (f) => (setYou = f),
+      throwLevel: game?.throwLevel ?? "standard",
+      takesThrow: takesThrow && !!game?.setThrowLevel,
+      home,
+      game,
+      onScene,
+      keep: (o) => prefs.set("solo", o),
+      onStart: (o) => {
+        stopName?.();
+        stopProfile?.();
+        onStart({ ...o, name: kept });
       },
     });
     const stopName = onName?.((v) => {
-      current = v;
-      you.setName(v);
+      kept = v;
+      setYou?.(youNow());
     });
-    const stopProfile = onProfile?.((p) => you.setProfile(p));
-    const values = { ...saved };
-    // the person's throw (engine 1.3 on: Easy, Standard, Hard), the device's, under
-    // the name: it is the person's, not the match's
-    const throwRow = game?.setThrowLevel
-      ? (() => {
-          const seg = segBar({
-            choices: THROWS,
-            value: game.throwLevel,
-            key: "throw",
-            labelledBy: "solo-label-throw",
-            onPick: (v) => game.setThrowLevel(v),
-          });
-          return h(
-            "div.opt",
-            { "data-test": "solo-opt-throw" },
-            h("span.opt-label", { id: "solo-label-throw" }, "Throw"),
-            seg.el,
-          );
-        })()
-      : null;
-    let card = soloCard(values.scene);
-    const sceneRow = card.rows.find(([k]) => k === "scene");
-    const sceneName = (v) => sceneRow[2].find(([c]) => c === v)?.[1] ?? v;
-    // a wide screen (2.1.2, the Desktop board): scene first and the options on one
-    // screen, the nine tiles at the left and the picked scene and options at the right,
-    // so no picker over it (game.css .solo-wide)
-    const wide = !!globalThis.matchMedia?.(WIDE_QUERY)?.matches;
-    // the scene picked, as a plate at the top; CHANGE opens the picker (2.1.2)
-    const plateBox = h("div.opt.opt-scene", { "data-test": "solo-opt-scene" });
-    const pickScene = (v) => {
-      if (v === values.scene) return;
-      values.scene = v;
-      card = soloCard(v);
-      // the new scene's surface and set: the one kept where it allows it
-      Object.assign(values, throughScene(values, card));
-      drawRows();
-      drawPlate();
-      onScene?.(v);
-    };
-    const openPicker = (go, onClose = null) =>
-      openScenePicker(this.root, {
-        choices: sceneRow[2],
-        value: values.scene,
-        game,
-        go,
-        onPick: pickScene,
-        // the pitch behind shows each tile pressed; CANCEL puts it back
-        onPreview: (v) => onScene?.(v),
-        onClose: (ok) => {
-          if (!ok) onScene?.(values.scene);
-          onClose?.(ok);
-        },
-        test: "solo-scene-picker",
-      });
-    const drawPlate = () =>
-      plateBox.replaceChildren(
-        scenePlate({
-          id: values.scene,
-          name: sceneName(values.scene),
-          game,
-          test: "solo-scene",
-          change: wide ? null : () => openPicker(() => SCENE_TEXT.done),
-        }),
-      );
-    drawPlate();
-    const rowsBox = h("div.opt-rows");
-    // the Throw to go row, hidden while it would do nothing (a Kid match: togoUsed)
-    let togoEl = null;
-    const showTogo = () => {
-      if (togoEl) togoEl.hidden = !togoUsed(values);
-    };
-    const drawRows = () => {
-      togoEl = null;
-      rowsBox.replaceChildren(
-        ...card.rows
-          .filter(([k]) => k !== "scene" && k !== "set")
-          .sort((a, b) => ROW_ORDER.indexOf(a[0]) - ROW_ORDER.indexOf(b[0]))
-          .map(([key, label, choices]) => {
-            const id = `solo-label-${key}`;
-            const seg = segBar({
-              choices,
-              value: values[key],
-              key,
-              labelledBy: id,
-              onPick: (v) => {
-                values[key] = v;
-                if (key === "computer") showTogo();
-              },
-            });
-            const el = h(
-              "div.opt",
-              { "data-test": `solo-opt-${key}` },
-              h("span.opt-label", { id }, bot(ROW_LABEL[key] ?? label)),
-              seg.el,
-            );
-            if (key === "togo") togoEl = el;
-            return el;
-          }),
-      );
-      showTogo();
-    };
-    drawRows();
-    const start = () => {
-      const o = { ...values, ...throughScene(values, card) };
-      // the match options are kept for the next card; the name is the device's
-      prefs.set("solo", o);
-      close();
-      onStart({ ...o, name: current });
-    };
-    const tiles = wide
-      ? sceneTiles({
-          choices: sceneRow[2],
-          value: values.scene,
-          game,
-          grouped: true,
-          labelledBy: "solo-scenes-title",
-          test: "solo-tile",
-          onPick: (v) => pickScene(v),
-        })
-      : null;
-    const options = [plateBox, you.el, throwRow, h("hr.rule"), rowsBox];
-    const el = h(
-      `div.card.options${wide ? ".solo-wide" : ""}`,
-      { "data-test": "options" },
-      h("h2.display", bot("Play the computer")),
-      wide
-        ? h(
-            "div.solo-cols",
-            h(
-              "div.solo-scenes",
-              h("p.opt-label", { id: "solo-scenes-title" }, SCENE_TEXT.pick),
-              tiles.el,
-            ),
-            h("div.solo-side", ...options),
-          )
-        : options,
-      h(
-        "div.card-foot.start-row",
-        button("HOME", home, "quiet", { "data-test": "solo-home" }),
-        button("START", start, "go big", {
-          "data-default": true,
-          "data-test": "start",
-        }),
-      ),
-    );
-    const close = this.show(el, null, {
-      onClose: () => {
-        stopName?.();
-        stopProfile?.();
-        tiles?.stop();
-      },
+    const stopProfile = onProfile?.((p) => {
+      profile = p;
+      setYou?.(youNow());
     });
-    // PLAY A BOT opens on the scene picker; CANCEL there goes home (a wide screen
-    // has the tiles on the card itself)
-    if (sceneFirst && !wide)
-      openPicker(
-        (name) => `PLAY ${name.toUpperCase()}`,
-        (ok) => {
-          if (!ok) home();
-        },
-      );
     return close;
   }
 
