@@ -1518,6 +1518,34 @@ browserTest(
           await maker.getAttribute("[data-test=pitch-card-open]", "href")
         ).startsWith(`/p/${code}`),
       );
+      // the card is a page of its own: the browser's back closes it, and Pick a pitch
+      // is as it was, Yours still picked; DONE goes back the same way
+      const pages = await maker.evaluate(() => history.length);
+      await maker.goBack();
+      await maker.waitForSelector("[data-test=pitch-card]", {
+        state: "detached",
+      });
+      assert.equal(
+        await maker.getAttribute(
+          "[data-test=pick-filter-yours]",
+          "aria-pressed",
+        ),
+        "true",
+      );
+      assert.equal(await maker.evaluate(() => location.pathname), "/play/");
+      await maker.click(`${row} [data-test=pick-row-card]`);
+      await maker.waitForSelector("[data-test=pitch-card-pin]");
+      await maker.click("[data-test=pitch-card-done]");
+      await maker.waitForSelector("[data-test=pitch-card]", {
+        state: "detached",
+      });
+      // DONE took its history entry back off: no entry piles up
+      await maker.waitForFunction(
+        (n) => history.length <= n && !history.state?.youPage,
+        pages,
+      );
+      await maker.click(`${row} [data-test=pick-row-card]`);
+      await maker.waitForSelector("[data-test=pitch-card-pin]");
       // PULL UP STAKES asks first; KEEP IT goes back
       await maker.click("[data-test=pitch-card-stakes]");
       await maker.waitForSelector("[data-test=stakes-title]");
@@ -1687,17 +1715,57 @@ browserTest(
             }),
           ]),
         );
+        // six players have played there: the card names four, then SEE ALL 6
+        const who = ["Ada", "Bo", "Cy", "Di", "Ed", "Flo"].map((n, i) => ({
+          name: `${n} Moss`,
+          king: "day",
+          tag: `#${"ABCDEFGH".slice(i)}${"23456789".slice(0, i)}`,
+          games: 9 - i,
+          last: Math.floor(Date.now() / 1000) - i * 3600,
+        }));
+        await guest.route(`**/api/pitch/${code}/players**`, (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ players: who, total: 6, next: null }),
+          }),
+        );
         await guest.goto(`${env.base}/play/?${over("pitches,accounts")}`);
         await guest.waitForSelector(row, { timeout: 30000 });
         await guest.click(`${row} [data-test=pick-row-card]`);
         await guest.waitForSelector("[data-test=pitch-card-name]");
         await guest.waitForSelector("[data-test=pitch-card-games]");
+        // SEE ALL is a page under the card's: the browser's back goes to the card,
+        // and back again to Pick a pitch
+        await guest.click("[data-test=pitch-card-players-all]");
+        await guest.waitForSelector("[data-test=pitch-players-list] li");
+        assert.equal(
+          await guest.locator("[data-test=pitch-players-list] li").count(),
+          6,
+        );
+        await guest.goBack();
+        await guest.waitForSelector("[data-test=pitch-players]", {
+          state: "detached",
+        });
+        assert.equal(await guest.locator("[data-test=pitch-card]").count(), 1);
+        // and BACK does the same
+        await guest.click("[data-test=pitch-card-players-all]");
+        await guest.click("[data-test=pitch-players-back]");
+        await guest.waitForSelector("[data-test=pitch-players]", {
+          state: "detached",
+        });
+        assert.equal(await guest.locator("[data-test=pitch-card]").count(), 1);
         assert.equal(await guest.$("[data-test=pitch-card-follow]"), null);
         assert.equal(await guest.$("[data-test=pitch-card-following]"), null);
         assert.doesNotMatch(
           await guest.textContent("[data-test=pitch-card]"),
           /FOLLOW|Following|SIGN IN/,
         );
+        await guest.goBack();
+        await guest.waitForSelector("[data-test=pitch-card]", {
+          state: "detached",
+        });
+        await guest.waitForSelector(row);
         assert.deepEqual(guest.errors, []);
       } finally {
         await close(guest);

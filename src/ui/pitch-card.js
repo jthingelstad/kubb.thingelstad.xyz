@@ -169,6 +169,8 @@ export function openPitchCard(
     close: [T.done, "pitch-card-done"],
     test: "pitch-card",
     labelledBy: "pitch-card-name",
+    // a page of its own, with its own history entry (Jamie, 2026-12-11)
+    page: true,
   });
   sheet.el.classList.add("pitch-card-scrim");
   sheet.sheet.classList.add("pitch-card");
@@ -576,6 +578,8 @@ export function openPitchCard(
       kicker: T.playedTitle(pitchTitle(p)),
       close: [T.back, "pitch-players-back"],
       test: "pitch-players",
+      // a page under the card's, BACK (or the browser's back) to the card
+      page: true,
       head: [
         factsEl,
         segBar({

@@ -396,6 +396,12 @@ export function newestFirst(badges) {
 // A sheet from the bottom over everything under `root`: a fixed head (the kicker and
 // one quiet word, then anything that must not scroll), a body that scrolls, a fixed
 // foot. Escape and a tap outside close the top one.
+//
+// `page`: a page of its own instead (Jamie, 2026-12-11: a pitch's card "would be better
+// to pull up a new page"): the whole screen on a phone and a computer, the same head,
+// body and foot, and an entry in the browser's history, so its back closes it as the
+// head's word does, and what opened it is as it was (the list at its scroll and
+// filter). Nothing outside it to tap.
 export function youSheet(
   root,
   {
@@ -409,6 +415,7 @@ export function youSheet(
     labelledBy = null,
     onClose = null,
     role = "dialog",
+    page = false,
   },
 ) {
   const opener = document.activeElement;
@@ -441,12 +448,34 @@ export function youSheet(
     inner,
     footEl,
   );
-  const scrim = h("div.scrim.player-scrim.you-scrim", el);
+  if (page) el.classList.add("you-page");
+  const scrim = h(
+    `div.scrim.player-scrim.you-scrim${page ? ".you-page-scrim" : ""}`,
+    el,
+  );
   const quieted = [...root.children].filter((c) => !c.inert);
   let closed = false;
+  // the page's history entry: the browser's back closes it; closed any other way, the
+  // entry is taken back off
+  const entry = page && globalThis.history?.pushState ? pageEntry() : null;
+  function pageEntry() {
+    const id = `${test}:${Math.random().toString(36).slice(2)}`;
+    history.pushState({ ...(history.state ?? {}), youPage: id }, "");
+    const onPop = () => {
+      if (history.state?.youPage === id) return;
+      entry.pushed = false;
+      close("back");
+    };
+    addEventListener("popstate", onPop);
+    return { pushed: true, onPop };
+  }
   function close(why = "close") {
     if (closed) return;
     closed = true;
+    if (entry) {
+      removeEventListener("popstate", entry.onPop);
+      if (entry.pushed) history.back();
+    }
     document.removeEventListener("keydown", onKey, true);
     scrim.remove();
     for (const c of quieted) c.inert = false;
@@ -465,7 +494,7 @@ export function youSheet(
   };
   document.addEventListener("keydown", onKey, true);
   scrim.addEventListener("pointerdown", (e) => {
-    if (e.target === scrim) close("scrim");
+    if (e.target === scrim && !page) close("scrim");
   });
   root.append(scrim);
   for (const c of quieted) c.inert = true;
