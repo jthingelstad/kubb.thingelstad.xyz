@@ -4160,6 +4160,7 @@ export class Pitch {
     const rec = this.record;
     const house = !!this.room?.doc?.house;
     const label = rec?.quick ? END_TEXT.quick : this.pitchTitle();
+    this.endCardN = m.n;
     this.endCard = this.cards.end({
       need,
       me,
@@ -4286,34 +4287,52 @@ export class Pitch {
     const b = this.badges;
     if (!b || !data || this.observe || this.refused) return;
     if (!engineHasBadges(this.matchMm) || this.kidHere()) return;
-    if (!this.sideHere() || this.momentFor === m.n) return;
+    if (!this.sideHere()) return;
+    // the card made again (REPLAY, then BACK TO THE PITCH): what the first one had
+    if (this.momentFor === m.n) return this.endExtrasAgain(m.n);
     this.momentFor = m.n;
-    const card = this.endCard;
-    if (!card) return;
-    let guest = false;
+    if (!this.endCard) return;
+    // what the badges call puts on this match's card, kept for a card made again
+    const extras = (this.endExtras = { n: m.n, guest: null, badges: null });
+    const card = () =>
+      this.endExtras === extras && this.endCardN === m.n ? this.endCard : null;
     const strip = () => {
-      if (guest || this.endCard !== card) return;
-      guest = true;
-      card.setGuest(async () => {
+      if (extras.guest || !card()) return;
+      extras.guest = async () => {
         if (!(await b.signIn())) return null;
         const r = await this.claimMatch(m.n);
         return r?.pending
           ? "Kept. Your badges are counted in a moment."
           : "Kept. This game is yours.";
-      });
+      };
+      card().setGuest(extras.guest);
     };
     if (profileSignedIn() === false) strip();
     badgesOnCard(
       ({ open }) => this.runMoment(m, data, b, open),
       (changes, list, me) => {
-        if (this.endCard !== card) return;
+        if (!card()) return;
         if (me.guest) return strip();
-        card.setBadges(changes, {
-          open: (id) =>
-            openBadges(this.ui, { list, mine: me.after ?? {}, start: id }),
-        });
+        extras.badges = [
+          changes,
+          {
+            open: (id) =>
+              openBadges(this.ui, { list, mine: me.after ?? {}, start: id }),
+          },
+        ];
+        card().setBadges(...extras.badges);
       },
     );
+  }
+
+  // Match n's end card made again: its badge row, or the guest's strip (not once
+  // signed in), as the badges call left them on the first.
+  endExtrasAgain(n) {
+    const x = this.endExtras;
+    const card = this.endCardN === n ? this.endCard : null;
+    if (!x || x.n !== n || !card) return;
+    if (x.badges) card.setBadges(...x.badges);
+    else if (x.guest && profileSignedIn() !== true) card.setGuest(x.guest);
   }
 
   async runMoment(m, data, b, openMoment) {
