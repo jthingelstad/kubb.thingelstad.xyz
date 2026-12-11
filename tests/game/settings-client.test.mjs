@@ -514,7 +514,7 @@ browserTest(
 );
 
 browserTest(
-  "the solo card's You row: a guest's name changes in Settings, and is the device's and the match's name",
+  "the Backyard's seat: a guest's name, changed in Settings, is the device's and the match's name",
   async () => {
     const page = await open(
       env,
@@ -527,53 +527,33 @@ browserTest(
       },
     );
     try {
-      await page.waitForSelector("[data-test=solo-you] [data-test=solo-name]");
-      // a new device: a rolled name, already in the row; no text field, no CHANGE IN MENU
-      const rolled = await text(page, "solo-name-text");
+      await page.waitForSelector("[data-test=by-you-name]");
+      // a new device: a rolled name, already on your seat; no text field, no picker
+      // (a guest's name changes in Settings, Jamie, 2026-12-10)
+      const rolled = await text(page, "by-you-name");
       assert.equal(await valid(page, rolled), true, rolled);
       assert.equal(await page.locator("[data-test=options] input").count(), 0);
-      assert.equal(
-        await page
-          .locator("[data-test=options] button:has-text('CHANGE IN MENU')")
-          .count(),
-        0,
-      );
-      // a guest's name changes only in Settings (Jamie, 2026-12-10): the name plain, no
-      // picker or CHANGE on the card, and SETTINGS beside it
       for (const t of [
         "solo-name-word-0",
         "solo-name-shuffle",
         "solo-name-change",
       ])
         assert.equal(await has(page, t), false, t);
-      assert.match(await text(page, "solo-name-note"), /Settings/);
-      await page.click("[data-test=solo-name-settings]");
-      await page.waitForSelector(
-        "[data-test=settings] [data-test=settings-name]",
-      );
-      await stepWord(page, "settings-name", 1);
-      const picked = await text(page, "settings-name-text");
-      assert.notEqual(picked, rolled);
-      // Escape goes straight back to the card, which shows the new name
-      await page.keyboard.press("Escape");
-      await page.waitForSelector("[data-test=settings]", { state: "detached" });
-      assert.equal(await text(page, "solo-name-text"), picked);
-      assert.equal(await valid(page, picked), true, picked);
       await page.click("[data-test=start]");
       await page.waitForFunction(() => window.__kubb.game.mode === "match");
-      assert.equal(await pref(page, "name"), picked);
+      assert.equal(await pref(page, "name"), rolled);
       // the match options are kept for the next card, the name is not among them
       assert.equal((await pref(page, "solo")).name, undefined);
       const teamA = await page.evaluate(
         () => JSON.parse(window.__kubb.game.engine.snapshot()).opts.teams.A,
       );
-      assert.equal(teamA.name, picked);
-      assert.equal(teamA.players[0].name, picked);
+      assert.equal(teamA.name, rolled);
+      assert.equal(teamA.players[0].name, rolled);
 
-      // MENU's row during the match changes the device's name; the next card (a
+      // MENU's row during the match changes the device's name; the Backyard (a
       // rematch) shows it
       await openSettings(page);
-      assert.equal(await text(page, "settings-name-text"), picked);
+      assert.equal(await text(page, "settings-name-text"), rolled);
       await stepWord(page, "settings-name", 1);
       const fromMenu = await text(page, "settings-name-text");
       // Escape closes Settings, then the menu
@@ -584,8 +564,8 @@ browserTest(
       await page.evaluate(() => window.__kubb.game.resign("A"));
       await page.waitForSelector("[data-test=rematch]");
       await page.click("[data-test=rematch]");
-      await page.waitForSelector("[data-test=solo-you]");
-      assert.equal(await text(page, "solo-name-text"), fromMenu);
+      await page.waitForSelector("[data-test=by-you]");
+      assert.equal(await text(page, "by-you-name"), fromMenu);
       await page.click("[data-test=start]");
       await page.waitForFunction(() => window.__kubb.game.mode === "match");
       const again = await page.evaluate(

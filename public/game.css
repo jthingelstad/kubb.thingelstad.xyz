@@ -3927,251 +3927,425 @@ body.embed .replay-controls {
   }
 }
 
-/* ---------- the game's home (play.throwingwood.com/; src/site/landing.mjs homeScreen) ----------
-   The iPhone's home in the browser: the title card at the top, the buttons on a card at
-   the foot, a computer's match behind (src/main.js bootHome). Only the home screen of
-   #ui shows: the match's HUD, cards and plates are scenery and stay hidden, and the
-   pitch takes no touches. The sign-in sheet (src/ui/home-account.js) shows over it.
-   Before the match has come, a sky over the grass. */
+/* ---------- the game's home: Pick a pitch (play.throwingwood.com/; 3.0 polish) ----------
+   src/site/landing.mjs homeScreen draws it, src/ui/pick-pitch.js fills the list. One
+   paper column: the title with NEW PITCH and your face, the one field, the filters as
+   one scrolling row, the Backyard first, then the api's pitches, SHOW 20 MORE, and at
+   the foot YOUR GAMES and the version. No match plays behind it; only the screen and
+   the sheets it opens show in #ui. A shadow only on the go button and on sheets. */
 
 body.home {
-  background: linear-gradient(#d6eaf0 0 19%, #3f7f2e 19% 100%);
+  background: var(--paper);
 }
 body.home #pitch {
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.6s ease-out;
-}
-body.home.home-live #pitch {
-  opacity: 1;
+  display: none;
 }
 body.home
   #ui
   > :not(
-    .home-screen,
+    .pick,
     .account-scrim,
     .name-scrim,
     .join-scrim,
-    .pitch-card-scrim
+    .pitch-card-scrim,
+    .player-scrim,
+    .scene-scrim
   ) {
   display: none !important;
 }
-.home-screen {
+.pick {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 12px;
-  padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 14px)
-    calc(var(--safe-bottom) + 14px) calc(var(--safe-left) + 14px);
+  padding: calc(var(--safe-top) + 18px) calc(var(--safe-right) + 18px)
+    calc(var(--safe-bottom) + 14px) calc(var(--safe-left) + 18px);
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  pointer-events: none;
-}
-.home-screen > * {
-  pointer-events: auto;
-}
-.home-title,
-.home-panel {
-  width: min(520px, 100%);
-  margin-inline: auto;
-  border: 3px solid var(--ink);
-  border-radius: 8px;
   background: var(--paper);
-  box-shadow: var(--shadow);
+  color: var(--ink);
 }
-.home-title {
+.pick > * {
+  flex: none;
+  width: min(680px, 100%);
+  margin-inline: auto;
+}
+.pick-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 16px 18px 14px 22px;
+  gap: 10px;
 }
-.home-name {
+.pick-title {
   margin: 0;
   font-family: var(--display);
   font-weight: 900;
-  line-height: 0.92;
-  text-transform: uppercase;
-  color: var(--ink);
+  font-size: 32px;
+  line-height: 1;
 }
-.home-kubb {
-  display: block;
-  font-size: clamp(48px, 13vw, 64px);
-}
-.home-wood {
-  display: block;
-  margin-top: 4px;
-  font-size: clamp(20px, 5.4vw, 26px);
-}
-.home-gear {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  margin: -4px -6px 0 0;
-  border-radius: var(--radius-control);
-  color: var(--muted);
-}
-.home-gear:hover {
-  color: var(--ink);
-}
-/* who is signed in, beside the gear (src/ui/home-account.js) */
-.home-tools {
+.pick-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin: -4px -6px 0 0;
-}
-.home-tools .home-gear {
-  margin: 0;
-}
-.home-account {
+  gap: 8px;
   min-width: 0;
 }
-.home-account .home-signin {
+.pick .btn {
+  box-shadow: none;
+}
+.pick .btn.go {
+  box-shadow: var(--shadow-sm);
+}
+.pick-new,
+.pick-account .home-signin {
   min-height: 44px;
-  padding-inline: 12px;
-  white-space: nowrap;
+  padding: 0 10px;
+  font-size: 17px;
 }
-.home-account-card {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 48px;
+/* your face and name: a plain button that opens your profile */
+.pick-account {
+  min-width: 0;
+}
+.pick-account .home-account-card {
   max-width: 180px;
+  min-height: 44px;
   padding: 0 10px 0 4px;
-  border: 3px solid var(--ink);
-  border-radius: var(--radius-control);
-  color: var(--ink);
-  text-decoration: none;
-}
-.home-account-card:hover {
-  background: rgba(22, 19, 15, 0.06);
+  gap: 6px;
+  font-family: var(--jt-font-body);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 .home-account-king {
+  width: 34px;
+  height: 34px;
   flex: none;
-  width: 32px;
-  height: 32px;
+  border-radius: 50%;
 }
 .home-account-name {
   overflow: hidden;
-  font-weight: 700;
-  font-size: 15px;
-  line-height: 1.15;
+  text-overflow: ellipsis;
+}
+/* the one field: a name, a #tag or a code */
+.pick-find {
+  margin: 0 auto;
+}
+.pick-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: var(--field);
+}
+.pick-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 400 17px var(--jt-font-body);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pick-field:focus-within {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.pick-field input::-webkit-search-cancel-button {
+  display: none;
+}
+/* the filters: one row of pills that scrolls, the pressed one filled ink */
+.pick-filters {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 3px solid var(--ink);
+  overflow-x: auto;
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+.pick-filters::-webkit-scrollbar {
+  display: none;
+}
+.pick-filter {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 15px var(--jt-font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pick-filter[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.pick.pick-offline :is(.pick-find, .pick-filters) {
+  opacity: 0.45;
+}
+/* By scene: the nine as a grid of pictures */
+.pick-scenes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pick-scene {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 14px var(--jt-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.pick-scene .pick-pic {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 88 / 56;
+}
+.pick-scene[aria-pressed="true"] .pick-pic {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+/* the list: rows with hairlines between them */
+.pick-list {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+}
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 10px;
+  border-bottom: 2px solid #ecd09a;
+}
+.pick-row-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pick-pic {
+  flex: none;
+  width: 88px;
+  height: 56px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: linear-gradient(#9fd3ea 0 45%, #4f9a3b 45%);
+}
+.pick-pic[data-scene="beach"] {
+  background: linear-gradient(#9fd3ea 0 45%, #e9cf8f 45%);
+}
+.pick-pic[data-scene="night"] {
+  background: linear-gradient(#1d2540 0 45%, #2f5a2a 45%);
+}
+.pick-pic[data-scene="tournament"] {
+  background: linear-gradient(#9fd3ea 0 45%, #3d7f2c 45%);
+}
+.pick-pic[data-scene="court"] {
+  background: linear-gradient(#9fd3ea 0 45%, #2f7f74 45%);
+}
+.pick-pic[data-scene="snow"] {
+  background: linear-gradient(#cfe3f0 0 45%, #ffffff 45%);
+}
+.pick-pic[data-scene="neon"] {
+  background: linear-gradient(#120a2a 0 45%, #1b1550 45%);
+}
+.pick-pic[data-scene="mars"] {
+  background: linear-gradient(#e8b48a 0 45%, #c0643c 45%);
+}
+.pick-pic[data-scene="bw"] {
+  background: #ffffff;
+}
+.pick-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pick-row-name {
+  overflow: hidden;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.home-foot {
-  display: grid;
-  gap: 10px;
+.pick-row-name .tag {
+  display: inline-block;
+  padding: 5px 7px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  font:
+    700 14px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: 0.04em;
 }
-.home-panel {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
+.pick-row-line {
+  font-size: 14px;
+  color: var(--muted);
 }
-.home-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.pick-row-line .pin-lock {
+  width: 11px;
+  height: 13px;
+  margin-right: 3px;
+  vertical-align: -1px;
 }
-.home-panel .btn {
-  min-height: 52px;
-  font-size: 22px;
-}
-.home-go {
-  width: 100%;
-}
-.home-panel .btn.quiet {
+/* the row's word: JOIN, WATCH or PLAY, a quiet underlined word; else a chevron */
+.pick-act {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
   font-size: 18px;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
 }
-.home-more {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 12px;
-  margin-top: -4px;
+.pick-chevron {
+  text-decoration: none;
 }
-.home-install {
-  display: contents;
-}
-/* KID MODE, shown only while the kidMode switch is on (src/game/kid-mode.js) */
-.home-more [data-kid][hidden] {
+/* the states: a title in display type and one plain line, at most one way on */
+.pick-status:empty {
   display: none;
 }
-.home-ios {
-  flex-basis: 100%;
+.pick-loading,
+.pick-count {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pick-state {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  padding: 10px 0;
+}
+.pick-state p {
+  margin: 0;
+}
+.pick-state-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1.1;
+}
+.pick-state-text {
+  font-size: 15px;
+  color: var(--muted);
+}
+.pick-state-acts {
+  margin-top: 6px;
+}
+.pick-more {
+  width: min(680px, 100%);
+}
+.pick-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.pick-games {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.pick-version {
   margin: 0;
   font-size: 14px;
-  text-align: center;
   color: var(--muted);
 }
-.home-version {
-  margin: -6px 0 0;
-  font-size: 14px;
-  text-align: center;
-  color: var(--muted);
-}
-.home-offline {
-  width: min(520px, 100%);
-  margin: 0 auto;
-  padding: 8px 12px;
-  border: 3px solid var(--ink);
-  border-radius: var(--radius-control);
-  background: var(--wood);
-  font-weight: 700;
-}
-/* PLAY ONLINE: the online card takes the foot card's place (#online, by :target) */
-.home-online {
-  display: none;
-}
-.home-online:target {
+.pick-foot .home-install {
   display: grid;
+  flex-basis: 100%;
+  order: 3;
+  gap: 4px;
 }
-.home-foot:has(.home-online:target) .home-main {
+.home-ios {
+  margin: 0;
+  font-size: 14px;
+}
+/* Your online games (#games): over the list while it is the address's target */
+.pick .home-games {
   display: none;
+}
+.pick .home-games:target {
+  display: grid;
+  gap: 10px;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  padding: calc(var(--safe-top) + 18px) calc(var(--safe-right) + 18px)
+    calc(var(--safe-bottom) + 14px) calc(var(--safe-left) + 18px);
+  align-content: start;
+  background: var(--paper);
+  overflow-y: auto;
+}
+.pick .home-games:target > * {
+  width: min(680px, 100%);
+  margin-inline: auto;
 }
 .home-panel__title {
   margin: 0;
   font-family: var(--display);
   font-weight: 900;
-  font-size: 34px;
+  font-size: 32px;
   line-height: 1;
 }
-.home-online p {
+.home-games p {
   margin: 0;
 }
 .home-row {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.home-row .btn.go {
-  flex: 1;
-}
-.home-online .open-games {
-  margin-top: 4px;
-}
-.home-online .open-games h3.display {
-  font-size: 26px;
-}
-.home-online .open-list {
-  max-height: 34vh;
-  overflow-y: auto;
-}
-/* Playing now, pitches near me and the pitches you watch (2.1, src/ui/playing-now.js) */
-.home-online .playing-now {
-  margin-top: 4px;
-  max-height: 46vh;
-  overflow-y: auto;
-}
-.home-online .playing-now h3.display {
-  font-size: 26px;
+  gap: 10px;
 }
 .find-title {
   margin: 10px 0 4px;
@@ -4247,123 +4421,358 @@ body.home
   gap: 6px;
   margin: 8px 0;
 }
-/* a short window (a phone on its side, a small laptop): the title and the buttons
-   side by side at the foot's level, the pitch between them */
-@media (max-height: 560px) and (min-width: 700px) {
-  .home-screen {
-    flex-direction: row;
-    align-items: flex-end;
-  }
-  .home-title,
-  .home-foot {
-    width: min(400px, 48%);
-    margin: 0;
-  }
-  .home-title {
-    align-self: flex-start;
-  }
-  .home-foot .home-panel,
-  .home-foot .home-offline {
-    width: 100%;
-  }
-  .home-kubb {
-    font-size: 48px;
-  }
-  .home-wood {
-    font-size: 20px;
-  }
-  .home-panel {
-    padding: 12px;
-    gap: 10px;
-  }
+/* ---------- the Backyard (3.0 polish; src/ui/backyard.js) ----------
+   Your own pitch as a lobby over the whole screen: BACK, the scene with CHANGE SCENE,
+   Team A (marigold) and Team B (violet) as boxes of seat rows, SIDES, the "This game"
+   line, and PLAY, the one go button. A wide screen sets the teams side by side and
+   shows the options open. Its sheets come up from the foot (.pick-sheet). */
+.scrim.backyard-scrim {
+  padding: 0;
+  background: var(--paper);
 }
-
-/* a wide screen (2.1.2, the Desktop board): the title is a bar across the top, and the
-   play card and Play online stand side by side at the foot, nothing behind a tap;
-   Your online games takes Play online's place (#games, by :target) */
-@media (min-width: 1100px) and (min-height: 600px) {
-  .home-title {
-    width: min(1180px, 100%);
-    align-items: center;
-  }
-  .home-foot {
-    grid-template-columns: minmax(360px, 440px) minmax(0, 1fr);
-    grid-template-areas:
-      "offline offline"
-      "main online";
-    align-items: end;
-    width: min(1180px, 100%);
-    margin-inline: auto;
-  }
-  .home-foot .home-offline {
-    grid-area: offline;
-    width: 100%;
-  }
-  .home-foot .home-panel {
-    width: 100%;
-    margin: 0;
-  }
-  .home-main,
-  .home-foot:has(.home-online:target) .home-main {
-    display: grid;
-    grid-area: main;
-  }
-  /* Play online reaches up to the title bar and sets its rows a little closer, so
-     at 1280 x 800 its last button, USE MY LOCATION, ends inside the card (QA
-     2026-12-10: it was cut at the card's foot); more than that scrolls in the card */
-  .home-online:not(.home-games) {
-    display: grid;
-    grid-area: online;
-    gap: 10px;
-    max-height: calc(100dvh - 163px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .home-online .playing-now h3.display,
-  .home-online .open-games h3.display {
-    margin: 6px 0 4px;
-  }
-  .home-games:target {
-    grid-area: online;
-  }
-  .home-foot:has(.home-games:target) .home-online:not(.home-games) {
-    display: none;
-  }
-  /* nothing to go back to, nor to open: the two stand side by side */
-  .home-online [data-test="home-back"],
-  .home-pair [data-test="home-online"] {
-    display: none;
-  }
-  .home-pair {
-    grid-template-columns: 1fr;
-  }
+.backyard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(560px, 100%);
+  min-height: 100%;
+  margin-inline: auto;
+  padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 18px)
+    calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 18px);
+  color: var(--ink);
 }
-
-/* the solo card on a wide screen (2.1.2, the Desktop board; src/ui/cards.js): the nine
-   scenes at the left and the picked scene and the options at the right, one screen.
-   A card opened wide that the window then narrows (a tablet turned upright) stacks the
-   tiles over the options, so the scenes can still be picked */
-.solo-scenes .opt-label {
-  margin: 0 0 6px;
+.backyard .btn:not(.go) {
+  box-shadow: none;
 }
-.solo-side {
-  margin-top: 12px;
+.by-head {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 3px solid var(--ink);
 }
-@media (min-width: 1100px) and (min-height: 600px) {
-  .solo-wide {
-    width: min(1120px, 100%);
+.by-back {
+  justify-self: start;
+  margin-left: -8px;
+}
+.by-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.by-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.by-place .scene-thumb {
+  flex: none;
+  width: 88px;
+  height: 56px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+}
+.by-place-text {
+  display: grid;
+  min-width: 0;
+}
+.backyard h2.by-title {
+  margin: 0;
+  font-size: 32px;
+}
+.by-scene-name {
+  font-size: 14px;
+}
+.by-change {
+  min-height: 48px;
+  padding: 0 10px;
+  font-size: 16px;
+}
+.by-body {
+  display: grid;
+  gap: 12px;
+}
+.by-teams {
+  display: grid;
+  gap: 12px;
+}
+.by-team-head {
+  display: flex;
+  padding: 6px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 6px 6px 0 0;
+  background: var(--marigold);
+  color: var(--ink);
+}
+.by-team-b .by-team-head {
+  background: var(--violet);
+  color: #fff;
+}
+.by-team-head .display {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  line-height: 1;
+}
+.by-team-seats {
+  list-style: none;
+  margin: 0;
+  padding: 2px 10px;
+  border: 3px solid var(--ink);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  background: #fff;
+}
+.by-seat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-bottom: 2px solid #ecd09a;
+}
+.by-seat:last-child {
+  border-bottom: 0;
+}
+.by-seat .face,
+.by-seat .avatar {
+  flex: none;
+  margin: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+.by-seat-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.by-seat-you {
+  margin-right: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.backyard .btn.by-seat-act {
+  min-height: 48px;
+  padding: 0 4px;
+  font-family: var(--jt-font-body);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.by-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 15px var(--jt-font-body);
+  cursor: pointer;
+}
+.by-add-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px dashed var(--ink);
+  border-radius: 50%;
+  font-size: 18px;
+}
+.by-add-text {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.by-side {
+  display: grid;
+  gap: 10px;
+}
+.by-sides {
+  display: grid;
+  gap: 4px;
+}
+.by-sides .seg,
+.by-options .seg,
+.pick-sheet .opt .seg {
+  display: flex;
+  width: 100%;
+}
+.by-sides .seg-btn,
+.by-options .seg-btn,
+.pick-sheet .opt .seg-btn {
+  flex: 1;
+}
+.by-sides .opt-label,
+.by-game .opt-label {
+  font-size: 14px;
+  text-transform: uppercase;
+}
+.by-game {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.by-game-line {
+  flex: 1;
+  font-size: 14px;
+  color: var(--muted);
+}
+.by-game.open {
+  display: grid;
+}
+.by-options {
+  display: grid;
+  gap: 8px;
+}
+.backyard .opt-note {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.btn.by-play {
+  width: 100%;
+  min-height: 56px;
+  margin-top: auto;
+  font-size: 22px;
+  box-shadow: var(--shadow-sm);
+}
+@media (min-width: 900px) {
+  .backyard.by-wide {
+    width: min(1040px, 100%);
   }
-  .solo-cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  .by-wide .by-body {
+    grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr);
     gap: 28px;
     align-items: start;
   }
-  .solo-side {
-    margin-top: 0;
-    padding-left: 24px;
-    border-left: 2px solid var(--hairline);
+  .by-wide .by-teams {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
   }
+  .by-wide .by-side {
+    padding-left: 24px;
+    border-left: 2px solid #ecd09a;
+  }
+  .by-wide .btn.by-play {
+    width: auto;
+    min-width: 260px;
+    justify-self: end;
+    align-self: flex-end;
+    margin-top: 12px;
+  }
+}
+
+/* a sheet from the foot (the Pickers board): Change scene, Add a bot, a bot's Level,
+   Your throw, This game. Paper, a 3 px line, the one shadow; a kicker and one quiet
+   button at the top, the title, then its rows */
+.scrim.pick-sheet-scrim {
+  justify-content: flex-end;
+  align-items: center;
+  z-index: 30;
+}
+.scrim.pick-sheet-scrim > .pick-sheet {
+  margin: auto auto 0;
+}
+.pick-sheet {
+  display: grid;
+  gap: 10px;
+  width: min(560px, 100%);
+  max-height: 100%;
+  padding: 14px 18px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 5px 5px 0 var(--ink);
+  overflow-y: auto;
+}
+.pick-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pick-sheet-kicker {
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pick-sheet .btn.quiet {
+  margin-right: -8px;
+}
+.pick-sheet h2.pick-sheet-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1;
+}
+.pick-sheet-line {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.pick-sheet .tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice-rows {
+  display: grid;
+}
+.choice-row {
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 2px solid #ecd09a;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.choice-row:last-child {
+  border-bottom: 0;
+}
+.choice-row .avatar {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.choice-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+.choice-text b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+}
+.choice-line {
+  font-size: 14px;
+  color: var(--muted);
+}
+.choice-tick {
+  flex: none;
+  width: 24px;
+  font-weight: 900;
+  font-size: 20px;
+  text-align: center;
 }
 
 /* Your profile's Settings section (src/ui/settings.js, signed in with a profile) */
@@ -4607,8 +5016,7 @@ body.home
 }
 /* the avatars are round and carry their own ring (src/ui/art.js) */
 .badge-king,
-.account-king,
-.home-account-king {
+.account-king {
   border-radius: 50%;
 }
 .badge-list {
@@ -4881,9 +5289,6 @@ body.home
 }
 .join-scrim {
   z-index: 40;
-}
-.home-online [data-join-code] {
-  width: 100%;
 }
 /* The Badges board (2.1.2, src/ui/badges-board.js): a coin, its pips, the way to the next
    level; the Badges sheet, one badge, the profile's BADGES row and the moment's lead */

@@ -62,9 +62,9 @@ test("the installed game: offline play, the pitch's message, a new build's cache
     for (const url of [...build.pages, ...build.files])
       assert.ok(cached.includes(url), `${url} is cached`);
     assert.equal(
-      await page.locator("[data-offline]").isHidden(),
-      true,
-      "online, the launcher's offline line is hidden",
+      await page.locator("[data-test=pick-offline]").count(),
+      0,
+      "online, Pick a pitch says nothing of a signal",
     );
 
     // the network gone: the page is told, and the server stops answering
@@ -73,8 +73,12 @@ test("the installed game: offline play, the pitch's message, a new build's cache
     env.server.closeAllConnections();
     await closed;
 
+    // Pick a pitch from the cache: the list dims and says so, the Backyard still plays
     await page.goto(`${env.base}/play/`);
-    await page.locator("[data-offline]").waitFor({ state: "visible" });
+    await page
+      .locator("[data-test=pick-offline]")
+      .waitFor({ state: "visible" });
+    assert.ok(await page.locator("[data-test=pick-backyard]").isVisible());
 
     for (const path of [
       "/practice/",

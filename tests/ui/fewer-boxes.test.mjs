@@ -65,7 +65,20 @@ test("groups are rows with hairlines between them", () => {
 });
 
 test("what you press keeps its outline", () => {
-  assert.ok(rules(".home-account-card").some((b) => OUTLINE.test(b)));
+  // your face and name on Pick a pitch is a plain button (.btn), which keeps its line
+  assert.match(
+    readFileSync(
+      new URL("../../src/ui/home-account.js", import.meta.url),
+      "utf8",
+    ),
+    /"a\.btn\.home-account-card"/,
+  );
+  // the filters are pills with a 2 px ink line
+  assert.ok(
+    rules(".pick-filter").some((b) =>
+      /border:\s*2px solid var\(--ink\)/.test(b),
+    ),
+  );
   // the name picker's word buttons and names to take (2.1.2, option A)
   assert.ok(
     rules(".name-word").some((b) =>

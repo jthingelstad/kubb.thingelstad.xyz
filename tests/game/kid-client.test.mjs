@@ -98,27 +98,27 @@ browserTest(
 // and a kept Kid level is Beginner, which START plays. A Kid match is drawn now only on a
 // pitch on 1.13 whose 2.0 host chose Kid (tests/game/computer-seats-client.test.mjs).
 browserTest(
-  "no Kid on the solo card: a kept Kid is Beginner, and START plays Beginner",
+  "no Kid in the Backyard: a kept Kid is a Beginner Bot, and PLAY plays Beginner",
   async () => {
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
       prefs: { solo: { scene: "day", computer: "kid" }, throwsMade: 5 },
     });
     try {
       await page.waitForSelector("[data-test=options]");
+      // the bot's Level sheet offers no Kid, and a kept Kid seats a Beginner Bot
+      assert.equal(
+        await page.getAttribute("[data-test=by-seat-B1]", "data-level"),
+        "beginner",
+        "a kept Kid is Beginner",
+      );
+      await page.click("[data-test=by-level-B1]");
       assert.deepEqual(
-        await page.$$eval("[data-test=solo-opt-computer] [data-value]", (bs) =>
+        await page.$$eval("[data-test=by-level] [data-value]", (bs) =>
           bs.map((b) => b.dataset.value),
         ),
         ["beginner", "club", "pro"],
       );
-      assert.equal(
-        await page.getAttribute(
-          "[data-test=solo-opt-computer] [aria-checked=true]",
-          "data-value",
-        ),
-        "beginner",
-        "a kept Kid is Beginner",
-      );
+      await page.click("[data-test=by-level-close]");
       assert.equal(await page.isVisible("[data-test=solo-opt-togo]"), true);
       await page.click("[data-test=start]");
       await waitPhase(page, "aim", 15000);

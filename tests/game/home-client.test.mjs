@@ -1,9 +1,9 @@
-// The game's home (play.throwingwood.com/, built as /play/; src/site/landing.mjs
-// homeScreen, src/main.js bootHome): a game page whose menu is up from the first paint,
-// with the computer playing the computer behind it as scenery. No HUD, card, minimap or
-// meter shows; nothing is recorded; the screen counts as "/home"; PLAY ONLINE opens the
-// online card in place and BACK closes it. A soundless match goes on through its knocks
-// (a match with no sound once never left its first knock).
+// The game's home, Pick a pitch (play.throwingwood.com/, built as /play/; the 3.0 polish
+// boards Pitches, Filters, Backyard and States; src/site/landing.mjs homeScreen,
+// src/ui/pick-pitch.js, src/main.js bootHome). The frame and the Backyard row are the
+// page's own HTML, up before the client loads; the list is GET /api/pitches/list, answered
+// here by a route mock (backend/api/API.md), shown in the api's order. The Backyard's PLAY
+// starts a match at once; its row opens the Backyard lobby.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test as nodeTest } from "node:test";
 import assert from "node:assert/strict";
@@ -23,104 +23,205 @@ if (!available)
   );
 const test = available ? nodeTest : nodeTest.skip;
 
-test("the game's home: the menu at once, a match behind it, nothing of the match's own", async () => {
+const HOUR = 3600e3;
+const row = (over) => ({
+  tag: null,
+  name: null,
+  scene: "day",
+  mode: "open",
+  house: null,
+  level: null,
+  pin: false,
+  quick: false,
+  players: 0,
+  watchers: 0,
+  seats: 2,
+  free: 0,
+  state: "lobby",
+  friends: [],
+  games: 0,
+  why: "open",
+  ...over,
+});
+const ROWS = [
+  row({
+    code: "abcdefgh23",
+    tag: "#K7QM3RXT",
+    name: "Kelp Cove",
+    scene: "beach",
+    pin: true,
+    players: 2,
+    free: 2,
+    friends: [{ name: "Sam", tag: "#K7QM3RXA" }],
+    why: "friends",
+  }),
+  row({
+    code: "hhhhcccc2222",
+    house: "club",
+    level: "club",
+    players: 1,
+    seats: 12,
+    free: 11,
+    why: "house",
+  }),
+  row({
+    code: "abcdefgh26",
+    tag: "#K7QM3RXD",
+    name: "Big Show",
+    scene: "tournament",
+    players: 4,
+    watchers: 40,
+    seats: 4,
+    state: "playing",
+    why: "busy",
+  }),
+  row({
+    code: "abcdefgh27",
+    tag: "#K7QM3RXE",
+    scene: "mars",
+    games: 0,
+    mine: true,
+    why: "yours",
+  }),
+];
+const PAGE2 = [
+  row({
+    code: "abcdefgh28",
+    name: "Oak Lane",
+    games: 5,
+    last: new Date(Date.now() - 2 * 86400e3).toISOString(),
+  }),
+];
+
+// The list call, mocked: every query is kept to check what was asked.
+async function mockList(page, answer) {
+  const asked = [];
+  await page.route("**/api/pitches/list**", async (route) => {
+    const u = new URL(route.request().url());
+    const q = Object.fromEntries(u.searchParams);
+    asked.push(q);
+    const a = await answer(q);
+    if (a === "abort") return route.abort();
+    const { status = 200, body = a } = a?.status ? a : {};
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+  return asked;
+}
+const answerAll = (q) => {
+  if (["yours", "following", "played"].includes(q.filter))
+    return { status: 401, body: { error: "signed-out" } };
+  if (q.q === "zzq") return { pitches: [], next: null, total: 0, fallback: [] };
+  if (q.filter === "need")
+    return { pitches: [], next: null, total: 0, fallback: [ROWS[1]] };
+  if (q.cursor === "c2")
+    return { pitches: PAGE2, next: null, total: 5, fallback: [] };
+  return { pitches: ROWS, next: "c2", total: 5, fallback: [] };
+};
+const texts = (page, sel) =>
+  page.$$eval(sel, (els) => els.map((e) => e.textContent.trim()));
+
+test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its order", async () => {
   const env = await serve();
   try {
     for (const view of ["portrait", "desktop"]) {
       const ctx = await env.browser.newContext({ ...VIEWPORTS[view] });
       const page = await ctx.newPage();
+      let release;
+      const held = new Promise((r) => (release = r));
+      const asked = await mockList(page, async (q) => {
+        await held;
+        return answerAll(q);
+      });
       const posted = [];
       page.on("request", (r) => {
         if (r.method() === "POST") posted.push(new URL(r.url()).pathname);
       });
-      await page.goto(`${env.base}/play/`);
-      // the menu is the page's own: up before the client has loaded
-      // (a wide screen, the Desktop board: Play online stands beside the menu, so no
-      // PLAY ONLINE to open it)
-      const wide = view === "desktop";
+      await page.goto(`${env.base}/play/?nohowto=1`);
+      // the frame is the page's own: no logo, NEW PITCH, the field, the filters, Backyard
       for (const t of [
-        wide ? "home-start" : "home-online",
-        "home-practice",
-        "home-solo",
-        "home-watch",
+        "pick-new",
+        "pick-field",
+        "pick-filter-all",
+        "pick-backyard",
+        "home-version",
       ])
         assert.ok(
           await page.locator(`[data-test=${t}]`).isVisible(),
           `${view}: ${t}`,
         );
-      assert.equal(await page.locator("[data-test=loading]").count(), 0);
-      // the ways in carry a fresh pitch code (public/js/start.js)
-      const solo = await page.getAttribute("[data-test=home-solo]", "href");
-      assert.match(solo, /^\/p\/[a-z2-9]{12}\?solo=1$/, solo);
-
-      // the match behind: the computer against itself, scenery only
+      assert.deepEqual((await texts(page, "[data-filter]")).slice(0, 3), [
+        "All",
+        "Playing now",
+        "Need players",
+      ]);
+      const play = await page.getAttribute(
+        "[data-test=pick-backyard-play]",
+        "href",
+      );
+      assert.match(play, /^\/p\/[a-z2-9]{12}\?solo=1&play=1$/, play);
+      // Finding pitches… until the api answers
+      await page.waitForSelector("[data-test=pick-loading]");
+      assert.equal(
+        await page.textContent("[data-test=pick-loading]"),
+        "Finding pitches…",
+      );
+      release();
+      await page.waitForSelector("[data-test=pick-row]");
+      assert.equal(asked[0].filter, undefined);
+      assert.ok(
+        asked[0].level,
+        "the player's level, for the house pitch at it",
+      );
+      // the api's order, never the client's; a name, the house's name, else the tag
+      const titles = await texts(page, "[data-test=pick-row] .pick-row-name");
+      assert.equal(titles.length, 4);
+      assert.equal(titles[0], "Kelp Cove");
+      assert.equal(titles[2], "Big Show");
+      assert.equal(titles[3], "#K7QM3RXE");
+      const lines = await texts(page, "[data-test=pick-row] .pick-row-line");
+      assert.match(lines[0], /^Beach · .*Sam playing$/);
+      assert.equal(lines[2], "Tournament · 40 watching");
+      assert.equal(lines[3], "Mars · no games yet");
+      // JOIN on a free seat and a house, WATCH on a full game, else the card's chevron
+      const acts = await page.$$eval("[data-test=pick-row]", (els) =>
+        els.map(
+          (e) =>
+            e.querySelector(
+              "[data-test^=pick-row-join], [data-test^=pick-row-watch], [data-test=pick-row-card]",
+            )?.dataset.test,
+        ),
+      );
+      assert.deepEqual(acts, [
+        "pick-row-join",
+        "pick-row-join",
+        "pick-row-watch",
+        "pick-row-card",
+      ]);
+      const watch = await page.getAttribute(
+        "[data-test=pick-row-watch]",
+        "href",
+      );
+      assert.match(watch, /\/p\/abcdefgh26\?observe=1$/, watch);
+      // counted as the home, and nothing sent
       await page.waitForFunction(() => document.body.dataset.ready === "1");
-      await page.waitForFunction(
-        () => window.__kubb?.game?.mode === "match",
-        null,
-        { timeout: 20000 },
-      );
-      const setup = await page.evaluate(() => {
-        const g = window.__kubb.game;
-        return {
-          scenery: g.scenery,
-          noCards: g.noCards,
-          local: g.localSide,
-          sound: g.sound,
-          live: document.body.classList.contains("home-live"),
-        };
-      });
-      assert.deepEqual(setup, {
-        scenery: true,
-        noCards: true,
-        local: null,
-        sound: null,
-        live: true,
-      });
-      // throws are played, knocks and all, and the page keeps answering
-      await page.waitForFunction(
-        () => (window.__kubb.game.trail?.actions?.length ?? 0) >= 3,
-        null,
-        { timeout: 90000, polling: 500 },
-      );
-      // none of the match's own HUD or cards is shown
-      const shown = await page.evaluate(() =>
-        [...document.querySelectorAll("#ui > *")]
-          .filter((e) => !e.classList.contains("home-screen"))
-          .filter((e) => getComputedStyle(e).display !== "none")
-          .map((e) => e.className),
-      );
-      assert.deepEqual(shown, [], `${view}: shown beside the home screen`);
-      // counted as the home screen, and nothing recorded
-      const counted = await page.evaluate(() => window.__kubb.counted);
-      assert.deepEqual(counted, ["screen:/home"]);
+      assert.deepEqual(await page.evaluate(() => window.__kubb.counted), [
+        "screen:/home",
+      ]);
       assert.ok(
         !posted.some((p) => p.startsWith("/api/")),
         `${view}: nothing sent: ${posted}`,
       );
-
-      // PLAY ONLINE: the online card in the foot card's place, BACK the menu again;
-      // on a wide screen both stand side by side, with no PLAY ONLINE and no BACK
-      if (wide) {
-        assert.ok(!(await page.locator("[data-test=home-online]").isVisible()));
-        assert.ok(!(await page.locator("[data-test=home-back]").isVisible()));
-        const [m, o] = await page.evaluate(() =>
-          [".home-main", ".home-online"].map((s) =>
-            document.querySelector(s).getBoundingClientRect().toJSON(),
-          ),
-        );
-        assert.ok(o.left >= m.right, `${view}: Play online beside the menu`);
-        await ctx.close();
-        continue;
-      }
-      await page.click("[data-test=home-online]");
-      assert.ok(await page.locator("[data-test=home-start]").isVisible());
-      assert.ok(!(await page.locator("[data-test=home-solo]").isVisible()));
-      // who can find the pitch is asked on the pitch, when it is made (2.1.2)
-      assert.equal(await page.locator("[data-access]").count(), 0);
-      await page.click("[data-test=home-back]");
-      assert.ok(await page.locator("[data-test=home-solo]").isVisible());
-      assert.ok(!(await page.locator("[data-test=home-start]").isVisible()));
+      // Show 20 more: the next page under the first
+      await page.click("[data-test=pick-more]");
+      await page.waitForFunction(
+        () => document.querySelectorAll("[data-test=pick-row]").length === 5,
+      );
+      assert.equal(asked.at(-1).cursor, "c2");
+      assert.ok(!(await page.locator("[data-test=pick-more]").isVisible()));
       await ctx.close();
     }
   } finally {
@@ -128,20 +229,169 @@ test("the game's home: the menu at once, a match behind it, nothing of the match
   }
 });
 
-test("the game's home under Reduce Motion: the pitch stands still", async () => {
+test("Pick a pitch: filters, an empty filter with house pitches, signed out, no match, the field", async () => {
   const env = await serve();
   try {
-    const ctx = await env.browser.newContext({
-      ...VIEWPORTS.portrait,
-      reducedMotion: "reduce",
-    });
+    const ctx = await env.browser.newContext({ ...VIEWPORTS.portrait });
     const page = await ctx.newPage();
-    await page.goto(`${env.base}/play/`);
-    await page.waitForFunction(() => document.body.dataset.ready === "1");
-    assert.equal(
-      await page.evaluate(() => window.__kubb.game.mode),
-      "practice",
+    const asked = await mockList(page, answerAll);
+    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.waitForSelector("[data-test=pick-row]");
+    // Need players, empty: one line why, then the house pitches; no Backyard there
+    await page.click("[data-test=pick-filter-need]");
+    await page.waitForSelector("[data-test=pick-empty]");
+    assert.equal(asked.at(-1).filter, "need");
+    assert.match(
+      await page.textContent("[data-test=pick-empty]"),
+      /No open seats right now\./,
     );
+    assert.equal(
+      await page.locator("[data-test=pick-fallback-row]").count(),
+      1,
+    );
+    assert.ok(!(await page.locator("[data-test=pick-backyard]").isVisible()));
+    assert.equal(
+      await page.getAttribute("[data-test=pick-filter-need]", "aria-pressed"),
+      "true",
+    );
+    // Yours, signed out: asks to sign in
+    await page.click("[data-test=pick-filter-yours]");
+    await page.waitForSelector("[data-test=pick-signed-out]");
+    assert.match(
+      await page.textContent("[data-test=pick-signed-out]"),
+      /Sign in to keep pitches\./,
+    );
+    assert.ok(await page.locator("[data-test=pick-sign-in]").isVisible());
+    // By scene: the tiles, then that scene's pitches under All
+    await page.click("[data-test=pick-filter-scene]");
+    await page.click("[data-test=pick-scene-mars]");
+    await page.waitForFunction(
+      () => document.querySelectorAll("[data-test=pick-row]").length > 0,
+    );
+    assert.equal(asked.at(-1).scene, "mars");
+    assert.equal(asked.at(-1).filter, undefined);
+    // back to All; a name with no match says so
+    await page.click("[data-test=pick-filter-all]");
+    await page.waitForSelector("[data-test=pick-backyard]:visible");
+    await page.fill("[data-test=pick-field]", "zzq");
+    await page.waitForSelector("[data-test=pick-empty]");
+    assert.match(
+      await page.textContent("[data-test=pick-empty]"),
+      /No pitch called "zzq"\./,
+    );
+    assert.equal(asked.at(-1).q, "zzq");
+    // typing hides the Backyard
+    assert.ok(!(await page.locator("[data-test=pick-backyard]").isVisible()));
+    // a #tag goes to its page; a code joins
+    await page.fill("[data-test=pick-field]", "#k7qm3rxt");
+    await Promise.all([
+      page.waitForURL(/\/t\/K7QM3RXT$/),
+      page.press("[data-test=pick-field]", "Enter"),
+    ]);
+    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.waitForSelector("[data-test=pick-row]");
+    await page.fill("[data-test=pick-field]", `${env.base}/p/abcdefgh2345?x=1`);
+    await Promise.all([
+      page.waitForURL(/\/p\/abcdefgh2345$/),
+      page.press("[data-test=pick-field]", "Enter"),
+    ]);
+    await ctx.close();
+  } finally {
+    await env.close();
+  }
+});
+
+test("Pick a pitch: the api down keeps the Backyard; TRY AGAIN; offline dims the list", async () => {
+  const env = await serve();
+  try {
+    const ctx = await env.browser.newContext({ ...VIEWPORTS.portrait });
+    const page = await ctx.newPage();
+    let down = true;
+    await mockList(page, (q) => (down ? "abort" : answerAll(q)));
+    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.waitForSelector("[data-test=pick-failed]");
+    assert.match(
+      await page.textContent("[data-test=pick-failed]"),
+      /Can't reach the pitches right now\.\s*Your Backyard still works\./,
+    );
+    assert.ok(await page.locator("[data-test=pick-backyard]").isVisible());
+    down = false;
+    await page.click("[data-test=pick-try-again]");
+    await page.waitForSelector("[data-test=pick-row]");
+    await ctx.setOffline(true);
+    await page.waitForSelector("[data-test=pick-offline]");
+    assert.ok(
+      await page.evaluate(() =>
+        document
+          .querySelector("[data-test=home]")
+          .classList.contains("pick-offline"),
+      ),
+    );
+    assert.ok(await page.locator("[data-test=pick-backyard]").isVisible());
+    await ctx.setOffline(false);
+    await page.waitForSelector("[data-test=pick-row]");
+    await ctx.close();
+  } finally {
+    await env.close();
+  }
+});
+
+test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT makes 2 v 2", async () => {
+  const env = await serve();
+  try {
+    const ctx = await env.browser.newContext({ ...VIEWPORTS.portrait });
+    const page = await ctx.newPage();
+    await mockList(page, answerAll);
+    await page.goto(`${env.base}/play/?nohowto=1`);
+    // the row's PLAY: a match at once, 1 v 1 against a Beginner Bot the first time
+    const play = await page.getAttribute(
+      "[data-test=pick-backyard-play]",
+      "href",
+    );
+    await page.goto(`${env.base}${play}&nohowto=1`);
+    await page.waitForFunction(
+      () => window.__kubb?.game?.mode === "match",
+      null,
+      { timeout: 20000 },
+    );
+    // the row: the Backyard lobby, kept from that match
+    await page.goto(`${env.base}/play/?nohowto=1`);
+    assert.match(
+      await page.textContent("[data-test=pick-backyard]"),
+      /Park · you vs Beginner Bot/,
+    );
+    const open = await page.getAttribute(
+      "[data-test=pick-backyard-open]",
+      "href",
+    );
+    await page.goto(`${env.base}${open}&nohowto=1`);
+    // the match just left is kept: NEW MATCH, then the lobby
+    await page.click("[data-test=resume-new]");
+    await page.waitForSelector("[data-test=options]");
+    assert.match(
+      await page.textContent("[data-test=by-seat-B1]"),
+      /Beginner Bot/,
+    );
+    await page.click("[data-test=by-add]");
+    await page.click("[data-test=by-add-pick-pro]");
+    await page.waitForSelector("[data-test=by-seat-A1]");
+    await page.click("[data-test=start]");
+    await page.waitForFunction(
+      () => window.__kubb?.game?.mode === "match",
+      null,
+      { timeout: 20000 },
+    );
+    const teams = await page.evaluate(() => {
+      const start = JSON.parse(window.__kubb.game.trail.start);
+      const teams = start.opts?.teams ?? start.teams;
+      return ["A", "B"].map((t) =>
+        teams[t].players.map((p) => (p.cpu ? p.name : "you")),
+      );
+    });
+    assert.deepEqual(teams, [
+      ["you", "Pro Bot"],
+      ["Beginner Bot", "Beginner Bot 2"],
+    ]);
     await ctx.close();
   } finally {
     await env.close();

@@ -31,13 +31,13 @@ after(async () => {
   if (env) await env.close();
 });
 
-browserTest("the home menu has no KID MODE", async () => {
+browserTest("Pick a pitch has no KID MODE", async () => {
   const ctx = await env.browser.newContext({ ...VIEWPORTS.desktop });
   const page = await ctx.newPage();
   try {
     await page.goto(`${env.base}/play/`);
     await page.waitForFunction(() => document.body.dataset.ready === "1");
-    await page.waitForSelector("[data-test=home-solo]");
+    await page.waitForSelector("[data-test=pick-backyard]");
     assert.equal(await page.locator("[data-test=home-kid]").count(), 0);
     assert.equal(await page.locator("a[href*='kid=1']").count(), 0);
   } finally {
@@ -46,7 +46,7 @@ browserTest("the home menu has no KID MODE", async () => {
 });
 
 browserTest(
-  "?kid=1 is the solo card, and a match KID MODE kept is let go, never offered",
+  "?kid=1 is the Backyard, and a match KID MODE kept is let go, never offered",
   async () => {
     // a Kid match kept on the device, as KID MODE kept one: made here through the
     // engine's own start, then kept by the page as it keeps any match
@@ -81,8 +81,9 @@ browserTest(
         const s = localStorage.getItem("kubb:soloMatch");
         return !s || s === "null";
       });
+      await page.click("[data-test=by-level-B1]");
       assert.deepEqual(
-        await page.$$eval("[data-test=solo-opt-computer] [data-value]", (bs) =>
+        await page.$$eval("[data-test=by-level] [data-value]", (bs) =>
           bs.map((b) => b.dataset.value),
         ),
         ["beginner", "club", "pro"],

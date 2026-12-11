@@ -535,16 +535,17 @@ browserTest(
     assert.equal(await title(), "Your profile");
     assert.equal(await count(page, "settings-name-row"), 0);
 
-    // the solo card: the profile's name, no CHANGE; the match is played under it
+    // the Backyard: your seat is the profile's name, no picker; the match is played
+    // under it
     await page.goto(
       `${env.base}/p/abcdefgh?solo=1&nohowto=1&social=accounts,typedNames`,
     );
-    await page.waitForSelector("[data-test=solo-profile-name]:visible");
-    assert.equal(
-      await page.textContent("[data-test=solo-profile-name]"),
-      "Grandma Jo",
+    await page.waitForFunction(
+      () =>
+        document.querySelector("[data-test=by-you-name]")?.textContent ===
+        "Grandma Jo",
     );
-    assert.equal(await page.isHidden("[data-test=solo-name]"), true);
+    assert.equal(await page.locator("[data-test=solo-name]").count(), 0);
     await page.click("[data-test=start]");
     await page.waitForFunction(() => !!window.__kubb?.game?.trail?.start);
     assert.equal(

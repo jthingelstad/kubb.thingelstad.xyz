@@ -924,57 +924,74 @@ function love({ tinylytics, config = {} }) {
 // START A PITCH with who can join, and the open games; on a wide screen the two cards
 // stand side by side (game.css, the Desktop board). The reading pages stay on
 // throwingwood.com; nothing here is the website's.
-const GEAR = `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>`;
+// The filters under the field on Pick a pitch, in the board's order (src/net/pitch-list.js
+// FILTERS holds the same; a site test keeps them equal).
+const PICK_FILTERS = [
+  ["all", "All"],
+  ["playing", "Playing now"],
+  ["need", "Need players"],
+  ["yours", "Yours"],
+  ["following", "Following"],
+  ["played", "Played on"],
+  ["house", "House"],
+  ["near", "Near me"],
+  ["new", "New"],
+  ["scene", "By scene"],
+];
+const SEARCH_ICON = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6" stroke-linecap="round"/></svg>`;
 
+// The game's home (play.throwingwood.com, 3.0 polish: Jamie, 2026-12-11, "Pick a pitch"):
+// the title, NEW PITCH and your face (or SIGN IN), the one field (a name, a #tag or a
+// code), the filters, then the list: your Backyard first, then the api's ranked pitches
+// (src/ui/pick-pitch.js fills it), and at the foot YOUR GAMES and the version. With no
+// script the Backyard and NEW PITCH still work.
 export function homeScreen(config = {}) {
   const release = config.release?.text;
-  return `<div class="home-screen" data-test="home">
-  <header class="home-title">
-    <h1 class="home-name"><span class="home-kubb">Kubb</span><span class="home-wood">Throwing Wood</span></h1>
-    <div class="home-tools">
-      <div class="home-account" data-home-account data-test="home-account" hidden></div>
-      <a class="home-gear" href="/settings/" aria-label="Settings" data-test="home-settings">${GEAR}</a>
+  const filters = PICK_FILTERS.map(
+    ([id, label]) =>
+      `<button class="pick-filter" type="button" data-filter="${id}" aria-pressed="${id === "all"}" data-test="pick-filter-${id}">${label}</button>`,
+  ).join("");
+  return `<div class="pick" data-test="home">
+  <header class="pick-head">
+    <h1 class="pick-title">Pick a pitch</h1>
+    <div class="pick-tools">
+      <a class="btn pick-new" href="/p/?make=1" data-pitch="?make=1" data-start data-test="pick-new">New pitch</a>
+      <div class="pick-account" data-home-account data-test="home-account"></div>
     </div>
   </header>
-  <div class="home-foot">
-    <p class="home-offline" data-offline hidden>You are offline. You can still play a bot, watch the bots or practice. A pitch with friends needs the internet.</p>
-    <section class="home-panel home-main" aria-label="Play">
-      <div class="home-pair">
-        <a class="btn" href="#online" data-test="home-online">Play online</a>
-        <a class="btn" href="/practice/" data-test="home-practice">Practice</a>
-      </div>
-      <a class="btn go home-go" href="/p/?solo=1" data-pitch="?solo=1" data-test="home-solo">Play a bot</a>
-      <div class="home-more">
-        <a class="btn quiet" href="/p/?watch=1" data-pitch="?watch=1" data-test="home-watch">Watch the bots</a>
-        <div class="home-install" data-install hidden>
-          <button class="btn quiet" type="button" data-install-button hidden>Install</button>
-          <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>
-        </div>
-      </div>
-      ${release ? `<p class="home-version">Throwing Wood ${esc(release)}</p>` : ""}
-    </section>
-    <section class="home-panel home-online" id="online" aria-labelledby="online-title" tabindex="-1">
-      <h2 class="home-panel__title" id="online-title">Play online</h2>
-      <p>Start a pitch and send its link. Friends pick a name and a side, up to six a side. A bot plays any empty side.</p>
-      <div class="home-row">
-        <a class="btn quiet" href="#" data-test="home-back">Back</a>
-        <a class="btn go" href="/p/?make=1" data-pitch="?make=1" data-start data-test="home-start">Start a pitch</a>
-      </div>
-      <button class="btn" type="button" data-join-code data-test="home-join-code" hidden>Join with a code</button>
-      <div class="home-find-tag" data-find-tag data-test="home-find-tag" hidden></div>
-      <a class="btn quiet" href="#games" data-test="home-games">Your online games</a>
-      ${openGames(config.pitchUrl, "")}
-    </section>
-    <section class="home-panel home-online home-games" id="games" aria-labelledby="games-title" tabindex="-1" data-your-games>
-      <h2 class="home-panel__title" id="games-title">Your online games</h2>
-      <p>The games you played on a pitch in this browser, newest first. Each has its own link to watch it again or share it. The list stays on this device.</p>
-      <ol class="your-games" data-your-games-list data-test="your-games"></ol>
-      <p class="your-games-status" data-your-games-status role="status">No online games yet.</p>
-      <div class="home-row">
-        <a class="btn quiet" href="#online" data-test="games-back">Back</a>
-      </div>
-    </section>
-  </div>
+  <form class="pick-find" role="search" data-pick-find data-test="pick-find">
+    <label class="pick-field">${SEARCH_ICON}<input type="search" name="q" placeholder="Name, #tag or code" aria-label="Name, #tag or code" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-test="pick-field"></label>
+  </form>
+  <div class="pick-filters" role="toolbar" aria-label="Filters" data-pick-filters>${filters}</div>
+  <div class="pick-scenes" data-pick-scenes data-test="pick-scenes" hidden></div>
+  <ul class="pick-list" data-pick-list data-test="pick-list" aria-live="polite">
+    <li class="pick-row pick-backyard" data-backyard data-test="pick-backyard">
+      <a class="pick-row-main" href="/p/?solo=1" data-pitch="?solo=1" data-test="pick-backyard-open">
+        <span class="pick-pic" data-scene="day" data-backyard-pic></span>
+        <span class="pick-row-text"><b class="pick-row-name">Backyard</b><span class="pick-row-line" data-backyard-line>Park · you vs a bot</span></span>
+      </a>
+      <a class="pick-act" href="/p/?solo=1&amp;play=1" data-pitch="?solo=1&amp;play=1" data-test="pick-backyard-play">Play</a>
+    </li>
+  </ul>
+  <div class="pick-status" data-pick-status data-test="pick-status" role="status"></div>
+  <button class="btn pick-more" type="button" data-pick-more data-test="pick-more" hidden>Show 20 more</button>
+  <footer class="pick-foot">
+    <a class="pick-games" href="#games" data-test="home-games">Your games</a>
+    <div class="home-install" data-install hidden>
+      <button class="btn quiet" type="button" data-install-button hidden>Install</button>
+      <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>
+    </div>
+    ${release ? `<p class="pick-version" data-test="home-version">Throwing Wood ${esc(release)}</p>` : ""}
+  </footer>
+  <section class="home-panel home-online home-games" id="games" aria-labelledby="games-title" tabindex="-1" data-your-games>
+    <h2 class="home-panel__title" id="games-title">Your online games</h2>
+    <p>The games you played on a pitch in this browser, newest first. Each has its own link to watch it again or share it. The list stays on this device.</p>
+    <ol class="your-games" data-your-games-list data-test="your-games"></ol>
+    <p class="your-games-status" data-your-games-status role="status">No online games yet.</p>
+    <div class="home-row">
+      <a class="btn quiet" href="#" data-test="games-back">Back</a>
+    </div>
+  </section>
 </div>`;
 }
 
@@ -984,8 +1001,8 @@ function launcher({ config = {}, assets = {} }) {
     title: SITE_TITLE,
     description:
       "Play kubb in your browser: against a bot, with friends on a link, or on the practice pitch.",
-    // the client's home (src/main.js bootHome): the match behind the menu; the game's
-    // host counts it with the apps as "/home", never with the website's counter
+    // the client's home (src/main.js bootHome): Pick a pitch; the game's host counts it
+    // with the apps as "/home", never with the website's counter
     config: { ...config, mode: "home" },
     script: assets.main,
     styles: ["/game.css", ...(assets.css ? [assets.css] : [])],
@@ -996,10 +1013,7 @@ function launcher({ config = {}, assets = {} }) {
     // the installed game's start (src/site/pwa.mjs)
     pwa: true,
     first: homeScreen(config),
-    scripts: [
-      "/js/start.js",
-      ...(config.pitchUrl ? ["/js/open-games.js"] : []),
-    ],
+    scripts: ["/js/start.js"],
   });
 }
 

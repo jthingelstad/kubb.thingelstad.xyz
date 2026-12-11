@@ -1,6 +1,6 @@
 // Who is signed in, on the game's home (Jamie, 2026-12-09: "I want sign in status to be
-// visible on the main screen not hidden in options"). Beside the Settings gear in the
-// home's title, while accounts are on (socialOn("accounts")):
+// visible on the main screen not hidden in options"). Beside NEW PITCH on Pick a pitch
+// (3.0 polish: your face opens your profile), while accounts are on:
 //
 //   signed in, with a card   the card's avatar and its name,
 //                           , a link to /settings/, which is then Your profile
@@ -28,6 +28,8 @@ export async function mountHomeAccount({
   turnstile = null,
   root,
   settingsHref = "/settings/",
+  // hears the account each time it is known: null signed out, else the account
+  onAccount = null,
 }) {
   if (!el || !api) return null;
   let account;
@@ -39,11 +41,12 @@ export async function mountHomeAccount({
       return;
     }
     el.hidden = false;
+    onAccount?.(account);
     if (account === null) {
       el.dataset.state = "out";
       el.append(
         h(
-          "button.btn.quiet.home-signin",
+          "button.btn.home-signin",
           {
             type: "button",
             "data-test": "home-signin",
@@ -67,7 +70,7 @@ export async function mountHomeAccount({
     if (!card) {
       el.append(
         h(
-          "a.btn.quiet.home-signin",
+          "a.btn.home-signin",
           {
             href: settingsHref,
             "data-test": "home-make-card",
@@ -78,12 +81,12 @@ export async function mountHomeAccount({
       );
       return;
     }
-    const king = avatarImg(card.king, 32);
+    const king = avatarImg(card.king, 34);
     king.classList.add("home-account-king");
     king.setAttribute("aria-hidden", "true");
     el.append(
       h(
-        "a.home-account-card",
+        "a.btn.home-account-card",
         {
           href: settingsHref,
           "data-test": "home-account-card",
