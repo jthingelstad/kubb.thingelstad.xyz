@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.80.2",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "A link to a pitch you named now shows the pitch's name while it waits for players."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.80.1",
     "date": "2026-12-10",
     "engine": "3.0.2",
