@@ -4455,9 +4455,8 @@ body.home
   margin-left: -8px;
 }
 .by-head-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  justify-items: start;
   gap: 10px;
 }
 .by-place {
@@ -4599,7 +4598,11 @@ body.home
 }
 .by-sides {
   display: grid;
+  grid-template-columns: 1fr;
   gap: 4px;
+}
+.by-sides .seg-btn {
+  white-space: nowrap;
 }
 .by-sides .seg,
 .by-options .seg,
