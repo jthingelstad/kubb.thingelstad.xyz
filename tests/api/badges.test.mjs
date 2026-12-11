@@ -605,6 +605,53 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(typeof row.won, "boolean");
   });
 
+  test(`${kind}: a claim overtaken by another: neither claimant leaves a log`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const g = await s.signIn("guest@example.com");
+    const h = await s.signIn("second@example.com");
+    const OTHER_KEY = "SecondGuestKey0123456789abcdefghijk";
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      seats: {
+        A: [null],
+        B: [
+          seatCommitment(seatProof(CODE, 1, GUEST_KEY)),
+          seatCommitment(seatProof(CODE, 1, OTHER_KEY)),
+        ],
+      },
+    });
+    const claim = (who, key) =>
+      s.call("POST", "/account/claim", {
+        cookie: who.cookie,
+        body: { pitch: CODE, n: 1, proof: seatProof(CODE, 1, key) },
+      });
+    // the first claim has its seats (only its own claimed) and is about to write the
+    // logs when the second claim runs from start to end
+    const get = s.store.get.bind(s.store);
+    let raced = false;
+    s.store.get = async (pk, sk) => {
+      if (!raced && sk?.startsWith("log#")) {
+        raced = true;
+        const res = await claim(h, OTHER_KEY);
+        assert.ok([200, 202].includes(res.status), res.body);
+      }
+      return get(pk, sk);
+    };
+    const res = await claim(g, GUEST_KEY);
+    s.store.get = get;
+    assert.ok(raced);
+    assert.ok([200, 202].includes(res.status), res.body);
+    for (const who of [a, g, h]) {
+      const [row] = await rows(s.store, who.id, "log#");
+      assert.deepEqual(
+        row.seats.B.map((x) => x.acct),
+        [g.id, h.id],
+        who === a ? "anna" : who === g ? "first" : "second",
+      );
+    }
+  });
+
   test(`${kind}: a claim the verify overtakes: every seat keeps its result`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("anna@example.com");
