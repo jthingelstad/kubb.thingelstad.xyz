@@ -1,5 +1,5 @@
 // Typed names (Throwing Wood 3.0; PROTOCOL.md "Typed names"): a signed-in player's typed
-// name comes only from their signed card, and only on a 3.0 pitch (its record `fixed`). A
+// name comes only from their signed card, on any pitch (3.0.x: before, a 3.0 record's alone). A
 // member keeps that one typed name and no other; a revision 2 connection never sees it; a
 // write or a start may name it only on a match whose engine takes typed names (3.0 and
 // later); team and computer names are never typed; the link's preview never shows it.
@@ -103,19 +103,22 @@ test("a member keeps their card's typed name on a 3.0 pitch, and no other typed 
   assert.equal(nameOf(again.members, "anna"), undefined);
 });
 
-test("a pitch from before 3.0 takes no typed name, card or not", () => {
+test("a pitch from before 3.0, or with no record, takes the card's typed name too", () => {
   const h = pitch({ fixed: false });
   const a = h.join("a", "anna", r3({ card: card(TYPED), me: { name: TYPED } }));
   assert.deepEqual(a.card, { taken: true });
-  assert.equal(nameOf(a.members, "anna"), undefined);
-  // and with no record at all
+  assert.equal(nameOf(a.members, "anna"), TYPED);
+  // and with no record at all (a Quick Pitch)
   const h2 = new Harness({ options });
   const a2 = h2.join(
     "a",
     "anna",
     r3({ card: card(TYPED), me: { name: TYPED } }),
   );
-  assert.equal(nameOf(a2.members, "anna"), undefined);
+  assert.equal(nameOf(a2.members, "anna"), TYPED);
+  // a typed name with no card behind it is still dropped there
+  const b2 = h2.join("b", "bert", r3({ me: { name: "Typed Bert" } }));
+  assert.equal(nameOf(b2.members, "bert"), undefined);
 });
 
 test("a revision 2 connection never sees a typed name: the member is Player n to it", () => {

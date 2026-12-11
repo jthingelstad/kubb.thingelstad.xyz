@@ -1118,17 +1118,17 @@ honest client sends one: a page checks its lineup and team names before START.
 From 3.0 a signed-in player may type their own name, and a lasting pitch's maker its
 name. The api judges both before it keeps them (backend/api/API.md "Typed names"); the
 pitch judges no words. It takes a typed player name from one place, the player's signed
-card, and a typed pitch name from one, the pitch record (section 4d), and only on a 3.0
-pitch (its record `fixed`).
+card, on any pitch (pitch server 29; before, only on a 3.0 pitch, so a signed-in player
+was "Player n" on a Quick Pitch), and a typed pitch name from one, the pitch record
+(section 4d), only on a 3.0 pitch (its record `fixed`).
 
 - **The card.** A card's `name` may be a typed name in its outline (`typedOutline`,
   `names.mjs`): 3 to 24 UTF-16 units (the engine's `typednames.MIN` and `MAX`), no space
   at either end or two together, no control or format character, and not one of the
   engine's names for no name. The mac proves the api judged it.
-- **`me.name`.** On a 3.0 pitch a member signed in with a typed name keeps it as their
+- **`me.name`.** A member signed in with a typed name keeps it as their
   `me.name`; any other typed `me.name` is dropped as in section 6a ("Player n"). A join
-  without the card drops it. On a pitch from before 3.0 a typed name is dropped, card or
-  not.
+  without the card drops it.
 - **Revision 2 never sees one.** A member view to a revision 2 connection (2.1, 1.13 and
   the App Store's 2.0, which take generated names alone) carries `me` without a typed
   name, so that member is "Player n" there.
