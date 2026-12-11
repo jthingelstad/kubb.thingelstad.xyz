@@ -585,7 +585,10 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   record"; Jamie, 2026-12-11: "the owner of a pitch should be able to change its
   scene."). Its name, mode and PIN stay as made. The pitch takes the new scene when it
   next reads the record: at once when a player on it sends `record` (section 5; the
-  owner's client does, after its change), else when it next opens with nobody on. Once
+  owner's client does, after its change), when a match on it is over (its last action,
+  or abandoned: so a change made from the pitch's card reaches the next game while
+  others are on; from the same budget as `record`), else when it next opens with nobody
+  on. Once
   it has read it, whenever no match runs and a player is on, a lobby whose
   `settings.scene` differs from the record's gets the record's, as the pitch's own write
   (`by: null`, a `doc` frame to everyone; nothing else in the document changes). A match

@@ -1075,6 +1075,7 @@ function abandonIfDue(cx) {
   if (now - since < st.opts.limits.abandonMs && !houseMatchLeft(st)) return;
   const M = st.match;
   M.over = true;
+  readAfterMatch(cx);
   cx.dirty.head = true;
   cx.notes.push({ what: "abandoned", n: M.n, seq: M.seq });
   const doc = freshLobby(st.doc.value, connectedIds(st));
@@ -2272,6 +2273,18 @@ function onRecordAsk(cx, who) {
   cx.readRecord = true;
 }
 
+// A match on a 3.0 pitch is over (its last action, or abandoned): the pitch reads its
+// record again, players on or not, so a scene the owner changed from the pitch's card
+// (no `record` frame from anyone on it) reaches the next game (server 32). From the
+// same budget as the asks; past it, the next ask or quiet open reads it.
+function readAfterMatch(cx) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  if (!fixedRecord(st) || st.opts.house) return;
+  if (spend(st, "reads", L.recordReadsPerHour / 3600, L.recordReadsBurst, now))
+    cx.readRecord = true;
+}
+
 // A fixed pitch's lobby holds its record's scene (PROTOCOL.md "The pitch record",
 // server 32): once no match runs and a player is on, a lobby whose scene differs (the
 // owner changed it; a match was being played when the record was read) takes the
@@ -2813,7 +2826,10 @@ function onAct(cx, conn, who, msg) {
   M.seq = r.seq;
   M.h = r.h;
   M.snap = msg.snap;
-  if (r.over) M.over = true;
+  if (r.over) {
+    M.over = true;
+    readAfterMatch(cx);
+  }
   cx.dirty.head = true;
   cx.acts.push({ n: M.n, ...r });
 

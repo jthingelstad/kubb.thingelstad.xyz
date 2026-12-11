@@ -508,6 +508,25 @@ test("a match being played keeps its scene; the lobby takes the new one when it 
   );
 });
 
+test("a match over on a 3.0 pitch reads the record again, with players on (server 32)", () => {
+  const h = new Harness();
+  read(h, fixed());
+  const doc = h.join("a", "anna", r3()).doc;
+  h.join("b", "bert", r3());
+  h.send("a", start(1, 1, { doc: { ...doc, started: true, n: 1 } }));
+  assert.equal(h.take("a").at(-1).t, "ok");
+  assert.equal(h.recordReads, 0);
+  // the owner changed the scene from the card: nobody on asked
+  h.send("a", act(1, { over: true }));
+  assert.equal(h.recordReads, 1);
+  read(h, fixed({ scene: "snow" }), 10);
+  assert.equal(h.state.doc.value.settings.scene, "snow");
+  assert.equal(
+    h.take("b").findLast((f) => f.t === "doc")?.doc.settings.scene,
+    "snow",
+  );
+});
+
 test("recordProblem (server 32): a write may keep the document's scene, never a third", () => {
   const rec = cleanRecord(fixed({ scene: "snow" }));
   const old = recordLobby(null, cleanRecord(fixed()));
