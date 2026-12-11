@@ -18,6 +18,7 @@ import { loadName, saveName } from "../game/player-name.js";
 import { nameRow, nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { profileName, onProfile } from "../game/profile.js";
+import { faceImg } from "./art.js";
 
 // The words (docs/SYSTEM.md "Words", Settings and the profile).
 export const SETTINGS_TEXT = {
@@ -25,7 +26,15 @@ export const SETTINGS_TEXT = {
   // signed in with a profile (src/game/profile.js): Settings is a section of the profile
   profileTitle: "Your profile",
   section: "Settings",
-  kept: "Kept on this device. The match options are on each match's card.",
+  kept: "Kept on this device. Game options are in each game's lobby.",
+  // the device's rows, under the profile and on a guest's Settings (the canvas's
+  // Profile and Settings boards)
+  device: "This device",
+  // a guest's generated name (the Settings board): the face, the name, SHUFFLE
+  nameForNow: "Your name for now",
+  shuffle: "SHUFFLE",
+  nameNote: "A name we picked for you. Players see it on the pitch.",
+  done: "DONE",
   // under the profile's name where a guest has the name picker
   fromProfile: "From your profile.",
   // under a guest's name on a pitch (the lobby, the welcome card): changed in Settings
@@ -150,8 +159,12 @@ export const SOUND = [
 // render() draws them again after a pick. `profile`: the signed-in player's profile
 // name (src/game/profile.js), or null; with one there is no name row (the name is the
 // profile's, changed with EDIT PROFILE).
-export function deviceRows(dev, render, { profile = dev.profile } = {}) {
-  const guest = !profile;
+export function deviceRows(
+  dev,
+  render,
+  { profile = dev.profile, nameRow: withName = true } = {},
+) {
+  const guest = !profile && withName;
   // the name picker (2.1.2: word buttons, four names to take, SHUFFLE THESE), a guest's
   const name =
     guest &&
@@ -171,6 +184,12 @@ export function deviceRows(dev, render, { profile = dev.profile } = {}) {
       control,
       note ? h("p.opt-note", { "data-test": noteTest }, note) : null,
     );
+  // the Throw row (the Settings board): its label over a bar the card's width
+  const wide = (...args) => {
+    const el = row(...args);
+    el.classList.add("opt-wide");
+    return el;
+  };
   return [
     guest
       ? h(
@@ -181,25 +200,6 @@ export function deviceRows(dev, render, { profile = dev.profile } = {}) {
         )
       : null,
     guest ? h("hr.rule") : null,
-    // the person's throw (engine 1.3 on): the meter's bars, the device's
-    dev.setThrowLevel
-      ? row(
-          "menu-throw",
-          "Throw",
-          seg(
-            THROWS,
-            dev.throwLevel,
-            (v) => {
-              dev.setThrowLevel(v);
-              render();
-            },
-            "throw",
-            "Throw",
-          ),
-          THROW_NOTE,
-          "menu-throw-note",
-        )
-      : null,
     // the sound as a choice that shows which it is (it was one button, SOUND: ON,
     // that read as its own state)
     dev.setMuted
@@ -233,6 +233,25 @@ export function deviceRows(dev, render, { profile = dev.profile } = {}) {
             "hollers",
             "Hollers",
           ),
+        )
+      : null,
+    // the person's throw (engine 1.3 on): the meter's bars, the device's
+    dev.setThrowLevel
+      ? wide(
+          "menu-throw",
+          "Throw",
+          seg(
+            THROWS,
+            dev.throwLevel,
+            (v) => {
+              dev.setThrowLevel(v);
+              render();
+            },
+            "throw",
+            "Throw",
+          ),
+          THROW_NOTE,
+          "menu-throw-note",
         )
       : null,
     row(
@@ -334,83 +353,124 @@ export function openSettingsPage(
   return body.el;
 }
 
-// The Settings card (the 1.0 design: "Settings closes with DONE at the bottom
-// right"): its title, "Kept on this device.", the device's rows, and a foot with the
-// release label at the left and DONE, the one go button, at the right. MENU opens it
-// over the match (src/ui/menu.js) and /settings/ shows it alone. done: DONE (and
-// Escape, which the opener listens for). release: { text } or null. heading: the
-// title's element, "h2" over a match, "h1" where the card is the page. account: the
-// Account rows' element (accounts on: src/ui/account.js), kept across redraws, under a
-// rule after the device's rows; null shows nothing about accounts.
+// A guest's name on Settings (the Settings board, 3.0 polish): the grey guest face, the
+// name and SHUFFLE, which spins a new one from the engine's words
+// (names.roll("player")); "A name we picked for you. Players see it on the pitch."
+export function guestNameRow(dev, render) {
+  const face = faceImg({}, 40);
+  face.classList.add("you-face");
+  return h(
+    "section.you-section",
+    { "data-test": "settings-name-row" },
+    h("p.you-label", SETTINGS_TEXT.nameForNow),
+    h(
+      "div.you-guest-name",
+      face,
+      h(
+        "span.display.you-guest-text",
+        { "data-test": "settings-name-text" },
+        dev.name,
+      ),
+      button(
+        SETTINGS_TEXT.shuffle,
+        () => {
+          let next = null;
+          try {
+            next = dev.names?.roll("player")?.text ?? null;
+          } catch {
+            next = null;
+          }
+          if (typeof next === "string" && next) {
+            dev.setName(next);
+            render();
+            // the row is drawn again: the keyboard stays on the new SHUFFLE
+            globalThis.document
+              ?.querySelector?.("[data-test=settings-name-shuffle]")
+              ?.focus({ preventScroll: true });
+          }
+        },
+        "small",
+        { "data-test": "settings-name-shuffle" },
+      ),
+    ),
+    h("p.you-muted", SETTINGS_TEXT.nameNote),
+  );
+}
+
+// The Settings card. Two shapes (the canvas's Settings and Profile boards):
 //
-// Signed in with a profile (dev.profile, src/game/profile.js; Jamie, 2026-12-10:
-// "settings probably should just be a section inside of your profile"), the card is
-// "Your profile": the account rows first (avatar, name, tag, badges, EDIT PROFILE, ...),
-// then a "Settings" heading over the device's rows, with no name row. It is drawn again
-// when the profile comes or goes (signing in or out, saving a profile).
+// - A guest (signed out, or accounts off): "Settings", "Kept on this device. Game
+//   options are in each game's lobby.", the "Earn badges" card with SIGN IN first while
+//   accounts are on, "Your name for now" with SHUFFLE, "This device" and its rows.
+// - Signed in (Jamie, 2026-12-10: "settings probably should just be a section inside of
+//   your profile"): the profile, "What players see" with EDIT, the badges' shelf and
+//   Pitches (src/ui/account.js accountSection's `top`), then "This device" and its rows,
+//   then "Account" (its `tail`).
+//
+// The foot holds the version line at the left and DONE, a quiet word, at the right.
+// MENU opens it over the match (src/ui/menu.js) and /settings/ shows it alone. done: DONE
+// (and Escape, which the opener listens for). release: { text } or null. heading: the
+// title's element, "h2" over a match, "h1" where the card is the page. account:
+// accountSection's answer (accounts on), kept across redraws; null shows nothing about
+// accounts. It is drawn again when signing in or out turns it from one shape to the
+// other.
 export function settingsCard(
   dev,
   { done, release = null, heading = "h2", account = null },
 ) {
-  // the page (/settings/, its h1) with an account: on a wide screen two columns
-  // (game.css .settings-cols): a guest's device rows at the left and the account at the
-  // right; with a profile, the profile at the left and its Settings at the right. Over a
-  // match, one column.
-  const page = heading === "h1" && !!account;
+  const page = heading === "h1";
   const sub = heading === "h1" ? "h2" : "h3";
   const el = h(`div.card.menu.settings${page ? ".settings-page" : ""}`, {
     "data-test": "settings",
     role: "dialog",
     "aria-label": SETTINGS_TEXT.title,
   });
+  const signedIn = () =>
+    !!account && (account.account != null ? true : !!dev.profile);
+  let shape = null;
   const render = () => {
-    const profiled = !!account && !!dev.profile;
+    const profiled = signedIn();
+    shape = profiled;
     const title = profiled ? SETTINGS_TEXT.profileTitle : SETTINGS_TEXT.title;
     el.setAttribute("aria-label", title);
     el.dataset.profile = profiled ? "1" : "0";
-    const note = h("p.opt-note", SETTINGS_TEXT.kept);
     const rows = deviceRows(dev, render, {
-      profile: profiled ? dev.profile : null,
+      profile: profiled ? (dev.profile ?? "") : null,
+      nameRow: false,
     });
-    const accEl = account ? (account.el ?? account) : null;
-    let body;
-    if (profiled) {
-      const settings = [
-        h(
-          `${sub}.settings-heading`,
-          { "data-test": "settings-heading" },
-          SETTINGS_TEXT.section,
-        ),
-        note,
-        ...rows,
-      ];
-      body = page
-        ? [
-            h(
-              "div.settings-cols.settings-profile",
-              h("div.settings-account", accEl),
-              h("div.settings-device", h("hr.rule"), ...settings),
-            ),
-          ]
-        : [accEl, h("hr.rule"), ...settings];
-    } else {
-      const device = [note, ...rows];
-      const acc = accEl ? [h("hr.rule"), accEl] : [];
-      body = page
-        ? [
-            h(
-              "div.settings-cols",
-              h("div.settings-device", ...device),
-              h("div.settings-account", ...acc),
-            ),
-          ]
-        : [...device, ...acc];
-    }
-    el.replaceChildren(
-      h(`${heading}.display`, { "data-test": "settings-title" }, title),
-      ...body,
+    const device = h(
+      "section.you-section.settings-device",
       h(
-        "div.card-foot",
+        `${sub}.you-label.you-ink.settings-heading`,
+        { "data-test": "settings-heading" },
+        SETTINGS_TEXT.device,
+      ),
+      ...rows,
+    );
+    const top =
+      account?.top ?? (account?.el && !account.top ? account.el : null);
+    const body = profiled
+      ? [top, device, account?.tail ?? null]
+      : [
+          h(
+            "p.you-muted",
+            { "data-test": "settings-kept" },
+            SETTINGS_TEXT.kept,
+          ),
+          top,
+          guestNameRow(dev, render),
+          device,
+          account?.tail ?? null,
+        ];
+    el.replaceChildren(
+      h(
+        `${heading}.display${profiled ? ".you-hidden" : ""}`,
+        { "data-test": "settings-title" },
+        title,
+      ),
+      ...body.filter(Boolean),
+      h(
+        "div.card-foot.settings-foot",
         release?.text
           ? h(
               "span.menu-version",
@@ -418,7 +478,7 @@ export function settingsCard(
               release.text,
             )
           : h("span"),
-        button("DONE", done, "go", {
+        button(SETTINGS_TEXT.done, done, "quiet", {
           "data-default": true,
           "data-test": "settings-done",
         }),
@@ -426,29 +486,40 @@ export function settingsCard(
     );
   };
   render();
+  // signing in or out turns the card from one shape to the other
+  const unlisten = account?.listen?.(() => {
+    if (signedIn() !== shape) render();
+  });
   // the profile came or went (src/game/profile.js): drawn again while the card is up;
   // a card taken away stops listening at the next change
   let shown = true;
   const stop = onProfile(() => {
     if (!shown || (el.isConnected === false && el.dataset.drawn === "1")) {
       stop();
+      unlisten?.();
       return;
     }
+    // the same shape draws nothing new (the profile's name is the account's top,
+    // which draws itself), and a redraw would take the keyboard off its row
+    if (signedIn() === shape) return;
     const focused = !!el.contains?.(globalThis.document?.activeElement);
     render();
     if (focused)
       el.querySelector("[data-default]")?.focus({ preventScroll: true });
   });
   el.dataset.drawn = "1";
-  requestAnimationFrame(() =>
-    el.querySelector("[data-default]")?.focus({ preventScroll: true }),
-  );
+  // DONE takes the focus on the first frame, unless the keyboard is already on a row
+  requestAnimationFrame(() => {
+    if (el.contains(globalThis.document?.activeElement)) return;
+    el.querySelector("[data-default]")?.focus({ preventScroll: true });
+  });
   return {
     el,
     render,
     destroy() {
       shown = false;
       stop();
+      unlisten?.();
     },
   };
 }

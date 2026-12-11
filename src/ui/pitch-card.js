@@ -1,78 +1,156 @@
-// A pitch's card (Throwing Wood 3.0, the plan's "A pitch's card"; docs/MULTIPLAYER.md
-// "Your pitches and a pitch's card"): from Your pitches on the home, a sheet over the
-// game built from GET /api/pitch/<code> (backend/api/API.md "The pitch record"). The
-// sheet is the player profile's (src/ui/player-sheet.js, the Player board): a wood band
-// with the pitch's scene, name and how it is found, then its regulars as rows with
-// hairlines between them.
+// A pitch's card (Throwing Wood 3.0 polish, 2026-12-11: the canvas's PitchCard board,
+// with its faded state from States and its ask from Confirms; docs/MULTIPLAYER.md "Your
+// pitches and a pitch's card"). One entry point wherever a pitch is tapped (Pick a
+// pitch's rows, Your pitches, a player's pitches, the lobby's head):
 //
-//   openPitchCard(root, { code, api, game, sceneNames, onFaded })
-//     -> { el, close() }
+//   openPitchCard(root, { code, api, game, href, onFaded, onChanged }) -> { el, close() }
 //
-// - Everyone: the name, the scene, the mode (Invite only, Open, Open, nearby), how many
-//   games were played there and its regulars (up to 12, most games first), OPEN.
-// - The owner alone (the api's `mine`): the PIN's digits when it has one, and PULL UP
-//   STAKES, and CHANGE SCENE (3.0, server 32): the scene picker, then
-//   PUT /api/pitch/<code>/scene; the pitch takes it for its next game. onChanged(code)
-//   runs after. PULL UP STAKES asks first, with KEEP IT the go button and PULL UP STAKES quiet (the You
-//   board's rule for a risky choice); then DELETE /api/pitch/<code>, and the pitch fades
-//   at once. Its games and everyone's history stay. onFaded(code) runs after.
-// - A code with no record is a 404 (which may be CloudFront's HTML): the status decides
-//   (findingApi pitchRecord answers null).
+// built from GET /api/pitch/<code> (backend/api/API.md "The pitch record") and the first
+// page of GET pitch/<code>/players. Top to bottom:
+//
+// - The head: "Pitch" and DONE; the pitch's flat picture, its name (else its tag), the
+//   line "Beach · Nearby · PIN"; the tag chip with COPY and SHARE (the pitch's link; a
+//   Quick Pitch shows no tag); the facts, "27 games · last one today · 2 on now" (or
+//   "you played 4" in place of the last game when you played there and did not make it).
+// - A faded pitch says so in a wood box, "This pitch has faded." and why.
+// - Made by (not on your own pitch): the maker's face and name, "made it in March"; a
+//   tap opens their profile (src/ui/you.js openPlayer).
+// - Played here: "28 players", the top 4 (the maker first), your own row "You"; each
+//   other row opens the player; SEE ALL 28 opens who played here, Most games or Last
+//   played, 20 more at a time.
+// - Following (signed in only, Jamie 2026-12-11: "you can only follow a pitch if you have
+//   an account"; not on your own pitch, not on a Quick Pitch or a faded one): FOLLOW, or
+//   "Following. Find it under Following." with UNFOLLOW (account/watch PUT / DELETE).
+//   A guest sees neither. Whether the player follows it comes from GET account/watch,
+//   which answers 401 signed out: that is how the card knows a guest.
+// - The owner's wood band: "You made this pitch", the scene with CHANGE SCENE (on a pitch
+//   made with 3.0), the PIN's digits ("Only you see it."), what is fixed and when a
+//   pitch fades, PULL UP STAKES (quiet). It asks first (src/ui/you.js confirmSheet):
+//   CANCEL quiet, PULL UP STAKES plain, never marigold. onFaded(code) runs after.
+// - The foot: OPEN, the go button; on a faded pitch OPEN AGAIN for its maker alone
+//   (POST pitch/<code>/open-again), and nothing for anyone else.
+//
+// A code with no record is a 404 (which may be CloudFront's HTML): the status decides
+// (findingApi pitchRecord answers null).
 import { h, button, clear } from "./dom.js";
-import { avatarImg } from "./art.js";
 import { lockIcon } from "./pin.js";
-import {
-  SCENE_INFO,
-  SCENE_TEXT,
-  openScenePicker,
-  sceneThumb,
-} from "./scene-tiles.js";
+import { SCENE_INFO, SCENE_TEXT, openScenePicker } from "./scene-tiles.js";
 import { sceneName } from "../render/scenes.js";
-import { FIND_WORDS as W, pitchTitle, tagUnderTitle } from "../net/finding.js";
-import { FADED_WORDS } from "../net/pitch.js";
+import { pitchTitle, tagUnderTitle } from "../net/finding.js";
+import { readTag } from "../net/tags.js";
+import { linkOrigin } from "../site/config.js";
 import { tagLine } from "./tag-line.js";
+import { segBar } from "./seg.js";
+import {
+  YOU_TEXT,
+  agoWords,
+  confirmSheet,
+  openPlayer,
+  personRow,
+  scenePic,
+  sceneWord,
+  sectionHead,
+  youSheet,
+} from "./you.js";
 
 export const PITCH_CARD_TEXT = {
-  kicker: "PITCH",
+  kicker: "Pitch",
   done: "DONE",
   open: "OPEN",
+  openAgain: "OPEN AGAIN",
+  share: "SHARE",
+  shared: "LINK COPIED",
   loading: "Loading the pitch...",
   none: "This pitch was made before pitches kept a record, so there is nothing to show.",
   failed: "Couldn't load this pitch.",
   tryAgain: "TRY AGAIN",
-  modes: { invite: W.visInvite, open: W.visOpen, nearby: W.visNearby },
-  games: (n) =>
-    n === 0
-      ? "No games played here yet"
-      : n === 1
-        ? "1 game played here"
-        : `${n} games played here`,
+  modes: { invite: "Invite", open: "Open", nearby: "Nearby" },
   quick: "Quick Pitch",
-  regulars: "REGULARS",
-  regularsNone:
-    "No regulars yet. Signed-in players who play here show up here.",
-  regularGames: (n) => (n === 1 ? "1 game" : `${n} games`),
   pin: "PIN",
-  pinNote: "Only you see it. Tell the players you invite.",
-  yours: "You made this pitch.",
+  // the facts: "27 games · last one today · 2 on now"
+  games: (n) => (n === 1 ? "1 game" : `${n} games`),
+  lastOne: (when) => `last one ${when}`,
+  youPlayed: (n) => `you played ${n}`,
+  on: (n) => (n === 0 ? "nobody on now" : `${n} on now`),
+  madeBy: "Made by",
+  madeIt: (when) => (when ? `made it ${when}` : "made it"),
+  playedHere: "Played here",
+  players: (n) => (n === 1 ? "1 player" : `${n} players`),
+  playedNone: "Nobody signed in has played here yet.",
+  you: "You",
+  seeAll: (n) => `SEE ALL ${n}`,
+  // who played here, all of them
+  playedTitle: (name) => `${name} · played here`,
+  playedFacts: (players, games) =>
+    `${PITCH_CARD_TEXT.players(players)} · ${PITCH_CARD_TEXT.games(games)}`,
+  sortGames: "Most games",
+  sortLast: "Last played",
+  madeItRow: "Made it",
+  showMore: (n) => `SHOW ${n} MORE`,
+  back: "BACK",
+  // following
+  following: "Following",
+  followingNote: "Find it under Following.",
+  notFollowing: "Follow this pitch",
+  notFollowingNote: "Find it under Following on Pick a pitch.",
+  follow: "FOLLOW",
+  unfollow: "UNFOLLOW",
+  followTooMany:
+    "You follow 50 pitches, the most there can be. Unfollow one first.",
+  followFailed: "Couldn't do that. Try again.",
+  // the owner's band
+  yours: "You made this pitch",
+  scene: (name) => `Scene: ${name}`,
+  sceneNote: "A new scene starts with the next game.",
   changeScene: "CHANGE SCENE",
+  pinDigits: (d) => `PIN ${d}`,
+  pinNote: "Only you see it.",
+  fixed:
+    "Who can find it and the PIN were set when you made it. A pitch fades after 90 days without a game.",
   stakes: "PULL UP STAKES",
-  stakesTitle: (name) => `Pull up stakes on ${name}?`,
-  stakesLead:
-    "It fades at once: it leaves every list, and no new game starts on it. Its games are kept, and so is everything players earned there.",
-  keep: "KEEP IT",
+  // asking first (the Confirms board)
+  stakesTitle: (name) => `Pull up stakes at ${name}?`,
+  stakesStops:
+    "The pitch, its link and its tag stop working. Nobody can join or watch.",
+  stakesStays: (n) =>
+    n === 1
+      ? "The 1 game played here stays in each player's game log."
+      : n > 0
+        ? `The ${n} games played here stay in each player's game log.`
+        : "Nothing is lost from anyone's game log.",
   stakesFailed: "Couldn't pull up stakes. Try again.",
   stakesNotOwner: "Only the player who made this pitch can pull up stakes.",
-  stakesDone: (name) => `${name} has faded. Its games are kept.`,
+  stakesDone: "You pulled up stakes. Its games stay in each player's game log.",
+  // faded
+  fadedTitle: "This pitch has faded.",
+  fadedText: "Nobody played here for 90 days.",
+  againFailed: "Couldn't open it again. Try again.",
 };
 const T = PITCH_CARD_TEXT;
 
-// "Beach · Open, nearby": the scene and the mode, either left out when unknown
+// How many players the card names before SEE ALL
+export const CARD_PLAYERS = 4;
+
+// "Beach · Nearby · PIN": the scene, the mode (Quick Pitch for one), the lock when it
+// has a PIN; any part left out when unknown
 export function pitchLine(p) {
-  const scene =
-    p?.scene && Object.hasOwn(SCENE_INFO, p.scene) ? sceneName(p.scene) : null;
+  const scene = sceneWord(p?.scene);
   const mode = p?.quick ? T.quick : (T.modes[p?.mode] ?? null);
   return [scene, mode].filter(Boolean).join(" · ");
+}
+
+// "27 games · last one today · 2 on now"
+export function pitchFacts(p, now = Date.now()) {
+  const games = Number.isSafeInteger(p?.games) ? p.games : 0;
+  const yours = Number.isSafeInteger(p?.you?.games) ? p.you.games : 0;
+  const second =
+    !p?.mine && yours > 0
+      ? T.youPlayed(yours)
+      : p?.last
+        ? T.lastOne(agoWords(p.last, now))
+        : null;
+  const on = Number.isSafeInteger(p?.on) && p.faded == null ? T.on(p.on) : null;
+  return { games: T.games(games), rest: [second, on].filter(Boolean) };
 }
 
 export function openPitchCard(
@@ -86,185 +164,281 @@ export function openPitchCard(
     href = `/p/${code}`,
   },
 ) {
-  const opener = document.activeElement;
-  const body = h("div.player-sheet.full.pitch-card", {
-    role: "dialog",
-    "aria-modal": "true",
-    "aria-labelledby": "pitch-card-name",
-    "data-test": "pitch-card",
+  const sheet = youSheet(root, {
+    kicker: T.kicker,
+    close: [T.done, "pitch-card-done"],
+    test: "pitch-card",
+    labelledBy: "pitch-card-name",
   });
-  const scrim = h("div.scrim.player-scrim.pitch-card-scrim", body);
-  const quieted = [...root.children].filter((el) => !el.inert);
-  let closed = false;
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    scrim.remove();
-    for (const el of quieted) el.inert = false;
-    if (opener && opener !== document.body && opener.isConnected)
-      opener.focus({ preventScroll: true });
-  };
-  const focusDefault = () =>
-    requestAnimationFrame(() =>
-      body.querySelector("[data-default]")?.focus({ preventScroll: true }),
-    );
-
-  const head = () =>
-    h(
-      "div.player-band-head",
-      h("span.opt-label", T.kicker),
-      button(T.done, close, "quiet small", {
-        "data-test": "pitch-card-done",
-        "data-default": true,
-      }),
-    );
+  sheet.el.classList.add("pitch-card-scrim");
+  sheet.sheet.classList.add("pitch-card");
+  const closed = () => sheet.closed;
+  const open = (r) =>
+    readTag(r?.tag) && api?.lookup
+      ? openPlayer(root, { tag: r.tag, api, game })
+      : null;
 
   // while it loads, when it has no record, or when the api did not answer
   function plain(text, again = false) {
-    clear(body);
-    body.append(
+    clear(sheet.body);
+    sheet.head.querySelector(".you-card-top")?.remove();
+    sheet.foot?.remove();
+    sheet.body.append(
       h(
-        "div.player-band",
-        head(),
+        "p.you-empty",
+        { id: "pitch-card-name", "data-test": "pitch-card-said" },
+        text,
+      ),
+      again
+        ? button(T.tryAgain, load, "small", { "data-test": "pitch-card-again" })
+        : null,
+    );
+  }
+
+  // the state the card draws from
+  let p = null;
+  let first = null; // the first page of who played here, or null
+  let follows = null; // true / false signed in, null for a guest (or not known)
+  let said = "";
+  let sceneSaid = "";
+  let followSaid = "";
+
+  function draw() {
+    const faded = p.faded != null;
+    sheet.head.querySelector(".you-card-top")?.remove();
+    const tag = p.quick ? null : readTag(p.tag);
+    const facts = pitchFacts(p);
+    const line = [pitchLine(p)];
+    if (p.pin) line.push(" · ", lockIcon(), " ", T.pin);
+    sheet.head.append(
+      h(
+        "div.you-card-top",
         h(
-          "p.pitch-card-said",
-          { id: "pitch-card-name", "data-test": "pitch-card-said" },
-          text,
+          "div.you-who",
+          scenePic(p.scene),
+          h(
+            "div.you-who-words",
+            h(
+              "h2.display.you-card-name",
+              { id: "pitch-card-name", "data-test": "pitch-card-name" },
+              pitchTitle(p),
+            ),
+            h("p.you-muted", { "data-test": "pitch-card-line" }, line),
+          ),
         ),
-        again
-          ? button(T.tryAgain, load, "small", {
-              "data-test": "pitch-card-again",
-            })
+        // its tag under a name (one known by its tag shows it once, as its title),
+        // and SHARE
+        tag && (!faded || tagUnderTitle(p))
+          ? h(
+              "div.you-tag-row",
+              tagUnderTitle(p)
+                ? tagLine(tag, { test: "pitch-card-tag" })
+                : null,
+              faded ? null : shareButton(),
+            )
+          : null,
+        h(
+          "p.you-facts",
+          { "data-test": "pitch-card-games" },
+          h("b", facts.games),
+          ...facts.rest.map((x) => ` · ${x}`),
+        ),
+        faded
+          ? h(
+              "div.you-faded",
+              { "data-test": "pitch-card-faded" },
+              h("p.display", T.fadedTitle),
+              h("p", said || T.fadedText),
+            )
           : null,
       ),
     );
-    focusDefault();
+    clear(sheet.body);
+    if (!p.mine && p.maker && typeof p.maker.name === "string")
+      sheet.body.append(
+        h(
+          "section.you-section",
+          { "data-test": "pitch-card-maker" },
+          sectionHead(T.madeBy),
+          h(
+            "ul.you-rows",
+            personRow(p.maker, {
+              line: T.madeIt(p.made ? agoWords(p.made) : ""),
+              open: readTag(p.maker.tag) ? open : null,
+              test: "pitch-card-maker-row",
+            }),
+          ),
+        ),
+      );
+    if (!p.quick) sheet.body.append(playedHere());
+    const band = followBand(faded);
+    if (band) sheet.body.append(band);
+    if (p.mine && !faded) sheet.body.append(ownerBand());
+    sheet.foot?.remove();
+    const foot = faded
+      ? p.mine
+        ? button(T.openAgain, () => openAgain(), "go", {
+            "data-test": "pitch-card-reopen",
+          })
+        : null
+      : h("a.btn.go", { href, "data-test": "pitch-card-open" }, T.open);
+    if (foot) {
+      sheet.foot = h(
+        "div.you-sheet-foot",
+        faded && said && p.mine
+          ? h("p.you-said", { role: "status" }, said)
+          : null,
+        foot,
+      );
+      sheet.sheet.append(sheet.foot);
+    } else sheet.foot = null;
   }
 
-  function draw(p, said = "", sceneSaid = "") {
-    clear(body);
-    const known = p.scene && Object.hasOwn(SCENE_INFO, p.scene);
-    const thumb = known
-      ? sceneThumb(game, p.scene, { width: 128, height: 74 })
-      : null;
-    const faded = p.faded != null;
-    const band = h(
-      "div.player-band",
-      head(),
-      h(
-        "div.player-who",
-        thumb,
-        h(
-          "span.player-words",
-          h(
-            "span.display.player-name",
-            { id: "pitch-card-name", "data-test": "pitch-card-name" },
-            pitchTitle(p),
-          ),
-          // the pitch's tag (3.0) under its name; with no name the tag is its title
-          tagLine(tagUnderTitle(p), { test: "pitch-card-tag" }),
-          h(
-            "span.player-line",
-            { "data-test": "pitch-card-line" },
-            pitchLine(p),
-          ),
-          h(
-            "span.player-line",
-            { "data-test": "pitch-card-games" },
-            T.games(p.games ?? 0),
-          ),
-        ),
-      ),
+  function shareButton() {
+    const b = button(
+      T.share,
+      async () => {
+        const url = `${linkOrigin()}/p/${p.code ?? code}`;
+        try {
+          if (navigator.share) {
+            await navigator.share({ title: pitchTitle(p), url });
+            return;
+          }
+        } catch (err) {
+          if (err?.name === "AbortError") return;
+        }
+        try {
+          await navigator.clipboard.writeText(url);
+          b.textContent = T.shared;
+          setTimeout(() => (b.textContent = T.share), 2000);
+        } catch {
+          /* nothing to say: COPY beside it still works */
+        }
+      },
+      "quiet small",
+      { "data-test": "pitch-card-share" },
     );
-    if (faded)
-      band.append(
-        h(
-          "p.pitch-card-faded",
-          { "data-test": "pitch-card-faded" },
-          h("strong", FADED_WORDS.title),
-          " ",
-          said || FADED_WORDS.text,
-        ),
-      );
-    // the owner's PIN: theirs alone to read
-    if (p.mine && typeof p.pinCode === "string")
-      band.append(
-        h(
-          "div.pitch-card-pin",
-          { "data-test": "pitch-card-pin" },
-          lockIcon(),
-          h("span.opt-label", T.pin),
-          h("span.display.pitch-card-digits", p.pinCode),
-          h("span.muted", T.pinNote),
-        ),
-      );
-    // the owner changes the scene (Jamie, 2026-12-11), on a pitch made with 3.0 (a
-    // place from before has no integer `made`, and the api refuses it: not-made)
-    if (p.mine && !faded && !p.quick && Number.isSafeInteger(p.made))
-      band.append(
-        h(
-          "div.pitch-card-scene",
-          button(T.changeScene, () => pickScene(p), "quiet small", {
-            "data-test": "pitch-card-scene",
-            "aria-haspopup": "dialog",
-          }),
-          h(
-            "p.muted",
-            { role: "status", "data-test": "pitch-card-scene-said" },
-            sceneSaid,
-          ),
-        ),
-      );
-    const players = Array.isArray(p.players) ? p.players : [];
-    const regulars = p.quick
-      ? null
-      : h(
-          "div.pitch-card-section",
-          { "data-test": "pitch-card-regulars" },
-          h("span.opt-label", T.regulars),
-          players.length
-            ? h(
-                "ul.find-list",
-                players.map((r) => {
-                  const king = avatarImg(r.king, 32);
-                  king.classList.add("player-king");
-                  return h(
-                    "li.find-row",
-                    { "data-test": "pitch-card-regular" },
-                    king,
-                    h("span.find-text", r.name),
-                    h("span.muted", T.regularGames(r.games ?? 0)),
-                  );
-                }),
-              )
-            : h("p.muted", T.regularsNone),
-        );
-    const stakes =
-      p.mine && !faded
-        ? button(T.stakes, () => confirm(p), "quiet", {
-            "data-test": "pitch-card-stakes",
+    b.classList.add("you-push");
+    return b;
+  }
+
+  // Played here: the top 4, maker first, then SEE ALL
+  function playedHere() {
+    const rows =
+      first?.players ??
+      (Array.isArray(p.players) ? p.players.map((r) => ({ ...r })) : []);
+    const total = first?.total ?? rows.length;
+    return h(
+      "section.you-section",
+      { "data-test": "pitch-card-regulars" },
+      sectionHead(T.playedHere, total ? T.players(total) : null),
+      rows.length
+        ? h(
+            "ul.you-rows",
+            rows.slice(0, CARD_PLAYERS).map((r) =>
+              personRow(
+                { ...r, name: r.you ? T.you : r.name },
+                {
+                  note: T.games(r.games ?? 0),
+                  open: r.you || !readTag(r.tag) ? null : open,
+                  test: "pitch-card-regular",
+                  you: !!r.you,
+                  chevron: false,
+                },
+              ),
+            ),
+          )
+        : h("p.you-empty", T.playedNone),
+      total > CARD_PLAYERS
+        ? button(T.seeAll(total), () => allPlayers(), "quiet small", {
+            "data-test": "pitch-card-players-all",
           })
-        : null;
-    const foot = h(
-      "div.player-foot.pitch-card-foot",
-      stakes,
-      faded
-        ? null
-        : h("a.btn.go", { href, "data-test": "pitch-card-open" }, T.open),
+        : null,
     );
-    body.append(
-      ...[
-        band,
-        p.mine ? h("p.pitch-card-yours.muted", T.yours) : null,
-        regulars,
-        foot,
-      ].filter(Boolean),
+  }
+
+  // Following: signed in only; a guest (follows null) sees nothing here
+  function followBand(faded) {
+    if (follows == null || p.mine || p.quick || faded) return null;
+    const act = button(
+      follows ? T.unfollow : T.follow,
+      async () => {
+        act.disabled = true;
+        followSaid = "";
+        try {
+          if (follows) await api.unwatch(p.code ?? code);
+          else await api.watch(p.code ?? code);
+          follows = !follows;
+          onChanged?.(code);
+        } catch (err) {
+          followSaid =
+            err?.code === "too-many" ? T.followTooMany : T.followFailed;
+        }
+        if (!closed()) draw();
+      },
+      "",
+      { "data-test": "pitch-card-follow" },
     );
-    focusDefault();
+    return h(
+      "section.you-section.you-band-row",
+      {
+        "data-test": "pitch-card-following",
+        "data-following": follows ? "1" : "0",
+      },
+      h(
+        "span.you-row-words",
+        h("b", follows ? T.following : T.notFollowing),
+        h("span.you-muted", follows ? T.followingNote : T.notFollowingNote),
+        followSaid ? h("span.you-said", { role: "status" }, followSaid) : null,
+      ),
+      act,
+    );
+  }
+
+  function ownerBand() {
+    const made3 = !p.quick && Number.isSafeInteger(p.made);
+    return h(
+      "section.you-owner",
+      { "data-test": "pitch-card-owner" },
+      h("p.you-label.you-ink", T.yours),
+      made3 && sceneWord(p.scene)
+        ? h(
+            "div.you-band-row",
+            h(
+              "span.you-row-words",
+              h("b", T.scene(sceneWord(p.scene))),
+              h("span.you-muted", T.sceneNote),
+              sceneSaid
+                ? h(
+                    "span.you-said",
+                    { role: "status", "data-test": "pitch-card-scene-said" },
+                    sceneSaid,
+                  )
+                : null,
+            ),
+            button(T.changeScene, () => pickScene(), "", {
+              "data-test": "pitch-card-scene",
+              "aria-haspopup": "dialog",
+            }),
+          )
+        : null,
+      typeof p.pinCode === "string"
+        ? h(
+            "div.you-row-words",
+            { "data-test": "pitch-card-pin" },
+            h("b", T.pinDigits(p.pinCode)),
+            h("span.you-muted", T.pinNote),
+          )
+        : null,
+      h("p.you-muted", T.fixed),
+      button(T.stakes, () => confirmStakes(), "quiet small", {
+        "data-test": "pitch-card-stakes",
+      }),
+    );
   }
 
   // CHANGE SCENE: the picker, then the api
-  function pickScene(p) {
+  function pickScene() {
     const choices = Object.keys(SCENE_INFO).map((id) => [id, sceneName(id)]);
     openScenePicker(root, {
       choices,
@@ -276,97 +450,191 @@ export function openPitchCard(
         if (v === p.scene) return;
         try {
           const got = await api.setScene(p.code ?? code, v);
-          if (closed) return;
-          const next = { ...p, scene: got?.scene ?? v };
-          draw(next, "", SCENE_TEXT.changed(sceneName(next.scene)));
+          if (closed()) return;
+          p = { ...p, scene: got?.scene ?? v };
+          sceneSaid = SCENE_TEXT.changed(sceneName(p.scene));
           onChanged?.(code);
         } catch (err) {
-          if (closed) return;
-          draw(
-            p,
-            "",
+          if (closed()) return;
+          sceneSaid =
             err?.code === "not-owner"
               ? SCENE_TEXT.changeNotOwner
-              : SCENE_TEXT.changeFailed,
-          );
+              : SCENE_TEXT.changeFailed;
         }
+        draw();
       },
     });
   }
 
-  // PULL UP STAKES asks first
-  function confirm(p) {
-    const said = h("p.muted", { role: "status", "data-test": "stakes-said" });
-    const yes = button(
-      T.stakes,
-      async () => {
-        yes.disabled = true;
-        said.textContent = "";
-        try {
-          await api.pullUpStakes(p.code ?? code);
-          onFaded?.(code);
-          draw({ ...p, faded: Date.now() }, T.stakesDone(pitchTitle(p)));
-        } catch (err) {
-          yes.disabled = false;
-          said.textContent =
-            err?.code === "not-owner" ? T.stakesNotOwner : T.stakesFailed;
-        }
+  // PULL UP STAKES asks first (the Confirms board)
+  function confirmStakes() {
+    confirmSheet(root, {
+      title: T.stakesTitle(pitchTitle(p)),
+      lines: [T.stakesStops, T.stakesStays(p.games ?? 0)],
+      act: T.stakes,
+      test: "stakes",
+      sayFail: (err) =>
+        err?.code === "not-owner" ? T.stakesNotOwner : T.stakesFailed,
+      onAct: async () => {
+        await api.pullUpStakes(p.code ?? code);
+        onFaded?.(code);
+        if (closed()) return;
+        p = { ...p, faded: Date.now() };
+        said = T.stakesDone;
+        draw();
       },
-      "quiet",
-      { "data-test": "stakes-yes" },
-    );
-    clear(body);
-    body.append(
-      h(
-        "div.player-band",
-        { role: "alertdialog", "aria-labelledby": "pitch-card-name" },
-        head(),
-        h(
-          "h2.display",
-          { id: "pitch-card-name", "data-test": "stakes-title" },
-          T.stakesTitle(pitchTitle(p)),
+    });
+  }
+
+  async function openAgain() {
+    const b = sheet.foot?.querySelector("[data-test=pitch-card-reopen]");
+    if (b) b.disabled = true;
+    try {
+      const got = await api.openAgain(p.code ?? code);
+      if (closed()) return;
+      p = { ...p, ...(got ?? {}), faded: null };
+      said = "";
+      onChanged?.(code);
+    } catch {
+      if (closed()) return;
+      said = T.againFailed;
+    }
+    draw();
+  }
+
+  // who played here, all of them: Most games or Last played, 20 at a time
+  function allPlayers() {
+    let sort = "games";
+    let next = null;
+    let rows = [];
+    let total = first?.total ?? 0;
+    const list = h("ul.you-rows", { "data-test": "pitch-players-list" });
+    const more = button("", () => page(), "wide", {
+      "data-test": "pitch-players-more",
+    });
+    const status = h("p.you-empty", { role: "status" });
+    const factsEl = h("p.you-facts");
+    const setFacts = () => {
+      clear(factsEl);
+      factsEl.append(h("b", T.playedFacts(total, p.games ?? 0)));
+    };
+    setFacts();
+    const lineOf = (r) =>
+      [
+        r.maker ? T.madeItRow : null,
+        T.games(r.games ?? 0),
+        r.last && !(r.maker && !r.games) ? agoWords(r.last) : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    const paint = () => {
+      list.replaceChildren(
+        ...rows.map((r) =>
+          personRow(
+            { ...r, name: r.you ? T.you : r.name },
+            {
+              line: lineOf(r),
+              open: r.you || !readTag(r.tag) ? null : open,
+              test: "pitch-players-row",
+              you: !!r.you,
+            },
+          ),
         ),
-        h("p", T.stakesLead),
-        said,
-        h(
-          "div.card-foot",
-          button(T.keep, () => draw(p), "go", {
-            "data-default": true,
-            "data-test": "stakes-no",
-          }),
-          yes,
-        ),
-      ),
-    );
-    // KEEP IT, not DONE, is where the focus goes
-    body
-      .querySelector(".player-band-head [data-default]")
-      ?.removeAttribute("data-default");
-    focusDefault();
+      );
+      more.hidden = !next;
+      more.textContent = T.showMore(
+        Math.min(20, Math.max(0, total - rows.length)) || 20,
+      );
+    };
+    async function page(reset = false) {
+      if (reset) {
+        rows = [];
+        next = null;
+        paint();
+      }
+      status.textContent = T.loading;
+      more.disabled = true;
+      try {
+        const got = await api.pitchPlayers(p.code ?? code, {
+          sort,
+          cursor: reset ? null : next,
+        });
+        if (all.closed) return;
+        rows = rows.concat(got.players);
+        next = got.next;
+        total = got.total;
+        setFacts();
+        status.textContent = "";
+      } catch {
+        if (all.closed) return;
+        status.textContent = T.failed;
+      }
+      more.disabled = false;
+      paint();
+    }
+    const all = youSheet(root, {
+      kicker: T.playedTitle(pitchTitle(p)),
+      close: [T.back, "pitch-players-back"],
+      test: "pitch-players",
+      head: [
+        factsEl,
+        segBar({
+          choices: [
+            ["games", T.sortGames],
+            ["last", T.sortLast],
+          ],
+          value: sort,
+          key: "pitch-players-sort",
+          label: T.playedHere,
+          onPick: (v) => {
+            if (v === sort) return;
+            sort = v;
+            page(true);
+          },
+        }).el,
+      ],
+      body: [list, status, more],
+    });
+    all.sheet.classList.add("you-tall");
+    if (first && sort === "games") {
+      rows = first.players.slice();
+      next = first.next;
+      paint();
+    } else page(true);
   }
 
   async function load() {
     plain(T.loading);
+    let rec;
     try {
-      const p = await api.pitchRecord(code);
-      if (closed) return;
-      if (!p) plain(T.none);
-      else draw(p);
+      rec = await api.pitchRecord(code);
     } catch {
-      if (!closed) plain(T.failed, true);
+      if (!closed()) plain(T.failed, true);
+      return;
     }
+    if (closed()) return;
+    if (!rec) return plain(T.none);
+    p = rec;
+    // who played here (with "you" and the maker marked) and whether you follow it, side
+    // by side; either may fail and the card still draws from the record
+    const [players, watching] = await Promise.all([
+      !rec.quick && api.pitchPlayers
+        ? api.pitchPlayers(code, { sort: "games" }).catch(() => null)
+        : null,
+      api.watching
+        ? api
+            .watching()
+            .then((l) => l.some((w) => w.code === (rec.code ?? code)))
+            .catch(() => null)
+        : null,
+    ]);
+    if (closed()) return;
+    first = players;
+    follows = watching;
+    draw();
+    sheet.focus();
   }
 
-  scrim.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    close();
-  });
-  scrim.addEventListener("pointerdown", (e) => {
-    if (e.target === scrim) close();
-  });
-  root.append(scrim);
-  for (const el of quieted) el.inert = true;
   load();
-  return { el: scrim, close };
+  return { el: sheet.el, close: () => sheet.close() };
 }

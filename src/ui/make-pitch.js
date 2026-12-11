@@ -37,32 +37,50 @@ import { typedNameField } from "./typed-name.js";
 import { segBar } from "./seg.js";
 import { sceneTiles } from "./scene-tiles.js";
 import { citySearch } from "./account.js";
-import { isPin, PIN_WORDS } from "./pin.js";
+import { isPin } from "./pin.js";
 import { FIND_WORDS as W } from "../net/finding.js";
-import { VISIBILITY } from "./pitch-place.js";
 import { locate as deviceLocation } from "../net/where.js";
 
 export const MAKE_WORDS = {
   kicker: "NEW PITCH",
   title: "Make your pitch",
-  lead: "Pick these once. They stay with the pitch. The game's options are in the lobby.",
+  lead: "Who can find it and the PIN are set for good. The scene can change later.",
   scene: "Scene",
   name: "Name",
-  nameNote: "Leave it empty and the pitch goes by its tag.",
+  skip: "(you can skip it)",
+  namePlaceholder: "Like Lakeside Lawn",
+  nameNote:
+    "Leave it empty and the pitch goes by its tag. We check every name is kind.",
   // the api could not check a name, or typing is off: no name, its tag
   nameUnchecked:
     "Names cannot be checked right now. Leave it empty and the pitch goes by its tag.",
   mode: W.visTitle,
-  pin: PIN_WORDS.rowTitle,
-  optional: PIN_WORDS.optional,
+  // the three choices, one size each (the Make a pitch board)
+  modes: [
+    ["invite", "Invite"],
+    ["open", "Open"],
+    ["nearby", "Nearby"],
+  ],
+  modeNote: {
+    invite: "Only people with the link can join.",
+    open: "Listed for everyone. Anyone can find it and join.",
+    nearby:
+      "Open, and listed near its place. Anyone close by can find it and join.",
+  },
+  pin: "PIN to get in",
+  pinOff: [
+    ["off", "Off"],
+    ["on", "On"],
+  ],
   pinNote:
-    "Leave it empty and anyone with the link gets in. With four numbers here, anyone new needs the link and the PIN.",
-  badPin: "A PIN is four numbers. Or leave it empty.",
+    "Anyone new needs the link and the PIN to play or watch, like a lock on the gate.",
+  badPin: "A PIN is four numbers. Or turn it off.",
   make: "MAKE THE PITCH",
   making: "MAKING…",
   cancel: "CANCEL",
   failed: "Could not reach the server. Check the connection and try again.",
   quick: "Quick Pitch",
+  quickGo: "START A QUICK PITCH",
   quickNote:
     "For the friends you send the link to. It ends a day after everyone leaves. Sign in to make a pitch that lasts: open to others, nearby, or with a PIN.",
   signIn: "SIGN IN",
@@ -71,7 +89,7 @@ export const MAKE_WORDS = {
   errors: {
     "make-signed-out": "You were signed out. Sign in again to make this pitch.",
     "make-failed": "Couldn't make the pitch. Try again.",
-    "bad-pin": "A PIN is four numbers. Or leave it empty.",
+    "bad-pin": "A PIN is four numbers. Or turn it off.",
     "slow-down":
       "Lots of new pitches from here just now. Wait a while and try again.",
   },
@@ -97,8 +115,8 @@ export function makePitchCard({
 }) {
   let picked = choices.some(([v]) => v === scene) ? scene : choices[0][0];
   const modes = nearby
-    ? VISIBILITY
-    : VISIBILITY.filter(([v]) => v !== "nearby");
+    ? M.modes
+    : M.modes.filter(([v]) => v !== "nearby");
   // a guest's pitch is a Quick Pitch: Invite only, no PIN, nothing listed
   const quick = !signedIn && !!onSignIn;
   let chosen = !quick && modes.some(([v]) => v === mode) ? mode : "invite";
@@ -114,7 +132,7 @@ export function makePitchCard({
     choices,
     value: picked,
     game,
-    grouped: true,
+    flat: true,
     labelledBy: "make-scene-label",
     test: "make-pitch-scene",
     onPick: (v) => {
@@ -132,6 +150,8 @@ export function makePitchCard({
           kind: "pitch",
           label: M.name,
           key: "make-pitch-name",
+          hint: M.nameNote,
+          placeholder: M.namePlaceholder,
           why: { unavailable: M.nameUnchecked, off: M.nameUnchecked },
         })
       : null;
@@ -142,11 +162,11 @@ export function makePitchCard({
         h(
           "label.opt-label",
           { for: "make-pitch-name-typed" },
-          `${M.name} `,
-          h("span.pin-optional", M.optional),
+          M.name,
+          " ",
+          h("span.you-aside", M.skip),
         ),
         field.el,
-        h("p.opt-note", { "data-test": "make-pitch-name-note" }, M.nameNote),
       )
     : null;
 
@@ -209,28 +229,60 @@ export function makePitchCard({
       : h("p.opt-note", { "data-test": "make-pitch-sign-in" }, W.visSignIn),
   );
   function drawMode() {
-    modeNote.textContent = W.visNote[chosen];
+    modeNote.textContent = M.modeNote[chosen];
     placeBox.hidden = chosen !== "nearby";
     makeBtn.disabled = busy || (chosen === "nearby" && !signedIn);
   }
 
-  // an optional PIN: four numbers, or none
-  const pinInput = h("input.pin-input", {
+  // the PIN: Off or On, then four boxes over one real field
+  let pinOn = false;
+  const pinInput = h("input.account-code-input", {
     type: "text",
     inputmode: "numeric",
     maxlength: "4",
     autocomplete: "off",
-    placeholder: PIN_WORDS.none,
     id: "make-pitch-pin",
+    "aria-label": M.pin,
     "aria-describedby": "make-pitch-pin-note",
     "data-test": "make-pitch-pin",
   });
+  const pinCells = Array.from({ length: 4 }, () => h("span.account-code-box"));
+  const pinBoxes = h(
+    "div.account-code-boxes.pin-boxes",
+    { "data-test": "make-pitch-pin-boxes", hidden: true },
+    pinCells,
+    pinInput,
+  );
+  const paintPin = () => {
+    const v = pinInput.value;
+    pinCells.forEach((c, i) => {
+      c.textContent = v[i] ?? "";
+      c.classList.toggle(
+        "next",
+        document.activeElement === pinInput && i === Math.min(v.length, 3),
+      );
+    });
+  };
   pinInput.addEventListener("input", () => {
     const v = pinInput.value.replace(/\D/g, "").slice(0, 4);
     if (v !== pinInput.value) pinInput.value = v;
+    paintPin();
   });
+  pinInput.addEventListener("focus", paintPin);
+  pinInput.addEventListener("blur", paintPin);
   pinInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") make();
+  });
+  const pinBar = segBar({
+    choices: M.pinOff,
+    value: "off",
+    key: "make-pin",
+    labelledBy: "make-pin-label",
+    onPick: (v) => {
+      pinOn = v === "on";
+      pinBoxes.hidden = !pinOn;
+      if (pinOn) pinInput.focus();
+    },
   });
 
   // a guest: the Quick Pitch's note, and SIGN IN for a lasting one
@@ -253,13 +305,13 @@ export function makePitchCard({
           drawMode();
           if (!ok) said.textContent = M.notSignedIn;
         },
-        "small",
+        "",
         { "data-test": "make-pitch-sign-in-go" },
       )
     : null;
 
   let busy = false;
-  const makeBtn = button(M.make, () => make(), "go wide", {
+  const makeBtn = button(quick ? M.quickGo : M.make, () => make(), "go", {
     "data-default": true,
     "data-test": "make-pitch-go",
   });
@@ -275,7 +327,6 @@ export function makePitchCard({
       "aria-labelledby": "make-pitch-title",
       "data-test": "make-pitch",
     },
-    h("p.kicker", M.kicker),
     h("h2.display", { id: "make-pitch-title" }, M.title),
     h("p.opt-note.make-pitch-lead", M.lead),
     h(
@@ -303,26 +354,22 @@ export function makePitchCard({
           pinOffered &&
             h(
               "section.make-pitch-step",
-              h(
-                "label.opt-label",
-                { for: "make-pitch-pin" },
-                `${M.pin} `,
-                h("span.pin-optional", M.optional),
-              ),
-              pinInput,
+              { "data-test": "make-pitch-pin-row" },
+              h("h3.opt-label", { id: "make-pin-label" }, M.pin),
+              pinBar.el,
+              pinBoxes,
               h("p.opt-note", { id: "make-pitch-pin-note" }, M.pinNote),
             ),
         ],
     said,
-    makeBtn,
-    h("div.card-foot", cancelBtn),
+    h("div.card-foot", cancelBtn, makeBtn),
   );
 
   async function make() {
     if (busy) return;
     said.textContent = "";
-    const pin = quick || !pinOffered ? "" : pinInput.value;
-    if (pin && !isPin(pin)) {
+    const pin = quick || !pinOffered || !pinOn ? "" : pinInput.value;
+    if ((pinOn && !quick && pinOffered && !pin) || (pin && !isPin(pin))) {
       said.textContent = M.badPin;
       return;
     }
@@ -357,7 +404,7 @@ export function makePitchCard({
         (err?.code === "access" ? W.visFailed : M.failed);
     } finally {
       busy = false;
-      makeBtn.textContent = M.make;
+      makeBtn.textContent = quick ? M.quickGo : M.make;
       drawMode();
     }
   }

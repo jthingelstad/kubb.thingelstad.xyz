@@ -22,8 +22,17 @@ import { avatarImg } from "./art.js";
 import { tagLine } from "./tag-line.js";
 import { findTagForm } from "./find-tag.js";
 import { pitchLine, PITCH_CARD_TEXT } from "./pitch-card.js";
-import { cardLine, theirBadges, PLAYER_TEXT } from "./player-sheet.js";
-import { coin } from "./badges-board.js";
+import { badgesModel, openBadges } from "./badges-board.js";
+import {
+  SCENE_NAMES,
+  YOU_TEXT,
+  badgeShelf,
+  kingLine,
+  pitchRow,
+  profileTop,
+  sceneWord,
+  sectionHead,
+} from "./you.js";
 import { botName, shownSide } from "./bot-words.js";
 import { SCENE_INFO } from "./scene-tiles.js";
 import { ACCOUNT_WORDS } from "../net/account.js";
@@ -44,14 +53,14 @@ export const TAG_PAGE_TEXT = {
   tryAgain: "TRY AGAIN",
   aPlayer: "A player",
   aGuest: "Guest",
-  badges: PLAYER_TEXT.badges,
-  playsMost: PLAYER_TEXT.pitches,
-  regulars: PITCH_CARD_TEXT.regulars,
+  badges: "Badges",
+  playsMost: "Plays on",
+  regulars: PITCH_CARD_TEXT.playedHere,
   regularsNone: "No regulars yet.",
   // a player page with nothing under the card says so (QA 2026-12-10: an empty strip)
   badgesNone: "No badges yet.",
   pitchesNone: "No open pitches yet.",
-  regularGames: PITCH_CARD_TEXT.regularGames,
+  regularGames: PITCH_CARD_TEXT.games,
   join: "JOIN",
   players: "PLAYERS",
   playedOn: "PLAYED ON",
@@ -132,7 +141,14 @@ function personRow({ king = null, name, tag = null, note = null, test }) {
     "li.find-row.tag-row",
     { "data-test": test },
     pic,
-    h("span.tag-row-words", h("span.find-text", name), tagLine(tag)),
+    h(
+      "span.tag-row-words",
+      // a person with a tag: their name opens their page (the Identity board)
+      readTag(tag)
+        ? h("a.find-text", { href: `/t/${tagCode(tag)}` }, name)
+        : h("span.find-text", name),
+      tagLine(tag),
+    ),
     note ? h("span.muted", note) : null,
   );
 }
@@ -216,6 +232,9 @@ export async function bootTagPage(
     );
   }
 
+  // A player (the 3.0 polish: the Player board's layout, src/ui/you.js): the face,
+  // name, king and city, games with you, the tag; their earned badges newest first; the
+  // Open pitches they play on, each opening that pitch's tag page.
   async function drawPlayer(a) {
     const p = a.player ?? {};
     let e = null;
@@ -225,79 +244,93 @@ export async function bootTagPage(
       } catch {
         e = null;
       }
-    let names = [];
+    let names = SCENE_NAMES;
     let list = null;
     try {
-      names = e ? sceneNames(e) : [];
-      list = e && p.badges ? badgeList(e) : null;
+      if (e) names = sceneNames(e);
+      list = e ? badgeList(e) : null;
     } catch {
       list = null;
     }
-    const model = list ? theirBadges(list, p) : null;
-    const king = avatarImg(p.king, 64);
-    king.classList.add("player-king");
-    const pitches = Array.isArray(p.pitches)
-      ? p.pitches.filter((x) => typeof x === "string" && x)
-      : [];
     clear(body);
-    body.append(
-      band("player", king, p.name || T.aPlayer, p.tag ?? a.tag, [
-        [cardLine(p, names), "tag-page-line"],
-      ]),
-    );
-    if (model)
+    body.dataset.state = "player";
+    const top = profileTop({
+      kicker: T.kicker.player,
+      close: button(T.home, home, "quiet small", {
+        "data-test": "tag-page-home",
+      }),
+      name: p.name || T.aPlayer,
+      king: p.king,
+      line: kingLine(p.king, p.city, names),
+      tag: p.tag ?? a.tag,
+      withYou: Number.isSafeInteger(p.withYou) ? p.withYou : 0,
+      test: "tag-page",
+    });
+    top.querySelector("h2")?.setAttribute("id", "tag-page-name");
+    body.append(h("div.player-band", top));
+    const known = p.badges && typeof p.badges === "object" ? p.badges : {};
+    const earnedAt = p.earned && typeof p.earned === "object" ? p.earned : {};
+    const mine = {
+      badges: Object.entries(known).map(([id, v]) => ({
+        id,
+        count: Array.isArray(v) ? v[0] : 0,
+        // the tag answer gives the level as a rank, the board's model reads its name
+        level: Array.isArray(v) ? (["beginner", "club", "pro"][v[1] - 1] ?? null) : null,
+        earned: Number.isFinite(earnedAt[id]) ? { at: earnedAt[id] } : {},
+      })),
+    };
+    if (list) {
+      const model = badgesModel(list, mine);
+      const shelf = badgeShelf({
+        model,
+        own: false,
+        onAll: () => openBadges(root, { list, mine, theirs: true }),
+        onBadge: (id) =>
+          openBadges(root, { list, mine, theirs: true, start: id }),
+      });
+      shelf.dataset.test = model.badges.some((b) => b.level > 0)
+        ? "tag-page-badges"
+        : "tag-page-badges-none";
+      body.append(shelf);
+    } else
       body.append(
         h(
-          "div.player-badges",
-          { "data-test": "tag-page-badges" },
-          h(
-            "div.player-badges-head",
-            h("span.opt-label", T.badges),
-            h("span.muted", PLAYER_TEXT.levelsOf(model.levels, model.of)),
-          ),
-          h(
-            "ul.player-grid",
-            model.badges.map((b) =>
-              h(
-                "li",
-                { "data-badge": b.id, "data-level": b.level },
-                coin(b.id, b.level, 46),
-                h("span", b.name),
-              ),
-            ),
-          ),
-        ),
-      );
-    // no badges in the answer (or none earned): the section with its plain words; a
-    // badge list the engine could not read is left out
-    else if (!p.badges || !Object.keys(p.badges).length)
-      body.append(
-        h(
-          "div.player-badges",
+          "section.you-section",
           { "data-test": "tag-page-badges-none" },
-          h("span.opt-label", T.badges),
-          h("p.muted", T.badgesNone),
+          sectionHead(YOU_TEXT.badges),
+          h("p.you-empty", YOU_TEXT.noBadgesTheirs),
         ),
       );
+    const pitches = Array.isArray(p.pitchList) ? p.pitchList : [];
+    const total = Number.isSafeInteger(p.pitchesTotal)
+      ? p.pitchesTotal
+      : pitches.length;
     body.append(
-      pitches.length
-        ? h(
-            "div.player-badges.player-pitches",
-            { "data-test": "tag-page-pitches" },
-            h("span.opt-label", T.playsMost),
-            h(
-              "ul.find-list",
-              pitches.map((name) =>
-                h("li.find-row", h("span.find-text", name)),
+      h(
+        "section.you-section",
+        { "data-test": pitches.length ? "tag-page-pitches" : "tag-page-pitches-none" },
+        sectionHead(YOU_TEXT.playsOn, total ? YOU_TEXT.pitchCount(total) : null),
+        pitches.length
+          ? h(
+              "ul.you-rows",
+              pitches.map((x) =>
+                pitchRow(x, {
+                  line: [
+                    sceneWord(x.scene),
+                    x.made ? YOU_TEXT.madeIt : null,
+                    Number.isSafeInteger(x.games)
+                      ? YOU_TEXT.games(x.games)
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                  open: tagCode(x.tag) ? () => go(tagCode(x.tag)) : null,
+                  test: "tag-page-pitch",
+                }),
               ),
-            ),
-          )
-        : h(
-            "div.player-badges.player-pitches",
-            { "data-test": "tag-page-pitches-none" },
-            h("span.opt-label", T.playsMost),
-            h("p.muted", T.pitchesNone),
-          ),
+            )
+          : h("p.you-empty", YOU_TEXT.noPitchesTheirs),
+      ),
     );
   }
 

@@ -28,6 +28,7 @@ import { apiCall } from "./api.js";
 import { listQuery, readList } from "./pitch-list.js";
 import { goneCard } from "../ui/gone-pitch.js";
 import { openPlayerSheet } from "../ui/player-sheet.js";
+import { openPlayer } from "../ui/you.js";
 import { accountApi } from "./account.js";
 import { openPitchCard } from "../ui/pitch-card.js";
 import { personSheet, botSheet, sceneSheet } from "../ui/lobby-sheets.js";
@@ -1274,14 +1275,23 @@ export class Pitch {
         sceneNames: this.kingNames,
         mute,
         host,
+        // their Player page from their tag (the 3.0 polish's Identity board); a card
+        // with no tag, the profile from the card as before
         view: () =>
-          (this.playerSheet = openPlayerSheet(this.ui, {
-            who,
-            list,
-            sceneNames: this.kingNames,
-            mute,
-            start: "full",
-          })),
+          (this.playerSheet =
+            who.card?.tag && this.finding?.lookup
+              ? openPlayer(this.ui, {
+                  tag: who.card.tag,
+                  api: this.finding,
+                  game: this.game,
+                })
+              : openPlayerSheet(this.ui, {
+                  who,
+                  list,
+                  sceneNames: this.kingNames,
+                  mute,
+                  start: "full",
+                })),
       });
       return this.playerSheet;
     }

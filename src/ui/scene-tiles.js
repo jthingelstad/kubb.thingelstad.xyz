@@ -94,6 +94,12 @@ export function sceneLine(id, name) {
   return g ? `${name}, ${g}. ${SCENE_INFO[id].feel}` : name;
 }
 
+// "Park · Everyday. Forgiving and relaxed: ...": the flat grid's line
+export function sceneLineFlat(id, name) {
+  const g = groupWord(id);
+  return g ? `${name} · ${g}. ${SCENE_INFO[id].feel}` : name;
+}
+
 export const SCENE_TEXT = {
   pick: "Pick a scene",
   change: "CHANGE",
@@ -122,6 +128,9 @@ export function sceneTiles({
   image = null,
   // three labelled rows and the picked scene's line (2.1.2, scene first)
   grouped = false,
+  // one grid of the nine with the picked scene's line under it, its group in the line
+  // (the 3.0 polish's Make a pitch board: "Park · Everyday. Forgiving and relaxed...")
+  flat = false,
 }) {
   let current = choices.some(([v]) => v === value)
     ? value
@@ -185,14 +194,16 @@ export function sceneTiles({
   }
   if (paint) for (const [c, v] of canvases) paint(c, v);
   const groupedNow =
-    grouped && choices.every(([v]) => Object.hasOwn(SCENE_INFO, v));
+    (grouped || flat) && choices.every(([v]) => Object.hasOwn(SCENE_INFO, v));
   const line = groupedNow
     ? h("p.scene-line", { "aria-live": "polite", "data-test": `${test}-line` })
     : null;
   const nameOf = (v) => choices.find(([c]) => c === v)?.[1] ?? v;
   const drawLine = () => {
     if (line)
-      line.textContent = current ? sceneLine(current, nameOf(current)) : "";
+      line.textContent = current
+        ? (flat ? sceneLineFlat : sceneLine)(current, nameOf(current))
+        : "";
   };
   const groupRows = () =>
     SCENE_GROUPS.map(([g, word]) => {
@@ -215,7 +226,13 @@ export function sceneTiles({
           "data-key": dataKey,
           "data-count": String(choices.length),
         },
-        groupRows(),
+        flat
+          ? h(
+              "div.tiles.tiles-flat",
+              { "data-count": String(btns.length) },
+              btns,
+            )
+          : groupRows(),
         line,
       )
     : h(

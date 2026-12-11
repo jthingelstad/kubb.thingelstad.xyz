@@ -220,9 +220,10 @@ browserTest(
       over13: true,
       newsletter: false,
     });
+    // how long the code works sits under the boxes, with SEND A NEW ONE (SignIn board)
     assert.match(
-      await page.textContent("[data-test=signin-sent]"),
-      /15 minutes/,
+      await page.textContent("[data-test=signin-works]"),
+      /15 minutes\. Send a new one$/,
     );
     const verify = page.locator("[data-test=signin-verify]");
     await page.fill("[data-test=signin-code]", "12345");
@@ -230,20 +231,24 @@ browserTest(
     await page.fill("[data-test=signin-code]", "000000");
     await verify.click();
     await page.waitForFunction(() =>
-      /not right/.test(
+      /didn't work/.test(
         document.querySelector("[data-test=signin-status]")?.textContent ?? "",
       ),
+    );
+    // a wrong code: the one line in ink, the boxes empty, SEND A NEW CODE under it
+    assert.equal(await page.inputValue("[data-test=signin-code]"), "");
+    assert.equal(
+      await page.textContent("[data-test=signin-again]"),
+      "Send a new code",
     );
     await page.fill("[data-test=signin-code]", "123 456");
     await verify.click();
 
-    // a first sign-in: the card, starting from the device's name
+    // a first sign-in: the card (the SignIn board's step 3), the name a field to type
+    // ("Your real name or a nickname"), no picker
     await page.waitForSelector("[data-test=card-editor]");
-    const name = await page.textContent("[data-test=card-name-text]");
-    assert.equal(
-      name,
-      await page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name"))),
-    );
+    assert.equal(await page.locator("[data-test=card-name-text]").count(), 0);
+    assert.equal(await page.inputValue("[data-test=card-name-typed]"), "");
     assert.equal(
       await page.locator("[data-test=card-editor] .tile").count(),
       28,
@@ -267,20 +272,11 @@ browserTest(
     assert.equal(await save.isDisabled(), false);
     await page.fill("[data-test=card-city-search]", "Sai");
     await page.click("[data-test=card-place-0]");
-    // the name is the picker: a name taken from the four, inside the profile's card
-    await page.click("[data-test=card-name-suggest-1]");
-    const shuffled = await page.textContent("[data-test=card-name-text]");
-    // a word's sheet opens over the profile and goes back to it
-    await page.click("[data-test=card-name-word-0]");
-    await page.waitForSelector("[data-test=card-name-sheet]");
-    await page.click("[data-test=card-name-sheet-done]");
-    await page.waitForSelector("[data-test=card-editor]");
-    assert.equal(
-      await page.textContent("[data-test=card-name-text]"),
-      shuffled,
-    );
+    // the name, typed
+    const shuffled = "Marta Lund";
+    await page.fill("[data-test=card-name-typed]", shuffled);
     await save.click();
-    await page.waitForSelector("[data-test=account-card]");
+    await page.waitForSelector("[data-test=account-card-name]");
     assert.deepEqual(api.state.account.card, {
       name: shuffled,
       king: "mars-kubb",
@@ -290,8 +286,9 @@ browserTest(
       await page.textContent("[data-test=account-card]"),
       /Mars kubb · Saint Paul/,
     );
-    // the card's name is the device's name too
-    assert.equal(
+    // a typed name is the profile's alone: the device keeps its generated name, the
+    // guest's (docs/CLIENT.md "Your name, signed in")
+    assert.notEqual(
       await page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name"))),
       shuffled,
     );
@@ -313,7 +310,7 @@ browserTest(
     api.state.account.card.king = "night";
     await page.reload();
     await page.waitForSelector("[data-test=account-card]");
-    await page.click("[data-test=account-edit]");
+    await page.click("[data-test=account-card-edit]");
     await page.waitForSelector("[data-test=card-editor]");
     assert.equal(
       await page.getAttribute(
@@ -325,9 +322,9 @@ browserTest(
     await page.reload();
     await page.waitForSelector("[data-test=account-card]");
 
-    // EDIT PROFILE: the city taken off (optional, 2.1.2); the profile's line is the
+    // EDIT: the city taken off (optional, 2.1.2); the profile's line is the
     // avatar alone (the Camping king, set above), with no city
-    await page.click("[data-test=account-edit]");
+    await page.click("[data-test=account-card-edit]");
     await page.waitForSelector("[data-test=card-editor]");
     await page.click("[data-test=card-city-remove]");
     await page.click("[data-test=card-save]");
@@ -335,9 +332,9 @@ browserTest(
       () => !document.querySelector("[data-test=card-editor]"),
     );
     assert.equal(api.state.account.card.city, null);
-    assert.match(
-      await page.textContent("[data-test=account-card]"),
-      /Camping king$/,
+    assert.equal(
+      await page.textContent("[data-test=account-card-line]"),
+      "Camping king",
     );
     assert.doesNotMatch(
       await page.textContent("[data-test=account-card]"),
@@ -465,21 +462,10 @@ browserTest(
     if (await page.isVisible("[data-test=card-save]:disabled"))
       await page.click("[data-test=king-tile-mars-kubb]");
 
-    // the picker first; TYPE A NAME swaps to the box
-    assert.equal(
-      await page.isHidden("[data-test=card-name-typed-field]"),
-      true,
-    );
-    assert.equal(
-      await page.textContent("[data-test=card-name-swap]"),
-      "TYPE A NAME",
-    );
-    await page.click("[data-test=card-name-swap]");
+    // typed names on: the box alone, no picker and no swap (the SignIn board)
     assert.equal(await page.isVisible("[data-test=card-name-typed]"), true);
-    assert.equal(
-      await page.textContent("[data-test=card-name-swap]"),
-      "PICK WITH WORDS",
-    );
+    assert.equal(await count(page, "card-name-swap"), 0);
+    assert.equal(await count(page, "card-name-text"), 0);
     // the engine's shape check, as it is typed
     await page.fill("[data-test=card-name-typed]", "Ab");
     assert.equal(
@@ -492,7 +478,7 @@ browserTest(
     await page.waitForSelector("[data-test=card-name-typed-chip]");
     assert.equal(
       await page.textContent("[data-test=card-name-typed-said]"),
-      "That name is not family friendly.",
+      "Pick another name. That one isn't kind.",
     );
     assert.equal(await count(page, "card-name-typed-chip"), 3);
     await page.click("[data-test=card-name-typed-chip] >> nth=1");
@@ -508,8 +494,8 @@ browserTest(
       await page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name"))),
       device,
     );
-    // EDIT PROFILE opens a typed name on the box
-    await page.click("[data-test=account-edit]");
+    // EDIT opens a typed name on the box
+    await page.click("[data-test=account-card-edit]");
     await page.waitForSelector("[data-test=card-editor]");
     assert.equal(
       await page.inputValue("[data-test=card-name-typed]"),
@@ -521,13 +507,13 @@ browserTest(
     );
 
     // with a profile, Settings is a section of it (Jamie, 2026-12-10): "Your profile",
-    // the profile first, then Settings with no name picker
+    // the profile first, then This device with no name picker
     const title = () => page.textContent("[data-test=settings-title]");
     assert.equal(await title(), "Your profile");
     assert.equal(await count(page, "settings-name-row"), 0, "no name picker");
     assert.equal(
       await page.textContent("[data-test=settings-heading]"),
-      "Settings",
+      "This device",
     );
     // and after a reload, before anything is tapped
     await page.reload();

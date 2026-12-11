@@ -128,31 +128,36 @@ test("Settings' rows: the name row for a guest only", () => {
   profile.setProfile(null);
 });
 
-test("signed in with a profile, the card is Your profile: the account first, then Settings", () => {
+test("signed in with a profile, the card is Your profile: the profile first, then This device", () => {
   profile.setProfile(null);
   const account = { el: document.createElement("div") };
   account.el.dataset.test = "account";
   const card = settingsCard(device(), { done() {}, account });
   document.body.append(card.el);
   const title = () => byTest(card.el, "settings-title").textContent;
+  // a guest: Settings, kept on this device, the name for now with SHUFFLE, This device
   assert.equal(title(), "Settings");
+  assert.ok(byTest(card.el, "settings-kept"));
   assert.ok(byTest(card.el, "settings-name-row"));
-  assert.equal(byTest(card.el, "settings-heading"), null);
+  assert.ok(byTest(card.el, "settings-name-shuffle"));
+  assert.equal(byTest(card.el, "settings-heading").textContent, "This device");
 
   profile.setProfile({ card: { name: TYPED } });
   assert.equal(title(), SETTINGS_TEXT.profileTitle);
   assert.equal(title(), "Your profile");
   assert.equal(card.el.getAttribute("aria-label"), "Your profile");
   assert.equal(byTest(card.el, "settings-name-row"), null, "no name picker");
-  assert.equal(byTest(card.el, "settings-heading").textContent, "Settings");
-  const kids = card.el.children.map((c) => c.dataset?.test ?? c.tagName);
+  assert.equal(byTest(card.el, "settings-kept"), null);
+  const heading = byTest(card.el, "settings-heading");
+  assert.equal(heading.textContent, "This device");
+  const kids = card.el.children;
   assert.ok(
-    kids.indexOf("account") < kids.indexOf("settings-heading"),
-    "the profile first, then its Settings",
+    kids.indexOf(account.el) < kids.indexOf(heading.parentNode),
+    "the profile first, then This device",
   );
   assert.ok(byTest(card.el, "settings-done"));
 
-  // signed out: Settings again, with the guest's name picker
+  // signed out: Settings again, with the guest's name
   profile.setProfile(null);
   assert.equal(title(), "Settings");
   assert.ok(byTest(card.el, "settings-name-row"));

@@ -109,18 +109,18 @@ browserTest("the menu's rows say what they set and show it", async () => {
     const device = await page.$$eval("[data-test=settings] .opt-label", (els) =>
       els.map((e) => e.textContent),
     );
-    // engine 1.4: a person's throw (Easy, Standard, Hard) under the name; the
-    // Account rows last, since accounts went on for everyone (2026-12-09); the reels'
-    // theme under the name since `names` went on (web 1.47.0)
+    // the 3.0 polish's Settings board: "Your name for now" with SHUFFLE over the
+    // rows (no word pickers), then This device's rows; SIGN IN leads the card
+    assert.equal(
+      await page.textContent("[data-test=settings-name-row] .you-label"),
+      "Your name for now",
+    );
     assert.deepEqual(device, [
-      "Your name",
-      "Words from",
-      "Throw",
       "Sound",
       "Hollers",
+      "Throw",
       "Throw side",
       "One key",
-      "Account",
     ]);
     const sound = () =>
       page.$$eval("[data-test=mute] [role=radio]", (els) =>

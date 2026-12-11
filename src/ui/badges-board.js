@@ -15,13 +15,14 @@
 //   bar(pct)                     the way from this level to the next
 //   openBadges(root, { list, mine, start })   the Badges sheet; `start` a badge's id
 //                                opens on that badge
-//   badgesRow({ list, mine, onAll })          the profile's BADGES row: the four newest
-//                                coins, "8 of 63 levels", ALL BADGES
+//   (the profile's shelf of the newest coins is src/ui/you.js badgeShelf)
 //
 // The rules and the counts are the engine's and the api's; this only draws them. The
 // words for what a badge counts ("doubles") are the web's until the engine carries them
 // (BADGE_UNITS; docs/CLIENT.md "Badges"): a badge with none says its numbers alone.
 import { h, button, clear } from "./dom.js";
+import { segBar } from "./seg.js";
+import { newestFirst, youSheet } from "./you.js";
 import { badgeImg } from "./art.js";
 import { LEVEL_NAMES, knownFrom } from "../net/badges.js";
 import { levelAt, stepsOf } from "../badges/served.js";
@@ -31,7 +32,7 @@ const LEVELS = ["beginner", "club", "pro"];
 export const BADGE_TEXT = {
   title: "Badges",
   done: "DONE",
-  back: "BADGES",
+  back: "BACK",
   all: "ALL BADGES",
   row: "BADGES",
   notYet: "Not yet",
@@ -42,7 +43,16 @@ export const BADGE_TEXT = {
   more: (n, level) => `${n} more to ${LEVEL_NAMES[level]}`,
   allThree: "All three levels",
   gotIt: "Got it",
-  none: "No badges yet. Play a match to start one.",
+  none: "No badges yet. Win a game to earn your first one.",
+  noneTheirs: "No badges yet. Every game counts toward one.",
+  badge: "Badge",
+  nextUp: "Next up",
+  earned: "Earned",
+  allN: (n) => `All ${n}`,
+  nextLead: "Nearest the next level first.",
+  summary: (n, of, levels, levelsOf) =>
+    `${n} of ${of} badges · ${levels} of ${levelsOf} levels`,
+  theirCount: (n, of) => `${n} of ${of} badges`,
 };
 const T = BADGE_TEXT;
 
@@ -128,6 +138,7 @@ export function badgesModel(list, mine) {
       .map((f) => ({
         id: f,
         name: String(names[f] ?? f).toUpperCase(),
+        title: String(names[f] ?? f),
         badges: badges.filter((b) => b.family === f),
       }))
       .filter((f) => f.badges.length),
@@ -212,10 +223,25 @@ const doneWords = (b) =>
       : b.words
     : `${countWords(b.id, b.count)} · ${T.allThree.toLowerCase()}`;
 
-function listRow(b, open) {
+// One badge in the board's list: the coin, the name and its level boxes, the way to
+// its next level and what it says (your own); another player's shows no way and no
+// numbers. A one-level badge has no boxes: it reads "Got it" or what earns it.
+function listRow(b, open, theirs = false) {
   const p = progress(b);
+  const one = b.steps.length === 1;
+  const said = one
+    ? b.level
+      ? T.gotIt
+      : b.words
+    : theirs
+      ? levelWord(b.level, b.steps)
+      : b.level >= b.steps.length
+        ? doneWords(b)
+        : b.count > 0
+          ? p.toNext
+          : (b.words ?? p.toNext);
   return h(
-    "li.badges-item",
+    `li.badges-item${one && !b.level ? ".not-yet" : ""}`,
     { "data-test": "badges-item", "data-badge": b.id },
     h(
       "button.badges-row",
@@ -224,201 +250,186 @@ function listRow(b, open) {
         "aria-label": `${b.name}, ${levelWord(b.level, b.steps)}`,
         onclick: () => open(b.id),
       },
-      coin(b.id, b.level, 52, b.steps),
+      coin(b.id, b.level, 48, b.steps),
       h(
         "span.badges-row-words",
         h(
           "span.badges-row-top",
-          h("b", b.name),
-          pips(b.level, 10, b.steps.length),
+          h("b.display", b.name),
+          one ? null : pips(b.level, 12, b.steps.length),
         ),
-        b.steps.length > 1 ? bar(p.pct) : null,
-        h("span.badges-row-next", p.toNext ?? doneWords(b)),
+        one || theirs || b.level >= b.steps.length ? null : bar(p.pct),
+        h("span.badges-row-next", said ?? ""),
       ),
     ),
   );
 }
 
-function detail(b) {
-  const p = progress(b);
+// "Got it 2 Dec" (the api's seconds, or ms for a row kept before 2026-12-10)
+export function gotItOn(at) {
+  if (!Number.isFinite(at) || at <= 0) return T.gotIt;
+  const d = new Date(at > 1e11 ? at : at * 1000);
+  return `${T.gotIt} ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
+}
+
+// One badge, tapped: the coin, name and words, then a row a level, ink when had ("Got
+// it 2 Dec"), else the way to it ("25 of 75") on your own and "Not yet" on another's.
+function detail(b, theirs = false) {
   const one = b.steps.length === 1;
+  const c = coin(b.id, b.level, 88, b.steps);
   return h(
     "div.badge-detail",
     { "data-test": "badge-detail", "data-badge": b.id },
-    coin(b.id, b.level, 148, b.steps),
-    h("h2.display", { id: "badges-title" }, b.name),
-    h("p.badge-detail-words", b.words ?? ""),
-    pips(b.level, 14, b.steps.length),
-    h("p.badge-detail-level.display", levelWord(b.level, b.steps)),
-    one
-      ? h(
-          "p.badge-detail-counts",
-          h("span", b.level ? reachedOn(b.earned?.one) : T.notYet),
-        )
-      : h(
-          "div.badge-detail-way",
-          b.level < b.steps.length ? bar(p.pct, true) : null,
-          h(
-            "p.badge-detail-counts",
-            h(
-              "span",
-              h("b", String(b.count)),
-              countWords(b.id, b.count).replace(/^\d+/, ""),
-            ),
-            h("span.badge-detail-more", p.more ?? T.allThree),
-          ),
-        ),
-    one
-      ? null
-      : h(
-          "ol.badge-levels",
-          b.steps.map((name, i) => {
-            const got = b.level > i;
-            const at = b.levels?.[name];
-            return h(
-              `li.badge-level${got ? "" : ".not-yet"}`,
-              { "data-test": "badge-level", "data-level": name },
-              h(
-                "span",
-                h("b", LEVEL_NAMES[name]),
-                Number.isFinite(at) ? ` · ${countWords(b.id, at)}` : "",
-              ),
-              h("span", got ? reachedOn(b.earned?.[name]) : T.notYet),
-            );
-          }),
-        ),
-  );
-}
-
-export function openBadges(root, { list, mine, start = null } = {}) {
-  const model = badgesModel(list, mine);
-  const opener = document.activeElement;
-  const body = h("div.card.badges-sheet", {
-    role: "dialog",
-    "aria-modal": "true",
-    "aria-labelledby": "badges-title",
-    "data-test": "badges-sheet",
-  });
-  const scrim = h("div.scrim.badges-scrim", body);
-  const quieted = [...root.children].filter((el) => !el.inert);
-  let shown = null;
-  let closed = false;
-  const close = () => {
-    if (closed) return;
-    closed = true;
-    scrim.remove();
-    for (const el of quieted) el.inert = false;
-    if (opener && opener !== document.body && opener.isConnected)
-      opener.focus({ preventScroll: true });
-  };
-  const show = (id) => {
-    shown = id;
-    draw();
-    requestAnimationFrame(() =>
-      body.querySelector("[data-default]")?.focus({ preventScroll: true }),
-    );
-  };
-  function draw() {
-    clear(body);
-    const b = shown && model.badges.find((x) => x.id === shown);
-    if (b) {
-      body.append(
-        h(
-          "div.badges-head",
-          button(T.back, () => show(null), "quiet small", {
-            "data-default": true,
-            "data-test": "badges-back",
-          }),
-        ),
-        detail(b),
-      );
-      return;
-    }
-    body.append(
-      h(
-        "div.badges-head",
-        h("h2.display", { id: "badges-title" }, T.title),
-        button(T.done, close, "quiet small", {
-          "data-default": true,
-          "data-test": "badges-done",
-        }),
-      ),
-      h(
-        "p.badges-sub",
-        { "data-test": "badges-summary" },
-        `${T.levels(model.levels, model.of)} · ${T.started(model.started, model.badges.length)}`,
-      ),
-      ...model.families.map((f) =>
-        h(
-          "section.badges-family",
-          { "data-test": "badges-family", "data-family": f.id },
-          h("p.opt-label", f.name),
-          h(
-            "ul.badges-items",
-            f.badges.map((x) => listRow(x, show)),
-          ),
-        ),
-      ),
-    );
-  }
-  scrim.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    if (shown) show(null);
-    else close();
-  });
-  scrim.addEventListener("pointerdown", (e) => {
-    if (e.target === scrim) close();
-  });
-  root.append(scrim);
-  for (const el of quieted) el.inert = true;
-  show(start && model.badges.some((x) => x.id === start) ? start : null);
-  return { el: scrim, close, show };
-}
-
-// The profile's BADGES row: the four newest coins, then ALL BADGES.
-export function badgesRow({ list, mine, onAll }) {
-  const model = badgesModel(list, mine);
-  const newest = newestBadges(model, 4);
-  return h(
-    "div.badges-profile",
-    { "data-test": "badges-row" },
     h(
-      "div.badges-profile-head",
-      h("span.opt-label", T.row),
+      "div.badge-detail-top",
+      c,
       h(
-        "span.badges-profile-levels",
-        { "data-test": "account-levels" },
-        T.levels(model.levels, model.of),
+        "span.badge-detail-words",
+        h("h2.display", { id: "badge-title" }, b.name),
+        h("span.you-muted", b.words ?? ""),
       ),
     ),
-    newest.length
-      ? h(
-          "ul.badges-newest",
-          newest.map((b) =>
-            h(
-              "li",
-              { "data-test": "badges-newest", "data-badge": b.id },
-              h(
-                "button.badges-newest-btn",
-                {
-                  type: "button",
-                  "aria-label": `${b.name}, ${levelWord(b.level, b.steps)}`,
-                  onclick: () => onAll?.(b.id),
-                },
-                coin(b.id, b.level, 62, b.steps),
-                h("b", b.name),
-                h("span", levelWord(b.level, b.steps)),
-              ),
-            ),
-          ),
-        )
-      : h("p.opt-note", T.none),
     h(
-      "div.row",
-      button(T.all, () => onAll?.(null), "quiet small", {
-        "data-test": "badges-all",
+      "ol.badge-levels",
+      b.steps.map((name, i) => {
+        const got = b.level > i;
+        const at = b.levels?.[name];
+        const from = i === 0 ? 0 : (b.levels?.[b.steps[i - 1]] ?? 0);
+        const way =
+          !theirs && !one && Number.isFinite(at)
+            ? `${Math.max(from, Math.min(b.count, at))} of ${at}`
+            : T.notYet;
+        return h(
+          `li.badge-level${got ? ".got" : ""}`,
+          { "data-test": "badge-level", "data-level": name },
+          h("b", one ? b.name : (LEVEL_NAMES[name] ?? name)),
+          h(
+            "span",
+            got ? gotItOn(b.earned?.[name] ?? b.earned?.at) : i === b.level ? way : T.notYet,
+          ),
+        );
       }),
     ),
   );
+}
+
+// "Nearest the next level first": how far along the way to the next level, most first;
+// a badge with no way left (every level had) is not next up
+export function nextUp(model) {
+  return model.badges
+    .map((b, i) => ({ b, i, p: progress(b) }))
+    .filter(({ b }) => b.level < b.steps.length)
+    .sort(
+      (x, y) =>
+        (y.b.steps.length > 1) - (x.b.steps.length > 1) ||
+        y.p.pct - x.p.pct ||
+        x.i - y.i,
+    )
+    .map((x) => x.b);
+}
+
+// The Badges board (the canvas's Badges board): a fixed head (the title, "8 of 27
+// badges · 11 of 73 levels", the filter Next up / Earned / All 27), the list, a fixed
+// foot with DONE. Yours opens on Next up; another player's (`theirs`) on Earned, with no
+// Next up and no progress. `start` a badge's id opens that badge over the board.
+export function openBadges(
+  root,
+  { list, mine, start = null, theirs = false } = {},
+) {
+  const model = badgesModel(list, mine);
+  const earned = model.badges.filter((b) => b.level > 0);
+  let filter = theirs ? "earned" : "next";
+  const listEl = h("div.badges-list", { "data-test": "badges-list" });
+  const open = (id) => {
+    const b = model.badges.find((x) => x.id === id);
+    if (!b) return;
+    const one = youSheet(root, {
+      kicker: T.badge,
+      close: [T.back, "badges-back"],
+      test: "badge-sheet",
+      labelledBy: "badge-title",
+      body: [detail(b, theirs)],
+    });
+    one.sheet.classList.add("badge-sheet");
+  };
+  function draw() {
+    clear(listEl);
+    if (filter === "next") {
+      const rows = nextUp(model);
+      listEl.append(
+        h("p.you-muted.badges-lead", T.nextLead),
+        h(
+          "ul.badges-items",
+          rows.map((b) => listRow(b, open)),
+        ),
+      );
+    } else if (filter === "earned") {
+      listEl.append(
+        earned.length
+          ? h(
+              "ul.badges-items",
+              newestFirst(earned).map((b) => listRow(b, open, theirs)),
+            )
+          : h("p.you-empty", theirs ? T.noneTheirs : T.none),
+      );
+    } else
+      listEl.append(
+        ...model.families.map((f) =>
+          h(
+            "section.badges-family",
+            { "data-test": "badges-family", "data-family": f.id },
+            h("p.you-label.badges-family-name", f.title),
+            h(
+              "ul.badges-items",
+              f.badges.map((x) => listRow(x, open, theirs)),
+            ),
+          ),
+        ),
+      );
+  }
+  const choices = [
+    ...(theirs ? [] : [["next", T.nextUp]]),
+    ["earned", T.earned],
+    ["all", T.allN(model.badges.length)],
+  ];
+  const sheet = youSheet(root, {
+    kicker: "",
+    close: [null, null],
+    test: "badges-sheet",
+    labelledBy: "badges-title",
+    head: [
+      h("h2.display.you-title", { id: "badges-title" }, T.title),
+      h(
+        "p.you-muted",
+        { "data-test": "badges-summary" },
+        theirs
+          ? T.theirCount(earned.length, model.badges.length)
+          : T.summary(earned.length, model.badges.length, model.levels, model.of),
+      ),
+      segBar({
+        choices,
+        value: filter,
+        key: "badges-filter",
+        label: T.title,
+        onPick: (v) => {
+          if (v === filter) return;
+          filter = v;
+          draw();
+          sheet.body.scrollTop = 0;
+        },
+      }).el,
+    ],
+    body: [listEl],
+    foot: [
+      button(T.done, () => sheet.close(), "quiet", {
+        "data-test": "badges-done",
+        "data-default": true,
+      }),
+    ],
+  });
+  sheet.sheet.classList.add("badges-sheet", "you-tall");
+  sheet.head.querySelector(".you-sheet-bar")?.remove();
+  draw();
+  if (start) open(start);
+  return { el: sheet.el, close: () => sheet.close(), show: open };
 }

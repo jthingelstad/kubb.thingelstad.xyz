@@ -351,7 +351,7 @@ browserTest(
       await host.click("[data-test=make-pitch-scene-night]");
       assert.match(
         await host.textContent("[data-test=make-pitch-scene-line]"),
-        /^Camping, Everyday\./,
+        /^Camping · Everyday\./,
       );
       await host.click("[data-test=make-pitch-go]");
       await host.waitForSelector("[data-test=lobby]");
