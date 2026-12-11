@@ -1,5 +1,5 @@
 // A DynamoDB document client in memory, for the tests: enough of GetItem, PutItem,
-// UpdateItem, DeleteItem, Query (on pk alone) and TransactWriteItems, with condition expressions evaluated,
+// UpdateItem, DeleteItem, Query (on pk, or pk and an sk range) and TransactWriteItems, with condition expressions evaluated,
 // to run backend/api/dynamo-store.mjs and backend/reels/aws.mjs as they run on AWS.
 // The grammar is what those files write: attribute_exists / attribute_not_exists,
 // = <> < > <= >=, AND, OR and parentheses; SET a = :v, ..., ADD a :v and REMOVE a, ...
@@ -220,16 +220,45 @@ export function fakeDynamo() {
       items.delete(key(Key));
       return ReturnValues === "ALL_OLD" && had ? { Attributes: copy(had) } : {};
     },
-    // the one key condition the accounts table queries with: pk = :pk, every sk
-    QueryCommand({ KeyConditionExpression, ExpressionAttributeValues }) {
-      if (KeyConditionExpression !== "pk = :pk")
+    // the key conditions the accounts table queries with: pk = :pk, every sk, and
+    // pk = :pk AND sk BETWEEN :lo AND :hi (a page), with ScanIndexForward and Limit
+    QueryCommand({
+      KeyConditionExpression,
+      ExpressionAttributeValues,
+      ScanIndexForward = true,
+      Limit,
+      ExclusiveStartKey,
+    }) {
+      const between = "pk = :pk AND sk BETWEEN :lo AND :hi";
+      if (
+        KeyConditionExpression !== "pk = :pk" &&
+        KeyConditionExpression !== between
+      )
         throw new Error(`fake DynamoDB query: ${KeyConditionExpression}`);
       const pk = ExpressionAttributeValues[":pk"];
-      const Items = [...items.values()]
-        .filter((x) => x.pk === pk)
-        .sort((a, b) => (a.sk < b.sk ? -1 : a.sk > b.sk ? 1 : 0))
-        .map(copy);
-      return { Items };
+      const lo = ExpressionAttributeValues[":lo"];
+      const hi = ExpressionAttributeValues[":hi"];
+      let list = [...items.values()]
+        .filter(
+          (x) =>
+            x.pk === pk &&
+            (KeyConditionExpression !== between || (x.sk >= lo && x.sk <= hi)),
+        )
+        .sort((a, b) => (a.sk < b.sk ? -1 : a.sk > b.sk ? 1 : 0));
+      if (!ScanIndexForward) list.reverse();
+      if (ExclusiveStartKey) {
+        const at = list.findIndex((x) => x.sk === ExclusiveStartKey.sk);
+        list = list.slice(at + 1);
+      }
+      if (Number.isSafeInteger(Limit) && list.length > Limit) {
+        const page = list.slice(0, Limit);
+        const last = page.at(-1);
+        return {
+          Items: page.map(copy),
+          LastEvaluatedKey: { pk: last.pk, sk: last.sk },
+        };
+      }
+      return { Items: list.map(copy) };
     },
     TransactWriteCommand({ TransactItems }) {
       const reasons = TransactItems.map(({ Put, Update }) => {
