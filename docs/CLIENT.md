@@ -940,16 +940,19 @@ carries).
   (`throw`), One key (`oneKey`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
-  writes the same prefs there; the page loads the engine for the name row only; with
-  accounts on, on a screen at least 1100 by 600, the Desktop board's profile page: the
-  device's rows at the left and the Account rows, the profile and its badges at the
-  right, `.settings-cols`; over a match it stays one column). **Signed in with a
-  profile** (web 1.81.0; Jamie, 2026-12-10: "settings probably should just be a section
-  inside of your profile"), the same card is "Your profile": the Account rows first
-  (avatar, name, tag, badges, EDIT PROFILE, the rest), then a "Settings" heading, "Kept on
-  this device. The match options are on each match's card." and the device's rows with no
-  "Your name" row; on the wide `/settings/` page the profile at the left and its Settings
-  at the right (`.settings-profile`). Signed out, or signed in with no profile yet, it is
+  writes the same prefs there). One column at every width (web 1.92.0, the 3.0
+  polish's Settings and Profile boards; the wide two-column page is gone). A guest's
+  Settings: "Settings", "Kept on this device. Game options are in each game's lobby.",
+  the "Earn badges" card with SIGN IN first while accounts are on, "Your name for now"
+  (the grey guest face, the name and SHUFFLE, which spins a new one from the engine's
+  words; "A name we picked for you. Players see it on the pitch."; no word pickers), then
+  "This device" and its rows: Sound, Hollers, Throw (its label over a full-width bar),
+  Throw side, One key. **Signed in with a profile** (web 1.81.0; Jamie, 2026-12-10:
+  "settings probably should just be a section inside of your profile"), the same card
+  is "Your profile": the profile's top, badges and Pitches (below, "You, other players
+  and the pitch card"), then "This device" and its rows with no name row, then
+  "Account". The foot is the version line at the left and DONE, a quiet word, at the
+  right. Signed out, or signed in with no profile yet, it is
   "Settings" as above. Game settings (Computer level,
   scene, opening, raising, wind, throw to go, and online who can join; a scene brings its
   own surface, kubb set and sounds) live on the match options only: the solo card, the
@@ -974,7 +977,7 @@ carries).
   match against the computer is played under it (`playedName`: a made name always, a
   typed one when the newest engine's `names.typed` takes it, from engine 3.0.1; else the
   device's), and so it is recorded and shown in the badge moment under it. Changing it is
-  EDIT PROFILE. The device's generated name (`kubb:name`) is never changed by any of this:
+  the profile's EDIT. The device's generated name (`kubb:name`) is never changed by any of this:
   it is the guest's name and is there again on signing out.
 - **Faces beside names** (web 1.85.0, Throwing Wood 3.0, while `socialOn("pitches")`).
   Wherever a player acts, a small picture stands before their name
@@ -1153,14 +1156,15 @@ and sent as its text. The one exception is 3.0's typed names, below, behind `soc
   on their card (the profile's card editor, `openCardEditor` in `src/ui/account.js`), and
   a lasting pitch's maker its name (the making card, `src/ui/make-pitch.js`; a Quick
   Pitch's name is always the scene's words). Both use one field, `typedNameField` in
-  `src/ui/typed-name.js`: TYPE A NAME beside the picker or SHUFFLE swaps to it (PICK WITH
-  WORDS swaps back); as it is typed, the engine's `names.typed` (`Names.typed`, engine
+  `src/ui/typed-name.js`, a plain field with no picker beside it (web 1.92.0, the
+  SignIn and MakePitch boards; empty on a first profile and a new pitch); as it is typed, the engine's `names.typed` (`Names.typed`, engine
   3.0) says what is wrong with its shape in the api's own words (`TYPED_WORDS.why`,
   held equal to `backend/api/typed-names.mjs` by `tests/ui/typed-name.test.mjs`). The
   family-friendly check is the api's, on SAVE or MAKE THE PITCH (API.md "Typed names"): a
   `400 bad-name` carries `why`, up to three `suggestions` (shown as chips that fill the
-  box) and `picker` (true: the api could not judge it, so the field closes and the picker
-  is back). `ApiError.body` keeps those fields; `makeError` passes them on.
+  box) and `picker` (true: the api could not judge it; the field says so in the why's
+  words: on the making card "Names cannot be checked right now. Leave it empty and the
+  pitch goes by its tag."). `ApiError.body` keeps those fields; `makeError` passes them on.
   The device's name stays generated: a typed card name is the card's alone, never saved
   as the `name` pref. On a pitch the page sends the typed name only when `typedSafe`
   (`src/net/pitch-names.js`): the next match is on 3.0 and every other member carries
@@ -1273,30 +1277,46 @@ every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
 `?social=accounts,pitches`) turns parts on for a test. Accounts are optional: every mode
 works as before without one.
 
-- **Settings' Account rows** (`accountSection` in `src/ui/account.js`, under a rule after
-  the device's rows, in MENU's Settings and on `/settings/`; signed in with a profile they
-  come first, under "Your profile", "Settings" above): signed out, one line and SIGN
-  IN; signed in, the card (its name, "<Scene> king · <city>", or "<Scene> king" with no city), "Signed in as <email>. No
-  other player sees it.", EDIT PROFILE, the Newsletter row (On, Off), SIGN OUT, SIGN OUT
-  EVERYWHERE, DOWNLOAD MY DATA (the api's export as `throwing-wood-account.json`) and
-  DELETE ACCOUNT, quiet, with a confirming card (KEEP IT, DELETE ACCOUNT).
-- **The sign-in sheet** (`openSignIn`): the email field, one unticked "I'm 13 or older"
-  box (no birth date is asked or kept), one unticked "Send me the Throwing Wood
-  newsletter" box, and Cloudflare Turnstile. SEND stays off until the address looks right,
-  the box is ticked and the check has passed (`canSend` in `src/net/account.js`). The
-  Turnstile script (`src/net/turnstile.js`) is loaded only when the sheet opens, with the
-  page's `config.turnstile`: the real site key in the deploy build, Cloudflare's
-  always-pass test key in every other (`turnstileKey` in `src/site/site.mjs`). Then the
-  six-digit code (SIGN IN, SEND A NEW CODE).
-- **Your profile** (`openCardEditor`; "profile", never "card", since web 1.52.0), after a first sign-in and from EDIT PROFILE: the
-  name picker (`nameBuilder`, "Names" above), the avatars as tiles (`src/ui/king-picker.js`, "Avatars and badge
-  icons" below; all 28 since web 1.64.0, `AVATARS_PICKABLE` `"all"`; a card kept as a scene's id
-  shows picked as that scene's king) and, optionally (web 1.65.0, API.md "city optional"),
-  a city picked from the api's search (`/api/places`), with REMOVE to take it off; SAVE
-  (PUT `account/card`) once an avatar is picked. With no city, Pitches near me asks for
-  the device's location. A saved card's generated name becomes the device's
-  name too. Nothing on the card is typed, except a typed name (3.0, "Typed names" above,
-  only while `socialOn("typedNames")`), which stays the card's alone.
+- **Settings' Account rows** (`accountSection` in `src/ui/account.js`; web 1.92.0, the
+  3.0 polish's Profile, SignIn and Confirms boards): signed out, the "Earn badges" card
+  ("Sign in to use your own name, earn badges, keep your pitches and play as you on any
+  device.") with SIGN IN, first on the card; signed in, the profile's top, badges and
+  Pitches lead the card (below), and "Account" closes it: "Signed in as <email>.", the
+  Newsletter row (On, Off), SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA (the api's
+  export as `throwing-wood-account.json`) and DELETE ACCOUNT, all quiet. With no profile
+  yet the top is "No profile yet. Make one so players see your name and king." and MAKE
+  YOUR PROFILE. DELETE ACCOUNT and SIGN OUT EVERYWHERE ask first (`confirmSheet` in
+  `src/ui/you.js`, the Confirms board): a title, what goes and what stays, CANCEL (quiet,
+  the default) and the act (plain, never marigold). Delete: "Delete your account?",
+  "Your name, profile, badges and pitches go for good.", "Games you played stay in the
+  other players' logs under your tag, <tag>.", "This can't be undone.", DELETE ACCOUNT.
+  Everywhere: "Sign out everywhere?", "Every phone and browser signed in as you signs
+  out. Your games and badges stay.", SIGN OUT EVERYWHERE.
+- **The sign-in sheet** (`openSignIn`, the SignIn board's steps 1 and 2): "Sign in", "We
+  send a six-digit code to your email. No player ever sees your email.", Email, one
+  unticked "I'm 13 or older" box (no birth date is asked or kept), one unticked "Send me
+  the newsletter" box, and Cloudflare Turnstile; NOT NOW and SEND CODE. SEND CODE stays
+  off until the address looks right, the box is ticked and the check has passed
+  (`canSend` in `src/net/account.js`). The Turnstile script (`src/net/turnstile.js`) is
+  loaded only when the sheet opens, with the page's `config.turnstile`: the real site key
+  in the deploy build, Cloudflare's always-pass test key in every other (`turnstileKey`
+  in `src/site/site.mjs`). Then "Check your email", "We sent a code to <email>. Type it
+  here, or tap the link in the email.", the six-digit code, "The code works for 15
+  minutes." with "Send a new one" beside it, BACK and SIGN IN. A wrong code: "That code
+  didn't work. Check the newest email." with "Send a new code" under it.
+- **Your profile** (`openCardEditor`, the SignIn board's step 3; "profile", never "card",
+  since web 1.52.0), after a first sign-in and from the profile's EDIT: "Your profile",
+  "This is what other players see.", then Your name (while `socialOn("typedNames")` a
+  field, empty on a first sign-in: "Your real name or a nickname. We check every name is
+  kind.", the api's refusal "Pick another name. That one isn't kind." with its chips;
+  with typed names off the name picker, `nameBuilder`, "Names" above), Your king (the
+  28 avatars as round tiles in one row that scrolls sideways, `src/ui/king-picker.js`;
+  "<Avatar>. 28 to pick from, swipe for more."; a card kept as a scene's id shows picked
+  as that scene's king) and City (you can skip it) (web 1.65.0, API.md "city optional":
+  the api's search, `/api/places`, with REMOVE); LATER and SAVE (PUT `account/card`),
+  plain until an avatar is picked and the name passes. With no city, Pitches near me asks
+  for the device's location. A saved card's generated name becomes the device's name
+  too; a typed name stays the card's alone.
 - **`/signin/`** (`src/ui/signin.js`): the mail's link is `/signin/#t=<token>`; the token
   leaves the address bar as soon as it is read, the page shows "Sign in as <email>?"
   (GET `account/link`), and SIGN IN (POST `account/verify`) sets the cookie and goes home,
@@ -1335,6 +1355,82 @@ The account's calls (`accountApi`) go to the page's own `/api` with
 embed's or `/handoff/`'s (`src/site/csp.mjs`). `tests/net/social.test.mjs`,
 `tests/net/account.test.mjs` and `tests/game/accounts-client.test.mjs` (a fake api and a
 fake Turnstile, all on this machine) hold it.
+
+## You, other players and the pitch card
+
+Web 1.92.0 builds the 3.0 polish's Profile, Settings, SignIn, Identity (Player),
+Badges, PitchCard, Confirms, MakePitch and YourPitches boards. The sheets share one
+frame (`youSheet` in `src/ui/you.js`): a small kicker at the left ("Pitch", "Player"),
+DONE (or BACK) at the right as a quiet word, the head, a body that scrolls, and a foot
+with the one go button. The words are `YOU_TEXT` (`src/ui/you.js`), `ACCOUNT_TEXT`
+(`src/ui/account.js`), `SETTINGS_TEXT` (`src/ui/settings.js`), `PITCH_CARD_TEXT`
+(`src/ui/pitch-card.js`) and `MAKE_WORDS` (`src/ui/make-pitch.js`); tests pin them.
+
+- **Your profile's top** (`profileTop`): "What players see" and EDIT, the avatar, the
+  name, "<Avatar> · <city>" (the avatar's name, "Camping king"; the city's name and
+  region when set, no country; nothing when not), the tag with COPY and SHARE at the
+  right (SHARE shares `/t/<TAG>`, else copies it: "Your profile's link is copied.").
+- **Badges** (`badgeShelf`): "Badges", "<n> of <all> · newest first", a row of the
+  earned badges (at most 8, newest first), each opening the board on that badge, and ALL;
+  none: "No badges yet. Win a game to earn your first one." The board (`openBadges`,
+  `src/ui/badges-board.js`): "<n> of <all> badges · <m> of <all> levels", Next up, the
+  All / Earned bar, the grid; a badge's sheet shows its levels with "Got it <day>" or
+  "<count> of <goal>" and a marigold bar.
+- **Pitches on your profile**: "Pitches" and the count, the first 3 of `GET
+account/pitches` (the latest game first), each "Beach · made it · last game today", "Snow · you played 4 ·
+  yesterday" or "Park · following · Wednesday", then SEE ALL <n>, which opens Your
+  pitches. None: "No pitches yet. Pitches you make and play on show here."
+- **Your pitches** (`openYourPitches`, the YourPitches board): "Your pitches", "<n>
+  pitches. The ones you made come first.", then Made by you, Played on and Following,
+  each with its count; a pitch is in one group only (made beats played, played beats
+  following). Each group shows 10, then SHOW <n> MORE. Lines: made, "<Scene> · Last game
+  <day> · <Mode> · PIN" (or "No games yet"; "Fades in <n> days without a game" in ink
+  within 14 days of fading; "Faded"); played, "<Scene> · You played <n> · <day>";
+  following, "<Scene> · Last game <day>". Rows carry no buttons: a row opens the card.
+- **Another player** (`openPlayer`, the Identity board's Player page), from their tag (GET
+  `tag/<TAG>`): their face, name, "<Avatar> · <city>", "<n> games with you", the tag
+  with COPY; their earned badges ("<n> · newest first", "No badges yet. Every game counts
+  toward one."), opening the board on Earned with no progress; and "Plays on" (at most 3
+  from the api, "<Scene> · made it · <n> games · you play here too"), each opening the
+  pitch's card. Opened by a played-here row or the maker row on a pitch card, the
+  lobby's VIEW PROFILE (a member with a tag; one without still gets the card's sheet), and
+  rows on the tag page. "Nobody has that tag." or "Couldn't load this player. Check the
+  connection and try again." with TRY AGAIN.
+- **The pitch card** (`openPitchCard`, the one way in for every caller: Pick a pitch, the
+  lobby's head, Your pitches, profile rows, a Player page). From `GET pitch/<code>`
+  (maker, you, on and players inside `pitch`) with `GET pitch/<code>/players?sort=games`
+  and, signed in, `GET account/watch`. The head: the scene's flat picture, the name (else
+  the tag: a pitch known by its tag shows it once), "<Scene> · <Invite|Open|Nearby>" and
+  a lock before PIN when it has one, the tag with COPY under a name and SHARE (none for a
+  Quick Pitch), then "<n> games · last one <day> · <n> on now" ("you played <n>" in the
+  second place on a pitch you did not make; "nobody on now"). Made by (not your own): the
+  maker's face, name and "made it <when>", opening their page. Played here: the count,
+  the top 4 (you as "You"), "<n> games" each, SEE ALL <n> to a sheet of all of them (Most
+  games, Last played; 20 at a time, SHOW <n> MORE; "Made it" on the maker's row); none:
+  "Nobody signed in has played here yet." No Played here on a Quick Pitch. **Following**
+  (signed in only, Jamie, 2026-12-11: "you can only follow a pitch if you have an
+  account"): "Following" / "Find it under Following." with UNFOLLOW, or "Follow this
+  pitch" / "Find it under Following on Pick a pitch." with FOLLOW (PUT or DELETE
+  `account/watch/<code>`; "You follow 50 pitches, the most there can be. Unfollow one
+  first."). A guest sees neither and nothing in its place; your own pitch and a Quick
+  Pitch have none. The owner's band, in wood: "You made this pitch", "Scene: <Scene>",
+  "A new scene starts with the next game." with CHANGE SCENE (a pitch made with 3.0),
+  "PIN <digits>" "Only you see it.", "Who can find it and the PIN were set when you made
+  it. A pitch fades after 90 days without a game." and PULL UP STAKES, which asks first:
+  "Pull up stakes at <name>?", "The pitch, its link and its tag stop working. Nobody can
+  join or watch.", "The <n> games played here stay in each player's game log.", CANCEL
+  and PULL UP STAKES. The foot: OPEN (the go button). Faded: "This pitch has faded.",
+  "Nobody played here for 90 days." and, for its maker, OPEN AGAIN (`POST
+pitch/<code>/open-again`).
+- **Make a pitch** (the MakePitch board): "NEW PITCH", "Make your pitch", "Who can find it
+  and the PIN are set for good. The scene can change later.", the nine scenes as one
+  grid of flat pictures with names, "<Scene> · <Group>. <words>" under it, Name (you can
+  skip it) ("Like Lakeside Lawn"; "Leave it empty and the pitch goes by its tag. We check
+  every name is kind."), Who can find it (Invite, Open, Nearby, one size each, one line
+  under the bar), the place for Nearby, PIN to get in (Off / On, then four boxes:
+  "Anyone new needs the link and the PIN to play or watch, like a lock on the gate."),
+  CANCEL and MAKE THE PITCH. A guest's card is the scene grid and START A QUICK PITCH,
+  with SIGN IN for a lasting one.
 
 ## Finding a game
 
