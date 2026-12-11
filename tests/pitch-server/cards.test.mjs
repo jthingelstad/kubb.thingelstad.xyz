@@ -287,6 +287,40 @@ test("the start and keep pushes name each seat's account; guests push as before"
   for (const p of g.pushes) assert.equal("accounts" in p.body, false, p.topic);
 });
 
+test("the keep push names the signed-in watchers on at the end (server 33), and only it", () => {
+  const WATCHER = "WaTcHeRaCcOuNt01";
+  const h = new Harness({ options });
+  h.join("a", "anna", rev3());
+  h.join(
+    "o",
+    "olga",
+    rev3({ role: "observer", card: card({ acct: WATCHER }) }),
+  );
+  h.join("p", "pete", rev3({ role: "observer" }));
+  const doc = {
+    teams: { A: [], B: [] },
+    started: true,
+    n: 1,
+    match: { n: 1, players: { A: [{ id: id("anna") }], B: [] } },
+  };
+  h.send("a", start(h.state.doc.v, 1, { doc }));
+  h.send("a", act(1, { over: true }));
+  const keep = h.pushes.find((p) => p.topic === "keep");
+  assert.deepEqual(keep.body.watched, [WATCHER]);
+  for (const p of h.pushes.filter((p) => p.topic !== "keep"))
+    assert.equal("watched" in p.body, false, p.topic);
+  assert.doesNotMatch(everything(h), new RegExp(WATCHER));
+  // nobody signed in watching: no `watched`
+  const g = new Harness({ options });
+  g.join("a", "anna", rev3());
+  g.send("a", start(g.state.doc.v, 1, { doc }));
+  g.send("a", act(1, { over: true }));
+  assert.equal(
+    "watched" in g.pushes.find((p) => p.topic === "keep").body,
+    false,
+  );
+});
+
 test("after a sleep, each socket keeps its revision and each member its card", () => {
   const h = new Harness({ options });
   h.join("a", "anna");

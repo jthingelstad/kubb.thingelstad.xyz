@@ -2973,12 +2973,24 @@ export function keptReplay(st, now) {
     h0: M.h0,
     log: M.acts.map((r) => ({ a: r.a, h: r.h, ts: r.ts })),
     ...(M.accounts ? { accounts: M.accounts } : {}),
+    ...watchedBy(st),
     ...(M.badge?.host ? { host: M.badge.host } : {}),
     ...(M.badge?.series ? { series: M.badge.series } : {}),
     // member ids, for the object alone: sealPush puts their keys' commitments in
     // their place (`seats`) before the push goes
     ...(M.badge?.seatIds ? { seatIds: M.badge.seatIds } : {}),
   };
+}
+
+// The signed-in observers connected as a match ends (their cards' `acct`, section 3b),
+// at most 50, for their game logs ("Your games", backend/api/API.md "Your games"; server
+// 33). Only in the `keep` push; nothing when none is signed in.
+function watchedBy(st) {
+  const out = new Set();
+  for (const m of st.members.values())
+    if (m.role !== "player" && m.conn && m.card?.acct && out.size < 50)
+      out.add(m.card.acct);
+  return out.size ? { watched: [...out] } : {};
 }
 
 // The size of the replay the receiver makes from a `keep` (backend/api/push.mjs
