@@ -1310,12 +1310,13 @@ export function checkedMe(me, typed = null) {
 }
 
 // A member's typed name (Throwing Wood 3.0, PROTOCOL.md "Typed names"): its signed card's
-// name, on a 3.0 pitch (its record `fixed`), when that is not a name the game makes but a
-// typed name the api judged; else null. The pitch takes a typed name from nowhere else.
+// name, when that is not a name the game makes but a typed name the api judged; else
+// null. The pitch takes a typed name from nowhere else. Any pitch (3.0.x: a Quick Pitch
+// and a pitch from before 3.0 too, so a signed-in player is never "Player n" there); a
+// document still carries one only on a match whose engine takes it (typedAllowed).
 export function typedOf(st, m) {
   const name = m?.card?.name;
-  return fixedRecord(st) &&
-    typeof name === "string" &&
+  return typeof name === "string" &&
     !NAMES.valid("player", name) &&
     typedOutline(name)
     ? name
@@ -1332,7 +1333,6 @@ const takesTyped = (engine) =>
 // match: their clients name a typed player by the engine's names.fallback.
 export function typedAllowed(st, msg) {
   const out = new Set();
-  if (!fixedRecord(st)) return out;
   const engine =
     msg?.t === "start" ? msg.meta?.engine : (st.match?.meta?.engine ?? "3.0");
   if (!takesTyped(engine)) return out;
