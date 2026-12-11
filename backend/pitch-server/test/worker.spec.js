@@ -1,7 +1,8 @@
 // The Worker's checks: health, the upgrade, the code, the Origin filter, /open's CORS,
 // the dev endpoint's key.
 import { describe, expect, it } from "vitest";
-import { connect, join, newCode, raw } from "./helpers.js";
+import { connect, join, newCode, raw, waitUntil } from "./helpers.js";
+import { RECEIVER_SECRET } from "./receiver.mjs";
 
 const up = { Upgrade: "websocket" };
 
@@ -80,5 +81,59 @@ describe("the Worker", () => {
     });
     expect(ok.status).toBe(200);
     expect((await ok.json()).pitch).toBe(code);
+  });
+});
+
+describe("GET /live (server 33)", () => {
+  const signed = async (at, secret = RECEIVER_SECRET) => {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const sig = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      new TextEncoder().encode(`live ${at}`),
+    );
+    const hex = [...new Uint8Array(sig)]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return { "x-live-at": String(at), "x-live-signature": `sha256=${hex}` };
+  };
+
+  it("answers the api's signature with every pitch someone is on", async () => {
+    const code = newCode();
+    const a = await join(code, "anna");
+    a.send({ t: "open", open: { seats: 4, state: "waiting" } });
+    const find = async () => {
+      const res = await raw("/live", { headers: await signed(Date.now()) });
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      return body.pitches.find((p) => p.pitch === code);
+    };
+    const row = await waitUntil(find);
+    expect(row).toMatchObject({ players: 1, seats: 4, free: 3, open: null });
+    a.close();
+  });
+
+  it("is not found without a good, fresh signature", async () => {
+    expect((await raw("/live")).status).toBe(404);
+    const old = Date.now() - 10 * 60 * 1000;
+    expect((await raw("/live", { headers: await signed(old) })).status).toBe(
+      404,
+    );
+    const wrong = await signed(Date.now(), "not-the-secret");
+    expect((await raw("/live", { headers: wrong })).status).toBe(404);
+    expect(
+      (
+        await raw("/live", {
+          method: "POST",
+          headers: await signed(Date.now()),
+        })
+      ).status,
+    ).toBe(404);
   });
 });

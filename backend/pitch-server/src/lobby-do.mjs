@@ -2,7 +2,7 @@
 // own entries over RPC (the core's `listing` effect); the Worker reads the list for
 // GET /open. The rules are ./lobby.mjs.
 import { DurableObject } from "cloudflare:workers";
-import { listing, playing, report } from "./lobby.mjs";
+import { listing, live, playing, report } from "./lobby.mjs";
 
 export class LobbyDO extends DurableObject {
   constructor(ctx, env) {
@@ -52,6 +52,12 @@ export class LobbyDO extends DurableObject {
   list(now = Date.now()) {
     this.purge(now);
     return listing(this.rows(), now);
+  }
+
+  // GET /live (server 33): every pitch with someone on it, for the api (./lobby.mjs live).
+  live(now = Date.now()) {
+    this.purge(now);
+    return live(this.rows(), now);
   }
 
   // GET /open whole: `games` as list() gives it, and Playing now's sections that `opts`
