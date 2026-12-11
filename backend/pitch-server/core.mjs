@@ -1650,6 +1650,29 @@ function onJoin(cx, conn, c, msg) {
       : { taken: false, why: r.why, message: CARD_WHY[r.why] };
   } else m.card = null;
   if (!m.card) delete m.card;
+  // One player, one place (3.0; PROTOCOL.md section 3b, "Your other device"): a player
+  // whose card's account already has a member here that is away (the browser or iPad it
+  // played on before) takes that member's place. The away one goes as if it gave up its
+  // place, and hosting comes to the device that arrived. A member seated in a running
+  // match is never taken; two devices both connected stay two members.
+  if (role === "player" && m.card?.acct) {
+    const seated = running(st) ? matchPlayers(st) : new Set();
+    for (const [mid, x] of [...st.members]) {
+      if (mid === id || x.conn || x.role !== "player") continue;
+      if (x.card?.acct !== m.card.acct) continue;
+      if (!seated || seated.has(mid)) continue;
+      if (st.host === mid) {
+        st.host = id;
+        st.hostAway = null;
+      }
+      if (st.hostHome === mid) st.hostHome = st.host === id ? null : id;
+      dropMember(cx, mid);
+      st.thin.delete(mid);
+      retire(st, mid, x);
+      frames.push(mid);
+      cx.notes.push({ what: "own-away" });
+    }
+  }
   // A house pitch's lobby is the pitch's to make, on its first use (and kept so between
   // matches): in the joiner's `joined`, as a `doc` to anyone else on.
   if (st.opts.house && role === "player" && !running(st)) {
