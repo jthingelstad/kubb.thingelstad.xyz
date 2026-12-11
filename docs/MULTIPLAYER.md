@@ -1115,6 +1115,11 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
 The iPhone app (`../throwingwood-ios`, its docs/ONLINE.md) speaks the same wire and must
 keep these the same, or the two disagree on screen:
 
+- A scene's picture (web 3.0.5, docs/SCENES.md "A scene's picture"): one picture per
+  scene, the drawn postcard of the bare pitch, on every screen that shows a scene (the
+  pitch list's rows, By scene, the Backyard, a pitch's card, every scene picker, Make a
+  pitch, the lobby), never flat colour blocks. A picker opened from a sheet or card
+  stands over it.
 - The message flow above: `join` with `n` and `seq`; `set` for lobby writes; `start` with
   `doc`, `n`, `h`, `snap` and `meta { v: 1, setup, engine, version, players, cpu }`; `act` with
   `id`, `n`, `seq`, `a`, `h`, `snap` (and `over` on the last), resent with the same `id`
