@@ -1823,17 +1823,21 @@ export function createSocial({
     if (!mail) return null;
     const card = row("card");
     const sum = row("badges");
-    // when each badge was earned at the level it shows (ms)
+    // when each badge was earned at the level it shows (ms): that level's time, else the
+    // latest (an older row keeps milliseconds, a newer level seconds: each is made ms
+    // before they are compared)
+    const ms = (x) => (x < 1e12 ? x * 1000 : x);
     const earned = {};
     for (const r of rows)
       if (r.sk.startsWith("badge#") && typeof r.id === "string") {
-        const times = Object.values(isObject(r.earned) ? r.earned : {}).filter(
-          (x) => Number.isFinite(x),
-        );
-        if (times.length) {
-          const t = Math.max(...times);
-          earned[r.id] = t < 1e12 ? t * 1000 : t;
-        }
+        const at = isObject(r.earned) ? r.earned : {};
+        const shown = Array.isArray(sum?.b?.[r.id]) ? sum.b[r.id][1] : null;
+        const times = Object.values(at)
+          .filter((x) => Number.isFinite(x))
+          .map(ms);
+        if (typeof shown === "string" && Number.isFinite(at[shown]))
+          earned[r.id] = ms(at[shown]);
+        else if (times.length) earned[r.id] = Math.max(...times);
       }
     const city = isObject(card?.city) ? card.city : null;
     const { list, total } = await profilePitches(acct, rows);

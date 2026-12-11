@@ -825,14 +825,15 @@ for (const kind of ["memory", "dynamo"]) {
         s.advance(1000);
         await s.keep(pitch.code, ++n, { A: [a.id], B: [b.id] });
       }
-    // a badge row, as badges.mjs keeps it (times in seconds)
+    // a badge row, as badges.mjs keeps it (times in seconds; a level earned before
+    // that change kept milliseconds, the larger number)
     await s.store.put({
       pk: `acct#${a.id}`,
       sk: "badge#streak",
       id: "streak",
       count: 3,
       level: "silver",
-      earned: { bronze: 1_700_000_000, silver: 1_700_000_500 },
+      earned: { bronze: 1_699_999_000_000, silver: 1_700_000_500 },
     });
     await s.store.put({
       pk: `acct#${a.id}`,
