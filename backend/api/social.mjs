@@ -318,17 +318,39 @@ async function logGame(
   // friends: every pair once (`only`: the pairs with these accounts alone, for a
   // claimed seat, whose other pairs were counted when they were made)
   const ids = [...sideOf.keys()];
-  for (const a of ids)
-    for (const b of ids) {
-      if (a === b) continue;
+  for (let i = 0; i < ids.length; i++)
+    for (let j = i + 1; j < ids.length; j++) {
+      const [a, b] = [ids[i], ids[j]].sort();
       if (only && !only.includes(a) && !only.includes(b)) continue;
-      const tag = await tagFor(b);
-      await store.tally(`acct#${a}`, `with#${b}`, {
-        add: { games: 1 },
-        set: { last: at, ...(tag ? { tag } : {}) },
-      });
+      // a claim marks the pair for this game first, so two claims at once (each
+      // seeing the other's claim row) count it once; eight days, as a claim waits
+      if (only) {
+        const pair = createHash("sha256").update(`${a} ${b}`).digest("hex");
+        const marked = await store.put(
+          {
+            pk: `pitch#${code}`,
+            sk: `pair#${pad(made, 13)}#${pad(n, 4)}#${pair.slice(0, 32)}`,
+            exp: Math.floor(at / 1000) + PAIR_TTL,
+          },
+          { ifAbsent: true },
+        );
+        if (!marked) continue;
+      }
+      for (const [x, y] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const tag = await tagFor(y);
+        await store.tally(`acct#${x}`, `with#${y}`, {
+          add: { games: 1 },
+          set: { last: at, ...(tag ? { tag } : {}) },
+        });
+      }
     }
 }
+
+// seconds a claimed pair's marker is kept (badges.mjs BADGE_LIMITS.factsTtl)
+const PAIR_TTL = 8 * 24 * 3600;
 
 // The winner of a kept pitch game from its final snapshot, or null.
 function winnerOf(item) {
