@@ -32,9 +32,9 @@
     }
   },
   "pages": {
-    "codeKey": "pages/0bc0959e4aabef4d906e6f62dd3ce5ff03a5212d090645aaad238576e39d0c52.zip",
+    "codeKey": "pages/034cd178c64dd366818706a97d31559c2b8c1449f16d90a4b63e36e0b03040e4.zip",
     "endpointDomain": "7t0zxpdy22vtgxb5.btq.lambda-web.us-east-1.on.aws",
-    "revisionId": "rev-92eq0"
+    "revisionId": "rev-rke41"
   },
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
