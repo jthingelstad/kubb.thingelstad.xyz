@@ -1300,11 +1300,12 @@ export class Pitch {
     this.loadOwned();
   }
 
-  // The head's picture: the pitch's card, while the pitch has a lasting record.
+  // The head's picture: the pitch's card, while the pitch has a lasting record. The
+  // lobby keeps the handle, so the card closes with the lobby (a match starting).
   openCard() {
     const rec = this.record;
-    if (!rec || rec.quick || !this.finding) return;
-    openPitchCard(this.ui, {
+    if (!rec || rec.quick || !this.finding) return null;
+    return openPitchCard(this.ui, {
       code: this.code,
       api: this.finding,
       game: this.game,
