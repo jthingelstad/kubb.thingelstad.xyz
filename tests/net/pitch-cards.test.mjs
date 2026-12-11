@@ -145,3 +145,21 @@ test("a card that came after the join's wait: its name, and the pitch joined aga
   p.cardCame(null);
   assert.equal(p.room.rejoined, 1);
 });
+
+// A watcher keeps a card too (3.0): shown by it in the Watching list and the Crowd, and
+// a profile saved while watching joins again with the new one.
+test("a watcher follows a profile saved mid-pitch like a player, and shows by their card", async () => {
+  const { p } = pitchWith(
+    [
+      { id: "o1", me: { name: "Lucky Larch" } },
+      { id: "o2", me: { name: "Calm Cedar" }, card: card("Grandma Jo") },
+    ],
+    { renew: token("Grandma Jo") },
+  );
+  p.observe = true;
+  p.cardName = null;
+  await p.profileChanged();
+  assert.equal(p.cardName, "Grandma Jo");
+  assert.equal(p.room.rejoined, 1);
+  assert.equal(p.nameOf("o2"), "Grandma Jo");
+});
