@@ -309,13 +309,14 @@ async function logGame(
     won: side && typeof won[side] === "boolean" ? won[side] : null,
     seats: kept,
   });
-  for (const [id, side] of sideOf)
-    if (!only || only.includes(id)) await store.put(row(id, "pitch", side));
+  // every seat account's row (a claimed seat writes them all again, so each shows the
+  // seats claimed so far)
+  for (const [id, side] of sideOf) await store.put(row(id, "pitch", side));
   if (!only)
     for (const id of watched)
       if (!sideOf.has(id)) await store.put(row(id, "watched", null));
-  // friends: every pair once (`only`: these accounts' rows and pairs alone, for a
-  // claimed seat, whose game the others' rows already have)
+  // friends: every pair once (`only`: the pairs with these accounts alone, for a
+  // claimed seat, whose other pairs were counted when they were made)
   const ids = [...sideOf.keys()];
   for (const a of ids)
     for (const b of ids) {
@@ -1452,10 +1453,32 @@ export function createSocial({
         games: r.games ?? 0,
         last: r.last ?? null,
       }));
+    // its games log, each seat by tag, bot level or generated name (never an id)
+    const seatOut = (seat) =>
+      typeof seat?.acct === "string"
+        ? { tag: seat.tag ?? null }
+        : LEVEL_IDS.includes(seat?.bot)
+          ? { bot: seat.bot }
+          : { name: typeof seat?.name === "string" ? seat.name : null };
+    const games = rows
+      .filter((r) => r.sk.startsWith("log#"))
+      .map((r) => ({
+        at: r.at ?? null,
+        kind: r.kind ?? null,
+        pitch: r.pitch ?? null,
+        tag: r.gtag ?? null,
+        side: r.side ?? null,
+        won: typeof r.won === "boolean" ? r.won : null,
+        seats: {
+          A: (Array.isArray(r.seats?.A) ? r.seats.A : []).map(seatOut),
+          B: (Array.isArray(r.seats?.B) ? r.seats.B : []).map(seatOut),
+        },
+      }));
     return {
       places: made,
       watching: await watching(id, { all: true }),
       with: friends,
+      games,
       unwatched: rows
         .filter((r) => r.sk.startsWith("unwatched#"))
         .map((r) => ({ code: r.sk.slice("unwatched#".length), at: r.at })),
@@ -1528,6 +1551,17 @@ export function createSocial({
       A: [...(item.accounts?.A ?? [])],
       B: [...(item.accounts?.B ?? [])],
     };
+    // the seats claimed before this one (their `claim#` rows; item.accounts names only
+    // the accounts that were signed in on the pitch), so each claimant's friends and log
+    // include the others
+    const claims = `claim#${pad(item.made, 13)}#${pad(item.n, 4)}#`;
+    for (const r of await store.query(`pitch#${code}`)) {
+      if (!r.sk.startsWith(claims) || typeof r.acct !== "string") continue;
+      const s = r.sk.slice(claims.length, claims.length + 1);
+      const k = Number(r.sk.slice(claims.length + 1));
+      if ((s === "A" || s === "B") && Number.isInteger(k) && k >= 1 && k <= 12)
+        if (!accounts[s][k - 1]) accounts[s][k - 1] = r.acct;
+    }
     accounts[side][seat - 1] = id;
     const winner =
       item.checked?.ok === true && item.checked.v === item.v
