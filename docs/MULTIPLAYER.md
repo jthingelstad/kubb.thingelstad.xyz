@@ -1023,8 +1023,8 @@ keep these the same, or the two disagree on screen:
   with a profile, the name everywhere the player's own name shows is the profile's, as
   plain text with "From your profile." and no CHANGE, word buttons or SHUFFLE: the solo
   card's You row, the lobby's "You are", the welcome card's "You'll play as", Settings
-  (no name row), and the share card ("Reels use names the game makes, so your profile
-  name shows as this one." under the engine's `names.fallback` name for a typed one). A
+  (no name row), and the share card (the profile's name, typed or made: web 1.84.0, the
+  api vouches for the sharer's own card name). A
   match against the computer starts with the profile's name when the engine's
   `names.typed` takes it (3.0.1 on), else the device's. Settings is then titled "Your
   profile": the account rows first, then a "Settings" heading over the device's rows.

@@ -110,16 +110,33 @@ test("share: the name row starts with the match's name, else the device's", () =
   assert.equal(nameFromMatch(names, "not json", "Lucky Larch"), "Lucky Larch");
 });
 
-test("share: signed in with a profile, the reel carries its name, or the made name for a typed one", () => {
+test("share: signed in with a profile, the reel carries its name, typed or made; an old engine's stand-in", () => {
   assert.equal(profileShareName(names, null), null);
   assert.deepEqual(profileShareName(names, "Lucky Larch"), {
     name: "Lucky Larch",
     typed: false,
   });
-  const typed = profileShareName(names, "King Thing");
-  assert.equal(typed.typed, true);
-  assert.equal(typed.name, names.classic("player", "King Thing"));
-  assert.equal(nameProblem(names, typed.name), null, "a name the reel takes");
+  // engine 3.0.1 on: a typed name is the reel's own (backend/reels/check.mjs)
+  assert.deepEqual(profileShareName(names, "King Thing"), {
+    name: "King Thing",
+    typed: false,
+  });
+  assert.equal(
+    nameProblem(names, "King Thing", "King Thing"),
+    null,
+    "a name the reel takes",
+  );
+  assert.equal(nameProblem(names, "King Thing"), "pick", "not the profile's");
+  assert.equal(nameProblem(names, "x", "x"), "pick", "not a name's shape");
+  // an engine without names.typed: the made name for it
+  const old = {
+    passes: (k, t) => names.passes(k, t),
+    classic: (k, t) => names.classic(k, t),
+    typed: () => null,
+  };
+  const made = profileShareName(old, "King Thing");
+  assert.equal(made.typed, true);
+  assert.equal(made.name, names.classic("player", "King Thing"));
 });
 
 test("share: only a finished match against the computer may be shared", () => {

@@ -37,7 +37,8 @@
 //   backupReplay({ code, made, n, v, hash, data }) -> "kept" | "had"   a kept replay's
 //                           backup in the games bucket, a year (records.mjs)
 //   startReel({ room, v, tag })                 asks the renderer (asynchronous invoke)
-//   checkShare(g) -> { ok, why?, document, replay }      the renderer's check (waited for);
+//   checkShare(g, { vouched }) -> { ok, why?, document, replay }  the renderer's check
+//                           (waited for; `vouched`: the signed-in sharer's card name);
 //                           throws a ShareBusy when it could not be had in time
 //   startVerify({ pitch, made, n })   asks this function (the push one) to verify a
 //                           finished match's result, asynchronously (API.md "Verified
@@ -702,9 +703,20 @@ export function createApi({
     }
     if (!counted) return answer(null, "busy");
 
+    // the sharer's own card name when signed in (the session's cookie): the one typed
+    // name the check may take (API.md "Sharing a match"; Jamie, 2026-12-10: only account
+    // holders have typed names). A failure to read it is a guest's share.
+    let vouched = [];
+    if (account?.sessionCardName)
+      try {
+        const own = await account.sessionCardName(req);
+        if (own) vouched = [own];
+      } catch (error) {
+        failed("share account", error);
+      }
     let out;
     try {
-      out = await checkShare(g);
+      out = await checkShare(g, { vouched });
     } catch (error) {
       if (error instanceof ShareBusy || error?.name === "ShareBusy")
         return answer(null, "busy");

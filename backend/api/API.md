@@ -440,7 +440,14 @@ The match must be:
 - side B's team and every one of its players named `Computer`;
 - side A's team and every one of its players named with the name picked on the share
   card: a generated player name or one of the engine's defaults (`names.valid`'s `ok`
-  or `default` on the match's own engine). Make it with the engine:
+  or `default` on the match's own engine), or the signed-in sharer's own card name,
+  typed (Throwing Wood 3.0, engine 3.0.1 on). A typed name passes only when the request
+  carries the sign-in cookie of the account whose card has that name: the api reads the
+  session and sends the renderer `vouched: ["<card name>"]` beside the match, and the
+  renderer takes a typed name only from that list, in the engine's shape (`names.typed`)
+  and free of the never-fine words (Jamie, 2026-12-10: only account holders have typed
+  names; a guest's share, or a typed name that is not the sharer's own, is `why:
+"name"`). Make it with the engine:
   the session call `renameStart` with `{ start, names: { A: "<name>" }, log }` returns
   `{ start, log }`;
   send both as it returns them (the log carries ids made from the name);

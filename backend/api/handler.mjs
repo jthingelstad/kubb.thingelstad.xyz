@@ -270,9 +270,11 @@ export function lambdaShareChecker({
   now = Date.now,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
 }) {
-  return async function checkShare(g) {
+  return async function checkShare(g, { vouched = [] } = {}) {
     const deadline = now() + waitMs;
-    const payload = Buffer.from(JSON.stringify({ [key]: g }));
+    const payload = Buffer.from(
+      JSON.stringify({ [key]: g, ...(vouched.length ? { vouched } : {}) }),
+    );
     for (;;) {
       const left = deadline - now();
       if (left <= 0) throw new ShareBusy("no time left");

@@ -94,7 +94,8 @@ export class Share {
   send() {
     if (this.state.phase === "idle") {
       const name = this.name;
-      if (nameProblem(this.names, name)) return this.draw(true);
+      if (nameProblem(this.names, name, this.profile?.name))
+        return this.draw(true);
       let made;
       try {
         made = shareMessage({
@@ -271,7 +272,7 @@ export class Share {
       "data-test": "share-send",
     });
     const check = (loud) => {
-      const problem = nameProblem(this.names, this.name);
+      const problem = nameProblem(this.names, this.name, this.profile?.name);
       go.disabled = !!problem;
       go.setAttribute("aria-disabled", String(!!problem));
       say.textContent = problem && loud ? W.name[problem] : "";
