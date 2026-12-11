@@ -43,6 +43,16 @@ test("a row: won or lost, with whom, against whom", () => {
     }),
     "Watched · Ana vs Lukas",
   );
+  // the api's split keeps one against two apart (not halves)
+  assert.equal(
+    rowWords({
+      kind: "watched",
+      won: null,
+      vs: [{ name: "Ana" }, { name: "Kai" }, { name: "Jo" }],
+      split: 1,
+    }),
+    "Watched · Ana vs Kai, Jo",
+  );
   // a guest's own list keeps plain names
   assert.equal(
     rowWords({ kind: "pitch", won: true, with: [], vs: ["Brave Birch"] }),

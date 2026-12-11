@@ -1029,6 +1029,9 @@ for (const kind of ["memory", "dynamo"]) {
       cg.map((g) => [g.kind, g.won, g.with.length, g.vs.map((p) => p.name)]),
       [["watched", null, 0, ["Brave Birch", "Mighty Maple", "Pro Bot"]]],
     );
+    // where side A ends in `vs`: one against two
+    assert.equal(cg[0].split, 1);
+    assert.equal(bg[0].split, undefined);
     assert.equal((await games(a, "cursor=nope")).json.error, "bad-cursor");
     // the export carries friends by tag
     const ex = (await s.call("GET", "/account/export", { cookie: a.cookie }))

@@ -217,6 +217,16 @@ browserTest(
     );
     await page.locator("[data-test=end-badge]").first().click();
     await page.waitForSelector("[data-test=badges-sheet]");
+    // the badge opens with the level this game earned, not as one not yet earned
+    await page.waitForSelector("[data-test=badge-detail]");
+    assert.equal(
+      await page
+        .locator(
+          "[data-test=badge-detail] [data-test=badge-level][data-level=beginner].not-yet",
+        )
+        .count(),
+      0,
+    );
     // a guest's badges answer is the api's 401, which the browser logs; nothing else
     assert.deepEqual(
       page.errors.filter((e) => !/status of 401/.test(e)),

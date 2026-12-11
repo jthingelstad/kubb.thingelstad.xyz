@@ -2126,6 +2126,8 @@ export function createSocial({
             : await placeOf(r.pitch),
         with: await Promise.all(mine.map(show)),
         vs: await Promise.all(theirs.map(show)),
+        // a watched game's team boundary: the first `split` of `vs` are side A
+        ...(r.kind === "watched" ? { split: A.length } : {}),
       });
     }
     return json(200, {
