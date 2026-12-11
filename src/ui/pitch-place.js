@@ -29,8 +29,9 @@ export const visibilityOf = (open, place) =>
 
 export function placeLine(place) {
   if (!place) return W.placeNone;
-  // its name; whether it is listed is Who can find it's
-  return place.name || W.placeNone;
+  // its name, or its tag for a pitch with none (3.0: an unnamed pitch goes by its tag,
+  // as the iPhone shows it); whether it is listed is Who can find it's
+  return place.name || place.tag || W.placeNone;
 }
 
 export function pitchPlace({
