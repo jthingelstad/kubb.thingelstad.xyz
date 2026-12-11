@@ -52,6 +52,6 @@
     "tableName": "throwing-wood-pitches-PitchesTable-1NHQM3KZSNXUO",
     "gamesBucket": "throwing-wood-pitches-games-999153317627",
     "originKeyArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/api-origin-key-XmzO2C",
-    "codeKey": "api/04f7f3db6cf6f0f87e05bc27734235391605af2512561ba4678315b8fa63ca2f.zip"
+    "codeKey": "api/507840f78382de700d52a48c47e7e83560f24f95266244fbf56ea4fe31b61b16.zip"
   }
 }
