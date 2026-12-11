@@ -7,7 +7,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, open, skipBadgeMoment } from "./browser.mjs";
+import { serve, open, skipBadgeMoment, chooseWord } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { devReelEngines, devShareChecker } from "../../tools/reels-dev.mjs";
 
@@ -95,6 +95,20 @@ browserTest(
         await page.textContent("[data-test=share-name-note]"),
         /Settings/,
       );
+      // SETTINGS opens over the card; a name picked there is the card's at once
+      await page.click("[data-test=share-name-settings]");
+      await page.waitForSelector(
+        "[data-test=settings] [data-test=settings-name]",
+      );
+      await chooseWord(page, "settings-name", 1);
+      const picked = await page.textContent("[data-test=settings-name-text]");
+      assert.notEqual(picked, played);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("[data-test=settings]", { state: "detached" });
+      assert.equal(
+        await page.textContent("[data-test=share-name-text]"),
+        picked,
+      );
       assert.match(
         await page.textContent("[data-test=share-card]"),
         /The other side is the bot\./,
@@ -135,7 +149,7 @@ browserTest(
       const state = await rooms.api.store.getState(code);
       assert.equal(state.sealed, true);
       const kept = await rooms.api.store.getReplay(code);
-      assert.ok(kept.data.includes(played), played);
+      assert.ok(kept.data.includes(picked), picked);
       assert.deepEqual(page.errors, []);
       const viewer = await open(
         env,
