@@ -1862,11 +1862,24 @@ export class Pitch {
   // maker pulled up stakes; PROTOCOL.md 4d), or a Quick Pitch a day after its last
   // player left. One line on what happened, then the Backyard and the top two of the
   // ranked list, and PICK A PITCH; its maker sees OPEN AGAIN instead.
-  showGone(why, pitch = null) {
+  async showGone(why, pitch = null) {
+    const base = this.accountUrl ?? null;
+    // a faded pitch's refusal names only its name and scene: its maker is known from
+    // the record, read here with the sign-in when the page has not read it yet
+    if (why === "faded" && !this.record && base)
+      try {
+        const answer = await apiCall({
+          base,
+          call: `pitch/${encodeURIComponent(this.code)}`,
+          credentials: "same-origin",
+        });
+        if (answer?.pitch) this.record = answer.pitch;
+      } catch {
+        // not known: the list, as for anyone
+      }
     const rec = this.record;
     const scene = sceneId(pitch?.scene ?? rec?.scene ?? "day");
     this.game.showScene?.(scene);
-    const base = this.accountUrl ?? null;
     const mine = why === "faded" && rec?.mine === true && !!base;
     const solo = prefs.get("solo", null);
     const card = goneCard({

@@ -47,13 +47,24 @@ export function tagInPath(pathname = globalThis.location?.pathname ?? "") {
 
 // GET tag/<TAG>. Unknown is a 404 that through CloudFront arrives as the site's HTML
 // /404.html, so the status decides, never the body.
-export function tagApi({ base, fetch = globalThis.fetch }) {
+// credentials: "same-origin" where the answer differs for the signed-in viewer (Your
+// games' one game: "14 games with you"), else "omit".
+export function tagApi({
+  base,
+  fetch = globalThis.fetch,
+  credentials = "omit",
+}) {
   return {
     async lookup(tag) {
       const code = tagCode(tag);
       if (!code) return { kind: "none" };
       try {
-        const answer = await apiCall({ base, call: `tag/${code}`, fetch });
+        const answer = await apiCall({
+          base,
+          call: `tag/${code}`,
+          fetch,
+          credentials,
+        });
         if (!["player", "pitch", "game"].includes(answer?.kind))
           return { kind: "failed" };
         return { kind: "found", answer };

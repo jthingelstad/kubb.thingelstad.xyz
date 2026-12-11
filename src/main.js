@@ -623,7 +623,10 @@ async function bootHome() {
     });
   const games = mountYourGames(document.querySelector("[data-your-games]"), {
     api: apiUrl() ? accountApi({ base: apiUrl() }) : null,
-    tags: apiUrl() ? tagApi({ base: apiUrl() }) : null,
+    // the viewer's sign-in goes along: "14 games with you" is theirs
+    tags: apiUrl()
+      ? tagApi({ base: apiUrl(), credentials: "same-origin" })
+      : null,
     finding: apiUrl() ? findingApi({ base: apiUrl() }) : null,
     me: () => ({
       signedIn: accountsOn ? profileSignedIn() : null,

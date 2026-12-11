@@ -1482,6 +1482,31 @@ browserTest(
         headers,
       });
       assert.ok((await rec.json()).pitch.faded);
+      // its link is a dead link now (the Join board): the pitch server refuses a join
+      // with `faded` and the pitch's name and scene alone, and its maker, with no record
+      // read yet, is offered OPEN AGAIN from the record the page reads then (the local
+      // pitch server learns of the fading only from a push, so the page is handed the
+      // refusal's card here, its record forgotten)
+      const linkPage = await maker.context().newPage();
+      try {
+        await linkPage.goto(
+          `${env.base}/p/${code}?${over("pitches,accounts")}`,
+        );
+        await linkPage.waitForSelector("body[data-ready='1']", {
+          timeout: 30000,
+        });
+        await linkPage.evaluate(() => {
+          const p = window.__kubb.pitch;
+          p.record = null;
+          return p.showGone("faded", { name: null, scene: "beach" });
+        });
+        await linkPage.waitForSelector("[data-test=gone-open-again]", {
+          timeout: 15000,
+        });
+        assert.equal(await linkPage.$("[data-test=gone-list]"), null);
+      } finally {
+        await linkPage.close();
+      }
       await maker.click("[data-test=pitch-card-done]");
       await maker.waitForSelector("[data-test=pick-empty]");
       assert.match(
