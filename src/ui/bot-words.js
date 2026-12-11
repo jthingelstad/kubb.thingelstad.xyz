@@ -103,3 +103,36 @@ export function botLevelOf(start) {
 export const saysBot = (name) =>
   typeof name === "string" &&
   /^(Beginner|Club|Pro) Bot( [1-9]\d?)?$/.test(name.trim());
+
+// The Backyard's sides of several (3.0 polish): the engine names a side it was given no
+// name for "Team A" or "Team B", and a team name must be a generated one
+// (session/namecheck.lua), so the match keeps that name and a page shows the players'
+// own names joined in its place: "Marta & Club Bot", "Marta, Pro Bot & Club Bot". Only
+// the words a page shows; the match, its save, replay and score sheet keep the engine's.
+// From the start the trail keeps (the saved seats): { "Team A": "...", ... } for each
+// side with no name of its own (none, or the engine's "Team A") and more than one
+// player, else null.
+export function sideNamesOf(start) {
+  let s = start;
+  if (typeof s === "string")
+    try {
+      s = JSON.parse(s);
+    } catch {
+      return null;
+    }
+  const o = s?.opts && typeof s.opts === "object" ? s.opts : s;
+  let out = null;
+  for (const side of ["A", "B"]) {
+    const t = o?.teams?.[side];
+    const names = (t?.players ?? []).map((p) =>
+      typeof p === "string" ? p : p?.name,
+    );
+    // the start keeps the engine's own default, "Team A", where no name was given
+    const own = t?.name != null && t.name !== `Team ${side}`;
+    if (own || names.length < 2) continue;
+    if (!names.every((n) => typeof n === "string" && n)) continue;
+    out ??= {};
+    out[`Team ${side}`] = `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+  }
+  return out;
+}

@@ -22,7 +22,7 @@
 //                      are on: src/ui/tag-page.js); a game's WATCH plays its replay here
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
-import { bot, botLevelOf } from "./ui/bot-words.js";
+import { bot, botLevelOf, sideNamesOf } from "./ui/bot-words.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
@@ -586,7 +586,12 @@ async function bootHome() {
       api: accountApi({ base: apiUrl() }),
       turnstile: config.turnstile ?? null,
       root: ui,
-      onAccount: (a) => pick?.setSignedIn(!!a),
+      onAccount: (a) => {
+        pick?.setSignedIn(!!a);
+        // signed in, your face (or MAKE YOUR PROFILE) is the way to Settings
+        const gear = document.querySelector("[data-home-gear]");
+        if (gear) gear.hidden = !!a;
+      },
     }).catch((err) => console.warn("The account status did not show:", err));
   });
   // Your online games (#games): from the device's list at once, the names judged
@@ -1095,6 +1100,8 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           shareMatch: share,
           // "Club Bot wins": the computer's side by its level
           botLevel: botLevelOf(game.trail?.start),
+          // "Marta & Club Bot win": a Backyard side of several by its players
+          sides: sideNamesOf(game.trail?.start),
         });
       // the badge moment first, then the winner card (the MatchEnd board)
       if (badges && trail?.kind === "match")

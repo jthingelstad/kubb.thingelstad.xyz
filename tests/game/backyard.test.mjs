@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addBot,
+  addSide,
   canAdd,
   keptLineup,
   lineupOf,
@@ -40,13 +41,29 @@ test("1 v 1 is the match it always was: Team B the computer, cpu B", () => {
   });
 });
 
-test("ADD BOT seats your teammate and Team B grows to fit; LEVEL changes one", () => {
+test("ADD BOT seats the team with fewer players, Team A when even; LEVEL changes one", () => {
   let l = lineupOf({ computer: "club" });
+  assert.equal(addSide(l), "A");
   l = addBot(l, "pro");
+  // even (you against one bot): Team A, and Team B stays as it is
+  assert.deepEqual(l, { sides: 2, A: ["pro"], B: ["club"] });
+  assert.equal(addSide(l), "B");
+  l = addBot(l, "club");
   assert.deepEqual(l, { sides: 2, A: ["pro"], B: ["club", "club"] });
   assert.deepEqual(seatNames(l), {
     A: ["Pro Bot"],
     B: ["Club Bot", "Club Bot 2"],
+  });
+  // kept uneven, read back uneven
+  const two = addBot(l, "beginner");
+  assert.deepEqual(two, {
+    sides: 3,
+    A: ["pro", "beginner"],
+    B: ["club", "club"],
+  });
+  assert.deepEqual(lineupOf(keptLineup(two)), two);
+  assert.deepEqual(matchTeams(addBot(lineupOf({}), "pro"), you).teams.B, {
+    players: [{ cpu: true, level: "club", name: "Club Bot" }],
   });
   l = setBot(l, "B", 1, "beginner");
   assert.deepEqual(seatNames(l).B, ["Club Bot", "Beginner Bot"]);
@@ -80,11 +97,18 @@ test("SIDES sets both teams; six a side at most; the lineup is kept and read bac
   const kept = keptLineup(addBot(l, "beginner"));
   assert.deepEqual(kept, {
     computer: "pro",
-    bots: { A: ["beginner"], B: ["pro", "pro"] },
+    bots: { A: ["beginner"], B: ["pro"] },
   });
   assert.deepEqual(lineupOf(kept), {
     sides: 2,
     A: ["beginner"],
-    B: ["pro", "pro"],
+    B: ["pro"],
   });
+  // five against six: the last seat goes to Team A, then no more
+  let full = addBot(withSides(l, 6), "club");
+  assert.deepEqual(full, withSides(l, 6));
+  full = { sides: 6, A: ["pro", "pro", "pro", "pro"], B: Array(6).fill("pro") };
+  assert.equal(canAdd(full), true);
+  assert.equal(addBot(full, "club").A.length, 5);
+  assert.equal(canAdd(addBot(full, "club")), false);
 });

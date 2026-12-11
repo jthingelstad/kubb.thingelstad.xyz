@@ -107,12 +107,14 @@ system" says how it works.
   magnifier; the filter pills on one scrolling row, 2 px ink border, the picked one ink
   with paper type; the list as rows of 56 px scene pictures with the name (or a tag chip)
   over its line, and one action at the right: JOIN (go), WATCH (quiet) or a chevron. The
-  Backyard row is first under All, its PLAY the screen's one go button. No logo, no gear;
+  Backyard row is first under All, its PLAY the screen's one go button. No logo; a guest
+  has a 44 px gear to Settings beside NEW PITCH (signed in, your face opens the profile);
   YOUR GAMES, install and the version at the foot. No shadow but on the go button and the
   sheets; nothing under 14 px.
 - **The Backyard** (the lobby of you and bots): BACK, the scene plate with its name and
   CHANGE SCENE, then YOU (your face, name and the throw, a pick), TEAM A and TEAM B with a row
-  for each bot (its face, "<Level> Bot", the Level pick), ADD A BOT, SIDES (1, 2, 3, 6), the
+  for each bot (its face, "<Level> Bot", the Level pick), ADD A BOT (to the team with fewer
+  players, Team A when even), SIDES (1, 2, 3, 6), the
   game line ("2-4-6 · raise by hand · wind off") with OPTIONS, and PLAY go across the
   foot. On a wide screen (`WIDE_QUERY`) the options show in place of the line. Every pick
   opens a sheet from the foot: a kicker in capitals, a title, choice rows with a tick, and

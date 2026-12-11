@@ -104,7 +104,8 @@ export const PICK_WORDS = Object.freeze({
   quick: "Quick Pitch",
   // the Backyard's line: "Beach · you vs Club Bot"
   youVs: (bot) => `you vs ${bot}`,
-  sidesWithBots: (n) => `${n} v ${n} with bots`,
+  // Team A (you counted) against Team B: "2 v 2 with bots", "2 v 1 with bots"
+  sidesWithBots: (a, b = a) => `${a} v ${b} with bots`,
   playing: (names) => `${names} playing`,
   playingCount: (n) => `${n} playing`,
   needs: (n) => `needs ${n} more`,

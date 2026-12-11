@@ -945,6 +945,10 @@ const SEARCH_ICON = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden
 // code), the filters, then the list: your Backyard first, then the api's ranked pitches
 // (src/ui/pick-pitch.js fills it), and at the foot YOUR GAMES and the version. With no
 // script the Backyard and NEW PITCH still work.
+// Settings for a guest (the Home board: the gear stays only for guests; signed in, your
+// face opens the profile, which holds Settings)
+const GEAR = `<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13ZM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>`;
+
 export function homeScreen(config = {}) {
   const release = config.release?.text;
   const filters = PICK_FILTERS.map(
@@ -957,6 +961,7 @@ export function homeScreen(config = {}) {
     <div class="pick-tools">
       <a class="btn pick-new" href="/p/?make=1" data-pitch="?make=1" data-start data-test="pick-new">New pitch</a>
       <div class="pick-account" data-home-account data-test="home-account"></div>
+      <a class="btn pick-gear" href="/settings/" aria-label="Settings" data-home-gear data-test="home-settings">${GEAR}</a>
     </div>
   </header>
   <form class="pick-find" role="search" data-pick-find data-test="pick-find">

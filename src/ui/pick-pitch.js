@@ -101,9 +101,9 @@ export function backyardLine(saved, sceneName) {
   const lineup = lineupOf(saved ?? {});
   const scene = sceneName(saved?.scene ?? "day");
   const vs =
-    lineup.sides === 1
+    lineup.A.length === 0 && lineup.B.length === 1
       ? W.youVs(seatNames(lineup).B[0])
-      : W.sidesWithBots(lineup.sides);
+      : W.sidesWithBots(lineup.A.length + 1, lineup.B.length);
   return `${scene} · ${vs}`;
 }
 

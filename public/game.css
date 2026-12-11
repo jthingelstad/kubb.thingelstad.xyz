@@ -4003,6 +4003,18 @@ body.home
   padding: 0 10px;
   font-size: 17px;
 }
+/* Settings, for a guest: a square the height of NEW PITCH */
+.pick-gear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.pick-gear[hidden] {
+  display: none;
+}
 /* your face and name: a plain button that opens your profile */
 .pick-account {
   min-width: 0;
@@ -4206,9 +4218,11 @@ body.home
     monospace;
   letter-spacing: 0.04em;
 }
+/* the Pitches board's row: the name 20px, its line 14px in ink, the row's word 18px */
 .pick-row-line {
   font-size: 14px;
-  color: var(--muted);
+  line-height: 1.35;
+  color: var(--ink);
 }
 .pick-row-line .pin-lock {
   width: 11px;

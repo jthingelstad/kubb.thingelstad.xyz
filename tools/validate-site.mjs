@@ -237,9 +237,10 @@ for (const mark of [
     `/#play has ${mark}`,
   );
 // Pick a pitch (web 1.91.0): NEW PITCH, the Backyard row (its lobby, and PLAY at
-// once), YOUR GAMES and Install at the foot
+// once), YOUR GAMES and Install at the foot; the gear to Settings for a guest (1.91.1)
 for (const mark of [
   'data-pitch="?make=1"',
+  'href="/settings/"',
   'data-pitch="?solo=1"',
   'data-pitch="?solo=1&amp;play=1"',
   'href="#games"',

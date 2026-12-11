@@ -12,10 +12,11 @@ import {
   botName,
   shownSide,
   botLevelOf,
+  sideNamesOf,
 } from "../../src/ui/bot-words.js";
 import { seatLine, seatSpoken } from "../../src/ui/lobby.js";
 import { handoffCpu } from "../../src/ui/handoff-words.js";
-import { headerLine, headerName } from "../../src/game/hud.js";
+import { headerLine, headerName, mapSummary } from "../../src/game/hud.js";
 import { RESUME_WORDS } from "../../src/game/solo-save.js";
 import { homeScreen } from "../../src/site/landing.mjs";
 
@@ -162,4 +163,69 @@ test("<Level> Bot with bots off: Computer, as before", async () => {
   await switches(false);
   assert.equal(botName("club"), "Computer");
   assert.equal(shownSide("Computer", "club"), "Computer");
+});
+
+test("a Backyard side of several shows its players' names joined; the match keeps the engine's", () => {
+  const start = JSON.stringify({
+    opts: {
+      teams: {
+        A: {
+          // as the start keeps it: the engine's own name for a side given none
+          name: "Team A",
+          players: [
+            { name: "Marta" },
+            { cpu: true, level: "club", name: "Club Bot" },
+          ],
+        },
+        B: {
+          players: [
+            { cpu: true, level: "pro", name: "Pro Bot" },
+            { cpu: true, level: "pro", name: "Pro Bot 2" },
+            { cpu: true, level: "club", name: "Club Bot" },
+          ],
+        },
+      },
+    },
+  });
+  const sides = sideNamesOf(start);
+  assert.deepEqual(sides, {
+    "Team A": "Marta & Club Bot",
+    "Team B": "Pro Bot, Pro Bot 2 & Club Bot",
+  });
+  // 1 v 1, a named side, a side of one: as the engine names them
+  assert.equal(
+    sideNamesOf({
+      opts: {
+        teams: {
+          A: { name: "Marta", players: [{ name: "Marta" }] },
+          B: { name: "Computer", players: [{ name: "Computer" }] },
+        },
+      },
+    }),
+    null,
+  );
+  assert.equal(
+    sideNamesOf({
+      teams: {
+        A: { name: "Mighty Maple", players: [{ name: "A" }, { name: "B" }] },
+        B: { players: [{ name: "Club Bot" }] },
+      },
+    }),
+    null,
+  );
+  assert.equal(sideNamesOf("not json"), null);
+  const need = {
+    side: "A",
+    teams: { A: "Team A", B: "Team B" },
+    setup: { thrower: { name: "Marta" } },
+  };
+  assert.equal(
+    headerName("TEAM A: MARTA", need, sides),
+    "Marta & Club Bot: Marta",
+  );
+  assert.equal(headerName("TEAM A: MARTA", need), "Team A: Marta");
+  assert.match(
+    mapSummary({ need: { ...need, standing: { A: 5, B: 4 } }, sides }),
+    /^Map of the pitch: Marta & Club Bot 5 kubbs standing, Pro Bot, Pro Bot 2 & Club Bot 4\.$/,
+  );
 });

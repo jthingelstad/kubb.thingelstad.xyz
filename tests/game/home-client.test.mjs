@@ -165,6 +165,11 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
         "Playing now",
         "Need players",
       ]);
+      // a guest's way to Settings (the throw, sound, Sign in): the gear beside NEW PITCH
+      const gear = page.locator("[data-test=home-settings]");
+      assert.ok(await gear.isVisible(), `${view}: the gear`);
+      assert.equal(await gear.getAttribute("href"), "/settings/");
+      assert.equal(await gear.getAttribute("aria-label"), "Settings");
       const play = await page.getAttribute(
         "[data-test=pick-backyard-play]",
         "href",
@@ -422,9 +427,29 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
       await page.textContent("[data-test=by-seat-B1]"),
       /Beginner Bot/,
     );
+    // ADD A BOT: the teams are even (you against one bot), so Team A takes it and
+    // Team B stays at one; SIDES then checks none, its Tab stop on 2
     await page.click("[data-test=by-add]");
+    assert.match(await page.textContent("[data-test=by-add-pick]"), /Team A/);
     await page.click("[data-test=by-add-pick-pro]");
     await page.waitForSelector("[data-test=by-seat-A1]");
+    assert.equal(await page.locator("[data-test=by-seat-B2]").count(), 0);
+    assert.equal(
+      await page.locator("[data-test=by-sides] [aria-checked=true]").count(),
+      0,
+    );
+    assert.equal(
+      await page.getAttribute(
+        "[data-test=by-sides] [data-value='2']",
+        "tabindex",
+      ),
+      "0",
+    );
+    // then Team B has fewer: the next bot is its
+    await page.click("[data-test=by-add]");
+    assert.match(await page.textContent("[data-test=by-add-pick]"), /Team B/);
+    await page.click("[data-test=by-add-pick-beginner]");
+    await page.waitForSelector("[data-test=by-seat-B2]");
     // SIDES follows: 2 v 2 is its choice, so the arrow keys move on from there
     const sides = "[data-test=by-sides] [aria-checked=true]";
     assert.equal(await page.getAttribute(sides, "data-value"), "2");
@@ -450,6 +475,14 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
       ["you", "Pro Bot"],
       ["Beginner Bot", "Beginner Bot 2"],
     ]);
+    // the header names a side of several by its players, never "Team A" (the match
+    // itself keeps the engine's name, which its name check takes)
+    await page.waitForFunction(
+      () => / & /.test(document.querySelector(".rail-name-text")?.textContent),
+      null,
+      { timeout: 20000 },
+    );
+    assert.doesNotMatch(await page.textContent(".rail-name-text"), /Team [AB]/);
     // kept, and RESUME takes it back: the kept match passes the engine's name check
     await page.waitForFunction(
       () => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id,

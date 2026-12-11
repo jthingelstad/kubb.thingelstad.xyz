@@ -150,18 +150,20 @@ const LEVEL_WORDS = {
 // Whose throw it is, in sentence case: the engine's rail says it in capitals
 // ("MIGHTY MAPLE", "GOLDEN KUBBLETS: PLUCKY PLUM"), so the name is the team's (and
 // the thrower's) as the match has it. Anything else is given its words' capitals.
-export function headerName(railName, need = null) {
+// sides: a Backyard side's shown name for the engine's "Team A" (sideNamesOf), or null.
+export function headerName(railName, need = null, sides = null) {
   const r = railName || "";
   if (!r) return "";
   if (r === "PRACTICE") return "Practice";
   const team = need?.teams?.[need?.side];
   const thrower = need?.setup?.thrower?.name;
+  const shown = sides?.[team] ?? team;
   // the side the game plays whole, "COMPUTER" on the rail: "Club Bot" by its level
   if (r === "COMPUTER" && (!team || team === "Computer"))
     return botName(need?.setup?.thrower?.level);
-  if (team && r === team.toUpperCase()) return team;
+  if (team && r === team.toUpperCase()) return shown;
   if (team && thrower && r === `${team}: ${thrower}`.toUpperCase())
-    return `${team}: ${thrower}`;
+    return `${shown}: ${thrower}`;
   return r
     .toLowerCase()
     .replace(/(^|[\s:])([a-z])/g, (m, a, b) => a + b.toUpperCase());
@@ -196,9 +198,10 @@ export function mapSummary(st, distance = null) {
   const need = st.need;
   const sd = need?.standing;
   const t = need?.teams || {};
+  const side = (x) => st.sides?.[t[x]] ?? t[x] ?? `Team ${x}`;
   let text = "Map of the pitch";
   if (!st.practice && sd && Number.isInteger(sd.A) && Number.isInteger(sd.B))
-    text += `: ${t.A || "Team A"} ${sd.A} ${sd.A === 1 ? "kubb" : "kubbs"} standing, ${t.B || "Team B"} ${sd.B}`;
+    text += `: ${side("A")} ${sd.A} ${sd.A === 1 ? "kubb" : "kubbs"} standing, ${side("B")} ${sd.B}`;
   text += ".";
   if (distance) text += ` The target is ${distance} out.`;
   return text;
@@ -418,7 +421,8 @@ export class Hud {
     const [what, name] = this.rail.children;
     const need = st.need;
     const [nameFace, nameText] = name.children;
-    const nameWords = headerName(rail.name, need);
+    const sides = this.actions.sideNames?.() ?? null;
+    const nameWords = headerName(rail.name, need, sides);
     if (this.cache.get(nameText) !== nameWords) {
       // a long "Team: thrower" (QA 2026-12-10, "Larch Woodchucks: Plucky Plum" on two
       // lines): a wide screen sets it a size smaller on one line, cut with an ellipsis
@@ -623,7 +627,10 @@ export class Hud {
       meter: st.watching
         ? "Throw meter, shown for watching only."
         : "Throw meter. Pull back into the stripes, let go to swing, and tap as the knob crosses the solid mark.",
-      map: mapSummary(st, m.distance ? spokenMetres(m.distance) : null),
+      map: mapSummary(
+        { ...st, sides: this.actions.sideNames?.() ?? null },
+        m.distance ? spokenMetres(m.distance) : null,
+      ),
     };
     for (const [k, el] of [
       ["prompt", this.promptProxy],

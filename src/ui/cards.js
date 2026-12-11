@@ -221,11 +221,14 @@ export class Cards {
       shareMatch = null,
       botLevel = null,
       faces = null,
+      sides = null,
     },
   ) {
     const w = need.winner || {};
-    // the match's "Computer" as its level's bot, "Club Bot" (src/ui/bot-words.js)
-    const named = (n) => shownSide(n, botLevel);
+    // the match's "Computer" as its level's bot, "Club Bot" (src/ui/bot-words.js), and
+    // a Backyard side of several by its players, "Marta & Club Bot" (sideNamesOf)
+    const named = (n) => sides?.[n] ?? shownSide(n, botLevel);
+    const wins = sides?.[w.winnerName] ? "win" : "wins";
     const lead =
       replay && first
         ? "replay"
@@ -303,7 +306,7 @@ export class Cards {
             faces.map((f) => faceImg(f, 40)),
           )
         : null,
-      h("h2.display", `${named(w.winnerName || "")} wins`),
+      h("h2.display", `${named(w.winnerName || "")} ${wins}`),
       series ? h("p.series", { "data-test": "winner-series" }, series) : null,
       teams ? h("p.teams-line", { "data-test": "winner-teams" }, teams) : null,
       h("p", need.how || ""),
