@@ -151,24 +151,25 @@ export function mountPickPitch(
     const title = t.tag
       ? h("b.pick-row-name", h("span.tag", t.text))
       : h("b.pick-row-name", t.text);
-    const main =
-      act === "open" && openCard
-        ? h(
-            "button.pick-row-main",
-            {
-              type: "button",
-              "data-test": "pick-row-open",
-              onclick: () => openCard(row),
-            },
-            pic(row.scene),
-            h("span.pick-row-text", title, lineEl(row)),
-          )
-        : h(
-            "a.pick-row-main",
-            { href, "data-test": "pick-row-open" },
-            pic(row.scene),
-            h("span.pick-row-text", title, lineEl(row)),
-          );
+    // the row itself opens the pitch's card (its facts, follow, the owner's tools);
+    // JOIN and WATCH are the action beside it
+    const main = openCard
+      ? h(
+          "button.pick-row-main",
+          {
+            type: "button",
+            "data-test": "pick-row-open",
+            onclick: () => openCard(row),
+          },
+          pic(row.scene),
+          h("span.pick-row-text", title, lineEl(row)),
+        )
+      : h(
+          "a.pick-row-main",
+          { href, "data-test": "pick-row-open" },
+          pic(row.scene),
+          h("span.pick-row-text", title, lineEl(row)),
+        );
     const action =
       act === "join" || act === "watch"
         ? h(
@@ -212,7 +213,7 @@ export function mountPickPitch(
     );
 
   const tryAgain = (go = false) =>
-    button(W.tryAgain, () => ask(), go ? "" : "quiet", {
+    button(W.tryAgain, () => retry(), go ? "" : "quiet", {
       "data-test": "pick-try-again",
     });
 
@@ -403,21 +404,28 @@ export function mountPickPitch(
     if (scenesEl) scenesEl.hidden = id !== "scene";
     if (id !== "near") point = null;
   };
-  filtersEl?.addEventListener("click", async (e) => {
+  // Near me asks for the device's place each time it is pressed or tried again
+  // (a player may have allowed it since)
+  async function askNear() {
+    state = "loading";
+    draw();
+    try {
+      point = await locate();
+    } catch {
+      point = null; // the api may still have the player's card's place
+    }
+    if (filter === "near") ask();
+  }
+  function retry() {
+    if (filter === "near" && !point) return askNear();
+    return ask();
+  }
+  filtersEl?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-filter]");
     if (!b || b.dataset.filter === filter) return;
     pressFilter(b.dataset.filter);
-    if (filter === "near") {
-      state = "loading";
-      draw();
-      try {
-        point = await locate();
-      } catch {
-        point = null; // the api may still have the player's card's place
-      }
-      if (filter !== "near") return;
-    }
-    ask();
+    if (filter === "near") askNear();
+    else ask();
   });
 
   // By scene: the nine as tiles, one press picks
@@ -476,11 +484,14 @@ export function mountPickPitch(
       return;
     }
     if (intent.kind === "code") {
-      // a word that could be either: search first, and join only if no pitch has it
-      if (text && text !== q) {
+      // a word that could be either: search first (unless this text's search has
+      // already answered), and join only if no pitch has it
+      if (text && (text !== q || state !== "ready")) {
         q = text;
         return ask().then(() => {
-          if (!rows.length && fieldIntent(typed, { rows }).kind === "code")
+          if (q !== text || field.value !== typed) return;
+          const found = state === "ready" ? rows : [];
+          if (fieldIntent(typed, { rows: found }).kind === "code")
             go(link(`/p/${intent.code}`));
         });
       }
