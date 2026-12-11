@@ -1910,6 +1910,8 @@ export function createSocial({
         );
         if (done?.old?.area)
           await store.del(`near#${done.old.area}`, `pitch#${code}`);
+        // and off the list of pitches (the index row would list it until it faded)
+        if (done) await store.del("list#open", `pitch#${code}`);
       }
     }
   }

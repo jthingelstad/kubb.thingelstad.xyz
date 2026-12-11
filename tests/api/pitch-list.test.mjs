@@ -511,6 +511,18 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(quiet.json.pitch.on, 0);
   });
 
+  test(`${kind}: the index: deleting the maker's account takes their pitches off it`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("maker@example.com");
+    const p = await s.make(a, { mode: "open" });
+    assert.ok(await s.store.get("list#open", `pitch#${p}`));
+    assert.equal(
+      (await s.call("DELETE", "/account", { cookie: a.cookie })).status,
+      204,
+    );
+    assert.equal(await s.store.get("list#open", `pitch#${p}`), null);
+  });
+
   test(`${kind}: the index: a scene change, pulling up stakes, fading, opening again, near, pages`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("maker@example.com");
