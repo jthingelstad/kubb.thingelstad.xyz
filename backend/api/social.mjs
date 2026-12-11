@@ -2308,6 +2308,17 @@ export function createWatch({
           gtag,
           watched: watchedOf(watched, limits.watchedMax),
         });
+        // the verify may have finished while the rows were written (a last `act` push
+        // can verify before the keep is done; it skips rows not written yet, and the
+        // keep's own verify then skips a match already checked): read the game again
+        // and give the rows its result
+        const item = pitches?.getGame ? await pitches.getGame(pitch, n) : null;
+        if (
+          item?.checked?.ok === true &&
+          item.checked.v === item.v &&
+          item.made === made
+        )
+          await verified({ code: pitch, item });
       } catch (error) {
         failed("games log", error);
       }

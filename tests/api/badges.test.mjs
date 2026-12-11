@@ -126,7 +126,13 @@ function fakeEngine() {
   return { runBadges, jobs, rule };
 }
 
-function setup({ kind = "memory", badges = true, checkShare = null } = {}) {
+function setup({
+  kind = "memory",
+  badges = true,
+  checkShare = null,
+  // the push function's Watch a pitch (its games log at keep), or off
+  watch = false,
+} = {}) {
   let t = T0;
   const now = () => t;
   const lines = [];
@@ -163,6 +169,7 @@ function setup({ kind = "memory", badges = true, checkShare = null } = {}) {
       cardKey: async () => CARD_KEY,
     },
     badges: badges ? { store, runBadges: engine.runBadges } : null,
+    ...(watch ? { watch: { store, apns: null } } : {}),
   });
   let ip = 0;
   async function call(
@@ -567,6 +574,35 @@ for (const kind of ["memory", "dynamo"]) {
     assert.deepEqual(out.json.games[0].seats.A, [{ tag: await tagOf(a) }]);
     assert.equal(out.body.includes(a.id), false);
     assert.equal(out.body.includes(h.id), false);
+  });
+
+  test(`${kind}: a verify that finishes while the keep writes its log: the result lands`, async () => {
+    const s = setup({ kind, watch: true });
+    const a = await s.signIn("anna@example.com");
+    // the match is verified (its last act, say) just before the keep writes its log
+    const put = s.store.put.bind(s.store);
+    let raced = false;
+    s.store.put = async (item, opts) => {
+      if (!raced && item.sk?.startsWith("log#")) {
+        raced = true;
+        await s.pitches.putFinal(CODE, {
+          made: MADE,
+          n: 1,
+          snap: SNAP,
+          exp: 9e9,
+        });
+        await s.api.verify({ pitch: CODE, made: MADE, n: 1 });
+      }
+      return put(item, opts);
+    };
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      verify: false,
+    });
+    s.store.put = put;
+    assert.ok(raced);
+    const [row] = await rows(s.store, a.id, "log#");
+    assert.equal(typeof row.won, "boolean");
   });
 
   test(`${kind}: a claim the verify overtakes: every seat keeps its result`, async () => {
