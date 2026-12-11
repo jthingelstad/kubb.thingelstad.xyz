@@ -350,7 +350,8 @@ export function serverRecord(row, now, fadeMs, tag = null) {
     tag,
     scene: row.scene,
     open: openOf(modeOf(row)),
-    // made as a 3.0 pitch: its name, scene, mode and PIN are fixed; a place from before
+    // made as a 3.0 pitch: its name, scene, mode and PIN are fixed (the scene its
+    // owner's to change, PUT pitch/<code>/scene); a place from before
     // 3.0 (false) keeps its lobby's own
     fixed: Number.isSafeInteger(row.made),
     quick: isQuick(row),
@@ -408,6 +409,8 @@ export function socialRoute(path) {
   if (m) return { name: "account/watch/pitch", methods: ["PUT", "DELETE"] };
   m = /^\/pitch\/([^/]+)\/place$/.exec(path);
   if (m) return { name: "pitch/place", methods: ["GET", "PUT"] };
+  m = /^\/pitch\/([^/]+)\/scene$/.exec(path);
+  if (m) return { name: "pitch/scene", methods: ["PUT"] };
   m = /^\/pitch\/([^/]+)$/.exec(path);
   if (m) return { name: "pitch", methods: ["GET", "DELETE"] };
   if (/^\/tag\/[^/]+$/.test(path)) return { name: "tag", methods: ["GET"] };
@@ -759,6 +762,45 @@ export function createSocial({
       await store.del(`near#${done.old.area}`, `pitch#${code}`);
     if (!Number.isSafeInteger(done.old?.faded)) did("pitch-stakes", {});
     return empty(204);
+  }
+
+  // PUT pitch/<code>/scene: the owner changes a lasting pitch's scene (Jamie,
+  // 2026-12-11: "the owner of a pitch should be able to change its scene."). Its mode
+  // and PIN stay as made. The pitch server takes the new scene when it next reads the
+  // record (PROTOCOL.md "The pitch record"): a match being played keeps its scene, and
+  // the next game is on the new one.
+  async function changeScene(req, code, msg) {
+    const { id } = await kit.signedIn(req);
+    if (!scenes.includes(msg.scene)) fail("bad-scene", "That is not a scene.");
+    const row = await store.get(`pitch#${code}`, "place");
+    if (!isRecord(row)) fail("no-pitch", "This pitch has no record.", 404);
+    if (row.maker !== id)
+      fail("not-owner", "Only the pitch's owner can change its scene.", 403);
+    // a place from before 3.0 keeps its lobby's own scene (PUT pitch/<code>/place)
+    if (!Number.isSafeInteger(row.made))
+      fail("not-made", "This pitch's scene is its lobby's.", 409);
+    if (fadedAt(row, now(), limits.fadeMs) !== null)
+      fail("faded", "This pitch has faded.", 409);
+    let kept = row;
+    if (row.scene !== msg.scene) {
+      const at = now();
+      const done = await store.edit(
+        `pitch#${code}`,
+        "place",
+        { set: { scene: msg.scene, changed: at } },
+        { equals: { maker: id }, missing: ["faded"] },
+      );
+      if (!done) fail("faded", "This pitch has faded.", 409);
+      kept = { ...done.old, scene: msg.scene, changed: at };
+    }
+    return json(200, {
+      pitch: pitchAnswer(code, kept, {
+        mine: true,
+        now: now(),
+        fadeMs: limits.fadeMs,
+        tag: await tagOfPitch(code, kept),
+      }),
+    });
   }
 
   // GET account/pitches: the pitches the account made, plays on and follows, at most
@@ -1324,6 +1366,10 @@ export function createSocial({
       return req.method === "GET"
         ? getPitch(req, code)
         : pullUpStakes(req, code);
+    if (route.name === "pitch/scene") {
+      if (!isObject(msg)) fail("bad-message", "Send an object.");
+      return changeScene(req, code, msg);
+    }
     if (req.method === "GET") return getPlace(req, code);
     if (!isObject(msg)) fail("bad-message", "Send an object.");
     return putPlace(req, code, msg);

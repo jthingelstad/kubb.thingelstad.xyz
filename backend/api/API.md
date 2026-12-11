@@ -977,18 +977,21 @@ account, its email or anything else that says who, and never a `product` line.
 ## The pitch record (Throwing Wood 3.0)
 
 The plan "Throwing Wood 3.0: Players, Pitches, Games" (Jamie, 2026-12-10): a pitch is the
-social connection, made by any player and lasting while it is used. Its name, scene, mode
-and PIN are fixed when it is made; the game options are the host's, before each START.
+social connection, made by any player and lasting while it is used. Its name, mode and
+PIN are fixed when it is made, and its scene is too, but for its owner, who may change it
+(Jamie, 2026-12-11: "the owner of a pitch should be able to change its scene."); the game
+options are the host's, before each START.
 The record is the pitch's `place` row in the accounts table, grown (`social.mjs` "the
 pitch record"), so the regulars, the map, Watch a pitch, the export and deleting an
 account read it as before.
 
-| Call              | Method | Body                                                                    | Answer                     |
-| ----------------- | ------ | ----------------------------------------------------------------------- | -------------------------- |
-| `pitches`         | POST   | `{ name, scene, mode, point?, pin? }` or `{ name, scene, quick: true }` | `201 { pitch }`            |
-| `pitch/<code>`    | GET    |                                                                         | `200 { pitch }`            |
-| `pitch/<code>`    | DELETE |                                                                         | `204` (pull up stakes)     |
-| `account/pitches` | GET    |                                                                         | `200 { pitches: [pitch] }` |
+| Call                 | Method | Body                                                                    | Answer                     |
+| -------------------- | ------ | ----------------------------------------------------------------------- | -------------------------- |
+| `pitches`            | POST   | `{ name, scene, mode, point?, pin? }` or `{ name, scene, quick: true }` | `201 { pitch }`            |
+| `pitch/<code>`       | GET    |                                                                         | `200 { pitch }`            |
+| `pitch/<code>`       | DELETE |                                                                         | `204` (pull up stakes)     |
+| `pitch/<code>/scene` | PUT    | `{ scene }`                                                             | `200 { pitch }`            |
+| `account/pitches`    | GET    |                                                                         | `200 { pitches: [pitch] }` |
 
 `pitch` is `{ code, name, scene, mode, open, quick, listed, pin, pinCode?, point, made,
 last, games, regulars, faded, mine }`:
@@ -1045,6 +1048,21 @@ stakes (`DELETE pitch/<code>`, the owner's session only: `403 not-owner` for any
 fades it at once, the same way; nobody's history changes (Jamie, 2026-12-10: "That
 should not change any history for players that played on the pitch."). A Quick Pitch
 does not fade this way.
+
+**Changing the scene.** `PUT pitch/<code>/scene` with `{ scene }`, a scene id, is the
+owner's alone: it needs a session (`401 signed-out`) and the account that made the pitch
+(`403 not-owner`; a Quick Pitch has no owner, so it is always that). `400 bad-scene` for
+a scene that is not one, `404 no-pitch` for a code with no record, `409 not-made` for a
+place from before 3.0 (its scene is its lobby's, `PUT pitch/<code>/place`), and `409
+faded` once it has faded. The same scene again is a `200` that changes nothing. The
+answer is the pitch as `GET` gives it to its owner (`mine`, `pinCode`). Nothing else
+changes: its name, mode, PIN, place, games and tag stay. It is not refused while a
+match is played there: the pitch server reads the new scene from the record (the
+`record` read) and puts it into the lobby once no match runs, so a match being played
+keeps its scene and the next game is on the new one. After the change, a client that
+is on the pitch sends the pitch server `{ "t": "record" }` so it reads the record at once
+(PROTOCOL.md "The pitch record", section 5 `record`, server 32); with nobody on the
+pitch, it reads it when it next opens.
 
 **`account/pitches`** needs a session: the pitches the account made, plays on (a
 `played#` row) and follows (`watch#`), at most 50, the most recent game first (a pitch
