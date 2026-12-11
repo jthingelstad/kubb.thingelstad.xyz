@@ -135,11 +135,13 @@ export function avatarName(king, sceneNames = []) {
 export function avatarChoices(sceneNames = [], pickable = AVATARS_PICKABLE) {
   if (pickable !== "all")
     return sceneNames.filter(([s]) => SCENES.has(s)).map(([s, n]) => [s, n]);
-  // a scene's king, kubb and baton to a row of three; Techno's B kubb, the one fourth,
-  // goes last so the rows stay whole
+  // a scene's king, kubb and baton to a row of three; Techno, the one scene with two
+  // kubbs (A and B), goes last with its kubbs side by side, so every row before it
+  // stays whole and its baton ends the grid (QA 2026-12-10: B stood alone after Mars)
+  const four = new Set(LIST.avatars.filter((a) => a.team).map((a) => a.scene));
   const order = [
-    ...LIST.avatars.filter((a) => !a.team || a.team === "A"),
-    ...LIST.avatars.filter((a) => a.team && a.team !== "A"),
+    ...LIST.avatars.filter((a) => !four.has(a.scene)),
+    ...LIST.avatars.filter((a) => four.has(a.scene)),
   ];
   return order.map((a) => [a.id, avatarName(a.id, sceneNames)]);
 }

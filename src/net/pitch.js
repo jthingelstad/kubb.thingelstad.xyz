@@ -1449,12 +1449,13 @@ export class Pitch {
             }
           : null,
       });
-    this.welcomeHost();
     this.welcomeClose = this.cards.show(this.welcome.el, this.game, {
       onClose: () => {
         this.welcomeClose = null;
+        this.game.showScene?.(null);
       },
     });
+    this.welcomeHost();
   }
 
   // The welcome's "<host> invited you": the host's name as the lobby shows it, once
@@ -1482,6 +1483,9 @@ export class Pitch {
             side,
             face: this.faceOf(id),
           });
+    // the pitch behind the card in the pitch's scene, as behind the lobby (QA
+    // 2026-12-10: it stood in Park, whatever the pitch's scene)
+    if (this.welcomeClose) this.game.showScene?.(scene);
     this.welcome.setPitch({
       name: this.pitchTitle(),
       scene,

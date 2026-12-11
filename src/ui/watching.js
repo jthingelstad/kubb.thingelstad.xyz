@@ -77,10 +77,19 @@ export class WatchCard {
     this.closeFn = this.cards.show(this.el, this.game, {
       onClose: () => {
         this.closeFn = null;
+        this.game?.showScene?.(null);
         // THIS PITCH'S GAMES goes with the watch card
         this.games.close();
       },
     });
+    this.showScene();
+  }
+
+  // The pitch behind the card shows the pitch's Scene while the card is up, as the
+  // lobby's does (QA 2026-12-10: it was Park, whatever the pitch's); a match then
+  // draws its own view's.
+  showScene() {
+    if (this.closeFn && this.scene) this.game?.showScene?.(this.scene);
   }
 
   hide() {
@@ -131,6 +140,8 @@ export class WatchCard {
       name: st.pitchName ?? st.pitchTag ?? null,
       scene: sceneName(scene),
     });
+    this.scene = scene;
+    this.showScene();
     const byId = new Map(st.members.map((m) => [m.id, m]));
     clear(this.teamsBox);
     let players = 0;

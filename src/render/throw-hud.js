@@ -7,7 +7,7 @@
 // bright solid mark, a small knob, and the words beside it with no plate.
 //
 // st is the dial's state as the timed release fills it (game.js timedDial): arm, back,
-// phase, powerLo/Hi, releaseLo/Hi, prompt, distance, promptFill. mono: Black & White, where every
+// phase, powerLo/Hi, releaseLo/Hi, prompt, distance. mono: Black & White, where every
 // pixel is black or white, so nothing is see-through there.
 import { FONT } from "./palette.js";
 import { armY } from "./linear.js";
@@ -222,14 +222,16 @@ export function drawThrowHud(
     ctx.textAlign = left ? "right" : "left";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    ctx.globalAlpha = alpha;
+    // the words at full strength on a faded display: a watched turn's WATCH, light on
+    // its dark edge like every word here (QA 2026-12-10: faded, on the thrower's team
+    // colour, the purple WATCH could not be read on Snow); the header names the team
+    ctx.globalAlpha = Math.max(alpha, 0.95);
     rows.forEach((row, i) => {
       const ty = mid + (i - (rows.length - 1) / 2) * lh;
       ctx.strokeStyle = dark;
       ctx.lineWidth = 3.5;
       ctx.strokeText(row, tx, ty);
-      // a watched turn's WATCH is on the thrower's team colour (st.promptFill)
-      ctx.fillStyle = mono ? light : (i === 0 && st.promptFill) || light;
+      ctx.fillStyle = light;
       ctx.fillText(row, tx, ty);
     });
   }
