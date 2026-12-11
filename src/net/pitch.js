@@ -1111,6 +1111,9 @@ export class Pitch {
     }
     this.setCardName(cardPayload(token)?.name ?? null);
     this.room?.rejoin();
+    // signed in, out or as someone else: whether this account owns the pitch (Codex
+    // on #411)
+    this.loadOwned();
   }
 
   // joined's answer about the card: one that ran out is asked for again, once, and the
@@ -1286,16 +1289,21 @@ export class Pitch {
 
   // Whether this account made the pitch (the record's `mine`): its owner may change
   // the scene, in the lobby between games (Jamie, 2026-12-11: "the owner of a pitch
-  // should be able to change its scene."). Asked once, signed in, on arriving.
+  // should be able to change its scene."). Asked on arriving signed in, and again
+  // whenever the account changes (profileChanged); only the newest answer counts.
   async loadOwned() {
-    if (!this.finding || this.observe || this.owned !== undefined) return;
+    if (!this.finding || this.observe) return;
+    const ask = (this.ownedAsk = (this.ownedAsk ?? 0) + 1);
     this.owned = null;
+    this.askedRecord = false;
+    this.renderLobby();
     let rec = null;
     try {
       rec = await this.finding.pitchRecord(this.code);
     } catch {
       rec = null;
     }
+    if (ask !== this.ownedAsk) return;
     this.owned =
       rec?.mine === true && !rec.quick && rec.faded == null && rec.scene
         ? { scene: rec.scene }
