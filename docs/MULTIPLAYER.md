@@ -917,26 +917,30 @@ the game says "computer" until that rename is made everywhere.
   means watching live, "follow" means alerts). Every pitch a signed-in player plays on is
   followed for them, but the house pitches (API.md "Watching on its own": the api's routes
   and records keep the name `watch`); UNFOLLOW or FOLLOWING stops one for good. FOLLOW (on
-  the pitch's card since web 1.90.0; the lobby's head picture opens it) puts the pitch on the account's list (PUT `account/watch/<code>`) and reads
-  FOLLOWING ✓ (pressed) while it is there; signed out, the lobby says "Sign in to follow
-  this pitch." The home's "Your pitches" lists them with OPEN and UNFOLLOW. There is
+  the pitch's card only since web 1.90.0; the lobby's head picture opens it) puts the pitch on the account's list (PUT `account/watch/<code>`);
+  the card then says "Following" with UNFOLLOW (web 1.92.0). Only a signed-in player
+  follows (Jamie, 2026-12-11: "you can only follow a pitch if you have an account"): a
+  guest's card shows neither, with no sign-in prompt in its place, and the api answers
+  401 to `PUT account/watch/<code>` without a session. Your pitches lists them under
+  Following. There is
   one alert, "<Pitch> is playing" (the api's push). The web gets no pushes yet (the iPhone
   and iPad first), and says so plainly.
-- **Your pitches** (signed in; web 1.77.0, Throwing Wood 3.0): one list on the home, in
-  Playing now, of the pitches the player made, plays on and follows (`GET
-/api/account/pitches`), the latest game first, at most 50; faded pitches leave it. It
-  took the place of "Pitches you follow". Each row: the scene's picture, the name (a
-  button that opens the pitch's card), YOURS on the ones the player made, "Last game
-  <day> · you played <n>" (or "No games yet"), OPEN, and UNFOLLOW on a followed pitch the
-  player did not make. A signed-out player sees no list.
-- **A pitch's card** (web 1.77.0, `src/ui/pitch-card.js`): the player profile's sheet,
-  built from `GET /api/pitch/<code>`: the scene's picture, the name, "<Scene> · <Mode>",
-  "<n> games played here", REGULARS (up to 12: king, name, their games there; none for a
-  Quick Pitch) and OPEN. The owner alone (`mine`) sees the PIN's digits ("Only you see
-  it.") and PULL UP STAKES, which asks first ("Pull up stakes on <name>?") with KEEP IT
-  the go button and PULL UP STAKES quiet; then `DELETE /api/pitch/<code>`, and the card
-  says the pitch has faded and the list lets it go at once. A 404 is no record, whatever
-  its body.
+- **Your pitches** (signed in; web 1.77.0, Throwing Wood 3.0; since web 1.92.0 the
+  YourPitches board): the pitches the player made, plays on and follows (`GET
+/api/account/pitches`, at most 50; faded pitches leave it), from the profile's SEE ALL,
+  in three groups, Made by you, Played on and Following, 10 each then SHOW <n> MORE. Rows
+  carry no buttons: a row opens the pitch's card, where OPEN, UNFOLLOW, CHANGE SCENE and
+  PULL UP STAKES are. A signed-out player sees no list.
+- **A pitch's card** (web 1.77.0, rebuilt in web 1.92.0 to the 3.0 polish's PitchCard
+  board, `src/ui/pitch-card.js`; docs/CLIENT.md "You, other players and the pitch card"
+  has its words): built from `GET /api/pitch/<code>` and `GET
+/api/pitch/<code>/players`: the scene's picture, the name, "<Scene> · <Mode>", the
+  facts, Made by, Played here (top 4, SEE ALL), Following (signed in) and OPEN. The
+  owner alone (`mine`) sees the band: the scene with CHANGE SCENE, the PIN's digits
+  ("Only you see it.") and PULL UP STAKES, which asks first ("Pull up stakes at
+  <name>?") with CANCEL the default and PULL UP STAKES plain; then `DELETE
+/api/pitch/<code>`, and the card says the pitch has faded (OPEN AGAIN for its maker)
+  and the list lets it go at once. A 404 is no record, whatever its body.
 - **The owner changes the scene** (web 1.89.0, pitch server 32; Jamie, 2026-12-11: "the
   owner of a pitch should be able to change its scene."): CHANGE SCENE on the owner's
   pitch card, and CHANGE SCENE under the lobby's head line for the owner between games
@@ -1182,19 +1186,34 @@ keep these the same, or the two disagree on screen:
   pitch"), and a profile changed in Settings while on a pitch joins again with the new
   card.
 - Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
-  the card editor and the making card (lasting pitches only) offer a typed name beside
-  the picker or SHUFFLE; the engine's `names.typed` checks its shape as it is typed, in the
+  the card editor and the making card (lasting pitches only) take a typed name in a
+  plain field, empty to start (web 1.92.0: no picker or SHUFFLE beside it); the engine's `names.typed` checks its shape as it is typed, in the
   api's `TYPED_WORDS`; the api's `400 bad-name` gives `why`, up to three `suggestions`
-  shown as chips that fill the box, and `picker` (true: back to the picker, with the
-  why's words). The device's name stays generated. On a pitch the typed name goes only
+  shown as chips that fill the box, and `picker` (true: the api could not judge it,
+  said in the why's words). The device's name stays generated. On a pitch the typed name goes only
   when the next match is on 3.0 and every other member carries 3.0, else
   `names.fallback`'s classic name.
-- Your pitches, a pitch's card and pitches on a profile (web 1.77.0, under "Finding a
-  game"): one list from `GET /api/account/pitches` (latest game first, YOURS on made
-  ones, UNFOLLOW on followed ones you did not make, none signed out); the card from `GET
-/api/pitch/<code>` with the owner's PIN and PULL UP STAKES (KEEP IT is the go button;
-  `DELETE /api/pitch/<code>`, faded at once); your top three pitches by `plays`; another
-  player's from their card's `pitches`, only ever Open pitches, read as optional.
+- **You, other players and the pitch card** (web 1.92.0; docs/CLIENT.md "You, other
+  players and the pitch card" has every word and number): your profile is the Settings
+  sheet signed in (the top: "What players see", EDIT, avatar, name, "<Avatar> · <city>"
+  with no country, the tag with COPY and SHARE to `/t/<TAG>`; Badges, 8 newest first and
+  ALL; Pitches, the first 3 of `GET /api/account/pitches` and SEE ALL; This device;
+  Account), a guest's Settings is "Your name for now" with SHUFFLE (no word pickers) over
+  This device; Your pitches is three groups (Made by you, Played on, Following; one group
+  a pitch, made beats played beats following; 10 a group, then SHOW <n> MORE; "Fades in
+  <n> days without a game" within 14 days); another player's page comes from `GET
+/api/tag/<TAG>` (face, name, "<n> games with you", earned badges newest first, "Plays
+  on", at most 3) and opens from VIEW PROFILE, Made by and every Played here row; the
+  pitch card from `GET /api/pitch/<code>` (maker, you, on and players inside `pitch`) and
+  `GET /api/pitch/<code>/players?sort=games|last&cursor=` (top 4, SEE ALL, 20 a page),
+  the owner's band (CHANGE SCENE, the PIN's digits, PULL UP STAKES asking first) and OPEN
+  AGAIN on a faded pitch for its maker (`POST /api/pitch/<code>/open-again`). FOLLOW and
+  UNFOLLOW live on the pitch card only, and only for a signed-in player: a guest sees
+  neither and no sign-in prompt in its place (the api answers 401 without a session).
+  DELETE ACCOUNT, SIGN OUT EVERYWHERE and PULL UP STAKES ask first with CANCEL the
+  default and the act plain. The profile editor types the name while typed names are on
+  (no picker), shows the 28 avatars in one sideways row and takes City (you can skip it);
+  a signed-in player changes their name there only.
 - The owner changes the scene (web 1.89.0): `PUT /api/pitch/<code>/scene` from the
   owner's card and lobby, then `{ "t": "record" }` to the pitch (server 32), which writes
   the new scene into the lobby once no match runs (API.md and PROTOCOL.md "The pitch
