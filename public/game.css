@@ -7,6 +7,13 @@
  */
 
 :root {
+  /* One stacking order over the page (Jamie, 2026-12-11: the scene picker opened from
+     a pitch's card was "behind the other div"): a page (the Backyard) under every
+     sheet, and the sheets all on one layer, so the one opened last stands on top of
+     the one that opened it; the confirms above them all */
+  --layer-page: 30;
+  --layer-sheet: 40;
+  --layer-confirm: 60;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -1724,7 +1731,8 @@ body.game {
   cursor: pointer;
   touch-action: manipulation;
 }
-.tile canvas {
+.tile canvas,
+.tile .scene-pic {
   display: block;
   width: 100%;
   aspect-ratio: 96 / 56;
@@ -2513,7 +2521,7 @@ body.game {
 }
 /* the sheet of words, by theme, and the picker over a card (CHANGE) */
 .name-scrim {
-  z-index: 40;
+  z-index: var(--layer-sheet);
 }
 .name-sheet {
   width: min(560px, 100%);
@@ -2642,7 +2650,8 @@ body.game {
 .lobby-pic:disabled {
   cursor: default;
 }
-.lobby-pic > canvas {
+.lobby-pic > canvas,
+.lobby-pic > .scene-pic {
   display: block;
   width: 100%;
   height: 100%;
@@ -3428,7 +3437,7 @@ button.member-who {
    on top, then each group's phrases in a row. It never opens while you aim, so it
    never has to keep clear of the meter. */
 .holler-scrim {
-  z-index: 45;
+  z-index: var(--layer-sheet);
   justify-content: flex-end;
   padding-bottom: 0;
 }
@@ -4361,30 +4370,42 @@ body.home
   height: 56px;
   border: 2px solid var(--ink);
   border-radius: 6px;
+}
+/* A scene's picture (src/ui/scene-picture.js), the same on every screen: the scene's
+   postcard once drawn, its sky over its ground until then */
+.scene-pic {
+  display: block;
+  overflow: hidden;
   background: linear-gradient(#9fd3ea 0 45%, #4f9a3b 45%);
 }
-.pick-pic[data-scene="beach"] {
+.scene-pic > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scene-pic[data-scene="beach"] {
   background: linear-gradient(#9fd3ea 0 45%, #e9cf8f 45%);
 }
-.pick-pic[data-scene="night"] {
+.scene-pic[data-scene="night"] {
   background: linear-gradient(#1d2540 0 45%, #2f5a2a 45%);
 }
-.pick-pic[data-scene="tournament"] {
+.scene-pic[data-scene="tournament"] {
   background: linear-gradient(#9fd3ea 0 45%, #3d7f2c 45%);
 }
-.pick-pic[data-scene="court"] {
+.scene-pic[data-scene="court"] {
   background: linear-gradient(#9fd3ea 0 45%, #2f7f74 45%);
 }
-.pick-pic[data-scene="snow"] {
+.scene-pic[data-scene="snow"] {
   background: linear-gradient(#cfe3f0 0 45%, #ffffff 45%);
 }
-.pick-pic[data-scene="neon"] {
+.scene-pic[data-scene="neon"] {
   background: linear-gradient(#120a2a 0 45%, #1b1550 45%);
 }
-.pick-pic[data-scene="mars"] {
+.scene-pic[data-scene="mars"] {
   background: linear-gradient(#e8b48a 0 45%, #c0643c 45%);
 }
-.pick-pic[data-scene="bw"] {
+.scene-pic[data-scene="bw"] {
   background: #ffffff;
 }
 .pick-row-text {
@@ -4802,6 +4823,7 @@ button.games-pitch {
    line, and PLAY, the one go button. A wide screen sets the teams side by side and
    shows the options open. Its sheets come up from the foot (.pick-sheet). */
 .scrim.backyard-scrim {
+  z-index: var(--layer-page);
   padding: 0;
   background: var(--paper);
 }
@@ -5057,7 +5079,7 @@ button.games-pitch {
 .scrim.pick-sheet-scrim {
   justify-content: flex-end;
   align-items: center;
-  z-index: 30;
+  z-index: var(--layer-sheet);
 }
 .scrim.pick-sheet-scrim > .pick-sheet {
   margin: auto auto 0;
@@ -5485,7 +5507,7 @@ button.games-pitch {
   margin-top: 10px;
 }
 .scene-scrim {
-  z-index: 40;
+  z-index: var(--layer-sheet);
 }
 /* Making a pitch (2.1.2, src/ui/make-pitch.js): the scene picker's card, then who can
    find it, then the PIN, one step under the other */
@@ -5562,7 +5584,7 @@ button.games-pitch {
 }
 /* THIS PITCH'S GAMES over the card (2.1.2, the "A pitch over time" board) */
 .games-scrim {
-  z-index: 40;
+  z-index: var(--layer-sheet);
 }
 .pitch-games-sheet {
   width: min(560px, 100%);
@@ -5629,7 +5651,8 @@ button.games-pitch {
   border-radius: 6px;
   background: linear-gradient(#9fd3ea 0 45%, #4f9a3b 45%);
 }
-.welcome-scene canvas {
+.welcome-scene canvas,
+.welcome-scene .scene-pic {
   display: block;
   width: 100%;
   height: 100%;
@@ -5697,7 +5720,7 @@ button.games-pitch {
   margin: 6px 0 10px;
 }
 .join-scrim {
-  z-index: 40;
+  z-index: var(--layer-sheet);
 }
 /* The Badges board (2.1.2, src/ui/badges-board.js): a coin, its pips, the way to the next
    level; the Badges sheet, one badge, the profile's BADGES row and the moment's lead */
@@ -5749,7 +5772,7 @@ button.games-pitch {
   background: var(--ink);
 }
 .badges-scrim {
-  z-index: 45;
+  z-index: var(--layer-sheet);
 }
 .badges-sheet {
   width: min(480px, 100%);
@@ -5985,7 +6008,7 @@ button.games-pitch {
   cursor: pointer;
 }
 .player-scrim {
-  z-index: 50;
+  z-index: var(--layer-sheet);
   justify-content: flex-end;
   padding-bottom: 0;
 }
@@ -6212,7 +6235,7 @@ button.games-pitch {
 
 /* arriving at a pitch with a PIN: over the page until the right PIN is taken */
 .pin-scrim {
-  z-index: 60;
+  z-index: var(--layer-sheet);
 }
 .pin-card {
   max-width: 440px;
@@ -6466,6 +6489,10 @@ button.games-pitch {
   border-radius: 20px;
   overflow-x: hidden;
   overflow-y: auto;
+}
+.account-scrim,
+.tag-scrim {
+  z-index: var(--layer-sheet);
 }
 .tag-scrim[hidden] {
   display: none;

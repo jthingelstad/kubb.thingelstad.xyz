@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
 import {
+  drawnPicture,
   serve,
   open,
   waitPhase,
@@ -59,6 +60,17 @@ const drawn = (page) =>
       page: document.documentElement.dataset.scene ?? "day",
     };
   });
+const SCENE_IDS = [
+  "day",
+  "beach",
+  "night",
+  "tournament",
+  "court",
+  "snow",
+  "bw",
+  "neon",
+  "mars",
+];
 const checked = (page, test) =>
   page.getAttribute(`[data-test=${test}] [aria-checked=true]`, "data-value");
 // the scene a plate shows (src/ui/scene-tiles.js scenePlate)
@@ -102,36 +114,17 @@ for (const kind of ["portrait", "desktop"])
             ["Unreal", ["Black & White", "Techno", "Mars"]],
           ],
         );
-        await page.waitForFunction(
-          (P) =>
-            [...document.querySelectorAll(`${P} .tile canvas`)].every((c) =>
-              c
-                .getContext("2d")
-                .getImageData(0, 0, c.width, c.height)
-                .data.some((a, i) => i % 4 === 3 && a > 0),
-            ),
-          P,
+        // each tile is its scene's own picture (src/ui/scene-picture.js), nine
+        // different drawn postcards
+        for (const id of SCENE_IDS)
+          await page.waitForFunction(
+            drawnPicture,
+            `${P} [data-value=${id}] .scene-pic`,
+          );
+        const painted = await page.$$eval(`${P} .tile .scene-pic > img`, (is) =>
+          is.map((i) => i.src),
         );
-        // nine different pictures, none blank: each canvas's pixels summed
-        const painted = await page.$$eval(`${P} .tile canvas`, (cs) =>
-          cs.map((c) => {
-            const d = c
-              .getContext("2d")
-              .getImageData(0, 0, c.width, c.height).data;
-            let h = 0,
-              alpha = 0;
-            for (let i = 0; i < d.length; i += 4) {
-              h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) >>> 0;
-              alpha += d[i + 3];
-            }
-            return `${h}:${alpha > 0}`;
-          }),
-        );
-        assert.equal(new Set(painted).size, 9, `nine pictures: ${painted}`);
-        assert.ok(
-          painted.every((p) => p.endsWith(":true")),
-          "drawn, not blank",
-        );
+        assert.equal(new Set(painted).size, 9, "nine pictures");
         // the saved scene picked, its line under the rows
         assert.equal(await checked(page, "solo-scene-picker"), "neon");
         assert.match(

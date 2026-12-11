@@ -1,5 +1,5 @@
-// The Scene as picture tiles (the 1.0 design's "Scene tiles"): each the pitch behind
-// the card drawn in that scene by the game itself (Game.sceneThumb), its name (the
+// The Scene as picture tiles (the 1.0 design's "Scene tiles"): each the scene's own
+// picture (src/ui/scene-picture.js, the same on every screen), its name (the
 // engine's, from pitch.optionRows' Scene row) under it. A radio group like the
 // segmented bar: one Tab stop, the arrow keys, Home and End inside.
 //
@@ -23,6 +23,7 @@
 //                                                   grouped tiles, CANCEL, and a go
 //                                                   button named by go(name)
 import { h, button } from "./dom.js";
+import { scenePicture } from "./scene-picture.js";
 
 // Each scene's group (the engine's catalogue: core/scenes.lua `group`, held to it by
 // tests/ui/scene-tiles.test.mjs) and its feeling, in a few words and in one line (the
@@ -109,11 +110,10 @@ export function sceneTiles({
   choices,
   value,
   onPick = null,
-  game = null,
   labelledBy = null,
   allowUnselected = false,
   test = "scene-tile",
-  // draws a tile's picture itself, at once, in place of the game's postcard (the
+  // draws a tile's picture itself, at once, in place of the scene's picture (the
   // player card's kings: src/ui/king-picker.js); and the group's data-key
   paint = null,
   dataKey = "scene",
@@ -130,7 +130,8 @@ export function sceneTiles({
       : choices[0][0];
   const canvases = [];
   const btns = choices.map(([v, label]) => {
-    const pic = image?.(v);
+    // a scene's own picture (src/ui/scene-picture.js), the same everywhere
+    const pic = image?.(v) ?? (paint ? null : scenePicture(v));
     if (pic) pic.setAttribute("aria-hidden", "true");
     const canvas =
       pic ??
@@ -182,16 +183,7 @@ export function sceneTiles({
     drawLine?.();
     onPick?.(v);
   }
-  // the pictures: drawn once the game has a frame to draw them from
-  let tries = 0;
-  let raf = 0;
-  const draw = () => {
-    raf = 0;
-    const done = canvases.every(([c, v]) => game?.sceneThumb?.(c, v));
-    if (!done && game && ++tries < 120) raf = requestAnimationFrame(draw);
-  };
   if (paint) for (const [c, v] of canvases) paint(c, v);
-  else if (game) raf = requestAnimationFrame(draw);
   const groupedNow =
     grouped && choices.every(([v]) => Object.hasOwn(SCENE_INFO, v));
   const line = groupedNow
@@ -244,24 +236,16 @@ export function sceneTiles({
       mark(v);
       drawLine();
     },
-    stop: () => raf && cancelAnimationFrame(raf),
+    // nothing left to stop: a scene's picture is drawn once a page
+    stop: () => {},
   };
 }
 
-// A picture of a scene, drawn by the game (Game.sceneThumb) once it has a frame.
-export function sceneThumb(game, id, { width = 192, height = 112 } = {}) {
-  const canvas = h("canvas.scene-thumb", {
-    width,
-    height,
-    "aria-hidden": "true",
-  });
-  let tries = 0;
-  const draw = () => {
-    if (game?.sceneThumb?.(canvas, id)) return;
-    if (game && ++tries < 120) requestAnimationFrame(draw);
-  };
-  if (game) requestAnimationFrame(draw);
-  return canvas;
+// A picture of a scene (src/ui/scene-picture.js): the lobby's head, the Backyard, a
+// pitch's card, the welcome, Playing now. `game` is no longer needed; kept so callers
+// read the same.
+export function sceneThumb(_game, id, { cls = "" } = {}) {
+  return scenePicture(id, { cls: cls ? `scene-thumb ${cls}` : "scene-thumb" });
 }
 
 // The scene picked, as a plate: its picture, name, group and feeling; CHANGE (when

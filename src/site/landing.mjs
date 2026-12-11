@@ -972,7 +972,7 @@ export function homeScreen(config = {}) {
   <ul class="pick-list" data-pick-list data-test="pick-list" aria-live="polite">
     <li class="pick-row pick-backyard" data-backyard data-test="pick-backyard">
       <a class="pick-row-main" href="/p/?solo=1" data-pitch="?solo=1" data-test="pick-backyard-open">
-        <span class="pick-pic" data-scene="day" data-backyard-pic></span>
+        <span class="pick-pic scene-pic" data-scene="day" data-backyard-pic aria-hidden="true"></span>
         <span class="pick-row-text"><b class="pick-row-name">Backyard</b><span class="pick-row-line" data-backyard-line>Park · you vs a bot</span></span>
       </a>
       <a class="pick-act" href="/p/?solo=1&amp;play=1" data-pitch="?solo=1&amp;play=1" data-test="pick-backyard-play">Play</a>

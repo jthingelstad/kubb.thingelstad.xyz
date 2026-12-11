@@ -11,7 +11,13 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS, played, socialOff } from "./browser.mjs";
+import {
+  drawnPicture,
+  serve,
+  VIEWPORTS,
+  played,
+  socialOff,
+} from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { FAKE_PLACES } from "../../backend/api/accounts-services.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
@@ -1428,12 +1434,22 @@ browserTest(
         await maker.textContent(row),
         /Camping · .*PIN.* · no games yet/,
       );
+      // the row shows its scene's own picture, the drawn postcard, not the sky and
+      // ground it stands on until then (src/ui/scene-picture.js)
+      await maker.waitForFunction(drawnPicture, `${row} .pick-pic`);
+      assert.equal(
+        await maker.getAttribute(`${row} .pick-pic`, "data-scene"),
+        "night",
+      );
       // its card: its tag as its title (shown once), scene and mode, no regulars yet,
       // the PIN for the owner
       await maker.click(`${row} [data-test=pick-row-card]`);
       await maker.waitForSelector("[data-test=pitch-card-name]");
       assert.equal(await maker.textContent("[data-test=pitch-card-name]"), tag);
-      assert.equal(await maker.$("[data-test=pitch-card-tag]"), null);
+      assert.equal(
+        await maker.locator("[data-test=pitch-card-tag]").count(),
+        0,
+      );
       assert.equal(
         await maker.textContent("[data-test=pitch-card-line]"),
         "Camping · Open",
@@ -1442,13 +1458,47 @@ browserTest(
         await maker.textContent("[data-test=pitch-card-games]"),
         "No games played here yet",
       );
-      // its scene's picture is drawn (flat, as the list draws it: no match behind)
-      await maker.waitForFunction(() => {
-        const c = document.querySelector("[data-test=pitch-card] canvas");
-        if (!c) return false;
-        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-        return d.some((a, i) => i % 4 === 3 && a > 0);
-      });
+      // its scene's picture is the same drawn postcard the row shows
+      await maker.waitForFunction(
+        drawnPicture,
+        "[data-test=pitch-card] .scene-pic[data-scene=night]",
+      );
+      assert.equal(
+        await maker.getAttribute(
+          "[data-test=pitch-card] .scene-pic > img",
+          "src",
+        ),
+        await maker.getAttribute(`${row} .pick-pic > img`, "src"),
+      );
+      // CHANGE SCENE: the picker stands over the card (one layer for every sheet,
+      // the one opened last on top), each tile the scene's own picture
+      await maker.click("[data-test=pitch-card-scene]");
+      const picker = "[data-test=pitch-card-scene-picker]";
+      await maker.waitForSelector(picker);
+      await maker.waitForFunction(
+        drawnPicture,
+        `${picker} [data-test=pitch-card-scene-picker-tile-beach] .scene-pic`,
+      );
+      assert.equal(
+        await maker.$$eval(
+          `${picker} .tile .scene-pic[data-drawn="1"] > img`,
+          (imgs) => new Set(imgs.map((i) => i.src)).size,
+        ),
+        9,
+      );
+      assert.ok(
+        await maker.$eval(picker, (el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return el.contains(hit);
+        }),
+        "the scene picker is on top of the pitch card",
+      );
+      await maker.click("[data-test=pitch-card-scene-picker-cancel]");
+      await maker.waitForSelector(picker, { state: "detached" });
       assert.match(
         await maker.textContent("[data-test=pitch-card-pin]"),
         /0420/,
@@ -1475,8 +1525,14 @@ browserTest(
       yours = [];
       await maker.click("[data-test=stakes-yes]");
       await maker.waitForSelector("[data-test=pitch-card-faded]");
-      assert.equal(await maker.$("[data-test=pitch-card-open]"), null);
-      assert.equal(await maker.$("[data-test=pitch-card-stakes]"), null);
+      assert.equal(
+        await maker.locator("[data-test=pitch-card-open]").count(),
+        0,
+      );
+      assert.equal(
+        await maker.locator("[data-test=pitch-card-stakes]").count(),
+        0,
+      );
       // faded at once: the record says so, and the list is asked again
       const rec = await maker.request.get(`${env.base}/api/pitch/${code}`, {
         headers,

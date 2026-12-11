@@ -66,7 +66,7 @@ import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
 import { gameInHash } from "./replay/games.js";
 import { mountYourGames } from "./ui/your-games.js";
-import { flatSceneThumbs, mountPickPitch } from "./ui/pick-pitch.js";
+import { mountPickPitch } from "./ui/pick-pitch.js";
 import { openPitchCard } from "./ui/pitch-card.js";
 import { findingApi, houseNames } from "./net/finding.js";
 import {
@@ -579,8 +579,6 @@ async function bootHome() {
           openPitchCard(ui, {
             code: row.code,
             api: apiUrl() ? findingApi({ base: apiUrl() }) : null,
-            // the scenes' flat pictures: the home draws no match behind it
-            game: flatSceneThumbs(),
             href: `/p/${row.code}${carryLocal()}`,
             onFaded: () => pick?.refresh(),
             onChanged: () => pick?.refresh(),
@@ -618,7 +616,6 @@ async function bootHome() {
     openPitchCard(ui, {
       code,
       api: apiUrl() ? findingApi({ base: apiUrl() }) : null,
-      game: flatSceneThumbs(),
       href: `/p/${code}${carryLocal()}`,
     });
   const games = mountYourGames(document.querySelector("[data-your-games]"), {
