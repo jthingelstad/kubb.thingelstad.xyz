@@ -64,58 +64,107 @@ browser's member id (`kubb.member` in localStorage) as a `player` with
 vendored engine's major.minor (`"1.4"`), read from `pitch.constants`. `throw` is the
 device's throw level (engine 1.3 on: `"easy"` or `"hard"`, left out for Standard).
 
-On a screen at least 1100 px wide and 600 px tall (2.1.2, the Desktop board) the lobby is
-two columns, one screen high: the pitch, its name, SHARE, You are, Throw, the teams,
-the lobby hollers and Watching at the left; this pitch's games, the match's options and
-About this pitch at the right; the notes and START across the foot. Each column scrolls
-on its own. On anything narrower the same pieces stand in one column, in the order below
-(`.lobby-main`, `.lobby-side`, `.lobby-tail` are `display: contents` there). The watch
-card keeps one column. The lobby card shows:
+The lobby card (web 1.90.0, the 3.0 polish's Lobby, LobbySheets and Pickers boards;
+`src/ui/lobby.js`, its sheets `src/ui/lobby-sheets.js`) shows, top to bottom:
 
-- **You are**: your name, this device's generated name (`kubb:name`), as plain text with
-  SETTINGS beside it and "Change your name in Settings." (web 1.82.0; Jamie, 2026-12-10:
-  a guest changes their name only in Settings, not on the pitch). SETTINGS opens MENU's
-  Settings on its own (`Menu.settingsAlone`; DONE goes back to the lobby); a pick there is
-  kept as the device's name and sent at once (`me.name`). Signed in with a profile (the pitch
-  has the card, web 1.81.0), the profile's name as plain text with "From your profile."
-  and no CHANGE (docs/CLIENT.md "Your name, signed in"). Under it, **Throw**: Easy, Standard
-  or Hard, the device's throw level (the `throw` pref, Standard until picked; the same
-  row as the solo card's and Settings'), sent at once as `me.throw` (null for Standard,
-  which the pitch server takes as "remove"). Shown only while the room engine has
-  `THROW_LEVELS` (1.3 on): a pitch that plays 1.0 has no throw levels. `me.level` is
-  still sent, the device's stored level (`kubb:level`, Club when never chosen); it
-  changes nothing since 0.13.
-- **Team A** (marigold) and **Team B** (violet), up to six a side, people and computer
-  players together ("Computer players", below), in throwing order, each member with a
-  dot for connected and HOST and YOU tags (two with one name: the second "II", "Names"
-  below). A side of several shows the name it plays as, the host's to pick in a name row
-  (the name and CHANGE). JOIN A, JOIN B, or SIT OUT (quiet; WATCH INSTEAD before web 1.59.0) to sit out; the
-  host's ADD COMPUTER under each. On a room engine with throw levels each person's row
-  ends with their throw ("Bold Birch · Standard throw"). An empty side (nobody and no computer seat) says "The
-  computer plays this side." when the other has someone.
-- **Watching**: everyone on the pitch on neither team.
-- **SHARE THE LINK**: `navigator.share` where there is one, else the clipboard.
-- **Who can join**: Invite only ("Only people with the link can join.", the default) or
-  Open ("Listed under Open games on the web game’s page: anyone can join."; that list is on the landing page, `/#play`, since the 1.0 design).
-  Chosen when the pitch is made ("Making a pitch", below) and read only in the lobby,
-  the host's too (web 1.74.0). An older link, `/p/<code>?open=1`, starts the card on Open.
-  A host on the App Store's 2.0 app may still change it (the pitch server takes the write
-  as before); the lobby shows what the document says.
-- **The match** options, each a segmented bar: the computer's level, surface, opening,
-  raising, wind, the throw to go (engine 1.4, "Throw to go", On or Off) and the scene; no kubb set since the 1.0 design (the scene decides the
-  set, as on the solo card: `HIDDEN_ROWS` in `src/ui/lobby.js`; the room's set stays as
-  it is, Classic unless an older page chose another). The host sets them
-  (and the host's choices are remembered as `kubb:pitchOptions` for their next pitch);
-  everyone else reads them. The scene is a plate at the top of the match options, the
-  same for every player (web 1.55.0, scene first): its picture, name, group and feeling
-  ("Snow · Demanding · changes as you play"), with no CHANGE (web 1.74.0): the scene is
-  the pitch's, picked when it is made. A house pitch stays on Park. The other options
-  stay the host's to change, game by game. The iPhone mirrors the plate.
-- **HOME** (quiet) at the left and **START** (go) at the right for the host, allowed with
-  at least one player or computer seat on one team (a START the engine's `startCheck`
-  refuses for the lineup, a pitch with no person in it, says the engine's own sentence,
-  its `text`, in the lobby's note); everyone else reads "Waiting for <host> to start."
-  The row stays in reach at the bottom while the card scrolls.
+- **The head is the pitch**: its scene's picture (a button: it opens the pitch's card,
+  `src/ui/pitch-card.js`, where FOLLOW, the place and Played here live, while the pitch
+  has a lasting record), its name in the display face, else its tag (an unnamed pitch;
+  the code is never on screen), and one line of facts: `Beach · Nearby · 🔒 PIN` (the
+  scene, the record's mode Invite, Open or Nearby, then a lock before "PIN" when it has
+  one). A house pitch reads `Park · House · Beginner`; a Quick Pitch is titled "Quick
+  Pitch" over `Park · today only`, and a guest reads "Sign in to make a pitch that
+  lasts." under it. The owner of a lasting pitch has CHANGE SCENE (quiet) under the line
+  ("The owner changes the scene" under "Finding a game"). Under the head a named pitch's tag as a chip with COPY, and
+  **SHARE** at the right (beside the title when there is no tag row):
+  `navigator.share` where there is one, else the clipboard (LINK COPIED, COPY FAILED).
+  The record (`GET /api/pitch/<code>`) is now asked for everyone on a pitch page, signed
+  in or not, for the mode, the PIN and whether it is a Quick Pitch.
+- **You** (a hairline over it): the capitals YOU over your face and name, your throw at
+  the right as a bar, **Easy | Std | Hard** (the `throw` pref, sent at once as
+  `me.throw`, null for Standard; shown only while the room engine has `THROW_LEVELS`).
+  Signed in, the profile's name, with no CHANGE. A guest's made name carries
+  ` · guest`, and SHUFFLE (quiet) until they take a seat (the Names board); in a seat
+  the name changes in Settings.
+- **Team A** (marigold band) and **Team B** (violet band), boxes with the count at the
+  right of the band (`5 of 6`), up to six a side, people and bots in throwing order, one
+  44 px line each: face, name (a guest's ` · guest`), `host` (muted) on the host's line,
+  and the person's throw at the right (`Easy`, `Std`, `Hard`). A bot's line is its face
+  and name ("Club Bot", "Club Bot 2") with **Level** (underlined) at the right for the
+  host. A member who is away is drawn faded. A side of several shows the name it plays
+  as on one line under the band ("Plays as Mighty Stakes", the host's CHANGE quiet).
+  Under the list **JOIN A** or **JOIN B** (not on your own side) and the host's **ADD
+  BOT**, side by side, gone when the team is full. An empty side says "The bot plays
+  this side." when the other has someone, else "Nobody yet."
+- **Watching**: one line, "Watching Lea Moss, Tom Reyes and 4 more ›" (everyone on
+  the pitch on neither team but you), which opens the list; SIT OUT (quiet) beside it
+  while you are seated. "Nobody" when nobody watches.
+- **The hollers** (READY!, ONE MORE?, GOOD GAME!, HANG ON) in one row that scrolls
+  sideways. A holler shows for 4 s on its sender's line; your own on your You row while
+  you have no seat; a watcher's under the Watching line, "Lea Moss: GOOD GAME!".
+- **This game** (a hairline over it): "This game" over its line, `2-4-6 · raise by hand ·
+wind off` (`· throw for first` when on, `· empty side: Club Bot` while a side is
+  empty), and the host's **OPTIONS**. The host sets the options game by game (and they
+  are remembered as `kubb:pitchOptions` for their next pitch); the scene, who can find
+  the pitch and its PIN are the pitch's, fixed when it is made. On a phone OPTIONS (and the line, for anyone)
+  opens the options in a sheet; on a wide screen they are open under the line.
+- Tonight's running score, THIS PITCH'S GAMES and REPLAY, the last match's line, as
+  before, after This game.
+- **BACK** (quiet) at the left and **PLAY** (go) at the right for the host, allowed with
+  at least one player or bot seat on one team (a PLAY the engine's `startCheck` refuses
+  says the engine's own sentence, its `text`, in the lobby's note); everyone else reads
+  "Waiting for <host> to start." The row stays in reach at the bottom while the card
+  scrolls.
+
+On a screen at least 1100 px wide and 600 px tall the lobby is two columns, one screen
+high: the head, you, the teams side by side, Watching and the hollers at the left; This
+game with its options open, tonight's score and the pitch's games at the right; the notes
+and PLAY across the foot. Each column scrolls on its own. On anything narrower the same
+pieces stand in one column (`.lobby-main`, `.lobby-side`, `.lobby-tail` are `display:
+contents` there). The watch card keeps one column.
+
+**The sheets** (the LobbySheets and Pickers boards): short sheets from the bottom over
+the lobby, which stays dimmed and inert under them. Each has a kicker and one quiet word
+at the top (CLOSE, DONE or CANCEL), a title, its body, and for the host a wood band at
+the foot, "You are the host" over its quiet words. Escape and a tap outside close it.
+
+- **A player** (any face or name in the lobby, a watcher's row): kicker "Player", CLOSE;
+  the face at 64, the name, "<Scene> king · <city>", the tag chip; "Top badges", three
+  coins with name and level; **VIEW PROFILE** (plain, the whole width: the whole
+  profile, `src/ui/player-sheet.js` opened full); **MUTE HOLLERS** (quiet; not on your
+  own). A guest: "<name> · guest", "No profile yet.", MUTE HOLLERS. The host's band:
+  **MOVE TO TEAM B** (or A; a seated player, as their own JOIN would: the engine's
+  `joinTeam` written by the host) and **REMOVE FROM PITCH** (the pitch's `kick`, asked
+  first).
+- **A bot**: kicker "Bot", CLOSE; its face and "Club Bot"; for the host the capitals
+  LEVEL over **Beginner | Club | Pro**, the level's line under it, and **REMOVE BOT**;
+  everyone else reads the name and the line. The lines: Beginner "Tosses its kubbs and
+  misses plenty.", Club "Hits its share and drops its kubbs in loose groups.", Pro
+  "Rarely misses. Drops tight groups."
+- **Who is watching**: kicker the pitch's title, DONE; "Watching · 6"; a row each (face,
+  name, a guest's ` · guest`, a chevron) that opens that player's sheet. No kick on the
+  list: the host's REMOVE FROM PITCH in the player's sheet takes a watcher off.
+- **Add a bot** (ADD BOT, the host's): kicker "Team B", CANCEL; "Add a bot"; three rows,
+  Beginner Bot "Tosses its kubbs and misses plenty. Good for learning.", Club Bot "Hits
+  its share and drops its kubbs in loose groups.", Pro Bot "Rarely misses. Drops tight
+  groups. Bring your best."; a tick on the last level picked (Club at first). One tap
+  seats that bot last on the team and closes. **Level** on a bot's line opens the same
+  rows under the bot's name.
+- **This game** (OPTIONS): kicker the pitch's title, DONE; "This game"; the host's rows
+  as capitals over a full bar: FIRST TURNS **2, 4, 6 | 6 batons** ("The first team throws
+  2 batons, the next 4, then 6 each." or "Every turn is 6 batons, the first one too."),
+  RAISE KUBBS **By hand | Auto**, WIND **Off | Light | Strong**, THROW FOR FIRST **On |
+  Off** ("A throw at the king picks who goes first." or "Team A throws first."), and while
+  a side is empty AN EMPTY SIDE PLAYS AS. Everyone else reads the same rows as words
+  ("Wind ...... Off") and "<host> (host) sets these." The throw is each player's own,
+  in their You row, never here.
+- **Change scene** (CHANGE SCENE, the owner's): kicker the pitch's title, DONE; "Change
+  scene"; the nine tiles, the picked one ringed in marigold, and "Beach · Starts with the
+  next game." A tap picks (the pitch behind shows it), DONE keeps it (PUT
+  `pitch/<code>/scene`), a tap outside or Escape puts it back.
+- **Remove a player** (REMOVE FROM PITCH): a card, kicker the pitch's title, "Remove
+  <name>?", the sentence as before, CANCEL (quiet, left) and REMOVE FROM PITCH (plain,
+  never marigold).
 
 **Making a pitch** (web 1.74.0; Jamie, 2026-12-10: "the pitch and the game are
 different. The pitch is the scene, its mode, a possible PIN code. Those are not
@@ -795,7 +844,8 @@ joins with protocol revision 2 and shows the open games list exactly as before. 
 127.0.0.1 and localhost, `?social=pitches` (with `accounts` for the signed-in parts) turns
 it on for a test. The pieces are `src/net/finding.js` (GET /open read row by row, the
 api's calls, the card token and the maker's proof), `src/ui/playing-now.js` (the home) and
-`src/ui/pitch-place.js` (the lobby). "Bot" is their word (Jamie, 2026-12-08); the rest of
+`src/ui/pitch-place.js` (the place and FOLLOW panel; since web 1.90.0 the lobby no longer
+mounts it: its head and the pitch's card carry what it said). "Bot" is their word (Jamie, 2026-12-08); the rest of
 the game says "computer" until that rename is made everywhere.
 
 - **Revision 3 and cards** (PROTOCOL.md section 3b). A pitch joins with `rev: 3`. A
@@ -852,14 +902,15 @@ the game says "computer" until that rename is made everywhere.
   pitches switch on: **Invite only** (the document invite only, the place unlisted),
   **Open** (the document open, on Playing now; the place unlisted) or **Open, nearby**
   (open, and the place listed for Pitches near me). Chosen when the pitch is made and
-  shown read only to everyone, the host too (web 1.74.0). The value reads from both halves
+  shown read only to everyone, the host too (web 1.74.0); since web 1.90.0 the lobby's head
+  line says it (`Invite`, `Open`, `Nearby`). The value reads from both halves
   (`visibilityOf` in `src/ui/pitch-place.js`): invite only whenever the document is. A
   house pitch has no row: it is always open.
 - **Follow a pitch** (signed in; the words since web 1.52.0, Jamie, 2026-12-09: "watch"
   means watching live, "follow" means alerts). Every pitch a signed-in player plays on is
   followed for them, but the house pitches (API.md "Watching on its own": the api's routes
-  and records keep the name `watch`); UNFOLLOW or FOLLOWING stops one for good. FOLLOW in
-  the lobby puts the pitch on the account's list (PUT `account/watch/<code>`) and reads
+  and records keep the name `watch`); UNFOLLOW or FOLLOWING stops one for good. FOLLOW (on
+  the pitch's card since web 1.90.0; the lobby's head picture opens it) puts the pitch on the account's list (PUT `account/watch/<code>`) and reads
   FOLLOWING ✓ (pressed) while it is there; signed out, the lobby says "Sign in to follow
   this pitch." The home's "Your pitches" lists them with OPEN and UNFOLLOW. There is
   one alert, "<Pitch> is playing" (the api's push). The web gets no pushes yet (the iPhone
@@ -881,9 +932,9 @@ the game says "computer" until that rename is made everywhere.
   its body.
 - **The owner changes the scene** (web 1.89.0, pitch server 32; Jamie, 2026-12-11: "the
   owner of a pitch should be able to change its scene."): CHANGE SCENE on the owner's
-  pitch card, and CHANGE on the lobby's scene plate for the owner between games (`mine`
-  from `GET /api/pitch/<code>`, asked once on arriving signed in). Both open the scene
-  picker, then `PUT /api/pitch/<code>/scene`; the lobby then sends the pitch server `{
+  pitch card, and CHANGE SCENE under the lobby's head line for the owner between games
+  (`mine` from `GET /api/pitch/<code>`, asked on arriving). The card opens the scene
+  picker, the lobby the Change scene sheet (web 1.90.0, the Pickers board); then `PUT /api/pitch/<code>/scene`; the lobby then sends the pitch server `{
 "t": "record" }`, and the new scene comes as the pitch's own `doc`. A match being
   played keeps its scene; the next game uses the new one (PROTOCOL.md "The pitch
   record"). Everyone else sees the scene read only, as before. A lobby whose scene is
@@ -1038,6 +1089,40 @@ keep these the same, or the two disagree on screen:
   `id`, `n`, `seq`, `a`, `h`, `snap` (and `over` on the last), resent with the same `id`
   after a reconnect and never waited for; `open` with `{ seats, state }`; `resync` on a
   gap in `s` or a hash that differs; no `keep`, no host claims.
+- The lobby (web 1.90.0, "The lobby": the 3.0 polish's Lobby, LobbySheets and Pickers
+  boards; the words are `LOBBY_TEXT` in `src/ui/lobby.js` and `LOBBY_SHEET_TEXT` and
+  `BOT_PLAYS` in `src/ui/lobby-sheets.js`). In order: the head (the scene's picture,
+  which opens the pitch's card; the name, else the tag, never the code; one line
+  `<Scene> · <Invite|Open|Nearby>` with ` · 🔒 PIN`, a house pitch's `Park · House ·
+<Level>`, a Quick Pitch's "Quick Pitch" over `<Scene> · today only` and, to a guest,
+  "Sign in to make a pitch that lasts."; the owner's CHANGE SCENE; the tag chip with
+  COPY; SHARE). YOU over your face and name, `Easy | Std | Hard` at the right; a guest's
+  ` · guest` and SHUFFLE until seated. Team boxes with the band and `5 of 6`, one 44 px
+  line a player: face, name, `host`, throw (`Easy`, `Std`, `Hard`); a bot "Club Bot",
+  "Club Bot 2", with the host's **Level**; JOIN and ADD BOT side by side under each,
+  gone when full. "Watching" with two names, "and <n> more" and a chevron, opening the
+  list; SIT OUT. The hollers in one sideways row (a watcher's under the Watching line,
+  by name). "This game" over
+  `2-4-6 · raise by hand · wind off` and the host's OPTIONS. BACK quiet, PLAY go. No
+  connection dots, country, signed-in tick, TAKE OFF, bot reordering or TO A/B on the
+  rows, and no About this pitch panel (FOLLOW is on the pitch's card).
+- The lobby's sheets: every face and name opens a short sheet ("Player" or "Bot",
+  CLOSE): a player's face 64, name, "<Scene> king · <city>", tag, "Top badges" (three,
+  by level: other players' badges carry no earned date), VIEW PROFILE (the whole
+  profile), MUTE HOLLERS; a guest's "· guest" and "No profile yet."; the host's wood band
+  "You are the host" with MOVE TO TEAM <side> (a seated player only, written as
+  `joinTeam` for that member) and REMOVE FROM PITCH (asked first: "Remove <name>?",
+  CANCEL quiet at the left, REMOVE FROM PITCH plain). A bot's: the host's LEVEL bar
+  (Beginner, Club, Pro), the level's line, REMOVE BOT; others the name and the line.
+  Watching: "Watching · <n>", a row a player with a chevron, no kick. Add a bot: kicker
+  the team, CANCEL, "Add a bot", three rows (`<Level> Bot` and its line, with Beginner's
+  "Good for learning." and Pro's "Bring your best."), a tick on the last level picked;
+  one tap seats it. Level on a bot's line: the same rows under its name. This game:
+  FIRST TURNS (`2, 4, 6`, `6 batons`), RAISE KUBBS (`By hand`, `Auto`), WIND, THROW FOR
+  FIRST, each with its note, and AN EMPTY SIDE PLAYS AS while a side is empty; others
+  read the rows as words and "<host> (host) sets these." Change scene: the nine tiles,
+  the picked one ringed in marigold, "<Scene> · Starts with the next game.", DONE keeps
+  it. The shadow is only on PLAY and the sheets; nothing under 14 px.
 - The pitch record (web 1.76.0, "The pitch record" under "The lobby"): START A PITCH shows
   the making card before any join; MAKE THE PITCH is `POST /api/pitches` (lasting signed
   in, a Quick Pitch as a guest), then the page joins the api's code with the PIN on its first
