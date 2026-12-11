@@ -485,9 +485,9 @@ export function youSheet(
   }
   const onKey = (e) => {
     if (e.key !== "Escape") return;
-    const tops = [
-      ...document.querySelectorAll(".you-scrim, .lobby-sheet-scrim"),
-    ];
+    // only the sheet on top: a picker or confirm opened over this one (the scene
+    // picker from CHANGE SCENE, a confirm) takes its own Escape first
+    const tops = [...document.querySelectorAll(".scrim:not([hidden])")];
     if (tops.at(-1) !== scrim) return;
     e.stopPropagation();
     close("escape");

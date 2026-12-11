@@ -548,7 +548,10 @@ export function openPitchCard(
         Math.min(20, Math.max(0, total - rows.length)) || 20,
       );
     };
+    // a newer sort (or a reset) wins: an answer for an older ask is dropped
+    let asked = 0;
     async function page(reset = false) {
+      const ask = ++asked;
       if (reset) {
         rows = [];
         next = null;
@@ -561,14 +564,14 @@ export function openPitchCard(
           sort,
           cursor: reset ? null : next,
         });
-        if (all.closed) return;
+        if (all.closed || ask !== asked) return;
         rows = rows.concat(got.players);
         next = got.next;
         total = got.total;
         setFacts();
         status.textContent = "";
       } catch {
-        if (all.closed) return;
+        if (all.closed || ask !== asked) return;
         status.textContent = T.failed;
       }
       more.disabled = false;

@@ -1502,6 +1502,13 @@ browserTest(
         }),
         "the scene picker is on top of the pitch card",
       );
+      // Escape closes the picker alone: the card under it stays
+      await maker.keyboard.press("Escape");
+      await maker.waitForSelector(picker, { state: "detached" });
+      assert.equal(await maker.locator("[data-test=pitch-card]").count(), 1);
+      // and CANCEL does the same
+      await maker.click("[data-test=pitch-card-scene]");
+      await maker.waitForSelector(picker);
       await maker.click("[data-test=pitch-card-scene-picker-cancel]");
       await maker.waitForSelector(picker, { state: "detached" });
       assert.equal(
@@ -1723,13 +1730,23 @@ browserTest(
           games: 9 - i,
           last: Math.floor(Date.now() / 1000) - i * 3600,
         }));
-        await guest.route(`**/api/pitch/${code}/players**`, (route) =>
-          route.fulfill({
+        // Last played answers slowly, Most games at once: a sort picked while the
+        // other is still loading shows its own six rows alone, never both
+        await guest.route(`**/api/pitch/${code}/players**`, async (route) => {
+          const last =
+            new URL(route.request().url()).searchParams.get("sort") === "last";
+          if (last && slow) await new Promise((r) => setTimeout(r, 1500));
+          await route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({ players: who, total: 6, next: null }),
-          }),
-        );
+            body: JSON.stringify({
+              players: last ? [...who].reverse() : who,
+              total: 6,
+              next: null,
+            }),
+          });
+        });
+        let slow = false;
         await guest.goto(`${env.base}/play/?${over("pitches,accounts")}`);
         await guest.waitForSelector(row, { timeout: 30000 });
         await guest.click(`${row} [data-test=pick-row-card]`);
@@ -1749,7 +1766,20 @@ browserTest(
         });
         assert.equal(await guest.locator("[data-test=pitch-card]").count(), 1);
         // and BACK does the same
+        slow = true;
         await guest.click("[data-test=pitch-card-players-all]");
+        const sortBtn = (v) =>
+          `[data-test=pitch-players] [data-key=pitch-players-sort] [data-value=${v}]`;
+        await guest.click(sortBtn("last"));
+        await guest.click(sortBtn("games"));
+        await guest.waitForTimeout(2000);
+        assert.deepEqual(
+          await guest.$$eval("[data-test=pitch-players-list] li", (lis) =>
+            lis.map((li) => li.textContent.match(/\w+ Moss/)?.[0]),
+          ),
+          ["Ada Moss", "Bo Moss", "Cy Moss", "Di Moss", "Ed Moss", "Flo Moss"],
+        );
+        slow = false;
         await guest.click("[data-test=pitch-players-back]");
         await guest.waitForSelector("[data-test=pitch-players]", {
           state: "detached",

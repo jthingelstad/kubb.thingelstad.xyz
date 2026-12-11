@@ -365,6 +365,7 @@ export function openScenePicker(
     if (closed) return;
     closed = true;
     tiles.stop();
+    document.removeEventListener("keydown", onKey, true);
     scrim.remove();
     for (const el of quieted) el.inert = false;
     if (ok) onPick?.(picked);
@@ -372,11 +373,16 @@ export function openScenePicker(
     if (opener && opener !== document.body && opener.isConnected)
       opener.focus({ preventScroll: true });
   }
-  scrim.addEventListener("keydown", (e) => {
+  // Escape closes the picker alone, wherever the focus is, while it is the top
+  // layer (a sheet or card under it never sees it: public/game.css's one order)
+  const onKey = (e) => {
     if (e.key !== "Escape") return;
+    const tops = [...document.querySelectorAll(".scrim:not([hidden])")];
+    if (tops.at(-1) !== scrim) return;
     e.stopPropagation();
     done(false);
-  });
+  };
+  document.addEventListener("keydown", onKey, true);
   scrim.addEventListener("pointerdown", (e) => {
     if (e.target === scrim) done(false);
   });
