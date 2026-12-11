@@ -54,6 +54,8 @@ export function welcomeCard({
   setName = null,
   // signed in with a profile: the name played under, shown with no picker
   profile = null,
+  // opens Settings, where a guest changes their name
+  settings = null,
   host = null,
   join,
   watch,
@@ -77,6 +79,9 @@ export function welcomeCard({
     name,
     setName,
     profile,
+    // a guest changes their name in Settings, not on the pitch (Jamie, 2026-12-10)
+    change: false,
+    settings,
     caption: W.youWillBe,
   });
   const el = h(

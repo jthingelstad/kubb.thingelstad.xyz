@@ -154,3 +154,24 @@ test("without accounts the card is Settings, whatever the profile", () => {
   card.destroy();
   profile.setProfile(null);
 });
+
+test("on a pitch a guest's name is plain text, changed in Settings", () => {
+  const row = youRow("lobby", {
+    names,
+    name: GUEST,
+    change: false,
+    caption: "You are",
+  });
+  assert.equal(byTest(row.el, "lobby-name-change"), null, "no CHANGE");
+  assert.equal(byTest(row.el, "lobby-name-text").textContent, GUEST);
+  assert.equal(
+    byTest(row.el, "lobby-name-note").textContent,
+    "Change your name in Settings.",
+  );
+  const other = names.roll("player").text;
+  row.setName(other);
+  assert.equal(byTest(row.el, "lobby-name-text").textContent, other);
+  row.setProfile(TYPED);
+  assert.equal(byTest(row.el, "lobby-name").hidden, true);
+  assert.equal(byTest(row.el, "lobby-profile-name").textContent, TYPED);
+});

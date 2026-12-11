@@ -535,6 +535,8 @@ export class Pitch {
           game,
           {
             name: (t) => this.setName(t),
+            // the name row's SETTINGS: a guest's name changes there (Jamie, 2026-12-10)
+            settings: this.menu ? () => this.menu.settingsAlone() : null,
             teamName: (side, t) => this.setTeamName(side, t),
             team: (side) => this.pickTeam(side),
             addComputer: (side) => this.addSeat(side),
@@ -1336,6 +1338,7 @@ export class Pitch {
         name: this.game.playerName,
         setName: (t) => this.setName(t),
         profile: this.cardName ?? null,
+        settings: this.menu ? () => this.menu.settingsAlone() : null,
         host: null,
         // the scene's picture, drawn by the game (2.1.2: the pitch first)
         game: this.game,

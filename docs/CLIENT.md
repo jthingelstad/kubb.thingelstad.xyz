@@ -1103,9 +1103,11 @@ and sent as its text. The one exception is 3.0's typed names, below, behind `soc
   classic words alone). Choosing a word leaves the others alone. Under the words "Or take
   one of these": four different whole names (`names.spin`, a whole new name each, never
   the one shown), and SHUFFLE THESE right under them, which changes only those four.
-  Nothing to hold. Everywhere else a name is used (the solo card, the lobby's "You are",
-  the host's team names, the welcome card's "You will be", the share card) the row is the
-  name and CHANGE, which opens the picker over the card with CANCEL and SAVE. The picker
+  Nothing to hold. Everywhere else a name is picked (the solo card, the host's team names,
+  the share card) the row is the name and CHANGE, which opens the picker over the card
+  with CANCEL and SAVE. On a pitch (the lobby's "You are", the welcome card's "You'll play
+  as") a guest's name is plain text with SETTINGS and "Change your name in Settings.", no
+  CHANGE (`youRow(key, { change: false, settings })`; web 1.82.0, Jamie 2026-12-10). The picker
   is a labelled group (`role="group"`, `aria-label` "Your name"); a word button says
   "Tree: Birch. Choose another"; a taken name is pressed among the four; a change is
   announced through an `aria-live` line ("Your name: Mighty Maple"); the sheet opens on the

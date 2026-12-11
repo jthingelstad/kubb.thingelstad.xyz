@@ -2337,6 +2337,18 @@ body.game {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* a guest's name on a pitch (src/ui/settings.js guestName): the name, and SETTINGS
+   beside it, where it changes */
+.you-guest-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.you-guest-line > .name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .options > .you,
 .lobby-main > .you {
   margin-top: 6px;
