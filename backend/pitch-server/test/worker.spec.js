@@ -2,7 +2,7 @@
 // the dev endpoint's key.
 import { describe, expect, it } from "vitest";
 import { connect, join, newCode, raw, waitUntil } from "./helpers.js";
-import { RECEIVER_SECRET } from "./receiver.mjs";
+import { CARD_TEST_KEY, RECEIVER_SECRET } from "./receiver.mjs";
 
 const up = { Upgrade: "websocket" };
 
@@ -85,7 +85,7 @@ describe("the Worker", () => {
 });
 
 describe("GET /live (server 33)", () => {
-  const signed = async (at, secret = RECEIVER_SECRET) => {
+  const signed = async (at, secret = CARD_TEST_KEY) => {
     const key = await crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode(secret),
@@ -96,7 +96,7 @@ describe("GET /live (server 33)", () => {
     const sig = await crypto.subtle.sign(
       "HMAC",
       key,
-      new TextEncoder().encode(`live ${at}`),
+      new TextEncoder().encode(`throwing-wood live ${at}`),
     );
     const hex = [...new Uint8Array(sig)]
       .map((b) => b.toString(16).padStart(2, "0"))
@@ -126,6 +126,9 @@ describe("GET /live (server 33)", () => {
       404,
     );
     const wrong = await signed(Date.now(), "not-the-secret");
+    // the push key no longer signs it (server 34)
+    const push = await signed(Date.now(), RECEIVER_SECRET);
+    expect((await raw("/live", { headers: push })).status).toBe(404);
     expect((await raw("/live", { headers: wrong })).status).toBe(404);
     expect(
       (

@@ -993,9 +993,11 @@ never on `/open`, Open or Invite only: it is reported for `GET /live` alone.
 
 `GET https://<host>/live` is for the api's ranked list of pitches (`backend/api/API.md`
 "The list of pitches"). No app reads it. The request carries `x-live-at`, the time in
-ms, and `x-live-signature: sha256=<hex HMAC-SHA256 of "live <at>", key PUSH_SECRET>`,
-with `at` within 5 minutes of the server's clock. Without that, and on a Worker with no
-`PUSH_SECRET` (the `pitch` address), it answers 404. Read it from the
+ms, and `x-live-signature: sha256=<hex HMAC-SHA256 of "throwing-wood live <at>", key
+CARD_KEY>`, with `at` within 5 minutes of the server's clock. It is signed with the card
+key (server 34; server 33 took the push key) because the api's client function already
+holds that key to sign cards, so it never needs the key that signs pushes. Without a
+good signature, and on a Worker with no `CARD_KEY` (the `pitch` address), it answers 404. Read it from the
 `throwingwood-pitches` address. It is never cached (`no-store`).
 
 ```json
