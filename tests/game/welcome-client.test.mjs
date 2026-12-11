@@ -272,11 +272,11 @@ browserTest(
   },
 );
 
-// Join with a code (2.1.2, the Arriving board): the home's JOIN WITH A CODE takes the
-// whole code as the host read it out, or a pasted link, and opens that pitch; a code
-// that cannot be one says so under the field and keeps the letters.
+// Join with a code (web 1.90.0, Pick a pitch's one field): the whole code as the host
+// read it out, or a pasted link, opens that pitch. A code read out is searched as a name
+// first and joins when no pitch is called that.
 browserTest(
-  "JOIN WITH A CODE: the whole code read out, or a pasted link, opens the pitch",
+  "Pick a pitch's field: the whole code read out, or a pasted link, opens the pitch",
   async () => {
     const code = makePitchCode();
     const host = await arrive(code, {
@@ -292,45 +292,30 @@ browserTest(
     const page = await ctx.newPage();
     page.errors = [];
     page.on("pageerror", (e) => page.errors.push(e.message));
+    // the list (GET /api/pitches/list) finds no pitch by those words
+    await page.route("**/api/pitches/list**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ pitches: [], next: null, total: 0 }),
+      }),
+    );
+    const home = `${env.base}/play/?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`;
     try {
       await host.waitForSelector("[data-test=lobby]");
-      await page.goto(
-        `${env.base}/play/?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}#online`,
-      );
-      await page.waitForSelector("[data-test=home-join-code]:not([hidden])", {
-        timeout: 30000,
-      });
-      await page.click("[data-test=home-join-code]");
-      await page.waitForSelector("[data-test=join-code]");
-      assert.equal(
-        await page.evaluate(() => document.activeElement?.dataset.test),
-        "join-code-field",
-      );
-      // not a code: said under the field, the letters kept, JOIN off
-      await page.fill("[data-test=join-code-field]", "hello there");
-      await page.locator("[data-test=join-code-field]").blur();
-      assert.match(
-        await page.textContent("[data-test=join-code-said]"),
-        /^No pitch with that code/,
-      );
-      assert.equal(
-        await page.inputValue("[data-test=join-code-field]"),
-        "hello there",
-      );
-      assert.equal(await page.isDisabled("[data-test=join-code-go]"), true);
-      // a pasted link: the pitch shown as soon as it reads as one
+      // a pasted link: straight there
+      await page.goto(home);
       await page.fill(
-        "[data-test=join-code-field]",
+        "[data-test=pick-field]",
         `Come throw! https://play.throwingwood.com/p/${code}`,
       );
-      assert.equal(
-        await page.textContent("[data-test=join-code-said]"),
-        `Pitch ${code.toUpperCase()}`,
-      );
-      // the whole code read out, in fours: JOIN opens it
+      await page.press("[data-test=pick-field]", "Enter");
+      await page.waitForURL((u) => u.pathname === `/p/${code}`);
+      // the whole code read out, in fours
+      await page.goto(home);
       const spoken = code.toUpperCase().replace(/(.{4})(?=.)/g, "$1 ");
-      await page.fill("[data-test=join-code-field]", spoken);
-      await page.click("[data-test=join-code-go]");
+      await page.fill("[data-test=pick-field]", spoken);
+      await page.press("[data-test=pick-field]", "Enter");
       await page.waitForURL((u) => u.pathname === `/p/${code}`);
       await page.waitForSelector("[data-test=lobby]", { timeout: 30000 });
       await page.waitForFunction(

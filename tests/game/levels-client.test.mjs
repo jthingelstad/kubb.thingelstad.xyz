@@ -47,7 +47,7 @@ const matchOpts = (page) =>
   page.evaluate(() => JSON.parse(window.__kubb.game.engine.snapshot()).opts);
 
 browserTest(
-  "solo: the Computer level row sets the computer; no level of your own, the stored one kept",
+  "the Backyard: the bot's Level sets the computer; no level of your own, the stored one kept",
   async () => {
     // a device from before: its solo card's Level row said Pro, no level of its own
     const page = await open(env, "/p/abcdefgh?solo=1&nohowto=1", "desktop", {
@@ -58,21 +58,21 @@ browserTest(
       // nobody's level resets: the old choice is the device's and the computer's
       assert.equal(await page.evaluate(() => window.__kubb.game.level), "pro");
       assert.equal(
-        await page.locator("[data-test=solo-you] .you-level").count(),
+        await page.locator("[data-test=by-you] .you-level").count(),
         0,
       );
-      const checked = (key) =>
-        page.getAttribute(
-          `[data-test=solo-opt-${key}] [aria-checked=true]`,
-          "data-value",
-        );
-      assert.equal(await checked("computer"), "pro");
-      // the bot words (`bots` on, src/ui/bot-words.js): "Computer level" off
+      // the old Level is the bot's: a Pro Bot, its Level sheet
       assert.equal(
-        await page.textContent("[data-test=solo-opt-computer] .opt-label"),
-        "Bot level",
+        await page.getAttribute("[data-test=by-seat-B1]", "data-level"),
+        "pro",
       );
-      await page.click("[data-test=solo-opt-computer] [data-value=beginner]");
+      assert.match(await page.textContent("[data-test=by-seat-B1]"), /Pro Bot/);
+      await page.click("[data-test=by-level-B1]");
+      await page.click("[data-test=by-level-beginner]");
+      assert.match(
+        await page.textContent("[data-test=by-seat-B1]"),
+        /Beginner Bot/,
+      );
       await page.click("[data-test=start]");
       await waitPhase(page, "aim", 15000);
       const o = await matchOpts(page);

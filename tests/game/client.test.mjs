@@ -2641,12 +2641,16 @@ browserTest("a match against the computer survives a reload", async () => {
       null,
       { timeout: 10000 },
     );
-    await page.reload();
+    // (?play=1 starts at once: the Backyard lobby is ?solo=1)
+    await page.goto(`${env.base}/p/abcdefgh?solo=1&nohowto=1${api}`);
     await ready();
     assert.equal(await page.locator("[data-test=resume]").count(), 0);
     // a new match kept, then NEW MATCH: cleared, the options card
     await page.click("[data-test=start]");
     await waitPhase(page, "aim", 10000);
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id,
+    );
     await page.reload();
     await ready();
     await page.click("[data-test=resume-new]");

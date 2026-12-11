@@ -112,8 +112,6 @@ export async function serve({
   // Every page starts its matches without the throw to go (engine 1.4) unless the test
   // is about it (togo: true here, or its own init script setting `kubb:testTogo` to
   // anything but "off"): the older tests open on the first throw's hand-off.
-  // Nor does one open the solo card under its scene picker (2.1.2, scene first) unless
-  // it is about it (its own init script setting `kubb:testScenePick`).
   // Nor does one end its matches on the badge moment (2.1.2, the MatchEnd board: it comes
   // before the winner card and waits for a tap) unless it is about badges (its prefs
   // setting `testMoment` to "on"). Nor does a new pitch's maker see the card that makes
@@ -124,8 +122,6 @@ export async function serve({
     await ctx.addInitScript((togo) => {
       if (!togo && localStorage.getItem("kubb:testTogo") === null)
         localStorage.setItem("kubb:testTogo", '"off"');
-      if (localStorage.getItem("kubb:testScenePick") === null)
-        localStorage.setItem("kubb:testScenePick", '"off"');
       if (localStorage.getItem("kubb:testMoment") === null)
         localStorage.setItem("kubb:testMoment", '"off"');
       if (localStorage.getItem("kubb:testMakePitch") === null)
@@ -646,11 +642,12 @@ export async function chooseWord(page, key, slot) {
 }
 
 // A scene plate's CHANGE, then a scene in the picker it opens, then its go button
-// (src/ui/scene-tiles.js: scenePlate, openScenePicker; 2.1.2, scene first).
+// (src/ui/scene-tiles.js: scenePlate, openScenePicker; 2.1.2, scene first), or the
+// Backyard's scene sheet's quiet DONE (src/ui/backyard.js).
 export async function pickScene(page, change, picker, value) {
   await page.click(`[data-test=${change}]`);
   await page.waitForSelector(`[data-test=${picker}]`);
   await page.click(`[data-test=${picker}] [data-value=${value}]`);
-  await page.click(`[data-test=${picker}-go]`);
+  await page.click(`[data-test=${picker}-go], [data-test=${picker}-close]`);
   await page.waitForSelector(`[data-test=${picker}]`, { state: "detached" });
 }

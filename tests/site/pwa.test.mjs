@@ -72,13 +72,14 @@ test("only the launcher and the game's pages are the app; never the embed or a r
       );
     }
   }
-  // the game's home: its line for a browser with no network and its way to install
-  // start hidden, one install box holding the button and the iPhone's words
+  // the game's home: its way to install starts hidden, one install box holding the
+  // button and the iPhone's words; with no network the list says "No signal." itself
+  // (src/ui/pick-pitch.js) and the Backyard row needs none
   const launcher = PAGES.find((p) => p.path === "/play/").render({
     config,
     assets,
   });
-  assert.match(launcher, /data-offline hidden>You are offline/);
+  assert.match(launcher, /data-test="pick-backyard"/);
   assert.equal(launcher.split("data-install ").length - 1, 1);
   assert.match(
     launcher,

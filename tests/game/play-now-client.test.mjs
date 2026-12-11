@@ -1,8 +1,9 @@
 // PLAY NOW on the landing page (the Throwing Wood 1.0 build list, "The website" 1):
 // a device with no kept match options is dropped straight into a match against the
 // computer on Park (the day scene), a Beginner computer, 2-4-6, raising by hand and
-// no wind; a device that has played before gets the options card, as ever
-// (src/main.js startSolo, src/ui/cards.js FIRST_MATCH and soloKept). The pure rule
+// no wind; a device that has played before starts at once on its kept options and
+// lineup, as the Backyard row's PLAY does (web 1.90.0; src/main.js begin,
+// src/ui/cards.js FIRST_MATCH and soloKept). The pure rule
 // runs everywhere; the browser part is skipped with a notice when Playwright's
 // Chromium is not installed.
 import { test, before, after } from "node:test";
@@ -140,17 +141,13 @@ for (const kind of ["portrait", "desktop"])
         await page.goto(env.base + "/");
         await page.click("[data-test=play-now]");
         // the first match is still in progress, kept on the device: PLAY NOW offers
-        // it back (src/game/solo-save.js); NEW MATCH opens the card
+        // it back (src/game/solo-save.js); NEW MATCH starts a new one at once, on the
+        // kept options
         await page.waitForSelector("[data-test=resume]", { timeout: 30000 });
         await page.click("[data-test=resume-new]");
-        await page.waitForSelector("[data-test=options]", { timeout: 30000 });
-        assert.equal(
-          await page.getAttribute(
-            "[data-test=solo-opt-computer] [aria-checked=true]",
-            "data-value",
-          ),
-          "beginner",
-        );
+        await waitPhase(page, "aim", 20000);
+        assert.equal(await page.locator("[data-test=options]").count(), 0);
+        assert.equal((await matchOpts(page)).computer, "beginner");
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();
@@ -159,31 +156,19 @@ for (const kind of ["portrait", "desktop"])
   );
 
 browserTest(
-  "PLAY NOW, a device that has played: the options card, its kept options on it",
+  "PLAY NOW, a device that has played: a match at once, on its kept options",
   async () => {
     const page = await playNow("desktop", {
       solo: { computer: "pro", wind: "light", scene: "neon" },
     });
     try {
-      await page.waitForSelector("[data-test=options]", { timeout: 30000 });
-      assert.equal(
-        await page.evaluate(() => window.__kubb.game.mode),
-        "practice",
+      await waitPhase(page, "aim", 20000);
+      assert.equal(await page.locator("[data-test=options]").count(), 0);
+      const opts = await matchOpts(page);
+      assert.deepEqual(
+        [opts.computer, opts.wind, opts.scene],
+        ["pro", "light", "neon"],
       );
-      assert.equal(await asksToLeave(page), false, "no match yet: no ask");
-      for (const [row, value] of [
-        ["computer", "pro"],
-        ["wind", "light"],
-        ["scene", "neon"],
-      ])
-        assert.equal(
-          await page.getAttribute(
-            `[data-test=solo-opt-${row}] [aria-checked=true]`,
-            "data-value",
-          ),
-          value,
-          row,
-        );
       assert.deepEqual(page.errors, []);
     } finally {
       await page.context().close();

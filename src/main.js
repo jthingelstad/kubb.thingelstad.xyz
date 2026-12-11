@@ -22,7 +22,7 @@
 //                      are on: src/ui/tag-page.js); a game's WATCH plays its replay here
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
-import { bot, botLevelOf, unbot } from "./ui/bot-words.js";
+import { bot, botLevelOf } from "./ui/bot-words.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
@@ -38,7 +38,7 @@ import {
 } from "./ui/cards.js";
 import { Menu } from "./ui/menu.js";
 import { openSettingsPage } from "./ui/settings.js";
-import { firstVisit, openJoinCode } from "./ui/welcome.js";
+import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
 import { kidStart } from "./game/kid-mode.js";
@@ -51,6 +51,7 @@ import { shareable } from "./net/share.js";
 import { openSheet } from "./ui/sheet.js";
 import { recordMatch } from "./net/record.js";
 import { throwEntry } from "./game/throw-level.js";
+import { lineupOf, matchTeams } from "./game/backyard.js";
 import { clientLabel, LOCATION } from "./net/sync.js";
 import {
   MATCH_OPTIONS,
@@ -65,8 +66,9 @@ import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
 import { gameInHash } from "./replay/games.js";
 import { showOnlineGames } from "./ui/online-games.js";
-import { playingNow } from "./ui/playing-now.js";
-import { findingApi } from "./net/finding.js";
+import { mountPickPitch } from "./ui/pick-pitch.js";
+import { openPitchCard } from "./ui/pitch-card.js";
+import { findingApi, houseNames } from "./net/finding.js";
 import {
   sceneFromQuery,
   sceneId,
@@ -119,7 +121,6 @@ import {
   setProfile,
 } from "./game/profile.js";
 import { bootTagPage } from "./ui/tag-page.js";
-import { findTagForm } from "./ui/find-tag.js";
 import { tagApi, tagInPath } from "./net/tags.js";
 import { kingChoices } from "./ui/king-picker.js";
 import { startReplay, problemText } from "./replay/player.js";
@@ -175,7 +176,7 @@ const observing = params.get("observe") === "1";
   else if (asked === "tv") prefs.set("cam", null);
 }
 // The test hooks (window.__kubb, the ?pitchserver= and ?api= overrides, the testTogo,
-// testScenePick, testMakePitch and testMoment prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
+// testMakePitch and testMoment prefs) are this machine's only: on 127.0.0.1 and localhost, where ?test=1 is implied.
 // The production site never honours ?test=1, so nobody can turn them on there.
 const testing =
   location.hostname === "127.0.0.1" || location.hostname === "localhost";
@@ -183,9 +184,6 @@ const testing =
 // it (the `testTogo` pref, set by tests/game/browser.mjs; honoured only where
 // `testing` is)
 const togoOff = testing && prefs.get("testTogo", null) === "off";
-// and one not about scene first opens the solo card without the scene picker over it
-// (the `testScenePick` pref, likewise)
-const scenePickOff = testing && prefs.get("testScenePick", null) === "off";
 // and one not about making a pitch makes a new one without the card that asks its
 // scene, who can find it and a PIN (2.1.2; the `testMakePitch` pref, likewise)
 const makeOff = testing && prefs.get("testMakePitch", null) === "off";
@@ -535,176 +533,86 @@ function carryLocal() {
 
 // ---------- the game's home ----------
 
-// The game's home (play.throwingwood.com/; the owner, 2026-12-04: "That should take us
-// directly to the game ... it still looks like a website"): the menu is in the page from
-// its first paint (src/site/landing.mjs homeScreen), and behind it, as on the iPhone's
-// home, the computer plays the computer in the Park, Pro against Pro, raising by
-// itself, no wind, at most 40 turns, the next match starting by itself. Scenery only:
-// no sound, no HUD, no card, nothing kept or sent. Under Reduce Motion the pitch stands
-// still. A hidden tab plays nothing.
-export const homeTune = {
-  level: "pro",
-  scene: "day",
-  maxTurns: 40,
-  nextMs: 2200, // a finished match rests this long before the next is set out
-};
-
+// The game's home (play.throwingwood.com/), Pick a pitch since 3.0 polish (Jamie,
+// 2026-12-11: "the first screen is Pick a pitch, one ranked list with the Backyard
+// first"): the page draws the title, NEW PITCH, the field, the filters and the Backyard
+// row from its first paint (src/site/landing.mjs homeScreen); src/ui/pick-pitch.js fills
+// in the list from the api. No match plays behind it any more. The engine is loaded in
+// the background only for the house pitches' names and the names in Your games.
 async function bootHome() {
   count.screen("/home");
+  const root = document.querySelector("[data-test=home]");
+  const carry = carryLocal().replace(/^\?/, "");
+  const solo = (() => {
+    try {
+      return soloSaved();
+    } catch {
+      return prefs.get("solo", null);
+    }
+  })();
+  let accountsOn = false;
+  const pick = root
+    ? mountPickPitch(root, {
+        base: apiUrl(),
+        carry,
+        sceneName: (id) => sceneName(id) ?? id,
+        saved: solo,
+        level: solo?.computer ?? null,
+        onSignIn: () =>
+          document.querySelector("[data-test=home-signin]")?.click(),
+        openCard: (row) =>
+          openPitchCard(ui, {
+            code: row.code,
+            api: apiUrl() ? findingApi({ base: apiUrl() }) : null,
+            href: `/p/${row.code}${carryLocal()}`,
+            onFaded: () => pick?.refresh(),
+            onChanged: () => pick?.refresh(),
+          }),
+      })
+    : null;
+  // who is signed in, beside NEW PITCH (src/ui/home-account.js), while accounts are on;
+  // signed out, Yours, Following and Played on ask to sign in
   socialReady().then(() => {
-    // The page paints the bot words from the first (the Words board: no "Play the
-    // computer" flash); with `bots` off they go back to today's (src/ui/bot-words.js)
-    for (const el of document.querySelectorAll(
-      '[data-test="home-solo"], [data-test="home-watch"]',
-    ))
-      el.textContent = unbot(el.textContent);
-  });
-  // who is signed in, beside the gear (Jamie, 2026-12-09: on the main screen, not only
-  // in Settings): src/ui/home-account.js, while accounts are on
-  socialReady().then(() => {
-    if (!socialOn("accounts") || !apiUrl()) return;
+    accountsOn = socialOn("accounts") && !!apiUrl();
+    if (!accountsOn) {
+      document.querySelector("[data-home-account]")?.setAttribute("hidden", "");
+      pick?.setSignedIn(false);
+      return;
+    }
     mountHomeAccount({
       el: document.querySelector("[data-home-account]"),
       api: accountApi({ base: apiUrl() }),
       turnstile: config.turnstile ?? null,
       root: ui,
+      onAccount: (a) => pick?.setSignedIn(!!a),
     }).catch((err) => console.warn("The account status did not show:", err));
-    // Find by tag (3.0): a tag typed or pasted goes to its page, /t/<TAG>
-    const find = document.querySelector("[data-find-tag]");
-    if (find) {
-      find.replaceChildren(
-        findTagForm({
-          go: (code) => location.assign(`/t/${code}${carryLocal()}`),
-        }),
-      );
-      find.hidden = false;
-    }
   });
-  // Playing now, pitches near me and the pitches you watch (2.1, while the `pitches`
-  // switch is on: src/ui/playing-now.js), in place of the open games list
-  const finding = mountPlayingNow();
-  // JOIN WITH A CODE (2.1.2, the Arriving board): the whole code or a pasted link, in
-  // one sheet over the home (src/ui/welcome.js); the local overrides travel on the link
-  const joinCode = document.querySelector("[data-join-code]");
-  if (joinCode) {
-    joinCode.hidden = false;
-    joinCode.addEventListener("click", () =>
-      openJoinCode(ui, {
-        go: (code) => {
-          const carry = testing
-            ? ["pitchserver", "api", "social"]
-                .filter((k) => params.get(k))
-                .map((k) => `${k}=${encodeURIComponent(params.get(k))}`)
-                .join("&")
-            : "";
-          location.assign(`/p/${code}${carry ? `?${carry}` : ""}`);
-        },
-      }),
-    );
-  }
   // Your online games (#games): from the device's list at once, the names judged
   // again once the engine is here
   showOnlineGames(document);
-  let game = null;
+  let engine = null;
   try {
-    const engine = await makeEngine();
-    const cards = new Cards(ui);
-    game = new Game({
-      engine,
-      canvas,
-      ui,
-      sound: null,
-      cards,
-      neighbours: null,
-    });
+    engine = await makeEngine();
   } catch (err) {
-    // the menu works without it: the pitch behind simply stays empty
-    console.warn("The match behind the home screen did not start:", err);
-    document.body.dataset.ready = "1";
-    return;
+    console.warn("The engine did not load on the home:", err);
   }
-  finding.then((f) => {
-    f?.setEngine(game.engine);
-    f?.setGame?.(game);
-  });
-  showOnlineGames(document, { names: game.names });
-  addEventListener("hashchange", () => {
-    if (location.hash === "#games")
-      showOnlineGames(document, { names: game.names });
-  });
-  game.noCards = true;
-  game.scenery = true;
-  game.seat = { sides: [], cpu: true };
-  game.localSide = null;
-  game.fastCpu = false;
-  game.onError = (err) => console.warn("The home screen's match stopped:", err);
-  let first = "A";
-  let timer = null;
-  const play = () => {
-    clearTimeout(timer);
-    timer = null;
-    const team = (name) => ({
-      name,
-      players: [{ name, level: homeTune.level }],
+  if (engine) {
+    pick?.setHouse(houseNames(engine));
+    const judged = (() => {
+      try {
+        return namesOf(engine);
+      } catch {
+        return null;
+      }
+    })();
+    showOnlineGames(document, { names: judged });
+    addEventListener("hashchange", () => {
+      if (location.hash === "#games")
+        showOnlineGames(document, { names: judged });
     });
-    game.newMatch({
-      seed: Math.floor(Math.random() * 2 ** 31),
-      teams: { A: team("North"), B: team("South") },
-      cpu: "both",
-      ...(takesComputer() ? { computer: homeTune.level } : {}),
-      first,
-      raising: "auto",
-      wind: "off",
-      ...sceneOpt(homeTune.scene),
-      maxTurns: homeTune.maxTurns,
-      start: startStamp(new Date()),
-    });
-    first = first === "A" ? "B" : "A";
-  };
-  const still = !!game.reducedMotion?.matches;
-  if (still) game.newPractice(sceneOpt(homeTune.scene));
-  else {
-    game.onNeed = (need) => {
-      if (need.kind === "over") timer = setTimeout(play, homeTune.nextMs);
-    };
-    play();
   }
-  game.start();
-  document.body.classList.add("home-live");
-  if (testing) window.__kubb = { config, engine: game.engine, game, counted };
+  if (testing) window.__kubb = { config, engine, pick, counted };
   document.body.dataset.ready = "1";
-}
-
-// The game's home's Playing now (src/ui/playing-now.js), once the switches have
-// answered and only while `pitches` is on: the open games list in #online goes, and
-// this takes its place. Resolves the panel, or null.
-async function mountPlayingNow() {
-  await socialReady();
-  const server = pitchUrl();
-  if (!socialOn("pitches") || !server) return null;
-  const online = document.getElementById("online");
-  if (!online) return null;
-  online.querySelector("[data-pitchserver]")?.remove();
-  const base = config.apiUrl ?? null;
-  let signedIn = false;
-  if (socialOn("accounts") && base)
-    signedIn = !!(await accountApi({ base })
-      .me()
-      .catch(() => null));
-  // the local overrides travel on the links, as public/js/open-games.js carries them
-  const carry = testing
-    ? ["pitchserver", "api", "social"]
-        .filter((k) => params.get(k))
-        .map((k) => `${k}=${encodeURIComponent(params.get(k))}`)
-        .join("&")
-    : "";
-  return playingNow(online, {
-    pitchUrl: server,
-    carry,
-    api: base ? findingApi({ base }) : null,
-    signedIn,
-    sheetRoot: ui,
-  });
 }
 
 // The signed-in player's profile name (src/game/profile.js), asked of the api once a
@@ -1073,25 +981,22 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   // on the share card) only when that card's SHARE is pressed (src/ui/share.js). Not
   // while watching the computer against itself (docs/REEL.md), nor in practice.
   let share = null;
-  const options = ({ sceneFirst = false } = {}) =>
+  // the Backyard lobby (3.0 polish, src/ui/backyard.js): you and bots, this device
+  const options = () =>
     cards.options((o) => play(o), {
-      sceneFirst,
       home,
-      // and your name, this device's too: a generated one, shown plain and changed in
-      // Settings (SETTINGS; Jamie, 2026-12-10: a guest's name changes only there);
-      // signed in with a profile, the profile's name
-      names: game.names,
+      // your name: signed in with a profile, the profile's, with its face; else the
+      // device's generated one (it changes in Settings)
       name: game.playerName,
-      setName: (t) => game.setPlayerName(t),
       onName: (f) => game.onPlayerName(f),
-      settings: menu ? () => menu.settingsAlone() : null,
       profile: profileName(),
+      king: profileKing(),
       onProfile,
-      // the Scene row: ?scene= over the saved one; the pitch behind shows the pick
+      // ?scene= over the saved one; the pitch behind shows the pick
       scene: asked,
       onScene: (id) => game.showScene(id),
-      // the Scene tiles' pictures are the game's own drawing of the pitch
       game,
+      takesThrow: takesThrow(),
     });
   const play = async (o) => {
     share?.destroy();
@@ -1104,27 +1009,20 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     // (engine 3.0.1 on) or made; else the device's (src/game/profile.js playedName)
     const you = playedName(game.names, profileName(), o.name);
     const now = new Date();
+    // the Backyard's lineup (src/game/backyard.js): 1 v 1 is the match against the
+    // computer as it always was; bigger sides seat each bot as a computer player
+    const side = matchTeams(o.lineup ?? lineupOf(o), {
+      name: you,
+      level: game.level,
+      // the person's throw (engine 1.3 on): this game's, from the Backyard, else the
+      // device's
+      ...throwEntry(o.throw ?? game.throwLevel, takesThrow()),
+    });
     game.newMatch({
       seed: Math.floor(Math.random() * 2 ** 31),
-      teams: {
-        A: {
-          name: you,
-          players: [
-            {
-              name: you,
-              level: game.level,
-              // the person's throw (engine 1.3 on), the device's
-              ...throwEntry(game.throwLevel, takesThrow()),
-            },
-          ],
-        },
-        B: {
-          name: "Computer",
-          players: [{ name: "Computer", level: o.computer }],
-        },
-      },
-      cpu: "B",
-      ...(takesComputer() ? { computer: o.computer } : {}),
+      teams: side.teams,
+      ...(side.cpu ? { cpu: side.cpu } : {}),
+      ...(takesComputer() ? { computer: side.computer } : {}),
       ...sceneOpt(o.scene),
       first: "A",
       opening: o.opening,
@@ -1250,19 +1148,22 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     });
   };
   const begin = () => {
-    // PLAY NOW on the landing page (?play=1, src/site/landing.mjs): a device with no
-    // kept match options plays at once on FIRST_MATCH, kept as the card's options as
-    // START keeps them, so the next PLAY NOW opens the card; else the card as ever.
-    if (params.get("play") === "1" && !soloKept(prefs.get("solo", null))) {
-      prefs.set("solo", FIRST_MATCH);
-      play({ ...FIRST_MATCH, name: game.playerName });
+    // PLAY on the Backyard's row (?play=1, Pick a pitch): at once, on the lineup and
+    // options kept last time; a device with none plays FIRST_MATCH, kept as the lobby
+    // keeps its options, so the next open of the Backyard shows them
+    if (params.get("play") === "1") {
+      const first = !soloKept(prefs.get("solo", null));
+      if (first) prefs.set("solo", FIRST_MATCH);
+      const o = first
+        ? FIRST_MATCH
+        : soloSaved(asked ? { scene: asked } : null);
+      play({ ...o, name: game.playerName });
       return;
     }
-    // a pitch behind the options card
+    // the pitch behind the Backyard
     const kept = soloSaved(asked ? { scene: asked } : null);
     game.newPractice({ surface: kept.surface, ...sceneOpt(kept.scene) });
-    // scene first (2.1.2): the picker, unless the address asked for a scene
-    options({ sceneFirst: !asked && !scenePickOff });
+    options();
   };
   const resume = async (offered) => {
     if (!(await own(offered.id))) return begin();

@@ -144,69 +144,94 @@ async function makePitch(
 
 const close = (...pages) => Promise.all(pages.map((p) => p.context().close()));
 
-browserTest(
-  "switch off: the home keeps its open games list, a pitch joins with revision 2",
-  async () => {
-    const page = await newPage(undefined, { off: true });
-    try {
-      await page.goto(`${env.base}/play/?${over("")}`);
-      await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
-      assert.equal(await page.$("[data-test=playing-now]"), null);
-      assert.ok(await page.$("#online [data-pitchserver]"));
-      const code = makePitchCode();
-      await openPitch(page, code, "");
-      assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 2);
-      assert.equal(await page.$("[data-test=seat-bot]"), null);
-      assert.equal(
-        await page.$eval("[data-test=lobby-finding]", (e) => e.hidden),
-        true,
-      );
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await close(page);
-    }
-  },
-);
+// Pick a pitch's list (GET /api/pitches/list, src/ui/pick-pitch.js) answered by a route
+// mock: the api's list is its own tests' (tests/api/); here the page's side of it.
+async function mockList(page, answer) {
+  const asked = [];
+  await page.route("**/api/pitches/list**", async (route) => {
+    const q = Object.fromEntries(new URL(route.request().url()).searchParams);
+    asked.push(q);
+    const a = await answer(q);
+    await route.fulfill({
+      status: a?.status ?? 200,
+      contentType: "application/json",
+      body: JSON.stringify(a?.status ? a.body : a),
+    });
+  });
+  return asked;
+}
+const listRow = (over) => ({
+  tag: null,
+  name: null,
+  scene: "day",
+  mode: "open",
+  house: null,
+  level: null,
+  pin: false,
+  quick: false,
+  players: 0,
+  watchers: 0,
+  seats: 0,
+  free: 0,
+  state: "lobby",
+  friends: [],
+  games: 0,
+  why: "open",
+  ...over,
+});
+const listOf = (pitches) => ({
+  pitches,
+  next: null,
+  total: pitches.length,
+  fallback: [],
+});
 
+browserTest("switch off: a pitch joins with revision 2", async () => {
+  const page = await newPage(undefined, { off: true });
+  try {
+    const code = makePitchCode();
+    await openPitch(page, code, "");
+    assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 2);
+    assert.equal(await page.$("[data-test=seat-bot]"), null);
+    assert.equal(
+      await page.$eval("[data-test=lobby-finding]", (e) => e.hidden),
+      true,
+    );
+    assert.deepEqual(page.errors, []);
+  } finally {
+    await close(page);
+  }
+});
 browserTest(
-  "switch on: Playing now shows the three house pitches by name, and one opens",
+  "switch on: a house pitch on Pick a pitch goes by the engine's name, and opens at its level",
   async () => {
     const page = await newPage();
     try {
-      await page.goto(`${env.base}/play/?${over("pitches")}#online`);
-      await page.waitForSelector("[data-test=playing-now]", { timeout: 30000 });
-      // the classic list gives way
-      assert.equal(await page.$("#online [data-pitchserver]"), null);
+      await mockList(page, () =>
+        listOf([
+          listRow({
+            code: "kubbhaus2cub",
+            house: "club",
+            level: "club",
+            seats: 12,
+            free: 12,
+            why: "house",
+          }),
+        ]),
+      );
+      await page.goto(`${env.base}/play/?${over("pitches")}`);
+      const row = '[data-test=pick-row][data-code="kubbhaus2cub"]';
+      await page.waitForSelector(row, { timeout: 30000 });
+      // the house's name comes once the engine has loaded (pitch.houseNames)
       await page.waitForFunction(
-        () =>
-          document.querySelectorAll("[data-test=find-house] li").length === 3,
+        (r) =>
+          document.querySelector(`${r} .pick-row-name`)?.textContent ===
+          "Clubhouse Green",
+        row,
+        { timeout: 30000 },
       );
-      await page.waitForFunction(() =>
-        document
-          .querySelector("[data-test=find-house]")
-          .textContent.includes("Sapling Meadow"),
-      );
-      const rows = await page.$$eval("[data-test=find-house] li", (els) =>
-        els.map((e) => [e.dataset.level, e.dataset.pitch, e.textContent]),
-      );
-      assert.deepEqual(
-        rows.map((r) => r[0]),
-        ["beginner", "club", "pro"],
-      );
-      assert.equal(rows[1][1], "kubbhaus2cub");
-      assert.ok(rows[1][2].includes("Clubhouse Green · Club"), rows[1][2]);
-      assert.ok(rows[1][2].includes("Nobody on now"));
-      // signed out, no location shared: near me asks for it, and asks the browser nothing
-      assert.ok(
-        (await page.textContent("[data-test=find-near-status]")).includes(
-          "Use your location",
-        ),
-      );
-      assert.equal(
-        await page.$eval("[data-test=find-near-use]", (e) => e.hidden),
-        false,
-      );
-      await page.click("[data-test=house-club]");
+      assert.match(await page.textContent(row), /House · Club/);
+      await page.click(`${row} [data-test=pick-row-join]`);
       await page.waitForSelector("[data-test=lobby]", { timeout: 30000 });
       await page.waitForFunction(
         () => window.__kubb.pitch?.state().status === "open",
@@ -230,7 +255,6 @@ browserTest(
     }
   },
 );
-
 browserTest(
   "a signed-in player's card shows to the others, in the lobby and its player sheet",
   async () => {
@@ -395,26 +419,29 @@ browserTest(
       assert.deepEqual(kept.point, { lat: 44.98, lon: -93.27 });
       assert.equal(kept.listed, true);
 
-      // signed out, the browser already sharing: near me lists it at once
-      await nearby.goto(`${env.base}/play/?${over("pitches")}#online`);
-      await nearby.waitForFunction(
-        (c) =>
-          [...document.querySelectorAll("[data-test=find-near] li")].some(
-            (li) => li.querySelector(`a[href*="${c}"]`),
-          ),
-        code,
-        { timeout: 30000 },
+      // signed out, the browser already sharing: Near me asks the list by the device's
+      // point, to 0.01 degree, and the row says how far
+      const asked = await mockList(nearby, (q) =>
+        q.filter === "near"
+          ? listOf([listRow({ code, name: "Acorn Green", games: 3, km: 3.6 })])
+          : listOf([]),
       );
-      const line = await nearby.textContent("[data-test=find-near]");
-      assert.match(line, /4 km/); // 44.98, -93.27 to 44.95, -93.25
-      assert.match(
-        await nearby.textContent("[data-test=find-near-how]"),
-        /where you are/,
+      await nearby.goto(`${env.base}/play/?${over("pitches")}`);
+      await nearby.waitForSelector("[data-test=pick-filter-near]", {
+        timeout: 30000,
+      });
+      await nearby.click("[data-test=pick-filter-near]");
+      const row = `[data-test=pick-row][data-code="${code}"]`;
+      await nearby.waitForSelector(row);
+      assert.deepEqual(
+        {
+          filter: asked.at(-1).filter,
+          lat: asked.at(-1).lat,
+          lon: asked.at(-1).lon,
+        },
+        { filter: "near", lat: "44.95", lon: "-93.25" },
       );
-      assert.equal(
-        await nearby.$eval("[data-test=find-near-use]", (e) => e.hidden),
-        true,
-      );
+      assert.match(await nearby.textContent(row), /4 km/);
       assert.deepEqual(maker.errors, []);
       assert.deepEqual(nearby.errors, []);
     } finally {
@@ -1289,12 +1316,13 @@ browserTest(
 );
 
 browserTest(
-  "your pitches (3.0): the list on the home, a pitch's card, the owner's PIN and PULL UP STAKES",
+  "your pitches (3.0): Yours on Pick a pitch, a pitch's card, the owner's PIN and PULL UP STAKES",
   async () => {
     const maker = await newPage("Mighty Maple");
     const other = await newPage("Bold Birch");
     const headers = { origin: env.base };
-    const home = `${env.base}/play/?${over("pitches,accounts")}#online`;
+    const home = `${env.base}/play/?${over("pitches,accounts")}`;
+    let yours = [];
     try {
       await signIn(maker, testAddress("yours-maker"), "Mighty Maple");
       await signIn(other, testAddress("yours-other"), "Bold Birch");
@@ -1313,20 +1341,36 @@ browserTest(
       );
       assert.ok(follow.status() < 300, await follow.text());
 
-      // the maker's home: the pitch, marked YOURS, its scene first
-      await maker.goto(home);
-      await maker.waitForSelector(
-        `[data-test=find-yours] li[data-code="${code}"]`,
-        { timeout: 30000 },
+      // the maker's Yours: the row the api sends, by its tag
+      yours = [
+        listRow({
+          code,
+          tag,
+          scene: "night",
+          pin: true,
+          mine: true,
+          why: "yours",
+        }),
+      ];
+      const asked = await mockList(maker, (q) =>
+        q.filter === "yours" ? listOf(yours) : listOf([]),
       );
-      const row = `[data-test=find-yours] li[data-code="${code}"]`;
-      assert.ok(await maker.$(`${row} [data-test=find-mine]`));
-      assert.equal(await maker.$(`${row} [data-test=find-unwatch]`), null);
-      assert.ok((await maker.textContent(row)).includes(tag));
-      assert.match(await maker.textContent(row), /No games yet/);
+      await maker.goto(home);
+      await maker.waitForSelector("[data-test=home-account-card]", {
+        timeout: 30000,
+      });
+      await maker.click("[data-test=pick-filter-yours]");
+      const row = `[data-test=pick-row][data-code="${code}"]`;
+      await maker.waitForSelector(row, { timeout: 30000 });
+      assert.equal(asked.at(-1).filter, "yours");
+      assert.equal(await maker.textContent(`${row} .pick-row-name`), tag);
+      assert.match(
+        await maker.textContent(row),
+        /Camping · .*PIN.* · no games yet/,
+      );
       // its card: its tag as its title (shown once), scene and mode, no regulars yet,
       // the PIN for the owner
-      await maker.click(`${row} [data-test=find-yours-card]`);
+      await maker.click(`${row} [data-test=pick-row-card]`);
       await maker.waitForSelector("[data-test=pitch-card-name]");
       assert.equal(await maker.textContent("[data-test=pitch-card-name]"), tag);
       assert.equal(await maker.$("[data-test=pitch-card-tag]"), null);
@@ -1361,39 +1405,36 @@ browserTest(
       await maker.click("[data-test=stakes-no]");
       await maker.waitForSelector("[data-test=pitch-card-pin]");
       await maker.click("[data-test=pitch-card-stakes]");
+      yours = [];
       await maker.click("[data-test=stakes-yes]");
       await maker.waitForSelector("[data-test=pitch-card-faded]");
       assert.equal(await maker.$("[data-test=pitch-card-open]"), null);
       assert.equal(await maker.$("[data-test=pitch-card-stakes]"), null);
-      // faded at once: the record says so, and the list lets it go
+      // faded at once: the record says so, and the list is asked again
       const rec = await maker.request.get(`${env.base}/api/pitch/${code}`, {
         headers,
       });
       assert.ok((await rec.json()).pitch.faded);
       await maker.click("[data-test=pitch-card-done]");
-      await maker.waitForFunction(
-        (c) =>
-          !document.querySelector(
-            `[data-test=find-yours] li[data-code="${c}"]`,
-          ),
-        code,
-      );
+      await maker.waitForSelector("[data-test=pick-empty]");
       assert.match(
-        await maker.textContent("[data-test=find-yours-status]"),
+        await maker.textContent("[data-test=pick-empty]"),
         /No pitches yet/,
       );
 
-      // signed out: no list
+      // signed out: Yours asks to sign in
       const guest = await newPage("Jolly Pine");
       try {
+        await mockList(guest, () => ({
+          status: 401,
+          body: { error: "signed-out" },
+        }));
         await guest.goto(home);
-        await guest.waitForSelector("[data-test=playing-now]", {
+        await guest.waitForSelector("[data-test=pick-filter-yours]", {
           timeout: 30000,
         });
-        assert.equal(
-          await guest.$eval("[data-test=find-yours-box]", (e) => e.hidden),
-          true,
-        );
+        await guest.click("[data-test=pick-filter-yours]");
+        await guest.waitForSelector("[data-test=pick-signed-out]");
       } finally {
         await close(guest);
       }
@@ -1405,7 +1446,7 @@ browserTest(
 );
 
 browserTest(
-  "your pitches (3.0): a pitch you follow has UNFOLLOW, and its card no PIN and no PULL UP STAKES",
+  "your pitches (3.0): a pitch you follow, from Following: its card has no PIN and no PULL UP STAKES",
   async () => {
     const maker = await newPage("Mighty Maple");
     const other = await newPage("Bold Birch");
@@ -1427,12 +1468,30 @@ browserTest(
       await other.request.put(`${env.base}/api/account/watch/${code}`, {
         headers,
       });
-      await other.goto(`${env.base}/play/?${over("pitches,accounts")}#online`);
-      const row = `[data-test=find-yours] li[data-code="${code}"]`;
+      await mockList(other, (q) =>
+        q.filter === "following"
+          ? listOf([
+              listRow({
+                code,
+                name: "Acorn Green",
+                scene: "beach",
+                mode: "invite",
+                pin: true,
+                followed: true,
+              }),
+            ])
+          : listOf([]),
+      );
+      await other.goto(`${env.base}/play/?${over("pitches,accounts")}`);
+      await other.waitForSelector("[data-test=home-account-card]", {
+        timeout: 30000,
+      });
+      await other.click("[data-test=pick-filter-following]");
+      const row = `[data-test=pick-row][data-code="${code}"]`;
       await other.waitForSelector(row, { timeout: 30000 });
-      assert.equal(await other.$(`${row} [data-test=find-mine]`), null);
-      assert.ok(await other.$(`${row} [data-test=find-unwatch]`));
-      await other.click(`${row} [data-test=find-yours-card]`);
+      // follow is on the card alone: the row has none
+      assert.equal(await other.$(`${row} [data-test*=follow]`), null);
+      await other.click(`${row} [data-test=pick-row-card]`);
       await other.waitForSelector("[data-test=pitch-card-name]");
       assert.equal(
         await other.textContent("[data-test=pitch-card-line]"),
@@ -1441,19 +1500,13 @@ browserTest(
       assert.equal(await other.$("[data-test=pitch-card-pin]"), null);
       assert.equal(await other.$("[data-test=pitch-card-stakes]"), null);
       assert.ok(await other.$("[data-test=pitch-card-open]"));
-      // Escape closes it
+      // Escape closes it (the focus moves into the card on the next frame)
+      await other.waitForFunction(() =>
+        document.activeElement?.closest("[data-test=pitch-card]"),
+      );
       await other.keyboard.press("Escape");
       await other.waitForFunction(
         () => !document.querySelector("[data-test=pitch-card]"),
-      );
-      // UNFOLLOW: it leaves the list
-      await other.click(`${row} [data-test=find-unwatch]`);
-      await other.waitForFunction(
-        (c) =>
-          !document.querySelector(
-            `[data-test=find-yours] li[data-code="${c}"]`,
-          ),
-        code,
       );
       assert.deepEqual(other.errors, []);
     } finally {

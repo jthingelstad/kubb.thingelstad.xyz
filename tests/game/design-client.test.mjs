@@ -64,7 +64,7 @@ async function floor(page, sel, { coarse = false } = {}) {
 }
 
 browserTest(
-  "Play the computer: the name row, Throw, Scene tiles, Computer level, Opening, Raising, Wind, Throw to go; no Surface or Kubbs; HOME quiet at the left, START go at the right",
+  "the Backyard (3.0 polish, the Backyard board): the scene, Team A with you and your throw, Team B's bots with their Level, ADD A BOT, SIDES, the game line; BACK quiet, PLAY the one go",
   async () => {
     const page = await open(env, "/p/abcdefgh?solo=1", "portrait", {
       prefs: { ...PREFS, solo: { set: "usa", wind: "light" } },
@@ -72,47 +72,63 @@ browserTest(
     try {
       await page.waitForSelector("[data-test=options]");
       const rows = () =>
-        page.$$eval("[data-test=options] [data-test^=solo-]", (els) =>
+        page.$$eval("[data-test=options] [data-test]", (els) =>
           els
+            .filter((e) => e.offsetParent)
             .map((e) => e.dataset.test)
-            .filter((t) => /^solo-(you|opt-[a-z]+)$/.test(t)),
+            .filter((t) =>
+              /^(solo-scene|start|by-(team-[AB]|you|throw|add|seat-[AB]\d|level-[AB]\d|sides|game-line|options))$/.test(
+                t,
+              ),
+            ),
         );
-      // the engine's card for the scene (pitch.optionRows): Park has no Surface row
-      assert.deepEqual(await rows(), [
-        "solo-opt-scene",
-        "solo-you",
-        "solo-opt-throw",
-        "solo-opt-computer",
-        "solo-opt-opening",
-        "solo-opt-raising",
-        "solo-opt-wind",
-        "solo-opt-togo",
-      ]);
-      // Black & White is grass alone (engine 1.10.0: a scene, its surface and its set
-      // are one unit): no Surface row there either
+      const BACKYARD = [
+        "solo-scene",
+        "by-team-A",
+        "by-you",
+        "by-throw",
+        "by-add",
+        "by-team-B",
+        "by-seat-B1",
+        "by-level-B1",
+        "by-sides",
+        "by-game-line",
+        "by-options",
+        "start",
+      ];
+      assert.deepEqual(await rows(), BACKYARD);
+      // the game's rows are the engine's for the scene (pitch.optionRows), in a sheet
+      // on a phone; Black & White is grass alone: no Surface row there either
       await pickScene(page, "solo-scene-change", "solo-scene-picker", "bw");
-      assert.deepEqual(await rows(), [
-        "solo-opt-scene",
-        "solo-you",
-        "solo-opt-throw",
-        "solo-opt-computer",
-        "solo-opt-opening",
-        "solo-opt-raising",
-        "solo-opt-wind",
-        "solo-opt-togo",
-      ]);
+      assert.deepEqual(await rows(), BACKYARD);
+      await page.click("[data-test=by-options]");
+      await page.waitForSelector("[data-test=by-options-sheet]");
+      assert.deepEqual(
+        await page.$$eval(
+          "[data-test=by-options-sheet] [data-test^=solo-opt-]",
+          (els) =>
+            els
+              .map((e) => e.dataset.test)
+              .filter((t) => /^solo-opt-[a-z]+$/.test(t)),
+        ),
+        [
+          "solo-opt-opening",
+          "solo-opt-raising",
+          "solo-opt-wind",
+          "solo-opt-togo",
+        ],
+      );
+      await page.click("[data-test=by-options-sheet-close]");
       await pickScene(page, "solo-scene-change", "solo-scene-picker", "day");
       assert.equal(await page.locator("[data-test=solo-opt-set]").count(), 0);
-      // the foot: HOME quiet first, START the one go, last
-      const foot = await page.$$eval(
-        "[data-test=options] .card-foot .btn",
-        (bs) => bs.map((b) => [b.textContent, b.className]),
+      // BACK quiet first, PLAY the one go, last
+      const btns = await page.$$eval("[data-test=options] .btn", (bs) =>
+        bs.map((b) => [b.textContent, b.className]),
       );
-      assert.equal(foot.length, 2);
-      assert.equal(foot[0][0], "HOME");
-      assert.match(foot[0][1], /\bquiet\b/);
-      assert.equal(foot[1][0], "START");
-      assert.match(foot[1][1], /\bgo\b/);
+      assert.equal(btns[0][0], "Back");
+      assert.match(btns[0][1], /\bquiet\b/);
+      assert.equal(btns.at(-1)[0], "Play");
+      assert.match(btns.at(-1)[1], /\bgo\b/);
       const f = await floor(page, "[data-test=options]", { coarse: true });
       assert.deepEqual(f.small, [], "nothing under 14 px");
       assert.deepEqual(f.short, [], "every control 48 px to a finger");
@@ -144,8 +160,10 @@ browserTest(
     try {
       await page.click("[data-test=start]");
       await page.waitForFunction(() => window.__kubb.game.mode === "match");
-      await page.waitForFunction(
-        () => document.querySelector("[data-test=rail-what]")?.textContent,
+      await page.waitForFunction(() =>
+        document
+          .querySelector("[data-test=rail-what]")
+          ?.textContent.startsWith("Turn"),
       );
       const h = await page.evaluate(() => {
         const q = (t) => document.querySelector(`[data-test=${t}]`);
