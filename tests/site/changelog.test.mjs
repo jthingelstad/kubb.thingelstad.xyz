@@ -182,6 +182,12 @@ test("titles, anchors and the small line", () => {
     playingNow([pitchside])[0].lines[0].text,
     "1.0.0 on the App Store",
   );
+  // "playing now" is the apps' label: one number when the web's and its engine's match
+  const line = (version, engine) =>
+    playingNow([{ part: "web", version, engine }]).find((n) => n.part === "web")
+      .lines[0].text;
+  assert.equal(line("3.0.4", "3.0.3"), "3.0.4 (3.0.3)");
+  assert.equal(line("3.1.0", "3.1.0"), "3.1.0");
   const eng = { part: "engine", version: "1.4.1", throws: "same" };
   assert.equal(entryMeta(eng), "Every throw lands as before.");
   assert.equal(
