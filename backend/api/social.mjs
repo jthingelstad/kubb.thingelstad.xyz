@@ -313,12 +313,8 @@ async function logGame(
   // seats claimed so far)
   for (const [id, side] of sideOf) {
     const next = row(id, "pitch", side);
-    // a claim's rewrite keeps a result the verify has written already
-    if (only && typeof next.won !== "boolean") {
-      const had = await store.get(next.pk, sk);
-      if (typeof had?.won === "boolean") next.won = had.won;
-    }
-    await store.put(next);
+    if (only) await mergeLogRow(store, next);
+    else await store.put(next);
   }
   if (!only)
     for (const id of watched)
@@ -359,6 +355,49 @@ async function logGame(
 
 // seconds a claimed pair's marker is kept (badges.mjs BADGE_LIMITS.factsTtl)
 const PAIR_TTL = 8 * 24 * 3600;
+
+// A claim's rewrite of a log row: merged with the row that is there, never losing a
+// seat account another claim wrote or a result the verify wrote, by a revision each
+// write moves on (claims at once retry; a few tries, then the row stays as it is).
+async function mergeLogRow(store, next) {
+  const { pk, sk } = next;
+  for (let tries = 0; tries < 5; tries++) {
+    const had = await store.get(pk, sk);
+    if (!had) {
+      if (await store.put({ ...next, rev: 1 }, { ifAbsent: true })) return;
+      continue;
+    }
+    const seats = {};
+    for (const side of ["A", "B"]) {
+      const ours = Array.isArray(next.seats?.[side]) ? next.seats[side] : [];
+      const theirs = Array.isArray(had.seats?.[side]) ? had.seats[side] : [];
+      seats[side] = Array.from(
+        { length: Math.max(ours.length, theirs.length) },
+        (_, i) =>
+          ours[i]?.acct
+            ? ours[i]
+            : theirs[i]?.acct
+              ? theirs[i]
+              : (ours[i] ?? theirs[i] ?? {}),
+      );
+    }
+    const won =
+      typeof next.won === "boolean"
+        ? next.won
+        : typeof had.won === "boolean"
+          ? had.won
+          : null;
+    const rev = Number.isSafeInteger(had.rev) ? had.rev : 0;
+    const { pk: _pk, sk: _sk, ...fields } = next;
+    const done = await store.edit(
+      pk,
+      sk,
+      { set: { ...fields, seats, won, rev: rev + 1 } },
+      rev ? { equals: { rev } } : { missing: ["rev"] },
+    );
+    if (done) return;
+  }
+}
 
 // The winner of a kept pitch game from its final snapshot, or null.
 function winnerOf(item) {
