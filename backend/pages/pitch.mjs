@@ -15,6 +15,7 @@
 import { gunzipSync } from "node:zlib";
 import { reelPath } from "../reels/tag.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
+import { typedShown } from "../typed-shown.mjs";
 import { replayOpen } from "../../src/replay/window.js";
 import { botName, botTeam } from "../bot-name.mjs";
 
@@ -52,9 +53,15 @@ const name = (s, fallback) =>
 
 // A side's name as the link shows it: a generated team name, or (a side of one) its
 // player's, or one of the engine's defaults; anything else is left off for the side's
-// default (the engine's docs/NAMES.md section 6: the pitch card image).
-const teamName = (s, players, fallback) =>
-  NAMES.teamPasses(s, players) ? s : fallback;
+// default (the engine's docs/NAMES.md section 6: the pitch card image). A side of one's
+// typed name (3.0) shows when it is the match's start's own (`vouched`: the pitch server
+// took it there only from that player's signed card, backend/pitch-server/core.mjs
+// badNames), never on a snapshot's word alone.
+const teamName = (s, players, fallback, vouched = null) =>
+  NAMES.teamPasses(s, players) ||
+  (players === 1 && s === vouched && hostShown(s))
+    ? s
+    : fallback;
 
 // The kept replay is this match's own: the same pitch object (`made`) and match number.
 // A rematch that is still in play, or one that ended before its replay was kept,
@@ -171,15 +178,19 @@ export function pitchState({
 }
 
 // A pitch made (its `open` record: { made, host }) and not yet played since: { state:
-// "waiting", v, host }, the host's name only when it is a generated player name.
+// "waiting", v, host }, the host's name only when it is a generated player name or (pitch
+// server 30 on) the typed name of the host's signed card: the api judged it before
+// signing the card, so it is held here to the outline and the never-fine words alone
+// (Jamie, 2026-12-10: account holders are their own name everywhere).
+export const hostShown = (host) =>
+  typeof host === "string" &&
+  (NAMES.passes("player", host) || typedShown(host));
+
 function openOf(open, state, kept, place) {
   if (!open || !finite(open.made)) return null;
   const later = (m) => !m || !finite(m.made) || open.made > m.made;
   if (!later(state) || !later(kept)) return null;
-  const host =
-    typeof open.host === "string" && NAMES.passes("player", open.host)
-      ? open.host
-      : null;
+  const host = hostShown(open.host) ? open.host : null;
   const pitch = placeName(place);
   return { state: "waiting", v: open.made, host, ...(pitch ? { pitch } : {}) };
 }
@@ -372,7 +383,12 @@ function fromSnap(snapText, names) {
   const side = (k) => {
     const t = g.teams?.[k];
     const n = Array.isArray(t?.players) ? t.players.length : 1;
-    return teamName(name(t?.name ?? names?.[k], ""), n, `Team ${k}`);
+    return teamName(
+      name(t?.name ?? names?.[k], ""),
+      n,
+      `Team ${k}`,
+      names?.[k] ?? null,
+    );
   };
   const teams = { A: side("A"), B: side("B") };
   return {

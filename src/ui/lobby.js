@@ -849,6 +849,11 @@ export class Lobby {
   }
 
   // The device's name changed (in MENU, or picked here): the row says it.
+  // the signed-in player's card name (Pitch.setCardName), or null for the guest's row
+  setProfile(p) {
+    this.you.setProfile(p);
+  }
+
   setName(v) {
     this.you.setName(v);
   }

@@ -87,6 +87,7 @@ import { pinGate, pinRow } from "../ui/pin.js";
 import { makePitchCard } from "../ui/make-pitch.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
+import { onProfile, profileName } from "../game/profile.js";
 import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
@@ -134,6 +135,7 @@ import {
   typedSafe,
   checkedLineup,
   lineupFor,
+  withCardNames,
   spinPitchName,
   themedEngine,
   themesSafe,
@@ -477,6 +479,17 @@ export class Pitch {
     // a signed-in player is their card's name on the pitch, typed (3.0) or made; the
     // device's name is a guest's
     this.cardName = cardName;
+    if (this.cardKeep) {
+      // a card that came after the wait: the pitch is joined again with it (cardCame)
+      if (!cardName)
+        this.cardKeep.ensure().then(
+          (t) => this.cardCame(t),
+          () => {},
+        );
+      // a profile made, saved or signed out of in Settings while here (Codex on #395):
+      // a new card, and the lobby's and welcome's name with it
+      this.stopProfile = onProfile(() => this.profileChanged());
+    }
     try {
       this.room = connect({
         url: this.pitchUrl,
@@ -1063,6 +1076,45 @@ export class Pitch {
     const u = new URL(location.href);
     u.pathname = `/p/${go}`;
     goTo(u.toString());
+  }
+
+  // The card's name, everywhere this page shows the player's own (the lobby's and the
+  // welcome card's You row, ownName and what is sent as me.name).
+  setCardName(n) {
+    this.cardName = n;
+    this.lobby?.setProfile?.(n);
+    this.welcome?.setProfile?.(n);
+    this.shownCache = null;
+    this.sayName();
+    if (this.mode === "lobby") this.renderLobby();
+  }
+
+  // The card asked for at the join came after the wait (tune.cardWaitMs): its name, and
+  // the pitch joined again with it, so the others see the card and its games carry the
+  // account.
+  cardCame(token) {
+    const n = cardPayload(token)?.name ?? null;
+    if (!n || n === this.cardName || this.wentOn) return;
+    this.setCardName(n);
+    this.room?.rejoin();
+  }
+
+  // The profile changed in Settings (src/game/profile.js): signed in, a new profile, a
+  // name saved, or signed out. A fresh card (none when signed out) and the pitch joined
+  // again with it.
+  async profileChanged() {
+    if (!this.cardKeep || this.observe) return;
+    // the page's first ask for the profile (main.js loadProfileOnce) naming the card
+    // this pitch already joined with: nothing changed
+    if (profileName() === this.cardName && this.cardKeep.get()) return;
+    let token = null;
+    try {
+      token = await this.cardKeep.renew();
+    } catch {
+      token = null;
+    }
+    this.setCardName(cardPayload(token)?.name ?? null);
+    this.room?.rejoin();
   }
 
   // joined's answer about the card: one that ran out is asked for again, once, and the
@@ -2076,7 +2128,15 @@ export class Pitch {
     const plain = new Map();
     members.forEach((m, i) => {
       const n = m?.me?.name;
-      if (typeof n === "string" && n && passing.has(`members[${i}].me.name`))
+      // a signed-in member is their card's name (Jamie, 2026-12-10: "All account holders
+      // use their username"), never the classic stand-in their me.name may carry
+      const own = this.cardNameOf(m);
+      if (own) plain.set(m.id, own);
+      else if (
+        typeof n === "string" &&
+        n &&
+        passing.has(`members[${i}].me.name`)
+      )
         plain.set(m.id, n);
       else plain.set(m.id, playerDefault(placeOf(m.id, i)));
     });
@@ -2089,6 +2149,16 @@ export class Pitch {
     const apart = apartNames([...plain].map(([id, name]) => ({ id, name })));
     this.shownCache = { members, doc, match: this.match, plain, apart };
     return this.shownCache;
+  }
+
+  // A member's card name (PROTOCOL.md 3b), when they have a card and this page's engine
+  // takes the name: one the game makes, or (3.0) a typed name in the engine's shape. The
+  // pitch server let it through from a signed card; the api judged it. Else null.
+  cardNameOf(m) {
+    const n = cardOf(m)?.name;
+    if (typeof n !== "string" || !n) return null;
+    if (this.names.passes("player", n)) return n;
+    return this.names.typed("player", n)?.ok ? n : null;
   }
 
   // A player of the match header as shown: the document's verdict on it when the
@@ -2149,12 +2219,24 @@ export class Pitch {
   // The lineup with every name checked (pitch-names.js checkedLineup): a typed name
   // stays when the engine passed it on its member, as the lobby shows it.
   checkedLineup(lu) {
-    return checkedLineup(lu, {
+    const cards = this.cardNames();
+    return checkedLineup(withCardNames(lu, cards), {
       members: this.room?.members ?? [],
       passing: this.docNames(),
       passes: (name) => this.names.passes("player", name),
       fallback: playerDefault,
+      cards,
     });
+  }
+
+  // The members' card names (cardNameOf), by member id.
+  cardNames() {
+    const out = new Map();
+    for (const m of this.room?.members ?? []) {
+      const n = this.cardNameOf(m);
+      if (n) out.set(m.id, n);
+    }
+    return out;
   }
 
   // The lineup with every name in classic words (names.fallback): for a match on an

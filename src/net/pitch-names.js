@@ -84,13 +84,23 @@ export function pitchSafeName(names, kind, text, safe, typed = false) {
 // The lineup START takes, every player's name checked: a name the engine makes (or a
 // default) stays; a member's typed name stays when the engine's names.check passed it
 // on that member (`members[i].me.name` in `passing`: the pitch server let it through
-// from a signed card, PROTOCOL.md 6b); anything else is "Player n" (`fallback(n)`).
-export function checkedLineup(lu, { members = [], passing, passes, fallback }) {
+// from a signed card, PROTOCOL.md 6b), and so does a member's card name (`cards`, id to
+// name: Pitch.cardNameOf, the name the lobby shows them by); anything else is "Player n"
+// (`fallback(n)`).
+export function checkedLineup(
+  lu,
+  { members = [], passing, passes, fallback, cards = new Map() },
+) {
   if (!lu) return lu;
-  const typed = new Map();
+  const typed = new Map(cards);
   members.forEach((m, i) => {
     const n = m?.me?.name;
-    if (typeof n === "string" && n && passing.has(`members[${i}].me.name`))
+    if (
+      !typed.has(m.id) &&
+      typeof n === "string" &&
+      n &&
+      passing.has(`members[${i}].me.name`)
+    )
       typed.set(m.id, n);
   });
   const players = {};
@@ -99,6 +109,22 @@ export function checkedLineup(lu, { members = [], passing, passes, fallback }) {
       passes(p.name) || (!p.cpu && typed.get(p.id) === p.name)
         ? p
         : { ...p, name: fallback(k + 1) },
+    );
+  return { ...lu, players };
+}
+
+// The lineup's players named by their cards (`cards`, member id to card name): a
+// signed-in player plays under their card's name (Jamie, 2026-12-10: "All account
+// holders use their username"), whatever their me.name says (a classic stand-in sent
+// before the pitch was known to take typed names).
+export function withCardNames(lu, cards) {
+  if (!lu || !cards?.size) return lu;
+  const players = {};
+  for (const s of ["A", "B"])
+    players[s] = (lu.players[s] ?? []).map((p) =>
+      !p.cpu && cards.has(p.id) && cards.get(p.id) !== p.name
+        ? { ...p, name: cards.get(p.id) }
+        : p,
     );
   return { ...lu, players };
 }
