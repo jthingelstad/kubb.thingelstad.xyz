@@ -59,7 +59,7 @@ the first paint and the Backyard works before anything loads; `mountPickPitch`
   and the tab is visible. A row is the scene's picture, the pitch's name (else its house's
   name, else its tag, as a tag chip), the line, and one action: JOIN when a seat is open,
   WATCH when it is full with a game on, else a chevron to the pitch's card
-  (`openPitchCard`). The rest of the row opens the card too. No FOLLOW on a row: follow is
+  (`openPitchCard`). The rest of the row opens the card too; a house has no card, so its row goes in. No FOLLOW on a row: follow is
   on the card.
 - **The row's line** (`rowLine`): the scene's name, a lock when the pitch has a PIN, then
   by the api's `why`: House and the level and "N playing"; a friend's name "playing";

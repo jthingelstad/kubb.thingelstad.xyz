@@ -57,7 +57,7 @@ const ROWS = [
   }),
   row({
     code: "hhhhcccc2222",
-    house: "club",
+    house: true,
     level: "club",
     players: 1,
     seats: 12,
@@ -213,13 +213,14 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
         "href",
       );
       assert.match(watch, /\/p\/abcdefgh26\?observe=1$/, watch);
-      // the rest of every row opens the pitch's card; JOIN and WATCH are beside it
+      // the rest of every row opens the pitch's card, JOIN and WATCH beside it; a
+      // house has no card, so its row goes in
       assert.deepEqual(
         await page.$$eval(
           "[data-test=pick-row] [data-test=pick-row-open]",
           (els) => els.map((e) => e.tagName),
         ),
-        ["BUTTON", "BUTTON", "BUTTON", "BUTTON"],
+        ["BUTTON", "A", "BUTTON", "BUTTON"],
       );
       // counted as the home, and nothing sent
       await page.waitForFunction(() => document.body.dataset.ready === "1");

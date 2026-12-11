@@ -177,7 +177,16 @@ export function readRow(r) {
     name: str(r.name),
     scene: str(r.scene) ?? "day",
     mode: str(r.mode),
-    house: Object.hasOwn(LEVEL, r.house) ? r.house : null,
+    // a house: the api says house true and its level (API.md "The list of pitches");
+    // kept here as the house's level
+    house:
+      r.house === true
+        ? Object.hasOwn(LEVEL, r.level)
+          ? r.level
+          : "club"
+        : Object.hasOwn(LEVEL, r.house)
+          ? r.house
+          : null,
     level: str(r.level),
     pin: r.pin === true,
     quick: r.quick === true,
@@ -201,8 +210,11 @@ export function readRow(r) {
   };
 }
 
+// a list of rows, or one row (the api's `fallback` is the house at the level, or null)
 const rows = (list) =>
-  Array.isArray(list) ? list.map(readRow).filter(Boolean) : [];
+  (Array.isArray(list) ? list : list ? [list] : [])
+    .map(readRow)
+    .filter(Boolean);
 
 // The answer, checked: rows the screen cannot use are dropped, never the answer.
 export function readList(answer) {

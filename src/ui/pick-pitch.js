@@ -187,24 +187,26 @@ export function mountPickPitch(
       ? h("b.pick-row-name", h("span.tag", t.text))
       : h("b.pick-row-name", t.text);
     // the row itself opens the pitch's card (its facts, follow, the owner's tools);
-    // JOIN and WATCH are the action beside it
-    const main = openCard
-      ? h(
-          "button.pick-row-main",
-          {
-            type: "button",
-            "data-test": "pick-row-open",
-            onclick: () => openCard(row),
-          },
-          pic(row.scene),
-          h("span.pick-row-text", title, lineEl(row)),
-        )
-      : h(
-          "a.pick-row-main",
-          { href, "data-test": "pick-row-open" },
-          pic(row.scene),
-          h("span.pick-row-text", title, lineEl(row)),
-        );
+    // JOIN and WATCH are the action beside it. A house has no card (no pitch record):
+    // its row goes in, as JOIN does
+    const main =
+      openCard && !row.house
+        ? h(
+            "button.pick-row-main",
+            {
+              type: "button",
+              "data-test": "pick-row-open",
+              onclick: () => openCard(row),
+            },
+            pic(row.scene),
+            h("span.pick-row-text", title, lineEl(row)),
+          )
+        : h(
+            "a.pick-row-main",
+            { href, "data-test": "pick-row-open" },
+            pic(row.scene),
+            h("span.pick-row-text", title, lineEl(row)),
+          );
     const action =
       act === "join" || act === "watch"
         ? h(
