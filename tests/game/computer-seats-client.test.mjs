@@ -155,10 +155,12 @@ async function startMatch(host, seed) {
   await host.click("[data-test=lobby-start]");
 }
 
-// The host adds a computer to `side` and sets its level; returns its seat id.
+// The host adds a bot to `side` at `level` (ADD BOT, then its row in Add a bot: the
+// Pickers board); returns its seat id.
 async function addSeat(host, side, level = "club") {
   const before = new Set(await seatsOf(host, side));
   await host.click(`[data-test=add-computer-${side}]`);
+  await host.click(`[data-test=add-bot] .lobby-row-btn[data-value=${level}]`);
   let id = null;
   for (let i = 0; i < 100 && !id; i++) {
     id = (await seatsOf(host, side)).find((s) => !before.has(s)) ?? null;
@@ -166,12 +168,13 @@ async function addSeat(host, side, level = "club") {
   }
   assert.ok(id, `a seat on ${side}`);
   await host.waitForSelector(`[data-seat="${id}"]`);
-  if (level !== "club") await setLevel(host, id, level);
   return id;
 }
 
+// Level on a bot's line: the same rows under its name
 async function setLevel(host, id, level) {
-  await host.click(`[data-seat="${id}"] .seg-btn[data-value=${level}]`);
+  await host.click(`[data-seat="${id}"] [data-test=seat-level]`);
+  await host.click(`[data-test=bot-level] .lobby-row-btn[data-value=${level}]`);
   await waitFor(
     host,
     ([s, l]) => window.__kubb.pitch.room.doc?.computers?.[s]?.level === l,
@@ -418,6 +421,9 @@ browserTest(
     await memberOf(host);
     await memberOf(guest);
     await host.click("[data-test=join-A]");
+    // the computer opens Team B's order (seated before the guest joins): its turn's
+    // hand-off names it
+    const b = await addSeat(host, "B", "pro");
     await guest.click("[data-test=join-B]");
     await waitFor(host, () =>
       document
@@ -425,9 +431,6 @@ browserTest(
         ?.textContent.includes("Lucky Larch"),
     );
     const a = await addSeat(host, "A", "pro");
-    const b = await addSeat(host, "B", "pro");
-    // the computer opens Team B's order: its turn's hand-off names it
-    await host.click(`[data-seat="${b}"] [data-test=seat-up]`);
     await waitFor(
       host,
       (s) => window.__kubb.pitch.room.doc.teams.B[0] === s,
@@ -600,7 +603,7 @@ browserTest(
 );
 
 browserTest(
-  "the lobby: a seat added, re-levelled, moved across and removed; six a team; START with no person; Kid",
+  "the lobby: a seat added, re-levelled and removed; six a team; START with no person; Kid",
   async () => {
     // These pages take the site's file with every social part off, and read
     // "computer" (with `bots` on, "bot": the two tests above).
@@ -641,30 +644,20 @@ browserTest(
           .endsWith("Beginner Bot"),
       s1,
     );
-    // the keyboard: the level bar keeps its focus through the redraw
-    await host.focus(`[data-seat="${s1}"] .seg-btn[aria-checked=true]`);
-    await host.keyboard.press("ArrowRight");
+    await shot(host, "level-changed-390x844");
+    // the bot's sheet (its name): the host's LEVEL bar, then REMOVE BOT
+    await host.click(`[data-seat="${s1}"] [data-test=player-name]`);
+    await host.click("[data-test=player-sheet] .seg-btn[data-value=club]");
     await waitFor(
       host,
       (s) => window.__kubb.pitch.room.doc.computers[s].level === "club",
       s1,
     );
-    await waitFor(
-      host,
-      (s) =>
-        document.activeElement?.closest(`[data-seat="${s}"]`) &&
-        document.activeElement.getAttribute("aria-checked") === "true",
-      s1,
+    assert.equal(
+      await host.textContent("[data-test=bot-line]"),
+      "Hits its share and drops its kubbs in loose groups.",
     );
-    await shot(host, "level-changed-390x844");
-    // moved across, then removed
-    await host.click(`[data-seat="${s1}"] [data-test=seat-across]`);
-    await waitFor(
-      host,
-      (s) => window.__kubb.pitch.room.doc.teams.B.includes(s),
-      s1,
-    );
-    await host.click(`[data-seat="${s1}"] [data-test=seat-remove]`);
+    await host.click("[data-test=seat-remove]");
     await waitFor(
       host,
       (s) => !window.__kubb.pitch.room.doc.computers?.[s],
@@ -679,9 +672,10 @@ browserTest(
     // six a team: the host and five computers fill A
     await host.click("[data-test=join-A]");
     for (let i = 0; i < 5; i++) await addSeat(host, "A");
+    // a full team: ADD BOT goes (the Lobby board)
     await waitFor(
       host,
-      () => document.querySelector("[data-test=add-computer-A]").disabled,
+      () => document.querySelector("[data-test=add-computer-A]").hidden,
     );
     await waitFor(
       guest,
@@ -691,14 +685,9 @@ browserTest(
           document.querySelector("[data-test=join-A]").textContent,
         ),
     );
-    assert.equal(
-      await host
-        .locator(`[data-seat="${s2}"] [data-test=seat-across]`)
-        .isDisabled(),
-      true,
-    );
     // the lobby fits a phone upright with two full teams: it scrolls, nothing is cut
-    await host.click(`[data-seat="${s2}"] [data-test=seat-remove]`);
+    await host.click(`[data-seat="${s2}"] [data-test=player-name]`);
+    await host.click("[data-test=seat-remove]");
     await waitFor(
       host,
       (s) => !window.__kubb.pitch.room.doc.computers?.[s],
@@ -770,7 +759,7 @@ browserTest(
     );
     await waitFor(guest, () =>
       [...document.querySelectorAll("[data-seat]")].every((r) =>
-        r.textContent.endsWith(" · Kid"),
+        r.textContent.endsWith("Kid"),
       ),
     );
     await host.evaluate(() =>
@@ -785,6 +774,9 @@ browserTest(
         ?.scrollIntoView({ block: "center" }),
     );
     await shot(host, "kid-pitch-with-seats-390x844");
+    // the game's options: under OPTIONS on a phone (the Pickers board's Game options)
+    await host.click("[data-test=lobby-options-open]");
+    await host.waitForSelector("[data-test=lobby-options-sheet]");
     await host.click("[data-key=computer-kid] .seg-btn[data-value=off]");
     await waitFor(host, () =>
       [...document.querySelectorAll("[data-seat]")].every(
@@ -795,6 +787,7 @@ browserTest(
       host,
       () => !document.querySelector("[data-key=computer-kid]"),
     );
+    await host.click("[data-test=lobby-options-done]");
     await kidByTwoZero();
     await waitFor(
       host,

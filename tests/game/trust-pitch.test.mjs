@@ -412,21 +412,31 @@ browserTest(
     try {
       await host.click("[data-test=join-A]");
       await guest.click("[data-test=join-B]");
-      await host.waitForSelector("[data-test=member-kick]");
-      // only the host has it, and never on its own row
+      // the player's sheet (the LobbySheets board): the host's band has REMOVE FROM
+      // PITCH; nobody else's sheet has it, and the host's own line opens no band
+      const sheetOf = (page, name) =>
+        page
+          .locator("[data-member] [data-test=player-name]", { hasText: name })
+          .click();
+      await sheetOf(guest, "Happy Hazel");
+      await guest.waitForSelector("[data-test=player-sheet]");
       assert.equal(await guest.$("[data-test=member-kick]"), null);
-      assert.equal(await host.locator("[data-test=member-kick]").count(), 1);
+      await guest.click("[data-test=player-close]");
+      await sheetOf(host, "Happy Hazel");
+      await host.waitForSelector("[data-test=player-sheet]");
+      assert.equal(await host.$("[data-test=member-kick]"), null);
+      await host.click("[data-test=player-close]");
+      await sheetOf(host, "Gentle Ginkgo");
+      await host.waitForSelector("[data-test=player-sheet-band]");
       assert.equal(
-        await host.getAttribute("[data-test=member-kick]", "aria-label"),
-        KICK_WORDS.label("Gentle Ginkgo"),
+        await host.textContent("[data-test=member-kick]"),
+        KICK_WORDS.yes,
       );
       await host.click("[data-test=member-kick]");
       await host.waitForSelector("[data-test=kick-ask]");
-      assert.ok(
-        (await host.textContent("[data-test=kick-ask]")).includes(
-          KICK_WORDS.text("Gentle Ginkgo"),
-        ),
-      );
+      const ask = await host.textContent("[data-test=kick-ask]");
+      assert.ok(ask.includes(KICK_WORDS.title("Gentle Ginkgo")), ask);
+      assert.ok(ask.includes(KICK_WORDS.text("Gentle Ginkgo")), ask);
       await host.click(
         `[data-test=kick-ask] button >> text="${KICK_WORDS.yes}"`,
       );

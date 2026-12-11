@@ -375,11 +375,14 @@ async function join(code, name, { make = false } = {}) {
   return page;
 }
 
-// the lobby's scene plate, the same for every player (2.1.2)
+// the lobby's head line names the scene, the same for every player (the 3.0 Lobby
+// board: "Camping · Invite")
 const sceneShown = (page, label) =>
   page.waitForFunction(
     (l) =>
-      document.querySelector("[data-test=lobby-scene-name]")?.textContent === l,
+      document
+        .querySelector("[data-test=lobby-head-line]")
+        ?.textContent.split(" · ")[0] === l,
     label,
     { timeout: 20000, polling: 50 },
   );
@@ -416,16 +419,15 @@ browserTest(
       await host.click("[data-test=join-A]");
       await sceneShown(guest, "Camping");
       // no CHANGE for anyone: the scene is the pitch's (Jamie, 2026-12-10)
-      assert.equal(await host.$("[data-test=lobby-scene-change]"), null);
-      assert.equal(await guest.$("[data-test=lobby-scene-change]"), null);
-      // the plate is the row: named for a screen reader, no label over it (the board)
+      for (const p of [host, guest])
+        assert.equal(
+          await p.locator("[data-test=lobby-scene-change]").isVisible(),
+          false,
+        );
+      // the head's picture is the scene's
       assert.equal(
-        await guest.getAttribute("[data-test=lobby-opt-scene]", "aria-label"),
-        "Scene",
-      );
-      assert.match(
-        await guest.textContent("[data-test=lobby-scene]"),
-        /Camping\s*Everyday · magical/,
+        await guest.getAttribute("[data-test=lobby-pic]", "data-scene"),
+        "night",
       );
       await host.waitForFunction(
         () => window.__kubb.pitch.room.doc?.settings?.scene === "night",
