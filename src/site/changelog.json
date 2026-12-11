@@ -1,14 +1,14 @@
 [
   {
     "part": "web",
-    "version": "1.93.0",
+    "version": "3.0.4",
     "date": "2026-12-11",
     "engine": "3.0.3",
     "notes": [
       "A game now ends on one card under the pitch: who won and how, both sides, your new badge levels, and PLAY AGAIN.",
       "Your games shows who you played and where. Tap a game for its players, its replay and a way back to that pitch.",
-      "A pitch link opens on the pitch first, and its owner can let the link skip the PIN.",
-      "A link to a pitch that is gone says so and offers pitches with a game on."
+      "A pitch link opens on the pitch first, its owner can let it skip the PIN, and a link to a pitch that is gone says so.",
+      "The web game now goes by the same version numbers as the apps."
     ]
   },
   {

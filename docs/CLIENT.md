@@ -889,7 +889,7 @@ carries).
   (AUTO, AUTO ALL, REST OF GAME; BY HAND and REST OF GAME while it raises itself), and the
   one confirming action at the right (PLACE IT, go; raising by hand, END 1 and END 2, out
   of sight until focused). `slots` in `src/ui/cards.js`.
-- **The end card** (web 1.93.0, the 3.0 polish's MatchEnd board: "one card in place of
+- **The end card** (web 3.0.4, the 3.0 polish's MatchEnd board: "one card in place of
   three"; `src/ui/end-card.js`, its words in `END_TEXT`, shown by `Cards.end`): one card at
   the foot of the pitch, which stays undimmed above it, and MENU stays above it. The head is
   the pitch's name (else its tag; a Quick Pitch "Quick Pitch · today only", a match
@@ -1353,7 +1353,7 @@ on this machine), and only for a match on an engine with badges (2.1 and later,
 `engineHasBadges` in `src/game/badge-flow.js`). Never for a Kid match, a 1.13 match, a
 replay or an observer.
 
-- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): since web 1.93.0
+- **The badge moment** (`src/ui/badge-moment.js`, `runBadgeMoment`): since web 3.0.4
   (the 3.0 polish's MatchEnd board) nothing stands over the end of a match: the end card
   shows at once and the levels this game earned fill its badge row when the facts are in
   (`badgesOnCard` in `src/game/badge-flow.js`); a tap on one opens it. Before, each
@@ -1494,7 +1494,7 @@ previews as the pitch; the page opens game n's replay once the lobby is up
   score sheet and highlight reel: the reel card asks `reel` with the game's `n`
   (`backend/api/API.md` "reel"), links `/p/<code>#<n>` and saves
   `throwing-wood-<code>-<n>-tall.mp4`.
-- **Your games** (web 1.93.0, the 3.0 polish's Games board; `src/ui/your-games.js`,
+- **Your games** (web 3.0.4, the 3.0 polish's Games board; `src/ui/your-games.js`,
   words in `GAMES_TEXT`): who you played and where, at `#games` on the game's home (YOUR
   GAMES at the foot of Pick a pitch; BACK goes home). Signed in it is the api's log (`GET
 account/games`, API.md "Your games"), newest first, 20 a page with SHOW 20 MORE: each

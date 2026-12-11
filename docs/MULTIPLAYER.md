@@ -28,7 +28,7 @@ the calls that are not live (replays, reels, shares, reports, records) are the a
 
 A device that has never played (no throw of its own kept: `firstVisit`, the `throwsMade`
 pref the nudge counts) arriving on someone else's pitch sees one card before the lobby
-(`src/ui/welcome.js`, its words in `WELCOME_WORDS`). Since web 1.93.0 it is the 3.0
+(`src/ui/welcome.js`, its words in `WELCOME_WORDS`). Since web 3.0.4 it is the 3.0
 polish's Join board, "Signed out: play as a guest": BACK (home), the pitch first (its
 scene's picture, its name, else its tag, a Quick Pitch "Quick Pitch", and one line,
 `arrivingLine`: "Beach · 🔒 PIN · Sam playing", the scene's name, a lock for a PIN, then
@@ -1001,7 +1001,7 @@ still finds the pitch; with a PIN, someone new needs the link and the PIN to pla
   digits staying. Five wrong from one place: "Too many tries. Try again in 10 minutes.",
   JOIN off until then. JUST WATCH is the observer link, which asks for the PIN too. A
   member already on the pitch is never asked.
-- **A link that skips the PIN** (web 1.93.0, the Join board's "The owner shares"):
+- **A link that skips the PIN** (web 3.0.4, the Join board's "The owner shares"):
   SHARE in the lobby opens "Share <pitch>" (`src/ui/share-pitch.js`): the message "Come
   throw some wood on <pitch>." with the link, and for the pitch's owner who knows the
   digits (the record's `pinCode`, or the PIN this device set) "Let the link skip the
@@ -1013,7 +1013,7 @@ still finds the pitch; with a PIN, someone new needs the link and the PIN to pla
   from the address at once (`history.replaceState`) and answers the first `pin` refusal
   with them, once; a wrong one shows the gate as above. The fragment never reaches a
   server, and the link's preview never shows the PIN or the code.
-- **A dead link** (web 1.93.0, the Join board's "A dead link"; `src/ui/gone-pitch.js`):
+- **A dead link** (web 3.0.4, the Join board's "A dead link"; `src/ui/gone-pitch.js`):
   a pitch the pitch server no longer has (`no-pitch`, 30 days with no game), whose record
   faded, or a Quick Pitch from another day shows BACK, the pitch's scene faded, "This
   pitch is gone.", one line ("Nobody played on it for 30 days, so its stakes came up.",
@@ -1363,7 +1363,7 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   joined instead, "Marta & Club Bot" (`sideNamesOf`: the header, the map's summary, the
   winner card).
 
-- **The end of a game, Your games and joining from a link** (web 1.93.0, the 3.0
+- **The end of a game, Your games and joining from a link** (web 3.0.4, the 3.0
   polish's MatchEnd, Games and Join boards; docs/CLIENT.md "The end card" and "A pitch's
   games and Your games", "The welcome" and "The PIN" above). The end card: one card at the
   pitch's foot (head: the pitch's name or tag, "Quick Pitch · today only", "Backyard";
