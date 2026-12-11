@@ -450,6 +450,26 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
       ["you", "Pro Bot"],
       ["Beginner Bot", "Beginner Bot 2"],
     ]);
+    // kept, and RESUME takes it back: the kept match passes the engine's name check
+    await page.waitForFunction(
+      () => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id,
+    );
+    await page.reload();
+    await page.click("[data-test=resume-go]");
+    await page.waitForFunction(
+      () => window.__kubb?.game?.mode === "match",
+      null,
+      { timeout: 20000 },
+    );
+    assert.equal(
+      await page.evaluate(
+        () =>
+          JSON.parse(window.__kubb.game.trail.start).opts.teams.A.players
+            .length,
+      ),
+      2,
+    );
+    assert.equal(await page.locator("[data-test=options]").count(), 0);
     await ctx.close();
   } finally {
     await env.close();

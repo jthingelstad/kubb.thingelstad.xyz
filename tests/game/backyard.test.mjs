@@ -52,10 +52,11 @@ test("ADD BOT seats your teammate and Team B grows to fit; LEVEL changes one", (
   assert.deepEqual(seatNames(l).B, ["Club Bot", "Beginner Bot"]);
   const m = matchTeams(l, you);
   assert.equal(m.cpu, undefined);
-  assert.deepEqual(m.teams.A.players, [
-    you,
-    { cpu: true, level: "pro", name: "Pro Bot" },
-  ]);
+  // a side of several carries no team name: the engine's own (a player's name passes
+  // as a team's only on a side of one)
+  assert.deepEqual(m.teams.A, {
+    players: [you, { cpu: true, level: "pro", name: "Pro Bot" }],
+  });
   assert.deepEqual(m.teams.B, {
     players: [
       { cpu: true, level: "club", name: "Club Bot" },
