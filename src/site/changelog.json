@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.0.5",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Every scene now shows its real picture: in the list of pitches, on a pitch's card and in every scene picker.",
+      "The scene picker opens on top of a pitch's card."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.4",
     "date": "2026-12-11",
     "engine": "3.0.3",
