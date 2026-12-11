@@ -93,14 +93,18 @@ build (`KUBB_PRODUCTION=true`) with `validate:site`, then the default build with
 
 ## The version and What's new
 
-`package.json`'s `version` is the web app's. The label everywhere is that version with the
-newest carried engine's, `1.41.4 (1.13.7)` (`src/site/release.js`); the deployed commit is
+`package.json`'s `version` is the web app's. Since web 3.0.4 (Jamie, 2026-12-11: "I think
+we should sync the web with the AppStore versions… 3.0.x") its major.minor follows the
+App Store release (3.0 now, 3.1 with the next store release) and the web bumps its own
+patch. The label everywhere is that version with the newest carried engine's,
+`3.0.4 (3.0.3)`, or one number when the two are equal (`src/site/release.js`); the deployed commit is
 the identity for freshness and reports and never goes in the label. The app's version never
 goes on the pitch wire, a rider, a kept match, replay, embed, share or reel: those name only
 the match's engine.
 
-Bump it by hand in the pull request that changes what a player gets: the minor for a
-feature or a new engine minor, the patch for a fix; nothing a player sees, no bump. That pull
+Bump it by hand in every pull request that deploys a change a player gets: the patch,
+whatever its size; the minor only with the App Store release it follows. Nothing a player
+sees, no bump. That pull
 request adds the web's entry to `src/site/changelog.json` (`/changelog/`, "What's new";
 `tests/site/changelog.test.mjs` holds the newest web, engine and Playdate entries to
 `package.json`, `vendor/engine.json` and the `/playdate/` download). An engine sync adds the

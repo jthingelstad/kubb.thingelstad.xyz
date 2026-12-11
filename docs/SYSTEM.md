@@ -127,7 +127,7 @@ system" says how it works.
 - **Settings**: "Settings", "Kept on this device. The match options are on each match's
   card.", YOUR NAME with the steppers, a rule, Sound, Meter, Meter side (and their notes),
   then the version at the left and DONE go at the right.
-- **End card** (web 1.93.0, the 3.0 polish's MatchEnd board): at the foot of the
+- **End card** (web 3.0.4, the 3.0 polish's MatchEnd board): at the foot of the
   pitch, the pitch undimmed above it; the head (the pitch's name, Inter 15 bold muted, FOLLOW
   quiet at the right), the result in the display face, one sentence of how (Inter 16),
   the two sides' faces (40 px) and names with "vs", one row of earned badge levels or a
@@ -136,7 +136,7 @@ system" says how it works.
 - **Winner** (watching the bots, a replay's end, a shared match): the kicker, "<name>
   wins", how, the stats; NEXT MATCH or REPLAY AGAIN go across the card; SCORE SHEET; HOME
   quiet at the foot.
-- **Your games** (web 1.93.0, the Games board): BACK, "Your games"; rows of the scene's
+- **Your games** (web 3.0.4, the Games board): BACK, "Your games"; rows of the scene's
   picture (as Pick a pitch's), the pitch in the display face, the people in Inter 15 and the day at
   the right; one game: the pitch head, the result, the line, Team A and Team B with 40 px
   faces (3 px ink) and chevrons, REPLAY (when the game keeps one) and SHARE outlined with
@@ -147,7 +147,7 @@ system" says how it works.
 - **Raise and punishment panel**: the automatic choices plain at the left (AUTO, AUTO
   ALL, REST OF GAME; BY HAND, REST OF GAME), the confirming action at the right (PLACE IT
   go; END 1 and END 2 for the keyboard).
-- **Welcome** (a pitch link, a device new to the game; web 1.93.0, the Join board):
+- **Welcome** (a pitch link, a device new to the game; web 3.0.4, the Join board):
   BACK, the pitch (its picture 88 by 56, its name in the display face, the line with a
   lock before PIN), "Jump in as a guest?", the face and the picked name with "A name we
   picked for you.", PLAY AS GUEST go across the card, SIGN IN outlined with its one line,

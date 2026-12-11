@@ -59,7 +59,7 @@ browser tab's freshness, never cached.
     "typedNames": true
   },
   "announcement": null,
-  "web": { "version": "1.44.5", "engines": ["1.13.11"] }
+  "web": { "version": "3.0.4", "engines": ["3.0.3", "2.1.2", "1.13.13"] }
 }
 ```
 
@@ -80,7 +80,7 @@ schema stayed 1: builds from 1.2.0 read `schema` and `ios` alone, as before.
 | `features.<name>`  | A switch for one of the apps' riskier features: `false` is off. Anything else (true, absent, another value, no file) is on. The names are below.                                                                                                                                  |
 | `social.<name>`    | A switch for one part of the social release (2.1), built dark: on only when exactly `true`. Anything else (false, absent, another value, no file) is off, the opposite of `features`. The names are below.                                                                        |
 | `announcement`     | One line an app may show on its first screen, or null: plain text, 1 to 120 characters, no line break, no link, no markup.                                                                                                                                                        |
-| `web.version`      | The web game's version (`package.json`).                                                                                                                                                                                                                                          |
+| `web.version`      | The web game's version (`package.json`): since 3.0.4 its major.minor is the App Store release's (AGENTS.md "The version and What's new"). For reading only: no app compares it; the `ios`, `tvos` and `visionos` floors are the apps' own versions.                               |
 | `web.engines`      | Every engine the web carries, newest first, as full versions (`vendor/engine.json`): the live ones and any kept for replays alone.                                                                                                                                                |
 
 The switches (`FEATURES`), each for a fault found in the field, until a fixed build is out:
