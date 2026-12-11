@@ -6764,6 +6764,36 @@ button.games-pitch {
 .you-sheet.you-tall {
   height: 100%;
 }
+/* a page of its own (a pitch's card, who played here): the whole screen, the paper
+   from edge to edge, the column no wider than a sheet; its head stays, its body
+   scrolls, its foot stays */
+.scrim.you-page-scrim {
+  padding: 0;
+  background: var(--paper);
+}
+.scrim > .you-sheet.you-page {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.you-page > .you-sheet-head {
+  padding-top: calc(var(--safe-top) + 14px);
+}
+.you-page > .you-sheet-head,
+.you-page > .you-sheet-body,
+.you-page > .you-sheet-foot {
+  padding-inline: max(18px, calc((100% - 560px) / 2));
+}
+.you-page > .you-sheet-head.you-band {
+  border-radius: 0;
+}
+.you-page.pitch-card > .you-sheet-head {
+  border-bottom: 2px solid #ecd09a;
+}
 .you-sheet-head {
   display: flex;
   flex: none;
