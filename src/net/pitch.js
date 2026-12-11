@@ -1170,8 +1170,9 @@ export class Pitch {
   // line: the thrower's (YOUR THROW FOR them on this browser), the one throwing for them
   // when they are away (the engine's shownActor: a teammate or the host), a bot's, or
   // the one player of a side that raises or places; none for a side of several that
-  // acts together.
-  actorFace(need) {
+  // acts together. With owner, the thrower's own picture even when someone throws for
+  // them: the header and the moment row name the throw's owner (Session:railName).
+  actorFace(need, { owner = false } = {}) {
     if (!this.pitches || this.mode !== "match" || !need) return null;
     if (need.kind === "over" || need.kind === "togo") return null;
     const th = need.kind === "throw" ? need.setup?.thrower : null;
@@ -1179,7 +1180,7 @@ export class Pitch {
     if (th?.cpu || need.cpu || ctx.cpu === need.side)
       return { bot: th?.level ?? this.botLevel() ?? "club" };
     if (th?.key) {
-      const mine = !this.refused && mayAct(need, ctx, this.you);
+      const mine = owner || (!this.refused && mayAct(need, ctx, this.you));
       const actor = mine ? null : shownActor(need, ctx);
       return actor && actor !== "cpu" && actor !== th.key
         ? this.faceOf(actor)
@@ -4222,12 +4223,15 @@ export class Pitch {
     return `${away} ${AWAY_WORDS.other(up(this.nameOf(actor)), need.kind)}`;
   }
 
-  // Who acts, for the HUD and the engine's cards: the words, and (3.0) the picture of
-  // whoever acts (actorFace) for the header and the whose-turn line.
+  // Who acts, for the HUD and the engine's cards: the words, (3.0) the picture of whoever
+  // acts (actorFace) for the whose-turn line, and the throw owner's (ownerFace) for the
+  // header, which names the owner.
   who(need) {
     const w = this.whoWords(need);
-    const face = w ? this.actorFace(need) : null;
-    return face ? { ...w, face } : w;
+    if (!w) return w;
+    const face = this.actorFace(need);
+    const ownerFace = this.actorFace(need, { owner: true });
+    return face || ownerFace ? { ...w, face, ownerFace } : w;
   }
 
   whoWords(need) {
@@ -4560,7 +4564,7 @@ export class Pitch {
     const need = game.need;
     if (need?.kind === "throw" && game.phase === "aim") {
       this.aimer = this.throwerName(need);
-      this.aimerFace = this.actorFace(need);
+      this.aimerFace = this.actorFace(need, { owner: true });
     }
     const r = game.result;
     if (!r || r === this.landedSeen) return;
