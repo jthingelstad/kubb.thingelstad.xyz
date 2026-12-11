@@ -369,19 +369,24 @@ test("a card's king: a scene id alone or an avatar id; never anything else", () 
     assert.equal(readCard(card({ king }), KEY, NOW).why, "invalid", king);
 });
 
-test("a card's pitches (3.0): pitch names alone, at most three, each once; shown as `pitches`", () => {
+test("a card's pitches (3.0): given names, tags or made names, at most three, each once; shown as `pitches`", () => {
   const read = (p) => readCard(card({ p }), KEY, NOW).card;
   assert.deepEqual(read(["Acorn Field", "Brave Kings"]).p, [
     "Acorn Field",
     "Brave Kings",
   ]);
-  // a name the game does not make, a code, a non-string: left off; the card stands
+  // a typed name the api judged, and a tag (Jamie, 2026-12-10: a pitch goes by its
+  // given name or its tag)
+  assert.deepEqual(read(["Back Yard Kubb", "#K7QM3RXT"]).p, [
+    "Back Yard Kubb",
+    "#K7QM3RXT",
+  ]);
+  // a code, a non-string, a name outside the outline: left off; the card stands
   assert.deepEqual(
-    read(["Acorn Field", "k7mpq2rstwab", "Anything I Like", 7, "Acorn Field"])
-      .p,
+    read(["Acorn Field", "k7mpq2rstwab", " padded", 7, "Acorn Field"]).p,
     ["Acorn Field"],
   );
-  assert.equal("p" in read(["nope"]), false);
+  assert.equal("p" in read(["no"]), false);
   assert.equal("p" in read("Acorn Field"), false);
   assert.deepEqual(
     read(["Acorn Field", "Acorn Green", "Acorn Grove", "Acorn Commons"]).p,
