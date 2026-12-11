@@ -98,6 +98,10 @@ export const LIMITS = Object.freeze({
   actsBurst: 240, // ... after a burst of this many
   startsPerHour: 30, // matches started an hour (one every two minutes) ...
   startsBurst: 10, // ... after a burst of this many
+  // `record` frames (server 32: read the pitch record again, after the owner changed
+  // the scene): a read of the api each, for the whole pitch
+  recordReadsPerHour: 30, // ... an hour ...
+  recordReadsBurst: 5, // ... after a burst of this many
   // What one pitch may have the api record, a day (PROTOCOL.md "Pushes"): its `start`
   // and `act` pushes, by count and by bytes, each a bucket that fills over 24 hours.
   // Past either the push is not made (the action is still played and relayed; only its
@@ -461,6 +465,7 @@ function context(st, now) {
     lobby: null, // people came to the lobby: { kind: "lobby", people } (watchPush)
     notes: [], // what the object should log: { what, ...fields }
     wipe: false,
+    readRecord: false, // a player asked for the record again: { kind: "read-record" }
   };
 }
 
@@ -575,6 +580,13 @@ function dispatch(cx, conn, c, msg, bytes) {
       return onKick(cx, who, msg);
     case "leave":
       return onLeave(cx, conn, c, who);
+    case "record":
+      // revision 3's (server 32); to anyone else it is the unknown message it always was
+      if (c.rev >= CARD_REVISION) return onRecordAsk(cx, who);
+      throw new PitchError(
+        "bad-message",
+        `Unknown message "${msg.t.slice(0, 20)}".`,
+      );
     case "pin":
       // revision 3's, while the switch is on; to anyone else it is the unknown message
       // it always was
@@ -2241,6 +2253,43 @@ function onRecord(cx, record) {
   if (!st.fresh) cx.dirty.pitch = true;
 }
 
+// A player asks the pitch to read its record again (a `record` frame, server 32): the
+// owner changed the pitch's scene (backend/api/API.md "The pitch record"). Anyone
+// playing may ask; the pitch's own budget bounds the reads. The read is the object's
+// (a `read-record` effect); its answer comes back as a `record` event, and holdScene
+// writes the new scene into the lobby. A house pitch has no record to read.
+function onRecordAsk(cx, who) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  if (who.m.role === "observer")
+    throw new PitchError("observer", "Observers do not ask for the record.");
+  if (st.opts.house) return;
+  if (!spend(st, "reads", L.recordReadsPerHour / 3600, L.recordReadsBurst, now))
+    throw new PitchError(
+      "rate",
+      "Too many asks for this pitch's record. Wait a few minutes.",
+    );
+  cx.readRecord = true;
+}
+
+// A fixed pitch's lobby holds its record's scene (PROTOCOL.md "The pitch record",
+// server 32): once no match runs and a player is on, a lobby whose scene differs (the
+// owner changed it; a match was being played when the record was read) takes the
+// record's, as the pitch's own write. A running match keeps the scene it started on.
+function holdScene(cx) {
+  const st = cx.st;
+  if (!fixedRecord(st) || !st.record.scene || running(st) || !playerOn(st))
+    return;
+  const doc = st.doc.value;
+  if (!isObject(doc)) return;
+  const settings = isObject(doc.settings) ? doc.settings : {};
+  if (settings.scene === st.record.scene) return;
+  writeFresh(cx, {
+    ...doc,
+    settings: { ...settings, scene: st.record.scene },
+  });
+}
+
 // The lobby document with the record's fields written, or null when it has them: a
 // pitch with no document gets a fresh lobby, as houseDoc; settings.scene merged into
 // settings, `open` only when the record says (true or false), pitchName.
@@ -2289,14 +2338,22 @@ export function recordLobby(doc, record) {
 }
 
 // Why a write `next` (over the document `prev`) does not keep a 3.0 pitch's fields, or
-// null when it does. The scene and the name are the record's. Who can join is the
+// null when it does. The scene and the name are the record's; a write that keeps the
+// document's scene is taken too (server 32: the owner changed the record's while a
+// match was played, and the pitch writes it in when the match is over). Who can join is the
 // record's too, except that a 2.0 host's setAccess (a revision 2 connection) is still
 // taken (the engine's CLIENTS.md 3.0.0), and a write that leaves it as the document
 // has it is never refused for it. The record itself never changes.
 export function recordProblem(record, prev, next, rev = CARD_REVISION) {
   if (!isObject(next)) return "doc";
   const scene = isObject(next.settings) ? next.settings.scene : undefined;
-  if (record.scene && scene !== record.scene) return "scene";
+  const had = isObject(prev?.settings) ? prev.settings.scene : undefined;
+  if (
+    record.scene &&
+    scene !== record.scene &&
+    !(typeof had === "string" && scene === had)
+  )
+    return "scene";
   // a record with no name holds the document to none; a name the game makes is still
   // taken, for the 3.0 iPhone builds that spun one when the api gave none (build 696:
   // made from the game's own words, so nothing unjudged), and taken out at the next join
@@ -3132,6 +3189,8 @@ function settle(cx) {
   const { st, now } = cx;
   // before the host is looked at: a match ended here frees the host from its players
   abandonIfDue(cx);
+  // a fixed pitch's lobby takes its record's scene once no match runs (server 32)
+  holdScene(cx);
   if (succeed(cx))
     send(cx, joinedConns(st), { t: "host", host: st.host, ...stamp(cx) });
   payOwed(cx);
@@ -3218,6 +3277,7 @@ function finish(cx) {
   for (const n of cx.notes) effects.push({ kind: "note", ...n });
   if (cx.listing) effects.push(cx.listing);
   if (cx.lobby) effects.push(cx.lobby);
+  if (cx.readRecord) effects.push({ kind: "read-record" });
   if (alarmEffect) effects.push(alarmEffect);
   return effects;
 }

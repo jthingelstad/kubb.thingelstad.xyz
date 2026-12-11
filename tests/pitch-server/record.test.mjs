@@ -6,7 +6,7 @@
 // pitch. A 2.0 host's setAccess is still taken, and a pitch with no record is as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Harness, id } from "./harness.mjs";
+import { Harness, act, id, start } from "./harness.mjs";
 import {
   LIMITS,
   cleanRecord,
@@ -396,4 +396,131 @@ test("a 3.0 pitch with no name keeps none (server 31): nobody names it in the lo
     recordProblem(named, doc, { ...doc, pitchName: "Back Yard Kubb" }),
     null,
   );
+});
+
+test("the owner changes the scene (server 32): a read with players on writes it into the lobby", () => {
+  const h = new Harness();
+  read(h, fixed());
+  const doc = h.join("a", "anna", r3()).doc;
+  h.join("b", "bert", r3());
+  h.take("a");
+  h.take("b");
+  // anna, the owner, changed it through the api and asks the pitch to read again
+  h.send("a", { t: "record" });
+  assert.equal(h.recordReads, 1);
+  assert.deepEqual(h.take("a"), []);
+  read(h, fixed({ scene: "snow" }), 10);
+  assert.equal(h.state.doc.v, 2);
+  assert.equal(h.state.doc.by, null);
+  assert.deepEqual(h.state.doc.value, {
+    ...doc,
+    settings: { ...doc.settings, scene: "snow" },
+  });
+  for (const conn of ["a", "b"]) {
+    const f = h.take(conn).findLast((x) => x.t === "doc");
+    assert.equal(f.v, 2);
+    assert.equal(f.by, null);
+    assert.equal(f.doc.settings.scene, "snow");
+  }
+  // the old scene is now refused, the new one held
+  h.send("a", {
+    t: "set",
+    id: "w",
+    base: 2,
+    doc: { ...doc, settings: { scene: "beach" } },
+  });
+  assert.equal(errorOf(h, "a")?.code, "fixed");
+  // the same record again writes nothing
+  read(h, fixed({ scene: "snow" }), 10);
+  assert.equal(h.state.doc.v, 2);
+});
+
+test("a `record` frame: revision 3 players only, within the pitch's budget", () => {
+  const h = new Harness();
+  read(h, fixed());
+  h.join("a", "anna", r3());
+  h.join("b", "bert"); // revision 2
+  h.send("b", { t: "record" });
+  assert.equal(errorOf(h, "b")?.code, "bad-message");
+  h.send("w", { t: "join", member: id("wren"), role: "observer", rev: 3 });
+  h.take("w");
+  h.send("w", { t: "record" });
+  assert.equal(errorOf(h, "w")?.code, "observer");
+  assert.equal(h.recordReads, 0);
+  for (let i = 0; i < LIMITS.recordReadsBurst; i++)
+    h.send("a", { t: "record" }, { dt: 100 });
+  assert.equal(h.recordReads, LIMITS.recordReadsBurst);
+  h.send("a", { t: "record" }, { dt: 100 });
+  assert.equal(errorOf(h, "a")?.code, "rate");
+  assert.equal(h.recordReads, LIMITS.recordReadsBurst);
+  // the budget fills again
+  h.send("a", { t: "record" }, { dt: 3600_000 / LIMITS.recordReadsPerHour });
+  assert.equal(h.recordReads, LIMITS.recordReadsBurst + 1);
+  // a house pitch has no record to read
+  const house = new Harness({
+    code: "kubbhaus2cub",
+    options: { house: "club" },
+  });
+  house.join("a", "anna", r3());
+  house.send("a", { t: "record" });
+  assert.equal(house.recordReads, 0);
+});
+
+test("a match being played keeps its scene; the lobby takes the new one when it is over", () => {
+  const h = new Harness();
+  read(h, fixed());
+  const doc = h.join("a", "anna", r3()).doc;
+  h.join("b", "bert", r3());
+  const playing = { ...doc, started: true, n: 1 };
+  h.send("a", start(1, 1, { doc: playing }));
+  const started = h.take("a").at(-1);
+  assert.equal(started.t, "ok", JSON.stringify(started));
+  read(h, fixed({ scene: "mars" }), 10);
+  // nothing written while it runs
+  assert.equal(h.state.doc.v, 2);
+  assert.equal(h.state.doc.value.settings.scene, "beach");
+  // the host's write during the match keeps the document's scene: taken, not `fixed`
+  h.take("a");
+  h.send("a", {
+    t: "set",
+    id: "w",
+    base: 2,
+    doc: { ...playing, options: { opening: "on" } },
+  });
+  const during = h.take("a").at(-1);
+  assert.equal(during.t, "ok", JSON.stringify(during));
+  // a third scene is still refused
+  h.send("a", {
+    t: "set",
+    id: "w2",
+    base: 3,
+    doc: { ...playing, settings: { scene: "neon" } },
+  });
+  assert.equal(errorOf(h, "a")?.code, "fixed");
+  // the match ends: the lobby takes the record's scene, by the pitch
+  h.send("a", act(1, { over: true }));
+  assert.equal(h.state.doc.v, 4);
+  assert.equal(h.state.doc.by, null);
+  assert.equal(h.state.doc.value.settings.scene, "mars");
+  assert.equal(
+    h.take("b").findLast((f) => f.t === "doc")?.doc.settings.scene,
+    "mars",
+  );
+});
+
+test("recordProblem (server 32): a write may keep the document's scene, never a third", () => {
+  const rec = cleanRecord(fixed({ scene: "snow" }));
+  const old = recordLobby(null, cleanRecord(fixed()));
+  assert.equal(recordProblem(rec, old, old), null);
+  assert.equal(
+    recordProblem(rec, old, { ...old, settings: { scene: "snow" } }),
+    null,
+  );
+  assert.equal(
+    recordProblem(rec, old, { ...old, settings: { scene: "neon" } }),
+    "scene",
+  );
+  assert.equal(recordProblem(rec, old, { ...old, settings: {} }), "scene");
+  // before the lobby is written there is no scene to keep
+  assert.equal(recordProblem(rec, null, { ...old, settings: {} }), "scene");
 });

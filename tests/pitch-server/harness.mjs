@@ -22,6 +22,7 @@ export class Harness {
     this.pushes = [];
     this.listings = [];
     this.lobbies = []; // `lobby` effects (Watch a pitch)
+    this.recordReads = 0; // `read-record` effects (a player asked, server 32)
     this.alarm = null;
     this.wiped = 0;
     this.notes = [];
@@ -89,6 +90,9 @@ export class Harness {
           break;
         case "lobby":
           this.lobbies.push(clone(e));
+          break;
+        case "read-record":
+          this.recordReads++;
           break;
         case "alarm":
           this.alarm = e.at;

@@ -162,6 +162,7 @@ export class PitchDO extends DurableObject {
     this.wiping = null;
     this.recordTried = -Infinity;
     this.recordReading = null; // when the record was last asked for
+    this.recordAgain = false; // a player asked while a read was in flight
     this.bornAt = Date.now();
     this.woke = { stored: false, sockets: 0 };
     // A literal "ping" is answered "pong" by the runtime without waking the object.
@@ -294,16 +295,30 @@ export class PitchDO extends DurableObject {
   // Every connection waits for a read in flight (two at once at an empty pitch must not
   // let the second join before a faded record or its PIN is known); a new read only
   // once the gap since the last has passed.
-  async readRecord(code) {
-    if (this.recordReading) return this.recordReading;
+  // `asked` (a player's `record` frame, server 32: the owner changed the scene): read
+  // even with players on and inside the gap (the core's budget bounds the asks); one
+  // asked while a read is in flight reads again after it, as that read may have left
+  // before the change.
+  async readRecord(code, { asked = false } = {}) {
+    if (this.recordReading) {
+      if (asked) this.recordAgain = true;
+      return this.recordReading;
+    }
     if (!this.pushConfigured() || !this.state) return;
-    if (this.state.opts.house || playerOn(this.state)) return;
+    if (this.state.opts.house) return;
     const now = this.clock();
-    const last = Math.max(this.state.recordAt ?? -Infinity, this.recordTried);
-    if (now - last < OBJECT.recordGapMs) return;
+    if (!asked) {
+      if (playerOn(this.state)) return;
+      const last = Math.max(this.state.recordAt ?? -Infinity, this.recordTried);
+      if (now - last < OBJECT.recordGapMs) return;
+    }
     this.recordTried = now;
     this.recordReading = this.fetchRecord(code, now).finally(() => {
       this.recordReading = null;
+      if (this.recordAgain) {
+        this.recordAgain = false;
+        this.readRecord(code, { asked: true });
+      }
     });
     return this.recordReading;
   }
@@ -488,6 +503,11 @@ export class PitchDO extends DurableObject {
           break;
         case "lobby":
           this.lobby(e);
+          break;
+        case "read-record":
+          // a player asked (a `record` frame, server 32): read it now, while players
+          // are on, and again after a read in flight
+          this.readRecord(this.code, { asked: true });
           break;
         case "alarm":
           this.coreAlarm = e.at;

@@ -73,4 +73,23 @@ describe("the pitch record", () => {
     expect(a.pitch).toEqual({ name: "Acorn Commons", scene: "beach" });
     expect((await reads(code)).length).toBe(1);
   });
+
+  it("a `record` frame reads it again with a player on, and the lobby takes the new scene", async () => {
+    const code = newCode();
+    await receiverPost("/control", { recordPitch: code, record: record() });
+    const c = await connect(code);
+    c.send({ t: "join", member: member("anna"), rev: 3 });
+    const j = await c.next((f) => f.t === "joined" || f.t === "error");
+    expect(j.doc.settings.scene).toBe("beach");
+    // the owner changed it (PUT pitch/<code>/scene), then asks
+    await receiverPost("/control", {
+      recordPitch: code,
+      record: record({ scene: "snow" }),
+    });
+    c.send({ t: "record" });
+    const d = await c.next((f) => f.t === "doc");
+    expect(d.by).toBeNull();
+    expect(d.doc.settings.scene).toBe("snow");
+    expect((await reads(code)).length).toBe(2);
+  });
 });
