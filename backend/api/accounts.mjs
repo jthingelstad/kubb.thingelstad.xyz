@@ -241,6 +241,8 @@ export function createAccounts({
   cookie = { name: "__Host-tw_session", secure: true },
   signinOrigin = "https://play.throwingwood.com",
   cardKey = async () => null,
+  // who is on each pitch now (pitch-list.mjs liveReader), or null: no live read
+  live = null,
   pitches = null,
   badges = null,
   // typed names (typed-names.mjs): { judge, on }, or null: only made names
@@ -525,6 +527,7 @@ export function createAccounts({
     names,
     scenes: KINGS,
     limits: socialLimits,
+    ...(live ? { live } : {}),
     now,
     did,
     made: async (id) => {

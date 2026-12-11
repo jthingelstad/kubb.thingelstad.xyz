@@ -332,7 +332,8 @@
                         "pitch#*",
                         "acct#*",
                         "device#*",
-                        "tag#*"
+                        "tag#*",
+                        "list#*"
                       ]
                     }
                   }
@@ -549,6 +550,12 @@
                   "Resource": { "Ref": "CardKey" }
                 },
                 {
+                  "Sid": "PushSecret",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": { "Ref": "ProdPushSecret" }
+                },
+                {
                   "Sid": "RuntimeSecret",
                   "Effect": "Allow",
                   "Action": "secretsmanager:GetSecretValue",
@@ -621,6 +628,7 @@
             "TURNSTILE_MODE": { "Ref": "TurnstileMode" },
             "SIGNIN_ORIGIN": "https://play.throwingwood.com",
             "CARD_KEY_ARN": { "Ref": "CardKey" },
+            "PUSH_PROD_SECRET_ARN": { "Ref": "ProdPushSecret" },
             "NODE_OPTIONS": "--enable-source-maps",
             "API_ROUTES": "site"
           }

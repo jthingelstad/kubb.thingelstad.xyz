@@ -1251,6 +1251,79 @@ pitch within about 111 km (less east to west far from the equator), and some fur
 Searches from one network: 120 an hour (`429 slow-down`). No session is needed: listing
 needs an account, opening a pitch does not.
 
+## The list of pitches
+
+Pick a pitch (Jamie, 2026-12-11, "One list of pitches"): one list, ranked here, behind the
+Backyard (the one-device matches, which the client draws itself).
+
+| Call           | Method | Query                                         | Answer                                          |
+| -------------- | ------ | --------------------------------------------- | ----------------------------------------------- |
+| `pitches/list` | GET    | `?filter=&q=&scene=&level=&lat=&lon=&cursor=` | `200 { pitches: [row], next, total, fallback }` |
+
+No session is needed; a session makes the list personal. 600 calls an hour from one
+network (`429 slow-down`).
+
+- `filter`: `all` (the default), `playing` (someone playing now), `need` (an Open pitch
+  with someone waiting and a seat free), `yours`, `following`, `played`, `house`, `near`,
+  `new` (made in the last 7 days). `yours`, `following` and `played` need a session
+  (`401 signed-out`); `near` needs `lat` and `lon`, or the session's card's city, as
+  `pitches/near` does (`400 bad-place`). Anything else is `400 bad-filter`.
+- `scene` narrows any filter to one scene. `q`, 40 characters at most (`400 bad-query`),
+  narrows to names containing it, case and accents ignored ("cafe" finds "Café").
+- `level`, `beginner`, `club` (the default) or `pro` (`400 bad-level`): the house ranked
+  high.
+- 20 rows a page; `next` is an opaque cursor for the next page, or null
+  (`400 bad-cursor` for one this call did not give). `total` is how many the filter
+  found. `fallback` is the house at `level`, a row, given only when `need` found none;
+  otherwise null.
+
+What is listed: every lasting Open and Open, nearby pitch that has not faded; the three
+houses, one row each; and, signed in, the viewer's own made, followed (by a tap) and
+played pitches, Invite only among them (at most 200 of those, the most recent). Never a
+Quick Pitch.
+
+A `row` is `{ code, tag, name, scene, mode, house, level, pin, quick, players,
+watchers, seats, free, state, score, friends, games, last, made, faded, fadesAt, km?,
+mine, followed, played, why }`:
+
+- `players`, `watchers`, `seats`, `free`, `state` (`waiting` or `playing`) and `score`
+  are the pitch server's, now (below). A pitch nobody is on is 0 and 0, `waiting`, and
+  `seats`, `free` and `score` null.
+- `house` is true for a house: its `name` is the house's ("Sapling Meadow", "Clubhouse
+  Green", "Baseline Grounds"), `level` its level, `code` the copy a newcomer should open
+  (the pitch server's `houseFor`), and `players` and `watchers` everyone on any copy.
+  Another pitch's `level` is the level of its bots now, or null.
+- `friends`: up to 3 `{ name, tag }`, the accounts on the pitch now that the viewer has
+  shared a game with (`with#`); empty for a guest.
+- `km`, under `near` only: whole kilometres, at least 1.
+- `faded` is false (a faded pitch is not listed); `fadesAt` when it will fade, null for a
+  house.
+- `why` says where the row is ranked: `friends`, `yours`, `following`, `need`, `house`,
+  `busy`, `played`, `new` or `open`.
+
+The ranking, signed in: friends playing now; yours or followed with someone on; Open with
+a free seat and someone waiting; the house at `level`; busy and watchable; played or
+followed, most recent first; the other houses; the rest, the busiest then the most
+recent. A guest: busy with a free seat; the house at `level`; busy and watchable; the
+other houses; the rest. Ties go to the most recent game (then the houses Beginner, Club,
+Pro).
+
+**The index.** The list reads one partition of the accounts table, `list#open`: a row
+for each lasting Open or Open, nearby pitch, `{ name, fold, scene, mode, made, last,
+games, tag, pin, reopened? }` (`fold` the name as `q` matches it). It is written when the
+pitch is made, refreshed at each kept game and scene change, rewritten when the pitch is
+opened again and deleted when its stakes are pulled up; fading is worked out when it is
+read. The client function reads the partition at most once every 30 seconds, so a new
+pitch may take that long to show to others. `tools/list-backfill.mjs` wrote the rows for
+the pitches made before it (a dry run by default, `--write` to write; it only adds rows).
+
+**Who is on now.** The client function reads the pitch server's `GET /live` (PROTOCOL.md
+"live"), signed with the production push key (`x-live-at`, `x-live-signature`), at most
+once every 5 seconds, waiting at most 2.5 seconds. A failed read (a 404, a timeout, no
+key) is a `warn` line in the log and a list ranked without it; the call never fails for
+it. The same read fills a pitch record's `on` (players and watchers now; 0 for a pitch
+nobody is on, null without a read).
+
 ## Watch a pitch
 
 The plan's "Watch a pitch" (Jamie, 2026-12-08): a signed-in player watches pitches, and
@@ -1380,8 +1453,9 @@ friend. They rank a pitch high on the list of pitches.
 `throwing-wood-accounts` (the pitches stack's `AccountsTable`), kept apart from the
 pitches table: on demand, pk and sk, TTL on `exp` (seconds), point-in-time recovery on,
 kept if the stack goes. The client function's role reads and writes it; the push
-function's reads and writes only the rows Watch a pitch needs and a kept game's tag (pk
-`pitch#`, `acct#`, `device#`, `tag#`: never an address, a login or a limit). A row
+function's reads and writes only the rows Watch a pitch needs, a kept game's tag and its
+pitch's row on the list (pk `pitch#`, `acct#`, `device#`, `tag#`, `list#`: never an
+address, a login or a limit). A row
 without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 (`hash("email", address)`).
 
@@ -1416,6 +1490,7 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                                                                                                                                                   |
 | `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                                                                                                                                                     |
 | `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                                                                                                                                              |
+| `list#open`           | `pitch#<code>`                                 | `{ name, fold, scene, mode, made, last, games, tag, pin, reopened? }`: a lasting Open or Open, nearby pitch on the list of pitches ("The list of pitches")                                                                                                          |
 | `tag#<TAG>`           | `tag`                                          | `{ kind, acct?, code?, made?, n?, mk?, at }`: what a tag names ("Tags"); `{ kind, gone }` once its account is deleted                                                                                                                                               |
 | `acct#<id>`           | `tag`, `gtag#<match>`                          | `{ tag, at }`: the account's tag; a device match's                                                                                                                                                                                                                  |
 | `pitch#<code>`        | `tag`, `gtag#<made>#<n>`                       | `{ tag, at }`: the pitch's tag; a kept game's                                                                                                                                                                                                                       |
@@ -1694,6 +1769,7 @@ list. Adding a field is a decision made there.
 | `pitch-make`     | a pitch was made (`POST pitches`)                  | `kind` (`quick`, `invite`, `open`, `nearby`), `pin`                                                                                            |
 | `pitch-stakes`   | an owner pulled up stakes (`DELETE pitch/<code>`)  | none                                                                                                                                           |
 | `pitch-reopen`   | an owner opened a faded pitch again                | none                                                                                                                                           |
+| `pitches-list`   | the list of pitches was read (`pitches/list`)      | `filter`, `n` (the rows on the page)                                                                                                           |
 | `tag-lookup`     | a tag was looked up (`tag/<TAG>`)                  | `kind` (`player`, `pitch`, `game`, `none`)                                                                                                     |
 | `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
 
@@ -1754,7 +1830,8 @@ The pitches template adds `throwing-wood-site-api` for CloudFront (`API_ROUTES` 
 and CloudFront's `/api/*` goes to it: with the origin gate on, `tools/infra.mjs` points
 the site stack's api origin at its URL (`pitches.siteDomain` in `infra/deployment.json`).
 Its role can read the edge key, store browser games and reports, serve replays and
-start reels. Its router serves the five client calls. The Worker keeps its existing
+start reels, and (since the 3.0 polish) read the production push key, only to sign its
+read of the pitch server's `GET /live` ("The list of pitches"); it takes no pushes. Its router serves the five client calls. The Worker keeps its existing
 `ApiUrl` and signing keys. Both functions write to the existing API log group.
 Each reserves five concurrent executions. `throwing-wood-api` is `API_ROUTES` `push` since
 2026-12-04 (the security scan: its logs showed no client call on its own URL after

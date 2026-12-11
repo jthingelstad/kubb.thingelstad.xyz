@@ -55,6 +55,7 @@ test("the whole list: every action and the fields it may carry", () => {
       "pitch-make": ["kind", "pin"],
       "pitch-stakes": [],
       "pitch-reopen": [],
+      "pitches-list": ["filter", "n"],
       "tag-lookup": ["kind"],
       watch: ["on"],
       "watch-push": ["watchers", "pushed", "devices", "gone"],

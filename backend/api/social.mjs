@@ -23,7 +23,17 @@ import {
 } from "./checks.mjs";
 import PITCH_NAME_LIST from "../pitch-server/pitch-names.json" with { type: "json" };
 import { shownPitchName } from "../pitch-shown.mjs";
-import { houseOf } from "../pitch-server/src/house.mjs";
+import { houseList, houseOf } from "../pitch-server/src/house.mjs";
+import { houseFor } from "../pitch-server/src/lobby.mjs";
+import RULES from "./typed-rules.json" with { type: "json" };
+import {
+  FILTERS,
+  LIST_LIMITS,
+  SIGNED_FILTERS,
+  foldName,
+  indexRow,
+  rankRows,
+} from "./pitch-list.mjs";
 import {
   createTags,
   deviceGameTarget,
@@ -399,6 +409,34 @@ async function mergeLogRow(store, next) {
   }
 }
 
+// ---------- the list index (API.md "The list of pitches") ----------
+//
+// One partition, `list#open`: a row for each lasting Open or Open nearby pitch, written
+// when one is made, refreshed at each keep and scene change, rewritten when it is opened
+// again and deleted when its stakes are pulled up. Fading is worked out at read.
+
+// The mode a pitch is listed by, or null: a lasting record (never a Quick Pitch), Open
+// or Open nearby (a place from before 3.0 that is listed counts as Open nearby).
+export function listedMode(row) {
+  if (!isRecord(row) || isQuick(row)) return null;
+  const mode = modeOf(row);
+  return mode === "open" || mode === "nearby" ? mode : null;
+}
+
+// The pitch's index row brought in line with its record: written while it is listed and
+// has not been pulled up, deleted otherwise. Best effort for the caller to log.
+export async function syncIndex(store, code, row, tag = null) {
+  const mode = listedMode(row);
+  if (!mode || Number.isSafeInteger(row?.faded)) {
+    await store.del("list#open", `pitch#${code}`);
+    return false;
+  }
+  await store.put(
+    indexRow(code, row, { shownName: shownPitchName, tag, mode }),
+  );
+  return true;
+}
+
 // The winner of a kept pitch game from its final snapshot, or null.
 function winnerOf(item) {
   try {
@@ -607,6 +645,8 @@ export function socialRoute(path) {
   if (path === "/pitches/near")
     return { name: "pitches/near", methods: ["GET"] };
   if (path === "/pitches") return { name: "pitches", methods: ["POST"] };
+  if (path === "/pitches/list")
+    return { name: "pitches/list", methods: ["GET"] };
   if (path === "/account/pitches")
     return { name: "account/pitches", methods: ["GET"] };
   if (path === "/account/watch")
@@ -670,9 +710,17 @@ export function createSocial({
   // First 25 makers takes its place now). Best effort, logged by the caller: the
   // pitch is made whatever happens to it.
   made = async () => {},
+  // the pitch server's live read (pitch-list.mjs liveReader): a Map of code to its
+  // /live row, or null; none at all without the production push secret
+  live = async () => null,
+  listLimits = LIST_LIMITS,
 }) {
   const seconds = () => Math.floor(now() / 1000);
   const madeBy = (id) => made(id).catch(() => {});
+  const indexed = (code, row, tag) =>
+    syncIndex(store, code, row, tag).catch((error) =>
+      kit.failed("list index", error),
+    );
 
   // ---------- a pitch's place ----------
 
@@ -766,6 +814,7 @@ export function createSocial({
         sk: `pitch#${code}`,
         point,
       });
+    await indexed(code, { ...(was ?? {}), ...fields });
     did("pitch-place", { listed: msg.listed, first: !was?.maker });
     return json(200, {
       place: placeAnswer(code, { ...(was ?? {}), ...fields }, true),
@@ -923,6 +972,7 @@ export function createSocial({
         sk: `pitch#${code}`,
         point,
       });
+    if (!quick) await indexed(code, row, tag);
     did("pitch-make", { kind: quick ? "quick" : mode, pin: Boolean(pin) });
     return json(201, {
       pitch: pitchAnswer(code, row, {
@@ -995,10 +1045,13 @@ export function createSocial({
     return pitch;
   }
 
-  // How many are on a pitch now (players and watchers), from the live read, or null:
-  // filled by the ranked list's live read (API.md "The list of pitches").
-  async function onNow() {
-    return null;
+  // How many are on a pitch now (players and watchers), from the live read (API.md
+  // "The list of pitches"), or null when there is no live read.
+  async function onNow(code) {
+    const map = await live();
+    if (!map) return null;
+    const p = map.get(code);
+    return p ? (p.players ?? 0) + (p.watchers ?? 0) : 0;
   }
 
   // GET pitch/<code>: anyone with the code, as anyone with it can open the pitch.
@@ -1068,7 +1121,9 @@ export function createSocial({
   }
 
   // A pitch opened again: its row on the ranked list (API.md "The list of pitches").
-  async function reopened() {}
+  async function reopened(code, row) {
+    await indexed(code, row, await tagOfPitch(code, row));
+  }
 
   // GET pitch/<code>/players: who played here, accounts only (a guest has no lasting id,
   // a bot is no one), from the pitch's `player#` rows; the maker first whatever the sort
@@ -1152,6 +1207,7 @@ export function createSocial({
       fail("not-owner", "Only the pitch's owner can pull up stakes.", 403);
     if (done.old?.area)
       await store.del(`near#${done.old.area}`, `pitch#${code}`);
+    await store.del("list#open", `pitch#${code}`);
     if (!Number.isSafeInteger(done.old?.faded)) did("pitch-stakes", {});
     return empty(204);
   }
@@ -1184,6 +1240,7 @@ export function createSocial({
       );
       if (!done) fail("faded", "This pitch has faded.", 409);
       kept = { ...done.old, scene: msg.scene, changed: at };
+      await indexed(code, kept, await tagOfPitch(code, kept));
     }
     return json(200, {
       pitch: pitchAnswer(code, kept, {
@@ -1363,6 +1420,263 @@ export function createSocial({
       });
     }
     return json(200, { pitches: out });
+  }
+
+  // ---------- the list of pitches (API.md "The list of pitches") ----------
+
+  // The index partition, read at most once every listLimits.indexMs in this function's
+  // instance: a pitch made a moment ago may take that long to show to others.
+  let indexKept = null;
+  async function indexRows() {
+    const t = now();
+    if (indexKept && t < indexKept.until) return indexKept.rows;
+    const rows = await store.query("list#open");
+    indexKept = { rows, until: t + listLimits.indexMs };
+    return rows;
+  }
+
+  async function listPitches(req) {
+    await kit.within("list-net", kit.netKey(req), listLimits.perNetworkHour);
+    const q = req.query;
+    const filter = q.get("filter") || "all";
+    if (!FILTERS.includes(filter))
+      fail("bad-filter", `\`filter\` is one of ${FILTERS.join(", ")}.`);
+    const level = q.get("level") || "club";
+    if (!LEVEL_IDS.includes(level))
+      fail("bad-level", "`level` is beginner, club or pro.");
+    const text = q.get("q") ?? "";
+    if (text.length > listLimits.qMax)
+      fail("bad-query", `\`q\` is at most ${listLimits.qMax} characters.`);
+    const fold = foldName(text.trim());
+    const scene = q.get("scene") || null;
+    if (scene !== null && !/^[a-z0-9-]{1,24}$/.test(scene))
+      fail("bad-scene", "That is not a scene.");
+    const offset = offsetOf(q.get("cursor"));
+    // a session makes it personal; none (or one that has ended) is a guest
+    let viewer = null;
+    try {
+      viewer = await kit.signedIn(req);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+    }
+    if (SIGNED_FILTERS.includes(filter) && !viewer)
+      fail("signed-out", "Sign in first.", 401);
+    // near: where the viewer is, as GET pitches/near takes it
+    let near = null;
+    if (filter === "near") {
+      let point = null;
+      if (q.has("lat") || q.has("lon"))
+        point = pointOf(q.get("lat") ?? "", q.get("lon") ?? "");
+      else if (viewer?.acct?.card?.city)
+        point = [viewer.acct.card.city.lat, viewer.acct.card.city.lon];
+      if (!point)
+        fail("bad-place", "Give `lat` and `lon`, or sign in with a city.");
+      near = new Map();
+      for (const area of areasAround(point[0], point[1]))
+        for (const r of await store.query(`near#${area}`))
+          near.set(r.sk.slice("pitch#".length), km(point, r.point));
+    }
+    const t = now();
+    const [index, liveMap, own] = await Promise.all([
+      indexRows(),
+      live(),
+      viewer ? store.query(`acct#${viewer.id}`) : [],
+    ]);
+    const rows = new Map(); // code -> row
+    const base = (code, r, tag) => ({
+      code,
+      tag: tag ?? null,
+      name: r.name ?? null,
+      scene: r.scene ?? null,
+      mode: r.mode,
+      house: false,
+      level: null,
+      pin: r.pin === true,
+      quick: false,
+      games: r.games ?? 0,
+      last: r.last ?? null,
+      made: r.made ?? null,
+      faded: false,
+      fadesAt: fadesAt(r, t, limits.fadeMs),
+      mine: false,
+      followed: false,
+      played: false,
+    });
+    for (const r of index) {
+      const code = r.sk.slice("pitch#".length);
+      if (fadedAt(r, t, limits.fadeMs) !== null) continue;
+      rows.set(code, base(code, r, r.tag));
+    }
+    // the viewer's own: made, followed by a tap, played (newest first, at most ownRead),
+    // Invite only among them
+    const marks = new Map(); // code -> { mine, followed, played, at }
+    for (const r of own) {
+      const m = /^(made|watch|played)#(.+)$/.exec(r.sk);
+      if (!m || (m[1] === "watch" && r.auto === true)) continue;
+      const c = marks.get(m[2]) ?? {
+        mine: false,
+        followed: false,
+        played: false,
+        at: 0,
+      };
+      c[{ made: "mine", watch: "followed", played: "played" }[m[1]]] = true;
+      c.at = Math.max(c.at, r.at ?? 0);
+      marks.set(m[2], c);
+    }
+    const ownCodes = [...marks.entries()]
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, listLimits.ownRead);
+    for (let i = 0; i < ownCodes.length; i += 25)
+      await Promise.all(
+        ownCodes.slice(i, i + 25).map(async ([code, c]) => {
+          if (!rows.has(code)) {
+            if (isHouseCode(code)) return;
+            const place = await store.get(`pitch#${code}`, "place");
+            const mode = modeOf(place);
+            if (!isRecord(place) || isQuick(place) || !mode) return;
+            if (fadedAt(place, t, limits.fadeMs) !== null) return;
+            rows.set(
+              code,
+              base(
+                code,
+                {
+                  ...place,
+                  name: shownPitchName(place.name),
+                  mode,
+                  pin: typeof place.pinHash === "string",
+                },
+                await tagOfPitch(code, place),
+              ),
+            );
+          }
+          const row = rows.get(code);
+          row.mine = c.mine;
+          row.followed = c.followed;
+          row.played = c.played;
+        }),
+      );
+    // the three houses, one row each: the copy a newcomer should open, everyone on any
+    // copy counted
+    for (const { level: lv, pitches: copies } of houseList({
+      HOUSE_PITCHES: "on",
+    })) {
+      const byPitch = new Map();
+      let players = 0;
+      let watchers = 0;
+      const accts = [];
+      for (const c of copies) {
+        const e = liveMap?.get(c);
+        if (!e) continue;
+        byPitch.set(c, e);
+        players += e.players ?? 0;
+        watchers += e.watchers ?? 0;
+        if (Array.isArray(e.accts)) accts.push(...e.accts);
+      }
+      const code = houseFor(copies, byPitch);
+      const e = byPitch.get(code);
+      rows.set(code, {
+        ...base(code, { mode: "open" }, null),
+        name: RULES.house?.[lv] ?? null,
+        scene: e?.scene ?? "day",
+        house: true,
+        level: lv,
+        fadesAt: null,
+        live: {
+          players,
+          watchers,
+          seats: e?.seats ?? null,
+          free: e?.free ?? null,
+          state: e?.state ?? "waiting",
+          score: e?.score ?? null,
+          accts,
+        },
+      });
+    }
+    // who is on each, from the live read (none: 0 on, waiting, seats unknown)
+    const friendIds = new Set(
+      own.filter((r) => r.sk.startsWith("with#")).map((r) => r.sk.slice(5)),
+    );
+    const cards = new Map();
+    const friendOf = async (id) => {
+      if (!cards.has(id))
+        cards.set(
+          id,
+          (async () => ({
+            name: (await store.get(`acct#${id}`, "card"))?.name ?? null,
+            tag: (await kit.tags.tagFor(playerTarget(id))) ?? null,
+          }))(),
+        );
+      return cards.get(id);
+    };
+    const all = [];
+    for (const row of rows.values()) {
+      const e = row.live ?? liveMap?.get(row.code) ?? null;
+      delete row.live;
+      row.players = e?.players ?? 0;
+      row.watchers = e?.watchers ?? 0;
+      row.seats = e?.seats ?? null;
+      row.free = e?.free ?? null;
+      row.state = e?.state === "playing" ? "playing" : "waiting";
+      row.score = e?.score ?? null;
+      if (!row.house && LEVEL_IDS.includes(e?.level)) row.level = e.level;
+      const mates = Array.isArray(e?.accts)
+        ? [...new Set(e.accts)].filter(
+            (id) => friendIds.has(id) && id !== viewer?.id,
+          )
+        : [];
+      row.friends = await Promise.all(
+        mates.slice(0, listLimits.friendsShown).map(friendOf),
+      );
+      row.open = row.mode === "open" || row.mode === "nearby";
+      row.isNew =
+        !row.house && row.made !== null && t - row.made < listLimits.newMs;
+      if (near) {
+        if (row.house || !near.has(row.code)) {
+          if (filter === "near") continue;
+        } else row.km = Math.max(1, Math.round(near.get(row.code)));
+      }
+      all.push(row);
+    }
+    const keep = {
+      all: () => true,
+      playing: (r) => r.players > 0,
+      need: (r) =>
+        !r.house &&
+        r.open &&
+        r.free > 0 &&
+        r.players > 0 &&
+        r.state === "waiting",
+      yours: (r) => r.mine,
+      following: (r) => r.followed,
+      played: (r) => r.played,
+      house: (r) => r.house,
+      near: (r) => r.km !== undefined,
+      new: (r) => r.isNew,
+    }[filter];
+    const chosen = all.filter(
+      (r) =>
+        keep(r) &&
+        (scene === null || r.scene === scene) &&
+        (!fold || foldName(r.name ?? "").includes(fold)),
+    );
+    const ranked = rankRows(chosen, { signedIn: Boolean(viewer), level });
+    const shown = ({ open, isNew, ...out }) => out;
+    const pageRows = ranked.slice(offset, offset + listLimits.page).map(shown);
+    let fallback = null;
+    if (filter === "need" && ranked.length === 0) {
+      const h = all.find((r) => r.house && r.level === level);
+      if (h) fallback = shown({ ...h, why: "house" });
+    }
+    did("pitches-list", { filter, n: pageRows.length });
+    return json(200, {
+      pitches: pageRows,
+      next:
+        offset + listLimits.page < ranked.length
+          ? cursorOf({ o: offset + listLimits.page })
+          : null,
+      total: ranked.length,
+      fallback,
+    });
   }
 
   // ---------- the watch list ----------
@@ -2143,6 +2457,7 @@ export function createSocial({
   async function handle(req, path, msg) {
     const route = socialRoute(path);
     if (route.name === "pitches/near") return near(req);
+    if (route.name === "pitches/list") return listPitches(req);
     if (route.name === "tag") return lookup(req, path.slice("/tag/".length));
     if (route.name === "pitches") {
       if (!isObject(msg)) fail("bad-message", "Send an object.");
@@ -2333,6 +2648,13 @@ export function createWatch({
       }
     } catch (error) {
       failed("place tally", error);
+    }
+    // its row on the list of pitches, with the game counted
+    try {
+      const place = await store.get(`pitch#${pitch}`, "place");
+      if (listedMode(place)) await syncIndex(store, pitch, place, place.tag);
+    } catch (error) {
+      failed("list index", error);
     }
     // the game in each player's and watcher's log, and its friends (a Quick Pitch's
     // too: the log is the players', not the pitch's). Its result comes with the verify.
