@@ -36,10 +36,13 @@ export function devShareChecker({
   log = (...a) => console.log(new Date().toISOString(), ...a),
 } = {}) {
   const carried = devCarried(vendorDir);
-  return async function check(g) {
+  // `vouched`: the typed names the api took from the sharer's session, as
+  // lambdaShareChecker forwards them (backend/api/handler.mjs)
+  return async function check(g, { vouched = [] } = {}) {
     const t0 = Date.now();
     const out = await checkShare({
       g,
+      vouched,
       carried,
       engines: devReelEngines(vendorDir),
     });
