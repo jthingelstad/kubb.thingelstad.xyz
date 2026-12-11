@@ -940,7 +940,7 @@ carries).
   (`throw`), One key (`oneKey`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
-  writes the same prefs there). One column at every width (web 1.92.0, the 3.0
+  writes the same prefs there). One column at every width (web 3.0.7, the 3.0
   polish's Settings and Profile boards; the wide two-column page is gone). A guest's
   Settings: "Settings", "Kept on this device. Game options are in each game's lobby.",
   the "Earn badges" card with SIGN IN first while accounts are on, "Your name for now"
@@ -1156,7 +1156,7 @@ and sent as its text. The one exception is 3.0's typed names, below, behind `soc
   on their card (the profile's card editor, `openCardEditor` in `src/ui/account.js`), and
   a lasting pitch's maker its name (the making card, `src/ui/make-pitch.js`; a Quick
   Pitch's name is always the scene's words). Both use one field, `typedNameField` in
-  `src/ui/typed-name.js`, a plain field with no picker beside it (web 1.92.0, the
+  `src/ui/typed-name.js`, a plain field with no picker beside it (web 3.0.7, the
   SignIn and MakePitch boards; empty on a first profile and a new pitch); as it is typed, the engine's `names.typed` (`Names.typed`, engine
   3.0) says what is wrong with its shape in the api's own words (`TYPED_WORDS.why`,
   held equal to `backend/api/typed-names.mjs` by `tests/ui/typed-name.test.mjs`). The
@@ -1277,7 +1277,7 @@ every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
 `?social=accounts,pitches`) turns parts on for a test. Accounts are optional: every mode
 works as before without one.
 
-- **Settings' Account rows** (`accountSection` in `src/ui/account.js`; web 1.92.0, the
+- **Settings' Account rows** (`accountSection` in `src/ui/account.js`; web 3.0.7, the
   3.0 polish's Profile, SignIn and Confirms boards): signed out, the "Earn badges" card
   ("Sign in to use your own name, earn badges, keep your pitches and play as you on any
   device.") with SIGN IN, first on the card; signed in, the profile's top, badges and
@@ -1358,7 +1358,7 @@ fake Turnstile, all on this machine) hold it.
 
 ## You, other players and the pitch card
 
-Web 1.92.0 builds the 3.0 polish's Profile, Settings, SignIn, Identity (Player),
+Web 3.0.7 builds the 3.0 polish's Profile, Settings, SignIn, Identity (Player),
 Badges, PitchCard, Confirms, MakePitch and YourPitches boards. The sheets share one
 frame (`youSheet` in `src/ui/you.js`): a small kicker at the left ("Pitch", "Player"),
 DONE (or BACK) at the right as a quiet word, the head, a body that scrolls, and a foot

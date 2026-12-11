@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "3.0.7",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Your profile, Settings and signing in are simpler: your face, name and badges at the top, and the settings for this device under them.",
+      "Tap a pitch for its card, a page of its own: who made it, who played there, and Open. Tap any player to see their page.",
+      "Signed in, follow a pitch by tapping FOLLOW on its card. Your pitches lists the ones you made, played on and follow."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.6",
     "date": "2026-12-11",
     "engine": "3.0.3",
