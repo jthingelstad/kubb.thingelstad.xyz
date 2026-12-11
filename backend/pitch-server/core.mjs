@@ -1089,7 +1089,7 @@ function houseMatchLeft(st) {
 // place taken by someone connected. Null on any other pitch, for an observer (watching
 // a match under way stays open to anyone), and on the last copy (`houseNext` null),
 // where they join and wait as on any pitch.
-function houseBusy(st, id, m, role) {
+function houseBusy(st, id, m, role, ownAway = []) {
   if (!st.opts.house || !st.opts.houseNext || role !== "player") return null;
   if (running(st)) {
     const people = matchPlayers(st);
@@ -1099,11 +1099,30 @@ function houseBusy(st, id, m, role) {
   let players = 0;
   let room = false;
   for (const [mid, x] of st.members)
-    if (x.role === "player") {
+    if (x.role === "player" && !ownAway.includes(mid)) {
       players++;
       if (!x.conn && mid !== st.host && mid !== st.hostHome) room = true;
     }
   return players >= st.opts.limits.players && !room ? "full" : null;
+}
+
+// Your other device (PROTOCOL.md section 3b): the away player members of the account on
+// `card` (a card that passed, or null), but `id` itself and any seated in a running match.
+function ownAwayOf(st, id, role, card) {
+  if (role !== "player" || !card?.acct) return [];
+  const seated = running(st) ? matchPlayers(st) : new Set();
+  if (!seated) return [];
+  const out = [];
+  for (const [mid, x] of st.members)
+    if (
+      mid !== id &&
+      !x.conn &&
+      x.role === "player" &&
+      x.card?.acct === card.acct &&
+      !seated.has(mid)
+    )
+      out.push(mid);
+  return out;
 }
 
 // A house pitch's lobby as the pitch makes it: the engine's lobby document (its
@@ -1543,9 +1562,17 @@ function onJoin(cx, conn, c, msg) {
   // checked once the card is read (typedOf), below
   const me = mergeMe(m ? m.me : {}, msg.me, L, undefined);
 
+  // Your other device (PROTOCOL.md section 3b): the account's own away members, found
+  // before any count, so a full pitch neither refuses the device whose place is here
+  // nor gives up someone else's place for it. They go once the join is taken, below.
+  const ownAway =
+    rev >= CARD_REVISION && msg.card !== undefined && msg.card !== null
+      ? ownAwayOf(st, id, role, readCard(msg.card, st.opts.cardKey, now).card)
+      : [];
   // Nobody waits on a house pitch (PROTOCOL.md "Nobody waits"): a revision 3 player
   // who would wait here goes to the next copy of the house instead, told where.
-  const away = rev >= CARD_REVISION ? houseBusy(st, id, m, role) : null;
+  const away =
+    rev >= CARD_REVISION ? houseBusy(st, id, m, role, ownAway) : null;
   if (away) {
     send(cx, conn, { t: "house", go: st.opts.houseNext, why: away });
     return;
@@ -1563,7 +1590,8 @@ function onJoin(cx, conn, c, msg) {
         { why: "kicked" },
       );
     let here = 0;
-    for (const x of st.members.values()) if (x.addr === place) here++;
+    for (const [mid, x] of st.members)
+      if (x.addr === place && !ownAway.includes(mid)) here++;
     if ((st.open || st.opts.house) && here >= L.membersPerPlace)
       throw new PitchError(
         "full",
@@ -1576,7 +1604,9 @@ function onJoin(cx, conn, c, msg) {
   const frames = [];
   const isNew = !m;
   if (!m) {
-    const same = [...st.members.entries()].filter(([, x]) => x.role === role);
+    const same = [...st.members.entries()].filter(
+      ([mid, x]) => x.role === role && !ownAway.includes(mid),
+    );
     const cap = role === "player" ? L.players : L.observers;
     if (same.length >= cap) {
       // Full: the member of this role away longest gives up their place, never the host
@@ -1655,23 +1685,20 @@ function onJoin(cx, conn, c, msg) {
   // played on before) takes that member's place. The away one goes as if it gave up its
   // place, and hosting comes to the device that arrived. A member seated in a running
   // match is never taken; two devices both connected stay two members.
-  if (role === "player" && m.card?.acct) {
-    const seated = running(st) ? matchPlayers(st) : new Set();
-    for (const [mid, x] of [...st.members]) {
-      if (mid === id || x.conn || x.role !== "player") continue;
-      if (x.card?.acct !== m.card.acct) continue;
-      if (!seated || seated.has(mid)) continue;
-      if (st.host === mid) {
-        st.host = id;
-        st.hostAway = null;
-      }
-      if (st.hostHome === mid) st.hostHome = st.host === id ? null : id;
-      dropMember(cx, mid);
-      st.thin.delete(mid);
-      retire(st, mid, x);
-      frames.push(mid);
-      cx.notes.push({ what: "own-away" });
+  for (const mid of ownAway) {
+    const x = st.members.get(mid);
+    if (!x || x.conn || x.card?.acct !== m.card?.acct) continue;
+    if (st.host === mid) {
+      st.host = id;
+      st.hostAway = null;
+      noteHost(cx);
     }
+    if (st.hostHome === mid) st.hostHome = st.host === id ? null : id;
+    dropMember(cx, mid);
+    st.thin.delete(mid);
+    retire(st, mid, x);
+    frames.push(mid);
+    cx.notes.push({ what: "own-away" });
   }
   // A house pitch's lobby is the pitch's to make, on its first use (and kept so between
   // matches): in the joiner's `joined`, as a `doc` to anyone else on.
