@@ -291,8 +291,17 @@ export class Menu {
     this.el.append(card.el);
   }
 
+  // Settings alone, from a card's SETTINGS (the lobby's and the welcome card's name
+  // row): the menu opens on Settings, and DONE or Escape closes it all, back to the card.
+  settingsAlone() {
+    if (!this.el) this.open();
+    this.alone = true;
+    this.openSettings();
+  }
+
   closeSettings() {
     if (!this.settings) return;
+    if (this.alone) return this.close();
     this.settings.destroy?.();
     this.settings.el.remove();
     this.settings = null;
@@ -305,6 +314,7 @@ export class Menu {
   }
 
   close() {
+    this.alone = false;
     if (!this.el) return;
     this.el.remove();
     this.el = null;

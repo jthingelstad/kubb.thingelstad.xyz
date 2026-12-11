@@ -28,11 +28,13 @@ export const SETTINGS_TEXT = {
   kept: "Kept on this device. The match options are on each match's card.",
   // under the profile's name where a guest has the name picker
   fromProfile: "From your profile.",
+  // under a guest's name on a pitch (the lobby, the welcome card): changed in Settings
+  inSettings: "Change your name in Settings.",
 };
 
-// The solo card's, the lobby's and the welcome card's one name row: the device's name
-// and CHANGE, which opens the name picker (src/ui/name-row.js; 2.1.2, the Names
-// board), so it is picked where it is shown; a pick is the device's name
+// The solo card's, the lobby's and the welcome card's one name row: on the solo card the
+// device's name and CHANGE, which opens the name picker (src/ui/name-row.js; 2.1.2, the
+// Names board), so it is picked where it is shown; a pick is the device's name
 // everywhere (setName). There is no level here: from engine 0.13 a person throws on
 // one meter (src/game/throw-level.js). `key` names the row for tests (`<key>-you`, its
 // name row `<key>-name`). `caption`: a label over the name ("You are" in the lobby,
@@ -41,18 +43,32 @@ export const SETTINGS_TEXT = {
 // the row is that name as plain text and "From your profile.", no CHANGE (Jamie,
 // 2026-12-10: the name picker is for players without an account); EDIT PROFILE in
 // Settings changes it. setProfile(name|null) switches between the two.
+// change: false on a pitch (the lobby, the welcome card; Jamie, 2026-12-10: a guest
+// changes their name only in Settings, not on the pitch): a guest's name is plain text
+// with "Change your name in Settings.", no CHANGE (`<key>-name-text`, `<key>-name-note`),
+// and SETTINGS (`<key>-name-settings`) when `settings` opens them.
 export function youRow(
   key,
-  { names, name, setName = null, caption = null, profile = null },
-) {
-  const row = nameRow({
+  {
     names,
-    kind: "player",
-    text: name,
-    label: "Your name",
-    key: `${key}-name`,
-    onChange: (t) => setName?.(t),
-  });
+    name,
+    setName = null,
+    caption = null,
+    profile = null,
+    change = true,
+    settings = null,
+  },
+) {
+  const row = change
+    ? nameRow({
+        names,
+        kind: "player",
+        text: name,
+        label: "Your name",
+        key: `${key}-name`,
+        onChange: (t) => setName?.(t),
+      })
+    : guestName(key, name, settings);
   const fixed = h("span.name-text", { "data-test": `${key}-profile-name` });
   const mine = h(
     "div.you-profile",
@@ -80,6 +96,35 @@ export function youRow(
       row.set(v);
     },
     setProfile: show,
+  };
+}
+
+// A guest's name where it is not changed (a pitch): the name, where to change it and,
+// when `settings` is given, SETTINGS to go there.
+function guestName(key, name, settings) {
+  const text = h("span.name-text", { "data-test": `${key}-name-text` }, name);
+  return {
+    el: h(
+      "div.you-profile.you-guest",
+      { "data-test": `${key}-name`, role: "group", "aria-label": "Your name" },
+      h(
+        "div.you-guest-line",
+        text,
+        settings
+          ? button("SETTINGS", settings, "small quiet", {
+              "data-test": `${key}-name-settings`,
+            })
+          : null,
+      ),
+      h(
+        "p.opt-note",
+        { "data-test": `${key}-name-note` },
+        SETTINGS_TEXT.inSettings,
+      ),
+    ),
+    set(v) {
+      if (typeof v === "string") text.textContent = v;
+    },
   };
 }
 

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.82.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "On a pitch your name no longer has a CHANGE button. Tap SETTINGS beside it to change it there."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.81.1",
     "date": "2026-12-10",
     "engine": "3.0.2",

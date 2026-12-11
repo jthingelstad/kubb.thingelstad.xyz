@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS, pickName } from "./browser.mjs";
+import { serve, VIEWPORTS } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { WELCOME_WORDS } from "../../src/ui/welcome.js";
@@ -113,7 +113,7 @@ browserTest(
       assert.ok(card.includes(WELCOME_WORDS.kubb), "two sentences on kubb");
       // the auto how-to waits: the card offers it
       assert.equal(await visible(guest, "howto"), false);
-      // their generated name with SHUFFLE (no steppers, no KEEP)
+      // their generated name (no steppers, no KEEP, no CHANGE)
       const rolled = await text(guest, "welcome-name-text");
       assert.equal(
         await guest.evaluate(
@@ -130,8 +130,24 @@ browserTest(
         await guest.locator("[data-test=welcome] [data-test*=prev]").count(),
         0,
       );
-      const picked = await pickName(guest, "welcome-name");
-      assert.notEqual(picked, rolled);
+      // no CHANGE here: a guest changes their name in Settings (Jamie, 2026-12-10)
+      assert.equal(
+        await guest.locator("[data-test=welcome-name-change]").count(),
+        0,
+      );
+      assert.equal(
+        await guest.textContent("[data-test=welcome-name-note]"),
+        "Change your name in Settings.",
+      );
+      // SETTINGS opens Settings over the card; DONE comes back to it
+      await guest.click("[data-test=welcome-name-settings]");
+      await guest.waitForSelector("[data-test=settings-done]");
+      await guest.click("[data-test=settings-done]");
+      await guest.waitForSelector("[data-test=settings]", {
+        state: "detached",
+      });
+      assert.equal(await visible(guest, "welcome"), true);
+      const picked = rolled;
       // the buttons: JOIN THE GAME the one go, JUST WATCH and HOW TO THROW quiet,
       // each at least 44 px tall to a finger
       const kinds = await guest.$$eval("[data-test=welcome] .btn", (bs) =>

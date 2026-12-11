@@ -112,7 +112,7 @@ export function pitchTagRow() {
 }
 
 export class Lobby {
-  // hooks: { name(text), team(side|null), option(key, v),
+  // hooks: { name(text), settings?(), team(side|null), option(key, v),
   //          start(), share(), home(), menu() }
   constructor(cards, game, hooks, { code, name, profile = null }) {
     this.cards = cards;
@@ -121,8 +121,8 @@ export class Lobby {
     this.code = code;
     this.closeFn = null;
 
-    // one "You" row: your name, this device's (src/game/player-name.js), picked here
-    // or in MENU; no level, as a person throws on one meter from engine 0.13
+    // one "You" row: your name, this device's (src/game/player-name.js), picked in
+    // MENU's Settings, never here; no level, as a person throws on one meter from engine 0.13
     // (src/game/throw-level.js). Signed in with a profile, its name (the one this player
     // is on the pitch), with no picker
     this.names = game.names;
@@ -130,7 +130,10 @@ export class Lobby {
       names: this.names,
       name,
       profile,
+      // a guest changes their name in Settings, not on the pitch (Jamie, 2026-12-10)
+      change: false,
       setName: (t) => hooks.name(t),
+      settings: hooks.settings ?? null,
       caption: "You are",
     });
 

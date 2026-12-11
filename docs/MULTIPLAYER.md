@@ -35,7 +35,7 @@ on a pitch with no name, "<host> invited you to a game of kubb", "You’re invit
 of kubb" until the pitch says who hosts), "<host> asked you to throw wood on their pitch.",
 who is already on a side ("Brave Birch · Team A", a bot seat by its name), the landing
 page's two sentences on kubb, "You'll play as" over the device's
-generated name with CHANGE (the name picker; a pick is sent at once, as in the lobby), JOIN THE GAME
+generated name with SETTINGS beside it, no CHANGE (web 1.82.0: changed in Settings, as in the lobby), JOIN THE GAME
 (the lobby), and the quiet JUST WATCH (the same link with `?observe=1`,
 docs/OBSERVER.md) and HOW TO THROW (the how-to, then the welcome again). The page has
 joined the pitch underneath, so the host sees the name (on the Watching line while the
@@ -72,9 +72,11 @@ on its own. On anything narrower the same pieces stand in one column, in the ord
 (`.lobby-main`, `.lobby-side`, `.lobby-tail` are `display: contents` there). The watch
 card keeps one column. The lobby card shows:
 
-- **You are**: your name, this device's generated name (`kubb:name`), and CHANGE on one
-  line (the name row, which opens the name picker: docs/CLIENT.md "Names"): a pick here or in MENU's Settings is kept
-  as the device's name and sent at once (`me.name`). Signed in with a profile (the pitch
+- **You are**: your name, this device's generated name (`kubb:name`), as plain text with
+  SETTINGS beside it and "Change your name in Settings." (web 1.82.0; Jamie, 2026-12-10:
+  a guest changes their name only in Settings, not on the pitch). SETTINGS opens MENU's
+  Settings on its own (`Menu.settingsAlone`; DONE goes back to the lobby); a pick there is
+  kept as the device's name and sent at once (`me.name`). Signed in with a profile (the pitch
   has the card, web 1.81.0), the profile's name as plain text with "From your profile."
   and no CHANGE (docs/CLIENT.md "Your name, signed in"). Under it, **Throw**: Easy, Standard
   or Hard, the device's throw level (the `throw` pref, Standard until picked; the same

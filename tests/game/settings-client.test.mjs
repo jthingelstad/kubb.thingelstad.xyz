@@ -591,7 +591,7 @@ browserTest(
 );
 
 browserTest(
-  "the lobby's You row is the name row, and the room hears a pick",
+  "the lobby's You row is a guest's name with no CHANGE; a pick in Settings reaches the room",
   async () => {
     const code = makePitchCode();
     const url = `/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`;
@@ -613,14 +613,31 @@ browserTest(
         await page.textContent("[data-test=team-A] .member-name"),
         "Brave Birch",
       );
-      // the name and CHANGE on one line, under "You are"
+      // the name under "You are", and where to change it: never on the pitch (Jamie,
+      // 2026-12-10: a guest changes their name only in Settings)
       assert.equal(
         await page.textContent("[data-test=lobby-you] .you-caption"),
         "You are",
       );
       assert.equal(await has(page, "lobby-name-word-0"), false);
-      const now = await pickName(page, "lobby-name");
+      assert.equal(await has(page, "lobby-name-change"), false);
+      assert.equal(
+        await text(page, "lobby-name-note"),
+        "Change your name in Settings.",
+      );
+      // its SETTINGS opens Settings alone; a pick there reaches the row and the room,
+      // and DONE goes back to the lobby
+      await page.click("[data-test=lobby-name-settings]");
+      await page.waitForSelector(
+        "[data-test=settings] [data-test=settings-name]",
+      );
+      await stepWord(page, "settings-name", 1);
+      const now = await text(page, "settings-name-text");
       assert.notEqual(now, "Brave Birch");
+      await page.click("[data-test=settings-done]");
+      assert.equal(await has(page, "menu-card"), false);
+      assert.equal(await has(page, "settings"), false);
+      assert.equal(await text(page, "lobby-name-text"), now);
       await page.waitForFunction(
         (n) =>
           document.querySelector("[data-test=team-A] .member-name")
