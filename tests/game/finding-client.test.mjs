@@ -1548,7 +1548,7 @@ browserTest(
       });
       // DONE took its history entry back off: no entry piles up
       await maker.waitForFunction(
-        (n) => history.length <= n && !history.state?.youPage,
+        (n) => history.length <= n && !history.state?.youDepth,
         pages,
       );
       await maker.click(`${row} [data-test=pick-row-card]`);
@@ -1780,6 +1780,50 @@ browserTest(
           ["Ada Moss", "Bo Moss", "Cy Moss", "Di Moss", "Ed Moss", "Flo Moss"],
         );
         slow = false;
+        // pages stack: the card, who played here, a player (a sheet), one of their
+        // pitches' card. Back from that card lands on the player over the first two,
+        // which stay (each page entry knows its depth)
+        await guest.route("**/api/tag/**", (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+              kind: "player",
+              player: {
+                name: "Ada Moss",
+                king: "day",
+                tag: who[0].tag,
+                badges: {},
+                pitchList: [
+                  { code, scene: "beach", name: "Acorn Green", games: 3 },
+                ],
+                pitchesTotal: 1,
+              },
+            }),
+          }),
+        );
+        await guest.click(
+          "[data-test=pitch-players-list] li:first-child button",
+        );
+        await guest.click("[data-test=player-page-pitch] button");
+        await guest.waitForFunction(
+          () =>
+            document.querySelectorAll("[data-test=pitch-card]").length === 2,
+        );
+        await guest.goBack();
+        await guest.waitForFunction(
+          () =>
+            document.querySelectorAll("[data-test=pitch-card]").length === 1,
+        );
+        assert.equal(
+          await guest.locator("[data-test=pitch-players]").count(),
+          1,
+        );
+        assert.equal(await guest.locator("[data-test=player-page]").count(), 1);
+        await guest.click("[data-test=player-done]");
+        await guest.waitForSelector("[data-test=player-page]", {
+          state: "detached",
+        });
         await guest.click("[data-test=pitch-players-back]");
         await guest.waitForSelector("[data-test=pitch-players]", {
           state: "detached",

@@ -458,11 +458,13 @@ export function youSheet(
   // the page's history entry: the browser's back closes it; closed any other way, the
   // entry is taken back off
   const entry = page && globalThis.history?.pushState ? pageEntry() : null;
+  // Pages stack (a card, its who-played-here, a player, one of their pitches): each
+  // entry carries its depth, and a back closes only the pages above where it lands
   function pageEntry() {
-    const id = `${test}:${Math.random().toString(36).slice(2)}`;
-    history.pushState({ ...(history.state ?? {}), youPage: id }, "");
+    const depth = (Number(history.state?.youDepth) || 0) + 1;
+    history.pushState({ ...(history.state ?? {}), youDepth: depth }, "");
     const onPop = () => {
-      if (history.state?.youPage === id) return;
+      if ((Number(history.state?.youDepth) || 0) >= depth) return;
       entry.pushed = false;
       close("back");
     };
