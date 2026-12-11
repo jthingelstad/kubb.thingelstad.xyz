@@ -25,7 +25,8 @@ import {
 } from "./finding.js";
 import { openPlayerSheet } from "../ui/player-sheet.js";
 import { accountApi } from "./account.js";
-import { pitchPlace } from "../ui/pitch-place.js";
+import { openPitchCard } from "../ui/pitch-card.js";
+import { personSheet, botSheet, sceneSheet } from "../ui/lobby-sheets.js";
 import { kingChoices } from "../ui/king-picker.js";
 import { AimSender, AimBuffer, aimTune } from "./aim.js";
 import {
@@ -80,11 +81,11 @@ import {
   playingSide,
   senderMay,
 } from "./seats.js";
-import { Lobby, SEAT_SAYS, LEVEL_WORD } from "../ui/lobby.js";
+import { Lobby, SEAT_SAYS, LEVEL_WORD, LOBBY_TEXT } from "../ui/lobby.js";
 import { welcomeCard, firstVisit, openJoinCode } from "../ui/welcome.js";
-import { pinGate, pinRow } from "../ui/pin.js";
+import { pinGate } from "../ui/pin.js";
 import { makePitchCard } from "../ui/make-pitch.js";
-import { openScenePicker, SCENE_TEXT } from "../ui/scene-tiles.js";
+import { SCENE_TEXT } from "../ui/scene-tiles.js";
 import { WatchCard } from "../ui/watching.js";
 import { WatchView } from "../ui/watch-view.js";
 import { onProfile, profileName, profileSignedIn } from "../game/profile.js";
@@ -555,8 +556,13 @@ export class Pitch {
             settings: this.menu ? () => this.menu.settingsAlone() : null,
             teamName: (side, t) => this.setTeamName(side, t),
             team: (side) => this.pickTeam(side),
-            addComputer: (side) => this.addSeat(side),
+            addComputer: (side, level) => this.addSeat(side, level),
             seatLevel: (id, level) => this.seatLevel(id, level),
+            // the host's MOVE TO TEAM on a player's sheet (the LobbySheets board)
+            moveMember: (id, side) => this.moveMember(id, side),
+            // the head's picture: the pitch's card (src/ui/pitch-card.js)
+            pitchCard: () => this.openCard(),
+            root: () => this.ui,
             moveSeat: (id, side, index, how) =>
               this.moveSeat(id, side, index, how),
             removeSeat: (id) => this.removeSeat(id),
@@ -957,10 +963,8 @@ export class Pitch {
               await this.joinSignedIn(room);
               if (this.mode !== "lobby" || this.room !== room) return true;
               // the pitch's panel was drawn signed out (FOLLOW): draw it again
-              if (this.placeUi) {
-                this.placeUi = null;
-                this.pinUi = null;
-                this.lobby?.setFinding?.(null);
+              if (this.findingOn) {
+                this.findingOn = false;
                 await this.mountFinding();
               }
               await this.showMaking({
@@ -1029,7 +1033,7 @@ export class Pitch {
         this.lobby.held = false;
         this.lobby.show();
         this.renderLobby();
-        this.placeUi?.refresh();
+        this.loadOwned();
         this.lookForReplay();
       },
     });
@@ -1197,7 +1201,10 @@ export class Pitch {
   // A player's sheet (src/ui/player-sheet.js, the Player board): a member's card (their
   // whole profile behind VIEW PROFILE), a guest's, or a bot seat's. Everything on it is
   // what the pitch already shows of them (PROTOCOL.md 3b).
-  openPlayer(id, { side = null, level = null } = {}) {
+  openPlayer(
+    id,
+    { side = null, level = null, lobby = false, host = null } = {},
+  ) {
     this.playerSheet?.close();
     this.kingNames ??= (() => {
       try {
@@ -1234,18 +1241,47 @@ export class Pitch {
             set: (on) => (on ? this.muted.add(id) : this.muted.delete(id)),
           }
         : null;
+    // the lobby's own sheet (the LobbySheets board): the host's band under it, the
+    // whole profile behind VIEW PROFILE
+    if (lobby && who.kind !== "bot") {
+      this.playerSheet = personSheet(this.ui, {
+        who,
+        list,
+        sceneNames: this.kingNames,
+        mute,
+        host,
+        view: () =>
+          (this.playerSheet = openPlayerSheet(this.ui, {
+            who,
+            list,
+            sceneNames: this.kingNames,
+            mute,
+            start: "full",
+          })),
+      });
+      return this.playerSheet;
+    }
+    if (lobby) {
+      this.playerSheet = botSheet(this.ui, { level: who.level });
+      return this.playerSheet;
+    }
     this.playerSheet = openPlayerSheet(this.ui, {
       who,
       list,
       sceneNames: this.kingNames,
       mute,
     });
+    return this.playerSheet;
   }
 
-  // The pitch's place and WATCH THIS PITCH under the lobby's link (src/ui/pitch-place.js).
+  // The pitch's record (API.md "The pitch record") for the lobby's head: its mode, PIN,
+  // whether it is a Quick Pitch, and whether this account owns it. Asked for everyone
+  // since the 3.0 polish (the head says "Nearby · PIN"); the pitch's place and FOLLOW
+  // moved to the pitch's card, behind the head's picture.
   async mountFinding() {
-    if (!this.pitches || !this.finding || this.observe || this.placeUi) return;
-    if (!this.lobby?.setFinding) return;
+    if (!this.pitches || !this.finding || this.observe || this.findingOn)
+      return;
+    this.findingOn = true;
     let signedIn = false;
     if (this.accounts) {
       try {
@@ -1258,39 +1294,49 @@ export class Pitch {
         signedIn = false;
       }
     }
-    if (this.placeUi) return;
-    this.placeUi = pitchPlace({
+    this.signedIn = signedIn;
+    this.loadOwned();
+  }
+
+  // The head's picture: the pitch's card, while the pitch has a lasting record.
+  openCard() {
+    const rec = this.record;
+    if (!rec || rec.quick || !this.finding) return;
+    openPitchCard(this.ui, {
       code: this.code,
       api: this.finding,
-      signedIn,
-      house: !!this.room?.doc?.house,
-      // Who can find it (2.1.2): the document's open or invite only, read only
-      access: {
-        open: () => !!(this.room?.doc && lobbyOf(this.room.doc).open),
-      },
-      // the PIN (2.1.2): never on a house pitch; set only when the pitch is made
-      pin: this.room?.doc?.house
-        ? null
-        : (this.pinUi = pinRow({
-            host: () => !!this.room?.isHost(),
-            on: () => !!this.room?.pinOn,
-            // the digits only once the pitch says it has a PIN (a refused set shows none)
-            digits: () => (this.room?.pinOn ? (this.pinDigits ?? null) : null),
-          })),
+      game: this.game,
+      onChanged: () => this.loadOwned(),
     });
-    this.lobby.setFinding(this.placeUi.el);
-    this.placeUi.refresh();
-    // the lobby's own Who can join row gives way to it
-    this.renderLobby();
-    if (signedIn) this.loadOwned();
+  }
+
+  // What the lobby's head says (src/ui/lobby.js headFacts): the record's mode and PIN,
+  // else the document's open; a house pitch's level; a Quick Pitch's own words.
+  headOf() {
+    const doc = this.room?.doc;
+    const rec = this.record;
+    const house = doc?.house?.level ?? null;
+    const quick = !house && rec?.quick === true;
+    const mode = house
+      ? null
+      : (rec?.mode ??
+        (doc && lobbyOf(doc).open ? "open" : doc ? "invite" : null));
+    return {
+      mode,
+      pin: !house && !quick && (rec?.pin === true || !!this.room?.pinOn),
+      quick,
+      house,
+      card: !!rec && !quick && rec.faded == null,
+      signedIn: !!this.signedIn || !!this.cardName,
+    };
   }
 
   // ---------- the owner's scene (3.0, server 32) ----------
 
   // Whether this account made the pitch (the record's `mine`): its owner may change
   // the scene, in the lobby between games (Jamie, 2026-12-11: "the owner of a pitch
-  // should be able to change its scene."). Asked on arriving signed in, and again
-  // whenever the account changes (profileChanged); only the newest answer counts.
+  // should be able to change its scene."). Asked on arriving (the record also gives the
+  // lobby's head its mode and Quick Pitch), and again whenever the account changes (profileChanged); only the newest answer counts.
   async loadOwned() {
     if (!this.finding || this.observe) return;
     const ask = (this.ownedAsk = (this.ownedAsk ?? 0) + 1);
@@ -1304,6 +1350,7 @@ export class Pitch {
       rec = null;
     }
     if (ask !== this.ownedAsk) return;
+    this.record = rec && typeof rec === "object" ? rec : null;
     this.owned =
       rec?.mine === true &&
       !rec.quick &&
@@ -1331,16 +1378,19 @@ export class Pitch {
   // pitch is asked to read its record again; the new scene comes as the pitch's `doc`.
   pickScene(choices, value) {
     if (!this.owned || this.mode !== "lobby" || this.room?.doc?.started) return;
-    openScenePicker(this.ui, {
+    // the Pickers board's Change scene: a tap picks (the pitch behind shows it), DONE
+    // keeps it, the scrim or Escape puts it back
+    const sheet = sceneSheet(this.ui, {
+      kicker: this.lobby?.title ?? "",
       choices,
       value,
       game: this.game,
-      go: () => SCENE_TEXT.done,
-      onPreview: (v) => this.game.showScene?.(v),
-      onClose: (ok) => {
-        if (!ok) this.lobby?.showScene?.();
-      },
-      onPick: async (v) => {
+      preview: (v) => this.game.showScene?.(v),
+      pick: async (v) => {
+        if (v == null) {
+          this.lobby?.showScene?.();
+          return;
+        }
         if (v === value) return;
         const name = choices.find(([c]) => c === v)?.[1] ?? v;
         try {
@@ -1361,8 +1411,20 @@ export class Pitch {
           }
         }
       },
-      test: "lobby-scene-picker",
     });
+    this.lobby?.sheet?.(sheet);
+  }
+
+  // The host's MOVE TO TEAM on a player's sheet: that member to the other side, as their
+  // own JOIN would (the engine's joinTeam).
+  async moveMember(id, side) {
+    if (!this.room?.isHost() || this.mode !== "lobby" || id === this.you)
+      return;
+    const full = lobbyOf(this.room.doc).teams[side]?.length >= 6;
+    const r = await this.write((d) => joinTeam(d, id, side));
+    if (!r && full) this.lobby.say(`Team ${side} is full.`);
+    this.renderLobby();
+    if (r) this.lobby.announce(SEAT_SAYS.across(this.lobbyNameOf(id), side));
   }
 
   // Between matches, a pitch that has had one offers its last finished match
@@ -2198,12 +2260,12 @@ export class Pitch {
     }
     try {
       await navigator.clipboard.writeText(url);
-      btn.textContent = "LINK COPIED";
+      btn.textContent = LOBBY_TEXT.copied;
     } catch {
-      btn.textContent = "COPY FAILED";
+      btn.textContent = LOBBY_TEXT.copyFailed;
       this.lobby.say(`The link is ${url}`);
     }
-    setTimeout(() => (btn.textContent = "SHARE THE LINK"), 2000);
+    setTimeout(() => (btn.textContent = LOBBY_TEXT.share), 2000);
   }
 
   // A member's name as this page shows it (docs/MULTIPLAYER.md "Names"): their
@@ -2397,8 +2459,8 @@ export class Pitch {
   renderLobby() {
     if (!this.lobby || this.mode !== "lobby") return;
     const r = this.room;
-    this.placeUi?.update?.();
     if (this.welcoming) this.welcomeHost();
+    this.lobby.setHead?.(this.headOf());
     this.lobby.hollersShown?.(!this.observe && this.hollersShown());
     this.lobby.update({
       you: r.you,
@@ -2421,7 +2483,9 @@ export class Pitch {
       // the picture before each name (3.0): a card's avatar, a guest's grey mark
       faceOf: this.pitches ? (id) => this.faceOf(id) : null,
       // a name opens that player's sheet (the Player board)
-      player: this.pitches ? (id, o) => this.openPlayer(id, o) : null,
+      player: this.pitches
+        ? (id, o) => this.openPlayer(id, { ...o, lobby: true })
+        : null,
       // the next match's engine: its options are the rows (the computer's level on 0.9)
       engine: this.roomEngine().engine,
       // the owner may change the scene between games (3.0, server 32)
@@ -3757,7 +3821,7 @@ export class Pitch {
   askKick(id) {
     if (!this.room?.isHost() || id === this.you) return;
     kickCard(this.cards, {
-      code: this.code,
+      pitch: this.pitchName() ?? this.pitchTag() ?? null,
       name: this.nameOf(id),
       go: () => this.kickNow(id),
       // the question took the lobby's place: it comes back
