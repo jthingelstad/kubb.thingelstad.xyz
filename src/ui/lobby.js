@@ -10,6 +10,7 @@ import { bot, botName } from "./bot-words.js";
 import { linkOrigin } from "../site/config.js";
 import { kickButton } from "./out-of-step.js";
 import { h, button, clear } from "./dom.js";
+import { faceImg } from "./art.js";
 import { GamesList } from "./games-list.js";
 import { tonight, tonightWords } from "../replay/games.js";
 import {
@@ -678,6 +679,8 @@ export class Lobby {
         h(
           `span.who${m.connected ? "" : ".away"}`,
           { "data-member": m.id },
+          // a watcher's avatar (a signed-in one's card; 3.0), a guest's grey mark
+          st.faceOf ? faceEl(st.faceOf(m.id), "watcher-face") : null,
           st.nameOf(m.id) +
             (m.id === st.you ? " (you)" : "") +
             (m.id === st.host ? " (host)" : ""),
@@ -936,10 +939,13 @@ function seatRow(
     "data-seat": r.id,
     "data-level": r.shownLevel,
   };
+  // its level's bot avatar, with the bot mark (3.0)
+  const face = bots ? faceEl({ bot: r.shownLevel }, "seat-face") : null;
   if (!host)
     return h(
       "li.member.seat",
       base,
+      face,
       nameEl(r.name, player),
       botTag,
       h("span.seat-what", `${kind} · ${LEVEL_WORD[r.shownLevel]}`),
@@ -969,6 +975,7 @@ function seatRow(
     base,
     h(
       "div.seat-head",
+      face,
       nameEl(r.name, player),
       botTag,
       kind ? h("span.seat-what", kind) : null,
@@ -1046,6 +1053,13 @@ function takesThrows(mm) {
   }
 }
 
+// The picture before a name in the lobby (src/ui/art.js faceImg).
+function faceEl(who, test) {
+  const img = faceImg(who, 22);
+  img.dataset.test = test;
+  return img;
+}
+
 // A player's name: a button opening their sheet (the Player board) where the page offers
 // it, else the name alone.
 function nameEl(name, open) {
@@ -1061,8 +1075,12 @@ function nameEl(name, open) {
 function memberRow(m, st, throwWord = null, { kick = null, side = null } = {}) {
   const tags = [];
   // a signed-in player's card (2.1, protocol revision 3, while socialOn("pitches")):
-  // the king and the country beside the name, and a signed-in mark
+  // their avatar before the name (3.0: the picture, not its name), the country after
+  // it, and a signed-in mark; a guest's grey mark before theirs
   const card = st.cardOf?.(m.id) ?? null;
+  const face = st.cardOf
+    ? faceEl(card ? { card: { king: card.king } } : {}, "member-face")
+    : null;
   if (m.id === st.host) tags.push(h("span.tag", "HOST"));
   if (m.id === st.you) tags.push(h("span.tag.you", "YOU"));
   if (kick) tags.push(kickButton(st.nameOf(m.id), () => kick(m.id)));
@@ -1073,12 +1091,13 @@ function memberRow(m, st, throwWord = null, { kick = null, side = null } = {}) {
       title: m.connected ? "Connected" : "Not connected",
       "aria-label": m.connected ? "connected" : "not connected",
     }),
+    face,
     nameEl(st.nameOf(m.id), st.player ? () => st.player(m.id, { side }) : null),
     card
       ? h(
           "span.member-card",
           { "data-test": "member-card" },
-          ` · ${[card.king, card.country].filter(Boolean).join(" · ")}`,
+          card.country ? ` · ${card.country}` : "",
           h(
             "span.tag.signed-in",
             {

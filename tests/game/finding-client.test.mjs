@@ -248,8 +248,16 @@ browserTest(
         timeout: 15000,
       });
       const card = await guest.textContent("[data-test=member-card]");
-      assert.ok(card.includes("king"), card);
+      // the avatar is a picture before the name (3.0), not its words
+      assert.ok(!card.includes("king"), card);
       assert.ok(card.includes("United States"), card);
+      assert.match(
+        await guest.getAttribute(
+          "li:has([data-test=member-card]) [data-test=member-face]",
+          "class",
+        ),
+        /^(?!.*guest-face).*\bface\b/,
+      );
       assert.ok(await guest.$("[data-test=member-signed-in]"));
       // the guest has no account: no FOLLOW, and the line says to sign in; the maker has one
       assert.equal(

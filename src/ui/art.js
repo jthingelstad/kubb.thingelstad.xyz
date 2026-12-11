@@ -9,6 +9,9 @@
 //   avatarId(king)                  the avatar a card's `king` shows
 //   avatarChoices(sceneNames)       what the profile's picker offers, as [id, name]
 //   avatarName(king, sceneNames)    "Park king", "Techno kubb B"
+//   botImg(level, cssPx)            a bot's avatar at its level (beginner, club, pro)
+//   faceImg(who, cssPx)             the picture beside a name where a player acts: a
+//                                   card's avatar, a bot's, or the grey guest mark
 import { h } from "./dom.js";
 import LIST from "./art-list.json" with { type: "json" };
 
@@ -21,6 +24,7 @@ export const ART_LIST = LIST;
 const SIZES = LIST.sizes;
 const AVATARS = new Map(LIST.avatars.map((a) => [a.id, a]));
 const BADGES = new Set(LIST.badges);
+const BOTS = new Set(LIST.bots ?? []);
 const SCENES = new Set(LIST.avatars.map((a) => a.scene));
 
 // The avatar a card's `king` shows: an avatar's id, or a scene's (a card made before the
@@ -56,6 +60,29 @@ function picture(group, id, cssPx, cls, alt) {
 // the king adornment (crown, cape, gold crown) from avatars in 2.1.2").
 export function avatarImg(king, cssPx, { alt = null } = {}) {
   return picture("avatars", avatarId(king), cssPx, "avatar", alt);
+}
+
+// A bot's avatar: its level's, the club bot's for a level the art does not have.
+export function botImg(level, cssPx, { alt = null } = {}) {
+  const id = BOTS.has(`bot-${level}`) ? `bot-${level}` : "bot-club";
+  return picture("bots", id, cssPx, "avatar.bot-face", alt);
+}
+
+// The picture beside a name where a player acts (Throwing Wood 3.0: lobby rows, the turn
+// header, hollers, the crowd, the moment row, the watching list, the welcome card, the
+// winner card): { card } a signed-in player's avatar, { bot: level } a bot's, anything
+// else a guest's grey mark (the Park king, greyed, as the Player board shows a guest).
+export function faceImg(who, cssPx) {
+  let img;
+  if (who?.bot) img = botImg(who.bot, cssPx);
+  else if (who?.card) img = avatarImg(who.card.king, cssPx);
+  else {
+    img = avatarImg("day-king", cssPx);
+    img.classList.add("guest-face");
+  }
+  img.classList.add("face");
+  img.setAttribute("aria-hidden", "true");
+  return img;
 }
 
 // Badges this build has no art for, from the served list (src/net/badge-list.js): their

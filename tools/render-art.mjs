@@ -176,6 +176,22 @@ export function pictures(data, E, over = badgesOver()) {
       },
     });
   }
+  // a bot's avatar at each level (Jamie, 2026-12-10: bots are "<Level> Bot", shown beside
+  // their name like a player's avatar): the bot shot in the level's scene, in the level's
+  // ring, so a bot never looks like a profile's avatar
+  for (const [level, scene] of Object.entries(data.levelScenes)) {
+    if (!data.bots) break;
+    if (!sceneIds.includes(scene))
+      throw new Error(`art: bot ${level}: no scene ${scene}`);
+    out.push({
+      group: "bots",
+      id: `bot-${level}`,
+      scene,
+      shot: data.shots[data.bots.shot],
+      ring: data.rings[level],
+      meta: { level, scene },
+    });
+  }
   // the engine's badges and the served ones (src/badges/badges-over.json), each at
   // every level it has: a one-level badge ("one") in its own scene and ring
   const all = servedList(E.badges, over).badges;
@@ -394,6 +410,7 @@ async function drawingHash(pic, E, cache) {
 
 // ---------- the run ----------
 
+const GROUPS = ["avatars", "bots", "badges"];
 export const fileOf = (pic, size) => `${pic.group}/${pic.id}-${size}.png`;
 
 // The web's own short list of the pictures (src/ui/art.js reads it): the ids and what
@@ -406,6 +423,7 @@ export function artList(manifest) {
     avatars: manifest.avatars.map(({ id, scene, piece, team }) =>
       team ? { id, scene, piece, team } : { id, scene, piece },
     ),
+    bots: (manifest.bots ?? []).map((b) => b.id),
     badges: manifest.badges.map((b) => b.id),
   };
 }
@@ -428,6 +446,7 @@ export async function renderAll({ write = true } = {}) {
       ]),
     ),
     avatars: [],
+    bots: [],
     badges: [],
   };
   const pngs = new Map();
@@ -449,7 +468,7 @@ export async function renderAll({ write = true } = {}) {
     manifest[pic.group].push(entry);
   }
   if (write) {
-    for (const g of ["avatars", "badges"]) {
+    for (const g of GROUPS) {
       const dir = path.join(ART_DIR, g);
       fs.mkdirSync(dir, { recursive: true });
       for (const f of fs.readdirSync(dir))
@@ -483,7 +502,9 @@ export async function checkArt() {
     );
   const pics = pictures(data, E);
   const listed = new Map(
-    [...manifest.avatars, ...manifest.badges].map((e) => [e.id, e]),
+    [...manifest.avatars, ...(manifest.bots ?? []), ...manifest.badges].map(
+      (e) => [e.id, e],
+    ),
   );
   const cache = new Map();
   const files = new Set();
@@ -514,7 +535,7 @@ export async function checkArt() {
   }
   for (const id of listed.keys())
     problems.push(`${id}: in the manifest but not in tools/art/art.json`);
-  for (const g of ["avatars", "badges"]) {
+  for (const g of GROUPS) {
     const dir = path.join(ART_DIR, g);
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir))
@@ -544,7 +565,7 @@ export async function contactSheet(out) {
     pad = 8;
   const cell = big + pad;
   const rows = (list) => Math.ceil(list.length / cols);
-  const av = pics.filter((p) => p.group === "avatars");
+  const av = pics.filter((p) => p.group !== "badges"); // avatars, then bots
   const bd = pics.filter((p) => p.group === "badges");
   // badges: one row per badge, its levels (three, or one) at 128, then at 32
   const byBadge = [];

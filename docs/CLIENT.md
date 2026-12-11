@@ -924,6 +924,18 @@ carries).
   device's), and so it is recorded and shown in the badge moment under it. Changing it is
   EDIT PROFILE. The device's generated name (`kubb:name`) is never changed by any of this:
   it is the guest's name and is there again on signing out.
+- **Faces beside names** (web 1.85.0, Throwing Wood 3.0, while `socialOn("pitches")`).
+  Wherever a player acts, a small picture stands before their name
+  (`src/ui/art.js` `faceImg`): a signed-in member's card avatar, a bot's level avatar
+  (`bot-beginner`, `bot-club`, `bot-pro`: renders of the engine's pieces in the level's
+  scene and ring, tools/art/art.json `bots`, drawn by `npm run art` into
+  `public/art/bots/`), or a guest's grey mark (the Park king, greyed). The places: the
+  lobby's rows (the avatar replaces the "<Scene> king" words) and its Watching line, the
+  watch card's, the welcome card's people, the header's name and the whose-turn line
+  (`who(need).face`, `Pitch.actorFace`; not on your own turn's pill), hollers, the Crowd
+  line, the moment row and the winner card (the winning side's). `Pitch.faceOf` reads
+  the member's card, and a match keeps every player's from START (`takeFaces`, by
+  `match.players` id), so one who drops keeps theirs to the winner card.
 - **Account names on a pitch** (web 1.83.0; Jamie, 2026-12-10: "All account holders use
   their username"). A member with a card (PROTOCOL.md 3b) is shown by the card's name
   everywhere the pitch names them (`Pitch.cardNameOf`, in `shownNames`: the lobby, the

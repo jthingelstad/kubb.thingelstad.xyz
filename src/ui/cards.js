@@ -5,6 +5,7 @@
 // cannot be reached), and the raise and punishment panels. On a shared pitch
 // `cards.who(need)` (set by src/net/pitch.js) says who acts: the engine's cues
 // then name them.
+import { faceImg } from "./art.js";
 import { bot, shownSide } from "./bot-words.js";
 import { MAX_MINUTES } from "../game/clock.js";
 import { h, button, clear } from "./dom.js";
@@ -226,6 +227,7 @@ export class Cards {
       link = null,
       shareMatch = null,
       botLevel = null,
+      faces = null,
     },
   ) {
     const w = need.winner || {};
@@ -300,6 +302,14 @@ export class Cards {
       "div.card.winner",
       { "data-test": "winner" },
       h("p.kicker", need.short || "GAME"),
+      // the winners' pictures over their name (a pitch, 3.0: src/ui/art.js faceImg)
+      faces?.length
+        ? h(
+            "div.winner-faces",
+            { "data-test": "winner-faces" },
+            faces.map((f) => faceImg(f, 40)),
+          )
+        : null,
       h("h2.display", `${named(w.winnerName || "")} wins`),
       series ? h("p.series", { "data-test": "winner-series" }, series) : null,
       teams ? h("p.teams-line", { "data-test": "winner-teams" }, teams) : null,

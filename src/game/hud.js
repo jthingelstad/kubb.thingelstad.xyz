@@ -4,6 +4,7 @@
 // advantage line's text, and the plan beside the dial (the ARC and TILT
 // sliders, SIDE VIEW and STAND). The game calls update() once a frame; only
 // changed text touches the DOM.
+import { avatarId, faceImg } from "../ui/art.js";
 import { bot, botName } from "../ui/bot-words.js";
 import { h, button } from "../ui/dom.js";
 import { PlanSlider, captionOf, leanOf } from "./plan-sliders.js";
@@ -223,7 +224,13 @@ export class Hud {
       "div.hud.hud-rail",
       { "data-test": "rail" },
       h("div.rail-what", { "data-test": "rail-what" }),
-      h("div.rail-name", { "data-test": "rail-name" }),
+      h(
+        "div.rail-name",
+        { "data-test": "rail-name" },
+        // the thrower's picture on a shared pitch (3.0, st.who.face), then the name
+        h("span.rail-face", { "data-test": "rail-face", hidden: true }),
+        h("span.rail-name-text"),
+      ),
       this.railScore,
       this.menuSlot,
     );
@@ -253,7 +260,13 @@ export class Hud {
       "aria-live": "polite",
       "data-test": "verdict-said",
     });
-    this.status = h("div.hud.status", { "data-test": "status" });
+    this.status = h(
+      "div.hud.status",
+      { "data-test": "status", hidden: true },
+      // whose turn it is: their picture (3.0, st.who.face, not on your own turn)
+      h("span.status-face", { hidden: true }),
+      h("span.status-text"),
+    );
     // Stand-ins over what the canvas draws, for a screen reader and the
     // keyboard (the 1.0 design's order: the header, the prompt and distance,
     // the meter, the tray, the minimap as one image with a spoken summary).
@@ -373,6 +386,22 @@ export class Hud {
     el.hidden = v === "";
   }
 
+  // A picture in a slot (src/ui/art.js faceImg's `who`), drawn again only when it
+  // changes; null empties and hides the slot.
+  face(slot, who, px) {
+    const key = who
+      ? who.bot
+        ? `bot:${who.bot}`
+        : who.card
+          ? `card:${avatarId(who.card.king)}`
+          : "guest"
+      : "";
+    if (this.cache.get(slot) === key) return;
+    this.cache.set(slot, key);
+    slot.replaceChildren(...(who ? [faceImg(who, px)] : []));
+    slot.hidden = !who;
+  }
+
   show(el, on) {
     if (this.cache.get(el) === !!on) return;
     this.cache.set(el, !!on);
@@ -388,7 +417,11 @@ export class Hud {
     const rail = aim.rail || {};
     const [what, name] = this.rail.children;
     const need = st.need;
-    this.text(name, headerName(rail.name, need));
+    const [nameFace, nameText] = name.children;
+    const nameWords = headerName(rail.name, need);
+    this.text(nameText, nameWords);
+    name.hidden = nameWords === "";
+    this.face(nameFace, nameWords ? (st.who?.face ?? null) : null, 22);
     let line = "";
     if (st.practice)
       line = headerLine({
@@ -475,8 +508,9 @@ export class Hud {
     // who acts, on a shared pitch (st.who from game.whoActs): YOUR THROW,
     // or whose it is
     const who = !st.slow && !st.playing ? st.who : null;
+    const [statusFace, statusText] = this.status.children;
     this.text(
-      this.status,
+      statusText,
       st.slow
         ? "SLOW MOTION"
         : who
@@ -485,6 +519,8 @@ export class Hud {
             ? "WATCH"
             : "",
     );
+    this.status.hidden = statusText.hidden;
+    this.face(statusFace, who && !who.mine ? (who.face ?? null) : null, 20);
     // the verdict stands under the pill while the pill shows (game.css)
     this.center.classList.toggle("status-on", !this.status.hidden);
     const cls = who ? (who.mine ? "mine" : "theirs") : "";

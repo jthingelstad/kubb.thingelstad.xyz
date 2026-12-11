@@ -4920,3 +4920,42 @@ body.home
 .typed-name[hidden] {
   display: none;
 }
+
+/* A picture beside a name where a player acts (3.0, src/ui/art.js faceImg): a card's
+   avatar, a bot's (its level's ring), or a guest's grey mark. */
+.face {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.face.guest-face {
+  filter: grayscale(1) opacity(0.55);
+}
+.rail-face,
+.status-face {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.rail-face[hidden],
+.status-face[hidden] {
+  display: none;
+}
+.member > .face,
+.seat-head > .face {
+  margin-right: 4px;
+}
+.winner-faces {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+.winner-faces .face {
+  margin: 0;
+}
+.rail-name:has(> .rail-face:not([hidden])) {
+  display: flex;
+  align-items: center;
+}

@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "1.85.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "On a pitch, every player's picture shows beside their name: in the lobby, on your turn, in hollers and on the winner card.",
+      "Bots have their own pictures, one for each level. Guests get a grey one."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.84.0",
     "date": "2026-12-10",
     "engine": "3.0.2",
