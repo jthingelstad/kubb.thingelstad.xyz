@@ -1029,7 +1029,10 @@ keep these the same, or the two disagree on screen:
   `names.typed` takes it (3.0.1 on), else the device's. Settings is then titled "Your
   profile": the account rows first, then a "Settings" heading over the device's rows.
   Signed out, or with no profile yet, all of it is as before, and the device's generated
-  name is the guest's name again.
+  name is the guest's name again. Every other member with a card is shown by the card's
+  name, and START names each by it (web 1.83.0; docs/CLIENT.md "Account names on a
+  pitch"), and a profile changed in Settings while on a pitch joins again with the new
+  card.
 - Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
   the card editor and the making card (lasting pitches only) offer a typed name beside
   the picker or SHUFFLE; the engine's `names.typed` checks its shape as it is typed, in the

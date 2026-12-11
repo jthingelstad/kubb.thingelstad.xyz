@@ -151,7 +151,13 @@ export function welcomeCard({
     draw();
   };
   draw();
-  return { el, setHost, setPitch, setName: (v) => you.setName(v) };
+  return {
+    el,
+    setHost,
+    setPitch,
+    setName: (v) => you.setName(v),
+    setProfile: (p) => you.setProfile(p),
+  };
 }
 
 // ---------- Join with a code ----------

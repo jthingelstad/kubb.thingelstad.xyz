@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.83.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "On a pitch, a player with an account is shown by their profile name everywhere, and plays the match under it.",
+      "Save your profile or sign in while on a pitch, and the pitch shows your new name right away.",
+      "Link previews and highlight reels show a player's own profile name too."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.82.0",
     "date": "2026-12-10",
     "engine": "3.0.2",

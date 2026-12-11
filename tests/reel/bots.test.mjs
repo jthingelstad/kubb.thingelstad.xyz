@@ -77,3 +77,14 @@ test("a replay's computer side is shown as its bot, in cards and captions", () =
   assert.equal(scan.end.winnerName, "Computer");
   assert.equal(withBots(scan, { setup: {} }), scan);
 });
+
+test("a reel draws a side of one's typed name (3.0), held to the outline and the never-fine words", () => {
+  assert.deepEqual(shownTeams({ A: "Anna Smith", B: "Club Bot" }), {
+    A: "Anna Smith",
+    B: "Club Bot",
+  });
+  assert.deepEqual(shownTeams({ A: " Anna", B: "Shit Head" }), {
+    A: "Team A",
+    B: "Team B",
+  });
+});

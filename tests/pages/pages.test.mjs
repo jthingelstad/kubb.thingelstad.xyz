@@ -247,6 +247,22 @@ test("each state's words", () => {
     },
   });
   assert.deepEqual(named.teams, { A: "Wobbly Towers", B: "Birch Batons" });
+  // a side of one's typed name (3.0) shows when the match's start carries it (the pitch
+  // server took it only from that player's signed card), never on the snapshot's word
+  const typedSnap = JSON.parse(inPlay);
+  typedSnap.save.game.teams.A.name = "Anna Smith";
+  typedSnap.save.game.teams.A.players = [{ name: "Anna Smith" }];
+  const typedState = (names) =>
+    pitchState({
+      state: {
+        ...RECORDS.playing.state,
+        snap: JSON.stringify(typedSnap),
+        ...(names ? { names } : {}),
+      },
+    }).teams.A;
+  assert.equal(typedState({ A: "Anna Smith", B: "Lucky Larch" }), "Anna Smith");
+  assert.equal(typedState(null), "Team A");
+  assert.equal(typedState({ A: "Someone Else", B: "Lucky Larch" }), "Team A");
 });
 
 // backend/api/API.md "Verified results": a finished match's result shows only once the
@@ -671,8 +687,17 @@ test("a pitch just made: its host's name from the first moment, round plates, TA
   assert.doesNotMatch(svg, />A PITCH</);
   // the plates are round: 8 px at 1200 wide
   assert.match(svg, /<rect x="56" y="48" [^>]*rx="8"/);
-  // a name the game did not make is left off: the pitch is "A PITCH"
-  const typed = pitchState({ open: { made: M, host: "Anna Smith" } });
+  // a host's typed name (pitch server 30: from their signed card) is shown; one out of
+  // the outline, or with a never-fine word, is left off: the pitch is "A PITCH"
+  const own = pitchState({ open: { made: M, host: "Anna Smith" } });
+  assert.equal(own.host, "Anna Smith");
+  assert.equal(
+    previewOf(own).title,
+    "Anna Smith is waiting for players · Kubb: Throwing Wood",
+  );
+  for (const bad of [" Anna", "x", "Anna\nSmith", "Shit Head"])
+    assert.equal(pitchState({ open: { made: M, host: bad } }).host, null, bad);
+  const typed = pitchState({ open: { made: M, host: "x" } });
   assert.equal(typed.host, null);
   assert.match(pitchCardImage(cardOf(typed)), />A PITCH</);
   assert.equal(
@@ -716,12 +741,12 @@ test("a pitch with a name of its own (3.0) is that name while it waits, typed or
     "Bricker Backyard is waiting for players · Kubb: Throwing Wood",
   );
   assert.match(pitchCardImage(cardOf(named)), />BRICKER BACKYARD</);
-  // its maker's name stays off when it is typed, and the pitch still has its own
+  // its maker's typed name is kept, and the pitch is still known by its own
   const typedHost = pitchState({
     open: { made: M, host: "Anna Smith" },
     place: { name: "Bricker Backyard" },
   });
-  assert.equal(typedHost.host, null);
+  assert.equal(typedHost.host, "Anna Smith");
   assert.equal(cardOf(typedHost).host, "Bricker Backyard");
   // pulled up, or not one line of text: the maker's name as before
   for (const place of [

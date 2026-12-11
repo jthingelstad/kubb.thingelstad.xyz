@@ -16,6 +16,7 @@
 // still time).
 import { NAMES } from "../pitch-server/names.mjs";
 import { COMPUTER_NAME, botName, isBotName } from "../bot-name.mjs";
+import { typedShown } from "../typed-shown.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -617,11 +618,19 @@ export function stillTimes(edit, frames, facts) {
 
 // The teams as a reel draws them (the engine's docs/NAMES.md section 6): a generated
 // team name, or a side of one's player name, or a default; anything else is shown as
-// "Team A" / "Team B". The kept replay's names were checked when the match started.
+// "Team A" / "Team B". The kept replay's names were checked when the match started: a
+// pitch's by the pitch server, which takes a typed name (3.0) only from that player's
+// signed card (core.mjs badNames), a shared match's by the share check. So a typed name
+// here is an account's own, held to the outline and the never-fine words once more
+// (backend/typed-shown.mjs; Jamie, 2026-12-10: account holders are their own name in
+// reels too).
 export function shownTeams(teams) {
   const side = (k) => {
     const t = teams?.[k];
-    return NAMES.passes("team", t) || NAMES.passes("player", t) || isBotName(t)
+    return NAMES.passes("team", t) ||
+      NAMES.passes("player", t) ||
+      isBotName(t) ||
+      typedShown(t)
       ? t
       : `Team ${k}`;
   };

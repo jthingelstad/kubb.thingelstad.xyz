@@ -924,6 +924,21 @@ carries).
   device's), and so it is recorded and shown in the badge moment under it. Changing it is
   EDIT PROFILE. The device's generated name (`kubb:name`) is never changed by any of this:
   it is the guest's name and is there again on signing out.
+- **Account names on a pitch** (web 1.83.0; Jamie, 2026-12-10: "All account holders use
+  their username"). A member with a card (PROTOCOL.md 3b) is shown by the card's name
+  everywhere the pitch names them (`Pitch.cardNameOf`, in `shownNames`: the lobby, the
+  player sheet, the welcome's people, the crowd, the turn lines, hollers), when the
+  page's engine takes it (a made name, or `names.typed`), never by the classic stand-in
+  their `me.name` may carry. START names each signed-in player by their card
+  (`withCardNames`, kept by `checkedLineup`); a match on an engine before 3.0 still takes
+  the stand-in (`lineupFor`). This page's own card follows Settings: a profile made,
+  saved or signed out of while on a pitch asks for a fresh card and joins again with it
+  (`Pitch.profileChanged`, from `onProfile`), and a card that comes after the join's
+  short wait does the same (`Pitch.cardCame`); the lobby's and the welcome card's You row
+  follow (`setProfile`). A pitch's link preview shows the host's typed name (pitch server
+  30 sends it from the host's card) and a side of one's typed name when the match's start
+  carries it, and a reel draws one, each held to the outline and the never-fine words
+  (`backend/typed-shown.mjs`).
 - **One level: the computer's** (the owner, 2026-11-21, with engine 0.13;
   `src/game/throw-level.js`). From engine 0.13 a level is the computer's standard only:
   every person throws on one meter, the bars going by the throw's distance (the engine's
