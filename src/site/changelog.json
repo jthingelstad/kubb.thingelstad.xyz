@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.91.1",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Not signed in? The gear on Pick a pitch takes you to Settings again.",
+      "In the Backyard, Add a bot puts the new bot on the team with fewer players.",
+      "A Backyard team of several goes by its players' names, like Marta & Club Bot."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.91.0",
     "date": "2026-12-11",
     "engine": "3.0.3",
