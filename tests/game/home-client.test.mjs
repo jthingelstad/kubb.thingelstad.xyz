@@ -111,9 +111,16 @@ async function mockList(page, answer) {
   });
   return asked;
 }
-const answerAll = (q) => {
+const answerAll = async (q) => {
   if (["yours", "following", "played"].includes(q.filter))
     return { status: 401, body: { error: "signed-out" } };
+  if (q.filter === "near" && !q.lat)
+    return { status: 400, body: { error: "bad-place" } };
+  // a name that is also code-shaped: its answer comes late
+  if (q.q === "parkgate") {
+    await new Promise((r) => setTimeout(r, 700));
+    return { pitches: [ROWS[0]], next: null, total: 1, fallback: [] };
+  }
   if (q.q === "zzq") return { pitches: [], next: null, total: 0, fallback: [] };
   if (q.filter === "need")
     return { pitches: [], next: null, total: 0, fallback: [ROWS[1]] };
@@ -206,6 +213,14 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
         "href",
       );
       assert.match(watch, /\/p\/abcdefgh26\?observe=1$/, watch);
+      // the rest of every row opens the pitch's card; JOIN and WATCH are beside it
+      assert.deepEqual(
+        await page.$$eval(
+          "[data-test=pick-row] [data-test=pick-row-open]",
+          (els) => els.map((e) => e.tagName),
+        ),
+        ["BUTTON", "BUTTON", "BUTTON", "BUTTON"],
+      );
       // counted as the home, and nothing sent
       await page.waitForFunction(() => document.body.dataset.ready === "1");
       assert.deepEqual(await page.evaluate(() => window.__kubb.counted), [
@@ -270,9 +285,26 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
     );
     assert.equal(asked.at(-1).scene, "mars");
     assert.equal(asked.at(-1).filter, undefined);
-    // back to All; a name with no match says so
+    // Near me with the place refused: the api asks for one; TRY AGAIN asks the
+    // device again, and once it is allowed the list is near that point
+    const ctxNear = page.context();
+    await page.click("[data-test=pick-filter-near]");
+    await page.waitForSelector("[data-test=pick-near-ask]");
+    await ctxNear.grantPermissions(["geolocation"]);
+    await ctxNear.setGeolocation({ latitude: 44.9512, longitude: -93.2468 });
+    await page.click("[data-test=pick-near-ask] [data-test=pick-try-again]");
+    await page.waitForFunction(
+      () => document.querySelectorAll("[data-test=pick-row]").length > 0,
+    );
+    assert.deepEqual(
+      [asked.at(-1).filter, asked.at(-1).lat, asked.at(-1).lon],
+      ["near", "44.95", "-93.25"],
+    );
+    // back to All, which the scene picked under By scene no longer narrows; a name
+    // with no match says so
     await page.click("[data-test=pick-filter-all]");
     await page.waitForSelector("[data-test=pick-backyard]:visible");
+    assert.equal(asked.at(-1).scene, undefined);
     await page.fill("[data-test=pick-field]", "zzq");
     await page.waitForSelector("[data-test=pick-empty]");
     assert.match(
@@ -282,6 +314,16 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
     assert.equal(asked.at(-1).q, "zzq");
     // typing hides the Backyard
     assert.ok(!(await page.locator("[data-test=pick-backyard]").isVisible()));
+    // a name shaped like a code, sent while its search is still out: the search
+    // answers first, and the pitch it finds keeps the page here
+    await page.fill("[data-test=pick-field]", "parkgate");
+    await page.waitForTimeout(400);
+    await page.press("[data-test=pick-field]", "Enter");
+    await page.waitForFunction(
+      () => document.querySelectorAll("[data-test=pick-row]").length === 1,
+    );
+    await page.waitForTimeout(200);
+    assert.match(page.url(), /\/play\/\?nohowto=1$/);
     // a #tag goes to its page; a code joins
     await page.fill("[data-test=pick-field]", "#k7qm3rxt");
     await Promise.all([
