@@ -569,6 +569,42 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(out.body.includes(h.id), false);
   });
 
+  test(`${kind}: a claim the verify overtakes: every seat keeps its result`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const g = await s.signIn("guest@example.com");
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      verify: false,
+    });
+    // the claim reads the game, then the verify finishes before the claim's rows are
+    // written: the claim holds a stale, unverified copy
+    const getGame = s.pitches.getGame.bind(s.pitches);
+    let raced = false;
+    s.pitches.getGame = async (code, n) => {
+      const item = await getGame(code, n);
+      if (!raced) {
+        raced = true;
+        await s.api.verify({ pitch: CODE, made: MADE, n: 1 });
+      }
+      return item;
+    };
+    const res = await s.call("POST", "/account/claim", {
+      cookie: g.cookie,
+      body: { pitch: CODE, n: 1, proof: seatProof(CODE, 1, GUEST_KEY) },
+    });
+    s.pitches.getGame = getGame;
+    assert.ok(raced);
+    assert.ok([200, 202].includes(res.status), res.body);
+    const wonOf = async (who) =>
+      (await rows(s.store, who.id, "log#")).map((r) => r.won);
+    const [anna] = await wonOf(a);
+    const [guest] = await wonOf(g);
+    assert.equal(typeof anna, "boolean");
+    assert.equal(typeof guest, "boolean");
+    assert.notEqual(anna, guest);
+  });
+
   test(`${kind}: a claim before the match is verified is kept when it is`, async () => {
     const s = setup({ kind });
     const g = await s.signIn("guest@example.com");

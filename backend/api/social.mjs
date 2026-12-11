@@ -311,7 +311,15 @@ async function logGame(
   });
   // every seat account's row (a claimed seat writes them all again, so each shows the
   // seats claimed so far)
-  for (const [id, side] of sideOf) await store.put(row(id, "pitch", side));
+  for (const [id, side] of sideOf) {
+    const next = row(id, "pitch", side);
+    // a claim's rewrite keeps a result the verify has written already
+    if (only && typeof next.won !== "boolean") {
+      const had = await store.get(next.pk, sk);
+      if (typeof had?.won === "boolean") next.won = had.won;
+    }
+    await store.put(next);
+  }
   if (!only)
     for (const id of watched)
       if (!sideOf.has(id)) await store.put(row(id, "watched", null));
@@ -1585,10 +1593,9 @@ export function createSocial({
         if (!accounts[s][k - 1]) accounts[s][k - 1] = r.acct;
     }
     accounts[side][seat - 1] = id;
-    const winner =
-      item.checked?.ok === true && item.checked.v === item.v
-        ? winnerOf(item)
-        : null;
+    const verdict = (it) =>
+      it?.checked?.ok === true && it.checked.v === it.v ? winnerOf(it) : null;
+    const winner = verdict(item);
     await logGame(store, kit.tags, {
       code,
       at: item.v,
@@ -1599,6 +1606,25 @@ export function createSocial({
       won: winner ? { A: winner === "A", B: winner === "B" } : {},
       only: [id],
     });
+    // the verify may have finished while the rows were written (it skips a row not
+    // written yet): read the game again, and give every seat its result if it has one
+    if (winner || !pitches?.getGame) return;
+    let fresh = null;
+    try {
+      fresh = await pitches.getGame(code, item.n);
+    } catch {}
+    const late = verdict(fresh);
+    if (!late) return;
+    const sk = logKey(item.v, pitchSource(code, item.made, item.n));
+    for (const s of ["A", "B"])
+      for (const a of accounts[s])
+        if (typeof a === "string" && ACCT.test(a))
+          await store.edit(
+            `acct#${a}`,
+            sk,
+            { set: { won: s === late } },
+            { equals: { kind: "pitch" } },
+          );
   }
 
   // A signed-in match on one device kept (core.mjs game, after badges.deviceGame): its
