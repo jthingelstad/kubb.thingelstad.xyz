@@ -9,6 +9,7 @@ import { bundleLua } from "../../tools/lua-bundle.mjs";
 import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
 import { checkShare, nameAllowed } from "../../backend/reels/check.mjs";
 import { checkHandler } from "../../backend/reels/handler.mjs";
+import { devShareChecker } from "../../tools/reels-dev.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
 
 const sources = bundleLua();
@@ -139,6 +140,15 @@ test("check: a typed name the api vouched for replays; the same name unvouched i
     engines: [ENGINE.split(".").slice(0, 2).join(".")],
   });
   assert.equal(other.ok, false);
+});
+
+// `npm run dev`'s checker in this process forwards the api's vouched names as the
+// Lambda's does (backend/api/handler.mjs lambdaShareChecker)
+test("check: the dev share checker forwards the vouched names", async () => {
+  const g = share(await renamed({ A: "Grandma Jo" }));
+  const dev = devShareChecker({ log: () => {} });
+  assert.equal((await dev(g, { vouched: ["Grandma Jo"] })).ok, true);
+  assert.equal((await dev(g)).why, "name");
 });
 
 test("check: nameAllowed takes a vouched typed name only in the engine's shape and free of the never-fine words", async () => {
