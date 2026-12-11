@@ -6,7 +6,8 @@
     "engine": "3.0.3",
     "notes": [
       "The player who made a pitch can now change its scene, from the pitch's card or in its lobby between games.",
-      "A game being played keeps its scene. The next game uses the new one."
+      "A game being played keeps its scene. The next game uses the new one.",
+      "In a pitch's lobby, a pitch with no name shows its tag where its name would be."
     ]
   },
   {
