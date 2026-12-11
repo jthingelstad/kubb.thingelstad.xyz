@@ -35,38 +35,69 @@ takes the 301. The first time a browser opens a game page
 on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
 (`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
 
-**The game's home** (web 1.30.0; the owner, 2026-12-04: "it still looks like a website.
-That should take us directly to the game ... like I was loading the game in any other
-platform"): play.throwingwood.com/ (built as `/play/`) is a game page, the iPhone's home in
-the browser, not a reading page. The menu is the page's own HTML (`homeScreen` in
-`src/site/landing.mjs`), so it is up at the first paint and its links work before the
-client has loaded: the title card with the Settings gear at the top, and beside it, while
-`accounts` is on, who is signed in (Jamie, 2026-12-09: on the main screen, not only in
-Settings; `src/ui/home-account.js`): SIGN IN, which opens the sign-in sheet over the home;
-signed in without a profile, MAKE YOUR PROFILE to Settings; with one, the profile's king and name,
-a link to Settings. It stays hidden until the api answers; PLAY ONLINE, PRACTICE
-and PLAY THE COMPUTER (the go button) on a card at the foot, WATCH THE COMPUTER, the
-install button (or the iPhone's Share line) and the version under them. PLAY ONLINE opens
-the online card in the foot card's place by CSS `:target` alone (`#online`): who can
-join, START A PITCH, the open games, BACK. On a screen at least 1100 px wide and 600 px
-tall (2.1.2, the Desktop board) the title is a bar across the top and the two cards stand
-side by side at the foot, the menu at the left and Play online (with Playing now) at the
-right, so there is no PLAY ONLINE and no BACK there; YOUR ONLINE GAMES takes Play online's
-place. Behind it `bootHome` (`src/main.js`) plays the
-computer against the computer, as the iPhone's home does (`homeTune`: Pro against Pro, the
-Park, raising by itself, no wind, at most 40 turns, the next match 2.2 s after one ends).
-It is scenery: `game.scenery` draws no minimap, meter, aim circle or arc, `noCards`
-shows no card, the page hides the HUD (`body.home`), no sound, nothing recorded or kept,
-and the canvas takes no touches; under Reduce Motion the pitch stands still. The screen
-counts as `/home`. The reading pages stay on throwingwood.com.
+**The game's home: Pick a pitch** (web 1.90.0, the 3.0 polish boards "Pitches", "Filters",
+"Backyard" and "Kinds"; it replaced the menu over a computer match, Play online and the
+solo card). play.throwingwood.com/ (built as `/play/`) is a game page, not a reading page.
+Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it is up at
+the first paint and the Backyard works before anything loads; `mountPickPitch`
+(`src/ui/pick-pitch.js`, mounted by `bootHome` in `src/main.js`) fills it. Top to foot:
+
+- **The head**: "Pick a pitch", NEW PITCH (`/p/?make=1`: signed in it makes a pitch,
+  signed out a Quick Pitch) and your face, which opens your profile (signed out, SIGN IN;
+  `src/ui/home-account.js`). No logo and no gear.
+- **The one field** ("Name, #tag or code", `fieldIntent` in `src/net/pitch-list.js`): a
+  `#tag` goes to `/t/<TAG>`, a code or a pitch link joins `/p/<code>`, anything else
+  searches the list by name (300 ms after typing stops). A word that could be a code is a
+  name while the search finds pitches by it. There is no player-name search.
+- **The filters**, one row of pills in this order: All, Playing now, Need players, Yours,
+  Following, Played on, House, Near me, New, By scene (`FILTERS`). Signed out, Yours,
+  Following and Played on ask to sign in. Near me asks the browser for a place once
+  (rounded to 0.01); By scene shows the nine scene tiles and lists that scene's pitches.
+- **The list**: the Backyard row first, only under All with nothing typed; then the api's
+  rows in the api's order (`GET /api/pitches/list`, backend/api/API.md; the client never
+  reorders), 20 a page with "Show 20 more", refreshed every 30 s while the first page shows
+  and the tab is visible. A row is the scene's picture, the pitch's name (else its house's
+  name, else its tag, as a tag chip), the line, and one action: JOIN when a seat is open,
+  WATCH when it is full with a game on, else a chevron to the pitch's card
+  (`openPitchCard`). The rest of the row opens the card too. No FOLLOW on a row: follow is
+  on the card.
+- **The row's line** (`rowLine`): the scene's name, a lock when the pitch has a PIN, then
+  by the api's `why`: House and the level and "N playing"; a friend's name "playing";
+  "needs N more" and the mode; "you played here" and when; "N watching"; for your own
+  pitch "fades in N days" (14 days or fewer) or "no games yet"; else "N games" and "last
+  game" when. Near me adds the distance in km. Parts are joined by " · ".
+- **States**: "Finding pitches…" until the first answer; "Can't reach the pitches right
+  now. Your Backyard still works." with TRY AGAIN; offline the list dims under "No signal. The other pitches come back when you are
+  online."; an
+  empty filter says why in one line, and where the api sends `fallback` rows (house
+  pitches) they follow it; a search with no match says `No pitch called "<q>".`; the count
+  line under a filtered list.
+- **The foot**: YOUR GAMES (today's `#games`, `showOnlineGames`), the install button (or the
+  iPhone's Share line) and the version.
+
+**The Backyard** (`src/ui/backyard.js`, the lineup in `src/game/backyard.js`): you and bots
+on this device, no signal needed, the engine's solo session. Its row says the scene and
+the lineup ("Park · you vs Club Bot", "2 v 2 with bots"); PLAY on the row starts at once
+with the last lineup (`/p/?solo=1&play=1`), the rest of the row opens the Backyard lobby
+(`/p/?solo=1`). The lobby: the scene (CHANGE SCENE opens the scene sheet), your seat with your
+throw (Easy, Std, Hard, this game only, where the device takes a throw level), Team A and
+Team B with a Level on each bot (a sheet), ADD A BOT (a level sheet; it seats a teammate and
+Team B grows to fit, at most 6 a side), SIDES 1, 2, 3 or 6, the game line with OPTIONS
+(Opening, Raising, Wind, Throw to go; on a wide screen the rows show in place) and PLAY.
+Bots are "<Level> Bot" (`core/botnames`: "Club Bot", "Club Bot 2"). 1 v 1 is the match the
+solo card always made (Team B "Computer", `cpu: "B"`); more a side passes every bot as a
+`{ cpu: true, level, name }` player. The lineup is kept with the solo options (prefs
+`solo`: `computer`, `bots: { A, B }`). Watch the bots is no longer offered on the home;
+its code stays. The screen counts as `/home`. The reading pages stay on throwingwood.com.
 
 A failure to start shows a plain error card with RELOAD and HOME. HOME, on every card, is
 `config.home`: play.'s home, `/`, where the game has its own host, else
 the landing page's `/#play` (`/` is the landing page and the web game's page in one since
-the 1.0 design; `/web/` answers 301 there for links from before). PLAY NOW there opens `/p/<code>?solo=1&play=1`:
-with no kept match options (`soloKept`) the match starts at once on `FIRST_MATCH` (Park, a
-Beginner computer, 2-4-6, by hand, no wind) and those options are kept; otherwise the
-options card, as `?solo=1`. The HOW TO THROW overlay
+the 1.0 design; `/web/` answers 301 there for links from before). `/p/<code>?solo=1&play=1` (the Backyard row's PLAY,
+the landing page's PLAY NOW) always starts at once: with no kept match options
+(`soloKept`) on `FIRST_MATCH` (Park, a Beginner bot, 2-4-6, by hand, no wind), and those
+options are kept; otherwise on the kept options and lineup. `?solo=1` opens the Backyard
+lobby. The HOW TO THROW overlay
 (four steps, an animated dial) shows on the first visit and from the menu; `?nohowto` skips it.
 
 ## Files
@@ -91,7 +122,10 @@ options card, as `?solo=1`. The HOW TO THROW overlay
 | `src/game/nudge.js`                                                                          | The throw's nudge: when the ghost of the one throw shows (pure; the ghost is `render/throw-hud.js`, "The nudge", below).                                                                                                                                     |
 | `src/game/prefs.js`                                                                          | `prefs`: localStorage, wrapped so a blocked store only forgets.                                                                                                                                                                                              |
 | `src/game/draw.js`                                                                           | The renderer's functions the game uses, in one place.                                                                                                                                                                                                        |
-| `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle as status cues that ask for no tap (naming who acts on a shared pitch), the winner, solo options, a plain notice, and the raise and punishment panels.                                                       |
+| `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle as status cues that ask for no tap (naming who acts on a shared pitch), the winner, the Backyard lobby (`options`, through `src/ui/backyard.js`), a plain notice, and the raise and punishment panels.       |
+| `src/ui/pick-pitch.js`                                                                       | Pick a pitch, the game's home: the field, the filters, the Backyard row and the api's list with its states ("The game's home").                                                                                                                              |
+| `src/net/pitch-list.js`                                                                      | Pick a pitch's pure half: the list query, reading the answer, a row's title, line and action, the one field, the empty and count words.                                                                                                                      |
+| `src/ui/backyard.js`, `src/game/backyard.js`                                                 | The Backyard lobby and its sheets; the lineup of you and bots, kept with the solo options and turned into the match's teams.                                                                                                                                 |
 | `src/ui/lobby.js`                                                                            | `Lobby`: the shared pitch's lobby card (the 3.0 polish: head, you, team boxes, Watching, This game).                                                                                                                                                         |
 | `src/ui/lobby-sheets.js`                                                                     | The lobby's sheets and pickers: a player, a bot, who is watching, Add a bot, Change scene.                                                                                                                                                                   |
 | `src/ui/watching.js`                                                                         | `WatchCard`: an observer's card between matches, in place of the lobby (docs/OBSERVER.md).                                                                                                                                                                   |
@@ -978,10 +1012,9 @@ carries).
   Kid match (`togoUsed`: the engine never throws for who goes first there, and its rows do
   not say so; in the lobby of a pitch on 1.13 whose document says Kid while a computer
   plays). Picking a scene takes its rows and defaults
-  (`throughScene`). The solo card (prefs `solo`, watching the computer takes it; PLAY A BOT
-  opens on the scene picker first, web 1.55.0; on a screen at least 1100 by 600, the Desktop
-  board's one screen: the nine tiles on the card at the left, the picked scene's plate and
-  the options at the right, no picker and no CHANGE, `WIDE_QUERY` in `src/ui/wide.js`), the card that makes a pitch
+  (`throughScene`). The Backyard lobby (prefs `solo`, watching the computer takes it; web
+  1.90.0: the scene plate with CHANGE SCENE, which opens the scene sheet; "The game's home"),
+  the card that makes a pitch
   (the grouped tiles, its first step; `src/ui/make-pitch.js`), the lobby (a scene plate
   every player sees, read only: the scene is the pitch's) and MENU on the practice pitch (prefs
   `practiceScene`; a change starts the practice again in it) all use it. Every
@@ -1271,8 +1304,8 @@ with its `#` and a page shows it as it comes; an address carries the 8 character
   won, its players by name and tag, its pitch by name and tag, WATCH while the replay is
   kept, which plays it on the page over a Game made then). Nothing found is "Nothing has
   that tag." with Find by tag; a slow-down or a failure is one sentence.
-- **Find by tag** (`src/ui/find-tag.js`): on the home's Play online card while accounts
-  are on, and on the tag page. It takes the tag with or without `#`, in any case; a
+- **Find by tag** (`src/ui/find-tag.js`): on the tag page; on the home the one field takes
+  a tag (Pick a pitch, above). It takes the tag with or without `#`, in any case; a
   wrong one says so without asking the api.
 - **Sharing a game** shares `https://play.throwingwood.com/t/<TAG>` when the game has a
   tag (THIS PITCH'S GAMES' SHARE, the replay's and winner card's link, a shared match's
@@ -1290,9 +1323,8 @@ fake Turnstile, all on this machine) hold it.
 
 The house pitches, Playing now, pitches near me, a pitch's place and Watch a pitch, and
 protocol revision 3 with the player's card, behind `socialOn("pitches")`: docs/MULTIPLAYER.md
-"Finding a game". The home's part is `src/ui/playing-now.js`, mounted by `bootHome` once
-the switches answer (it removes the open games list in `#online`, whose script then stops
-polling); the lobby's is `src/ui/pitch-place.js` (`Lobby.setFinding`); the calls and words
+"Finding a game". The home's part is Pick a pitch (`src/ui/pick-pitch.js`, "The game's
+home" above), whose list is `GET /api/pitches/list`; the lobby's is `src/ui/pitch-place.js` (`Lobby.setFinding`); the calls and words
 are `src/net/finding.js` (`FIND_WORDS`). The card token and the place and watch calls go to
 the page's own `/api` with the sign-in cookie, as the account's do.
 
@@ -1845,8 +1877,8 @@ host alone is the app; throwingwood.com's reading pages are not.
   Wood", standalone). The embed never does: it is in another site's frame.
 - **Registering** (`public/js/pwa.js`): `/sw.js` on play.throwingwood.com only. On
   127.0.0.1 and localhost only when the `testSw` pref is `"on"`, so a local build being
-  worked on is never served from a cache. The same script shows the home's offline
-  line (`[data-offline]`) while the browser says it has no network.
+  worked on is never served from a cache. Offline, Pick a pitch dims its list and
+  says so; the Backyard still plays.
 - **The worker** (`src/sw/service-worker.js`, written to `dist/sw.js` by the build with
   its `BUILD` filled in by `swSource`): one cache per build, `kubb-<version>`, where the
   version hashes every page and file it caches. Install fetches the four pages
