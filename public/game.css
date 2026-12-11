@@ -4703,6 +4703,9 @@ button.games-pitch {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.games-pair:has(> .btn:only-child) {
+  grid-template-columns: 1fr;
+}
 .games-acts .btn {
   width: 100%;
   margin: 0;

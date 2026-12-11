@@ -99,11 +99,41 @@ const GAME = {
     ],
     expired: false,
   },
+  replay: { v: 1 },
+};
+
+// a signed-in player's Backyard game (the api's deviceGameByTag): no replay of its own
+const DEVICE_GAME = {
+  kind: "game",
+  game: {
+    tag: "#GAME3456",
+    n: null,
+    at: NOW - 2 * HOUR,
+    sealed: false,
+    pitch: null,
+    result: {
+      teams: null,
+      winner: "A",
+      turn: null,
+      how: null,
+      computer: { side: "B", level: "club" },
+    },
+    players: [
+      { side: "A", name: ME.name, tag: ME.tag, bot: false },
+      { side: "B", name: "Club Bot", tag: null, bot: true, level: "club" },
+    ],
+    expired: true,
+  },
   replay: null,
 };
 
 // routes: the api as the contract answers it; signedIn: an account, else 401
-function api({ signedIn = true, log = LOG, watching = [] } = {}) {
+function api({
+  signedIn = true,
+  log = LOG,
+  watching = [],
+  gamesFail = 0,
+} = {}) {
   const asked = [];
   const json = (route, status, body) =>
     route.fulfill({
@@ -125,9 +155,15 @@ function api({ signedIn = true, log = LOG, watching = [] } = {}) {
             : json(route, 401, { error: "signed-out" });
         if (path === "pitches/list")
           return json(route, 200, { pitches: [], next: null, total: 0 });
-        if (path === "account/games")
+        if (path === "account/games") {
+          if (gamesFail > 0) {
+            gamesFail -= 1;
+            return json(route, 500, { error: "server" });
+          }
           return json(route, 200, { games: log, next: null });
+        }
         if (path === "tag/GAME2345") return json(route, 200, GAME);
+        if (path === "tag/GAME3456") return json(route, 200, DEVICE_GAME);
         if (path === "pitch/frostyla")
           return json(route, 200, {
             pitch: {
@@ -287,5 +323,35 @@ browserTest(
     );
     assert.deepEqual(page.errors, [], a.asked.join(", "));
     await page.context().close();
+  },
+);
+
+browserTest(
+  "Your games: a Backyard game has no REPLAY; a log that did not load says so, with TRY AGAIN",
+  async () => {
+    const page = await open(env, "/play/#games", "portrait", {
+      routes: api({ log: [LOG[1]] }).routes,
+    });
+    await page.click("[data-test=games-row] button");
+    await page.waitForSelector("[data-test=games-line]");
+    assert.equal(await page.$("[data-test=games-replay]"), null);
+    assert.ok(await page.$("[data-test=games-share]"));
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+
+    const failed = await open(env, "/play/#games", "portrait", {
+      routes: api({ gamesFail: 1 }).routes,
+    });
+    await failed.waitForSelector("[data-test=games-retry]");
+    assert.match(
+      await failed.textContent("[data-your-games]"),
+      /Your games did not load\. Try again in a moment\./,
+    );
+    assert.equal(await failed.$(".games-empty"), null);
+    assert.equal(await failed.$("[data-test=games-backyard]"), null);
+    await failed.click("[data-test=games-retry]");
+    await failed.waitForSelector("[data-test=games-row]");
+    assert.equal((await failed.$$("[data-test=games-row]")).length, 3);
+    await failed.context().close();
   },
 );

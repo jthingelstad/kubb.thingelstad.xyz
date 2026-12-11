@@ -1505,8 +1505,10 @@ account/games`, API.md "Your games"), newest first, 20 a page with SHOW 20 MORE:
   (a tap opens its card; FOLLOW, signed in, for one you do not follow), "You won", "Today
   at 7:40 PM · 2 v 2 · king down on turn 11.", the players by team ("You", "14 games with
   you", a chevron to their profile; none for a guest, a bot or a deleted account, which
-  shows its tag), REPLAY, SHARE (the game's tag link) and PLAY HERE AGAIN (the pitch's
-  lobby). A faded pitch's picture is faded, with no FOLLOW and no PLAY HERE AGAIN. No
+  shows its tag), REPLAY (only when the answer keeps a `replay`: a Backyard game has none,
+  and a pitch game's is gone once `expired`), SHARE (the game's tag link) and PLAY HERE
+  AGAIN (the pitch's lobby). A log that did not load says "Your games did not load. Try
+  again in a moment." with TRY AGAIN quiet, not the empty log's line. A faded pitch's picture is faded, with no FOLLOW and no PLAY HERE AGAIN. No
   games: one line and the Backyard row with PLAY. A guest sees this device's games of
   today (`src/net/guest-games.js`, the `guestGames` pref, at most 8, a game on a pitch
   opening its replay) and one wood strip, "Sign in to keep your games." with SIGN IN; on sign-in they

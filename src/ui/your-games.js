@@ -68,6 +68,7 @@ export const GAMES_TEXT = {
       : `Today's ${NUMBER[n] ?? n} come with you.`,
   signIn: "SIGN IN",
   failed: "Your games did not load. Try again in a moment.",
+  tryAgain: "TRY AGAIN",
   gone: "That game is not kept any more.",
   how: {
     king: (t) => `king down on turn ${t}`,
@@ -296,6 +297,12 @@ export function mountYourGames(
     }
     if (!state.loaded) {
       section.append(status);
+      if (state.failed && !state.asking)
+        section.append(
+          button(T.tryAgain, () => more(true), "quiet", {
+            "data-test": "games-retry",
+          }),
+        );
       return;
     }
     if (!state.games.length) {
@@ -323,10 +330,12 @@ export function mountYourGames(
         state.games = first ? list : state.games.concat(list);
         state.next = typeof r?.next === "string" ? r.next : null;
         state.loaded = true;
+        state.failed = false;
         status.textContent = "";
       })
       .catch(() => {
-        state.loaded = state.loaded || first;
+        // a first load that failed is not an empty log: it says so, with TRY AGAIN
+        if (first || !state.loaded) state.failed = true;
         status.textContent = T.failed;
       })
       .finally(() => {
@@ -368,10 +377,10 @@ export function mountYourGames(
       }
     }
     if (section.dataset.game !== g.tag) return;
-    drawOne(g, game, record);
+    drawOne(g, game, record, found.answer?.replay != null);
   }
 
-  function drawOne(g, game, record) {
+  function drawOne(g, game, record, kept = false) {
     clear(section);
     const who = me();
     const faded = g.pitch?.faded === true;
@@ -468,6 +477,9 @@ export function mountYourGames(
       );
     };
 
+    // REPLAY only when the game keeps one: a Backyard game has none (replay: null,
+    // expired), and a pitch game's runs out after its days
+    const canReplay = game.expired !== true && kept;
     const replayHref = g.pitch?.code
       ? `/p/${g.pitch.code}#${game.n}`
       : tagLink("", game.tag);
@@ -491,7 +503,13 @@ export function mountYourGames(
     };
     const pair = h(
       "div.games-pair",
-      h("a.btn", { href: replayHref, "data-test": "games-replay" }, T.replay),
+      canReplay
+        ? h(
+            "a.btn",
+            { href: replayHref, "data-test": "games-replay" },
+            T.replay,
+          )
+        : null,
       button(T.share, share, "", { "data-test": "games-share" }),
     );
     section.append(

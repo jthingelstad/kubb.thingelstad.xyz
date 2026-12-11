@@ -246,7 +246,7 @@ export const START_PITCH = "/p/?make=1";
 // The faded pitch's card (3.0; PROTOCOL.md 4d: "This pitch has faded.")
 export const FADED_WORDS = {
   title: "This pitch has faded.",
-  text: "Nobody has played here in a long time. Its games are kept, but no new game starts here. Start a pitch of your own.",
+  text: "No games here for 90 days. Its games are kept, but no new game starts here. Start a pitch of your own.",
 };
 
 // POST pitches' body (API.md "The pitch record"): a Quick Pitch is its name and scene

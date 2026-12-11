@@ -20,7 +20,7 @@ export const GONE_TEXT = {
   title: "This pitch is gone.",
   why: {
     closed: "Nobody played on it for 30 days, so its stakes came up.",
-    faded: "Nobody played on it for a long time, so its stakes came up.",
+    faded: "No games here for 90 days, so its stakes came up.",
     quick: "A Quick Pitch lasts a day, so its stakes came up.",
   },
   more: "Here are pitches with a game on.",
