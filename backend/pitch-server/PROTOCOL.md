@@ -1139,8 +1139,10 @@ was "Player n" on a Quick Pitch), and a typed pitch name from one, the pitch rec
   there has been none). On a 2.1 or 1.13 match the clients write the engine's
   `names.fallback` for a typed player instead, a generated name, and a typed one is refused
   `bad-name`. Team names and computer seats' names are never typed.
-- **Never in a link's preview.** The `open` push's `host` is a generated name or null.
-  The PIN card (section 4c) may show the host's typed name and the pitch's typed name: it
+- **In a link's preview, only the host's own (server 30).** The `open` push's `host` is
+  the host's signed card's typed name (Jamie, 2026-12-10: account holders go by their own
+  names), else a generated name or null; the pages show it once the api has judged it as
+  that account's (API.md "Typed names"). The PIN card (section 4c) may show the host's typed name and the pitch's typed name: it
   is shown only to someone holding the link.
 - **Longest.** A typed name is at most 24; a generated one stays at most 16, on every
   engine.
@@ -1417,8 +1419,8 @@ never the push just made (logged `outbox-full`): a receiver down for hours costs
 record of some actions, never the pitch.
 
 `open` is sent once, by the join that makes the pitch (a fresh object, or a code wiped
-and used again): `host` is that player's checked name (a generated player name; null
-when its `me` has none). It is for the pitch link's preview before a match exists
+and used again): `host` is that player's checked name (from server 30 their signed
+card's typed name, else a generated player name; null when there is neither). It is for the pitch link's preview before a match exists
 (backend/pages: "CHEERFUL CEDAR IS WAITING FOR PLAYERS"), and for the pitch's place: in
 the outbox `by` names the member whose join made it, and the object, as it sends the
 push, puts in its place `maker`, the commitment of that member's key: sha256, hex, of

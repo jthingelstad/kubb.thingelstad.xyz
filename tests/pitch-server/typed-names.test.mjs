@@ -2,7 +2,7 @@
 // name comes only from their signed card, on any pitch (3.0.x: before, a 3.0 record's alone). A
 // member keeps that one typed name and no other; a revision 2 connection never sees it; a
 // write or a start may name it only on a match whose engine takes typed names (3.0 and
-// later); team and computer names are never typed; the link's preview never shows it.
+// later); team and computer names are never typed; the link's preview shows the host's card name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
@@ -208,7 +208,7 @@ test("team names and computer seats are never typed", () => {
   }
 });
 
-test("the PIN screen shows a 3.0 pitch's typed name and host; the link's preview gets no typed host", () => {
+test("the PIN screen shows a 3.0 pitch's typed name and host; the link's preview gets the host's card name", () => {
   const h = new Harness({ options: { ...options, pin: true } });
   const salt = "AbCdEfGhIjKlMnOpQrStUvWxYz012345";
   // as the api makes it (backend/api/social.mjs pinHashOf)
@@ -234,7 +234,8 @@ test("the PIN screen shows a 3.0 pitch's typed name and host; the link's preview
   );
   const open = h.pushes.find((p) => p.topic === "open" || p.k === "open");
   assert.ok(open, "the pitch's open push");
-  assert.equal(JSON.stringify(open).includes(TYPED), false);
+  // pitch server 30: account holders go by their own names, previews too
+  assert.equal(open.body.host, TYPED);
   assert.equal(h.state.doc.value.pitchName, PITCH);
 });
 
