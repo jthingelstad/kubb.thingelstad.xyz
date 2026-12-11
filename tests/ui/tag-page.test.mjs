@@ -112,6 +112,9 @@ test("tag page: a player with no badges and no engine still shows", async () => 
   assert.equal(text(byTest(root, "tag-page-name")), "Mighty Maple");
   assert.equal(byTest(root, "tag-page-badges"), null);
   assert.equal(byTest(root, "tag-page-pitches"), null);
+  // nothing under the card is said in plain words, not an empty strip
+  assert.match(text(byTest(root, "tag-page-badges-none")), /No badges yet/);
+  assert.match(text(byTest(root, "tag-page-pitches-none")), /No open pitches/);
 });
 
 const card = (o) => ({

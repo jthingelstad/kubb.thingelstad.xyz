@@ -348,6 +348,23 @@ browserTest(
     await page.waitForSelector("[data-test=account-signin]");
     assert.equal(api.state.session, false);
 
+    // sign in again; SIGN OUT EVERYWHERE asks first, as DELETE ACCOUNT does
+    api.state.session = true;
+    await page
+      .context()
+      .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
+    await page.reload();
+    await page.waitForSelector("[data-test=account-signout-all]");
+    await page.click("[data-test=account-signout-all]");
+    await page.waitForSelector("[data-test=signout-all-confirm]");
+    await page.click("[data-test=signout-all-no]");
+    assert.equal(await count(page, "signout-all-confirm"), 0);
+    assert.equal(api.state.session, true, "STAY SIGNED IN stays");
+    await page.click("[data-test=account-signout-all]");
+    await page.click("[data-test=signout-all-yes]");
+    await page.waitForSelector("[data-test=account-signin]");
+    assert.equal(api.state.session, false);
+
     // sign in again, then delete
     api.state.session = true;
     await page

@@ -906,7 +906,7 @@ still finds the pitch; with a PIN, someone new needs the link and the PIN to pla
 - **The maker sets it** when the pitch is made ("Making a pitch" above): four numbers,
   or none. It goes as `{ t: "pin", pin }` (`PitchClient.setPin`) once the document is
   written. The lobby's place block shows it read only, under Who can find it ("PIN to get
-  in", `pinRow`, web 1.74.0): None ("Anyone with the link gets in."), or •••• with SHOW
+  in", `pinRow`, web 1.74.0): No PIN in plain type ("Anyone with the link gets in."), or •••• with SHOW
   and HIDE on the device that set it ("Anyone new needs the link and this PIN."). The
   digits stay in this page's memory only (never stored), and are forgotten when another
   member sets a new one (a 2.0 app's host still may) or the page comes back from a drop.

@@ -73,6 +73,11 @@ export const ACCOUNT_TEXT = {
   removeLead:
     "This removes your email, your profile and everything kept with them, and takes your address off the newsletter. Matches you played stay, with no link to you. It cannot be undone.",
   keep: "KEEP IT",
+  // SIGN OUT EVERYWHERE asks first, as DELETE ACCOUNT does (QA 2026-12-10)
+  everywhereTitle: "Sign out everywhere?",
+  everywhereLead:
+    "This signs you out on every phone and browser, this one too. Your account and profile stay. Sign in again with your email.",
+  stay: "STAY SIGNED IN",
   cardTitle: "Your profile",
   cardLead:
     "Everyone on a pitch with you sees your profile. Players who are not regulars on your pitches see only your country.",
@@ -630,6 +635,41 @@ export function confirmDelete(root, { api, onGone }) {
   return ov;
 }
 
+// SIGN OUT EVERYWHERE's question (DELETE ACCOUNT's pattern): STAY SIGNED IN first and
+// the default, SIGN OUT EVERYWHERE the go. onYes() does it.
+export function confirmSignOutAll(root, { onYes }) {
+  const body = h(
+    "div.card.account-card",
+    {
+      "data-test": "signout-all-confirm",
+      role: "alertdialog",
+      "aria-label": T.everywhereTitle,
+    },
+    h("h2.display", T.everywhereTitle),
+    h("p", T.everywhereLead),
+  );
+  const ov = overlay(root, body);
+  body.append(
+    h(
+      "div.card-foot",
+      button(T.stay, () => ov.close(), "", {
+        "data-default": true,
+        "data-test": "signout-all-no",
+      }),
+      button(
+        T.signOutEverywhere,
+        () => {
+          ov.close();
+          onYes();
+        },
+        "go",
+        { "data-test": "signout-all-yes" },
+      ),
+    ),
+  );
+  return ov;
+}
+
 // Everything the api keeps about the account, as a file.
 export function saveFile(name, data) {
   const url = URL.createObjectURL(
@@ -794,9 +834,14 @@ export function accountSection({
           button(T.signOut, () => signOut(false), "", {
             "data-test": "account-signout",
           }),
-          button(T.signOutEverywhere, () => signOut(true), "", {
-            "data-test": "account-signout-all",
-          }),
+          button(
+            T.signOutEverywhere,
+            () => confirmSignOutAll(root, { onYes: () => signOut(true) }),
+            "",
+            {
+              "data-test": "account-signout-all",
+            },
+          ),
           button(T.download, () => download(), "", {
             "data-test": "account-download",
           }),

@@ -271,7 +271,7 @@ browserTest(
       await maker.waitForSelector("[data-test=pitch-watch]:not([hidden])");
       assert.ok(
         (await maker.textContent("[data-test=pitch-watch-note]")).includes(
-          "Your iPhone tells you when this one is playing",
+          "Pitches you play on are followed for you",
         ),
       );
       await maker.click("[data-test=pitch-watch]");

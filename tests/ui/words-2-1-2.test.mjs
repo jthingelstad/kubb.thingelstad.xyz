@@ -34,6 +34,9 @@ test("follow a pitch: FOLLOW, FOLLOWING, UNFOLLOW, never watch it", () => {
   assert.equal(FIND_WORDS.watchingTitle, "Pitches you follow");
   for (const k of ["watchingNone", "watchingNote", "watchPitchNote"])
     assert.doesNotMatch(FIND_WORDS[k], /\bwatch(ed|ing)?\b|STOP|WATCHING/, k);
+  // the web's own words (QA 2026-12-10): no alerts promised, no other device named
+  for (const k of ["watchingNote", "watchPitchNote"])
+    assert.doesNotMatch(FIND_WORDS[k], /iPhone|alert|tells you/i, k);
 });
 
 test("Playing now's states: loading, list, empty, offline, failed, stale", () => {

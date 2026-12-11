@@ -48,6 +48,9 @@ export const TAG_PAGE_TEXT = {
   playsMost: PLAYER_TEXT.pitches,
   regulars: PITCH_CARD_TEXT.regulars,
   regularsNone: "No regulars yet.",
+  // a player page with nothing under the card says so (QA 2026-12-10: an empty strip)
+  badgesNone: "No badges yet.",
+  pitchesNone: "No open pitches yet.",
   regularGames: PITCH_CARD_TEXT.regularGames,
   join: "JOIN",
   players: "PLAYERS",
@@ -265,18 +268,37 @@ export async function bootTagPage(
           ),
         ),
       );
-    if (pitches.length)
+    // no badges in the answer (or none earned): the section with its plain words; a
+    // badge list the engine could not read is left out
+    else if (!p.badges || !Object.keys(p.badges).length)
       body.append(
         h(
-          "div.player-badges.player-pitches",
-          { "data-test": "tag-page-pitches" },
-          h("span.opt-label", T.playsMost),
-          h(
-            "ul.find-list",
-            pitches.map((name) => h("li.find-row", h("span.find-text", name))),
-          ),
+          "div.player-badges",
+          { "data-test": "tag-page-badges-none" },
+          h("span.opt-label", T.badges),
+          h("p.muted", T.badgesNone),
         ),
       );
+    body.append(
+      pitches.length
+        ? h(
+            "div.player-badges.player-pitches",
+            { "data-test": "tag-page-pitches" },
+            h("span.opt-label", T.playsMost),
+            h(
+              "ul.find-list",
+              pitches.map((name) =>
+                h("li.find-row", h("span.find-text", name)),
+              ),
+            ),
+          )
+        : h(
+            "div.player-badges.player-pitches",
+            { "data-test": "tag-page-pitches-none" },
+            h("span.opt-label", T.playsMost),
+            h("p.muted", T.pitchesNone),
+          ),
+    );
   }
 
   function drawPitch(a) {

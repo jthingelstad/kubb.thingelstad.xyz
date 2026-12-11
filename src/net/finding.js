@@ -125,7 +125,7 @@ export const FIND_WORDS = {
   watchingNone:
     "No pitches yet. Every pitch you play on signed in is followed for you, but the house pitches.",
   watchingNote:
-    "You follow every pitch you play on, but the house pitches. Your iPhone tells you when one is playing; UNFOLLOW stops it. The web does not send alerts yet.",
+    "You follow every pitch you play on, but the house pitches, so you can find it again. UNFOLLOW takes one off.",
   unwatch: "Unfollow",
   aPitch: "A pitch",
   bot: "BOT",
@@ -171,7 +171,7 @@ export const FIND_WORDS = {
   unfollowPitch: "Following. Press to unfollow",
   followSignedOut: "Sign in to follow this pitch.",
   watchPitchNote:
-    "Pitches you play on are followed for you. Your iPhone tells you when this one is playing; tap FOLLOWING to unfollow. The web does not send alerts yet.",
+    "Pitches you play on are followed for you, so you can find them again. Tap FOLLOWING to unfollow.",
 };
 
 const whole = (n, max = 1e6) =>

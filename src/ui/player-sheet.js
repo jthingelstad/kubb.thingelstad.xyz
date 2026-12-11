@@ -32,7 +32,8 @@ export const PLAYER_TEXT = {
   // the pitches they play on most (3.0): Open pitches only, from their card
   pitches: "PLAYS MOST ON",
   team: (t) => `Team ${t}`,
-  levels: (n) => `${n} ${n === 1 ? "level" : "levels"} of badges`,
+  levels: (n) =>
+    n ? `${n} ${n === 1 ? "level" : "levels"} of badges` : "No badges yet",
   levelsOf: (n, of) => `${n} of ${of} levels`,
   guest: "Guest · no profile yet",
   mute: "MUTE HOLLERS",

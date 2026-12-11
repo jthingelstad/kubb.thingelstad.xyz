@@ -7,7 +7,7 @@
 //                       boxes and a number pad, JOIN, JUST WATCH and CANCEL.
 //                       -> { el, ask(why, retry), close() }
 //   pinRow({ host, on, digits })
-//                       the lobby's "PIN to get in", read only: None, or a PIN the
+//                       the lobby's "PIN to get in", read only: No PIN, or a PIN the
 //                       device that set it may SHOW; the PIN is set once, when the
 //                       pitch is made (src/ui/make-pitch.js). -> { el, update() }
 //   lockIcon()          the lock Playing now shows by a pitch with a PIN
@@ -39,6 +39,9 @@ export const PIN_WORDS = {
   rowTitle: "PIN to get in",
   optional: "(optional)",
   none: "None",
+  // the lobby's row with no PIN: plain words, not the PIN's spaced figures (QA
+  // 2026-12-10)
+  noPin: "No PIN",
   show: "SHOW",
   hide: "HIDE",
   hidden: "••••",
@@ -279,7 +282,8 @@ export function pinRow({ host, on, digits }) {
     const has = on();
     const mine = has ? digits() : null;
     if (!mine) shown = false;
-    value.textContent = !has ? W.none : mine && shown ? mine : W.hidden;
+    value.textContent = !has ? W.noPin : mine && shown ? mine : W.hidden;
+    value.classList.toggle("pin-none", !has);
     showBtn.hidden = !mine;
     showBtn.textContent = shown ? W.hide : W.show;
     showBtn.setAttribute("aria-pressed", shown ? "true" : "false");

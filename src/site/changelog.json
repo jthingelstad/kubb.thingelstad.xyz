@@ -1,6 +1,18 @@
 [
   {
     "part": "web",
+    "version": "1.87.2",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "SIGN OUT EVERYWHERE now asks first, as DELETE ACCOUNT does.",
+      "A player's tag page says when they have no badges or open pitches yet, instead of an empty space.",
+      "Clearer words in a pitch's lobby: \"Ana Quill (you, host)\", \"No one watching\", \"No PIN\" and \"No badges yet\".",
+      "The note under FOLLOW no longer promises alerts on the web."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.87.1",
     "date": "2026-12-10",
     "engine": "3.0.2",
