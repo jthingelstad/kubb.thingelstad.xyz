@@ -1226,7 +1226,13 @@ export class Pitch {
   // what the pitch already shows of them (PROTOCOL.md 3b).
   openPlayer(
     id,
-    { side = null, level = null, lobby = false, host = null } = {},
+    {
+      side = null,
+      level = null,
+      lobby = false,
+      host = null,
+      page = false,
+    } = {},
   ) {
     this.playerSheet?.close();
     this.kingNames ??= (() => {
@@ -1256,6 +1262,22 @@ export class Pitch {
       who = card
         ? { kind: "player", name, card, team }
         : { kind: "guest", name, team };
+    }
+    // the end card (the MatchEnd board: "Every face and name opens that player's
+    // profile"): another account's Player page from their tag (the Identity board)
+    if (
+      page &&
+      who.kind === "player" &&
+      who.card?.tag &&
+      id !== this.you &&
+      this.finding?.lookup
+    ) {
+      this.playerSheet = openPlayer(this.ui, {
+        tag: who.card.tag,
+        api: this.finding,
+        game: this.game,
+      });
+      return this.playerSheet;
     }
     // MUTE HOLLERS (the Hollers board): a person's, never a bot's or your own
     this.muted ??= new Set();
@@ -1907,13 +1929,8 @@ export class Pitch {
       onPick: () => this.home(),
       openAgain: mine
         ? async () => {
-            await apiCall({
-              base,
-              call: `pitch/${encodeURIComponent(this.code)}/open-again`,
-              method: "POST",
-              body: {},
-              credentials: "same-origin",
-            });
+            // the pitch card's call (src/net/finding.js openAgain)
+            await findingApi({ base }).openAgain(this.code);
             location.reload();
           }
         : null,
@@ -4240,7 +4257,12 @@ export class Pitch {
             ? { bot: level }
             : (this.faceOf(p.id, p.level ?? null) ?? {}),
           open: p.id
-            ? () => this.openPlayer(p.id, { side, level: bot ? level : null })
+            ? () =>
+                this.openPlayer(p.id, {
+                  side,
+                  level: bot ? level : null,
+                  page: true,
+                })
             : null,
         });
       });

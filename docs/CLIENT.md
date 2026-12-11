@@ -1392,8 +1392,8 @@ account/pitches` (the latest game first), each "Beach · made it · last game to
   with COPY; their earned badges ("<n> · newest first", "No badges yet. Every game counts
   toward one."), opening the board on Earned with no progress; and "Plays on" (at most 3
   from the api, "<Scene> · made it · <n> games · you play here too"), each opening the
-  pitch's card. Opened by a played-here row or the maker row on a pitch card, the
-  lobby's VIEW PROFILE (a member with a tag; one without still gets the card's sheet), and
+  pitch's card. Opened by a played-here row or the maker row on a pitch card, a face or name
+  on a pitch's end card, the lobby's VIEW PROFILE (a member with a tag; one without still gets the card's sheet), and
   rows on the tag page. "Nobody has that tag." or "Couldn't load this player. Check the
   connection and try again." with TRY AGAIN.
 - **The pitch card** (`openPitchCard`, the one way in for every caller: Pick a pitch, the

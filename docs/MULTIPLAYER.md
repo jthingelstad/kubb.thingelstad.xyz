@@ -1204,7 +1204,8 @@ keep these the same, or the two disagree on screen:
   a pitch, made beats played beats following; 10 a group, then SHOW <n> MORE; "Fades in
   <n> days without a game" within 14 days); another player's page comes from `GET
 /api/tag/<TAG>` (face, name, "<n> games with you", earned badges newest first, "Plays
-  on", at most 3) and opens from VIEW PROFILE, Made by and every Played here row; the
+  on", at most 3) and opens from VIEW PROFILE, Made by, every Played here row and a face on a pitch's
+  end card; the
   pitch card from `GET /api/pitch/<code>` (maker, you, on and players inside `pitch`) and
   `GET /api/pitch/<code>/players?sort=games|last&cursor=` (top 4, SEE ALL, 20 a page),
   the owner's band (CHANGE SCENE, the PIN's digits, PULL UP STAKES asking first) and OPEN
