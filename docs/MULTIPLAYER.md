@@ -1318,7 +1318,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   order, never reordered, 20 a page with "Show 20 more"; asked again every 30 s while the
   first page shows. A row: the scene picture, the name (else the house's name, else the
   tag), the line, and JOIN (a free seat, or a house), WATCH (full and a game on) or a
-  chevron (the card). The line: the scene's name, a lock for a PIN, then by `why`:
+  chevron (the card); the rest of the row opens the card, but a house (`house` true, its
+  `level`; no card) goes in. The line: the scene's name, a lock for a PIN, then by `why`:
   `house` "House · <Level> · N playing"; `friends` "<friend> playing"; `need` "needs N
   more · <Mode>"; `played` "you played here · <when>"; `busy` "N watching"; `yours`
   "fades in N days" (14 or fewer, from `fadesAt`) or "no games yet"; else "N games · last

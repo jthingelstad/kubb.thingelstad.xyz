@@ -211,7 +211,7 @@ browserTest(
         listOf([
           listRow({
             code: "kubbhaus2cub",
-            house: "club",
+            house: true,
             level: "club",
             seats: 12,
             free: 12,

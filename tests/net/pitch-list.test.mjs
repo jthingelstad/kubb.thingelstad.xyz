@@ -85,12 +85,21 @@ test("an answer is read row by row: a row with no good code goes, never the list
     pitches: [{ code: "abcdefgh23" }, { code: "BAD!" }, null],
     next: "c2",
     total: 41,
-    fallback: [{ code: "hhhhcccc2222", house: "club", why: "house" }],
+    // the api's shape: one row, a house with its level
+    fallback: { code: "hhhhcccc2222", house: true, level: "pro", why: "house" },
   });
   assert.equal(a.pitches.length, 1);
   assert.equal(a.next, "c2");
   assert.equal(a.total, 41);
-  assert.equal(a.fallback[0].house, "club");
+  assert.equal(a.fallback.length, 1);
+  assert.equal(a.fallback[0].house, "pro");
+  // a list of rows, and the older shape (house as its level), read the same
+  assert.equal(
+    readList({ fallback: [{ code: "hhhhcccc2222", house: "club" }] })
+      .fallback[0].house,
+    "club",
+  );
+  assert.deepEqual(readList({ fallback: null }).fallback, []);
   assert.deepEqual(readList(null), {
     pitches: [],
     next: null,
