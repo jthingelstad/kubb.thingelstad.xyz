@@ -975,14 +975,14 @@ export function homeScreen(config = {}) {
   </ul>
   <div class="pick-status" data-pick-status data-test="pick-status" role="status"></div>
   <button class="btn pick-more" type="button" data-pick-more data-test="pick-more" hidden>Show 20 more</button>
-  <footer class="pick-foot">
+  <div class="pick-foot">
     <a class="pick-games" href="#games" data-test="home-games">Your games</a>
     <div class="home-install" data-install hidden>
       <button class="btn quiet" type="button" data-install-button hidden>Install</button>
       <p class="home-ios" data-install-ios hidden>To install the game, tap Share, then Add to Home Screen.</p>
     </div>
     ${release ? `<p class="pick-version" data-test="home-version">Throwing Wood ${esc(release)}</p>` : ""}
-  </footer>
+  </div>
   <section class="home-panel home-online home-games" id="games" aria-labelledby="games-title" tabindex="-1" data-your-games>
     <h2 class="home-panel__title" id="games-title">Your online games</h2>
     <p>The games you played on a pitch in this browser, newest first. Each has its own link to watch it again or share it. The list stays on this device.</p>
