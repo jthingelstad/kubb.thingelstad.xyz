@@ -275,7 +275,9 @@ export async function bootTagPage(
         id,
         count: Array.isArray(v) ? v[0] : 0,
         // the tag answer gives the level as a rank, the board's model reads its name
-        level: Array.isArray(v) ? (["beginner", "club", "pro"][v[1] - 1] ?? null) : null,
+        level: Array.isArray(v)
+          ? (["beginner", "club", "pro"][v[1] - 1] ?? null)
+          : null,
         earned: Number.isFinite(earnedAt[id]) ? { at: earnedAt[id] } : {},
       })),
     };
@@ -308,8 +310,15 @@ export async function bootTagPage(
     body.append(
       h(
         "section.you-section",
-        { "data-test": pitches.length ? "tag-page-pitches" : "tag-page-pitches-none" },
-        sectionHead(YOU_TEXT.playsOn, total ? YOU_TEXT.pitchCount(total) : null),
+        {
+          "data-test": pitches.length
+            ? "tag-page-pitches"
+            : "tag-page-pitches-none",
+        },
+        sectionHead(
+          YOU_TEXT.playsOn,
+          total ? YOU_TEXT.pitchCount(total) : null,
+        ),
         pitches.length
           ? h(
               "ul.you-rows",

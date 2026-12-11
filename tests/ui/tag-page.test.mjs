@@ -66,7 +66,13 @@ test("tag page: a player: name, avatar, country, badges, pitches and tag", async
         pitches: 2,
         pitchesTotal: 2,
         pitchList: [
-          { tag: "#P2TCH5XY", name: "Quiet Fjord", scene: "beach", games: 4, made: true },
+          {
+            tag: "#P2TCH5XY",
+            name: "Quiet Fjord",
+            scene: "beach",
+            games: 4,
+            made: true,
+          },
           { tag: "#P3TCH5XY", name: null, scene: "snow", games: 2 },
         ],
       },
