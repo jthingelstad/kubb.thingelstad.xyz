@@ -500,6 +500,26 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await s.call("POST", "/account/signout")).status, 204);
   });
 
+  test(`${kind}: two sign-ins at once never leave the account with none`, async () => {
+    const s = setup({ kind });
+    await s.start();
+    const first = s.lastMail().token;
+    await s.start();
+    const second = s.lastMail().token;
+    const [a, b] = await Promise.all(
+      [first, second].map((token) =>
+        s.call("POST", "/account/verify", { body: { token } }),
+      ),
+    );
+    const live = [];
+    for (const r of [a, b])
+      if (r.status === 200)
+        live.push(
+          (await s.call("GET", "/account", { cookie: s.cookieOf(r) })).status,
+        );
+    assert.ok(live.filter((x) => x === 200).length >= 1, JSON.stringify(live));
+  });
+
   test(`${kind}: a refresh racing SIGN OUT EVERYWHERE does not bring the session back`, async () => {
     const s = setup({ kind });
     const a = await s.signIn();

@@ -385,21 +385,25 @@ export function createAccounts({
     const token = random(32).toString("base64url");
     const t = seconds();
     const sk = `session#${hash("session", token)}`;
-    await store.put({
+    const row = {
       pk: `acct#${id}`,
       sk,
       made: t,
       used: t,
       exp: t + limits.sessionIdle,
       ...(tv ? { tv: true } : {}),
-    });
-    for (const row of await store.query(`acct#${id}`))
+    };
+    await store.put(row);
+    for (const other of await store.query(`acct#${id}`))
       if (
-        row.sk.startsWith("session#") &&
-        row.sk !== sk &&
-        (row.tv === true) === tv
+        other.sk.startsWith("session#") &&
+        other.sk !== sk &&
+        (other.tv === true) === tv
       )
-        await store.del(row.pk, row.sk);
+        await store.del(other.pk, other.sk);
+    // of two sign-ins at the same moment, each may have ended the other's: put this one
+    // back if so (both stay, until the next sign-in), never leave the account with none
+    if (!(await store.get(`acct#${id}`, sk))) await store.put(row);
     return { "set-cookie": cookieLine(`${id}.${token}`, limits.sessionMax) };
   }
 
