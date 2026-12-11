@@ -236,7 +236,7 @@ for (const mark of [
     landing.slice(landing.indexOf('id="play"')).includes(mark),
     `/#play has ${mark}`,
   );
-// Pick a pitch (web 1.90.0): NEW PITCH, the Backyard row (its lobby, and PLAY at
+// Pick a pitch (web 1.91.0): NEW PITCH, the Backyard row (its lobby, and PLAY at
 // once), YOUR GAMES and Install at the foot
 for (const mark of [
   'data-pitch="?make=1"',

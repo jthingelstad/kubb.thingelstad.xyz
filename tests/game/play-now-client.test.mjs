@@ -2,7 +2,7 @@
 // a device with no kept match options is dropped straight into a match against the
 // computer on Park (the day scene), a Beginner computer, 2-4-6, raising by hand and
 // no wind; a device that has played before starts at once on its kept options and
-// lineup, as the Backyard row's PLAY does (web 1.90.0; src/main.js begin,
+// lineup, as the Backyard row's PLAY does (web 1.91.0; src/main.js begin,
 // src/ui/cards.js FIRST_MATCH and soloKept). The pure rule
 // runs everywhere; the browser part is skipped with a notice when Playwright's
 // Chromium is not installed.

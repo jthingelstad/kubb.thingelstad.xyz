@@ -102,7 +102,7 @@ system" says how it works.
 
 ## Screens
 
-- **Pick a pitch** (web 1.90.0, the game's home; the 3.0 polish boards): the title at
+- **Pick a pitch** (web 1.91.0, the game's home; the 3.0 polish boards): the title at
   the left, NEW PITCH and your face (34 px) or SIGN IN at the right; the one field with a
   magnifier; the filter pills on one scrolling row, 2 px ink border, the picked one ink
   with paper type; the list as rows of 56 px scene pictures with the name (or a tag chip)

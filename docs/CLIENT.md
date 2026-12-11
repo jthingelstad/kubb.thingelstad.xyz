@@ -35,7 +35,7 @@ takes the 301. The first time a browser opens a game page
 on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
 (`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
 
-**The game's home: Pick a pitch** (web 1.90.0, the 3.0 polish boards "Pitches", "Filters",
+**The game's home: Pick a pitch** (web 1.91.0, the 3.0 polish boards "Pitches", "Filters",
 "Backyard" and "Kinds"; it replaced the menu over a computer match, Play online and the
 solo card). play.throwingwood.com/ (built as `/play/`) is a game page, not a reading page.
 Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it is up at
@@ -1013,7 +1013,7 @@ carries).
   not say so; in the lobby of a pitch on 1.13 whose document says Kid while a computer
   plays). Picking a scene takes its rows and defaults
   (`throughScene`). The Backyard lobby (prefs `solo`, watching the computer takes it; web
-  1.90.0: the scene plate with CHANGE SCENE, which opens the scene sheet; "The game's home"),
+  1.91.0: the scene plate with CHANGE SCENE, which opens the scene sheet; "The game's home"),
   the card that makes a pitch
   (the grouped tiles, its first step; `src/ui/make-pitch.js`), the lobby (a scene plate
   every player sees, read only: the scene is the pitch's) and MENU on the practice pitch (prefs
