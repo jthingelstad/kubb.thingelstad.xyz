@@ -105,6 +105,10 @@ export async function startPitchServer({
   reelEngines = [],
   startReel = null,
   accounts = true,
+  // badges (API.md "Badges") on the accounts' memory table, their jobs run in this
+  // process (tools/reels-dev.mjs devBadgesRunner): off unless asked, as `npm run dev`
+  // does, so a test not about badges is answered 503 as before
+  badges = false,
   signinOrigin = null,
   // the Worker's switches for the 2.1 parts (PROTOCOL.md 4b and section 5 "open"):
   // { HOUSE_PITCHES: "on", PLAYING_NOW: "on", HOUSE_COPIES, HOUSE_CODES_LOCAL }
@@ -181,8 +185,14 @@ export async function startPitchServer({
         signinOrigin: signinOrigin ?? "http://127.0.0.1:4322",
       }
     : null;
+  let badgeOptions = null;
+  if (badges && accounts) {
+    const { devBadgesRunner } = await import("./reels-dev.mjs");
+    badgeOptions = { store: accountStore, runBadges: devBadgesRunner({ log }) };
+  }
   const api = createApi({
     accounts: accountOptions,
+    badges: badgeOptions,
     watch: accounts
       ? {
           store: accountStore,
@@ -496,6 +506,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     pitches: !apiOnly,
     shareChecker: true,
     verifier: true,
+    badges: true,
     log: (...a) => console.log(new Date().toISOString(), ...a),
   });
   console.log(
