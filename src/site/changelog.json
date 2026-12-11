@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.86.0",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "Watch a pitch while signed in, and the others see your profile name."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.85.0",
     "date": "2026-12-10",
     "engine": "3.0.2",

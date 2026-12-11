@@ -13,7 +13,9 @@ change; on the pitch server an observer is a member with `role: "observer"`
 
 - **An observer** opens `/p/<code>?observe=1`: WATCH on a row of the open games list
   (`public/js/open-games.js`), beside JOIN. It joins the pitch as an observer, so the lobby's
-  "Watching" line names it (this browser's generated name, else "Someone"); the open
+  "Watching" line names it (signed in, its card's name: web 1.86.0, an observer joins
+  with the card like a player, and the pitch server gives it no seat for it; else this
+  browser's generated name, else "Someone"); the open
   games count ("2 of 12 on the pitch") counts connected players only, never it.
 - **A watcher** is any member with no side in the match: an observer, someone who chose
   WATCH INSTEAD, someone who arrived mid-match, or a browser whose engine may not play

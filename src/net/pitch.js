@@ -459,14 +459,17 @@ export class Pitch {
       });
       return;
     }
-    // 2.1: the signed-in player's card, asked for before the join (a moment at most)
+    // 2.1: the signed-in player's card, asked for before the join (a moment at most);
+    // a watcher's too (3.0: a signed-in watcher shows by their card in the Watching
+    // list and the Crowd; the pitch server reads a card on any role's join and gives a
+    // watcher no seat for it, PROTOCOL.md 3b)
     let cardName = null;
     if (this.pitches && this.accountUrl) {
       this.finding = findingApi({
         base: this.accountUrl,
         ...(this.fetch ? { fetch: this.fetch } : {}),
       });
-      if (this.accounts && !this.observe) {
+      if (this.accounts) {
         this.cardKeep = cardKeeper({ api: this.finding });
         const token = await Promise.race([
           this.cardKeep.ensure(),
@@ -1102,7 +1105,7 @@ export class Pitch {
   // name saved, or signed out. A fresh card (none when signed out) and the pitch joined
   // again with it.
   async profileChanged() {
-    if (!this.cardKeep || this.observe) return;
+    if (!this.cardKeep) return;
     // the page's first ask for the profile (main.js loadProfileOnce) naming the card
     // this pitch already joined with: nothing changed
     if (profileName() === this.cardName && this.cardKeep.get()) return;
