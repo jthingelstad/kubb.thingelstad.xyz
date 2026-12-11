@@ -653,6 +653,12 @@ the function URL the cookie comes in the event's `cookies` and goes out in the a
 `cookies` (payload 2.0); `fromEvent` and `toResult` in `handler.mjs` carry it. The local
 stand-in's cookie is `tw_session` without Secure, on http://127.0.0.1.
 
+One sign-in at a time (Jamie, 2026-12-10): a new session (`account/verify`) ends every
+other session of the account, so signing in on one device signs the others out; a client
+finds out at its next call, `401 signed-out`. An Apple TV's session (`account/tv/poll`,
+kept with `tv: true`) is apart: a TV's sign-in ends only an earlier TV's, and a phone's or
+browser's leaves it.
+
 `account/signout` ends this session, or with `everywhere: true` every session of the
 account, and answers 204 signed in or not.
 
@@ -678,7 +684,8 @@ account's card: "Sign in the Apple TV as <name>?".
 confirmed, then, once, `200 { account, made: false }` with a new session's cookie, as
 `account/verify` does; the code is gone after. A wrong secret, an unknown or used code is
 `404 expired`. The TV's session is like any other: 14 days from its last use, 90 at
-most, ended by SIGN OUT EVERYWHERE and by deleting the account.
+most, ended by SIGN OUT EVERYWHERE, by the account's next TV sign-in and by deleting the
+account.
 
 ### The card
 

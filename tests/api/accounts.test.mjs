@@ -270,9 +270,11 @@ for (const kind of ["memory", "dynamo"]) {
     const second = await s.signIn(" Player@Example.COM ");
     assert.equal(second.res.json.account.id, first.res.json.account.id);
     assert.notEqual(second.cookie, first.cookie);
-    // both sessions work
-    for (const cookie of [first.cookie, second.cookie])
-      assert.equal((await s.call("GET", "/account", { cookie })).status, 200);
+    // the newer sign-in is the one that works (one sign-in at a time)
+    const status = async (cookie) =>
+      (await s.call("GET", "/account", { cookie })).status;
+    assert.equal(await status(second.cookie), 200);
+    assert.equal(await status(first.cookie), 401);
     assert.equal(product(s.lines, "account-verify")[1].created, false);
   });
 
@@ -472,34 +474,28 @@ for (const kind of ["memory", "dynamo"]) {
     );
   });
 
-  test(`${kind}: sign out, and sign out everywhere`, async () => {
+  test(`${kind}: one sign-in at a time; sign out, and sign out everywhere`, async () => {
     const s = setup({ kind });
+    const status = async (x, app = false) =>
+      (await s.call("GET", "/account", { cookie: x.cookie, app })).status;
     const a = await s.signIn();
     const b = await s.signIn();
+    // signing in on another device signs the first out (the owner, 2026-12-10, "D2")
+    assert.equal(await status(a), 401);
+    assert.equal(await status(b), 200);
     const out = await s.call("POST", "/account/signout", {
-      cookie: a.cookie,
+      cookie: b.cookie,
       body: {},
     });
     assert.equal(out.status, 204);
     assert.match(out.cookie, /^__Host-tw_session=; .*Max-Age=0/);
-    assert.equal(
-      (await s.call("GET", "/account", { cookie: a.cookie })).status,
-      401,
-    );
-    assert.equal(
-      (await s.call("GET", "/account", { cookie: b.cookie })).status,
-      200,
-    );
+    assert.equal(await status(b), 401);
     const c = await s.signIn();
     await s.call("POST", "/account/signout", {
       cookie: c.cookie,
       body: { everywhere: true },
     });
-    for (const x of [b, c])
-      assert.equal(
-        (await s.call("GET", "/account", { cookie: x.cookie })).status,
-        401,
-      );
+    assert.equal(await status(c), 401);
     // signed out already, or no body: still 204
     assert.equal((await s.call("POST", "/account/signout")).status, 204);
   });
@@ -507,7 +503,12 @@ for (const kind of ["memory", "dynamo"]) {
   test(`${kind}: a refresh racing SIGN OUT EVERYWHERE does not bring the session back`, async () => {
     const s = setup({ kind });
     const a = await s.signIn();
+    // a second session beside a's, as an older api made them (one sign-in at a time
+    // now ends a's at b's sign-in)
+    const keep = s.store.del;
+    s.store.del = async () => {};
     const b = await s.signIn();
+    s.store.del = keep;
     // both sessions are old enough to be refreshed
     s.advance((ACCOUNT_LIMITS.sessionTouch + 1) * 1000);
     const get = s.store.get;
@@ -1482,6 +1483,8 @@ for (const kind of ["memory", "dynamo"])
     assert.equal(got.json.made, false);
     const tvCookie = s.cookieOf(got);
     assert.notEqual(tvCookie, cookie);
+    // a TV's sign-in is apart from one sign-in at a time: the phone stays signed in
+    assert.equal((await s.call("GET", "/account", { cookie })).status, 200);
     assert.equal(
       (await s.call("GET", "/account", { cookie: tvCookie, app: true })).json
         .account.id,

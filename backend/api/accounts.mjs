@@ -377,16 +377,29 @@ export function createAccounts({
     }
   }
 
-  async function newSession(id) {
+  // One sign-in at a time (the owner, 2026-12-10, "D2"): a new session ends every other
+  // session of the account, so signing in on one device signs the others out. An Apple
+  // TV's (signed in from a phone, `tv`) is apart: it ends only an earlier TV's, and a
+  // phone's or browser's sign-in leaves it.
+  async function newSession(id, { tv = false } = {}) {
     const token = random(32).toString("base64url");
     const t = seconds();
+    const sk = `session#${hash("session", token)}`;
     await store.put({
       pk: `acct#${id}`,
-      sk: `session#${hash("session", token)}`,
+      sk,
       made: t,
       used: t,
       exp: t + limits.sessionIdle,
+      ...(tv ? { tv: true } : {}),
     });
+    for (const row of await store.query(`acct#${id}`))
+      if (
+        row.sk.startsWith("session#") &&
+        row.sk !== sk &&
+        (row.tv === true) === tv
+      )
+        await store.del(row.pk, row.sk);
     return { "set-cookie": cookieLine(`${id}.${token}`, limits.sessionMax) };
   }
 
@@ -772,7 +785,7 @@ export function createAccounts({
     const acct = await accountOf(taken.acct);
     if (!acct)
       fail("expired", "That TV code has run out. Start again on the TV.");
-    const headers = await newSession(taken.acct);
+    const headers = await newSession(taken.acct, { tv: true });
     did("account-device", { step: "signed-in", outcome: "ok" });
     return withHeaders(json(200, { ...answer(acct), made: false }), headers);
   }

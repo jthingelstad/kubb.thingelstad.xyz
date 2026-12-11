@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "1.83.1",
+    "date": "2026-12-10",
+    "engine": "3.0.2",
+    "notes": [
+      "You are signed in on one device at a time: signing in somewhere new signs you out on the others. An Apple TV you sign in from your phone stays signed in."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.83.0",
     "date": "2026-12-10",
     "engine": "3.0.2",
