@@ -508,6 +508,68 @@ for (const kind of ["memory", "dynamo"]) {
     );
   });
 
+  test(`${kind}: two guests who claim their seats are friends, and their logs show both`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com");
+    const g = await s.signIn("guest@example.com");
+    const h = await s.signIn("second@example.com");
+    const OTHER_KEY = "SecondGuestKey0123456789abcdefghijk";
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      seats: {
+        A: [null],
+        B: [
+          seatCommitment(seatProof(CODE, 1, GUEST_KEY)),
+          seatCommitment(seatProof(CODE, 1, OTHER_KEY)),
+        ],
+      },
+    });
+    const claim = (who, key) =>
+      s.call("POST", "/account/claim", {
+        cookie: who.cookie,
+        body: { pitch: CODE, n: 1, proof: seatProof(CODE, 1, key) },
+      });
+    // kept now, or (the second seat's facts not in yet) when the match is: either way
+    // the game is in the log
+    for (const [who, key] of [
+      [g, GUEST_KEY],
+      [h, OTHER_KEY],
+    ]) {
+      const res = await claim(who, key);
+      assert.ok([200, 202].includes(res.status), res.body);
+    }
+    // every pair, once
+    for (const [x, y] of [
+      [g, h],
+      [h, g],
+      [a, g],
+      [a, h],
+    ])
+      assert.equal(
+        (await s.store.get(`acct#${x.id}`, `with#${y.id}`))?.games,
+        1,
+        `${x.id} with ${y.id}`,
+      );
+    // the first claimant's log shows the second as a player, not a guest
+    const tagOf = async (who) =>
+      (await s.store.get(`acct#${who.id}`, "tag"))?.tag ?? null;
+    const [game] = (await s.call("GET", "/account/games", { cookie: g.cookie }))
+      .json.games;
+    assert.deepEqual(
+      game.with.map((p) => p.tag),
+      [await tagOf(h)],
+    );
+    // and the export carries the log, by tag, never an id
+    const out = await s.call("GET", "/account/export", { cookie: g.cookie });
+    assert.equal(out.status, 200, out.body);
+    assert.equal(out.json.games.length, 1);
+    assert.equal(out.json.games[0].kind, "pitch");
+    assert.equal(out.json.games[0].won, game.won);
+    assert.deepEqual(out.json.games[0].seats.A, [{ tag: await tagOf(a) }]);
+    assert.equal(out.body.includes(a.id), false);
+    assert.equal(out.body.includes(h.id), false);
+  });
+
   test(`${kind}: a claim before the match is verified is kept when it is`, async () => {
     const s = setup({ kind });
     const g = await s.signIn("guest@example.com");

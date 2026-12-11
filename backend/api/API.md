@@ -1422,8 +1422,9 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 `account/export` carries the account's places (`places`), watched pitches (`watching`,
 the `auto` rows too), the pitches it stopped watching (`unwatched`),
 devices (`devices`, the tokens with them), the pitches it is a regular on (`regular`) and
-the accounts it shared games with (`with`, `[{ tag, games, last }]`, never an id); its
-games log rows are among its own rows.
+the accounts it shared games with (`with`, `[{ tag, games, last }]`, never an id) and its
+games log (`games`, `[{ at, kind, pitch, tag, side, won, seats }]`, each seat
+`{ tag }`, `{ bot }` or `{ name }`, never an id).
 `DELETE account` deletes the watcher rows, the tokens' rows and the regular rows (one
 regular fewer on each place), its own `with#` and `log#` rows with the account's (a
 partner's `with#` row naming it may stay: every read skips an account that is gone), and takes its places off the map ("Pitch places") before
