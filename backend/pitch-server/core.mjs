@@ -3135,7 +3135,10 @@ const isScore = (x) =>
 export function listingEntry(st) {
   const o = st.open;
   const house = st.opts.house;
-  if (!house && (!o || o.state === "over")) return null;
+  // a lasting pitch (a 3.0 record, not a Quick Pitch) is reported while anyone is on it,
+  // open or not, for the api's ranked list alone (GET /live, server 33)
+  const lasting = fixedRecord(st) && !st.record.quick;
+  if (!house && !lasting && (!o || o.state === "over")) return null;
   let players = 0;
   let watchers = 0;
   let playerMembers = 0;
@@ -3177,17 +3180,49 @@ export function listingEntry(st) {
       ...more,
     };
   }
-  const watchable = st.opts.playingNow && o.state === "playing" && players > 0;
-  if (!listed && !watchable) return null;
+  const shown = Boolean(o && o.state !== "over");
+  const watchable =
+    shown && st.opts.playingNow && o.state === "playing" && players > 0;
+  if (!listed && !watchable && !(lasting && players + watchers > 0))
+    return null;
   return {
-    made: o.made,
+    made: shown ? o.made : (st.made ?? 0),
     players,
     watchers,
-    seats: o.seats,
-    state: o.state,
+    seats: shown
+      ? o.seats
+      : Math.max(1, LIMITS.seatsMax - seatCount(st.doc.value)),
+    state: shown ? o.state : running(st) ? "playing" : "waiting",
     ...more,
+    ...(lasting ? lastingOf(st, listed || watchable) : {}),
     // a pitch with a PIN is still listed, with a lock (section 4c)
     ...(hasPin(st) ? { pin: true } : {}),
+  };
+}
+
+// What a lasting pitch's entry adds for GET /live (server 33), never for GET /open's own
+// rows but `name` and `tag`: `rec` its tag, its typed name and whether it is Open (an
+// Invite only pitch is `open: false`, and is never on /open at all), and `accts` the
+// accounts of the players connected now (their cards' `acct`), for the api's friends
+// ranking. `listed` false and `only` when the host has not made it open (GET /open
+// leaves it out), and `scene` and `level`,
+// so the api can show the row whatever Playing now's switch says.
+function lastingOf(st, shown) {
+  const accts = [];
+  for (const m of st.members.values())
+    if (m.role === "player" && m.conn && m.card?.acct && accts.length < 12)
+      if (!accts.includes(m.card.acct)) accts.push(m.card.acct);
+  const level = docLevel(st.doc.value, null);
+  return {
+    ...(shown ? {} : { listed: false, only: true }),
+    scene: docScene(st.doc.value),
+    ...(level ? { level } : {}),
+    rec: {
+      tag: st.record.tag,
+      name: st.record.name,
+      open: st.record.open !== false,
+    },
+    ...(accts.length ? { accts } : {}),
   };
 }
 

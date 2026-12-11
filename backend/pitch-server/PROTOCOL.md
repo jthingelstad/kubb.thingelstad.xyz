@@ -983,6 +983,58 @@ With `PLAYING_NOW` on, a pitch reports an open game under way to the list even w
 seat free (`listed: false` in the list's own entry, so `games` still leaves it out);
 off, it reports only what `games` lists, as before.
 
+**Lasting pitches on the list** (server 33, 3.0 polish). A `join` or `watch` row for a
+lasting pitch (section 4d: a record, not a Quick Pitch) adds `name`, its typed name or
+null for a generated one, and `tag`, its `#XXXXXXXX` tag. Rows for any other pitch are
+as before. `games` is unchanged. A lasting pitch with nobody's open game on it is
+never on `/open`, Open or Invite only: it is reported for `GET /live` alone.
+
+### live: every pitch someone is on (server 33, the api alone)
+
+`GET https://<host>/live` is for the api's ranked list of pitches (`backend/api/API.md`
+"The list of pitches"). No app reads it. The request carries `x-live-at`, the time in
+ms, and `x-live-signature: sha256=<hex HMAC-SHA256 of "live <at>", key PUSH_SECRET>`,
+with `at` within 5 minutes of the server's clock. Without that, and on a Worker with no
+`PUSH_SECRET` (the `pitch` address), it answers 404. Read it from the
+`throwingwood-pitches` address. It is never cached (`no-store`).
+
+```json
+{
+  "now": 1795280938959,
+  "pitches": [
+    {
+      "pitch": "k7mpq2rstwxy",
+      "made": 1795280000000,
+      "players": 2,
+      "watchers": 1,
+      "seats": 6,
+      "free": 4,
+      "state": "playing",
+      "scene": "beach",
+      "level": "club",
+      "house": null,
+      "listed": false,
+      "pin": false,
+      "score": { "A": 3, "B": 1 },
+      "tag": "#K7QM3RXT",
+      "name": "Acorn Commons",
+      "open": true,
+      "accts": ["<account id>"]
+    }
+  ]
+}
+```
+
+Every reported pitch with a player or watcher connected, newest first: house copies,
+open games and lasting pitches, Invite only ones included. `listed` is whether
+`games` lists it. `tag`, `name` and `open` are a lasting pitch's (null on any other).
+`accts` lists the accounts of the players connected now, at most 12 (their cards'
+`acct`, section 3b); it is empty for guests and for any pitch that is not lasting.
+`score` is present only when the host sent one. It never carries a member id or a place.
+A lasting pitch reports itself while anyone is on it and refreshes every 5 minutes, so a
+row can lag a join or a leave by up to that long. Counts change as soon as the pitch
+reports. It carries no ranking: the api ranks.
+
 ### resync
 
 `{ "t": "resync" }`: answered `state`, the whole pitch. Send it on a hash that

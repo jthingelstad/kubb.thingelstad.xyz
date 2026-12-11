@@ -74,8 +74,43 @@ export function cleanEntry(entry) {
       return null;
     out.score = { A: score.A, B: score.B };
   }
+  // a lasting pitch's (server 33, core.mjs lastingOf): its tag, typed name and whether
+  // it is Open, and the accounts playing there now (for GET /live alone)
+  const { rec, accts, only } = entry;
+  if (only !== undefined && typeof only !== "boolean") return null;
+  if (only === true) out.only = true;
+  if (rec !== undefined && rec !== null) {
+    if (!rec || typeof rec !== "object") return null;
+    const tag =
+      typeof rec.tag === "string" && TAG.test(rec.tag) ? rec.tag : null;
+    const name =
+      typeof rec.name === "string" && rec.name.length <= 80 ? rec.name : null;
+    out.rec = { tag, name, open: rec.open !== false };
+  }
+  if (accts !== undefined) {
+    if (
+      !Array.isArray(accts) ||
+      accts.length > LOBBY.seatsMax ||
+      !accts.every((a) => typeof a === "string" && ACCT.test(a))
+    )
+      return null;
+    if (accts.length) out.accts = [...accts];
+  }
   return out;
 }
+
+// A pitch's tag (backend/api/API.md "Tags") and an account id (the card's `acct`)
+const TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;
+const ACCT = /^[A-Za-z0-9_-]{8,64}$/;
+
+// A lasting pitch with nobody's open game on it is reported for GET /live alone
+// (`only`), never on GET /open.
+const hidden = (e) => e.only === true;
+
+// What GET /open's rows add for a lasting Open pitch (server 33): its typed name and
+// tag. A key the 2.0 apps ignore, on that row only.
+const named = (e) =>
+  e.rec ? { name: e.rec.name ?? null, tag: e.rec.tag ?? null } : {};
 
 const newer = (a, b) => a.at > b.at || (a.at === b.at && a.seq > b.seq);
 
@@ -112,6 +147,7 @@ export function listing(rows, now) {
       (r) =>
         r.entry &&
         r.entry.listed !== false &&
+        !hidden(r.entry) &&
         r.exp > now &&
         now - r.entry.made <= LOBBY.maxAgeMs,
     )
@@ -184,7 +220,9 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
     });
   }
   if (playingNow) {
-    const live = recent(rows, now).filter((r) => !r.entry.house);
+    const live = recent(rows, now).filter(
+      (r) => !r.entry.house && !hidden(r.entry),
+    );
     const row = ({ pitch, entry: e }) => ({
       pitch,
       made: e.made,
@@ -197,6 +235,7 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
       scene: e.scene ?? "day",
       country: null,
       ...(e.pin ? { pin: true } : {}),
+      ...named(e),
     });
     out.join = live
       .filter((r) => r.entry.listed !== false && r.entry.state === "waiting")
@@ -208,4 +247,36 @@ export function playing(rows, now, { houses = null, playingNow = false } = {}) {
       .map((r) => ({ ...row(r), score: r.entry.score ?? null }));
   }
   return out;
+}
+
+// GET /live (server 33; PROTOCOL.md section 5 "live"): every pitch with someone on it,
+// for the api's ranked list, signed for and read by the api alone. House copies, open
+// games and lasting pitches, Invite only ones included, each with its counts, seats,
+// state, scene, level and PIN, and a lasting pitch's tag, name, whether it is Open and
+// the accounts playing there now. Never a member id or a place.
+export function live(rows, now) {
+  return rows
+    .filter(
+      (r) => r.entry && r.exp > now && r.entry.players + r.entry.watchers > 0,
+    )
+    .sort((a, b) => b.entry.made - a.entry.made || (a.pitch < b.pitch ? -1 : 1))
+    .map(({ pitch, entry: e }) => ({
+      pitch,
+      made: e.made,
+      players: e.players,
+      watchers: e.watchers,
+      seats: e.seats,
+      free: Math.max(0, e.seats - e.players),
+      state: e.state,
+      scene: e.scene ?? "day",
+      level: e.level ?? null,
+      house: e.house ?? null,
+      listed: e.listed !== false,
+      pin: e.pin === true,
+      ...(e.score ? { score: e.score } : {}),
+      tag: e.rec?.tag ?? null,
+      name: e.rec?.name ?? null,
+      open: e.rec ? e.rec.open : null,
+      accts: e.accts ?? [],
+    }));
 }

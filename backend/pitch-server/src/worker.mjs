@@ -5,6 +5,8 @@
 //   GET /health                  "ok <VERSION>"
 //   GET /ws?pitch=<code>         WebSocket upgrade, to the pitch's PitchDO by name
 //   GET /open                    the open games list (JSON, CORS for the site origins)
+//   GET /live                    every pitch with someone on it, for the api alone (signed
+//                                with PUSH_SECRET; PROTOCOL.md section 5 "live")
 //   GET|POST /dev/pitch?pitch=   local only: a pitch's stats, or ?op=wipe (needs DEV_KEY,
 //                                which only `wrangler dev`'s .dev.vars sets)
 import { PITCH_CODE } from "../core.mjs";
@@ -17,6 +19,7 @@ import {
 } from "./http.mjs";
 import { houseList, houseOn, playingNowOn } from "./house.mjs";
 import { say } from "./log.mjs";
+import { sign } from "./push.mjs";
 
 export { PitchDO } from "./pitch-do.mjs";
 export { LobbyDO } from "./lobby-do.mjs";
@@ -63,6 +66,37 @@ async function openGames(request, env, origin, allowed) {
       "content-type": "application/json",
       "cache-control": `public, max-age=${OPEN_CACHE_MS / 1000}`,
       ...cors,
+    },
+  });
+}
+
+// GET /live (server 33; PROTOCOL.md section 5 "live"): every pitch with someone on it,
+// for the api's ranked list of pitches. The api alone reads it: the request carries
+// `x-live-at` (ms) and `x-live-signature: sha256=<hex HMAC-SHA256 of "live <at>", key
+// PUSH_SECRET>`, `at` within LIVE_SKEW_MS of now. A Worker with no secret (the `pitch`
+// address) answers 404, as does a bad or old signature: nothing says the path exists.
+export const LIVE_SKEW_MS = 5 * 60 * 1000;
+
+export async function liveOk(request, secret, now = Date.now()) {
+  if (!secret) return false;
+  const at = request.headers.get("x-live-at") ?? "";
+  if (!/^\d{1,15}$/.test(at) || Math.abs(now - Number(at)) > LIVE_SKEW_MS)
+    return false;
+  const want = `sha256=${await sign(secret, `live ${at}`)}`;
+  return sameKey(request.headers.get("x-live-signature") ?? "", want);
+}
+
+async function livePitches(request, env) {
+  if (request.method !== "GET") return text("not found", 404);
+  const now = Date.now();
+  if (!(await liveOk(request, env.PUSH_SECRET, now)))
+    return text("not found", 404);
+  const lobby = env.LOBBY.get(env.LOBBY.idFromName("open"));
+  const pitches = await lobby.live(now);
+  return new Response(JSON.stringify({ now, pitches }), {
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "no-store",
     },
   });
 }
@@ -129,6 +163,8 @@ export default {
         return socket(request, url, env, origin, allowed);
       case "/open":
         return openGames(request, env, origin, allowed);
+      case "/live":
+        return livePitches(request, env);
       case "/dev/pitch":
         return devPitch(request, url, env);
       default:
