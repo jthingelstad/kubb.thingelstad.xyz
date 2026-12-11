@@ -1112,6 +1112,15 @@ host's actions, as a computer side's do. An open pitch's `seats` (the host sends
 the twelve places less the seats; the pitch's own count of players is of members, as
 before. A seat with no `name` is shown as "Computer".
 
+**Bot names** (server 31, engine 3.0.3, its core/botnames): a computer player may be named
+by its level, "Beginner Bot", "Club Bot" or "Pro Bot", numbered from the second of a level
+on a side ("Club Bot 2", up to 6). One passes only where the name is a computer's: a
+seat's `computers[id].name`; a `players` entry with `cpu: true` or a seat id; in a
+start's `meta.setup.teams`, a player with `cpu: true`, every player of a side in
+`meta.setup.cpu`, and the team name of such a side or of a side of one computer player.
+In a start, only on a 3.0 engine (`meta.engine`). A member's name, `teamNames` and a
+person's entry refuse one.
+
 A member with no name is shown by every client as "Player n", the engine's name for a
 player with none (n their place on their side). So a client that sends a typed name (an
 old build, or anyone writing their own messages) joins and plays, and everyone, itself

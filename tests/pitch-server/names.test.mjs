@@ -286,3 +286,64 @@ test("a computer seat's name is a player name: a typed one is refused, a generat
     [],
   );
 });
+
+test("bot names (engine 3.0.3) pass only where the name is a computer's", () => {
+  // a computer seat, and a header's computer player (cpu: true or a seat id)
+  assert.deepEqual(
+    badNames({ computers: { "cpu:1": { level: "club", name: "Club Bot" } } }),
+    [],
+  );
+  assert.deepEqual(
+    badNames({
+      match: {
+        players: {
+          A: [{ id: "cpu:1", name: "Pro Bot" }],
+          B: [{ id: "x", name: "Club Bot 2", cpu: true }],
+        },
+      },
+    }),
+    [],
+  );
+  // a person, a team name, an unknown level or number: refused
+  assert.deepEqual(
+    badNames({ match: { players: { A: [{ id: "anna", name: "Club Bot" }] } } }),
+    ["Club Bot"],
+  );
+  assert.deepEqual(badNames({ teamNames: { A: "Pro Bot" } }), ["Pro Bot"]);
+  assert.deepEqual(
+    badNames({ computers: { "cpu:1": { level: "club", name: "Club Bot 7" } } }),
+    ["Club Bot 7"],
+  );
+  assert.deepEqual(
+    badNames({ computers: { "cpu:1": { level: "club", name: "Kid Bot" } } }),
+    ["Kid Bot"],
+  );
+  // a start: a computer's entry and its side's name on 3.0, never on an older engine
+  const start = (engine) => ({
+    engine,
+    players: { A: [{ id: "cpu:1", name: "Club Bot", cpu: true }] },
+    setup: {
+      cpu: ["A"],
+      teams: {
+        A: { name: "Club Bot", players: [{ name: "Club Bot", cpu: true }] },
+      },
+    },
+  });
+  assert.deepEqual(badNames(null, start("3.0")), []);
+  assert.deepEqual(badNames(null, start("3.0.3+engines")), []);
+  assert.deepEqual(badNames(null, start("2.1")), [
+    "Club Bot",
+    "Club Bot",
+    "Club Bot",
+  ]);
+  // a person's side in a start keeps refusing one
+  assert.deepEqual(
+    badNames(null, {
+      engine: "3.0",
+      setup: {
+        teams: { B: { name: "Pro Bot", players: [{ name: "Pro Bot" }] } },
+      },
+    }),
+    ["Pro Bot", "Pro Bot"],
+  );
+});

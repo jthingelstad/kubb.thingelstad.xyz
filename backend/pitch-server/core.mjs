@@ -1351,9 +1351,17 @@ export function typedAllowed(st, msg) {
 // in `typed` (typedAllowed) passes too; a team's or a computer seat's never does.
 export function badNames(doc, meta = null, typed = new Set()) {
   const bad = [];
+  // a bot name ("Club Bot", engine 3.0.3) passes only where the name is a computer's,
+  // and in a start only on a 3.0 engine (an older start never carries one)
+  const bots = meta === null || engineMajor(meta?.engine) >= 3;
+  const isBot = (n) => bots && BOT_NAMES.has(n);
   const person = (n) => NAMES.passes("player", n) || typed.has(n);
-  const player = (n) => {
-    if (n !== undefined && !person(n)) bad.push(n);
+  const cpuEntry = (p) =>
+    isObject(p) &&
+    (p.cpu === true || (typeof p.id === "string" && CPU_SEAT.test(p.id)));
+  const player = (p, cpu = cpuEntry(p)) => {
+    const n = p?.name;
+    if (n !== undefined && !person(n) && !(cpu && isBot(n))) bad.push(n);
   };
   if (isObject(doc?.teamNames))
     for (const v of Object.values(doc.teamNames))
@@ -1361,36 +1369,56 @@ export function badNames(doc, meta = null, typed = new Set()) {
   const sides = (players) => {
     if (!isObject(players)) return;
     for (const list of Object.values(players))
-      if (Array.isArray(list)) for (const p of list) player(p?.name);
+      if (Array.isArray(list)) for (const p of list) player(p);
   };
   sides(doc?.match?.players);
   // a computer seat's name (engine 0.17, its docs/PITCH.md "Computer seats"): a player
-  // name, absent when the seat keeps none
+  // name or (3.0.3) a bot name, absent when the seat keeps none
   if (isObject(doc?.computers))
     for (const r of Object.values(doc.computers))
       if (
         isObject(r) &&
         r.name !== undefined &&
-        !NAMES.passes("player", r.name)
+        !NAMES.passes("player", r.name) &&
+        !isBot(r.name)
       )
         bad.push(r.name);
   sides(meta?.players);
   const teams = meta?.setup?.teams;
+  const cpuSides = Array.isArray(meta?.setup?.cpu) ? meta.setup.cpu : [];
   if (isObject(teams))
-    for (const t of Object.values(teams)) {
+    for (const [side, t] of Object.entries(teams)) {
       if (!isObject(t)) continue;
       const ps = Array.isArray(t.players) ? t.players : [];
-      // a side of one is named after its player, typed or not
+      const allCpu = cpuSides.includes(side);
+      // a side of one is named after its player, typed or not; a side the computer
+      // plays whole, or a side of one computer player, may carry a bot name
+      const botTeam =
+        allCpu || (ps.length === 1 && isObject(ps[0]) && ps[0].cpu === true);
       if (
         t.name !== undefined &&
         !NAMES.teamPasses(t.name, ps.length) &&
-        !(ps.length === 1 && typed.has(t.name))
+        !(ps.length === 1 && typed.has(t.name)) &&
+        !(botTeam && isBot(t.name))
       )
         bad.push(t.name);
-      for (const p of ps) player(p?.name);
+      for (const p of ps) player(p, allCpu || (isObject(p) && p.cpu === true));
     }
   return bad;
 }
+
+// Bot names (engine 3.0.3, its core/botnames and names.botRules): "<Level> Bot", the
+// second and later of a level on a side numbered up to 6 ("Club Bot 2").
+const CPU_SEAT = /^cpu:[0-9]+$/;
+const BOT_NAMES = new Set(
+  ["Beginner", "Club", "Pro"].flatMap((w) =>
+    [1, 2, 3, 4, 5, 6].map((n) => (n === 1 ? `${w} Bot` : `${w} Bot ${n}`)),
+  ),
+);
+const engineMajor = (e) => {
+  const m = typeof e === "string" ? /^([0-9]+)\./.exec(e) : null;
+  return m ? Number(m[1]) : 0;
+};
 
 // The earliest-joined connected player other than the host: who the host passes to.
 // Observers never host. While a match runs, only a player of that match (the header's
