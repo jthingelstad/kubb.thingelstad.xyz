@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, VIEWPORTS } from "./browser.mjs";
+import { drawnPicture, serve, VIEWPORTS } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { makePitchCode } from "../../src/net/pitch-client.js";
 import { WELCOME_WORDS } from "../../src/ui/welcome.js";
@@ -91,16 +91,10 @@ browserTest(
       );
       assert.equal(await text(guest, "welcome-title"), WELCOME_WORDS.title);
       assert.equal(await visible(guest, "welcome-scene"), true);
-      await guest.waitForFunction(() =>
-        [...document.querySelectorAll("[data-test=welcome-scene] canvas")].some(
-          (c) => {
-            const d = c
-              .getContext("2d")
-              .getImageData(0, 0, c.width, c.height).data;
-            for (let i = 3; i < d.length; i += 4) if (d[i]) return true;
-            return false;
-          },
-        ),
+      // the scene's own picture (src/ui/scene-picture.js), drawn
+      await guest.waitForFunction(
+        drawnPicture,
+        "[data-test=welcome-scene] .scene-pic",
       );
       // the auto how-to waits: the card offers it
       assert.equal(await visible(guest, "howto"), false);

@@ -67,7 +67,6 @@ import {
   pitchFrameOf,
   tune as neighboursTune,
 } from "./neighbours.js";
-import { optionRows } from "../net/lobby.js";
 import { flagFor, togoWords } from "./rulings.js";
 import { viewFit } from "../render/camera.js";
 import { FreeCamera } from "./free-camera.js";
@@ -113,7 +112,6 @@ import {
   punishCamera,
   poseItem,
   punishNearY,
-  lookAt,
 } from "./scenes.js";
 import {
   raiseGeometry,
@@ -191,8 +189,6 @@ export const tune = {
   // s: the other side's throw waits up to this long, its pitch still, for its recording,
   // so a watch camera (engine 1.13.2) is not cut to after a frame of the end camera
   watchWait: 0.3,
-  // a scene tile's postcard camera (sceneThumb): lookAt's eye, target, focal length
-  thumbCam: [[0.6, -5.2, 1.5], [0, 9, 0.9], 330],
   maxDt: 1 / 20, // s: a longer frame (a hitch, a background tab) is cut to this
   holdAfter: pacing.restAfterThrow, // s the pitch rests after a throw (src/game/pacing.js)
   raiseZoom: 1.8, // a tall canvas's raise scene, over the whole frame across
@@ -3009,50 +3005,6 @@ export class Game {
         // the look alone, as before
       }
     }
-  }
-
-  // The pitch as it stands, drawn small in scene `id` into `canvas` through a Stage
-  // of its own (the solo card's scene tiles: the game's own picture of each scene,
-  // not a sketch). W x H CSS px at 2x. False when there is no picture yet (before
-  // the first frame), so the caller may try again.
-  sceneThumb(canvas, id, W = 96, H = 56) {
-    // a postcard of the scene: from behind the near baseline, low, looking down the
-    // pitch to past the far end, so its sky and what stands round it show
-    const camera = this.out?.camera ? lookAt(...tune.thumbCam) : null;
-    if (!camera || !canvas?.getContext) return false;
-    const dpr = 2;
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return false;
-    const stage = new Stage({ skin: false, reduced: true });
-    stage.use(id);
-    const v = this.viewData || {};
-    // the scene on its own ground and with its own set (engine 0.14: the scene
-    // decides them), the surface shown where the scene allows it
-    let ground = { surface: v.surface, set: v.set };
-    try {
-      const card = optionRows(id);
-      const row = card.rows.find(([k]) => k === "surface");
-      ground = {
-        surface: row?.[2].some(([s]) => s === v.surface)
-          ? v.surface
-          : (card.defaults?.surface ?? v.surface),
-        set: card.defaults?.set ?? v.set,
-      };
-    } catch {
-      // no room engine: the pitch's own
-    }
-    // A menu tile can show the actual obstacles when this is its live pitch.
-    // Other tiles have no pitch of their own and never replace the session.
-    const pitch = this.pitchForScene(id);
-    stage.draw(ctx, { width: W, height: H, dpr }, camera, {
-      ...ground,
-      pitchFrame: this.pitchFrame(),
-      pitch,
-      items: this.items,
-    });
-    return true;
   }
 
   // A look object kept over the match's own scene (tests and tools).

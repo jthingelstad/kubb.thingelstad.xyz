@@ -21,6 +21,7 @@
 //     -> { setSignedIn(bool), setHouse(names), refresh(), stop() }
 import { h, button } from "./dom.js";
 import { lockIcon } from "./pin.js";
+import { fillScenePicture, scenePicture } from "./scene-picture.js";
 import { apiCall } from "../net/api.js";
 import { locate as locateHere } from "../net/where.js";
 import { tagCode } from "../net/tags.js";
@@ -62,41 +63,6 @@ const CHEVRON = () => {
 };
 
 // The Backyard's line: "Beach · you vs Club Bot", "Park · 2 v 2 with bots".
-// The scenes' flat pictures (the list's two bands, .pick-pic in public/game.css) for
-// a pitch card opened from Pick a pitch, which has no match to draw postcards from:
-// stands in for the Game in sceneThumb and sceneTiles (src/ui/scene-tiles.js).
-export function flatSceneThumbs(doc = globalThis.document) {
-  const colours = (id) => {
-    const el = doc.createElement("span");
-    el.className = "pick-pic";
-    el.dataset.scene = id;
-    el.style.position = "absolute";
-    el.style.visibility = "hidden";
-    doc.body.append(el);
-    const cs = getComputedStyle(el);
-    const bands = [
-      ...String(cs.backgroundImage).matchAll(/rgba?\([^)]*\)/g),
-    ].map((m) => m[0]);
-    el.remove();
-    return bands.length ? bands : [cs.backgroundColor];
-  };
-  return {
-    sceneThumb(canvas, id, W = 96, H = 56) {
-      const ctx = canvas?.getContext?.("2d");
-      if (!ctx) return false;
-      canvas.width = W * 2;
-      canvas.height = H * 2;
-      const [sky, ground = sky] = colours(id);
-      const cut = Math.round(canvas.height * 0.45);
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, canvas.width, cut);
-      ctx.fillStyle = ground;
-      ctx.fillRect(0, cut, canvas.width, canvas.height - cut);
-      return true;
-    },
-  };
-}
-
 export function backyardLine(saved, sceneName) {
   const lineup = lineupOf(saved ?? {});
   const scene = sceneName(saved?.scene ?? "day");
@@ -139,7 +105,10 @@ export function mountPickPitch(
   // the Backyard row: its scene's picture and the lineup's line
   if (backyard) {
     const pic = backyard.querySelector("[data-backyard-pic]");
-    if (pic) pic.dataset.scene = saved?.scene ?? "day";
+    if (pic) {
+      pic.dataset.scene = saved?.scene ?? "day";
+      fillScenePicture(pic);
+    }
     const line = backyard.querySelector("[data-backyard-line]");
     if (line) line.textContent = backyardLine(saved, sceneName);
     for (const a of backyard.querySelectorAll("a[href]"))
@@ -165,7 +134,8 @@ export function mountPickPitch(
 
   // ---- drawing ----
 
-  const pic = (id) => h("span.pick-pic", { "data-scene": id ?? "day" });
+  // each scene's own picture (src/ui/scene-picture.js), as everywhere else
+  const pic = (id) => scenePicture(id ?? "day", { cls: "pick-pic" });
   const lineEl = (row) => {
     const parts = rowLine(row, { sceneName, filter });
     const out = [];

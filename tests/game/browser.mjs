@@ -658,3 +658,17 @@ export async function pickScene(page, change, picker, value) {
   await page.click(`[data-test=${picker}-go], [data-test=${picker}-close]`);
   await page.waitForSelector(`[data-test=${picker}]`, { state: "detached" });
 }
+
+// For page.waitForFunction(drawnPicture, selector): the scene picture at `selector`
+// (src/ui/scene-picture.js) shows its drawn postcard, not the sky over ground it stands
+// on until then.
+export const drawnPicture = (sel) => {
+  const el = document.querySelector(sel);
+  const img = el?.querySelector(":scope > img");
+  return !!(
+    el?.dataset.drawn === "1" &&
+    img?.complete &&
+    img.naturalWidth > 0 &&
+    img.src.startsWith("data:image/png")
+  );
+};
