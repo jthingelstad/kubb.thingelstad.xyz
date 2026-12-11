@@ -1305,7 +1305,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   Emoji: 🎯 🔥 🎉 😮 😬 😅 😭 😏 😂 👀 👑 🪵
 
 - **Pick a pitch and the Backyard** (web 1.91.0; docs/CLIENT.md "The game's home"). The
-  home is "Pick a pitch": NEW PITCH, your face (signed out SIGN IN), no logo, no gear. One
+  home is "Pick a pitch": NEW PITCH, your face (signed out SIGN IN), no logo; a guest has
+  the gear to Settings (web 1.91.1), signed in the face holds Settings. One
   field, "Name, #tag or code": a `#tag` opens `/t/<TAG>`, a code or a pitch link joins, a
   word that is not a tag is a name search (no player names), and a word that could be a
   code joins only when the search finds nothing. Filters in this order: All, Playing now,
@@ -1329,9 +1330,13 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   online."; an empty filter's one line then the api's `fallback` rows; "No
   pitch called "<q>"."; the foot: YOUR GAMES, install, the version. The Backyard lobby:
   the scene with CHANGE SCENE, your seat with your throw (Easy, Std, Hard; this game only), Team
-  A and Team B with each bot's Level, ADD A BOT (a teammate, Team B grows to fit, 6 a side
-  at most), SIDES 1, 2, 3, 6, the game line with OPTIONS, PLAY. 1 v 1 is the match against
-  the computer as before; more a side names its bots "<Level> Bot", "<Level> Bot 2".
+  A and Team B with each bot's Level, ADD A BOT (to the team with fewer players, you
+  counted on Team A, and Team A when they are even; 6 a team at most), SIDES 1, 2, 3, 6, the
+  game line with OPTIONS, PLAY. 1 v 1 is the match against the computer as before; more a
+  side names its bots "<Level> Bot", "<Level> Bot 2". A side of several keeps the engine's
+  "Team A" in the match (a team name must be a generated one); the page shows its players
+  joined instead, "Marta & Club Bot" (`sideNamesOf`: the header, the map's summary, the
+  winner card).
 
 ## Tests
 

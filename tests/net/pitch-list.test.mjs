@@ -241,3 +241,17 @@ test("an empty list says why in one line; signed out, three filters ask to sign 
   assert.equal(countWords("all", 4, { q: "kelp" }), "4 pitches.");
   assert.equal(countWords("all", 40), null);
 });
+
+test("the Backyard row's line counts each team: ADD A BOT may leave them one apart", async () => {
+  const { backyardLine } = await import("../../src/ui/pick-pitch.js");
+  const name = (id) => nameOf(id);
+  assert.match(backyardLine({ computer: "club" }, name), / · you vs Club Bot$/);
+  assert.match(
+    backyardLine({ bots: { A: ["pro"], B: ["club"] } }, name),
+    / · 2 v 1 with bots$/,
+  );
+  assert.match(
+    backyardLine({ bots: { A: ["pro"], B: ["club", "club"] } }, name),
+    / · 2 v 2 with bots$/,
+  );
+});

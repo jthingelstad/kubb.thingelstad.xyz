@@ -22,6 +22,7 @@ import { WIDE_QUERY } from "./wide.js";
 import {
   SIDES,
   addBot,
+  addSide,
   canAdd,
   keptLineup,
   lineupOf,
@@ -375,7 +376,7 @@ export function openBackyard(
               "aria-haspopup": "dialog",
               onclick: () =>
                 botSheet({
-                  kicker: W.teamA,
+                  kicker: addSide(lineup) === "A" ? W.teamA : W.teamB,
                   title: W.addBot,
                   value: lastPick,
                   test: "by-add-pick",
@@ -409,12 +410,14 @@ export function openBackyard(
         lineup.B.map((v, i) => seatRow("B", i, names.B[i], v)),
       ),
     );
-    // SIDES shows the count when it is one of its four (the bar's own choice, so its
-    // arrow keys move on from it); a count between them (ADD A BOT grew a side to 4 or
-    // 5) checks none, and the next bigger choice keeps the Tab stop
-    sideSeg.set(String(lineup.sides));
-    if (!SIDES.includes(lineup.sides)) {
-      const up = SIDES.find((n) => n > lineup.sides) ?? SIDES.at(-1);
+    // SIDES shows the count when the teams are even at one of its four (the bar's own
+    // choice, so its arrow keys move on from it); teams one apart, or a count between
+    // them (ADD A BOT grew a side to 4 or 5), check none, and the next choice up from
+    // the bigger team keeps the Tab stop
+    const even = lineup.A.length + 1 === lineup.B.length;
+    sideSeg.set(even ? String(lineup.sides) : "");
+    if (!even || !SIDES.includes(lineup.sides)) {
+      const up = SIDES.find((n) => n >= lineup.sides) ?? SIDES.at(-1);
       const b = sideSeg.el.querySelector(`[data-value="${up}"]`);
       if (b) b.tabIndex = 0;
     }

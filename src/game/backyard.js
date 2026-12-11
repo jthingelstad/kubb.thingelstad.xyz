@@ -1,12 +1,15 @@
 // The Backyard (Throwing Wood 3.0 polish; the Backyard board, Jamie 2026-12-11): your own
 // pitch on this device, you and bots only. It is the engine's match against the computer
 // (src/main.js startSolo) with its two teams drawn as seats: Team A is you and 0 to 5
-// bots, Team B 1 to 6 bots, each bot at its own level. No added players, no typed guest
+// bots, Team B 1 to 6 bots, each bot at its own level. SIDES makes the teams even; ADD A
+// BOT may leave them one apart (the engine takes 1 to 6 a team, core/match.lua). No added players, no typed guest
 // names, no signal needed.
 //
 //   lineupOf(saved)          { sides, A: [level], B: [level] } from the kept options
 //   withSides(lineup, n)     the lineup at n a side (SIDES), bots added at the last level
-//   addBot(lineup, level)    a bot for your team at `level`; Team B grows to fit
+//   addSide(lineup)          the team ADD A BOT seats on: the one with fewer players
+//                            (you count on Team A), Team A when they are even
+//   addBot(lineup, level)    a bot at `level` on that team; the other stays as it is
 //   setBot(lineup, side, i, level)   LEVEL on a bot's seat
 //   seatNames(lineup)        each bot's shown name, "Club Bot", "Club Bot 2" (core/botnames)
 //   matchTeams(lineup, you)  the newMatch teams and `cpu`: 1 v 1 is the match it always
@@ -30,8 +33,7 @@ export function lineupOf(saved) {
   if (b && Array.isArray(b.A) && Array.isArray(b.B) && b.B.length) {
     const B = b.B.slice(0, MAX_SIDE).map((v) => level(v, computer));
     const A = b.A.slice(0, MAX_SIDE - 1).map((v) => level(v, computer));
-    const sides = Math.max(B.length, A.length + 1);
-    return fill({ sides, A, B });
+    return { sides: Math.max(B.length, A.length + 1), A, B };
   }
   return { sides: 1, A: [], B: [computer] };
 }
@@ -50,16 +52,18 @@ function fill({ sides, A, B }) {
 
 export const withSides = (lineup, n) => fill({ ...lineup, sides: n });
 
-// ADD BOT on your team: a seat for it at `lvl`, and one more on Team B so the sides stay
-// even ("Sides grow to fit."). Six a side is the most.
+// ADD A BOT seats the bot on the team with fewer players, you counted on Team A, and on
+// Team A when they are even. Six a team is the most.
+export const addSide = (lineup) =>
+  lineup.B.length < lineup.A.length + 1 ? "B" : "A";
+
 export function addBot(lineup, lvl) {
-  if (lineup.sides >= MAX_SIDE) return lineup;
-  const l = level(lvl);
-  return fill({
-    sides: lineup.sides + 1,
-    A: [...lineup.A, l],
-    B: [...lineup.B, lineup.B.at(-1) ?? l],
-  });
+  if (!canAdd(lineup)) return lineup;
+  const side = addSide(lineup);
+  const list = [...lineup[side], level(lvl)];
+  const A = side === "A" ? list : lineup.A;
+  const B = side === "B" ? list : lineup.B;
+  return { sides: Math.max(A.length + 1, B.length), A, B };
 }
 
 export function setBot(lineup, side, i, lvl) {
@@ -69,7 +73,8 @@ export function setBot(lineup, side, i, lvl) {
   return { ...lineup, [side]: list };
 }
 
-export const canAdd = (lineup) => lineup.sides < MAX_SIDE;
+export const canAdd = (lineup) =>
+  lineup.A.length + 1 < MAX_SIDE || lineup.B.length < MAX_SIDE;
 
 // The bots' names as the engine gives them (core/botnames, engine 3.0.3): the level's
 // "Club Bot", then "Club Bot 2" for a second of the same level on the same side.
@@ -94,7 +99,7 @@ export const keptLineup = (lineup) => ({
 // The match's teams. `you` is { name, level, ...throwEntry }. 1 v 1 is exactly the match
 // against the computer the web always made, so its records and replays read as before.
 export function matchTeams(lineup, you) {
-  if (lineup.sides === 1 && lineup.A.length === 0)
+  if (lineup.A.length === 0 && lineup.B.length === 1)
     return {
       teams: {
         A: { name: you.name, players: [you] },

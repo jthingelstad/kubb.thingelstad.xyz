@@ -44,7 +44,9 @@ the first paint and the Backyard works before anything loads; `mountPickPitch`
 
 - **The head**: "Pick a pitch", NEW PITCH (`/p/?make=1`: signed in it makes a pitch,
   signed out a Quick Pitch) and your face, which opens your profile (signed out, SIGN IN;
-  `src/ui/home-account.js`). No logo and no gear.
+  `src/ui/home-account.js`). No logo. A guest (signed out, or accounts off) also has the
+  gear to Settings (the throw, sound, Sign in); signed in it hides, as the face opens the
+  profile, which holds Settings.
 - **The one field** ("Name, #tag or code", `fieldIntent` in `src/net/pitch-list.js`): a
   `#tag` goes to `/t/<TAG>`, a code or a pitch link joins `/p/<code>`, anything else
   searches the list by name (300 ms after typing stops). A word that could be a code is a
@@ -81,12 +83,18 @@ the lineup ("Park · you vs Club Bot", "2 v 2 with bots"); PLAY on the row start
 with the last lineup (`/p/?solo=1&play=1`), the rest of the row opens the Backyard lobby
 (`/p/?solo=1`). The lobby: the scene (CHANGE SCENE opens the scene sheet), your seat with your
 throw (Easy, Std, Hard, this game only, where the device takes a throw level), Team A and
-Team B with a Level on each bot (a sheet), ADD A BOT (a level sheet; it seats a teammate and
-Team B grows to fit, at most 6 a side), SIDES 1, 2, 3 or 6, the game line with OPTIONS
+Team B with a Level on each bot (a sheet), ADD A BOT (a level sheet; it seats the bot on the
+team with fewer players, you counted on Team A, and on Team A when they are even, so the
+teams may stand one apart; at most 6 a team), SIDES 1, 2, 3 or 6 (both teams even), the game line with OPTIONS
 (Opening, Raising, Wind, Throw to go; on a wide screen the rows show in place) and PLAY.
 Bots are "<Level> Bot" (`core/botnames`: "Club Bot", "Club Bot 2"). 1 v 1 is the match the
 solo card always made (Team B "Computer", `cpu: "B"`); more a side passes every bot as a
-`{ cpu: true, level, name }` player. The lineup is kept with the solo options (prefs
+`{ cpu: true, level, name }` player. Such a side has no team name of its own, so the
+engine calls it "Team A" (a team name must be a generated one, and a kept match is checked
+again on RESUME); the page shows its players joined instead, "Marta & Club Bot",
+"Marta, Pro Bot & Club Bot" (`sideNamesOf` in `src/ui/bot-words.js`, read from the
+match's start): the header, the map's summary and the winner card ("Marta & Club Bot
+win"). The match, its save and its score sheet keep the engine's name. The lineup is kept with the solo options (prefs
 `solo`: `computer`, `bots: { A, B }`). Watch the bots is no longer offered on the home;
 its code stays. The screen counts as `/home`. The reading pages stay on throwingwood.com.
 

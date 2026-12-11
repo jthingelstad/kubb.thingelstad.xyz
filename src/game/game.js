@@ -38,6 +38,7 @@
 // The computer against itself: the seat owns no side and runs the computer,
 // and `unattended` is set, so the match goes on in a hidden tab too.
 import { GameLoop } from "./game-loop.js";
+import { sideNamesOf } from "../ui/bot-words.js";
 import { stampOn } from "./clock.js";
 import {
   drawMinimap,
@@ -518,6 +519,8 @@ export class Game {
       standKey: (dx, dy) => this.standStep(dx, dy),
       open: (key) => this.plateOpened(key),
       railHeight: (h) => this.setRailH(h),
+      // a Backyard side of several by its players' names (src/ui/bot-words.js)
+      sideNames: () => this.sideNames(),
     });
     this.bindInput();
     this.resize();
@@ -1818,6 +1821,15 @@ export class Game {
     this.sound?.unlock();
     this.nudge.input();
     this.planOpen = key === "arc";
+  }
+
+  // A Backyard side of several by its players' names, read from the match's start
+  // (the saved seats), kept while the start is the same.
+  sideNames() {
+    const start = this.trail?.start ?? null;
+    if (this._sides?.start !== start)
+      this._sides = { start, names: start ? sideNamesOf(start) : null };
+    return this._sides.names;
   }
 
   // The header's height as the page draws it (hud.js): the minimap stands

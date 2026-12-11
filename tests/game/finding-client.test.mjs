@@ -309,6 +309,8 @@ browserTest(
       await out.goto(`${env.base}/play/?${over("accounts")}`);
       await out.waitForSelector("[data-test=home-signin]", { timeout: 30000 });
       assert.equal(await out.textContent("[data-test=home-signin]"), "SIGN IN");
+      // a guest keeps the gear to Settings (the Home board: only for guests)
+      assert.ok(await out.locator("[data-test=home-settings]").isVisible());
       await out.click("[data-test=home-signin]");
       await out.waitForSelector("[data-test=signin-sheet]");
 
@@ -325,6 +327,11 @@ browserTest(
         await signed.getAttribute("[data-test=home-account-card]", "href"),
         "/settings/",
       );
+      // signed in, your face is the way to Settings: no gear
+      assert.equal(
+        await signed.locator("[data-test=home-settings]").isVisible(),
+        false,
+      );
 
       await off.goto(`${env.base}/play/?${over("")}`);
       await off.waitForSelector("body[data-ready='1']", { timeout: 30000 });
@@ -333,6 +340,7 @@ browserTest(
         await off.$eval("[data-test=home-account]", (e) => e.hidden),
         true,
       );
+      assert.ok(await off.locator("[data-test=home-settings]").isVisible());
       assert.deepEqual(signed.errors, []);
       assert.deepEqual(off.errors, []);
     } finally {
