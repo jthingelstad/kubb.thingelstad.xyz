@@ -20,6 +20,7 @@
 // request that raises package.json's version adds the web's entry; tests/site/
 // changelog.test.mjs holds the newest web, engine and Playdate entries to what the
 // site ships. AGENTS.md "What's new".
+import { releaseText } from "./release.js";
 import { signup } from "./newsletter.mjs";
 import fs from "node:fs";
 import { esc, page } from "./layout.mjs";
@@ -121,7 +122,10 @@ export function playingNow(entries = CHANGELOG) {
     }
     const e = first((x) => x.part === part);
     if (!e) continue;
-    const text = e.engine ? `${e.version} (${e.engine})` : e.version;
+    // the label every app shows: one number when the part's and its engine's match
+    const text = e.engine
+      ? releaseText({ version: e.version, engine: e.engine })
+      : e.version;
     now.push({ part, lines: [{ e, text }] });
   }
   return now;

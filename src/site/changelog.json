@@ -1,6 +1,13 @@
 [
   {
     "part": "web",
+    "version": "3.0.6",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": ["A pitch's link now shows its name."]
+  },
+  {
+    "part": "web",
     "version": "3.0.5",
     "date": "2026-12-11",
     "engine": "3.0.3",
