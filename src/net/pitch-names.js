@@ -81,6 +81,42 @@ export function pitchSafeName(names, kind, text, safe, typed = false) {
   return names.classic(kind, text);
 }
 
+// The lineup START takes, every player's name checked: a name the engine makes (or a
+// default) stays; a member's typed name stays when the engine's names.check passed it
+// on that member (`members[i].me.name` in `passing`: the pitch server let it through
+// from a signed card, PROTOCOL.md 6b); anything else is "Player n" (`fallback(n)`).
+export function checkedLineup(lu, { members = [], passing, passes, fallback }) {
+  if (!lu) return lu;
+  const typed = new Map();
+  members.forEach((m, i) => {
+    const n = m?.me?.name;
+    if (typeof n === "string" && n && passing.has(`members[${i}].me.name`))
+      typed.set(m.id, n);
+  });
+  const players = {};
+  for (const s of ["A", "B"])
+    players[s] = (lu.players[s] ?? []).map((p, k) =>
+      passes(p.name) || (!p.cpu && typed.get(p.id) === p.name)
+        ? p
+        : { ...p, name: fallback(k + 1) },
+    );
+  return { ...lu, players };
+}
+
+// The lineup for a match on `mm`: an engine before 3.0 takes no typed name, so each
+// becomes its stand-in in the engine's words (pitchSafeName, names.classic).
+export function lineupFor(lu, mm, names) {
+  if (!lu || typedEngine(mm)) return lu;
+  const players = {};
+  for (const s of ["A", "B"])
+    players[s] = (lu.players[s] ?? []).map((p) =>
+      names.passes("player", p.name)
+        ? p
+        : { ...p, name: names.classic("player", p.name) },
+    );
+  return { ...lu, players };
+}
+
 // ---------- the pitch's own name ----------
 
 export const PITCH_NAME_KEY = "pitchName";

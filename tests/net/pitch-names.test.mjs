@@ -20,6 +20,8 @@ import {
 } from "../../src/net/lobby.js";
 import { Names } from "../../src/game/names.js";
 import {
+  checkedLineup,
+  lineupFor,
   pinPitchShown,
   pitchNameOf,
   pitchSafeName,
@@ -261,4 +263,59 @@ test("the engine's typed check: cleaned, refused with a why, null before 3.0", (
   assert.equal(names.typed("player", "x@y").why, "handle");
   const old = new Names(older, { seed: () => 1 });
   assert.equal(old.typed("player", "Grandma Jo"), null);
+});
+
+test("START keeps a typed name the engine passed on its member, on a 3.0 match", () => {
+  const typed = "Grandma Jo";
+  const made = names.roll("player").text;
+  const members = [
+    { id: "m1", me: { name: typed } },
+    { id: "m2", me: { name: made } },
+    { id: "m3", me: { name: "Sneaky Typed" } },
+  ];
+  const out = engine.call("names.check", { document: {}, members });
+  const refused = new Set((out.refused ?? []).map((x) => x.from));
+  const passing = new Set(
+    (out.names ?? [])
+      .filter((n) => (n.ok || n.default) && !refused.has(n.from))
+      .map((n) => n.from),
+  );
+  assert.ok(
+    passing.has("members[0].me.name"),
+    "the engine takes the typed name",
+  );
+  // m3's name did not pass on its member (as when the pitch server dropped it)
+  passing.delete("members[2].me.name");
+  const lu = {
+    players: {
+      A: [
+        { id: "m1", name: typed },
+        { id: "m2", name: made },
+      ],
+      B: [
+        { id: "m3", name: "Sneaky Typed" },
+        { id: "s1", name: typed, cpu: true },
+      ],
+    },
+  };
+  const got = checkedLineup(lu, {
+    members,
+    passing,
+    passes: (t) => names.passes("player", t),
+    fallback: (n) => `Player ${n}`,
+  });
+  assert.deepEqual(
+    got.players.A.map((p) => p.name),
+    [typed, made],
+  );
+  assert.deepEqual(
+    got.players.B.map((p) => p.name),
+    ["Player 1", "Player 2"],
+  );
+  // a 3.0 match keeps it; a 2.x match takes its stand-in, which 2.x's names take
+  assert.equal(lineupFor(got, "3.0", names), got);
+  const two = lineupFor(got, "2.1", names);
+  assert.equal(two.players.A[0].name, names.classic("player", typed));
+  assert.equal(names.passes("player", two.players.A[0].name), true);
+  assert.equal(two.players.A[1].name, made);
 });
