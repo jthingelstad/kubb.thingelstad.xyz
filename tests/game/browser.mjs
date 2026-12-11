@@ -185,14 +185,15 @@ export async function played(ctx) {
 // or 404 from a preview with no api) is a "Failed to load resource" line in the
 // console, not a fault of the page: that one line is not counted as an error. The same
 // holds, with `pitches` on (docs/MULTIPLAYER.md "Finding a game"), for a pitch page's
-// asks of its own origin's api: the card token (401 signed out) and the pitch's place
-// (404 before it has one, or from a preview with no api); and, with `badges` on, for
+// asks of its own origin's api: the card token (401 signed out), the pitch's place and
+// its record (404 before it has one, or from a preview with no api); and, with `badges` on, for
 // the badge moment's ask of a guest's badges, which the local api (tools/pitch-dev.mjs,
 // run without badges) answers 503 badges-off.
 const OWN_API_ASKS = [
   [/^\/api\/account$/, ["401", "404"]],
   [/^\/api\/account\/card-token$/, ["401", "404"]],
   [/^\/api\/pitch\/[a-z2-9]+\/place$/, ["401", "404"]],
+  [/^\/api\/pitch\/[a-z2-9]+$/, ["404"]],
   [/^\/api\/account\/badges$/, ["401", "404", "503"]],
 ];
 export function signedOutAsk(m) {

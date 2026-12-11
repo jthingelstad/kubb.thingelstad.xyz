@@ -322,6 +322,8 @@ export async function startPitchServer({
           clearTimeout(p.timer);
           if (p.sockets.size === 0) live.delete(p.code);
           break;
+        case "read-record":
+          break; // this stand-in reads no pitch record (the Durable Object does)
         default:
           throw new Error(`unknown effect ${e.kind}`);
       }

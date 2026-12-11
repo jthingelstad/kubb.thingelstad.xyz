@@ -56,6 +56,7 @@ const pick = (page, row, value) =>
   page.click(`[data-test=${row}] [data-value="${value}"]`);
 
 const text = (page, t) => page.textContent(`[data-test=${t}]`);
+const visible = (page, t) => page.locator(`[data-test=${t}]`).isVisible();
 // steps a word on in its stepper (Settings); returns the word it shows then
 // the picker's word in `slot`: its sheet, another word (tests/game/browser.mjs)
 const stepWord = (page, key, slot) => chooseWord(page, key, slot);
@@ -600,7 +601,7 @@ browserTest(
 );
 
 browserTest(
-  "the lobby's You row is a guest's name with no CHANGE; a pick in Settings reaches the room",
+  "the lobby's You row: a guest's name with SHUFFLE until they sit; a new name reaches the room",
   async () => {
     const code = makePitchCode();
     const url = `/p/${code}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`;
@@ -609,44 +610,39 @@ browserTest(
     });
     try {
       await page.waitForSelector(
-        "[data-test=lobby-you] [data-test=lobby-name]",
+        "[data-test=lobby-you] [data-test=lobby-you-name]",
       );
-      assert.equal(await text(page, "lobby-name-text"), "Brave Birch");
+      assert.equal(await text(page, "lobby-you-name"), "Brave Birch");
       assert.equal(await page.locator("[data-test=lobby] input").count(), 0);
       await page.waitForFunction(
         () => window.__kubb.pitch?.state().status === "open",
       );
+      // SHUFFLE before you take a seat (the Names board): a new made name
+      assert.equal(await visible(page, "lobby-name-shuffle"), true);
+      await page.click("[data-test=lobby-name-shuffle]");
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-test=lobby-you-name]")?.textContent !==
+          "Brave Birch",
+      );
+      const shuffled = await text(page, "lobby-you-name");
+      assert.equal(await pref(page, "name"), shuffled);
       await page.click("[data-test=join-A]");
       await page.waitForSelector("[data-test=team-A] .member-name");
       assert.equal(
         await page.textContent("[data-test=team-A] .member-name"),
-        "Brave Birch",
+        shuffled,
       );
-      // the name under "You are", and where to change it: never on the pitch (Jamie,
-      // 2026-12-10: a guest changes their name only in Settings)
-      assert.equal(
-        await page.textContent("[data-test=lobby-you] .you-caption"),
-        "You are",
+      assert.equal(await visible(page, "lobby-name-shuffle"), false);
+      // a new name from Settings (the device's name) reaches the row and the room
+      const now = "Plucky Pine";
+      await page.evaluate((n) => window.__kubb.game.setPlayerName(n), now);
+      await page.waitForFunction(
+        (n) =>
+          document.querySelector("[data-test=lobby-you-name]")?.textContent ===
+          n,
+        now,
       );
-      assert.equal(await has(page, "lobby-name-word-0"), false);
-      assert.equal(await has(page, "lobby-name-change"), false);
-      assert.equal(
-        await text(page, "lobby-name-note"),
-        "Change your name in Settings.",
-      );
-      // its SETTINGS opens Settings alone; a pick there reaches the row and the room,
-      // and DONE goes back to the lobby
-      await page.click("[data-test=lobby-name-settings]");
-      await page.waitForSelector(
-        "[data-test=settings] [data-test=settings-name]",
-      );
-      await stepWord(page, "settings-name", 1);
-      const now = await text(page, "settings-name-text");
-      assert.notEqual(now, "Brave Birch");
-      await page.click("[data-test=settings-done]");
-      assert.equal(await has(page, "menu-card"), false);
-      assert.equal(await has(page, "settings"), false);
-      assert.equal(await text(page, "lobby-name-text"), now);
       await page.waitForFunction(
         (n) =>
           document.querySelector("[data-test=team-A] .member-name")

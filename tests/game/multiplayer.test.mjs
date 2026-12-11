@@ -1091,12 +1091,14 @@ browserTest(
     const host = await join(code, "Happy Hazel", "desktop", {
       query: "&open=1",
     });
-    // Who can find it, read only in the lobby (2.1.2: chosen when the pitch is made)
+    // Who can find it, read only in the lobby's head line (2.1.2: chosen when the
+    // pitch is made; "Park · Open", the 3.0 Lobby board)
     const access = () =>
-      host.evaluate(
-        () =>
-          document.querySelector("[data-test=pitch-visibility-value]")
-            ?.textContent,
+      host.evaluate(() =>
+        document
+          .querySelector("[data-test=lobby-head-line]")
+          ?.textContent.split(" · ")
+          .at(-1),
       );
     await waitFor(host, () => window.__kubb.pitch.state().open === true);
     assert.equal(await access(), "Open");
@@ -1149,8 +1151,8 @@ browserTest(
     await home.waitForSelector("[data-test=lobby]", { timeout: 30000 });
     await waitFor(home, () => window.__kubb.pitch?.state().status === "open");
     assert.match(
-      await home.textContent("[data-test=pitch-visibility]"),
-      /Who can find it\s*Open/,
+      await home.textContent("[data-test=lobby-head-line]"),
+      / · Open$/,
     );
     await waitFor(host, () => window.__kubb.pitch.state().members === 2);
     const guestPage = home;
@@ -1198,7 +1200,7 @@ browserTest(
       window.__kubb.pitch.room.update((d) => ({ ...d, open: false })),
     );
     await waitFor(host, () => window.__kubb.pitch.state().open === false);
-    assert.equal(await access(), "Invite only");
+    assert.equal(await access(), "Invite");
     for (let i = 0; i < 20; i++) {
       if (i) await passer.waitForTimeout(250);
       rows = await lookAgain();
@@ -1206,8 +1208,8 @@ browserTest(
     }
     assert.ok(!rows.some((h) => h.startsWith(`/p/${code}`)));
     await waitFor(guestPage, () =>
-      /Invite only/.test(
-        document.querySelector("[data-test=pitch-visibility]")?.textContent,
+      / · Invite$/.test(
+        document.querySelector("[data-test=lobby-head-line]")?.textContent,
       ),
     );
     assert.deepEqual(host.errors, []);
@@ -1232,10 +1234,7 @@ browserTest(
         `${env.base}/p/abcdefgh?nohowto=1&pitchserver=ws://127.0.0.1:1&api=${encodeURIComponent(rooms.apiUrl)}`,
       );
       await page.waitForSelector("[data-test=lobby]");
-      assert.match(
-        await page.textContent("[data-test=lobby]"),
-        /CONNECTING|RECONNECTING/,
-      );
+      assert.match(await page.textContent("[data-test=lobby]"), /connecting/i);
     } finally {
       await ctx.close();
     }

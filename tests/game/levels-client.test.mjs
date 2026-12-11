@@ -143,7 +143,13 @@ browserTest(
         await host.locator("[data-test=lobby-you] .you-level").count(),
         0,
       );
-      assert.equal(await host.locator("[data-test=lobby-you] .seg").count(), 0);
+      // (its bar is the throw's, Easy, Std or Hard: the Lobby board's You row)
+      assert.equal(
+        await host
+          .locator("[data-test=lobby-you] .seg-btn[data-value=pro]")
+          .count(),
+        0,
+      );
       await host.click("[data-test=join-A]");
       await host.waitForSelector("[data-test=lobby-opt-computer] .seg");
       await host.click("[data-test=lobby-opt-computer] [data-value=pro]");
@@ -157,7 +163,9 @@ browserTest(
       // the level of the computer on the empty side (web 0.21.0: beside computer
       // seats, docs/SYSTEM.md "Computer seats")
       assert.equal(
-        await guest.textContent("[data-test=lobby-opt-computer] .opt-label"),
+        await guest.textContent(
+          "[data-test=lobby-opt-computer] .lobby-opt-name",
+        ),
         "An empty side plays as",
       );
       await host.waitForFunction(

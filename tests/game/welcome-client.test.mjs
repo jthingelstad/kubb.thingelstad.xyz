@@ -177,7 +177,7 @@ browserTest(
       await guest.click("[data-test=welcome-join]");
       await guest.waitForSelector("[data-test=lobby]");
       assert.equal(await visible(guest, "welcome"), false);
-      assert.equal(await text(guest, "lobby-name-text"), picked);
+      assert.equal(await text(guest, "lobby-you-name"), picked);
       await guest.click("[data-test=join-B]");
       await host.waitForFunction(
         (n) =>

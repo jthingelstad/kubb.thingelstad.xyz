@@ -175,7 +175,7 @@ for (const mm of carriedEngines().map((e) => e.mm))
                   ".lobby-options [data-key=togo] [aria-checked=true]",
                 )
                 ?.getAttribute("data-value") === "on" ||
-              /Throw to go\s*On/.test(
+              /Throw for first\s*On/.test(
                 document.querySelector(".lobby-options")?.textContent || "",
               ),
           );
@@ -188,13 +188,14 @@ for (const mm of carriedEngines().map((e) => e.mm))
           const w = [...document.querySelectorAll("[data-test=member-throw]")]
             .map((e) => e.textContent)
             .join("|");
-          return w.includes("Easy throw") && w.includes("Standard throw");
+          // the short words on each line (the Lobby board)
+          return w.includes("Easy") && w.includes("Std");
         });
         const words = await guest.$$eval("[data-test=member-throw]", (els) =>
           els.map((e) => e.textContent.trim()),
         );
         assert.ok(
-          words.some((w) => /Standard throw/.test(w)),
+          words.some((w) => w === "Std"),
           `words: ${words}`,
         );
 
@@ -303,7 +304,7 @@ browserTest(
       await host.click("[data-test=join-A]");
       await guest.click("[data-test=join-B]");
       await waitFor(host, () =>
-        /Throw to go\s*On/.test(
+        /Throw for first\s*On/.test(
           document.querySelector(".lobby-options")?.textContent || "",
         ),
       );
@@ -373,7 +374,7 @@ browserTest(
       await host.click("[data-test=join-A]");
       await guest.click("[data-test=join-B]");
       await waitFor(host, () =>
-        /Throw to go\s*On/.test(
+        /Throw for first\s*On/.test(
           document.querySelector(".lobby-options")?.textContent || "",
         ),
       );
@@ -431,7 +432,7 @@ browserTest(
       await host.click("[data-test=join-A]");
       await guest.click("[data-test=join-B]");
       await waitFor(host, () =>
-        /Throw to go\s*On/.test(
+        /Throw for first\s*On/.test(
           document.querySelector(".lobby-options")?.textContent || "",
         ),
       );
@@ -524,7 +525,7 @@ browserTest(
     try {
       await host.click("[data-test=join-A]");
       await waitFor(host, () =>
-        /Throw to go\s*On/.test(
+        /Throw for first\s*On/.test(
           document.querySelector(".lobby-options")?.textContent || "",
         ),
       );
