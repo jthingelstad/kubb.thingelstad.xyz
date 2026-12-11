@@ -563,7 +563,8 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
 
 - **Read when the pitch opens.** Before a connection is taken, the object asks the api
   for the record by a signed push read (topic `record`, below "Pushes"), at most once in
-  30 s and never while a player is on, and hands the answer to the core as a `record`
+  30 s and never while a player is on (unless a player asks, with `record`: section 5,
+  server 32), and hands the answer to the core as a `record`
   event: `{ name, scene, open, fixed, quick, tag, opened, faded, pin }` (`tag` the
   pitch's, in the one form; a Quick Pitch's too from server 31). `fixed` is a pitch
   made by 3.0 (`POST pitches`); a place from before 3.0 has a record too, but only
@@ -579,11 +580,26 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   its `open`; a scene or name that differs from the record is put back at the next join,
   and a pitch whose record has no name (made unnamed: it goes by its tag) has any
   `pitchName` taken out (server 31).
+- **The owner may change the scene (server 32).** The pitch's owner changes its record's
+  scene through the api (`PUT pitch/<code>/scene`, backend/api/API.md "The pitch
+  record"; Jamie, 2026-12-11: "the owner of a pitch should be able to change its
+  scene."). Its name, mode and PIN stay as made. The pitch takes the new scene when it
+  next reads the record: at once when a player on it sends `record` (section 5; the
+  owner's client does, after its change), else when it next opens with nobody on. Once
+  it has read it, whenever no match runs and a player is on, a lobby whose
+  `settings.scene` differs from the record's gets the record's, as the pitch's own write
+  (`by: null`, a `doc` frame to everyone; nothing else in the document changes). A match
+  being played keeps the scene it started on; the lobby takes the new one as soon as
+  that match is over (its last action), so the next game is on it. A client sets
+  nothing for it: it shows the scene the document has, as for any `doc`.
 - **The scene and the name stay.** A `set` or `start` on a fixed pitch whose document
   changes the scene or the name (from server 31, a record with no name holds the
   document to none, though a name the game makes is still taken for the 3.0 iPhone
   builds that spun one, and taken out at the next join), or drops or changes a `pitchTag` the document holds, is
-  refused `fixed` (its `re` and `id`), and nothing is written. So is one that changes `open` from a revision 3 connection. A revision 2
+  refused `fixed` (its `re` and `id`), and nothing is written. A scene is a change only
+  when it is neither the record's nor the one the document holds (server 32): so a write
+  made while the record's new scene waits for the match to end (the document still on
+  the old one) is taken, and a write carrying the new one is too. So is one that changes `open` from a revision 3 connection. A revision 2
   host's `setAccess` (the 2.0 apps' Invite only and Open) is still taken (the engine's
   CLIENTS.md 3.0.0), and changes only the document, never the record; a later write that
   keeps the document's `open` is taken from anyone.
@@ -1003,6 +1019,18 @@ its members already on stay.
 reads `why` and says it was taken off (the web: "Taken off this pitch", "The host took
 you off this pitch.").
 
+### record: read the pitch record again (revision 3, server 32)
+
+`{ "t": "record" }`: the pitch asks the api for its record again now (section 4d), even
+with players on. The owner's client sends it after changing the pitch's scene (backend/api/API.md
+"The pitch record"); any player may. Not answered: when the record's scene differs, the
+lobby's new scene comes as a `doc` (by `null`) once no match runs. A house pitch, or a
+pitch the api has no record for, reads and changes nothing. An observer is refused
+`observer`; past the pitch's budget (`recordReadsPerHour` 30, a burst of 5, the whole
+pitch) `error rate`. A revision 2 connection, and a pitch server before 32, answer it
+`bad-message` (an unknown `t`), which a client may ignore: the change then comes when
+the pitch next opens with nobody on.
+
 ### leave
 
 `{ "t": "leave" }`: off the pitch for good (the member is forgotten; joining again later
@@ -1267,6 +1295,7 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | actions a match                          | 3000                                                                                                      |
 | actions a pitch                          | 120 a minute, a burst of 240 (option)                                                                     |
 | matches a pitch                          | 30 an hour, a burst of 10 (option)                                                                        |
+| `record` asks a pitch                    | 30 an hour, a burst of 5 (server 32, section 5)                                                           |
 | pushes a pitch makes                     | 10 000 `start` and `act` pushes and 256 MiB of them a day (a match's end always goes; "Pushes")           |
 | sockets a pitch                          | 64 (option)                                                                                               |
 | a log page                               | 96 KB as JSON (revision 2)                                                                                |
