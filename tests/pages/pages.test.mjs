@@ -16,6 +16,7 @@ import {
   injectPreview,
   pitchState,
   previewOf,
+  SCENE_WORDS,
   readPitch,
   liveItem,
   resultOf,
@@ -736,11 +737,38 @@ test("a pitch with a name of its own (3.0) is that name while it waits; a spun o
     pitch: "Bricker Backyard",
   });
   const p = previewOf(named);
-  assert.equal(
-    p.title,
-    "Bricker Backyard is waiting for players · Kubb: Throwing Wood",
-  );
+  // the Join board's "What the friend gets": its name, who sent it and its scene
+  assert.equal(p.title, "Bricker Backyard");
+  assert.equal(p.description, "Cheerful Cedar invites you");
   assert.match(pitchCardImage(cardOf(named)), />BRICKER BACKYARD</);
+  const beach = pitchState({
+    open,
+    place: { name: "Bricker Backyard", scene: "beach", pin: true },
+  });
+  assert.equal(beach.scene, "beach");
+  assert.equal(
+    previewOf(beach).description,
+    "Cheerful Cedar invites you · Beach",
+  );
+  assert.equal(cardOf(beach).scene, "beach");
+  // never its PIN or its code
+  assert.doesNotMatch(JSON.stringify(previewOf(beach)), /PIN|pin|abcd2345/);
+  // a scene the card does not know is the day's, and is not named
+  const odd = pitchState({
+    open,
+    place: { name: "Bricker Backyard", scene: "moon" },
+  });
+  assert.equal(odd.scene, undefined);
+  assert.equal(previewOf(odd).description, "Cheerful Cedar invites you");
+  // nobody to name: the old words
+  const nobody = pitchState({
+    open: { made: M, host: null },
+    place: { name: "Bricker Backyard" },
+  });
+  assert.equal(
+    previewOf(nobody).description,
+    "Waiting for players. Join the pitch.",
+  );
   // its maker's typed name is kept, and the pitch is still known by its own
   const typedHost = pitchState({
     open: { made: M, host: "Anna Smith" },
@@ -763,10 +791,7 @@ test("a pitch with a name of its own (3.0) is that name while it waits; a spun o
   for (const name of ["Acorn Field", "Brave Kings", null]) {
     const tagged = pitchState({ open, place: { name, tag: TAGGED } });
     assert.equal(tagged.pitch, TAGGED, name);
-    assert.equal(
-      previewOf(tagged).title,
-      "#K7MPQ2RS is waiting for players · Kubb: Throwing Wood",
-    );
+    assert.equal(previewOf(tagged).title, "#K7MPQ2RS");
     // no tag yet (the backfill has not reached it): the maker's name as before
     assert.equal(pitchState({ open, place: { name } }).pitch, undefined, name);
   }
@@ -856,7 +881,7 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
     [pk, "state", "sealed,rev,made,n,seq,over,z,hash,names,cpu,level,exp"],
     [pk, "open", "made,host,exp"],
     [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed,checked"],
-    [pk, "place", "name,faded,tag"],
+    [pk, "place", "name,faded,tag,scene"],
     [pk, "reel", "v,state,wide,exp"],
   ]);
   assert.equal(s.state, "over");
@@ -1067,4 +1092,10 @@ test("no reel tags for a reel not done, of another version, of another pitch, or
   // no reel without a replay to go with it
   const s = pitchState({ state: null, kept: null, reel: { wide: "/reels/x" } });
   assert.equal(s.state, "none");
+});
+
+test("the preview's scene words are the game's", async () => {
+  const { sceneName } = await import("../../src/render/scenes.js");
+  for (const [id, word] of Object.entries(SCENE_WORDS))
+    assert.equal(word, sceneName(id), id);
 });

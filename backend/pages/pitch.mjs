@@ -114,11 +114,12 @@ const unverified = (shown) => ({
 // are null (pieces empty) and the link says only that the match is over. A forged
 // final snapshot never shows a winner.
 //
-//   { state: "waiting", v, host, pitch? }   a pitch made and not played since (its
-//     `open` record, which the pitch server pushes when the pitch is made: PROTOCOL.md
-//     "Pushes"); host its maker's name, or null when that is not a generated name;
-//     pitch (3.0) the name the pitch was given, from its record (`place`: the api judged
-//     it, typed or made), when it has one and its stakes are not pulled up
+//   { state: "waiting", v, host, pitch?, scene? }   a pitch made and not played since
+//     (its `open` record, which the pitch server pushes when the pitch is made:
+//     PROTOCOL.md "Pushes"); host its maker's name, or null when that is not a generated
+//     name; pitch (3.0) the name the pitch was given, from its record (`place`: the api
+//     judged it, typed or made), when it has one and its stakes are not pulled up; scene
+//     that record's scene, beside a pitch
 //
 // A pitch with no record at all (made before the pitch server pushed `open`, or wiped)
 // is "none" and the page keeps the site's own preview.
@@ -196,7 +197,16 @@ function openOf(open, state, kept, place) {
   if (!later(state) || !later(kept)) return null;
   const host = hostShown(open.host) ? open.host : null;
   const pitch = placeName(place);
-  return { state: "waiting", v: open.made, host, ...(pitch ? { pitch } : {}) };
+  // its scene (3.0 polish, the Join board's "What the friend gets"): the card's ground
+  // and the description's word, from the record while its stakes are in
+  const scene = pitch && SCENE_WORDS[place?.scene] ? place.scene : null;
+  return {
+    state: "waiting",
+    v: open.made,
+    host,
+    ...(pitch ? { pitch } : {}),
+    ...(scene ? { scene } : {}),
+  };
 }
 
 // A pitch's own name from its record (3.0, backend/api/social.mjs: the api judged it
@@ -218,6 +228,21 @@ export function placeName(place) {
     ? place.tag
     : null;
 }
+
+// A scene's name as a player reads it (src/render/scenes.js sceneName, which this
+// function does not bundle: tests/pages/pages.test.mjs holds the two the same).
+export const SCENE_WORDS = {
+  day: "Park",
+  beach: "Beach",
+  night: "Camping",
+  neon: "Techno",
+  minnesota: "Minnesota",
+  tournament: "Tournament",
+  bw: "Black & White",
+  court: "Court",
+  mars: "Mars",
+  snow: "Snow",
+};
 
 const LEVELS = ["beginner", "club", "pro"];
 
@@ -354,11 +379,16 @@ export async function readPitch(item, code) {
       "checked",
     ]),
     // the pitch's record (3.0): its name and tag, unless its stakes are pulled up
-    item(pk, "place", ["name", "faded", "tag"]),
+    item(pk, "place", ["name", "faded", "tag", "scene"]),
   ]);
   const open = op ? { made: op.made, host: op.host ?? null } : null;
   const place = pl
-    ? { name: pl.name ?? null, faded: pl.faded ?? null, tag: pl.tag ?? null }
+    ? {
+        name: pl.name ?? null,
+        faded: pl.faded ?? null,
+        tag: pl.tag ?? null,
+        scene: pl.scene ?? null,
+      }
     : null;
   const kept =
     kp && kp.v && kp.s
@@ -507,16 +537,23 @@ const turns = (n) => `${n} ${n === 1 ? "turn" : "turns"}`;
 // keeps the site's own.
 export function previewOf(s) {
   if (!s || s.state === "none") return null;
-  // a pitch with a name of its own (3.0) is that name: "Bricker Backyard is waiting"
-  if (s.state === "waiting" && s.pitch)
+  // a pitch with a name of its own (3.0) is that name, and says who sent it and its
+  // scene (the 3.0 polish's Join board, "What the friend gets": "Kelp Cove", "Sam
+  // invites you · Beach"); never its PIN or its code
+  if (s.state === "waiting" && s.pitch) {
+    const invites = s.host ? `${s.host} invites you` : null;
+    const scene = SCENE_WORDS[s.scene] ?? null;
     return {
-      title: `${s.pitch} is waiting for players · ${SITE_NAME}`,
-      description: "Waiting for players. Join the pitch.",
-      line: "Is waiting for players",
+      title: s.pitch,
+      description:
+        [invites, scene].filter(Boolean).join(" · ") ||
+        "Waiting for players. Join the pitch.",
+      line: invites ?? "Is waiting for players",
       host: s.pitch,
       teams: null,
-      alt: `${s.pitch} is waiting for players: a Kubb pitch from above, set out`,
+      alt: `${s.pitch}${invites ? `, ${invites}` : ""}: a Kubb pitch from above, set out`,
     };
+  }
   if (s.state === "waiting")
     return s.host
       ? {
