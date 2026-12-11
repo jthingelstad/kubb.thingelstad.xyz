@@ -2175,11 +2175,8 @@ export function cleanRecord(r) {
     open: typeof r.open === "boolean" ? r.open : null,
     fixed: r.fixed === true,
     quick: r.quick === true,
-    // the pitch's tag (backend/api/API.md "Tags"); a Quick Pitch has none
-    tag:
-      r.quick !== true && typeof r.tag === "string" && PITCH_TAG.test(r.tag)
-        ? r.tag
-        : null,
+    // the pitch's tag (backend/api/API.md "Tags"), a Quick Pitch's too (from server 31)
+    tag: typeof r.tag === "string" && PITCH_TAG.test(r.tag) ? r.tag : null,
     opened: Number.isSafeInteger(r.opened) ? r.opened : null,
     faded: r.faded === true,
     pin:
@@ -2246,8 +2243,13 @@ export function recordLobby(doc, record) {
     out.open = record.open;
     changed = true;
   }
+  // the name is the record's, or none: a pitch made unnamed (or whose spun name the api
+  // dropped, 3.0) goes by its tag, and nobody may give it one in the lobby
   if (record.name && out.pitchName !== record.name) {
     out.pitchName = record.name;
+    changed = true;
+  } else if (!record.name && "pitchName" in out) {
+    delete out.pitchName;
     changed = true;
   }
   // the pitch's tag, the engine's `pitchTag` (its setPitch writes it once; 3.0.2)
@@ -2267,7 +2269,7 @@ export function recordProblem(record, prev, next, rev = CARD_REVISION) {
   if (!isObject(next)) return "doc";
   const scene = isObject(next.settings) ? next.settings.scene : undefined;
   if (record.scene && scene !== record.scene) return "scene";
-  if (record.name && next.pitchName !== record.name) return "name";
+  if ((next.pitchName ?? null) !== (record.name ?? null)) return "name";
   // the tag, once the document holds it (a lobby written before tags gets it at the
   // next join, as recordLobby puts it there)
   if (
