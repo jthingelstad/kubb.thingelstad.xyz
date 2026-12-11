@@ -1476,12 +1476,16 @@ is `[id, key]` of members who left or gave up their place.
 
 ### Pushes
 
-| `topic` | `body`                                                                                        | When                   |
-| ------- | --------------------------------------------------------------------------------------------- | ---------------------- |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                      | each start             |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                       | each stored action     |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, host?, series?, seats? }` | the action with `over` |
-| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                       | the pitch is made      |
+| `topic` | `body`                                                                                                  | When                   |
+| ------- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                                | each start             |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                 | each stored action     |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats? }` | the action with `over` |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                 | the pitch is made      |
+
+A `keep`'s `watched` (server 33) lists the accounts of the signed-in observers on the
+pitch as the match ends, at most 50 (their cards' `acct`, section 3b), for their game
+logs (`backend/api/API.md` "Your games"). It is left out when no observer is signed in.
 
 Every push goes through the outbox: it is in the same `persist` as the change it
 reports, and stays there until the object sends `{ type: "pushed", k }` once the AWS
