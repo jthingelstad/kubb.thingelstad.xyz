@@ -11,7 +11,7 @@ import { DynamoDBDocumentClient, GetCommand } from "@aws-sdk/lib-dynamodb";
 import fs from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { readPitch } from "./pitch.mjs";
+import { liveItem, readPitch } from "./pitch.mjs";
 import { renderer } from "./render.mjs";
 import { createPages, siteBase } from "./server.mjs";
 
@@ -36,7 +36,7 @@ async function item(pk, sk, fields) {
       ),
     }),
   );
-  return Item && Item.exp > Date.now() / 1000 ? Item : null;
+  return liveItem(sk, Item, Date.now() / 1000);
 }
 const load = (code) => readPitch(item, code);
 
