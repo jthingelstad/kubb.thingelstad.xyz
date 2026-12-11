@@ -48,13 +48,13 @@ link to a new device (the welcome offers it). Arriving mid-match, the match take
 screen; JOIN THE GAME then only closes the card.
 
 **Join with a code** (web 1.58.0, the Arriving board; `openJoinCode` in
-`src/ui/welcome.js`): the home's JOIN WITH A CODE, under START A PITCH, opens one sheet
+`src/ui/welcome.js`): a pitch's "No such pitch" card opens one sheet
 that takes the whole code as the host read it out ("k7q2 xbm4 9hft": spaces, dashes and
 capitals left out) or a pasted link (the code after `/p/`, whatever comes with it), shows
 "Pitch K7Q2XBM49HFT" as soon as it reads as one, and JOIN opens that pitch; anything else
 says "No pitch with that code. Check the letters, or paste the whole link." under the
-field and keeps the letters (`readCode`). A pitch's "No such pitch" card offers the same
-sheet as JOIN ANOTHER.
+field and keeps the letters (`readCode`), as JOIN ANOTHER. Since web 1.90.0 the home has no
+sheet: Pick a pitch's one field takes the code, a link or a `#tag` ("Finding a game").
 
 ## The lobby
 
@@ -848,6 +848,12 @@ api's calls, the card token and the maker's proof), `src/ui/playing-now.js` (the
 mounts it: its head and the pitch's card carry what it said). "Bot" is their word (Jamie, 2026-12-08); the rest of
 the game says "computer" until that rename is made everywhere.
 
+- **Pick a pitch** (web 1.90.0, the 3.0 polish boards; docs/CLIENT.md "The game's home"):
+  the home is one list, `GET /api/pitches/list` (backend/api/API.md), with the Backyard
+  first, one field and ten filters. It took the home's place for Playing now, Your
+  pitches, Pitches near me and Join with a code; the bullets below on those lists are
+  what they were and what `src/ui/playing-now.js` still holds, no longer on the home. A
+  row opens the pitch's card; follow is on the card only.
 - **Revision 3 and cards** (PROTOCOL.md section 3b). A pitch joins with `rev: 3`. A
   signed-in player with a card asks the api for a card token first (POST
   `account/card-token`, waited for at most 3 s), keeps it in memory only, asks again
@@ -1297,6 +1303,34 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   Retired, shown but never sent: `SHORT PORCH!`, `KNOCKERHEAD!`, `CHERRY PICKED!`.
 
   Emoji: 🎯 🔥 🎉 😮 😬 😅 😭 😏 😂 👀 👑 🪵
+
+- **Pick a pitch and the Backyard** (web 1.90.0; docs/CLIENT.md "The game's home"). The
+  home is "Pick a pitch": NEW PITCH, your face (signed out SIGN IN), no logo, no gear. One
+  field, "Name, #tag or code": a `#tag` opens `/t/<TAG>`, a code or a pitch link joins, a
+  word that is not a tag is a name search (no player names), and a word that could be a
+  code joins only when the search finds nothing. Filters in this order: All, Playing now,
+  Need players, Yours, Following, Played on, House, Near me, New, By scene (By scene sends
+  `filter=all` with `scene`; Near me sends `lat` and `lon` rounded to 0.01). Signed out,
+  Yours, Following and Played on say "Sign in to ..." with SIGN IN, without asking. The
+  Backyard row is first, only under All with nothing typed: the scene's picture,
+  "Backyard", "<Scene> · you vs <Level> Bot" (or "N v N with bots"), PLAY (starts at once
+  with the last lineup) and the row (the Backyard lobby). Then the api's rows in its
+  order, never reordered, 20 a page with "Show 20 more"; asked again every 30 s while the
+  first page shows. A row: the scene picture, the name (else the house's name, else the
+  tag), the line, and JOIN (a free seat, or a house), WATCH (full and a game on) or a
+  chevron (the card). The line: the scene's name, a lock for a PIN, then by `why`:
+  `house` "House · <Level> · N playing"; `friends` "<friend> playing"; `need` "needs N
+  more · <Mode>"; `played` "you played here · <when>"; `busy` "N watching"; `yours`
+  "fades in N days" (14 or fewer, from `fadesAt`) or "no games yet"; else "N games · last
+  game <when>"; Near me adds "N km". Parts join with " · ". States: "Finding pitches…";
+  "Can't reach the pitches right now. Your Backyard still works." with TRY AGAIN;
+  offline, the list dims under "No signal. The other pitches come back when you are
+  online."; an empty filter's one line then the api's `fallback` rows; "No
+  pitch called "<q>"."; the foot: YOUR GAMES, install, the version. The Backyard lobby:
+  the scene with CHANGE SCENE, your seat with your throw (Easy, Std, Hard; this game only), Team
+  A and Team B with each bot's Level, ADD A BOT (a teammate, Team B grows to fit, 6 a side
+  at most), SIDES 1, 2, 3, 6, the game line with OPTIONS, PLAY. 1 v 1 is the match against
+  the computer as before; more a side names its bots "<Level> Bot", "<Level> Bot 2".
 
 ## Tests
 

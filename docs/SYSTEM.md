@@ -102,11 +102,22 @@ system" says how it works.
 
 ## Screens
 
-- **Play the computer** (2.1.2: PLAY A BOT opens on the scene picker first): the scene plate, the name row, a rule, then the engine's rows
-  for the scene (`pitch.optionRows`) in this order: Surface (Black & White only: Grass,
-  Sand, Snow), Computer level (Beginner, Club, Pro), Opening, Raising, Wind. No
-  Kubbs row: the set is the scene's. HOME quiet at the left, START go at the right. The
-  lobby's options are the same rows, the Scene as a plate every player sees.
+- **Pick a pitch** (web 1.90.0, the game's home; the 3.0 polish boards): the title at
+  the left, NEW PITCH and your face (34 px) or SIGN IN at the right; the one field with a
+  magnifier; the filter pills on one scrolling row, 2 px ink border, the picked one ink
+  with paper type; the list as rows of 56 px scene pictures with the name (or a tag chip)
+  over its line, and one action at the right: JOIN (go), WATCH (quiet) or a chevron. The
+  Backyard row is first under All, its PLAY the screen's one go button. No logo, no gear;
+  YOUR GAMES, install and the version at the foot. No shadow but on the go button and the
+  sheets; nothing under 14 px.
+- **The Backyard** (the lobby of you and bots): BACK, the scene plate with its name and
+  CHANGE SCENE, then YOU (your face, name and the throw, a pick), TEAM A and TEAM B with a row
+  for each bot (its face, "<Level> Bot", the Level pick), ADD A BOT, SIDES (1, 2, 3, 6), the
+  game line ("2-4-6 · raise by hand · wind off") with OPTIONS, and PLAY go across the
+  foot. On a wide screen (`WIDE_QUERY`) the options show in place of the line. Every pick
+  opens a sheet from the foot: a kicker in capitals, a title, choice rows with a tick, and
+  DONE quiet. 1 v 1 is "you vs <Level> Bot". The lobby of a pitch has the same rows from
+  `pitch.optionRows`, the Scene as a plate every player sees.
 - **Menu**: SETTINGS, SCORE SHEET, HOW TO THROW, FEEDBACK as a two by two grid of plain
   buttons, 12 px apart; Raising (a match by hand); BACK TO THE MATCH go across the card
   (BACK TO THE PITCH in practice); RESIGN quiet at the left, HOME quiet at the right; the
@@ -566,6 +577,7 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
 | winner         | PLAY AGAIN (NEXT GAME on a pitch), REPLAY, SCORE SHEET, SHARE, HOME, STOP THE BOTS (watching the bots)                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | share card     | Share this match, COPY LINK, Copied the link., Could not copy. The link is shown to copy., MAKE A HIGHLIGHT REEL, EMBED, BACK                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | name row       | NAME_TEXT in `src/ui/name-row.js`: CHANGE, CANCEL, SAVE, DONE, Tap a word to choose another., Or take one of these, SHUFFLE THESE, Classic, Describing word, Tree, Team word, Choose a describing word, Choose a tree, Choose a team word, `Tree: Birch. Choose another`                                                                                                                                                                                                                                                                                   |
+| pick a pitch   | `PICK_WORDS` in `src/net/pitch-list.js` and the filters `FILTERS`; the Backyard `BACKYARD_WORDS` and `BOT_ROWS` in `src/ui/backyard.js`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | welcome        | `WELCOME_WORDS` in `src/ui/welcome.js`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | lobby          | `LOBBY_TEXT` in `src/ui/lobby.js` and `LOBBY_SHEET_TEXT`, `BOT_PLAYS` in `src/ui/lobby-sheets.js`: You, guest, host, SHUFFLE, SHARE, JOIN A, ADD BOT, Level, Watching, and <n> more, This game, OPTIONS, BACK, PLAY, CHANGE SCENE, Quick Pitch, today only; Player, Bot, CLOSE, DONE, CANCEL, VIEW PROFILE, MUTE HOLLERS, You are the host, MOVE TO TEAM B, REMOVE FROM PITCH, REMOVE BOT, Add a bot, Watching · 6, Change scene; SIT OUT, REPLAY; `Kid match: every computer plays as Kid.`; Computer row `An empty side plays as`, `Kid match` (Off, On) |
 | computer seat  | header line `· computer · Pro`; pill `BOLD BIRCH THROWS · COMPUTER · PRO`; hand-off `Bold Birch throws first · computer · Pro`                                                                                                                                                                                                                                                                                                                                                                                                                             |

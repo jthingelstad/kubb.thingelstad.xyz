@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "1.91.0",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "The game now opens on Pick a pitch: one list of pitches to join or watch, with filters and one box for a name, a tag or a code.",
+      "Your Backyard is always first. Play bots on this device, no signal needed.",
+      "In the Backyard you can have bots on your side too, up to six a side, and pick each bot's level."
+    ]
+  },
+  {
+    "part": "web",
     "version": "1.90.0",
     "date": "2026-12-11",
     "engine": "3.0.3",
