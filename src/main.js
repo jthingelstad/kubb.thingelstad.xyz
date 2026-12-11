@@ -654,6 +654,7 @@ async function bootHome() {
     homeAccount = account;
     showGames();
   };
+  gamesAgain = showGames;
   showGames();
   let engine = null;
   try {
@@ -678,6 +679,8 @@ function loadProfileOnce() {
   return profileAsked;
 }
 
+// Your games shown again (bootHome sets it; elsewhere nothing to show)
+let gamesAgain = () => {};
 // A guest's games of today go with them once they sign in (the Games board; src/net/
 // guest-games.js): each time the page learns someone is signed in.
 onSignedIn(() => {
@@ -685,7 +688,12 @@ onSignedIn(() => {
   sendGuestGames({
     url: apiUrl(),
     claim: (b) => badgesApi({ base: apiUrl() }).claim(b),
-  }).catch(() => {});
+  })
+    // Your games, open while they went, loads the log again with them in it
+    .then((kept) => {
+      if (kept > 0) gamesAgain();
+    })
+    .catch(() => {});
 });
 
 // The social switches, waited for at most switchWaitMs (src/net/social.js).
@@ -1151,27 +1159,32 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
       // the badge levels this game earned fill its row when the facts are in
       const overSnap = game.engine.snapshot();
       const overTrail = game.trail;
-      const end = () => soloEnd(need, { share, overSnap, overTrail });
-      const card = end();
+      // what the badges call put on the card (its row, or the guest's strip), kept so
+      // the card made again after REPLAY's BACK TO THE PITCH shows it too
+      const extras = { guest: null, badges: null };
+      const card = soloEnd(need, { share, overSnap, overTrail, extras });
       if (badges && trail?.kind === "match") {
         // a guest: the wood strip at once when the account is known, else once the
         // badges call says so
-        let guest = false;
         const strip = () => {
-          if (guest) return;
-          guest = true;
-          card.setGuest(() => keepSolo(badges, () => sentMessage));
+          if (extras.guest) return;
+          extras.guest = () => keepSolo(badges, () => sentMessage);
+          card.setGuest(extras.guest);
         };
         if (profileSignedIn() === false) strip();
         badgesOnCard(
           ({ open }) => soloMoment(badges, trail, () => sentMessage, open),
-          (changes, list, me) =>
-            me.guest
-              ? strip()
-              : card.setBadges(changes, {
-                  open: (id) =>
-                    openBadges(ui, { list, mine: me.after ?? {}, start: id }),
-                }),
+          (changes, list, me) => {
+            if (me.guest) return strip();
+            extras.badges = [
+              changes,
+              {
+                open: (id) =>
+                  openBadges(ui, { list, mine: me.after ?? {}, start: id }),
+              },
+            ];
+            card.setBadges(...extras.badges);
+          },
         );
       }
     }
@@ -1180,7 +1193,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   // the sides from the match's start, SHARE (the share card, which makes the match's
   // link and its reel), REPLAY (the match played again here, src/replay/player.js) and
   // PLAY AGAIN (the Backyard). A face opens that player's sheet.
-  const soloEnd = (need, { share: sh, overSnap, overTrail }) => {
+  const soloEnd = (need, { share: sh, overSnap, overTrail, extras }) => {
     const signed = profileSignedIn() === true;
     const name = playedName(game.names, profileName(), game.playerName);
     const sides = soloSides(game.trail?.start, {
@@ -1204,19 +1217,24 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
         });
       },
     });
-    return cards.end({
+    const card = cards.end({
       need,
       me: sides.me,
       sides,
       head: { label: END_TEXT.backyard },
       share: sh ? () => sh.open() : null,
-      replay: () => soloReplay(overSnap, overTrail),
+      replay: () => soloReplay(overSnap, overTrail, extras),
       again: { run: () => options() },
     });
+    // a card made again (REPLAY, then BACK TO THE PITCH) keeps the row or the strip
+    if (extras?.badges) card.setBadges(...extras.badges);
+    else if (extras?.guest && profileSignedIn() !== true)
+      card.setGuest(extras.guest);
+    return card;
   };
   // REPLAY on the end card: the match played again from its start on this pitch, then
   // BACK TO THE PITCH puts the finished match and its end card back.
-  const soloReplay = (overSnap, overTrail) => {
+  const soloReplay = (overSnap, overTrail, extras) => {
     cards.close();
     const p = new ReplayPlayer({
       game,
@@ -1238,7 +1256,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
         game.onNeed = (n) => {
           if (n?.kind !== "over" || shown) return;
           shown = true;
-          soloEnd(n, { share, overSnap, overTrail });
+          soloEnd(n, { share, overSnap, overTrail, extras });
         };
         try {
           game.adopt(overSnap, overTrail);
@@ -1246,7 +1264,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           game.onNeed = back;
         }
         if (!shown && game.need?.kind === "over")
-          soloEnd(game.need, { share, overSnap, overTrail });
+          soloEnd(game.need, { share, overSnap, overTrail, extras });
       },
     });
     p.start();
