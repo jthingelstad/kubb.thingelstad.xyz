@@ -1305,7 +1305,11 @@ export class Pitch {
     }
     if (ask !== this.ownedAsk) return;
     this.owned =
-      rec?.mine === true && !rec.quick && rec.faded == null && rec.scene
+      rec?.mine === true &&
+      !rec.quick &&
+      rec.faded == null &&
+      Number.isSafeInteger(rec.made) &&
+      rec.scene
         ? { scene: rec.scene }
         : null;
     this.catchUpScene();

@@ -198,8 +198,9 @@ export function openPitchCard(
           h("span.muted", T.pinNote),
         ),
       );
-    // the owner changes the scene (Jamie, 2026-12-11)
-    if (p.mine && !faded && !p.quick)
+    // the owner changes the scene (Jamie, 2026-12-11), on a pitch made with 3.0 (a
+    // place from before has no integer `made`, and the api refuses it: not-made)
+    if (p.mine && !faded && !p.quick && Number.isSafeInteger(p.made))
       band.append(
         h(
           "div.pitch-card-scene",
