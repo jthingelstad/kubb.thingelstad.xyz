@@ -114,7 +114,10 @@ export function matchTeams(lineup, you) {
   });
   return {
     teams: {
-      A: { name: you.name, players: [you, ...lineup.A.map(seat("A"))] },
+      // a side of several takes the engine's own team name: a player's name passes as
+      // a team's only on a side of one (session/namecheck.lua), and a kept match is
+      // checked again on RESUME
+      A: { players: [you, ...lineup.A.map(seat("A"))] },
       B: { players: lineup.B.map(seat("B")) },
     },
     computer: lineup.B[0],
