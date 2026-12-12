@@ -1,7 +1,7 @@
 // A kept match of engine 1.4 with the throw to go, watched again in a real browser
 // (docs/ENGINES.md, the engine's docs/SESSION.md "The throw to go"): a person against
 // the computer, its baton to go thrown first, made here through this checkout's engine
-// and kept in the local api's store as a finished pitch's replay. WATCH THE LAST MATCH
+// and kept in the local api's store as a finished pitch's replay. The game list
 // plays it: the two batons to go together with the verdict's words on the flag, then
 // the match, NEXT THROW through to its end, nothing broken on the way.
 // Skipped with a notice when Playwright's Chromium is not installed.
@@ -139,10 +139,8 @@ browserTest(
         `${env.base}/p/${CODE}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
       );
       await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
-      await page.waitForSelector("[data-test=lobby-replay]:not([hidden])", {
-        timeout: 30000,
-      });
-      await page.click("[data-test=lobby-replay]");
+      await page.click("[data-test=pitch-games-open]");
+      await page.click("[data-test=pitch-game-watch]");
       await page.waitForSelector("[data-test=replay-bar]");
       // the batons to go play back together, and the flag says who goes first
       await page.waitForFunction(
