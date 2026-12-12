@@ -73,12 +73,12 @@ system" says how it works.
   ground and set; its name under it in Inter 700 14 capitals (no letter spacing; -0.01em
   on a phone, so TOURNAMENT fits), two lines where it needs them (BLACK & WHITE). At
   least 48 px tall. Chosen: the name ink with paper type and the tile's 3 px shadow.
-- **Scene picker** (2.1.2, scene first; `openScenePicker`): "Pick a scene" with CANCEL,
-  the nine tiles in three labelled rows, Everyday, Demanding and Unreal (Inter 700 14
-  capitals, muted, over each row), one line under them about the scene picked ("Snow,
-  Demanding. A pitch that is different at the end of the match from the start.";
-  `SCENE_INFO`), and the go button across the card: "PLAY SNOW" when PLAY A BOT opens on
-  it, DONE from a plate's CHANGE.
+- **Scene picker** (`openScenePicker`; the 3.0 Pickers board, web 3.0.10): "Pick a
+  scene", the nine tiles three by three as on Make a pitch (`flat`: each scene's
+  picture, its name under it, a marigold ring on the one picked), one line under them
+  ("Snow · Demanding. A pitch that is different at the end of the match from the start.";
+  `SCENE_INFO`), and DONE across the card. Escape or a tap outside closes it with no
+  change. A pitch's card and practice's MENU open it.
 - **Scene plate** (`scenePlate`): the scene's picture (96 by 56), its name (Inter 700 18)
   and "Demanding · changes as you play" (14 px, muted), CHANGE at the right when it may be
   changed: the solo card's first row, the lobby's "The match" for every player (no CHANGE:

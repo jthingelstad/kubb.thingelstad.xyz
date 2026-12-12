@@ -1,64 +1,14 @@
 [
   {
     "part": "web",
-    "version": "3.0.9",
+    "version": "3.0.10",
     "date": "2026-12-11",
     "engine": "3.0.3",
     "notes": [
-      "Tap a pitch and its card slides in from the side. Back slides it away, and the list is where you left it.",
-      "Your profile, Settings, Your games and players' pages open the same way.",
-      "Fixed a stray word on some pitches' cards."
-    ]
-  },
-  {
-    "part": "web",
-    "version": "3.0.8",
-    "date": "2026-12-11",
-    "engine": "3.0.3",
-    "notes": [
-      "Your profile and Settings are now two pages. Tap your face on Pick a pitch for your profile, or the gear for Settings.",
-      "Signed out, Sign in is right at the top of Pick a pitch.",
-      "Your profile shows the pitches you play on most, with your games there."
-    ]
-  },
-  {
-    "part": "web",
-    "version": "3.0.7",
-    "date": "2026-12-11",
-    "engine": "3.0.3",
-    "notes": [
-      "Your profile, Settings and signing in are simpler: your face, name and badges at the top, and the settings for this device under them.",
-      "Tap a pitch for its card, a page of its own: who made it, who played there, and Open. Tap any player to see their page.",
-      "Signed in, follow a pitch by tapping FOLLOW on its card. Your pitches lists the ones you made, played on and follow."
-    ]
-  },
-  {
-    "part": "web",
-    "version": "3.0.6",
-    "date": "2026-12-11",
-    "engine": "3.0.3",
-    "notes": ["A pitch's link now shows its name."]
-  },
-  {
-    "part": "web",
-    "version": "3.0.5",
-    "date": "2026-12-11",
-    "engine": "3.0.3",
-    "notes": [
-      "Every scene now shows its real picture: in the list of pitches, on a pitch's card and in every scene picker.",
-      "The scene picker opens on top of a pitch's card."
-    ]
-  },
-  {
-    "part": "web",
-    "version": "3.0.4",
-    "date": "2026-12-11",
-    "engine": "3.0.3",
-    "notes": [
-      "A game now ends on one card under the pitch: who won and how, both sides, your new badge levels, and PLAY AGAIN.",
-      "Your games shows who you played and where. Tap a game for its players, its replay and a way back to that pitch.",
-      "A pitch link opens on the pitch first, its owner can let it skip the PIN, and a link to a pitch that is gone says so.",
-      "The web game now goes by the same version numbers as the apps."
+      "Pick a pitch is new: the Backyard first, then every pitch with a picture of its scene. Tap one and its card slides in, with who made it, who played there and OPEN.",
+      "Tap any player for their page. Your profile and Settings are two pages now, and signed in you can follow a pitch.",
+      "A game ends on one card: who won, your badges and PLAY AGAIN. Your games keeps who you played and where.",
+      "The web now goes by the apps' version numbers, and the scene picker shows all nine scenes at once."
     ]
   },
   {
