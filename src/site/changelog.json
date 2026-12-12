@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.17",
+    "date": "2026-12-12",
+    "engine": "3.0.3",
+    "notes": [
+      "The privacy and support pages explain pitch PINs, friends and what happens to your games when you sign in."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.16",
     "date": "2026-12-11",
     "engine": "3.0.3",
