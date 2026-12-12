@@ -140,7 +140,6 @@ function privacy({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="account">
   <h2 class="display" id="account">If you make an account</h2>
   <p>An account is optional. Every part of the game works without one. You make one on the website or in the iPhone and iPad app (an Apple TV signs in with a code you confirm on a signed-in phone): you type your email address, and the game sends a link and a six-digit code to it; both work for 15 minutes. The mail is sent through Amazon’s email service (Amazon SES). On the website, before any mail is sent, Cloudflare Turnstile checks that a person is asking, not a program. The game keeps your address only to sign you in, and for the newsletter if you tick its box. No other player ever sees it.</p>
-  <p>Accounts are for players 13 and older. The game asks you to tick a box saying so and asks nothing else about your age. If I learn that an account belongs to someone under 13, I delete it.</p>
   <p>An account has a profile: a name you pick from the game’s words or type yourself, one of the nine kings and, if you like, a city you pick from a search. The city is kept only to about 10 km. The words you type to find it go to Open-Meteo, which answers with places; nothing else about you goes with them.</p>
   <p>On a pitch, the others see your profile’s name, its king and your country. With badges, they see your badges too. Anyone can open your profile from your tag: it shows its name, king, badges, the open pitches you play on and your city, if your profile has one. You can remove your city from your profile at any time. Never your address.</p>
   <p>When you are signed in, a match you finish against a bot is sent to the game server when it ends, from the website and from the apps, so your badges can count it; it is kept privately, like any recorded match, and is not shared unless you press SHARE AND MAKE THE REEL. Signed out, the apps keep it on your device.</p>
@@ -174,7 +173,7 @@ function privacy({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="who">
   <h2 class="display" id="who">Who sees it</h2>
   <p>Only me. Everything the game keeps is stored on Amazon Web Services in the United States, but for two things kept elsewhere: the newsletter list, with Buttondown, and the counts of visits and of the game’s screens and actions, with Tinylytics. Sign-in mail is sent through Amazon SES, and on the website Cloudflare Turnstile checks that a person, not a program, is asking for it. I don’t sell, rent or trade any of it, and I don’t share it with anyone for advertising or anything else.</p>
-  <p>The game asks nothing about you unless you make an account, and then only your email address and a box saying you are 13 or older. Your name is one you pick from the game’s words or, signed in, one you type. The newsletter asks only for your email address.</p>
+  <p>The game asks nothing about you unless you make an account, and then only your email address. Your name is one you pick from the game’s words or, signed in, one you type. The newsletter asks only for your email address.</p>
 </section>
 <section class="frame prose" aria-labelledby="ask">
   <h2 class="display" id="ask">Questions, or taking a match out</h2>
@@ -226,7 +225,7 @@ function support({ tinylytics, config = {} }) {
 <section class="frame prose" aria-labelledby="answers">
   <h2 class="display" id="answers">Quick answers</h2>
   <h3>Do I need an account?</h3>
-  <p>No. Every part of the game works without one. An account is optional, for players 13 and older: it keeps your profile and your badges. Press SIGN IN at the top of the game’s home, on the web or in the iPhone and iPad app, and enter your email; the game sends a link and a six-digit code.</p>
+  <p>No. Every part of the game works without one. An account is optional: it keeps your profile and your badges. Press SIGN IN at the top of the game’s home, on the web or in the iPhone and iPad app, and enter your email; the game sends a link and a six-digit code.</p>
   <h3>How do I delete my account?</h3>
   <p>On the web, open Settings; in the iPhone and iPad app, tap your name at the top of the home screen. Press DELETE ACCOUNT and confirm. It removes your email, your profile and everything kept with them. DOWNLOAD MY DATA, beside it, gives you a copy first.</p>
   <h3>How do I play a friend?</h3>

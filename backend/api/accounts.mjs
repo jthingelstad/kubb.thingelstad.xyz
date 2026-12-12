@@ -557,8 +557,8 @@ export function createAccounts({
   async function start(req, msg) {
     const email = emailOf(msg.email);
     if (!email) fail("bad-email", "That is not an email address.");
-    if (msg.over13 !== true)
-      fail("not-13", "Accounts are for players 13 and older.");
+    // No age question (Jamie, 2026-12-11: the 13+ box came only with kid mode, gone since
+    // 12-09): an `over13` older clients still send (App Store 3.0.0) is ignored.
     // Turnstile first, so a bot's tries spend no one's limits. It is the website's alone
     // (Jamie, 2026-12-09: "We don't need bot check for iPhone sign in. Only web."): a
     // browser always sends Origin with a POST, the apps send none, so a request without

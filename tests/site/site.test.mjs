@@ -1090,7 +1090,7 @@ test("/support/: how to reach Jamie, the one page with an address, nothing not l
 // Accounts on for everyone on the web (Jamie, 2026-12-09): /privacy/ and /support/ say
 // what an account keeps, in the Settings words (src/ui/account.js) and the api's numbers
 // (backend/api/API.md "Accounts"), and no longer that there are none.
-test("/privacy/ and /support/: accounts, optional, 13 and older", () => {
+test("/privacy/ and /support/: accounts, optional, no age question", () => {
   const render = (path) =>
     PAGES.find((p) => p.path === path).render({ config: {} });
   const privacy = render("/privacy/");
@@ -1105,7 +1105,9 @@ test("/privacy/ and /support/: accounts, optional, 13 and older", () => {
   );
   assert.match(privacy, /Amazon SES/);
   assert.match(privacy, /Cloudflare Turnstile checks that a person/);
-  assert.match(privacy, /Accounts are for players 13 and older\./);
+  // no age question (Jamie, 2026-12-11)
+  for (const html of [privacy, support])
+    assert.doesNotMatch(html, /13 or older|13 and older/);
   assert.match(privacy, /The city is kept only to about 10 km\./);
   assert.match(privacy, /Open-Meteo/);
   assert.match(

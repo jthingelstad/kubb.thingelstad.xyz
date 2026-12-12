@@ -83,7 +83,7 @@ function setup({ kind = "memory", socialLimits = SOCIAL_LIMITS } = {}) {
   }
   async function signIn(email) {
     await call("POST", "/account/start", {
-      body: { email, turnstile: "ok", over13: true, newsletter: false },
+      body: { email, turnstile: "ok", newsletter: false },
     });
     const token = /#t=([A-Za-z0-9_-]+)/.exec(mails.at(-1).text)[1];
     const res = await call("POST", "/account/verify", { body: { token } });

@@ -128,7 +128,6 @@ const STATUS = {
   failed: 500,
   // accounts (accounts.mjs, API.md "Accounts")
   "bad-email": 400,
-  "not-13": 400,
   turnstile: 400,
   "bad-code": 400,
   "bad-name": 400,

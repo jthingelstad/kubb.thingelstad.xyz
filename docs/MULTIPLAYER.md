@@ -1205,6 +1205,13 @@ keep these the same, or the two disagree on screen:
   The iPhone, iPad and Apple TV mirror this: a gear and the face (or Sign in) in the
   list's toolbar, the profile and Settings as two screens (on the TV, the profile from
   the face's button and Settings from the gear).
+- **The sign-in sheet asks nothing about age** (web 3.0.12; Jamie, 2026-12-11: "we got
+  rid of kid mode specifically for this. none of my other products have this, it was
+  only added because we had kid mode. Remove it. No notice needed."). The sheet is the
+  email, one "Send me the newsletter" box that starts unticked ("Fine, we'll leave this
+  unchecked."), the check on the web, then NOT NOW and SEND CODE; SEND CODE waits only
+  for an address that looks right (and, on the web, the check). No 13+ box and no line
+  in its place. The api ignores `over13`, so builds that still send it sign in as before.
 - **Push, not sheets, for pages** (web 3.0.9; Jamie, 2026-12-11: "I really don't like
   this panel coming up from the bottom. The ui naturally feels like you should tap a
   pitch and it would slide left revealing the thing you tapped"). A pitch's card, a

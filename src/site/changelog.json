@@ -1,6 +1,13 @@
 [
   {
     "part": "web",
+    "version": "3.0.12",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": ["Signing in is quicker: just your email, then the code."]
+  },
+  {
+    "part": "web",
     "version": "3.0.11",
     "date": "2026-12-11",
     "engine": "3.0.3",

@@ -9,7 +9,7 @@
 // picked from a search (Jamie, 2026-12-08). Nothing on the card is typed.
 //
 //   const acc = accountApi({ base: config.apiUrl })
-//   await acc.start({ email, turnstile, over13: true, newsletter })   { sent: true }
+//   await acc.start({ email, turnstile, newsletter })   { sent: true }
 //   await acc.link(token)                  { email }      (404 expired)
 //   await acc.verify({ token }) | verify({ email, code })  { account }
 //   await acc.me()                         account, or null when signed out
@@ -22,7 +22,7 @@
 //   await acc.remove()                     {}
 //   await acc.confirmDevice(code)          { confirmed: true }  (404 expired; the TV's)
 //
-// Each rejects an ApiError (src/net/api.js) whose code is the api's: bad-email, not-13,
+// Each rejects an ApiError (src/net/api.js) whose code is the api's: bad-email,
 // turnstile, slow-down, expired, bad-code, signed-out, bad-name, bad-king, bad-city,
 // accounts-off, or the network's own (timeout, closed, unavailable).
 import { apiCall, ApiError } from "./api.js";
@@ -41,11 +41,10 @@ export const validEmail = (text) =>
   text.trim().length <= 254 &&
   EMAIL.test(text.trim());
 
-// SEND is on only when the address looks right and "I'm 13 or older" is ticked (Jamie,
-// 2026-12-08: one unticked box, no birth date). The Turnstile check is the last thing:
-// SEND waits for its token too.
-export const canSend = ({ email, over13, turnstile }) =>
-  validEmail(email) && over13 === true && !!turnstile;
+// SEND is on only when the address looks right and the Turnstile check has given its
+// token. There is no age question (Jamie, 2026-12-11).
+export const canSend = ({ email, turnstile }) =>
+  validEmail(email) && !!turnstile;
 
 // Six digits, as the mail shows them; spaces and dashes typed between are dropped.
 export const cleanCode = (text) => String(text ?? "").replace(/[\s-]/g, "");
@@ -54,7 +53,6 @@ export const validCode = (text) => /^\d{6}$/.test(cleanCode(text));
 // The api's error codes, in the game's words (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_WORDS = {
   "bad-email": "That does not look like an email address.",
-  "not-13": "Accounts are for players 13 and older.",
   turnstile: "The check did not go through. Try again.",
   "slow-down": "Too many tries. Wait a few minutes and try again.",
   expired:
@@ -87,12 +85,11 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
       throw err;
     });
   return {
-    start({ email, turnstile, over13, newsletter }) {
+    start({ email, turnstile, newsletter }) {
       return call("account/start", {
         body: {
           email: String(email ?? "").trim(),
           turnstile,
-          over13: over13 === true,
           newsletter: newsletter === true,
         },
       });

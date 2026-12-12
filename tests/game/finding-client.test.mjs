@@ -92,7 +92,7 @@ async function signIn(page, email, name) {
   const headers = { origin: env.base };
   const start = await page.request.post(`${env.base}/api/account/start`, {
     headers,
-    data: { email, turnstile: "pass", over13: true, newsletter: false },
+    data: { email, turnstile: "pass", newsletter: false },
   });
   assert.equal(start.status(), 202, await start.text());
   const mail = rooms.mails.filter((m) => m.to === email).at(-1);
