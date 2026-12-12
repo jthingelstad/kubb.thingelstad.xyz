@@ -10,7 +10,7 @@ lede: What people ask about the game. For help with something that went wrong, t
 
 ### Is it free?
 
-Yes. The game is free to play in your browser, the [iPhone and iPad app](/ios/) is free on the App Store, and the [Playdate](/playdate/) test build is free. There are no accounts and no ads, and nothing is ever sold.
+Yes. The game is free to play in your browser, the [iPhone and iPad app](/ios/) is free on the App Store, and the [Playdate](/playdate/) test build is free. An account is optional. There are no ads, and nothing is ever sold.
 
 ### Do I need to download anything?
 
@@ -56,7 +56,7 @@ Yes. The engine, the web game, the iPhone app and the Playdate game are all on G
 
 ### What does the game keep about me?
 
-Matches are recorded to help make the game better. Practice isn't. There are no accounts, and your name is one the game makes up from its own words. [Privacy](/privacy/) says exactly what is kept and who sees it.
+Matches are recorded to help make the game better. Practice isn't. As a guest, you get a name from the game's own words. With an account you can type your own name and keep your games and badges. [Privacy](/privacy/) says exactly what is kept and who sees it.
 
 ### I play real kubb. Is there something for me?
 

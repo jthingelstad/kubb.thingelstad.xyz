@@ -190,7 +190,7 @@ export function openBackyard(
   let lineup = lineupOf(values);
   let lastPick = lineup.B[0];
   let throwNow = throwLevel;
-  const wide = !!globalThis.matchMedia?.(WIDE_QUERY)?.matches;
+  const layout = globalThis.matchMedia?.(WIDE_QUERY);
   const sceneRow = () => card.rows.find(([k]) => k === "scene");
   const sceneName = (v) => word(sceneRow()?.[2], v);
 
@@ -461,31 +461,43 @@ export function openBackyard(
       W.wind(word(rows.wind, values.wind)),
     ].join(" · ");
   };
-  const optionsBox = h("div.by-options");
-  const drawOptions = () => {
-    drawLine();
-    if (wide) optionsBox.replaceChildren(...optionRowsEl());
-  };
-  const openOptions = () =>
-    openPickSheet(root, {
+  const gameEl = h("div.by-game");
+  const optionsButton = button(W.options, openOptions, "quiet by-game-open", {
+    "data-test": "by-options",
+    "aria-haspopup": "dialog",
+  });
+  let closeOptions = null;
+  function openOptions() {
+    closeOptions = openPickSheet(root, {
       kicker: W.title,
       title: W.thisGame,
       quiet: W.done,
       body: h("div.opt-rows", optionRowsEl()),
       test: "by-options-sheet",
     });
-  const gameEl = wide
-    ? h("div.by-game.open", h("p.opt-label", W.thisGame), optionsBox)
-    : h(
-        "div.by-game",
-        h("span.opt-label", W.thisGame),
-        gameLine,
-        button(W.options, openOptions, "quiet by-game-open", {
-          "data-test": "by-options",
-          "aria-haspopup": "dialog",
-        }),
-      );
-  drawOptions();
+  }
+  function drawOptions() {
+    const wide = !!layout?.matches;
+    const sheet = root.querySelector('[data-test="by-options-sheet"]');
+    const focused = sheet || gameEl.contains(document.activeElement);
+    const key = document.activeElement?.closest(".seg")?.dataset.key;
+    if (sheet) closeOptions?.();
+    drawLine();
+    el.classList.toggle("by-wide", wide);
+    gameEl.classList.toggle("open", wide);
+    const label = h("span.opt-label", W.thisGame);
+    if (wide)
+      gameEl.replaceChildren(label, h("div.by-options", optionRowsEl()));
+    else gameEl.replaceChildren(label, gameLine, optionsButton);
+    if (focused) {
+      const target = wide
+        ? gameEl.querySelector(
+            `.seg[data-key="${key ?? "opening"}"] [aria-checked=true]`,
+          )
+        : optionsButton;
+      target?.focus({ preventScroll: true });
+    }
+  }
 
   const start = () => {
     const o = {
@@ -499,7 +511,7 @@ export function openBackyard(
     onStart({ ...o, lineup, throw: throwNow });
   };
   const el = h(
-    `div.backyard${wide ? ".by-wide" : ""}`,
+    "div.backyard",
     { "data-test": "options" },
     head,
     h("div.by-body", teamsBox, h("div.by-side", sidesEl, gameEl)),
@@ -508,7 +520,11 @@ export function openBackyard(
       "data-test": "start",
     }),
   );
-  const close = cards.show(el, null, {});
+  drawOptions();
+  layout?.addEventListener?.("change", drawOptions);
+  const close = cards.show(el, null, {
+    onClose: () => layout?.removeEventListener?.("change", drawOptions),
+  });
   el.parentElement?.classList.add("backyard-scrim");
   // the profile (or the device's name) changed while the lobby is up
   onYou?.((y) => {

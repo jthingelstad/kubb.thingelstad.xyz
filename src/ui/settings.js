@@ -367,7 +367,7 @@ export function openSettingsOver(
     kicker: SETTINGS_TEXT.title,
     close: [SETTINGS_TEXT.back, "settings-back"],
     test: "settings-over",
-    page: true,
+    page: () => openSettingsOver(root, { names, release, onClose }),
     body: [card.el],
     onClose: (why) => {
       card.destroy?.();

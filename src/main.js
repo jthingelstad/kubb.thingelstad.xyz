@@ -569,6 +569,7 @@ async function bootHome() {
   const carry = carryLocal().replace(/^\?/, "");
   const solo = (() => {
     try {
+      if (!soloKept(prefs.get("solo", null))) return FIRST_MATCH;
       return soloSaved();
     } catch {
       return prefs.get("solo", null);
@@ -624,11 +625,15 @@ async function bootHome() {
       try {
         const eng = await engineReady;
         const names = eng ? namesOf(eng) : null;
-        const section = accountRows(eng, names, (a) => {
-          chip?.set(a);
-          heard(a);
-        })(prefsDevice(prefs, names));
-        if (section) openProfilePage(ui, { section, first });
+        const showProfile = (first = false) => {
+          const section = accountRows(eng, names, (a) => {
+            chip?.set(a);
+            heard(a);
+          })(prefsDevice(prefs, names));
+          if (section)
+            openProfilePage(ui, { section, first, reopen: showProfile });
+        };
+        showProfile(first);
       } finally {
         opening.now = false;
       }

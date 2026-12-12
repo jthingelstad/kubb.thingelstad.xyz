@@ -2584,6 +2584,7 @@ export class Pitch {
       // pitch with no name goes by its tag (Jamie, 2026-12-10)
       pitchName: this.pitchName(),
       pitchTag: this.pitchTag(),
+      pitchRecord: this.record,
       teamName: (side) => this.teamNameOf(side),
       seatName: (id) => this.seatName(id),
       // the name says Bot itself ("Club Bot", engine 3.0.3): no bot mark beside it

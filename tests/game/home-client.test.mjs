@@ -398,6 +398,11 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
     const page = await ctx.newPage();
     await mockList(page, answerAll);
     await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.waitForSelector("[data-test=pick-row]");
+    assert.match(
+      await page.textContent("[data-backyard-line]"),
+      /you vs Beginner Bot/,
+    );
     // the row's PLAY: a match at once, 1 v 1 against a Beginner Bot the first time
     const play = await page.getAttribute(
       "[data-test=pick-backyard-play]",
@@ -408,6 +413,10 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
       () => window.__kubb?.game?.mode === "match",
       null,
       { timeout: 20000 },
+    );
+    // Claiming the save slot is asynchronous even after the first frame.
+    await page.waitForFunction(
+      () => localStorage.getItem("kubb:soloMatch") !== null,
     );
     // the row: the Backyard lobby, kept from that match
     await page.goto(`${env.base}/play/?nohowto=1`);
@@ -504,6 +513,49 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
     );
     assert.equal(await page.locator("[data-test=options]").count(), 0);
     await ctx.close();
+  } finally {
+    await env.close();
+  }
+});
+
+test("Forward restores Settings and the guide keeps focus over a rotating Backyard", async () => {
+  const env = await serve();
+  try {
+    const page = await env.browser.newPage({
+      viewport: { width: 820, height: 1180 },
+    });
+    await mockList(page, answerAll);
+    await page.goto(`${env.base}/play/`);
+    await page.click("[data-test=home-settings]");
+    const settings = page.locator("[data-test=settings-over]");
+    await settings.waitFor();
+    await page.goBack();
+    await settings.waitFor({ state: "detached" });
+    await page.goForward();
+    await settings.waitFor();
+    await page.click("[data-test=settings-back]");
+    await page.waitForFunction(() => !history.state?.youDepth);
+    await page.click("[data-test=pick-backyard-open]");
+    await page.waitForSelector("[data-test=howto-next]:focus");
+    for (const key of ["Tab", "Shift+Tab", "Tab", "Tab"]) {
+      await page.keyboard.press(key);
+      assert.ok(await page.locator("[data-test=howto] :focus").count());
+    }
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.click("[data-test=by-options]");
+    await page.click('[data-test=solo-opt-wind] [data-value="strong"]');
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.waitForSelector(
+      '.by-wide [data-test=solo-opt-wind] [data-value="strong"][aria-checked=true]',
+    );
+    assert.equal(await page.locator("[data-test=by-options-sheet]").count(), 0);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.click("[data-test=by-options]");
+    await page.waitForSelector(
+      '[data-test=solo-opt-wind] [data-value="strong"][aria-checked=true]',
+    );
+    await page.close();
   } finally {
     await env.close();
   }

@@ -2,7 +2,7 @@
 // game's lines, and how long the pitch stays open.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GAMES_WORDS, PITCH_KEPT_DAYS } from "../../src/ui/games-list.js";
+import { GAMES_WORDS, availability } from "../../src/ui/games-list.js";
 
 const line = (o) => ({
   n: 3,
@@ -27,8 +27,12 @@ test("a game: who won, who played and how long", () => {
   );
 });
 
-test("the sheet's head: the pitch's games, open 30 days after the last", () => {
-  assert.equal(PITCH_KEPT_DAYS, 30);
+test("the sheet uses the pitch's availability, never a replay's date", () => {
+  const fadesAt = Date.UTC(2027, 0, 8, 12);
+  assert.equal(availability({ quick: true, fadesAt }), "today only");
+  assert.equal(availability({ fadesAt }), "open until 8 Jan");
+  assert.equal(availability({ faded: "owner", fadesAt }), null);
+  assert.equal(availability(null), null);
   assert.equal(GAMES_WORDS.title("Quiet Fjord"), "Quiet Fjord's games");
   assert.equal(GAMES_WORDS.title(null), "This pitch's games");
   assert.match(

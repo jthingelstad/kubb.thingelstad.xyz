@@ -894,20 +894,24 @@ browserTest(
       await solo.textContent("[data-test=pitch-game][data-n='1']"),
       /^1(Team [AB] won|Over).+ v .+REPLAYSHARE$/,
     );
+    const firstTag = await solo.getAttribute(
+      "[data-test=pitch-game][data-n='1'] .tag-text",
+      "data-tag",
+    );
     // grouped by evening: both games tonight, under tonight's running score
     assert.equal(await solo.locator("[data-test=pitch-evening]").count(), 1);
     assert.match(
       await solo.textContent("[data-test=pitch-evening] .pitch-evening-title"),
       /^TONIGHT · TEAM A \d · TEAM B \d$/,
     );
-    // its head: the pitch's games, its scene and how long it stays open; DONE
+    // A legacy pitch has a scene but no record from which to give a closing date.
     assert.match(
       await solo.textContent("[data-test=pitch-games-sheet] h2"),
       /games$/,
     );
     assert.match(
       await solo.textContent("[data-test=pitch-games-sheet] .pitch-games-sub"),
-      /^Park · open until \d{1,2} [A-Z][a-z]{2}$/,
+      /^Park$/,
     );
     await shot(solo, "pitch-games");
     await solo.click("[data-test=pitch-games-done]");
@@ -943,12 +947,9 @@ browserTest(
       ),
       "game 1's replay",
     );
-    // its share link is game 1's
-    assert.ok(
-      (await late.evaluate(() => window.__kubb.pitch.replay.link)).endsWith(
-        `/p/${code}#1`,
-      ),
-    );
+    // Opening the numbered link gives game 1's canonical tag link.
+    const link = await late.evaluate(() => window.__kubb.pitch.replay.link);
+    assert.equal(new URL(link).pathname, `/t/${firstTag.slice(1)}`);
 
     // Your games, on this device's home: a guest's games of today, both, newest first,
     // each opening its replay (src/ui/your-games.js)

@@ -408,7 +408,39 @@ export function newestFirst(badges) {
 // one quiet word, then anything that must not scroll), a body that scrolls, a fixed
 // foot. Escape and a tap outside close the top one.
 //
-// `page`: a page of its own instead, pushed: it slides in from the right and back out
+// Keep only the current history branch. Forward rebuilds a page through its opener
+// so that listeners, focus and current data are restored along with the DOM.
+const pages = [];
+let pageDepth = 0;
+let restoring = false;
+function navigatePages() {
+  const depth = Number(history.state?.youDepth) || 0;
+  while (pageDepth > depth) {
+    const entry = pages[--pageDepth];
+    entry.close("back");
+    entry.close = null;
+  }
+  restoring = true;
+  try {
+    while (pageDepth < depth && pages[pageDepth]) {
+      const before = pageDepth;
+      pages[before].reopen();
+      if (pageDepth === before) break;
+    }
+  } finally {
+    restoring = false;
+  }
+}
+function pushPage(reopen, close) {
+  if (!pages.length) addEventListener("popstate", navigatePages);
+  if (!restoring) {
+    pages.length = pageDepth;
+    history.pushState({ ...history.state, youDepth: pageDepth + 1 }, "");
+  }
+  pages[pageDepth++] = { reopen, close };
+}
+
+// `page`: a function to reopen a page of its own instead, pushed: it slides in from the right and back out
 // (src/ui/push.js; Jamie, 2026-12-11) (Jamie, 2026-12-11: a pitch's card "would be better
 // to pull up a new page"): the whole screen on a phone and a computer, the same head,
 // body and foot, and an entry in the browser's history, so its back closes it as the
@@ -467,29 +499,12 @@ export function youSheet(
   );
   const quieted = [...root.children].filter((c) => !c.inert);
   let closed = false;
-  // the page's history entry: the browser's back closes it; closed any other way, the
-  // entry is taken back off
-  const entry = page && globalThis.history?.pushState ? pageEntry() : null;
-  // Pages stack (a card, its who-played-here, a player, one of their pitches): each
-  // entry carries its depth, and a back closes only the pages above where it lands
-  function pageEntry() {
-    const depth = (Number(history.state?.youDepth) || 0) + 1;
-    history.pushState({ ...(history.state ?? {}), youDepth: depth }, "");
-    const onPop = () => {
-      if ((Number(history.state?.youDepth) || 0) >= depth) return;
-      entry.pushed = false;
-      close("back");
-    };
-    addEventListener("popstate", onPop);
-    return { pushed: true, onPop };
-  }
+  const tracked = page && globalThis.history?.pushState;
+  if (tracked) pushPage(page, close);
   function close(why = "close") {
     if (closed) return;
     closed = true;
-    if (entry) {
-      removeEventListener("popstate", entry.onPop);
-      if (entry.pushed) history.back();
-    }
+    if (tracked && why !== "back") history.back();
     document.removeEventListener("keydown", onKey, true);
     // a page takes what it opened over itself with it (the card editor, a confirm, a
     // picker), so the browser's back never leaves one standing over the list; a page
@@ -533,7 +548,10 @@ export function youSheet(
       el.querySelector("[data-default]")?.focus({ preventScroll: true }),
     );
   // a page slides in from the right, what was there moving left (src/ui/push.js)
-  if (page) slide(() => root.append(scrim)).then(focus);
+  if (page)
+    slide(() => {
+      if (!closed) root.append(scrim);
+    }).then(focus);
   else {
     root.append(scrim);
     focus();

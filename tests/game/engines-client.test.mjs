@@ -232,14 +232,12 @@ browserTest(
 );
 
 browserTest(
-  "a pitch's last match from 0.9: WATCH THE LAST MATCH says so, the lobby stays",
+  "a pitch's last match from 0.9: REPLAY from the games list says so, the lobby stays",
   async () => {
     const { page, ctx } = await open(`/p/${CODES.older}?${rq()}&nohowto=1`);
     await page.waitForSelector("[data-test=lobby]");
-    await page.waitForSelector("[data-test=lobby-replay]:not([hidden])", {
-      timeout: 30000,
-    });
-    await page.click("[data-test=lobby-replay]");
+    await page.click("[data-test=pitch-games-open]");
+    await page.click("[data-test=pitch-game-watch]");
     await page.waitForSelector("[data-test=replay-refused]");
     assert.equal(
       await page.textContent("[data-test=replay-refused] p:not(.kicker)"),
@@ -258,10 +256,8 @@ browserTest(
   "a pitch's last match on the newest engine still plays",
   async () => {
     const { page, ctx } = await open(`/p/${CODES.current}?${rq()}&nohowto=1`);
-    await page.waitForSelector("[data-test=lobby-replay]:not([hidden])", {
-      timeout: 30000,
-    });
-    await page.click("[data-test=lobby-replay]");
+    await page.click("[data-test=pitch-games-open]");
+    await page.click("[data-test=pitch-game-watch]");
     await page.waitForSelector("[data-test=replay-bar]");
     assert.equal(await page.evaluate(() => window.__kubb.pitch.mode), "replay");
     assert.deepEqual(page.errors, []);
@@ -291,13 +287,11 @@ browserTest(
 );
 
 browserTest(
-  "a pitch's kept replay whose snapshot was forged: WATCH THE LAST MATCH says so",
+  "a pitch's kept replay whose snapshot was forged: REPLAY from the games list says so",
   async () => {
     const { page, ctx } = await open(`/p/${CODES.forged}?${rq()}&nohowto=1`);
-    await page.waitForSelector("[data-test=lobby-replay]:not([hidden])", {
-      timeout: 30000,
-    });
-    await page.click("[data-test=lobby-replay]");
+    await page.click("[data-test=pitch-games-open]");
+    await page.click("[data-test=pitch-game-watch]");
     await page.waitForSelector("[data-test=replay-refused]");
     assert.equal(
       await page.textContent("[data-test=replay-refused] p:not(.kicker)"),

@@ -110,6 +110,20 @@ test("the bar fills the picture: the rail from the solid mark to the stripes", (
   }
 });
 
+test("reduced motion holds a distinct still for each step", () => {
+  const pictures = new Set();
+  for (const { part } of STEPS) {
+    const picture = (t) => {
+      const { ctx, log } = recorder();
+      drawHowto(ctx, { part, t, box: BOX, reduced: true });
+      return JSON.stringify(log);
+    };
+    assert.equal(picture(0), picture(1));
+    pictures.add(picture(0));
+  }
+  assert.equal(pictures.size, STEPS.length);
+});
+
 test("each step plays its part of the gesture", () => {
   const sweep = sweepFor("standard");
   const parts = { pull: "pull", let: "let", tap: "tap" };

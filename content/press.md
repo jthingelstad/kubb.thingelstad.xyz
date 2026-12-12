@@ -12,7 +12,7 @@ Kubb: Throwing Wood is the lawn game kubb with real physics, free in your browse
 
 ## In a paragraph
 
-Kubb is the lawn game from Sweden where two teams throw wooden batons at each other's kubbs, then at the king. Kubb: Throwing Wood plays it by the U.S. National Kubb Championship rules, with physics that works out every flight, bounce and tumble of the wood. Play the computer from Kid to Pro, start a pitch and send friends the link, up to six a side, or just throw on the practice pitch. A phone and a browser can share one match. It is free, with no accounts and no ads.
+Kubb is the lawn game from Sweden where two teams throw wooden batons at each other's kubbs, then at the king. Kubb: Throwing Wood plays it by the U.S. National Kubb Championship rules, with physics that works out every flight, bounce and tumble of the wood. Play a Beginner, Club or Pro bot, start a pitch and send friends the link, up to six a side, or just throw on the practice pitch. A phone and a browser can share one match. It is free to play, with an optional account and no ads.
 
 ## Facts
 

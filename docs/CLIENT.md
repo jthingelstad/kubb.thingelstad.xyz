@@ -133,7 +133,7 @@ game's own throw display, drawn by `drawThrowGhost` (`src/render/throw-hud.js`, 
 ghost's call) on a patch of the pitch's green, with the player's bands
 (`Game.throwBands`), Throw side and Throw setting, a finger beside the bar on touch and on
 it with a mouse; each step plays its part of the ghost's timeline (`ghostWindow`) and the
-last plays the whole gesture. Its words follow the input: touch, a mouse and keys, or One
+last plays the whole gesture. With reduced motion each step shows a still of its gesture, ending with the aim circle. Its words follow the input: touch, a mouse and keys, or One
 key's three presses. Until web 3.0.13 it drew the 1.x linear meter (Jamie, 2026-12-11:
 "this dialog shows the OLD 1.x throwing controls"); `tests/ui/howto.test.mjs` holds the
 picture to `drawThrowGhost` call for call, and the meter's drawing is gone from the code.
