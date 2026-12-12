@@ -1205,6 +1205,15 @@ keep these the same, or the two disagree on screen:
   The iPhone, iPad and Apple TV mirror this: a gear and the face (or Sign in) in the
   list's toolbar, the profile and Settings as two screens (on the TV, the profile from
   the face's button and Settings from the gear).
+- **Push, not sheets, for pages** (web 3.0.9; Jamie, 2026-12-11: "I really don't like
+  this panel coming up from the bottom. The ui naturally feels like you should tap a
+  pitch and it would slide left revealing the thing you tapped"). A pitch's card, a
+  player's page, Your profile, Settings and Your games slide in from the right as the
+  list moves left, and back slides them out, the list where it was. Sheets from the
+  bottom are only for short pickers (a scene, a level) and confirms. The iPhone, iPad and
+  Apple TV mirror this with NavigationStack pushes for those five pages, and sheets only
+  for pickers and confirms. A house pitch's JOIN and the Backyard's PLAY still go
+  straight into the game. A page closed by back takes anything opened over it with it.
 - Typed names (3.0, behind `social.typedNames`; docs/CLIENT.md "Names", "Typed names"):
   the card editor and the making card (lasting pitches only) take a typed name in a
   plain field, empty to start (web 3.0.7: no picker or SHUFFLE beside it); the engine's `names.typed` checks its shape as it is typed, in the

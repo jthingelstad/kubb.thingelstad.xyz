@@ -23,6 +23,7 @@
 //
 // The words are YOU_TEXT; the iPhone and the TV mirror them (docs/MULTIPLAYER.md "What
 // the iPhone app mirrors").
+import { slide } from "./push.js";
 import { h, button, clear } from "./dom.js";
 import { scenePicture } from "./scene-picture.js";
 import { avatarImg, avatarName, faceImg } from "./art.js";
@@ -407,7 +408,8 @@ export function newestFirst(badges) {
 // one quiet word, then anything that must not scroll), a body that scrolls, a fixed
 // foot. Escape and a tap outside close the top one.
 //
-// `page`: a page of its own instead (Jamie, 2026-12-11: a pitch's card "would be better
+// `page`: a page of its own instead, pushed: it slides in from the right and back out
+// (src/ui/push.js; Jamie, 2026-12-11) (Jamie, 2026-12-11: a pitch's card "would be better
 // to pull up a new page"): the whole screen on a phone and a computer, the same head,
 // body and foot, and an entry in the browser's history, so its back closes it as the
 // head's word does, and what opened it is as it was (the list at its scroll and
@@ -493,8 +495,10 @@ export function youSheet(
     // picker), so the browser's back never leaves one standing over the list; a page
     // above closes on its own history entry
     if (page) closeAbove();
-    scrim.remove();
     for (const c of quieted) c.inert = false;
+    // a page slides out to the right (src/ui/push.js); a sheet just goes
+    if (page) slide(() => scrim.remove(), { back: true });
+    else scrim.remove();
     onClose?.(why);
     if (opener && opener !== document.body && opener.isConnected)
       opener.focus({ preventScroll: true });
@@ -523,13 +527,17 @@ export function youSheet(
   scrim.addEventListener("pointerdown", (e) => {
     if (e.target === scrim && !page) close("scrim");
   });
-  root.append(scrim);
   for (const c of quieted) c.inert = true;
   const focus = () =>
     requestAnimationFrame(() =>
       el.querySelector("[data-default]")?.focus({ preventScroll: true }),
     );
-  focus();
+  // a page slides in from the right, what was there moving left (src/ui/push.js)
+  if (page) slide(() => root.append(scrim)).then(focus);
+  else {
+    root.append(scrim);
+    focus();
+  }
   return {
     el: scrim,
     sheet: el,
@@ -639,7 +647,7 @@ export function openPlayer(
         ? button(T.tryAgain, load, "small", {
             "data-test": "player-page-again",
           })
-        : null,
+        : "",
     );
   };
   async function load() {

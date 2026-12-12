@@ -53,7 +53,19 @@ the first paint and the Backyard works before anything loads; `mountPickPitch`
   on the list's paper with no game behind it, "Profile" and BACK in its head and its own
   history entry (the browser's back returns to the list), holding `accountSection`'s
   rows ("You, other players and the pitch card" below) and nothing of Settings. Signing
-  out or deleting the account closes it.
+  out or deleting the account closes it, with anything opened over it (the card editor,
+  a confirm): a page closes what it opened, whatever closed the page.
+- **Push navigation** (web 3.0.9; Jamie, 2026-12-11: "The ui naturally feels like you
+  should tap a pitch and it would slide left revealing the thing you tapped"): a pitch's
+  card, a player, Your profile, Settings (the gear, over the list at the same address;
+  `openSettingsOver` in `src/ui/settings.js`, the card without its own title or DONE)
+  and Your games (`#games`, the `games-open` class) slide in from the right while the
+  list moves a third of the way left; BACK or the browser's back slides them out
+  (`slide` in `src/ui/push.js`: the View Transitions API, 250 ms ease-out, the
+  direction in `<html data-nav>`; a plain swap where the API is missing, with reduced
+  motion, and in automated browsers unless a local test asks for it). The list keeps
+  its scroll. Sheets stay for short pickers and confirms only. JOIN on a house pitch and
+  PLAY on the Backyard still go straight into the game. No edge swipe.
 - **The one field** ("Name, #tag or code", `fieldIntent` in `src/net/pitch-list.js`): a
   `#tag` goes to `/t/<TAG>`, a code or a pitch link joins `/p/<code>`, anything else
   searches the list by name (300 ms after typing stops). A word that could be a code is a
@@ -1603,7 +1615,8 @@ previews as the pitch; the page opens game n's replay once the lobby is up
   `throwing-wood-<code>-<n>-tall.mp4`.
 - **Your games** (web 3.0.4, the 3.0 polish's Games board; `src/ui/your-games.js`,
   words in `GAMES_TEXT`): who you played and where, at `#games` on the game's home (YOUR
-  GAMES at the foot of Pick a pitch; BACK goes home). Signed in it is the api's log (`GET
+  GAMES at the foot of Pick a pitch, pushed in over the list since web 3.0.9; BACK goes
+  back to the list). Signed in it is the api's log (`GET
 account/games`, API.md "Your games"), newest first, 20 a page with SHOW 20 MORE: each
   row the pitch's scene picture and name (else its tag; "Backyard" for a game on this
   device), the people ("Won with Kai · vs Jo, Noor", "Lost vs Sam", "Played vs Sam" while
