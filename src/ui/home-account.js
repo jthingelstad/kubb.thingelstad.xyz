@@ -21,6 +21,7 @@ import { ACCOUNT_TEXT, openSignIn } from "./account.js";
 export const HOME_ACCOUNT_TEXT = {
   signIn: "SIGN IN",
   makeCard: "MAKE YOUR PROFILE",
+  makeCardShort: "PROFILE",
   // read by a screen reader for the signed-in link
   signedIn: (name) => `Signed in as ${name}. Your profile`,
   signedInNoCard: "Signed in. Make your profile",
@@ -85,7 +86,9 @@ export async function mountHomeAccount({
             "data-test": "home-make-card",
             "aria-label": HOME_ACCOUNT_TEXT.signedInNoCard,
           },
-          HOME_ACCOUNT_TEXT.makeCard,
+          // a phone shows the short word, so the head's title stays on one line
+          h("span.home-make-long", HOME_ACCOUNT_TEXT.makeCard),
+          h("span.home-make-short", HOME_ACCOUNT_TEXT.makeCardShort),
         ),
       );
       return;

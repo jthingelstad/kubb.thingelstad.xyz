@@ -102,6 +102,7 @@ async function signIn(page, email, name) {
     data: { email, code },
   });
   assert.equal(v.status(), 200, await v.text());
+  if (name === null) return; // signed in with no profile yet
   const c = await page.request.put(`${env.base}/api/account/card`, {
     headers,
     data: { name, king: "beach", city: FAKE_PLACES[0] },
@@ -439,6 +440,32 @@ browserTest(
       assert.deepEqual(page.errors, []);
     } finally {
       await close(page);
+    }
+    // signed in with no profile yet (LATER on the first editor): PROFILE, still one line
+    const bare = await newPage("Mighty Maple", { kind: "portrait" });
+    try {
+      await signIn(bare, testAddress("narrow-bare"), null);
+      await bare.goto(`${env.base}/play/?${over("accounts")}`);
+      await bare.waitForSelector("[data-test=home-make-card]", {
+        timeout: 30000,
+      });
+      const m = await bare.evaluate(() => {
+        const title = document.querySelector(".pick-title");
+        const make = document.querySelector("[data-test=home-make-card]");
+        return {
+          titleH: title.getBoundingClientRect().height,
+          line: parseFloat(getComputedStyle(title).lineHeight),
+          right: make.getBoundingClientRect().right,
+          text: make.innerText.trim(),
+          width: innerWidth,
+        };
+      });
+      assert.equal(m.text, "PROFILE");
+      assert.ok(m.titleH < m.line * 1.5, `one line: ${m.titleH} / ${m.line}`);
+      assert.ok(m.right <= m.width, `PROFILE fits: ${m.right}`);
+      assert.deepEqual(bare.errors, []);
+    } finally {
+      await close(bare);
     }
   },
 );
