@@ -77,7 +77,7 @@ async function openGames(request, env, origin, allowed) {
 // sign cards, so it never needs the push key), `at` within LIVE_SKEW_MS of now. A Worker
 // with no key (the `pitch`
 // address) answers 404, as does a bad or old signature: nothing says the path exists.
-export const LIVE_SKEW_MS = 5 * 60 * 1000;
+const LIVE_SKEW_MS = 5 * 60 * 1000;
 
 export async function liveOk(request, secret, now = Date.now()) {
   if (!secret) return false;
