@@ -1054,7 +1054,7 @@ test("/support/: how to reach Jamie, the one page with an address, nothing not l
   );
   assert.match(
     html,
-    /press Start a pitch on the <a href="\/#play">home page<\/a>, then SHARE THE LINK/,
+    /Choose NEW PITCH in <a href="\/#play">the game<\/a>, then share the pitch link/,
   );
   assert.match(html, /tap PLAY ONLINE, then START A PITCH, then SHARE\./);
   // the pages it points at
@@ -1122,11 +1122,15 @@ test("/privacy/ and /support/: accounts, optional, no age question", () => {
     assert.ok(privacy.includes(words), words);
   assert.match(privacy, /The box starts unticked\./);
   assert.match(privacy, /only after you use the link or code/);
-  // matches are not linked to an account yet: nothing says they are
-  assert.doesNotMatch(privacy, /linked to your account/);
+  assert.match(privacy, /a hobby project.*just me, Jamie Thingelstad.*for fun/);
+  assert.match(privacy, /I keep the PIN with the pitch/);
+  assert.match(support, /look it up on your pitch card/);
+  assert.match(privacy, /add today’s guest games to your account/);
+  assert.match(privacy, /which friends are there now/);
+  assert.doesNotMatch(privacy, /never the digits|never sent|never names/);
   assert.match(
     support,
-    /<h3>Do I need an account\?<\/h3>\s*<p>No\. Every part of the game works without one\./,
+    /<h3>Do I need an account\?<\/h3>\s*<p>No\. You can play as a guest and start a Quick Pitch\./,
   );
   assert.match(support, /<h3>How do I delete my account\?<\/h3>/);
   assert.match(support, /Press DELETE ACCOUNT and confirm/);
