@@ -750,18 +750,12 @@ browserTest("a finished pitch plays its match again", async () => {
   // match
   await solo.click("[data-test=winner-lobby]");
   await waitFor(solo, () => !!document.querySelector("[data-test=lobby]"));
-  await waitFor(
-    solo,
-    () => !document.querySelector("[data-test=lobby-replay]")?.hidden,
-  );
+  await solo.waitForSelector("[data-test=pitch-games-open]");
 
   // a phone: the bar fits, no sideways scroll
   const phone = await join(code, "Kind Oak", "portrait", { lobby: false });
-  await waitFor(
-    phone,
-    () => !document.querySelector("[data-test=lobby-replay]")?.hidden,
-  );
-  await phone.click("[data-test=lobby-replay]");
+  await phone.click("[data-test=pitch-games-open]");
+  await phone.click("[data-test=pitch-game-watch]");
   await phone.waitForSelector("[data-test=replay-bar]");
   const fits = await phone.evaluate(() => {
     const r = document

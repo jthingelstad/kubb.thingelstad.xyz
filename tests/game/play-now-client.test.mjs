@@ -145,6 +145,8 @@ for (const kind of ["portrait", "desktop"])
         // kept options
         await page.waitForSelector("[data-test=resume]", { timeout: 30000 });
         await page.click("[data-test=resume-new]");
+        // The practice scene behind the resume card can already be aiming.
+        await page.waitForFunction(() => window.__kubb.game.mode === "match");
         await waitPhase(page, "aim", 20000);
         assert.equal(await page.locator("[data-test=options]").count(), 0);
         assert.equal((await matchOpts(page)).computer, "beginner");
