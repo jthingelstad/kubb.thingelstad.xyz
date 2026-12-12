@@ -664,7 +664,10 @@ One sign-in at a time (Jamie, 2026-12-10): a new session (`account/verify`) ends
 other session of the account, so signing in on one device signs the others out; a client
 finds out at its next call, `401 signed-out`. An Apple TV's session (`account/tv/poll`,
 kept with `tv: true`) is apart: a TV's sign-in ends only an earlier TV's, and a phone's or
-browser's leaves it.
+browser's leaves it. A single update to the account's `active` row replaces the
+primary or TV session key. Signing out everywhere clears both in one write. A session
+predating these slots works until its slot is first set. Unpublished and displaced
+sessions are ignored, including by the export, even if cleanup is interrupted.
 
 `account/signout` ends this session, or with `everywhere: true` every session of the
 account, and answers 204 signed in or not.
@@ -1465,7 +1468,8 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `acct#<id>`           | `email`                                        | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list                                                                                                                                                |
 | `acct#<id>`           | `card`                                         | `{ name, king, city, country, point, changed }`                                                                                                                                                                                                                     |
-| `acct#<id>`           | `session#<hash>`                               | `{ made, used, exp }` (seconds): a session, by its token's hash                                                                                                                                                                                                     |
+| `acct#<id>`           | `active`                                       | `{ primary?, tv? }`: current session keys by class, null when revoked                                                                                                                                                                                               |
+| `acct#<id>`           | `session#<hash>`                               | `{ made, used, exp, tv?, slotted? }` (seconds): a session, by its token's hash                                                                                                                                                                                      |
 | `email#<hash>`        | `acct`                                         | `{ id }`: which account an address signs in to                                                                                                                                                                                                                      |
 | `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's                                                                                                                                       |
 | `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                                                                                                                                                               |

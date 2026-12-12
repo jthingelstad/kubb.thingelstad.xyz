@@ -325,6 +325,13 @@ export function createAccounts({
     ].join("; ");
   const clearCookie = () => ({ "set-cookie": cookieLine("", 0) });
 
+  // Older sessions are valid until the first replacement of their class.
+  // An unpublished new session is never valid, even if its write was interrupted.
+  function activeSession(row, active) {
+    const current = active?.[row.tv ? "tv" : "primary"];
+    return current === undefined ? !row.slotted : current === row.sk;
+  }
+
   // The session a request carries, refreshed when its last use is an hour old, or null.
   // The refresh writes only over a row still there, so a session that SIGN OUT
   // EVERYWHERE, a sign-out or a deleted account took away between the read and the
@@ -335,7 +342,7 @@ export function createAccounts({
     const pk = `acct#${c.id}`;
     const sk = `session#${hash("session", c.token)}`;
     const s = await store.get(pk, sk);
-    if (!s) return null;
+    if (!s || !activeSession(s, await store.get(pk, "active"))) return null;
     const t = seconds();
     if (t >= s.made + limits.sessionMax) return null;
     if (
@@ -395,17 +402,17 @@ export function createAccounts({
       exp: t + limits.sessionIdle,
       ...(tv ? { tv: true } : {}),
     };
-    await store.put(row);
-    for (const other of await store.query(`acct#${id}`))
-      if (
-        other.sk.startsWith("session#") &&
-        other.sk !== sk &&
-        (other.tv === true) === tv
-      )
-        await store.del(other.pk, other.sk);
-    // of two sign-ins at the same moment, each may have ended the other's: put this one
-    // back if so (both stay, until the next sign-in), never leave the account with none
-    if (!(await store.get(`acct#${id}`, sk))) await store.put(row);
+    // Atomically publish the winner. Only remove the session this write displaced.
+    await store.put({ ...row, slotted: true });
+    const slot = tv ? "tv" : "primary";
+    const { old } = await store.edit(row.pk, "active", { set: { [slot]: sk } });
+    if (old?.[slot]) {
+      try {
+        await store.del(row.pk, old[slot]);
+      } catch (error) {
+        failed("session cleanup", error); // already invalid, expires by TTL
+      }
+    }
     return { "set-cookie": cookieLine(`${id}.${token}`, limits.sessionMax) };
   }
 
@@ -766,7 +773,18 @@ export function createAccounts({
       did("account-device", { step: "confirm", outcome: "expired" });
       fail("expired", "That TV code has run out. Start again on the TV.");
     }
-    if (!(await store.put({ ...pair, acct: id }, { ifPresent: true }))) {
+    if (
+      !(await store.edit(
+        pk,
+        "pair",
+        { set: { acct: id } },
+        {
+          ifPresent: true,
+          equals: { ph: pair.ph },
+          missing: ["acct"],
+        },
+      ))
+    ) {
       did("account-device", { step: "confirm", outcome: "expired" });
       fail("expired", "That TV code has run out. Start again on the TV.");
     }
@@ -958,8 +976,12 @@ export function createAccounts({
     const s = await sessionOf(req);
     if (s) {
       if (msg.everywhere === true) {
-        for (const row of await store.query(`acct#${s.id}`))
-          if (row.sk.startsWith("session#")) await store.del(row.pk, row.sk);
+        const pk = `acct#${s.id}`;
+        const { old } = await store.edit(pk, "active", {
+          set: { primary: null, tv: null },
+        });
+        for (const sk of [old?.primary, old?.tv, s.sk])
+          if (sk) await store.del(pk, sk);
       } else await store.del(`acct#${s.id}`, s.sk);
     }
     return withHeaders(empty(204), clearCookie());
@@ -968,8 +990,9 @@ export function createAccounts({
   async function exportRoute(req) {
     const { id, acct } = await signedIn(req);
     const rows = await store.query(`acct#${id}`);
+    const active = rows.find((r) => r.sk === "active");
     const sessions = rows
-      .filter((r) => r.sk.startsWith("session#"))
+      .filter((r) => r.sk.startsWith("session#") && activeSession(r, active))
       .map((r) => ({
         made: r.made * 1000,
         used: r.used * 1000,

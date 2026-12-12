@@ -39,7 +39,7 @@
 //                                         another live row; false, and neither written,
 //                                         when either is missing or the flag is set (a
 //                                         regular counted on a place once)
-//   edit(pk, sk, { set, unset }, { equals, missing }) -> { old } | null
+//   edit(pk, sk, { set, unset }, { equals, missing, ifPresent }) -> { old } | null
 //                                         set and remove only the named fields, leaving
 //                                         the rest (a place's counts) as they are, the
 //                                         row made when it is not there; equals
@@ -173,9 +173,10 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       pk,
       sk,
       { set = {}, unset = [] } = {},
-      { equals = {}, missing = [] } = {},
+      { equals = {}, missing = [], ifPresent = false } = {},
     ) {
       const had = live(pk, sk);
+      if (ifPresent && !had) return null;
       for (const [f, v] of Object.entries(equals))
         if (had?.[f] === undefined || had[f] !== v) return null;
       for (const f of missing) if (had && had[f] !== undefined) return null;
@@ -499,7 +500,7 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
       pk,
       sk,
       { set = {}, unset = [] } = {},
-      { equals = {}, missing = [] } = {},
+      { equals = {}, missing = [], ifPresent = false } = {},
     ) {
       const names = {};
       const values = {};
@@ -523,6 +524,11 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
           return `attribute_not_exists(#m${i})`;
         }),
       ];
+      if (ifPresent) {
+        conditions.push(LIVE);
+        names["#exp"] = "exp";
+        values[":now"] = seconds();
+      }
       const parts = [
         ...(sets.length ? [`SET ${sets.join(", ")}`] : []),
         ...(removes.length ? [`REMOVE ${removes.join(", ")}`] : []),

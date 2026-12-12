@@ -499,36 +499,84 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await s.call("POST", "/account/signout")).status, 204);
   });
 
-  test(`${kind}: two sign-ins at once never leave the account with none`, async () => {
+  test(`${kind}: simultaneous sign-ins publish exactly one session`, async () => {
     const s = setup({ kind });
-    await s.start();
-    const first = s.lastMail().token;
-    await s.start();
-    const second = s.lastMail().token;
-    const [a, b] = await Promise.all(
-      [first, second].map((token) =>
-        s.call("POST", "/account/verify", { body: { token } }),
+    await s.signIn();
+    const entered = Promise.withResolvers();
+    const resume = Promise.withResolvers();
+    const put = s.store.put;
+    let pause = true;
+    s.store.put = async (row, options) => {
+      const result = await put(row, options);
+      if (pause && row.sk.startsWith("session#")) {
+        pause = false;
+        entered.resolve();
+        await resume.promise;
+      }
+      return result;
+    };
+    const first = s.signIn();
+    await entered.promise;
+    const second = await s.signIn();
+    resume.resolve();
+    const statuses = await Promise.all(
+      [await first, second].map(
+        async ({ cookie }) =>
+          (await s.call("GET", "/account", { cookie })).status,
       ),
     );
-    const live = [];
-    for (const r of [a, b])
-      if (r.status === 200)
-        live.push(
-          (await s.call("GET", "/account", { cookie: s.cookieOf(r) })).status,
-        );
-    assert.ok(live.filter((x) => x === 200).length >= 1, JSON.stringify(live));
+    assert.deepEqual(statuses.sort(), [200, 401]);
+  });
+
+  test(`${kind}: a legacy session lasts until replaced, then stays revoked`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn();
+    const pk = `acct#${a.res.json.account.id}`;
+    const active = await s.store.take(pk, "active");
+    const row = await s.store.get(pk, active.primary);
+    delete row.slotted;
+    await s.store.put(row);
+    assert.equal((await s.call("GET", "/account", a)).status, 200);
+    const b = await s.signIn();
+    await s.call("POST", "/account/signout", b);
+    assert.equal((await s.call("GET", "/account", a)).status, 401);
+  });
+
+  test(`${kind}: only one phone can confirm a waiting TV`, async () => {
+    const s = setup({ kind });
+    const phones = [await s.signIn(), await s.signIn("other@example.test")];
+    const { code, poll } = (await s.call("POST", "/account/tv", { app: true }))
+      .json;
+    const get = s.store.get;
+    const both = Promise.withResolvers();
+    let reads = 0;
+    s.store.get = async (pk, sk) => {
+      const row = await get(pk, sk);
+      if (sk === "pair") {
+        if (++reads === 2) both.resolve();
+        await both.promise;
+      }
+      return row;
+    };
+    const answers = await Promise.all(
+      phones.map(({ cookie }) =>
+        s.call("POST", "/account/tv/confirm", { cookie, body: { code } }),
+      ),
+    );
+    assert.deepEqual(answers.map((r) => r.status).sort(), [200, 404]);
+    const winner = phones[answers.findIndex((r) => r.status === 200)];
+    const tv = await s.call("POST", "/account/tv/poll", {
+      app: true,
+      body: { code, poll },
+    });
+    assert.equal(tv.json.account.id, winner.res.json.account.id);
   });
 
   test(`${kind}: a refresh racing SIGN OUT EVERYWHERE does not bring the session back`, async () => {
     const s = setup({ kind });
     const a = await s.signIn();
-    // a second session beside a's, as an older api made them (one sign-in at a time
-    // now ends a's at b's sign-in)
-    const keep = s.store.del;
-    s.store.del = async () => {};
-    const b = await s.signIn();
-    s.store.del = keep;
-    // both sessions are old enough to be refreshed
+    // The same session is active in two concurrent requests.
+    const b = a;
     s.advance((ACCOUNT_LIMITS.sessionTouch + 1) * 1000);
     const get = s.store.get;
     let race = true;
