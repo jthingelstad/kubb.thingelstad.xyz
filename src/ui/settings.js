@@ -19,6 +19,7 @@ import { nameRow, nameBuilder } from "./name-row.js";
 import { segBar } from "./seg.js";
 import { profileName, onProfile } from "../game/profile.js";
 import { faceImg } from "./art.js";
+import { youSheet } from "./you.js";
 
 // The words (docs/SYSTEM.md "Words", Settings and the profile).
 export const SETTINGS_TEXT = {
@@ -31,6 +32,7 @@ export const SETTINGS_TEXT = {
   shuffle: "SHUFFLE",
   nameNote: "A name we picked for you. Players see it on the pitch.",
   done: "DONE",
+  back: "BACK",
   // under the profile's name where a guest has the name picker
   fromProfile: "From your profile.",
   // under a guest's name on a pitch (the lobby, the welcome card): changed in Settings
@@ -343,6 +345,38 @@ export function openSettingsPage(root, { home, names, release = null }) {
   return body.el;
 }
 
+// Settings as a page off Pick a pitch (its gear, for every player): pushed in from the
+// right as the profile and a pitch's card are (src/ui/push.js; Jamie, 2026-12-11),
+// "Settings" and BACK in its head, its own history entry, the device's rows under it.
+// The /settings/ page (openSettingsPage) stays for links from elsewhere.
+export function openSettingsOver(
+  root,
+  { names, release = null, onClose = null },
+) {
+  const dev = prefsDevice(prefs, names);
+  let sheet = null;
+  const card = settingsCard(dev, {
+    done: () => sheet?.close(),
+    release,
+    inPage: true,
+  });
+  card.el.removeAttribute("role");
+  card.el.removeAttribute("aria-label");
+  card.el.classList.add("settings-in-page");
+  sheet = youSheet(root, {
+    kicker: SETTINGS_TEXT.title,
+    close: [SETTINGS_TEXT.back, "settings-back"],
+    test: "settings-over",
+    page: true,
+    body: [card.el],
+    onClose: (why) => {
+      card.destroy?.();
+      onClose?.(why);
+    },
+  });
+  return sheet;
+}
+
 // A guest's name on Settings (the Settings board, 3.0 polish): the grey guest face, the
 // name and SHUFFLE, which spins a new one from the engine's words
 // (names.roll("player")); "A name we picked for you. Players see it on the pitch."
@@ -399,7 +433,11 @@ export function guestNameRow(dev, render) {
 // listens for). release: { text } or null. heading: the title's element, "h2" over a
 // match, "h1" where the card is the page. It is drawn again when signing in or out
 // turns the name row on or off.
-export function settingsCard(dev, { done, release = null, heading = "h2" }) {
+// inPage: inside a page that has its own head (openSettingsOver): no title and no DONE
+export function settingsCard(
+  dev,
+  { done, release = null, heading = "h2", inPage = false },
+) {
   const page = heading === "h1";
   const sub = heading === "h1" ? "h2" : "h3";
   const el = h(`div.card.menu.settings${page ? ".settings-page" : ""}`, {
@@ -436,7 +474,9 @@ export function settingsCard(dev, { done, release = null, heading = "h2" }) {
       device,
     ];
     el.replaceChildren(
-      h(`${heading}.display`, { "data-test": "settings-title" }, title),
+      inPage
+        ? ""
+        : h(`${heading}.display`, { "data-test": "settings-title" }, title),
       ...body.filter(Boolean),
       h(
         "div.card-foot.settings-foot",
@@ -447,10 +487,12 @@ export function settingsCard(dev, { done, release = null, heading = "h2" }) {
               release.text,
             )
           : h("span"),
-        button(SETTINGS_TEXT.done, done, "quiet", {
-          "data-default": true,
-          "data-test": "settings-done",
-        }),
+        inPage
+          ? null
+          : button(SETTINGS_TEXT.done, done, "quiet", {
+              "data-default": true,
+              "data-test": "settings-done",
+            }),
       ),
     );
   };

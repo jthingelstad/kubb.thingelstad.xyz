@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "3.0.9",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Tap a pitch and its card slides in from the side. Back slides it away, and the list is where you left it.",
+      "Your profile, Settings, Your games and players' pages open the same way.",
+      "Fixed a stray word on some pitches' cards."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.8",
     "date": "2026-12-11",
     "engine": "3.0.3",

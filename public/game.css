@@ -4584,15 +4584,17 @@ body.home
   margin: 0;
   font-size: 14px;
 }
-/* Your games (#games, src/ui/your-games.js, the Games board): over the list while it
-   is the address's target */
+/* Your games (#games, src/ui/your-games.js, the Games board): over the list while the
+   address is #games (src/main.js sets .games-open, pushed: src/ui/push.js) */
 .pick .home-games {
   display: none;
 }
-.pick .home-games:target {
+.pick .home-games.games-open {
   display: grid;
   gap: 10px;
-  position: absolute;
+  /* fixed: the list may be scrolled, and it keeps its place under the page */
+  position: fixed;
+  z-index: 2;
   inset: 0;
   width: auto;
   padding: calc(var(--safe-top) + 18px) calc(var(--safe-right) + 18px)
@@ -4601,7 +4603,7 @@ body.home
   background: var(--paper);
   overflow-y: auto;
 }
-.pick .home-games:target > * {
+.pick .home-games.games-open > * {
   width: min(680px, 100%);
   margin-inline: auto;
 }
@@ -7589,4 +7591,68 @@ button.you-row {
 }
 .opt.opt-wide > .seg > .seg-btn {
   flex: 1 1 0;
+}
+
+/* ---------- push navigation (src/ui/push.js; Jamie, 2026-12-11) ---------- */
+/* A page off Pick a pitch slides in from the right while what was there moves left,
+   and back out to the right: the View Transitions API, about 250 ms, ease-out. Where
+   the browser has none, or reduced motion is asked for, the page just swaps. */
+@keyframes push-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes push-out {
+  to {
+    transform: translateX(-30%);
+  }
+}
+@keyframes back-in {
+  from {
+    transform: translateX(-30%);
+  }
+}
+@keyframes back-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+:root[data-nav]::view-transition-old(root),
+:root[data-nav]::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: ease-out;
+  mix-blend-mode: normal;
+}
+:root[data-nav="push"]::view-transition-old(root) {
+  animation-name: push-out;
+}
+:root[data-nav="push"]::view-transition-new(root) {
+  z-index: 1;
+  animation-name: push-in;
+  box-shadow: none;
+}
+:root[data-nav="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation-name: back-out;
+}
+:root[data-nav="back"]::view-transition-new(root) {
+  animation-name: back-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Settings as a page off Pick a pitch (src/ui/settings.js openSettingsOver): the
+   page's own head and paper, so the card's box goes */
+.card.settings.settings-in-page {
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }

@@ -37,7 +37,12 @@ import {
   soloSaved,
 } from "./ui/cards.js";
 import { Menu } from "./ui/menu.js";
-import { openSettingsPage, prefsDevice } from "./ui/settings.js";
+import {
+  openSettingsPage,
+  openSettingsOver,
+  prefsDevice,
+} from "./ui/settings.js";
+import { slide } from "./ui/push.js";
 import { openProfilePage } from "./ui/profile-page.js";
 import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
@@ -642,6 +647,18 @@ async function bootHome() {
       })
       .catch((err) => console.warn("The account status did not show:", err));
   });
+  // the gear: Settings pushed in as a page over the list (src/ui/settings.js
+  // openSettingsOver), for every player; its /settings/ link stays for a new tab
+  document.querySelector("[data-home-gear]")?.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
+    e.preventDefault();
+    engineReady.then((eng) =>
+      openSettingsOver(ui, {
+        names: eng ? namesOf(eng) : null,
+        release: config.release?.text ? { text: config.release.text } : null,
+      }),
+    );
+  });
   // Your games (#games, src/ui/your-games.js): signed in, the account's log; a guest,
   // this device's games of today
   let homeAccount = null;
@@ -678,7 +695,43 @@ async function bootHome() {
   const showGames = () => {
     if (location.hash === "#games") games?.show();
   };
-  addEventListener("hashchange", showGames);
+  // Your games is pushed as a page (src/ui/push.js): it slides in from the right when
+  // the address turns to #games and back out when it leaves, by its BACK or the
+  // browser's. A class, not :target, shows it, so the list is still there to slide
+  // from when the browser's back has already changed the address.
+  const gamesEl = document.querySelector("[data-your-games]");
+  const gamesOpen = (on) => gamesEl?.classList.toggle("games-open", on);
+  let gamesFromList = false;
+  gamesOpen(location.hash === "#games");
+  addEventListener("hashchange", () => {
+    const on = location.hash === "#games";
+    if (!gamesEl || on === gamesEl.classList.contains("games-open")) {
+      showGames();
+      return;
+    }
+    if (on) gamesFromList = true;
+    slide(
+      () => {
+        gamesOpen(on);
+        if (on) {
+          showGames();
+          gamesEl.focus({ preventScroll: true });
+        }
+      },
+      { back: !on },
+    );
+  });
+  // its BACK goes back in the browser's history when the list opened it, so the
+  // browser's back after it does not open it again
+  gamesEl?.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a.games-back");
+    if (!a) return;
+    e.preventDefault();
+    if (gamesFromList) {
+      gamesFromList = false;
+      history.back();
+    } else location.hash = "";
+  });
   onProfile(() => showGames());
   gamesShow = (account) => {
     homeAccount = account;
