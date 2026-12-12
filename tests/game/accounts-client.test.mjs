@@ -352,6 +352,28 @@ browserTest(
       /Saint Paul/,
     );
 
+    // the browser's back closes the profile with what it opened over itself (the card
+    // editor, a confirm), and the list under it works again
+    for (const [open, shown] of [
+      ["account-card-edit", "card-editor"],
+      ["account-delete", "delete-confirm"],
+    ]) {
+      await page.click(`[data-test=${open}]`);
+      await page.waitForSelector(`[data-test=${shown}]`);
+      await page.goBack();
+      await page.waitForFunction(
+        () => !document.querySelector("[data-test=profile-page]"),
+      );
+      assert.equal(await count(page, shown), 0, `${shown} closed with it`);
+      assert.equal(
+        await page.evaluate(() => document.querySelector(".pick")?.inert),
+        false,
+        "the list works again",
+      );
+      await openProfile(page);
+    }
+    assert.ok(api.state.account, "nothing deleted");
+
     // signing out closes the profile page: back on the list, SIGN IN in the head
     await page.click("[data-test=account-signout]");
     await page.waitForSelector("[data-test=home-signin]");

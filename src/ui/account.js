@@ -154,6 +154,7 @@ export function overlay(root, body, { onClose = null, test = null } = {}) {
   scrim.addEventListener("pointerdown", (e) => {
     if (e.target === scrim) close();
   });
+  scrim.closeLayer = close;
   root.append(scrim);
   const quieted = [...root.children].filter((el) => el !== scrim && !el.inert);
   for (const el of quieted) el.inert = true;
