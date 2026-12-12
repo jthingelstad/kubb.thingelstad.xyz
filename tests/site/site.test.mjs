@@ -1054,7 +1054,7 @@ test("/support/: how to reach Jamie, the one page with an address, nothing not l
   );
   assert.match(
     html,
-    /Choose NEW PITCH in <a href="\/#play">the game<\/a>, then share the pitch link/,
+    /Choose Start a pitch on the <a href="\/#play">home page<\/a> or NEW PITCH in the game, then share the pitch link/,
   );
   assert.match(html, /tap PLAY ONLINE, then START A PITCH, then SHARE\./);
   // the pages it points at
