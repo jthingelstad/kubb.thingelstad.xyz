@@ -1148,9 +1148,8 @@ export class Game {
       t.ops.push(action);
       return null;
     }
-    const snap = this.engine.snapshot();
+    const { snap, hash } = this.engine.snapshotWithHash();
     t.actions.push(action);
-    const hash = this.engine.hash().hash;
     t.hashes.push(hash);
     t.before = t.now;
     t.now = snap;

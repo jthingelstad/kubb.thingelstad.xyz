@@ -327,6 +327,11 @@ export class Engine {
       ? this.call("snapshotTransfer", { snap: snapshot }).snap
       : snapshot;
   }
+  // Keep the canonical snapshot opaque, including the Lua number spellings.
+  snapshotWithHash() {
+    if (this.has("snapshotWithHash")) return this.call("snapshotWithHash");
+    return { snap: this.snapshot(), ...this.hash() };
+  }
   hash() {
     return this.call("hash");
   }

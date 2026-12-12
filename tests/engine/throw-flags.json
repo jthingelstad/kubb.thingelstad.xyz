@@ -1,0 +1,107 @@
+[
+  {
+    "result": { "ruling": { "code": "in", "short": "ALL IN" } },
+    "flag": "ALL IN"
+  },
+  {
+    "result": {
+      "ruling": {
+        "code": "inForNow",
+        "short": "IN FOR NOW",
+        "parts": [{ "code": "inForNow" }]
+      }
+    },
+    "flag": "IN FOR NOW"
+  },
+  {
+    "result": { "ruling": { "code": "outForNow", "short": "OUT FOR NOW" } },
+    "flag": "OUT FOR NOW"
+  },
+  {
+    "result": {
+      "ruling": {
+        "code": "rethrow",
+        "short": "OUT: THROW AGAIN",
+        "parts": [{ "code": "rethrow" }]
+      }
+    },
+    "flag": "OUT: THROW AGAIN"
+  },
+  {
+    "result": {
+      "ruling": { "code": "punish", "short": "OUT TWICE: PUNISHMENT" }
+    },
+    "flag": "OUT TWICE: PUNISHMENT"
+  },
+  {
+    "result": {
+      "ruling": {
+        "code": "rescue",
+        "short": "RESCUE",
+        "parts": [{ "code": "rescue" }]
+      }
+    },
+    "flag": "RESCUE"
+  },
+  {
+    "result": {
+      "ruling": { "code": "lowered", "short": "ON A KUBB: LOWERED" }
+    },
+    "flag": "ON A KUBB: LOWERED"
+  },
+  {
+    "result": {
+      "ruling": {
+        "code": "ownHalf",
+        "short": "OWN HALF HIT: KUBB OUT",
+        "parts": [{ "code": "ownHalf" }]
+      }
+    },
+    "flag": "OWN HALF HIT: KUBB OUT"
+  },
+  {
+    "result": {
+      "ruling": { "code": "ownHalfOut", "short": "OWN HALF HIT: KUBB OUT" }
+    },
+    "flag": "OWN HALF HIT: KUBB OUT"
+  },
+  {
+    "result": {
+      "ruling": {
+        "code": "placed",
+        "short": "OUT TWICE: PLACED",
+        "parts": [{ "code": "placed" }]
+      }
+    },
+    "flag": "OUT TWICE: PLACED"
+  },
+  {
+    "result": {
+      "ruling": {
+        "code": "field",
+        "parts": [{ "code": "field" }, { "code": "rescue" }],
+        "short": "RESCUE"
+      }
+    },
+    "flag": "RESCUE"
+  },
+  {
+    "result": {
+      "flag": "1 DOWN",
+      "ruling": { "code": "ownHalf", "short": "OWN HALF HIT" }
+    },
+    "flag": "1 DOWN"
+  },
+  {
+    "result": { "ruling": { "code": "kingKubb", "short": "KING DOWN" } },
+    "flag": null
+  },
+  { "result": { "restText": "35 CM AWAY" }, "flag": null },
+  {
+    "result": {
+      "flag": "HELICOPTER",
+      "ruling": { "code": "helicopterCounts", "short": "MISS" }
+    },
+    "flag": "MISS"
+  }
+]
