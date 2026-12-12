@@ -56,15 +56,15 @@ export const STEPS = [
   {
     touch: [
       "Tap on the solid mark",
-      "Tap anywhere as the ring crosses the yellow mark. Too early throws low. Too late throws high.",
+      "Tap anywhere as the ring crosses the solid mark. Too early throws low. Too late throws high.",
     ],
     mouse: [
       "Tap on the solid mark",
-      "Click anywhere, or press Space, as the ring crosses the yellow mark. Too early throws low. Too late throws high.",
+      "Click anywhere, or press Space, as the ring crosses the solid mark. Too early throws low. Too late throws high.",
     ],
     oneKey: [
       "Tap on the solid mark",
-      "Press Space one more time as the ring crosses the yellow mark. Too early throws low. Too late throws high.",
+      "Press Space one more time as the ring crosses the solid mark. Too early throws low. Too late throws high.",
     ],
     part: "tap",
   },

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.15",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "HOW TO THROW calls it the solid mark all the way through, the same words the bar shows."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.14",
     "date": "2026-12-11",
     "engine": "3.0.3",
