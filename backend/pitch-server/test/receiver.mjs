@@ -52,6 +52,7 @@ export async function receiver(request) {
     if (c.recordPitch)
       state.records.set(c.recordPitch, {
         record: c.record ?? null,
+        status: c.recordStatus ?? 200,
         delayMs: c.recordDelayMs ?? 0,
       });
     return json({ ok: true });
@@ -89,7 +90,7 @@ export async function receiver(request) {
     state.reads.push({ pitch: msg.pitch, k: msg.k });
     const r = state.records.get(msg.pitch);
     if (r?.delayMs) await new Promise((res) => setTimeout(res, r.delayMs));
-    return json({ ok: true, pitch: r?.record ?? null });
+    return json({ ok: true, pitch: r?.record ?? null }, r?.status ?? 200);
   }
   state.attempts.push({ key, pitch: msg.pitch, k: msg.k, topic: msg.topic });
   if (key !== `${msg.pitch}:${msg.made}:${msg.k}`)
