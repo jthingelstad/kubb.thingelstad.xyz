@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { flagFor } from "../../src/game/rulings.js";
 import { Engine } from "../../src/engine/index.js";
 import path from "node:path";
 import {
@@ -103,4 +104,26 @@ test("wasmoon is exactly 1.16.0, the engine's reference platform", () => {
     JSON.parse(read("node_modules/wasmoon/package.json")).version,
     "1.16.0",
   );
+});
+
+// The same recording fragments as ThrowingWoodKit's ThrowFlagTests.
+test("throw flags agree with the shared Apple fixtures", () => {
+  const examples = JSON.parse(read("tests/engine/throw-flags.json"));
+  assert.ok(examples.length >= 15);
+  for (const { result, flag } of examples) assert.equal(flagFor(result), flag);
+});
+
+test("capture the snapshot and hash together only when advertised", async () => {
+  const e = await Engine.create({ sources });
+  e.newMatch({ seed: 3, start: START });
+  const expected = { snap: e.snapshot(), ...e.hash() };
+  assert.deepEqual(e.snapshotWithHash(), expected);
+  const calls = [];
+  const newest = new Engine(null, (method) => {
+    calls.push(method);
+    return JSON.stringify(expected);
+  });
+  newest.features = ["snapshotWithHash"];
+  assert.deepEqual(newest.snapshotWithHash(), expected);
+  assert.deepEqual(calls, ["snapshotWithHash"]);
 });

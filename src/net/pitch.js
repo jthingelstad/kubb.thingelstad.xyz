@@ -2930,8 +2930,7 @@ export class Pitch {
     this.control = this.controlHere();
     this.game.seat = this.seatFor(this.control);
     this.game.newMatch(opts);
-    const snap = this.game.engine.snapshot();
-    const hash = this.game.engine.hash().hash;
+    const { snap, hash } = this.game.engine.snapshotWithHash();
     this.speak(mm);
     this.note("start-on", mm);
     // The document gets the match's header (who plays, the computer, the host, the
