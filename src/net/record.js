@@ -114,11 +114,17 @@ export function gameMessage(record, { id = 1, limits = GAME_LIMITS } = {}) {
 // POST /api/game with the message's `g`. `credentials` "same-origin" while badges are
 // on (socialOn("badges")): a signed-in player's cookie goes with it, and the api counts
 // the match toward their badges (backend/api/API.md "Badges"); "omit" otherwise.
-export async function sendGame({ url, message, fetch, credentials = "omit" }) {
+export async function sendGame({
+  url,
+  message,
+  fetch,
+  credentials = "omit",
+  forAccount,
+}) {
   await apiCall({
     base: url,
     call: "game",
-    body: { g: message.g },
+    body: { g: message.g, forAccount },
     credentials,
     ...(fetch ? { fetch } : {}),
   });

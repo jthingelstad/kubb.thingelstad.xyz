@@ -441,6 +441,11 @@ for (const kind of ["memory", "dynamo"]) {
     const claim = (who, body) =>
       s.call("POST", "/account/claim", { cookie: who.cookie, body });
     const proof = seatProof(CODE, 1, GUEST_KEY);
+    assert.equal(
+      (await claim(o, { pitch: CODE, n: 1, proof, forAccount: g.id })).json
+        .error,
+      "account-changed",
+    );
     // signed out, bad shapes, a proof of no seat
     assert.equal(
       (
@@ -737,6 +742,13 @@ for (const kind of ["memory", "dynamo"]) {
     });
     const send = (body, cookie) =>
       s.call("POST", "/game", { body, ...(cookie ? { cookie } : {}) });
+    const transfer = { ...game(), forAccount: a.id };
+    assert.equal((await send(transfer)).json.error, "account-changed");
+    assert.equal(
+      (await send({ ...transfer, forAccount: "another" }, a.cookie)).json.error,
+      "account-changed",
+    );
+    assert.equal((await rows(s.store, a.id, "match#device#")).length, 0);
     const first = await send(game(), a.cookie);
     assert.equal(first.status, 200);
     // the match kept is a game with a tag (API.md "Tags")
@@ -750,7 +762,14 @@ for (const kind of ["memory", "dynamo"]) {
     assert.deepEqual(job.game.actions, [{ type: "throw" }]);
     // the same match sent again, later (a retry): kept once, counted once
     s.advance(1000);
-    const again = await send(game(), a.cookie);
+    const put = s.store.put;
+    s.store.put = async (row, ...rest) => {
+      if (row.sk.startsWith("log#")) throw new Error("offline");
+      return put.call(s.store, row, ...rest);
+    };
+    assert.equal((await send(transfer, a.cookie)).status, 503);
+    s.store.put = put;
+    const again = await send(transfer, a.cookie);
     assert.equal(again.status, 200);
     assert.equal(again.json.tag, first.json.tag);
     assert.equal((await rows(s.store, a.id, "match#device#")).length, 1);
@@ -792,7 +811,7 @@ for (const kind of ["memory", "dynamo"]) {
     );
     assert.equal(s.engine.jobs.length, before);
     assert.equal((await rows(s.store, a.id, "match#")).length, 1);
-    assert.equal(s.games.length, 6);
+    assert.equal(s.games.length, 7);
     // the engine refusing the log keeps nothing, and the match is kept all the same
     s.engine.rule.facts = { ok: false, why: "does-not-replay" };
     assert.equal((await send(game(), a.cookie)).status, 200);

@@ -93,6 +93,7 @@ test("signed in: each sent once, then forgotten", async () => {
   const sent = [];
   const claims = [];
   const kept = await sendGuestGames({
+    forAccount: "anna",
     url: "http://127.0.0.1/api",
     now: NOW,
     store: s,
@@ -101,10 +102,78 @@ test("signed in: each sent once, then forgotten", async () => {
   });
   assert.equal(kept, 2);
   assert.deepEqual(sent, [{ a: 1 }]);
-  assert.deepEqual(claims, [{ pitch: "abc", n: 2, proof: PROOF }]);
+  assert.deepEqual(claims, [
+    { pitch: "abc", n: 2, proof: PROOF, forAccount: "anna" },
+  ]);
   assert.deepEqual(guestGamesToday(NOW, s), []);
   assert.equal(
-    await sendGuestGames({ url: "http://127.0.0.1/api", now: NOW, store: s }),
+    await sendGuestGames({
+      forAccount: "anna",
+      url: "http://127.0.0.1/api",
+      now: NOW,
+      store: s,
+    }),
     0,
   );
+});
+
+test("an interruption leaves only unfinished games for the same player today", async () => {
+  const s = store();
+  keepGuestGame({ kind: "pitch", code: "abc", n: 1, proof: PROOF }, NOW - 2, s);
+  keepGuestGame({ kind: "device", message: { g: 1 } }, NOW - 1, s);
+  const opts = { url: "/api", now: NOW, store: s, forAccount: "anna" };
+  const seen = [];
+  const again = async ({ message, forAccount }) => {
+    seen.push([message.g, forAccount]);
+    return true;
+  };
+  const first = sendGuestGames({
+    ...opts,
+    resend: async () => {
+      keepGuestGame({ kind: "device", message: { g: 2 } }, NOW, s);
+      throw new Error("offline");
+    },
+    claim: async () => {
+      throw { code: "not-yet" };
+    },
+  });
+  assert.equal(await first, 0);
+  assert.deepEqual(
+    guestGamesToday(NOW, s).map((g) => g.message.g),
+    [2],
+  );
+  assert.equal(
+    await sendGuestGames({ ...opts, forAccount: "jo", resend: again }),
+    1,
+  );
+  assert.equal(
+    await sendGuestGames({
+      ...opts,
+      resend: again,
+      claim: async () => ({ pending: true }),
+    }),
+    2,
+  );
+  assert.deepEqual(seen, [
+    [2, "jo"],
+    [1, "anna"],
+  ]);
+  assert.deepEqual(s.get("guestGames"), []);
+});
+
+test("a failed reservation sends nothing", async () => {
+  const s = store();
+  keepGuestGame({ kind: "device", message: { g: 1 } }, NOW, s);
+  s.set = () => {};
+  let sent = false;
+  await sendGuestGames({
+    url: "/api",
+    now: NOW,
+    store: s,
+    forAccount: "anna",
+    resend: async () => {
+      sent = true;
+    },
+  });
+  assert.equal(sent, false);
 });

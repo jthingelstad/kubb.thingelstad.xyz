@@ -761,9 +761,10 @@ function loadProfileOnce() {
 let gamesAgain = () => {};
 // A guest's games of today go with them once they sign in (the Games board; src/net/
 // guest-games.js): each time the page learns someone is signed in.
-onSignedIn(() => {
+onSignedIn((account) => {
   if (!socialOn("accounts") || !apiUrl()) return;
   sendGuestGames({
+    forAccount: account.id,
     url: apiUrl(),
     claim: (b) => badgesApi({ base: apiUrl() }).claim(b),
   })

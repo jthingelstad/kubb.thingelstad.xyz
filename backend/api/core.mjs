@@ -299,6 +299,12 @@ export function createApi({
 
   async function game(req, msg) {
     const g = checkGame(msg, req.body.length, limits);
+    // A guest transfer may cross a sign-out or a change of cookie in another tab.
+    // Resolve the session once. The supplied id only narrows who may keep the game.
+    const transfer = msg.forAccount !== undefined;
+    const owner = transfer ? await account?.sessionAccount(req) : null;
+    if (transfer && (!owner || owner !== msg.forAccount))
+      throw new ApiError("account-changed", "The signed-in player changed.");
     if (!recordGame)
       throw new ApiError("unavailable", "Matches are not kept here.");
     const t = now();
@@ -315,9 +321,10 @@ export function createApi({
     // with the session's cookie, never a Kid match; a failure is logged and the match
     // is kept all the same. A match the account keeps gets its tag (API.md "Tags").
     let tag = null;
+    let logged = false;
     if (badger && account) {
       try {
-        const acct = await account.sessionAccount(req);
+        const acct = owner ?? (await account.sessionAccount(req));
         if (acct) {
           const kept = await badger.deviceGame({ acct, g });
           log({ event: "badges", kind: "device", badges: kept });
@@ -326,7 +333,11 @@ export function createApi({
             tag = await account.tags.assign(deviceGameTarget(acct, mk));
             // the Backyard's game in the account's log (API.md "Your games")
             try {
-              await account.deviceLogged?.(acct, mk, gameFacts(g).level);
+              logged = await account.deviceLogged?.(
+                acct,
+                mk,
+                gameFacts(g).level,
+              );
             } catch (error) {
               failed("games log", error);
             }
@@ -336,6 +347,11 @@ export function createApi({
         failed("badges", error);
       }
     }
+    if (transfer && !logged)
+      throw new ApiError(
+        "unavailable",
+        "The game could not be added to Your games yet.",
+      );
     return json(200, { ok: true, ...(tag ? { tag } : {}) });
   }
 

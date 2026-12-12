@@ -13,7 +13,7 @@
 //
 //   keepGuestGame(game, now)          after a guest's game ends
 //   guestGamesToday(now)              newest first, today's (this device's day)
-//   sendGuestGames({ url, claim })    signed in: each sent once, then forgotten;
+//   sendGuestGames({ url, claim, forAccount })    signed in: retry until kept today;
 //                                     resolves how many were kept
 //
 // A line: { kind: "device" | "pitch", at (ms, its end), won (true | false | null),
@@ -21,7 +21,7 @@
 // message? }. At most MOST_KEPT a day; a record over MESSAGE_MOST bytes is shown but
 // not kept to send.
 import { prefs } from "../game/prefs.js";
-import { resendGame } from "./record.js";
+import { sendGame } from "./record.js";
 
 export const MOST_KEPT = 8;
 export const MESSAGE_MOST = 300 * 1024;
@@ -56,6 +56,7 @@ function clean(g) {
           }
         : null,
   };
+  if (typeof g.owner === "string" && g.owner) out.owner = g.owner;
   if (g.kind === "pitch") {
     if (typeof g.code !== "string" || !Number.isInteger(g.n)) return null;
     out.code = g.code;
@@ -74,12 +75,20 @@ function all(store) {
   return (Array.isArray(list) ? list : []).map(clean).filter(Boolean);
 }
 
-export function guestGamesToday(now = Date.now(), store = prefs) {
+function current(now, store) {
   const today = dayOf(now);
   return all(store)
     .filter((g) => dayOf(g.at) === today)
     .sort((a, b) => b.at - a.at);
 }
+
+export function guestGamesToday(now = Date.now(), store = prefs) {
+  return current(now, store).filter((g) => !g.owner);
+}
+
+const same = (x, g) =>
+  x.kind === g.kind &&
+  (g.kind === "pitch" ? x.code === g.code && x.n === g.n : x.at === g.at);
 
 export function keepGuestGame(game, now = Date.now(), store = prefs) {
   const g = clean({ ...game, at: game?.at ?? now });
@@ -95,58 +104,79 @@ export function keepGuestGame(game, now = Date.now(), store = prefs) {
     })()
   )
     delete g.message;
-  const same = (x) =>
-    x.kind === g.kind &&
-    (g.kind === "pitch" ? x.code === g.code && x.n === g.n : x.at === g.at);
-  const list = [g, ...guestGamesToday(now, store).filter((x) => !same(x))];
-  store.set(KEY, list.slice(0, MOST_KEPT));
+  const games = current(now, store);
+  if (games.some((x) => x.owner && same(x, g))) return;
+  store.set(KEY, [g, ...games.filter((x) => !same(x, g))].slice(0, MOST_KEPT));
 }
 
 export function forgetGuestGames(store = prefs) {
   store.set(KEY, []);
 }
 
-// Signed in now: each of today's guest games sent once for the account. claim({ pitch,
-// n, proof }) is the badges api's (src/net/badges.js); a game that fails is dropped all
-// the same (the api refuses a claim after 7 days, and a game it has not kept whole is
-// rare): the list is forgotten either way, so nothing is sent twice from here.
-let sending = null;
+// Reserve before sending. A later login can only resume its own unfinished games.
+// Re-read after each request so a game added while waiting is never erased.
+function reserve(store, now, owner) {
+  const list = current(now, store).filter((g) => g.message || g.proof);
+  for (const g of list) g.owner ??= owner;
+  store.set(KEY, list);
+  return current(now, store).filter((g) => g.owner === owner);
+}
+
+const sending = new Map();
 export function sendGuestGames({
   url,
   claim,
+  forAccount,
   now = Date.now(),
   store = prefs,
-  resend = resendGame,
+  resend = sendGame,
 }) {
-  if (sending) return sending;
-  const list = guestGamesToday(now, store);
-  if (!list.length || !url) return Promise.resolve(0);
-  forgetGuestGames(store);
-  sending = (async () => {
+  if (!url || !forAccount) return Promise.resolve(0);
+  if (sending.has(forAccount)) return sending.get(forAccount);
+  const work = (async () => {
+    const bind = () => reserve(store, now, forAccount);
+    const list = globalThis.navigator?.locks
+      ? await globalThis.navigator.locks.request("kubb:guestGames", bind)
+      : bind();
     let kept = 0;
     for (const g of list) {
       try {
-        if (g.kind === "device" && g.message) {
+        if (g.kind === "device") {
           if (
-            await resend({
+            !(await resend({
               url,
               message: g.message,
               credentials: "same-origin",
-            })
+              forAccount,
+            }))
           )
-            kept++;
-        } else if (g.kind === "pitch" && g.proof && claim) {
-          await claim({ pitch: g.code, n: g.n, proof: g.proof });
-          kept++;
+            continue;
+        } else {
+          if (!claim) continue;
+          await claim({ pitch: g.code, n: g.n, proof: g.proof, forAccount });
         }
+        kept++;
       } catch (err) {
-        // claimed already (the badge strip's SIGN IN kept it) counts as kept
-        if (err?.code === "claimed") kept++;
+        // A claimed seat might belong to someone else. Never count it as a new save.
+        if (
+          ![
+            "claimed",
+            "expired",
+            "bad-proof",
+            "not-yours",
+            "bad-message",
+            "too-big",
+          ].includes(err?.code)
+        )
+          continue;
       }
+      store.set(
+        KEY,
+        all(store).filter((x) => x.owner !== forAccount || !same(x, g)),
+      );
     }
     return kept;
-  })().finally(() => {
-    sending = null;
-  });
-  return sending;
+  })().finally(() => sending.delete(forAccount));
+  sending.set(forAccount, work);
+  return work;
 }

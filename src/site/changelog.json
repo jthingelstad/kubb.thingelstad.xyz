@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.19",
+    "date": "2026-12-12",
+    "engine": "3.0.3",
+    "notes": [
+      "If a connection drops while you sign in, the game tries again to save today\u2019s guest games the next time you open it with the same account."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.18",
     "date": "2026-12-12",
     "engine": "3.0.3",

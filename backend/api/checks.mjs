@@ -134,6 +134,7 @@ const STATUS = {
   "bad-king": 400,
   "bad-city": 400,
   "no-card": 409,
+  "account-changed": 409,
   "signed-out": 401,
   expired: 404,
   "slow-down": 429,
