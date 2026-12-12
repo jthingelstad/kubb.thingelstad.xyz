@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.13",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "HOW TO THROW shows the throw you really use now: the light bar, the stripes and the yellow mark, with a finger doing each step."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.12",
     "date": "2026-12-11",
     "engine": "3.0.3",

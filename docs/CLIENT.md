@@ -125,7 +125,16 @@ the landing page's PLAY NOW) always starts at once: with no kept match options
 (`soloKept`) on `FIRST_MATCH` (Park, a Beginner bot, 2-4-6, by hand, no wind), and those
 options are kept; otherwise on the kept options and lineup. `?solo=1` opens the Backyard
 lobby. The HOW TO THROW overlay
-(four steps, an animated dial) shows on the first visit and from the menu; `?nohowto` skips it.
+(four steps: pull back, let go, tap on the solid mark, aim if you like) shows on the first
+visit, from MENU and from a pitch's welcome card; `?nohowto` skips it. Its picture is the
+game's own throw display, drawn by `drawThrowGhost` (`src/render/throw-hud.js`, the idle
+ghost's call) on a patch of the pitch's green, with the player's bands
+(`Game.throwBands`), Throw side and Throw setting, a finger beside the bar on touch and on
+it with a mouse; each step plays its part of the ghost's timeline (`ghostWindow`) and the
+last plays the whole gesture. Its words follow the input: touch, a mouse and keys, or One
+key's three presses. Until web 3.0.13 it drew the 1.x linear meter (Jamie, 2026-12-11:
+"this dialog shows the OLD 1.x throwing controls"); `tests/ui/howto.test.mjs` holds the
+picture to `drawThrowGhost` call for call, and the meter's drawing is gone from the code.
 
 ## Files
 
@@ -175,7 +184,7 @@ lobby. The HOW TO THROW overlay
 | `src/net/record.js`                                                                          | What a solo or watch match's record carries and how it is sent (`POST /api/game`).                                                                                                                                                                           |
 | `src/replay/player.js`, `src/replay/fetch.js`                                                | The replay player (`ReplayPlayer`, `startReplay`) and `fetchReplay`, a pitch's kept replay by its code (below).                                                                                                                                              |
 | `src/ui/reel.js`, `src/net/reel.js`                                                          | MAKE A HIGHLIGHT REEL: the button and its card (DOM), and the card's states, words and requests (pure, `tests/net/reel-client.test.mjs`); "Highlight reels", below.                                                                                          |
-| `src/ui/howto.js`                                                                            | The HOW TO THROW overlay.                                                                                                                                                                                                                                    |
+| `src/ui/howto.js`                                                                            | The HOW TO THROW overlay over the game's own throw display.                                                                                                                                                                                                  |
 | `src/ui/dom.js`                                                                              | `h()` and `button()`.                                                                                                                                                                                                                                        |
 | `public/game.css`                                                                            | The game pages' styles, linked by `src/site/pages.mjs` after the site's.                                                                                                                                                                                     |
 | `tests/game/`                                                                                | Among them `layout.test.mjs` (pure), `client.test.mjs` and `multiplayer.test.mjs` (Playwright); `browser.mjs` is their helper.                                                                                                                               |

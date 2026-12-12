@@ -2026,17 +2026,14 @@ body.game {
 }
 .howto-body {
   display: grid;
-  grid-template-columns: 180px 1fr;
+  grid-template-columns: 240px 1fr;
   gap: 14px;
   align-items: center;
 }
+/* the throw's heads-up bar on a patch of pitch (src/ui/howto.js) */
 .howto-dial {
-  width: 180px;
-  height: 200px;
-}
-/* the linear meter's picture (MENU, Meter) */
-.howto-dial.linear {
-  height: 250px;
+  width: 240px;
+  height: 260px;
 }
 
 /* the raise and punishment panels: at the bottom, the pitch above */
@@ -3981,14 +3978,11 @@ body.embed .replay-controls {
     margin-top: 4px;
   }
   .howto-body {
-    grid-template-columns: 140px 1fr;
+    grid-template-columns: 180px 1fr;
   }
   .howto-dial {
-    width: 140px;
-    height: 156px;
-  }
-  .howto-dial.linear {
-    height: 194px;
+    width: 180px;
+    height: 195px;
   }
   .center {
     top: calc(var(--safe-top) + 64px);

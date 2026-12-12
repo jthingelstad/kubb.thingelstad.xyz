@@ -3251,6 +3251,14 @@ export class Game {
     } else if (!wide) {
       this.drawMap(aim, this.viewData?.minimap?.pieces || this.items);
       const st = { ...dial, grabbed: false };
+      // the bands of this player's throw now, for HOW TO THROW's picture (src/ui/howto.js)
+      if (!watching && dial?.powerLo != null && dial?.releaseLo != null)
+        this.throwBands = {
+          powerLo: dial.powerLo,
+          powerHi: dial.powerHi,
+          releaseLo: dial.releaseLo,
+          releaseHi: dial.releaseHi,
+        };
       const nudge = this.nudgeFor(dt, st, may && !watching);
       if (watching && !st.prompt) st.prompt = "WATCH";
       if (watching) {
