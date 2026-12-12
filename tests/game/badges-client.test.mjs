@@ -205,7 +205,6 @@ browserTest(
         ?.textContent.includes("check passed"),
     );
     await page.fill("[data-test=signin-email]", "player@example.com");
-    await page.check("[data-test=signin-13]");
     await page.click("[data-test=signin-send]");
     await page.waitForSelector("[data-test=signin-code]");
     await page.fill("[data-test=signin-code]", "123456");

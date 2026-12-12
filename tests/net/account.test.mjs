@@ -1,6 +1,7 @@
 // Accounts' api client (src/net/account.js), against a fake api: the contract's routes,
 // methods and bodies, the cookie carried on the page's own origin, the sheet's rule
-// that SEND stays off until "I'm 13 or older" is ticked and the address looks right.
+// that SEND stays off until the address looks right and the check passed. No age
+// question (Jamie, 2026-12-11): start never sends over13.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -16,12 +17,9 @@ import {
 } from "../../src/net/account.js";
 import { startCounts } from "../../src/net/counts.js";
 
-test("SEND stays off until the box is ticked, the address looks right and the check passed", () => {
-  const ok = { email: "player@example.com", over13: true, turnstile: "tok" };
+test("SEND stays off until the address looks right and the check passed", () => {
+  const ok = { email: "player@example.com", turnstile: "tok" };
   assert.equal(canSend(ok), true);
-  assert.equal(canSend({ ...ok, over13: false }), false);
-  assert.equal(canSend({ ...ok, over13: undefined }), false);
-  assert.equal(canSend({ ...ok, over13: "true" }), false);
   assert.equal(canSend({ ...ok, turnstile: null }), false);
   for (const email of [
     "",
@@ -138,7 +136,6 @@ test("each call is the contract's route and method, with the cookie", async () =
     await api.start({
       email: " player@example.com ",
       turnstile: "tok",
-      over13: true,
       newsletter: false,
     }),
     { sent: true },
@@ -146,7 +143,6 @@ test("each call is the contract's route and method, with the cookie", async () =
   assert.deepEqual(calls.at(-1).body, {
     email: "player@example.com",
     turnstile: "tok",
-    over13: true,
     newsletter: false,
   });
   assert.deepEqual(await api.link("t".repeat(20)), { email: account.email });
@@ -194,14 +190,15 @@ test("each call is the contract's route and method, with the cookie", async () =
 test("signed out is null; every other refusal is the api's code in the game's words", async () => {
   const { api } = fakeApi({
     "GET /api/account": [401, { error: "signed-out" }],
-    "POST /api/account/start": [400, { error: "not-13" }],
+    "POST /api/account/start": [400, { error: "bad-email" }],
     "POST /api/account/verify": [400, { error: "bad-code" }],
     "GET /api/account/link": [404, { error: "expired" }],
   });
   assert.equal(await api.me(), null);
   await assert.rejects(
-    api.start({ email: "a@b.cd", turnstile: "x", over13: false }),
-    (err) => err.code === "not-13" && /13 and older/.test(accountWords(err)),
+    api.start({ email: "a@b.cd", turnstile: "x" }),
+    (err) =>
+      err.code === "bad-email" && /does not look like/.test(accountWords(err)),
   );
   await assert.rejects(api.verify({ email: "a@b.cd", code: "000000" }), {
     code: "bad-code",

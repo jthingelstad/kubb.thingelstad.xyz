@@ -89,7 +89,7 @@ function setup({
   }
   async function signIn(email) {
     const s = await call("POST", "/account/start", {
-      body: { email, turnstile: "ok", over13: true, newsletter: false },
+      body: { email, turnstile: "ok", newsletter: false },
     });
     assert.equal(s.status, 202);
     const token = /#t=([A-Za-z0-9_-]+)/.exec(mails.at(-1).text)[1];

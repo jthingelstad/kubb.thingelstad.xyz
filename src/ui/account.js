@@ -8,15 +8,14 @@
 //                   newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA and
 //                   DELETE ACCOUNT
 //   openSignIn(root, { api, turnstile, onSignedIn })
-//                   the sign-in sheet: email, "I'm 13 or older" (unticked; SEND stays
-//                   off until it is ticked and the address looks right), the newsletter
-//                   (unticked), the Turnstile check, then the six-digit code
+//                   the sign-in sheet: email (SEND stays off until the address looks
+//                   right), the newsletter (unticked), the Turnstile check, then the
+//                   six-digit code
 //   openCardEditor(root, { api, names, engine, account, name, first, onSaved })
 //                   the player card: the name row, the nine kings, a city search
 //                   (optional since 2.1.2: REMOVE takes it off)
 //
-// Accounts are optional and for players 13 and older; no birth date is asked or kept.
-// The card's name is generated, its king is picked, and its city is picked from the
+// Accounts are optional, and nothing about age is asked (Jamie, 2026-12-11). The card's name is generated, its king is picked, and its city is picked from the
 // api's search answers. From 3.0, while socialOn("typedNames"), the player may type their
 // name instead (src/ui/typed-name.js); the api judges it before it is kept, and nothing
 // else typed here reaches another player.
@@ -69,7 +68,6 @@ export const ACCOUNT_TEXT = {
   sheetLead:
     "We send a six-digit code to your email. No player ever sees your email.",
   email: "Email",
-  over13: "I'm 13 or older",
   newsletter: "Send me the newsletter",
   send: "SEND CODE",
   notNow: "NOT NOW",
@@ -221,7 +219,6 @@ export function openSignIn(
       id: "signin-email",
     });
     email.value = value;
-    const over13 = check(T.over13, "signin-13");
     const news = check(T.newsletter, "signin-newsletter");
     const box = h("div.account-turnstile", { "data-test": "signin-turnstile" });
     const said = status("signin-status");
@@ -234,7 +231,6 @@ export function openSignIn(
     const update = () => {
       send.disabled = !canSend({
         email: email.value,
-        over13: over13.input.checked,
         turnstile: token,
       });
       send.classList.toggle("go", !send.disabled);
@@ -243,7 +239,6 @@ export function openSignIn(
     email.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !send.disabled) go();
     });
-    over13.input.addEventListener("change", update);
     body.replaceChildren(
       h("h2.display", T.sheetTitle),
       h("p.you-muted", T.sheetLead),
@@ -253,7 +248,6 @@ export function openSignIn(
         h("span.opt-label", T.email),
       ),
       email,
-      over13.el,
       news.el,
       box,
       said,
@@ -298,7 +292,6 @@ export function openSignIn(
         await api.start({
           email: address,
           turnstile: token,
-          over13: over13.input.checked,
           newsletter: news.input.checked,
         });
         widget?.remove();

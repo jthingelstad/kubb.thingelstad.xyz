@@ -564,8 +564,8 @@ work on a laptop.
 
 Accounts are optional (Jamie, 2026-12-08): every mode works without one. An account is an
 email address that no other player ever sees, and a player card (a generated name, one of
-the nine scene kings and a city) that the players on a pitch with you will see. They are
-for players 13 and older, asked by one unticked box and nothing kept about age. The code
+the nine scene kings and a city) that the players on a pitch with you will see. Nothing
+about age is asked (Jamie, 2026-12-11; `over13` is ignored, "Signing in"). The code
 is `accounts.mjs` (the rules), `accounts-store.mjs` (the table, in memory and on
 DynamoDB) and `accounts-services.mjs` (the mail, Turnstile, the newsletter and the city
 search, each behind a function the tests and the stand-in replace). Only the client
@@ -577,22 +577,22 @@ pitches stack with the table is applied. The web shows nothing about accounts un
 `/versions.json`'s `social.accounts` is `true` (the web's `src/net/social.js`). The Apple
 apps call none of them before 2.1.
 
-| Call                 | Method | Body or query                                    | Answer                                                            |
-| -------------------- | ------ | ------------------------------------------------ | ----------------------------------------------------------------- |
-| `account/start`      | POST   | `{ email, turnstile, over13: true, newsletter }` | `202 { sent: true }`                                              |
-| `account/link`       | GET    | `?t=<token>`                                     | `200 { email }`                                                   |
-| `account/verify`     | POST   | `{ token }` or `{ email, code }`                 | `200 { account, made }` and the cookie                            |
-| `account`            | GET    |                                                  | `200 { account }`                                                 |
-| `account/card`       | PUT    | `{ name, king, city }`                           | `200 { account }`                                                 |
-| `account/card-token` | POST   | (no body)                                        | `200 { card, expires }`                                           |
-| `account/newsletter` | PUT    | `{ on }`                                         | `200 { account }`                                                 |
-| `account/signout`    | POST   | `{ everywhere? }` (or no body)                   | `204`, the cookie cleared                                         |
-| `account/tv`         | POST   | (no body)                                        | `201 { code, poll, expires, every }`                              |
-| `account/tv/confirm` | POST   | `{ code }`                                       | `200 { confirmed: true }`                                         |
-| `account/tv/poll`    | POST   | `{ code, poll }`                                 | `200 { waiting: true }` or `200 { account, made }` and the cookie |
-| `account/export`     | GET    |                                                  | `200`, everything kept, as JSON                                   |
-| `account`            | DELETE |                                                  | `204`, the cookie cleared                                         |
-| `places`             | GET    | `?q=<text>`                                      | `200 { places: [city] }`                                          |
+| Call                 | Method | Body or query                      | Answer                                                            |
+| -------------------- | ------ | ---------------------------------- | ----------------------------------------------------------------- |
+| `account/start`      | POST   | `{ email, turnstile, newsletter }` | `202 { sent: true }`                                              |
+| `account/link`       | GET    | `?t=<token>`                       | `200 { email }`                                                   |
+| `account/verify`     | POST   | `{ token }` or `{ email, code }`   | `200 { account, made }` and the cookie                            |
+| `account`            | GET    |                                    | `200 { account }`                                                 |
+| `account/card`       | PUT    | `{ name, king, city }`             | `200 { account }`                                                 |
+| `account/card-token` | POST   | (no body)                          | `200 { card, expires }`                                           |
+| `account/newsletter` | PUT    | `{ on }`                           | `200 { account }`                                                 |
+| `account/signout`    | POST   | `{ everywhere? }` (or no body)     | `204`, the cookie cleared                                         |
+| `account/tv`         | POST   | (no body)                          | `201 { code, poll, expires, every }`                              |
+| `account/tv/confirm` | POST   | `{ code }`                         | `200 { confirmed: true }`                                         |
+| `account/tv/poll`    | POST   | `{ code, poll }`                   | `200 { waiting: true }` or `200 { account, made }` and the cookie |
+| `account/export`     | GET    |                                    | `200`, everything kept, as JSON                                   |
+| `account`            | DELETE |                                    | `204`, the cookie cleared                                         |
+| `places`             | GET    | `?q=<text>`                        | `200 { places: [city] }`                                          |
 
 The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
 me", "Watch a pitch"); they are closed the same way.
@@ -608,9 +608,9 @@ the vendored engine's `core/scenes.lua` by a test). A body is at most 4 KB.
 ### Signing in
 
 `account/start` checks the address (one plain address, at most 254 characters, kept in
-lower case: else `400 bad-email`), that `over13` is exactly `true` (`400 not-13`), and
-the Cloudflare Turnstile token, server side with the secret key (the widget's site key
-is public and in the web code). `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`)
+lower case: else `400 bad-email`) and the Cloudflare Turnstile token, server side with the secret key (the widget's site key
+is public and in the web code). There is no age question (Jamie, 2026-12-11: the 13+ box went with kid mode): `over13`, which
+older clients send (App Store 3.0.0), is optional and ignored. `TURNSTILE_MODE` (the pitches stack's `TurnstileMode`)
 is `observe` by default: the answer is logged and nothing is refused. With `enforce`, a
 token that does not pass, is missing or could not be checked is `400 turnstile`.
 Turnstile is the website's alone (Jamie, 2026-12-09: "We don't need bot check for iPhone
@@ -1514,7 +1514,7 @@ the account's own rows, its kept matches, badges and seasons among them ("Badges
 400, `bad-signature` 401, `forbidden` 403 (an origin not allowed, or a call without the
 origin key while the gate is on), `not-found` 404, `method` 405, `too-big` 413,
 `too-many` 429 (a day's cap on `game` or `report`), `failed` 500, `unavailable` 503.
-The account calls add `bad-email`, `not-13`, `turnstile`, `bad-code`, `bad-name`,
+The account calls add `bad-email`, `turnstile`, `bad-code`, `bad-name`,
 `bad-king` and `bad-city` 400, `signed-out` 401, `expired` 404, `slow-down` 429 and
 `accounts-off` 503 ("Accounts"). Badges add `bad-proof` 400, `not-yours` 403, `claimed`
 and `not-yet` 409 and `badges-off` 503 ("Badges"). The pitch record adds `bad-mode` and `bad-pin` 400,

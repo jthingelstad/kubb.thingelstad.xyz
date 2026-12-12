@@ -1310,9 +1310,9 @@ works as before without one.
   out. Your games and badges stay.", SIGN OUT EVERYWHERE.
 - **The sign-in sheet** (`openSignIn`, the SignIn board's steps 1 and 2): "Sign in", "We
   send a six-digit code to your email. No player ever sees your email.", Email, one
-  unticked "I'm 13 or older" box (no birth date is asked or kept), one unticked "Send me
-  the newsletter" box, and Cloudflare Turnstile; NOT NOW and SEND CODE. SEND CODE stays
-  off until the address looks right, the box is ticked and the check has passed
+  unticked "Send me the newsletter" box, and Cloudflare Turnstile; NOT NOW and SEND CODE.
+  Nothing about age is asked (Jamie, 2026-12-11). SEND CODE stays off until the address
+  looks right and the check has passed
   (`canSend` in `src/net/account.js`). The Turnstile script (`src/net/turnstile.js`) is
   loaded only when the sheet opens, with the page's `config.turnstile`: the real site key
   in the deploy build, Cloudflare's always-pass test key in every other (`turnstileKey`

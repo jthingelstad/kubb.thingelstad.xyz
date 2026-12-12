@@ -5,7 +5,8 @@
 // 2026-12-09) nothing about accounts shows; with it on
 // (the local ?social=accounts),
 // Pick a pitch's head signs in by email and code (SIGN IN where the face goes; Jamie,
-// 2026-12-11), SEND stays off until "I'm 13 or older" is ticked,
+// 2026-12-11), the sheet asks nothing about age (Jamie, 2026-12-11), SEND stays off
+// until the address looks right,
 // a first sign-in makes the player card (a name, one of the 28 avatars, a city from the
 // search) on Your profile, a page of its own over the list, and SIGN OUT, DELETE
 // ACCOUNT and the /signin/ link page do what they say. Settings is this device's alone.
@@ -65,7 +66,6 @@ function fakeApi() {
     const gone = { "set-cookie": "tw_session=; Max-Age=0; Path=/" };
     switch (key) {
       case "POST /api/account/start":
-        if (body.over13 !== true) return send(400, { error: "not-13" });
         return send(202, { sent: true });
       case "GET /api/account/link":
         return url.searchParams.get("t") === TOKEN
@@ -179,7 +179,7 @@ browserTest("accounts off: Settings shows nothing about them", async () => {
 });
 
 browserTest(
-  "the head's SIGN IN: by code, SEND off until 13 or older is ticked, the first card on the profile page, sign out, delete",
+  "the head's SIGN IN: by code, no age box, the newsletter unticked, the first card on the profile page, sign out, delete",
   async () => {
     const ctx = await env.browser.newContext({
       viewport: { width: 1280, height: 768 },
@@ -204,17 +204,16 @@ browserTest(
     assert.match(cloudflare[0], /turnstile\/v0\/api\.js\?render=explicit/);
     const send = page.locator("[data-test=signin-send]");
     assert.equal(await send.isDisabled(), true);
-    // both boxes start unticked
-    assert.equal(await page.isChecked("[data-test=signin-13]"), false);
+    // no age box and no words about age; the newsletter box starts unticked
+    assert.equal(await page.locator("[data-test=signin-13]").count(), 0);
+    assert.doesNotMatch(
+      await page.textContent("[data-test=signin-sheet]"),
+      /13|older|\bage\b/i,
+    );
     assert.equal(await page.isChecked("[data-test=signin-newsletter]"), false);
     await page.fill("[data-test=signin-email]", EMAIL);
     await page.waitForTimeout(100);
-    assert.equal(await send.isDisabled(), true, "not until 13 or older");
-    await page.check("[data-test=signin-13]");
     assert.equal(await send.isDisabled(), false);
-    await page.uncheck("[data-test=signin-13]");
-    assert.equal(await send.isDisabled(), true);
-    await page.check("[data-test=signin-13]");
     await page.fill("[data-test=signin-email]", "not an address");
     assert.equal(await send.isDisabled(), true);
     await page.fill("[data-test=signin-email]", EMAIL);
@@ -227,7 +226,6 @@ browserTest(
     assert.deepEqual(start.body, {
       email: EMAIL,
       turnstile: "XXXX.DUMMY.TOKEN.XXXX",
-      over13: true,
       newsletter: false,
     });
     // how long the code works sits under the boxes, with SEND A NEW ONE (SignIn board)
@@ -486,7 +484,6 @@ browserTest(
         ?.textContent.includes("check passed"),
     );
     await page.fill("[data-test=signin-email]", EMAIL);
-    await page.check("[data-test=signin-13]");
     await page.click("[data-test=signin-send]");
     await page.fill("[data-test=signin-code]", "123456");
     await page.click("[data-test=signin-verify]");

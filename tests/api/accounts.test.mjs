@@ -148,7 +148,6 @@ function setup({
       body: {
         email: EMAIL,
         turnstile: "good",
-        over13: true,
         newsletter: false,
         ...body,
       },
@@ -678,9 +677,6 @@ test("start: what it refuses, and the same answer for every address", async () =
     [{ email: "a@b.com\r\nBcc: c@d.com" }, "bad-email"],
     [{ email: `${"a".repeat(250)}@b.com` }, "bad-email"],
     [{ email: 7 }, "bad-email"],
-    [{ over13: false }, "not-13"],
-    [{ over13: "true" }, "not-13"],
-    [{ over13: undefined }, "not-13"],
     [{ turnstile: "bad" }, "turnstile"],
     [{ turnstile: "" }, "turnstile"],
     [{ turnstile: undefined }, "turnstile"],
@@ -709,6 +705,13 @@ test("start: what it refuses, and the same answer for every address", async () =
     body: { email: EMAIL, pad: "x".repeat(5000) },
   });
   assert.equal(big.status, 413);
+});
+
+test("start: no age question; an over13 an older client sends is ignored", async () => {
+  // Jamie, 2026-12-11: the 13+ box is gone. App Store 3.0.0 still sends over13: true.
+  const s = setup();
+  for (const over13 of [undefined, true, false, "true"])
+    assert.equal((await s.start({ over13 })).status, 202, String(over13));
 });
 
 test("Turnstile in observe mode refuses nothing and says what it saw", async () => {
