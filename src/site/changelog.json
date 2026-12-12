@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.18",
+    "date": "2026-12-12",
+    "engine": "3.0.3",
+    "notes": [
+      "If two devices sign in at once, only one stays signed in. Only one phone can confirm a TV code."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.17",
     "date": "2026-12-12",
     "engine": "3.0.3",
