@@ -4261,6 +4261,31 @@ body.home
     display: none;
   }
 }
+/* a narrow phone (375 to 400): the title a little smaller so it stays one line */
+@media (max-width: 400px) {
+  .pick-title {
+    font-size: 26px;
+  }
+}
+/* signed in with no profile yet: MAKE YOUR PROFILE, PROFILE on a phone */
+.home-make-short {
+  display: none;
+}
+@media (max-width: 599px) {
+  .pick-tools {
+    gap: 6px;
+  }
+  .pick-new,
+  .pick-account .home-signin {
+    padding: 0 8px;
+  }
+  .home-make-long {
+    display: none;
+  }
+  .home-make-short {
+    display: inline;
+  }
+}
 /* the one field: a name, a #tag or a code */
 .pick-find {
   margin: 0 auto;
