@@ -4290,6 +4290,7 @@ body.home
 /* the one field: a name, a #tag or a code */
 .pick-find {
   margin: 0 auto;
+  container-type: inline-size;
 }
 .pick-field {
   display: flex;
@@ -4318,6 +4319,13 @@ body.home
 }
 .pick-field input::-webkit-search-cancel-button {
   display: none;
+}
+/* a narrow field (a phone, beside NEW PITCH and the gear) drops the magnifier so
+   "Name, #tag or code" fits whole, as the iPhone does (web 3.0.16) */
+@container (max-width: 220px) {
+  .pick-field > svg {
+    display: none;
+  }
 }
 /* the filters: one row of pills that scrolls, the pressed one filled ink */
 .pick-filters {

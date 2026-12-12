@@ -1208,7 +1208,8 @@ keep these the same, or the two disagree on screen:
   out a plain "Sign in" text link in the same place, also with no box. Row 2: the search
   field, NEW PITCH as the head's one button (the only boxed control), then the Settings
   gear as a plain icon with no box and a 44 point target. At 390 points wide the title
-  stays on one line and row 2 fits without wrapping, NEW PITCH in full. The iPhone and
+  stays on one line and row 2 fits without wrapping, NEW PITCH in full; a field narrower
+  than 220 points drops its magnifier so "Name, #tag or code" fits whole (web 3.0.16). The iPhone and
   iPad mirror it: the name and face (or Sign in) at the title's right with no button
   shape, NEW PITCH and the gear beside the search field, not in the toolbar.
 - **The sign-in sheet asks nothing about age** (web 3.0.12; Jamie, 2026-12-11: "we got
