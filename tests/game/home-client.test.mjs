@@ -535,6 +535,19 @@ test("Forward restores Settings and the guide keeps focus over a rotating Backya
     await settings.waitFor();
     await page.click("[data-test=settings-back]");
     await page.waitForFunction(() => !history.state?.youDepth);
+    await page.goForward();
+    await settings.waitFor();
+    await page.reload();
+    await page.click("[data-test=home-settings]");
+    await settings.waitFor();
+    await page.goBack();
+    await settings.waitFor({ state: "detached" });
+    await page.goForward();
+    await settings.waitFor();
+    await page.click("[data-test=settings-back]");
+    await page.waitForFunction(
+      () => history.state?.youDocument !== performance.timeOrigin,
+    );
     await page.click("[data-test=pick-backyard-open]");
     await page.waitForSelector("[data-test=howto-next]:focus");
     for (const key of ["Tab", "Shift+Tab", "Tab", "Tab"]) {

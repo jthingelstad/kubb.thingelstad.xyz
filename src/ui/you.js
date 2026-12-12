@@ -414,7 +414,12 @@ const pages = [];
 let pageDepth = 0;
 let restoring = false;
 function navigatePages() {
-  const depth = Number(history.state?.youDepth) || 0;
+  // A reload preserves history entries but creates a new document without the
+  // previous page openers. Only this document's entries can restore a page.
+  const depth =
+    history.state?.youDocument === performance.timeOrigin
+      ? history.state.youDepth
+      : 0;
   while (pageDepth > depth) {
     const entry = pages[--pageDepth];
     entry.close("back");
@@ -435,7 +440,14 @@ function pushPage(reopen, close) {
   if (!pages.length) addEventListener("popstate", navigatePages);
   if (!restoring) {
     pages.length = pageDepth;
-    history.pushState({ ...history.state, youDepth: pageDepth + 1 }, "");
+    history.pushState(
+      {
+        ...history.state,
+        youDocument: performance.timeOrigin,
+        youDepth: pageDepth + 1,
+      },
+      "",
+    );
   }
   pages[pageDepth++] = { reopen, close };
 }
