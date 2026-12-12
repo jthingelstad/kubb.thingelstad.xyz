@@ -35,7 +35,7 @@ export function showUpdate(
         ? button("RELOAD", reload, "small go", {
             "data-test": "update-reload",
           })
-        : null,
+        : "",
       button("LATER", () => close(), "small"),
     );
   };

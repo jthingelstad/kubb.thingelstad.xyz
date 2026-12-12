@@ -144,7 +144,7 @@ export class GamesList {
           "data-test": "pitch-games-done",
         }),
       ),
-      head ? h("p.pitch-games-sub", head) : null,
+      head ? h("p.pitch-games-sub", head) : "",
       ...evenings(this.lines).map((e) =>
         h(
           "section.pitch-evening",
