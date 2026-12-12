@@ -1,6 +1,13 @@
 [
   {
     "part": "web",
+    "version": "3.0.16",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": ["On a phone, Pick a pitch's search box shows its hint in full."]
+  },
+  {
+    "part": "web",
     "version": "3.0.15",
     "date": "2026-12-11",
     "engine": "3.0.3",

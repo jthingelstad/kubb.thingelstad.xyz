@@ -478,6 +478,32 @@ browserTest(
         assert.ok(m.nameShown, `${at}: the name shows`);
         assert.equal(m.nameText, "Mighty Maple");
         assert.equal(m.nameCut, false, `${at}: a normal name is not cut`);
+        // the field's words fit whole: a narrow field drops the magnifier (web 3.0.16)
+        const hint = await page.evaluate(() => {
+          const input = document.querySelector("[data-test=pick-field]");
+          const st = getComputedStyle(input);
+          const c = document.createElement("canvas").getContext("2d");
+          c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+          const icon = input.parentElement.querySelector("svg");
+          return {
+            text: c.measureText(input.placeholder).width,
+            room:
+              input.clientWidth -
+              parseFloat(st.paddingLeft) -
+              parseFloat(st.paddingRight),
+            field: input.parentElement.getBoundingClientRect().width,
+            icon: getComputedStyle(icon).display !== "none",
+          };
+        });
+        assert.ok(
+          hint.text <= hint.room,
+          `${at}: the hint fits: ${JSON.stringify(hint)}`,
+        );
+        assert.equal(
+          hint.icon,
+          hint.field > 220,
+          `${at}: the magnifier only when the field is wide`,
+        );
         assert.equal(
           await page.textContent("[data-test=pick-new]"),
           "New pitch",
