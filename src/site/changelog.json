@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.11",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Every scene picker looks the same now: all nine scenes at once, in the Backyard and in the lobby too."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.10",
     "date": "2026-12-11",
     "engine": "3.0.3",

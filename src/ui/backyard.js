@@ -16,7 +16,7 @@
 import { h, button } from "./dom.js";
 import { segBar } from "./seg.js";
 import { avatarImg, botImg, faceImg } from "./art.js";
-import { sceneThumb, sceneTiles } from "./scene-tiles.js";
+import { openScenePicker, sceneThumb, SCENE_TEXT } from "./scene-tiles.js";
 import { THROWS, THROW_NOTE } from "../game/throw-level.js";
 import { WIDE_QUERY } from "./wide.js";
 import {
@@ -224,24 +224,22 @@ export function openBackyard(
     onScene?.(v);
   };
   const openScene = () => {
-    // the same nine tiles as Make a pitch, grouped, with the picked scene's line
-    const tiles = sceneTiles({
+    // the one scene picker (openScenePicker): the nine three by three as on Make a
+    // pitch; a tap shows the scene at once, DONE keeps it, the scrim or Escape puts the
+    // scene it opened on back
+    const was = values.scene;
+    return openScenePicker(root, {
       choices: sceneRow()[2],
-      value: values.scene,
+      value: was,
       game,
-      grouped: true,
-      labelledBy: "solo-scene-picker-title",
-      test: "solo-scene-picker-tile",
-      onPick: (v) => pickScene(v),
-    });
-    const close = openPickSheet(root, {
-      kicker: W.title,
-      title: W.changeScene,
-      quiet: W.done,
-      body: tiles.el,
+      go: () => SCENE_TEXT.done,
       test: "solo-scene-picker",
+      onPreview: (v) => pickScene(v),
+      onPick: (v) => pickScene(v),
+      onClose: (ok) => {
+        if (!ok) pickScene(was);
+      },
     });
-    return close;
   };
   const head = h(
     "div.by-head",

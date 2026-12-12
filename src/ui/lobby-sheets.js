@@ -8,7 +8,7 @@
 //   botSheet(root, { name, level, host, setLevel, remove })                 -> sheet
 //   levelSheet(root, { kicker, title, value, pick })                        -> sheet
 //   watchersSheet(root, { kicker, rows, open })                             -> sheet
-//   sceneSheet(root, { kicker, choices, value, game, preview, pick })        -> sheet
+//   sceneSheet(root, { choices, value, game, preview, pick })                -> sheet
 //
 // The words are LOBBY_SHEET_TEXT and BOT_PLAYS, which the iPhone and the TV mirror
 // (docs/MULTIPLAYER.md "What the iPhone app mirrors").
@@ -17,7 +17,7 @@ import { avatarImg, faceImg } from "./art.js";
 import { coin, levelWord } from "./badges-board.js";
 import { tagLine } from "./tag-line.js";
 import { segBar } from "./seg.js";
-import { sceneTiles } from "./scene-tiles.js";
+import { openScenePicker, SCENE_TEXT } from "./scene-tiles.js";
 import { cardLine, theirBadges, topBadges } from "./player-sheet.js";
 
 export const LOBBY_SHEET_TEXT = {
@@ -42,7 +42,6 @@ export const LOBBY_SHEET_TEXT = {
   addBot: "Add a bot",
   watching: (n) => `Watching · ${n}`,
   scene: "Change scene",
-  sceneNext: (name) => [name, "Starts with the next game."],
   options: "This game",
   setBy: (host) => `${host} (host) sets these.`,
 };
@@ -434,43 +433,23 @@ export function watchersSheet(root, { kicker, rows, open }) {
   return sheet;
 }
 
-// Change scene, the owner's: the nine tiles, the picked one ringed; a tap picks (the
-// pitch behind shows it), DONE keeps it, CANCEL by the scrim or Escape puts it back.
+// Change scene, the owner's: the one scene picker (src/ui/scene-tiles.js
+// openScenePicker, the nine three by three); a tap picks (the pitch behind shows it),
+// DONE keeps it, the scrim or Escape puts it back (pick(null)).
 export function sceneSheet(
   root,
-  { kicker, choices, value, game = null, preview = null, pick },
+  { choices, value, game = null, preview = null, pick },
 ) {
-  let picked = value;
-  const nameOf = (v) => choices.find(([c]) => c === v)?.[1] ?? v;
-  const line = h("p.lobby-sheet-line", {
-    "data-test": "lobby-scene-picker-line",
-  });
-  const drawLine = () => {
-    const [name, rest] = T.sceneNext(nameOf(picked));
-    line.replaceChildren(h("b", name), ` · ${rest}`);
-  };
-  const tiles = sceneTiles({
+  return openScenePicker(root, {
     choices,
     value,
     game,
-    test: "lobby-scene-picker-tile",
-    onPick: (v) => {
-      picked = v;
-      drawLine();
-      preview?.(v);
-    },
-  });
-  drawLine();
-  const sheet = lobbySheet(root, {
-    kicker,
-    close: [T.done, "lobby-scene-picker-go"],
-    title: T.scene,
+    go: () => SCENE_TEXT.done,
     test: "lobby-scene-picker",
-    body: [tiles.el, line],
-    onClose: (why) => {
-      tiles.stop();
-      pick(why === "close" ? picked : null);
+    onPreview: preview,
+    onPick: (v) => pick(v),
+    onClose: (ok) => {
+      if (!ok) pick(null);
     },
   });
-  return sheet;
 }

@@ -649,8 +649,8 @@ export async function chooseWord(page, key, slot) {
 }
 
 // A scene plate's CHANGE, then a scene in the picker it opens, then its go button
-// (src/ui/scene-tiles.js: scenePlate, openScenePicker; 2.1.2, scene first), or the
-// Backyard's scene sheet's quiet DONE (src/ui/backyard.js).
+// (src/ui/scene-tiles.js: scenePlate, openScenePicker, every scene picker since web
+// 3.0.11).
 export async function pickScene(page, change, picker, value) {
   await page.click(`[data-test=${change}]`);
   await page.waitForSelector(`[data-test=${picker}]`);

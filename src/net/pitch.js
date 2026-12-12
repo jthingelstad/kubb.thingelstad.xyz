@@ -1438,7 +1438,6 @@ export class Pitch {
     // the Pickers board's Change scene: a tap picks (the pitch behind shows it), DONE
     // keeps it, the scrim or Escape puts it back
     const sheet = sceneSheet(this.ui, {
-      kicker: this.lobby?.title ?? "",
       choices,
       value,
       game: this.game,
