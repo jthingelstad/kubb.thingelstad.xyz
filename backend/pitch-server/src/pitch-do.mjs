@@ -27,6 +27,7 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   PITCH_CODE,
+  cleanRecord,
   memberKey,
   playerOn,
   rebuildPitch,
@@ -74,8 +75,9 @@ export const OBJECT = Object.freeze({
   watchGapMs: 60_000, // WATCH_GAP_MS: `lobby` pushes to the api, at most one in this long
   // The pitch's record (PROTOCOL.md "The pitch record"): read from the api when a
   // connection comes to a pitch no player is on, at most once in this long, and given
-  // up after recordWaitMs (the pitch opens on the record it has, or as before 3.0)
+  // up after recordWaitMs. An unanswered first read is retried after a short pause.
   recordGapMs: 30_000,
+  recordRetryMs: 3_000,
   recordWaitMs: 3000,
 });
 
@@ -254,6 +256,17 @@ export class PitchDO extends DurableObject {
     // the accept (concurrent upgrades would otherwise all pass room())
     const addr = await placeHash(request, this.env.PUSH_SECRET, code);
     await this.readRecord(code);
+    // A successful null answer also stamps recordAt (a legacy pitch). Local
+    // development without a record service and the three houses need no read.
+    if (
+      this.env.PUSH_URL &&
+      !this.state.opts.house &&
+      this.state.recordAt === null
+    )
+      return new Response("Pitch settings unavailable", {
+        status: 503,
+        headers: { "Retry-After": String(OBJECT.recordRetryMs / 1000) },
+      });
     const refused = (await this.makes(request)) ?? this.room();
     if (refused) return refused;
     const [client, server] = Object.values(new WebSocketPair());
@@ -291,7 +304,7 @@ export class PitchDO extends DurableObject {
   // The pitch's record, read from the api (a signed `record` push it answers: API.md
   // "Pushes") when a connection comes to a pitch no player is on, at most once in
   // recordGapMs, and handed to the core. No answer in recordWaitMs, or a refusal: the
-  // pitch keeps the record it has (none: a pitch from before 3.0).
+  // pitch keeps a known answer. Without one the upgrade waits for a retry.
   // Every connection waits for a read in flight (two at once at an empty pitch must not
   // let the second join before a faded record or its PIN is known); a new read only
   // once the gap since the last has passed.
@@ -308,9 +321,11 @@ export class PitchDO extends DurableObject {
     if (this.state.opts.house) return;
     const now = this.clock();
     if (!asked) {
-      if (playerOn(this.state)) return;
+      const known = this.state.recordAt !== null;
+      if (known && playerOn(this.state)) return;
       const last = Math.max(this.state.recordAt ?? -Infinity, this.recordTried);
-      if (now - last < OBJECT.recordGapMs) return;
+      if (now - last < (known ? OBJECT.recordGapMs : OBJECT.recordRetryMs))
+        return;
     }
     this.recordTried = now;
     this.recordReading = this.fetchRecord(code, now).finally(() => {
@@ -340,8 +355,17 @@ export class PitchDO extends DurableObject {
       });
       const res = await fetch(req.url, { ...req.init, signal: abort.signal });
       const json = res.ok ? await res.json() : null;
-      if (json?.ok === true && "pitch" in json) record = json.pitch;
-      else await res.body?.cancel();
+      const pitch = json?.pitch;
+      if (
+        json?.ok === true &&
+        (pitch === null ||
+          (typeof pitch?.fixed === "boolean" &&
+            typeof pitch.faded === "boolean" &&
+            typeof pitch.quick === "boolean" &&
+            (pitch.pin === null || cleanRecord(pitch)?.pin)))
+      )
+        record = pitch;
+      if (!res.ok) await res.body?.cancel();
       if (record === undefined)
         say(this.env, "record-failed", { pitch: code, status: res.status });
     } catch {

@@ -75,11 +75,11 @@ export function createPushReceiver({
       limits,
     );
     // a read, not a push: the pitch's record for the pitch server, when the pitch opens
-    // (API.md "Pushes"). Nothing is kept or counted; null without a record (or without
-    // the accounts table), and the pitch opens as a pitch from before 3.0
+    // (API.md "Pushes"). Nothing is kept or counted; null only after a successful read
+    // found no record. An unavailable table cannot confirm a legacy room.
     if (p.topic === "record") {
       let record = null;
-      let failed = false;
+      let failed = !watch;
       if (watch)
         try {
           record = await watch.record(p.body);

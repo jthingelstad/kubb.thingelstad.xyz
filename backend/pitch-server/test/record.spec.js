@@ -1,10 +1,13 @@
 // The pitch record (PROTOCOL.md 4d): the object reads it from the api before it takes a
 // connection, and every connection waits for a read in flight.
+import { env } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import {
   connect,
   member,
   newCode,
+  raw,
   receiverGet,
   receiverPost,
   settle,
@@ -53,6 +56,47 @@ describe("the pitch record", () => {
     const got = await receiverGet(`/received?pitch=${code}`);
     expect(got.reads.length).toBe(1);
     expect(got.attempts.some((a) => a.topic === "record")).toBe(false);
+  });
+
+  it("an unavailable first read holds both joins until the PIN is known", async () => {
+    const code = newCode();
+    const upgrade = () =>
+      raw(`/ws?pitch=${code}`, { headers: { Upgrade: "websocket" } });
+    await receiverPost("/control", {
+      recordPitch: code,
+      recordStatus: 503,
+      recordDelayMs: 50,
+    });
+    const responses = await Promise.all([upgrade(), upgrade()]);
+    expect(responses.map((r) => r.status)).toEqual([503, 503]);
+    expect((await upgrade()).status).toBe(503);
+    expect(await reads(code)).toHaveLength(1);
+    await receiverPost("/control", {
+      recordPitch: code,
+      record: record({ pin: { salt: "a".repeat(32), hash: "b".repeat(64) } }),
+    });
+    await runInDurableObject(
+      env.PITCH.get(env.PITCH.idFromName(code)),
+      (inst) => {
+        inst.clock = () => Date.now() + 4000;
+        inst.state.opts = { ...inst.state.opts, pin: true };
+      },
+    );
+    const answer = await joinRev3(code, "anna");
+    expect(answer.code).toBe("pin");
+    expect(await reads(code)).toHaveLength(2);
+  });
+
+  it("a damaged PIN is not an unlocked pitch", async () => {
+    const code = newCode();
+    await receiverPost("/control", {
+      recordPitch: code,
+      record: record({ pin: {} }),
+    });
+    expect(
+      (await raw(`/ws?pitch=${code}`, { headers: { Upgrade: "websocket" } }))
+        .status,
+    ).toBe(503);
   });
 
   it("two connections while the read is out both wait for it", async () => {

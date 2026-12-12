@@ -568,9 +568,10 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   event: `{ name, scene, open, fixed, quick, tag, opened, faded, pin }` (`tag` the
   pitch's, in the one form; a Quick Pitch's too from server 31). `fixed` is a pitch
   made by 3.0 (`POST pitches`); a place from before 3.0 has a record too, but only
-  `faded` is held to. No answer (no push configured, the api down, 3 s) and the pitch
-  opens on what it already holds; the read is logged `record-failed`. A house pitch never
-  reads one. The record is kept in the `pitch` record, so a sleep needs no new read.
+  `faded` is held to. A successful null answer confirms a legacy room. On an error or timeout
+  (3 s), the pitch uses the last confirmed answer. Without one the socket upgrade
+  returns 503 with Retry-After and the next read is allowed after 3 s. House pitches
+  and local development without a record service skip the read. The record is kept in the `pitch` record, so a sleep needs no new read.
 - **The pitch writes its lobby.** The first player's join to a fixed pitch whose lobby
   is not written yet writes it, as the pitch's own write (`by: null`, section 4a), from
   the record: `settings.scene`, `open`, `pitchName` and, when the record has one,
