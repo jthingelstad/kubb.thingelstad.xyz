@@ -78,7 +78,8 @@ system" says how it works.
   picture, its name under it, a marigold ring on the one picked), one line under them
   ("Snow · Demanding. A pitch that is different at the end of the match from the start.";
   `SCENE_INFO`), and DONE across the card. Escape or a tap outside closes it with no
-  change. A pitch's card and practice's MENU open it.
+  change. Every scene picker is this one (Jamie, 2026-12-11): a pitch's card, the lobby's
+  Change scene, the Backyard and practice's MENU (web 3.0.11).
 - **Scene plate** (`scenePlate`): the scene's picture (96 by 56), its name (Inter 700 18)
   and "Demanding · changes as you play" (14 px, muted), CHANGE at the right when it may be
   changed: the solo card's first row, the lobby's "The match" for every player (no CHANGE:

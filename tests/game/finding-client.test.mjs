@@ -910,7 +910,7 @@ browserTest(
       await maker.click("[data-test=lobby-scene-change]");
       await maker.click("[data-test=lobby-scene-picker] [data-value=beach]");
       assert.match(
-        await maker.textContent("[data-test=lobby-scene-picker-line]"),
+        await maker.textContent("[data-test=lobby-scene-picker-tile-line]"),
         /^Beach · /,
       );
       await maker.click("[data-test=lobby-scene-picker-go]");

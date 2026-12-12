@@ -99,19 +99,22 @@ for (const kind of ["portrait", "desktop"])
         await page.click("[data-test=solo-scene-change]");
         const P = "[data-test=solo-scene-picker]";
         await page.waitForSelector(P);
-        // three labelled rows, Everyday to Unreal, each three tiles named by the
-        // engine's rows (pitch.optionRows), each the game's own drawing of the pitch
+        // the one scene picker: the nine three by three as on Make a pitch, named by
+        // the engine's rows (pitch.optionRows), each the game's own drawing of the pitch
         assert.deepEqual(
-          await page.$$eval(`${P} .tile-group`, (gs) =>
-            gs.map((g) => [
-              g.querySelector(".tile-group-name").textContent,
-              [...g.querySelectorAll(".tile-name")].map((t) => t.textContent),
-            ]),
+          await page.$$eval(`${P} .tiles-flat > .tile .tile-name`, (ts) =>
+            ts.map((t) => t.textContent),
           ),
           [
-            ["Everyday", ["Park", "Beach", "Camping"]],
-            ["Demanding", ["Tournament", "Court", "Snow"]],
-            ["Unreal", ["Black & White", "Techno", "Mars"]],
+            "Park",
+            "Beach",
+            "Camping",
+            "Tournament",
+            "Court",
+            "Snow",
+            "Black & White",
+            "Techno",
+            "Mars",
           ],
         );
         // each tile is its scene's own picture (src/ui/scene-picture.js), nine
@@ -129,7 +132,7 @@ for (const kind of ["portrait", "desktop"])
         assert.equal(await checked(page, "solo-scene-picker"), "neon");
         assert.match(
           await page.textContent("[data-test=solo-scene-picker-tile-line]"),
-          /^Techno, Unreal\. /,
+          /^Techno · Unreal\. /,
         );
         assert.deepEqual(
           { ...(await drawn(page)), view: null },
@@ -141,17 +144,10 @@ for (const kind of ["portrait", "desktop"])
         assert.equal(await plate(page, "solo-scene"), "night");
         assert.match(
           await page.textContent("[data-test=solo-scene-picker-tile-line]"),
-          /^Camping, Everyday\. /,
+          /^Camping · Everyday\. /,
         );
-        // DONE is quiet; it closes the sheet
-        assert.match(
-          await page.getAttribute(
-            "[data-test=solo-scene-picker-close]",
-            "class",
-          ),
-          /\bquiet\b/,
-        );
-        await page.click("[data-test=solo-scene-picker-close]");
+        // DONE keeps it and closes the picker
+        await page.click("[data-test=solo-scene-picker-go]");
         await page.waitForSelector(P, { state: "detached" });
         assert.equal(
           await page.textContent("[data-test=solo-scene-name]"),

@@ -1161,9 +1161,9 @@ keep these the same, or the two disagree on screen:
   one tap seats it. Level on a bot's line: the same rows under its name. This game:
   FIRST TURNS (`2, 4, 6`, `6 batons`), RAISE KUBBS (`By hand`, `Auto`), WIND, THROW FOR
   FIRST, each with its note, and AN EMPTY SIDE PLAYS AS while a side is empty; others
-  read the rows as words and "<host> (host) sets these." Change scene: the nine tiles,
-  the picked one ringed in marigold, "<Scene> · Starts with the next game.", DONE keeps
-  it. The shadow is only on PLAY and the sheets; nothing under 14 px.
+  read the rows as words and "<host> (host) sets these." Change scene: the one scene picker
+  (web 3.0.11), the nine three by three, the picked one ringed in marigold, its line,
+  DONE keeps it, Escape or a tap outside puts it back; "The next game uses it." after. The shadow is only on PLAY and the sheets; nothing under 14 px.
 - The pitch record (web 1.76.0, "The pitch record" under "The lobby"): START A PITCH shows
   the making card before any join; MAKE THE PITCH is `POST /api/pitches` (lasting signed
   in, a Quick Pitch as a guest), then the page joins the api's code with the PIN on its first
