@@ -15,6 +15,7 @@ import {
   howtoGeometry,
 } from "../../src/ui/howto.js";
 import {
+  GHOST_WORDS,
   drawThrowGhost,
   ghostAt,
   ghostTune,
@@ -140,6 +141,16 @@ test("the words: every input, short, in the game's own words", () => {
       for (const sentence of text.split(/(?<=[.!?:])\s+/))
         assert.ok(sentence.split(/\s+/).length <= 20, `${k}: ${sentence}`);
     }
-  // the prompt the bar shows over the release is the step's title
-  assert.equal(STEPS[2].touch[0], "Tap on the solid mark");
+  // the prompt the bar shows over the release is the step's title, and its words name
+  // the same mark in every input: "solid", the bar's own word, which holds in every
+  // scene (Black & White draws it light, not yellow)
+  for (const k of ["touch", "mouse", "oneKey"]) {
+    const [title, text] = STEPS[2][k];
+    assert.equal(title, "Tap on the solid mark", k);
+    assert.equal(title.toUpperCase() + "!", GHOST_WORDS.tap, k);
+    assert.match(text, /\bthe solid mark\b/, k);
+  }
+  for (const s of STEPS)
+    for (const k of ["touch", "mouse", "oneKey"])
+      assert.doesNotMatch(s[k].join(" "), /yellow/i, k);
 });
