@@ -9,7 +9,15 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
 import { chromium } from "playwright";
-import { serve, open, SOCIAL_OFF } from "./browser.mjs";
+import {
+  serve,
+  open,
+  SOCIAL_OFF,
+  waitPhase,
+  state,
+  sweep,
+  swing,
+} from "./browser.mjs";
 
 let available = false;
 try {
@@ -106,12 +114,40 @@ after(async () => {
   if (api) await api.close();
 });
 
-// A match against the bot, resigned at its first throw: over at once. `winner`: wait for
-// the winner card (false: the badge moment comes first, the MatchEnd board).
-async function playAndResign(page, { winner = true } = {}) {
+// One baton thrown by the player, as a person throws it (tests/game/resign-client).
+async function throwOnce(page) {
+  const p = (await state(page)).plan;
+  assert.ok(p, "an aim plan");
+  await swing(
+    page,
+    sweep({
+      back: (p.powerLo + p.powerHi) / 2,
+      stop: p.release,
+      backDps: 900,
+      flickDps: 3600,
+    }),
+  );
+}
+
+// A match against the bot, resigned at once: over at once. `winner`: wait for the
+// winner card (false: the badge moment comes first, the MatchEnd board). `side`: who
+// resigns, the player (A) at the first throw, or the bot (B), which may resign only on
+// its own turn, so the player's two batons go first.
+async function playAndResign(page, { winner = true, side = "A" } = {}) {
   await page.click("[data-test=start]");
+  if (side === "B") {
+    for (let i = 0; i < 2; i++) {
+      await waitPhase(page, "aim", 10000);
+      await throwOnce(page);
+      await waitPhase(page, "play", 5000);
+      await page.evaluate(() => window.__kubb.game.skip());
+    }
+    await page.waitForFunction(() => !!window.__kubb.game.need?.cpu, null, {
+      timeout: 20000,
+    });
+  }
   await page.waitForFunction(() => window.__kubb.game.need?.kind === "throw");
-  await page.evaluate(() => window.__kubb.game.resign("A"));
+  await page.evaluate((s) => window.__kubb.game.resign(s), side);
   await page.waitForFunction(
     () => {
       const g = window.__kubb.game;
@@ -220,7 +256,8 @@ browserTest(
     // signed in, the next game: its new badge levels in one row; a tap opens the badge
     await page.click("[data-test=rematch]");
     await page.waitForSelector("[data-test=start]");
-    await playAndResign(page);
+    // the bot resigns: a resignation is no Played (engine 3.0.4), but the win counts
+    await playAndResign(page, { side: "B" });
     await page.waitForSelector("[data-test=end-badge]", { timeout: 60000 });
     assert.equal(await page.locator("[data-test=end-signin]").count(), 0);
     assert.match(
@@ -229,7 +266,7 @@ browserTest(
     );
     assert.match(
       await page.textContent("[data-test=end-badge-row]"),
-      /Played\s*Beginner/,
+      /Winner\s*Beginner/,
     );
     // REPLAY and back: the card made again keeps the row
     await replayAndBack(page);

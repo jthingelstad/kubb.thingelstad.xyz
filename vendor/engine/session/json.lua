@@ -174,9 +174,16 @@ local function decodeString(s, i)
 	end
 end
 
-value = function(s, i, keep)
+-- Bound work while parsing, including ignored keys, repeated keys and nulls.
+-- The envelope can hold a whole log. Snapshots have tighter shape checks.
+local MAX_DEPTH, MAX_VALUES, MAX_BYTES = 64, 1000000, 16 * 1024 * 1024
+
+value = function(s, i, keep, depth, budget)
+	budget.left = budget.left - 1
+	if budget.left < 0 then fail(s, i, "too many values") end
 	i = skip(s, i)
 	local c = sub(s, i, i)
+	if (c == "{" or c == "[") and depth >= MAX_DEPTH then fail(s, i, "nested too deep") end
 	if c == "{" then
 		local t = keep and setmetatable({}, OBJECT) or {}
 		i = skip(s, i + 1)
@@ -188,7 +195,7 @@ value = function(s, i, keep)
 			i = skip(s, i)
 			if sub(s, i, i) ~= ":" then fail(s, i, "expected :") end
 			local v
-			v, i = value(s, i + 1, keep)
+			v, i = value(s, i + 1, keep, depth + 1, budget)
 			t[k] = v
 			i = skip(s, i)
 			local d = sub(s, i, i)
@@ -202,7 +209,7 @@ value = function(s, i, keep)
 		if sub(s, i, i) == "]" then return t, i + 1 end
 		while true do
 			local v
-			v, i = value(s, i, keep)
+			v, i = value(s, i, keep, depth + 1, budget)
 			n = n + 1
 			t[n] = v
 			i = skip(s, i)
@@ -235,7 +242,8 @@ end
 -- every object is marked as one (json.object), so the text comes back as it was.
 function json.decode(s, keep)
 	if type(s) ~= "string" then error("json: not a string", 0) end
-	local v, i = value(s, 1, keep and true or nil)
+	if #s > MAX_BYTES then fail(s, 1, "input too large") end
+	local v, i = value(s, 1, keep and true or nil, 0, { left = MAX_VALUES })
 	i = skip(s, i)
 	if i <= #s then fail(s, i, "trailing text") end
 	return v
