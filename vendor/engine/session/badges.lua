@@ -187,7 +187,8 @@ local function isCount(v) return mtype(v) == "integer" and v >= 0 end
 -- What each test holds for, from one match's facts (session/badgefacts's seat record,
 -- with the api's own fields beside them: pitch, host, countries, accounts, opponents).
 badges.TESTS = {
-	played = function(m) return m.result == "won" or m.result == "lost" end,
+	-- how is shared by both seats. resigned alone only names the losing side.
+	played = function(m) return m.how ~= "resigned" and (m.result == "won" or m.result == "lost") end,
 	won = function(m) return m.result == "won" end,
 	firstBase = function(m) return m.firstBase == true end,
 	king = function(m) return m.king == true end,
