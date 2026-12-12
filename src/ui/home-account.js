@@ -1,16 +1,16 @@
 // Who is signed in, on the game's home (Jamie, 2026-12-09: "I want sign in status to be
-// visible on the main screen not hidden in options"). Beside NEW PITCH on Pick a pitch
-// (3.0 polish: your face opens your profile), while accounts are on:
+// visible on the main screen not hidden in options"). Alone at the right of Pick a
+// pitch's title, with no box (web 3.0.14; Jamie, 2026-12-11: "Settings and Profile don't
+// need boxes around them"), while accounts are on:
 //
-//   signed in, with a card   the card's avatar (and its first name where the head has
-//                            room), opening Your profile, a page of its own
-//                            (src/ui/profile-page.js; Jamie, 2026-12-11)
+//   signed in, with a card   the card's avatar and the whole name, opening Your profile,
+//                            a page of its own (src/ui/profile-page.js; Jamie, 2026-12-11)
 //   signed in, no card       MAKE YOUR PROFILE, the same page
-//   signed out               SIGN IN, which opens the sign-in sheet over the home; once
+//   signed out               Sign in, a plain link that opens the sign-in sheet over the home; once
 //                            signed in the status is drawn again, and a first sign-in
 //                            goes on to the profile page and its card editor
 //
-// Settings is the gear beside it, for every player, signed in or not.
+// Settings is the gear in the row below, beside NEW PITCH, for every player.
 //
 // Until the api answers nothing shows, and an api that does not answer leaves it hidden:
 // the home never waits on it. The email address is never shown here (it is on the profile).
@@ -19,7 +19,7 @@ import { avatarImg } from "./art.js";
 import { ACCOUNT_TEXT, openSignIn } from "./account.js";
 
 export const HOME_ACCOUNT_TEXT = {
-  signIn: "SIGN IN",
+  signIn: "Sign in",
   makeCard: "MAKE YOUR PROFILE",
   makeCardShort: "PROFILE",
   // read by a screen reader for the signed-in link
@@ -52,7 +52,7 @@ export async function mountHomeAccount({
       el.dataset.state = "out";
       el.append(
         h(
-          "button.btn.home-signin",
+          "button.home-signin",
           {
             type: "button",
             "data-test": "home-signin",
@@ -79,7 +79,7 @@ export async function mountHomeAccount({
     if (!card) {
       el.append(
         h(
-          "button.btn.home-signin",
+          "button.home-signin",
           {
             type: "button",
             onclick: () => openProfile?.(account),
@@ -98,7 +98,7 @@ export async function mountHomeAccount({
     king.setAttribute("aria-hidden", "true");
     el.append(
       h(
-        "button.btn.home-account-card",
+        "button.home-account-card",
         {
           type: "button",
           onclick: () => openProfile?.(account),
@@ -109,9 +109,9 @@ export async function mountHomeAccount({
         h(
           "span.home-account-name",
           { "data-test": "home-account-name" },
-          // the first name, as the Pitches board's chip ("Marta"); the whole name is
-          // the label's. A phone shows the face alone (public/game.css)
-          firstName(card.name),
+          // the whole name, which flows into the room the title leaves (an ellipsis
+          // only for a very long one, public/game.css)
+          card.name,
         ),
       ),
     );
@@ -132,12 +132,6 @@ export async function mountHomeAccount({
     account = next ?? null;
     draw();
   }
-}
-
-// "Marta Lindqvist" -> "Marta"; a one-word name whole
-export function firstName(name) {
-  const n = String(name ?? "").trim();
-  return n.split(/\s+/)[0] || n;
 }
 
 // the words Settings uses for the same states, kept in step (tests/ui)

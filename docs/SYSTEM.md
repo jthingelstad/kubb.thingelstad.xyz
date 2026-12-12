@@ -110,13 +110,13 @@ system" says how it works.
   sheet takes `var(--layer-sheet)`, never a number of its own.
 - **A scene's picture** is one thing everywhere (`src/ui/scene-picture.js`,
   docs/SCENES.md "A scene's picture"): the scene's drawn postcard, cut to the box.
-- **Pick a pitch** (web 1.91.0, the game's home; the 3.0 polish boards): the title at
-  the left, NEW PITCH and your face (34 px) or SIGN IN at the right; the one field with a
-  magnifier; the filter pills on one scrolling row, 2 px ink border, the picked one ink
+- **Pick a pitch** (web 1.91.0, the game's home; the 3.0 polish boards; the head laid
+  out again in web 3.0.14): the title at the left and your face (34 px) with your whole
+  name, or a plain "Sign in", at the right, no box; then one row of the field with a
+  magnifier, NEW PITCH (the head's one button) and a plain 44 px gear to Settings; the filter pills on one scrolling row, 2 px ink border, the picked one ink
   with paper type; the list as rows of 56 px scene pictures with the name (or a tag chip)
   over its line, and one action at the right: JOIN (go), WATCH (quiet) or a chevron. The
-  Backyard row is first under All, its PLAY the screen's one go button. No logo; a guest
-  has a 44 px gear to Settings beside NEW PITCH (signed in, your face opens the profile);
+  Backyard row is first under All, its PLAY the screen's one go button. No logo; your face opens the profile;
   YOUR GAMES, install and the version at the foot. No shadow but on the go button and the
   sheets; nothing under 14 px.
 - **The Backyard** (the lobby of you and bots): BACK, the scene plate with its name and

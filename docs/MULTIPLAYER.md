@@ -1188,10 +1188,8 @@ keep these the same, or the two disagree on screen:
 - **Your profile and Settings, two pages** (web 3.0.8; Jamie, 2026-12-11: "your profile
   and the game settings should be two diff things. And then I should be able to easily
   see my profile and login and such on the list of pitches"; this replaces the Profile
-  and Settings boards where they differ). Pick a pitch's head is, left to right, the
-  title on one line, NEW PITCH, the gear, then the face (signed in) or SIGN IN (signed
-  out) in the same place; at 390 points wide all four fit and the face shows alone
-  (wider, the first name beside it). The gear opens Settings for every player, signed in
+  and Settings boards where they differ). Pick a pitch's head is two rows
+  since web 3.0.14 (below). The gear opens Settings for every player, signed in
   or not. The face opens **Your profile**, a page of its own on the list's paper (no
   game behind it, not a sheet), "Profile" and BACK in its head, back to the list: the
   face, name, tag with COPY, the avatar's line and the city, the badges with ALL, the
@@ -1202,9 +1200,17 @@ keep these the same, or the two disagree on screen:
   IN opens the sign-in sheet over the list; a first sign-in goes on to the profile page
   with the card editor over it. **Settings** is the device's alone: the throw, sound,
   haptics, hollers and the rest, with the guest's name for now only when signed out.
-  The iPhone, iPad and Apple TV mirror this: a gear and the face (or Sign in) in the
-  list's toolbar, the profile and Settings as two screens (on the TV, the profile from
-  the face's button and Settings from the gear).
+  The iPhone, iPad and Apple TV mirror this: the profile and Settings as two screens (on
+  the TV, the profile from the face's button and Settings from the gear).
+- **Pick a pitch's head, two rows** (web 3.0.14; Jamie, 2026-12-11: "Settings and Profile don't need boxes around them... a better option I think would be to put 'New Pitch' as a button to the right of the search box... Settings could go there too and leave the profile by itself at the top"). Row 1: "Pick a pitch" on
+  the left, on one line, and the profile alone on the right with no box: the face and the
+  whole name, flowing without truncation (an ellipsis only on a very long name); signed
+  out a plain "Sign in" text link in the same place, also with no box. Row 2: the search
+  field, NEW PITCH as the head's one button (the only boxed control), then the Settings
+  gear as a plain icon with no box and a 44 point target. At 390 points wide the title
+  stays on one line and row 2 fits without wrapping, NEW PITCH in full. The iPhone and
+  iPad mirror it: the name and face (or Sign in) at the title's right with no button
+  shape, NEW PITCH and the gear beside the search field, not in the toolbar.
 - **The sign-in sheet asks nothing about age** (web 3.0.12; Jamie, 2026-12-11: "we got
   rid of kid mode specifically for this. none of my other products have this, it was
   only added because we had kid mode. Remove it. No notice needed."). The sheet is the
@@ -1391,8 +1397,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   Emoji: 🎯 🔥 🎉 😮 😬 😅 😭 😏 😂 👀 👑 🪵
 
 - **Pick a pitch and the Backyard** (web 1.91.0; docs/CLIENT.md "The game's home"). The
-  home is "Pick a pitch": NEW PITCH, your face (signed out SIGN IN), no logo; a guest has
-  the gear to Settings (web 1.91.1), signed in the face holds Settings. One
+  home is "Pick a pitch": your face and name (signed out Sign in) by the title, NEW PITCH
+  and the gear to Settings beside the field (web 3.0.14, above), no logo. One
   field, "Name, #tag or code": a `#tag` opens `/t/<TAG>`, a code or a pitch link joins, a
   word that is not a tag is a name search (no player names), and a word that could be a
   code joins only when the search finds nothing. Filters in this order: All, Playing now,

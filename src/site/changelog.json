@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.14",
+    "date": "2026-12-11",
+    "engine": "3.0.3",
+    "notes": [
+      "Pick a pitch has a tidier top: your name sits by the title, and NEW PITCH and Settings sit next to the search box."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.13",
     "date": "2026-12-11",
     "engine": "3.0.3",
