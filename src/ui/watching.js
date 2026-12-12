@@ -137,6 +137,7 @@ export class WatchCard {
       scene = "day";
     }
     this.games.setPitch({
+      record: st.pitchRecord,
       name: st.pitchName ?? st.pitchTag ?? null,
       scene: sceneName(scene),
     });

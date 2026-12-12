@@ -163,9 +163,37 @@ export function drawHowto(
   ctx.roundRect(0, 0, width, height, 10);
   ctx.fill();
   const { g, beside } = howtoGeometry(box, st, side, touch);
-  const f = ghostAt(ghostTime(part, t, st, sweep), st, sweep, { reduced });
+  if (reduced && part === "all") {
+    // The last step explains aiming. Show the target instead of another throw.
+    const x = width / 2;
+    const y = height / 2;
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 48, 24, 0, 0, 2 * Math.PI);
+    ctx.moveTo(x - 16, y);
+    ctx.lineTo(x + 16, y);
+    ctx.moveTo(x, y - 12);
+    ctx.lineTo(x, y + 12);
+    ctx.stroke();
+    return;
+  }
+  const time = reduced
+    ? stillTime(part, st, sweep)
+    : ghostTime(part, t, st, sweep);
+  const f = ghostAt(time, st, sweep);
   // the ghost's own fainter look is for over a match; here it is the picture
   drawThrowGhost(ctx, g, st, f, { alpha: 1 / ghostTune.alpha, width, beside });
+}
+
+// Hold the pull just before it ends, the release during the hold and the tap at the mark.
+function stillTime(part, st, sweep) {
+  const pulled = ghostTune.in + ghostTune.pull;
+  if (part === "pull") return pulled - 0.05;
+  if (part === "let") return pulled + ghostTune.hold / 2;
+  const swing =
+    (st.powerLo + st.powerHi + st.releaseLo + st.releaseHi) / (2 * sweep);
+  return pulled + ghostTune.hold + swing - 0.01;
 }
 
 export function shouldShowHowto() {
@@ -201,7 +229,12 @@ export function showHowto(root, game = null, onDone = null) {
   const back = button("BACK", () => go(i - 1));
   const card = h(
     "div.card.howto",
-    { "data-test": "howto", role: "dialog", "aria-label": "How to throw" },
+    {
+      "data-test": "howto",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": "How to throw",
+    },
     h("h2.display", "How to throw"),
     h("div.howto-body", canvas, h("div", count, title, text)),
     h(
@@ -212,15 +245,25 @@ export function showHowto(root, game = null, onDone = null) {
     ),
   );
   const scrim = h("div.scrim.howto-scrim", card);
+  const quieted = [...root.children].filter((el) => !el.inert);
+  for (const el of quieted) el.inert = true;
   root.append(scrim);
   if (game) game.modal++;
+  const first = card.querySelector("[data-test=howto-close]");
+  scrim.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab") return;
+    const edge = event.shiftKey ? first : next;
+    if (document.activeElement !== edge) return;
+    event.preventDefault();
+    (event.shiftKey ? next : first).focus();
+  });
 
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   canvas.width = cw * dpr;
   canvas.height = ch * dpr;
   const ctx = canvas.getContext("2d");
   const frame = (now) => {
-    raf = requestAnimationFrame(frame);
+    if (!reduced) raf = requestAnimationFrame(frame);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawHowto(ctx, {
       part: STEPS[i].part,
@@ -247,9 +290,12 @@ export function showHowto(root, game = null, onDone = null) {
     text.textContent = words[1];
     back.disabled = i === 0;
     next.textContent = i === STEPS.length - 1 ? "PLAY" : "NEXT";
+    if (reduced) frame(t0);
   }
   function done() {
+    if (!scrim.isConnected) return;
     cancelAnimationFrame(raf);
+    for (const el of quieted) el.inert = false;
     scrim.remove();
     prefs.set("howtoSeen", true);
     if (game) game.modal = Math.max(0, game.modal - 1);
@@ -274,7 +320,7 @@ export function showHowto(root, game = null, onDone = null) {
   };
   window.addEventListener("keydown", esc);
   go(0);
-  raf = requestAnimationFrame(frame);
+  if (!reduced) raf = requestAnimationFrame(frame);
   requestAnimationFrame(() => next.focus({ preventScroll: true }));
   return done;
 }

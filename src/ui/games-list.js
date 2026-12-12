@@ -14,8 +14,14 @@ import { tagLine } from "./tag-line.js";
 import { tagLink } from "../net/tags.js";
 import { linkOrigin } from "../site/config.js";
 
-// A pitch is kept 30 days after its last change (PROTOCOL.md section 4a).
-export const PITCH_KEPT_DAYS = 30;
+// Availability belongs to the pitch. A replay can outlive it.
+export function availability(record) {
+  if (!record || record.faded != null) return null;
+  if (record.quick) return "today only";
+  return Number.isFinite(record.fadesAt)
+    ? GAMES_WORDS.until(record.fadesAt)
+    : null;
+}
 
 export const GAMES_WORDS = {
   open: "THIS PITCH'S GAMES",
@@ -64,9 +70,18 @@ export class GamesList {
   }
 
   // the pitch's name and its scene's name, for the sheet's head
-  setPitch({ name = null, scene = null } = {}) {
+  setPitch({ name = null, scene = null, record = null } = {}) {
+    const when = availability(record);
+    if (
+      name === this.name &&
+      scene === this.scene &&
+      when === this.availability
+    )
+      return;
     this.name = name;
     this.scene = scene;
+    this.availability = when;
+    if (this.sheet) this.drawSheet();
   }
 
   // lines: [{ n, v, winner, turn, names }]; THIS PITCH'S GAMES from one game
@@ -123,13 +138,7 @@ export class GamesList {
   drawSheet() {
     const { body, close } = this.sheet;
     const marks = streaks(this.lines);
-    const last = Math.max(0, ...this.lines.map((l) => l.v ?? 0));
-    const head = [
-      this.scene,
-      last ? GAMES_WORDS.until(last + PITCH_KEPT_DAYS * 864e5) : null,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const head = [this.scene, this.availability].filter(Boolean).join(" · ");
     clear(body);
     body.append(
       h(

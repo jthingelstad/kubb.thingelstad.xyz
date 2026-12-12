@@ -1090,7 +1090,7 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
   hour with nothing played; "tonight" is the last run while its last game ended under an
   hour ago (`evenings`, `tonight` in `src/replay/games.js`). THIS PITCH'S GAMES (in place of
   WATCH THE LAST MATCH, from one game) opens "<Pitch>'s games" over the card: its scene and
-  how long it stays open (30 days after the last game), then the games by evening, newest first, each evening headed "TONIGHT · TEAM A 2 · TEAM B 1" or
+  its availability when known (today only for a Quick Pitch, otherwise the record’s fadesAt), then the games by evening, newest first, each evening headed "TONIGHT · TEAM A 2 · TEAM B 1" or
   its day's, each game with REPLAY and SHARE, and STREAK on the game that ends a run of
   three or more wins by one side.
 - **A 2.0 host's best of** (engine 1.13.1, the engine's docs/PITCH.md "Best of and play

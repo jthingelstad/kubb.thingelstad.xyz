@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.0.20",
+    "date": "2026-12-12",
+    "engine": "3.0.3",
+    "notes": [
+      "The Backyard shows the right bot for your first match and fits the screen when you turn your tablet.",
+      "How to throw keeps the keyboard on the guide and shows a different picture for each step with reduced motion. A Quick Pitch says today only in its games list. The browser’s Forward button opens the page you just left."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.19",
     "date": "2026-12-12",
     "engine": "3.0.3",

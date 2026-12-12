@@ -13,7 +13,7 @@
 // EVERYWHERE, DOWNLOAD MY DATA and DELETE ACCOUNT (src/ui/account.js accountSection).
 // Signing out or deleting the account closes it.
 //
-//   openProfilePage(root, { section, first, onClose })
+//   openProfilePage(root, { section, first, onClose, reopen })
 //     section  accountSection's answer (src/ui/account.js): its `top` and `tail`
 //     first    a first sign-in from the head: once the account shows with no card, the
 //              card editor opens over the page (the SignIn board's step 3)
@@ -27,14 +27,14 @@ export const PROFILE_TEXT = {
 
 export function openProfilePage(
   root,
-  { section, first = false, onClose = null },
+  { section, first = false, onClose = null, reopen },
 ) {
   let stop = null;
   const sheet = youSheet(root, {
     kicker: PROFILE_TEXT.kicker,
     close: [PROFILE_TEXT.back, "profile-back"],
     test: "profile-page",
-    page: true,
+    page: reopen,
     body: [section.top, section.tail],
     onClose: (why) => {
       stop?.();

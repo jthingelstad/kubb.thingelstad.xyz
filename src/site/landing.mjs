@@ -483,7 +483,7 @@ export function storeSections() {
     </div>
     <div class="help__one" id="privacy">
       <h2 class="display">Privacy</h2>
-      <p>There are no accounts and no ads, and nothing is ever sold. The privacy page says what the game keeps, on the web and in the app.</p>
+      <p>Accounts are optional. There are no ads, and nothing is ever sold. The privacy page says what the game keeps, on the web and in the app.</p>
       <p><a class="more" href="/privacy/">The privacy page</a></p>
     </div>
   </div>

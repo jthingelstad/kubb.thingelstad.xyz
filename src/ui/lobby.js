@@ -1165,6 +1165,7 @@ export class Lobby {
 
     // THIS PITCH'S GAMES' head: the pitch's name and its scene
     this.games.setPitch({
+      record: st.pitchRecord,
       name: st.pitchName ?? st.pitchTag ?? null,
       scene: sceneName(this.scene ?? "day"),
     });
