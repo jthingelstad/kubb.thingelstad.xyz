@@ -489,12 +489,27 @@ export function youSheet(
       if (entry.pushed) history.back();
     }
     document.removeEventListener("keydown", onKey, true);
+    // a page takes what it opened over itself with it (the card editor, a confirm, a
+    // picker), so the browser's back never leaves one standing over the list; a page
+    // above closes on its own history entry
+    if (page) closeAbove();
     scrim.remove();
     for (const c of quieted) c.inert = false;
     onClose?.(why);
     if (opener && opener !== document.body && opener.isConnected)
       opener.focus({ preventScroll: true });
   }
+  function closeAbove() {
+    const all = [...root.children];
+    const above = all.slice(all.indexOf(scrim) + 1).reverse();
+    for (const c of above) {
+      if (!c.classList.contains("scrim")) continue;
+      if (c.classList.contains("you-page-scrim")) continue;
+      if (c.closeLayer) c.closeLayer("parent");
+      else c.remove();
+    }
+  }
+  scrim.closeLayer = (why) => close(why);
   const onKey = (e) => {
     if (e.key !== "Escape") return;
     // only the sheet on top: a picker or confirm opened over this one (the scene
