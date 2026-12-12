@@ -1433,6 +1433,14 @@ bot, gone }`: an account by its card (and `gone: true`, a null name and the tag 
   once it is deleted); a bot `"<Level> Bot"` with `bot` its level and no tag; a guest by
   its generated name, no tag.
 
+**Guest transfers.** On sign-in, clients may include `forAccount` (the account id)
+beside `g` in `POST game` or beside the proof in `POST account/claim`. The session
+still determines the player. A mismatch returns `409 account-changed`. For these
+transfers `game` succeeds only after the account log write, otherwise it returns
+`503 unavailable` even if the private recording succeeded. A client may retry an
+interrupted transfer later that day for the same account. A claim accepted with
+202 already belongs to its player.
+
 **The rows.** Each game is a row in each account's log (`acct#<id>` `log#<at>#<game>`),
 written whole on its key, so writing it again changes nothing:
 

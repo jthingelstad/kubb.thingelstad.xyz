@@ -2007,6 +2007,7 @@ export function createSocial({
       won: rec.result === "won" ? true : rec.result === "lost" ? false : null,
       seats: { A: seats.A, B: seats.B },
     });
+    return true;
   }
 
   // A seat of a logged game as a page shows it (API.md "Your games"): a player's card

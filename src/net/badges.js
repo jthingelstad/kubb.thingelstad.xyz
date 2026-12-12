@@ -54,8 +54,8 @@ export function badgesApi({ base, fetch = globalThis.fetch }) {
         throw err;
       }
     },
-    claim({ pitch, n, proof }) {
-      return call("account/claim", { body: { pitch, n, proof } });
+    claim({ pitch, n, proof, forAccount }) {
+      return call("account/claim", { body: { pitch, n, proof, forAccount } });
     },
   };
 }

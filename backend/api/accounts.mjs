@@ -1087,6 +1087,8 @@ export function createAccounts({
   async function claimRoute(req, msg) {
     badgesOn();
     const { id } = await signedIn(req);
+    if (msg.forAccount !== undefined && msg.forAccount !== id)
+      throw new ApiError("account-changed", "The signed-in player changed.");
     const out = await badges.claim(id, msg);
     // a seat claimed is a game played: it goes in the account's log, with its friends
     // (API.md "Your games"; following a pitch is a tap since the 3.0 polish)
