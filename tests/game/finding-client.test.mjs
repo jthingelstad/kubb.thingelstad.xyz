@@ -319,7 +319,7 @@ browserTest(
     try {
       await out.goto(`${env.base}/play/?${over("accounts")}`);
       await out.waitForSelector("[data-test=home-signin]", { timeout: 30000 });
-      assert.equal(await out.textContent("[data-test=home-signin]"), "SIGN IN");
+      assert.equal(await out.textContent("[data-test=home-signin]"), "Sign in");
       // Sign in sits in the head, where a signed-in face goes, and the gear beside it
       const head = await out.$eval("[data-test=home-signin]", (e) =>
         Boolean(e.closest(".pick-head")),
@@ -334,10 +334,10 @@ browserTest(
       await signed.waitForSelector("[data-test=home-account-name]", {
         timeout: 30000,
       });
-      // the chip shows the first name; the whole name is its label
+      // the face shows the whole name (web 3.0.14), and its label says it too
       assert.equal(
         await signed.textContent("[data-test=home-account-name]"),
-        "Mighty",
+        "Mighty Maple",
       );
       assert.match(
         await signed.getAttribute(
@@ -407,39 +407,85 @@ browserTest(
 );
 
 browserTest(
-  "at 390 wide the head keeps its title on one line: NEW PITCH, the gear and the face",
+  "the head (web 3.0.14): the face and whole name alone by the title, no box; the field, NEW PITCH and the gear in one row; it holds at 390",
   async () => {
-    const page = await newPage("Mighty Maple", { kind: "portrait" });
-    try {
-      await signIn(page, testAddress("narrow"), "Mighty Maple");
-      await page.goto(`${env.base}/play/?${over("accounts")}`);
-      await page.waitForSelector("[data-test=home-account-card]", {
-        timeout: 30000,
-      });
-      const m = await page.evaluate(() => {
-        const title = document.querySelector(".pick-title");
-        const line = parseFloat(getComputedStyle(title).lineHeight);
-        const box = (sel) =>
-          document.querySelector(sel)?.getBoundingClientRect() ?? null;
-        return {
-          titleH: title.getBoundingClientRect().height,
-          line,
-          width: innerWidth,
-          gear: box("[data-test=home-settings]"),
-          face: box("[data-test=home-account-card]"),
-          name: getComputedStyle(
-            document.querySelector("[data-test=home-account-name]"),
-          ).display,
-        };
-      });
-      assert.equal(m.width, 390);
-      assert.ok(m.titleH < m.line * 1.5, `one line: ${m.titleH} / ${m.line}`);
-      assert.ok(m.gear && m.gear.width > 0, "the gear shows");
-      assert.ok(m.face.right <= m.width, `the face fits: ${m.face.right}`);
-      assert.equal(m.name, "none", "a phone shows the face alone");
-      assert.deepEqual(page.errors, []);
-    } finally {
-      await close(page);
+    for (const kind of ["portrait", "desktop"]) {
+      const page = await newPage("Mighty Maple", { kind });
+      try {
+        await signIn(page, testAddress(`head-${kind}`), "Mighty Maple");
+        await page.goto(`${env.base}/play/?${over("accounts")}`);
+        await page.waitForSelector("[data-test=home-account-card]", {
+          timeout: 30000,
+        });
+        const m = await page.evaluate(() => {
+          const q = (sel) => document.querySelector(sel);
+          const box = (sel) => q(sel)?.getBoundingClientRect() ?? null;
+          const title = q(".pick-title");
+          // a box: a border, a fill or a shadow
+          const boxed = (sel) => {
+            const st = getComputedStyle(q(sel));
+            return (
+              parseFloat(st.borderTopWidth) > 0 ||
+              !/rgba\(0, 0, 0, 0\)|transparent/.test(st.backgroundColor) ||
+              st.boxShadow !== "none"
+            );
+          };
+          const name = q("[data-test=home-account-name]");
+          const row = q("[data-test=pick-find-row]");
+          return {
+            width: innerWidth,
+            titleH: title.getBoundingClientRect().height,
+            line: parseFloat(getComputedStyle(title).lineHeight),
+            title: box(".pick-title"),
+            face: box("[data-test=home-account-card]"),
+            field: box("[data-test=pick-find]"),
+            newBtn: box("[data-test=pick-new]"),
+            gear: box("[data-test=home-settings]"),
+            faceBoxed: boxed("[data-test=home-account-card]"),
+            gearBoxed: boxed("[data-test=home-settings]"),
+            newBoxed: boxed("[data-test=pick-new]"),
+            inHead: !!q("[data-test=home-account]").closest(".pick-head"),
+            newInRow: row.contains(q("[data-test=pick-new]")),
+            gearInRow: row.contains(q("[data-test=home-settings]")),
+            nameShown: getComputedStyle(name).display !== "none",
+            nameCut: name.scrollWidth > name.clientWidth,
+            nameText: name.textContent,
+          };
+        });
+        const at = `${kind} ${m.width}`;
+        assert.ok(m.titleH < m.line * 1.5, `${at}: title one line`);
+        assert.ok(m.inHead, `${at}: the face is in the head`);
+        assert.ok(m.face.left > m.title.right, `${at}: right of the title`);
+        assert.ok(m.face.right <= m.width, `${at}: the face fits`);
+        assert.equal(m.faceBoxed, false, `${at}: no box on the profile`);
+        assert.equal(m.gearBoxed, false, `${at}: no box on the gear`);
+        assert.equal(m.newBoxed, true, `${at}: NEW PITCH is the one button`);
+        assert.ok(m.gear.width >= 44 && m.gear.height >= 44, `${at}: 44 px`);
+        assert.ok(
+          m.newInRow && m.gearInRow,
+          `${at}: NEW PITCH and the gear in the search row`,
+        );
+        // one row: the field, NEW PITCH and the gear side by side, none wrapped
+        const mid = (b) => b.top + b.height / 2;
+        for (const b of [m.newBtn, m.gear])
+          assert.ok(Math.abs(mid(b) - mid(m.field)) < 4, `${at}: one row`);
+        assert.ok(
+          m.field.right <= m.newBtn.left,
+          `${at}: field, then NEW PITCH`,
+        );
+        assert.ok(m.newBtn.right <= m.gear.left, `${at}: then the gear`);
+        assert.ok(m.gear.right <= m.width, `${at}: the gear fits`);
+        assert.ok(m.nameShown, `${at}: the name shows`);
+        assert.equal(m.nameText, "Mighty Maple");
+        assert.equal(m.nameCut, false, `${at}: a normal name is not cut`);
+        assert.equal(
+          await page.textContent("[data-test=pick-new]"),
+          "New pitch",
+        );
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await close(page);
+      }
     }
     // signed in with no profile yet (LATER on the first editor): PROFILE, still one line
     const bare = await newPage("Mighty Maple", { kind: "portrait" });

@@ -7,6 +7,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const landing = readFileSync(
+  new URL("../../src/site/landing.mjs", import.meta.url),
+  "utf8",
+);
 const css = readFileSync(
   new URL("../../public/game.css", import.meta.url),
   "utf8",
@@ -65,14 +69,17 @@ test("groups are rows with hairlines between them", () => {
 });
 
 test("what you press keeps its outline", () => {
-  // your face and name on Pick a pitch is a plain button (.btn), which keeps its line
-  assert.match(
-    readFileSync(
-      new URL("../../src/ui/home-account.js", import.meta.url),
-      "utf8",
-    ),
-    /"button\.btn\.home-account-card"/,
+  // NEW PITCH is the one boxed control in Pick a pitch's head; your face and name, Sign
+  // in and the gear have no box (web 3.0.14; Jamie, 2026-12-11: "Settings and Profile
+  // don't need boxes around them... Only 'New Pitch' would be a button")
+  const account = readFileSync(
+    new URL("../../src/ui/home-account.js", import.meta.url),
+    "utf8",
   );
+  assert.match(account, /"button\.home-account-card"/);
+  assert.doesNotMatch(account, /button\.btn\.home-(account-card|signin)/);
+  assert.match(landing, /<a class="btn pick-new"/);
+  assert.match(landing, /<a class="pick-gear"/);
   // the filters are pills with a 2 px ink line
   assert.ok(
     rules(".pick-filter").some((b) =>

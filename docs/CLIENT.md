@@ -42,13 +42,15 @@ Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it
 the first paint and the Backyard works before anything loads; `mountPickPitch`
 (`src/ui/pick-pitch.js`, mounted by `bootHome` in `src/main.js`) fills it. Top to foot:
 
-- **The head** (web 3.0.8; Jamie, 2026-12-11: "your profile and the game settings should
-  be two diff things"): "Pick a pitch" on one line, NEW PITCH (`/p/?make=1`: signed in it
-  makes a pitch, signed out a Quick Pitch), the gear to Settings for every player, and
-  your face, which opens Your profile, a page of its own (`src/ui/profile-page.js`);
-  signed out SIGN IN in its place opens the sign-in sheet (`src/ui/home-account.js`), and
-  a first sign-in goes on to the profile page with the card editor over it. Under 600
-  px the face shows alone; wider, the first name beside it. No logo.
+- **The head** (web 3.0.8, laid out again in web 3.0.14; Jamie, 2026-12-11: "Settings and Profile don't need boxes around them... a better option I think would be to put 'New Pitch' as a button to the right of the search box... Settings could go there too and leave the profile by itself at the top"): two rows. Row 1 is
+  "Pick a pitch" on one line and, alone at the right with no box, your face and whole
+  name, which open Your profile, a page of its own (`src/ui/profile-page.js`); signed out
+  a plain "Sign in" link in its place opens the sign-in sheet (`src/ui/home-account.js`),
+  and a first sign-in goes on to the profile page with the card editor over it. The name
+  takes the room the title leaves; an ellipsis only on a very long one. Row 2 is the one
+  field, then NEW PITCH (`/p/?make=1`: signed in it makes a pitch, signed out a Quick
+  Pitch), the head's only boxed control, then the gear to Settings for every player, a
+  plain icon with a 44 px target. It holds at 390 px wide without wrapping. No logo.
 - **Your profile** (`openProfilePage`, `src/ui/profile-page.js`): `youSheet` as a page,
   on the list's paper with no game behind it, "Profile" and BACK in its head and its own
   history entry (the browser's back returns to the list), holding `accountSection`'s

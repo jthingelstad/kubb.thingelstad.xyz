@@ -4129,7 +4129,7 @@ body.embed .replay-controls {
 
 /* ---------- the game's home: Pick a pitch (play.throwingwood.com/; 3.0 polish) ----------
    src/site/landing.mjs homeScreen draws it, src/ui/pick-pitch.js fills the list. One
-   paper column: the title with NEW PITCH and your face, the one field, the filters as
+   paper column: the title with your face, the one field with NEW PITCH and the gear, the filters as
    one scrolling row, the Backyard first, then the api's pitches, SHOW 20 MORE, and at
    the foot YOUR GAMES and the version. No match plays behind it; only the screen and
    the sheets it opens show in #ui. A shadow only on the go button and on sheets. */
@@ -4172,14 +4172,15 @@ body.home
   width: min(680px, 100%);
   margin-inline: auto;
 }
+/* row 1: the title, and your face and whole name (or Sign in) alone at the right, with
+   no box (web 3.0.14; Jamie, 2026-12-11). The title keeps one line; the name takes
+   the room left and an ellipsis only when it runs out */
 .pick-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
-/* the title on one line always (Jamie, 2026-12-11): it keeps its width, and the tools
-   (NEW PITCH, the gear, your face or SIGN IN) give way, the face's name first */
 .pick-title {
   flex: none;
   margin: 0;
@@ -4189,52 +4190,42 @@ body.home
   line-height: 1;
   white-space: nowrap;
 }
-.pick-tools {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
 .pick .btn {
   box-shadow: none;
 }
 .pick .btn.go {
   box-shadow: var(--shadow-sm);
 }
-.pick-new,
-.pick-account .home-signin {
-  flex: none;
-  min-height: 44px;
-  padding: 0 10px;
-  font-size: 16px;
-  white-space: nowrap;
-}
-/* Settings, for every player: a square the height of NEW PITCH */
-.pick-gear {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-}
-.pick-gear[hidden] {
-  display: none;
-}
-/* your face and name: a plain button that opens your profile */
 .pick-account {
+  display: flex;
+  justify-content: flex-end;
   min-width: 0;
 }
-.pick-account .home-account-card {
-  max-width: 160px;
+.pick-account .home-account-card,
+.pick-account .home-signin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
-  padding: 0 10px 0 4px;
-  gap: 6px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
   font-family: var(--jt-font-body);
   font-weight: 700;
-  font-size: 15px;
+  font-size: 16px;
   letter-spacing: 0;
   text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pick-account .home-signin {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .home-account-king {
   width: 34px;
@@ -4243,17 +4234,9 @@ body.home
   border-radius: 50%;
 }
 .home-account-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* a phone: NEW PITCH, the gear and your face alone (its label still says who) */
-@media (max-width: 599px) {
-  .pick-account .home-account-card {
-    padding: 0 4px;
-  }
-  .home-account-name {
-    display: none;
-  }
 }
 /* a narrow phone (375 to 400): the title a little smaller so it stays one line */
 @media (max-width: 400px) {
@@ -4266,19 +4249,43 @@ body.home
   display: none;
 }
 @media (max-width: 599px) {
-  .pick-tools {
-    gap: 6px;
-  }
-  .pick-new,
-  .pick-account .home-signin {
-    padding: 0 8px;
-  }
   .home-make-long {
     display: none;
   }
   .home-make-short {
     display: inline;
   }
+}
+/* row 2: the field, NEW PITCH (the head's one button) and the gear, a plain icon with
+   a 44 px target */
+.pick-find-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pick-find-row .pick-find {
+  flex: 1;
+  min-width: 0;
+}
+.pick-new {
+  flex: none;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.pick-gear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  border-radius: 6px;
+}
+.pick-gear[hidden] {
+  display: none;
 }
 /* the one field: a name, a #tag or a code */
 .pick-find {
