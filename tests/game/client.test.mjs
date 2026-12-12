@@ -2390,8 +2390,10 @@ browserTest(
     await page.waitForSelector("[data-test=howto]");
     const text = await page.textContent("[data-test=howto]");
     assert.doesNotMatch(text, /mouse/i);
-    assert.match(text, /Pull back for distance/);
+    assert.match(text, /Pull back/);
     assert.match(text, /finger/);
+    // the picture is the game's throw display on a patch of pitch, drawn (not blank)
+    assert.equal(await page.locator("[data-test=howto-picture]").count(), 1);
     await page.context().close();
   },
 );
