@@ -229,7 +229,7 @@ function support({ tinylytics, config = {} }) {
   <h3>How do I delete my account?</h3>
   <p>On the web or in the iPhone and iPad app, tap your name at the top of the home screen to open your profile. Press DELETE ACCOUNT and confirm. It removes your email, your profile and everything kept with them. DOWNLOAD MY DATA, beside it, gives you a copy first.</p>
   <h3>How do I play a friend?</h3>
-  <p>Choose NEW PITCH in <a href="/#play">the game</a>, then share the pitch link. If you set a PIN, send that too. You can look it up on your pitch card. On older apps, tap PLAY ONLINE, then START A PITCH, then SHARE. Your friend opens the link and picks a side. The iPhone app and the web can share one match, as long as the app is up to date.</p>
+  <p>Choose Start a pitch on the <a href="/#play">home page</a> or NEW PITCH in the game, then share the pitch link. If you set a PIN, send that too. You can look it up on your pitch card. On older apps, tap PLAY ONLINE, then START A PITCH, then SHARE. Your friend opens the link and picks a side. The iPhone app and the web can share one match, as long as the app is up to date.</p>
   <h3>Can I change my name?</h3>
   <p>As a guest, you can shuffle your name in Settings. Signed in, you can pick a name or type your own on your profile. The game checks a typed name to keep it family friendly, and offers names close to it if it can't be used.</p>
   <h3>Where are the rules?</h3>
