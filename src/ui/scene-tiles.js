@@ -20,8 +20,11 @@
 //                                                   and CHANGE when `change` is given
 //   openScenePicker(root, { choices, value, game, go, onPick, onClose, test })
 //                                                   the picker over the screen: the
-//                                                   grouped tiles, CANCEL, and a go
-//                                                   button named by go(name)
+//                                                   nine tiles three by three, as on
+//                                                   Make a pitch (the 3.0 Pickers
+//                                                   board), and a go button named by
+//                                                   go(name); Escape or a tap outside
+//                                                   closes it with no change
 import { h, button } from "./dom.js";
 import { scenePicture } from "./scene-picture.js";
 
@@ -298,8 +301,9 @@ export function scenePlate({
   );
 }
 
-// The scene picker over everything under `root`: the grouped tiles and the picked
-// scene's line, CANCEL and the go button (go(name): "PLAY SNOW"). onPick(v) on go.
+// The scene picker over everything under `root`: the nine tiles three by three with the
+// picked scene's line (Make a pitch's grid) and the go button (go(name): "DONE").
+// onPick(v) on go; Escape or a tap outside closes it with no change.
 export function openScenePicker(
   root,
   {
@@ -329,7 +333,7 @@ export function openScenePicker(
     choices,
     value,
     game,
-    grouped: true,
+    flat: true,
     labelledBy: titleId,
     test: `${test}-tile`,
     onPick: (v) => {
@@ -351,9 +355,6 @@ export function openScenePicker(
     h(
       "div.scene-picker-head",
       h("h2.display", { id: titleId }, SCENE_TEXT.pick),
-      button(SCENE_TEXT.cancel, () => done(false), "quiet small", {
-        "data-test": `${test}-cancel`,
-      }),
     ),
     tiles.el,
     goBtn,

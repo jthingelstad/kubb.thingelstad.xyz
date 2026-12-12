@@ -1616,10 +1616,15 @@ browserTest(
       await maker.keyboard.press("Escape");
       await maker.waitForSelector(picker, { state: "detached" });
       assert.equal(await maker.locator("[data-test=pitch-card]").count(), 1);
-      // and CANCEL does the same
+      // the nine three by three, as on Make a pitch; DONE closes it
       await maker.click("[data-test=pitch-card-scene]");
       await maker.waitForSelector(picker);
-      await maker.click("[data-test=pitch-card-scene-picker-cancel]");
+      assert.equal(
+        await maker.locator(`${picker} .tiles-flat > .tile`).count(),
+        9,
+      );
+      assert.equal(await maker.locator(`${picker} .tile-group`).count(), 0);
+      await maker.click("[data-test=pitch-card-scene-picker-go]");
       await maker.waitForSelector(picker, { state: "detached" });
       assert.equal(
         await maker.textContent("[data-test=pitch-card-pin]"),
