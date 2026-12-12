@@ -193,7 +193,7 @@ export function openPitchCard(
       ),
       again
         ? button(T.tryAgain, load, "small", { "data-test": "pitch-card-again" })
-        : null,
+        : "",
     );
   }
 

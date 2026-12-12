@@ -200,7 +200,7 @@ export async function bootTagPage(
       ),
       find
         ? h("div.tag-page-section", findTagForm({ go, value: tag ?? "" }))
-        : null,
+        : "",
     );
   }
 
