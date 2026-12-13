@@ -769,6 +769,8 @@ that does not answer is logged; the account is deleted anyway. Kept matches stay
 Deletion first closes a one-way hash of the random account ID. This marker keeps
 late game deliveries from recreating account rows. The original session can retry
 an interrupted deletion until the last transaction removes the session and address.
+If the session is lost, the next verified email sign-in completes that deletion
+before creating a new account.
 
 ### Limits
 

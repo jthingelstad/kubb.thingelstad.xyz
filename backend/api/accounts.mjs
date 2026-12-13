@@ -455,7 +455,15 @@ export function createAccounts({
   async function accountFor(email) {
     const eh = hash("email", email);
     const had = await store.get(`email#${eh}`, "acct");
-    if (had) return { id: had.id, made: false };
+    if (had) {
+      if (!(await closed(store, had.id))) return { id: had.id, made: false };
+      // Verification consumed the sign-in token. A previous DELETE already
+      // closed this account. Finish it even when the original cookie expired.
+      const old = await accountOf(had.id);
+      if (!old || old.email !== email)
+        throw new Error("account changed during sign-in");
+      await finishRemoval(had.id, old);
+    }
     const id = random(12).toString("base64url");
     // the address row first, so two sign-ins at once make one account
     if (
@@ -1064,6 +1072,11 @@ export function createAccounts({
   async function remove(req) {
     const { id, acct, sk } = await signedIn(req, true);
     await closeGate(store, id);
+    await finishRemoval(id, acct, sk);
+    return withHeaders(empty(204), clearCookie());
+  }
+
+  async function finishRemoval(id, acct, sessionKey = null) {
     const eh = hash("email", acct.email);
     const rows = await store.query(`acct#${id}`);
     // the rows elsewhere that name it first: watchers, devices, places, regulars
@@ -1073,7 +1086,7 @@ export function createAccounts({
       if ((row.sk === "tag" || row.sk.startsWith("gtag#")) && row.tag)
         await tags.retire(row.tag, row.sk === "tag" ? "player" : "game");
     // Leave authentication intact for a retry until cleanup is complete.
-    const last = ["email", "active", sk];
+    const last = ["email", "active", ...(sessionKey ? [sessionKey] : [])];
     const remaining = rows.filter((row) => !last.includes(row.sk));
     for (let i = 0; i < remaining.length; i += 50) {
       await store.atomic(
@@ -1111,7 +1124,6 @@ export function createAccounts({
       }
     }
     did("account-delete", {});
-    return withHeaders(empty(204), clearCookie());
   }
 
   // ---------- badges (badges.mjs, API.md "Badges") ----------
