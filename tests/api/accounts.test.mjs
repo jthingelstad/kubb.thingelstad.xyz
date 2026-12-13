@@ -1666,3 +1666,28 @@ for (const kind of ["memory", "dynamo"])
     assert.equal((await s.call("DELETE", "/account", { cookie })).status, 204);
     assert.deepEqual(await s.store.query("acct#" + res.json.account.id), []);
   });
+
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: a verified login after a lost deletion session starts fresh`, async () => {
+    const s = setup({ kind });
+    const { cookie, res } = await s.signIn(EMAIL);
+    const atomic = s.store.atomic.bind(s.store);
+    let failed = false;
+    s.store.atomic = async (ops) => {
+      if (
+        !failed &&
+        ops.some((op) => op.remove && op.pk.startsWith("email#"))
+      ) {
+        failed = true;
+        throw Error("interrupted");
+      }
+      return atomic(ops);
+    };
+    assert.equal((await s.call("DELETE", "/account", { cookie })).status, 500);
+    assert.ok(failed);
+    assert.equal((await s.call("GET", "/account", { cookie })).status, 401);
+    const fresh = await s.signIn(EMAIL);
+    assert.equal(fresh.res.status, 200);
+    assert.notEqual(fresh.res.json.account.id, res.json.account.id);
+    assert.deepEqual(await s.store.query("acct#" + res.json.account.id), []);
+  });

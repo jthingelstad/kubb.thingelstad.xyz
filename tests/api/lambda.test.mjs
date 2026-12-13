@@ -198,3 +198,19 @@ test("verify: an asynchronous ask of the function itself, routed to the api's ve
     { verify: "{}" },
   );
 });
+
+test("the verify invocation requests seat facts and returns the combined verdict", async () => {
+  const out = { ok: true, engine: "3.0.5", facts: { ok: true, seats: [] } };
+  const client = lambdaFake([answered(out)]);
+  const check = lambdaShareChecker({
+    client,
+    functionName: "reels",
+    key: "verify",
+  });
+  const facts = { where: "pitch", date: "2026-12-12" };
+  assert.deepEqual(await check("{}", { facts }), out);
+  assert.deepEqual(
+    JSON.parse(Buffer.from(client.calls[0].input.Payload).toString()),
+    { verify: "{}", facts },
+  );
+});

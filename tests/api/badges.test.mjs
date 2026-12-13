@@ -132,6 +132,7 @@ function setup({
   checkShare = null,
   // the push function's Watch a pitch (its games log at keep), or off
   watch = false,
+  combined = false,
 } = {}) {
   let t = T0;
   const now = () => t;
@@ -153,7 +154,13 @@ function setup({
     log: (line) => lines.push(line),
     recordPush: async () => "kept",
     recordGame: async (g) => games.push(g),
-    verifyMatch: async () => ({ ok: true }),
+    verifyMatch: async (replay, { facts }) =>
+      combined
+        ? {
+            ok: true,
+            facts: await engine.runBadges({ facts: { ...facts, replay } }),
+          }
+        : { ok: true },
     reelEngines: ["2.1", "1.13"],
     ...(checkShare ? { checkShare } : {}),
     accounts: {
@@ -1133,3 +1140,11 @@ for (const kind of ["memory", "dynamo"]) {
     assert.deepEqual((await s.store.get(pk, "badges")).b.played, [2, 2]);
   });
 }
+
+test("when verification returns facts there is no second facts job", async () => {
+  const s = setup({ combined: true });
+  const a = await s.signIn("anna@example.com");
+  await s.keepMatch({ accounts: { A: [a.id], B: [null, null] } });
+  assert.equal(s.engine.jobs.filter((job) => job.facts).length, 1);
+  assert.equal((await rows(s.store, a.id, "match#")).length, 1);
+});
