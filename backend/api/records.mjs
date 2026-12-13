@@ -11,6 +11,9 @@
 //   games/browser/<yyyy-mm-dd>/<ms>-<random>.json.gz   a match played on one device:
 //                                                 { t, game }, as the rooms function kept it
 //   reports/<yyyy-mm-dd>/<ms>-<random>.json.gz    a player's report: { t, report }, the same
+//                                                 (its key is on the account's log row
+//                                                 for a signed-in player's match: read
+//                                                 back for its score sheet)
 //   replays/<code>/<made>/<n>.json.gz             a backup of every kept replay, a year
 //                                                 (the bucket's lifecycle rule): a pitch's
 //                                                 match from its `keep` push, a shared
@@ -22,9 +25,9 @@
 // string or member id is added here (a push's actions carry the pitch's member ids, as
 // the rooms function's records did).
 
-import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { randomBytes } from "node:crypto";
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
 
@@ -97,6 +100,34 @@ export function s3Games({ client, bucket }) {
   };
 }
 
+// A one-device match's recording read back (its score sheet, API.md "A game's score
+// sheet"): the text gameText wrote, or null when nothing is under the key. Only keys
+// under games/browser/ are read.
+export function s3GameReader({ client, bucket }) {
+  return async function readGame(key) {
+    if (typeof key !== "string" || !key.startsWith("games/browser/"))
+      return null;
+    let out;
+    try {
+      out = await client.send(
+        new GetObjectCommand({ Bucket: bucket, Key: key }),
+      );
+    } catch (error) {
+      if (
+        error?.name === "NoSuchKey" ||
+        error?.$metadata?.httpStatusCode === 404
+      )
+        return null;
+      throw error;
+    }
+    const bytes = Buffer.from(await out.Body.transformToByteArray());
+    // kept gzipped (ContentEncoding gzip); S3 hands back the stored bytes
+    return (
+      bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes
+    ).toString("utf8");
+  };
+}
+
 // A replay backed up once a match: a second write of the same key (a `keep` push sent
 // again) is refused by S3 and the first copy stays.
 export function s3Replays({ client, bucket }) {
@@ -131,6 +162,10 @@ export function memoryRecords() {
       const key = gameKey(entry);
       kept.set(key, gameText(entry));
       return key;
+    },
+    async readGame(key) {
+      const v = kept.get(key);
+      return v == null ? null : String(v);
     },
     async backupReplay(entry) {
       const key = replayKey(entry);

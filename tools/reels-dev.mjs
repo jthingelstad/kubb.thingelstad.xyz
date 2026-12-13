@@ -3,12 +3,14 @@
 // (backend/reels/check.mjs), on each match's own engine among this checkout's
 // (docs/ENGINES.md), with the same wait as on AWS; and its verification of a finished
 // pitch match (backend/reels/verify.mjs, API.md "Verified results"). `npm run dev`
-// renders no reels. Badges' jobs (backend/reels/badges.mjs) run here too.
+// renders no reels. Badges' jobs (backend/reels/badges.mjs) and a game's score sheet
+// (backend/reels/sheet.mjs) run here too.
 import { LIMITS } from "../backend/api/checks.mjs";
 import { ShareBusy } from "../backend/api/core.mjs";
 import { checkShare } from "../backend/reels/check.mjs";
 import { verifyMatch } from "../backend/reels/verify.mjs";
 import { runBadges } from "../backend/reels/badges.mjs";
+import { sheetOf } from "../backend/reels/sheet.mjs";
 import { bundleLua, carriedEngines } from "./lua-bundle.mjs";
 
 // The engines this checkout carries, newest first: REEL_ENGINES as tools/infra.mjs sets it.
@@ -92,6 +94,25 @@ export function devBadgesRunner({
       engines: devReelEngines(vendorDir),
     });
     log("badges", out.ok ? "ok" : out.why, `${Date.now() - t0} ms`);
+    return out;
+  };
+}
+
+// The reel function's score sheet of a kept replay or a recording (API.md "A game's
+// score sheet"), in this process, on this checkout's engines.
+export function devSheetRenderer({
+  vendorDir,
+  log = (...a) => console.log(new Date().toISOString(), ...a),
+} = {}) {
+  const carried = devCarried(vendorDir);
+  return async function render(input) {
+    const t0 = Date.now();
+    const out = await sheetOf({
+      sheet: input,
+      carried,
+      engines: devReelEngines(vendorDir),
+    });
+    log("sheet", out.ok ? "ok" : out.why, `${Date.now() - t0} ms`);
     return out;
   };
 }

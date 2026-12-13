@@ -51,6 +51,7 @@ import {
   playerTarget,
 } from "./tags.mjs";
 import { TYPED_LIMITS, createTypedNames } from "./typed-names.mjs";
+import { createSheets } from "./sheets.mjs";
 
 // The sign-in mail (signin-mail.mjs), exported here as before.
 export { signinMail };
@@ -78,6 +79,7 @@ export const ACCOUNT_LIMITS = Object.freeze({
   deviceConfirmsPerAccountHour: 10, // TV codes one account confirms (or tries) an hour
   devicePollsPerNetworkHour: 1500, // TV asks from one network an hour (two TVs at 5 s)
   placesMax: 8, // cities a search answers
+  sheetsPerAccountHour: 120, // score sheets one account reads an hour (account/sheet)
 });
 
 // The nine scene kings: the engine's scene catalogue (core/scenes, its `id`s; held to
@@ -128,6 +130,7 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/export": ["GET"],
   "/account/badges": ["GET"],
   "/account/claim": ["POST"],
+  "/account/sheet": ["GET"],
   "/places": ["GET"],
 });
 
@@ -231,6 +234,12 @@ const fail = (code, message) => {
   throw new ApiError(code, message);
 };
 
+// The session slots (API.md "The session"), each one sign-in at a time: the phone's or
+// browser's, the Apple TV's and Kubb: Pitchside's. A session row says which.
+export const SLOTS = Object.freeze(["primary", "tv", "pitchside"]);
+const slotOf = (row) =>
+  row.pitchside ? "pitchside" : row.tv ? "tv" : "primary";
+
 export function createAccounts({
   store,
   sendMail,
@@ -248,6 +257,9 @@ export function createAccounts({
   badges = null,
   // typed names (typed-names.mjs): { judge, on }, or null: only made names
   typedNames = null,
+  // a game's score sheet (sheets.mjs): { readGame, renderSheet, engines }; without
+  // them a sheet that has to be made answers 503 unavailable
+  sheets = null,
   limits = ACCOUNT_LIMITS,
   socialLimits = SOCIAL_LIMITS,
   now = Date.now,
@@ -329,7 +341,7 @@ export function createAccounts({
   // Older sessions are valid until the first replacement of their class.
   // An unpublished new session is never valid, even if its write was interrupted.
   function activeSession(row, active) {
-    const current = active?.[row.tv ? "tv" : "primary"];
+    const current = active?.[slotOf(row)];
     return current === undefined ? !row.slotted : current === row.sk;
   }
 
@@ -391,8 +403,10 @@ export function createAccounts({
   // One sign-in at a time (the owner, 2026-12-10, "D2"): a new session ends every other
   // session of the account, so signing in on one device signs the others out. An Apple
   // TV's (signed in from a phone, `tv`) is apart: it ends only an earlier TV's, and a
-  // phone's or browser's sign-in leaves it.
-  async function newSession(id, { tv = false } = {}) {
+  // phone's or browser's sign-in leaves it. So is Kubb: Pitchside's (`pitchside`, a
+  // verify that says `app: "pitchside"`; Jamie, 2026-12-12): it ends only an earlier
+  // Pitchside sign-in, and the others leave it.
+  async function newSession(id, { tv = false, pitchside = false } = {}) {
     const token = random(32).toString("base64url");
     const t = seconds();
     const sk = `session#${hash("session", token)}`;
@@ -403,10 +417,11 @@ export function createAccounts({
       used: t,
       exp: t + limits.sessionIdle,
       ...(tv ? { tv: true } : {}),
+      ...(pitchside ? { pitchside: true } : {}),
     };
     // Publish the session and its slot together. Only the active slot can
     // authenticate. Cleanup removes the predecessor seen before publication.
-    const slot = tv ? "tv" : "primary";
+    const slot = tv ? "tv" : pitchside ? "pitchside" : "primary";
     const old = await store.get(row.pk, "active");
     if (
       !(await store.atomic([
@@ -580,6 +595,24 @@ export function createAccounts({
     },
   });
 
+  // a game's score sheet (sheets.mjs, API.md "A game's score sheet")
+  const sheeter = createSheets({
+    store,
+    tags,
+    pitches,
+    readGame: sheets?.readGame ?? null,
+    renderSheet: sheets?.renderSheet ?? null,
+    engines: sheets?.engines ?? [],
+    now,
+    failed,
+  });
+
+  async function sheetRoute(req) {
+    const { id } = await signedIn(req);
+    await within("sheet", hash("acct", id), limits.sheetsPerAccountHour);
+    return json(200, await sheeter.sheet(id, req.query.get("game")));
+  }
+
   // ---------- the routes ----------
 
   async function start(req, msg) {
@@ -679,6 +712,10 @@ export function createAccounts({
   }
 
   async function verify(req, msg) {
+    // the app a session is for (API.md "The session"): none, or Kubb: Pitchside's own
+    // slot. Checked before anything is tried or spent.
+    if (msg.app !== undefined && msg.app !== "pitchside")
+      fail("bad-message", '`app` is "pitchside" or left out.');
     await within("verify-net", netKey(req), limits.verifiesPerNetworkHour);
     const via = msg.token !== undefined ? "link" : "code";
     const said = (outcome, extra = {}) =>
@@ -746,7 +783,9 @@ export function createAccounts({
         failed("badges settle", error);
       }
     }
-    const headers = await newSession(id);
+    const headers = await newSession(id, {
+      pitchside: msg.app === "pitchside",
+    });
     said("ok", { created: made });
     // `made`: this sign-in made the account (its first), for the clients' anonymous
     // account_created count; a key the 2.0 apps never read
@@ -1005,9 +1044,9 @@ export function createAccounts({
       if (msg.everywhere === true) {
         const pk = `acct#${s.id}`;
         const { old } = await store.edit(pk, "active", {
-          set: { primary: null, tv: null },
+          set: Object.fromEntries(SLOTS.map((slot) => [slot, null])),
         });
-        for (const sk of [old?.primary, old?.tv, s.sk])
+        for (const sk of [...SLOTS.map((slot) => old?.[slot]), s.sk])
           if (sk) await store.del(pk, sk);
       } else await store.del(`acct#${s.id}`, s.sk);
     }
@@ -1187,6 +1226,7 @@ export function createAccounts({
       if (path === "/account") return get(req);
       if (path === "/account/export") return exportRoute(req);
       if (path === "/account/badges") return badgesRoute(req);
+      if (path === "/account/sheet") return sheetRoute(req);
       if (path === "/places") return placesRoute(req);
     }
     if (req.method === "DELETE" && path === "/account") return remove(req);
@@ -1229,9 +1269,10 @@ export function createAccounts({
     fail("not-found", "There is nothing here.");
   }
 
-  // a signed-in match on one device in the account's games log (core.mjs game)
-  const deviceLogged = (acct, mk, level) =>
-    social.deviceLogged(acct, mk, level);
+  // a signed-in match on one device in the account's games log (core.mjs game), with
+  // where its recording is kept in the games bucket (`record`, for its score sheet)
+  const deviceLogged = (acct, mk, level, record = null) =>
+    social.deviceLogged(acct, mk, level, record);
 
   return { handle, sessionAccount, sessionCardName, tags, deviceLogged };
 }
