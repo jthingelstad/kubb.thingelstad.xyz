@@ -28,6 +28,7 @@ import { tagCode } from "../net/tags.js";
 import { seatNames, lineupOf } from "../game/backyard.js";
 import {
   FILTERS,
+  appendRows,
   LIST_EVERY_MS,
   PICK_WORDS as W,
   SCENE_ORDER,
@@ -393,7 +394,7 @@ export function mountPickPitch(
     }
     if (n !== asking) return;
     const a = readList(answer);
-    rows = cursor ? [...rows, ...a.pitches] : a.pitches;
+    rows = appendRows(cursor ? rows : [], a.pitches);
     next = a.next;
     total = a.total;
     fallback = a.fallback;

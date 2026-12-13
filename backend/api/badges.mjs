@@ -31,6 +31,8 @@
 // is never sent here (the clients never record one); a match on an engine before 2.1 has
 // no badges and is skipped.
 
+import { gate, openGate, closed } from "./social-writes.mjs";
+import { groups } from "./row-groups.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, PITCH_CODE, isObject } from "./checks.mjs";
 import { gameLine } from "./push.mjs";
@@ -226,8 +228,11 @@ export function createBadges({
     const list = [...new Set(ids)];
     if (!list.length) return;
     const recs = [];
+    const generations = new Map();
     for (const id of list) {
-      const rows = await store.query(`acct#${id}`);
+      const state = await store.get(gate(id).pk, "state");
+      generations.set(id, state?.generation);
+      const rows = await store.query(`acct#${id}`, "match#");
       recs.push(keptOrder(rows).map((r) => r.rec));
     }
     const out = await ask({ count: { players: recs } });
@@ -238,9 +243,12 @@ export function createBadges({
     for (let i = 0; i < list.length; i++) {
       const id = list[i];
       const counted = out.counts[i]?.badges ?? [];
+      const prior = new Map(
+        (await store.query(`acct#${id}`, "badge#")).map((row) => [row.id, row]),
+      );
       for (const b of counted) {
         if (typeof b?.id !== "string") continue;
-        const had = await store.get(`acct#${id}`, `badge#${b.id}`);
+        const had = prior.get(b.id);
         const level = Math.max(rank(had?.level), rank(b.level));
         const count = Number.isSafeInteger(b.count) ? b.count : 0;
         await keepLevel(
@@ -250,6 +258,7 @@ export function createBadges({
           count,
           level ? LEVELS[level - 1] : null,
           t,
+          generations.get(id),
         );
       }
       await settle(id, steps);
@@ -260,24 +269,65 @@ export function createBadges({
   // each level's time is kept the first time it is reached.
   // `t` in ms; `earned` and `changed` are kept in seconds, as API.md says (rows kept
   // before 2026-12-10 hold ms, which the clients read too).
-  async function keepLevel(id, badge, had, count, level, ms = now()) {
-    const t = Math.floor(ms / 1000);
-    const r = Math.max(rank(had?.level), rank(level));
-    const name = r === rank(level) ? level : had?.level;
-    if (!had && count === 0 && r === 0) return;
-    if (had && had.count === count && rank(had.level) === r) return;
-    const earned = { ...(had?.earned ?? {}) };
-    if (name === "one") earned.one ??= t;
-    else for (let l = 1; l <= r; l++) earned[LEVELS[l - 1]] ??= t;
-    await store.put({
-      pk: `acct#${id}`,
-      sk: `badge#${badge}`,
-      id: badge,
-      count,
-      ...(r ? { level: name } : {}),
-      earned,
-      changed: t,
-    });
+  async function saveRevision(id, had, row, guard = openGate(id)) {
+    return store.atomic([
+      guard,
+      {
+        put: { ...row, rev: (had?.rev ?? 0) + 1 },
+        ...(!had
+          ? { absent: true }
+          : had.rev
+            ? { equals: { rev: had.rev } }
+            : { present: true, missing: ["rev"] }),
+      },
+    ]);
+  }
+  async function keepLevel(
+    id,
+    badge,
+    had,
+    count,
+    level,
+    ms = now(),
+    generation = null,
+  ) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const t = Math.floor(ms / 1000);
+      const r = Math.max(rank(had?.level), rank(level));
+      const name = r === rank(level) ? level : had?.level;
+      if (!had && count === 0 && r === 0) return;
+      if (had && had.count === count && rank(had.level) === r) return;
+      const earned = { ...(had?.earned ?? {}) };
+      if (name === "one") earned.one ??= t;
+      else for (let l = 1; l <= r; l++) earned[LEVELS[l - 1]] ??= t;
+      const guard = openGate(id);
+      if (generation !== null) guard.equals = { generation };
+      if (
+        await saveRevision(
+          id,
+          had,
+          {
+            pk: `acct#${id}`,
+            sk: `badge#${badge}`,
+            id: badge,
+            count,
+            ...(r ? { level: name } : {}),
+            earned,
+            changed: t,
+          },
+          guard,
+        )
+      )
+        return;
+      const state = await store.get(guard.pk, guard.sk);
+      if (
+        state?.closed ||
+        (generation !== null && state?.generation !== generation)
+      )
+        return;
+      had = await store.get(`acct#${id}`, `badge#${badge}`);
+    }
+    throw new Error("badge changed during recount");
   }
 
   // ---------- the served badges (count, event, first, build) ----------
@@ -302,6 +352,7 @@ export function createBadges({
     const t = now();
     const s = Math.floor(t / 1000);
     const won = await store.takePlace({
+      guard: openGate(id),
       mark: { pk: `acct#${id}`, sk: `first#${def.id}`, at: t },
       line: { pk: `first#${def.id}`, sk: "line" },
       cap: def.first.n,
@@ -324,7 +375,7 @@ export function createBadges({
     if ((line?.n ?? 0) >= def.first.n) {
       const late = await store.put(
         { pk: `acct#${id}`, sk: `first#${def.id}`, at: t, late: true },
-        { ifAbsent: true },
+        { ifAbsent: true, guard: openGate(id) },
       );
       if (late) log({ event: "badges", badges: "first-closed" });
     }
@@ -334,12 +385,23 @@ export function createBadges({
   // The served badges counted again, then the summary the card and the list read: every
   // badge row's count and level, the levels summed, the adornment's step.
   async function settle(id, steps = [10, 30, 60]) {
-    let rows = await store.query(`acct#${id}`);
+    if (await closed(store, id)) return;
+    let rows = await groups(
+      store,
+      `acct#${id}`,
+      "email",
+      "badge",
+      "first#",
+      "channel#",
+      "played#",
+      "made#",
+      "match#",
+    );
     const t = now();
-    let moved = false;
+
     for (const def of SERVED) {
       if (def.kind === "first") {
-        if (await lineUp(id, def, rows)) moved = true;
+        await lineUp(id, def, rows);
         continue;
       }
       const count = servedCount(def, rows);
@@ -350,37 +412,44 @@ export function createBadges({
       if (!had && count === 0) continue;
       if (had && had.count === count && rank(had.level) >= r) continue;
       await keepLevel(id, def.id, had, count, level, t);
-      moved = true;
     }
-    if (moved) rows = await store.query(`acct#${id}`);
-    const summary = {};
-    let levels = 0;
-    for (const r of rows) {
-      if (!r.sk?.startsWith("badge#")) continue;
-      const l = rank(r.level);
-      const count = Number.isSafeInteger(r.count) ? r.count : 0;
-      levels += l;
-      if (count > 0 || l > 0) summary[r.id] = [count, l];
-    }
-    let adornment = 0;
-    steps.forEach((at, k) => {
-      if (levels >= at) adornment = k + 1;
-    });
-    const had = rows.find((r) => r.sk === "badges");
-    const same =
-      had &&
-      had.levels === levels &&
-      had.adornment === adornment &&
-      JSON.stringify(had.b ?? {}) === JSON.stringify(summary);
-    if (!same)
-      await store.put({
-        pk: `acct#${id}`,
-        sk: "badges",
-        levels,
-        adornment,
-        b: summary,
-        at: t,
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const had = await store.get(`acct#${id}`, "badges");
+      rows = await store.query(`acct#${id}`, "badge#");
+      const summary = {};
+      let levels = 0;
+      for (const r of rows) {
+        if (!r.sk?.startsWith("badge#")) continue;
+        const l = rank(r.level);
+        const count = Number.isSafeInteger(r.count) ? r.count : 0;
+        levels += l;
+        if (count > 0 || l > 0) summary[r.id] = [count, l];
+      }
+      let adornment = 0;
+      steps.forEach((at, k) => {
+        if (levels >= at) adornment = k + 1;
       });
+
+      const same =
+        had &&
+        had.levels === levels &&
+        had.adornment === adornment &&
+        JSON.stringify(had.b ?? {}) === JSON.stringify(summary);
+      if (
+        same ||
+        (await saveRevision(id, had, {
+          pk: `acct#${id}`,
+          sk: "badges",
+          levels,
+          adornment,
+          b: summary,
+          at: t,
+        }))
+      )
+        return;
+      if (await closed(store, id)) return;
+    }
+    throw new Error("badges changed during summary");
   }
 
   // An app build saying what it is (API.md "Badges": the Tester badge), kept once.
@@ -392,7 +461,7 @@ export function createBadges({
     if (noted.has(key)) return false;
     const fresh = await store.put(
       { pk: `acct#${id}`, sk: `channel#${channel}`, at: now() },
-      { ifAbsent: true },
+      { ifAbsent: true, guard: openGate(id) },
     );
     if (noted.size > 5000) noted.clear();
     noted.add(key);
@@ -405,22 +474,24 @@ export function createBadges({
   async function keep(id, sk, full, t = null) {
     // the seat's member id (the setup's `key`) is the pitch's, never kept here
     const { key: _key, ...rec } = full;
-    const fresh = await store.put(
+    const pk = `acct#${id}`;
+    return store.atomic([
+      { ...openGate(id), add: { generation: 1 } },
       {
-        pk: `acct#${id}`,
-        sk,
-        rec,
-        at: now(),
-        ...(Number.isFinite(t) ? { t } : {}),
+        put: { pk, sk, rec, at: now(), ...(Number.isFinite(t) ? { t } : {}) },
+        absent: true,
       },
-      { ifAbsent: true },
-    );
-    if (fresh && typeof rec.season === "string")
-      await store.tally(`acct#${id}`, `season#${rec.season}`, {
-        add: seasonAdd(rec),
-        set: { season: rec.season },
-      });
-    return fresh;
+      ...(typeof rec.season === "string"
+        ? [
+            {
+              pk,
+              sk: `season#${rec.season}`,
+              add: seasonAdd(rec),
+              set: { season: rec.season },
+            },
+          ]
+        : []),
+    ]);
   }
 
   const countryOf = async (id) =>
@@ -428,11 +499,11 @@ export function createBadges({
 
   // ---------- a pitch's match, verified ----------
 
-  async function matchKept({ code, item }) {
+  function factsFor(item) {
     const accounts = isObject(item.accounts) ? item.accounts : null;
     const badge = isObject(item.badge) ? item.badge : {};
     const seats = isObject(badge.seats) ? badge.seats : null;
-    if (!accounts && !seats) return "none";
+    if (!accounts && !seats) return null;
     let r = null;
     try {
       r = JSON.parse(item.data);
@@ -440,7 +511,7 @@ export function createBadges({
       r = null;
     }
     const mm = majorMinor(r?.engine);
-    if (!mm || !hasBadges(mm)) return "engine";
+    if (!mm || !hasBadges(mm)) return null;
     // the series with this game in it: the games before it, as the match started, and
     // this one's winner, read from its own final snapshot
     let series = null;
@@ -451,14 +522,22 @@ export function createBadges({
         games: [...badge.series.games, ...(win ? [{ n: item.n, win }] : [])],
       };
     }
-    const out = await ask({
-      facts: {
-        replay: item.data,
-        date: dayOf(item.v),
-        where: "pitch",
-        ...(series ? { series } : {}),
-      },
-    });
+    return {
+      date: dayOf(item.v),
+      where: "pitch",
+      ...(series ? { series } : {}),
+    };
+  }
+  async function matchKept({ code, item, verifiedFacts = null }) {
+    const accounts = isObject(item.accounts) ? item.accounts : null;
+    const badge = isObject(item.badge) ? item.badge : {};
+    const seats = isObject(badge.seats) ? badge.seats : null;
+    if (!accounts && !seats) return "none";
+    const metadata = factsFor(item);
+    if (!metadata) return "engine";
+    const out =
+      verifiedFacts ??
+      (await ask({ facts: { replay: item.data, ...metadata } }));
     if (out.ok !== true) return `facts-${out.why ?? "refused"}`;
     const seated = {
       A: [...(accounts?.A ?? [])],
@@ -518,8 +597,10 @@ export function createBadges({
           `pitch#${code}`,
           claimKey(item.made, item.n, p.side, p.seat),
         );
-        if (c?.acct && (await keepClaimed(c.acct, code, item, p)))
+        if (c?.acct) {
+          await keepClaimed(c.acct, code, item, p);
           kept.push(c.acct);
+        }
       }
     }
     await recount(kept);
@@ -601,7 +682,7 @@ export function createBadges({
         message: error?.message,
       });
     }
-    const rows = await store.query(`acct#${id}`);
+    const rows = await store.query(`acct#${id}`, "badge");
     const sum = rows.find((r) => r.sk === "badges") ?? null;
     const badges = rows
       .filter((r) => r.sk.startsWith("badge#"))
@@ -669,19 +750,23 @@ export function createBadges({
     if (!side) fail("not-yours", "That seat is not yours to keep.");
     if (item.accounts?.[side]?.[seat - 1])
       fail("claimed", "That seat is kept already.");
-    if (await store.get(`acct#${id}`, matchKey(code, item.made, n)))
-      fail("claimed", "That match is kept already.");
-    const mark = await store.put(
-      {
-        pk: `pitch#${code}`,
-        sk: claimKey(item.made, n, side, seat),
-        acct: id,
-        at: t,
-        exp: t + limits.factsTtl,
-      },
-      { ifAbsent: true },
-    );
-    if (!mark) fail("claimed", "That seat is kept already.");
+    const pk = `pitch#${code}`,
+      sk = claimKey(item.made, n, side, seat);
+    const existing = await store.get(pk, sk);
+    if (existing) {
+      if (existing.acct !== id || !existing.pending)
+        fail("claimed", "That seat is kept already.");
+    } else {
+      if (await store.get(`acct#${id}`, matchKey(code, item.made, n)))
+        fail("claimed", "That match is kept already.");
+      if (
+        !(await store.put(
+          { pk, sk, acct: id, at: t, exp: t + limits.factsTtl, pending: true },
+          { ifAbsent: true, guard: openGate(id) },
+        ))
+      )
+        fail("claimed", "That seat is kept already.");
+    }
     const facts = await store.get(`pitch#${code}`, factsKey(item.made, n));
     const rec = facts?.seats?.find((s) => s.side === side && s.seat === seat);
     if (!rec) {
@@ -704,7 +789,17 @@ export function createBadges({
     };
   }
 
+  async function finishClaim(id, { code, item, side, seat }) {
+    await store.edit(
+      `pitch#${code}`,
+      claimKey(item.made, item.n, side, seat),
+      { unset: ["pending"] },
+      { equals: { acct: id } },
+    );
+  }
   return {
+    finishClaim,
+    factsFor,
     matchKept,
     deviceGame,
     mine,

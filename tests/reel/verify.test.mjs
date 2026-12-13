@@ -136,3 +136,24 @@ test("the reel function's verify event answers the verdict and logs no name", as
   for (const n of names.filter(Boolean))
     assert.ok(!logs.join("\n").includes(n), `no "${n}" in the log`);
 });
+
+test("verification can return the same seat facts in one pass", async () => {
+  const opts = { sources, engine: ENGINE, engines: [MINOR] };
+  const facts = { date: "2026-12-12", where: "pitch" };
+  const { runBadges } = await import("../../backend/reels/badges.mjs");
+  const expected = await runBadges({
+    ...opts,
+    job: { facts: { ...facts, replay: REPLAY } },
+  });
+  assert.equal(expected.ok, true);
+  const out = await verifyMatch({ ...opts, replay: REPLAY, facts });
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.facts.seats, expected.seats);
+  assert.deepEqual(out.facts.match, expected.match);
+  const bad = await verifyMatch({
+    ...opts,
+    replay: { ...REPLAY, snap: "{}" },
+    facts,
+  });
+  assert.equal(bad.ok, false);
+});

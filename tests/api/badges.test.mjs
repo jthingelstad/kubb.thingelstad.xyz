@@ -1060,3 +1060,76 @@ test("a recount gives the engine each account's matches in the order they were k
     ["match#c", "match#b", "match#a"],
   );
 });
+
+for (const kind of ["memory", "dynamo"]) {
+  test(`${kind}: a failed claim resumes for its owner, and counts a season and a pair once`, async () => {
+    const s = setup({ kind, watch: true });
+    const a = await s.signIn("anna@example.com"),
+      g = await s.signIn("guest@example.com");
+    await s.keepMatch({ accounts: { A: [a.id], B: [null, null] } });
+    const claim = (who) =>
+      s.call("POST", "/account/claim", {
+        cookie: who.cookie,
+        body: { pitch: CODE, n: 1, proof: seatProof(CODE, 1, GUEST_KEY) },
+      });
+    const atomic = s.store.atomic.bind(s.store);
+    let failed = false;
+    s.store.atomic = async (ops) => {
+      if (!failed && ops.some((op) => op.sk?.startsWith("with#"))) {
+        failed = true;
+        throw Error("interrupted");
+      }
+      return atomic(ops);
+    };
+    assert.equal((await claim(g)).status, 500);
+    assert.ok(failed);
+    assert.equal((await claim(a)).json.error, "claimed");
+    assert.equal((await claim(g)).status, 200);
+    assert.equal((await claim(g)).json.error, "claimed");
+    assert.equal(
+      (await s.store.get("acct#" + g.id, "season#2026-12")).matches,
+      1,
+    );
+    for (const [x, y] of [
+      [a, g],
+      [g, a],
+    ])
+      assert.equal(
+        (await s.store.get("acct#" + x.id, "with#" + y.id)).games,
+        1,
+      );
+  });
+  test(`${kind}: late verification cannot recreate a deleted account`, async () => {
+    const s = setup({ kind, watch: true });
+    const a = await s.signIn("anna@example.com");
+    await s.keepMatch({
+      accounts: { A: [a.id], B: [null, null] },
+      verify: false,
+    });
+    assert.equal(
+      (await s.call("DELETE", "/account", { cookie: a.cookie })).status,
+      204,
+    );
+    await s.api.verify({ pitch: CODE, made: MADE, n: 1 });
+    assert.deepEqual(await s.store.query("acct#" + a.id), []);
+  });
+  test(`${kind}: an older recount finishing last preserves the newer level and summary`, async () => {
+    const s = setup({ kind });
+    const a = await s.signIn("anna@example.com"),
+      accounts = { A: [a.id], B: [null, null] };
+    const atomic = s.store.atomic.bind(s.store);
+    let raced = false;
+    s.store.atomic = async (ops) => {
+      if (!raced && ops.some((op) => op.put?.sk === "badge#played")) {
+        raced = true;
+        await s.keepMatch({ n: 2, accounts });
+      }
+      return atomic(ops);
+    };
+    await s.keepMatch({ accounts });
+    assert.ok(raced);
+    const pk = "acct#" + a.id;
+    assert.equal((await s.store.get(pk, "badge#played")).level, "club");
+    assert.deepEqual((await s.store.get(pk, "badges")).b.played, [2, 2]);
+  });
+}

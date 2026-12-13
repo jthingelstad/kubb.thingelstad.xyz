@@ -92,15 +92,20 @@ local function seriesOf(sr)
 	return { of = of, wins = wins, winner = winner, decidedNow = decider ~= nil and decider == played }
 end
 
-function badgefacts.of(d)
+function badgefacts.of(d, verify)
 	if type(d) ~= "table" then return { ok = false, why = "badges.facts: the argument is not an object" } end
 	local season = badges.season(d.date)
 	if not season then return { ok = false, why = "badges.facts: date is \"YYYY-MM-DD\", the day the match was played" } end
 	if d.where ~= "pitch" and d.where ~= "device" then
 		return { ok = false, why = "badges.facts: where is \"pitch\" or \"device\"" }
 	end
+	if verify then
+		if type(d.snap) ~= "string" then return { ok = false, step = "snap" } end
+		if d.start ~= nil and not session.startCheck(d.start) then return { ok = false, step = "start" } end
+	end
 	local ok, r = pcall(replay.new, { setup = d.setup, start = d.start, h0 = d.h0, log = d.log, engine = d.engine,
-		names = d.names, checkCpu = d.checkCpu, checkThrows = d.checkThrows })
+		names = verify and "check" or d.names, checkCpu = verify or d.checkCpu, checkThrows = verify or d.checkThrows,
+		players = verify and d.players or nil, snap = verify and d.snap or nil }, true)
 	if not ok then return { ok = false, why = tostring(r) } end
 	if r.s.kind ~= "match" then return { ok = false, why = "badges.facts: not a match" } end
 
@@ -127,6 +132,16 @@ function badgefacts.of(d)
 		watch()
 	end
 	local info = r:info()
+	if verify then
+		local step = info.refusedAt and "refused" or info.forged and "computer" or info.outOfBounds and "bounds"
+			or info.differs and "hash" or not info.over and "not-over"
+		if step then return { ok = false, step = step } end
+		local canonical = r.canonical or r.s:snapshot()
+		if d.snap ~= canonical then
+			local expanded, text = pcall(tw.web.snapshotTransfer.expand, d.snap)
+			if not expanded or text ~= canonical then return { ok = false, step = "snap" } end
+		end
+	end
 	if info.refusedAt ~= nil then return { ok = false, why = "action " .. info.refusedAt .. " was refused" } end
 	if info.differs then return { ok = false, why = "the log does not rebuild on this engine (a hash differs)" } end
 	if info.forged then return { ok = false, why = "forged: " .. tostring(info.forgedWhy) } end

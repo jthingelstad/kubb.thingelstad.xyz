@@ -11,7 +11,7 @@
 //                                         null when there was none (so only one caller
 //                                         of two at once gets it)
 //   del(pk, sk)                           delete, whatever is there
-//   query(pk) -> [item]                   every live row of one pk, by sk
+//   query(pk, prefix?) -> [item]                   every live row of one pk, by sk
 //   page(pk, prefix, { before, limit }) -> [item]
 //                                         at most `limit` live rows of one pk whose sk
 //                                         starts with `prefix`, the highest sk first,
@@ -52,6 +52,8 @@
 //                                         false otherwise (so of two pushes at once to
 //                                         one watcher, one goes)
 //
+//   atomic(operations) -> bool   apply distinct conditional puts, edits and
+//     deletes together. A failed condition writes nothing. Other errors throw.
 // Rows without `exp` never expire.
 
 import {
@@ -79,12 +81,45 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
     return alive(item, seconds()) ? item : null;
   };
   return {
+    async atomic(ops) {
+      const changes = ops.map((op) => {
+        const { pk, sk } = op.put ?? op;
+        const had = items.get(k(pk, sk));
+        if (
+          Object.entries(op.below ?? {}).some(([f, v]) => had?.[f] >= v) ||
+          (op.absent && had) ||
+          (op.present && !had) ||
+          op.missing?.some((f) => had?.[f] !== undefined) ||
+          Object.entries(op.equals ?? {}).some(([f, v]) => had?.[f] !== v)
+        )
+          return null;
+        const next = structuredClone(op.put ?? had ?? { pk, sk });
+        for (const [f, n] of Object.entries(op.add ?? {}))
+          next[f] = (next[f] ?? 0) + n;
+        Object.assign(next, structuredClone(op.set ?? {}));
+        for (const f of op.unset ?? []) delete next[f];
+        return { key: k(pk, sk), next, remove: op.remove };
+      });
+      if (changes.some((x) => !x)) return false;
+      for (const { key, next, remove } of changes)
+        if (remove) items.delete(key);
+        else items.set(key, next);
+      return true;
+    },
     items,
     async get(pk, sk) {
       const item = live(pk, sk);
       return item ? structuredClone(item) : null;
     },
-    async put(item, { ifAbsent = false, ifPresent = false } = {}) {
+    async put(
+      item,
+      { ifAbsent = false, ifPresent = false, guard = null } = {},
+    ) {
+      if (guard)
+        return this.atomic([
+          guard,
+          { put: item, absent: ifAbsent, present: ifPresent },
+        ]);
       if (ifAbsent && live(item.pk, item.sk)) return false;
       if (ifPresent && !live(item.pk, item.sk)) return false;
       items.set(k(item.pk, item.sk), structuredClone(item));
@@ -98,9 +133,11 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
     async del(pk, sk) {
       items.delete(k(pk, sk));
     },
-    async query(pk) {
+    async query(pk, prefix = "") {
       return [...items.values()]
-        .filter((x) => x.pk === pk && alive(x, seconds()))
+        .filter(
+          (x) => x.pk === pk && x.sk.startsWith(prefix) && alive(x, seconds()),
+        )
         .sort((a, b) => (a.sk < b.sk ? -1 : a.sk > b.sk ? 1 : 0))
         .map((x) => structuredClone(x));
     },
@@ -152,14 +189,13 @@ export function memoryAccountsStore({ now = Date.now } = {}) {
       had[field] = value;
       return true;
     },
-    async takePlace({ mark, line, cap, award }) {
-      const had = live(line.pk, line.sk);
-      if (live(mark.pk, mark.sk) || live(award.pk, award.sk)) return false;
-      if (had && had.n >= cap) return false;
-      items.set(k(mark.pk, mark.sk), structuredClone(mark));
-      items.set(k(line.pk, line.sk), { ...line, n: (had?.n ?? 0) + 1 });
-      items.set(k(award.pk, award.sk), structuredClone(award));
-      return true;
+    async takePlace({ mark, line, cap, award, guard }) {
+      return this.atomic([
+        ...(guard ? [guard] : []),
+        { put: mark, absent: true },
+        { ...line, below: { n: cap }, add: { n: 1 } },
+        { put: award, absent: true },
+      ]);
     },
     async countOnce(mark, counter) {
       const marked = live(mark.pk, mark.sk);
@@ -202,6 +238,89 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
   const LIVE =
     "attribute_exists(pk) AND (attribute_not_exists(#exp) OR #exp > :now)";
   return {
+    async atomic(ops) {
+      const TransactItems = ops.map((op) => {
+        const names = {},
+          values = {};
+        const field = (f) => {
+          const k = "#f" + Object.keys(names).length;
+          names[k] = f;
+          return k;
+        };
+        const value = (v) => {
+          const k = ":v" + Object.keys(values).length;
+          values[k] = v;
+          return k;
+        };
+        const conditions = [
+          ...(op.absent ? ["attribute_not_exists(pk)"] : []),
+          ...(op.present ? ["attribute_exists(pk)"] : []),
+          ...Object.entries(op.below ?? {}).map(([f, v]) => {
+            const k = field(f);
+            return `(attribute_not_exists(${k}) OR ${k} < ${value(v)})`;
+          }),
+          ...(op.missing ?? []).map((f) => `attribute_not_exists(${field(f)})`),
+          ...Object.entries(op.equals ?? {}).map(
+            ([f, v]) => `${field(f)} = ${value(v)}`,
+          ),
+        ];
+        let expression = ["SET", "ADD"]
+          .map((verb) => {
+            const list = Object.entries(
+              verb === "SET" ? (op.set ?? {}) : (op.add ?? {}),
+            ).map(
+              ([f, v]) => field(f) + (verb === "SET" ? " = " : " ") + value(v),
+            );
+            return list.length ? verb + " " + list.join(", ") : "";
+          })
+          .filter(Boolean)
+          .join(" ");
+        if (op.unset?.length)
+          expression += " REMOVE " + op.unset.map(field).join(", ");
+        const base = {
+          TableName: table,
+          ...(conditions.length
+            ? { ConditionExpression: conditions.join(" AND ") }
+            : {}),
+          ...(Object.keys(names).length
+            ? { ExpressionAttributeNames: names }
+            : {}),
+          ...(Object.keys(values).length
+            ? { ExpressionAttributeValues: values }
+            : {}),
+        };
+        if (op.put) return { Put: { ...base, Item: op.put } };
+        const Key = { pk: op.pk, sk: op.sk };
+        return op.remove
+          ? { Delete: { ...base, Key } }
+          : { Update: { ...base, Key, UpdateExpression: expression } };
+      });
+      for (let attempt = 0; ; attempt++)
+        try {
+          await client.send(new TransactWriteCommand({ TransactItems }));
+          return true;
+        } catch (error) {
+          if (
+            attempt < 4 &&
+            error.CancellationReasons?.some(
+              (r) => r.Code === "TransactionConflict",
+            )
+          ) {
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.random() * 25 * 2 ** attempt),
+            );
+            continue;
+          }
+          if (
+            lost(error) &&
+            error.CancellationReasons?.some(
+              (r) => r.Code === "ConditionalCheckFailed",
+            )
+          )
+            return false;
+          throw error;
+        }
+    },
     async get(pk, sk) {
       const { Item } = await client.send(
         new GetCommand({
@@ -212,7 +331,15 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
       );
       return alive(Item, seconds()) ? Item : null;
     },
-    async put(item, { ifAbsent = false, ifPresent = false } = {}) {
+    async put(
+      item,
+      { ifAbsent = false, ifPresent = false, guard = null } = {},
+    ) {
+      if (guard)
+        return this.atomic([
+          guard,
+          { put: item, absent: ifAbsent, present: ifPresent },
+        ]);
       const condition = ifAbsent
         ? "attribute_not_exists(pk) OR #exp < :now"
         : ifPresent
@@ -261,15 +388,20 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
         new DeleteCommand({ TableName: table, Key: { pk, sk } }),
       );
     },
-    async query(pk) {
+    async query(pk, prefix = "") {
       const out = [];
       let start;
       do {
         const page = await client.send(
           new QueryCommand({
             TableName: table,
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": pk },
+            KeyConditionExpression: prefix
+              ? "pk = :pk AND sk BETWEEN :lo AND :hi"
+              : "pk = :pk",
+            ExpressionAttributeValues: {
+              ":pk": pk,
+              ...(prefix ? { ":lo": prefix, ":hi": prefix + LAST } : {}),
+            },
             ConsistentRead: true,
             ...(start ? { ExclusiveStartKey: start } : {}),
           }),
@@ -421,44 +553,13 @@ export function dynamoAccountsStore({ client, table, now = Date.now }) {
         throw error;
       }
     },
-    async takePlace({ mark, line, cap, award }) {
-      const absent = "attribute_not_exists(pk)";
-      try {
-        await client.send(
-          new TransactWriteCommand({
-            TransactItems: [
-              {
-                Put: {
-                  TableName: table,
-                  Item: mark,
-                  ConditionExpression: absent,
-                },
-              },
-              {
-                Update: {
-                  TableName: table,
-                  Key: { pk: line.pk, sk: line.sk },
-                  UpdateExpression: "ADD #n :one",
-                  ConditionExpression: "attribute_not_exists(#n) OR #n < :cap",
-                  ExpressionAttributeNames: { "#n": "n" },
-                  ExpressionAttributeValues: { ":one": 1, ":cap": cap },
-                },
-              },
-              {
-                Put: {
-                  TableName: table,
-                  Item: award,
-                  ConditionExpression: absent,
-                },
-              },
-            ],
-          }),
-        );
-        return true;
-      } catch (error) {
-        if (lost(error)) return false;
-        throw error;
-      }
+    async takePlace({ mark, line, cap, award, guard }) {
+      return this.atomic([
+        ...(guard ? [guard] : []),
+        { put: mark, absent: true },
+        { ...line, below: { n: cap }, add: { n: 1 } },
+        { put: award, absent: true },
+      ]);
     },
     async countOnce(mark, counter) {
       const live = { "#exp": "exp" };

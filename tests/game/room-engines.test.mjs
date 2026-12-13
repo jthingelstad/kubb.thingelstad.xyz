@@ -203,7 +203,7 @@ browserTest(
         guest,
         () =>
           // the whole version since engine 3.0.3, with bot names
-          window.__kubb.pitch.room.me.engine === "3.0.4+engines" &&
+          window.__kubb.pitch.room.me.engine === "3.0.5+engines" &&
           window.__kubb.pitch.room.me.features?.join() === "botNames" &&
           window.__kubb.pitch.room.me.engines.join() === "3.0,2.1,1.13",
       );

@@ -133,8 +133,8 @@ check.firstDiff = firstDiff
 local NOBODY = { sides = {}, cpu = false }
 
 -- The computer's throw the engine makes from this session's snapshot.
-function check.cpuAction(s)
-	local c = session.restore(s:snapshot(), NOBODY)
+function check.cpuAction(s, canonical)
+	local c = session.restore(canonical or s:snapshot(), NOBODY)
 	return c:cpuAction()
 end
 

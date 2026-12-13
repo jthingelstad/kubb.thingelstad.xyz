@@ -464,7 +464,9 @@ export function createApi({
         out = { ok: false, why: "engine", step: "engine" };
       else {
         try {
-          out = await verifyMatch(item.data);
+          out = await verifyMatch(item.data, {
+            facts: badger?.factsFor?.(item),
+          });
         } catch (error) {
           // the renderer's two places taken (reels can take minutes): asked again
           // later, a fresh invocation each time, VERIFY_TRIES in all
@@ -488,21 +490,15 @@ export function createApi({
     // and Lambda asks again; the verdict is kept by then, so it is not checked twice,
     // and the seats' facts are kept once
     if (ok && badger) {
-      const kept = await badger.matchKept({ code, item });
+      const kept = await badger.matchKept({
+        code,
+        item,
+        verifiedFacts: out?.facts,
+      });
       log({ event: "badges", kind: "pitch", badges: kept });
     }
     // who won, on the players' rows in their games log (API.md "Your games")
-    if (ok && watcher?.verified)
-      try {
-        await watcher.verified({ code, item });
-      } catch (error) {
-        log({
-          event: "error",
-          error: "games log",
-          name: error?.name,
-          message: error?.message,
-        });
-      }
+    if (ok && watcher?.verified) await watcher.verified({ code, item });
     return say(out ? (ok ? "ok" : (out?.why ?? "does-not-replay")) : "had", {
       ...(out && !ok && out.step ? { step: out.step } : {}),
       engine,

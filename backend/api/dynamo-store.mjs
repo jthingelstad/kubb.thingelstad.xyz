@@ -465,6 +465,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
         level,
         accounts = null,
         badge = null,
+        social = false,
         exp,
       },
     ) =>
@@ -480,6 +481,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
           ...(level ? { level } : {}),
           ...(accounts ? { accounts } : {}),
           ...(badge ? { badge } : {}),
+          ...(social ? { social: true } : {}),
         },
         {
           condition: "attribute_not_exists(#v) OR #v < :v",
@@ -488,6 +490,19 @@ export function dynamoStore({ client, table, now = Date.now }) {
         },
       ),
 
+    // Only resume a duplicate that used transactional social writes. Older
+    // keeps have no receipts and must never be counted again.
+    async resumeSocial(code, { made, n, v, hash }) {
+      const pk = `pitch#${code}`;
+      const row =
+        (await get(pk, halfKey({ made, n }))) ?? (await get(pk, gameKey(n)));
+      return (
+        row?.social === true &&
+        row.made === made &&
+        row.v === v &&
+        row.hash === hash
+      );
+    },
     async getReplay(code) {
       return replayOf(await get(`pitch#${code}`, "replay"));
     },

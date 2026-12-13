@@ -427,6 +427,7 @@ function R.season(a)
 	if not r then return { ok = false, why = why } end
 	return { ok = true, season = a.season, start = r.start, ends = r.ends }
 end
+function R.verify(a) return tw.web.badgefacts.of(a, true) end
 function R.facts(a) return tw.web.badgefacts.of(a) end
 
 function badges.call(name, argText)

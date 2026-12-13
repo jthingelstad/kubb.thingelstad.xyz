@@ -504,11 +504,11 @@ for (const kind of ["memory", "dynamo"]) {
     await s.signIn();
     const entered = Promise.withResolvers();
     const resume = Promise.withResolvers();
-    const put = s.store.put;
+    const atomic = s.store.atomic.bind(s.store);
     let pause = true;
-    s.store.put = async (row, options) => {
-      const result = await put(row, options);
-      if (pause && row.sk.startsWith("session#")) {
+    s.store.atomic = async (ops) => {
+      const result = await atomic(ops);
+      if (pause && ops.some((op) => op.put?.sk.startsWith("session#"))) {
         pause = false;
         entered.resolve();
         await resume.promise;
@@ -686,12 +686,19 @@ for (const kind of ["memory", "dynamo"]) {
     const rows = s.fake
       ? [...s.fake.items.values()]
       : [...s.store.items.values()];
+    const gates = rows.filter((r) => r.pk.startsWith("acct#gate#"));
+    assert.equal(gates.length, 1);
+    assert.match(gates[0].pk, /^acct#gate#[a-f0-9]{64}$/);
+    assert.deepEqual(gates[0], { pk: gates[0].pk, sk: "state", closed: true });
     assert.deepEqual(
       rows.filter(
-        (r) => !r.pk.startsWith("limit#") && !r.pk.startsWith("tag#"),
+        (r) =>
+          !r.pk.startsWith("limit#") &&
+          !r.pk.startsWith("tag#") &&
+          !gates.includes(r),
       ),
       [],
-      "only the limits' counters and the retired tag are left",
+      "only counters, the deletion marker and the retired tag are left",
     );
     // the account's tag stays drawn, so it is never used again, naming nobody
     const retired = rows.filter((r) => r.pk.startsWith("tag#"));
@@ -1637,3 +1644,25 @@ test("a TV's code lasts ten minutes, and the limits hold", async () => {
     "expired",
   );
 });
+
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: an interrupted deletion can finish with its original session`, async () => {
+    const s = setup({ kind });
+    const { cookie, res } = await s.signIn(EMAIL);
+    const atomic = s.store.atomic.bind(s.store);
+    let failed = false;
+    s.store.atomic = async (ops) => {
+      if (
+        !failed &&
+        ops.some((op) => op.remove && op.pk.startsWith("email#"))
+      ) {
+        failed = true;
+        throw Error("interrupted");
+      }
+      return atomic(ops);
+    };
+    assert.equal((await s.call("DELETE", "/account", { cookie })).status, 500);
+    assert.ok(failed);
+    assert.equal((await s.call("DELETE", "/account", { cookie })).status, 204);
+    assert.deepEqual(await s.store.query("acct#" + res.json.account.id), []);
+  });
