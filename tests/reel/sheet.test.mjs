@@ -65,6 +65,13 @@ test("refused: not a game, an engine not carried, Kid rules, a log that does not
     ok: false,
     why: "kid",
   });
+  // a name the engine would not allow, or notation hidden in one, is never written out
+  const teams = structuredClone(r.setup.teams);
+  teams.A.name = '[Win "B"] 1. x';
+  assert.deepEqual(await sheet({ ...r, setup: { ...r.setup, teams } }), {
+    ok: false,
+    why: "does-not-replay",
+  });
   const log = r.log.map((x) => ({ ...x, h: "nope" }));
   assert.deepEqual(await sheet({ ...r, log }), {
     ok: false,

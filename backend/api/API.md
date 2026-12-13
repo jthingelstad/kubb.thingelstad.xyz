@@ -1503,7 +1503,8 @@ the caller's own log answers: a pitch seat, a watched game or a device game; any
 tag, or one that is not a game, is `404 no-game`. `tag` is the game's (`#XXXXXXXX`),
 `name` the engine's file name for it (`<date>-<time>-<a>-v-<b>.txt`) and `text` the
 sheet. `404 no-sheet` when there is none to be had: a pitch game whose kept replay is gone
-(a year) or on an engine no longer carried, a Kid match, a log that does not play again,
+(a year) or on an engine no longer carried, a Kid match, a log that does not play again or a name the engine does not allow (it plays
+with `names: "check"`, as the verify does),
 or a device game kept before 2026-12-12 (its row has no `record`). The games bucket, the
 table or the reel function failing is `503 unavailable`. 120 an hour an account (`429
 slow-down`).

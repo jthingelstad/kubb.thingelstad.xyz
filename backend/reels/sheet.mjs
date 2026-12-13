@@ -43,6 +43,7 @@ function inputsOf(sheet) {
       input: {
         start: r.start,
         log: r.actions.map((a, i) => ({ a, h: hashes[i] ?? undefined })),
+        names: "check",
       },
     };
   }
@@ -57,6 +58,7 @@ function inputsOf(sheet) {
       h0: r.h0 ?? undefined,
       log: r.log.map((x) => ({ a: x?.a, h: x?.h ?? undefined })),
       players: r.players ?? undefined,
+      names: "check",
     },
   };
 }
