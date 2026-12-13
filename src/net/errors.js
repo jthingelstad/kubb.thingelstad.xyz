@@ -119,6 +119,8 @@ export function scrubText(text) {
     .replace(/\b(https?|blob|wss?):\/\/[^\s'"()<>]+/gi, (url) =>
       url.replace(/^([^?#]*)[?#].*?((?::\d+){1,2})?$/, "$1$2"),
     )
+    .replace(/\/(t|api\/tag)\/[a-z0-9]{8}\b/gi, "/$1/-")
+    .replace(/#[23456789ABCDEFGHJKMNPQRSTVWXYZ]{8}\b/gi, "#-")
     .replace(/\/(p|e)\/[A-Za-z0-9]{4,40}/g, "/$1/-");
 }
 

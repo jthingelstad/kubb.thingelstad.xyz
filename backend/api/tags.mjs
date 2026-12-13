@@ -23,11 +23,9 @@
 //   acct#<id>   gtag#<mk>    { tag, at }   a signed-in player's match on one device,
 //                            `mk` the match's own key (badges.mjs deviceMatchKey)
 //
-// A tag row is written first, on a conditional put that fails when the tag is taken
-// (then another is drawn); then the thing's own row, on a conditional put too, so of two
-// assignments at once one wins and the other's tag row is taken back (never shown). A
-// lookup believes a tag row only when the thing's own row names the same tag.
-
+// Both sides are reserved in one transaction. A collision leaves neither
+// behind, and an account deletion fences off later device game assignments.
+import { openGate, closed } from "./social-writes.mjs";
 import { randomInt as cryptoRandomInt } from "node:crypto";
 
 export const TAG_ALPHABET = "23456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -97,7 +95,7 @@ export function createTags({
   }
 
   // The thing's tag, given one the first time. Never answers a different tag for the
-  // same thing: of two at once, one wins and the other's row is taken back.
+  // same thing: of two at once, one wins and the other reads the winning row.
   async function assign(target) {
     const own = ownRow(target);
     const had = await store.get(own.pk, own.sk);
@@ -106,15 +104,14 @@ export function createTags({
     for (let i = 0; i < tries; i++) {
       const tag = newTag(randomInt);
       if (
-        !(await store.put(
-          { pk: keyOf(tag), sk: "tag", ...target, at },
-          { ifAbsent: true },
-        ))
+        await store.atomic([
+          ...(target.acct ? [openGate(target.acct)] : []),
+          { put: { pk: keyOf(tag), sk: "tag", ...target, at }, absent: true },
+          { put: { ...own, tag, at }, absent: true },
+        ])
       )
-        continue; // taken: draw another
-      if (await store.put({ ...own, tag, at }, { ifAbsent: true })) return tag;
-      // another assignment won: this tag was never shown
-      await store.del(keyOf(tag), "tag");
+        return tag;
+      if (target.acct && (await closed(store, target.acct))) return null;
       const won = await store.get(own.pk, own.sk);
       if (won?.tag) return won.tag;
     }
@@ -144,7 +141,7 @@ export function createTags({
   async function gameTags(code, made) {
     const prefix = `gtag#${pad(made, 13)}#`;
     const out = new Map();
-    for (const r of await store.query(`pitch#${code}`))
+    for (const r of await store.query(`pitch#${code}`, prefix))
       if (r.sk.startsWith(prefix) && r.tag)
         out.set(Number(r.sk.slice(prefix.length)), r.tag);
     return out;

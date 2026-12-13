@@ -146,7 +146,12 @@ test("the line under a name: the boards' examples", () => {
     "Mars · needs 1 more · Open",
   );
   assert.equal(
-    line({ scene: "day", why: "played", last: day(2) }),
+    line({
+      scene: "day",
+      why: "played",
+      last: day(0),
+      playedAt: Date.parse(day(2)),
+    }),
     "Park · you played here · 2 days ago",
   );
   assert.equal(

@@ -261,9 +261,9 @@ export function fakeDynamo() {
       return { Items: list.map(copy) };
     },
     TransactWriteCommand({ TransactItems }) {
-      const reasons = TransactItems.map(({ Put, Update }) => {
-        const op = Put ?? Update;
-        const had = items.get(key(Put ? Put.Item : Update.Key));
+      const reasons = TransactItems.map(({ Put, Update, Delete }) => {
+        const op = Put ?? Update ?? Delete;
+        const had = items.get(key(Put ? Put.Item : op.Key));
         return evaluate(
           op.ConditionExpression,
           had,
@@ -275,8 +275,9 @@ export function fakeDynamo() {
       });
       if (reasons.some((r) => r.Code !== "None"))
         throw new TransactionCanceledException(reasons);
-      for (const { Put, Update } of TransactItems)
+      for (const { Put, Update, Delete } of TransactItems)
         if (Put) items.set(key(Put.Item), copy(Put.Item));
+        else if (Delete) items.delete(key(Delete.Key));
         else
           items.set(
             key(Update.Key),

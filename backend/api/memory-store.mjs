@@ -137,6 +137,7 @@ export function memoryStore({ now = Date.now } = {}) {
         level,
         accounts = null,
         badge = null,
+        social = false,
         exp,
       },
     ) {
@@ -151,9 +152,23 @@ export function memoryStore({ now = Date.now } = {}) {
           level,
           ...(accounts ? { accounts } : {}),
           ...(badge ? { badge } : {}),
+          ...(social ? { social: true } : {}),
           exp,
         },
         (had) => !(had.v >= v),
+      );
+    },
+    // Only resume a duplicate that used transactional social writes. Older
+    // keeps have no receipts and must never be counted again.
+    async resumeSocial(code, { made, n, v, hash }) {
+      const pk = `pitch#${code}`;
+      const row =
+        (await get(pk, halfKey({ made, n }))) ?? (await get(pk, gameKey(n)));
+      return (
+        row?.social === true &&
+        row.made === made &&
+        row.v === v &&
+        row.hash === hash
       );
     },
     async getReplay(code) {

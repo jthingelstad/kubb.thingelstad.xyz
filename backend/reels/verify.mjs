@@ -40,6 +40,7 @@ const no = (why, step) => ({ ok: false, why, step });
 
 export async function verifyMatch({
   replay,
+  facts = null,
   carried,
   sources,
   engine,
@@ -97,7 +98,7 @@ export async function verifyMatch({
     )
       return no("does-not-replay", "computer-side");
     try {
-      e.call("replayLoad", {
+      const input = {
         ...(typeof r.start === "string"
           ? { start: r.start }
           : { setup: r.setup }),
@@ -108,7 +109,19 @@ export async function verifyMatch({
         names: "check",
         checkCpu: true,
         checkThrows: true,
-      });
+      };
+      if (facts && e.has("verifiedFacts")) {
+        const out = e.call("badges.verify", {
+          ...input,
+          date: facts.date,
+          where: "pitch",
+          series: facts.series,
+        });
+        return out?.ok === true
+          ? { ok: true, engine: e.version ?? null, facts: out }
+          : no("does-not-replay", out?.step ?? "load");
+      }
+      e.call("replayLoad", input);
     } catch {
       // a name the engine does not allow, or a log it cannot read
       return no("does-not-replay", "load");

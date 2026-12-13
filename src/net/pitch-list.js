@@ -200,6 +200,7 @@ export function readRow(r) {
     friends,
     games: num(r.games) ?? 0,
     last: r.last ?? null,
+    playedAt: num(r.playedAt),
     made: r.made ?? null,
     faded: r.faded === true,
     fadesAt: r.fadesAt ?? null,
@@ -326,7 +327,10 @@ export function rowLine(row, { sceneName, now = Date.now(), filter } = {}) {
           : [];
       break;
     case "played":
-      why = [W.playedHere, agoWords(row.last, now)].filter(Boolean);
+      why = [
+        W.playedHere,
+        row.playedAt ? agoWords(row.playedAt, now) : null,
+      ].filter(Boolean);
       break;
     case "yours":
     case "following": {
@@ -491,4 +495,13 @@ export function countWords(filter, n, { q = "" } = {}) {
     default:
       return PICK_WORDS.pitchCount(n);
   }
+}
+
+// Keep the original rank when pages overlap during a rolling server update.
+export function appendRows(previous, incoming) {
+  const seen = new Set(previous.map((row) => row.code));
+  return [
+    ...previous,
+    ...incoming.filter(({ code }) => !seen.has(code) && seen.add(code)),
+  ];
 }

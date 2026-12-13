@@ -765,8 +765,10 @@ flight, ends every session, and asks Buttondown to remove the address when this 
 put it on the list (an address signed up on the website's own form stays, even when the
 account later ticked the box: a subscribe that finds the address there already is not the
 account's). A Buttondown
-that does not answer is logged; the account is deleted anyway. Kept matches stay, as
-they only ever held generated names.
+that does not answer is logged; the account is deleted anyway. Kept matches stay and can contain the names used during play.
+Deletion first closes a one-way hash of the random account ID. This marker keeps
+late game deliveries from recreating account rows. The original session can retry
+an interrupted deletion until the last transaction removes the session and address.
 
 ### Limits
 
@@ -1129,8 +1131,8 @@ pitches and games share one pool, and a tag is never used again. The code is `ta
   from the backfill (`tools/tags-backfill.mjs`), which also writes a record's `tag` where
   it is missing; run it again after this change to tag the Quick Pitches.
 - **How.** A random tag, put to `tag#<TAG>` only if absent (another draw on a collision,
-  at most 8), then to the thing's own row only if absent: two makers racing keep the first
-  tag and the loser's row is deleted. Primary keys do not change: a tag is how people see
+  at most 8), and to the thing's own row only if absent. Both writes commit together.
+  Two makers racing keep the first tag. Primary keys do not change: a tag is how people see
   and find a thing, never a key, and a pitch's tag is not its code.
 - **Where it travels.** `account`'s `tag`; `pitch`'s `tag` (`pitches`, `pitch/<code>`,
   `account/pitches`, `pitches/near`, `account/watch`; null only before the backfill reaches
@@ -1277,7 +1279,9 @@ network (`429 slow-down`).
 - `level`, `beginner`, `club` (the default) or `pro` (`400 bad-level`): the house ranked
   high.
 - 20 rows a page; `next` is an opaque cursor for the next page, or null
-  (`400 bad-cursor` for one this call did not give). `total` is how many the filter
+  (`400 bad-cursor` for one this call did not give). The cursor tracks rows already
+  shown across live ranking changes. Long continuations expire after 30 minutes.
+  `total` is how many the filter
   found. `fallback` is the house at `level`, a row, given only when `need` found none;
   otherwise null.
 
@@ -1288,7 +1292,10 @@ Quick Pitch.
 
 A `row` is `{ code, tag, name, scene, mode, house, level, pin, quick, players,
 watchers, seats, free, state, score, friends, games, last, made, faded, fadesAt, km?,
-mine, followed, played, why }`:
+mine, followed, played, playedAt?, why }`:
+
+- `playedAt` is the signed-in viewer's last game on this pitch in epoch ms,
+  or null when unknown. `last` remains the last game by anyone.
 
 - `players`, `watchers`, `seats`, `free`, `state` (`waiting` or `playing`) and `score`
   are the pitch server's, now (below). A pitch nobody is on is 0 and 0, `waiting`, and
@@ -1391,8 +1398,10 @@ transaction marks their `player#` row `counted` and adds one to the place's `reg
 so a player who played before the pitch had a place is counted at their next match
 after it has one, and never twice. Deleting an account takes one off `regulars` only for
 a row marked `counted`, and never below none. A match with no signed-in seat makes no
-regulars. A keep sent again counts nothing twice; a count that fails is logged and the
-keep is taken all the same. Changing a place writes only the fields its maker edits
+regulars. A keep sent again counts nothing twice; a failed count fails the delivery.
+On redelivery each count and its receipt commit together. The two friend counts
+share one transaction. Only matches marked for this scheme resume social writes,
+so a duplicate from before this change cannot count again. Changing a place writes only the fields its maker edits
 (an update, never the whole row), so a keep's counts made at the same time are kept.
 
 The card key, `throwing-wood/card-key`, is the pitches stack's own (`CardKey`, generated
@@ -1444,7 +1453,7 @@ interrupted transfer later that day for the same account. A claim accepted with
 **The rows.** Each game is a row in each account's log (`acct#<id>` `log#<at>#<game>`),
 written whole on its key, so writing it again changes nothing:
 
-- a `keep` push (the push function's `watch.keep`, the first time a match is kept)
+- a `keep` push (the push function's `watch.keep`, including a resumed delivery)
   writes a `pitch` row for each seat account and a `watched` row for each account in its
   `watched` (pitch server 33: the signed-in observers on the pitch as it ended, at most
   50 account ids, else none), a Quick Pitch's games too. Each seat is `{ acct, tag }`,
@@ -1460,6 +1469,13 @@ written whole on its key, so writing it again changes nothing:
 each keep (and a claimed seat) every pair of distinct seat accounts adds one to both
 `acct#<a>` `with#<b>` and `acct#<b>` `with#<a>` (`{ games, last }`). A watcher is not a
 friend. They rank a pitch high on the list of pitches.
+
+Verification can return the badge facts from the same replay (engine feature
+`verifiedFacts`). Earlier renderers and retries with an existing verdict use the
+separate facts call. Each match and its season counts commit together. Recounts
+compare the match generation and badge revisions before replacing saved levels.
+A claim interrupted before its log and friends are complete can resume with the
+same proof and account.
 
 ## The accounts table
 

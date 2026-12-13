@@ -1,6 +1,25 @@
 [
   {
     "part": "web",
+    "version": "3.0.22",
+    "date": "2026-12-12",
+    "engine": "3.0.5",
+    "notes": [
+      "Pick a pitch shows when you last played there and keeps your place as pitches get busy.",
+      "An interrupted save can finish without counting a game twice."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "3.0.5",
+    "date": "2026-12-12",
+    "throws": "same",
+    "notes": [
+      "Checking a result and working out badges can now share one replay. Play is unchanged."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.21",
     "date": "2026-12-12",
     "engine": "3.0.4",

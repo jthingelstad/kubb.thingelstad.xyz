@@ -1,0 +1,17 @@
+{
+  "seats": {
+    "ctx": {"players":{"A":[{"id":"a"}],"B":[{"id":"b"}]},"host":"a","connected":["a","b","observer"]},
+    "need": {"kind":"throw","side":"B","setup":{"thrower":{"key":"b"}}},
+    "allowed": {"a":false,"b":true,"observer":false}
+  },
+  "mixed": {
+    "doc":{"v":1,"teams":{"A":["a"],"B":["b"]}},
+    "members":[{"id":"a","me":{"engine":"3.0+engines","engines":["3.0","2.1","1.13"]}},{"id":"b","me":{"engine":"1.13+engines","engines":["1.13"]}}],
+    "host":"a"
+  },
+  "engine":"1.13",
+  "claim": {"code":"k7mpq2rstwxz","n":2,"owners":["first","other","first"],"sends":[true,false,true]},
+  "redact":[["https://example.invalid/t/K7QM3RXT","https://example.invalid/t/-"],["/api/tag/k7qm3rxt","/api/tag/-"],["/p/abcdefgh2345","/p/-"],["#K7QM3RXT","#-"],["/t/asset.js","/t/asset.js"]],
+  "pages":[[{"code":"abcdefgh2345","why":"played","last":1797091200000,"playedAt":1796745600000}],[{"code":"abcdefgh2345"},{"code":"k7mpq2rstwxz","players":1,"free":1}]],
+  "actions":["open","join"]
+}

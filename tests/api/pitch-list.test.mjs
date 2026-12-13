@@ -19,6 +19,7 @@ import {
   liveReader,
   liveSignature,
   rankRows,
+  rankedPage,
 } from "../../backend/api/pitch-list.mjs";
 import { sign } from "../../backend/api/push.mjs";
 import { sign as workerSign } from "../../backend/pitch-server/src/push.mjs";
@@ -261,7 +262,7 @@ function setup({ kind = "memory" } = {}) {
       id: res.json.account.id,
     };
   }
-  async function keep(pitch, n, accounts) {
+  async function keep(pitch, n, accounts, expected = 200) {
     const raw = Buffer.from(
       JSON.stringify({
         v: 1,
@@ -293,7 +294,7 @@ function setup({ kind = "memory" } = {}) {
       },
       body: raw,
     });
-    assert.equal(res.status, 200, res.body);
+    assert.equal(res.status, expected, res.body);
   }
   const make = async (who, body) => {
     const res = await call("POST", "/pitches", {
@@ -580,5 +581,91 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(two.json.next, null);
     const all = new Set([...codes(one), ...codes(two)]);
     assert.equal(all.size, 25);
+  });
+}
+
+for (const kind of ["memory", "dynamo"]) {
+  test(`${kind}: redelivery completes a failed pair exactly once, even after deletion`, async () => {
+    const s = setup({ kind }),
+      a = await s.signIn("anna@example.com"),
+      b = await s.signIn("ben@example.com");
+    const code = await s.make(a, {}),
+      pk = "pitch#" + code,
+      accounts = { A: [a.id], B: [b.id] };
+    const atomic = s.store.atomic.bind(s.store);
+    let failed = false;
+    s.store.atomic = async (ops) => {
+      if (!failed && ops.some((op) => op.sk?.startsWith("with#"))) {
+        failed = true;
+        throw Error("interrupted");
+      }
+      return atomic(ops);
+    };
+    await s.keep(code, 1, accounts, 500);
+    assert.ok(failed);
+    assert.equal(await s.store.get("acct#" + a.id, "with#" + b.id), null);
+    await s.keep(code, 1, accounts);
+    await s.keep(code, 1, accounts);
+    for (const [x, y] of [
+      [a, b],
+      [b, a],
+    ]) {
+      assert.equal(
+        (await s.store.get("acct#" + x.id, "with#" + y.id)).games,
+        1,
+      );
+      assert.equal((await s.store.get(pk, "player#" + x.id)).games, 1);
+    }
+    assert.equal((await s.store.get(pk, "place")).games, 1);
+    assert.equal(
+      (await s.call("DELETE", "/account", { cookie: a.cookie })).status,
+      204,
+    );
+    await s.keep(code, 2, accounts);
+    assert.deepEqual(await s.store.query("acct#" + a.id), []);
+    assert.equal(await s.store.get(pk, "player#" + a.id), null);
+    assert.equal((await s.store.get(pk, "place")).regulars, 1);
+    assert.equal(await s.store.get("list#open", pk), null);
+  });
+  test(`${kind}: discovery reads no match, log or badge history`, async () => {
+    const s = setup({ kind }),
+      a = await s.signIn("anna@example.com"),
+      pk = "acct#" + a.id;
+    for (let i = 0; i < 1000; i++)
+      for (const prefix of ["match#", "log#", "badge#"])
+        await s.store.put({ pk, sk: prefix + i });
+    const query = s.store.query.bind(s.store);
+    assert.ok((await query(pk)).length >= 3000);
+    let read = 0;
+    s.store.query = async (...args) => {
+      const out = await query(...args);
+      if (args[0] === pk) read += out.length;
+      return out;
+    };
+    assert.equal((await s.list("", a.cookie)).status, 200);
+    assert.equal(read, 0);
+  });
+  test(`${kind}: pagination survives reordering, including the stored continuation`, async () => {
+    const { store } = setup({ kind });
+    const ranked = Array.from({ length: 132 }, (_, i) => ({
+      code: "pitch" + i,
+    }));
+    let cursor;
+    const all = [];
+    do {
+      const page = await rankedPage({
+        ranked,
+        cursor,
+        store,
+        now: T0,
+        size: 20,
+      });
+      all.push(...page.rows.map((r) => r.code));
+      ranked.reverse();
+      cursor = page.next;
+      if (all.length === 100) assert.ok(cursor.page);
+    } while (cursor);
+    assert.equal(new Set(all).size, 132);
+    assert.equal(all.length, 132);
   });
 }

@@ -9,7 +9,8 @@
 //   indexRow      a lasting Open pitch's row in the list index (`list#open`)
 //   rankRows      the ranking, a session's or a guest's
 
-import { createHmac } from "node:crypto";
+import { ApiError } from "./checks.mjs";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 
 export const LIST_LIMITS = Object.freeze({
   page: 20, // rows a page
@@ -193,4 +194,56 @@ export function rankRows(rows, { signedIn, level }) {
       (a.r.code < b.r.code ? -1 : 1),
   );
   return tiered.map(({ r, why }) => ({ ...r, why }));
+}
+
+// Live occupancy changes the order between requests. Keep only fingerprints
+// of rows already shown. Reapply visibility and ranking to every new page.
+// Long continuations spill to short-lived storage to bound request URLs.
+export async function rankedPage({ ranked, cursor, store, now, size }) {
+  const bad = () => {
+    throw new ApiError("bad-cursor", "That is not a cursor this call gave.");
+  };
+  const fingerprint = (r) =>
+    createHash("sha256")
+      .update(r.house ? "house#" + r.level : r.code)
+      .digest("base64url")
+      .slice(0, 14);
+  let seen = [];
+  if (cursor) {
+    if (
+      typeof cursor.page === "string" &&
+      /^[0-9a-f-]{36}$/.test(cursor.page)
+    ) {
+      seen = (await store.get("list#pages", cursor.page))?.seen;
+      if (!seen) return bad();
+    } else if (
+      Array.isArray(cursor.seen) &&
+      cursor.seen.length <= 80 &&
+      cursor.seen.every(
+        (x) => typeof x === "string" && /^[a-zA-Z0-9_-]{14}$/.test(x),
+      )
+    )
+      seen = cursor.seen;
+    else if (
+      Number.isSafeInteger(cursor.o) &&
+      cursor.o >= 0 &&
+      cursor.o <= 100000
+    )
+      seen = ranked.slice(0, cursor.o).map((r) => fingerprint(r));
+    else return bad();
+  }
+  const skip = new Set(seen);
+  const candidates = ranked.filter((r) => !skip.has(fingerprint(r)));
+  const rows = candidates.slice(0, size);
+  if (candidates.length <= size) return { rows, next: null };
+  const ids = [...skip, ...rows.map((r) => fingerprint(r))];
+  if (ids.length <= 80) return { rows, next: { seen: ids } };
+  const page = randomUUID();
+  await store.put({
+    pk: "list#pages",
+    sk: page,
+    seen: ids,
+    exp: Math.floor(now / 1000) + 1800,
+  });
+  return { rows, next: { page } };
 }

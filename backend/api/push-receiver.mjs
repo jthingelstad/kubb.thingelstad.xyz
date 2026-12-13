@@ -217,12 +217,22 @@ export function createPushReceiver({
         // the starter, the series and the seats' commitments, for badges and claims
         // (API.md "Badges"): kept with the match, never served
         badge: p.body.badge,
+        social: !!watch,
         exp: expiry(limits.keepTtl),
       }))
         ? "kept"
         : "had";
-      if (recorded === "kept") {
-        did("match-over", overFacts(p.body));
+      if (recorded === "kept") did("match-over", overFacts(p.body));
+      if (
+        recorded === "kept" ||
+        (watch &&
+          (await store.resumeSocial?.(p.pitch, {
+            made: p.made,
+            n: p.body.n,
+            v: p.body.at,
+            hash: kept.hash,
+          })))
+      ) {
         // the place's games, and its regulars once seats carry accounts
         if (watch)
           await watch.keep({

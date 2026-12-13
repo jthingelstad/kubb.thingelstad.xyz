@@ -31,6 +31,7 @@
 // logs an address, a token, a code or an account id. The `product` lines it writes
 // (account-start, account-verify, account-delete) carry only how it went.
 
+import { closed, closeGate, openGate } from "./social-writes.mjs";
 import {
   createHash,
   createHmac,
@@ -336,13 +337,14 @@ export function createAccounts({
   // The refresh writes only over a row still there, so a session that SIGN OUT
   // EVERYWHERE, a sign-out or a deleted account took away between the read and the
   // write stays gone, and the request is signed out (Codex on #306).
-  async function sessionOf(req) {
+  async function sessionOf(req, deleting = false) {
     const c = readCookie(req);
     if (!c) return null;
     const pk = `acct#${c.id}`;
     const sk = `session#${hash("session", c.token)}`;
     const s = await store.get(pk, sk);
     if (!s || !activeSession(s, await store.get(pk, "active"))) return null;
+    if (!deleting && (await closed(store, c.id))) return null;
     const t = seconds();
     if (t >= s.made + limits.sessionMax) return null;
     if (
@@ -360,14 +362,14 @@ export function createAccounts({
     return { id: c.id, sk };
   }
 
-  async function signedIn(req) {
-    const s = await sessionOf(req);
+  async function signedIn(req, deleting = false) {
+    const s = await sessionOf(req, deleting);
     if (!s)
       throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
     const acct = await accountOf(s.id);
     if (!acct)
       throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
-    await noteChannel(req, s.id);
+    if (!deleting) await noteChannel(req, s.id);
     return { ...s, acct };
   }
 
@@ -402,10 +404,18 @@ export function createAccounts({
       exp: t + limits.sessionIdle,
       ...(tv ? { tv: true } : {}),
     };
-    // Atomically publish the winner. Only remove the session this write displaced.
-    await store.put({ ...row, slotted: true });
+    // Publish the session and its slot together. Only the active slot can
+    // authenticate. Cleanup removes the predecessor seen before publication.
     const slot = tv ? "tv" : "primary";
-    const { old } = await store.edit(row.pk, "active", { set: { [slot]: sk } });
+    const old = await store.get(row.pk, "active");
+    if (
+      !(await store.atomic([
+        openGate(id),
+        { put: { ...row, slotted: true } },
+        { pk: row.pk, sk: "active", set: { [slot]: sk } },
+      ]))
+    )
+      throw new ApiError("signed-out", "Sign in first.", 401);
     if (old?.[slot]) {
       try {
         await store.del(row.pk, old[slot]);
@@ -481,11 +491,14 @@ export function createAccounts({
   async function setNewsletter(id, on, created = false) {
     const row = await store.get(`acct#${id}`, "email");
     if (!row) return;
-    await store.put({
-      ...row,
-      newsletter: on,
-      ...(on && created ? { listed: true } : {}),
-    });
+    await store.put(
+      {
+        ...row,
+        newsletter: on,
+        ...(on && created ? { listed: true } : {}),
+      },
+      { guard: openGate(id), ifPresent: true },
+    );
   }
 
   // A city the search gives (the same name, region, country and rounded point), so
@@ -843,16 +856,22 @@ export function createAccounts({
         limits.renamesPerAccountDay,
         24 * 3600,
       );
-    await store.put({
-      pk: `acct#${id}`,
-      sk: "card",
-      name,
-      king: msg.king,
-      city,
-      country: city ? city.country : null,
-      point: city ? [city.lat, city.lon] : null,
-      changed: now(),
-    });
+    if (
+      !(await store.put(
+        {
+          pk: `acct#${id}`,
+          sk: "card",
+          name,
+          king: msg.king,
+          city,
+          country: city ? city.country : null,
+          point: city ? [city.lat, city.lon] : null,
+          changed: now(),
+        },
+        { guard: openGate(id) },
+      ))
+    )
+      throw new ApiError("signed-out", "Sign in first.", 401);
     return json(200, answer(await accountOf(id)));
   }
 
@@ -1043,7 +1062,8 @@ export function createAccounts({
   }
 
   async function remove(req) {
-    const { id, acct } = await signedIn(req);
+    const { id, acct, sk } = await signedIn(req, true);
+    await closeGate(store, id);
     const eh = hash("email", acct.email);
     const rows = await store.query(`acct#${id}`);
     // the rows elsewhere that name it first: watchers, devices, places, regulars
@@ -1052,13 +1072,35 @@ export function createAccounts({
     for (const row of rows)
       if ((row.sk === "tag" || row.sk.startsWith("gtag#")) && row.tag)
         await tags.retire(row.tag, row.sk === "tag" ? "player" : "game");
-    for (const row of rows) await store.del(row.pk, row.sk);
-    await store.del(`email#${eh}`, "acct");
+    // Leave authentication intact for a retry until cleanup is complete.
+    const last = ["email", "active", sk];
+    const remaining = rows.filter((row) => !last.includes(row.sk));
+    for (let i = 0; i < remaining.length; i += 50) {
+      await store.atomic(
+        remaining
+          .slice(i, i + 50)
+          .map(({ pk, sk }) => ({ pk, sk, remove: true })),
+      );
+    }
     const login = await store.get(`login#${eh}`, "link");
     if (login) {
-      await store.del(`login#${eh}`, "link");
-      await store.del(`login#${login.th}`, "token");
+      await store.atomic([
+        {
+          pk: `login#${eh}`,
+          sk: "link",
+          remove: true,
+          equals: { th: login.th },
+        },
+        { pk: `login#${login.th}`, sk: "token", remove: true },
+      ]);
     }
+    if (
+      !(await store.atomic([
+        ...last.map((sk) => ({ pk: `acct#${id}`, sk, remove: true })),
+        { pk: `email#${eh}`, sk: "acct", equals: { id }, remove: true },
+      ]))
+    )
+      throw new Error("account changed during removal");
     // off the list only when this account put the address on it: one that signed up
     // on the website's own form stays
     if (acct._listed && newsletter) {
@@ -1092,17 +1134,10 @@ export function createAccounts({
     const out = await badges.claim(id, msg);
     // a seat claimed is a game played: it goes in the account's log, with its friends
     // (API.md "Your games"; following a pitch is a tap since the 3.0 polish)
-    if ((out.status === 200 || out.status === 202) && out.seat)
-      try {
-        await social.claimed(id, out.seat);
-      } catch (error) {
-        log({
-          event: "error",
-          error: "games log",
-          name: error?.name,
-          message: error?.message,
-        });
-      }
+    if ((out.status === 200 || out.status === 202) && out.seat) {
+      await social.claimed(id, out.seat);
+      await badges.finishClaim?.(id, out.seat);
+    }
     return json(out.status, out.body);
   }
 
