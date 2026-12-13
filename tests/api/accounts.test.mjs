@@ -1590,6 +1590,86 @@ for (const kind of ["memory", "dynamo"])
     );
   });
 
+// Kubb: Pitchside's own session slot (API.md "The session"): a sign-in that says
+// `app: "pitchside"` ends only an earlier Pitchside one, and leaves the others.
+for (const kind of ["memory", "dynamo"])
+  test(`${kind}: Pitchside signs in beside the phone, in its own slot`, async () => {
+    // more sign-in mails to the one address than an hour allows
+    const s = setup({
+      kind,
+      limits: { ...ACCOUNT_LIMITS, linksPerAddressHour: 20 },
+    });
+    // the app: no Origin, no Turnstile
+    async function pitchside() {
+      assert.equal((await s.start({}, { app: true })).status, 202);
+      const res = await s.call("POST", "/account/verify", {
+        app: true,
+        body: { email: EMAIL, code: s.lastMail().code, app: "pitchside" },
+      });
+      assert.equal(res.status, 200, res.body);
+      return s.cookieOf(res);
+    }
+    const ok = async (cookie) =>
+      (await s.call("GET", "/account", { cookie, app: true })).status;
+    const phone = (await s.signIn()).cookie;
+    const ps = await pitchside();
+    // a Pitchside sign-in leaves the phone's
+    assert.equal(await ok(phone), 200);
+    assert.equal(await ok(ps), 200);
+    const row = await s.store.get(
+      `acct#${(await s.call("GET", "/account", { cookie: ps })).json.account.id}`,
+      "active",
+    );
+    assert.ok(row.primary && row.pitchside && row.primary !== row.pitchside);
+    // a phone's sign-in leaves Pitchside's, and ends the earlier phone's
+    const phone2 = (await s.signIn()).cookie;
+    assert.equal(await ok(phone), 401);
+    assert.equal(await ok(phone2), 200);
+    assert.equal(await ok(ps), 200);
+    // a second Pitchside sign-in ends only the first
+    const ps2 = await pitchside();
+    assert.equal(await ok(ps), 401);
+    assert.equal(await ok(ps2), 200);
+    assert.equal(await ok(phone2), 200);
+    // the export lists the two live sessions
+    const out = await s.call("GET", "/account/export", { cookie: ps2 });
+    assert.equal(out.json.sessions.length, 2);
+    // sign out everywhere, from the phone, ends Pitchside's too
+    await s.call("POST", "/account/signout", {
+      cookie: phone2,
+      body: { everywhere: true },
+    });
+    assert.equal(await ok(ps2), 401);
+    // and deleting the account from Pitchside ends it all
+    const ps3 = await pitchside();
+    const phone3 = (await s.signIn()).cookie;
+    assert.equal(
+      (await s.call("DELETE", "/account", { cookie: ps3, app: true })).status,
+      204,
+    );
+    assert.equal(await ok(phone3), 401);
+    assert.equal(await ok(ps3), 401);
+  });
+
+test("a verify with any other `app` is refused, and spends nothing", async () => {
+  const s = setup();
+  assert.equal((await s.start()).status, 202);
+  const { token } = s.lastMail();
+  for (const app of ["tv", "PITCHSIDE", true, 1, null]) {
+    const res = await s.call("POST", "/account/verify", {
+      body: { token, app },
+    });
+    assert.equal(res.status, 400, String(app));
+    assert.equal(res.json.error, "bad-message");
+  }
+  // the link is still good
+  const res = await s.call("POST", "/account/verify", { body: { token } });
+  assert.equal(res.status, 200);
+  // a normal sign-in's session has no slot of its own but the primary one
+  const row = await s.store.get(`acct#${res.json.account.id}`, "active");
+  assert.equal(row.pitchside ?? null, null);
+});
+
 test("a TV's code lasts ten minutes, and the limits hold", async () => {
   const s = setup();
   const { cookie } = await s.signIn();

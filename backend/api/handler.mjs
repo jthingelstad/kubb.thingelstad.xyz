@@ -64,7 +64,13 @@ import {
 import { NAMES } from "../pitch-server/names.mjs";
 import { anthropicClient, haikuJudge } from "./typed-names.mjs";
 import { SOCIAL } from "../../src/site/versions.mjs";
-import { s3Games, s3Pushes, s3Replays, s3Reports } from "./records.mjs";
+import {
+  s3GameReader,
+  s3Games,
+  s3Pushes,
+  s3Replays,
+  s3Reports,
+} from "./records.mjs";
 import { logLine } from "../log.mjs";
 import { liveReader } from "./pitch-list.mjs";
 import { parseEngines } from "../reels/tag.mjs";
@@ -270,7 +276,8 @@ export function lambdaVerifyStarter({ client, functionName }) {
 // Asks the reel function to check a shared match, synchronously, waiting at most
 // `waitMs` and asking again every `retryMs` while it is throttled. Throttled or out of
 // time is a ShareBusy; a function error is thrown. `key`: the event's one field,
-// "check" (a share) or "verify" (a kept pitch match, API.md "Verified results").
+// "check" (a share), "verify" (a kept pitch match, API.md "Verified results") or
+// "sheet" (a game's score sheet, API.md "A game's score sheet").
 export function lambdaShareChecker({
   client,
   functionName,
@@ -421,6 +428,15 @@ export function handler(event) {
         recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
         keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
         recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
+        // a game's score sheet (API.md "A game's score sheet")
+        readGame: site && s3 ? s3GameReader({ client: s3, bucket }) : null,
+        renderSheet: reels
+          ? lambdaShareChecker({
+              client: new LambdaClient({ maxAttempts: 1 }),
+              functionName: process.env.REELS_FUNCTION,
+              key: "sheet",
+            })
+          : null,
         backupReplay: s3 ? s3Replays({ client: s3, bucket }) : null,
         startReel: reels
           ? lambdaReelStarter({

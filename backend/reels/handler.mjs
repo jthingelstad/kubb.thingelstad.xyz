@@ -4,7 +4,9 @@
 // a finished pitch match's result, invoked synchronously with { verify: <its kept
 // replay with its final snapshot, JSON text> } (docs/REEL.md, backend/api/API.md
 // "Verified results"), or one badges job, synchronously with { badges: job } (API.md
-// "Badges": a match's facts, or players' badges counted). The work is job.mjs, check.mjs and verify.mjs; this file is the
+// "Badges": a match's facts, or players' badges counted), or one game's score sheet,
+// synchronously with { sheet: <kept replay or one-device recording> } (API.md "A game's
+// score sheet"). The work is job.mjs, check.mjs, verify.mjs and sheet.mjs; this file is the
 // adapters and the package's own files. A check reads and writes nothing: it answers.
 //
 //   TABLE         the pitches table: GetItem on the kept replay, UpdateItem on the reel item
@@ -28,6 +30,7 @@ import { carriedLookup } from "./carried.mjs";
 import { checkShare } from "./check.mjs";
 import { verifyMatch } from "./verify.mjs";
 import { runBadges } from "./badges.mjs";
+import { sheetOf } from "./sheet.mjs";
 import { runReel } from "./job.mjs";
 import { renderReel } from "./render.mjs";
 import { majorMinor, parseEngines } from "./tag.mjs";
@@ -172,12 +175,44 @@ export async function badgesHandler(
   return out;
 }
 
+// A game's score sheet, answered to the api function that waits for it (backend/api
+// API.md "A game's score sheet"). Logged: the answer's why, the engine, the size and
+// the time, never a name or the sheet.
+export async function sheetHandler(
+  event,
+  { carried, sources, engine, engines },
+) {
+  const t0 = Date.now();
+  const out = await sheetOf({
+    sheet: event.sheet,
+    carried,
+    sources,
+    engine,
+    engines,
+  });
+  logLine({
+    event: "sheet",
+    sheet: out.ok ? "ok" : out.why,
+    engine: out.engine ?? null,
+    bytes: out.ok ? out.text.length : null,
+    ms: Date.now() - t0,
+  });
+  return out;
+}
+
 let assets = null;
 let ready = null;
 export async function handler(event) {
   if (event && typeof event === "object" && "badges" in event) {
     assets ??= packageAssets();
     return badgesHandler(event, {
+      carried: assets.carried,
+      engines: parseEngines(process.env.REEL_ENGINES),
+    });
+  }
+  if (event && typeof event === "object" && "sheet" in event) {
+    assets ??= packageAssets();
+    return sheetHandler(event, {
       carried: assets.carried,
       engines: parseEngines(process.env.REEL_ENGINES),
     });

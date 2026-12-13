@@ -186,6 +186,13 @@ test("the client function runs behind the edge and can only archive client recor
     { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
     { "Fn::Sub": "${GamesBucket.Arn}/replays/*" },
   ]);
+  // a one-device match read back for its score sheet (API.md "A game's score
+  // sheet"): those recordings alone, and only read
+  const read = policy.find((s) => s.Sid === "ReadGames");
+  assert.equal(read.Action, "s3:GetObject");
+  assert.deepEqual(read.Resource, {
+    "Fn::Sub": "${GamesBucket.Arn}/games/browser/*",
+  });
   assert.deepEqual(R.SiteApiUrl.Properties.TargetFunctionArn, {
     Ref: "SiteApiFunction",
   });

@@ -1922,10 +1922,17 @@ export function createSocial({
 
   // A signed-in match on one device kept (core.mjs game, after badges.deviceGame): its
   // row in the account's log, the Backyard's games. Keyed on the match, so the same
-  // match sent again writes the same row.
-  async function deviceLogged(acct, mk, level = null) {
+  // match sent again writes the same row. `record`: the recording's key in the games
+  // bucket (records.mjs gameKey), for the game's score sheet (API.md "A game's score
+  // sheet"); a match sent again without one keeps the row's.
+  async function deviceLogged(acct, mk, level = null, record = null) {
     const row = await store.get(`acct#${acct}`, `match#device#${mk}`);
     if (!row || !Number.isSafeInteger(row.at)) return;
+    const sk = logKey(row.at, deviceSource(mk));
+    const kept =
+      typeof record === "string" && record
+        ? record
+        : ((await store.get(`acct#${acct}`, sk))?.record ?? null);
     const rec = isObject(row.rec) ? row.rec : {};
     const side = rec.side === "A" || rec.side === "B" ? rec.side : "A";
     const other = side === "A" ? "B" : "A";
@@ -1938,9 +1945,10 @@ export function createSocial({
     return store.put(
       {
         pk: `acct#${acct}`,
-        sk: logKey(row.at, deviceSource(mk)),
+        sk,
         at: row.at,
         kind: "device",
+        ...(typeof kept === "string" ? { record: kept } : {}),
         gtag: (await kit.tags.tagFor(deviceGameTarget(acct, mk))) ?? null,
         side,
         won: rec.result === "won" ? true : rec.result === "lost" ? false : null,

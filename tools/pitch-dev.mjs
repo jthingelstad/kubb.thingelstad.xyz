@@ -30,7 +30,11 @@
 // result is verified (API.md "Verified results") in this process, after the push that
 // made it whole is answered, when `verifier: true` (or from the command line), by the
 // reel function's own verification, or by `verifier(data)` a test passes; otherwise no
-// result is verified and a finished match's link shows no winner.
+// result is verified and a finished match's link shows no winner. A game's score sheet
+// (API.md "A game's score sheet") is made in this process by the reel function's own
+// code when `sheetRenderer: true` (or from the command line), or by the
+// `sheetRenderer(input)` a test passes; one-device recordings are read back from
+// `records`.
 //
 // Accounts (API.md "Accounts") are open here on a memory table (`accounts: false` closes
 // them, as production is without its table): no mail is sent, and each sign-in mail is
@@ -104,6 +108,7 @@ export async function startPitchServer({
   verifier = false,
   reelEngines = [],
   startReel = null,
+  sheetRenderer = false,
   accounts = true,
   // badges (API.md "Badges") on the accounts' memory table, their jobs run in this
   // process (tools/reels-dev.mjs devBadgesRunner): off unless asked, as `npm run dev`
@@ -131,6 +136,13 @@ export async function startPitchServer({
     verifyMatch = devVerifier({ log });
     if (!reelEngines.length) reelEngines = devReelEngines();
   } else if (typeof verifier === "function") verifyMatch = verifier;
+  let renderSheet = null;
+  if (sheetRenderer === true) {
+    const { devSheetRenderer, devReelEngines } =
+      await import("./reels-dev.mjs");
+    renderSheet = devSheetRenderer({ log });
+    if (!reelEngines.length) reelEngines = devReelEngines();
+  } else if (typeof sheetRenderer === "function") renderSheet = sheetRenderer;
   // Lambda's asynchronous invoke: after the push is answered, one at a time, tried
   // twice more when it throws
   let verifying = Promise.resolve();
@@ -209,6 +221,8 @@ export async function startPitchServer({
     recordPush: records.recordPush,
     keepReport: records.keepReport,
     recordGame: records.recordGame,
+    readGame: records.readGame,
+    renderSheet,
     checkShare,
     startVerify,
     verifyMatch,
@@ -508,6 +522,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     pitches: !apiOnly,
     shareChecker: true,
     verifier: true,
+    sheetRenderer: true,
     badges: true,
     log: (...a) => console.log(new Date().toISOString(), ...a),
   });

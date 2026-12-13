@@ -140,7 +140,10 @@ optional `hashes` (one an action), `file`, `client`, `engine`. At most 256 KB. A
 `{ "ok": true }` (and `tag`, the match's, when a signed-in match was kept for badges: "Tags"). Kept under `games/browser/<yyyy-mm-dd>/`. At most `GamesPerDay`
 matches and `GameBytesPerDay` bytes a UTC day ("The day's caps"); past them
 `429 too-many`, which the web takes as any failed send (the match waits on the device
-and is tried once more on a later load). The iPhone app sends no `game`.
+and is tried once more on a later load). The iPhone app sends `game` too, for a signed-in
+match against a bot (its `sendSoloMatch`), with no `file`. With a session, the kept
+recording's key goes on the account's `device` log row as `record`, so its score sheet
+can be read back ("A game's score sheet").
 With badges on ("Badges"), a `game` sent with the session's cookie (the web sends it
 `credentials: "same-origin"` only while its `badges` switch is on) also earns that account
 Throws and Matches; a cookie that is not a session, or a badges job that fails, is logged
@@ -577,22 +580,22 @@ pitches stack with the table is applied. The web shows nothing about accounts un
 `/versions.json`'s `social.accounts` is `true` (the web's `src/net/social.js`). The Apple
 apps call none of them before 2.1.
 
-| Call                 | Method | Body or query                      | Answer                                                            |
-| -------------------- | ------ | ---------------------------------- | ----------------------------------------------------------------- |
-| `account/start`      | POST   | `{ email, turnstile, newsletter }` | `202 { sent: true }`                                              |
-| `account/link`       | GET    | `?t=<token>`                       | `200 { email }`                                                   |
-| `account/verify`     | POST   | `{ token }` or `{ email, code }`   | `200 { account, made }` and the cookie                            |
-| `account`            | GET    |                                    | `200 { account }`                                                 |
-| `account/card`       | PUT    | `{ name, king, city }`             | `200 { account }`                                                 |
-| `account/card-token` | POST   | (no body)                          | `200 { card, expires }`                                           |
-| `account/newsletter` | PUT    | `{ on }`                           | `200 { account }`                                                 |
-| `account/signout`    | POST   | `{ everywhere? }` (or no body)     | `204`, the cookie cleared                                         |
-| `account/tv`         | POST   | (no body)                          | `201 { code, poll, expires, every }`                              |
-| `account/tv/confirm` | POST   | `{ code }`                         | `200 { confirmed: true }`                                         |
-| `account/tv/poll`    | POST   | `{ code, poll }`                   | `200 { waiting: true }` or `200 { account, made }` and the cookie |
-| `account/export`     | GET    |                                    | `200`, everything kept, as JSON                                   |
-| `account`            | DELETE |                                    | `204`, the cookie cleared                                         |
-| `places`             | GET    | `?q=<text>`                        | `200 { places: [city] }`                                          |
+| Call                 | Method | Body or query                            | Answer                                                            |
+| -------------------- | ------ | ---------------------------------------- | ----------------------------------------------------------------- |
+| `account/start`      | POST   | `{ email, turnstile, newsletter }`       | `202 { sent: true }`                                              |
+| `account/link`       | GET    | `?t=<token>`                             | `200 { email }`                                                   |
+| `account/verify`     | POST   | `{ token }` or `{ email, code }`, `app?` | `200 { account, made }` and the cookie                            |
+| `account`            | GET    |                                          | `200 { account }`                                                 |
+| `account/card`       | PUT    | `{ name, king, city }`                   | `200 { account }`                                                 |
+| `account/card-token` | POST   | (no body)                                | `200 { card, expires }`                                           |
+| `account/newsletter` | PUT    | `{ on }`                                 | `200 { account }`                                                 |
+| `account/signout`    | POST   | `{ everywhere? }` (or no body)           | `204`, the cookie cleared                                         |
+| `account/tv`         | POST   | (no body)                                | `201 { code, poll, expires, every }`                              |
+| `account/tv/confirm` | POST   | `{ code }`                               | `200 { confirmed: true }`                                         |
+| `account/tv/poll`    | POST   | `{ code, poll }`                         | `200 { waiting: true }` or `200 { account, made }` and the cookie |
+| `account/export`     | GET    |                                          | `200`, everything kept, as JSON                                   |
+| `account`            | DELETE |                                          | `204`, the cookie cleared                                         |
+| `places`             | GET    | `?q=<text>`                              | `200 { places: [city] }`                                          |
 
 The calls for places, near me and Watch a pitch are below ("Pitch places", "Pitches near
 me", "Watch a pitch"); they are closed the same way.
@@ -664,8 +667,13 @@ One sign-in at a time (Jamie, 2026-12-10): a new session (`account/verify`) ends
 other session of the account, so signing in on one device signs the others out; a client
 finds out at its next call, `401 signed-out`. An Apple TV's session (`account/tv/poll`,
 kept with `tv: true`) is apart: a TV's sign-in ends only an earlier TV's, and a phone's or
-browser's leaves it. A single update to the account's `active` row replaces the
-primary or TV session key. Signing out everywhere clears both in one write. A session
+browser's leaves it. Kubb: Pitchside has its own slot the same way (Jamie, 2026-12-12):
+`account/verify` with `app: "pitchside"` keeps its session with `pitchside: true`, a
+Pitchside sign-in ends only an earlier Pitchside session, and a phone's, browser's or TV's
+leaves it (and it leaves them). Any other `app` is `400 bad-message`, before anything is
+counted or used; leaving it out is the primary slot. A single update to the account's
+`active` row replaces the primary, TV or Pitchside session key. Signing out everywhere
+clears all three in one write. A session
 predating these slots works until its slot is first set. Unpublished and displaced
 sessions are ignored, including by the export, even if cleanup is interrupted.
 
@@ -792,6 +800,7 @@ that cannot be written lets the request in.
 | TV codes asked for from one network (`account/tv`)        | 10 an hour   |
 | TV codes one account confirms or tries                    | 10 an hour   |
 | TV polls from one network                                 | 1500 an hour |
+| score sheets one account asks for (`account/sheet`)       | 120 an hour  |
 | wrong codes a login takes                                 | 5            |
 
 A network is the device's IPv4 address's /24 or IPv6 address's /64, kept only as a hash.
@@ -1479,6 +1488,40 @@ compare the match generation and badge revisions before replacing saved levels.
 A claim interrupted before its log and friends are complete can resume with the
 same proof and account.
 
+## A game's score sheet
+
+For Kubb: Pitchside (Jamie, 2026-12-12): a game in a signed-in player's own log ("Your
+games") as Planet Kubb Notation, the text the match's own engine writes (`sheet()`).
+
+| Call            | Method | Query        | Answer                    |
+| --------------- | ------ | ------------ | ------------------------- |
+| `account/sheet` | GET    | `game=<TAG>` | `200 { tag, name, text }` |
+
+`game` is the game's tag ("Tags"), with or without its `#`, in any case (`400
+bad-message` when it is missing). A session is needed (`401 signed-out`). Only a game in
+the caller's own log answers: a pitch seat, a watched game or a device game; any other
+tag, or one that is not a game, is `404 no-game`. `tag` is the game's (`#XXXXXXXX`),
+`name` the engine's file name for it (`<date>-<time>-<a>-v-<b>.txt`) and `text` the
+sheet. `404 no-sheet` when there is none to be had: a pitch game whose kept replay is gone
+(a year) or on an engine no longer carried, a Kid match, a log that does not play again,
+or a device game kept before 2026-12-12 (its row has no `record`). The games bucket, the
+table or the reel function failing is `503 unavailable`. 120 an hour an account (`429
+slow-down`).
+
+- **A pitch or watched game** is played again from its kept replay.
+- **A device game** is read from its recording in the private games bucket (the log row's
+  `record`, a key under `games/browser/`). The recording's own `file`, when the device
+  sent one (the web does), is the sheet; otherwise the start and actions are played again.
+- **Playing again** is the reel function's, which carries the engines: `{ sheet: <replay
+or { engine, start, actions, hashes }> }`, synchronous like the share checker,
+  answering `{ ok: true, engine, name, text }` or `{ ok: false, why }` (`shape`,
+  `engine`, `kid`, `does-not-replay`, `no-sheet`, `engine-error`;
+  `backend/reels/sheet.mjs`). A refusal is `404 no-sheet` (an `engine-error` is logged
+  too); no answer, or one the api does not know, is `503 unavailable`.
+- **Kept privately**: an answer is cached on the account (`acct#<id>` `sheet#<TAG>`, at
+  most 300 KB), so asking again plays nothing. It goes with the account and is never
+  exported. Nothing is logged that says who asked, and there is no product line.
+
 ## The accounts table
 
 `throwing-wood-accounts` (the pitches stack's `AccountsTable`), kept apart from the
@@ -1490,42 +1533,43 @@ address, a login or a limit). A row
 without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 (`hash("email", address)`).
 
-| pk                    | sk                                             | What                                                                                                                                                                                                                                                                |
-| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `acct#<id>`           | `email`                                        | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list                                                                                                                                                |
-| `acct#<id>`           | `card`                                         | `{ name, king, city, country, point, changed }`                                                                                                                                                                                                                     |
-| `acct#<id>`           | `active`                                       | `{ primary?, tv? }`: current session keys by class, null when revoked                                                                                                                                                                                               |
-| `acct#<id>`           | `session#<hash>`                               | `{ made, used, exp, tv?, slotted? }` (seconds): a session, by its token's hash                                                                                                                                                                                      |
-| `email#<hash>`        | `acct`                                         | `{ id }`: which account an address signs in to                                                                                                                                                                                                                      |
-| `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's                                                                                                                                       |
-| `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                                                                                                                                                               |
-| `limit#<what>#<hash>` | `<window>`                                     | `{ n, exp }`: a limit's counter                                                                                                                                                                                                                                     |
-| `acct#<id>`           | `watch#<code>`                                 | `{ at, auto? }`: a pitch the account follows (`auto` when playing there added it, 2026-12-09 to 12-11: "Played on", not a follow)                                                                                                                                   |
-| `acct#<id>`           | `with#<id>`                                    | `{ games, last, tag }`: an account it shared games with (a friend), the games and the last one's end, the other's tag when written ("Your games")                                                                                                                   |
-| `acct#<id>`           | `log#<at>#<game>`                              | `{ at, kind, pitch?, made?, n?, gtag, side, won, seats, rev? }`: a game in the account's log, `at` 13 digits, `<game>` `<code>#<made>#<n>` or `device#<match>` ("Your games"); a claim merges into the row by its `rev`                                             |
-| `acct#<id>`           | `unwatched#<code>`                             | `{ at }`: a pitch the account stopped watching; playing there does not watch it again                                                                                                                                                                               |
-| `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                                                                                                                                                              |
-| `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch the account made (3.0), or whose place it made                                                                                                                                                                                                    |
-| `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                                                                                                                                                       |
-| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at, t }`: a kept match's seat record, `t` when the match ended (since 2026-12-10) (the engine's `badges.facts`, the member id taken out) ("Badges")                                                                                                         |
-| `acct#<id>`           | `badge#<id>`                                   | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                                                                                                                                                           |
-| `acct#<id>`           | `first#<badge>`                                | `{ at, late? }`: the account's place in a first-N badge's line, or `late` when it came after the line was full                                                                                                                                                      |
-| `first#<badge>`       | `line`                                         | `{ n }`: how many have a first-N badge, never past its `n`                                                                                                                                                                                                          |
-| `acct#<id>`           | `channel#<channel>`                            | `{ at }`: when an app of that build channel (`testflight`) first said so                                                                                                                                                                                            |
-| `acct#<id>`           | `badges`                                       | `{ levels, adornment, b, at }`: the summary the card token carries                                                                                                                                                                                                  |
-| `acct#<id>`           | `season#<yyyy-mm>`                             | a month's counts, added once a match (kept for the seasons to come)                                                                                                                                                                                                 |
-| `pitch#<code>`        | `facts#<made>#<n>`                             | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                                                                                                                                                  |
-| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                | `{ acct, at }`: a claimed seat; eight days                                                                                                                                                                                                                          |
-| `pitch#<code>`        | `pair#<made>#<n>#<hash>`                       | `{ exp }`: two accounts made friends by a claimed seat in that game (a hash of the pair, never an id), so claims at once count the pair once; eight days                                                                                                            |
-| `device#<hash>`       | `acct`                                         | `{ id }`: which account a push token is with                                                                                                                                                                                                                        |
-| `pitch#<code>`        | `place`                                        | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs); the 3.0 record adds `made`, `mode`, `quick`, `pin`, `pinSalt`, `pinHash`, `faded`, `opened` (a Quick Pitch's first opening) |
-| `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                                                                                                                                                   |
-| `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                                                                                                                                                     |
-| `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                                                                                                                                              |
-| `list#open`           | `pitch#<code>`                                 | `{ name, fold, scene, mode, made, last, games, tag, pin, reopened? }`: a lasting Open or Open, nearby pitch on the list of pitches ("The list of pitches")                                                                                                          |
-| `tag#<TAG>`           | `tag`                                          | `{ kind, acct?, code?, made?, n?, mk?, at }`: what a tag names ("Tags"); `{ kind, gone }` once its account is deleted                                                                                                                                               |
-| `acct#<id>`           | `tag`, `gtag#<match>`                          | `{ tag, at }`: the account's tag; a device match's                                                                                                                                                                                                                  |
-| `pitch#<code>`        | `tag`, `gtag#<made>#<n>`                       | `{ tag, at }`: the pitch's tag; a kept game's                                                                                                                                                                                                                       |
+| pk                    | sk                                             | What                                                                                                                                                                                                                                                                    |
+| --------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `acct#<id>`           | `email`                                        | `{ email, newsletter, listed, created }`: the address, the newsletter's box, whether this account put it on the list                                                                                                                                                    |
+| `acct#<id>`           | `card`                                         | `{ name, king, city, country, point, changed }`                                                                                                                                                                                                                         |
+| `acct#<id>`           | `active`                                       | `{ primary?, tv?, pitchside? }`: current session keys by class, null when revoked                                                                                                                                                                                       |
+| `acct#<id>`           | `session#<hash>`                               | `{ made, used, exp, tv?, pitchside?, slotted? }` (seconds): a session, by its token's hash                                                                                                                                                                              |
+| `email#<hash>`        | `acct`                                         | `{ id }`: which account an address signs in to                                                                                                                                                                                                                          |
+| `login#<hash>`        | `link`                                         | `{ email, th, ch, newsletter, tries, exp }`: an address's login in flight, 15 minutes; `th` its token's hash, `ch` its code's                                                                                                                                           |
+| `login#<hash>`        | `token`                                        | `{ eh, exp }`: a link's token, to its address's login                                                                                                                                                                                                                   |
+| `limit#<what>#<hash>` | `<window>`                                     | `{ n, exp }`: a limit's counter                                                                                                                                                                                                                                         |
+| `acct#<id>`           | `watch#<code>`                                 | `{ at, auto? }`: a pitch the account follows (`auto` when playing there added it, 2026-12-09 to 12-11: "Played on", not a follow)                                                                                                                                       |
+| `acct#<id>`           | `with#<id>`                                    | `{ games, last, tag }`: an account it shared games with (a friend), the games and the last one's end, the other's tag when written ("Your games")                                                                                                                       |
+| `acct#<id>`           | `log#<at>#<game>`                              | `{ at, kind, pitch?, made?, n?, gtag, side, won, seats, rev? }`: a game in the account's log, `at` 13 digits, `<game>` `<code>#<made>#<n>` or `device#<match>` ("Your games"); a claim merges into the row by its `rev`; a device row's `record` is its recording's key |
+| `acct#<id>`           | `sheet#<TAG>`                                  | `{ tag, name, text, at }`: a game's score sheet, cached ("A game's score sheet")                                                                                                                                                                                        |
+| `acct#<id>`           | `unwatched#<code>`                             | `{ at }`: a pitch the account stopped watching; playing there does not watch it again                                                                                                                                                                                   |
+| `acct#<id>`           | `device#<hash>`                                | `{ token, platform, sandbox, at }`: a device's push token, by its hash                                                                                                                                                                                                  |
+| `acct#<id>`           | `made#<code>`                                  | `{ at }`: a pitch the account made (3.0), or whose place it made                                                                                                                                                                                                        |
+| `acct#<id>`           | `played#<code>`                                | `{ at }`: a pitch the account is a regular on                                                                                                                                                                                                                           |
+| `acct#<id>`           | `match#<code>#<made>#<n>`, `match#device#<id>` | `{ rec, at, t }`: a kept match's seat record, `t` when the match ended (since 2026-12-10) (the engine's `badges.facts`, the member id taken out) ("Badges")                                                                                                             |
+| `acct#<id>`           | `badge#<id>`                                   | `{ id, count, level, earned, changed }`: a badge, its level never lowered                                                                                                                                                                                               |
+| `acct#<id>`           | `first#<badge>`                                | `{ at, late? }`: the account's place in a first-N badge's line, or `late` when it came after the line was full                                                                                                                                                          |
+| `first#<badge>`       | `line`                                         | `{ n }`: how many have a first-N badge, never past its `n`                                                                                                                                                                                                              |
+| `acct#<id>`           | `channel#<channel>`                            | `{ at }`: when an app of that build channel (`testflight`) first said so                                                                                                                                                                                                |
+| `acct#<id>`           | `badges`                                       | `{ levels, adornment, b, at }`: the summary the card token carries                                                                                                                                                                                                      |
+| `acct#<id>`           | `season#<yyyy-mm>`                             | a month's counts, added once a match (kept for the seasons to come)                                                                                                                                                                                                     |
+| `pitch#<code>`        | `facts#<made>#<n>`                             | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                                                                                                                                                      |
+| `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                | `{ acct, at }`: a claimed seat; eight days                                                                                                                                                                                                                              |
+| `pitch#<code>`        | `pair#<made>#<n>#<hash>`                       | `{ exp }`: two accounts made friends by a claimed seat in that game (a hash of the pair, never an id), so claims at once count the pair once; eight days                                                                                                                |
+| `device#<hash>`       | `acct`                                         | `{ id }`: which account a push token is with                                                                                                                                                                                                                            |
+| `pitch#<code>`        | `place`                                        | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs); the 3.0 record adds `made`, `mode`, `quick`, `pin`, `pinSalt`, `pinHash`, `faded`, `opened` (a Quick Pitch's first opening)     |
+| `pitch#<code>`        | `watcher#<id>`                                 | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                                                                                                                                                       |
+| `pitch#<code>`        | `player#<id>`                                  | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                                                                                                                                                         |
+| `near#<area>`         | `pitch#<code>`                                 | `{ point }`: a listed pitch on the map                                                                                                                                                                                                                                  |
+| `list#open`           | `pitch#<code>`                                 | `{ name, fold, scene, mode, made, last, games, tag, pin, reopened? }`: a lasting Open or Open, nearby pitch on the list of pitches ("The list of pitches")                                                                                                              |
+| `tag#<TAG>`           | `tag`                                          | `{ kind, acct?, code?, made?, n?, mk?, at }`: what a tag names ("Tags"); `{ kind, gone }` once its account is deleted                                                                                                                                                   |
+| `acct#<id>`           | `tag`, `gtag#<match>`                          | `{ tag, at }`: the account's tag; a device match's                                                                                                                                                                                                                      |
+| `pitch#<code>`        | `tag`, `gtag#<made>#<n>`                       | `{ tag, at }`: the pitch's tag; a kept game's                                                                                                                                                                                                                           |
 
 `account/export` carries the account's places (`places`), watched pitches (`watching`,
 the `auto` rows too), the pitches it stopped watching (`unwatched`),
@@ -1816,7 +1860,8 @@ The reel function (the site stack's `ReelsLogs` group, 30 days, the same format)
 `{ event: "reel", reel, v, tag, engine, step, ... }` for each step of a render (`render`,
 then `done`, or `error` and `failed` with `why`) and `{ event: "check", check, step,
 engine, played, actions, ms }` for each share it checks and `{ event: "verify", verify,
-step, engine, played, actions, ms }` for each finished pitch match it verifies, never a
+step, engine, played, actions, ms }` for each finished pitch match it verifies and
+`{ event: "sheet", sheet, engine, bytes, ms }` for each score sheet it writes, never a
 name; the renderer's own
 timing lines are plain text in `message`. The pitch pages function is not changed.
 

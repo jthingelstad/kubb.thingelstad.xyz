@@ -32,6 +32,11 @@ shows who won (`{ verify: <kept replay> }`, `backend/reels/verify.mjs`; the cont
 `backend/api/API.md` "Verified results"): the same checks as a share, plus the match
 over at its last action and the engine's own final snapshot the kept one.
 
+**Built (2026-12-12): the renderer writes a game's score sheet** for Kubb: Pitchside
+(`{ sheet: <kept replay or recording> }`, `backend/reels/sheet.mjs`; the contract is
+`backend/api/API.md` "A game's score sheet"): the game played again on its own engine and
+the engine's `sheet()`, Planet Kubb Notation.
+
 ## The prototype (`tools/reel/`, renderer now in `backend/reels/`)
 
 ```

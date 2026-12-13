@@ -49,6 +49,11 @@
 //               putChecked(code, { made, n, v, ok }) -> "listed" | "unlisted" | "gone"
 //                           the verdict on the match's game item, the pitch's replay and
 //                           its line in the list of games (store, above)
+//   readGame(key) -> text | null   a one-device match's recording, as recordGame kept
+//                           it (recordGame answers its key), for its score sheet
+//   renderSheet(input) -> { ok, name, text } | { ok: false, why }   the renderer's score
+//                           sheet of a kept replay or a recording (waited for; API.md
+//                           "A game's score sheet")
 //   secret({ scope }) -> string | null   the signing key for this Worker (cached)
 //   accounts (null: closed)   createAccounts's options (accounts.mjs: its store, mail,
 //                           Turnstile, newsletter and city search); the account routes
@@ -137,6 +142,8 @@ export function createApi({
   checkShare = null,
   startVerify = null,
   verifyMatch = null,
+  readGame = null,
+  renderSheet = null,
   reelEngines = [],
   secret = async () => null,
   origins = [],
@@ -188,6 +195,7 @@ export function createApi({
         did,
         pitches: store,
         badges: badger,
+        sheets: { readGame, renderSheet, engines: reelEngines },
         ...accounts,
       })
     : null;
@@ -310,8 +318,9 @@ export function createApi({
     const t = now();
     const text = asciiJson(g);
     await withinDay("game", text.length, t);
+    let record = null;
     try {
-      await recordGame({ t, game: text });
+      record = await recordGame({ t, game: text });
     } catch (error) {
       failed("game", error);
       throw new ApiError("failed", "The match could not be kept.");
@@ -337,6 +346,7 @@ export function createApi({
                 acct,
                 mk,
                 gameFacts(g).level,
+                typeof record === "string" ? record : null,
               );
             } catch (error) {
               failed("games log", error);
