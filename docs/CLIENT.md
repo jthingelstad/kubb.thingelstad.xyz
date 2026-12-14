@@ -1636,8 +1636,10 @@ rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, 
     (`data-test=emote-owned`), or "Get more in the Shop." The favorites start as the
     quick eight, so the first tap takes one off. A tap toggles (`aria-pressed`): eight at
     most, the newest added last; at eight it says "You have eight favorites. Take one off
-    first." and saves nothing. Each change is saved with `PUT account/emotes/fav`, one at
-    a time, the newest list last.
+    first." and saves nothing. The last one stays ("Keep at least one favorite."): an
+    empty list means "not chosen" to the api and the picker, which would show the free
+    eight again. Each change is saved with `PUT account/emotes/fav`, one at a time, the
+    newest list last.
   - **Shop** (`data-test=emote-market`): every emote not owned, in sections Beginner,
     Club, Pro, Flags (the catalog's order inside each), cards three across. A card is the
     tile on a grass band, the name (cut short with an ellipsis), and a dark price bar with

@@ -1493,8 +1493,8 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
     chip icon and two tabs, Collection and Shop. Collection: "Favorites" (`n of 8`), the
     favorites 4 across with an empty place for each not chosen, then "More of yours",
     everything else owned 4 across. A tap toggles a favorite (eight at most; at eight "You
-    have eight favorites. Take one off first."), saved with `PUT account/emotes/fav`, the
-    newest list last. Shop: every emote not owned, cards 3 across under Beginner, Club,
+    have eight favorites. Take one off first."; the last stays, "Keep at least one
+    favorite."), saved with `PUT account/emotes/fav`, the newest list last. Shop: every emote not owned, cards 3 across under Beginner, Club,
     Pro, Flags, each with its name and a price bar (chip icon, price; dimmed when the
     balance is short). BUY asks once ("Buy Timber for 1,000 chips?", "It's yours for
     good."), then "Timber is yours! Find it in Collection."; `409 chips` "Not enough chips

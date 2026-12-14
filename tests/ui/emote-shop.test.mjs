@@ -284,6 +284,48 @@ test("the collection: a tap takes a favorite off or puts one on, eight at most",
   assert.match(byTest(root, "emote-collection").textContent, /8 of 8/);
 });
 
+test("the last favorite stays: an empty list would bring back the free eight", async () => {
+  const root = document.createElement("div");
+  let mine = {
+    owned: [...FREE, "timber"],
+    fav: ["timber"],
+    prices: PRICES,
+    balance: 0,
+    used: {},
+  };
+  const sent = [];
+  const api = {
+    mine: async () => mine,
+    buy: async () => mine,
+    setFav: async (fav) => {
+      sent.push(fav);
+      return (mine = { ...mine, fav });
+    },
+  };
+  openEmoteShop(root, { api, catalog: catalogOf(), page: false });
+  await settle();
+  await settle();
+  const favIds = () =>
+    [...byTest(root, "emote-favs").querySelectorAll(".emote-tile")].map(
+      (t) => t.dataset.emote,
+    );
+  assert.deepEqual(favIds(), ["timber"]);
+  tileOf(root, "timber").dispatch("click");
+  await settle();
+  assert.equal(
+    byTest(root, "emote-shop-said").textContent,
+    EMOTES_TEXT.favLast,
+  );
+  assert.equal(sent.length, 0, "nothing saved");
+  assert.deepEqual(favIds(), ["timber"]);
+  assert.equal(allByTest(root, "emote-slot").length, 7);
+  // another can still go on beside it
+  tileOf(root, FREE[0]).dispatch("click");
+  await settle();
+  assert.deepEqual(favIds(), ["timber", FREE[0]]);
+  assert.deepEqual(sent.at(-1), ["timber", FREE[0]]);
+});
+
 test("a tap made while a save is out is kept and sent next", async () => {
   const root = document.createElement("div");
   let mine = {
