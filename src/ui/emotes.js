@@ -10,6 +10,8 @@
 // sender's bubbles, with their tails.
 //
 //   new EmoteBar({ ui, catalog, mine, send })   the button where HOLLER was
+//   coveredByCard(ui)                           a card, sheet, menu or replay over the
+//                                               pitch: the button goes
 //   new EmotePlaces({ catalog, sound })         near, far and crowd; play(place, id, who),
 //                                               each with its sound (src/game/emote-sound.js)
 //   openEmoteShop(root, { api, catalog, onChanged })
@@ -114,6 +116,37 @@ const chipImg = (cls = "emote-chip") =>
 
 // ---------- the button and its picker ----------
 
+// The button goes while something covers the pitch (as the aim's controls go, game.css
+// `#ui:has(...)`): a card that dims it (a notice, the lobby, the winner card of a watched
+// match, the Backyard), the badge moment, the menu, a sheet, the report card, or a
+// replay. The end card leaves the pitch undimmed above it, so the button stays there.
+export function coveredByCard(ui) {
+  if (!ui) return false;
+  if (ui.classList?.contains("replaying")) return true;
+  for (const el of ui.children ?? []) {
+    const c = el.classList;
+    if (!c) continue;
+    if (c.contains("scrim") || c.contains("badge-moment")) return true;
+    if (c.contains("card-layer"))
+      for (const k of el.children ?? [])
+        if (
+          k.classList?.contains("scrim") &&
+          !k.classList.contains("end-scrim")
+        )
+          return true;
+  }
+  return false;
+}
+
+// Keys on the button or in the picker stay there: the game's keys (Space or Enter
+// throws or skips a flight, the arrows aim) listen on the window and must never act
+// on a key meant for an emote (docs/CLIENT.md "Emotes").
+const ACTIVATE = new Set(["Space", "Enter", "NumpadEnter"]);
+const keepKey = (e) => {
+  if (ACTIVATE.has(e.code) || e.key === " " || e.key === "Enter")
+    e.stopPropagation();
+};
+
 export class EmoteBar {
   // ui: the game's layer; catalog: emoteCatalog(); mine: () => the account's emotes
   // answer or null (the free eight until it is in); send(id): one emote out
@@ -135,6 +168,9 @@ export class EmoteBar {
       },
       this.img,
     );
+    // never the throw's: a press on it is not the pitch's, and its keys stay here
+    this.toggle.addEventListener("keydown", keepKey);
+    this.toggle.addEventListener("keyup", keepKey);
     this.bar = h("div.emote-bar", { hidden: true }, this.toggle);
     catalog.load().then((cat) => {
       if (cat?.button?.url) this.img.src = cat.button.url;
@@ -153,7 +189,8 @@ export class EmoteBar {
     this.sync();
   }
 
-  // while this browser aims: no button, no sheet
+  // while something covers the pitch (coveredByCard): no button, no sheet. Never for
+  // the aim: the button stays through your own throw
   quiet(on) {
     if (on === this.quieted) return;
     this.quieted = on;
@@ -190,8 +227,10 @@ export class EmoteBar {
     if (this.sheet || this.resting()) return;
     const cat = await this.catalog.load();
     if (!cat || this.sheet || this.bar.hidden) return;
-    const pick = (id) => () => {
-      this.close(true);
+    // focus goes back to the button after a key (a click's `detail` is 0), never
+    // after a tap: a focused button would take the Space that throws next
+    const pick = (id) => (e) => {
+      this.close(e?.detail === 0);
       this.send(id);
     };
     const tile = (id) => {
@@ -228,11 +267,12 @@ export class EmoteBar {
     scrim.addEventListener("pointerdown", (e) => {
       if (e.target === scrim) this.close(false);
     });
+    // every key in the picker stays in it (the game's keys listen on the window)
     scrim.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      this.close(true);
+      e.stopPropagation?.();
+      if (e.key === "Escape") this.close(true);
     });
+    scrim.addEventListener("keyup", (e) => e.stopPropagation?.());
     this.sheet = scrim;
     this.ui.append(scrim);
     this.place(panel);
@@ -241,21 +281,32 @@ export class EmoteBar {
     );
   }
 
-  // The panel by the button: under it, at its left, kept on the screen (above it when
-  // there is no room under)
+  // The panel by the button, kept on the screen and off the throw's controls (the
+  // ARC and TILT/SPIN plates, STAND, practice's tray, SKIP, the watcher's camera bar):
+  // the button stays through your own aim, so the picker may open over it
+  // (placePicker)
   place(panel) {
     const b = this.toggle.getBoundingClientRect?.();
     const u = this.ui.getBoundingClientRect?.();
     if (!b || !u || !u.width) return;
-    const gap = 6;
-    const w = panel.offsetWidth;
-    const ht = panel.offsetHeight;
-    const left = Math.max(gap, Math.min(b.left - u.left, u.width - w - gap));
-    let top = b.bottom - u.top + gap;
-    if (top + ht > u.height - gap)
-      top = Math.max(gap, b.top - u.top - ht - gap);
-    panel.style.left = `${Math.round(left)}px`;
-    panel.style.top = `${Math.round(top)}px`;
+    const rel = (r) => ({
+      left: r.left - u.left,
+      top: r.top - u.top,
+      right: r.right - u.left,
+      bottom: r.bottom - u.top,
+    });
+    const clear = [...(this.ui.querySelectorAll?.(KEEP_CLEAR) ?? [])]
+      .map((el) => el.getBoundingClientRect?.())
+      .filter((r) => r && r.width > 0 && r.height > 0)
+      .map(rel);
+    const at = placePicker({
+      button: rel(b),
+      size: { w: panel.offsetWidth, h: panel.offsetHeight },
+      screen: { w: u.width, h: u.height },
+      clear,
+    });
+    panel.style.left = `${Math.round(at.left)}px`;
+    panel.style.top = `${Math.round(at.top)}px`;
   }
 
   close(refocus) {
@@ -271,6 +322,48 @@ export class EmoteBar {
     clearTimeout(this.restTimer);
     this.bar.remove();
   }
+}
+
+// What the picker keeps clear of: the throw's controls on the screen
+export const KEEP_CLEAR = ".plate, .tray, .skip-btn, .cam-bar > *";
+
+// Where the picker goes ({ left, top } in the game layer): the first of under the
+// button at its left, above it, beside it on the right, then right of every control at
+// the screen's left (a phone held sideways: the ARC and TILT plates under the button),
+// that fits on the screen and covers none of `clear` (rects in the layer). With none
+// that does, the one that covers the least.
+export function placePicker({ button: b, size, screen, clear = [], gap = 6 }) {
+  const { w, h: ht } = size;
+  const x = (left) => Math.max(gap, Math.min(left, screen.w - w - gap));
+  const y = (top) => Math.max(gap, Math.min(top, screen.h - ht - gap));
+  const leftSide = clear.filter((r) => r.left < screen.w / 2);
+  const pastLeft = Math.max(b.right, ...leftSide.map((r) => r.right)) + gap;
+  const tries = [
+    { left: x(b.left), top: b.bottom + gap },
+    { left: x(b.left), top: b.top - ht - gap },
+    { left: b.right + gap, top: y(b.top) },
+    { left: pastLeft, top: y(b.top) },
+  ];
+  const fits = (p) =>
+    p.left >= gap - 0.5 &&
+    p.top >= gap - 0.5 &&
+    p.left + w <= screen.w - gap + 0.5 &&
+    p.top + ht <= screen.h - gap + 0.5;
+  const overlap = (p) =>
+    clear.reduce((sum, r) => {
+      const dx =
+        Math.min(p.left + w, r.right + gap / 2) -
+        Math.max(p.left, r.left - gap / 2);
+      const dy =
+        Math.min(p.top + ht, r.bottom + gap / 2) -
+        Math.max(p.top, r.top - gap / 2);
+      return sum + (dx > 0 && dy > 0 ? dx * dy : 0);
+    }, 0);
+  const good = tries.find((p) => fits(p) && overlap(p) === 0);
+  if (good) return good;
+  // none is clear: on the screen, the least covered (the first on a tie)
+  const shown = tries.map((p) => ({ left: x(p.left), top: y(p.top) }));
+  return shown.reduce((best, p) => (overlap(p) < overlap(best) ? p : best));
 }
 
 // The favorites, fetched ahead once the account's answer is in: their animations (and
@@ -378,6 +471,7 @@ export class EmotePlaces {
     void p.stage.offsetWidth; // the shell's fade starts again
     p.stage.classList.add("playing");
     p.box.hidden = false;
+    this.fit(place, p.box);
     const ms = e.ms ?? cat.playMs ?? emoteTune.playMs;
     p.timer = setTimeout(() => this.clear(place, n), ms);
     // reduced motion: the still is the emote's showing, and its sound starts with it
@@ -410,6 +504,45 @@ export class EmotePlaces {
       });
     }
     return true;
+  }
+
+  // What an emote at the near or the crowd's place keeps off: the end card, which
+  // leaves the pitch undimmed above it (src/ui/end-card.js), and at the near place the
+  // throw's plates (ARC, TILT/SPIN: the button stays through your own aim). One that
+  // would land on them goes just above the highest, when there is room there; anything
+  // else plays where it always does.
+  fit(place, box) {
+    if (!box.style || place === "far") return;
+    box.style.bottom = "";
+    box.style.top = "";
+    const root = this.el.parentNode;
+    const r = box.getBoundingClientRect?.();
+    const u = root?.getBoundingClientRect?.();
+    if (!r || !u) return;
+    const sel =
+      place === "near"
+        ? ".end-scrim > .end-card, .plate"
+        : ".end-scrim > .end-card";
+    const hit = [...(root.querySelectorAll?.(sel) ?? [])]
+      .map((el) => el.getBoundingClientRect?.())
+      .filter(
+        (c) =>
+          c &&
+          c.width > 0 &&
+          c.height > 0 &&
+          r.left < c.right &&
+          r.right > c.left &&
+          r.bottom > c.top &&
+          r.top < c.bottom,
+      );
+    if (!hit.length) return;
+    const gap = 6;
+    const over = Math.min(...hit.map((c) => c.top));
+    const top = over - u.top - r.height - gap;
+    if (top < gap) return; // no room above: it plays where it is
+    if (place === "near")
+      box.style.bottom = `${Math.round(u.bottom - over + gap)}px`;
+    else box.style.top = `${Math.round(top)}px`;
   }
 
   // n: the play whose time is up (its sound has ended with it); none: cleared now (a

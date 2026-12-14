@@ -3827,6 +3827,11 @@ button.member-who {
   background: var(--grass);
   box-shadow: var(--shadow-sm);
 }
+/* The end card leaves the pitch undimmed above it (src/ui/end-card.js): the button stays
+   above the card, and an emote plays over it (the places never take a touch) */
+#ui:has(> .card-layer > .end-scrim) > :is(.emote-bar, .emote-places) {
+  z-index: 5;
+}
 /* over the whole pitch, never in the way of a throw (#ui > * takes touches) */
 #ui > .emote-places,
 .emote-places {
@@ -4142,6 +4147,11 @@ body.embed .replay-controls {
   .shout-bar,
   .emote-bar {
     top: calc(var(--below-rail) + 42px);
+  }
+  /* practice's tray or the watch view's button under the header: the emote button
+     under them (web 3.0.27, emotes off a pitch) */
+  #ui:has(> .tray:not([hidden])) > .emote-bar {
+    top: calc(var(--below-rail) + 66px);
   }
   /* the far side's emote under the header, upright */
   .emote-place[data-place="far"] {

@@ -28,6 +28,7 @@ import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
 import { makeRegistry, majorMinor } from "./engine/registry.js";
 import { Game } from "./game/game.js";
+import { LocalEmotes } from "./game/local-emotes.js";
 import { Sound } from "./game/sound.js";
 import { prefs } from "./game/prefs.js";
 import {
@@ -943,6 +944,25 @@ async function boot() {
   }
   loading.remove();
 
+  // Emotes off a pitch (web 3.0.28; src/game/local-emotes.js, docs/EMOTES.md "Off a
+  // pitch"): a signed-in player sends them in practice, against bots and while watching
+  // the computer. They play here only: at your place when you play, with the crowd when
+  // you watch. A shared pitch has its own (src/net/pitch.js).
+  const emotes =
+    mode === "pitch"
+      ? null
+      : new LocalEmotes({
+          game,
+          ui,
+          base: apiUrl(),
+          place: () => (mode === "watch" ? "crowd" : "near"),
+          // practice's pitch, or a match (the Backyard's own pitch behind its card is
+          // practice, and the card covers it)
+          when: () =>
+            game.mode === (mode === "practice" ? "practice" : "match"),
+        }).start();
+  if (testing) window.__kubb.emotes = emotes;
+
   if (mode === "practice") {
     startPractice(game, cards, asked);
   } else if (mode === "solo" || mode === "watch") {
@@ -962,6 +982,7 @@ async function boot() {
         ...env,
         menu,
         asked,
+        emotes,
       });
     else startWatch(game, cards, { ...env, menu, asked });
   } else if (navigator.onLine === false) {
@@ -1108,7 +1129,11 @@ const takesThrow = () => {
   }
 };
 
-function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
+function startSolo(
+  game,
+  cards,
+  { sheet, record, recording, menu, asked, emotes = null },
+) {
   game.seat = { sides: ["A"], cpu: true };
   game.localSide = "A";
   // the computer's turn at 1x, 2x or 4x, or skipped (engine 1.4; Game.cpuFactor)
@@ -1359,6 +1384,11 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
           h: overTrail.hashes?.[i] ?? undefined,
         })),
         engine: game.engine.version,
+        // the emotes sent in this match play again at their moments (kept here only:
+        // never in the match's record or its share)
+        ...(emotes?.keptFor(overTrail)
+          ? { emotes: emotes.keptFor(overTrail) }
+          : {}),
       },
       menu,
       home,

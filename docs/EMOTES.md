@@ -186,12 +186,22 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
 - The button and the picker show only when the switch is on (or the account is a preview
   one) and the player is signed in; the shop is reached from the profile. A guest sees
   others' emotes and has no button.
-- The button is where HOLLER was, in a match only, hidden during the player's own aim
-  (as HOLLER was), and rests 2 seconds after a send. The picker is a small panel beside
-  the button holding the eight favorites, four by two: one tap sends and closes, a tap
-  outside or Escape closes. A refusal is quiet;
-  `not-owned` and `no-card` ask for a new card and join again, at most once in 10
-  seconds. Emotes heard between matches (the lobby, the end card) are not shown.
+- The button is where HOLLER was, in every match the player is in, nearly anytime (the
+  owner, 2026-12-14: "I should be able to send emotes pretty much anytime in the game"),
+  and rests 2 seconds after a send. It stays through the player's own aim (web 3.0.28): a
+  tap on it or in the picker never starts, moves or releases the throw, never freezes the
+  aim, and its keys stay with it (Space and Enter never throw). It hides only while a card
+  covers the pitch (a dim card, a sheet, the menu, a badge moment, a replay). The picker is
+  a small panel beside the button holding the eight favorites, four by two, placed clear of
+  the throw's controls (the light bar, STAND, ARC, TILT/SPIN): one tap sends and closes, a
+  tap outside or Escape closes. A refusal is quiet; `not-owned` and `no-card` ask for a new
+  card and join again, at most once in 10 seconds.
+- **Between games** (web 3.0.28): the end card leaves the pitch in view above it, so the
+  button stays there and a member sends and sees emotes after a match, at the sender's
+  place (the crowd's for a watcher or a member with no seat). The pitch tallies them and
+  keeps none (above). The lobby is left out: it is a card over a dimmed pitch, the whole
+  screen on a phone, with no place on the pitch to play one, so emotes heard in the lobby
+  are not shown and the web sends none there.
 - An emote plays at the sender's place: the near bubble for the side at the bottom of this
   view (the player's own; for a watcher Team A in the wide view, else the thrower's), the
   far for the other, the crowd's for a watcher (the catalog's `bubbleShells` and
@@ -210,6 +220,24 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
   most 300); one the browser joined part way through comes from the api.
 - The profile's Emotes sheet has two tabs, Collection (favorites, four across, then the
   rest owned, four across) and Shop (cards three across, grouped by tier).
+
+## Off a pitch (for now)
+
+A match against bots (the Backyard), practice and watching the computer have no pitch
+server, and since web 3.0.28 they have the same button, picker and favorites
+(`GET /account/emotes`) for a signed-in player with emotes on
+(`src/game/local-emotes.js`). A guest has no button there either.
+
+- An emote plays here only, with its sound by the same rules: at the near place when the
+  player plays (solo and practice), with the crowd when they only watch.
+- **For now** it is sent nowhere and counted nowhere: not in Most used, not in a tally. The
+  bots do not answer.
+- The REPLAY on a solo match's end card carries the match's emotes, kept as a pitch keeps
+  them (`s`, `d` from this browser's clock, `by` `"A"` or `"w"`, at most 300, none after
+  the match is over). The match's record (`src/net/record.js`) and its share
+  (`POST /api/share`, sealed by the reel function, docs/CHECKS.md) do not: carrying them
+  would need the api's record and share checks and the apps' contract to take an `emotes`
+  field, and it would send them off the device, which "for now" leaves out.
 
 ## The switch
 
