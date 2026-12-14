@@ -5,6 +5,7 @@
 // value that is not true. The web reads nothing else in that file.
 //
 //   startSocial()            once, as the page starts: one GET of /versions.json
+//                            ({ keep: false } in the embed: the answer is not kept)
 //   await socialReady()      the answer (or off), never a rejection
 //   socialOn("accounts")     true once the file has said so (or a local test asked
 //                            for it); before the answer is in, what this device last
@@ -74,6 +75,8 @@ export function startSocial({
   timeoutMs = SOCIAL_TIMEOUT_MS,
   search = globalThis.location?.search ?? "",
   hostname = globalThis.location?.hostname ?? "",
+  // false in the embed, which keeps nothing in another site's frame
+  keep = true,
 } = {}) {
   if (ready) return ready;
   forced = forcedSocial(search, hostname);
@@ -90,7 +93,7 @@ export function startSocial({
       });
       if (res.ok) {
         fromFile = readSocial(await res.json());
-        prefs.set(KEY, fromFile);
+        if (keep) prefs.set(KEY, fromFile);
       }
     } catch {
       // offline, slow or not JSON: what the device last saw stays

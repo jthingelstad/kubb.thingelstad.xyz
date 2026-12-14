@@ -152,3 +152,28 @@ test("the override turns a part on whatever the file says", async () => {
   assert.equal(socialOn("pitches"), true);
   assert.equal(socialOn("accounts"), false);
 });
+
+test("the embed asks but keeps nothing in another site's frame", async () => {
+  const kept = new Map();
+  const was = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => kept.get(k) ?? null,
+    setItem: (k, v) => kept.set(k, v),
+  };
+  try {
+    const fetch = answer({ schema: 1, social: { accounts: true } });
+    await startSocial({
+      fetch,
+      hostname: "play.throwingwood.com",
+      keep: false,
+    });
+    assert.equal(socialOn("accounts"), true, "on for this page");
+    assert.equal(kept.size, 0, "nothing written");
+    resetSocial();
+    await startSocial({ fetch, hostname: "play.throwingwood.com" });
+    assert.equal(kept.has("kubb:social"), true, "the game's page keeps it");
+  } finally {
+    if (was === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = was;
+  }
+});

@@ -409,6 +409,7 @@ export function openEmoteShop(
   let mine = null; // the api's answer
   let filter = "all";
   let saving = Promise.resolve();
+  let wantFav = null; // the newest favorites not yet saved
   const said = h("p.you-said", {
     role: "status",
     "data-test": "emote-shop-said",
@@ -545,14 +546,22 @@ export function openEmoteShop(
       return;
     }
     said.textContent = "";
-    mine = { ...mine, fav: next.fav };
+    wantFav = next.fav;
+    mine = { ...mine, fav: wantFav };
     draw();
-    // one save at a time, the newest list each
+    // One save at a time, each sending the newest list. An answer to an older list
+    // never replaces a newer one the player has starred since; a save with nothing
+    // new to send is skipped.
     saving = saving.then(async () => {
+      const sent = wantFav;
+      if (sent == null) return;
       try {
-        mine = await api.setFav(mineOf(cat, mine).fav);
+        const r = await api.setFav(sent);
+        if (wantFav === sent) wantFav = null;
+        mine = wantFav ? { ...r, fav: wantFav } : r;
         onChanged?.(mine, { bought: false });
       } catch {
+        wantFav = null;
         said.textContent = T.failed;
         mine = (await api.mine().catch(() => null)) ?? mine;
       }
@@ -568,7 +577,7 @@ export function openEmoteShop(
       test: "emote-buy",
       onAct: async () => {
         const r = await api.buy(e.id);
-        mine = r;
+        mine = wantFav ? { ...r, fav: wantFav } : r;
         draw();
         onChanged?.(r, { bought: r?.bought === true, id: e.id });
       },
