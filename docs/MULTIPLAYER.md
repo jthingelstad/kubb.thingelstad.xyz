@@ -1460,6 +1460,43 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
   OPEN AGAIN for the maker of a faded pitch). The link's preview: the pitch's name as the
   title, "<host> invites you · <Scene>", the scene's ground; never the PIN or the code.
 
+- **Emotes** (web 3.0.24, behind `social.emotes`; docs/EMOTES.md, docs/CLIENT.md
+  "Emotes", the words `EMOTES_TEXT` in `src/ui/emotes.js`, the numbers in docs/SYSTEM.md
+  "Emotes (3.0)"). Exactly these:
+  - Shown while `social.emotes` is on, or when `GET account/chips` answers
+    `preview: true` for the signed-in account (forgotten on signing out). With emotes on
+    there is no Holler anywhere: no HOLLER, no lobby hollers, no moment row, no MUTE
+    HOLLERS, no Hollers setting, and a `shout` cast is not drawn.
+  - The catalog from `/art/emotes/catalog.json`, never built in: `schemaVersion` 1 only,
+    the last good one kept, unknown ids ignored everywhere. The still at once, the APNG
+    swapped in once loaded, fetched once and kept; only the quick eight fetched ahead.
+  - A revision 3 join says `"emotes": 1`; a signed-in watcher sends its card too. After a
+    purchase, or a `not-owned` or `no-card` refusal (at most once in 10 s), a new card and
+    a new join. Every other refusal (`re: "emote"`) is quiet.
+  - The button "Emotes" (`button.png`) where HOLLER was: a signed-in player or watcher, in
+    a match, hidden during your own aim, resting 2 s after a send. Guests: no button,
+    everyone's emotes shown. The picker: the quick eight (favorites, else the free eight),
+    then ALL YOURS (every other owned emote, most used first, then catalog order), "Get
+    more in the shop. It's on your profile." A tap sends `{ t: "emote", id }`, plays it at
+    once at your near place and closes the picker.
+  - Places: near (the side at the bottom of the view: yours; a watcher's is Team A in the
+    wide view, else the thrower's), far (the other side), crowd (any watcher), with the
+    shells `bubble-you`, `bubble-opponent`, `bubble-spectator`; the sender's name over it
+    (`CROWD · NAME` for a watcher), never your own. A newer one at a place replaces the
+    older; 2.5 s, once; the still under reduced motion. Emotes heard between matches are
+    not shown.
+  - The shop, from the profile's Emotes row (under Chips): the balance with the chip icon,
+    filters All, Yours, Beginner, Club, Pro, Flags; every emote as a still, name, tier or
+    Flag, price, yours first and marked YOURS. BUY asks once ("Buy Timber for 1,000
+    chips?", "It's yours for good."); `409 chips` "Not enough chips yet. Play a match to
+    earn more.", `403 chips-off` "The shop is not open yet." Stars: eight at most, in the
+    order starred, saved at once with `PUT account/emotes/fav`.
+  - Most used: the top three with "N times" on your profile and another player's, "Most
+    used here" on a pitch's card; nothing when empty.
+  - A replay plays the answer's `emotes` at their places `d` ms after action `s` has played
+    (0: the start), divided by the speed, 3 s at most, with no name; stepping back starts
+    them again from the action shown.
+
 ## Tests
 
 - `tests/net/pitch-client.test.mjs` runs `PitchClient` against the pitch core

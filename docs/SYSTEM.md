@@ -595,6 +595,25 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
   (fully at 100): four solid in-between poses under its own pose, which fades to 45% at
   full spin (not in Black & White).
 
+## Emotes (3.0)
+
+Numbers in `emoteTune` (`src/net/emotes.js`) and `public/game.css`; docs/CLIENT.md
+"Emotes".
+
+| What             | Number                                                                 |
+| ---------------- | ---------------------------------------------------------------------- |
+| a play           | 2.5 s, once (the catalog's `playback`); the still under reduced motion |
+| the button       | 52 by 46 px, the art 40 by 36; rests 2 s after a send                  |
+| the picker       | 4 a row, tiles 60 px tall at least; the quick eight, then ALL YOURS    |
+| a place          | 164 by 124 px (the catalog's artboard), the shell under the emote      |
+| far              | top, centred, 84 px under the safe top                                 |
+| near             | left, 6 px inside the meter's room, 18% up from the safe bottom        |
+| crowd            | right, inside the meter's room, 41% down, at 87.5%                     |
+| favorites        | 8 at most, in the order starred                                        |
+| most used        | the top 3                                                              |
+| a replay's emote | `d` divided by the replay's speed, 3 s at most                         |
+| a refused card   | a new card asked at most once in 10 s                                  |
+
 ## Words
 
 | Where          | Words                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -608,6 +627,7 @@ docs/SCENES.md has the looks; these are the numbers a second client matches.
 | settings       | `SETTINGS_TEXT` in `src/ui/settings.js`: Settings, Kept on this device. Game options are in each game's lobby., Your name for now, SHUFFLE, This device, DONE                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | accounts       | ACCOUNT_TEXT in `src/ui/account.js` and SIGNIN_TEXT in `src/ui/signin.js` (shown only while accounts are on): Earn badges, SIGN IN, Sign in, Email, Send me the newsletter, NOT NOW, SEND CODE, Check your email, The code works for 15 minutes., Send a new one, Send a new code, BACK, Your profile, This is what other players see., Your name, Your king, City (you can skip it), REMOVE, LATER, SAVE, EDIT, MAKE YOUR PROFILE, Account, Newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA, DELETE ACCOUNT, CANCEL; the api's refusals in `ACCOUNT_WORDS` (`src/net/account.js`) |
 | chips          | CHIPS_TEXT in `src/ui/chips.js` (shown only while chips are): Chips, `1,240 chips`, Your next 5 matches today earn chips., `3 more matches earn chips today.`, All five down. More at midnight., `3 wins in a row`, `Won against Club Bot`, `Played a player`, `Matches badge, Club`, Play a match to earn your first chips.                                                                                                                                                                                                                                                                   |
+| emotes         | `EMOTES_TEXT` in `src/ui/emotes.js` (shown only while emotes are): Emotes, CLOSE, ALL YOURS, Get more in the shop. It's on your profile., EMOTES, `1,200 chips`, All, Yours, Beginner, Club, Pro, Flags, Flag, YOURS, BUY, `Buy Timber for 1,000 chips?`, It's yours for good., Not enough chips yet. Play a match to earn more., The shop is not open yet., That did not work. Try again., Star up to eight. They come first when you tap Emotes., You have eight stars. Take one off first., Most used, Most used here, `41 times`, `CROWD · WES ELMER`                                      |
 | winner         | end card `END_TEXT` in `src/ui/end-card.js`: PLAY AGAIN (on a pitch too), REPLAY, SHARE, FOLLOW; the older card NEXT MATCH, SCORE SHEET, HOME, STOP THE BOTS                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | share card     | Share this match, COPY LINK, Copied the link., Could not copy. The link is shown to copy., EMBED, BACK                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | name row       | NAME_TEXT in `src/ui/name-row.js`: CHANGE, CANCEL, SAVE, DONE, Tap a word to choose another., Or take one of these, SHUFFLE THESE, Classic, Describing word, Tree, Team word, Choose a describing word, Choose a tree, Choose a team word, `Tree: Birch. Choose another`                                                                                                                                                                                                                                                                                                                       |
