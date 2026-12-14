@@ -38,7 +38,7 @@ import {
   publicationOrder,
 } from "./delivery-plan.mjs";
 import { bundleApi } from "./api-bundle.mjs";
-import { animations as emoteAnimations } from "./emotes.mjs";
+import { deliveries as emoteDeliveries, refuseUnpublished } from "./emotes.mjs";
 import { bundlePages } from "./pages-bundle.mjs";
 
 const REPOSITORY = "jthingelstad/kubb.thingelstad.xyz";
@@ -138,28 +138,31 @@ async function upload(key) {
   uploaded++;
 }
 
-// The emote animations are published apart from the site (tools/emotes.mjs): a catalog
-// goes out only once every animation it names is in the bucket.
-try {
-  const catalog = JSON.parse(
-    await fs.readFile("dist/art/emotes/catalog.json", "utf8"),
-  );
-  for (const { key } of emoteAnimations(catalog)) {
+// The emote animations and sounds are published apart from the site (tools/emotes.mjs):
+// a catalog or sound index goes out only once every file it names is in the bucket, or
+// in dist/ to go up with this deploy (a local copy in public/art/emotes/, which git
+// ignores; the deploy job's checkout has none).
+await refuseUnpublished(
+  await emoteDeliveries("dist/art/emotes"),
+  async (item) => {
+    try {
+      const bytes = await fs.readFile(path.join("dist/art/emotes", item.file));
+      if (createHash("sha256").update(bytes).digest("hex") === item.sha256)
+        return true;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
     try {
       await s3.send(
-        new HeadObjectCommand({ Bucket: config.siteBucket, Key: key }),
+        new HeadObjectCommand({ Bucket: config.siteBucket, Key: item.key }),
       );
+      return true;
     } catch (error) {
-      if (error.$metadata?.httpStatusCode === 404)
-        throw new Error(
-          `${key} is not published: run node tools/emotes.mjs publish first`,
-        );
+      if (error.$metadata?.httpStatusCode === 404) return false;
       throw error;
     }
-  }
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
-}
+  },
+);
 
 // Assets and scripts first, then pages, then the revision and version
 // markers, so a page never points at a file that is not there yet and no open

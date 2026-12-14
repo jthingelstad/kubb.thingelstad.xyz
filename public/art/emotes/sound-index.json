@@ -1,0 +1,660 @@
+{
+  "schemaVersion": 1,
+  "catalogRevision": "cbd4ef92f798",
+  "format": "wav",
+  "encoding": "pcm_s16le",
+  "sampleRate": 48000,
+  "channels": 1,
+  "plays": 1,
+  "offsetMs": 0,
+  "emotes": {
+    "crying-baton": {
+      "asset": "sounds/crying-baton.652d727a6af2.wav",
+      "sha256": "652d727a6af257deb0cd3165ec7229595fa59dfa80a7c2b3aaf33bfbc8f9adf0",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "bbb679553be6",
+      "still": "stills/crying-baton.4cec54e92cae.png",
+      "poseTimeMs": 1015
+    },
+    "side-eye-king": {
+      "asset": "sounds/side-eye-king.c3ac2ed8cb5f.wav",
+      "sha256": "c3ac2ed8cb5f544581a0bd3bb2eebcf5340a6dde6300e9c7f945a34bcba9cba7",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "a9e772ce5fcd",
+      "still": "stills/side-eye-king.fd137fd87031.png",
+      "poseTimeMs": 1080
+    },
+    "laughing-kubb": {
+      "asset": "sounds/laughing-kubb.10a28a29621d.wav",
+      "sha256": "10a28a29621dded7446752d98c3869da92b90b4a7931df9d61f2575b93182567",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "c2f0593b4017",
+      "still": "stills/laughing-kubb.155c90f991db.png",
+      "poseTimeMs": 1080
+    },
+    "my-bad": {
+      "asset": "sounds/my-bad.d86d0f73c78e.wav",
+      "sha256": "d86d0f73c78eb259ef530169d66780f0cfb31179ecee94fde77270e9561fce2a",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "fe4036a35c04",
+      "still": "stills/my-bad.16fcf8e9bd46.png",
+      "poseTimeMs": 1420
+    },
+    "crown-tip": {
+      "asset": "sounds/crown-tip.c260d33ae9b7.wav",
+      "sha256": "c260d33ae9b7b317e1a1f71f53bbec1ce56fcc1722bd215acb285512afea5501",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "5660fc9bd179",
+      "still": "stills/crown-tip.10f20d35a62a.png",
+      "poseTimeMs": 1470
+    },
+    "pitch-wave": {
+      "asset": "sounds/pitch-wave.36e2bb28193c.wav",
+      "sha256": "36e2bb28193c119b9092cde3a0a434df5cb28ba353d3bd1cf24d21b86c2dbf87",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "64c13c596597",
+      "still": "stills/pitch-wave.7d2c6de04e55.png",
+      "poseTimeMs": 1040
+    },
+    "close-one": {
+      "asset": "sounds/close-one.95530421ec22.wav",
+      "sha256": "95530421ec224f5b9d458444e01c66d0b09a93a3c1570a7cada743cd36976ffa",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "a0d30a953d4e",
+      "still": "stills/close-one.21606ef00c96.png",
+      "poseTimeMs": 1030
+    },
+    "heartwood": {
+      "asset": "sounds/heartwood.9f275cb3367d.wav",
+      "sha256": "9f275cb3367d75a5bc2f625de301b08d5176eb51245564c8efec43522b607b5e",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "f9883021be5f",
+      "still": "stills/heartwood.76e554cb0b6b.png",
+      "poseTimeMs": 1240
+    },
+    "popcorn-kubb": {
+      "asset": "sounds/popcorn-kubb.66248a4d4a64.wav",
+      "sha256": "66248a4d4a6444d64b53a7b3c983576f691a79e71b2cb0a0022178e251cc467b",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "a37c41fd2704",
+      "still": "stills/popcorn-kubb.40f266a01663.png",
+      "poseTimeMs": 1130
+    },
+    "on-fire": {
+      "asset": "sounds/on-fire.084ec1825e17.wav",
+      "sha256": "084ec1825e179298df9abfccfc693663088b02fa98a517e1ed3f32f1d3064daa",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "5d452ae000c3",
+      "still": "stills/on-fire.a105936a6bc6.png",
+      "poseTimeMs": 905
+    },
+    "steaming-kubb": {
+      "asset": "sounds/steaming-kubb.14a30ee3bfeb.wav",
+      "sha256": "14a30ee3bfebab0f48d0546db42d0d71b97583e3b70122b44c32b2eefd709281",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "2bf6f6a7054d",
+      "still": "stills/steaming-kubb.724d477164c5.png",
+      "poseTimeMs": 1230
+    },
+    "head-in-sand": {
+      "asset": "sounds/head-in-sand.47286f3ecd31.wav",
+      "sha256": "47286f3ecd31aad4753cec4bd00e264df73f43186902908f89604ade97a6128a",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "0208f161d28f",
+      "still": "stills/head-in-sand.0ab3fb57e108.png",
+      "poseTimeMs": 1510
+    },
+    "wood-on-wood": {
+      "asset": "sounds/wood-on-wood.da01b7885036.wav",
+      "sha256": "da01b7885036e3b9bc4dc119d86da93db4787a726075cc7e0dae0cf67d12ddd1",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "0122f676ff98",
+      "still": "stills/wood-on-wood.6eadc949cba7.png",
+      "poseTimeMs": 915
+    },
+    "youve-got-this": {
+      "asset": "sounds/youve-got-this.da09bbbff762.wav",
+      "sha256": "da09bbbff762fb86aef4731f98ef64c1c04e429efa72a44876c6eebd2209968e",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "68072a1697e0",
+      "still": "stills/youve-got-this.a44b8c85b252.png",
+      "poseTimeMs": 1420
+    },
+    "kubb-gasp": {
+      "asset": "sounds/kubb-gasp.b567ba080b3a.wav",
+      "sha256": "b567ba080b3ac51319d15eb25134b0077e57c7e894f5c57db9bf4d0a3542ab5a",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "905abfe66a7a",
+      "still": "stills/kubb-gasp.9455769b3d4f.png",
+      "poseTimeMs": 1125
+    },
+    "no-pressure": {
+      "asset": "sounds/no-pressure.90eb21818fcd.wav",
+      "sha256": "90eb21818fcdfdfc630382435fd918fefb7fcab1c731127784fd28911679ec34",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "063cbcd051e2",
+      "still": "stills/no-pressure.0d8358ae5f98.png",
+      "poseTimeMs": 1210
+    },
+    "phew": {
+      "asset": "sounds/phew.41fadc1a0bc5.wav",
+      "sha256": "41fadc1a0bc58e774e2900879b878d66d3a48cc304b54b5c09786973f6cf5d63",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "6b62c1cc1a0b",
+      "still": "stills/phew.70420b2b480a.png",
+      "poseTimeMs": 1200
+    },
+    "thinking-kubb": {
+      "asset": "sounds/thinking-kubb.9082fa89b156.wav",
+      "sha256": "9082fa89b1562aa36e20e4eeb7fe2ad1e956e5d07f70a9360126b2eadfc30ba1",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "334d2f9706fe",
+      "still": "stills/thinking-kubb.7548d030f00b.png",
+      "poseTimeMs": 1290
+    },
+    "pixel-meltdown": {
+      "asset": "sounds/pixel-meltdown.3df6787e68b0.wav",
+      "sha256": "3df6787e68b0a00c367a215e5dcc422e8489a8e055167b1865aead60faba834d",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "e055a0c71313",
+      "still": "stills/pixel-meltdown.27e8628dcfce.png",
+      "poseTimeMs": 815
+    },
+    "still-sliding": {
+      "asset": "sounds/still-sliding.22780672b137.wav",
+      "sha256": "22780672b137bdbd40c07c9fd3b576abf08d9e06f606880bd3efc090ad02e9cc",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "3226c9c6edce",
+      "still": "stills/still-sliding.49ffe5bb8e6e.png",
+      "poseTimeMs": 1070
+    },
+    "sawdust-sneeze": {
+      "asset": "sounds/sawdust-sneeze.74e43a437d2b.wav",
+      "sha256": "74e43a437d2be8bc42627afe6d7efa2c20578173c5ea58f0581805154a7a39d0",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "b224f6d45136",
+      "still": "stills/sawdust-sneeze.be1f7c1d23d7.png",
+      "poseTimeMs": 1080
+    },
+    "still-standing": {
+      "asset": "sounds/still-standing.32edea32d939.wav",
+      "sha256": "32edea32d939808ccee97bfd7bedf1e1dda687dfee6d01470b1858c29b56d2fd",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "916a851d2aa3",
+      "still": "stills/still-standing.1f0df1f82e57.png",
+      "poseTimeMs": 1565
+    },
+    "big-stretch": {
+      "asset": "sounds/big-stretch.6d7102385ca4.wav",
+      "sha256": "6d7102385ca43fb1572a2322c83a7dbe51ed07b15dc86d6132e7c4212323d5cb",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "7fafeed1347a",
+      "still": "stills/big-stretch.0a591b15a233.png",
+      "poseTimeMs": 1100
+    },
+    "wood-chipper": {
+      "asset": "sounds/wood-chipper.0ea48fb3a948.wav",
+      "sha256": "0ea48fb3a9487b595a3a39326bcc4795663abdcfd72e6729d74784ccbe771c94",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "abf49e0d9017",
+      "still": "stills/wood-chipper.c1940363fa19.png",
+      "poseTimeMs": 1330
+    },
+    "king-of-the-woods": {
+      "asset": "sounds/king-of-the-woods.d07054f88509.wav",
+      "sha256": "d07054f885093de304454f58ffc541a6727ac02c3af6e4bfa2f8d1d821ccfa9a",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "863bd61d482e",
+      "still": "stills/king-of-the-woods.49a950260a2d.png",
+      "poseTimeMs": 1280
+    },
+    "double-take": {
+      "asset": "sounds/double-take.14a17a8fb115.wav",
+      "sha256": "14a17a8fb11510825060298fa7110bf053b0746294a5373d2c4648dafcc0c7e6",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "b2e0639a0469",
+      "still": "stills/double-take.0f017b0d1d39.png",
+      "poseTimeMs": 1090
+    },
+    "mind-the-king": {
+      "asset": "sounds/mind-the-king.47db13d4e784.wav",
+      "sha256": "47db13d4e784805b14c3aef05adfcb18d0eb63795df470ce6de92e2b59ff041e",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "6229c64f26b8",
+      "still": "stills/mind-the-king.74fe66062e78.png",
+      "poseTimeMs": 1480
+    },
+    "kubb-sandwich": {
+      "asset": "sounds/kubb-sandwich.0ae0fa5c37d6.wav",
+      "sha256": "0ae0fa5c37d6bc1ba7009753a7c8cee998c8654d675d58a7e2244ff37ead96b1",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "54b682d2f90a",
+      "still": "stills/kubb-sandwich.4db975222196.png",
+      "poseTimeMs": 1245
+    },
+    "under-review": {
+      "asset": "sounds/under-review.a623e480c137.wav",
+      "sha256": "a623e480c1372a2849fc9b32d715d98d83e13bec6902bb467e6dc88d205be53f",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "7d80a044d632",
+      "still": "stills/under-review.9f58844899cb.png",
+      "poseTimeMs": 1180
+    },
+    "timber": {
+      "asset": "sounds/timber.8a00dcd32911.wav",
+      "sha256": "8a00dcd32911cf48b71306680f045f352e029cd80b8fe44c31471585fb38686e",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "b03491db2ea9",
+      "still": "stills/timber.af081bc60ed2.png",
+      "poseTimeMs": 1050
+    },
+    "splinter": {
+      "asset": "sounds/splinter.19c77f07220c.wav",
+      "sha256": "19c77f07220ce0a16959b2f40028d84efabc03faa3d6a559cc1b40b654c25122",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "18ffb1c24cdb",
+      "still": "stills/splinter.cd2e083cce47.png",
+      "poseTimeMs": 940
+    },
+    "rally-clap": {
+      "asset": "sounds/rally-clap.01b6febf55b7.wav",
+      "sha256": "01b6febf55b776ca091f452b49e93014a1e847c457df5b9bc3265b8e8571f320",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "40cfd56ebd91",
+      "still": "stills/rally-clap.41231108133e.png",
+      "poseTimeMs": 1420
+    },
+    "blame-the-wind": {
+      "asset": "sounds/blame-the-wind.dbf8597c6ae3.wav",
+      "sha256": "dbf8597c6ae3ef74295bb02387b0c41bc8b1154d47de3444f8030e7748280a6f",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "0d9e23cac253",
+      "still": "stills/blame-the-wind.e104dc23d648.png",
+      "poseTimeMs": 1190
+    },
+    "cheese-grin": {
+      "asset": "sounds/cheese-grin.02440de7b956.wav",
+      "sha256": "02440de7b956400bb426472ca9375b1054a302f1f30ab9a9780b8fd29b400fa7",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "505fc450e0f8",
+      "still": "stills/cheese-grin.73209baf81be.png",
+      "poseTimeMs": 1020
+    },
+    "ready": {
+      "asset": "sounds/ready.fc24668be7c8.wav",
+      "sha256": "fc24668be7c868c5be04a562f9af2c98d730c574ecbd0ffec34d69a53839cf20",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "6f6054ebc3d0",
+      "still": "stills/ready.ac6f083a5da2.png",
+      "poseTimeMs": 1660
+    },
+    "king-shot": {
+      "asset": "sounds/king-shot.6feeecdfa11d.wav",
+      "sha256": "6feeecdfa11d60d4641a83b9aedbdc94cb68077d3cf940b70fa8bdb0092d2178",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "dff4fd078f50",
+      "still": "stills/king-shot.8dccbab3a38e.png",
+      "poseTimeMs": 1410
+    },
+    "chefs-kiss": {
+      "asset": "sounds/chefs-kiss.0aa5f091cbd3.wav",
+      "sha256": "0aa5f091cbd3340ffb546032f5ff3cbecad765b4996692c359af4114e0d3189d",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "d7ee10118c9a",
+      "still": "stills/chefs-kiss.e539fc620212.png",
+      "poseTimeMs": 1090
+    },
+    "missed-me": {
+      "asset": "sounds/missed-me.1c8b2678bf46.wav",
+      "sha256": "1c8b2678bf46d91ef1f345060979192c0268992db469be475596682cd8efb3aa",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "3c38dba96f78",
+      "still": "stills/missed-me.a9c13b6c86dd.png",
+      "poseTimeMs": 1440
+    },
+    "last-baton": {
+      "asset": "sounds/last-baton.1b9c86c8e754.wav",
+      "sha256": "1b9c86c8e7545e80a7cfe6b8206c5fcc84673262cbf90b702a6e3f9e4bbb49cf",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "e49e09c9707a",
+      "still": "stills/last-baton.6eef351038f6.png",
+      "poseTimeMs": 1540
+    },
+    "cant-watch": {
+      "asset": "sounds/cant-watch.c562c76877cc.wav",
+      "sha256": "c562c76877cceb505c8f35c8f1f322ef01b882b432cc9593c4794a850d769a38",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "caa87dff4967",
+      "still": "stills/cant-watch.13850ceb37dd.png",
+      "poseTimeMs": 1220
+    },
+    "pretty-please": {
+      "asset": "sounds/pretty-please.858d5e117cc8.wav",
+      "sha256": "858d5e117cc879b9bf06d8a8fc212df4b0cc3f02fc037ca145e6fed9ce386caa",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "c37661ededf8",
+      "still": "stills/pretty-please.e0f73970dcfe.png",
+      "poseTimeMs": 1280
+    },
+    "tiny-violin": {
+      "asset": "sounds/tiny-violin.5d9dd4cc4c26.wav",
+      "sha256": "5d9dd4cc4c269a94c6c47866601cc5c1a8f83aed83c79c8218dcd8578718656a",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "f92ed8abfde5",
+      "still": "stills/tiny-violin.603096b66e31.png",
+      "poseTimeMs": 1360
+    },
+    "wrong-end": {
+      "asset": "sounds/wrong-end.6f5e0a14605c.wav",
+      "sha256": "6f5e0a14605c8bd5fb3c38d82715948726c19f8fa8a2f42cf0dda559982d1615",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "0ecc46061c7c",
+      "still": "stills/wrong-end.0df1b4e1cba0.png",
+      "poseTimeMs": 1330
+    },
+    "two-for-one": {
+      "asset": "sounds/two-for-one.472ecf3288c6.wav",
+      "sha256": "472ecf3288c639329683e6dfe97de5e4318d65961ba38958be987eef6724aeea",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "c0aa8ea760e7",
+      "still": "stills/two-for-one.2439f73a20c0.png",
+      "poseTimeMs": 1390
+    },
+    "happy-dance": {
+      "asset": "sounds/happy-dance.ebb9f294c3b1.wav",
+      "sha256": "ebb9f294c3b1a742dfb920607cf61325a79ebf6c16656a172f68490f28c099fc",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "1809804cafa7",
+      "still": "stills/happy-dance.6f32fe632cb1.png",
+      "poseTimeMs": 1220
+    },
+    "hang-on": {
+      "asset": "sounds/hang-on.686b4d886ef4.wav",
+      "sha256": "686b4d886ef41d94279677f5dd4f813c0183fa339fedfcddf06b38f3211ce69b",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "85521b70c262",
+      "still": "stills/hang-on.f9caf89abb0a.png",
+      "poseTimeMs": 940
+    },
+    "kubberwheel": {
+      "asset": "sounds/kubberwheel.55fef33d1b9d.wav",
+      "sha256": "55fef33d1b9d592bbcff50cc2c69c98f5c71028b2f9d7d330d7036c0cc02a567",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "a7feeb56477c",
+      "still": "stills/kubberwheel.0233446648b4.png",
+      "poseTimeMs": 775
+    },
+    "mic-drop": {
+      "asset": "sounds/mic-drop.a39affabc897.wav",
+      "sha256": "a39affabc897630ff227a10cbd9997a43b41070b44cc87e5161e20d9d88cd7b5",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "82669c6af4a8",
+      "still": "stills/mic-drop.1b2d65ef761a.png",
+      "poseTimeMs": 1320
+    },
+    "heartbreak": {
+      "asset": "sounds/heartbreak.9813d710f9a4.wav",
+      "sha256": "9813d710f9a496da9b836a1d60f380a603b9c2d7bb0bf5da2522a9026e6fddb4",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "af9d6596c760",
+      "still": "stills/heartbreak.ad7b963f678a.png",
+      "poseTimeMs": 1340
+    },
+    "thundercloud": {
+      "asset": "sounds/thundercloud.8b1031163146.wav",
+      "sha256": "8b1031163146e09c0d834ae06425741e72b957d452b680455d97b44e3c9f9394",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "9a232072192f",
+      "still": "stills/thundercloud.e55c880dc812.png",
+      "poseTimeMs": 1290
+    },
+    "cold-snap": {
+      "asset": "sounds/cold-snap.eed60ee29eff.wav",
+      "sha256": "eed60ee29efffd78f2c1564091f2f4bb2b219f62cf9c3b70a82e6a489397870f",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "f5a643b61ae1",
+      "still": "stills/cold-snap.d90a963f6e83.png",
+      "poseTimeMs": 960
+    },
+    "jackpot": {
+      "asset": "sounds/jackpot.aae3a7236555.wav",
+      "sha256": "aae3a723655500af1cb7af2bbad398fa2a08265e53c6f7beda74fd851d882333",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "6240d1f7359f",
+      "still": "stills/jackpot.200755fc0d77.png",
+      "poseTimeMs": 1210
+    },
+    "pack-it-in": {
+      "asset": "sounds/pack-it-in.0e7fd9cc8a36.wav",
+      "sha256": "0e7fd9cc8a36eddd9896617c08b145796bc80ec7ee6e333e7f1b80f0959afc71",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "0ec2450d0e2e",
+      "still": "stills/pack-it-in.83a0b1b83a10.png",
+      "poseTimeMs": 1410
+    },
+    "run-it-back": {
+      "asset": "sounds/run-it-back.c8c33ad27aa8.wav",
+      "sha256": "c8c33ad27aa8c3b5f8a66058124ad52d698821cec5c93031712beb06eded9b0d",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "68c752ea1334",
+      "still": "stills/run-it-back.a9aa0e58cd6d.png",
+      "poseTimeMs": 1430
+    },
+    "tea-time": {
+      "asset": "sounds/tea-time.b1f1c65e6718.wav",
+      "sha256": "b1f1c65e671813121ad00585169b444c7d55815a3f70b602739ce0e7559f5300",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "9d6e7a488ecd",
+      "still": "stills/tea-time.d576b0ec92c6.png",
+      "poseTimeMs": 1140
+    },
+    "red-card": {
+      "asset": "sounds/red-card.f68a9c97080d.wav",
+      "sha256": "f68a9c97080d64b6f658f8ecd6fd99a1693c6784353246a9cdf5985782cba621",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "a6377ee028b1",
+      "still": "stills/red-card.a9557c1b1848.png",
+      "poseTimeMs": 1140
+    },
+    "nailed-it": {
+      "asset": "sounds/nailed-it.4a3bda07249a.wav",
+      "sha256": "4a3bda07249a06b2fc57dc6d900cb1745a3b9d980370f4373b7af55c5e60ba32",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "b1cf767e1292",
+      "still": "stills/nailed-it.2dea86bdabfa.png",
+      "poseTimeMs": 1640
+    },
+    "truce": {
+      "asset": "sounds/truce.4198c773d0e0.wav",
+      "sha256": "4198c773d0e04007f1f8f7e97781c645048b0ccb7094d18f2f76e9243c32feb6",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "528b75f23d84",
+      "still": "stills/truce.08c45d9bb5eb.png",
+      "poseTimeMs": 1420
+    },
+    "crowd-goes-wild": {
+      "asset": "sounds/crowd-goes-wild.aaba83b47a27.wav",
+      "sha256": "aaba83b47a2789bcb3a89427567dfd20bd45a084f9254c7d532f67111c832c06",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "a34f07d9ae29",
+      "still": "stills/crowd-goes-wild.dbe728807173.png",
+      "poseTimeMs": 1160
+    },
+    "group-hug": {
+      "asset": "sounds/group-hug.f2860832cde0.wav",
+      "sha256": "f2860832cde0af8549b2e37943557be3fb193480266e02b130583f63c2fe1396",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "701db7373c98",
+      "still": "stills/group-hug.03a713e6277c.png",
+      "poseTimeMs": 1310
+    },
+    "bad-bounce": {
+      "asset": "sounds/bad-bounce.cbe3eedeeb3c.wav",
+      "sha256": "cbe3eedeeb3c167012c98aa56a805e7f0c9fdf46ada11cff4988eaf90fa9a8eb",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "671594a93238",
+      "still": "stills/bad-bounce.ea125f8a179d.png",
+      "poseTimeMs": 1270
+    },
+    "out-twice": {
+      "asset": "sounds/out-twice.adee718bb702.wav",
+      "sha256": "adee718bb7029ceca5070a47084edd82e92211114a7f21d75a2756e26bcb08e8",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "27f48f4de17e",
+      "still": "stills/out-twice.1d27dc9aa369.png",
+      "poseTimeMs": 1900
+    },
+    "dead-stop": {
+      "asset": "sounds/dead-stop.3a8a7d0e2ba8.wav",
+      "sha256": "3a8a7d0e2ba86588dd06c60933326d17797932c3ec8245874d16946fc3519772",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "ad44b60e1f44",
+      "still": "stills/dead-stop.3f41ed610b5e.png",
+      "poseTimeMs": 1560
+    },
+    "inkast": {
+      "asset": "sounds/inkast.f033ef53d57f.wav",
+      "sha256": "f033ef53d57feaf3229694058fd3bc3752dcf3a6bb14fe63f62090b3b1253d3f",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "2de9d4e7cf6e",
+      "still": "stills/inkast.2334ddd50cfe.png",
+      "poseTimeMs": 1430
+    },
+    "nice-raise": {
+      "asset": "sounds/nice-raise.02ce8ba47306.wav",
+      "sha256": "02ce8ba4730643728f9916897afc159d69378719ab7e0e711cabfdf2d195e1bb",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "6c125410420d",
+      "still": "stills/nice-raise.e191f2e40268.png",
+      "poseTimeMs": 1310
+    },
+    "soul-left": {
+      "asset": "sounds/soul-left.45aed7d51f56.wav",
+      "sha256": "45aed7d51f56e8606998c7caf962aec3f86e0b3cca3c658ea8eae69188b9b287",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "208fda54c7e2",
+      "still": "stills/soul-left.2ad54e4cae3b.png",
+      "poseTimeMs": 1430
+    },
+    "flag-se": {
+      "asset": "sounds/flag-se.87791e9848e1.wav",
+      "sha256": "87791e9848e143e10d8bb51a1a32d4e3e6d21139ba4a0a6c11c10ea090512248",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "da5bb4834872",
+      "still": "stills/flag-se.7f5486e22f2c.png",
+      "poseTimeMs": 920
+    },
+    "flag-us": {
+      "asset": "sounds/flag-us.f4ff99678231.wav",
+      "sha256": "f4ff99678231be8224797dedb6ce3a16929cd7aa56a6762b1c685f408c898ce7",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "2a5adbdaf882",
+      "still": "stills/flag-us.cbd877d36709.png",
+      "poseTimeMs": 920
+    },
+    "flag-be": {
+      "asset": "sounds/flag-be.c4c2cd6224fd.wav",
+      "sha256": "c4c2cd6224fd31df1d3f29919107fb5dd4d7f5641085a3a9766dfb6f26fae450",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "e24582cc039a",
+      "still": "stills/flag-be.a608dccab0bc.png",
+      "poseTimeMs": 920
+    },
+    "flag-ch": {
+      "asset": "sounds/flag-ch.8debcce1428b.wav",
+      "sha256": "8debcce1428be810d3bfd7ff1eae841daf26a9873c0d78b74c6dba54bc39cbe6",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "8f3df0387fb0",
+      "still": "stills/flag-ch.8c68ef323d0b.png",
+      "poseTimeMs": 920
+    },
+    "flag-de": {
+      "asset": "sounds/flag-de.18f734839f25.wav",
+      "sha256": "18f734839f2519c3511f008b57c76c53207aa6d2c3be2b8f9c29476b66e69b07",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "6e6a5d643ac7",
+      "still": "stills/flag-de.b67d325d01bf.png",
+      "poseTimeMs": 920
+    },
+    "flag-cz": {
+      "asset": "sounds/flag-cz.0e7b95d80b22.wav",
+      "sha256": "0e7b95d80b227b51b84a19e0183b75fcb7c5ea1926e6d2066625098b3b12986c",
+      "byteLength": 240044,
+      "durationMs": 2500,
+      "animationRevision": "d5bf19ee4d36",
+      "still": "stills/flag-cz.09b24f138a7b.png",
+      "poseTimeMs": 920
+    }
+  }
+}
