@@ -9,7 +9,7 @@
 // side of the player's, x -8 and +8, playing real computer matches as the Tournament's
 // neighbours do (engine 1.13.3: each plays inside its own boards; src/game/neighbours.js
 // opens them with the engine's "row" of 2). Without the live field (reduced motion, the
-// worker not open, the reel) they are COURT_NEIGHBOURS, still. A low net stands between
+// worker not open, the art tools) they are COURT_NEIGHBOURS, still. A low net stands between
 // courts, benches with kit bags line the side walls and club banners hang on the end
 // walls. All of it is drawing only, outside the player's boards, and symmetric about the
 // pitch's centre (0, 4), so it reads the same from either end.

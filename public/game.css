@@ -3768,25 +3768,22 @@ body.embed .replay-controls {
   -webkit-user-select: text;
 }
 
-/* the highlight reel's card (src/ui/reel.js) */
-.reel-card {
+/* the share card of a match against the computer (src/ui/share.js) */
+.share-card {
   width: min(460px, 100%);
 }
-.reel-card.reel-done {
-  width: min(760px, 100%);
-}
-.reel-text {
+.share-text {
   font-size: 15px;
 }
-/* the state line under the title: MAKING YOUR REEL */
-.reel-line {
+/* the state line under the title: CHECKING THE MATCH */
+.share-line {
   margin: 4px 0 0;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
 /* a slow bar that never says how far: the server gives no fraction */
-.reel-bar {
+.share-bar {
   position: relative;
   height: 14px;
   margin: 10px 0 12px;
@@ -3795,16 +3792,16 @@ body.embed .replay-controls {
   border-radius: 6px;
   background: var(--field);
 }
-.reel-bar > span {
+.share-bar > span {
   position: absolute;
   inset: 0 auto 0 0;
   width: 34%;
   background: var(--accent);
   color: var(--on-accent);
   border-right: 3px solid var(--ink);
-  animation: reel-bar 4.5s ease-in-out infinite alternate;
+  animation: share-bar 4.5s ease-in-out infinite alternate;
 }
-@keyframes reel-bar {
+@keyframes share-bar {
   from {
     transform: translateX(-100%);
   }
@@ -3813,39 +3810,16 @@ body.embed .replay-controls {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .reel-bar > span {
+  .share-bar > span {
     animation: none;
     width: 100%;
     opacity: 0.5;
   }
 }
-.reel-video {
-  display: block;
-  max-width: 100%;
-  margin: 8px auto 0;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
-  background: var(--ink);
-}
-.reel-video[data-format="wide"] {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-}
-.reel-video[data-format="tall"] {
-  height: min(58vh, 640px);
-  aspect-ratio: 9 / 16;
-}
-/* the link of a match just shared, and the share card (src/ui/share.js) */
-.reel-url {
-  font-family: var(--jt-font-mono);
-  font-size: 14px;
-  user-select: text;
-  -webkit-user-select: text;
-}
 .share-name {
   grid-template-columns: 1fr;
 }
-.share-name + .reel-text {
+.share-name + .share-text {
   margin-top: 10px;
 }
 .share-when {

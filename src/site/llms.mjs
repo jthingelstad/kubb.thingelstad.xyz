@@ -52,7 +52,7 @@ ${rules}
 - [What is kubb?](${ORIGIN}/kubb/): the game in a minute, what you need, where it is played, and the words players use.
 - [How to play](${ORIGIN}/rules/): the rules of kubb in five short cards, then in full.
 - [How the throw works](${ORIGIN}/throw/): pull, let go, tap; Easy, Standard and Hard; aim, arc and tilt; and the physics after you let go.
-- [Playing with friends](${ORIGIN}/play-together/): a pitch on a link, bots, watching, replays, highlight reels and embeds.
+- [Playing with friends](${ORIGIN}/play-together/): a pitch on a link, bots, watching, replays and embeds.
 - [The nine scenes](${ORIGIN}/scenes/): Park, Beach, Camping, Tournament, Court, Snow, Black & White, Techno and Mars, and how each ground changes the wood.
 - [Questions](${ORIGIN}/faq/): is it free, which rules, phones and browsers together, the bots' levels, who makes it.
 - [iPhone and iPad](${ORIGIN}/ios/): the app, ${store}. A phone and a browser can share one match. New versions can be tested early on TestFlight.

@@ -3,8 +3,8 @@
 // drawImage, so a frame full of stardust or halos costs no gradients.
 //
 // The sprite canvas comes from OffscreenCanvas or the page's document; a
-// renderer with neither (the highlight reel on @napi-rs/canvas) hands its own
-// maker to setSpriteMaker. Without any, glows are drawn as radial gradients.
+// renderer with neither (the avatar and badge art on @napi-rs/canvas,
+// tools/render-art.mjs) hands its own maker to setSpriteMaker. Without any, glows are drawn as radial gradients.
 
 const SIZE = 64;
 let maker = null;

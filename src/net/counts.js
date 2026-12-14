@@ -66,7 +66,6 @@ export const ACTIONS = Object.freeze([
   "pitch_joined",
   "pitch_watched",
   "share_card_made",
-  "reel_shared",
   "old_data_refused",
   "feedback_sent",
   "watch_started", // the computer against itself (the web's alone)

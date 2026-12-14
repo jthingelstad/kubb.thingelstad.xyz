@@ -8,7 +8,7 @@
 // docs/notes/tournament.md: "a grid of pitches that are all live"): src/game/neighbours.js
 // runs their matches in a worker and passes each pitch's pieces as they stand, posed,
 // as scene.neighbours. Without that (reduced motion, the worker not open or failed,
-// the reel and its stills on the server) they are NEIGHBOURS below, still.
+// the art tools) they are NEIGHBOURS below, still.
 import { project } from "./camera.js";
 import {
   TOURNAMENT,

@@ -1,22 +1,22 @@
-// MAKE A HIGHLIGHT REEL on the winner card of a match against the computer (docs/REEL.md
-// "Sharing a match against the computer", docs/CLIENT.md "Sharing a match"): the button,
-// and the share card it opens before anything is sent. SHARE AND MAKE THE REEL sends the
-// match once (src/net/share.js); the answer's code is a finished pitch like any other,
-// and the reel card (src/ui/reel.js) takes over for it, with its link shown. A match
-// shared once skips the card: the button opens the reel card.
+// SHARE on the end card of a match against the computer (docs/CHECKS.md "Sharing a
+// match against the computer", docs/CLIENT.md "Sharing a match"): the share card it opens
+// before anything is sent. GET THE LINK sends the match once (src/net/share.js); the
+// answer's code is a finished pitch like any other, and the link card (cards.js
+// openShareCard: the link and COPY LINK) takes over for it. A match shared once skips the
+// share card: SHARE opens the link card.
 //
 //   const share = new Share({ root, game, url, settings });
 //                       // game: the Game (engine, trail, need); settings: opens Settings
-//   share.button("", { "data-test": "..." })        // what cards.winner's `reel` takes
 //   share.open()
 //   share.destroy()
 //
 // The match is read from the Game when the share is made: its trail (the first snapshot
-// and every action) and its `over` need. Like the reel card, the share card is modal.
+// and every action) and its `over` need. Like the link card, the share card is modal.
 import { h, button, clear } from "./dom.js";
-import { Reel } from "./reel.js";
+import { openShareCard } from "./cards.js";
+import { EMBED_ORIGIN } from "./embed.js";
+import { tagLink } from "../net/tags.js";
 import { counter } from "../net/counts.js";
-import { REEL_WORDS } from "../net/reel.js";
 import { guestName } from "./settings.js";
 import { profileName } from "../game/profile.js";
 import {
@@ -47,10 +47,10 @@ export class Share {
     this.names = game.names;
     this.name = nameFromMatch(this.names, this.trail?.start, game.playerName);
     // signed in with a profile (src/game/profile.js): the profile's name, or the made
-    // name a reel carries for a typed one, with no picker (Jamie, 2026-12-10)
+    // name a shared match carries for a typed one, with no picker (Jamie, 2026-12-10)
     this.profile = profileShareName(this.names, profileName());
     if (this.profile) this.name = this.profile.name;
-    // a guest's name changed in Settings is the reel's, while nothing is sent yet
+    // a guest's name changed in Settings is the shared match's, while nothing is sent yet
     this.stopName =
       game.onPlayerName?.((v) => {
         if (this.profile || this.state.phase !== "idle") return;
@@ -60,9 +60,8 @@ export class Share {
         if (this.card) this.draw();
       }) ?? null;
     this.message = null; // the share as sent, sent again as it is on TRY AGAIN
-    this.buttons = new Set();
     this.card = null;
-    this.reel = null; // once shared: the reel card for its code
+    this.link = null; // once shared: the match's own link
     this.drawn = "";
   }
 
@@ -70,39 +69,22 @@ export class Share {
     return shareView(this.state);
   }
 
-  // A button that opens the card; once shared, its words follow the reel.
-  button(kind = "", attrs = {}) {
-    const b = button(
-      this.reel ? this.reel.view.label : REEL_WORDS.make,
-      () => this.open(),
-      kind,
-      attrs,
-    );
-    this.buttons.add(b);
-    this.reel?.buttons.add(b);
-    return b;
-  }
-
   dispatch(event) {
     const next = shareStep(this.state, event);
     if (next === this.state) return;
     this.state = next;
-    for (const b of this.buttons)
-      if (!this.reel)
-        b.textContent =
-          next.phase === "sending" ? REEL_WORDS.making : REEL_WORDS.make;
     if (next.phase === "shared") this.shared();
     else this.draw();
   }
 
   open() {
-    if (this.reel) return this.reel.open();
+    if (this.link) return openShareCard(this.root, { link: this.link });
     this.dispatch({ type: "open" });
     if (!this.card) this.show();
     this.draw();
   }
 
-  // SHARE AND MAKE THE REEL, and TRY AGAIN.
+  // GET THE LINK, and TRY AGAIN.
   send() {
     if (this.state.phase === "idle") {
       const name = this.name;
@@ -132,32 +114,22 @@ export class Share {
     );
   }
 
-  // The answer's code: the reel card for it, asking for the reel at once (the press
-  // was SHARE AND MAKE THE REEL), shown when the share card still is.
+  // The answer's code: the match's link (its tag's page, /t/<TAG>, when it has one,
+  // 3.0), shown on the link card in place of the share card when that still is.
   shared() {
     const s = this.state;
-    // SHARE AND MAKE THE REEL answered with a link (docs/ANALYTICS.md)
+    // GET THE LINK answered with a link (docs/ANALYTICS.md)
     counter().action("share_card_made");
+    this.link = tagLink(EMBED_ORIGIN, s.tag) ?? `${EMBED_ORIGIN}/p/${s.code}`;
     const showing = !!this.card;
     this.close();
-    this.reel = new Reel({
-      root: this.root,
-      game: this.game,
-      code: s.code,
-      url: this.url,
-      link: true,
-      tag: s.tag ?? null,
-      ...this.ws,
-    });
-    for (const b of this.buttons) this.reel.buttons.add(b);
-    if (showing) this.reel.open();
-    else this.reel.start();
+    if (showing) openShareCard(this.root, { link: this.link });
   }
 
   // ---------- the card ----------
 
   show() {
-    const body = h("div.card.sheet.reel-card.share-card", {
+    const body = h("div.card.sheet.share-card", {
       "data-test": "share-card",
     });
     const scrim = h("div.scrim.sheet-scrim", body);
@@ -199,11 +171,9 @@ export class Share {
   destroy() {
     this.stopName?.();
     this.close();
-    this.reel?.destroy();
-    this.buttons.clear();
   }
 
-  // tried: SHARE was pressed with a name the reel cannot take (say why).
+  // tried: GET THE LINK was pressed with a name the share cannot take (say why).
   draw(tried = false) {
     const c = this.card;
     if (!c) return;
@@ -218,11 +188,11 @@ export class Share {
     body.append(h("h2.display", W.title));
     if (v.form) return this.drawForm(body, tried);
     if (v.line)
-      body.append(h("p.reel-line", { "data-test": "share-line" }, v.line));
+      body.append(h("p.share-line", { "data-test": "share-line" }, v.line));
     if (v.bar)
       body.append(
         h(
-          "div.reel-bar",
+          "div.share-bar",
           {
             role: "progressbar",
             "aria-label": v.line,
@@ -232,7 +202,7 @@ export class Share {
         ),
       );
     if (v.text)
-      body.append(h("p.reel-text", { "data-test": "share-text" }, v.text));
+      body.append(h("p.share-text", { "data-test": "share-text" }, v.text));
     const actions = [];
     if (v.retry)
       actions.push(
@@ -275,7 +245,7 @@ export class Share {
           ),
         }
       : guestName("share", this.name, this.settings);
-    const say = h("p.reel-text.share-say", {
+    const say = h("p.share-text.share-say", {
       role: "status",
       "data-test": "share-say",
     });
@@ -289,10 +259,10 @@ export class Share {
       say.textContent = problem && loud ? W.name[problem] : "";
     };
     body.append(
-      h("p.reel-text", W.about),
+      h("p.share-text", W.about),
       h("div.opt.share-name", h("span.opt-label", W.label), row.el),
-      h("p.reel-text", W.sides),
-      h("p.reel-text.share-when", W.when),
+      h("p.share-text", W.sides),
+      h("p.share-text.share-when", W.when),
       say,
       h(
         "div.row",

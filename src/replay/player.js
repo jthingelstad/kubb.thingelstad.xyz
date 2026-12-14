@@ -22,8 +22,7 @@
 // Options: home (HOME on the end card), close (BACK TO THE PITCH on the bar and the end
 // card; without it there is no way back but HOME), menu (MENU's View follows the
 // replay's view while it plays), onEnd (the end card is shown), embed (an EMBED
-// button on the bar and the end card: src/ui/embed.js), reel (a highlight reel,
-// src/ui/reel.js: its button on the bar and the end card), embedded (an embed's
+// button on the bar and the end card: src/ui/embed.js), embedded (an embed's
 // player, /e/<code>: no HOME, the score sheet closed until asked for).
 //
 // What it shows: the wide view by default (THROWER'S VIEW / WIDE VIEW switches, the
@@ -167,7 +166,6 @@ export class ReplayPlayer {
     menu = null,
     onEnd = null,
     embed = null,
-    reel = null,
     link = null,
     embedded = false,
     engine = null,
@@ -182,7 +180,6 @@ export class ReplayPlayer {
       menu,
       onEnd,
       embed,
-      reel,
       link,
       embedded,
     });
@@ -362,9 +359,6 @@ export class ReplayPlayer {
           ? button("EMBED", () => this.embed(), "small", {
               "data-test": "replay-embed",
             })
-          : null,
-        this.reel
-          ? this.reel.button("small", { "data-test": "replay-reel" })
           : null,
         this.close
           ? button("BACK TO THE PITCH", () => this.close(), "small", {
@@ -671,7 +665,6 @@ export class ReplayPlayer {
         ? null
         : (this.home ?? (() => (location.href = "/#play"))),
       embed: this.embed,
-      reel: this.reel,
       link: this.embedded ? null : this.link,
       back: this.close,
       sheet: () => openSheet(this.root, { game: g }),

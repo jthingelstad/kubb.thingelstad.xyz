@@ -1,8 +1,8 @@
 // The share card in the browser, once (docs/CLIENT.md "Sharing a match"): a match
-// against the computer, won, MAKE A HIGHLIGHT REEL on its winner card, the share card,
-// a name typed, SHARE AND MAKE THE REEL against the local api (tools/pitch-dev.mjs) with
-// the reel function's own check, and the reel card for the new code with its link. The
-// words and every answer are tests/net/share-client.test.mjs.
+// against the computer, SHARE on its winner card, the share card, a name picked, GET THE
+// LINK against the local api (tools/pitch-dev.mjs) with the reel function's own check,
+// and the link card for the new code. The words and every answer are
+// tests/net/share-client.test.mjs.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -32,12 +32,10 @@ after(async () => {
 });
 
 browserTest(
-  "a match against the computer: the winner card's button, the share card, then the reel card for its link",
+  "a match against the computer: the winner card's button, the share card, then the link card",
   async () => {
-    const asked = [];
     const rooms = await startPitchServer({
       reelEngines: devReelEngines(),
-      startReel: async (job) => void asked.push(job), // no render here
       shareChecker: devShareChecker({ log: () => {} }),
     });
     try {
@@ -68,7 +66,7 @@ browserTest(
         /^(Beginner|Club|Pro) Bot wins$/,
       );
       // the winner card's one SHARE (the 1.0 design) opens the share card, which
-      // makes the match's link and its reel
+      // makes the match's link
       await page.waitForSelector("[data-test=winner-share]");
       assert.equal(await page.textContent("[data-test=winner-share]"), "SHARE");
       await page.click("[data-test=winner-share]");
@@ -138,31 +136,22 @@ browserTest(
       );
       await page.click("[data-test=share-send]");
 
-      // the reel card for the new code, with its link, asking for the reel
-      await page.waitForSelector("[data-test=reel-card]", { timeout: 30000 });
-      const link = await page.textContent("[data-test=reel-link]");
+      // the link card for the new code, over the winner card
+      await page.waitForSelector("[data-test=share-choices]", {
+        timeout: 30000,
+      });
+      const link = await page.textContent("[data-test=share-link]");
       // a kept game's link is its tag's page (3.0), else the pitch's
       assert.match(
         link,
         /throwingwood\.com\/(t\/[2-9A-HJKMNP-TV-Z]{8}|p\/[2-9a-hjkmnp-z]+)/,
       );
-      assert.equal(await page.locator("[data-test=reel-copy]").count(), 1);
-      // asked once the server says it renders (one render started, for this code)
-      await page.waitForFunction(
-        () => window.__kubb.share?.reel?.state.polled,
-        null,
-        {
-          timeout: 15000,
-        },
-      );
-      assert.equal(
-        await page.getAttribute("[data-test=reel-card]", "data-reel"),
-        "asking",
-      );
-      // the reel card says how it goes; the winner card keeps its one SHARE
+      assert.equal(await page.locator("[data-test=share-copy]").count(), 1);
+      assert.equal(await page.locator("[data-test=share-card]").count(), 0);
+      // the winner card keeps its one SHARE, which opens the link card again
       assert.equal(await page.textContent("[data-test=winner-share]"), "SHARE");
-      assert.equal(asked.length, 1);
-      const code = asked[0].room;
+      const code = await page.evaluate(() => window.__kubb.share.state.code);
+      assert.ok(code, "the share was answered a code");
       if (link.includes("/p/")) assert.ok(link.includes(`/p/${code}`), link);
       // the shared pitch is sealed, and its replay keeps the name picked on the card
       const state = await rooms.api.store.getState(code);

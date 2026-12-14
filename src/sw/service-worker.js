@@ -17,7 +17,7 @@
 //                           page; solo and watch play offline, a shared pitch says
 //                           it needs the internet (src/main.js).
 //   a cached file           from the cache
-//   anything else           the network (the api, the pitch server, reels,
+//   anything else           the network (the api, the pitch server,
 //                           version.json for src/net/freshness.js, this file)
 const BUILD = /* BUILD */ null;
 const CACHE = `kubb-${BUILD.version}`;

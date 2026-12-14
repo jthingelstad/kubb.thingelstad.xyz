@@ -2,8 +2,7 @@
 // (docs/ENGINES.md "Looking back at a match"; the owner, 2026-11-21: "Let's force all
 // clients to the most recent engine"). The site carries the newest alone, so a replay of
 // 0.9 (a finished pitch's, a shared match's, an embed's) cannot be played again: each
-// place it can be opened says so in one sentence, with nothing broken around it, and a
-// shared match's reel (a stored video, which needs no engine) is still offered.
+// place it can be opened says so in one sentence, with nothing broken around it.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -199,37 +198,24 @@ browserTest(
   },
 );
 
-browserTest(
-  "a shared match of 0.9: the one sentence, its reel, and HOME",
-  async () => {
-    const { page, ctx } = await open(`/p/${CODES.sealed}?${rq()}&nohowto=1`);
-    await page.waitForSelector("[data-test=sealed-old]", { timeout: 30000 });
-    assert.match(
-      await page.textContent("[data-test=sealed-old]"),
-      /no longer be replayed/,
-    );
-    assert.equal(
-      await page
-        .locator("[data-test=sealed-old] button:has-text('HIGHLIGHT REEL')")
-        .count(),
-      1,
-    );
-    assert.equal(
-      await page
-        .locator("[data-test=sealed-old] button:has-text('HOME')")
-        .count(),
-      1,
-    );
-    // the reel's card opens (its video, when made, needs no engine)
-    await page.click(
-      "[data-test=sealed-old] button:has-text('HIGHLIGHT REEL')",
-    );
-    await page.waitForSelector("[data-test=reel-card]");
-    assert.equal(await page.evaluate(() => window.__kubb.pitch.mode), "gone");
-    assert.deepEqual(page.errors, []);
-    await ctx.close();
-  },
-);
+browserTest("a shared match of 0.9: the one sentence and HOME", async () => {
+  const { page, ctx } = await open(`/p/${CODES.sealed}?${rq()}&nohowto=1`);
+  await page.waitForSelector("[data-test=sealed-old]", { timeout: 30000 });
+  assert.match(
+    await page.textContent("[data-test=sealed-old]"),
+    /no longer be replayed/,
+  );
+  assert.equal(
+    await page
+      .locator("[data-test=sealed-old] button:has-text('HOME')")
+      .count(),
+    1,
+  );
+  assert.equal(await page.locator("[data-test=sealed-old] button").count(), 1);
+  assert.equal(await page.evaluate(() => window.__kubb.pitch.mode), "gone");
+  assert.deepEqual(page.errors, []);
+  await ctx.close();
+});
 
 browserTest(
   "a pitch's last match from 0.9: REPLAY from the games list says so, the lobby stays",

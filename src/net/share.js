@@ -1,4 +1,4 @@
-// Sharing a match against the computer (docs/REEL.md "Sharing a match against the
+// Sharing a match against the computer (docs/CHECKS.md "Sharing a match against the
 // computer", backend/api/API.md "share", docs/CLIENT.md "Sharing a match"): the part with
 // no DOM. The name the share card allows, the `share` message made with the engine's own
 // calls, what can be known before sending, and the card's states as a pure reducer, so
@@ -6,7 +6,7 @@
 //
 //   const made = shareMessage({ engine, trail, need, name });  // { message } or { why }
 //   let s = shareStart();
-//   s = shareStep(s, { type: "send" });              // SHARE AND MAKE THE REEL
+//   s = shareStep(s, { type: "send" });              // GET THE LINK
 //   s = shareStep(s, { type: "answer", answer });    // what { t: "shared" } said
 //   s = shareStep(s, { type: "error", code });       // what went wrong asking
 //   s = shareStep(s, { type: "refuse", why });       // known here, nothing sent
@@ -32,17 +32,17 @@ export const SHARE_LIMITS = Object.freeze({
   waitMs: 45000, // the server plays the match before answering: up to 20 s, and 30 s after the last part
 });
 
-// The share card's words, the same on the web and the iPhone (docs/REEL.md "The words",
-// "The share card", is the contract).
+// The share card's words (docs/CHECKS.md "The share card"). Since web 3.0.24 the web
+// makes no reel, so its words say what a share gives: a link.
 export const SHARE_WORDS = Object.freeze({
   title: "Share this match",
   about:
-    "To make a reel, this match goes to throwingwood.com and gets its own link. Anyone with the link can watch the replay and the reel, for a year.",
-  label: "Name on the reel",
+    "Sharing sends this match to throwingwood.com, where it gets its own link. Anyone with the link can watch the replay for 28 days and see the result for a year.",
+  label: "Name on the replay",
   sides:
     "Your side is shown by this name. The other side is the bot. Nothing else about you is sent.",
   when: "The score sheet shows the day and time the match was played.",
-  share: "SHARE AND MAKE THE REEL",
+  share: "GET THE LINK",
   notNow: "NOT NOW",
   checking: "CHECKING THE MATCH",
   checkingText: "This takes a few seconds.",
@@ -56,9 +56,10 @@ export const SHARE_WORDS = Object.freeze({
   // signed in with a profile (src/game/profile.js): the name is the profile's, no picker
   fromProfile: "From your profile.",
   // a typed profile name on an engine before 3.0.1, which takes no typed name: the
-  // reel carries the engine's made name for it (names.classic, the same on every client)
+  // shared match carries the engine's made name for it (names.classic, the same on
+  // every client)
   madeForProfile:
-    "Reels use names the game makes, so your profile name shows as this one.",
+    "Shared matches use names the game makes, so your profile name shows as this one.",
   why: {
     name: "Pick a name for your side.",
     engine:
@@ -76,8 +77,8 @@ export const SHARE_WORDS = Object.freeze({
 // rest (busy, unavailable, too-many) let the card start over next time it is opened.
 const FINAL = new Set(["engine", "does-not-replay", "too-long"]);
 
-// The name as the share card takes it: null when it may go on the reel, else the
-// reason (a key of SHARE_WORDS.name). As the server's check (backend/reels/check.mjs
+// The name as the share card takes it: null when it may go on the shared match, else
+// the reason (a key of SHARE_WORDS.name). As the server's check (backend/reels/check.mjs
 // sidesOf): a generated player name, or one of the engine's defaults (names.valid's
 // `ok` or `default`), or (engine 3.0.1 on) the signed-in player's own typed name,
 // `profile`, in the engine's shape. A guest's card offers only the name row. names: the
@@ -90,11 +91,11 @@ export function nameProblem(names, name, profile = null) {
   return t?.ok && t.text === name ? null : "pick";
 }
 
-// The name a signed-in player's reel carries: the profile's name when it is one the game
-// makes or (engine 3.0.1 on) a typed name in the engine's shape, which the reel check
-// takes when the api vouches it is the sharer's own (backend/reels/check.mjs nameAllowed;
-// Jamie, 2026-12-10: account holders are their own name everywhere); on an older engine the engine's made name for it
-// (names.classic). { name, typed } (`typed`: the stand-in, not the profile's own) or null
+// The name a signed-in player's shared match carries: the profile's name when it is
+// one the game makes or (engine 3.0.1 on) a typed name in the engine's shape, which the
+// share check takes when the api vouches it is the sharer's own (backend/reels/check.mjs
+// nameAllowed; Jamie, 2026-12-10: account holders are their own name everywhere); on an
+// older engine the engine's made name for it (names.classic). { name, typed } (`typed`: the stand-in, not the profile's own) or null
 // with no profile, or when no made name can be found (the guest's row then).
 export function profileShareName(names, profile) {
   if (typeof profile !== "string" || !profile) return null;
@@ -185,7 +186,7 @@ export function shareMessage({ engine, trail, need, name, id = 1 }) {
 // unavailable). A share is idempotent on the server (the same start and log are
 // answered the same code, free), so sending it again after a lost answer is safe and
 // gives one link. With the sign-in cookie (same origin): the api vouches for the signed-in
-// sharer's own typed name, the one a reel may carry (backend/api/core.mjs share).
+// sharer's own typed name, the one a shared match may carry (backend/api/core.mjs share).
 export function askShare({ url, message, fetch }) {
   return apiCall({
     base: url,
@@ -199,9 +200,9 @@ export function askShare({ url, message, fetch }) {
 
 // ---------- the card's states ----------
 //
-// idle      the name card (SHARE AND MAKE THE REEL, NOT NOW)
+// idle      the name card (GET THE LINK, NOT NOW)
 // sending   CHECKING THE MATCH, the slow bar
-// shared    a code: the reel card takes over (src/ui/share.js)
+// shared    a code: the link card takes over (src/ui/share.js)
 // refused   a why, no TRY AGAIN; final ones stay, the others start over when opened
 // error     no connection (TRY AGAIN as often as pressed) or the server could not keep
 //           it (TRY AGAIN once)
