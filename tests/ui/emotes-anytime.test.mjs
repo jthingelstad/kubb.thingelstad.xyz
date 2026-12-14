@@ -113,11 +113,19 @@ test("a key on the button or in the picker never reaches the game's keys", async
   // an arrow on the button still aims
   bar.toggle.dispatch("keydown", key("ArrowLeft", "ArrowLeft"));
   assert.equal(stopped, 3);
+  bar.toggle.dispatch("keyup", key("Enter", "Enter"));
+  assert.equal(stopped, 4, "a release whose press stayed here stays too");
   await bar.openSheet();
   const scrim = byTest(ui, "emote-picker").parentNode;
-  scrim.dispatch("keydown", key("ArrowLeft", "ArrowLeft"));
+  scrim.dispatch("keydown", key("ArrowUp", "ArrowUp"));
+  scrim.dispatch("keyup", key("ArrowUp", "ArrowUp"));
+  assert.equal(stopped, 6, "every key pressed in the picker stays there");
+  // an arrow held for the aim (its press went to the game) and Space winding a
+  // throw, let go in the picker: the game hears them let go
+  scrim.dispatch("keyup", key("ArrowLeft", "ArrowLeft"));
   scrim.dispatch("keyup", key("Space", " "));
-  assert.equal(stopped, 5, "every key in the picker stays there");
+  bar.toggle.dispatch("keyup", key("ArrowRight", "ArrowRight"));
+  assert.equal(stopped, 6, "a key held for the game is let go for it");
   scrim.dispatch("keydown", key("Escape", "Escape"));
   assert.equal(bar.open, false);
   // quiet only under a card: the button stays shown otherwise
