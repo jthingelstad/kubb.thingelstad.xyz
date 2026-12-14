@@ -63,7 +63,7 @@ src/game/        the client: frame loop, input (the dial, the pitch, keys, touch
 src/net/         the pitch client (WebSocket to the pitch server), and how a match is shared
 src/ui/          home, lobby, cards (hand-off, winner), options, how to throw
 backend/         pitch-server/ (Cloudflare Durable Objects: live pitches), api/ (the
-                 HTTPS api: records, replays, shares), reels/, pages/
+                 HTTPS api: records, replays, shares), reels/ (the checks), pages/
 infra/           CloudFormation: site (S3, CloudFront, certificate, DNS), pitches, delivery
 tools/           build, preview, local pitch server, vendor, deploy
 ```

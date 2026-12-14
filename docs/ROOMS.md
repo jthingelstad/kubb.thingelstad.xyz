@@ -3,7 +3,9 @@
 **Retired on 2026-11-21.** Live play moved to the pitch server (`docs/PITCH-SERVER.md`,
 Cloudflare Durable Objects) and the HTTPS api (`backend/api`). The rooms stack, its
 table and its games bucket were deleted the same day, and the code is gone from the
-repository. This page is kept as the record of how the first server worked.
+repository. This page is kept as the record of how the first server worked. The highlight
+reels it names went in web 3.0.24, with `docs/REEL.md` and `docs/REEL-RUNBOOK.md` (git
+history keeps them; the checks that stayed are `docs/CHECKS.md`).
 
 A pitch is a link (`/p/<code>`). Everyone who opens it joins the same **room**. The room
 server knows no Kubb. It keeps:

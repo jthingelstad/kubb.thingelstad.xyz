@@ -64,7 +64,7 @@ An observer:
   refuses an observer at a pitch nobody has used, a wiped one included), leaves at once,
   so the pitch keeps no member, and looks at what the api keeps for the code
   (`Pitch.nothingToWatch`). A kept match is shown as a finished one, as a browser
-  arriving after a pitch's end sees it: the result, WATCH REPLAY, EMBED, the reel and
+  arriving after a pitch's end sees it: the result, WATCH REPLAY, EMBED and
   SCORE SHEET. A shared match (sealed) offers nothing more; a finished pitch the pitch
   server has since wiped adds JOIN THIS PITCH. Only a code with nothing kept hears "No
   game here".
@@ -129,4 +129,4 @@ On while a watcher sees the wide view and no card is over the pitch.
   lens unchanged; RESET VIEW eases 0.45 s, or at once with Reduce Motion. The gestures
   map one to one: one finger turns, two fingers pinch, twist and slide.
 - Same honesty: the observer shows in the lobby's Watching line (the open games count
-  is players only). Nothing new goes in a record, a replay or a reel.
+  is players only). Nothing new goes in a record or a replay.

@@ -176,7 +176,7 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/net/pitch.js`                                                                           | `Pitch`: the shared pitch's controller: joins the pitch, runs the lobby, drives the Game through the seam, aim casts, hollers.                                                                                                                               |
 | `src/net/lobby.js`, `seats.js`, `sync.js`                                                    | Thin wrappers over kubb-engine's `pitch.*` rules; cached seat/actor reads keep these calls out of the render loop (docs/MULTIPLAYER.md).                                                                                                                     |
 | `src/net/pitch-client.js`, `src/net/aim.js`                                                  | The pitch server's client (`backend/pitch-server/PROTOCOL.md`) and the aim on the wire (docs/MULTIPLAYER.md).                                                                                                                                                |
-| `src/net/api.js`                                                                             | `apiCall`: the HTTPS api (`backend/api/API.md`) that replays, reels, shares, reports and records go through.                                                                                                                                                 |
+| `src/net/api.js`                                                                             | `apiCall`: the HTTPS api (`backend/api/API.md`) that replays, shares, reports and records go through.                                                                                                                                                        |
 | `src/game/stand-pad.js`                                                                      | STAND: where the thrower stands, the plate's map to the ground and back and its words (pure), and `StandPad`, its DOM and pointer ("Standing", below).                                                                                                       |
 | `src/ui/settings.js`                                                                         | The device's settings rows (Your name, Throw, Sound, Throw control, Throw side), shared by MENU and the `/settings/` page ("Settings", below).                                                                                                               |
 | `src/ui/menu.js`                                                                             | `Menu`: the grid (SETTINGS, which opens the device's rows from `src/ui/settings.js`, SCORE SHEET, HOW TO THROW, FEEDBACK), Raising, View when watching, Scene in practice, then back, resign, home ("Match flow").                                           |
@@ -185,7 +185,6 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/ui/sheet.js`                                                                            | The score sheet card (below).                                                                                                                                                                                                                                |
 | `src/net/record.js`                                                                          | What a solo or watch match's record carries and how it is sent (`POST /api/game`).                                                                                                                                                                           |
 | `src/replay/player.js`, `src/replay/fetch.js`                                                | The replay player (`ReplayPlayer`, `startReplay`) and `fetchReplay`, a pitch's kept replay by its code (below).                                                                                                                                              |
-| `src/ui/reel.js`, `src/net/reel.js`                                                          | MAKE A HIGHLIGHT REEL: the button and its card (DOM), and the card's states, words and requests (pure, `tests/net/reel-client.test.mjs`); "Highlight reels", below.                                                                                          |
 | `src/ui/howto.js`                                                                            | The HOW TO THROW overlay over the game's own throw display.                                                                                                                                                                                                  |
 | `src/ui/dom.js`                                                                              | `h()` and `button()`.                                                                                                                                                                                                                                        |
 | `public/game.css`                                                                            | The game pages' styles, linked by `src/site/pages.mjs` after the site's.                                                                                                                                                                                     |
@@ -817,7 +816,7 @@ carries).
   must have the match whole now: `visibilitychange` to hidden and `pagehide` finish a job
   in flight (`Game.finishJob`), as do a switch of engine, a Game's `destroy` and the rare
   call that needs the match mid-flight (a feedback report's snapshot, a pitch's full
-  state arriving). The server's renderer and share check (`backend/reels/`) play
+  state arriving). The server's checks (the reel function, `backend/reels/`) play
   replays whole: they draw nothing.
 - **Tests**: `tests/engine/slices.test.mjs` (a match frame by frame sliced at 4 ms and
   one step a slice against unsliced, hash for hash, and the pieces drawn mid-flight
@@ -934,9 +933,8 @@ carries).
   AGAIN the go (on a pitch too, every player's: docs/MULTIPLAYER.md "The edges"; LOBBY
   quiet beside them for a player on a pitch; REPLAY leads for a browser that arrived after
   the end). HOME and SCORE SHEET are on MENU. SHARE on a match against the computer is the
-  share card (src/ui/share.js), which makes the link and the reel; on a finished pitch
-  "Share this match" (`openShareCard`): the game's link with COPY LINK, MAKE A HIGHLIGHT
-  REEL and EMBED, BACK quiet. REPLAY on a match against the computer plays it here.
+  share card (src/ui/share.js), which makes the link; on a finished pitch "Share this
+  match" (`openShareCard`): the game's link with COPY LINK and EMBED, BACK quiet. REPLAY on a match against the computer plays it here.
   Watching the computer, a replay's end and a shared match keep the older winner card
   (`Cards.winner`): NEXT MATCH, SCORE SHEET, STOP THE BOTS and HOME.
 - **The menu** (the 1.0 design), from MENU, a word inside the header's plate: a two by two
@@ -1031,7 +1029,7 @@ carries).
   short wait does the same (`Pitch.cardCame`); the lobby's and the welcome card's You row
   follow (`setProfile`). A pitch's link preview shows the host's typed name (pitch server
   30 sends it from the host's card) and a side of one's typed name when the match's start
-  carries it, and a reel draws one, each held to the outline and the never-fine words
+  carries it, each held to the outline and the never-fine words
   (`backend/typed-shown.mjs`).
 - **One level: the computer's** (the owner, 2026-11-21, with engine 0.13;
   `src/game/throw-level.js`). From engine 0.13 a level is the computer's standard only:
@@ -1091,7 +1089,7 @@ carries).
   (`helicopterCounts`). A king stood back up is the engine's own flag since 0.17.0, read
   as it comes: KING BACK UP, or the kubbs it felled ("1 DOWN"). A computer player in a Kid
   match is the Kid computer, and the lobby's seats read Kid (docs/MULTIPLAYER.md
-  "Computer players"). Such a match counts only its start and end and offers no reel.
+  "Computer players"). Such a match counts only its start and end.
   The page waits at most 1.5 s for `/versions.json` after the engine has loaded; until it
   answers, and offline, a social switch reads as the device last saw it.
 - **Ground impacts and the spin** (engine 0.14; `src/render/impacts.js`). The game asks
@@ -1147,7 +1145,7 @@ matches them.
   is one Tab stop, the arrow keys (and Home, End) moving the choice inside it; its focus
   ring round the whole bar and the part ringed inside.
 - **Focus and touch**: a 3 px ink ring 2 px off every control; Escape closes an open card
-  (the menu, Settings back to the menu, the share, sheet, reel, embed and report cards, the
+  (the menu, Settings back to the menu, the share, sheet, embed and report cards, the
   how-to), and an open plate of the tray; every control 44 px tall, 48 on a touchscreen,
   the steppers and quiet links included, the tray's plates 86 by 60 at their smallest.
 - **The play screens** (stage 3; docs/SYSTEM.md "Play screens"): the tray ("The tray"
@@ -1373,7 +1371,7 @@ with its `#` and a page shows it as it comes; an address carries the 8 character
   wrong one says so without asking the api.
 - **Sharing a game** shares `https://play.throwingwood.com/t/<TAG>` when the game has a
   tag (THIS PITCH'S GAMES' SHARE, the replay's and winner card's link, a shared match's
-  reel card); else `/p/<code>#<n>` as before. `/p/` and `/e/` links keep working.
+  link card); else `/p/<code>#<n>` as before. `/p/` and `/e/` links keep working.
 
 The account's calls (`accountApi`) go to the page's own `/api` with
 `credentials: "same-origin"`, the only api calls that carry a cookie
@@ -1623,7 +1621,7 @@ data, ... })` fetches a replay by its pitch code and plays it. It needs nothing 
 ### A pitch's games and Your games
 
 Every match on a pitch is a game of its own with its own replay (Jamie, 2026-12-04:
-"play again should create another game record on that same pitch"; reels and stats
+"play again should create another game record on that same pitch"; stats
 are per game, never across a pitch). The api keeps each game's replay and lists the
 pitch's finished games on every replay answer (`games`; `GET /api/replay?pitch=<code>&n=<n>`
 for one game, `backend/api/API.md` "replay"). A game's link is the pitch's with its
@@ -1634,10 +1632,8 @@ previews as the pitch; the page opens game n's replay once the lobby is up
 
 - **The lobby and the watch card** list the pitch's games once it has two, in place of
   WATCH THE LAST MATCH: "Game 2 · Lucky Larch won · 18 turns" with WATCH and SHARE (its
-  link) each (`src/ui/games-list.js`). A game's replay carries its own link, embed,
-  score sheet and highlight reel: the reel card asks `reel` with the game's `n`
-  (`backend/api/API.md` "reel"), links `/p/<code>#<n>` and saves
-  `throwing-wood-<code>-<n>-tall.mp4`.
+  link) each (`src/ui/games-list.js`). A game's replay carries its own link, embed and
+  score sheet.
 - **Your games** (web 3.0.4, the 3.0 polish's Games board; `src/ui/your-games.js`,
   words in `GAMES_TEXT`): who you played and where, at `#games` on the game's home (YOUR
   GAMES at the foot of Pick a pitch, pushed in over the list since web 3.0.9; BACK goes
@@ -1685,95 +1681,40 @@ kept replay (`GET /api/replay`) and shows "No match here" when there is none.
 - **The snippet.** EMBED on the winner card and the replay bar opens it with COPY
   (`src/ui/embed.js`, `embedSnippet(code)`).
 
-## Highlight reels
+## Highlight reels (gone)
 
-A finished pitch's highlight reel, made on the server (docs/REEL.md, `backend/api/API.md`
-`reel`). The card is `Reel` in `src/ui/reel.js`; what it shows and asks is a pure
-reducer in `src/net/reel.js` (`reelStart`, `reelStep`, `reelView`), so every answer is
-tested without a browser.
-
-- **Where.** MAKE A HIGHLIGHT REEL beside EMBED on the winner card of a shared pitch
-  and on the replay bar and the replay's end card, only when the match has a replay
-  (`Pitch.reelFor`). Not on the embed, not when watching the computer, not in practice.
-  A match against the computer has the same button, which shares it first ("Sharing a
-  match" below); the card takes nothing but a pitch code, so a shared match's is this
-  one. One `Reel` a finished match, so the winner card and the replay say the same.
-- **The button follows the reel.** MAKE A HIGHLIGHT REEL, MAKING YOUR REEL while it is
-  asked for or renders, WATCH THE REEL once it is done. Pressing it opens the card.
-- **Asking is starting.** The first `reel` request for a kept replay starts its render,
-  so the page never sends one before the button is pressed. First the card reads the
-  api's kept replay (`askKept`, `GET /api/replay`, which starts nothing) and checks it
-  is the match on the screen (`n` and `hash`): a just-ended match's pushes may still be
-  on their way to the api, so it looks again up to `reelTune.keptTries` times, 2.5 s apart, and a
-  newer match kept since means this one's reel can no longer be asked for. It reads it
-  afresh on every press and every TRY AGAIN (`reelRequest`), never from a replay already
-  in hand: a viewer can sit in an old replay while a rematch is kept, and asking then
-  would start the newer match's render. Then `askReel`, which names that version (`v`)
-  on every request (the first ask, each poll, a card opened again, TRY AGAIN): a pitch
-  that keeps another answers `why: "moved"` and starts nothing (API.md `reel`). The
-  answer's `v` is still checked against the kept one.
-- **Making.** The card's title is "Highlight reel" in every state (the words are the
-  table in docs/REEL.md "What a player sees", `REEL_WORDS`). While it renders, the state
-  line MAKING YOUR REEL, a slow bar that never claims how far, and "About a
-  minute. You can keep watching." The card closes with BACK, Escape or a press outside
-  it. It asks again every 5 s (`reelTune.pollMs`) while it is open and the page is shown,
-  and stops when either is not; opened again, or the page shown again, it asks at once.
-  Each request is one HTTPS call (`POST /api/reel`, `src/net/api.js`); asking how a
-  reel stands is free on the server. A lost poll while it renders adds "No connection."
-  and the next one is tried.
-- **Done.** The video muted, looping, `playsinline`: the tall file when the window is
-  taller than wide, else the wide, swapped on a resize. DOWNLOAD TALL and DOWNLOAD WIDE
-  are links with `download` (`throwing-wood-<code>-tall.mp4`, `-wide.mp4`); SHARE where
-  `navigator.canShare({ files })` takes a video hands over the tall file (fetched when
-  the card opens, so the share sheet opens on the press); COPY LINK copies
-  `https://play.throwingwood.com/p/<code>`.
-- **On load.** The pages function writes `og:video` (the wide file) into `/p/<code>`
-  when the reel is done beside this match's kept replay (`backend/pages/pitch.mjs`).
-  `reelFromPage` reads it, and only for the match the browser found finished on
-  arriving: the page was written for that one. WATCH THE REEL then reads the kept
-  replay and shows the video when its version is the tag's; a page older than the
-  pitch's newest match asks the server as MAKE does. The page is cached up to 5 minutes
-  at the edge, and the static fallback has no tag, so a reel done since shows MAKE A
-  HIGHLIGHT REEL, whose press finds it done without rendering again.
-- **When there is none.** `engine`: "This match was played on another version of the
-  game, so it cannot have a reel." `empty`: "There are no highlights to show in this
-  match." `busy`: "Reels are busy today." `unavailable`, and any why this build does not
-  know: "Reels cannot be made right now." `replay` (or no kept replay after the looks):
-  "This match has no replay, so it cannot have a reel." `too-many`: "Too many reels
-  asked for at once. Try again later." A newer match kept, or `moved` from the server: "This pitch has moved on to
-  a newer match." None offers TRY AGAIN: asking again cannot change them.
-- **Failing.** A reel the server marked `failed` was tried twice there already and is
-  final for that version: "The reel could not be made. Not this time.", no TRY AGAIN.
-  When the server could not read, write or start it (the error `failed`), the item is
-  taken back, so asking again really starts again: "The reel could not be made." with
-  TRY AGAIN, once; a second such failure is "Not this time". No connection: "No
-  connection." with TRY AGAIN, as often as pressed (nothing was started).
+The web made highlight reels, videos of a finished match's best throws rendered on the
+server, until web 3.0.23. They went in web 3.0.24 (Jamie, 2026-12-14: "We are going
+to remove reels entirely and just focus on replay on the web. No more making videos.";
+docs/CHECKS.md "What went with the reels"): the reel card, its buttons (MAKE A HIGHLIGHT
+REEL, WATCH THE REEL, HIGHLIGHT REEL on an old shared match) and the page's `og:video`.
+A finished match has its replay, its link, its embed and its score sheet.
 
 ## Sharing a match
 
-A match against the computer has no pitch, so its reel needs the match shared first:
+A match against the computer has no pitch, so its link needs the match shared first:
 sent once, checked by the server playing it again, and kept as a sealed pitch under a
-new code (docs/REEL.md "Sharing a match against the computer", `backend/api/API.md`
+new code (docs/CHECKS.md "Sharing a match against the computer", `backend/api/API.md`
 `share`). The button and card are `Share` in `src/ui/share.js`; the name rules, the message
 and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
 `shareStep`, `shareView`), tested in `tests/net/share-client.test.mjs`.
 
-- **Where.** SHARE on the winner card of a solo match (MAKE A HIGHLIGHT REEL until the 1.0 design) (`startSolo` in
+- **Where.** SHARE on the winner card of a solo match (`startSolo` in
   `src/main.js`), when the page has an api address and the match is one of side A
   against the computer on B with its whole trail (`shareable`). Not when watching the
-  computer against itself (docs/REEL.md "What a player sees": nobody played), not in
+  computer against itself (nobody played), not in
   practice. A rematch starts a new `Share`; the old match's is dropped with its card.
-- **The share card** (words: docs/REEL.md "The share card", `SHARE_WORDS`). What sharing
+- **The share card** (words: docs/CHECKS.md "The share card", `SHARE_WORDS`). What sharing
   does, the name row ("Names"), what the other side is called, and that the score sheet shows
   the day and time the match was played (the start carries it, to the minute, and it is
-  kept: docs/REEL.md open question 14). Then SHARE AND MAKE THE REEL and NOT NOW. Nothing
+  kept). Then GET THE LINK and NOT NOW. Nothing
   is sent before SHARE. NOT NOW (BACK once sent), Escape and a press outside close it.
 - **The name.** Signed in with a profile, no name row: the profile's name as plain text
   with "From your profile.", typed or made (web 1.84.0: the share goes with the sign-in
   cookie, and the api vouches for the sharer's own card name, the one typed name the
-  reel check takes: backend/api/API.md "share"). On an engine before 3.0.1, which takes
+  share check takes: backend/api/API.md "share"). On an engine before 3.0.1, which takes
   no typed name, the engine's made name for it (`names.classic`, `profileShareName`)
-  with "Reels use names the game makes, so your profile name shows as this one." Else the name row
+  with "Shared matches use names the game makes, so your profile name shows as this one." Else the name row
   starts with the name the match was played under (the
   device's generated name; when that is not a generated name, the device's name now:
   `nameFromMatch`). It offers only generated names, which is what the server's check takes
@@ -1789,12 +1730,11 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   start), or plainly past the engine's log budget as the finished document would hold it
   (each action with its hash, and the last snapshot, against `LOG_BUDGET`), the card says
   "This match is too long to share." without sending. Short of that the server decides.
-- **Answers.** `shared` with a code: the share card closes and the reel card opens for
-  that code (`Reel` with `link`: the link `https://play.throwingwood.com/p/<code>` and COPY
-  LINK in every state), and it asks for the reel at once, as a press would: SHARE AND
-  MAKE THE REEL was the request. Closed while checking, the reel is asked for all the
-  same and the button shows how it goes. From then on the button opens the reel card; the
-  card is not shown again. A share is idempotent on the server (the same start and log
+- **Answers.** `shared` with a code: the share card closes and the link card opens
+  (`openShareCard` with `link`: the game's tag page, `https://play.throwingwood.com/t/<TAG>`,
+  when it has one, else `https://play.throwingwood.com/p/<code>`, and COPY LINK). Closed
+  while checking, the link card opens on the next press. From then on SHARE opens the
+  link card; the share card is not shown again. A share is idempotent on the server (the same start and log
   are answered the same code, free), so TRY AGAIN after a lost answer gives one link.
 - **Refusals** (`code: null` with a why): `engine`, `name`, `does-not-replay`, `too-long`,
   `busy` and `unavailable` each have a line, and an error `too-many` too; `too-big` reads as
@@ -1806,9 +1746,8 @@ and the card's states are a pure reducer in `src/net/share.js` (`shareStart`,
   joining. A failed lookup offers TRY AGAIN on the same link. For a shared match,
   `Pitch.showSealed` uses the kept replay to show the finished match
   as a browser arriving after a pitch's end sees it: the result, who played, WATCH
-  REPLAY, EMBED, MAKE A HIGHLIGHT REEL and SCORE SHEET, no lobby, seats or rematch. BACK
-  TO THE PITCH from the replay puts the finished match back. The room never moves on,
-  so its reel is this match's. `/e/<code>` needs nothing new: the embed reads only the
+  REPLAY, EMBED and SCORE SHEET, no lobby, seats or rematch. BACK
+  TO THE PITCH from the replay puts the finished match back. The room never moves on. `/e/<code>` needs nothing new: the embed reads only the
   replay. An observer's link (`?observe=1`) to a code with no live pitch gets the same
   view for any kept match (`Pitch.nothingToWatch`), with JOIN THIS PITCH when the match
   is not sealed (docs/OBSERVER.md).
@@ -1879,7 +1818,7 @@ What can overlap, and what holds (each tested in `tests/game/client.test.mjs` or
 | RESUME in one tab, and the same match live in another                                  | not offered while it is locked there                                                 |
 | a reload during the winning throw                                                      | the save says over; its winner card records it once, whole                           |
 | watching the computer starting its next match                                          | nothing: watching keeps no save and sends its record as before                       |
-| a share or reel request from the winner card                                           | nothing: they read the match's trail, never the save or the waiting record           |
+| a share request from the winner card                                                   | nothing: they read the match's trail, never the save or the waiting record           |
 
 ## Score sheet
 
@@ -2130,7 +2069,7 @@ The version policy (`LENIENT_ENGINES` is false) and version refusal cards are in
   report carries the label (`build.label`) beside `build.version`, `build.commit` and the
   Lua bundle it played on.
 - **Never on the wire or in a match.** The pitch's `me`, an action's `c: "web"`, the
-  lobby document, `meta`, a kept replay, an embed, a share and a reel name only the engine a match
+  lobby document, `meta`, a kept replay, an embed and a share name only the engine a match
   was played on, never the app's version, so a web player and an iPhone player look the
   same there.
 - **Freshness** (`src/net/freshness.js`): the client fetches `/version.json` with

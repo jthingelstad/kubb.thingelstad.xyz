@@ -35,7 +35,7 @@ follow. This file is the working rules; how things work lives in `docs/` (map be
   and `vendor:check` says to drop it (`node tools/vendor.mjs drop <mm>`). A finished
   match replays for 28 days after it ends; then
   its link shows the result for a year (`src/replay/window.js`, API.md "The replay
-  window"). A save, replay, shared link or reel from an engine no longer carried fails
+  window"). A save, replay or shared link from an engine no longer carried fails
   with one plain sentence, never a crash; a client older than every live engine is told to update
   (`docs/ENGINES.md`, `docs/VERSIONS.md`).
 - **Game logic is Lua, in kubb-engine.** This repository has no Lua. JavaScript draws,
@@ -99,7 +99,7 @@ App Store release (3.0 now, 3.1 with the next store release) and the web bumps i
 patch. The label everywhere is that version with the newest carried engine's,
 `3.0.4 (3.0.3)`, or one number when the two are equal (`src/site/release.js`); the deployed commit is
 the identity for freshness and reports and never goes in the label. The app's version never
-goes on the pitch wire, a rider, a kept match, replay, embed, share or reel: those name only
+goes on the pitch wire, a rider, a kept match, replay, embed or share: those name only
 the match's engine.
 
 Bump it by hand in every pull request that deploys a change a player gets: the patch,
@@ -127,7 +127,8 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   `AWS_PROFILE=cloud-engineer`, through change sets).
 - Stacks: `kubb-xyz-site` (S3, CloudFront with the shared web ACL, certificate, DNS
   records in the `throwingwood.com` zone, the viewer request function, the pitch pages
-  function `kubb-xyz-site-pages`, the reel renderer); `throwing-wood-pitches` (the api
+  function `kubb-xyz-site-pages`, the reel function that checks matches on their own
+  engines, docs/CHECKS.md); `throwing-wood-pitches` (the api
   function `throwing-wood-api`, its table and private games bucket); `kubb-xyz-delivery`
   (the GitHub OIDC role `main` deploys with). Never edit their records in the console.
   The old kubb.thingelstad.xyz and www answer 301 to throwingwood.com.
@@ -139,7 +140,7 @@ sentences in player words, no people's names, internal names, Gym numbers or pro
   the game's home (`/play/`, a game page: the menu over a computer match, docs/CLIENT.md), its reading pages go home, and files, `/og/`, `/api/*` and
   `/pitchside/stats/` are served on both. A pitch's link is play.'s,
   `https://play.throwingwood.com/p/<code>` (the owner, 2026-12-04; `linkOrigin`,
-  `EMBED_ORIGIN`, the pages function's `PLAY_ORIGIN`, the reel's end card), play.'s
+  `EMBED_ORIGIN`, the pages function's `PLAY_ORIGIN`), play.'s
   robots.txt is `/robots-play.txt` (no crawler, previews allowed), and an older
   throwingwood.com link takes the 301. The Smart App Banner's argument stays on
   throwingwood.com until the apps in people's hands read play. links. A browser's `kubb:`
@@ -186,9 +187,9 @@ The other pages: `/ios/`, `/playdate/`, `/engine/`, `/love/`, `/pitchside/` (wit
   `PLAYDATE_REEL`); the CSP allows that origin for images and media only.
 - The newsletter is one plain form posting to Buttondown (`signup()`,
   `NEWSLETTER_LIST`), no script.
-- Gameplay clips are highlight reels rendered here (`tools/reel/solo.mjs` with the scene
-  in the setup, then `tools/reel/render.mjs --formats wide`), the title and end cards cut,
-  960 by 540, in `public/landing/video/` with a poster each; a page loads only the poster
+- Gameplay clips are fixed files, 960 by 540, in `public/landing/video/` with a poster
+  each, made by the highlight-reel renderer before it went (web 3.0.24, docs/CHECKS.md);
+  nothing here makes new ones. A page loads only the poster
   until a clip is played (`clip()` in `src/site/landing.mjs`, a `.mp4` "image" line in
   Markdown).
 - `/love/` pins Jamie's five sites in his order. `robots.txt` disallows the game, replay
@@ -224,7 +225,7 @@ host sends; locally a test reads `window.__kubbErrors`. The Apple apps send thei
 (`client` `ios`, `tvos` or `visionos`), under the same rules and caps (API.md "An error
 report from an app"), while `/versions.json` leaves them on.
 
-## Replays, embeds, share previews and reels
+## Replays, embeds and share previews
 
 - A finished pitch replays from its start on its own engine (`session/replay.lua`,
   `src/replay/`); the pitch server pushes the log, the api keeps it a year and serves it
@@ -237,10 +238,13 @@ report from an app"), while `/versions.json` leaves them on.
   anything that fails gives the static card. Who won shows only once the api has played
   the match again and reached its kept final snapshot (`backend/api/API.md` "Verified
   results"); until then the link says the match is over.
-- Highlight reels are rendered on AWS from the kept replay on the match's own engine
-  (`docs/REEL.md`, `docs/REEL-RUNBOOK.md`), one per game on a pitch (the newest game's
-  is the pitch's `reel`, an earlier one's `reel#<n>`); a match against the computer gets
-  one once shared. Reels and stats are per game, never across a pitch. `npm run dev` renders none. Never point a test at production.
+- A match against the computer gets a link once shared: the reel function plays it again
+  on its own engine and the api keeps it as a sealed pitch (docs/CHECKS.md). Stats are
+  per game, never across a pitch. Never point a test at production.
+- There are no highlight reels (Jamie, 2026-12-14: "We are going to remove reels
+  entirely and just focus on replay on the web. No more making videos."; gone in web
+  3.0.24). The api's `reel` call answers every app that still asks `unavailable`
+  (API.md "reel"); the reel function keeps its name and its checks (docs/CHECKS.md).
 
 ## Names
 
@@ -314,7 +318,7 @@ Where the detail is (read the section before changing the part):
 | `docs/VERSIONS.md`                                         | `/versions.json`: the apps' remote settings, telling them to update    |
 | `docs/PITCH-SERVER.md`, `backend/pitch-server/PROTOCOL.md` | the pitch server and its wire                                          |
 | `backend/api/API.md`                                       | the api, caps, logs                                                    |
-| `docs/REEL.md`, `docs/REEL-RUNBOOK.md`                     | highlight reels and the share card                                     |
+| `docs/CHECKS.md`                                           | the reel function's checks, sharing a match against the computer       |
 | `docs/EMOTES.md`                                           | emotes: the catalog, buying, the pitch, the replay (3.0)               |
 | `docs/ROOMS.md`                                            | the retired AWS rooms stack (record only)                              |
 | `docs/ANALYTICS.md`                                        | the two Tinylytics sites, and the game's counts on every client        |
