@@ -80,6 +80,9 @@ build (`KUBB_PRODUCTION=true`) with `validate:site`, then the default build with
 - `npm run build` writes `dist/` (esbuild bundle, `glue.wasm`, one Lua bundle per carried
   engine, the pages from `src/site/`). Game pages carry their settings as a JSON block read
   by `readConfig()` (`src/site/config.js`); no inline scripts (the CSP allows none).
+- New UI is Preact in `.jsx` (automatic runtime, `JSX` in `tools/jsx.mjs`), beside the
+  `h()` cards through `src/ui/preact/bridge.js`; tests load `.jsx` through
+  `node --import ./tools/jsx-register.mjs` (docs/CLIENT.md "Preact").
 - `npm run preview` serves `dist/` on 127.0.0.1:4322 through `infra/viewer-request.js`.
   `npm run dev` rebuilds on change and runs the pitch server (`wrangler dev`, port 8797;
   `npm ci --prefix backend/pitch-server` first) and the api stand-in (port 8798).
