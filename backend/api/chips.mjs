@@ -10,8 +10,8 @@
 //   await c.keep(id, ops, rec, t, sk)  the match's own writes (badges.mjs keep: the gate,
 //            the record put where absent, its season) with its pay: false when the match
 //            was kept already (nothing paid twice)
-//   await c.payBadges(id)              each badge level reached since `start` and not yet
-//            paid, paid (badges.mjs settle runs it)
+//   await c.payBadges(id)              each badge level held and not yet paid, paid,
+//            those reached before `start` too (badges.mjs settle runs it)
 //   await c.noteZone(id, zone)         the player's time zone (an IANA name), kept when it
 //            changed; the day already running keeps its end
 //   await c.mine(id)                   GET account/chips's answer
@@ -124,8 +124,17 @@ export function matchChips(rec, streak = 0, rules = RULES) {
   return { amount, parts, streak: next };
 }
 
-// a time kept in seconds or (older rows) ms, as ms
-const asMs = (v) => (Number.isFinite(v) ? (v < 1e11 ? v * 1000 : v) : null);
+// The levels a badge row holds: every level up to its `level` (a level once reached
+// stays held), and any level its `earned` names.
+export function levelsHeld(row) {
+  const held = new Set();
+  if (row?.level === "one") held.add("one");
+  const top = LEVELS.indexOf(row?.level);
+  for (let i = 0; i <= top; i++) held.add(LEVELS[i]);
+  for (const level of [...LEVELS, "one"])
+    if (row?.earned?.[level] != null) held.add(level);
+  return [...LEVELS, "one"].filter((l) => held.has(l));
+}
 const pad13 = (ms) => String(Math.max(0, Math.floor(ms))).padStart(13, "0");
 
 export function createChips({
@@ -207,8 +216,10 @@ export function createChips({
     throw new Error("chips changed during a match's keep");
   }
 
-  // Each badge level reached since `start` and not paid yet, paid in one write with the
-  // chips row's list of paid levels (`badges`, "<badge>.<level>").
+  // Each badge level the account holds and has not been paid for, paid in one write with
+  // the chips row's list of paid levels (`badges`, "<badge>.<level>"). Levels reached
+  // before `start` pay too (Jamie, 2026-12-13: "give existing players chips for the
+  // badges they have earned"), the first time the account's badges settle after it.
   async function payBadges(id) {
     if (await closed(store, id)) return 0;
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -216,11 +227,9 @@ export function createChips({
       const paid = new Set(had?.badges ?? []);
       const due = [];
       for (const row of await store.query(pk(id), "badge#")) {
-        const earned = row.earned ?? {};
-        for (const level of [...LEVELS, "one"]) {
-          const when = asMs(earned[level]);
+        for (const level of levelsHeld(row)) {
           const key = `${row.id}.${level}`;
-          if (when === null || when < start || paid.has(key)) continue;
+          if (paid.has(key)) continue;
           due.push({
             key,
             badge: row.id,
