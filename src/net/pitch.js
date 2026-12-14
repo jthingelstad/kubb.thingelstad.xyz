@@ -1151,6 +1151,9 @@ export class Pitch {
     // signed in, out or as someone else: whether this account owns the pitch (Codex
     // on #411)
     this.loadOwned();
+    // and its emotes for the picker, none of the last account's kept
+    this.emoteMine = null;
+    this.loadEmoteMine();
   }
 
   // joined's answer about the card: one that ran out is asked for again, once, and the
@@ -4902,12 +4905,15 @@ export class Pitch {
   // The account's emotes: what is owned, the favorites and the counts (the picker's
   // order); the quick eight fetched ahead
   async loadEmoteMine() {
+    // only the newest ask counts (the account may change while one is out)
+    const n = (this.emoteMineAsk = (this.emoteMineAsk ?? 0) + 1);
     if (!this.accountUrl || !this.emotesOn()) return;
     try {
       const mine = await emotesApi({
         base: this.accountUrl,
         ...(this.fetch ? { fetch: this.fetch } : {}),
       }).mine();
+      if (n !== this.emoteMineAsk) return;
       this.emoteMine = mine;
       if (mine) {
         await emoteCatalog().load();
