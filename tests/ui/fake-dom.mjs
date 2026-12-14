@@ -1,7 +1,10 @@
 // A small stand-in for the browser's DOM, enough for src/ui/dom.js's h() and the cards
 // built with it to be drawn and read in node: elements with attributes, classes,
 // dataset, style, children and listeners; text; and a lookup by data-test. Not a
-// browser: layout, focus and events beyond click and submit are not here.
+// browser: layout, focus and events beyond click and submit are not here. Enough of
+// the node API (nodeType, localName, nextSibling, insertBefore, a text node's data,
+// createTextNode, createElementNS) for Preact to render and patch in it too
+// (src/ui/preact/bridge.js), and a listener is called on its element, as a browser does.
 class FakeNode {
   constructor() {
     this.parentNode = null;
@@ -9,6 +12,17 @@ class FakeNode {
   }
   get firstChild() {
     return this.childNodes[0] ?? null;
+  }
+  get nextSibling() {
+    const siblings = this.parentNode?.childNodes ?? [];
+    return siblings[siblings.indexOf(this) + 1] ?? null;
+  }
+  insertBefore(n, ref) {
+    if (ref == null) return this.appendChild(n);
+    n.parentNode?.removeChild(n);
+    this.childNodes.splice(this.childNodes.indexOf(ref), 0, n);
+    n.parentNode = this;
+    return n;
   }
   get children() {
     return this.childNodes.filter((c) => c instanceof FakeElement);
@@ -60,6 +74,13 @@ class FakeText extends FakeNode {
   constructor(text) {
     super();
     this.text = text;
+    this.nodeType = 3;
+  }
+  get data() {
+    return this.text;
+  }
+  set data(t) {
+    this.text = String(t);
   }
   get textContent() {
     return this.text;
@@ -72,6 +93,9 @@ class FakeText extends FakeNode {
 class FakeElement extends FakeNode {
   constructor(tag) {
     super();
+    this.nodeType = 1;
+    this.localName = tag.toLowerCase();
+    this.namespaceURI = "http://www.w3.org/1999/xhtml";
     this.tagName = tag.toUpperCase();
     this.attributes = new Map();
     this.listeners = new Map();
@@ -105,6 +129,7 @@ class FakeElement extends FakeNode {
       this.dataset[key] = String(v);
     } else if (k === "hidden") this.hidden = true;
     else if (k === "disabled") this.disabled = true;
+    else if (k === "class") this.className = String(v);
     this.attributes.set(k, String(v));
   }
   getAttribute(k) {
@@ -115,6 +140,10 @@ class FakeElement extends FakeNode {
     return this.attributes.get(k) ?? null;
   }
   removeAttribute(k) {
+    if (k.startsWith("data-")) {
+      const key = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+      delete this.dataset[key];
+    }
     this.attributes.delete(k);
   }
   addEventListener(type, fn) {
@@ -125,7 +154,7 @@ class FakeElement extends FakeNode {
   focus() {}
   dispatch(type, init = {}) {
     const e = { type, target: this, preventDefault() {}, ...init };
-    for (const fn of this.listeners.get(type) ?? []) fn(e);
+    for (const fn of this.listeners.get(type) ?? []) fn.call(this, e);
     return e;
   }
   // every element under this one, depth first
@@ -162,6 +191,8 @@ export function fakeDom() {
     body,
     activeElement: body,
     createElement: (tag) => new FakeElement(tag),
+    createElementNS: (_ns, tag) => new FakeElement(tag),
+    createTextNode: (text) => new FakeText(String(text)),
     getElementById: () => null,
   };
   globalThis.Node = FakeNode;
