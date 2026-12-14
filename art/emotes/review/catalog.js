@@ -1,6 +1,6 @@
 window.THROWING_WOOD_EMOTES = {
   schemaVersion: 1,
-  catalogRevision: "ce296637abed",
+  catalogRevision: "bb902faf33bd",
   artboard: {
     width: 164,
     height: 124,
@@ -28,6 +28,7 @@ window.THROWING_WOOD_EMOTES = {
     opponent: "bubbles/bubble-opponent.png",
     you: "bubbles/bubble-you.png",
     spectator: "bubbles/bubble-spectator.png",
+    collection: "bubbles/bubble-collection.png",
   },
   button: {
     asset: "button.png",
@@ -39,6 +40,7 @@ window.THROWING_WOOD_EMOTES = {
   emotes: [
     {
       id: "crying-baton",
+      n: 1,
       name: "Crying Baton",
       collection: "reactions",
       tier: "beginner",
@@ -63,6 +65,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "side-eye-king",
+      n: 2,
       name: "Side-Eye King",
       collection: "reactions",
       tier: "beginner",
@@ -86,6 +89,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "laughing-kubb",
+      n: 3,
       name: "Laughing Kubb",
       collection: "reactions",
       tier: "beginner",
@@ -110,6 +114,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "my-bad",
+      n: 4,
       name: "My Bad",
       collection: "reactions",
       tier: "beginner",
@@ -134,6 +139,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "crown-tip",
+      n: 5,
       name: "Crown Tip",
       collection: "reactions",
       tier: "beginner",
@@ -157,6 +163,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "pitch-wave",
+      n: 6,
       name: "Pitch Wave",
       collection: "reactions",
       tier: "beginner",
@@ -182,6 +189,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "close-one",
+      n: 7,
       name: "Close One",
       collection: "reactions",
       tier: "beginner",
@@ -206,6 +214,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "heartwood",
+      n: 8,
       name: "Heartwood",
       collection: "reactions",
       tier: "beginner",
@@ -229,6 +238,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "popcorn-kubb",
+      n: 9,
       name: "Popcorn Kubb",
       collection: "reactions",
       tier: "club",
@@ -253,6 +263,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "on-fire",
+      n: 10,
       name: "On Fire",
       collection: "reactions",
       tier: "club",
@@ -277,6 +288,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "steaming-kubb",
+      n: 11,
       name: "Steaming Kubb",
       collection: "reactions",
       tier: "beginner",
@@ -301,6 +313,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "head-in-sand",
+      n: 12,
       name: "Head in Sand",
       collection: "reactions",
       tier: "beginner",
@@ -326,6 +339,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "wood-on-wood",
+      n: 13,
       name: "Wood on Wood",
       collection: "reactions",
       tier: "club",
@@ -350,6 +364,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "youve-got-this",
+      n: 14,
       name: "You’ve Got This",
       collection: "reactions",
       tier: "beginner",
@@ -374,6 +389,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "kubb-gasp",
+      n: 15,
       name: "Kubb Gasp",
       collection: "reactions",
       tier: "beginner",
@@ -397,6 +413,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "no-pressure",
+      n: 16,
       name: "No Pressure",
       collection: "reactions",
       tier: "beginner",
@@ -421,6 +438,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "phew",
+      n: 17,
       name: "Phew",
       collection: "reactions",
       tier: "beginner",
@@ -445,6 +463,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "thinking-kubb",
+      n: 18,
       name: "Thinking Kubb",
       collection: "reactions",
       tier: "beginner",
@@ -469,6 +488,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "pixel-meltdown",
+      n: 19,
       name: "Pixel Meltdown",
       collection: "reactions",
       tier: "pro",
@@ -494,6 +514,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "still-sliding",
+      n: 20,
       name: "Still Sliding",
       collection: "reactions",
       tier: "club",
@@ -519,6 +540,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "sawdust-sneeze",
+      n: 21,
       name: "Sawdust Sneeze",
       collection: "reactions",
       tier: "club",
@@ -543,6 +565,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "still-standing",
+      n: 22,
       name: "Still Standing",
       collection: "reactions",
       tier: "club",
@@ -567,6 +590,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "big-stretch",
+      n: 23,
       name: "Big Stretch",
       tier: "beginner",
       category: "banter",
@@ -591,6 +615,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "wood-chipper",
+      n: 24,
       name: "Wood Chipper",
       collection: "reactions",
       tier: "pro",
@@ -615,6 +640,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "king-of-the-woods",
+      n: 25,
       name: "King of the Woods",
       collection: "reactions",
       tier: "pro",
@@ -639,6 +665,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "double-take",
+      n: 26,
       name: "Double Take",
       collection: "reactions",
       tier: "club",
@@ -663,6 +690,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "mind-the-king",
+      n: 27,
       name: "Mind the King",
       collection: "reactions",
       tier: "club",
@@ -687,6 +715,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "kubb-sandwich",
+      n: 28,
       name: "Kubb Sandwich",
       tier: "club",
       category: "play",
@@ -711,6 +740,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "under-review",
+      n: 29,
       name: "Under Review",
       tier: "club",
       category: "banter",
@@ -735,6 +765,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "timber",
+      n: 30,
       name: "Timber!",
       tier: "pro",
       category: "banter",
@@ -759,6 +790,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "splinter",
+      n: 31,
       name: "Splinter",
       tier: "beginner",
       category: "frustration",
@@ -783,6 +815,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "rally-clap",
+      n: 32,
       name: "Slow Clap",
       collection: "reactions",
       tier: "club",
@@ -808,6 +841,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "blame-the-wind",
+      n: 33,
       name: "Blame the Wind",
       collection: "reactions",
       tier: "club",
@@ -833,6 +867,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "cheese-grin",
+      n: 34,
       name: "Cheese Grin",
       collection: "reactions",
       tier: "beginner",
@@ -857,6 +892,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "ready",
+      n: 35,
       name: "Ready",
       collection: "reactions",
       tier: "beginner",
@@ -880,6 +916,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "king-shot",
+      n: 36,
       name: "King Shot",
       collection: "reactions",
       tier: "beginner",
@@ -904,6 +941,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "chefs-kiss",
+      n: 37,
       name: "Chef’s Kiss",
       collection: "reactions",
       tier: "beginner",
@@ -930,6 +968,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "missed-me",
+      n: 38,
       name: "Missed Me!",
       collection: "reactions",
       tier: "beginner",
@@ -956,6 +995,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "last-baton",
+      n: 39,
       name: "Last Baton",
       collection: "reactions",
       tier: "club",
@@ -982,6 +1022,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "cant-watch",
+      n: 40,
       name: "Can’t Watch",
       collection: "reactions",
       tier: "beginner",
@@ -1008,6 +1049,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "pretty-please",
+      n: 41,
       name: "Pretty Please",
       collection: "reactions",
       tier: "beginner",
@@ -1034,6 +1076,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "tiny-violin",
+      n: 42,
       name: "Tiny Violin",
       collection: "reactions",
       tier: "pro",
@@ -1060,6 +1103,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "wrong-end",
+      n: 43,
       name: "Wrong End",
       collection: "reactions",
       tier: "club",
@@ -1086,6 +1130,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "two-for-one",
+      n: 44,
       name: "Two for One",
       collection: "reactions",
       tier: "club",
@@ -1112,6 +1157,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "happy-dance",
+      n: 45,
       name: "Happy Dance",
       collection: "reactions",
       tier: "club",
@@ -1138,6 +1184,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "hang-on",
+      n: 46,
       name: "Hang On",
       collection: "reactions",
       tier: "beginner",
@@ -1164,6 +1211,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "kubberwheel",
+      n: 47,
       name: "Kubberwheel",
       collection: "reactions",
       tier: "pro",
@@ -1190,6 +1238,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "mic-drop",
+      n: 48,
       name: "Mic Drop",
       collection: "reactions",
       tier: "club",
@@ -1216,6 +1265,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "heartbreak",
+      n: 49,
       name: "Heartbreak",
       collection: "reactions",
       tier: "beginner",
@@ -1242,6 +1292,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "thundercloud",
+      n: 50,
       name: "Personal Forecast",
       collection: "reactions",
       tier: "pro",
@@ -1269,6 +1320,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "cold-snap",
+      n: 51,
       name: "Cold Snap",
       collection: "reactions",
       tier: "club",
@@ -1296,6 +1348,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "jackpot",
+      n: 52,
       name: "Jackpot",
       collection: "reactions",
       tier: "pro",
@@ -1322,6 +1375,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "pack-it-in",
+      n: 53,
       name: "Pack It In",
       collection: "reactions",
       tier: "club",
@@ -1348,6 +1402,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "run-it-back",
+      n: 54,
       name: "Run It Back",
       collection: "reactions",
       tier: "club",
@@ -1374,6 +1429,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "tea-time",
+      n: 55,
       name: "Tea Time",
       collection: "reactions",
       tier: "beginner",
@@ -1400,6 +1456,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "red-card",
+      n: 56,
       name: "Red Card",
       collection: "reactions",
       tier: "club",
@@ -1426,6 +1483,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "nailed-it",
+      n: 57,
       name: "Nailed It",
       collection: "reactions",
       tier: "pro",
@@ -1452,6 +1510,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "truce",
+      n: 58,
       name: "Truce",
       collection: "reactions",
       tier: "beginner",
@@ -1478,6 +1537,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "crowd-goes-wild",
+      n: 59,
       name: "Crowd Goes Wild",
       collection: "reactions",
       tier: "pro",
@@ -1504,6 +1564,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "group-hug",
+      n: 60,
       name: "Group Hug",
       tier: "pro",
       category: "celebration",
@@ -1531,6 +1592,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "bad-bounce",
+      n: 61,
       name: "Bad Bounce",
       tier: "club",
       category: "frustration",
@@ -1558,6 +1620,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "out-twice",
+      n: 62,
       name: "Out Twice",
       tier: "pro",
       category: "frustration",
@@ -1585,6 +1648,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "dead-stop",
+      n: 63,
       name: "Stick the Landing",
       tier: "club",
       category: "celebration",
@@ -1612,6 +1676,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "inkast",
+      n: 64,
       name: "Make Room",
       tier: "pro",
       category: "play",
@@ -1639,6 +1704,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "nice-raise",
+      n: 65,
       name: "Nice Raise",
       tier: "pro",
       category: "play",
@@ -1666,6 +1732,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "soul-left",
+      n: 66,
       name: "Soul Left My Body",
       collection: "reactions",
       tier: "pro",
@@ -1692,6 +1759,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "flag-se",
+      n: 67,
       name: "Sweden Flag Bearer",
       collection: "country-flags",
       country: "SE",
@@ -1718,6 +1786,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "flag-us",
+      n: 68,
       name: "United States Flag Bearer",
       collection: "country-flags",
       country: "US",
@@ -1744,6 +1813,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "flag-be",
+      n: 69,
       name: "Belgium Flag Bearer",
       collection: "country-flags",
       country: "BE",
@@ -1771,6 +1841,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "flag-ch",
+      n: 70,
       name: "Switzerland Flag Bearer",
       collection: "country-flags",
       country: "CH",
@@ -1798,6 +1869,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "flag-de",
+      n: 71,
       name: "Germany Flag Bearer",
       collection: "country-flags",
       country: "DE",
@@ -1825,6 +1897,7 @@ window.THROWING_WOOD_EMOTES = {
     },
     {
       id: "flag-cz",
+      n: 72,
       name: "Czechia Flag Bearer",
       collection: "country-flags",
       country: "CZ",

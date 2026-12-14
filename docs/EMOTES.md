@@ -39,6 +39,10 @@ none for the `flags` collection), `defaultAvailable`, the animation (`asset`, an
 last good catalog when a newer one fails to load. `art/emotes/` holds the source, the tools
 that draw them and the review pages (`art/emotes/README.md`).
 
+The optional `bubbleShells.collection` is the tail-free background for a collection of
+emotes. Draw it behind the still or animation at the same size and origin. If an older
+catalog omits it, show the foreground alone. The three sender bubbles remain separate.
+
 ### Where the art lives
 
 The catalog, the stills, the bubbles, the button and the chip icons are in git and go out

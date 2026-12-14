@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogRevision": "ce296637abed",
+  "catalogRevision": "bb902faf33bd",
   "artboard": {
     "width": 164,
     "height": 124,
@@ -27,7 +27,8 @@
   "bubbleShells": {
     "opponent": "bubbles/bubble-opponent.png",
     "you": "bubbles/bubble-you.png",
-    "spectator": "bubbles/bubble-spectator.png"
+    "spectator": "bubbles/bubble-spectator.png",
+    "collection": "bubbles/bubble-collection.png"
   },
   "button": {
     "asset": "button.png",

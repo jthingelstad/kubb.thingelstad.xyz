@@ -26,7 +26,7 @@ const sprites = Object.fromEntries(
       .map(async (name) => [name.slice(0, -4), await data(join(source, name))]),
   ),
 );
-const shell = await data(join(release, catalog.bubbleShells.opponent));
+const shell = await data(join(release, catalog.bubbleShells.collection));
 const groups = [];
 for (let i = 0; i < catalog.emotes.length; i += 12)
   groups.push(catalog.emotes.slice(i, i + 12));

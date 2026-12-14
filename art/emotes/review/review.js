@@ -165,7 +165,7 @@
         null,
         2,
       );
-      stage(q("#detail-stage"), emote, "opponent", false);
+      stage(q("#detail-stage"), emote, "collection", false);
       if (!dialog.open) dialog.showModal();
     };
     function card(emote, index) {
@@ -176,7 +176,7 @@
       art.setAttribute("aria-label", "Animate " + emote.name);
       const frame = document.createElement("span");
       frame.className = "stage";
-      frame.append(...images("opponent"));
+      frame.append(...images("collection"));
       if (index >= 6) frame.querySelector(".foreground").loading = "lazy";
       frame.querySelector(".foreground").src = base + emote.still;
       art.append(frame);
@@ -194,7 +194,7 @@
         inspect = button("Inspect");
       play.setAttribute("aria-label", "Play " + emote.name);
       inspect.setAttribute("aria-label", "Inspect " + emote.name);
-      const animate = () => stage(frame, emote, "opponent", true);
+      const animate = () => stage(frame, emote, "collection", true);
       play.addEventListener("click", animate);
       art.addEventListener("click", animate);
       inspect.addEventListener("click", () => open(emote));
@@ -239,14 +239,14 @@
     }
     q("#close-detail").addEventListener("click", () => dialog.close());
     q("#play-detail").addEventListener("click", () => {
-      if (active) stage(q("#detail-stage"), active, "opponent", true);
+      if (active) stage(q("#detail-stage"), active, "collection", true);
     });
     q("#play-v1").addEventListener("click", () => {
       if (active && previous?.[active.id])
         stage(
           q("#detail-stage"),
           active,
-          "opponent",
+          "collection",
           true,
           "v1/public/art/emotes/" + previous[active.id],
         );
@@ -292,7 +292,7 @@
     if (active) {
       open(active);
       if (params.has("play"))
-        stage(q("#detail-stage"), active, "opponent", true);
+        stage(q("#detail-stage"), active, "collection", true);
     }
   } else {
     const picker = q("#emote-pick"),

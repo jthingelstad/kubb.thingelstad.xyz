@@ -1,3 +1,4 @@
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -36,6 +37,23 @@ test("the stills, bubbles and button are in git; the animations are not", () => 
     [...tracked].filter((f) => f.startsWith(`${ART}/animations/`)).length,
     0,
   );
+});
+
+test("the collection bubble has the straight edges and framing of the match bubbles", async () => {
+  const { width, height } = catalog.artboard.raster;
+  async function pixels(role) {
+    const img = await loadImage(`${ART}/${catalog.bubbleShells[role]}`);
+    assert.equal(img.width, width);
+    assert.equal(img.height, height);
+    const ctx = createCanvas(width, height).getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return ctx.getImageData(0, 0, width, height).data;
+  }
+  const [collection, top, bottom] = await Promise.all(
+    ["collection", "you", "opponent"].map(pixels),
+  );
+  const mid = Math.floor(height / 2) * width * 4;
+  assert.ok(collection.every((v, i) => v === (i < mid ? top : bottom)[i]));
 });
 
 test("animations and stills are cached as immutable, the catalog briefly", () => {
