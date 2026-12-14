@@ -8,48 +8,17 @@
 // The tag is shown as the api gives it, with its "#" (src/net/tags.js readTag puts one
 // on an older answer's bare 8 characters). COPY puts the tag on the clipboard and says
 // COPIED for a moment.
-import { h } from "./dom.js";
+//
+// The line itself is a Preact component (src/ui/tag-line.jsx); this is its door for
+// the cards built with h(), an element built now (src/ui/preact/bridge.js element()).
 import { readTag } from "../net/tags.js";
+import { element } from "./preact/bridge.js";
+import { TagLine } from "./tag-line.jsx";
 
-export const TAG_LINE_TEXT = {
-  copy: "COPY",
-  copied: "COPIED",
-  label: (tag) => `Copy the tag ${tag}`,
-};
-
-export const COPIED_MS = 1600;
+export { COPIED_MS, TAG_LINE_TEXT, TagLine } from "./tag-line.jsx";
 
 export function tagLine(tag, { test = "tag-line", clipboard = null } = {}) {
   const shown = readTag(tag);
   if (!shown) return null;
-  let timer = null;
-  const copy = h(
-    "button.tag-copy",
-    {
-      type: "button",
-      "aria-label": TAG_LINE_TEXT.label(shown),
-      "data-test": `${test}-copy`,
-      onclick: async () => {
-        try {
-          await (clipboard ?? navigator.clipboard).writeText(shown);
-          copy.textContent = TAG_LINE_TEXT.copied;
-          copy.dataset.copied = "1";
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            copy.textContent = TAG_LINE_TEXT.copy;
-            delete copy.dataset.copied;
-          }, COPIED_MS);
-        } catch {
-          // no clipboard here: the tag is on screen to copy by hand
-        }
-      },
-    },
-    TAG_LINE_TEXT.copy,
-  );
-  return h(
-    "span.tag-line",
-    { "data-test": test },
-    h("span.tag-text", { "data-tag": shown }, shown),
-    copy,
-  );
+  return element(TagLine, { tag: shown, test, clipboard }).el;
 }
