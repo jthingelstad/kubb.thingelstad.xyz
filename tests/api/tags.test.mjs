@@ -295,6 +295,7 @@ for (const kind of ["memory", "dynamo"]) {
         pitches: [], // the Open pitches its card names (none played yet)
         pitchList: [], // the same, whole (the 3.0 polish)
         pitchesTotal: 0,
+        emotes: [], // its three most used (none sent yet)
       });
     }
     assert.ok(

@@ -1,6 +1,7 @@
 // Receives signed pitch events and records them in the pitch and match stores.
 // The router supplies the original bytes and serializes the acknowledgement.
-import { ApiError } from "./checks.mjs";
+import { ApiError, asciiJson } from "./checks.mjs";
+import { servedEmotes } from "./emotes.mjs";
 import {
   keptReplay,
   mergeState,
@@ -136,6 +137,24 @@ export function createPushReceiver({
             message: error?.message,
           });
         }
+      // the emotes sent between matches (API.md "Emotes"): counted once a push key, best
+      // effort, as a lobby push is never sent again
+      if (watch?.countEmotes && p.body.tally)
+        try {
+          await watch.countEmotes({
+            pitch: p.pitch,
+            made: p.made,
+            k: p.k,
+            tally: p.body.tally,
+          });
+        } catch (error) {
+          log({
+            event: "error",
+            error: "emotes",
+            name: error?.name,
+            message: error?.message,
+          });
+        }
       log(
         pushLine(p, scope, {
           kept: sent !== null,
@@ -186,6 +205,17 @@ export function createPushReceiver({
         await askVerify(p);
       }
     } else {
+      // the emotes sent in the match and between matches (API.md "Emotes"), counted once
+      // a push key whatever becomes of the match: a count that fails fails the push, and
+      // the pitch sends it again
+      if (watch?.countEmotes && (p.body.emotes?.length || p.body.tally))
+        await watch.countEmotes({
+          pitch: p.pitch,
+          made: p.made,
+          k: p.k,
+          emotes: p.body.emotes ?? [],
+          tally: p.body.tally,
+        });
       const kept = keptReplay(p.body, limits);
       if (kept.why) {
         // never keepable: taken, so the pitch stops sending it
@@ -217,6 +247,11 @@ export function createPushReceiver({
         // the starter, the series and the seats' commitments, for badges and claims
         // (API.md "Badges"): kept with the match, never served
         badge: p.body.badge,
+        // the emotes kept with the match, who sent each taken out: served beside the
+        // replay (API.md "Emotes")
+        ...(p.body.emotes?.length
+          ? { emotes: asciiJson(servedEmotes(p.body.emotes)) }
+          : {}),
         social: !!watch,
         exp: expiry(limits.keepTtl),
       }))

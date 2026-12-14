@@ -144,6 +144,13 @@ export const PRODUCT_FIELDS = Object.freeze({
     devices: count(10_000),
     gone: count(10_000),
   },
+  // an emote was bought, or asked for (`POST account/emotes/buy`, Throwing Wood 3.0): its
+  // tier (`flags` for a flag), which emote (a catalog id, never who) and what came of it
+  "emote-buy": {
+    tier: oneOf(["beginner", "club", "pro", "flags"]),
+    emote: word,
+    outcome: oneOf(["bought", "owned", "chips", "off"]),
+  },
 });
 
 // The line for `action`: { event: "product", action, ...the fields that pass }. An

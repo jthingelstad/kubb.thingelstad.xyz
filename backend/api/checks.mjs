@@ -145,6 +145,11 @@ const STATUS = {
   claimed: 409,
   "not-yet": 409,
   "badges-off": 503,
+  // emotes (emotes.mjs, API.md "Emotes")
+  "bad-emote": 400,
+  "bad-fav": 400,
+  "chips-off": 403,
+  chips: 409,
 };
 function statusOf(code) {
   return STATUS[code] ?? 400;
