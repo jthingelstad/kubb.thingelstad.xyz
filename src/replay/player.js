@@ -23,7 +23,12 @@
 // card; without it there is no way back but HOME), menu (MENU's View follows the
 // replay's view while it plays), onEnd (the end card is shown), embed (an EMBED
 // button on the bar and the end card: src/ui/embed.js), embedded (an embed's
-// player, /e/<code>: no HOME, the score sheet closed until asked for).
+// player, /e/<code>: no HOME, the score sheet closed until asked for), sound (the Sound
+// the emotes' sounds play through; the Game's when not given, none when neither).
+//
+// Emote sounds (docs/EMOTES.md "Sound"): each kept emote's sound starts with its
+// animation, at normal pitch at every speed (the animation, too, plays at its own
+// speed), and never for what BACK or NEXT THROW goes past.
 //
 // What it shows: the wide view by default (THROWER'S VIEW / WIDE VIEW switches, the
 // "watchView" pref and the V key, as watching the computer does); PLAY / PAUSE (space),
@@ -178,8 +183,10 @@ export class ReplayPlayer {
     link = null,
     embedded = false,
     engine = null,
+    sound = null,
   }) {
     this.engine = engine ?? game.engine;
+    this.sound = sound ?? game.sound ?? null;
     Object.assign(this, {
       game,
       root,
@@ -256,6 +263,9 @@ export class ReplayPlayer {
       this.menu.hooks.report = null;
     }
     window.addEventListener("keydown", this.onKey);
+    // any press here lets the emotes' sounds start (a browser asks for a gesture)
+    this.onDown = () => this.sound?.unlock();
+    window.addEventListener("pointerdown", this.onDown, true);
     g.setWide(this.chosen() === "wide");
     this.startEmotes();
     this.load();
@@ -269,7 +279,7 @@ export class ReplayPlayer {
     socialReady()
       .then(() => {
         if (!this.saved || this.places || !emotesOn()) return null;
-        this.places = new EmotePlaces();
+        this.places = new EmotePlaces({ sound: this.sound });
         this.root.append(this.places.el);
         return emoteCatalog().load();
       })
@@ -338,6 +348,7 @@ export class ReplayPlayer {
     this.nextWanted = false;
     if (!this.saved) return;
     window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("pointerdown", this.onDown, true);
     g.driver = null;
     g.frozen = false;
     g.timeScale = 1;

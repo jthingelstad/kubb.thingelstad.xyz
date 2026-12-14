@@ -4,8 +4,10 @@
 //
 //   a finished match with its replay   the replay player (src/replay/player.js) in
 //                                      the wide view, the score sheet closed, no
-//                                      sound; it plays while at least half of it is
-//                                      in view and holds when scrolled away
+//                                      sound but the emotes' (after a press in the
+//                                      frame, while the device's sound is on); it
+//                                      plays while at least half of it is in view
+//                                      and holds when scrolled away
 //   a match in play                    a card: "Match in progress", watch it on the
 //                                      site (watching joins the room, which an embed
 //                                      must not do)
@@ -63,6 +65,7 @@ export async function startEmbed({
   makeGame,
   fetch = fetchReplay,
   engines = null,
+  sound = null,
 }) {
   document.body.dataset.mode = "embed";
   // `/e/<code>#<n>`: game n of the pitch (src/replay/games.js), else its last
@@ -172,6 +175,7 @@ export async function startEmbed({
       data,
       embedded: true,
       engine,
+      sound,
     });
     player.start();
     // still until it is seen: the observer says at once whether it is

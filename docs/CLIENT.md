@@ -1576,7 +1576,8 @@ as the pref `emotesPreview`, cleared on signing out). On a pitch they also need 
 `accounts` and `pitches` switches. `src/net/emotes.js` is the catalog, the calls and the
 rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, `placeOf`,
 `replayEmoteDelayMs`); `src/ui/emotes.js` draws them (`EmoteBar`, `EmotePlaces`,
-`openEmoteShop`, `mostUsedSection`, `emoteArt`, `listShell`).
+`openEmoteShop`, `mostUsedSection`, `emoteArt`, `listShell`); `src/game/emote-sound.js`
+plays their sounds (`EmoteSounds`).
 
 - **The tile.** Every emote in a list (the picker, Collection, Shop, Most used) is
   `emoteArt`: the catalog's tail-free collection bubble in the emote's tier's outline
@@ -1618,6 +1619,17 @@ rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, 
   NAME for a watcher), never your own. A newer emote at a place replaces the older; each
   plays 2.5 seconds, once. With reduced motion the still shows instead, with no fade.
   The places never take a touch.
+- **The sound** (`EmoteSounds`, on the game's `Sound` and its Web Audio context, so it
+  follows the sound setting and MUTE and is unlocked by the same first gesture): the
+  sound index (`/art/emotes/sound-index.json`, `readSoundIndex`) is fetched once a page
+  while sound is on and used only when it fits the catalog (docs/EMOTES.md "Sound"); each
+  emote's WAV is fetched once with its animation (`catalog.soundOf`, checked against its
+  length and SHA-256, and the quick eight's ahead while sound is on), decoded and kept. It
+  starts when the animation's first frame shows (the still's, with reduced motion), only if
+  decoded by then, once. The near and far places play at full volume, the crowd's at half
+  (`emoteSoundTune`); a crowd emote that arrives while a crowd sound plays shows and makes
+  no sound; a newer emote at the near or far place fades the older one's out over 12 ms.
+  The picker, Collection, Shop and Most used never play one.
 - **Join and rejoin**: a revision 3 join says `"emotes": 1` while emotes are on, and a
   watcher sends its card too. Emotes turning on or off (the preview learnt) rejoins; a
   purchase in the shop asks for a new card and rejoins.
@@ -1656,11 +1668,15 @@ rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, 
 - **In a replay** (`/p/` after the match and `/e/` embeds): the answer's `emotes` play at
   their places, `d` after action `s` has played (0 is the start), divided by the replay's
   speed and never more than 3 seconds; BACK and NEXT start them again from the action
-  shown. No sender's name is shown. The replay a winner card opens at once is built
+  shown. No sender's name is shown. Their sounds play as on the pitch, at normal pitch at
+  every speed, and BACK stops what plays. The `/e/` embed and a tag page's WATCH have a
+  `Sound` of their own for emotes only (`knocks: false`), unlocked by a press in the
+  replay. The replay a winner card opens at once is built
   here (`replayHere`), with the emotes this browser saw kept beside its log
   (`keepEmote`).
 
-`tests/net/emotes.test.mjs`, `tests/ui/emote-shop.test.mjs` and
+`tests/net/emotes.test.mjs`, `tests/net/emote-sound.test.mjs`,
+`tests/ui/emote-shop.test.mjs`, `tests/site/emotes.test.mjs` and
 `tests/game/emotes-client.test.mjs` hold it.
 
 ## Replays

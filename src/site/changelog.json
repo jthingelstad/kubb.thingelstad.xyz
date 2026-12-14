@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.26",
+    "date": "2026-12-14",
+    "engine": "3.0.5",
+    "notes": [
+      "Emotes now make a sound when they play on the pitch, if your sound is on. Replays play them too."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.25",
     "date": "2026-12-14",
     "engine": "3.0.5",

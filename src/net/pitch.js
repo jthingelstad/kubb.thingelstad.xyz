@@ -4863,8 +4863,9 @@ export class Pitch {
     this.pops.el.prepend(this.crowd.el);
     this.ui.append(this.net, this.holler.bar, this.momentRow.el, this.pops.el);
     // emotes (3.0, docs/CLIENT.md "Emotes"): the button where HOLLER was, for a
-    // signed-in member, and the three places they play
-    this.emotePlaces = new EmotePlaces();
+    // signed-in member, and the three places they play, with their sounds through the
+    // game's (src/game/emote-sound.js)
+    this.emotePlaces = new EmotePlaces({ sound: this.game?.sound ?? null });
     this.emoteBar = new EmoteBar({
       ui: this.ui,
       mine: () => this.emoteMine,
@@ -4924,7 +4925,9 @@ export class Pitch {
       this.emoteMine = mine;
       if (mine) {
         await emoteCatalog().load();
-        prefetchQuick(emoteCatalog(), mine);
+        prefetchQuick(emoteCatalog(), mine, {
+          sounds: !!this.game?.sound && !this.game.sound.muted,
+        });
       }
     } catch {
       // the free eight until it answers
@@ -4971,6 +4974,8 @@ export class Pitch {
 
   sendEmote(id) {
     if (!this.mayEmote() || this.emoteBar.resting()) return;
+    // a tap: the game's sound may start (browsers ask for a gesture)
+    this.game?.sound?.unlock();
     if (!this.room.sendEmote(id)) return;
     this.note("emote", id);
     this.emoteBar.rest();

@@ -374,8 +374,8 @@ async function makeEngine() {
   return engine;
 }
 
-// The embed: no menu, no sound, no how-to, nothing sent; the engine only when
-// there is a replay to play.
+// The embed: no menu, no sound but the emotes' (src/game/emote-sound.js: no knocks),
+// no how-to, nothing sent; the engine only when there is a replay to play.
 async function bootEmbed() {
   const made = await startEmbed({
     ui,
@@ -383,6 +383,7 @@ async function bootEmbed() {
     n: gameInHash(location.hash),
     apiUrl: apiUrl(),
     engines,
+    sound: new Sound(config.sounds || "/sounds/", { knocks: false }),
     makeGame: async () => {
       const engine = await makeEngine();
       const cards = new Cards(ui);
@@ -506,6 +507,7 @@ async function bootTag() {
   loading.remove();
   let game = null;
   let player = null;
+  let emoteSound = null;
   const shown = await bootTagPage(ui, {
     on: socialOn("accounts") && !!apiUrl(),
     api: apiUrl() ? tagApi({ base: apiUrl() }) : null,
@@ -535,6 +537,10 @@ async function bootTag() {
         data,
         engines,
         game,
+        // the emotes' sounds only, as the embed (no knocks)
+        sound: (emoteSound ??= new Sound(config.sounds || "/sounds/", {
+          knocks: false,
+        })),
         root: ui,
         close: () => {
           player?.destroy();

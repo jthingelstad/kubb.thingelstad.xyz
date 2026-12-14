@@ -3,8 +3,10 @@
 // players and a signed-in watcher, on the local ?social=emotes, each send one from the
 // Emotes button; the others see it at its place (the other player's at the top, a
 // watcher's with the crowd), the sender at once at the bottom, and the button rests.
-// A guest watching sees them with no button. The Holler is gone. Skipped with a
-// notice when Playwright's Chromium is not installed.
+// A guest watching sees them with no button. The Holler is gone. With the sound on, an
+// emote's sound comes with its animation, checked against the sound index, and is
+// decoded to play (docs/EMOTES.md "Sound"). Skipped with a notice when Playwright's
+// Chromium is not installed.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -59,6 +61,13 @@ async function newPage(name) {
     if (m.type() === "error" && !signedOutAsk(m)) page.errors.push(m.text());
   });
   page.on("pageerror", (e) => page.errors.push(e.message));
+  // what the page fetched of the emotes' sounds: path -> [status, content type]
+  page.sounds = new Map();
+  page.on("response", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (/^\/art\/emotes\/(sound-index\.json|sounds\/)/.test(path))
+      page.sounds.set(path, [r.status(), r.headers()["content-type"] ?? ""]);
+  });
   return page;
 }
 
@@ -205,6 +214,19 @@ browserTest(
         /resting/,
       );
       await waitShown(a, "far", "crown-tip");
+      // the sender's sound is on: the index and the emote's WAV came, and it decoded
+      await b.waitForFunction(
+        () => window.__kubb.pitch.emotePlaces?.sounds?.decoded.size > 0,
+        null,
+        { timeout: 15000 },
+      );
+      assert.equal(b.sounds.get("/art/emotes/sound-index.json")?.[0], 200);
+      const wav = [...b.sounds].find(([p]) =>
+        /^\/art\/emotes\/sounds\/crown-tip\.[0-9a-f]{12}\.wav$/.test(p),
+      );
+      assert.ok(wav, "crown-tip's sound fetched");
+      assert.equal(wav[1][0], 200);
+      assert.match(wav[1][1], /audio\/wav/);
       // a watcher sees each team's on its own side of the pitch, never the crowd's
       const nearW = await w.evaluate(() => window.__kubb.pitch.nearSide());
       await waitShown(w, nearW === "B" ? "near" : "far", "crown-tip");
