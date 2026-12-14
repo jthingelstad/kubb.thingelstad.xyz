@@ -137,24 +137,6 @@ export function createPushReceiver({
             message: error?.message,
           });
         }
-      // the emotes sent between matches (API.md "Emotes"): counted once a push key, best
-      // effort, as a lobby push is never sent again
-      if (watch?.countEmotes && p.body.tally)
-        try {
-          await watch.countEmotes({
-            pitch: p.pitch,
-            made: p.made,
-            k: p.k,
-            tally: p.body.tally,
-          });
-        } catch (error) {
-          log({
-            event: "error",
-            error: "emotes",
-            name: error?.name,
-            message: error?.message,
-          });
-        }
       log(
         pushLine(p, scope, {
           kept: sent !== null,
@@ -162,6 +144,31 @@ export function createPushReceiver({
         }),
       );
       return { ok: true, ...(sent ? {} : { kept: false, why: "off" }) };
+    } else if (p.topic === "tally") {
+      // the emotes sent between matches, due before a `keep` carried them (API.md
+      // "Emotes"): counted once a push key; a count that fails fails the push, and the
+      // pitch sends it again
+      if (!watch?.countEmotes) {
+        log(pushLine(p, scope, { kept: false, why: "off" }));
+        return { ok: true, kept: false, why: "off" };
+      }
+      const counted = p.body.tally
+        ? await watch.countEmotes({
+            pitch: p.pitch,
+            made: p.made,
+            k: p.k,
+            tally: p.body.tally,
+          })
+        : { accounts: 0, pitch: false };
+      log(
+        pushLine(p, scope, {
+          kept: true,
+          // how many accounts' counts were written, and whether the pitch's was
+          senders: counted.accounts,
+          place: counted.pitch,
+        }),
+      );
+      return { ok: true };
     } else if (p.topic === "open") {
       // not a match: nothing for the games bucket, only the link's preview (30 days)
       recorded = (await store.putOpen(p.pitch, {

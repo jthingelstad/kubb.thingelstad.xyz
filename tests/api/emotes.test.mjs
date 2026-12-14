@@ -27,7 +27,7 @@ import {
   topUsed,
 } from "../../backend/api/emotes.mjs";
 import { NAMES } from "../../backend/pitch-server/names.mjs";
-import { CARD, readCard } from "../../backend/pitch-server/card.mjs";
+import * as pitchCard from "../../backend/pitch-server/card.mjs";
 import { API_EMOTES_FILE, wanted } from "../../tools/emotes-catalog.mjs";
 import { fakeDynamo } from "./fake-dynamo.mjs";
 
@@ -208,13 +208,8 @@ function setup({ kind = "memory", chipsOn = true, rules = CHIPS_RULES } = {}) {
     await pitches.putFinal(code, { made: MADE, n, snap: SNAP, exp: 9e9 });
     return res;
   }
-  const lobby = (at, tally, { code = CODE } = {}) =>
-    push(
-      "lobby",
-      `lobby:${at}`,
-      { pitch: code, people: 2, accounts: [], tally },
-      { code },
-    );
+  const tallyPush = (at, tally, { code = CODE } = {}) =>
+    push("tally", `tally:${at}`, { pitch: code, tally }, { code });
   return {
     api,
     call,
@@ -222,7 +217,7 @@ function setup({ kind = "memory", chipsOn = true, rules = CHIPS_RULES } = {}) {
     giveChips,
     push,
     keepMatch,
-    lobby,
+    tallyPush,
     store,
     pitches,
     lines,
@@ -279,6 +274,44 @@ test("prices by tier, a flag at the flags price", () => {
     assert.ok(Number.isSafeInteger(priceOf(e)) && priceOf(e) > 0, e.id);
 });
 
+// The pitch server's card.mjs emoteBits and ownsEmote (PROTOCOL.md section 5 "emote"),
+// copied here as the reference the api's bytes must equal
+const pitchBits = (ns) => {
+  const bytes = new Uint8Array(Math.ceil(Math.max(0, ...ns) / 8));
+  for (const n of ns) bytes[(n - 1) >> 3] |= 1 << ((n - 1) & 7);
+  return Buffer.from(bytes).toString("base64url");
+};
+const pitchOwns = (e, n) => {
+  const bytes = Buffer.from(e, "base64url");
+  const i = n - 1;
+  return Boolean(i >> 3 < bytes.length && (bytes[i >> 3] >> (i & 7)) & 1);
+};
+const idOf = (n) => EMOTE_CATALOG.emotes.find((e) => e.n === n).id;
+
+test("the card's `e` is the pitch server's bytes: n = 1, 8, 9 and 72", async () => {
+  const ns = [1, 8, 9, 72];
+  const e = ownedBits(ns.map(idOf));
+  // emote n is bit (n - 1) & 7, least significant first, of byte (n - 1) >> 3
+  assert.deepEqual(
+    [...Buffer.from(e, "base64url")],
+    [0x81, 0x01, 0, 0, 0, 0, 0, 0, 0x80],
+  );
+  assert.equal(e, "gQEAAAAAAACA");
+  assert.equal(e, pitchBits(ns));
+  for (let n = 1; n <= 80; n++) assert.equal(pitchOwns(e, n), ns.includes(n));
+  // every emote alone, and the free eight, the same bytes as the pitch's
+  for (const x of EMOTE_CATALOG.emotes)
+    assert.equal(ownedBits([x.id]), pitchBits([x.n]), x.id);
+  const free = EMOTE_CATALOG.emotes.filter((x) => x.defaultAvailable);
+  assert.equal(ownedBits(FREE_EMOTES), pitchBits(free.map((x) => x.n)));
+  // the pitch server's own functions, once it carries them (PR #453)
+  if (pitchCard.emoteBits) {
+    assert.equal(e, pitchCard.emoteBits(ns));
+    for (let n = 1; n <= 80; n++)
+      assert.equal(pitchCard.ownsEmote(e, n), ns.includes(n));
+  }
+});
+
 test("the card's `e`: bit n - 1, least significant first, trailing zero bytes left off", () => {
   assert.equal(ownedBits([]), "");
   // emote 1 is byte 0's 0x01
@@ -331,16 +364,30 @@ test("a keep's emotes and a tally are checked; what does not pass is left out", 
     tallyOf({
       [acct]: { [CLUB]: 2, "no-such-emote": 4, [FREE]: 0, [PRO]: 1.5 },
       "bad id": { [CLUB]: 1 },
-      AAAAAAAAAAAAAAAA: { [FLAG]: 301 },
+      AAAAAAAAAAAAAAAA: { [FLAG]: 100_001 },
     }),
     { [acct]: { [CLUB]: 2 } },
   );
+  // a match the pitch kept no replay of folds up to 300 into one count
+  assert.deepEqual(tallyOf({ [acct]: { [FLAG]: 300 } }), {
+    [acct]: { [FLAG]: 300 },
+  });
+  // at most 256 (account, emote) counts
+  const many = {};
+  for (let i = 0; i < 100; i++)
+    many[`Acct${String(i).padStart(12, "0")}`] = {
+      [FREE]: 1,
+      [CLUB]: 1,
+      [PRO]: 1,
+    };
+  const cells = Object.values(tallyOf(many)).flatMap((x) => Object.keys(x));
+  assert.equal(cells.length, 256);
   assert.equal(tallyOf(null), null);
   assert.equal(tallyOf([1]), null);
   assert.equal(tallyOf({ [acct]: {} }), null);
 });
 
-test("readPush carries a keep's emotes and tally, and a lobby's tally", () => {
+test("readPush carries a keep's emotes and tally, and a tally push's", () => {
   const acct = "AbCdEfGhIjKlMnOp";
   const msg = (topic, k, body) =>
     readPush(
@@ -372,12 +419,24 @@ test("readPush carries a keep's emotes and tally, and a lobby's tally", () => {
     { s: 0, d: 5, by: "B", seat: 0, id: PRO, acct },
   ]);
   assert.deepEqual(keep.body.tally, { [acct]: { [FREE]: 3 } });
+  const tally = msg("tally", `tally:${T0}`, {
+    pitch: CODE,
+    tally: { [acct]: { [FREE]: 1, nope: 2 } },
+  });
+  assert.deepEqual(tally.body, {
+    pitch: CODE,
+    tally: { [acct]: { [FREE]: 1 } },
+  });
+  assert.throws(() => msg("tally", "tally:soon", { pitch: CODE, tally: {} }), {
+    code: "bad-message",
+  });
+  // a lobby carries no tally: the pitch never puts one on it (it is not retried)
   const lob = msg("lobby", `lobby:${T0}`, {
     pitch: CODE,
     people: 1,
     tally: { [acct]: { [FREE]: 1 } },
   });
-  assert.deepEqual(lob.body.tally, { [acct]: { [FREE]: 1 } });
+  assert.equal(lob.body.tally, undefined);
   // without them, nothing
   const bare = msg("keep", "keep:1", { pitch: CODE, n: 1, at: T0, log: [] });
   assert.deepEqual(bare.body.emotes, []);
@@ -627,8 +686,8 @@ for (const kind of ["memory", "dynamo"]) {
         .card;
     const before = await card();
     // still a good card to the pitch server, under its cap
-    assert.ok(readCard(before, CARD_KEY, T0).card);
-    assert.ok(before.length <= CARD.maxChars);
+    assert.ok(pitchCard.readCard(before, CARD_KEY, T0).card);
+    assert.ok(before.length <= pitchCard.CARD.maxChars);
     assert.deepEqual(bitsOwned(payloadOf(before).e), [1, 3, 4, 5, 6, 7, 8, 35]);
     await s.giveChips(a.id, 5000);
     for (const id of [CLUB, PRO, FLAG])
@@ -637,7 +696,7 @@ for (const kind of ["memory", "dynamo"]) {
         body: { id },
       });
     const after = await card();
-    assert.ok(readCard(after, CARD_KEY, T0).card);
+    assert.ok(pitchCard.readCard(after, CARD_KEY, T0).card);
     assert.deepEqual(
       bitsOwned(payloadOf(after).e),
       [1, 3, 4, 5, 6, 7, 8, 9, 30, 35, 67],
@@ -651,7 +710,7 @@ for (const kind of ["memory", "dynamo"]) {
       rev: 9,
     });
     const full = await card();
-    assert.ok(full.length <= CARD.maxChars);
+    assert.ok(full.length <= pitchCard.CARD.maxChars);
     assert.equal(bitsOwned(payloadOf(full).e).length, 72);
   });
 
@@ -716,7 +775,7 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal(res.json.emotes.length, 300);
   });
 
-  test(`${kind}: a tally on a keep or a lobby is counted once a push`, async () => {
+  test(`${kind}: a tally on a keep or a push of its own is counted once a push`, async () => {
     const s = setup({ kind });
     const a = await s.signIn("anna@example.com");
     const b = await s.signIn("bo@example.com");
@@ -727,14 +786,30 @@ for (const kind of ["memory", "dynamo"]) {
       (await s.call("GET", "/account/emotes", { cookie: id.cookie })).json.used;
     assert.deepEqual(await use(a), { [FREE]: 1, [PRO]: 2 });
     assert.deepEqual(await use(b), { [FLAG]: 4 });
-    // a lobby's, and the same lobby push again
-    const lob = await s.lobby(T0 + 5, { [a.id]: { [PRO]: 1 } });
-    assert.equal(lob.status, 200);
-    await s.lobby(T0 + 5, { [a.id]: { [PRO]: 1 } });
+    // the same keep again counts nothing twice
+    await s.keepMatch({
+      tally: { [a.id]: { [PRO]: 2, [FREE]: 1 }, [b.id]: { [FLAG]: 4 } },
+    });
+    assert.deepEqual(await use(a), { [FREE]: 1, [PRO]: 2 });
+    // a tally push, and the same push again
+    const due = await s.tallyPush(T0 + 5, { [a.id]: { [PRO]: 1 } });
+    assert.equal(due.status, 200);
+    assert.deepEqual(due.json, { ok: true });
+    await s.tallyPush(T0 + 5, { [a.id]: { [PRO]: 1 } });
     assert.deepEqual(await use(a), { [FREE]: 1, [PRO]: 3 });
-    // another lobby push is another count
-    await s.lobby(T0 + 6, { [a.id]: { [PRO]: 1 } });
+    // another tally key is another count
+    await s.tallyPush(T0 + 6, { [a.id]: { [PRO]: 1 } });
     assert.deepEqual(await use(a), { [FREE]: 1, [PRO]: 4 });
+    // a tally with nothing in the catalog is taken and counts nothing
+    assert.equal(
+      (await s.tallyPush(T0 + 7, { [a.id]: { nope: 1 } })).status,
+      200,
+    );
+    assert.deepEqual(await use(a), { [FREE]: 1, [PRO]: 4 });
+    // the push line counts, never names
+    const line = s.lines.find((l) => l.event === "push" && l.topic === "tally");
+    assert.equal(line.senders, 1);
+    assert.ok(!JSON.stringify(s.lines).includes(a.id));
   });
 
   test(`${kind}: the three most used on a profile, the pitch's on its card`, async () => {
