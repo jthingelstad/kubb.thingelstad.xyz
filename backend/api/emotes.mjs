@@ -33,8 +33,8 @@ export const EMOTE_CATALOG = CATALOG;
 export const EMOTE_LIMITS = Object.freeze({
   favMax: 8, // the quick eight
   keptMax: 300, // emotes kept with one game (the pitch server keeps no more)
-  tallyAccounts: 64, // accounts one tally names
-  tallyCount: 300, // one account's sends of one emote in one tally
+  tallyCells: 256, // (account, emote) counts one tally carries (the pitch's tallyCells)
+  tallyCount: 100_000, // one count in a tally: a match not kept folds in up to 300
   topMax: 3, // most used, on a profile and a pitch
   markerDays: 30, // how long a push's counting receipts are kept
 });
@@ -65,12 +65,16 @@ export function ownedOf(row) {
   return [...set].sort(byN);
 }
 
-// The card token's `e`: the owned emotes as a bit set over the catalog's numbers, bit
-// n - 1 for emote n, least significant bit first in each byte (emote 1 is byte 0's
-// 0x01, emote 9 byte 1's 0x01), base64url without padding. Trailing zero bytes are left
-// off; a reader takes bytes past the end as zero.
+// The card token's `e`: the owned emotes as a bit set over the catalog's numbers, emote
+// n at bit (n - 1) & 7, least significant first, of byte (n - 1) >> 3 (emote 1 is byte
+// 0's 0x01, emote 9 byte 1's 0x01), as many bytes as the highest number needs, base64url
+// without padding; "" for none. The pitch server's card.mjs emoteBits and ownsEmote, the
+// same bytes (tests/api/emotes.test.mjs pins them); at most CARD_EMOTE_BYTES bytes.
+export const CARD_EMOTE_BYTES = 64;
 export function ownedBits(ids) {
-  const ns = ids.map((id) => BY_ID.get(id)?.n).filter((n) => n > 0);
+  const ns = ids
+    .map((id) => BY_ID.get(id)?.n)
+    .filter((n) => n > 0 && n <= CARD_EMOTE_BYTES * 8);
   if (!ns.length) return "";
   const bytes = Buffer.alloc(Math.ceil(Math.max(...ns) / 8));
   for (const n of ns) bytes[(n - 1) >> 3] |= 1 << ((n - 1) & 7);
@@ -159,19 +163,26 @@ export function keptEmotesOf(list, max = EMOTE_LIMITS.keptMax) {
 // The kept emotes as served beside a replay: who sent each (`acct`) taken out.
 export const servedEmotes = (list) => list.map(({ acct, ...e }) => e);
 
-// A `keep` or `lobby` push's `tally` ({ "<acct>": { "<id>": count } }, emotes sent while
-// no match ran), checked: accounts and ids of the right shape, counts 1 up to
-// `tallyCount`; ids the catalog does not have left out. Null when there is nothing.
+// A `keep` or `tally` push's `tally` ({ "<acct>": { "<id>": count } }: emotes sent while
+// no match ran, and those of a match that kept no replay), checked: accounts and ids of
+// the right shape, counts 1 up to `tallyCount`, at most `tallyCells` (account, emote)
+// counts; ids the catalog does not have left out. Null when there is nothing.
 export function tallyOf(x, limits = EMOTE_LIMITS) {
   if (!isObject(x)) return null;
-  const accts = Object.keys(x);
-  if (accts.length > limits.tallyAccounts) return null;
   const out = {};
-  for (const acct of accts) {
+  let cells = 0;
+  for (const acct of Object.keys(x)) {
     if (!ACCOUNT.test(acct) || !isObject(x[acct])) continue;
     const ids = {};
     for (const [id, c] of Object.entries(x[acct]))
-      if (BY_ID.has(id) && int(c, 1, limits.tallyCount)) ids[id] = c;
+      if (
+        cells < limits.tallyCells &&
+        BY_ID.has(id) &&
+        int(c, 1, limits.tallyCount)
+      ) {
+        ids[id] = c;
+        cells++;
+      }
     if (Object.keys(ids).length) out[acct] = ids;
   }
   return Object.keys(out).length ? out : null;

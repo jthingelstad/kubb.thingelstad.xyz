@@ -766,9 +766,11 @@ before.
 With emotes (Throwing Wood 3.0, "Emotes": wherever chips are) the payload also carries
 `e`, the emotes the player owns, the free eight included, as a bit set over the catalog's
 numbers: emote `n` is bit `n - 1`, byte `floor((n - 1) / 8)`, bit `(n - 1) % 8` with the
-least significant bit first (emote 1 is byte 0's `0x01`, emote 9 byte 1's `0x01`),
-base64url without padding, trailing zero bytes left off (a reader takes a byte past the
-end as zero). The free eight alone are `_QAAAAQ`; all 72 are 12 characters. `signCard`
+least significant bit first (emote 1 is byte 0's `0x01`, emote 9 byte 1's `0x01`), as many
+bytes as the highest emote owned needs and at most 64, base64url without padding (a reader
+takes a byte past the end as zero). It is the pitch server's `emoteBits` and `ownsEmote`
+(`backend/pitch-server/card.mjs`) byte for byte. The pitch lets the free eight through
+whatever `e` says; the api sets their bits anyway. The free eight alone are `_QAAAAQ`; all 72 are 12 characters. `signCard`
 keeps only the fields it knows, so the api adds `e` to its payload and signs it again with
 the same key (`withCardBits` in `backend/api/emotes.mjs`). After a purchase the client
 asks for a new token.
@@ -1009,15 +1011,17 @@ answer }`. One already owned, a free one included, is `200` with `bought: false`
   twice, else `400 bad-fav`. `[]` clears them. Answers as the GET.
 - **The card.** The card token carries `e`, what the player owns ("The card token"); the
   pitch server lets a card send only what its `e` owns (the free eight always pass).
-- **Counting.** A `keep` push may carry the match's `emotes` and a `tally`, a `lobby` push
-  a `tally` ("Pushes"). Each kept emote counts one for its sender's `acct` and one for the
-  pitch; a tally counts each account's sends. A player's counts are `acct#<id>/emote-use`,
+- **Counting.** A `keep` push may carry the match's `emotes` and a `tally`, and a tally due
+  before any `keep` comes as a `tally` push of its own ("Pushes"; PROTOCOL.md section 5
+  "emote"). Each kept emote counts one for its sender's `acct` and one for the pitch; a
+  tally counts each account's sends (between matches, and the kept emotes of a match that
+  kept no replay, which the pitch folds into its tally so each is counted once). A player's counts are `acct#<id>/emote-use`,
   a pitch's `pitch#<code>/emote-use`, beside its record and only for a pitch with a record,
   each `{ "<id>": count }`, counted for all time. Each account's part and the pitch's part
   is one write with a receipt (`pitch#<code>/emotes#<made>#<k>#<hash>`, 30 days), so a
   push sent again counts nothing twice and a part that failed is done by the next try. A
-  deleted account counts nothing. A count that fails fails a `keep` (the pitch sends it
-  again); a `lobby`'s is logged and dropped, as a lobby push is never sent again.
+  deleted account counts nothing. A count that fails fails the push, and the pitch sends it
+  again.
 - **Most used.** The three most used, most first, ties in the catalog's order, as
   `emotes: [{ id, count }]` (`count`, not `n`: `n` is an emote's number in the catalog):
   on the player's own `GET account` (`account.emotes`), the profile by tag
@@ -1793,7 +1797,8 @@ The pitch server's contract (PROTOCOL.md "Pushes to AWS"): `POST` with
 - `idempotency-key: <pitch>:<made>:<k>`;
 - the body `{ "v": 1, "pitch", "made", "k", "topic", "sent", "body" }`, `topic` one of
   `start` (`k` `start:<n>`), `act` (`act:<n>:<seq>`), `keep` (`keep:<n>`), `open`
-  (`k` `open`), `lobby` (`k` `lobby:<time>`) and `record` (`k` `record:<time>`).
+  (`k` `open`), `lobby` (`k` `lobby:<time>`), `record` (`k` `record:<time>`) and `tally`
+  (`k` `tally:<time>`).
 
 The function checks the signature over the raw bytes, in constant time, before it
 parses anything. A wrong or missing signature is `401 bad-signature` and nothing is
@@ -1839,13 +1844,19 @@ it):
   watcher, `seat` the place on that side), and `tally`, `{ "<acct>": { "<id>": count } }`,
   emotes sent since the last push that carried one. Both are checked and what does not
   pass is left out (an id the catalog does not have, an entry of another shape; past 300
-  emotes, or past 64 accounts in a tally); neither fails the push. They are counted
-  ("Emotes"), and the emotes, `acct` taken out, are kept beside the replay.
+  emotes, or past 256 (account, emote) counts in a tally); neither fails the push. They are
+  counted ("Emotes"), and the emotes, `acct` taken out, are kept beside the replay.
+- `tally` (Throwing Wood 3.0, `k` `tally:<time>`: `{ pitch, tally }`): emotes sent while
+  no match ran, when the tally is due before any `keep` carried it (PROTOCOL.md section 5
+  "emote"). Checked as a keep's `tally` and counted once by `(pitch, made, k)` ("Emotes");
+  nothing else is kept. A count that fails fails the push (`500 failed`), and the pitch
+  sends it again. The answer is `200 { ok: true }`, or `kept: false, why: "off"` where
+  nothing counts (no Watch a pitch). This function must take `tally` before a pitch server
+  that sends it (server 36) is deployed: a refused push is given up, its counts with it.
 - `lobby` (players came to the lobby: `{ pitch, people, accounts? }`, `people` 1 to 64,
   `accounts` up to 64 account ids, the signed-in players connected, from their cards,
   revision 3): nothing is kept of it; the
-  watchers are pushed ("Watch a pitch"). From Throwing Wood 3.0 it may carry a `tally`,
-  as a keep's, counted the same way ("Emotes"). It is sent once and never retried, so nothing
+  watchers are pushed ("Watch a pitch"). It is sent once and never retried, so nothing
   in it fails the push. This function must take `lobby` before a pitch server with
   `WATCH_PUSH` on is deployed.
 - `record` (a read, Throwing Wood 3.0: `{ pitch }`): the pitch server reads a pitch's
@@ -1933,7 +1944,7 @@ message }`, with the line itself as the object `message`, so a query reads its f
 | `event`        | When                                                                  | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `request`      | every call, once, as it is answered                                   | `route` (the call's name, or `other`: a path that is no call is never written), `method` (`GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` or `other`), `status`, `ms`, `code` when it was refused, and for an app's call (not `push`) `edge`, whether it carried the origin header ("The origin gate")                                                                                                                                                      |
-| `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`                                                                                                                                                                                                                                          |
+| `push`         | every push that was signed and read                                   | `push` (its key), `topic`, `pitch`, `made`, `lag`, `wait`, `recorded` (`kept`, `had`), `scope` (`production`); a `lobby` push `kept` and the counts `watchers`, `pushed`, `devices`, `gone`, or `why: "off"`; a `tally` push `kept`, `senders` (the accounts whose counts it wrote) and `place` (whether it wrote the pitch's), or `why: "off"`                                                                                                       |
 | `product`      | a thing a player did that we count                                    | `action` and that action's few fields: below                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `verify`       | a finished match's result checked ("Verified results")                | `pitch`, `made`, `n`, `verify` (`ok`, `does-not-replay`, `engine`, `had`, `busy`, `sealed`, `not-whole`, `bad-job`, `unavailable`), `step` when refused, `tries` when busy, `engine`, `ms`                                                                                                                                                                                                                                                            |
 | `name-check`   | a typed name was judged ("Typed names")                               | `kind` (`player`, `pitch`), `name` (the clean text), `verdict` (`ok`, `refused`, `words`, `error`), `reason` (Haiku's few words, the word the list found, or the error's name). Never who asked                                                                                                                                                                                                                                                       |

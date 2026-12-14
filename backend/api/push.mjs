@@ -116,13 +116,20 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       k,
       topic,
       sent,
-      body: {
-        pitch,
-        people: body.people,
-        accounts,
-        // emotes sent while no match ran (API.md "Emotes"): checked, never refused
-        tally: tallyOf(body.tally),
-      },
+      body: { pitch, people: body.people, accounts },
+    };
+  }
+  // emotes sent while no match ran, due before any `keep` carried them (API.md
+  // "Emotes", PROTOCOL.md section 5 "emote"): checked, what does not pass left out
+  if (topic === "tally") {
+    if (!/^tally:\d{1,16}$/.test(k)) bad("A tally's key is tally:<time>.");
+    return {
+      pitch,
+      made,
+      k,
+      topic,
+      sent,
+      body: { pitch, tally: tallyOf(body.tally) },
     };
   }
   if (!int(body.n, 1)) bad("`body.n` must be the match number.");
@@ -183,7 +190,7 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       },
     };
   }
-  bad("`topic` must be start, act, keep, open, lobby or record.");
+  bad("`topic` must be start, act, keep, open, lobby, record or tally.");
 }
 
 // Each seat's account, as the pitch names them in a `start` or `keep` (PROTOCOL.md
