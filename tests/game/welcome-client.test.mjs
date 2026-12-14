@@ -270,6 +270,9 @@ browserTest(
       await host.waitForSelector("[data-test=lobby]");
       // a pasted link: straight there
       await page.goto(home);
+      // The first visit opens a modal over the field. Enter belongs to
+      // the intro until it closes.
+      await page.locator("dialog.opening").waitFor({ state: "detached" });
       await page.fill(
         "[data-test=pick-field]",
         `Come throw! https://play.throwingwood.com/p/${code}`,
