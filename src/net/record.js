@@ -20,7 +20,6 @@
 // only help are dropped in this order (listed in `g.dropped`): the hashes, the game file,
 // then the first snapshot and the actions (the options, with the seed, stay).
 import { apiCall, asciiJson } from "./api.js";
-import { zoneHeaders } from "./chips.js";
 import { CLIENT } from "./sync.js";
 import { luaFor } from "../site/config.js";
 
@@ -115,7 +114,7 @@ export function gameMessage(record, { id = 1, limits = GAME_LIMITS } = {}) {
 // POST /api/game with the message's `g`. `credentials` "same-origin" while badges are
 // on (socialOn("badges")): a signed-in player's cookie goes with it, and the api counts
 // the match toward their badges (backend/api/API.md "Badges"); "omit" otherwise. With the
-// cookie goes the player's time zone, which their day of chips runs in (API.md "Chips").
+// cookie goes the player's time zone (src/net/api.js), which their day of chips runs in.
 export async function sendGame({
   url,
   message,
@@ -128,7 +127,6 @@ export async function sendGame({
     call: "game",
     body: { g: message.g, forAccount },
     credentials,
-    headers: credentials === "omit" ? {} : zoneHeaders(),
     ...(fetch ? { fetch } : {}),
   });
   return true;
