@@ -24,6 +24,11 @@ crowd's hollers (section 5 "cast", `CROWD_HOLLERS`) and the optional PIN (sectio
 `PITCH_PIN`). There
 is no revision 4: only the web and development builds speak 3.
 
+**Emotes** (server 36, 2026-12-14, Throwing Wood 3.0; docs/EMOTES.md) are revision 3's
+too, with no switch on the Worker: a connection asks for them with `emotes: 1` on its
+join (section 5 "emote"), a card may carry the emotes its player owns (section 3b, `e`),
+and a connection that did not ask is sent every frame exactly as before.
+
 The pitch knows no Kubb. It keeps who is on the pitch, the host, one lobby document,
 the current match's head and its action log, and relays casts. It never runs the
 engine: clients run it and cross-check hashes, as they do today. The one thing it reads
@@ -290,6 +295,14 @@ another player.
   (backend/api/API.md "Tags"); one in any other form is left off, and the card stands. A
   revision 3 member view's `card` then adds `tag`. The document never carries a player's
   tag.
+- **The emotes on the card** (server 36, Throwing Wood 3.0). A card token may carry `e`,
+  the emotes its player owns, as a bit set in base64url over each emote's catalog number
+  `n` (`public/art/emotes/catalog.json`): emote `n` is bit `(n - 1) & 7`, least
+  significant first, of byte `(n - 1) >> 3`; at most 64 bytes, `""` for none. The free
+  eight need no bit. `card.mjs` makes and reads it (`emoteBits`, `ownsEmote`). An `e`
+  that is not this shape is left off and the card stands; the member then owns only the
+  free eight. `e` is never shown in a member view: the pitch reads it for `emote` alone
+  (section 5).
 - **What a kept match tells the api for badges.** The `keep` push adds `host` (the
   starter's account, when signed in), `series` (`{ of, games }`, when the match is one of
   a series) and `seats`: per side, each seat's commitment to its member key,
@@ -663,6 +676,8 @@ the api never made (a 2.0 app's, a link made before 3.0) is the 30-day room it w
   revision 2 join.
 - `pin`: revision 3, the pitch's PIN, four digits as a string (section 4c). Read only
   when the join would make a new member and the pitch has a PIN.
+- `emotes`: revision 3, exactly `1` when this client shows emotes (server 36, section 5
+  "emote"); only then is the connection sent `emote` frames. Every join sets it again.
 - `key`: the key the pitch gave this member on its first join (section 3a). Left out on
   that first join; a member is joined only with it.
 - `role`: `player` (the default) or `observer`.
@@ -849,6 +864,58 @@ observers, unthinned, and to no revision 2 connection: a 2.0 app never meets a h
 from a watcher, and its frames are byte for byte what they were. Any other cast from an
 observer, any cast from a revision 2 observer, and every observer cast while the switch
 is off is refused `observer`, as before.
+
+### emote (revision 3, server 36)
+
+```json
+{ "t": "emote", "id": "crying-baton" }
+```
+
+Throwing Wood 3.0's emotes, which replace the hollers in the 3.0 clients (docs/EMOTES.md;
+the hollers above are unchanged for the apps that send them). From a member whose card
+was taken (section 3b), player or observer. Refused, with an `error` (`re: "emote"`, and
+the message's `id` back when it had one shaped as an action's), for:
+
+- an `id` that is not a string of 1 to 40 of `a-z 0-9 -`: `bad-message`;
+- an `id` not in the pitch's copy of the catalog (`emotes.json`, written from
+  `public/art/emotes/catalog.json` by `tools/pitch-emotes.mjs`; `npm run check` holds the
+  two together): `unknown-emote`;
+- a member with no card (a guest, or a card that did not pass): `no-card`;
+- an emote the card's `e` does not own: `not-owned` (the catalog's free eight always
+  pass, whatever `e` says);
+- more than one every 2 seconds a connection (`emoteMs`): `rate`.
+
+Each refused emote is answered (unlike a cast's `rate`, which is said once), and
+refused in that order. From a revision 2 connection `emote` is an unknown message
+(`bad-message`).
+
+**The relay.** The pitch sends `{ "t": "emote", "m": "<member id>", "id": "<id>" }`,
+unstamped, to every other connection whose join said `emotes: 1`, players and observers,
+unthinned, and to no other: an app that did not ask never meets one, and its frames are
+byte for byte what they were. The sender is not answered; it shows its own at once.
+
+**Kept with the game.** While a match runs (started, not over), the pitch keeps each
+emote it relays with the match: `{ s, d, by, seat?, id, acct }`. `s` is the `seq` of the
+last stored action before it (0 before the first action), `d` the milliseconds after that
+action's `ts` (or the match's start), `by` the sender's side, `"A"` or `"B"`, as the
+match's seats stand (the `start` push's `accounts` order), or `"w"` for anyone not seated
+(an observer, a player sitting out), `seat` the sender's place on its side (none for
+`"w"`), and `acct` the sender's account. At most `emotesKept` (300) a match; past it they
+are relayed and not kept. They are stored with the match (a restart loses none) and go
+in the `keep` push as `emotes` (section 10 "Pushes"), beside `log`, never inside it: the
+replay, the verified result and the golden hashes are untouched.
+
+**The tally.** An emote sent while no match runs is counted in the pitch's `tally`,
+`{ "<acct>": { "<id>": count } }`. The tally rides the pitch's next `keep` push, and is
+cleared once that push is in the outbox. With no `keep` in time it goes as a push of its
+own, topic `tally`, `tallyMs` (a minute) after its first count, or at once when a count
+for a new (account, emote) would take it past `tallyCells` (256). A match that keeps no
+replay (abandoned, replaced by a start while it ran, or too long to keep) adds its kept
+emotes to the tally, so each is counted once. The `lobby` push is not used: it is never
+retried. The tally is stored in the `pitch`'s `tally` record, so a restart loses none.
+
+The account is in no frame, no log line and the `/dev` view: only in the `keep` and
+`tally` pushes, signed, like `accounts`.
 
 ### open: the open games list
 
@@ -1117,6 +1184,7 @@ socket after it. Closing without `leave` keeps the member, marked away.
 | `error`   | the sender                                  | `code, message, re?, id?` (and `n` on `bad-match`, `why: "kicked"` on a kick, `rev` on `update`)      |
 | `house`   | a revision 3 player's join, a busy house    | `go, why` (unstamped; nothing joined: section 4b "Nobody waits")                                      |
 | `pin`     | revision 3 connections, the PIN changed     | `pin, by, ts` (unstamped; section 4c)                                                                 |
+| `emote`   | the others that said `emotes: 1`            | `m, id` (unstamped; section 5 "emote")                                                                |
 
 `card` in `joined` is revision 3's, only when the join carried a card (section 3b).
 `pin: true` in `joined` and `state` is revision 3's, only while the pitch has a PIN
@@ -1162,6 +1230,9 @@ actsPerMinute, actsBurst, startsPerHour, startsBurst`.
 | `bad-match`      | `start` with a match number that is not the next one                                                                                                                                                       |
 | `faded`          | a revision 3 join to a pitch whose record has faded, with `pitch: { name, scene }` (section 4d)                                                                                                            |
 | `fixed`          | a `set` or `start` that changes a 3.0 pitch's scene or name, or its `open` from revision 3; a `pin` frame on a 3.0 pitch (section 4d)                                                                      |
+| `unknown-emote`  | an `emote` whose id is not in the pitch's catalog (section 5 "emote")                                                                                                                                      |
+| `no-card`        | an `emote` from a member with no card (section 5 "emote")                                                                                                                                                  |
+| `not-owned`      | an `emote` the card's `e` does not own, not one of the free eight (section 5 "emote")                                                                                                                      |
 | `house`          | a `set` or `start` on a house pitch whose document changes its level or makes it invite only, or any `kick` there (section 4b); only while `HOUSE_PITCHES` is on                                           |
 
 ## 6a. Names
@@ -1345,6 +1416,9 @@ one per 100 ms, gave 7.5 Hz from 15 Hz input.) `all: true` passes regardless.
 | messages a connection                    | 30 a second, a burst of 60                                                                                |
 | casts a connection                       | 16 a second, a burst of 24                                                                                |
 | an observer's shouts (2.1.2)             | 1 every 2 s a connection, revision 3 only, while `CROWD_HOLLERS` is on                                    |
+| emotes (server 36)                       | 1 every 2 s a connection (`emoteMs`, section 5 "emote")                                                   |
+| emotes kept a match                      | 300 (`emotesKept`): past it relayed, not kept                                                             |
+| the tally between games                  | 256 (account, emote) counts (`tallyCells`), sent a minute after its first (`tallyMs`)                     |
 | `state` frames a connection              | 1 a second, a burst of 3: a resync past it is owed and answered once when due                             |
 | `member` frames from a connection's `me` | 2 a second, a burst of 4: past it kept, and told once when due                                            |
 | joins a connection                       | a burst of 4, then 1 in 10 s (`rate`)                                                                     |
@@ -1402,8 +1476,8 @@ per-pitch budgets are kept in the `pitch` record, so a wake does not refill them
 - `rebuildPitch({ code, stored, conns, now, options, alarm }) -> { state, effects }`:
   build the pitch from storage (in the constructor, inside `blockConcurrencyWhile`).
   `stored` is the records below as persisted (`pitch`, `doc`, `members`, `match`,
-  `head`, `acts`, `outbox`; all absent for a new code); `conns` is
-  `ctx.getWebSockets()` as `{ conn, member, role, rev }` from each socket's attachment
+  `head`, `acts`, `outbox`, `tally`, `emotes`; all absent for a new code); `conns` is
+  `ctx.getWebSockets()` as `{ conn, member, role, rev, emotes }` from each socket's attachment
   (a member's socket whose `rev` is not 2 is told `update` and closed, section 3a);
   `alarm` is `await ctx.storage.getAlarm()` (null for none). The saved `alarmAt` can be
   ahead of the real alarm when the object died between a persist and its alarm effect,
@@ -1445,8 +1519,8 @@ Durable Object is synchronous), and serialize each `send` frame once.
 | --------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `send`    | `to: [conn], frame`                                                       | `JSON.stringify(frame)` once, send it to each socket (ignore one that is gone)                                                                  |
 | `close`   | `conn, code, reason`                                                      | close that socket                                                                                                                               |
-| `attach`  | `conn, member, role, rev?`                                                | `serializeAttachment({ conn, member, role, rev })` (`member: null` after a leave; `rev`, 2 or 3 after a join, handed back in `conns` on waking) |
-| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below)                                                                                                                         |
+| `attach`  | `conn, member, role, rev?, emotes?`                                       | `serializeAttachment` of the five (`member: null` after a leave; `rev`, 2 or 3, and `emotes: true` after a join; all back in `conns` on waking) |
+| `persist` | any of `pitch, doc, members, match, head, acts, clearActs, outbox, unbox` | one transaction (below); also `emotes` and `tally` (server 36)                                                                                  |
 | `push`    | `k, made, topic, body`                                                    | send to the AWS function, signed (topics below); retry, never block the pitch                                                                   |
 | `listing` | `pitch, entry \| null`                                                    | tell the `LobbyDO`: list `entry`, or take the pitch off                                                                                         |
 | `lobby`   | `people, accounts?`                                                       | a player came to the lobby: a signed `lobby` push to the api, at most one a `WATCH_GAP_MS` ("Watch a pitch"); only with `watchPush` on          |
@@ -1473,18 +1547,31 @@ is `[id, key]` of members who left or gave up their place.
 | `match`     | `{ n, meta, h0, at, snap0, hosts, accounts? }` (`snap0`: the first snapshot; `accounts`: the seats' accounts, section 3b)                                                                 | each start, and a host change during the match       |
 | `head`      | `{ n, seq, h, snap, over }`                                                                                                                                                               | each start and action                                |
 | `acts`      | a list of `{ n, seq, id, m, a, h, s, ts, over, c? }` to append                                                                                                                            | each action                                          |
-| `clearActs` | `true`: drop every stored action before appending                                                                                                                                         | each start                                           |
+| `clearActs` | `true`: drop every stored action and kept emote before appending                                                                                                                          | each start                                           |
+| `emotes`    | a list of `{ n, i, s, d, by, seat?, id, acct }` to append (`i`: its place in the match's emotes, section 5 "emote")                                                                       | each emote kept with a match                         |
+| `tally`     | `{ at, last, counts }` or null (`at`: its first count's time, null when empty; `last`: the time in the last `tally:<time>` key)                                                           | each change to the tally                             |
 | `outbox`    | a list of `{ k, topic, body }` to append: pushes not yet confirmed                                                                                                                        | the join that makes the pitch, each start and action |
 | `unbox`     | a list of `k` to delete from the outbox                                                                                                                                                   | each `pushed` or `dropped` event, and a full outbox  |
 
 ### Pushes
 
-| `topic` | `body`                                                                                                  | When                   |
-| ------- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                                | each start             |
-| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                 | each stored action     |
-| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats? }` | the action with `over` |
-| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                 | the pitch is made      |
+| `topic` | `body`                                                                                                                   | When                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------ |
+| `start` | `{ pitch, n, m, ts, v, doc, meta, h0, snap, accounts? }`                                                                 | each start                           |
+| `act`   | `{ pitch, n, id, seq, m, a, h, s, ts, over, c?, snap }`                                                                  | each stored action                   |
+| `keep`  | `{ pitch, n, at, started, meta, h0, log: [{ a, h, ts }], accounts?, watched?, host?, series?, seats?, emotes?, tally? }` | the action with `over`               |
+| `open`  | `{ pitch, host, by }`, sent as `{ pitch, host, maker }`                                                                  | the pitch is made                    |
+| `tally` | `{ pitch, tally }`                                                                                                       | the tally is due (section 5 "emote") |
+
+A `keep`'s `emotes` and `tally` (server 36, section 5 "emote") are the emotes kept with
+the match, `[{ s, d, by, seat?, id, acct }]` in the order they came, and the tally of
+emotes sent between games, `{ "<acct>": { "<id>": count } }`. Each is left out when
+empty, so a pitch without emotes pushes exactly what it did. They are not part of the
+replay (`replayBytes` measures only `{ ...meta, n, h0, log, hash }`), and carry
+accounts: the api keeps them for counting and never serves an `acct`. A `tally` push is
+the tally alone, when it is due before any `keep`. The AWS function must take the
+`tally` topic, and a `keep`'s `emotes` and `tally`, before this pitch server is deployed:
+a push it refuses is given up, and its counts with it.
 
 A `keep`'s `watched` (server 33) lists the accounts of the signed-in observers on the
 pitch as the match ends, at most 50 (their cards' `acct`, section 3b), for their game
@@ -1495,7 +1582,8 @@ reports, and stays there until the object sends `{ type: "pushed", k }` once the
 function has taken it. On waking, `rebuildPitch` sends every pending push again, so a
 restart between the write and the push loses nothing. The function must take a push
 idempotently by `(pitch, made, k)` (`made` is on every `push` effect: a code wiped and
-used again starts its keys over). Keys: `start:<n>`, `act:<n>:<seq>`, `keep:<n>`, `open`. The
+used again starts its keys over). Keys: `start:<n>`, `act:<n>:<seq>`, `keep:<n>`, `open`, `tally:<time>` (a time in
+milliseconds, after the last `tally` key's). The
 object retries an unconfirmed push itself, with backoff, until it is taken or given up
 ("On the wire to AWS"); while any push is pending the pitch is never wiped.
 
