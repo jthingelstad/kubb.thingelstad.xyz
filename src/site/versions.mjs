@@ -87,7 +87,10 @@ export const PITCH_SERVERS = Object.freeze([
 // so the file can never turn a feature off by accident. Turning one off is for a fault
 // found in the field, until a fixed build is out; put it back to true then. The web
 // does not read these: it ships a fix by deploying.
-// - reels: making a finished match's highlight reel (the api's `reel`).
+// - reels: the iPhone's SHARE on a finished match, whose card asked for a highlight
+//   reel (the api's `reel`). The reels are gone (web 3.0.24, docs/CHECKS.md): the api
+//   answers every ask unavailable, and the card still shows the match's link, so this
+//   stays on; off would hide every SHARE in those apps.
 // - share: sharing a match against the computer (the api's `share`).
 // - openGames: the open games list (the pitch server's `GET /open`); a pitch's link or
 //   code still joins.

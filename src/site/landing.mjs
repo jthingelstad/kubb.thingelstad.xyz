@@ -7,7 +7,7 @@
 // Every picture is a real capture: the web game in Playwright, the iPhone app's
 // App Store screenshots (throwingwood-ios docs/store), the Playdate game's
 // launcher card (playdate-kubb source/launcher/card.png) and a frame of a
-// highlight reel rendered by backend/reels from tests/fixtures. They live in
+// gameplay clip (public/landing/video/, fixed files made before web 3.0.24). They live in
 // public/landing/ as WebP; img() reads each one's size from the file, so the
 // page holds its place before it loads.
 import fs from "node:fs";
@@ -227,8 +227,8 @@ function realSection() {
 
 // See it play (Jamie, 2026-12-04: "the marketing site would be really better with some
 // of videos of the game"): the highlights of a match against the computer at the
-// Tournament, rendered by the reel renderer (tools/reel/render.mjs) from a match played
-// in that scene, title and end cards cut. Only its poster loads until it is played.
+// Tournament, a fixed file in public/landing/video/ (the highlight reel renderer that
+// made the clips went in web 3.0.24). Only its poster loads until it is played.
 function watchSection() {
   return `<section class="frame watch" aria-labelledby="watch">
   <h2 class="display" id="watch">See it play</h2>
@@ -544,7 +544,7 @@ function ios({ tinylytics, config = {} }) {
     <li><h3>Play a bot</h3><p>Play a full match against a bot. Stop partway and pick it up later.</p></li>
     <li><h3>Practice</h3><p>Pick a scene, tap a kubb and throw. Nothing counts.</p></li>
     <li><h3>Hear the wood</h3><p>Wood knocks when it hits. The king rings when he falls. Sound and the buzz each have their own switch.</p></li>
-    <li><h3>Highlight reels</h3><p>Make a short video of a match’s best throws.</p></li>
+    <li><h3>Replays</h3><p>Watch a finished match again, throw by throw. Share its link.</p></li>
     <li><h3>The score sheet</h3><p>Every match is written down in Planet Kubb Notation. Copy it at the end.</p></li>
   </ul>
 </section>
@@ -827,8 +827,8 @@ ${piecesSection(config.pieces)}
 </section>
 <section class="frame prose" aria-labelledby="versions">
   <h2 class="display" id="versions">Every match keeps its engine</h2>
-  <p>A change that could move a throw gets a new engine version. A match belongs to the version it started on for its whole life: its play, its replay, its reel and its score sheet.</p>
-  <p>New matches start on the newest version. When a version is replaced, the site keeps the old one for a while, so matches played on it can still be watched again. Once it is gone, such a match says it was made on an older version and can no longer be replayed. A highlight reel already made is a video, so it still plays.</p>
+  <p>A change that could move a throw gets a new engine version. A match belongs to the version it started on for its whole life: its play, its replay and its score sheet.</p>
+  <p>New matches start on the newest version. When a version is replaced, the site keeps the old one for a while, so matches played on it can still be watched again. Once it is gone, such a match says it was made on an older version and can no longer be replayed.</p>
 </section>
 <section class="frame prose" aria-labelledby="notation">
   <h2 class="display" id="notation">What the scorekeeper writes</h2>

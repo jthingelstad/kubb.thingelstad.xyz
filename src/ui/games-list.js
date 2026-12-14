@@ -4,8 +4,8 @@
 // with DONE, its scene and how long it stays open, then each evening under its heading
 // ("TONIGHT · TEAM A 2 · TEAM B 1", or its day's), newest first; each game its number,
 // who won (with STREAK on the game that ends a run of three or more wins by one side),
-// who played and how long, REPLAY (its replay, where its own SHARE, score sheet, embed
-// and reel are) and SHARE (its own link: /t/<TAG> when the game has a tag, 3.0, else
+// who played and how long, REPLAY (its replay, where its own SHARE, score sheet and
+// embed are) and SHARE (its own link: /t/<TAG> when the game has a tag, 3.0, else
 // /p/<code>#<n>). Each game's tag shows small under its words, with COPY.
 import { h, button, clear } from "./dom.js";
 import { evenings, eveningTitle, streaks } from "../replay/games.js";

@@ -187,7 +187,7 @@ export class Cards {
 
   // The winner card (the 1.0 design): the go button first and full width (REMATCH,
   // or WATCH REPLAY when `first`, or NEXT MATCH), then WATCH REPLAY and SCORE SHEET
-  // plain side by side, one SHARE that opens the link, the reel and the embed, and
+  // plain side by side, one SHARE that opens the link and the embed, and
   // HOME quiet at the foot.
   //
   // again: the rematch button's words; stop: a STOP button that calls it and
@@ -196,10 +196,10 @@ export class Cards {
   // main action when `first`; replayLabel its words (REPLAY AGAIN); back: a
   // BACK TO THE PITCH button (the end of a replay); teams: a line naming who
   // played (a finished pitch, for a browser that arrived after the end). share:
-  // SHARE's card, { link?, embed?, reel? } (embed: EMBED's opener, src/ui/embed.js;
-  // reel: a highlight reel, src/ui/reel.js; link: the pitch's address), or for a
-  // match against the computer `shareMatch`, the share card (src/ui/share.js),
-  // which makes the link and the reel. home: null leaves HOME out (an embed).
+  // SHARE's card, { link?, embed? } (embed: EMBED's opener, src/ui/embed.js; link:
+  // the pitch's address), or for a match against the computer `shareMatch`, the
+  // share card (src/ui/share.js), which makes the link. home: null leaves HOME out
+  // (an embed).
   // botLevel: the level of the side the game plays, which shows as "Club Bot".
   // series: a best-of series' standing, a line under the winner (a pitch, engine
   // 1.13.1); lobby: a LOBBY button beside the others (back to the pitch's lobby).
@@ -221,7 +221,6 @@ export class Cards {
       back = null,
       teams = null,
       embed = null,
-      reel = null,
       link = null,
       shareMatch = null,
       botLevel = null,
@@ -272,7 +271,7 @@ export class Cards {
           { "data-test": "stop" },
         )
       : null;
-    const shareOpts = embed || reel || link ? { embed, reel, link } : null;
+    const shareOpts = embed || link ? { embed, link } : null;
     const shareBtn =
       shareMatch || shareOpts
         ? button(
@@ -633,13 +632,10 @@ export const togoUsed = (options, computerPlays = true) =>
   !(computerPlays && options?.computer === "kid");
 
 // SHARE on the winner card of a finished pitch (the 1.0 design: "one SHARE button
-// that opens link, reel and embed"): the pitch's link with COPY LINK, MAKE A
-// HIGHLIGHT REEL (its button follows the reel, src/ui/reel.js) and EMBED, over the
-// winner card, which stays. BACK, Escape and a press outside close it.
-export function openShareCard(
-  root,
-  { link = null, reel = null, embed = null },
-) {
+// that opens link and embed"): the pitch's link with COPY LINK, and EMBED, over the
+// winner card, which stays. A match against the computer, once shared, opens it with
+// its link alone (src/ui/share.js). BACK, Escape and a press outside close it.
+export function openShareCard(root, { link = null, embed = null }) {
   const status = h("p.sheet-status", {
     role: "status",
     "data-test": "share-status",
@@ -677,13 +673,12 @@ export function openShareCard(
         )
       : null,
     status,
-    h(
-      "div.card-pair",
-      reel ? reel.button("", { "data-test": "winner-reel" }) : null,
-      embed
-        ? button("EMBED", run(embed), "", { "data-test": "winner-embed" })
-        : null,
-    ),
+    embed
+      ? h(
+          "div.card-pair",
+          button("EMBED", run(embed), "", { "data-test": "winner-embed" }),
+        )
+      : null,
     h(
       "div.card-foot",
       button("BACK", close, "quiet", {
@@ -703,10 +698,6 @@ export function openShareCard(
   const quieted = [...root.children].filter((el) => el !== scrim && !el.inert);
   for (const el of quieted) el.inert = true;
   window.addEventListener("keydown", esc);
-  // the reel's own card opens over this one: close this one first
-  body
-    .querySelector("[data-test=winner-reel]")
-    ?.addEventListener("click", () => close(), { capture: true });
   requestAnimationFrame(() =>
     body.querySelector("button")?.focus({ preventScroll: true }),
   );

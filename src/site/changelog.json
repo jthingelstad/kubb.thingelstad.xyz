@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.24",
+    "date": "2026-12-14",
+    "engine": "3.0.5",
+    "notes": [
+      "Highlight reels are gone. Replays stay, and a match against a bot still gets its own link when you share it."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.23",
     "date": "2026-12-13",
     "engine": "3.0.5",

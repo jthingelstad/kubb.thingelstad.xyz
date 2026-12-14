@@ -36,7 +36,7 @@
 //
 // An id this client does not draw is the day (an engine newer than this page may
 // list more), and so is an id the engine does not list. Every surface that draws
-// a match (the game, its replay and embed, the reel and its stills on the server)
+// a match (the game, its replay and embed, the art tools)
 // draws it through one Stage (below). docs/SCENES.md.
 import { makeCourt } from "./court.js";
 import { makeMars } from "./mars.js";
@@ -84,7 +84,7 @@ const SWITCHED = new Set(Object.keys(MAKERS));
 
 // The names a player sees come from the engine's rows (pitch.optionRows); this
 // table is the same words for the places that have no engine at hand (the address
-// switch's checks, the reel's tests) and is held to the engine's by a test. The
+// switch's checks, the server's tests) and is held to the engine's by a test. The
 // stored ids of three are older than their names: day is Park, night Camping, neon
 // Techno (the owner, 2026-11-22: "Park camping and techno.").
 export const SCENE_NAMES = {
@@ -190,7 +190,7 @@ export function playbackProjectileIds(shown, recording) {
 }
 
 // A match drawn in its scene: the look, its effects (fed by the throw being
-// shown) and the controls' skin. One a game, replay or reel.
+// shown) and the controls' skin. One a game or replay.
 //   const stage = new Stage({ reduced, skin })  skin: also skin the page
 //   stage.use(id)                  the scene to draw ("day", unknown: day)
 //   stage.watch(rec)               a throw starts playing

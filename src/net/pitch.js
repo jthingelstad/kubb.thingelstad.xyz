@@ -130,10 +130,8 @@ import { gameInHash, gameLines } from "../replay/games.js";
 import { readTag, tagLink } from "./tags.js";
 import { gameEnded, gameStarted } from "./history.js";
 import { keepGuestGame } from "./guest-games.js";
-import { openEmbed, EMBED_ORIGIN, SITE_ORIGIN } from "../ui/embed.js";
-import { Reel } from "../ui/reel.js";
+import { openEmbed, EMBED_ORIGIN } from "../ui/embed.js";
 import { KID, levelShown } from "../game/kid-mode.js";
-import { reelFromPage } from "./reel.js";
 import { engineFor, majorMinor, withEngineFor } from "../engine/registry.js";
 import { UPDATE_WORDS } from "./update-words.js";
 import { sceneId, sceneName } from "../render/scenes.js";
@@ -320,7 +318,7 @@ export class Pitch {
   // env: { game, cards, ui, config, code, home, pitchUrl, apiUrl, sheet?, menu?,
   //        engines?, observe?, togoOff?, WebSocket?, fetch? }
   // pitchUrl: the pitch server (wss://...); apiUrl: the api over HTTPS (kept replays,
-  //   reels), "/api" on the site
+  //   shares), "/api" on the site
   // observe: /p/<code>?observe=1, an observer (docs/OBSERVER.md): joins to watch,
   //   never takes a side, the computer or the host, and never writes the document
   // pitches: socialOn("pitches") (2.1, docs/MULTIPLAYER.md "Finding a game"): join with
@@ -364,7 +362,6 @@ export class Pitch {
     this.arrivedOver = null; // the match number this browser first saw finished
     this.lastReplay = null; // the pitch's kept replay, for the lobby
     this.keptBefore = false; // the api kept a match from before the live pitch was wiped
-    this.reel = null; // the highlight reel of the last finished match (src/ui/reel.js)
     this.local = { n: null, seq: 0 }; // the match and action this browser holds
     this.head = null; // { seq, h }: the newest action this browser knows was committed
     this.match = null; // the match header (players, cpu, host, engine), for the seats
@@ -412,15 +409,6 @@ export class Pitch {
 
   async begin() {
     const { game, cards } = this;
-    // The pages function's og:video, written when this pitch's reel is done
-    // (backend/pages/pitch.mjs): the one honest way to know on load, because asking
-    // the api is what starts a render (src/net/reel.js).
-    this.pageReel = reelFromPage(
-      document.querySelector('meta[property="og:video"]')?.content,
-      this.code,
-      // a page written before the links moved names the site
-      [EMBED_ORIGIN, SITE_ORIGIN, location.origin],
-    );
     const kept = prefs.get("pitchOptions", {});
     game.newPractice(previewOptions(kept));
     if (!PITCH_CODE.test(this.code))
@@ -909,7 +897,6 @@ export class Pitch {
   // The api's code becomes this page's: its address, /p/<code>, without make= and open=
   takeCode(code) {
     this.code = code;
-    this.pageReel = null;
     try {
       const q = new URLSearchParams(location.search);
       q.delete("make");
@@ -1945,11 +1932,10 @@ export class Pitch {
 
   // ---------- a shared match ----------
 
-  // A match against the computer shared from a winner card (docs/REEL.md, backend/api
+  // A match against the computer shared from a winner card (docs/CHECKS.md, backend/api
   // `share`) is a sealed pitch: it is watched, never joined. Its page shows the finished
   // match from the api's kept replay, as a browser arriving after a pitch's end sees it:
-  // the result, WATCH REPLAY, the score sheet, EMBED and the reel. No lobby, seats or
-  // rematch. It never moves on, so the replay read here is the one its reel is made from.
+  // the result, WATCH REPLAY, the score sheet and EMBED. No lobby, seats or rematch.
   // join: an observer at a finished pitch the pitch server has since wiped (not sealed,
   // nobody on it; nothingToWatch) sees its kept match the same way, with JOIN THIS PITCH
   // (the lobby, where a new match can start) in place of a rematch.
@@ -1992,29 +1978,23 @@ export class Pitch {
       return;
     }
     // a shared match made on an engine the site no longer carries (or with a name
-    // the game did not make): the one sentence, and its reel, whose video needs no
-    // engine (docs/ENGINES.md "Looking back at a match")
+    // the game did not make): the one sentence (docs/ENGINES.md "Looking back at a
+    // match")
     if (why) {
       this.mode = "gone";
       this.note("sealed-refused", why);
       this.arrivedOver = r.n;
-      const reel = this.reelFor(r);
       this.cards.notice({
         kicker: `PITCH ${this.code}`,
         title: "Cannot replay this match",
         text: problemText(why),
-        actions: [
-          ...(reel && why === "old"
-            ? [["HIGHLIGHT REEL", () => reel.open?.(), "go"]]
-            : []),
-          ["HOME", this.home, reel && why === "old" ? "" : "go"],
-        ],
+        actions: [["HOME", this.home, "go"]],
         test: "sealed-old",
       });
       return;
     }
     this.sealed = r;
-    this.arrivedOver = r.n; // the page's og:video, if any, was written for this match
+    this.arrivedOver = r.n;
     this.note("sealed", r.n);
     this.game.whoActs = () => null;
     this.cards.who = () => null;
@@ -2028,27 +2008,20 @@ export class Pitch {
 
   // A kept match past the replay window (src/replay/window.js; the api answers
   // `expired` and the match's `result`, its names checked there): the result, the day
-  // it ended and one sentence, with its highlight reel when one was made (a video, which
-  // needs no engine). No engine is loaded and nothing is played.
+  // it ended and one sentence. No engine is loaded and nothing is played.
   showExpired({ join = false } = {}) {
     const kept = this.keptBeforeJoin;
     this.mode = "gone";
     this.note("expired", kept.sealed ? "sealed" : "kept");
     const n = Number.isInteger(kept.n) ? kept.n : null;
     if (n !== null) this.arrivedOver = n;
-    // only a reel the page already knows is done (its og:video): an expired replay
-    // starts no render
-    const reel = n !== null && this.pageReel ? this.reelFor({ n }) : null;
     this.cards.notice({
       kicker: `PITCH ${this.code}`,
       title: expiredTitle(kept.result),
       text: EXPIRED_REPLAY,
       actions: [
-        ...(reel ? [["HIGHLIGHT REEL", () => reel.open?.(), "go"]] : []),
-        ...(join
-          ? [["JOIN THIS PITCH", () => this.joinPitch(), reel ? "" : "go"]]
-          : []),
-        ["HOME", this.home, reel || join ? "" : "go"],
+        ...(join ? [["JOIN THIS PITCH", () => this.joinPitch(), "go"]] : []),
+        ["HOME", this.home, join ? "" : "go"],
       ],
       test: "replay-expired",
     });
@@ -2064,7 +2037,6 @@ export class Pitch {
       replay: () => this.watch(r),
       embed: () => this.showEmbed(),
       link: this.link,
-      reel: this.reelFor(r),
       first: true,
       // the kept replay passed names.check whole (replayIssue above)
       teams: teamsLine(r.players, (_, k, name) => name ?? playerDefault(k + 1)),
@@ -4179,9 +4151,6 @@ export class Pitch {
     const shareOpts = {
       embed: data ? () => this.showEmbed(m.n) : null,
       link: this.linkFor(m.n),
-      // a highlight reel of it (docs/REEL.md): with its replay only, and never of a
-      // Kid match (a 2.0 host's, on 1.13: src/game/kid-mode.js)
-      reel: data && !this.kidHere() ? this.reelFor(m) : null,
     };
     const rec = this.record;
     const house = !!this.room?.doc?.house;
@@ -4528,7 +4497,6 @@ export class Pitch {
       close: () => this.endReplay(),
       embed: () => this.showEmbed(data.n),
       link: this.linkFor(data.n, data.tag),
-      reel: this.reelFor(data),
       engine,
     });
     this.replay.start();
@@ -4547,15 +4515,7 @@ export class Pitch {
     openEmbed(this.ui, { game: this.game, code: this.code, n });
   }
 
-  // MAKE A HIGHLIGHT REEL: one Reel a finished match, shared by its winner card and
-  // its replay, so their buttons say the same. Each game of a pitch has its own reel
-  // (the owner, 2026-12-04: reels are per game, never across a pitch), asked for by
-  // its number. `m`: { n, hash } of the match. The
-  // replay in hand only decides that the button is shown: before asking, the card reads
-  // the api's kept replay afresh (src/net/reel.js). The page's own word that a reel is done is
-  // given only to the match this browser found finished on arriving: the page was
-  // written for that one, never for a match played after it loaded.
-  // The pitch's address, as its share card and reel card give it.
+  // The pitch's address, as its share card gives it.
   get link() {
     return `${EMBED_ORIGIN}/p/${this.code}`;
   }
@@ -4567,25 +4527,6 @@ export class Pitch {
     const t =
       tag ?? (n ? this.pitchGames?.find?.((l) => l.n === n)?.tag : null);
     return tagLink(EMBED_ORIGIN, t) ?? (n ? `${this.link}#${n}` : this.link);
-  }
-
-  reelFor(m) {
-    if (!this.apiUrl || !m) return null;
-    if (this.reel && this.reel.match?.n === m.n) return this.reel;
-    this.reel?.destroy();
-    this.reel = new Reel({
-      root: this.ui,
-      game: this.game,
-      code: this.code,
-      url: this.apiUrl,
-      n: Number.isInteger(m.n) && m.n > 0 ? m.n : null,
-      match: { n: m.n, hash: m.hash ?? null },
-      known: m.n === this.arrivedOver ? this.pageReel : null,
-      // the game's tag (3.0): its link is then /t/<TAG>
-      tag: m.tag ?? this.pitchGames?.find?.((l) => l.n === m.n)?.tag ?? null,
-      fetch: this.fetch ?? null,
-    });
-    return this.reel;
   }
 
   endReplay() {

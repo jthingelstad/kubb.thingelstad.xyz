@@ -1,7 +1,6 @@
 // The api function over plain HTTPS (backend/api/API.md): everything that is not live
 // play. A report (src/net/report.js), a match played in this browser (src/net/record.js),
-// a pitch's kept replay (src/replay/fetch.js), its highlight reel (src/net/reel.js) and a
-// shared match (src/net/share.js). On the site the base is `/api` on its own origin, so
+// a pitch's kept replay (src/replay/fetch.js) and a shared match (src/net/share.js). On the site the base is `/api` on its own origin, so
 // the CSP's `connect-src 'self'` covers it (docs/CLIENT.md "Talking to the servers").
 //
 //   const answer = await apiCall({ base: config.apiUrl, call: "report", body: { r } });

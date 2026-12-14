@@ -179,7 +179,7 @@ test("tags: each game of a pitch, a kept replay and a shared match carry their t
   );
   assert.equal(r.tag, "#K7QM3RXT");
   assert.equal(replayFrom({ v: 5, replay: { n: 1 } }, null).tag, null);
-  // POST share's answer: the reel card's link is then the game's tag's page
+  // POST share's answer: the link card's link is then the game's tag's page
   let s = shareStep(shareStart(), { type: "open" });
   s = { ...s, phase: "sending" };
   s = shareStep(s, {

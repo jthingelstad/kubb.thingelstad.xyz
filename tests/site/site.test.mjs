@@ -1542,7 +1542,6 @@ test("robots.txt: crawlers stay off per-match addresses, link previews do not", 
     "Disallow: /p/",
     "Disallow: /e/",
     "Disallow: /og/",
-    "Disallow: /reels/",
     "Disallow: /t/",
     "Disallow: /pitch/",
     "Disallow: /embed/",
@@ -1598,7 +1597,6 @@ test("robots.txt: crawlers stay off per-match addresses, link previews do not", 
     "/p/abcd2345?watch=1",
     "/e/abcd2345",
     "/og/abcd2345.png",
-    "/reels/abcd2345/wide.mp4",
   ])
     assert.ok(
       CRAWL_BLOCKED.some((b) => path.startsWith(b)),
@@ -1613,8 +1611,8 @@ test("/engine/ says what is true of old matches", () => {
   // engine's docs/VERSIONING.md "Playing together" (a match belongs to its
   // major.minor for its whole life) and "Carrying several engines" (the supported set
   // is the newest minor; a kept match from an engine no longer carried says it was
-  // made on an older version and cannot be replayed); a reel already made is a stored
-  // video (docs/ENGINES.md "Looking back at a match", tests/reel/engines.test.mjs).
+  // made on an older version and cannot be replayed: docs/ENGINES.md "Looking back at
+  // a match").
   const html = PAGES.find((p) => p.path === "/engine/").render({ config: {} });
   assert.ok(!html.includes("still plays back"));
   assert.ok(!html.includes("Old matches still work"));

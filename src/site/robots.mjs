@@ -2,9 +2,8 @@
 // robots from crawling the URL's for saved games and replays via robots.txt".
 //
 // Crawlers stay off every per-match address: a pitch, its saved game and replay
-// (/p/<code>), its embed (/e/<code>), its share image (/og/<code>.png), its
-// highlight videos (/reels/), a tag's page (/t/<TAG>, 3.0) and the shells those are
-// served from (/pitch/, /embed/, /tag/). The reading pages and /practice/ stay open, with the Sitemap.
+// (/p/<code>), its embed (/e/<code>), its share image (/og/<code>.png), a tag's page
+// (/t/<TAG>, 3.0) and the shells those are served from (/pitch/, /embed/, /tag/). The reading pages and /practice/ stay open, with the Sitemap.
 //
 // Link previews must keep working, and some preview fetchers obey robots.txt,
 // so they have a group of their own that allows everything. A crawler obeys only
@@ -20,7 +19,6 @@ export const CRAWL_BLOCKED = [
   "/p/",
   "/e/",
   "/og/",
-  "/reels/",
   "/t/",
   "/pitch/",
   "/embed/",

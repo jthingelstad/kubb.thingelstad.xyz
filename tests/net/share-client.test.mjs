@@ -19,7 +19,6 @@ import {
   shareView,
   shareable,
 } from "../../src/net/share.js";
-import { REEL_WORDS, askReel } from "../../src/net/reel.js";
 import { askReplay, fetchReplay } from "../../src/replay/fetch.js";
 import { Engine } from "../../src/engine/index.js";
 import { LOG_BUDGET, useRoomEngine } from "../../src/net/lobby.js";
@@ -29,7 +28,7 @@ import { checkShare } from "../../backend/reels/check.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { devReelEngines } from "../../tools/reels-dev.mjs";
 import { bundleLua, engineVersion } from "../../tools/lua-bundle.mjs";
-import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
+import { playSolo, soloSetup } from "../../tools/solo-match.mjs";
 import { namesOf } from "../../src/game/names.js";
 
 const sources = bundleLua();
@@ -62,7 +61,8 @@ test("share: the card's words have no em dash and name no device", () => {
   assert.ok(!all.includes("\u2014"), "no em dash");
   for (const device of ["iPhone", "iPad", "browser", "Playdate", "phone"])
     assert.ok(!all.includes(device), device);
-  assert.equal(SHARE_WORDS.share, "SHARE AND MAKE THE REEL");
+  assert.equal(SHARE_WORDS.share, "GET THE LINK");
+  assert.ok(!/reel/i.test(all), "no reel: the web makes none");
   assert.equal(SHARE_WORDS.notNow, "NOT NOW");
   // every why the server answers has its line
   for (const why of [
@@ -110,13 +110,13 @@ test("share: the name row starts with the match's name, else the device's", () =
   assert.equal(nameFromMatch(names, "not json", "Lucky Larch"), "Lucky Larch");
 });
 
-test("share: signed in with a profile, the reel carries its name, typed or made; an old engine's stand-in", () => {
+test("share: signed in with a profile, the shared match carries its name, typed or made; an old engine's stand-in", () => {
   assert.equal(profileShareName(names, null), null);
   assert.deepEqual(profileShareName(names, "Lucky Larch"), {
     name: "Lucky Larch",
     typed: false,
   });
-  // engine 3.0.1 on: a typed name is the reel's own (backend/reels/check.mjs)
+  // engine 3.0.1 on: a typed name is the shared match's own (backend/reels/check.mjs)
   assert.deepEqual(profileShareName(names, "King Thing"), {
     name: "King Thing",
     typed: false,
@@ -124,7 +124,7 @@ test("share: signed in with a profile, the reel carries its name, typed or made;
   assert.equal(
     nameProblem(names, "King Thing", "King Thing"),
     null,
-    "a name the reel takes",
+    "a name the share takes",
   );
   assert.equal(nameProblem(names, "King Thing"), "pick", "not the profile's");
   assert.equal(nameProblem(names, "x", "x"), "pick", "not a name's shape");
@@ -228,7 +228,7 @@ test("share: a match plainly too long is known here, before anything is sent", (
 
 // ---------- the card's states ----------
 
-test("share: SHARE goes to checking, and a code hands over to the reel", () => {
+test("share: GET THE LINK goes to checking, and a code hands over to the link", () => {
   const s = run([send]);
   assert.equal(s.phase, "sending");
   const v = shareView(s);
@@ -309,7 +309,6 @@ test("share: opened again, a refusal that may pass later starts over; a final on
 let server;
 let plain; // an api with no check: sharing unavailable
 const servers = [];
-const reels = []; // the renders the api started
 const quiet = () => {};
 
 async function serve(opts = {}) {
@@ -336,7 +335,6 @@ const realChecker = async (g) => {
 before(async () => {
   server = await serve({
     reelEngines: devReelEngines(),
-    startReel: async (job) => void reels.push(job),
     shareChecker: realChecker,
   });
   plain = await serve({ reelEngines: devReelEngines() });
@@ -393,7 +391,7 @@ test("share (server): a match gets a code, and the same match again the same cod
   assert.notEqual(other.code, one.code);
 });
 
-test("share (server): the shared code reads as a finished pitch's replay, and its reel can be asked", async () => {
+test("share (server): the shared code reads as a finished pitch's replay; a reel asked for is unavailable", async () => {
   assert.ok(sharedCode);
   const r = await fetchReplay({ ...at(server), code: sharedCode });
   assert.ok(r, "the replay");
@@ -402,10 +400,19 @@ test("share (server): the shared code reads as a finished pitch's replay, and it
     server.api.store.items.get(`pitch#${sharedCode}|replay`).v,
   );
   assert.equal(r.players.A[0].name, "Lucky Larch");
-  const reel = await askReel({ ...at(server), code: sharedCode, v: r.kept });
-  assert.equal(reel.v, r.kept);
-  assert.equal(reel.reel?.state, "rendering", JSON.stringify(reel));
-  assert.equal(reels.at(-1).room, sharedCode);
+  // the reels went in web 3.0.24: what an older app asking for one is answered
+  const res = await fetch(`${server.apiUrl}/reel`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ pitch: sharedCode, v: r.kept }),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    pitch: sharedCode,
+    v: 0,
+    reel: null,
+    why: "unavailable",
+  });
 });
 
 // The old rooms server refused a join on a sealed room; the pitch server knows nothing of
@@ -508,10 +515,4 @@ test("share (server): each refusal shows its line", async () => {
   got = await shown({ apiUrl: "http://127.0.0.1:9/api" }, message());
   assert.equal(got.view.text, SHARE_WORDS.offline);
   assert.equal(got.view.retry, true);
-});
-
-test("share: the reel card's words are the reel's own once shared", () => {
-  // the hand-over keeps one set of words: the button's while checking is the reel's
-  assert.equal(REEL_WORDS.make, "MAKE A HIGHLIGHT REEL");
-  assert.equal(REEL_WORDS.making, "MAKING YOUR REEL");
 });

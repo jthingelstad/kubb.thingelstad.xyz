@@ -1133,9 +1133,9 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
     const level = opponentAction(o.computer);
     if (level) count.action(level);
   };
-  // MAKE A HIGHLIGHT REEL on the winner card: the match is shared (with the name picked
-  // on the share card) only when that card's SHARE is pressed (src/ui/share.js). Not
-  // while watching the computer against itself (docs/REEL.md), nor in practice.
+  // SHARE on the end card: the match is shared (with the name picked on the share card)
+  // only when that card's GET THE LINK is pressed (src/ui/share.js). Not while watching
+  // the computer against itself (docs/CHECKS.md), nor in practice.
   let share = null;
   // the Backyard lobby (3.0 polish, src/ui/backyard.js): you and bots, this device
   const options = () =>
@@ -1278,7 +1278,7 @@ function startSolo(game, cards, { sheet, record, recording, menu, asked }) {
   };
   // The end card of a match on this device (src/ui/end-card.js): the Backyard's head,
   // the sides from the match's start, SHARE (the share card, which makes the match's
-  // link and its reel), REPLAY (the match played again here, src/replay/player.js) and
+  // link), REPLAY (the match played again here, src/replay/player.js) and
   // PLAY AGAIN (the Backyard). A face opens that player's sheet.
   const soloEnd = (need, { share: sh, overSnap, overTrail, extras }) => {
     const signed = profileSignedIn() === true;
