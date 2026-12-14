@@ -1,6 +1,24 @@
 [
   {
     "part": "web",
+    "version": "3.1.0",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "Aim at a close group from the advantage line and hit the marks for a low, hard throw. Pull farther for more speed or raise the arc for a touch shot."
+    ]
+  },
+  {
+    "part": "engine",
+    "version": "3.1.0",
+    "date": "2026-12-14",
+    "throws": "changed",
+    "notes": [
+      "Short throws now start lower and carry more speed into a group. Pulling harder on a drive keeps the baton low."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.28",
     "date": "2026-12-14",
     "engine": "3.0.5",

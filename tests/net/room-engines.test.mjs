@@ -79,11 +79,11 @@ const iphone20 = { engine: "1.13+engines", engines: ["1.13"] };
 // the 2.1.2 TestFlight apps (build 675): 2.1, with 1.13 beside it
 const iphone212 = { engine: "2.1+engines", engines: ["2.1", "1.13"] };
 
-test("this checkout carries 3.0, with 2.1 and 1.13 live beside it for the 2.1.2 and 2.0 apps", () => {
-  assert.equal(ENGINE, "3.0");
+test("this checkout carries 3.1 with 3.0, 2.1 and 1.13 live", () => {
+  assert.equal(ENGINE, "3.1");
   assert.deepEqual(
     engines.map((e) => e.mm),
-    ["3.0", "2.1", "1.13"],
+    ["3.1", "3.0", "2.1", "1.13"],
   );
   assert.equal(newest.version, engines[0].version);
   // a match of an engine not registered is looked up on the newest (and refused to play)
@@ -92,11 +92,11 @@ test("this checkout carries 3.0, with 2.1 and 1.13 live beside it for the 2.1.2 
   // what a page says of itself: its engines, newest first, and no app version
   // since 3.0.3 the whole version, and that it takes bot names
   assert.deepEqual(page, {
-    engine: "3.0.5+engines",
-    engines: ["3.0", "2.1", "1.13"],
+    engine: "3.1.0+engines",
+    engines: ["3.1", "3.0", "2.1", "1.13"],
     features: ["botNames"],
   });
-  assert.deepEqual(carriedBy(page), ["3.0", "2.1", "1.13"]);
+  assert.deepEqual(carriedBy(page), ["3.1", "3.0", "2.1", "1.13"]);
   // what a shared match offers: 1.5's checks, 1.7's sliced throws, 1.8's ground and
   // 1.9's transfer
   for (const f of [
@@ -112,19 +112,24 @@ test("this checkout carries 3.0, with 2.1 and 1.13 live beside it for the 2.1.2 
     assert.ok(newest.has(f), f);
   // the pitch is fixed for the match (engine 1.10.0): no groundDelta
   assert.equal(newest.has("groundDelta"), false);
-  assert.equal(pitchFeatures("3.0").togoBlind, true);
-  assert.equal(pitchFeatures("3.0").engine, "3.0");
+  assert.equal(pitchFeatures("3.1").togoBlind, true);
+  assert.equal(pitchFeatures("3.1").engine, "3.1");
   // the pitch's fields apart from the game's (3.0)
-  assert.equal(pitchFeatures("3.0").pitchFixed, true);
-  // an engine not loaded (2.1 and 1.13 are loaded only when a pitch plays on them)
+  assert.equal(pitchFeatures("3.1").pitchFixed, true);
+  // an engine not loaded (3.0, 2.1 and 1.13 are loaded only when a pitch plays on them)
   // says nothing
-  for (const mm of ["2.1", "1.13", "1.9", "1.8", "1.7", "1.5", "1.4"])
+  for (const mm of ["3.0", "2.1", "1.13", "1.9", "1.8", "1.7", "1.5", "1.4"])
     assert.deepEqual(pitchFeatures(mm), {});
 });
 
-test("a pitch with a 2.0 iPhone plays 1.13, with a 2.1.2 one 2.1; web tabs alone play 3.0", () => {
+test("a pitch with a 2.0 iPhone plays 1.13, with a 2.1.2 one 2.1; web tabs alone play 3.1", () => {
   const two = [member("a", page), member("b", page)];
-  assert.equal(roomEngineFor(doc, two, "a").engine, "3.0");
+  assert.equal(roomEngineFor(doc, two, "a").engine, "3.1");
+  const staged = [
+    member("a", page),
+    member("b", { engine: "3.0.4+engines", engines: ["3.0", "1.13"] }),
+  ];
+  assert.equal(roomEngineFor(doc, staged, "a").engine, "3.0");
   const phone = [member("a", page), member("b", iphone20)];
   assert.equal(roomEngineFor(doc, phone, "a").engine, "1.13");
   assert.equal(roomEngineFor(doc, phone, "b").engine, "1.13");
@@ -134,7 +139,7 @@ test("a pitch with a 2.0 iPhone plays 1.13, with a 2.1.2 one 2.1; web tabs alone
   // an iPhone watching does not hold the pitch back
   assert.equal(
     roomEngineFor(doc, [...two, member("w", iphone20)], "a").engine,
-    "3.0",
+    "3.1",
   );
 });
 
