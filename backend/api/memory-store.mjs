@@ -19,6 +19,8 @@ function replayOf(r) {
     checked: r.checked ?? null,
     accounts: r.accounts ?? null,
     badge: r.badge ?? null,
+    // the emotes kept with the match, as served (API.md "Emotes"), or null
+    emotes: r.emotes ?? null,
     exp: r.exp,
   };
 }
@@ -137,6 +139,7 @@ export function memoryStore({ now = Date.now } = {}) {
         level,
         accounts = null,
         badge = null,
+        emotes = null,
         social = false,
         exp,
       },
@@ -152,6 +155,7 @@ export function memoryStore({ now = Date.now } = {}) {
           level,
           ...(accounts ? { accounts } : {}),
           ...(badge ? { badge } : {}),
+          ...(emotes ? { emotes } : {}),
           ...(social ? { social: true } : {}),
           exp,
         },

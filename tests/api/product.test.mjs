@@ -59,6 +59,7 @@ test("the whole list: every action and the fields it may carry", () => {
       "tag-lookup": ["kind"],
       watch: ["on"],
       "watch-push": ["watchers", "pushed", "devices", "gone"],
+      "emote-buy": ["tier", "emote", "outcome"],
     },
   );
   // nothing on the list can say who or which pitch

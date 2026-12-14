@@ -420,9 +420,15 @@ export function createApi({
         ? { expired: true, n: item.n ?? null, result: resultOfKept(item) }
         : {}),
     });
+    // the emotes kept with the match (API.md "Emotes"), beside the replay and never in
+    // it, when there are any: JSON the push receiver wrote, without who sent them
+    const emotes =
+      item && !expired && typeof item.emotes === "string"
+        ? `,"emotes":${item.emotes}`
+        : "";
     return raw(
       200,
-      `${head.slice(0, -1)},"replay":${item && !expired ? item.data : "null"}}`,
+      `${head.slice(0, -1)}${emotes},"replay":${item && !expired ? item.data : "null"}}`,
     );
   }
 

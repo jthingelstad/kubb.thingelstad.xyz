@@ -14,6 +14,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NAMES } from "../pitch-server/names.mjs";
+import { keptEmotesOf, tallyOf } from "./emotes.mjs";
 import {
   ApiError,
   LIMITS,
@@ -115,7 +116,13 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
       k,
       topic,
       sent,
-      body: { pitch, people: body.people, accounts },
+      body: {
+        pitch,
+        people: body.people,
+        accounts,
+        // emotes sent while no match ran (API.md "Emotes"): checked, never refused
+        tally: tallyOf(body.tally),
+      },
     };
   }
   if (!int(body.n, 1)) bad("`body.n` must be the match number.");
@@ -169,6 +176,10 @@ export function readPush(text, idempotencyKey, limits = LIMITS) {
         accounts: accountsOf(body.accounts),
         badge: badgeOf(body),
         watched: watchedOf(body.watched),
+        // the emotes kept with the match and those sent between matches (API.md
+        // "Emotes"): checked, what does not pass left out, never refused
+        emotes: keptEmotesOf(body.emotes),
+        tally: tallyOf(body.tally),
       },
     };
   }

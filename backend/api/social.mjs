@@ -59,6 +59,7 @@ import {
 export { LEVEL_IDS, seatsOfMatch, deviceSource, logKey, pitchSource };
 import { countGame, receipt, openGate, closed } from "./social-writes.mjs";
 import { botName } from "../bot-name.mjs";
+import { createEmotes, topUsed } from "./emotes.mjs";
 import { replayOpen } from "../../src/replay/window.js";
 
 export const SOCIAL_LIMITS = Object.freeze({
@@ -898,8 +899,14 @@ export function createSocial({
       };
     pitch.on = await onNow(code);
     pitch.players = isQuick(row) ? [] : await regularsOf(code);
+    // its three most used emotes (API.md "Emotes")
+    pitch.emotes = await pitchEmotes(code);
     return pitch;
   }
+
+  // A pitch's three most used emotes, [{ id, count }], from its `emote-use` row.
+  const pitchEmotes = async (code) =>
+    topUsed(await store.get(`pitch#${code}`, "emote-use"));
 
   // How many are on a pitch now (players and watchers), from the live read (API.md
   // "The list of pitches"), or null when there is no live read.
@@ -2179,6 +2186,7 @@ export function createSocial({
       "badge",
       "made#",
       "played#",
+      "emote-use",
     );
     const row = (sk) => rows.find((r) => r.sk === sk) ?? null;
     const mail = row("email");
@@ -2222,6 +2230,8 @@ export function createSocial({
         pitchList: list,
         pitchesTotal: total,
         ...(withYou ? { withYou } : {}),
+        // its three most used emotes (API.md "Emotes")
+        emotes: topUsed(row("emote-use")),
       },
     };
   }
@@ -2246,6 +2256,7 @@ export function createSocial({
         join,
         ...(join ? { code } : {}),
         players: await regularsOf(code),
+        emotes: await pitchEmotes(code),
       },
     };
   }
@@ -2683,7 +2694,12 @@ export function createWatch({
     );
   }
 
-  return { lobby, keep, verified, record, opened };
+  // A push's emotes counted onto each sender's account and the pitch, once a push key
+  // (emotes.mjs count, API.md "Emotes")
+  const emotes = createEmotes({ store, now, log, did });
+  const countEmotes = (push) => emotes.count(push);
+
+  return { lobby, keep, verified, record, opened, countEmotes };
 }
 
 const HEADERS = {

@@ -25,7 +25,9 @@
 //                         replay items too) is each seat's account as the keep named
 //                         them ({ A: [acct | null], B }, PROTOCOL.md section 3b): kept for
 //                         badges, never served; so is `badge` ({ host?, series?, seats? },
-//                         push.mjs badgeOf, API.md "Badges"). A pitch made again under its code
+//                         push.mjs badgeOf, API.md "Badges"). `emotes` (on all three): the
+//                         emotes kept with the match, as served (JSON text without who sent
+//                         them, API.md "Emotes"). A pitch made again under its code
 //                         replaces an older `made`'s game n, never a newer. A year.
 //                         `checked` { v, ok } on both: the verdict on the match's result
 //                         (putChecked, API.md "Verified results").
@@ -108,6 +110,8 @@ function replayOf(item) {
     // for badges, never served (API.md "Badges")
     accounts: item.accounts ?? null,
     badge: item.badge ?? null,
+    // the emotes kept with the match, as served (API.md "Emotes"), or null
+    emotes: item.emotes ?? null,
     exp: item.exp,
   };
 }
@@ -465,6 +469,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
         level,
         accounts = null,
         badge = null,
+        emotes = null,
         social = false,
         exp,
       },
@@ -481,6 +486,7 @@ export function dynamoStore({ client, table, now = Date.now }) {
           ...(level ? { level } : {}),
           ...(accounts ? { accounts } : {}),
           ...(badge ? { badge } : {}),
+          ...(emotes ? { emotes } : {}),
           ...(social ? { social: true } : {}),
         },
         {

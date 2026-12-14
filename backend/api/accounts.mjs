@@ -52,6 +52,7 @@ import {
 } from "./tags.mjs";
 import { TYPED_LIMITS, createTypedNames } from "./typed-names.mjs";
 import { createSheets } from "./sheets.mjs";
+import { createEmotes, withCardBits } from "./emotes.mjs";
 
 // The sign-in mail (signin-mail.mjs), exported here as before.
 export { signinMail };
@@ -130,6 +131,9 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/export": ["GET"],
   "/account/badges": ["GET"],
   "/account/chips": ["GET"],
+  "/account/emotes": ["GET"],
+  "/account/emotes/buy": ["POST"],
+  "/account/emotes/fav": ["PUT"],
   "/account/claim": ["POST"],
   "/account/sheet": ["GET"],
   "/places": ["GET"],
@@ -261,6 +265,9 @@ export function createAccounts({
   // a game's score sheet (sheets.mjs): { readGame, renderSheet, engines }; without
   // them a sheet that has to be made answers 503 unavailable
   sheets = null,
+  // emotes (emotes.mjs, API.md "Emotes"): createEmotes's options (the tests' `chipsOn`);
+  // emotes are open wherever chips are (badges with chips)
+  emotes: emoteOptions = {},
   limits = ACCOUNT_LIMITS,
   socialLimits = SOCIAL_LIMITS,
   now = Date.now,
@@ -281,6 +288,10 @@ export function createAccounts({
     });
   // tags (tags.mjs, API.md "Tags"): an account's, a lasting pitch's, a kept game's
   const tags = createTags({ store, now });
+  // emotes (emotes.mjs, API.md "Emotes"): bought with chips, so only where chips are
+  const emotes = badges?.chips
+    ? createEmotes({ store, now, log, did, ...emoteOptions })
+    : null;
 
   // ---------- limits ----------
 
@@ -893,8 +904,11 @@ export function createAccounts({
   }
 
   async function get(req) {
-    const { acct } = await signedIn(req);
-    return json(200, answer(acct));
+    const { id, acct } = await signedIn(req);
+    const out = answer(acct);
+    // the player's three most used emotes, for their own profile (API.md "Emotes")
+    if (emotes) out.account.emotes = await emotes.top(`acct#${id}`);
+    return json(200, out);
   }
 
   async function card(req, msg) {
@@ -982,7 +996,18 @@ export function createAccounts({
     } catch (error) {
       failed("card pitches", error);
     }
-    const card = signCard(
+    // the emotes the player owns (API.md "Emotes"), the free eight included: a card
+    // that cannot read them goes with the free eight
+    let owned = null;
+    if (emotes) {
+      try {
+        owned = await emotes.cardBits(id);
+      } catch (error) {
+        failed("card emotes", error);
+        owned = emotes.freeBits;
+      }
+    }
+    const signed = signCard(
       {
         acct: id,
         name,
@@ -998,12 +1023,15 @@ export function createAccounts({
         ...(pitchNames.length ? { p: pitchNames } : {}),
         // the player's tag (API.md "Tags")
         ...(acct.tag ? { t: acct.tag } : {}),
+        ...(owned ? { e: owned } : {}),
         iat,
         exp,
       },
       key,
       (k, text) => createHmac("sha256", k).update(text).digest(),
     );
+    // signCard keeps only the fields it knows: `e` is added after it
+    const card = owned ? withCardBits(signed, owned, key) : signed;
     return json(200, { card, expires: exp * 1000 });
   }
 
@@ -1101,6 +1129,8 @@ export function createAccounts({
       ...(badges ? { badges: await badges.mine(id) } : {}),
       // the balance and every payment (API.md "Chips")
       ...(badges?.chips ? { chips: await badges.chips.exportOf(id) } : {}),
+      // the emotes owned, the favorites and the counts (API.md "Emotes")
+      ...(emotes ? { emotes: await emotes.exportOf(id) } : {}),
     });
     return withHeaders(res, {
       "content-disposition":
@@ -1209,6 +1239,34 @@ export function createAccounts({
     return json(200, await badges.chips.mine(id));
   }
 
+  // ---------- emotes (emotes.mjs, API.md "Emotes") ----------
+
+  const emotesOn = () => {
+    if (!emotes) throw new ApiError("badges-off", "Badges are not open yet.");
+  };
+
+  // GET account/emotes: what the player owns, the favorites, the prices, the balance and
+  // the counts
+  async function emotesRoute(req) {
+    emotesOn();
+    const { id } = await signedIn(req);
+    return json(200, await emotes.mine(id));
+  }
+
+  // POST account/emotes/buy { id }
+  async function buyRoute(req, msg) {
+    emotesOn();
+    const { id } = await signedIn(req);
+    return json(200, await emotes.buy(id, msg.id));
+  }
+
+  // PUT account/emotes/fav { fav: [<id>] }
+  async function favRoute(req, msg) {
+    emotesOn();
+    const { id } = await signedIn(req);
+    return json(200, await emotes.setFav(id, msg.fav));
+  }
+
   async function claimRoute(req, msg) {
     badgesOn();
     const { id } = await signedIn(req);
@@ -1260,6 +1318,7 @@ export function createAccounts({
       if (path === "/account/export") return exportRoute(req);
       if (path === "/account/badges") return badgesRoute(req);
       if (path === "/account/chips") return chipsRoute(req);
+      if (path === "/account/emotes") return emotesRoute(req);
       if (path === "/account/sheet") return sheetRoute(req);
       if (path === "/places") return placesRoute(req);
     }
@@ -1299,6 +1358,10 @@ export function createAccounts({
         return devicePoll(req, msg);
       case "/account/claim":
         return claimRoute(req, msg);
+      case "/account/emotes/buy":
+        return buyRoute(req, msg);
+      case "/account/emotes/fav":
+        return favRoute(req, msg);
     }
     fail("not-found", "There is nothing here.");
   }
