@@ -54,6 +54,8 @@ import {
   validEmail,
 } from "../net/account.js";
 import { mountTurnstile } from "../net/turnstile.js";
+import { chipsShown } from "../net/chips.js";
+import { chipsSection } from "./chips.js";
 
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
@@ -739,6 +741,10 @@ export function accountSection({
   // the pitch record's calls (src/net/finding.js findingApi), while pitches are on
   // (socialOn("pitches")): the profile's Pitches show
   pitches = null,
+  // chips (src/net/chips.js chipsApi), while badges are on: the Chips section shows
+  // under the shelf while socialOn("chips"), or for an account the api lets see them
+  // first (its answer's `preview`)
+  chips = null,
   // no longer needed: every scene's picture is src/ui/scene-picture.js's
   game = null,
   // a pitch's link from its code (the page's local overrides carried)
@@ -750,6 +756,7 @@ export function accountSection({
   let account;
   let mine = null; // the api's badges answer, once in
   let listed = null; // account/pitches (3.0), once in
+  let earned = null; // account/chips, once in
   const said = status("account-status");
   const listeners = new Set();
 
@@ -838,6 +845,12 @@ export function accountSection({
           onBadge: (id) => openBadges(root, { list, mine, start: id }),
         }),
       );
+    }
+    if (chips && chipsShown(earned, socialOn("chips"))) {
+      const named = new Map(
+        (badgeList()?.badges ?? []).map((b) => [b.id, b.name]),
+      );
+      parts.push(chipsSection(earned, { badgeName: (id) => named.get(id) }));
     }
     if (pitches && listed) {
       const rows = playedMost(listed, PROFILE_PITCHES);
@@ -988,6 +1001,7 @@ export function accountSection({
   // and an earlier account's late answer is dropped.
   let pitchesFor = 0;
   function loadPitches(acc) {
+    loadChips(acc);
     const ask = ++pitchesFor;
     listed = null;
     if (!acc || !pitches) return;
@@ -996,6 +1010,22 @@ export function accountSection({
       .then((list) => {
         if (ask !== pitchesFor) return;
         listed = list;
+        if (account) draw();
+      })
+      .catch(() => {});
+  }
+
+  // Chips the same way, one account's at a time.
+  let chipsFor = 0;
+  function loadChips(acc) {
+    const ask = ++chipsFor;
+    earned = null;
+    if (!acc || !chips) return;
+    chips
+      .mine()
+      .then((answer) => {
+        if (ask !== chipsFor) return;
+        earned = answer;
         if (account) draw();
       })
       .catch(() => {});

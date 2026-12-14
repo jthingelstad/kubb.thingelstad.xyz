@@ -57,6 +57,9 @@ export async function apiCall({
   // "omit" for every call but the account's, which carry the sign-in cookie on the
   // page's own origin (src/net/account.js: "same-origin")
   credentials = "omit",
+  // more request headers, such as the player's time zone on an account's calls
+  // (src/net/chips.js zoneHeaders)
+  headers = {},
 }) {
   if (!base || !fetch)
     throw new ApiError("unavailable", "The server cannot be reached here.");
@@ -72,7 +75,10 @@ export async function apiCall({
   try {
     res = await fetch(apiUrlFor(base, call, query), {
       method: verb,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
+      headers: {
+        ...headers,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
       body: body === undefined ? undefined : asciiJson(body),
       signal: ctl?.signal,
       credentials,
