@@ -67,20 +67,30 @@ tiers), checked against the catalog by `npm run check`.
   `owned` lists the bought ones (the free eight are implied); `fav` is at most eight owned
   ids, in order.
 - `GET /api/account/emotes`: `{ catalogRevision, owned, fav, prices, balance, used }`, where
-  `owned` includes the free eight and `used` is the player's counts.
+  `owned` includes the free eight, `fav` is `[]` until the player chooses any, and `used`
+  is the player's counts.
 - `POST /api/account/emotes/buy` `{ id }`: one atomic write that checks the chips row's
   balance, takes the price off, adds the emote to `owned` and writes a ledger row
-  `chips#<at>#e#<id>` with the negative amount. Buying one already owned charges nothing and
-  answers as a success. Too few chips is `409 chips`.
-- `PUT /api/account/emotes/fav` `{ fav: [<id>] }`: at most eight, each owned.
+  `chips#<at>#e#<id>` with the negative amount, and answers `{ bought, ...the GET answer }`.
+  Buying one already owned (a free one too) charges nothing and answers as a success with
+  `bought: false`. An unknown id is `400 bad-emote`, too few chips `409 chips`, and the shop
+  shut (the `social.chips` switch off and the account's tag not a preview tag) `403
+chips-off`.
+- `PUT /api/account/emotes/fav` `{ fav: [<id>] }`: at most eight, each owned, none twice;
+  else `400 bad-fav`.
 - **The card carries what you own.** The card token (API.md "The card token") adds `e`, the
-  owned emotes as a bit set over `n` (bit `n - 1`), base64url. After a purchase the client
-  asks for a new card and joins again, so the pitch knows.
+  owned emotes, the free eight included, as a bit set over `n` (bit `n - 1`), base64url
+  without padding: emote `n` is in byte `floor((n - 1) / 8)` at bit `(n - 1) % 8`, least
+  significant bit first, and trailing zero bytes are left off (a reader takes a byte past
+  the end as zero). After a purchase the client asks for a new card and joins again, so the
+  pitch knows.
 - **Counting.** The api counts from what the pitch server sends: the `emotes` of each kept
   game and the `tally` of emotes sent between games. A player's counts are in
-  `acct#<id>/emote-use`, a pitch's in its pitch record; a profile answer and a pitch card
-  answer carry `emotes: [{ id, n }]`, the top three. The api logs no line that says who sent
-  what.
+  `acct#<id>/emote-use`, a pitch's beside its pitch record (`pitch#<code>/emote-use`, only
+  for a pitch with a record), each counted once a push however often it is sent. A profile
+  answer and a pitch card answer carry `emotes: [{ id, count }]`, the top three (`count`,
+  not `n`, which is an emote's number in the catalog). The api logs no line that says who
+  sent what.
 - The account's export carries its emotes and counts; leaving deletes them.
 
 ## On the pitch (the pitch server)
