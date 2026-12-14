@@ -1,3 +1,4 @@
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { execFile as execFileCallback } from "node:child_process";
@@ -22,6 +23,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, "../source");
 const output = join(here, "../../../public/art/emotes");
 const qa = join(here, "../review");
+const bubbleShells = {
+  opponent: "bubbles/bubble-opponent.png",
+  you: "bubbles/bubble-you.png",
+  spectator: "bubbles/bubble-spectator.png",
+  collection: "bubbles/bubble-collection.png",
+};
 const runtimeManifest = join(output, "catalog.json");
 const namedIds = process.argv.slice(2);
 const wanted = new Set(namedIds.length ? namedIds : roster.map(({ id }) => id));
@@ -74,6 +81,27 @@ const browser = await chromium.launch({
 
 const digest = (contents) =>
   createHash("sha256").update(contents).digest("hex");
+// Use the straight half of each vertical shell. The corners, shadow and
+// transparent margins then register exactly with the three match bubbles.
+async function buildCollectionBubble() {
+  const { width, height } = widths;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  const middle = Math.floor(height / 2);
+  for (const [file, y, h] of [
+    [bubbleShells.you, 0, middle],
+    [bubbleShells.opponent, middle, height - middle],
+  ]) {
+    const layer = await loadImage(join(output, file));
+    assert.equal(layer.width, width);
+    assert.equal(layer.height, height);
+    ctx.drawImage(layer, 0, y, width, h, 0, y, width, h);
+  }
+  await writeFile(
+    join(output, bubbleShells.collection),
+    canvas.toBuffer("image/png"),
+  );
+}
 function timing(png) {
   const delays = [];
   let animation;
@@ -266,19 +294,26 @@ try {
 const emotes = roster.flatMap(({ id }) =>
   previousRecords.has(id) ? [previousRecords.get(id)] : [],
 );
+await buildCollectionBubble();
+const shells = await Promise.all(
+  Object.entries(bubbleShells).map(async ([role, path]) => [
+    role,
+    path,
+    digest(await readFile(join(output, path))),
+  ]),
+);
 const meta = {
   schemaVersion: standard.schemaVersion,
   catalogRevision: digest(
-    JSON.stringify(emotes.map(({ id, revision }) => [id, revision])),
+    JSON.stringify({
+      shells,
+      emotes: emotes.map(({ id, revision }) => [id, revision]),
+    }),
   ).slice(0, 12),
   artboard: { ...standard.artboard, raster: widths },
   playback: standard.playback,
   bubbleRect: standard.bubble,
-  bubbleShells: {
-    opponent: "bubbles/bubble-opponent.png",
-    you: "bubbles/bubble-you.png",
-    spectator: "bubbles/bubble-spectator.png",
-  },
+  bubbleShells,
   button: {
     asset: "button.png",
     accessibleName: "Emotes",
