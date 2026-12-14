@@ -39,6 +39,7 @@ import { openSheet, knownLines } from "../ui/sheet.js";
 import { tagLine } from "../ui/tag-line.js";
 import { fetchReplay } from "./fetch.js";
 import { EmotePlaces } from "../ui/emotes.js";
+import { socialReady } from "../net/social.js";
 import {
   emotesOn,
   emoteCatalog,
@@ -262,19 +263,18 @@ export class ReplayPlayer {
 
   // ---------- emotes ----------
 
+  // Once the switch has answered (the embed asks too, keeping nothing: src/main.js)
   startEmotes() {
-    if (
-      !emotesOn() ||
-      !Array.isArray(this.data?.emotes) ||
-      !this.data.emotes.length
-    )
-      return;
-    this.places = new EmotePlaces();
-    this.root.append(this.places.el);
-    emoteCatalog()
-      .load()
+    if (!Array.isArray(this.data?.emotes) || !this.data.emotes.length) return;
+    socialReady()
+      .then(() => {
+        if (!this.saved || this.places || !emotesOn()) return null;
+        this.places = new EmotePlaces();
+        this.root.append(this.places.el);
+        return emoteCatalog().load();
+      })
       .then((cat) => {
-        if (!this.saved || !cat) return;
+        if (!this.saved || !this.places || !cat) return;
         this.emotes = replayEmotes(this.data.emotes, cat);
         this.emotesFrom(this.info?.i ?? 0);
       });

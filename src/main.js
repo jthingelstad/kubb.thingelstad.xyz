@@ -156,8 +156,10 @@ const config = readConfig();
 // another site's frame (the embed keeps nothing).
 if (config.mode !== "embed") await takeOldStorage();
 // The social release's switches (src/net/social.js): one ask of /versions.json, every
-// part off until it answers, and off on any failure. Never in the embed.
-if (config.mode !== "embed") {
+// part off until it answers, and off on any failure. The embed asks too, for the one
+// part it shows (a replay's emotes), and keeps nothing.
+if (config.mode === "embed") startSocial({ keep: false });
+else {
   startSocial();
   // the served badge list (/badges.json, src/net/badge-list.js) once badges are on: the
   // board, a player's sheet (an observer's too) and the moment draw from it

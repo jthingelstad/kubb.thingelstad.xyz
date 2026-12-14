@@ -85,3 +85,55 @@ test("the shop: balance, every emote with its price, BUY asks once", async () =>
     "Buy Timber for 1,000 chips?",
   );
 });
+
+test("a star made while a save is out is kept and sent next", async () => {
+  const root = document.createElement("div");
+  let mine = {
+    owned: [...FREE],
+    fav: [],
+    prices: { beginner: 250, club: 1000, pro: 2500, flags: 250 },
+    balance: 0,
+    used: {},
+  };
+  const sent = [];
+  const waiting = [];
+  const api = {
+    mine: async () => mine,
+    buy: async () => mine,
+    // each save answers only when the test lets it
+    setFav: (fav) => {
+      sent.push(fav);
+      return new Promise((done) =>
+        waiting.push(() => done((mine = { ...mine, fav }))),
+      );
+    },
+  };
+  const catalog = createEmoteCatalog({
+    fetch: async () => ({ ok: true, json: async () => RAW }),
+  });
+  openEmoteShop(root, { api, catalog, page: false });
+  await settle();
+  await settle();
+  const starOf = (id) =>
+    [...root.querySelectorAll(".emote-item")]
+      .find((i) => i.dataset.emote === id)
+      .querySelector("[data-test=emote-star]");
+  starOf(FREE[0]).dispatch("click");
+  await settle();
+  assert.deepEqual(sent, [[FREE[0]]]);
+  // the second star while the first save is out
+  starOf(FREE[1]).dispatch("click");
+  await settle();
+  assert.equal(sent.length, 1, "one save at a time");
+  // the first answer comes back: the second star stays on screen
+  waiting.shift()();
+  await settle();
+  assert.equal(starOf(FREE[1]).getAttribute("aria-pressed"), "true");
+  // and the next save sends both
+  assert.deepEqual(sent[1], [FREE[0], FREE[1]]);
+  waiting.shift()();
+  await settle();
+  await settle();
+  assert.equal(sent.length, 2, "nothing more to send");
+  assert.deepEqual(mine.fav, [FREE[0], FREE[1]]);
+});
