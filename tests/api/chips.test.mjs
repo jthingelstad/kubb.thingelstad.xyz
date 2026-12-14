@@ -14,6 +14,7 @@ import { createBadges } from "../../backend/api/badges.mjs";
 import {
   CHIPS_RULES,
   createChips,
+  levelsHeld,
   chipsFields,
   matchChips,
   nextMidnight,
@@ -331,18 +332,61 @@ test("a resignation pays nothing and leaves the day's kubbs", async () => {
   assert.equal(mine.recent.filter((r) => r.kind === "match").length, 0);
 });
 
-test("a match before chips began pays nothing, nor a level reached then", async () => {
+test("a match before chips began pays nothing, but the badge level it reached does", async () => {
   const s = setup();
   s.setTime(START - 3600 * 1000);
   await s.play({});
   let mine = await s.chips.mine(ID);
-  assert.equal(mine.balance, 0);
-  // the next match, after the start, pays itself but not the earlier Beginner
+  // no back-pay for the match; Played's Beginner level, held, pays its 25
+  assert.equal(mine.balance, 25);
+  assert.equal(mine.recent.filter((r) => r.kind === "match").length, 0);
   s.setTime(T0);
   await s.play({ knocked: 5 });
   mine = await s.chips.mine(ID);
-  assert.equal(mine.balance, 20);
-  assert.equal(mine.recent.length, 1);
+  assert.equal(mine.balance, 25 + 20);
+});
+
+test("badges held from before chips pay once, every level up to the one held", async () => {
+  const s = setup();
+  // a row from before chips: Pro reached, with only the newest level's time kept, and a
+  // one-level badge with none
+  await s.store.put({
+    pk: `acct#${ID}`,
+    sk: "badge#throws",
+    id: "throws",
+    count: 900,
+    level: "pro",
+    earned: { pro: 1765000000000 },
+  });
+  await s.store.put({
+    pk: `acct#${ID}`,
+    sk: "badge#first100",
+    id: "first100",
+    count: 1,
+    level: "one",
+  });
+  assert.equal(await s.chips.payBadges(ID), 25 + 50 + 100 + 50);
+  assert.equal(await s.chips.payBadges(ID), 0);
+  const mine = await s.chips.mine(ID);
+  assert.equal(mine.balance, 225);
+  assert.deepEqual(
+    mine.recent
+      .filter((r) => r.kind === "badge")
+      .map((r) => `${r.badge}.${r.level}`)
+      .sort(),
+    ["first100.one", "throws.beginner", "throws.club", "throws.pro"],
+  );
+});
+
+test("levelsHeld: up to the row's level, and any level it says it earned", () => {
+  assert.deepEqual(levelsHeld({ level: "club" }), ["beginner", "club"]);
+  assert.deepEqual(levelsHeld({ level: "pro" }), ["beginner", "club", "pro"]);
+  assert.deepEqual(levelsHeld({ level: "one" }), ["one"]);
+  assert.deepEqual(levelsHeld({ level: null }), []);
+  assert.deepEqual(levelsHeld({ level: null, earned: { beginner: 5 } }), [
+    "beginner",
+  ]);
+  assert.deepEqual(levelsHeld(null), []);
 });
 
 test("a badge level pays once, however often the badges are settled", async () => {

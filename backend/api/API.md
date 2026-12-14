@@ -926,8 +926,8 @@ What a signed-in player earns by playing (Jamie, 2026-12-13), a balance that wil
 buy looks such as emotes; today it is only a balance. The numbers are
 `src/chips/chips.json`; `backend/api/chips.mjs` keeps them. Chips ride on the badges
 (above): with `BADGES` off nothing is paid. The api pays from `start` in that file (the
-deploy), whatever the site's `social.chips` switch says, and pays nothing for anything
-before it: no back-pay. The switch only shows them (docs/VERSIONS.md).
+deploy), whatever the site's `social.chips` switch says. No match before it is paid, but
+every badge level an account holds is, those reached before it too (Jamie, 2026-12-13). The switch only shows them (docs/VERSIONS.md).
 
 - **A match.** Paid in the same transaction that keeps the seat's record ("Badges": a
   pitch match once verified or claimed, a device match when sent), so a match kept once is
@@ -948,8 +948,9 @@ before it: no back-pay. The switch only shows them (docs/VERSIONS.md).
   `America/Chicago` until one is said. A zone said mid-day leaves the running day's end
   where it was; the next day ends at the new zone's midnight. The day counts when the api
   keeps the match, not when it was played.
-- **Badges.** Each badge level reached at or after `start` pays once: Beginner 25, Club 50,
-  Pro 100, a one-level badge 50. They sit outside the five a day. They are paid whenever
+- **Badges.** Each badge level an account holds pays once, whenever it was reached:
+  Beginner 25, Club 50, Pro 100, a one-level badge 50. A row holds every level up to its
+  `level` and any its `earned` names, so a Pro badge from before chips pays all three. They sit outside the five a day. They are paid whenever
   the account's badges are settled (a match counted, `account/badges`, `account/chips`),
   each level's key (`<badge>.<level>`) kept on the chips row.
 - **`GET account/chips`** (signed in; `503 badges-off` with badges off): pays any badge
