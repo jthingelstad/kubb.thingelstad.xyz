@@ -1298,7 +1298,7 @@ export function createAccounts({
 
   // The signed-in account's card name, or null (signed out, a session that ended, no
   // card): what a share vouches for (API.md "Sharing a match"), so a typed name goes on
-  // a reel only as its own account's, never on the client's word.
+  // a shared match only as its own account's, never on the client's word.
   async function sessionCardName(req) {
     const s = await sessionOf(req);
     if (!s) return null;

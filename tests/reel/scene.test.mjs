@@ -1,18 +1,15 @@
-// A match in a scene, shared and made into a reel (docs/SCENES.md, docs/REEL.md): the
-// start a solo device sends names its scene (the engine's `scene`, engine 0.9 on), the
-// renderer's check keeps it in the document and the replay it hands the room, and the
-// reel of that replay is drawn in it. A scene id the engine does not list is Park (since
-// engine 0.14 it is not kept). Engine 1.8 gives each venue its own physical pitch. The renderer's own fallback for a listed scene it does not draw is
+// A match in a scene, shared (docs/SCENES.md, docs/CHECKS.md): the start a solo device
+// sends names its scene (the engine's `scene`, engine 0.9 on), and the reel function's
+// check keeps it in the document and the replay it hands the room, so the replay is
+// drawn in it. A scene id the engine does not list is Park (since engine 0.14 it is not
+// kept). The renderer's own fallback for a listed scene it does not draw is
 // tests/game/scenes-client.test.mjs's.
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
-import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
+import { playSolo, soloSetup } from "../../tools/solo-match.mjs";
 import { checkShare } from "../../backend/reels/check.mjs";
-import { renderReel } from "../../backend/reels/render.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
 
 const sources = bundleLua();
@@ -35,28 +32,9 @@ async function shared(scene) {
   return { played, out };
 }
 
-// The reel's frames, planned and stepped but not drawn or encoded.
-async function reelScene(replay) {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), "reel-scene-"));
-  try {
-    const r = await renderReel({
-      replay,
-      code: "abcdefgh23",
-      out,
-      sources,
-      formats: ["wide"],
-      capture: () => {},
-      log: () => {},
-    });
-    return r.scene;
-  } finally {
-    fs.rmSync(out, { recursive: true, force: true });
-  }
-}
-
 const day = await shared(undefined);
 
-test("a night match shared from a device keeps its scene to the reel", async () => {
+test("a night match shared from a device keeps its scene to the replay", async () => {
   const { played, out } = await shared("night");
   assert.equal(JSON.parse(played.start).opts.scene, "night");
   assert.equal(out.ok, true, JSON.stringify(out));
@@ -71,16 +49,13 @@ test("a night match shared from a device keeps its scene to the reel", async () 
     JSON.parse(JSON.stringify(played.log.map(({ a }) => a))),
   );
   assert.notDeepEqual(played.log, day.played.log);
-  assert.equal(await reelScene(replay), "night");
 });
 
-test("a day match's reel is the day; an unlisted scene is the day", async () => {
+test("a day match's replay names no scene; an unlisted scene is the day", async () => {
   assert.equal(day.out.ok, true);
   assert.equal(JSON.parse(day.out.replay).setup.scene, undefined);
-  assert.equal(await reelScene(JSON.parse(day.out.replay)), "day");
   // since engine 0.14 a named id the catalogue lacks is Park and is not kept
   const { out } = await shared("dusk");
   assert.equal(out.ok, true, JSON.stringify(out));
   assert.equal(JSON.parse(out.replay).setup.scene, undefined);
-  assert.equal(await reelScene(JSON.parse(out.replay)), "day");
 });

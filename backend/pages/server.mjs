@@ -20,7 +20,7 @@ const PAGES = {
 };
 const IMAGE = "/share/kubb.png";
 
-// load(code) -> { state, kept, reel } (pitch.mjs readPitch)
+// load(code) -> { state, kept, open } (pitch.mjs readPitch)
 // base(file) -> the built page's HTML (throws when it cannot be had)
 // render(card) -> PNG bytes
 // now() -> epoch ms, the clock the replay window is judged by (src/replay/window.js)

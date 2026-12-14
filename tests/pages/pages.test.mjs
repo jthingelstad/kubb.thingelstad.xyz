@@ -829,7 +829,7 @@ test("a pitch with a name of its own (3.0) is that name while it waits; a spun o
   assert.equal(pitchState(readTag).pitch, TAGGED);
 });
 
-test("readPitch: a match in play costs one read; a finished one reads its open record and replay together, then its reel", async () => {
+test("readPitch: a match in play costs one read; a finished one reads its open record and replay together", async () => {
   const code = "abcd2345";
   const pk = `pitch#${code}`;
   const items = {
@@ -883,7 +883,6 @@ test("readPitch: a match in play costs one read; a finished one reads its open r
     [pk, "open", "made,host,exp"],
     [pk, "replay", "v,made,n,s,hash,cpu,level,exp,sealed,checked"],
     [pk, "place", "name,faded,tag,scene"],
-    [pk, "reel", "v,state,wide,exp"],
   ]);
   assert.equal(s.state, "over");
   assert.equal(s.replay, true);
@@ -951,11 +950,7 @@ test("a reused link: a newer open record wins over a retained finished match, th
   const records = await readPitch(item, code);
   const s = pitchState(records);
   assert.deepEqual(s, { state: "waiting", v: later, host: "Cheerful Cedar" });
-  assert.deepEqual(
-    asked,
-    ["state", "open", "replay", "place"],
-    "no reel read for it",
-  );
+  assert.deepEqual(asked, ["state", "open", "replay", "place"]);
   items.state.sealed = items.replay.sealed = true;
   assert.equal(pitchState(await readPitch(item, code)).state, "over");
   delete items.state.sealed;
@@ -1009,9 +1004,10 @@ test("a reused link: a newer open record wins over a retained finished match, th
   assert.equal(st.match, null, "no older kept replay is played for it");
 });
 
-test("a finished reel: one more GetItem, og:video tags on the pitch page, the image kept", async () => {
+// Highlight reels went in web 3.0.24 (docs/CHECKS.md): a reel item left from before is
+// never read, and a page never offers a video.
+test("no reel: an old reel item is not read, and no og:video is written", async () => {
   const code = "abcd2345";
-  const wide = `/reels/${code}/7-r1-0.7/wide.mp4`;
   const items = {
     replay: {
       v: 7,
@@ -1021,16 +1017,17 @@ test("a finished reel: one more GetItem, og:video tags on the pitch page, the im
       exp: 2e9,
       checked: { v: 7, ok: true },
     },
-    reel: { v: 7, state: "done", wide, exp: 2e9 },
+    reel: { v: 7, state: "done", wide: `/reels/${code}/7-r1-0.7/wide.mp4` },
   };
-  const item = async (pk, sk) =>
-    pk === `pitch#${code}` ? (items[sk] ?? null) : null;
+  const asked = [];
+  const item = async (pk, sk) => {
+    asked.push(sk);
+    return pk === `pitch#${code}` ? (items[sk] ?? null) : null;
+  };
   const s = pitchState(await readPitch(item, code));
-  assert.deepEqual(s.reel, { wide });
-  assert.match(
-    previewOf(s).description,
-    /Watch the replay\. Watch the highlights\.$/,
-  );
+  assert.ok(!asked.includes("reel"));
+  assert.equal(s.reel, undefined);
+  assert.match(previewOf(s).description, /Watch the replay\.$/);
   const base = `<html><head><title>x</title>
 <meta name="description" content="x">
 <meta property="og:title" content="x">
@@ -1040,59 +1037,7 @@ test("a finished reel: one more GetItem, og:video tags on the pitch page, the im
 <meta name="twitter:image" content="x">
 </head><body></body></html>`;
   const html = injectPreview(base, { code, s, path: `/p/${code}` });
-  const video = `https://play.throwingwood.com${wide}`;
-  for (const [k, v] of [
-    ["og:video", video],
-    ["og:video:secure_url", video],
-    ["og:video:type", "video/mp4"],
-    ["og:video:width", "1920"],
-    ["og:video:height", "1080"],
-  ])
-    assert.ok(
-      html.includes(`<meta property="${k}" content="${v}">`),
-      `${k} is set`,
-    );
-  assert.match(
-    html,
-    /<meta property="og:image" content="https:\/\/play\.throwingwood\.com\/og\/abcd2345\.png\?v=7">/,
-  );
-  // the embed is a player already: no video tags there
-  const embed = injectPreview(base, {
-    code,
-    s,
-    path: `/e/${code}`,
-    embed: true,
-  });
-  assert.doesNotMatch(embed, /og:video/);
-});
-
-test("no reel tags for a reel not done, of another version, of another pitch, or unreadable", async () => {
-  const code = "abcd2345";
-  const cases = [
-    { v: 7, state: "rendering", wide: null },
-    { v: 6, state: "done", wide: `/reels/${code}/6-r1-0.7/wide.mp4` },
-    { v: 7, state: "done", wide: `/reels/zzzz2345/7-r1-0.7/wide.mp4` },
-    { v: 7, state: "done", wide: `/reels/${code}/7-r1-0.7/tall.mp4` },
-    { v: 7, state: "done", wide: "https://elsewhere.example/x.mp4" },
-    { v: 7, state: "failed", why: "render" },
-    "throw",
-  ];
-  for (const reel of cases) {
-    const item = async (pk, sk) => {
-      if (sk === "reel" && reel === "throw") throw new Error("boom");
-      if (sk === "replay")
-        return { v: 7, made: M, n: 1, s: gzipSync(r.snap), exp: 2e9 };
-      if (sk === "reel") return { ...reel, exp: 2e9 };
-      return null;
-    };
-    const s = pitchState(await readPitch(item, code));
-    assert.equal(s.state, "over");
-    assert.equal(s.reel, null, JSON.stringify(reel));
-    assert.doesNotMatch(previewOf(s).description, /highlights/);
-  }
-  // no reel without a replay to go with it
-  const s = pitchState({ state: null, kept: null, reel: { wide: "/reels/x" } });
-  assert.equal(s.state, "none");
+  assert.doesNotMatch(html, /og:video/);
 });
 
 test("the preview's scene words are the game's", async () => {

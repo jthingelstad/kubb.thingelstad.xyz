@@ -1,5 +1,5 @@
-// The renderer's check of a shared match against the computer (docs/REEL.md "Sharing a
-// match against the computer", backend/api/API.md "share"). The api function invokes the
+// The reel function's check of a shared match against the computer (docs/CHECKS.md
+// "Sharing a match against the computer", backend/api/API.md "share"). The api function invokes the
 // reel function synchronously with { check: g, vouched? } and waits; this plays the match through
 // the engine it was played on, when the function carries that engine, and answers. It
 // writes nothing: the api function keeps what comes back.

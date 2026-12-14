@@ -331,7 +331,7 @@ export function createPushReceiver({
       const ok = await store.countPushes(
         day,
         { cap: more(cap), bytesCap: more(bytesCap), bytes },
-        expiry(limits.reelCountTtl),
+        expiry(limits.countTtl),
       );
       if (ok) return "ok";
     } catch (error) {

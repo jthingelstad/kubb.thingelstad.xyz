@@ -1,4 +1,4 @@
-// Engine colours used by the canvas and reel renderers. Vendor sync writes the
+// Engine colours used by the canvas renderer and the server's drawings. Vendor sync writes the
 // tables, and each site build checks them against the newest carried engine's look.
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";

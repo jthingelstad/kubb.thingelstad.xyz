@@ -1,6 +1,6 @@
 // A DynamoDB document client in memory, for the tests: enough of GetItem, PutItem,
 // UpdateItem, DeleteItem, Query (on pk, or pk and an sk range) and TransactWriteItems, with condition expressions evaluated,
-// to run backend/api/dynamo-store.mjs and backend/reels/aws.mjs as they run on AWS.
+// to run backend/api/dynamo-store.mjs as it runs on AWS.
 // The grammar is what those files write: attribute_exists / attribute_not_exists,
 // = <> < > <= >=, AND, OR and parentheses; SET a = :v, ..., ADD a :v and REMOVE a, ...
 // A transaction takes Put and Update items.

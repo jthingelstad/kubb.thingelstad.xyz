@@ -1,43 +1,14 @@
 // The api function's Lambda adapters (backend/api/handler.mjs) against fakes: the reel
-// function asked for a render asynchronously, and asked to check a shared match
-// synchronously within the wait. Moved from the old rooms function's tests when it was
+// function asked to check a shared match synchronously within the wait. Moved from the old rooms function's tests when it was
 // retired (2026-11-21): the api runs the same adapters.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ShareBusy } from "../../backend/api/core.mjs";
 import {
-  lambdaReelStarter,
   lambdaShareChecker,
   lambdaVerifyStarter,
   makeHandler,
 } from "../../backend/api/handler.mjs";
-
-const ROOM = "abcdefgh23";
-
-test("the api function asks the reel function for a render asynchronously", async () => {
-  const sent = [];
-  const start = lambdaReelStarter({
-    client: {
-      async send(cmd) {
-        sent.push(cmd.input);
-        return { StatusCode: 202 };
-      },
-    },
-    functionName: "arn:aws:lambda:us-east-1:000000000000:function:x-reels",
-  });
-  await start({ room: ROOM, v: 4, tag: "r1-0.7" });
-  assert.equal(sent[0].InvocationType, "Event");
-  assert.deepEqual(JSON.parse(Buffer.from(sent[0].Payload)), {
-    room: ROOM,
-    v: 4,
-    tag: "r1-0.7",
-  });
-  const refused = lambdaReelStarter({
-    client: { send: async () => ({ StatusCode: 500 }) },
-    functionName: "x",
-  });
-  await assert.rejects(refused({ room: ROOM, v: 4, tag: "r1-0.7" }));
-});
 
 class TooManyRequestsException extends Error {
   name = "TooManyRequestsException";

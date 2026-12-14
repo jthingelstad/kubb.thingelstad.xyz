@@ -1,12 +1,12 @@
 // The renderer's check of a shared match against the computer (backend/reels/check.mjs,
 // backend/api/API.md "share") on a real match: a short club game played the way the
-// iPhone's solo game plays it (tools/reel/solo.mjs), then changed one way at a time.
+// iPhone's solo game plays it (tools/solo-match.mjs), then changed one way at a time.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
 import { useRoomEngine } from "../../src/net/lobby.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
-import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
+import { playSolo, soloSetup } from "../../tools/solo-match.mjs";
 import { checkShare, nameAllowed } from "../../backend/reels/check.mjs";
 import { checkHandler } from "../../backend/reels/handler.mjs";
 import { devShareChecker } from "../../tools/reels-dev.mjs";

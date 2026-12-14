@@ -825,7 +825,7 @@ for (const kind of ["memory", "dynamo"]) {
     assert.equal((await rows(s.store, a.id, "match#")).length, 1);
   });
 
-  // A typed name goes on a reel only as the api vouched for it (API.md "Sharing a
+  // A typed name goes on a shared match only as the api vouched for it (API.md "Sharing a
   // match"): the share sends the check the signed-in sharer's own card name, and a
   // guest's share none (Jamie, 2026-12-10: only account holders have typed names).
   test(`${kind}: a share vouches for the signed-in sharer's card name, a guest's for none`, async () => {

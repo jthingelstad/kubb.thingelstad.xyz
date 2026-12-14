@@ -134,11 +134,16 @@ test("productLine: only the listed fields, only as the plain values they take", 
     productLine("game", { mode: "pitch", front: "safari", outcome: "won" }),
     { event: "product", action: "game" },
   );
+  // since web 3.0.24 a reel ask is only ever "none" (the reels are gone): an outcome
+  // from before is dropped as any value off the list is
   assert.deepEqual(productLine("reel", { outcome: "done", why: null }), {
     event: "product",
     action: "reel",
-    outcome: "done",
   });
+  assert.deepEqual(
+    productLine("reel", { outcome: "none", why: "unavailable" }),
+    { event: "product", action: "reel", outcome: "none", why: "unavailable" },
+  );
 });
 
 test("frontOf and engineOf: the program and the engine's major.minor", () => {
