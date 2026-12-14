@@ -946,15 +946,20 @@ test("the version label: package.json's version and the newest engine's, never t
   const carried = carriedEngines();
   const sha = "a2659b744210e4c5baa5b69c672e11ec87f9bfab";
   const release = releaseOf(pkg.version, sha, carried);
-  assert.equal(release.text, `${pkg.version} (${carried[0].version})`);
+  assert.equal(
+    release.text,
+    pkg.version === carried[0].version
+      ? pkg.version
+      : `${pkg.version} (${carried[0].version})`,
+  );
   assert.equal(
     releaseOf("2.3.4", sha, [{ mm: "5.6", version: "5.6.7" }]).text,
     "2.3.4 (5.6.7)",
   );
-  // 2.1 and 1.13 kept live beside 3.0 for the 2.1.2 and 2.0 apps (docs/ENGINES.md)
+  // Previous builds still playing alongside 3.1 (docs/ENGINES.md)
   assert.equal(
     release.detail,
-    `Also plays ${carried[1].version} and ${carried[2].version}`,
+    `Also plays ${carried[1].version}, ${carried[2].version} and ${carried[3].version}`,
   );
   // more than one carried (when the owner decides one is supported): "Also plays"
   const two = [carried[0], { ...carried[0], mm: "0.9", version: "0.9.0" }];
@@ -1623,8 +1628,8 @@ test("/engine/ says what is true of old matches", () => {
 
 test("/engine/ counts the golden corpus the site vendors", () => {
   const html = PAGES.find((p) => p.path === "/engine/").render({});
-  assert.deepEqual(GOLDEN_COUNT, { matches: 32, hashes: 1245 });
-  assert.match(html, /We keep 1,245 hashes from 32 test matches\./);
+  assert.deepEqual(GOLDEN_COUNT, { matches: 32, hashes: 1159 });
+  assert.match(html, /We keep 1,159 hashes from 32 test matches\./);
 });
 
 const pitchsidePage = (path) =>
