@@ -41,6 +41,7 @@ import { piecesData } from "./pieces.mjs";
 import { makeRelease } from "../src/site/release.js";
 import { versionsFile } from "../src/site/versions.mjs";
 import { bundleFile, carriedEngines } from "./lua-bundle.mjs";
+import { JSX } from "./jsx.mjs";
 import { liveEngines } from "./vendor.mjs";
 import { NAMES_WORDS_PATH, engineWords, wordsText } from "./names-words.mjs";
 import { LOOK_PATH, engineLook, lookText } from "./look.mjs";
@@ -187,6 +188,7 @@ export async function buildSite({
     format: "esm",
     platform: "browser",
     target: ["es2022"],
+    ...JSX,
     minify: true,
     sourcemap: "linked",
     legalComments: "linked",

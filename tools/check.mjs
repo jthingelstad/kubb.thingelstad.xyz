@@ -45,6 +45,9 @@ function run(label, command, args, env = process.env) {
   }
 }
 const node = (label, ...args) => run(label, process.execPath, args);
+// node --test with .jsx modules loadable (tools/jsx.mjs); its test files inherit it
+const nodeTest = (label, ...args) =>
+  node(label, "--import", "./tools/jsx-register.mjs", "--test", ...args);
 
 function testFiles(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -67,9 +70,8 @@ if (
   );
 }
 if (part === "browser") {
-  node(
+  nodeTest(
     "browser smoke",
-    "--test",
     "tests/game/browser-smoke.test.mjs",
     "tests/game/share-client.test.mjs",
     "tests/game/offline-client.test.mjs",
@@ -108,9 +110,8 @@ if (runs("tests") || runs("golden")) {
   );
   const sharded = shard ? [`--test-shard=${shard}`] : [];
   if (tests.length)
-    node(
+    nodeTest(
       `node --test (${tests.length} files${shard ? `, shard ${shard}` : ""})`,
-      "--test",
       ...sharded,
       ...tests,
     );
