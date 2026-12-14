@@ -39,9 +39,17 @@ none for the `flags` collection), `defaultAvailable`, the animation (`asset`, an
 last good catalog when a newer one fails to load. `art/emotes/` holds the source, the tools
 that draw them and the review pages (`art/emotes/README.md`).
 
-The optional `bubbleShells.collection` is the tail-free background for a collection of
-emotes. Draw it behind the still or animation at the same size and origin. If an older
-catalog omits it, show the foreground alone. The three sender bubbles remain separate.
+The emote's own `tier` fixes its outline everywhere. Beginner uses the original black
+(`#211a12`), Club marigold (`#f2b705`) and Pro violet (`#8e44ad`). Untiered flags use
+black. Ownership, sender and game level have no effect on color. Only the existing
+stroke changes. Keep the cream fill, size, shadow and blank send button unchanged.
+
+Resolve `catalog.bubbleShellsByTier?.[emote.tier]?.[role] ?? catalog.bubbleShells[role]`.
+The optional tier map lets older catalogs and untiered flags use the original bubbles.
+Use `collection` for the tail-free shop, grid and detail views. In play the role selects
+the tail (`opponent` top, `you` bottom, `spectator` side). Draw the bubble behind the still
+or animation at the same size and origin. If an older catalog lacks a collection shell,
+show the foreground alone.
 
 ### Where the art lives
 

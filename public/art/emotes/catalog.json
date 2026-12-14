@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogRevision": "bb902faf33bd",
+  "catalogRevision": "cbd4ef92f798",
   "artboard": {
     "width": 164,
     "height": 124,
@@ -29,6 +29,26 @@
     "you": "bubbles/bubble-you.png",
     "spectator": "bubbles/bubble-spectator.png",
     "collection": "bubbles/bubble-collection.png"
+  },
+  "bubbleShellsByTier": {
+    "beginner": {
+      "opponent": "bubbles/bubble-opponent.png",
+      "you": "bubbles/bubble-you.png",
+      "spectator": "bubbles/bubble-spectator.png",
+      "collection": "bubbles/bubble-collection.png"
+    },
+    "club": {
+      "opponent": "bubbles/bubble-opponent-club.png",
+      "you": "bubbles/bubble-you-club.png",
+      "spectator": "bubbles/bubble-spectator-club.png",
+      "collection": "bubbles/bubble-collection-club.png"
+    },
+    "pro": {
+      "opponent": "bubbles/bubble-opponent-pro.png",
+      "you": "bubbles/bubble-you-pro.png",
+      "spectator": "bubbles/bubble-spectator-pro.png",
+      "collection": "bubbles/bubble-collection-pro.png"
+    }
   },
   "button": {
     "asset": "button.png",

@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import assert from "node:assert/strict";
+import { buildBubbleOutlines } from "./bubble-outlines.mjs";
 import { recipes, roster, standard } from "../source/motions.mjs";
 
 const execFile = promisify(execFileCallback);
@@ -295,12 +296,16 @@ const emotes = roster.flatMap(({ id }) =>
   previousRecords.has(id) ? [previousRecords.get(id)] : [],
 );
 await buildCollectionBubble();
+const bubbleShellsByTier = await buildBubbleOutlines(output, bubbleShells);
 const shells = await Promise.all(
-  Object.entries(bubbleShells).map(async ([role, path]) => [
-    role,
-    path,
-    digest(await readFile(join(output, path))),
-  ]),
+  Object.entries(bubbleShellsByTier).flatMap(([tier, roles]) =>
+    Object.entries(roles).map(async ([role, path]) => [
+      tier,
+      role,
+      path,
+      digest(await readFile(join(output, path))),
+    ]),
+  ),
 );
 const meta = {
   schemaVersion: standard.schemaVersion,
@@ -314,6 +319,7 @@ const meta = {
   playback: standard.playback,
   bubbleRect: standard.bubble,
   bubbleShells,
+  bubbleShellsByTier,
   button: {
     asset: "button.png",
     accessibleName: "Emotes",
