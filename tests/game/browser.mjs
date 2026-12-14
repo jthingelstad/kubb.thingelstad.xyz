@@ -191,6 +191,10 @@ const OWN_API_ASKS = [
   [/^\/api\/pitch\/[a-z2-9]+\/place$/, ["401", "404"]],
   [/^\/api\/pitch\/[a-z2-9]+$/, ["404"]],
   [/^\/api\/account\/badges$/, ["401", "404", "503"]],
+  // emotes (docs/EMOTES.md): the chips answer says whether this account sees them
+  // early, and the shop is shut (403) until chips are on
+  [/^\/api\/account\/chips$/, ["401", "404", "503"]],
+  [/^\/api\/account\/emotes$/, ["401", "403", "404", "503"]],
 ];
 export function signedOutAsk(m) {
   const status =

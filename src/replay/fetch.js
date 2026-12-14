@@ -36,6 +36,9 @@ export function replayFrom(a, check = isReplay) {
     sealed: a.sealed === true,
     // the match's tag (3.0, "#K7QM3RXT"), or null: shown on the replay, and its link
     tag: readTag(a.tag),
+    // the emotes sent during the match (3.0, API.md "replay"), beside the replay and
+    // never given to the engine (src/replay/player.js plays them)
+    ...(Array.isArray(a.emotes) && a.emotes.length ? { emotes: a.emotes } : {}),
   };
 }
 

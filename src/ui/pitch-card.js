@@ -52,6 +52,8 @@ import {
   sectionHead,
   youSheet,
 } from "./you.js";
+import { emotesOn } from "../net/emotes.js";
+import { EMOTES_TEXT, mostUsedSection } from "./emotes.js";
 
 export const PITCH_CARD_TEXT = {
   kicker: "Pitch",
@@ -274,6 +276,15 @@ export function openPitchCard(
         ),
       );
     if (!p.quick) sheet.body.append(playedHere());
+    // the pitch's three most used emotes (3.0), while emotes are shown
+    const used =
+      !p.quick && emotesOn()
+        ? mostUsedSection(p.emotes, {
+            title: EMOTES_TEXT.mostUsedHere,
+            test: "pitch-card-emotes",
+          })
+        : null;
+    if (used) sheet.body.append(used);
     const band = followBand(faded);
     if (band) sheet.body.append(band);
     if (p.mine && !faded) sheet.body.append(ownerBand());

@@ -38,6 +38,14 @@ import { prefs } from "../game/prefs.js";
 import { openSheet, knownLines } from "../ui/sheet.js";
 import { tagLine } from "../ui/tag-line.js";
 import { fetchReplay } from "./fetch.js";
+import { EmotePlaces } from "../ui/emotes.js";
+import {
+  emotesOn,
+  emoteCatalog,
+  placeOf,
+  replayEmoteDelayMs,
+  replayEmotes,
+} from "../net/emotes.js";
 import { engineFor, majorMinor } from "../engine/registry.js";
 
 export const replayTune = {
@@ -193,6 +201,11 @@ export class ReplayPlayer {
     this.info = null;
     this.saved = null;
     this.onKey = (e) => this.key(e);
+    // the match's emotes (3.0, docs/EMOTES.md "In the replay"), while they are shown:
+    // each plays `d` after its action `s` has played (0: the start)
+    this.emotes = null; // [{ s, d, by, id }] once the catalog is in
+    this.emoteNext = 0; // the first not yet waiting
+    this.emoteWait = []; // [{ e, left }]: waiting, seconds of real time left
   }
 
   // ---------- starting and stopping ----------
@@ -243,7 +256,65 @@ export class ReplayPlayer {
     }
     window.addEventListener("keydown", this.onKey);
     g.setWide(this.chosen() === "wide");
+    this.startEmotes();
     this.load();
+  }
+
+  // ---------- emotes ----------
+
+  startEmotes() {
+    if (
+      !emotesOn() ||
+      !Array.isArray(this.data?.emotes) ||
+      !this.data.emotes.length
+    )
+      return;
+    this.places = new EmotePlaces();
+    this.root.append(this.places.el);
+    emoteCatalog()
+      .load()
+      .then((cat) => {
+        if (!this.saved || !cat) return;
+        this.emotes = replayEmotes(this.data.emotes, cat);
+        this.emotesFrom(this.info?.i ?? 0);
+      });
+  }
+
+  // From action i on (the start, or BACK): the emotes after it wait again
+  emotesFrom(i) {
+    this.places?.clearAll();
+    this.emoteWait = [];
+    if (!this.emotes) return;
+    this.emoteNext = this.emotes.findIndex((e) => e.s >= i);
+    if (this.emoteNext < 0) this.emoteNext = this.emotes.length;
+  }
+
+  // Each frame (real time = dt / speed): an emote waits once its action has played,
+  // then plays at its place
+  emoteTick(dt) {
+    if (!this.emotes || !this.info) return;
+    const g = this.game;
+    const i = this.info.i;
+    const busy = g.phase === "play" || g.phase === "lift";
+    while (this.emoteNext < this.emotes.length) {
+      const e = this.emotes[this.emoteNext];
+      // action s has played: the log is past it, and it is not still playing back
+      if (e.s > i || (e.s > 0 && e.s === i && busy)) break;
+      this.emoteNext++;
+      this.emoteWait.push({
+        e,
+        left: replayEmoteDelayMs(e.d, this.speed) / 1000,
+      });
+    }
+    if (!this.emoteWait.length) return;
+    const real = this.speed > 0 ? dt / this.speed : 0;
+    const near = g.wide ? "A" : g.need?.side === "B" ? "B" : "A";
+    this.emoteWait = this.emoteWait.filter((w) => {
+      w.left -= real;
+      if (w.left > 0) return true;
+      this.places?.play(placeOf(w.e.by, near), w.e.id);
+      return false;
+    });
   }
 
   // Set the match out from its start and play.
@@ -257,6 +328,7 @@ export class ReplayPlayer {
     this.ended = false;
     this.restored = false;
     this.single = false;
+    this.emotesFrom(0);
     this.setPlaying(true);
     this.show(v);
   }
@@ -301,6 +373,9 @@ export class ReplayPlayer {
     g.cards?.close();
     this.bar?.remove();
     this.panel?.remove();
+    this.places?.destroy();
+    this.places = null;
+    this.emotes = null;
     this.root.classList.remove("replaying");
     g.setWide(s.wideWanted);
   }
@@ -524,6 +599,7 @@ export class ReplayPlayer {
   // From the Game's tick, with its dt (already at the replay's speed, 0 when paused).
   drive(dt) {
     const g = this.game;
+    this.emoteTick(dt);
     // a throw playing back, or a raise being watched (src/game/lift.js), holds the log
     if (this.ended || g.phase === "play" || g.phase === "lift" || g.modal)
       return;
@@ -606,6 +682,15 @@ export class ReplayPlayer {
     } finally {
       this.rushing = false;
     }
+    // the emotes of what NEXT THROW went past are not played
+    if (this.emotes) {
+      while (
+        this.emoteNext < this.emotes.length &&
+        this.emotes[this.emoteNext].s < this.info.i
+      )
+        this.emoteNext++;
+      this.emoteWait = this.emoteWait.filter((w) => w.e.s >= this.info.i);
+    }
     if (!this.playing && g.phase === "play") {
       this.single = true;
       g.frozen = false;
@@ -631,6 +716,7 @@ export class ReplayPlayer {
     this.single = false;
     const v = g.engine.replayBack();
     this.info = v.replay;
+    this.emotesFrom(this.info.i);
     this.show(v);
   }
 

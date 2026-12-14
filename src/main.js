@@ -107,6 +107,7 @@ import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
 import { chipsApi } from "./net/chips.js";
+import { emotesApi } from "./net/emotes.js";
 import {
   badgesOnCard,
   engineHasBadges,
@@ -454,6 +455,10 @@ function accountRows(engine, names, onAccount = null) {
           // asked while badges are on; shown while socialOn("chips") or to a preview
           // account (src/net/chips.js)
           chips: socialOn("badges") ? chipsApi({ base: config.apiUrl }) : null,
+          // the emote shop and Most used, shown as chips are (src/net/emotes.js)
+          emotes: socialOn("badges")
+            ? emotesApi({ base: config.apiUrl })
+            : null,
           pitchHref: (code) => `/p/${code}${carryLocal()}`,
         })
       : null;

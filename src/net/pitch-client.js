@@ -34,6 +34,10 @@
 //   copy that would make this player wait answers `{ t: "house", go }` instead of
 //   `joined` (PROTOCOL.md 4b "Nobody waits"): the client stops, `ready` rejects a
 //   PitchError "house" with `go`, and a "house" event says where to go.
+// - Emotes (PROTOCOL.md section 5 "emote", docs/EMOTES.md): `emotes`, a function saying
+//   whether emotes are on, makes a revision 3 join say `"emotes": 1` and send the card
+//   for a watcher too; `sendEmote(id)` sends one, and an "emote" event ({ from, id })
+//   brings another member's. Refusals come as "error" with `re: "emote"`.
 
 const BACKSLASH = String.fromCharCode(92);
 
@@ -249,6 +253,9 @@ export class PitchClient {
     card = null,
     // the PIN to send on the first join (3.0: the maker's own, PROTOCOL.md 4d)
     pin = null,
+    // emotes (3.0, PROTOCOL.md section 5 "emote"): () => whether this page shows them;
+    // at revision 3 a join then says `emotes: 1`, and a watcher's carries its card too
+    emotes = null,
   }) {
     if (!PITCH_CODE.test(pitch ?? ""))
       throw new PitchError("bad-pitch", "That is not a pitch code.");
@@ -262,6 +269,7 @@ export class PitchClient {
     this.rev = rev === REVISION_CARDS ? REVISION_CARDS : REVISION;
     this.card = typeof card === "function" ? card : null;
     this.cardStatus = null; // joined's `card`: { taken, why?, message? }, or null
+    this.emotes = typeof emotes === "function" ? emotes : () => false;
     // the PIN this player typed, in memory only (PROTOCOL.md 4c)
     this.pin = typeof pin === "string" && pin ? pin : null;
     this.pinOn = false; // the pitch has a PIN
@@ -402,13 +410,17 @@ export class PitchClient {
       create: this.role === "player",
     };
     m.rev = this.rev;
-    if (this.rev >= REVISION_CARDS && this.role === "player") {
+    const emotes = this.rev >= REVISION_CARDS && this.emotesOn();
+    // a watcher's card only with emotes: a signed-in watcher sends them (the pitch
+    // reads a card on any role's join and gives a watcher no seat for it)
+    if (this.rev >= REVISION_CARDS && (this.role === "player" || emotes)) {
       let token = null;
       try {
         token = this.card?.() ?? null;
       } catch {}
       if (typeof token === "string" && token) m.card = token;
     }
+    if (emotes) m.emotes = 1;
     if (this.key) m.key = this.key;
     // the PIN this player typed (PROTOCOL.md 4c): carried on every join until joined
     if (this.rev >= REVISION_CARDS && this.pin) m.pin = this.pin;
@@ -551,6 +563,12 @@ export class PitchClient {
         return this.onRefused(m);
       case "cast":
         return this.emit("cast", { from: m.m, d: m.d, ts: m.ts, s: m.s });
+      // an emote from another member (3.0, PROTOCOL.md section 5 "emote"): unstamped,
+      // and only to a join that said `emotes: 1`
+      case "emote":
+        if (!this.joined || typeof m.id !== "string" || typeof m.m !== "string")
+          return;
+        return this.emit("emote", { from: m.m, id: m.id });
       // the pitch's PIN set or cleared (PROTOCOL.md 4c): unstamped
       // (every one is passed on, with who set it: a new PIN in place of an old one says
       // true again)
@@ -1211,6 +1229,21 @@ export class PitchClient {
       t: "open",
       open: info ? { seats: info.seats, state: info.state } : null,
     });
+  }
+
+  emotesOn() {
+    try {
+      return this.emotes() === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** One emote to everyone else on the pitch (3.0, PROTOCOL.md section 5 "emote"). */
+  sendEmote(id) {
+    if (this.rev < REVISION_CARDS || !this.emotesOn()) return false;
+    if (typeof id !== "string" || !id) return false;
+    return this.send({ t: "emote", id });
   }
 
   /** Aim or a shout to the other players; `all` reaches observers unthinned. */

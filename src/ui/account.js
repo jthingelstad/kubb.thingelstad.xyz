@@ -56,6 +56,8 @@ import {
 import { mountTurnstile } from "../net/turnstile.js";
 import { chipsShown } from "../net/chips.js";
 import { chipsSection } from "./chips.js";
+import { emotesBought, notePreview } from "../net/emotes.js";
+import { mostUsedSection, openEmoteShop, shopRow } from "./emotes.js";
 
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
@@ -745,6 +747,10 @@ export function accountSection({
   // under the shelf while socialOn("chips"), or for an account the api lets see them
   // first (its answer's `preview`)
   chips = null,
+  // emotes (src/net/emotes.js emotesApi), while badges are on: the Emotes row (the
+  // shop) under Chips and Most used, shown as chips are: while socialOn("emotes"), or
+  // for an account the chips answer lets see them first
+  emotes = null,
   // no longer needed: every scene's picture is src/ui/scene-picture.js's
   game = null,
   // a pitch's link from its code (the page's local overrides carried)
@@ -851,6 +857,12 @@ export function accountSection({
         (badgeList()?.badges ?? []).map((b) => [b.id, b.name]),
       );
       parts.push(chipsSection(earned, { badgeName: (id) => named.get(id) }));
+    }
+    if (emotes && earned && (socialOn("emotes") || earned.preview === true)) {
+      parts.push(shopRow({ onOpen: () => openShop() }));
+      parts.push(
+        mostUsedSection(account.emotes, { test: "account-emotes-used" }),
+      );
     }
     if (pitches && listed) {
       const rows = playedMost(listed, PROFILE_PITCHES);
@@ -967,6 +979,19 @@ export function accountSection({
     }
   }
 
+  // The emote shop (docs/EMOTES.md "The shop"): a purchase asks the pitch in this page
+  // for a new card, and the balance here is read again
+  function openShop() {
+    openEmoteShop(root, {
+      api: emotes,
+      onChanged: (_mine, { bought }) => {
+        if (!bought) return;
+        emotesBought();
+        loadChips(account);
+      },
+    });
+  }
+
   function signIn() {
     openSignIn(root, {
       api,
@@ -1020,12 +1045,18 @@ export function accountSection({
   function loadChips(acc) {
     const ask = ++chipsFor;
     earned = null;
-    if (!acc || !chips) return;
+    if (!chips) return;
+    if (!acc) {
+      // signed out: no preview of emotes on this device
+      if (acc === null) notePreview(null);
+      return;
+    }
     chips
       .mine()
       .then((answer) => {
         if (ask !== chipsFor) return;
         earned = answer;
+        notePreview(answer);
         if (account) draw();
       })
       .catch(() => {});

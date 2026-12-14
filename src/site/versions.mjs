@@ -144,6 +144,9 @@ export const SOCIAL = Object.freeze({
   typedNames: true,
   // Chips (3.0, Jamie 2026-12-13): earned from deploy, shown only once this is on
   chips: false,
+  // Emotes (3.0, Jamie 2026-12-14): the emote button, the shop and Most used, built dark;
+  // the chips answer's preview shows them to the same accounts (docs/EMOTES.md)
+  emotes: false,
 });
 
 // One line an app may show on its first screen, or null (the default): plain text, at

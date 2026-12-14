@@ -40,6 +40,8 @@ import { pitchTitle, tagUnderTitle } from "../net/finding.js";
 import { FADED_WORDS } from "../net/pitch.js";
 import { EXPIRED_REPLAY } from "../replay/player.js";
 import { readTag, tagCode } from "../net/tags.js";
+import { emotesOn } from "../net/emotes.js";
+import { EMOTES_TEXT, mostUsedSection } from "./emotes.js";
 
 export const TAG_PAGE_TEXT = {
   kicker: { player: "PLAYER", pitch: "PITCH", game: "GAME" },
@@ -303,6 +305,11 @@ export async function bootTagPage(
           h("p.you-empty", YOU_TEXT.noBadgesTheirs),
         ),
       );
+    // their three most used emotes (3.0), while emotes are shown
+    const used = emotesOn()
+      ? mostUsedSection(p.emotes, { test: "tag-page-emotes" })
+      : null;
+    if (used) body.append(used);
     const pitches = Array.isArray(p.pitchList) ? p.pitchList : [];
     const total = Number.isSafeInteger(p.pitchesTotal)
       ? p.pitchesTotal
@@ -397,6 +404,14 @@ export async function bootTagPage(
           : h("p.muted", T.regularsNone),
       ),
     );
+    // the pitch's three most used emotes (3.0), while emotes are shown
+    const usedHere = emotesOn()
+      ? mostUsedSection(p.emotes, {
+          title: EMOTES_TEXT.mostUsedHere,
+          test: "tag-page-emotes-here",
+        })
+      : null;
+    if (usedHere) body.append(usedHere);
     if (joinCode && !faded)
       body.append(
         h(

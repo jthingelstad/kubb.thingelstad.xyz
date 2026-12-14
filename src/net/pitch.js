@@ -102,6 +102,16 @@ import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
 import { CrowdLine, HollerBar, HollerPops, MomentRow } from "../ui/holler.js";
+import { EmoteBar, EmotePlaces, prefetchQuick } from "../ui/emotes.js";
+import {
+  emotesOn as emotesSwitch,
+  emoteCatalog,
+  emotesApi,
+  learnPreview,
+  onEmotesBought,
+  onEmotesGate,
+  placeOf,
+} from "./emotes.js";
 import {
   HOLLER_MOMENTS,
   MOMENT_WORDS,
@@ -180,6 +190,7 @@ export const tune = {
   tickMs: 200, // the controller's clock: drain, seats, the open listing
   aimMs: 1000 / aimTune.hz, // the aim's clock while it is this browser's throw
   shoutGapMs: 700, // this browser's shouts at most this often
+  emoteCardGapMs: 10000, // a refused emote asks for a new card at most this often
   crowdGapMs: 2000, // a watcher's, at most this often (the pitch's crowdShoutMs)
   hollerWaitMax: 4, // hollers held while this browser aims: the newest this many
   hollerWaitMs: 10000, // and none older than this when the throw is let go
@@ -505,6 +516,7 @@ export class Pitch {
       // a new card, and the lobby's and welcome's name with it
       this.stopProfile = onProfile(() => this.profileChanged());
     }
+    this.startEmotes();
     try {
       this.room = connect({
         url: this.pitchUrl,
@@ -515,6 +527,8 @@ export class Pitch {
         // exactly as before (PROTOCOL.md section 3b)
         rev: this.pitches ? REVISION_CARDS : REVISION,
         card: () => this.cardKeep?.get() ?? null,
+        // emotes (3.0): the join says `emotes: 1` while this page shows them
+        emotes: () => this.emotesOn(),
         pitch: this.code,
         // who this browser is on this pitch: the member id and the key the pitch gave
         // it (PROTOCOL.md section 3a), kept per pitch; an observer is a member of its
@@ -621,8 +635,16 @@ export class Pitch {
     room.on("ok", (e) => this.onOk(e));
     room.on("refused", (e) => this.onRefused(e));
     room.on("cast", (e) => this.onCast(e));
+    room.on("emote", (e) => this.onEmote(e));
     room.on("error", (e) => {
       this.note("pitch", e.code);
+      // an emote refused (PROTOCOL.md section 5 "emote"): nothing said; one the card
+      // does not own (bought since it was made) or no card: a new card, joined again
+      if (e.re === "emote") {
+        if (e.code === "not-owned" || e.code === "no-card")
+          this.emoteCardAgain();
+        return;
+      }
       // a change the pitch holds to its record (3.0): this pitch is fixed
       if (e.code === "fixed" && !this.fixed) {
         this.fixed = true;
@@ -4717,8 +4739,9 @@ export class Pitch {
     const d = e.d;
     if (!d || typeof d !== "object") return;
     if (d.t === "aim" && this.mode === "match") this.aimIn.push(e, Date.now());
-    else if (d.t === "shout") {
+    else if (d.t === "shout" && !this.emotesOn()) {
       // only a phrase or emoji on the list is drawn; anything else is dropped
+      // (with emotes on, a holler is never shown: docs/EMOTES.md "No more Holler")
       const said = hollerOf(d);
       if (said) this.showShout(e.from, said);
     }
@@ -4741,6 +4764,7 @@ export class Pitch {
     this.publishOpen();
     this.renderNet();
     this.hollerFrame();
+    this.emoteFrame();
   }
 
   // May this browser's aim go out now: its own throw in a match.
@@ -4827,6 +4851,149 @@ export class Pitch {
     this.crowd = new CrowdLine();
     this.pops.el.prepend(this.crowd.el);
     this.ui.append(this.net, this.holler.bar, this.momentRow.el, this.pops.el);
+    // emotes (3.0, docs/CLIENT.md "Emotes"): the button where HOLLER was, for a
+    // signed-in member, and the three places they play
+    this.emotePlaces = new EmotePlaces();
+    this.emoteBar = new EmoteBar({
+      ui: this.ui,
+      mine: () => this.emoteMine,
+      send: (id) => this.sendEmote(id),
+    });
+    this.ui.append(this.emotePlaces.el, this.emoteBar.bar);
+  }
+
+  // ---------- emotes (3.0; docs/EMOTES.md, docs/CLIENT.md "Emotes") ----------
+
+  // Shown while the switch is on (or the account sees them first) on a pitch with
+  // revision 3 and accounts
+  emotesOn() {
+    return !!this.pitches && !!this.accounts && emotesSwitch();
+  }
+
+  // Once, as the pitch starts: the account's emotes for the picker, the preview asked
+  // when the switch is off, and a new card after a purchase in the shop
+  startEmotes() {
+    this.emoteMine = null;
+    this.emotesWere = this.emotesOn();
+    // the switch or the preview turned on or off while here: joined again, so the
+    // pitch sends emotes to this connection or stops
+    this.stopEmotesGate = onEmotesGate(() => {
+      if (this.emotesOn() !== this.emotesWere) {
+        this.emotesWere = this.emotesOn();
+        if (!this.emotesWere) this.emotePlaces?.clearAll();
+        else this.loadEmoteMine();
+        this.room?.rejoin();
+      }
+    });
+    this.stopEmotesBought = onEmotesBought(() => this.emoteCardAgain(true));
+    if (!this.pitches || !this.accounts || !this.accountUrl) return;
+    if (!socialOn("emotes"))
+      learnPreview({
+        base: this.accountUrl,
+        ...(this.fetch ? { fetch: this.fetch } : {}),
+      });
+    if (this.emotesOn()) this.loadEmoteMine();
+  }
+
+  // The account's emotes: what is owned, the favorites and the counts (the picker's
+  // order); the quick eight fetched ahead
+  async loadEmoteMine() {
+    if (!this.accountUrl || !this.emotesOn()) return;
+    try {
+      const mine = await emotesApi({
+        base: this.accountUrl,
+        ...(this.fetch ? { fetch: this.fetch } : {}),
+      }).mine();
+      this.emoteMine = mine;
+      if (mine) {
+        await emoteCatalog().load();
+        prefetchQuick(emoteCatalog(), mine);
+      }
+    } catch {
+      // the free eight until it answers
+    }
+  }
+
+  // A card that knows what this player owns: after a purchase (bought), or when the
+  // pitch said an emote is not owned or there is no card. At most once in 10 seconds
+  // for a refusal, so a card that still does not own it is not asked for again and again.
+  async emoteCardAgain(bought = false) {
+    if (!this.cardKeep) return;
+    const now = Date.now();
+    if (!bought && now - (this.emoteCardAt ?? 0) < tune.emoteCardGapMs) return;
+    this.emoteCardAt = now;
+    let token = null;
+    try {
+      token = await this.cardKeep.renew();
+    } catch {
+      token = null;
+    }
+    if (token) this.room?.rejoin();
+    this.loadEmoteMine();
+  }
+
+  // May this browser send emotes now: a signed-in member (a card) of a match, joined
+  // at revision 3
+  mayEmote() {
+    return (
+      this.emotesOn() &&
+      this.mode === "match" &&
+      !!this.cardKeep?.get() &&
+      (this.room?.rev ?? 0) >= REVISION_CARDS &&
+      !!this.room?.joined
+    );
+  }
+
+  // Each frame: the button while it may send, quiet while this browser aims
+  emoteFrame() {
+    if (!this.emoteBar) return;
+    this.emoteBar.show(this.mayEmote());
+    this.emoteBar.quiet(this.aiming());
+    if (this.mode !== "match") this.emotePlaces?.clearAll();
+  }
+
+  sendEmote(id) {
+    if (!this.mayEmote() || this.emoteBar.resting()) return;
+    if (!this.room.sendEmote(id)) return;
+    this.note("emote", id);
+    this.emoteBar.rest();
+    // the sender's own plays here at once (the pitch does not echo it)
+    this.playEmote(this.you, id);
+  }
+
+  // Someone else's (PROTOCOL.md section 5 "emote"): in a match, at their place
+  onEmote(e) {
+    if (!this.emotesOn() || this.mode !== "match") return;
+    if (!emoteCatalog().current()?.byId.has(e.id) && emoteCatalog().current())
+      return; // an id this page does not know
+    this.playEmote(e.from, e.id);
+  }
+
+  // Where a member's emote plays: a watcher's in the crowd's bubble, a player's on
+  // the near side when theirs is at the bottom of this view, else the far
+  emotePlace(from) {
+    if (this.isWatcher(from)) return "crowd";
+    const side = playingSide(this.ctx(), from);
+    return placeOf(side ?? "w", this.nearSide());
+  }
+
+  // The side at the bottom of this view: yours, or for a watcher (or a replay) the
+  // wide view's Team A, or the thrower's side in the thrower's view
+  nearSide() {
+    const mine = this.sideHere();
+    if (mine) return mine;
+    if (this.game?.wide) return "A";
+    const s = this.game?.need?.side;
+    return s === "A" || s === "B" ? s : "A";
+  }
+
+  playEmote(from, id) {
+    const place = this.emotePlace(from);
+    this.emotePlaces?.play(
+      place,
+      id,
+      from === this.you ? null : this.nameOf(from),
+    );
   }
 
   // May this browser holler: a player, or a watcher at revision 3 on a pitch that has
@@ -4845,7 +5012,9 @@ export class Pitch {
   }
 
   // Hollers On in Settings (the device's choice; on unless turned off)
+  // With emotes on, never: they replace the Holler (docs/EMOTES.md "No more Holler")
   hollersShown() {
+    if (this.emotesOn()) return false;
     return this.hollersOn ? this.hollersOn() !== false : true;
   }
 
