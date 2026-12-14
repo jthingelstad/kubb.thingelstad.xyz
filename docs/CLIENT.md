@@ -1622,7 +1622,9 @@ account/emotes/fav`.
 - **In a replay** (`/p/` after the match and `/e/` embeds): the answer's `emotes` play at
   their places, `d` after action `s` has played (0 is the start), divided by the replay's
   speed and never more than 3 seconds; BACK and NEXT start them again from the action
-  shown. No sender's name is shown.
+  shown. No sender's name is shown. The replay a winner card opens at once is built
+  here (`replayHere`), with the emotes this browser saw kept beside its log
+  (`keepEmote`).
 
 `tests/net/emotes.test.mjs`, `tests/ui/emote-shop.test.mjs` and
 `tests/game/emotes-client.test.mjs` hold it.

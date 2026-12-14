@@ -147,7 +147,10 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
   what it has fetched. It fetches ahead only the player's own quick eight.
 - A replay plays the kept `emotes` from the replay answer (API.md "replay" adds `emotes`
   beside `replay`) at their place, `d` after action `s` has played, divided by the replay's
-  speed and capped at 3 seconds, `/e/` embeds too, with no sender's name.
+  speed and capped at 3 seconds, `/e/` embeds too, with no sender's name. The replay a
+  winner card offers at once is the one this browser saw, so it carries the emotes seen
+  here, kept the pitch's way (`keepEmote`: `s`, `d` from this browser's clock, `by`, at
+  most 300); one the browser joined part way through comes from the api.
 - The shop shows the player's emotes first; filters All, Yours, Beginner, Club, Pro, Flags.
 
 ## The switch

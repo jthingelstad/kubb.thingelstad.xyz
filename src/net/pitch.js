@@ -110,6 +110,7 @@ import {
   learnPreview,
   onEmotesBought,
   onEmotesFavSaved,
+  emoteTune,
   onEmotesGate,
   placeOf,
 } from "./emotes.js";
@@ -3037,6 +3038,8 @@ export class Pitch {
     // a new match: the last one's badge moment, if still up, goes (no winner card after)
     this.moment?.close?.(true);
     this.acts = [];
+    this.emotesHere = [];
+    this.actAt = Date.now();
     this.h0 = h0;
     this.meta = meta;
     this.head = { seq: 0, h: h0 };
@@ -3145,6 +3148,7 @@ export class Pitch {
     this.local.seq = seq;
     this.head = { seq, h: hash };
     this.acts?.push({ a: action, h: hash, ts: Date.now() });
+    this.actAt = Date.now();
     let over = false;
     try {
       over = engine.need()?.kind === "over";
@@ -3340,6 +3344,7 @@ export class Pitch {
       this.local.seq = a.seq;
       this.head = { seq: a.seq, h: a.h };
       this.acts?.push({ a: a.a, h: a.h, ts: a.ts });
+      this.actAt = Date.now();
       // a throw is drawn after its aim has played out on this screen (src/net/aim.js)
       const due =
         now + (a.a?.type === "throw" ? this.aimIn.holdFor(a.ts, now) : 0);
@@ -4049,7 +4054,9 @@ export class Pitch {
       snap,
       hash: this.head?.h ?? null,
     };
-    return isReplay(r) ? r : null;
+    if (!isReplay(r)) return null;
+    // the emotes seen here, as the pitch keeps them (beside the log, never in it)
+    return this.emotesHere?.length ? { ...r, emotes: this.emotesHere } : r;
   }
 
   onNeed(need) {
@@ -4969,6 +4976,7 @@ export class Pitch {
     this.emoteBar.rest();
     // the sender's own plays here at once (the pitch does not echo it)
     this.playEmote(this.you, id);
+    this.keepEmote(this.you, id);
   }
 
   // Someone else's (PROTOCOL.md section 5 "emote"): in a match, at their place
@@ -4977,6 +4985,22 @@ export class Pitch {
     if (!emoteCatalog().current()?.byId.has(e.id) && emoteCatalog().current())
       return; // an id this page does not know
     this.playEmote(e.from, e.id);
+    this.keepEmote(e.from, e.id);
+  }
+
+  // An emote kept for the replay offered at the match's end, as the pitch keeps it
+  // (PROTOCOL.md section 5 "Kept with the game"): after action s, d ms on, by a side
+  // or "w". While the log here is whole, at most emotesKept a match.
+  keepEmote(from, id) {
+    if (!this.acts || !this.emotesHere) return;
+    if (this.emotesHere.length >= emoteTune.kept) return;
+    const side = this.isWatcher(from) ? null : playingSide(this.ctx(), from);
+    this.emotesHere.push({
+      s: this.acts.length,
+      d: Math.max(0, Date.now() - (this.actAt ?? Date.now())),
+      by: side === "A" || side === "B" ? side : "w",
+      id,
+    });
   }
 
   // Where a member's emote plays: a watcher's in the crowd's bubble, a player's on
