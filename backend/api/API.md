@@ -214,7 +214,9 @@ the match ended. `sealed` is true for a shared match against the computer: such 
 never plays again. A replay is served only once both its halves are in (the pitch
 server's `keep` and the snapshot from the action that ended the match); while a
 rematch's halves arrive, the last whole replay is still the one served. If the store
-cannot be read, the api answers 503 (`unavailable`).
+cannot be read, the api answers 503 (`unavailable`). A match kept with emotes (Throwing
+Wood 3.0, "Emotes") adds `emotes`, `[{ s, d, by, seat?, id }]`, beside `replay` and never
+inside it; a match without any has no `emotes`.
 
 With `n` (a match number, 1 to 9999; anything else is `400 bad-message`) the answer is
 that match's replay, in the same shape: every match on a pitch keeps its own once it is
@@ -761,6 +763,15 @@ A Quick Pitch, a faded one and a code with no record are never named. A player w
 gets a card without `p`. The pitch checks each name as it checks a pitch's own name and
 shows the others `pitches` (PROTOCOL.md section 3b); a client reads a card without it as
 before.
+With emotes (Throwing Wood 3.0, "Emotes": wherever chips are) the payload also carries
+`e`, the emotes the player owns, the free eight included, as a bit set over the catalog's
+numbers: emote `n` is bit `n - 1`, byte `floor((n - 1) / 8)`, bit `(n - 1) % 8` with the
+least significant bit first (emote 1 is byte 0's `0x01`, emote 9 byte 1's `0x01`),
+base64url without padding, trailing zero bytes left off (a reader takes a byte past the
+end as zero). The free eight alone are `_QAAAAQ`; all 72 are 12 characters. `signCard`
+keeps only the fields it knows, so the api adds `e` to its payload and signs it again with
+the same key (`withCardBits` in `backend/api/emotes.mjs`). After a purchase the client
+asks for a new token.
 
 ### The newsletter, your data, leaving
 
@@ -922,8 +933,8 @@ A seat whose `keep` came from a pitch server without commitments cannot be claim
 
 ## Chips (Throwing Wood 3.0)
 
-What a signed-in player earns by playing (Jamie, 2026-12-13), a balance that will later
-buy looks such as emotes; today it is only a balance. The numbers are
+What a signed-in player earns by playing (Jamie, 2026-12-13), a balance that buys emotes
+("Emotes"). The numbers are
 `src/chips/chips.json`; `backend/api/chips.mjs` keeps them. Chips ride on the badges
 (above): with `BADGES` off nothing is paid. The api pays from `start` in that file (the
 deploy), whatever the site's `social.chips` switch says. No match before it is paid, but
@@ -958,11 +969,67 @@ every badge level an account holds is, those reached before it too (Jamie, 2026-
 preview }`: `today.paid` matches paid in the running day of `of`, `until` when it ends (ms,
   `null` with no day running), `streak` the wins in a row, `zone` the day's zone,
   `recent` the newest 20 payments (`{ at, kind: "match", amount, parts: { played, won,
-standing, streak }, opponent, won, standing }` or `{ at, kind: "badge", amount, badge,
-level }`, `at` in ms), and `preview` true when the account's tag is one of the file's
+standing, streak }, opponent, won, standing }`, `{ at, kind: "badge", amount, badge,
+level }` or a spend, `{ at, kind: "emote", amount, emote }` with `amount` negative, `at`
+  in ms), and `preview` true when the account's tag is one of the file's
   `preview` tags: that account sees chips on the web before the switch is on.
 - `account/export` carries `chips`: `{ balance, zone, payments }`, every payment.
 - Deleting an account deletes its chips with its other rows.
+
+## Emotes (Throwing Wood 3.0)
+
+Short animated reactions a signed-in player sends from the pitch, bought with chips (the
+owner, 2026-12-14; the design is `docs/EMOTES.md`). The catalog is
+`public/art/emotes/catalog.json`; the api carries a copy of what it needs,
+`backend/api/emotes.json` (each emote's `id`, its number `n`, its `tier`, null for a flag,
+`collection`, `defaultAvailable`, and the catalog's `catalogRevision`), written by
+`node tools/emotes-catalog.mjs write` and held to the catalog by
+`tests/api/emotes.test.mjs`. The prices are `emotes` in `src/chips/chips.json`, by tier:
+Beginner 250, Club 1,000, Pro 2,500, a flag (no tier) 250. Emotes ride on chips: with
+badges off every call here is `503 badges-off`. Signed out is `401 signed-out`.
+
+- **The free eight.** Every account owns the catalog's `defaultAvailable` eight from the
+  start. They are never bought and never written: `owned` adds them.
+- **`GET account/emotes`**: `200 { catalogRevision, owned, fav, prices, balance, used }`.
+  `owned` is every emote the player owns, the free eight included, in the catalog's order;
+  `fav` the quick eight the player chose, in their order (`[]` until any are chosen: the
+  client shows the free eight then); `prices` the price block; `balance` the chips; `used`
+  the player's counts, `{ "<id>": count }`.
+- **`POST account/emotes/buy`** `{ id }`: one transaction takes the price off the chips
+  row (its version as read, so the balance read is the balance spent), adds the emote to
+  the emotes row (likewise) and writes the ledger row `chips#<at>#e#<id>`
+  `{ at, kind: "emote", amount: -price, emote }`; two buys against one balance cannot
+  both spend it (the second is read again and refused). Answers `200 { bought, ...the GET
+answer }`. One already owned, a free one included, is `200` with `bought: false` and
+  charges nothing. An id the catalog does not have is `400 bad-emote`; too few chips
+  `409 chips`. Buying is open while the site's `social.chips` switch is on
+  (`src/site/versions.mjs`), or for an account whose tag is one of `chips.json`'s
+  `preview` tags; otherwise `403 chips-off`. Reading and favorites are not behind it.
+- **`PUT account/emotes/fav`** `{ fav: [<id>] }`: at most eight, each one owned, none
+  twice, else `400 bad-fav`. `[]` clears them. Answers as the GET.
+- **The card.** The card token carries `e`, what the player owns ("The card token"); the
+  pitch server lets a card send only what its `e` owns (the free eight always pass).
+- **Counting.** A `keep` push may carry the match's `emotes` and a `tally`, a `lobby` push
+  a `tally` ("Pushes"). Each kept emote counts one for its sender's `acct` and one for the
+  pitch; a tally counts each account's sends. A player's counts are `acct#<id>/emote-use`,
+  a pitch's `pitch#<code>/emote-use`, beside its record and only for a pitch with a record,
+  each `{ "<id>": count }`, counted for all time. Each account's part and the pitch's part
+  is one write with a receipt (`pitch#<code>/emotes#<made>#<k>#<hash>`, 30 days), so a
+  push sent again counts nothing twice and a part that failed is done by the next try. A
+  deleted account counts nothing. A count that fails fails a `keep` (the pitch sends it
+  again); a `lobby`'s is logged and dropped, as a lobby push is never sent again.
+- **Most used.** The three most used, most first, ties in the catalog's order, as
+  `emotes: [{ id, count }]` (`count`, not `n`: `n` is an emote's number in the catalog):
+  on the player's own `GET account` (`account.emotes`), the profile by tag
+  (`GET tag/<TAG>`, `player.emotes`), and a pitch's card (`GET pitch/<code>` and
+  `GET tag/<TAG>`, `pitch.emotes`). `[]` when there are none.
+- **The replay.** The kept `emotes` are served beside `replay` ("replay"), each
+  `{ s, d, by, seat?, id }`: who sent each (`acct`) is taken out before it is kept with
+  the match.
+- `account/export` carries `emotes`: `{ owned, fav, used }`, and `chips.payments` the
+  spends. Deleting an account deletes its emotes and counts with its other rows.
+- The log says which emote was bought and how it went (`emote-buy`), never who
+  ("Logs").
 
 ## Typed names (Throwing Wood 3.0)
 
@@ -1604,12 +1671,17 @@ without `exp` never expires. Hashes are sha256, hex, of a kind and the value
 | `acct#<id>`           | `badges`                                               | `{ levels, adornment, b, at }`: the summary the card token carries                                                                                                                                                                                                      |
 | `acct#<id>`           | `chips`                                                | `{ balance, streak, n, ends, badges, tz, rev }`: the balance, the wins in a row, the running day's paid matches and its end (ms), the badge levels paid, the player's zone ("Chips")                                                                                    |
 | `acct#<id>`           | `chips#<at>#m#<match>`, `chips#<at>#b#<badge>.<level>` | `{ at, kind, amount, ... }`: a payment, `at` 13 digits (ms), `<match>` the kept match row's key after `match#` ("Chips")                                                                                                                                                |
+| `acct#<id>`           | `chips#<at>#e#<emote>`                                 | `{ at, kind: "emote", amount, emote }`: an emote bought, `amount` negative ("Emotes")                                                                                                                                                                                   |
+| `acct#<id>`           | `emotes`                                               | `{ owned, fav, rev }`: the emotes bought (the free eight are not written) and the quick eight chosen ("Emotes")                                                                                                                                                         |
+| `acct#<id>`           | `emote-use`                                            | `{ "<emote>": count }`: the emotes the player sent, for all time ("Emotes")                                                                                                                                                                                             |
 | `acct#<id>`           | `season#<yyyy-mm>`                                     | a month's counts, added once a match (kept for the seasons to come)                                                                                                                                                                                                     |
 | `pitch#<code>`        | `facts#<made>#<n>`                                     | `{ seats, ... }`: a verified match's seat records, waiting for a claim; eight days                                                                                                                                                                                      |
 | `pitch#<code>`        | `claim#<made>#<n>#<side><seat>`                        | `{ acct, at }`: a claimed seat; eight days                                                                                                                                                                                                                              |
 | `pitch#<code>`        | `pair#<made>#<n>#<hash>`                               | `{ exp }`: two accounts made friends by a claimed seat in that game (a hash of the pair, never an id), so claims at once count the pair once; eight days                                                                                                                |
 | `device#<hash>`       | `acct`                                                 | `{ id }`: which account a push token is with                                                                                                                                                                                                                            |
 | `pitch#<code>`        | `place`                                                | `{ name, scene, town, point, area, listed, maker, games, last, regulars, changed }` (`town` null since points; older rows keep theirs); the 3.0 record adds `made`, `mode`, `quick`, `pin`, `pinSalt`, `pinHash`, `faded`, `opened` (a Quick Pitch's first opening)     |
+| `pitch#<code>`        | `emote-use`                                            | `{ "<emote>": count }`: the emotes sent on a pitch with a record, for all time ("Emotes")                                                                                                                                                                               |
+| `pitch#<code>`        | `emotes#<made>#<k>#<hash>`                             | `{ exp }`: a push's emotes counted for one account or the pitch (a hash of which, never an id); 30 days                                                                                                                                                                 |
 | `pitch#<code>`        | `watcher#<id>`                                         | `{ at, pushed }`: who watches the pitch, and when they were last pushed (seconds)                                                                                                                                                                                       |
 | `pitch#<code>`        | `player#<id>`                                          | `{ games, first, last, counted }`: a regular (`counted` once the place's `regulars` holds them)                                                                                                                                                                         |
 | `near#<area>`         | `pitch#<code>`                                         | `{ point }`: a listed pitch on the map                                                                                                                                                                                                                                  |
@@ -1640,7 +1712,8 @@ The account calls add `bad-email`, `turnstile`, `bad-code`, `bad-name`,
 `accounts-off` 503 ("Accounts"). Badges add `bad-proof` 400, `not-yours` 403, `claimed`
 and `not-yet` 409 and `badges-off` 503 ("Badges"). The pitch record adds `bad-mode` and `bad-pin` 400,
 `not-owner` 403, `no-pitch` 404 and `fixed` 409 ("The pitch record"). Tags add `no-tag`
-404 ("Tags").
+404 ("Tags"). Emotes add `bad-emote` and `bad-fav` 400, `chips-off` 403 and `chips` 409
+("Emotes").
 The message is for a person; clients branch on `error`.
 
 Through CloudFront these arrive as the function wrote them: the distribution's error
@@ -1760,10 +1833,19 @@ it):
   A replay over 256 KB is answered `200 { ok: true, kept: false, why: "too-long" }`, so
   the pitch stops sending it. The first time a keep is kept, its pitch's place counts it
   ("Watch a pitch", "Regulars").
+  From Throwing Wood 3.0 a keep may carry `emotes`, the emotes sent during the match,
+  `[{ s, d, by, seat?, id, acct? }]` (docs/EMOTES.md "Kept with the game": `s` the `seq`
+  of the last stored action before it, `d` the ms after it, `by` `A`, `B` or `w` for a
+  watcher, `seat` the place on that side), and `tally`, `{ "<acct>": { "<id>": count } }`,
+  emotes sent since the last push that carried one. Both are checked and what does not
+  pass is left out (an id the catalog does not have, an entry of another shape; past 300
+  emotes, or past 64 accounts in a tally); neither fails the push. They are counted
+  ("Emotes"), and the emotes, `acct` taken out, are kept beside the replay.
 - `lobby` (players came to the lobby: `{ pitch, people, accounts? }`, `people` 1 to 64,
   `accounts` up to 64 account ids, the signed-in players connected, from their cards,
   revision 3): nothing is kept of it; the
-  watchers are pushed ("Watch a pitch"). It is sent once and never retried, so nothing
+  watchers are pushed ("Watch a pitch"). From Throwing Wood 3.0 it may carry a `tally`,
+  as a keep's, counted the same way ("Emotes"). It is sent once and never retried, so nothing
   in it fails the push. This function must take `lobby` before a pitch server with
   `WATCH_PUSH` on is deployed.
 - `record` (a read, Throwing Wood 3.0: `{ pitch }`): the pitch server reads a pitch's
@@ -1895,6 +1977,7 @@ list. Adding a field is a decision made there.
 | `pitches-list`   | the list of pitches was read (`pitches/list`)      | `filter`, `n` (the rows on the page)                                                                                                           |
 | `tag-lookup`     | a tag was looked up (`tag/<TAG>`)                  | `kind` (`player`, `pitch`, `game`, `none`)                                                                                                     |
 | `watch-push`     | people came to a watched pitch's lobby (`lobby`)   | `watchers`, `pushed` (watchers pushed), `devices` (pushes Apple took), `gone` (tokens Apple said are gone)                                     |
+| `emote-buy`      | an emote was bought, or asked for                  | `tier` (`beginner`, `club`, `pro`, `flags`), `emote` (its id), `outcome` (`bought`, `owned`, `chips`, `off`)                                   |
 
 `engine` is a major.minor, `front` the program that sent it (`web`, `ios`, `other`,
 `unknown`). `people` are the people seated and `computers` the computers playing: each
