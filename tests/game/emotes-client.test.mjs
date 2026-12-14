@@ -93,7 +93,8 @@ const testAddress = (local) => [local, "example.com"].join("@");
 
 // Signed in through the local api (its mail kept in rooms.mails), with a profile
 async function signIn(page, local, name) {
-  await page.goto(`${env.base}/settings/?${over()}`);
+  // Sign in through this context's request client before its first navigation.
+  // A guest Settings lookup in flight can clear the newly issued cookie.
   const headers = { origin: env.base };
   const email = testAddress(local);
   const start = await page.request.post(`${env.base}/api/account/start`, {

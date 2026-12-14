@@ -130,11 +130,13 @@ browserTest("the menu's rows say what they set and show it", async () => {
     await page.click("[data-test=mute] >> text=On");
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), false);
     await page.click("[data-test=settings-done]");
-    // at the foot, small: the version label, the newest engine in the parentheses,
-    // and no "Also plays" line, since the site carries the newest engine alone
+    // The menu shows one version when the web and engine match. The list
+    // of other supported engines stays out of this compact label.
     assert.equal(
       await page.textContent("[data-test=menu-version-label]"),
-      `${pkg.version} (${engine.version})`,
+      pkg.version === engine.version
+        ? pkg.version
+        : `${pkg.version} (${engine.version})`,
     );
     assert.equal(
       await page.locator("[data-test=menu-version-also]").count(),
