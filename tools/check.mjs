@@ -2,7 +2,8 @@
 // first failure.
 //
 //   1. vendor:check   vendor/engine is kubb-engine's tagged release byte for byte,
-//                     and the pitch server's names-words.json is its names.words
+//                     and the pitch server's names-words.json is its names.words,
+//                     and its emotes.json the emote catalog's (tools/pitch-emotes.mjs)
 //   2. shared:check   the vendored shared type and sites.json are current
 //   3. infra/site.json carries infra/viewer-request.js and the CSP, and the avatars
 //      and badge icons in public/art/ are a fresh drawing (tools/render-art.mjs)
@@ -88,6 +89,7 @@ const runs = (p) => !part || part === p;
 if (runs("static")) {
   node("vendor:check", "tools/vendor.mjs", "check");
   node("names-words", "tools/names-words.mjs", "check");
+  node("pitch emotes", "tools/pitch-emotes.mjs", "check");
   node("shared:check", "tools/shared.mjs", "check");
   node("infra/site.json", "tools/site-template.mjs", "check");
   node("art", "tools/render-art.mjs", "--check");
