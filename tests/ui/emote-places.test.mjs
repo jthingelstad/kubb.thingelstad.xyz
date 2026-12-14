@@ -66,3 +66,49 @@ test("an animation's address goes when its emote is replaced or too late", async
     globalThis.Image = wasImage;
   }
 });
+
+test("each place draws its tail in the emote's tier's outline", async () => {
+  const wasImage = globalThis.Image;
+  globalThis.Image = function Image() {
+    return document.createElement("img");
+  };
+  const pro = { id: "rally", name: "Rally", tier: "pro", still: "r.png" };
+  const flag = { id: "flag-se", name: "Sweden", tier: null, still: "f.png" };
+  const cat = {
+    byId: new Map([
+      [pro.id, pro],
+      [flag.id, flag],
+    ]),
+    shells: { far: "/opponent.png", near: "/you.png", crowd: "/spectator.png" },
+    tierShells: {
+      pro: {
+        far: "/opponent-pro.png",
+        near: "/you-pro.png",
+        crowd: "/spectator-pro.png",
+      },
+    },
+  };
+  const catalog = {
+    current: () => cat,
+    load: async () => cat,
+    art: (id) => ({
+      still: cat.byId.get(id).still,
+      anim: new Promise(() => {}),
+    }),
+  };
+  try {
+    const places = new EmotePlaces({ catalog, reducedMotion: () => true });
+    const shellAt = (place) =>
+      places.places[place].shell.getAttribute("src") ??
+      places.places[place].shell.src;
+    places.play("far", "rally");
+    places.play("crowd", "rally");
+    places.play("near", "flag-se");
+    assert.equal(shellAt("far"), "/opponent-pro.png");
+    assert.equal(shellAt("crowd"), "/spectator-pro.png");
+    assert.equal(shellAt("near"), "/you.png");
+    places.destroy();
+  } finally {
+    globalThis.Image = wasImage;
+  }
+});

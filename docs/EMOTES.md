@@ -13,14 +13,20 @@ in full in `backend/pitch-server/PROTOCOL.md` and `backend/api/API.md` as each p
   may send them too.
 - **The eight free emotes**: every account owns the catalog's `defaultAvailable` eight from
   the start.
-- **The shop** (from the player's profile): every emote as a still, its tier and price, the
-  player's balance at the top. BUY asks once ("Buy Timber for 1,000 chips?") and the emote is
-  theirs. Prices by the art's tier: Beginner 250, Club 1,000, Pro 2,500. Flags have no tier:
-  any player may wave any flag, 250 each.
-- **The picker** (the emote button, the blank bubble `button.png`, named "Emotes"): the quick
-  eight first, then a scroll of everything the player owns. The quick eight are the player's
-  favorites, chosen in the shop; until any are chosen they are the eight free emotes. The
-  scroll is ordered by the player's own most used.
+- **Emotes** (from the player's profile), the balance at the top and two tabs:
+  - **Collection**: the eight favorites first, in their order, with an empty place for each
+    one not chosen, then everything else the player owns. A tap makes an emote a favorite
+    or takes it off; with eight already it says to take one off first.
+  - **Shop**: every emote the player does not own, as cards under Beginner, Club, Pro and
+    Flags, each with its price. BUY asks once ("Buy Timber for 1,000 chips?") and the
+    emote is theirs, found in the Collection. Prices by the art's tier: Beginner 250, Club
+    1,000, Pro 2,500. Flags have no tier: any player may wave any flag, 250 each. A card the
+    player cannot pay for yet shows its price dimmed.
+- **The picker** (the emote button, the blank bubble `button.png`, named "Emotes"): the
+  player's eight favorites, four by two, and nothing else. One tap sends and closes it.
+  Until any are chosen the favorites are the eight free emotes.
+- **Every emote in a list sits on its bubble**: the picker, the Collection, the Shop and
+  Most used draw each still on the tail-free collection bubble (below), never bare.
 - **Most used**: a profile shows the player's three most used emotes, and a pitch its three
   most used ("Most used here"), counted for all time.
 - **In the replay**: emotes play again when the throw before them has played, after the same
@@ -46,10 +52,11 @@ stroke changes. Keep the cream fill, size, shadow and blank send button unchange
 
 Resolve `catalog.bubbleShellsByTier?.[emote.tier]?.[role] ?? catalog.bubbleShells[role]`.
 The optional tier map lets older catalogs and untiered flags use the original bubbles.
-Use `collection` for the tail-free shop, grid and detail views. In play the role selects
-the tail (`opponent` top, `you` bottom, `spectator` side). Draw the bubble behind the still
-or animation at the same size and origin. If an older catalog lacks a collection shell,
-show the foreground alone.
+Use `collection` for the tail-free picker, shop, grid and detail views: every emote in a
+list is drawn on it, never bare. In play the role selects the tail (`opponent` top, `you`
+bottom, `spectator` side). Draw the bubble behind the still or animation at the same size
+and origin. If an older catalog lacks a collection shell, a list uses the spectator
+bubble instead.
 
 ### Where the art lives
 
@@ -144,8 +151,9 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
   one) and the player is signed in; the shop is reached from the profile. A guest sees
   others' emotes and has no button.
 - The button is where HOLLER was, in a match only, hidden during the player's own aim
-  (as HOLLER was), and rests 2 seconds after a send. The picker's scroll is everything
-  else the player owns (the quick eight are not repeated in it). A refusal is quiet;
+  (as HOLLER was), and rests 2 seconds after a send. The picker is a small panel beside
+  the button holding the eight favorites, four by two: one tap sends and closes, a tap
+  outside or Escape closes. A refusal is quiet;
   `not-owned` and `no-card` ask for a new card and join again, at most once in 10
   seconds. Emotes heard between matches (the lobby, the end card) are not shown.
 - An emote plays at the sender's place: the near bubble for the side at the bottom of this
@@ -163,7 +171,8 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
   winner card offers at once is the one this browser saw, so it carries the emotes seen
   here, kept the pitch's way (`keepEmote`: `s`, `d` from this browser's clock, `by`, at
   most 300); one the browser joined part way through comes from the api.
-- The shop shows the player's emotes first; filters All, Yours, Beginner, Club, Pro, Flags.
+- The profile's Emotes sheet has two tabs, Collection (favorites, four across, then the
+  rest owned, four across) and Shop (cards three across, grouped by tier).
 
 ## The switch
 

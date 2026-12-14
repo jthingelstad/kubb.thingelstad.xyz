@@ -3690,8 +3690,9 @@ button.member-who {
   -webkit-user-select: text;
 }
 /* Emotes (3.0, src/ui/emotes.js, docs/CLIENT.md "Emotes"): the button where HOLLER was,
-   its picker from the bottom (as HOLLER's sheet), and the three places an emote plays,
-   each the catalog's 164 by 124 artboard: the bubble's shell under the emote */
+   its picker (the favorites in a small panel by the button), and the three places an
+   emote plays, each the catalog's 164 by 124 artboard: the bubble's shell under the
+   emote */
 .emote-btn {
   appearance: none;
   position: relative;
@@ -3753,57 +3754,78 @@ button.member-who {
     --rest: 0%;
   }
 }
-.scrim > .emote-sheet {
-  margin: auto auto 0;
-}
-.emote-sheet {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(520px, 100%);
-  max-height: min(100%, 560px);
-  overflow-y: auto;
-  padding: 14px 18px calc(var(--safe-bottom) + 18px);
-  border: 3px solid var(--ink);
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
-  background: var(--paper);
-}
-.emote-sheet .opt-label {
+/* An emote in a list (the picker, the collection, the shop, Most used): the catalog's
+   164 by 124 artboard, the tail-free bubble under the still in the same box. The bubble
+   stands at the artboard's left ((16, 28), 80 by 68), so the box is drawn 1.15 times the
+   tile and moved to put the bubble's centre (56, 62) on the tile's: the bubble fills
+   the tile, and what pops out of it (at most to x 153) stops short of the next one's.
+   The grid around it clips at its edge. */
+.emote-art,
+.emote-slot {
+  --emote-k: 1.15;
+  position: relative;
   display: block;
-  margin: 4px 0 0;
+  width: 100%;
+  aspect-ratio: 164 / 124;
+}
+.emote-art > img,
+.emote-slot > img {
+  position: absolute;
+  left: calc(50% - 34.146% * var(--emote-k));
+  top: calc(50% - 50% * var(--emote-k));
+  display: block;
+  width: calc(100% * var(--emote-k));
+  height: calc(100% * var(--emote-k));
+  max-width: none;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 .emote-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
 }
 .emote-tile {
   appearance: none;
-  display: grid;
-  place-items: center;
-  min-height: 60px;
+  display: block;
+  min-width: 0;
   margin: 0;
-  padding: 2px;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-control);
-  background: var(--field);
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.emote-tile:active {
-  transform: translate(2px, 2px);
+.emote-tile:active .emote-art {
+  transform: translate(1px, 2px) scale(0.96);
 }
-.emote-tile .emote-still {
-  width: 100%;
-  max-width: 96px;
-  height: auto;
+#ui .emote-tile:focus-visible {
+  outline: 3px solid var(--paper);
+  outline-offset: -3px;
 }
-.emote-more {
-  margin: 2px 0 0;
-  color: var(--muted, #6b5a3a);
-  font-size: 14px;
+/* The picker: the favorites, 4 by 2, in a small panel by the button (placed by
+   EmoteBar.place), on grass as on the pitch. The layer over the pitch is see-through
+   and takes the tap that closes it. */
+.emote-pop-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-sheet);
+  pointer-events: auto;
+}
+.emote-pop {
+  position: absolute;
+  top: calc(var(--safe-top) + 140px);
+  left: calc(var(--safe-left) + 12px);
+  box-sizing: border-box;
+  width: min(352px, calc(100vw - 24px - var(--safe-left) - var(--safe-right)));
+  padding: 8px;
+  border: 3px solid var(--ink);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--grass);
+  box-shadow: var(--shadow-sm);
 }
 /* over the whole pitch, never in the way of a throw (#ui > * takes touches) */
 #ui > .emote-places,
@@ -7355,105 +7377,163 @@ button.you-row {
   box-shadow: none;
 }
 
-/* emotes on the profile and in the shop (3.0, src/ui/emotes.js) */
+/* emotes on the profile and in the shop (3.0, src/ui/emotes.js): Collection and Shop
+   in one sheet, the balance and the tabs at the top; each grid on a grass band */
 .emote-row-pic {
   flex: none;
   width: 40px;
   height: 36px;
 }
-.emote-used .emote-still {
-  flex: none;
-  width: 56px;
-  height: auto;
+.emote-shop-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.emote-shop-top .seg-btn {
+  min-width: 96px;
+}
+.emote-said:empty {
+  display: none;
+}
+.emote-said {
+  margin: 0;
+  font-weight: 700;
 }
 .emote-balance {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 4px 0 0;
+  margin: 0;
   font: 900 26px/1.1 var(--display);
 }
 .emote-counter {
   width: 24px;
   height: 24px;
 }
-.emote-filters .seg {
-  flex-wrap: wrap;
-}
 .emote-help {
-  margin: 4px 0 0;
+  margin: 0 0 6px;
 }
-.emote-shop-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
-  gap: 10px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.emote-item {
+.emote-collection,
+.emote-market {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 6px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: #fff;
-  text-align: center;
+  padding-top: 8px;
 }
-.emote-item[data-owned] {
-  background: var(--field);
+.emote-collection .you-section-head,
+.emote-market .you-section-head {
+  margin-bottom: 2px;
 }
-.emote-item .emote-still {
+.emote-well {
+  overflow: hidden;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--grass);
+}
+.emote-well .emote-grid {
+  gap: 6px 4px;
+}
+/* an empty place among the favorites: the bubble, faint */
+.emote-slot {
+  opacity: 0.35;
+}
+.emote-divider {
   width: 100%;
-  max-width: 120px;
-  height: auto;
+  margin: 16px 0 10px;
+  border: 0;
+  border-top: 3px solid var(--ink);
 }
-.emote-name {
-  font: 900 16px/1.1 var(--display);
-}
+/* the shop: 3 a row, each the emote on its bubble, its name, then the price on ink */
 .emote-tier {
-  color: var(--muted, #6b5a3a);
-  font-size: 13px;
-  font-weight: 700;
+  margin: 0 0 12px;
 }
-.emote-foot {
+.emote-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.emote-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.emote-card:active {
+  transform: translate(1px, 2px);
+}
+.emote-card-art {
+  display: block;
+  overflow: hidden;
+  padding: 6px 8px;
+  background: var(--grass);
+}
+.emote-card .emote-name,
+.emote-used-item .emote-name {
+  display: block;
+  overflow: hidden;
+  padding: 4px 6px 2px;
+  font: 800 14px/1.2 var(--jt-font-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.emote-price {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 4px;
+  margin-top: auto;
+  padding: 5px 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 900 17px/1.1 var(--display);
 }
-.emote-price {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-weight: 800;
+.emote-card[data-short] .emote-price {
+  color: color-mix(in srgb, var(--paper) 45%, transparent);
+}
+.emote-card[data-short] .emote-chip {
+  opacity: 0.45;
 }
 .emote-chip {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
-.emote-yours {
-  font-weight: 900;
+/* Most used: 3 a row, each on its bubble with its name and count */
+.emote-used {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emote-used-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  text-align: center;
+}
+.emote-used-item .emote-card-art {
+  border-radius: 10px;
+}
+.emote-times {
+  color: var(--muted, #5b4a2c);
   font-size: 13px;
-  letter-spacing: 0.06em;
-}
-.emote-star {
-  appearance: none;
-  min-width: 36px;
-  min-height: 36px;
-  border: 2px solid var(--ink);
-  border-radius: 50%;
-  background: #fff;
-  color: var(--ink);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-}
-.emote-star[aria-pressed="true"] {
-  background: #f4c430;
+  font-weight: 700;
 }
 
 /* chips (3.0, src/ui/chips.js): the balance, today's five baseline kubbs (one knocked

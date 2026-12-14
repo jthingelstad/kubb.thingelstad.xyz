@@ -16,9 +16,10 @@
 //   emoteCatalog()             the page's one catalog: load(), current(), art(emote),
 //                              prefetch(ids)
 //   emotesApi({ base })        mine(), buy(id), setFav(ids): API.md "Emotes"
-//   quickEight(cat, mine)      the picker's first eight
-//   pickerOrder(cat, mine)     { quick, rest }: the picker's two parts
-//   toggleFav(fav, id, owned)  the shop's star: { fav, full }
+//   quickEight(cat, mine)      the favorites: the picker's eight, the collection's top
+//   collectionOrder(cat, mine) { fav, rest }: the collection's two grids
+//   marketOrder(cat, mine)     [{ tier, ids }]: the market's groups, not owned
+//   toggleFav(fav, id, owned)  a tap in the collection: { fav, full }
 //   placeOf(by, near)          "near", "far" or "crowd" for a sender's side
 //   replayEmoteDelayMs(d, x)   an emote's wait in a replay at speed x
 //   topUsed(list, cat)         Most used: at most three { emote, count }
@@ -35,7 +36,7 @@ export const emoteTune = {
   cooldownMs: 2000, // the button rests after a send: the pitch takes one every 2 s
   replayCapMs: 3000, // a replay waits at most this long for an emote
   kept: 300, // a match keeps at most this many (the pitch's emotesKept)
-  quick: 8, // the picker's first row
+  quick: 8, // the picker: the favorites, 4 by 2
   favMax: 8, // favorites, at most
   top: 3, // Most used
 };
@@ -131,8 +132,12 @@ export async function learnPreview({ base, fetch = globalThis.fetch } = {}) {
 // ---------- the catalog ----------
 
 // The served catalog as this page uses it: each emote with its art's full addresses,
-// the bubbles and the button. null for anything this page cannot read (another
-// schemaVersion, no emotes). An emote whose fields are not right is left out.
+// the bubbles and the button. shells.list is the tail-free bubble every list of emotes
+// draws under each still (`bubbleShells.collection`); a catalog without it gives the
+// crowd's, so a still is never shown on nothing. tierShells holds the same four for each
+// tier the catalog's `bubbleShellsByTier` names (Club and Pro have their own outline),
+// each missing one taken from the plain set. null for anything this page cannot read
+// (another schemaVersion, no emotes). An emote whose fields are not right is left out.
 export function readCatalog(json, url = EMOTES_URL) {
   if (!json || typeof json !== "object" || json.schemaVersion !== EMOTES_SCHEMA)
     return null;
@@ -169,6 +174,21 @@ export function readCatalog(json, url = EMOTES_URL) {
   }
   if (!list.length) return null;
   const shells = json.bubbleShells ?? {};
+  const shellsOf = (set, base = {}) => {
+    const crowd = at(set?.spectator) ?? base.crowd ?? null;
+    return {
+      far: at(set?.opponent) ?? base.far ?? null,
+      near: at(set?.you) ?? base.near ?? null,
+      crowd,
+      list: at(set?.collection) ?? base.list ?? crowd,
+    };
+  };
+  const plain = shellsOf(shells);
+  const byTier = json.bubbleShellsByTier ?? {};
+  const tierShells = {};
+  for (const tier of TIERS)
+    if (byTier[tier] && typeof byTier[tier] === "object")
+      tierShells[tier] = Object.freeze(shellsOf(byTier[tier], plain));
   const rect = json.bubbleRect ?? {};
   const board = json.artboard ?? {};
   return Object.freeze({
@@ -177,11 +197,8 @@ export function readCatalog(json, url = EMOTES_URL) {
     list,
     byId,
     free: list.filter((e) => e.free).map((e) => e.id),
-    shells: {
-      far: at(shells.opponent),
-      near: at(shells.you),
-      crowd: at(shells.spectator),
-    },
+    shells: plain,
+    tierShells: Object.freeze(tierShells),
     board: {
       width: Number(board.width) || 164,
       height: Number(board.height) || 124,
@@ -340,28 +357,45 @@ export function mineOf(cat, mine) {
   return { owned, fav, used };
 }
 
-// The picker's first eight: the player's favorites, in their order, or the free eight
-// until any are chosen.
+// The favorites: what the picker shows in a match and the collection's top grid, in
+// their order. Until the player chooses any they are the free eight, so the picker
+// is never empty and the collection starts from what the picker shows.
 export function quickEight(cat, mine) {
   const m = mineOf(cat, mine);
   return (m.fav.length ? m.fav : (cat?.free ?? [])).slice(0, emoteTune.quick);
 }
 
-// The picker: the quick eight, then every other emote the player owns, their own most
-// used first (ties in the catalog's order).
-export function pickerOrder(cat, mine) {
-  if (!cat) return { quick: [], rest: [] };
+// The collection: the favorites, then every other emote the player owns in the
+// catalog's order (the favorites are not repeated).
+export function collectionOrder(cat, mine) {
+  if (!cat) return { fav: [], rest: [] };
   const m = mineOf(cat, mine);
-  const quick = quickEight(cat, mine);
+  const fav = quickEight(cat, mine);
   const rest = cat.list
-    .filter((e) => m.owned.has(e.id) && !quick.includes(e.id))
-    .sort((a, b) => (m.used[b.id] ?? 0) - (m.used[a.id] ?? 0) || a.n - b.n)
+    .filter((e) => m.owned.has(e.id) && !fav.includes(e.id))
     .map((e) => e.id);
-  return { quick, rest };
+  return { fav, rest };
 }
 
-// The shop's star: on adds the emote at the end (at most eight), off takes it out.
-// full: it was not added, eight are chosen already.
+export const MARKET_TIERS = ["beginner", "club", "pro", "flags"];
+
+// The market: every emote the player does not own, in groups by price (Beginner,
+// Club, Pro, then Flags), each in the catalog's order; a group with none is left out.
+export function marketOrder(cat, mine) {
+  if (!cat) return [];
+  const m = mineOf(cat, mine);
+  const tierOf = (e) => (e.flag ? "flags" : e.tier);
+  return MARKET_TIERS.map((tier) => ({
+    tier,
+    ids: cat.list
+      .filter((e) => !m.owned.has(e.id) && tierOf(e) === tier)
+      .map((e) => e.id),
+  })).filter((g) => g.ids.length);
+}
+
+// A tap in the collection: on adds the emote at the end (at most eight), off takes it
+// out. full: it was not added, eight are chosen already. fav is quickEight's list, so
+// the first tap starts from the free eight the picker showed.
 export function toggleFav(fav, id, owned) {
   const list = (Array.isArray(fav) ? fav : []).slice(0, emoteTune.favMax);
   if (list.includes(id))
