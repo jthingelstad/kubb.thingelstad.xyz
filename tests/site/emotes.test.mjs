@@ -3,10 +3,23 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
-import { animations, ART } from "../../tools/emotes.mjs";
-import { cacheControl } from "../../tools/delivery-plan.mjs";
+import os from "node:os";
+import path from "node:path";
+import {
+  animations,
+  ART,
+  deliveries,
+  refuseUnpublished,
+  sounds,
+} from "../../tools/emotes.mjs";
+import {
+  cacheControl,
+  contentType,
+  prepareObject,
+} from "../../tools/delivery-plan.mjs";
 
 const catalog = JSON.parse(fs.readFileSync(`${ART}/catalog.json`, "utf8"));
+const index = JSON.parse(fs.readFileSync(`${ART}/sound-index.json`, "utf8"));
 
 test("every emote has a unique id and a stable number, 1 up with no gaps", () => {
   const ids = new Set(catalog.emotes.map((e) => e.id));
@@ -22,7 +35,7 @@ test("every animation is content-addressed by its sha256", () => {
   assert.equal(animations(catalog).length, catalog.emotes.length);
 });
 
-test("the stills, bubbles and button are in git; the animations are not", () => {
+test("the stills, bubbles, button and sound index are in git; the animations and sounds are not", () => {
   const tracked = new Set(
     execFileSync("git", ["ls-files", ART], { encoding: "utf8" })
       .split("\n")
@@ -39,6 +52,82 @@ test("the stills, bubbles and button are in git; the animations are not", () => 
     [...tracked].filter((f) => f.startsWith(`${ART}/animations/`)).length,
     0,
   );
+  // the sound index is in git beside the catalog; its WAVs are not
+  assert.ok(tracked.has(`${ART}/sound-index.json`));
+  assert.equal(
+    [...tracked].filter((f) => f.startsWith(`${ART}/sounds/`)).length,
+    0,
+  );
+});
+
+test("the sound index fits the catalog: every emote, its animation's revision, content-addressed", () => {
+  const list = sounds(index, catalog);
+  assert.deepEqual(
+    list.map((s) => s.id).sort(),
+    catalog.emotes.map((e) => e.id).sort(),
+  );
+  for (const s of list) {
+    assert.match(s.key, /^art\/emotes\/sounds\/[a-z0-9-]+\.[0-9a-f]{12}\.wav$/);
+    assert.equal(index.emotes[s.id].durationMs, 2500);
+  }
+  assert.equal(index.sampleRate, 48000);
+  assert.equal(index.channels, 1);
+  assert.equal(index.plays, 1);
+  assert.equal(index.offsetMs, 0);
+});
+
+test("a sound index that does not fit the catalog is refused", () => {
+  const first = catalog.emotes[0].id;
+  const entry = index.emotes[first];
+  assert.throws(
+    () => sounds({ ...index, catalogRevision: "000000000000" }, catalog),
+    /catalogRevision/,
+  );
+  assert.throws(
+    () =>
+      sounds(
+        { ...index, emotes: { [first]: { ...entry, animationRevision: "0" } } },
+        catalog,
+      ),
+    /made for animation/,
+  );
+  assert.throws(
+    () =>
+      sounds(
+        { ...index, emotes: { [first]: { ...entry, sha256: "a".repeat(64) } } },
+        catalog,
+      ),
+    /sha256/,
+  );
+  assert.throws(
+    () => sounds({ ...index, emotes: { nobody: entry } }, catalog),
+    /not in the catalog/,
+  );
+});
+
+test("the deploy refuses a catalog or sound index whose files are not published", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "emotes-"));
+  try {
+    fs.copyFileSync(`${ART}/catalog.json`, path.join(dir, "catalog.json"));
+    // the animations alone while there is no index
+    assert.equal((await deliveries(dir)).length, catalog.emotes.length);
+    fs.copyFileSync(
+      `${ART}/sound-index.json`,
+      path.join(dir, "sound-index.json"),
+    );
+    const items = await deliveries(dir);
+    assert.equal(items.length, 2 * catalog.emotes.length);
+    // every animation published, one sound not: refused, naming it
+    const missing = items.find((i) => i.key.endsWith(".wav"));
+    await assert.rejects(
+      refuseUnpublished(items, async (i) => i !== missing),
+      new RegExp(`${missing.key.replaceAll(".", "\\.")} is not published`),
+    );
+    await refuseUnpublished(items, async () => true);
+    assert.deepEqual(await deliveries(path.join(dir, "none")), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the collection bubble has the straight edges and framing of the match bubbles", async () => {
@@ -113,9 +202,21 @@ test("tiers recolor the same four bubble outlines, including the tail", async ()
   }
 });
 
-test("animations and stills are cached as immutable, the catalog briefly", () => {
+test("animations, stills and sounds are cached as immutable, the catalog and index briefly", () => {
   const [first] = catalog.emotes;
   assert.match(cacheControl(`art/emotes/${first.asset}`), /immutable/);
   assert.match(cacheControl(`art/emotes/${first.still}`), /immutable/);
   assert.match(cacheControl("art/emotes/catalog.json"), /max-age=300/);
+  assert.match(cacheControl("art/emotes/sound-index.json"), /max-age=300/);
+  const wav = `art/emotes/${index.emotes[first.id].asset}`;
+  assert.equal(cacheControl(wav), "public, max-age=31536000, immutable");
+  assert.equal(contentType(wav), "audio/wav");
+  const object = prepareObject(wav, Buffer.from("RIFF"));
+  assert.equal(object.ContentType, "audio/wav");
+  assert.equal(object.CacheControl, "public, max-age=31536000, immutable");
+  // a name without its hash is not immutable
+  assert.doesNotMatch(
+    cacheControl("art/emotes/sounds/timber.wav"),
+    /immutable/,
+  );
 });

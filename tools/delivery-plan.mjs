@@ -61,13 +61,20 @@ export function cacheControl(key) {
     return BRIEF;
   // The build puts a content hash in every name under assets/.
   if (key.startsWith("assets/")) return HASHED;
-  // The emote catalog changes when an emote is added: clients see it within minutes.
-  if (key === "art/emotes/catalog.json") return BRIEF;
-  // Emote animations and stills carry their content hash in their names (docs/EMOTES.md).
+  // The emote catalog and its sound index change when an emote is added: clients see
+  // them within minutes.
+  if (
+    key === "art/emotes/catalog.json" ||
+    key === "art/emotes/sound-index.json"
+  )
+    return BRIEF;
+  // Emote animations, stills and sounds carry their content hash in their names
+  // (docs/EMOTES.md).
   if (
     /^art\/emotes\/(animations|stills)\/[a-z0-9-]+\.[0-9a-f]{12}\.png$/.test(
       key,
-    )
+    ) ||
+    /^art\/emotes\/sounds\/[a-z0-9-]+\.[0-9a-f]{12}\.wav$/.test(key)
   )
     return HASHED;
   if (key.startsWith("fonts/") || key.startsWith("shared/fonts/"))

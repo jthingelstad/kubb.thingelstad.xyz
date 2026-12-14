@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// The emote animations live in the site bucket, not in git (docs/EMOTES.md "Where the
-// art lives"). The catalog, stills, bubbles and button are in git and go out with the
-// site's deploy; the animations (about 1.5 MB each) go out with this tool, by their
-// content-addressed names, before a catalog that names them is merged.
+// The emote animations and sounds live in the site bucket, not in git (docs/EMOTES.md
+// "Where the art lives"). The catalog, the sound index, stills, bubbles and button are
+// in git and go out with the site's deploy; the animations (about 1.5 MB each) and the
+// sounds (WAVs, about 240 KB each) go out with this tool, by their content-addressed
+// names, before a catalog or sound index that names them is merged.
 //
-//   node tools/emotes.mjs check     every animation the catalog names is live (reads only)
+//   node tools/emotes.mjs check     every animation and sound named is live (reads only)
 //   node tools/emotes.mjs pull      fetch the missing ones from the live site, for local play
 //   node tools/emotes.mjs publish   upload the missing ones to the site bucket (cloud-engineer)
 //
@@ -37,13 +38,84 @@ export function animations(catalog) {
   });
 }
 
-async function readCatalog() {
-  return JSON.parse(await fs.readFile(path.join(ART, "catalog.json"), "utf8"));
+export const SOUND_SCHEMA = 1;
+const SOUND_ASSET = /^sounds\/[a-z0-9-]+\.[0-9a-f]{12}\.wav$/;
+
+// The sounds a sound index names, checked against the catalog as every client checks
+// them (art/emotes/README.md "Emote sound standard"): the index is for this catalog
+// revision, each id is the catalog's, each sound was made for the animation the catalog
+// names now, and each file is content-addressed by its sha256. [{ id, file, key, sha256 }]
+export function sounds(index, catalog) {
+  if (index?.schemaVersion !== SOUND_SCHEMA)
+    throw new Error(`sound index: schemaVersion ${index?.schemaVersion}`);
+  if (index.catalogRevision !== catalog.catalogRevision)
+    throw new Error(
+      `sound index: catalogRevision ${index.catalogRevision} is not the catalog's ${catalog.catalogRevision}`,
+    );
+  const byId = new Map(catalog.emotes.map((e) => [e.id, e]));
+  return Object.entries(index.emotes ?? {}).map(([id, s]) => {
+    const e = byId.get(id);
+    if (!e) throw new Error(`sound index: ${id} is not in the catalog`);
+    if (s.animationRevision !== e.revision)
+      throw new Error(
+        `${id}: the sound was made for animation ${s.animationRevision}, the catalog's is ${e.revision}`,
+      );
+    if (!SOUND_ASSET.test(s.asset ?? ""))
+      throw new Error(
+        `${id}: asset ${s.asset} is not a content-addressed sound`,
+      );
+    if (
+      !/^[0-9a-f]{64}$/.test(s.sha256 ?? "") ||
+      !s.sha256.startsWith(s.asset.split(".").at(-2))
+    )
+      throw new Error(`${id}: asset name does not match its sha256`);
+    return {
+      id,
+      file: s.asset,
+      key: `art/emotes/${s.asset}`,
+      sha256: s.sha256,
+    };
+  });
 }
 
-async function localBytes(item) {
+// Everything in a folder's art/emotes (public/ or a built dist/) that lives in the bucket
+// rather than in git: the catalog's animations, then the sound index's sounds. [] with
+// no catalog; the animations alone with no sound index.
+export async function deliveries(dir = ART) {
+  let catalog;
   try {
-    const bytes = await fs.readFile(path.join(ART, item.file));
+    catalog = JSON.parse(
+      await fs.readFile(path.join(dir, "catalog.json"), "utf8"),
+    );
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+  let index = null;
+  try {
+    index = JSON.parse(
+      await fs.readFile(path.join(dir, "sound-index.json"), "utf8"),
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return [...animations(catalog), ...(index ? sounds(index, catalog) : [])];
+}
+
+// A deploy goes out only once every file its catalog and sound index name is published:
+// has(item) says whether it is (in the bucket, or going up with this deploy). Throws for
+// the first that is not, naming it.
+export async function refuseUnpublished(items, has) {
+  for (const item of items)
+    if (!(await has(item)))
+      throw new Error(
+        `${item.key} is not published: run node tools/emotes.mjs publish first`,
+      );
+}
+
+async function localBytes(item, dir = ART) {
+  try {
+    const bytes = await fs.readFile(path.join(dir, item.file));
     return sha256(bytes) === item.sha256 ? bytes : null;
   } catch {
     return null;
@@ -59,12 +131,13 @@ async function check(list) {
       console.log(`missing ${item.file} (${res.status})`);
     }
   }
-  console.log(`${list.length - missing} of ${list.length} animations are live`);
+  console.log(`${list.length - missing} of ${list.length} files are live`);
   return missing === 0;
 }
 
 async function pull(list) {
-  await fs.mkdir(path.join(ART, "animations"), { recursive: true });
+  for (const dir of new Set(list.map((item) => path.dirname(item.file))))
+    await fs.mkdir(path.join(ART, dir), { recursive: true });
   let fetched = 0;
   for (const item of list) {
     if (await localBytes(item)) continue;
@@ -107,7 +180,7 @@ async function publish(list) {
     const bytes = await localBytes(item);
     if (!bytes)
       throw new Error(
-        `${item.file} is not here or does not match the catalog: build it first (art/emotes/tools/build.mjs)`,
+        `${item.file} is not here or does not match the catalog: build it first (art/emotes/tools/build.mjs, build-sounds.mjs)`,
       );
     await s3.send(
       new PutObjectCommand({
@@ -126,7 +199,7 @@ const isMain =
   process.argv[1] && import.meta.url.endsWith(path.basename(process.argv[1]));
 if (isMain) {
   const verb = process.argv[2];
-  const list = animations(await readCatalog());
+  const list = await deliveries(ART);
   if (verb === "check") process.exitCode = (await check(list)) ? 0 : 1;
   else if (verb === "pull") await pull(list);
   else if (verb === "publish") await publish(list);
