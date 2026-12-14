@@ -140,11 +140,27 @@ export function coveredByCard(ui) {
 
 // Keys on the button or in the picker stay there: the game's keys (Space or Enter
 // throws or skips a flight, the arrows aim) listen on the window and must never act
-// on a key meant for an emote (docs/CLIENT.md "Emotes").
+// on a key meant for an emote (docs/CLIENT.md "Emotes"). A key's release stays only
+// when its press did: one pressed for the game (an arrow held to aim, Space winding
+// a throw) is let go for the game too, wherever the focus is by then.
 const ACTIVATE = new Set(["Space", "Enter", "NumpadEnter"]);
+const kept = new Set(); // the codes whose press stayed here, until their release
+let watching = false;
+const keepPress = (e) => {
+  kept.add(e.code);
+  e.stopPropagation?.();
+  // a release that reached the window (the focus moved on) forgets its press
+  if (!watching && typeof window !== "undefined") {
+    watching = true;
+    window.addEventListener("keyup", (u) => kept.delete(u.code));
+  }
+};
+export const keepRelease = (e) => {
+  if (!kept.delete(e.code)) return;
+  e.stopPropagation?.();
+};
 const keepKey = (e) => {
-  if (ACTIVATE.has(e.code) || e.key === " " || e.key === "Enter")
-    e.stopPropagation();
+  if (ACTIVATE.has(e.code) || e.key === " " || e.key === "Enter") keepPress(e);
 };
 
 export class EmoteBar {
@@ -170,7 +186,7 @@ export class EmoteBar {
     );
     // never the throw's: a press on it is not the pitch's, and its keys stay here
     this.toggle.addEventListener("keydown", keepKey);
-    this.toggle.addEventListener("keyup", keepKey);
+    this.toggle.addEventListener("keyup", keepRelease);
     this.bar = h("div.emote-bar", { hidden: true }, this.toggle);
     catalog.load().then((cat) => {
       if (cat?.button?.url) this.img.src = cat.button.url;
@@ -269,10 +285,10 @@ export class EmoteBar {
     });
     // every key in the picker stays in it (the game's keys listen on the window)
     scrim.addEventListener("keydown", (e) => {
-      e.stopPropagation?.();
+      keepPress(e);
       if (e.key === "Escape") this.close(true);
     });
-    scrim.addEventListener("keyup", (e) => e.stopPropagation?.());
+    scrim.addEventListener("keyup", keepRelease);
     this.sheet = scrim;
     this.ui.append(scrim);
     this.place(panel);

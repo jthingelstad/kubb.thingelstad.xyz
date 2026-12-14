@@ -1609,7 +1609,8 @@ plays their sounds (`EmoteSounds`).
   and watching the computer ("Off a pitch" below). It stays through this browser's own
   aim: it is its own element over the pitch, so a press on it or in the picker never
   reaches the canvas the throw listens on, and its keys and the picker's never reach the
-  window's (Space and Enter never throw or skip). The picker never touches `game.modal`,
+  window's (Space and Enter never throw or skip); a key pressed for the game and let go
+  over them (an arrow held to aim) is let go for the game too. The picker never touches `game.modal`,
   so the aim does not freeze. It hides only while something covers the pitch
   (`coveredByCard`: a dim card, a sheet, the menu, the badge moment, a replay), never for
   the end card, and rests 2 seconds after a send (a ring runs down). A guest has no
