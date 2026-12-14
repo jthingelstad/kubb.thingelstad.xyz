@@ -573,3 +573,67 @@ test("Forward restores Settings and the guide keeps focus over a rotating Backya
     await env.close();
   }
 });
+
+test("cold home plays once over a working list and fades the whole frame", async () => {
+  const env = await serve();
+  try {
+    const page = await env.browser.newPage({
+      ...VIEWPORTS.portrait,
+      reducedMotion: "no-preference",
+    });
+    const asked = await mockList(page, answerAll);
+    await page.goto(env.base + "/play/");
+    const intro = page.locator("dialog.opening.playing");
+    await intro.waitFor({ timeout: 2000 });
+    await page.getByText("Kelp Cove").first().waitFor();
+    assert.ok(asked.length);
+    const check = await intro.evaluate((el) => {
+      const animation = el.getAnimations()[0];
+      const frames = animation.effect.getKeyframes();
+      return [
+        el.matches(":modal"),
+        el.querySelector("img").naturalWidth,
+        animation.effect.getTiming().duration,
+        frames.at(-1).opacity,
+        el.getBoundingClientRect().width,
+      ];
+    });
+    assert.deepEqual(check, [true, 1200, 300, "0", 390]);
+    await intro.waitFor({ state: "detached", timeout: 4500 });
+    await page.locator("[data-test=pick-field]").fill("Kelp");
+    await page.reload();
+    assert.equal(await page.locator("dialog.opening").count(), 0);
+  } finally {
+    await env.close();
+  }
+});
+
+test("a skipped, unavailable or reduced motion opening lets home through", async () => {
+  const env = await serve();
+  try {
+    for (const entry of ["tap", "reduced", "missing", "return"]) {
+      const page = await env.browser.newPage({
+        ...VIEWPORTS.portrait,
+        reducedMotion: entry === "reduced" ? "reduce" : "no-preference",
+      });
+      await mockList(page, answerAll);
+      let requests = 0;
+      await page.route("**/art/opening.png", (r) => {
+        requests++;
+        return entry === "missing" ? r.abort() : r.continue();
+      });
+      if (entry === "return") await page.goto(env.base + "/settings/");
+      await page.goto(env.base + "/play/");
+      if (entry === "tap")
+        await page.getByRole("button", { name: "Skip intro" }).tap();
+      await page
+        .locator("dialog.opening")
+        .waitFor({ state: "detached", timeout: 1800 });
+      assert.equal(requests, entry === "reduced" || entry === "return" ? 0 : 1);
+      await page.locator("[data-test=pick-field]").fill("Kelp");
+      await page.close();
+    }
+  } finally {
+    await env.close();
+  }
+});

@@ -88,6 +88,8 @@ export function precacheFiles({ config, assets, dist = "dist" }) {
     MANIFEST_PATH,
     REGISTER_SCRIPT,
     "/js/start.js",
+    "/js/opening.js",
+    "/art/opening.png",
     "/js/open-games.js",
     ...ICONS.map((i) => i.src),
   ]);

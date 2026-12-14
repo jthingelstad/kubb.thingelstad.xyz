@@ -38,6 +38,13 @@ on play., before anything reads its prefs, it takes the settings it kept on thro
 **The game's home: Pick a pitch** (web 1.91.0, the 3.0 polish boards "Pitches", "Filters",
 "Backyard" and "Kinds"; it replaced the menu over a computer match, Play online and the
 solo card). play.throwingwood.com/ (built as `/play/`) is a game page, not a reading page.
+On a fresh home visit in a tab, the two kubbs and the King trade a look over Park.
+The logo plays once over a slow orbit drawn by the game renderer. After 2.65 seconds
+the entire opening fades in place for 300 ms, revealing Pick a pitch. Tap or Escape
+skips it. Reduced motion, arriving by a link into the game, and returning home skip it.
+The installed game caches the same animation. The entry script owns dismissal even
+if the main bundle is late, and a missing image immediately gives way to the list.
+
 Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it is up at
 the first paint and the Backyard works before anything loads; `mountPickPitch`
 (`src/ui/pick-pitch.js`, mounted by `bootHome` in `src/main.js`) fills it. Top to foot:

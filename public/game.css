@@ -8069,3 +8069,89 @@ button.you-row {
   background: none;
   box-shadow: none;
 }
+
+/* Cold launch over Pick a pitch. Keep the entire opening together in the
+   fade. The menu has its normal dimensions and can load underneath. */
+dialog.opening {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: #9ecdec;
+}
+.opening::backdrop {
+  background: transparent;
+}
+.opening button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+.opening canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.opening img {
+  --size: min(94vw, 86dvh);
+  width: var(--size);
+  height: auto;
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(50.2% - 0.035 * var(--size));
+  visibility: hidden;
+}
+.opening span {
+  position: absolute;
+  top: 52.6%;
+  inset-inline: 0;
+  text-align: center;
+  font: 700 clamp(14px, 2.3dvh, 24px)/1.2 var(--jt-font-body);
+  letter-spacing: 0.035em;
+}
+@media (max-aspect-ratio: 9/10) {
+  .opening img {
+    --size: min(94vw, 83dvh);
+    bottom: calc(50.8% - 0.035 * var(--size));
+  }
+  .opening span {
+    font-size: clamp(14px, 2dvh, 24px);
+  }
+}
+.opening.playing img {
+  visibility: visible;
+  animation: opening-arrive 0.4s ease-out;
+}
+.opening.playing {
+  animation: opening-fade 0.3s ease-in-out 2.65s forwards;
+}
+@keyframes opening-arrive {
+  from {
+    transform: translateY(3dvh) rotate(-1.2deg) scale(0.89);
+  }
+  56% {
+    transform: scale(1.024);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes opening-fade {
+  to {
+    opacity: 0;
+  }
+}
