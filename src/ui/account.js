@@ -56,7 +56,7 @@ import {
 import { mountTurnstile } from "../net/turnstile.js";
 import { chipsShown } from "../net/chips.js";
 import { chipsSection } from "./chips.js";
-import { emotesBought, notePreview } from "../net/emotes.js";
+import { emotesBought, emotesFavSaved, notePreview } from "../net/emotes.js";
 import { mostUsedSection, openEmoteShop, shopRow } from "./emotes.js";
 
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
@@ -980,12 +980,12 @@ export function accountSection({
   }
 
   // The emote shop (docs/EMOTES.md "The shop"): a purchase asks the pitch in this page
-  // for a new card, and the balance here is read again
+  // for a new card, and the balance here is read again; saved favorites go to its picker
   function openShop() {
     openEmoteShop(root, {
       api: emotes,
-      onChanged: (_mine, { bought }) => {
-        if (!bought) return;
+      onChanged: (mine, { bought }) => {
+        if (!bought) return emotesFavSaved(mine);
         emotesBought();
         loadChips(account);
       },

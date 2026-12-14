@@ -109,6 +109,7 @@ import {
   emotesApi,
   learnPreview,
   onEmotesBought,
+  onEmotesFavSaved,
   onEmotesGate,
   placeOf,
 } from "./emotes.js";
@@ -4886,6 +4887,9 @@ export class Pitch {
       }
     });
     this.stopEmotesBought = onEmotesBought(() => this.emoteCardAgain(true));
+    this.stopEmotesFav = onEmotesFavSaved((mine) => {
+      if (mine && this.emotesOn()) this.emoteMine = mine;
+    });
     if (!this.pitches || !this.accounts || !this.accountUrl) return;
     if (!socialOn("emotes"))
       learnPreview({

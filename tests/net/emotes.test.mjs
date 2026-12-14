@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import {
   createEmoteCatalog,
   emotesApi,
+  emotesFavSaved,
   emotesOn,
   emoteTune,
   learnPreview,
@@ -485,4 +486,22 @@ test("with emotes on, the Holler is gone: none shown, none sent", async () => {
   // without accounts or pitches, emotes stay off on a pitch
   p.accounts = false;
   assert.equal(p.emotesOn(), false);
+});
+
+test("favorites saved in the shop reach the pitch's picker", () => {
+  const p = Object.create(Pitch.prototype);
+  Object.assign(p, { pitches: true, accounts: true, accountUrl: null });
+  notePreview({ preview: true });
+  p.startEmotes();
+  assert.equal(p.emoteMine, null);
+  const mine = { owned: ["ready"], fav: ["ready"], used: {} };
+  emotesFavSaved(mine);
+  assert.equal(p.emoteMine, mine);
+  // nothing taken while emotes are off here
+  p.accounts = false;
+  emotesFavSaved({ owned: [], fav: [], used: {} });
+  assert.equal(p.emoteMine, mine);
+  p.stopEmotesFav();
+  p.stopEmotesBought();
+  p.stopEmotesGate();
 });

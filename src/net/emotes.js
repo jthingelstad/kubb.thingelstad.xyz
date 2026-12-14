@@ -10,6 +10,8 @@
 //   onEmotesGate(fn)           fn() when emotesOn() changes; returns the unsubscribe
 //   emotesBought(id)           the shop bought one: onEmotesBought(fn) hears it (a pitch
 //                              in this page then asks for a new card and joins again)
+//   emotesFavSaved(mine)       the shop saved favorites: onEmotesFavSaved(fn) hears the
+//                              answer (a pitch in this page updates its picker)
 //   readCatalog(json, url)     a served catalog as the client uses it, or null
 //   emoteCatalog()             the page's one catalog: load(), current(), art(emote),
 //                              prefetch(ids)
@@ -94,6 +96,23 @@ export function emotesBought(id = null) {
 export function onEmotesBought(fn) {
   boughtHeard.add(fn);
   return () => boughtHeard.delete(fn);
+}
+
+// The favorites saved in the shop: a pitch open in this page takes the answer for its
+// picker (the quick eight), with no new card (favorites are not on it).
+const favHeard = new Set();
+export function emotesFavSaved(mine) {
+  for (const fn of favHeard) {
+    try {
+      fn(mine);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+export function onEmotesFavSaved(fn) {
+  favHeard.add(fn);
+  return () => favHeard.delete(fn);
 }
 
 // Ask the chips answer once, for the preview (a page in a match: the pitch learns
