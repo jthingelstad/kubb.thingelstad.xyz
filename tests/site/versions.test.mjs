@@ -157,10 +157,9 @@ test("the App Store's version is the one set by hand, never the repository's", (
       bots: true,
       // typed names, on for 3.0 (Jamie, 2026-12-10), /privacy/ saying so
       typedNames: true,
-      // Chips, built dark (Jamie, 2026-12-13)
-      chips: false,
-      // Emotes, built dark (Jamie, 2026-12-14)
-      emotes: false,
+      // Chips and emotes, on together for 3.0 (Jamie, 2026-12-14)
+      chips: true,
+      emotes: true,
     },
   );
   for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL])

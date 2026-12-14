@@ -142,11 +142,12 @@ export const SOCIAL = Object.freeze({
   names: true,
   bots: true,
   typedNames: true,
-  // Chips (3.0, Jamie 2026-12-13): earned from deploy, shown only once this is on
-  chips: false,
-  // Emotes (3.0, Jamie 2026-12-14): the emote button, the shop and Most used, built dark;
-  // the chips answer's preview shows them to the same accounts (docs/EMOTES.md)
-  emotes: false,
+  // Chips (3.0, Jamie 2026-12-13): earned from deploy, shown since web 3.0.25 (Jamie,
+  // 2026-12-14: on for all players on 3.0, together with emotes)
+  chips: true,
+  // Emotes (3.0, Jamie 2026-12-14): the emote button, the shop and Most used; on since
+  // web 3.0.25 with chips (docs/EMOTES.md)
+  emotes: true,
 });
 
 // One line an app may show on its first screen, or null (the default): plain text, at
