@@ -536,3 +536,31 @@ test("a new account on the pitch gets its own emotes, never the last one's", asy
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(p.emoteMine?.owned, ["new"], "the older answer is dropped");
 });
+
+test("the replay at a match's end keeps the emotes seen here, as the pitch keeps them", async () => {
+  const { LIMITS } = await import("../../backend/pitch-server/core.mjs");
+  assert.equal(emoteTune.kept, LIMITS.emotesKept, "the pitch's own limit");
+  const p = Object.create(Pitch.prototype);
+  Object.assign(p, {
+    acts: [{}, {}, {}],
+    emotesHere: [],
+    actAt: Date.now() - 400,
+    isWatcher: () => true,
+  });
+  p.keepEmote("w9", "ready");
+  assert.equal(p.emotesHere.length, 1);
+  const [w] = p.emotesHere;
+  assert.equal(w.s, 3, "after the third action");
+  assert.equal(w.by, "w", "a watcher's");
+  assert.equal(w.id, "ready");
+  assert.ok(w.d >= 400 && w.d < 5000);
+  // nothing kept once the log here is not whole
+  p.acts = null;
+  p.keepEmote("w9", "ready");
+  assert.equal(p.emotesHere.length, 1);
+  // and at most the pitch's limit
+  p.acts = [];
+  p.emotesHere = Array.from({ length: emoteTune.kept }, () => w);
+  p.keepEmote("w9", "ready");
+  assert.equal(p.emotesHere.length, emoteTune.kept);
+});

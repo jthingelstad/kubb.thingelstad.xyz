@@ -34,6 +34,7 @@ export const emoteTune = {
   playMs: 2500, // an emote plays this long, once (the catalog's playback says the same)
   cooldownMs: 2000, // the button rests after a send: the pitch takes one every 2 s
   replayCapMs: 3000, // a replay waits at most this long for an emote
+  kept: 300, // a match keeps at most this many (the pitch's emotesKept)
   quick: 8, // the picker's first row
   favMax: 8, // favorites, at most
   top: 3, // Most used
