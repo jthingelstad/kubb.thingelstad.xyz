@@ -115,13 +115,10 @@ browserTest("the menu's rows say what they set and show it", async () => {
       await page.textContent("[data-test=settings-name-row] .you-label"),
       "Your name for now",
     );
-    assert.deepEqual(device, [
-      "Sound",
-      "Hollers",
-      "Throw",
-      "Throw side",
-      "One key",
-    ]);
+    // no Hollers row: emotes are on (/versions.json's social.emotes, web 3.0.25) and
+    // they replace the Holler, its setting too (docs/EMOTES.md "No more Holler")
+    assert.deepEqual(device, ["Sound", "Throw", "Throw side", "One key"]);
+    assert.equal(await page.locator("[data-test=hollers]").count(), 0);
     const sound = () =>
       page.$$eval("[data-test=mute] [role=radio]", (els) =>
         els.map((e) => `${e.textContent}:${e.getAttribute("aria-checked")}`),
@@ -132,13 +129,6 @@ browserTest("the menu's rows say what they set and show it", async () => {
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), true);
     await page.click("[data-test=mute] >> text=On");
     assert.equal(await page.evaluate(() => window.__kubb.sound.muted), false);
-    // Hollers (the Hollers board): on unless turned off, kept on this device
-    await page.click("[data-test=hollers] >> text=Off");
-    assert.equal(
-      await page.evaluate(() => localStorage.getItem("kubb:hollers")),
-      '"off"',
-    );
-    await page.click("[data-test=hollers] >> text=On");
     await page.click("[data-test=settings-done]");
     // at the foot, small: the version label, the newest engine in the parentheses,
     // and no "Also plays" line, since the site carries the newest engine alone
