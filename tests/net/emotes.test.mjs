@@ -505,3 +505,34 @@ test("favorites saved in the shop reach the pitch's picker", () => {
   p.stopEmotesBought();
   p.stopEmotesGate();
 });
+
+test("a new account on the pitch gets its own emotes, never the last one's", async () => {
+  const p = Object.create(Pitch.prototype);
+  const answers = [];
+  Object.assign(p, {
+    pitches: true,
+    accounts: true,
+    accountUrl: "https://api.test",
+    // each ask waits until the test answers it
+    fetch: () =>
+      new Promise((done) =>
+        answers.push((body) =>
+          done({ ok: true, status: 200, json: async () => body }),
+        ),
+      ),
+    cardKeep: { renew: async () => null, get: () => null },
+    setCardName() {},
+    loadOwned() {},
+  });
+  notePreview({ preview: true });
+  const first = p.loadEmoteMine();
+  p.emoteMine = { owned: ["old"], fav: ["old"], used: {} };
+  // signed in as someone else while the first ask is out
+  await p.profileChanged();
+  assert.equal(p.emoteMine, null, "the last account's are gone");
+  answers[1]({ owned: ["new"], fav: ["new"], used: {} });
+  answers[0]({ owned: ["old"], fav: ["old"], used: {} });
+  await first;
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(p.emoteMine?.owned, ["new"], "the older answer is dropped");
+});

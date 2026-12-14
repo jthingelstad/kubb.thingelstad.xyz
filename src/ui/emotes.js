@@ -567,7 +567,8 @@ export function openEmoteShop(
       try {
         const r = await api.setFav(sent);
         if (wantFav === sent) wantFav = null;
-        mine = wantFav ? { ...r, fav: wantFav } : r;
+        // only the favorites from this answer: a purchase made while it was out stays
+        mine = { ...mine, fav: wantFav ?? r?.fav ?? mine?.fav ?? [] };
         onChanged?.(mine, { bought: false });
       } catch {
         wantFav = null;
