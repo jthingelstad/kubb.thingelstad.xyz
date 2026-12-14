@@ -12,8 +12,8 @@
 // keyed by the card key (`throwing-wood/card-key`, the pitches stack's; CARD_KEY on the
 // Worker), of the ASCII text `tw1.<payload>`, base64url without padding. The card:
 //
-//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, p?, t?, iat,
-//     exp }
+//   { v: 1, acct, name, king, country, city: { name, region }, adorn?, b?, p?, t?, e?,
+//     iat, exp }
 //
 // `acct` the account's id (16 of base64url), `name` its generated player name, `king` a
 // scene id, `country` the country of its city, `city` the city's name and region (for
@@ -28,6 +28,12 @@
 // `t` (Throwing Wood 3.0, engine 3.0.2) is the player's tag, "#" and 8 of the tag
 // alphabet (backend/api/API.md "Tags"): one that is not is left off. The member view's
 // card shows it as `tag`.
+// `e` (Throwing Wood 3.0, docs/EMOTES.md) is the emotes the account owns, a bit set over
+// each emote's catalog number `n` in base64url without padding: byte `(n - 1) >> 3`, bit
+// `(n - 1) & 7`, least significant first (emoteBits, ownsEmote). Never shown to anyone:
+// the pitch reads it to let the card's emotes through (PROTOCOL.md section 5 "emote").
+// One that is not that shape, or longer than CARD.emoteBytes, is left off, and the card
+// stands with only the free emotes.
 
 import { NAMES, typedOutline } from "./names.mjs";
 import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
@@ -40,6 +46,7 @@ export const CARD = Object.freeze({
   maxChars: 1600, // a token longer than this is not a card (with badges: about 1000)
   badgesMax: 40, // badges one card names
   pitchesMax: 3, // pitches one card names (`p`)
+  emoteBytes: 64, // the owned emotes' bit set (`e`): emotes 1 to 512
 });
 
 const ACCT = /^[A-Za-z0-9_-]{16}$/;
@@ -96,6 +103,36 @@ function pitchesOf(p, names = NAMES) {
 }
 const TAG = /^#[2-9A-HJKMNP-TV-Z]{8}$/;
 const tagOf = (t) => (typeof t === "string" && TAG.test(t) ? t : null);
+// A card's owned emotes (`e`), checked: base64url of at most CARD.emoteBytes bytes (""
+// owns none beyond the free ones), or null (left off the card).
+const emotesOf = (e) => {
+  if (typeof e !== "string") return null;
+  const bytes = fromBase64url(e);
+  return bytes && bytes.length <= CARD.emoteBytes ? e : null;
+};
+// The bit set `e` for a list of catalog numbers (the api's side): base64url, as short as
+// the highest number needs.
+export function emoteBits(ns) {
+  const top = Math.max(0, ...ns);
+  if (!Number.isInteger(top) || top > CARD.emoteBytes * 8)
+    throw new RangeError("an emote number is 1 to 512");
+  const bytes = new Uint8Array(Math.ceil(top / 8));
+  for (const n of ns) {
+    if (!Number.isInteger(n) || n < 1)
+      throw new RangeError("an emote number is 1 to 512");
+    bytes[(n - 1) >> 3] |= 1 << ((n - 1) & 7);
+  }
+  return toBase64url(bytes);
+}
+// Whether a card's `e` holds emote number `n`. False for a missing or bad `e`.
+export function ownsEmote(e, n) {
+  if (typeof e !== "string" || !Number.isInteger(n) || n < 1) return false;
+  const bytes = fromBase64url(e);
+  const i = n - 1;
+  return Boolean(
+    bytes && i >> 3 < bytes.length && (bytes[i >> 3] >> (i & 7)) & 1,
+  );
+}
 const adornOf = (x) => (Number.isInteger(x) && x >= 0 && x <= 3 ? x : null);
 
 // ---------- SHA-256 and HMAC ----------
@@ -296,6 +333,7 @@ function cardOf(json) {
   const b = badgesOf(c.b);
   const p = pitchesOf(c.p);
   const t = tagOf(c.t);
+  const e = emotesOf(c.e);
   return {
     acct: c.acct,
     name: c.name,
@@ -306,6 +344,7 @@ function cardOf(json) {
     ...(b ? { b } : {}),
     ...(p ? { p } : {}),
     ...(t ? { t } : {}),
+    ...(e !== null ? { e } : {}),
     iat: c.iat,
     exp: c.exp,
   };
@@ -313,7 +352,7 @@ function cardOf(json) {
 
 // The token for a card (the api's side; `mac(key, text)` may be node:crypto's, which
 // must give the same 32 bytes as hmacSha256). `card` is { acct, name, king, country,
-// city: { name, region } | null, adorn?, b?, p?, t?, iat, exp }, times in seconds.
+// city: { name, region } | null, adorn?, b?, p?, t?, e?, iat, exp }, times in seconds.
 export function signCard(card, key, mac = hmacSha256) {
   const body = {
     v: CARD.version,
@@ -328,6 +367,7 @@ export function signCard(card, key, mac = hmacSha256) {
     ...(badgesOf(card.b) ? { b: badgesOf(card.b) } : {}),
     ...(pitchesOf(card.p) ? { p: pitchesOf(card.p) } : {}),
     ...(tagOf(card.t) ? { t: card.t } : {}),
+    ...(emotesOf(card.e) !== null ? { e: card.e } : {}),
     iat: card.iat,
     exp: card.exp,
   };

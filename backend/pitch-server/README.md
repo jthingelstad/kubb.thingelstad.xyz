@@ -34,6 +34,7 @@ only while it may stand in for someone (PROTOCOL.md section 4, section 5 `act`).
 | `card.mjs`             | player cards (revision 3): the token, its HMAC-SHA256 in JavaScript, its check, pure            |
 | `names.mjs`            | the names check, from `names-words.json` (PROTOCOL.md section 6a)                               |
 | `names-words.json`     | the engine's word lists, written by `tools/names-words.mjs`; never edited                       |
+| `emotes.json`          | the emote catalog's ids and numbers, written by `tools/pitch-emotes.mjs`; never edited          |
 | `src/worker.mjs`       | the Worker: checks each request and hands it on                                                 |
 | `src/pitch-do.mjs`     | `PitchDO`, one per pitch code: the core over hibernating sockets and SQLite                     |
 | `src/lobby-do.mjs`     | `LobbyDO`, one for all: the open games list                                                     |
