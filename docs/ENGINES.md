@@ -24,14 +24,14 @@ apps (TestFlight build 675) and 1.13 for the App Store's 2.0.
   (`configEngines`, `src/site/config.js`). What follows in the same pull request (web
   1.45.0, 2.1 beside 1.13): the kept replay fixture moves to the old engine's name and the
   newest's is written afresh (`tools/replay-fixture.mjs`); the tests that name the carried
-  engines (the registry, the room's engines, the reels' `REEL_ENGINES`, the tools' engines,
+  engines (the registry, the room's engines, the reel function's `REEL_ENGINES`, the tools' engines,
   the version label's "Also plays") name both; browser tests of a pitch play the newest by
   default and the live older one where a page announces only it; and the new minor's
   CHANGELOG and docs/CLIENTS.md section say what else the page must do (for 2.1, Kid:
   docs/CLIENT.md "Kid matches"; for 3.0, the pitch's fields: docs/MULTIPLAYER.md "Making
   a pitch"). A newest minor of 0 has no minor below it, so `tests/net/live-engines` uses
   the checkout's live older engine, and a match fixture played on the newest
-  (`tests/fixtures/solo-3.0-seed2.json`, by `tools/reel/solo.mjs`) is written afresh.
+  (`tests/fixtures/solo-3.0-seed2.json`, by `tools/solo-match.mjs`) is written afresh.
 - **Live** means the page announces it on a pitch beside the newest (`Pitch.carries` is
   `engines.live()`: the newest and each live older engine, newest first), so the room's
   engine (`pitch.engineFor`, "Playing together") is the newest every player and the host
@@ -70,7 +70,7 @@ is in this file's git log.
 byte for byte, never edited by hand. The supported set is written in that one file (its
 `tag`, and `older`: each older engine by major.minor, `live: true` or `replaysUntil`;
 since web 1.75.0 the newest is 3.0 and `older` holds 2.1 and 1.13, both live, for the
-2.1.2 and the App Store's 2.0 apps), read by the build, the registry and the reels'
+2.1.2 and the App Store's 2.0 apps), read by the build, the registry and the reel function's
 `REEL_ENGINES`.
 
 | Command                                      | What it does                                                                                                                                              |
@@ -125,11 +125,9 @@ place it can be opened fails kindly, with one sentence and nothing broken around
 | Where                                          | What it does                                                                                                             |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | WATCH THE LAST MATCH in the lobby              | Card "Cannot replay this match" with the sentence and OK; OK puts the lobby back (`Pitch.replayRefused`).                |
-| A shared match's page, `/p/<code>` (sealed)    | Card "Cannot replay this match" with the sentence, HIGHLIGHT REEL (the reel card: its video needs no engine) and HOME.   |
+| A shared match's page, `/p/<code>` (sealed)    | Card "Cannot replay this match" with the sentence and HOME.                                                              |
 | An observer at a wiped pitch with a kept match | The same card as a shared match's page.                                                                                  |
 | The embed, `/e/<code>`                         | Its quiet card: the match's result as the title, the sentence, and OPEN THE PITCH; no engine is loaded.                  |
-| A highlight reel already made                  | Plays: it is a stored MP4 under `reels/`; nothing runs the engine.                                                       |
-| A new reel of an old match                     | The api answers `why: "engine"` (not in `REEL_ENGINES`); the reel card says so.                                          |
 | Sharing an old match against the computer      | The share check refuses `why: "engine"`: "This match was played on another version of the game, so it cannot be shared." |
 | A kept unfinished solo match                   | Card "Cannot continue this match", the sentence ending "continued"; OK, the normal start (`keptSave`).                   |
 
@@ -138,13 +136,12 @@ engine: the api answers its result instead of its replay (backend/api/API.md "Th
 window"), and each place says so in one sentence, `EXPIRED_REPLAY`: "This match is no
 longer available for replay." (the owner, 2026-12-04: "We don't need all the details."):
 
-| Where                                  | What it does                                                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A shared match's page, a wiped pitch's | Card with the winner as its title ("Lucky Larch won") and the sentence; HIGHLIGHT REEL when one was made, JOIN THIS PITCH for a wiped pitch, HOME (`Pitch.showExpired`). |
-| A pitch's lobby                        | No WATCH THE LAST MATCH; "The last match is no longer available for replay." under the link (`Lobby.setLast`).                                                           |
-| The embed, `/e/<code>`                 | Its quiet card: the result as the title and the sentence (the pages function's `expired`).                                                                               |
-| The link's preview                     | The result, without "Watch the replay."; the reel's video while it lives.                                                                                                |
-| A new reel                             | The api answers `why: "expired"`; a reel already made is answered as before.                                                                                             |
+| Where                                  | What it does                                                                                                                           |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| A shared match's page, a wiped pitch's | Card with the winner as its title ("Lucky Larch won") and the sentence; JOIN THIS PITCH for a wiped pitch, HOME (`Pitch.showExpired`). |
+| A pitch's lobby                        | No WATCH THE LAST MATCH; "The last match is no longer available for replay." under the link (`Lobby.setLast`).                         |
+| The embed, `/e/<code>`                 | Its quiet card: the result as the title and the sentence (the pages function's `expired`).                                             |
+| The link's preview                     | The result, without "Watch the replay."                                                                                                |
 
 A kept match whose snapshot holds a name the game did not make is refused the same way,
 with "This match has a name the game did not make, so it cannot be shown."

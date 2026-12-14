@@ -38,7 +38,6 @@ Every surface that draws a match draws it through one `Stage`
 
 - the game, and with it its replay player and the embed (`Game.world` takes the
   scene from the session's view, `viewData.scene`)
-- the highlight reel and its stills on the server (`backend/reels/render.mjs`)
 
 ```js
 const stage = new Stage({ reduced, skin }); // skin: also skin the page
@@ -100,9 +99,9 @@ the pick (`Game.showScene`), skin and ground.
 - **`?scene=beach`** (any id) picks one for practice, solo and watch over the saved one,
   for links and testing. Never a shared pitch's.
 
-End to end: a solo match's start names its scene, the renderer's share check
+End to end: a solo match's start names its scene, the reel function's share check
 (`backend/reels/check.mjs`) replays it unchanged into the sealed room's document and
-replay, and the reel of that replay is drawn in it (`tests/reel/scene.test.mjs`). A
+replay, and the replay plays in it (`tests/reel/scene.test.mjs`). A
 pitch's replay and embed play its match's views, which carry it. A pitch's share card
 (`/og/`, `pitchCardImage` in `src/site/art.mjs`) takes the scene's ground
 (`CARD_GROUNDS`).
@@ -239,7 +238,7 @@ court's mat, halves, baseline boxes and lines, its boards from the engine's own
 measurements (`BOARDS`), the far boards before its pieces and the near ones after. The
 thrower's camera sees them along its sides; the wide view across the far one; the watch
 cameras across both. Their knocks come through the same neighbour sounds, the pitch
-beside at 8 m. Reduced motion, a failed worker and the reel draw `COURT_NEIGHBOURS`,
+beside at 8 m. Reduced motion and a failed worker draw `COURT_NEIGHBOURS`,
 still.
 
 ## The Tournament's live neighbours
@@ -289,7 +288,7 @@ snapshot or its hashes.
 - **No people** (web 0.17.0; the owner, 2026-11-22: "Tournament mode should not have
   people. Just pitches with live play."). No thrower, no teams walking, no one at the
   kubbs, no cheer, and no one watching beside the pitches, in every
-  view, the still pitches, the options tile, the share card and the reel. Without a
+  view, the still pitches, the options tile and the share card. Without a
   thrower the baton is seen only once it is in the air (the recording's thrown piece),
   and the pieces never pop: on `raise` each kubb raised stands up over **0.6 s**, **0.15
   s** after the one before, from where it lay, and on `setup` a fresh pitch's kubbs and
@@ -338,7 +337,7 @@ snapshot or its hashes.
   no faces, whatever way it lies or flies. A pitch whose middle is in front of the
   camera and wholly off the frame is not drawn. The engine's spacing stands (8 m across,
   12 m ahead).
-- **Not here.** The reel renderer and its stills (`backend/reels/`) and the share cards
+- **Not here.** The share cards
   keep the still neighbours: they build no worker, pass no `neighbours` and play no
   sound.
 - **Where it shows.** The cameras look down at the player's pitch, so the field is
@@ -366,8 +365,7 @@ octave through a closing resonant filter; wood on its floor, from the engine's g
 impacts (at most 12 a throw, 50 ms apart), a low sine thump falling from 150 to 46 Hz
 with a short high tick of the grid; the king falling, a square arpeggio stepping down
 over a sine that dives to nothing. The Sound setting silences every one of them, and
-with prefers-reduced-motion Techno's keep their pitch: no glide and no dive. The
-highlight reel's sound is still the wood in every scene (`backend/reels/audio.mjs`).
+with prefers-reduced-motion Techno's keep their pitch: no glide and no dive.
 
 ## Ground impacts, the spin
 
@@ -405,8 +403,7 @@ With `prefers-reduced-motion`, a scene keeps its look and drops what moves on it
 own: the night's stars do not twinkle and the stardust has no trail, a little spin
 dust and small, short puffs; the neon has no ribbon and no hit flash, and few
 sparks; Techno's rings do not grow (a ring fades where it struck); no snow falls in
-Minnesota and puffs only shrink where they struck. The glows stay, still. The reel is
-drawn in full.
+Minnesota and puffs only shrink where they struck. The glows stay, still.
 
 ## Contrast
 
@@ -441,7 +438,7 @@ camera turns (with every hook but the sky drawn, the night is the day's cost
 within a millisecond or two). Two changes keep its look:
 
 - the sky is drawn only in the rows it can show, down to the clearing's lowest
-  corner, and not at all when the camera looks at the ground (most reel shots);
+  corner, and not at all when the camera looks at the ground (as the closer cameras often do);
 - its gradient is drawn as solid bands one colour level apart, which a slow
   canvas fills far faster than a gradient and the eye cannot tell apart.
 
@@ -464,7 +461,7 @@ camera turns fast.
 
 ### Drawing the physical pitch
 
-When the running engine advertises `ground`, the game and reels sample the pitch at
+When the running engine advertises `ground`, the game samples the pitch at
 0.5 m once a match: the pitch does not change during a match (engine 1.10.0; the owner,
 2026-12-01: "The undulations and differences in the surface are much more meaningful
 than impacting of cubes or like depressions as a result of footsteps."). `ground()` is
@@ -485,7 +482,7 @@ wet strip past the far baseline are scenery. Snow's falling snow and the puffs a
 where pieces land are drawing only. The lines, target ring, thrower's mark and shadows
 lie on the plane. Team B's view half-turns the fixed pitch by `(-x,
 8-y)`; moving pieces and the camera arrive in their own display frame. The observer's
-wide view and reels keep Team A's frame.
+wide view keeps Team A's frame.
 
 The Court's floor is a soft 25 mm foam mat (surface `foam`, shown as Foam; it was
 `acrylic` until engine 1.10.0): matte, laid in metre tiles whose seams show, with

@@ -3,7 +3,7 @@
 What happens on `/p/<code>` (without `?solo=1`): the lobby, then a match played by
 everyone on the link, each on their own screen. The contract is docs/DESIGN.md 4.3; the
 pitch server and its wire are `backend/pitch-server/PROTOCOL.md` (docs/PITCH-SERVER.md);
-the calls that are not live (replays, reels, shares, reports, records) are the api,
+the calls that are not live (replays, shares, reports, records) are the api,
 `backend/api/API.md`; the Game's seam is docs/CLIENT.md. This is the client as built.
 
 | File                              | What it does                                                                                          |
@@ -301,7 +301,7 @@ docs/SYSTEM.md "Computer seats".
   Kid (each keeps its own level, which comes back when Kid is switched off). The web
   joins and plays it on 1.13 as ever; a web host of a document that already says Kid
   (with no empty side and a seat on the pitch) sees a "Kid match" Off / On switch only
-  to turn it off, and the match offers no reel.
+  to turn it off.
 - **START.** `lineup` has each seat in its place (`cpu: true`, its level); a side of
   computers only is not empty. `startCheck` refuses a lineup with no person, a team over
   six or a seat's bad level, with `why` and a sentence, `text`, which the lobby shows.
@@ -321,8 +321,8 @@ docs/SYSTEM.md "Computer seats".
   throws, the status pill says "BOLD BIRCH THROWS · COMPUTER · PRO", and the hand-off
   (and the watched turn's banner) adds "Bold Birch throws first · computer · Pro" when
   the turn opens with one (`card.handoff.throwerCpu`). The winner card, the score sheet
-  (`[Throw Levels]` names each computer player with its level), the replay, the embed,
-  the share card and the reel name computer players by their generated names: the
+  (`[Throw Levels]` names each computer player with its level), the replay, the embed
+  and the share card name computer players by their generated names: the
   engine's, from the match.
 - **Open games.** `openListing`'s `seats` is the twelve places less the seats.
 
@@ -1102,7 +1102,7 @@ null`), so the teams hold only who is on and the computer seats, and a PLAY AGAI
   keys, plays each game as a match and its REMATCH counts no result.
 - **The record**: the pitch server pushes the log, `meta` and the
   final snapshot to the api, which keeps the replay (API.md); the page looks for it there
-  (`GET /api/replay`) for the reel, the embed and anyone who arrives later. Someone who
+  (`GET /api/replay`) for the embed and anyone who arrives later. Someone who
   arrives at a finished pitch gets the winner card with the teams and WATCH REPLAY as its
   lead, if the api kept one. After a rematch the lobby offers REPLAY (WATCH THE LAST MATCH before web 1.59.0) until
   the next one ends. A match in play is never offered. A pitch left empty for 30 days

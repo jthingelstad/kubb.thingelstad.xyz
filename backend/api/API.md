@@ -4,7 +4,8 @@
 `throwing-wood-pitches`, code in this folder) is
 what the pitch server reports to and what the apps call for everything that is not live
 play. It replaces the old rooms function's non-play messages (`report`, `game`,
-`replay`, `reel`, `share`) with plain HTTPS. The design is `docs/PITCH-SERVER.md`; the
+`replay`, `reel`, `share`) with plain HTTPS (`reel` is retired: it answers every
+request `unavailable`). The design is `docs/PITCH-SERVER.md`; the
 pitch server's side of a push is `backend/pitch-server/PROTOCOL.md`.
 
 It is on: `"pitchesStack": true` in `infra/deployment.json` since 2026-11-21 (docs/PITCH-SERVER.md
@@ -293,9 +294,9 @@ step }`. It reads and writes nothing.
 - The verdict `checked: { v, ok }` (`v` the kept replay's) goes on `game#<n>` and, when
   it holds the same match, `replay`; the match's line in `games` gets `checked: ok`. A
   match on an engine the reel function does not carry is refused without asking
-  (`why: "engine"`). The renderer busy (its two places taken, as by reels, which can
-  take minutes) is asked again in a fresh invocation, ten in all, about ten minutes;
-  the renderer failing, a store that cannot be written, or a list of games without the
+  (`why: "engine"`). The reel function busy (its two places taken by other checks) is
+  asked again in a fresh invocation, ten in all, about ten minutes; the reel function
+  failing, a store that cannot be written, or a list of games without the
   match's line yet throws, and Lambda tries the invocation twice more.
 - Readers show the result only when `sealed`, or `checked.ok` is true for the very
   version they read (`checked.v` equal to the item's `v`): the pitch pages
@@ -305,105 +306,30 @@ step }`. It reads and writes nothing.
 It proves what the engine's own docs say a server can prove (the engine's
 `docs/SESSION.md`): not that a person made the throws. The check takes a few seconds of
 the reel function per finished match; it shares that function's two at a time with
-reels and shares.
+shares, badges and score sheets.
 
 ### reel
 
-A finished pitch's highlight reel: two videos of its best throws, tall (1080x1920) and
-wide (1920x1080), made by the reel function (the site stack's, `backend/reels/`)
-from the kept replay, on the engine the match was played on. Anyone with the code may
-ask, joined or not: a reel shows nothing the replay does not. The design and what a
-player sees are `docs/REEL.md`; this section is the whole contract for a client.
+Retired. The highlight reels, videos of a pitch's best throws made by the reel function,
+went on 2026-12-14 (Jamie: "We are going to remove reels entirely and just focus on
+replay on the web. No more making videos."), in web 3.0.24 (`docs/CHECKS.md` "What went
+with the reels"). The call stays for the iPhone, Apple TV and Vision Pro apps already in
+people's hands, which ask it after a share and when a player opens a pitch's reel card.
 
-**Asking is starting.** The first request for a kept replay starts its render, so a
-client asks only when a player asks for the reel, never on load. It then asks again
-every few seconds while the answer is `rendering` (the web: every 5 s while its card is
-open); asking how a render stands starts nothing more and counts against nothing.
-
-The request:
-
-| Field   | Required | What it is                                                                                                    |
-| ------- | -------- | ------------------------------------------------------------------------------------------------------------- |
-| `pitch` | yes      | the pitch's code                                                                                              |
-| `n`     | no       | one game of the pitch, its number (1 to 9999): that game's own reel. Left out, the pitch's newest game's      |
-| `v`     | no       | the kept replay's version the asker means, as `replay` answers it: a positive integer or left out, never null |
-
-**Each game its own reel** (the owner, 2026-12-04: reels are per game, never across a
-pitch). With `n`, the request is about game n and its kept replay (`replay` with the same
-`n` answers its `v`): a later game played since does not make it `moved`, and its reel is
-its own. The newest game's reel is the pitch's `reel` item, as it was before games had
-reels, so `n` naming the newest game and no `n` are the same reel. An earlier game's is
-`reel#<n>`, and its render is started with `n` so the reel function reads that game's own
-`game#<n>`. A game with no replay of its own is `replay`. A reel whose game was the newest
-when it was made and is not now is made again when asked for by its number, once.
-
-Send `v` with every request. A pitch that has kept a newer match since (a rematch) is
-then answered `moved`, and a card left open over an old match never starts the newer
-one's render. Without `v` the answer is for whatever the pitch keeps. So a client reads
-`replay` first (which starts nothing), checks that the kept replay is the match on its
-screen (the same `n`, and the same `hash` when both have one), and asks with that `v`.
-
-The answer, always 200 for a well formed request:
+The request is as it was, `{ "pitch": <code>, "n"?: <game>, "v"?: <version> }`, and only
+`pitch` is read. Every well formed request is answered, at once and the same:
 
 ```json
-{ "pitch": "<code>", "v": 1764000000000, "reel": { "state": "rendering", "tag": "r1-1.0", "at": 1764000050000 } }
-{ "pitch": "<code>", "v": 0, "reel": null, "why": "replay" }
+{ "pitch": "<code>", "v": 0, "reel": null, "why": "unavailable" }
 ```
 
-`v` is the kept replay's version (the time its match ended; 0 when none is kept).
-`reel` is `null` with a `why`, and nothing was started:
+Nothing is read, started, written or counted. A `pitch` that is not a code is still
+`400 bad-pitch`. The apps already read `unavailable` as a final answer ("Reels cannot be
+made right now.", with no TRY AGAIN) and go on showing the match's link with COPY LINK.
+A client that does not ask is right: no new client asks.
 
-| `why`         | Meaning                                                                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unavailable` | this function has no renderer (`v` is 0)                                                                                                            |
-| `replay`      | the pitch has no kept replay (`v` is 0)                                                                                                             |
-| `moved`       | the request's `v` is not the version the pitch keeps now; the answer's `v` is the one it keeps                                                      |
-| `engine`      | the match names no engine, or one the renderer does not carry (`REEL_ENGINES`). Its throws could go differently on another, so it is never rendered |
-| `busy`        | the day's 200 renders have started (UTC days), or another request took the reel item for another render in the same moment. Ask again later         |
-| `expired`     | the kept replay is past its 28 days (`replay` above); a reel already `done` is still answered, and lives as long as the record                      |
-
-or `{ state, tag, at }`: `tag` names the render's look and engine (`r1-1.0`), `at` is
-when the render was started.
-
-| `state`     | Meaning                                                                                                                                                                                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rendering` | started, by this request or an earlier one; ask again                                                                                                                                                                                                                                                      |
-| `done`      | adds `tall`, `wide` and `edit`, site paths (`/reels/<code>/<v>-<tag>/tall.mp4`, `wide.mp4`, `edit.json`, on `https://throwingwood.com`), and `seconds`, the reel's length to a tenth (or null)                                                                                                             |
-| `failed`    | final for that version and look. `why` says which: `empty` (the match has nothing to show: no throw at all, as when a player resigned before the first, or no moment picked), `names` (the kept replay holds a name the game did not make), `render`, `replay` or `engine`; none when both tries timed out |
-
-The clients tell `empty` apart ("There are no highlights to show in this match.") and
-treat every other `failed` alike. A state a client does not know it reads as
-`rendering`.
-
-Refusals (`{ error, message }`, "Refusals" below): `bad-pitch` for a `pitch` that is
-not a code, `bad-message` for a `v` that is not a positive integer or an `n` that is not
-a game number, and `failed` (500)
-when the records could not be read or written or the render could not be started.
-After `failed` nothing is left started, so asking again really starts again; the web
-offers TRY AGAIN once.
-
-What the function holds to:
-
-- **One render a kept replay.** The request that first writes the pitch's `reel` item
-  (a conditional put) is the only one that invokes the reel function, asynchronously,
-  and the only one counted against the day. Every other request reads the item. A
-  rematch that is kept is a new version and a new render.
-- **The match's own engine.** The function reads only the replay's `engine` field. A
-  done reel is answered even after its engine has left `REEL_ENGINES`; nothing new is
-  started for one.
-- **Two tries at most.** A render that fails is tried once more by Lambda's own retry.
-  A render still `rendering` 25 minutes after it started died without a word: the next
-  request starts it again, keeping its count of tries, unless it was tried twice
-  already, which is answered `failed`. So one job (a version and a look) renders twice
-  at most in all, retries and takeovers included. A takeover that the day's cap
-  refuses, or whose invoke fails, puts the item back as it was.
-- **The files** are served from the site bucket like any static file, `video/mp4`
-  (`application/json` for the edit list) with
-  `Cache-Control: public, max-age=31536000, immutable`, and expire after 366 days; the
-  reel item expires with its replay. Once the reel is done, `/p/<code>` carries
-  `og:video` (the wide file) and its description ends "Watch the highlights."
-
-Locally (`npm run dev`) the api stand-in has no renderer and answers `unavailable`.
+The `product` line is `reel` with `outcome: "none"` and `why: "unavailable"`, one a
+request ("Logs").
 
 ### share
 
@@ -411,8 +337,8 @@ A match against the computer is played on one device and has no pitch. Sharing i
 the finished match once, when the player asks; the reel function plays it again through
 the engine, and a match that passes is kept as a **sealed** pitch under a fresh code,
 for a year. From then on the code is a pitch like any other to look at (`/p/<code>`,
-`replay`, `reel`, the embed, the share tags), and one nobody plays on. The design, the
-card and its words are `docs/REEL.md` "Sharing a match against the computer" and "The
+`replay`, the embed, the share tags), and one nobody plays on. The design, the
+card and its words are `docs/CHECKS.md` "Sharing a match against the computer" and "The
 share card"; this section is the whole contract for a client.
 
 The request, `{ "g": { ... } }`:
@@ -448,8 +374,8 @@ The match must be:
   or `default` on the match's own engine), or the signed-in sharer's own card name,
   typed (Throwing Wood 3.0, engine 3.0.1 on). A typed name passes only when the request
   carries the sign-in cookie of the account whose card has that name: the api reads the
-  session and sends the renderer `vouched: ["<card name>"]` beside the match, and the
-  renderer takes a typed name only from that list, in the engine's shape (`names.typed`)
+  session and sends the reel function `vouched: ["<card name>"]` beside the match, and the
+  reel function takes a typed name only from that list, in the engine's shape (`names.typed`)
   and free of the never-fine words (Jamie, 2026-12-10: only account holders have typed
   names; a guest's share, or a typed name that is not the sharer's own, is `why:
 "name"`). Make it with the engine:
@@ -472,14 +398,14 @@ The answer, always 200 once the request is well formed, even when nothing was ke
 ```
 
 `code` is the pitch, `https://throwingwood.com/p/<code>`, live at once. `v` here says
-only that the match was kept (1) or not (0); it is not the kept replay's version. To
-make the reel, read `replay` for the code and ask `reel` with the `v` it answers.
+only that the match was kept (1) or not (0); it is not the kept replay's version. The
+match's replay is `replay` for the code; no reel is made (`reel` above).
 
 | `why`             | Meaning                                                                                                                           | What the device does                                 |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `unavailable`     | this function does not share matches (no renderer)                                                                                | keep the match; offer again later                    |
-| `engine`          | the renderer does not carry this engine's major.minor                                                                             | keep the match; it may be shareable after an update  |
-| `busy`            | the day's 200 checks are used (UTC days), or the renderer could not take the check within 20 s                                    | keep the match; offer again later                    |
+| `unavailable`     | this function does not share matches (no reel function)                                                                           | keep the match; offer again later                    |
+| `engine`          | the reel function does not carry this engine's major.minor                                                                        | keep the match; it may be shareable after an update  |
+| `busy`            | the day's 200 checks are used (UTC days), or the reel function could not take the check within 20 s                               | keep the match; offer again later                    |
 | `name`            | a name or line in the shared start that the engine's `names.check` refuses, or side A's name is not one the share card could give | "Pick a name for your side."; share again            |
 | `too-long`        | the match is longer than a shared match may be                                                                                    | final for this match: it cannot be shared            |
 | `does-not-replay` | the match does not play again to the same end through the engine, or is not a person against the computer                         | final for this match: something on the device is off |
@@ -495,29 +421,29 @@ Refusals (`{ error, message }`, "Refusals" below), nothing kept:
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bad-message` | the body is not a JSON object; `g` is not an object; `client` or `engine` is not a valid tag; `start` is not a non-empty string; `log` is not a list of `{ a: <object> }`; `end` is not `{ winner: "A" or "B", throws: integer at least 0 }` |
 | `too-big`     | the body is over 300 KB                                                                                                                                                                                                                      |
-| `failed`      | the records could not be read or written, or the renderer failed to answer (not a timeout); try again later. A share that could not be kept leaves nothing; its check still counts for the day                                               |
+| `failed`      | the records could not be read or written, or the reel function failed to answer (not a timeout); try again later. A share that could not be kept leaves nothing; its check still counts for the day                                          |
 
 What is checked, in order. The function, which knows no Kubb, refuses on cheap signals
 first:
 
 1. the shape (`bad-message`), then the size (`too-long`);
-2. no renderer: `unavailable`;
-3. `engine`'s major.minor not among the renderer's (`REEL_ENGINES`, every engine the
+2. no reel function: `unavailable`;
+3. `engine`'s major.minor not among the reel function's (`REEL_ENGINES`, every engine the
    site carries; `docs/ENGINES.md`): `engine`;
-4. what the renderer would refuse anyway, without spending the day's count or the
-   renderer on it (`shareProblem` in `checks.mjs`): an empty `log`, an action with no
+4. what the reel function would refuse anyway, without spending the day's count or the
+   reel function on it (`shareProblem` in `checks.mjs`): an empty `log`, an action with no
    `type`, an `end.throws` that is not the log's own count of `throw` actions (the
-   renderer's replay counts the same), or a `start` that is not a snapshot (JSON with
+   reel function's replay counts the same), or a `start` that is not a snapshot (JSON with
    its `opts`): `does-not-replay`. A finished match with no throw at all (a resignation)
-   is not refused here; the renderer takes one;
+   is not refused here; the reel function takes one;
 5. shared before: the stored code, if its sealed state and its whole replay are there;
    an incomplete share is never answered, and is replaced;
 6. the day's 200 checks (a conditional counter): `busy`;
 7. then it invokes the reel function synchronously with `{ check: g }` (no `client`)
-   and waits up to 20 s, asking again every 2 s while it is throttled. A renderer that
+   and waits up to 20 s, asking again every 2 s while it is throttled. A reel function that
    does not answer in time is `busy`.
 
-The renderer (`backend/reels/check.mjs`) plays it through the engine of that
+The reel function (`backend/reels/check.mjs`) plays it through the engine of that
 major.minor and answers; it writes nothing:
 
 1. the engine is one it carries: else `engine`;
@@ -1597,7 +1523,7 @@ each keep (and a claimed seat) every pair of distinct seat accounts adds one to 
 friend. They rank a pitch high on the list of pitches.
 
 Verification can return the badge facts from the same replay (engine feature
-`verifiedFacts`). Earlier renderers and retries with an existing verdict use the
+`verifiedFacts`). Earlier reel function builds and retries with an existing verdict use the
 separate facts call. Each match and its season counts commit together. Recounts
 compare the match generation and badge revisions before replacing saved levels.
 A claim interrupted before its log and friends are complete can resume with the
@@ -1899,24 +1825,23 @@ pass's four pitches are there for good, listed in `tools/games.mjs` `TEST_PITCHE
 
 The pitches stack's table (`pk`, `sk`, TTL on `exp` in seconds; nothing else is in it):
 
-| pk                             | sk                | What                                                                                                                                                                                                    |
-| ------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pitch#<code>`                 | `state`           | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over                      |
-| `pitch#<code>`                 | `open`            | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                                       |
-| `pitch#<code>`                 | `half#<made>#<n>` | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`, `accounts`? (the seats' accounts: "Pushes"), `badge`? (`{ host, series, seats }`: "Badges"); gone once whole |
-| `pitch#<code>`                 | `replay`          | the last whole replay, the same fields, and `checked` once its result is verified or refused; a year from its end (served 28 days: "The replay window")                                                 |
-| `pitch#<code>`                 | `game#<n>`        | match `n`'s own whole replay (`n` 4 digits), the same fields and `checked`, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                       |
-| `pitch#<code>`                 | `reel`            | the highlight reel of kept replay `v`: `v`, `tag`, `job`, `state`, `at`, `tries`, then `tall`, `wide`, `edit`, `seconds` and `done`, or `why`; gone with its replay                                     |
-| `pitch#<code>`                 | `reel#<n>`        | an earlier game's own highlight reel (`n` 4 digits), the same fields, made from `game#<n>`; gone with it                                                                                                |
-| `share#<hash>`                 | `share`           | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                                                    |
-| `reels#<day>`, `shares#<day>`  | `count`           | the day's counters (UTC days); 3 days                                                                                                                                                                   |
-| `games#<day>`, `reports#<day>` | `count`           | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                                                   |
-| `games#<day>`                  | `pushes`          | the day's pushes from the pitch server: `n`, and `b` their signed bytes ("The day's caps"); 3 days                                                                                                      |
+| pk                             | sk                 | What                                                                                                                                                                                                    |
+| ------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pitch#<code>`                 | `state`            | the latest match: `rev`, `made`, `n`, `seq`, `over`, `z` (the last snapshot, gzipped), `hash`, `names`, `cpu`, `level`, `sealed`? ; 48 hours after the last push, a year once over                      |
+| `pitch#<code>`                 | `open`             | the pitch was made: `made`, `host` (a generated player name, or null); 30 days, the latest `made`                                                                                                       |
+| `pitch#<code>`                 | `half#<made>#<n>`  | one match's replay being put together: `made`, `n`, `v`, `z`, `s`, `hash`, `cpu`, `level`, `accounts`? (the seats' accounts: "Pushes"), `badge`? (`{ host, series, seats }`: "Badges"); gone once whole |
+| `pitch#<code>`                 | `replay`           | the last whole replay, the same fields, and `checked` once its result is verified or refused; a year from its end (served 28 days: "The replay window")                                                 |
+| `pitch#<code>`                 | `game#<n>`         | match `n`'s own whole replay (`n` 4 digits), the same fields and `checked`, written with `replay`; the latest `made`'s; a year from its end (served 28 days: "The replay window")                       |
+| `pitch#<code>`                 | `reel`, `reel#<n>` | left from the highlight reels (before web 3.0.24): read and written by nothing; gone with their replay                                                                                                  |
+| `share#<hash>`                 | `share`            | a shared match's `code`, by the SHA-256 of its start and log; a year                                                                                                                                    |
+| `shares#<day>`                 | `count`            | the day's shares (UTC days); 3 days. The `reels#<day>` counters left from the reels expire the same way                                                                                                 |
+| `games#<day>`, `reports#<day>` | `count`            | the day's stored matches and reports: `n`, and `b` their bytes before gzip ("The day's caps"); 3 days                                                                                                   |
+| `games#<day>`                  | `pushes`           | the day's pushes from the pitch server: `n`, and `b` their signed bytes ("The day's caps"); 3 days                                                                                                      |
 
 The pitch pages (`backend/pages/`) read `state`, then (unless a match is in play) `open`
-and `replay` (with its `checked`) together, a newer `open` winning over a retained finished match, then `reel`,
-with `GetItem`; the
-renderer (`backend/reels/`) reads `replay` and writes `reel`. The old rooms table and
+and `replay` (with its `checked`) together, a newer `open` winning over a retained finished match,
+with `GetItem`; the reel function (`backend/reels/`) reads and writes nothing (the api
+hands it what it checks). The old rooms table and
 its `room#` items were deleted on 2026-11-21.
 
 The pitches stack's private games bucket (`throwing-wood-pitches-games-<account>`): the
@@ -1974,7 +1899,7 @@ list. Adding a field is a decision made there.
 | `game`           | a match on one device was kept (`game`)            | `mode`, `front`, `engine`, `scene`, `level`, `outcome` (`finished`, `left`), `how`, `winner` (`player`, `computer`), `actions`                 |
 | `report`         | a report was kept                                  | `kind`, `mode`, `front`, `engine`                                                                                                              |
 | `share`          | a match against the computer was shared, or not    | `front`, `engine`, `outcome` (`shared`, `again`, `refused`), `why`                                                                             |
-| `reel`           | a highlight reel was asked for                     | `outcome` (`started`, `rendering`, `done`, `failed`, `none`), `why`                                                                            |
+| `reel`           | an app asked for a highlight reel (retired)        | `outcome` (`none` only since web 3.0.24), `why` (`unavailable`)                                                                                |
 | `replay`         | a kept replay was asked for                        | `outcome` (`found`, `none`)                                                                                                                    |
 | `account-start`  | a sign-in mail was asked for (`account/start`)     | `turnstile` (`pass`, `fail`, `missing`, `error`, `app`: from an app, which sends none), `outcome` (`sent`, `turnstile`, `slow-down`, `failed`) |
 | `account-verify` | a sign-in link or code was used                    | `via` (`link`, `code`), `outcome` (`ok`, `bad-code`, `killed`, `expired`), `created` (a new account)                                           |
@@ -1998,13 +1923,17 @@ computer plays; a match that names none plays at `club`). A push sent again coun
 computer on the iPhone unless it is shared, and page views (Tinylytics has those).
 
 The reel function (the site stack's `ReelsLogs` group, 30 days, the same format) writes
-`{ event: "reel", reel, v, tag, engine, step, ... }` for each step of a render (`render`,
-then `done`, or `error` and `failed` with `why`) and `{ event: "check", check, step,
-engine, played, actions, ms }` for each share it checks and `{ event: "verify", verify,
-step, engine, played, actions, ms }` for each finished pitch match it verifies and
-`{ event: "sheet", sheet, engine, bytes, ms }` for each score sheet it writes, never a
-name; the renderer's own
-timing lines are plain text in `message`. The pitch pages function is not changed.
+`{ event: "check", check, step, engine, played, actions, ms }` for each share it checks,
+`{ event: "verify", verify, step, engine, played, actions, ms }` for each finished pitch
+match it verifies, `{ event: "badges", kind, badges, engine, ms }` for each badges job
+and `{ event: "sheet", sheet, engine, bytes, ms }` for each score sheet it writes, never
+a name. The pitch pages function is not changed.
+
+**Gone in web 3.0.24, with the reels** (a dashboard panel on them goes blank): the reel
+function's `{ event: "reel", reel, v, tag, engine, step, ... }` lines for each step of a
+render and its plain-text timing lines; the api's `error` lines `reel read`, `reel
+write` and `reel start`; and the `product` line `reel` with `started`, `rendering`,
+`done` or `failed` (only `none`, `unavailable` is left).
 
 The owner's Grafana has two dashboards built on these lines and the site's access log,
 "Throwing Wood" (health) and "Throwing Wood product" (use). A dashboard reads a field by
@@ -2036,7 +1965,7 @@ stack as an alarm.
 ## Limits that are not here
 
 The old rooms function held 3 reports, renders and shares a connection. There is no
-connection now: what is left is the day's caps (200 renders, 200 shares, and the stored
+connection now: what is left is the day's caps (200 shares, and the stored
 matches' and reports' above), the request sizes, the function's 10 concurrent runs and,
 on `/api/*`, the site's shared `edge` web ACL. Until the origin gate is on, a caller who
 learns the function URL can reach `report`, `game`, `reel` and `share` without
@@ -2048,7 +1977,7 @@ The pitches template adds `throwing-wood-site-api` for CloudFront (`API_ROUTES` 
 and CloudFront's `/api/*` goes to it: with the origin gate on, `tools/infra.mjs` points
 the site stack's api origin at its URL (`pitches.siteDomain` in `infra/deployment.json`).
 Its role can read the edge key, store browser games and reports, serve replays and
-start reels, and (since the 3.0 polish) read the production push key, only to sign its
+ask the reel function for checks, and (since the 3.0 polish) read the production push key, only to sign its
 read of the pitch server's `GET /live` ("The list of pitches"); it takes no pushes. Its router serves the five client calls. The Worker keeps its existing
 `ApiUrl` and signing keys. Both functions write to the existing API log group.
 Each reserves five concurrent executions. `throwing-wood-api` is `API_ROUTES` `push` since

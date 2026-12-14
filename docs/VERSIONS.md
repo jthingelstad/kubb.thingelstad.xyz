@@ -88,7 +88,7 @@ The switches (`FEATURES`), each for a fault found in the field, until a fixed bu
 
 | Switch         | Off means                                                                                                                     |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `reels`        | No highlight reel is asked for (the api's `reel`); a match's reel card does not show.                                         |
+| `reels`        | In the Apple apps, no highlight reel is asked for and SHARE is hidden. The web makes no reels (3.0.24); it stays `true`.      |
 | `share`        | Sharing a match against the computer is not offered (the api's `share`).                                                      |
 | `openGames`    | The open games list is hidden (the pitch server's `GET /open`); a pitch's link or code still joins and watches.               |
 | `bestOf`       | A host's lobby offers one game, no best-of series; a series already on a pitch plays on, and a guest plays what the host set. |
@@ -172,8 +172,7 @@ the first build that takes this section) does this, and nothing else:
    already joined keeps the address it was joined on until it ends. If the chosen address
    does not connect, the build may try its own built-in address once.
 5. **Switches**: a feature is off only when `features.<name>` is exactly `false`. Off
-   hides its way in (above), never mid-action: a reel already rendering may finish, a
-   holler already on the screen may fade. Unknown names are ignored, and a build hides
+   hides its way in (above), never mid-action: a holler already on the screen may fade. Unknown names are ignored, and a build hides
    only what it has.
 6. **Announcement**: a string of 1 to 120 characters with no control character, shown as
    plain text (no Markdown, no link detection) on the first screen, in the quiet place of
