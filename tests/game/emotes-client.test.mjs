@@ -34,9 +34,24 @@ if (!available)
   );
 const browserTest = available ? test : test.skip;
 
+// The emotes' sounds (and animations) are not in git: they live in the site bucket
+// and a checkout pulls them for local play (tools/emotes.mjs pull). Say so plainly
+// rather than time out waiting for a sound that was never here.
+const SOUNDS = JSON.parse(
+  fs.readFileSync("public/art/emotes/sound-index.json", "utf8"),
+);
+const soundsHere = () =>
+  Object.values(SOUNDS.emotes).every((e) =>
+    fs.existsSync(`public/art/emotes/${e.asset}`),
+  );
+
 let env, rooms;
 before(async () => {
   if (!available) return;
+  assert.ok(
+    soundsHere(),
+    "the emote sounds are not in this checkout: node tools/emotes.mjs pull",
+  );
   rooms = await startPitchServer({ badges: true });
   env = await serve({ build: true, api: rooms.httpUrl });
 });
@@ -236,8 +251,16 @@ browserTest(
         /Bo Ashby/i,
       );
 
-      // the watcher's: with the crowd for everyone else
+      // the watcher's: with the crowd for everyone else, and on its own screen at
+      // once. This pitch server takes no crowd hollers (CROWD_HOLLERS off, as
+      // deployed): a watcher's emotes go regardless. (This took over from observer
+      // test's "the crowd hollers", gone with the Holler.)
       await sendEmote(w, "pitch-wave");
+      assert.equal(await shownAt(w, "crowd"), "pitch-wave");
+      // one in 2 s: the resting button opens no picker (force: it says it is
+      // disabled, and a tap on it must still do nothing)
+      await w.click("[data-test=emote-button]", { force: true });
+      assert.equal(await w.locator("[data-test=emote-picker]").count(), 0);
       for (const p of [a, b, g]) await waitShown(p, "crowd", "pitch-wave");
       assert.match(
         await b.textContent("[data-test=emote-crowd] .emote-who"),

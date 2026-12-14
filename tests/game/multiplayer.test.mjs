@@ -310,59 +310,18 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
   assert.equal(await late.locator("[data-test=lobby]").count(), 0);
   assert.deepEqual(late.errors, []);
 
-  // hollers (the Hollers board). The late arrival watches, never aims: HOLLER opens
-  // one sheet, every group in a row, no tabs
-  assert.equal(await late.textContent("[data-test=shout]"), "HOLLER");
-  await late.click("[data-test=shout]");
-  assert.deepEqual(
-    await late.$$eval(".holler-group", (gs) => gs.map((g) => g.dataset.group)),
-    ["cheers", "groans", "calls", "banter"],
-  );
-  assert.equal(await late.locator(".holler-tab").count(), 0);
-  await late.click("[data-shout='TOK!']");
-  assert.equal(
-    await late.locator("[data-test=holler-panel]").count(),
-    0,
-    "one tap sends and closes",
-  );
-  // it pops from the sender's name, on its own screen and the others' (held on a
-  // screen whose player aims, until the throw is let go)
-  const popped = (word) =>
-    [...document.querySelectorAll(".holler-pops .shout")].some(
-      (e) =>
-        e.textContent.includes("Faithful Fir") && e.textContent.includes(word),
-    ) || window.__kubb.pitch.hollerWait.length > 0;
-  for (const p of [late, host, guest]) await waitFor(p, popped, "TOK!");
-  // while this browser aims: no HOLLER, hollers held, no moment row
-  await late.evaluate(() => {
-    const p = window.__kubb.pitch;
-    p.aimingWas = p.aiming;
-    p.aiming = () => true;
-  });
-  await waitFor(late, () => document.querySelector(".shout-bar")?.hidden);
-  await late.evaluate(() => {
-    const p = window.__kubb.pitch;
-    // a long aim saves up only the newest four
-    for (let i = 0; i < 5; i++) p.showShout(p.room.host, { phrase: "TOK!" });
-    p.showShout(p.room.host, { phrase: "NICE!" });
-    p.onLanded({ flag: "MISS", king: false, inkast: false });
-  });
-  assert.equal(
-    await late.evaluate(() => window.__kubb.pitch.hollerWait.length),
-    4,
-  );
-  assert.equal(await late.locator("[data-test=moment-row]").isVisible(), false);
-  await late.evaluate(() => {
-    const p = window.__kubb.pitch;
-    p.aiming = p.aimingWas;
-  });
-  await waitFor(late, () =>
-    [...document.querySelectorAll(".holler-pops .shout")].some((e) =>
-      e.textContent.includes("NICE!"),
-    ),
-  );
-  assert.equal(await late.locator("[data-test=shout]").isVisible(), true);
-  // the moment row: after a throw that knocked two down, three that fit and MORE
+  // Emotes are on (/versions.json's social.emotes, web 3.0.25) and replace the Holler
+  // (docs/EMOTES.md "No more Holler"): nobody here has HOLLER, the lobby's hollers or
+  // the moment row, and these guests (no account) have no Emotes button either. The
+  // emotes themselves: tests/game/emotes-client.test.mjs.
+  for (const p of [host, guest, late]) {
+    assert.equal(await p.locator("[data-test=shout]").isVisible(), false);
+    assert.equal(
+      await p.locator("[data-test=emote-button]").isVisible(),
+      false,
+    );
+    assert.equal(await p.locator("[data-test=moment-row]").isVisible(), false);
+  }
   await late.evaluate(() =>
     window.__kubb.pitch.onLanded({
       flag: "2 DOWN",
@@ -370,40 +329,38 @@ browserTest("two browsers on opposite teams play the same throws", async () => {
       inkast: false,
     }),
   );
-  const row = late.locator("[data-test=moment-row]");
-  await row.waitFor({ state: "visible" });
-  assert.match(
-    await late.textContent("[data-test=moment-kicker]"),
-    /KNOCKED DOWN MORE THAN ONE$/,
-  );
-  assert.deepEqual(
-    await row
-      .locator(".moment-btn")
-      .evaluateAll((bs) => bs.map((b) => b.textContent)),
-    ["DOUBLE!", "HOLY COW!", "🎉"],
-  );
-  await late.waitForTimeout(750); // the gap between one browser's hollers
-  await row.locator("[data-shout-e='🎉']").click();
-  assert.equal(await row.isVisible(), false, "a tap sends and the row goes");
-  for (const p of [late, host, guest]) await waitFor(p, popped, "🎉");
-  // a cast that is not on the list is never drawn
-  const drawn = await host.locator(".shout").count();
+  assert.equal(await late.locator("[data-test=moment-row]").isVisible(), false);
+  // a holler cast by an older app (the pitch still relays them) is never drawn, on
+  // the list or not; nor one from a watcher in the Crowd line. The host counts the
+  // hollers that reach it, so nothing drawn means none shown, not none sent.
+  await host.evaluate(() => {
+    const p = window.__kubb.pitch;
+    window.__shouts = 0;
+    const on = p.onCast.bind(p);
+    p.onCast = (e) => {
+      if (e.d?.t === "shout") window.__shouts++;
+      return on(e);
+    };
+  });
   await guest.evaluate(() => {
     const room = window.__kubb.pitch.room;
+    room.cast({ t: "shout", w: "TOK!" }, true);
+    room.cast({ t: "shout", e: "🎉" }, true);
     room.cast({ t: "shout", w: "ANYTHING I LIKE" }, true);
-    room.cast({ t: "shout", e: "💩" }, true);
   });
-  await host.waitForTimeout(400);
-  assert.ok((await host.locator(".shout").count()) <= drawn);
-  assert.equal(
-    await host.evaluate(() =>
-      [...document.querySelectorAll(".shout")].some(
-        (e) =>
-          e.textContent.includes("ANYTHING") || e.textContent.includes("💩"),
-      ),
-    ),
-    false,
+  await late.evaluate(() =>
+    window.__kubb.pitch.room.cast({ t: "shout", w: "HOLY COW!" }, true),
   );
+  await waitFor(host, () => window.__shouts >= 3);
+  await host.waitForTimeout(400);
+  for (const p of [host, guest, late]) {
+    assert.equal(await p.locator(".holler-pops .shout").count(), 0);
+    assert.equal(await p.locator("[data-test=crowd-line]:visible").count(), 0);
+    assert.equal(
+      await p.evaluate(() => window.__kubb.pitch.hollerWait.length),
+      0,
+    );
+  }
 
   // the guest's connection drops: it comes back and is still in step
   await guest.evaluate(() => window.__kubb.pitch.room.ws.close());

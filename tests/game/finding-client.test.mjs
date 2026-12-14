@@ -1096,46 +1096,28 @@ browserTest(
       );
       await maker.keyboard.press("Escape");
       assert.equal(await maker.locator("[data-test=player-sheet]").count(), 0);
-      // hollers between games (the Hollers board): on the sender's row, for everyone
-      await guest.click("[data-test=lobby-hollers] [data-shout='READY!']");
-      await maker.waitForSelector(
-        "li[data-member]:has-text('Bold Birch') [data-test=lobby-holler]:has-text('READY!')",
-      );
-      // MUTE HOLLERS from their sheet: theirs stop here only, and the sheet says so
+      // Emotes are on (/versions.json's social.emotes, web 3.0.25) and replace the
+      // Holler (docs/EMOTES.md "No more Holler"): no hollers between games, and no
+      // MUTE HOLLERS on a person's sheet
+      for (const p of [maker, guest])
+        assert.equal(
+          await p.locator("[data-test=lobby-hollers]").isVisible(),
+          false,
+        );
       await maker
         .locator("[data-member] [data-test=player-name]", {
           hasText: "Bold Birch",
         })
         .click();
-      await maker.click("[data-test=player-mute]");
-      assert.match(
-        await maker.textContent("[data-test=player-muted]"),
-        /They are not told/,
-      );
-      assert.equal(
-        await maker.textContent("[data-test=player-mute]"),
-        "UNMUTE HOLLERS",
-      );
+      await maker.waitForSelector("[data-test=player-sheet][data-kind=guest]");
+      assert.equal(await maker.locator("[data-test=player-mute]").count(), 0);
       await maker.click("[data-test=player-close]");
-      await guest.waitForTimeout(4200); // READY! has gone, and the gap between hollers
-      await guest.click("[data-test=lobby-hollers] [data-shout='HANG ON']");
-      await guest.waitForSelector(
-        "[data-test=lobby-holler]:has-text('HANG ON')",
-      );
-      await maker.waitForTimeout(600);
-      assert.equal(await maker.locator("[data-test=lobby-holler]").count(), 0);
-      // a member on no side (SIT OUT): their lobby holler on their own You row (the
-      // others read it under Watching, by name)
+      // a member on no side (SIT OUT): the others read them under Watching, by name
       await guest.click("[data-test=sit-out]");
       await maker.waitForFunction(() =>
         /Bold Birch/.test(
           document.querySelector("[data-test=watchers-names]")?.textContent,
         ),
-      );
-      await guest.waitForTimeout(800); // the gap between one browser's hollers
-      await guest.click("[data-test=lobby-hollers] [data-shout='GOOD GAME!']");
-      await guest.waitForSelector(
-        "[data-test=lobby-you] [data-test=lobby-holler]:has-text('GOOD GAME!')",
       );
       // nobody mutes a bot
       await maker
