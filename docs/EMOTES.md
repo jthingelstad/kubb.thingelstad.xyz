@@ -96,12 +96,16 @@ tiers), checked against the catalog by `npm run check`.
 
 ## On the pitch (the pitch server)
 
+The wire is PROTOCOL.md section 5, "emote" (server 36).
+
 - A revision 3 join may say `"emotes": 1`. Only such connections are sent emote frames, so an
   older app never meets one.
 - A member with a card sends `{ "t": "emote", "id": "<id>" }`, player or watcher. The pitch
-  refuses (an `error` with `re: "emote"`) an id not in its catalog copy, a member without a
-  card, an emote the card's `e` does not own (the free eight always pass) and more than one
-  every 2 seconds a connection.
+  refuses (an `error` with `re: "emote"`) an id not in its catalog copy (`unknown-emote`), a
+  member without a card (`no-card`), an emote the card's `e` does not own (`not-owned`; the
+  free eight always pass) and more than one every 2 seconds a connection (`rate`). Each
+  refused emote is answered. The catalog copy is `backend/pitch-server/emotes.json`, written
+  from the catalog by `tools/pitch-emotes.mjs` and held to it by `npm run check`.
 - It relays `{ "t": "emote", "m": "<member id>", "id": "<id>" }` to every other connection
   that said `emotes: 1`, players and watchers, unthinned. The sender shows its own at once.
 - **Kept with the game.** While a match runs the pitch keeps each emote it relays:
