@@ -7,27 +7,18 @@
 //   const c = chipsApi({ base })
 //   await c.mine()       { balance, today: { paid, of, until }, streak, zone, recent,
 //                        preview }, or null signed out
-//   zoneHeaders()        the player's time zone as the api reads it, for a signed-in
-//                        call: the day of chips runs midnight to midnight there
+//   (every signed-in call to the page's /api carries the player's time zone:
+//   src/net/api.js zoneHeaders; the day of chips runs midnight to midnight there)
 //   chipsShown(answer, on)  whether the profile shows them
-import { apiCall, ApiError } from "./api.js";
+import {
+  apiCall,
+  ApiError,
+  zoneHeaders,
+  localZone,
+  ZONE_HEADER,
+} from "./api.js";
 
-export const ZONE_HEADER = "x-throwing-wood-tz";
-
-// The browser's IANA zone ("America/Chicago"), or null where it cannot say.
-export function localZone(intl = globalThis.Intl) {
-  try {
-    const z = intl?.DateTimeFormat?.().resolvedOptions?.().timeZone;
-    return typeof z === "string" && z.length > 0 && z.length <= 64 ? z : null;
-  } catch {
-    return null;
-  }
-}
-
-export function zoneHeaders(intl = globalThis.Intl) {
-  const z = localZone(intl);
-  return z ? { [ZONE_HEADER]: z } : {};
-}
+export { zoneHeaders, localZone, ZONE_HEADER };
 
 export function chipsApi({ base, fetch = globalThis.fetch }) {
   return {
@@ -38,7 +29,6 @@ export function chipsApi({ base, fetch = globalThis.fetch }) {
           call: "account/chips",
           fetch,
           credentials: "same-origin",
-          headers: zoneHeaders(),
         });
       } catch (err) {
         if (err instanceof ApiError && err.code === "signed-out") return null;

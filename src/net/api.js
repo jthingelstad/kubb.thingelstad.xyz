@@ -15,6 +15,27 @@
 
 const BACKSLASH = String.fromCharCode(92);
 
+// The player's time zone, sent on every signed-in call to the page's own /api: the api
+// keeps it for the day chips run in (backend/api/API.md "Chips"), and a shared pitch's
+// match is paid without any call from this page. Only to a relative base, the page's
+// own origin, where a header needs no CORS preflight.
+export const ZONE_HEADER = "x-throwing-wood-tz";
+
+// The browser's IANA zone ("America/Chicago"), or null where it cannot say.
+export function localZone(intl = globalThis.Intl) {
+  try {
+    const z = intl?.DateTimeFormat?.().resolvedOptions?.().timeZone;
+    return typeof z === "string" && z.length > 0 && z.length <= 64 ? z : null;
+  } catch {
+    return null;
+  }
+}
+
+export function zoneHeaders(intl = globalThis.Intl) {
+  const z = localZone(intl);
+  return z ? { [ZONE_HEADER]: z } : {};
+}
+
 export class ApiError extends Error {
   // body: the refusal's other fields, as the api sent them ({} when none), such as a
   // typed name's `why`, `suggestions` and `picker` (backend/api/API.md "Typed names")
@@ -57,8 +78,7 @@ export async function apiCall({
   // "omit" for every call but the account's, which carry the sign-in cookie on the
   // page's own origin (src/net/account.js: "same-origin")
   credentials = "omit",
-  // more request headers, such as the player's time zone on an account's calls
-  // (src/net/chips.js zoneHeaders)
+  // more request headers
   headers = {},
 }) {
   if (!base || !fetch)
@@ -76,6 +96,9 @@ export async function apiCall({
     res = await fetch(apiUrlFor(base, call, query), {
       method: verb,
       headers: {
+        ...(credentials === "same-origin" && String(base).startsWith("/")
+          ? zoneHeaders()
+          : {}),
         ...headers,
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
