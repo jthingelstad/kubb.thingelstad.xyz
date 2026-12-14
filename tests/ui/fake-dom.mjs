@@ -38,6 +38,15 @@ class FakeNode {
   remove() {
     this.parentNode?.removeChild(this);
   }
+  replaceWith(n) {
+    const parent = this.parentNode;
+    if (!parent) return;
+    const i = parent.childNodes.indexOf(this);
+    n.parentNode?.removeChild(n);
+    parent.childNodes.splice(i, 1, n);
+    n.parentNode = parent;
+    this.parentNode = null;
+  }
   get textContent() {
     return this.childNodes.map((c) => c.textContent).join("");
   }
@@ -88,6 +97,7 @@ class FakeElement extends FakeNode {
       contains: (c) => el.className.split(" ").includes(c),
     };
     this.className = "";
+    this.offsetWidth = 0;
   }
   setAttribute(k, v) {
     if (k.startsWith("data-")) {

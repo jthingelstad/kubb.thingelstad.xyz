@@ -290,6 +290,11 @@ export class EmotePlaces {
     }
     const n = ++p.n;
     clearTimeout(p.timer);
+    // the one before is replaced: its animation's address goes now
+    if (p.url) {
+      URL.revokeObjectURL?.(p.url);
+      p.url = null;
+    }
     p.shell.src = cat.shells[place] ?? "";
     p.box.dataset.emote = id;
     p.box.setAttribute("aria-label", e.name);
@@ -310,7 +315,8 @@ export class EmotePlaces {
     p.timer = setTimeout(() => this.clear(place, n), ms);
     if (!this.reducedMotion()) {
       this.catalog.art(e).anim.then((url) => {
-        if (!url || p.n !== n || p.box.hidden) return;
+        if (!url) return;
+        if (p.n !== n || p.box.hidden) return URL.revokeObjectURL?.(url);
         const anim = new Image();
         anim.alt = "";
         anim.className = "foreground";
@@ -325,7 +331,10 @@ export class EmotePlaces {
           p.stage.classList.add("playing");
           p.timer = setTimeout(() => this.clear(place, n), ms);
         };
-        anim.onerror = () => URL.revokeObjectURL?.(url);
+        anim.onerror = () => {
+          URL.revokeObjectURL?.(url);
+          if (p.url === url) p.url = null;
+        };
         anim.src = url;
         p.url = url;
       });
