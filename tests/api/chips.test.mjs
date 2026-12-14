@@ -13,6 +13,7 @@ import {
 import { createBadges } from "../../backend/api/badges.mjs";
 import {
   CHIPS_RULES,
+  createChips,
   chipsFields,
   matchChips,
   nextMidnight,
@@ -345,7 +346,7 @@ test("a zone said mid-day keeps the day's end; the next day is the new zone's", 
   const until = (await s.chips.mine(ID)).today.until;
   assert.equal(until, Date.UTC(2026, 11, 15, 6, 0, 0));
   assert.equal(await s.chips.noteZone(ID, "Asia/Tokyo"), true);
-  // said again: nothing read or written
+  // said again: nothing written
   assert.equal(await s.chips.noteZone(ID, "Asia/Tokyo"), false);
   assert.equal(await s.chips.noteZone(ID, "not a zone"), false);
   let mine = await s.chips.mine(ID);
@@ -356,6 +357,16 @@ test("a zone said mid-day keeps the day's end; the next day is the new zone's", 
   await s.play({ knocked: 5 });
   mine = await s.chips.mine(ID);
   assert.equal(mine.today.until, Date.UTC(2026, 11, 15, 15, 0, 0));
+});
+
+test("a zone another instance wrote is said back, not taken as stored", async () => {
+  const s = setup();
+  const other = createChips({ store: s.store, now: s.now, rules: RULES });
+  assert.equal(await s.chips.noteZone(ID, "America/Chicago"), true);
+  assert.equal(await other.noteZone(ID, "Asia/Tokyo"), true);
+  // this instance hears Chicago again: the row says Tokyo, so Chicago is written
+  assert.equal(await s.chips.noteZone(ID, "America/Chicago"), true);
+  assert.equal((await s.chips.mine(ID)).zone, "America/Chicago");
 });
 
 test("export carries the balance and every payment", async () => {

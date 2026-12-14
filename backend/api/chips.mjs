@@ -261,27 +261,25 @@ export function createChips({
     throw new Error("chips changed while paying badges");
   }
 
-  // kept once a zone per warm instance, so a call that says the same zone again reads
-  // nothing
-  const zones = new Map();
+  // The player's zone, written when it differs from the row's. The row is read on every
+  // call: another instance may have written another zone since, so nothing here
+  // remembers what was stored.
   async function noteZone(id, text) {
     const zone = zoneOf(text);
-    if (!zone || zones.get(id) === zone) return false;
+    if (!zone) return false;
     for (let attempt = 0; attempt < 4; attempt++) {
       const had = await store.get(pk(id), "chips");
-      if (had?.tz === zone) break;
+      if (had?.tz === zone) return false;
       const next = had
         ? { ...had, tz: zone }
         : { balance: 0, streak: 0, n: 0, badges: [], tz: zone };
       delete next.pk;
       delete next.sk;
       delete next.rev;
-      if (await store.atomic([openGate(id), rowOp(id, had, next)])) break;
+      if (await store.atomic([openGate(id), rowOp(id, had, next)])) return true;
       if (await closed(store, id)) return false;
     }
-    if (zones.size > 5000) zones.clear();
-    zones.set(id, zone);
-    return true;
+    return false;
   }
 
   function today(had, at = now()) {
