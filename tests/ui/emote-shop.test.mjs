@@ -194,3 +194,54 @@ test("a favorites answer never undoes a purchase made while it was out", async (
     "true",
   );
 });
+
+test("a purchase answer never undoes favorites saved while it was out", async () => {
+  const root = document.createElement("div");
+  let mine = {
+    owned: [...FREE],
+    fav: [],
+    prices: { beginner: 250, club: 1000, pro: 2500, flags: 250 },
+    balance: 1200,
+    used: {},
+  };
+  let answerBuy = null;
+  const api = {
+    mine: async () => mine,
+    // the purchase answers last, with the favorites as they were when it left
+    buy: (id) => {
+      const before = { ...mine, owned: [...mine.owned, id], balance: 950 };
+      return new Promise((done) => (answerBuy = () => done(before)));
+    },
+    setFav: async (fav) => (mine = { ...mine, fav }),
+  };
+  const catalog = createEmoteCatalog({
+    fetch: async () => ({ ok: true, json: async () => RAW }),
+  });
+  openEmoteShop(root, { api, catalog, page: false });
+  await settle();
+  await settle();
+  const item = (id) =>
+    [...root.querySelectorAll(".emote-item")].find(
+      (i) => i.dataset.emote === id,
+    );
+  const buyable = [...root.querySelectorAll(".emote-item")].find(
+    (i) => !i.dataset.owned && /Beginner/.test(i.textContent),
+  );
+  const id = buyable.dataset.emote;
+  buyable.querySelector("[data-test=emote-buy]").dispatch("click");
+  byTest(root, "emote-buy-yes").dispatch("click");
+  item(FREE[0]).querySelector("[data-test=emote-star]").dispatch("click");
+  await settle();
+  await settle();
+  answerBuy();
+  await settle();
+  await settle();
+  assert.equal(item(id).dataset.owned, "1");
+  assert.equal(
+    item(FREE[0])
+      .querySelector("[data-test=emote-star]")
+      .getAttribute("aria-pressed"),
+    "true",
+    "the saved star stays",
+  );
+});
