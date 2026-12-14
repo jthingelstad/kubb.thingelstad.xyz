@@ -59,22 +59,57 @@ bottom, `spectator` side). Draw the bubble behind the still or animation at the 
 and origin. If an older catalog lacks a collection shell, a list uses the spectator
 bubble instead.
 
+### Sound
+
+Every emote has a sound, a 2.5 second mono WAV (48 kHz, 16-bit PCM, pauses included) made
+for one drawing of its animation. `public/art/emotes/sound-index.json` (`schemaVersion` 1),
+served at `art/emotes/sound-index.json` relative to the catalog (`/art/emotes/sound-index.json`),
+lists them; `art/emotes/README.md` "Emote sound standard" says how they are made.
+
+- **The checks.** Use the index only when its `schemaVersion` is 1, its `catalogRevision`
+  is the catalog's and its `format` is `wav`; otherwise play every emote silent. For an
+  emote, use `emotes[id]` only when its `animationRevision` equals the catalog emote's
+  `revision`. Resolve `asset` (`sounds/<id>.<hash>.wav`) relative to the index, and check
+  the bytes against `byteLength` and `sha256` before decoding. Any mismatch or failure
+  plays that emote silent, never with a stale sound, and never holds back the animation.
+- **When.** The sound plays with the animation on the pitch, once, from frame zero (the
+  first frame drawn, after the animation has loaded), whenever the game's own sound is on.
+  No setting of its own. Sound off: nothing plays and nothing is fetched; turning it off
+  stops what plays. With reduced motion it plays when the still shows.
+- **Fetching.** A client fetches an emote's sound with its animation the first time it plays
+  (the quick eight's ahead with their animations, while sound is on) and keeps it as it
+  keeps the animation. A sound not decoded by the time the animation starts is not played
+  for that showing; never delay the picture for it.
+- **Volume.** The seated players' emotes (the near and far places: yours and the opponents')
+  at full volume, the crowd's (watchers) at half. One crowd sound at a time: a crowd emote
+  that arrives while a crowd sound plays shows its animation and makes no sound. A new
+  emote at the near or far place replaces that place's sound, the old fading out over 12 ms.
+- **Lists are silent**: the picker, the Collection, the Shop, Most used and the profile.
+- **Replays** (the replay page and the `/e/` embed) play each kept emote's sound at its
+  moment when sound is on, at normal pitch at every speed (2x and 4x too; the animation also
+  plays at its own speed). Nothing for the emotes that BACK or NEXT THROW skip past, and a
+  rewind stops what plays. The embed has no sound setting: it plays emote sounds after a
+  press in the frame (which lets the browser start audio), and nothing else.
+
 ### Where the art lives
 
-The catalog, the stills, the bubbles, the button and the chip icons are in git and go out
-with the site's deploy. The animations (107 MB for the first 72, and every redraw would add
-a full copy to the history) are not: they live in the site bucket under the same
-content-addressed names, `art/emotes/animations/<id>.<hash>.png`, served for a year and
-never deleted, so a client holding an older catalog still finds its files.
+The catalog, the sound index, the stills, the bubbles, the button and the chip icons are
+in git and go out with the site's deploy. The animations (107 MB for the first 72, and every
+redraw would add a full copy to the history) and the sounds (17 MB) are not: they live in
+the site bucket under the same content-addressed names,
+`art/emotes/animations/<id>.<hash>.png` and `art/emotes/sounds/<id>.<hash>.wav`, served for
+a year and never deleted, so a client holding an older catalog or index still finds its
+files.
 
 - `node tools/emotes.mjs publish` (as cloud-engineer) uploads every animation the catalog
-  names that the bucket lacks, from `public/art/emotes/animations/` (ignored by git; the
-  art builder writes there). Run it before merging a catalog that names new ones: the
-  deploy refuses a catalog whose animations are not in the bucket.
+  names and every sound the index names that the bucket lacks, from
+  `public/art/emotes/animations/` and `public/art/emotes/sounds/` (ignored by git; the art
+  builders write there). Run it before merging a catalog or index that names new ones: the
+  deploy refuses either when its files are not in the bucket.
 - `npm run emotes:pull` fetches them from the live site for local play;
   `node tools/emotes.mjs check` says whether every one is live (reads only).
-- **A new emote needs no App Store build**: draw and build it, publish its animation,
-  then merge the catalog and its still (the site and the api deploy) and deploy the pitch
+- **A new emote needs no App Store build**: draw and build it and its sound, publish its
+  animation and sound, then merge the catalog, the sound index and its still (the site and the api deploy) and deploy the pitch
   server. The apps read the served catalog and fetch art by its address; none of them
   carries the art.
 
@@ -166,6 +201,7 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
 - The animations are large (about 1.6 MB each), so a client fetches one when it is first
   needed, shows its still at once and swaps in the animation when it has loaded, and keeps
   what it has fetched. It fetches ahead only the player's own quick eight.
+- Sound: "Sound" above (`src/game/emote-sound.js`).
 - A replay plays the kept `emotes` from the replay answer (API.md "replay" adds `emotes`
   beside `replay`) at their place, `d` after action `s` has played, divided by the replay's
   speed and capped at 3 seconds, `/e/` embeds too, with no sender's name. The replay a

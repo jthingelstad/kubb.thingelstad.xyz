@@ -15,6 +15,10 @@
 // down. Muted is remembered (prefs "muted"), and a muted Sound makes nothing. With
 // prefers-reduced-motion the synthesized sounds keep their pitch: no glide, no
 // falling dive (`reduced`).
+//
+// The emotes' sounds play through the same context and the same mute
+// (src/game/emote-sound.js; onMute hears the sound turned off). A page that plays
+// nothing but emotes (the embed) makes one with { knocks: false }: no takes fetched.
 import { prefs } from "./prefs.js";
 import { capVoices } from "./neighbour-sound.js";
 
@@ -131,8 +135,10 @@ const reducedMotion = () => {
 };
 
 export class Sound {
-  constructor(base = "/sounds/") {
+  constructor(base = "/sounds/", { knocks = true } = {}) {
     this.base = base;
+    this.knocks = knocks;
+    this.muteHeard = new Set();
     this.ctx = null;
     this.buffers = [];
     this.last = -1;
@@ -157,6 +163,7 @@ export class Sound {
     } catch {
       return;
     }
+    if (!this.knocks) return;
     this.loading = Promise.all(
       Array.from({ length: tune.takes }, (_, i) =>
         fetch(`${this.base}knock-${i + 1}.wav`)
@@ -171,6 +178,19 @@ export class Sound {
   setMuted(on) {
     this.muted = !!on;
     prefs.set("muted", this.muted);
+    for (const fn of this.muteHeard) {
+      try {
+        fn(this.muted);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  }
+
+  // fn(muted) on each change of the sound on or off; returns the unsubscribe
+  onMute(fn) {
+    this.muteHeard.add(fn);
+    return () => this.muteHeard.delete(fn);
   }
 
   // One of a throw's sounds (cuesOf) in the match's scene.

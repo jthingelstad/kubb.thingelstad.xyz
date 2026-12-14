@@ -13,8 +13,9 @@
 //   emotesFavSaved(mine)       the shop saved favorites: onEmotesFavSaved(fn) hears the
 //                              answer (a pitch in this page updates its picker)
 //   readCatalog(json, url)     a served catalog as the client uses it, or null
+//   readSoundIndex(json, cat, url)  the catalog's sound index, checked: Map id -> sound
 //   emoteCatalog()             the page's one catalog: load(), current(), art(emote),
-//                              prefetch(ids)
+//                              soundOf(emote), prefetch(ids, { sounds })
 //   emotesApi({ base })        mine(), buy(id), setFav(ids): API.md "Emotes"
 //   quickEight(cat, mine)      the favorites: the picker's eight, the collection's top
 //   collectionOrder(cat, mine) { fav, rest }: the collection's two grids
@@ -30,6 +31,10 @@ import { prefs } from "../game/prefs.js";
 
 export const EMOTES_URL = "/art/emotes/catalog.json";
 export const EMOTES_SCHEMA = 1;
+// the sounds (art/emotes/README.md "Emote sound standard"): an index beside the catalog,
+// at this address relative to it, whose WAVs are content-addressed like the animations
+export const SOUNDS_INDEX = "sound-index.json";
+export const SOUNDS_SCHEMA = 1;
 
 export const emoteTune = {
   playMs: 2500, // an emote plays this long, once (the catalog's playback says the same)
@@ -43,6 +48,15 @@ export const emoteTune = {
 
 const ID = /^[a-z0-9-]{1,40}$/;
 const TIERS = new Set(["beginner", "club", "pro"]);
+const REVISION = /^[0-9a-f]{12}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
+
+// An asset's path on this site, resolved against the file that names it (the catalog,
+// the sound index), or null for anything that is not a plain relative path.
+const assetPath = (path, url) =>
+  typeof path === "string" && path && !/^[a-z]+:|^\/\/|\.\./i.test(path)
+    ? new URL(path, new URL(url, "http://x/")).pathname
+    : null;
 
 // ---------- the switch ----------
 
@@ -142,10 +156,7 @@ export function readCatalog(json, url = EMOTES_URL) {
   if (!json || typeof json !== "object" || json.schemaVersion !== EMOTES_SCHEMA)
     return null;
   if (!Array.isArray(json.emotes)) return null;
-  const at = (path) =>
-    typeof path === "string" && path && !/^[a-z]+:|^\/\/|\.\./i.test(path)
-      ? new URL(path, new URL(url, "http://x/")).pathname
-      : null;
+  const at = (path) => assetPath(path, url);
   const list = [];
   const byId = new Map();
   for (const e of json.emotes) {
@@ -164,6 +175,8 @@ export function readCatalog(json, url = EMOTES_URL) {
       free: e.defaultAvailable === true,
       still,
       anim,
+      // the animation's revision, which its sound must have been made for
+      revision: REVISION.test(e.revision ?? "") ? e.revision : null,
       ms:
         Number.isFinite(e.durationMs) && e.durationMs > 0
           ? Math.min(e.durationMs, 10000)
@@ -194,6 +207,8 @@ export function readCatalog(json, url = EMOTES_URL) {
   return Object.freeze({
     revision:
       typeof json.catalogRevision === "string" ? json.catalogRevision : "",
+    // the sound index's address (SOUNDS_INDEX, relative to the catalog)
+    soundIndex: at(SOUNDS_INDEX),
     list,
     byId,
     free: list.filter((e) => e.free).map((e) => e.id),
@@ -225,11 +240,62 @@ export function readCatalog(json, url = EMOTES_URL) {
   });
 }
 
+// The catalog's sound index as this page uses it (art/emotes/README.md "Emote sound
+// standard", docs/EMOTES.md "Sound"): Map id -> { id, url, sha256, bytes, revision },
+// only for sounds made for this catalog revision (catalogRevision) and for the animation
+// the catalog names now (animationRevision against the emote's revision), each a
+// content-addressed WAV. null when the index is for another catalog revision, another
+// schemaVersion or another format: every emote is then silent. An entry that is not
+// right is left out (that emote is silent); an id the catalog does not have is ignored.
+export function readSoundIndex(json, cat, url = null) {
+  if (!cat || !json || typeof json !== "object") return null;
+  if (json.schemaVersion !== SOUNDS_SCHEMA) return null;
+  if (typeof json.catalogRevision !== "string" || !cat.revision) return null;
+  if (json.catalogRevision !== cat.revision) return null;
+  if (json.format !== undefined && json.format !== "wav") return null;
+  if (!json.emotes || typeof json.emotes !== "object") return null;
+  const base = url ?? cat.soundIndex ?? EMOTES_URL;
+  const map = new Map();
+  for (const [id, s] of Object.entries(json.emotes)) {
+    const e = cat.byId?.get(id);
+    if (!e || !s || typeof s !== "object") continue;
+    if (!e.revision || s.animationRevision !== e.revision) continue;
+    const path = assetPath(s.asset, base);
+    if (!path || !/\/[a-z0-9-]+\.[0-9a-f]{12}\.wav$/.test(path)) continue;
+    if (!SHA256.test(s.sha256 ?? "")) continue;
+    if (!s.sha256.startsWith(path.split(".").at(-2))) continue;
+    if (!Number.isSafeInteger(s.byteLength) || s.byteLength <= 44) continue;
+    if (s.byteLength > 4_000_000) continue;
+    map.set(
+      id,
+      Object.freeze({
+        id,
+        url: path,
+        sha256: s.sha256,
+        bytes: s.byteLength,
+        revision: e.revision,
+      }),
+    );
+  }
+  return map;
+}
+
+// The SHA-256 of bytes as hex (Web Crypto; rejects where there is none, so the sound is
+// not played unchecked)
+async function sha256Hex(bytes) {
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 // The page's catalog: fetched on first need, the last good one kept when a later ask
 // fails or says something this page cannot read. Art: the still is shown at once by
 // its address; the animation is fetched once and kept as a Blob, and each play gets an
 // address of its own (an APNG plays once from its first frame each time it is a new
-// image), so a second play never fetches it again.
+// image), so a second play never fetches it again. Sounds: the index is fetched on the
+// first sound asked for (again for a newer catalog), and each sound's bytes once,
+// checked against it (length and sha256) and kept, as the animation is.
 export function createEmoteCatalog({
   url = EMOTES_URL,
   fetch = globalThis.fetch,
@@ -238,6 +304,9 @@ export function createEmoteCatalog({
   let good = null;
   let asking = null;
   const kept = new Map(); // id -> Promise<Blob|null>
+  const heard = new Map(); // id -> Promise<ArrayBuffer|null>, a sound's checked bytes
+  let index = null; // { revision, map }: the sound index read for that catalog
+  let indexAsk = null;
 
   function load({ again = false } = {}) {
     if (good && !again) return Promise.resolve(good);
@@ -279,9 +348,59 @@ export function createEmoteCatalog({
     return p;
   }
 
+  // The sound index for the catalog in hand: its Map, or null when it does not fit the
+  // catalog (remembered for that revision). Rejects when it could not be fetched, so a
+  // later sound asks again.
+  function soundIndex() {
+    const cat = good;
+    if (!cat?.soundIndex) return Promise.resolve(null);
+    if (index?.revision === cat.revision) return Promise.resolve(index.map);
+    if (indexAsk) return indexAsk;
+    indexAsk = (async () => {
+      try {
+        const res = await fetch(cat.soundIndex, { credentials: "omit" });
+        if (!res.ok) throw new Error(String(res.status));
+        const map = readSoundIndex(await res.json(), cat, cat.soundIndex);
+        if (good === cat) index = { revision: cat.revision, map };
+        return map;
+      } finally {
+        indexAsk = null;
+      }
+    })();
+    return indexAsk;
+  }
+
+  // A sound's bytes, fetched once and checked against the index (null: no sound for it,
+  // or it failed, and the emote is silent; a failed fetch is asked again next time)
+  function soundOf(emote) {
+    if (!emote) return Promise.resolve(null);
+    // kept by the animation it was made for: a newer catalog's redraw asks again
+    const key = `${emote.id}.${emote.revision}`;
+    let p = heard.get(key);
+    if (!p) {
+      p = (async () => {
+        const s = (await soundIndex())?.get(emote.id);
+        if (!s || s.revision !== emote.revision) return null;
+        const res = await fetch(s.url, { credentials: "omit" });
+        if (!res.ok) throw new Error(String(res.status));
+        const bytes = await res.arrayBuffer();
+        if (bytes.byteLength !== s.bytes) throw new Error("length");
+        if ((await sha256Hex(bytes)) !== s.sha256) throw new Error("sha256");
+        return bytes;
+      })().catch(() => {
+        heard.delete(key); // asked again next time
+        return null;
+      });
+      heard.set(key, p);
+    }
+    return p;
+  }
+
   return {
     load,
     current: () => good,
+    // Promise<ArrayBuffer|null>: the sound's checked bytes (decoded by the player)
+    soundOf,
     // { still, anim: Promise<url|null> }: a fresh address for this play
     art(emote) {
       return {
@@ -289,12 +408,15 @@ export function createEmoteCatalog({
         anim: blobOf(emote).then((b) => (b ? makeUrl(b) : null)),
       };
     },
-    // the player's own quick eight, fetched ahead (only these: each is large)
-    prefetch(ids) {
+    // the player's own quick eight, fetched ahead (only these: each is large), with
+    // their sounds while the game's sound is on
+    prefetch(ids, { sounds = false } = {}) {
       if (!good) return;
       for (const id of ids ?? []) {
         const e = good.byId.get(id);
-        if (e) blobOf(e);
+        if (!e) continue;
+        blobOf(e);
+        if (sounds) soundOf(e);
       }
     },
     has: (id) => kept.has(id),

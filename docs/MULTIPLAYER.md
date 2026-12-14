@@ -1489,6 +1489,13 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
     (`CROWD · NAME` for a watcher), never your own. A newer one at a place replaces the
     older; 2.5 s, once; the still under reduced motion. Emotes heard between matches are
     not shown.
+  - The sound (docs/EMOTES.md "Sound"): `art/emotes/sound-index.json` beside the catalog,
+    used only when `schemaVersion` 1, its `catalogRevision` the catalog's and each entry's
+    `animationRevision` the emote's `revision`; the WAV checked by `byteLength` and
+    `sha256`, fetched with the animation, kept. Once from frame zero while the game's sound
+    is on, silent if not decoded by then; near and far at full volume, crowd at half, one
+    crowd sound at a time (a newer one is silent), a newer one at near or far fades the
+    older over 12 ms. Lists silent. Replays play them at normal pitch at every speed.
   - The Emotes sheet, from the profile's Emotes row (under Chips): the balance with the
     chip icon and two tabs, Collection and Shop. Collection: "Favorites" (`n of 8`), the
     favorites 4 across with an empty place for each not chosen, then "More of yours",

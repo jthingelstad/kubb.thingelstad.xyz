@@ -3,16 +3,19 @@
 // shop on the profile (Collection and Shop), and Most used. The rules and the catalog
 // are src/net/emotes.js; the words are EMOTES_TEXT (docs/SYSTEM.md "Words", Emotes).
 //
-// Every list of emotes (the picker, the collection, the shop, Most used) draws each
-// still on the catalog's tail-free bubble (`shells.list`), the 164 by 124 artboard:
+// Only the places on the pitch make a sound; every list is silent. Every list of emotes
+// (the picker, the collection, the shop, Most used) draws each still on the catalog's
+// tail-free bubble (`shells.list`), the 164 by 124 artboard:
 // the still alone is only the foreground. Only the places on the pitch use the
 // sender's bubbles, with their tails.
 //
 //   new EmoteBar({ ui, catalog, mine, send })   the button where HOLLER was
-//   new EmotePlaces({ catalog })                near, far and crowd; play(place, id, who)
+//   new EmotePlaces({ catalog, sound })         near, far and crowd; play(place, id, who),
+//                                               each with its sound (src/game/emote-sound.js)
 //   openEmoteShop(root, { api, catalog, onChanged })
 //   mostUsedSection(list, { title, test })      Most used, or null when there is none
 import { h, button, clear } from "./dom.js";
+import { EmoteSounds } from "../game/emote-sound.js";
 import { youSheet, confirmSheet, sectionHead } from "./you.js";
 import { segBar } from "./seg.js";
 import {
@@ -270,13 +273,14 @@ export class EmoteBar {
   }
 }
 
-// The favorites, fetched ahead once the account's answer is in: their animations, and
-// their stills and the bubble warmed so the picker opens at once.
-export function prefetchQuick(catalog, mine) {
+// The favorites, fetched ahead once the account's answer is in: their animations (and
+// their sounds while the game's sound is on), and their stills and the bubble warmed so
+// the picker opens at once.
+export function prefetchQuick(catalog, mine, { sounds = false } = {}) {
   const cat = catalog.current();
   if (!cat) return;
   const ids = quickEight(cat, mine);
-  catalog.prefetch(ids);
+  catalog.prefetch(ids, { sounds });
   if (typeof Image !== "function") return;
   const favs = ids.map((id) => cat.byId.get(id)).filter(Boolean);
   const srcs = new Set([
@@ -297,11 +301,21 @@ export function prefetchQuick(catalog, mine) {
 // view's side (yours, or the side at the bottom for a watcher); far, the other side;
 // crowd, a watcher's. Each shows one emote at a time: a newer one there replaces it.
 // The still shows at once, the animation once it is in; with reduced motion the still
-// stays for the same time.
+// stays for the same time. The sound (with `sound`, the game's src/game/sound.js) is
+// fetched with the animation and starts with its first frame (with reduced motion, as
+// the still shows), only when it is decoded by then; a newer emote at a place takes its
+// sound, a crowd sound plays alone (src/game/emote-sound.js).
 export class EmotePlaces {
-  constructor({ catalog = emoteCatalog(), reducedMotion = reduced } = {}) {
+  constructor({
+    catalog = emoteCatalog(),
+    reducedMotion = reduced,
+    sound = null,
+    sounds = null,
+  } = {}) {
     this.catalog = catalog;
     this.reducedMotion = reducedMotion;
+    this.sounds =
+      sounds ?? (sound ? new EmoteSounds({ sound, catalog }) : null);
     this.places = {};
     this.el = h("div.emote-places", { "aria-live": "off" });
     for (const place of ["far", "near", "crowd"]) {
@@ -335,6 +349,10 @@ export class EmotePlaces {
     }
     const n = ++p.n;
     clearTimeout(p.timer);
+    // its sound, fetched and decoded with the animation; the one before at a player's
+    // place goes now (a crowd sound plays on, and this one is skipped if it still does)
+    this.sounds?.prepare(e);
+    if (place !== "crowd") this.sounds?.stop(place);
     // the one before is replaced: its animation's address goes now
     if (p.url) {
       URL.revokeObjectURL?.(p.url);
@@ -362,7 +380,9 @@ export class EmotePlaces {
     p.box.hidden = false;
     const ms = e.ms ?? cat.playMs ?? emoteTune.playMs;
     p.timer = setTimeout(() => this.clear(place, n), ms);
-    if (!this.reducedMotion()) {
+    // reduced motion: the still is the emote's showing, and its sound starts with it
+    if (this.reducedMotion()) this.sounds?.start(place, e);
+    else {
       this.catalog.art(e).anim.then((url) => {
         if (!url) return;
         if (p.n !== n || p.box.hidden) return URL.revokeObjectURL?.(url);
@@ -371,9 +391,10 @@ export class EmotePlaces {
         anim.className = "foreground";
         anim.onload = () => {
           if (p.n !== n || p.box.hidden) return URL.revokeObjectURL?.(url);
-          // the animation plays its whole 2.5 s from here
+          // the animation plays its whole 2.5 s from here, its sound from frame zero
           p.art.replaceWith(anim);
           p.art = anim;
+          this.sounds?.start(place, e);
           clearTimeout(p.timer);
           p.stage.classList.remove("playing");
           void p.stage.offsetWidth;
@@ -391,9 +412,12 @@ export class EmotePlaces {
     return true;
   }
 
+  // n: the play whose time is up (its sound has ended with it); none: cleared now (a
+  // replay's BACK, the match over), its sound faded out at once
   clear(place, n = null) {
     const p = this.places[place];
     if (!p || (n != null && p.n !== n)) return;
+    if (n == null) this.sounds?.stop(place);
     p.n++;
     clearTimeout(p.timer);
     p.box.hidden = true;
@@ -410,6 +434,7 @@ export class EmotePlaces {
 
   destroy() {
     this.clearAll();
+    this.sounds?.destroy();
     this.el.remove();
   }
 }
