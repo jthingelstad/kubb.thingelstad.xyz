@@ -74,10 +74,13 @@ tiers), checked against the catalog by `npm run check`.
   answers as a success. Too few chips is `409 chips`.
 - `PUT /api/account/emotes/fav` `{ fav: [<id>] }`: at most eight, each owned.
 - **The card carries what you own.** The card token (API.md "The card token") adds `e`, the
-  owned emotes as a bit set over `n` (bit `n - 1`), base64url. After a purchase the client
-  asks for a new card and joins again, so the pitch knows.
+  owned emotes as a bit set over `n`, base64url: emote `n` is bit `(n - 1) & 7` (least
+  significant first) of byte `(n - 1) >> 3`, at most 64 bytes, and the free eight need no
+  bit. The pitch server's `card.mjs` makes and reads it (`emoteBits`, `ownsEmote`). After a
+  purchase the client asks for a new card and joins again, so the pitch knows.
 - **Counting.** The api counts from what the pitch server sends: the `emotes` of each kept
-  game and the `tally` of emotes sent between games. A player's counts are in
+  game and the `tally` of emotes sent between games (riding a `keep`, or a push of its own,
+  topic `tally`). A player's counts are in
   `acct#<id>/emote-use`, a pitch's in its pitch record; a profile answer and a pitch card
   answer carry `emotes: [{ id, n }]`, the top three. The api logs no line that says who sent
   what.
@@ -85,12 +88,16 @@ tiers), checked against the catalog by `npm run check`.
 
 ## On the pitch (the pitch server)
 
+The wire is PROTOCOL.md section 5, "emote" (server 36).
+
 - A revision 3 join may say `"emotes": 1`. Only such connections are sent emote frames, so an
   older app never meets one.
 - A member with a card sends `{ "t": "emote", "id": "<id>" }`, player or watcher. The pitch
-  refuses (an `error` with `re: "emote"`) an id not in its catalog copy, a member without a
-  card, an emote the card's `e` does not own (the free eight always pass) and more than one
-  every 2 seconds a connection.
+  refuses (an `error` with `re: "emote"`) an id not in its catalog copy (`unknown-emote`), a
+  member without a card (`no-card`), an emote the card's `e` does not own (`not-owned`; the
+  free eight always pass) and more than one every 2 seconds a connection (`rate`). Each
+  refused emote is answered. The catalog copy is `backend/pitch-server/emotes.json`, written
+  from the catalog by `tools/pitch-emotes.mjs` and held to it by `npm run check`.
 - It relays `{ "t": "emote", "m": "<member id>", "id": "<id>" }` to every other connection
   that said `emotes: 1`, players and watchers, unthinned. The sender shows its own at once.
 - **Kept with the game.** While a match runs the pitch keeps each emote it relays:
@@ -101,8 +108,12 @@ tiers), checked against the catalog by `npm run check`.
   carries them as `emotes`, beside `log` and never inside it, so the engine's replay, the
   verified result and the golden hashes are untouched. Each entry also carries the sender's
   `acct`, for counting: the api strips it before anything is served, as it keeps `accounts`.
-- Emotes sent while no match runs are added to a `tally`, `{ "<acct>": { "<id>": count } }`,
-  that rides the pitch's next push to the api (`keep` or `lobby`).
+- Emotes sent while no match runs are added to a `tally`, `{ "<acct>": { "<id>": count } }`.
+  It rides the pitch's next `keep`. With no `keep` in time it goes as a push of its own, topic
+  `tally`, a minute after its first count, or at once when it holds 256 (account, emote)
+  pairs. Both go through the outbox, so a tally is sent until the api takes it. (The `lobby`
+  push is not retried, so a tally does not ride it.) A match that keeps no replay (abandoned,
+  replaced while running, or too long to keep) adds its kept emotes to the tally instead.
 
 ## In the client
 
