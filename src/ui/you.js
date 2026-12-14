@@ -34,6 +34,8 @@ import { sceneName } from "../render/scenes.js";
 import { badgeList as servedBadges, loadBadgeList } from "../net/badge-list.js";
 import { readTag, tagCode } from "../net/tags.js";
 import { openPitchCard } from "./pitch-card.js";
+import { emotesOn } from "../net/emotes.js";
+import { mostUsedSection } from "./emotes.js";
 
 export const YOU_TEXT = {
   whatPlayersSee: "What players see",
@@ -755,6 +757,11 @@ export function openPlayer(
           h("p.you-empty", T.noBadgesTheirs),
         ),
       );
+    // their three most used emotes (3.0), while emotes are shown
+    const used = emotesOn()
+      ? mostUsedSection(p.emotes, { test: "player-page-emotes" })
+      : null;
+    if (used) sheet.body.append(used);
     const pitches = Array.isArray(p.pitchList) ? p.pitchList : [];
     const total = Number.isSafeInteger(p.pitchesTotal)
       ? p.pitchesTotal

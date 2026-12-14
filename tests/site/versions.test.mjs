@@ -84,6 +84,7 @@ test("the file has exactly the contract's fields", () => {
     "bots",
     "typedNames",
     "chips",
+    "emotes",
   ]);
   for (const v of Object.values(f.social)) assert.equal(typeof v, "boolean");
   assert.ok(f.announcement === null || typeof f.announcement === "string");
@@ -158,6 +159,8 @@ test("the App Store's version is the one set by hand, never the repository's", (
       typedNames: true,
       // Chips, built dark (Jamie, 2026-12-13)
       chips: false,
+      // Emotes, built dark (Jamie, 2026-12-14)
+      emotes: false,
     },
   );
   for (const x of [IOS, TVOS, VISIONOS, PITCH_SERVERS, FEATURES, SOCIAL])
@@ -328,6 +331,7 @@ test("the social switches: exactly the list, each true or false", () => {
     "bots",
     "typedNames",
     "chips",
+    "emotes",
   ]);
   assert.equal(checkSocial(), SOCIAL);
   assert.doesNotThrow(() =>
@@ -339,6 +343,7 @@ test("the social switches: exactly the list, each true or false", () => {
       bots: false,
       typedNames: false,
       chips: false,
+      emotes: false,
     }),
   );
   assert.throws(() => checkSocial({ accounts: false }), /exactly/);
@@ -352,6 +357,7 @@ test("the social switches: exactly the list, each true or false", () => {
         bots: false,
         typedNames: false,
         chips: false,
+        emotes: false,
         x: true,
       }),
     /exactly/,
@@ -366,6 +372,7 @@ test("the social switches: exactly the list, each true or false", () => {
         bots: false,
         typedNames: false,
         chips: false,
+        emotes: false,
       }),
     /exactly/,
   );
@@ -379,6 +386,7 @@ test("the social switches: exactly the list, each true or false", () => {
         bots: false,
         typedNames: false,
         chips: false,
+        emotes: false,
       }),
     /true or false/,
   );
@@ -394,6 +402,7 @@ test("the social switches: exactly the list, each true or false", () => {
           bots: false,
           typedNames: false,
           chips: false,
+          emotes: false,
         },
       }),
     /true or false/,
@@ -407,6 +416,7 @@ test("the social switches: exactly the list, each true or false", () => {
       bots: false,
       typedNames: false,
       chips: false,
+      emotes: false,
     },
   });
   assert.deepEqual(f.social, {
@@ -417,5 +427,6 @@ test("the social switches: exactly the list, each true or false", () => {
     bots: false,
     typedNames: false,
     chips: false,
+    emotes: false,
   });
 });

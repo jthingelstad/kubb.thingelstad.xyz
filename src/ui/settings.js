@@ -20,6 +20,7 @@ import { segBar } from "./seg.js";
 import { profileName, onProfile } from "../game/profile.js";
 import { faceImg } from "./art.js";
 import { youSheet } from "./you.js";
+import { emotesOn } from "../net/emotes.js";
 
 // The words (docs/SYSTEM.md "Words", Settings and the profile).
 export const SETTINGS_TEXT = {
@@ -216,8 +217,9 @@ export function deviceRows(
           ),
         )
       : null,
-    // Hollers on a shared pitch (the Hollers board): off, none sent or shown here
-    dev.setHollers
+    // Hollers on a shared pitch (the Hollers board): off, none sent or shown here.
+    // Gone with emotes on, which replace them (docs/EMOTES.md "No more Holler")
+    dev.setHollers && !emotesOn()
       ? row(
           "hollers",
           "Hollers",
