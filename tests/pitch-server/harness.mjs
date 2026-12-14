@@ -61,15 +61,26 @@ export class Harness {
               member: e.member,
               role: e.role,
               ...(e.rev ? { rev: e.rev } : {}),
+              ...(e.emotes ? { emotes: true } : {}),
             });
           else this.attached.delete(e.conn);
           break;
         case "persist": {
-          for (const k of ["pitch", "doc", "members", "match", "head"])
+          for (const k of ["pitch", "doc", "members", "match", "head", "tally"])
             if (e[k] !== undefined) this.store[k] = clone(e[k]);
-          if (e.clearActs) this.store.acts = [];
+          if (e.clearActs) {
+            this.store.acts = [];
+            delete this.store.emotes;
+          }
           if (e.acts)
             this.store.acts = [...(this.store.acts ?? []), ...clone(e.acts)];
+          if (e.emotes)
+            this.store.emotes = [
+              ...(this.store.emotes ?? []).filter(
+                (x) => !e.emotes.some((y) => y.n === x.n && y.i === x.i),
+              ),
+              ...clone(e.emotes),
+            ];
           if (e.outbox)
             this.store.outbox = [
               ...(this.store.outbox ?? []),
