@@ -1567,6 +1567,66 @@ sent with the cookie (`sendGame`), carries the browser's time zone as
 `x-throwing-wood-tz`. `tests/ui/chips.test.mjs` holds it; the api's side is
 `tests/api/chips.test.mjs`.
 
+## Emotes
+
+Emotes (3.0; Jamie, 2026-12-14; the design and contract are docs/EMOTES.md) replace the
+Holler. Built dark: shown while `/versions.json`'s `social.emotes` is on, or to an account
+whose chips answer (`GET account/chips`) says `preview: true` (remembered on the device
+as the pref `emotesPreview`, cleared on signing out). On a pitch they also need the
+`accounts` and `pitches` switches. `src/net/emotes.js` is the catalog, the calls and the
+rules (`emotesOn`, `pickerOrder`, `toggleFav`, `placeOf`, `replayEmoteDelayMs`);
+`src/ui/emotes.js` draws them (`EmoteBar`, `EmotePlaces`, `openEmoteShop`,
+`mostUsedSection`).
+
+- **The catalog** (`/art/emotes/catalog.json`) is fetched once a page and the last good
+  one kept: another `schemaVersion`, an empty list or a failed fetch keeps what the page
+  had; an entry with a bad id, number or path is left out, and an id the page does not
+  know is ignored wherever it arrives. Each emote's animation (an APNG) is fetched once,
+  when first needed, and kept as a Blob; each play gets a fresh `blob:` address so it
+  starts from its first frame. The still shows at once and the animation takes its place
+  when it has loaded. Only the player's quick eight are fetched ahead.
+- **The button** ("Emotes", the catalog's `button.png`, 52 by 46 with the art at 40 by 36) stands where HOLLER was, for a signed-in player or watcher of a match on a pitch
+  joined at revision 3 with a card. It hides during this browser's own aim, as HOLLER
+  did, and rests 2 seconds after a send (a ring runs down). A guest has no button and
+  sees everyone's emotes.
+- **The picker** (`data-test=emote-picker`, a sheet from the bottom as HOLLER's was):
+  the quick eight (the favorites, or the free eight until any are starred), then ALL
+  YOURS, every other emote the player owns, most used first, then in the catalog's order.
+  A tap sends `{ t: "emote", id }`, plays it here at once, closes the picker and rests
+  the button. A refusal says nothing; `not-owned` or `no-card` asks for a new card and
+  joins again, at most once in 10 seconds.
+- **Where one plays** (`EmotePlaces`, 164 by 124, the catalog's shell under the
+  emote): the near place, low on the left, for the side at the bottom of this view (your
+  own; a watcher's is Team A in the wide view, else the thrower's); the far place, at
+  the top in the middle, for the other side; the crowd's, at the right at 87.5%, for a
+  watcher. Each shows the sender's name over it (CROWD · NAME for a watcher), never your
+  own. A newer emote at a place replaces the older; each plays 2.5 seconds, once. With
+  reduced motion the still shows instead, with no fade. The places never take a touch.
+- **Join and rejoin**: a revision 3 join says `"emotes": 1` while emotes are on, and a
+  watcher sends its card too. Emotes turning on or off (the preview learnt) rejoins; a
+  purchase in the shop asks for a new card and rejoins.
+- **No more Holler**: with emotes on, HOLLER, the lobby's hollers, the moment row, MUTE
+  HOLLERS and Settings' Hollers row are gone, and a `shout` cast that arrives is not
+  shown. Emotes heard in the lobby are not shown; the web sends them only in a match.
+- **The shop** (your profile's Emotes row, under Chips, while emotes are shown): the
+  balance with the chip icon, the filters (All, Yours, Beginner, Club, Pro, Flags), then
+  every emote as a still with its name, tier (or Flag) and price, yours first and marked
+  YOURS. BUY asks once ("Buy Timber for 1,000 chips?", "It's yours for good."); too few
+  chips says "Not enough chips yet. Play a match to earn more.", a shut shop "The shop is
+  not open yet." A star on one of yours adds it to the favorites (eight at most, in the
+  order starred; "You have eight stars. Take one off first."), saved at once with `PUT
+account/emotes/fav`.
+- **Most used**: the top three with their counts ("41 times") on your profile and
+  another player's (`account.emotes`, `player.emotes`), and "Most used here" on a pitch's
+  card and a pitch's tag page (`pitch.emotes`). Hidden when there are none.
+- **In a replay** (`/p/` after the match and `/e/` embeds): the answer's `emotes` play at
+  their places, `d` after action `s` has played (0 is the start), divided by the replay's
+  speed and never more than 3 seconds; BACK and NEXT start them again from the action
+  shown. No sender's name is shown.
+
+`tests/net/emotes.test.mjs`, `tests/ui/emote-shop.test.mjs` and
+`tests/game/emotes-client.test.mjs` hold it.
+
 ## Replays
 
 A finished match on a shared pitch can be watched again (Jamie, 2026-11-16: "When a game

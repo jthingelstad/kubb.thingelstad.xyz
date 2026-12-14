@@ -125,18 +125,30 @@ The wire is PROTOCOL.md section 5, "emote" (server 36).
 
 ## In the client
 
-- The button and the picker show only when the switch is on and the player is signed in;
-  the shop is reached from the profile.
-- An emote plays at the sender's place: the near bubble for the player's own side, the far
-  for the other, the crowd's for a watcher (the catalog's `bubbleShells` and `bubbleRect`;
-  `art/emotes/review/match.html` shows the three). A newer emote from the same place
-  replaces the older.
+The web is the reference (docs/CLIENT.md "Emotes" has the detail; the Apple apps copy
+docs/MULTIPLAYER.md "What the iPhone app mirrors").
+
+- The button and the picker show only when the switch is on (or the account is a preview
+  one) and the player is signed in; the shop is reached from the profile. A guest sees
+  others' emotes and has no button.
+- The button is where HOLLER was, in a match only, hidden during the player's own aim
+  (as HOLLER was), and rests 2 seconds after a send. The picker's scroll is everything
+  else the player owns (the quick eight are not repeated in it). A refusal is quiet;
+  `not-owned` and `no-card` ask for a new card and join again, at most once in 10
+  seconds. Emotes heard between matches (the lobby, the end card) are not shown.
+- An emote plays at the sender's place: the near bubble for the side at the bottom of this
+  view (the player's own; for a watcher Team A in the wide view, else the thrower's), the
+  far for the other, the crowd's for a watcher (the catalog's `bubbleShells` and
+  `bubbleRect`; `art/emotes/review/match.html` shows the three), with the sender's name
+  over it, never the player's own. A newer emote at the same place replaces the older.
+  Each plays 2.5 seconds, once; with reduced motion the still shows instead.
 - The animations are large (about 1.6 MB each), so a client fetches one when it is first
   needed, shows its still at once and swaps in the animation when it has loaded, and keeps
   what it has fetched. It fetches ahead only the player's own quick eight.
 - A replay plays the kept `emotes` from the replay answer (API.md "replay" adds `emotes`
   beside `replay`) at their place, `d` after action `s` has played, divided by the replay's
-  speed and capped at 3 seconds.
+  speed and capped at 3 seconds, `/e/` embeds too, with no sender's name.
+- The shop shows the player's emotes first; filters All, Yours, Beginner, Club, Pro, Flags.
 
 ## The switch
 
