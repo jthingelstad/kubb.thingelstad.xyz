@@ -1014,7 +1014,7 @@ function launcher({ config = {}, assets = {} }) {
     origin: config.gameBase || undefined,
     // the installed game's start (src/site/pwa.mjs)
     pwa: true,
-    first: homeScreen(config),
+    first: `<script src="/js/opening.js"></script>${homeScreen(config)}`,
     scripts: ["/js/start.js"],
   });
 }

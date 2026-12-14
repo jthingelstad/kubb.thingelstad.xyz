@@ -2,8 +2,8 @@
 // /p/<code>) load it as a module: it shows the title while wasmoon and the
 // Lua load, then routes:
 //
-//   /                  the game's home (play.throwingwood.com; /play/ elsewhere): the
-//                      menu is the page's own, a computer's match plays behind it
+//   /                  the game's home (play.throwingwood.com; /play/ elsewhere):
+//                      Pick a pitch, with the Park opening on a fresh visit
 //   /practice/         the open practice pitch
 //   /settings/         the device's settings, from the web game's page
 //   /p/<code>?solo=1   a match against the computer on this pitch
@@ -22,6 +22,7 @@
 //                      are on: src/ui/tag-page.js); a game's WATCH plays its replay here
 // first, so an error while the other modules load is reported too (src/net/errors.js)
 import "./net/errors-boot.js";
+import { openingPark } from "./render/opening.js";
 import { bot, botLevelOf, botName } from "./ui/bot-words.js";
 import { readConfig, pitchCode, homeOf } from "./site/config.js";
 import { Engine } from "./engine/index.js";
@@ -151,6 +152,18 @@ import {
 } from "./net/counts.js";
 
 const config = readConfig();
+// Start Park before the storage handoff. A pitch link or sign-in is itself
+// an entry into the game, so don't run the opening when coming home from it.
+if (config.mode === "home") {
+  const park = document.querySelector(".opening canvas");
+  if (park) requestAnimationFrame(() => openingPark(park));
+} else if (config.mode !== "embed") {
+  try {
+    sessionStorage.setItem("kubb:opened", "1");
+  } catch {
+    /* unavailable */
+  }
+}
 // On play.throwingwood.com, the first time: the settings this browser kept on
 // throwingwood.com (src/net/handoff.js), before anything here reads them. Never in
 // another site's frame (the embed keeps nothing).
