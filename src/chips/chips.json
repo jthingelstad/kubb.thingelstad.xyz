@@ -1,0 +1,11 @@
+{
+  "about": "Chips (Throwing Wood 3.x; Jamie, 2026-12-13): what a signed-in player earns by playing, toward looks such as emotes later. The api pays them (backend/api/chips.mjs, API.md \"Chips\") from the facts it keeps for badges; nothing before `start` is paid. A match pays `played`, and a win adds `win` and `standing` for each of the winner's baseline kubbs still standing (a win by the king only), by the strongest opponent: a person, or else the best bot on the other team. Each win in a row after the first adds `streak.step` more, up to `streak.cap`. The first `perDay` matches of the player's own day pay; a badge level reached pays `badge`, outside that count. `preview` lists the player tags that see chips before the site's `social.chips` switch is on.",
+  "start": "2026-12-14T05:00:00Z",
+  "perDay": 5,
+  "played": 10,
+  "win": { "beginner": 5, "club": 10, "pro": 20, "person": 20 },
+  "standing": { "beginner": 1, "club": 2, "pro": 4, "person": 4 },
+  "streak": { "step": 5, "cap": 25 },
+  "badge": { "beginner": 25, "club": 50, "pro": 100, "one": 50 },
+  "preview": ["S896RT4C"]
+}

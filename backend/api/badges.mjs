@@ -37,6 +37,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ApiError, PITCH_CODE, isObject } from "./checks.mjs";
 import { gameLine } from "./push.mjs";
 import { hasBadges, majorMinor } from "../reels/tag.mjs";
+import { createChips, chipsFields } from "./chips.mjs";
 import OVER from "../../src/badges/badges-over.json" with { type: "json" };
 import { CHANNELS, levelAt, stepsOf } from "../../src/badges/served.js";
 
@@ -208,8 +209,17 @@ export function createBadges({
   limits = BADGE_LIMITS,
   now = Date.now,
   log = () => {},
+  // chips (chips.mjs, API.md "Chips"): paid as matches are kept and badge levels
+  // reached; null for none
+  chipsRules = undefined,
 }) {
   const seconds = () => Math.floor(now() / 1000);
+  const chips = createChips({
+    store,
+    now,
+    log,
+    ...(chipsRules ? { rules: chipsRules } : {}),
+  });
 
   // The engine's answer to a badges job, or a throw: busy (a ShareBusy), or an answer
   // that is not one (the engine refused a count: nothing to keep).
@@ -445,8 +455,20 @@ export function createBadges({
           b: summary,
           at: t,
         }))
-      )
+      ) {
+        // the levels reached since chips began, paid once (API.md "Chips"); a failure
+        // is logged and tried again at the next settle
+        try {
+          await chips.payBadges(id);
+        } catch (error) {
+          log({
+            event: "error",
+            error: "chips badges",
+            message: error?.message,
+          });
+        }
         return;
+      }
       if (await closed(store, id)) return;
     }
     throw new Error("badges changed during summary");
@@ -475,7 +497,7 @@ export function createBadges({
     // the seat's member id (the setup's `key`) is the pitch's, never kept here
     const { key: _key, ...rec } = full;
     const pk = `acct#${id}`;
-    return store.atomic([
+    const ops = [
       { ...openGate(id), add: { generation: 1 } },
       {
         put: { pk, sk, rec, at: now(), ...(Number.isFinite(t) ? { t } : {}) },
@@ -491,7 +513,9 @@ export function createBadges({
             },
           ]
         : []),
-    ]);
+    ];
+    // its chips in the same write (API.md "Chips"): kept once, paid once
+    return chips.keep(id, ops, rec, t, sk);
   }
 
   const countryOf = async (id) =>
@@ -555,8 +579,11 @@ export function createBadges({
     }
     const kept = [];
     const people = [];
-    for (const rec of out.seats ?? []) {
-      if (!isObject(rec) || rec.bot === true || rec.kid === true) continue;
+    for (const seat of out.seats ?? []) {
+      if (!isObject(seat) || seat.bot === true || seat.kid === true) continue;
+      // who it played and the baseline kubbs left standing (API.md "Chips"), kept with
+      // the record and with a guest's seat waiting for a claim
+      const rec = { ...seat, ...chipsFields(out.match, seat) };
       const i = rec.seat - 1;
       const id = seated[rec.side]?.[i] ?? null;
       people.push({
@@ -656,10 +683,11 @@ export function createBadges({
     });
     if (out.ok !== true) return `facts-${out.why ?? "refused"}`;
     // the person's seat: a match on one device is one person against the bot
-    const rec = (out.seats ?? []).find(
+    const seat = (out.seats ?? []).find(
       (s) => isObject(s) && s.bot !== true && s.kid !== true,
     );
-    if (!rec) return "none";
+    if (!seat) return "none";
+    const rec = { ...seat, ...chipsFields(out.match, seat) };
     // keyed by the match itself, not the time it came in, so the same match sent again
     // (a retry, a replayed request) is kept once and earns once (keep is ifAbsent)
     await keep(acct, deviceMatchKey(g), rec, t);
@@ -808,5 +836,6 @@ export function createBadges({
     recount,
     settle,
     noteChannel,
+    chips,
   };
 }

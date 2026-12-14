@@ -1,0 +1,338 @@
+// Chips (Jamie, 2026-12-13): what a signed-in player earns by playing, a balance for
+// looks such as emotes later. The numbers are src/chips/chips.json; the contract is
+// API.md "Chips"; the rows are "The accounts table". Badges keep the facts this pays
+// from (badges.mjs): a match pays in the same write that keeps its seat record, so a
+// match kept once is paid once, and a badge level pays once, by its key on the chips row.
+//
+//   const c = createChips({ store, now, rules, log })
+//     store   the accounts table (accounts-store.mjs)
+//
+//   await c.keep(id, ops, rec, t, sk)  the match's own writes (badges.mjs keep: the gate,
+//            the record put where absent, its season) with its pay: false when the match
+//            was kept already (nothing paid twice)
+//   await c.payBadges(id)              each badge level reached since `start` and not yet
+//            paid, paid (badges.mjs settle runs it)
+//   await c.noteZone(id, zone)         the player's time zone (an IANA name), kept when it
+//            changed; the day already running keeps its end
+//   await c.mine(id)                   GET account/chips's answer
+//   await c.exportOf(id)               account/export's `chips`
+//
+// Nothing here logs an account id, a pitch code or a name.
+
+import { openGate, closed } from "./social-writes.mjs";
+import RULES from "../../src/chips/chips.json" with { type: "json" };
+
+export const CHIPS_RULES = RULES;
+// the player's day until a device has said its zone (the badges' event days' zone)
+export const DEFAULT_ZONE = "America/Chicago";
+const OPPONENTS = ["beginner", "club", "pro", "person"];
+const LEVELS = ["beginner", "club", "pro"];
+const LEDGER = "chips#";
+const RECENT = 20;
+
+// An IANA time zone name the runtime knows, or null.
+export function zoneOf(text) {
+  if (typeof text !== "string" || text.length > 64) return null;
+  if (!/^[A-Za-z][A-Za-z0-9_+\-/]*$/.test(text)) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: text,
+    }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+// The wall clock in `zone` at `ms`, read as if it were UTC (ms): its difference from
+// `ms` is the zone's offset there.
+function wall(ms, zone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(ms));
+  const p = Object.fromEntries(parts.map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+}
+
+// The next midnight in `zone` after `ms` (ms). Daylight saving moves the offset, so the
+// offset is read again at the answer and the answer moved once if it changed there.
+export function nextMidnight(ms, zone = DEFAULT_ZONE) {
+  const z = zoneOf(zone) ?? DEFAULT_ZONE;
+  const at = Math.floor(ms / 1000) * 1000;
+  const local = wall(at, z);
+  const d = new Date(local);
+  const midnight = Date.UTC(
+    d.getUTCFullYear(),
+    d.getUTCMonth(),
+    d.getUTCDate() + 1,
+  );
+  let guess = midnight - (local - at);
+  const off = wall(guess, z) - guess;
+  if (off !== local - at) guess = midnight - off;
+  return guess > ms ? guess : guess + 24 * 3600 * 1000;
+}
+
+// What the api keeps beside a seat's record for its chips, from the match's facts
+// (badges.facts `match`): who it played (a person when the other team has one, else the
+// strongest bot there) and, for a win by the king, the winner's baseline kubbs still
+// standing (five less those the other side knocked down).
+export function chipsFields(match, rec) {
+  if (!match || typeof match !== "object" || !rec) return {};
+  const other = rec.side === "A" ? "B" : "A";
+  const people = Number(match.people?.[other] ?? 0);
+  const opponent =
+    people > 0 ? "person" : OPPONENTS.includes(rec.vsBot) ? rec.vsBot : null;
+  let standing = null;
+  if (rec.result === "won" && match.how === "king") {
+    const knocked = Number(match.score?.[other]?.base);
+    if (Number.isFinite(knocked))
+      standing = Math.max(0, Math.min(5, 5 - knocked));
+  }
+  return { opponent, standing };
+}
+
+// One match's chips for a seat record (pure): `streak` the wins in a row before it.
+// -> { amount, parts: { played, won, standing, streak }, streak } (the streak after it)
+export function matchChips(rec, streak = 0, rules = RULES) {
+  const opp = OPPONENTS.includes(rec?.opponent) ? rec.opponent : "beginner";
+  const won = rec?.result === "won";
+  const parts = { played: 0, won: 0, standing: 0, streak: 0 };
+  // a side that resigned earns nothing, and breaks its run
+  if (rec?.resigned === true && !won) return { amount: 0, parts, streak: 0 };
+  parts.played = rules.played;
+  let next = 0;
+  if (won) {
+    next = streak + 1;
+    parts.won = rules.win[opp] ?? 0;
+    if (Number.isInteger(rec.standing))
+      parts.standing = (rules.standing[opp] ?? 0) * rec.standing;
+    parts.streak = Math.min(rules.streak.cap, rules.streak.step * (next - 1));
+  }
+  const amount = parts.played + parts.won + parts.standing + parts.streak;
+  return { amount, parts, streak: next };
+}
+
+// a time kept in seconds or (older rows) ms, as ms
+const asMs = (v) => (Number.isFinite(v) ? (v < 1e11 ? v * 1000 : v) : null);
+const pad13 = (ms) => String(Math.max(0, Math.floor(ms))).padStart(13, "0");
+
+export function createChips({
+  store,
+  now = Date.now,
+  rules = RULES,
+  log = () => {},
+}) {
+  const start = Date.parse(rules.start);
+  const pk = (id) => `acct#${id}`;
+
+  // the chips row written over what was read: made where there was none, else only
+  // while it is the version read (two payments at once: one goes, the other reads again)
+  const rowOp = (id, had, next) => ({
+    put: { ...next, pk: pk(id), sk: "chips", rev: (had?.rev ?? 0) + 1 },
+    ...(had ? { equals: { rev: had.rev ?? 0 } } : { absent: true }),
+  });
+
+  // the day a payment at `at` falls in: the row's, while it runs, else a new one ending
+  // at the next midnight in the player's zone
+  function dayOf(had, at) {
+    if (Number.isFinite(had?.ends) && at < had.ends)
+      return { n: had.n ?? 0, ends: had.ends };
+    return { n: 0, ends: nextMidnight(at, had?.tz ?? DEFAULT_ZONE) };
+  }
+
+  const eligible = (rec, t) =>
+    !!rec &&
+    rec.bot !== true &&
+    rec.kid !== true &&
+    (rec.result === "won" || rec.result === "lost") &&
+    Number.isFinite(t) &&
+    t >= start;
+
+  async function keep(id, ops, rec, t, sk) {
+    if (!eligible(rec, t)) return store.atomic(ops);
+    const record = ops.find((op) => op.put?.sk === sk)?.put;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const had = await store.get(pk(id), "chips");
+      const at = now();
+      const day = dayOf(had, at);
+      const got = matchChips(rec, had?.streak ?? 0, rules);
+      const paid = day.n < rules.perDay ? got.amount : 0;
+      const next = {
+        balance: (had?.balance ?? 0) + paid,
+        streak: got.streak,
+        n: day.n + (paid > 0 ? 1 : 0),
+        ends: day.ends,
+        badges: had?.badges ?? [],
+        ...(had?.tz ? { tz: had.tz } : {}),
+      };
+      const ledger = paid
+        ? [
+            {
+              put: {
+                pk: pk(id),
+                sk: `${LEDGER}${pad13(at)}#m#${sk.slice("match#".length)}`,
+                at,
+                kind: "match",
+                amount: paid,
+                parts: got.parts,
+                opponent: rec.opponent ?? null,
+                won: rec.result === "won",
+                standing: Number.isInteger(rec.standing) ? rec.standing : null,
+              },
+              absent: true,
+            },
+          ]
+        : [];
+      if (await store.atomic([...ops, rowOp(id, had, next), ...ledger])) {
+        log({ event: "chips", chips: paid ? "match" : "match-unpaid" });
+        return true;
+      }
+      // kept already (a verdict asked again, the same match sent twice), or the
+      // account going: nothing more to pay
+      if (record && (await store.get(record.pk, record.sk))) return false;
+      if (await closed(store, id)) return false;
+    }
+    throw new Error("chips changed during a match's keep");
+  }
+
+  // Each badge level reached since `start` and not paid yet, paid in one write with the
+  // chips row's list of paid levels (`badges`, "<badge>.<level>").
+  async function payBadges(id) {
+    if (await closed(store, id)) return 0;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const had = await store.get(pk(id), "chips");
+      const paid = new Set(had?.badges ?? []);
+      const due = [];
+      for (const row of await store.query(pk(id), "badge#")) {
+        const earned = row.earned ?? {};
+        for (const level of [...LEVELS, "one"]) {
+          const when = asMs(earned[level]);
+          const key = `${row.id}.${level}`;
+          if (when === null || when < start || paid.has(key)) continue;
+          due.push({
+            key,
+            badge: row.id,
+            level,
+            amount: rules.badge[level] ?? 0,
+          });
+        }
+      }
+      if (!due.length) return 0;
+      const batch = due.slice(0, 24);
+      const at = now();
+      const total = batch.reduce((s, d) => s + d.amount, 0);
+      const next = {
+        balance: (had?.balance ?? 0) + total,
+        streak: had?.streak ?? 0,
+        n: had?.n ?? 0,
+        ...(Number.isFinite(had?.ends) ? { ends: had.ends } : {}),
+        badges: [...paid, ...batch.map((d) => d.key)],
+        ...(had?.tz ? { tz: had.tz } : {}),
+      };
+      const ok = await store.atomic([
+        openGate(id),
+        rowOp(id, had, next),
+        ...batch.map((d, i) => ({
+          put: {
+            pk: pk(id),
+            sk: `${LEDGER}${pad13(at)}#b#${d.key}`,
+            at: at + i,
+            kind: "badge",
+            amount: d.amount,
+            badge: d.badge,
+            level: d.level,
+          },
+          absent: true,
+        })),
+      ]);
+      if (ok) {
+        log({ event: "chips", chips: "badges", levels: batch.length });
+        if (batch.length === due.length) return total;
+        continue;
+      }
+      if (await closed(store, id)) return 0;
+    }
+    throw new Error("chips changed while paying badges");
+  }
+
+  // kept once a zone per warm instance, so a call that says the same zone again reads
+  // nothing
+  const zones = new Map();
+  async function noteZone(id, text) {
+    const zone = zoneOf(text);
+    if (!zone || zones.get(id) === zone) return false;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const had = await store.get(pk(id), "chips");
+      if (had?.tz === zone) break;
+      const next = had
+        ? { ...had, tz: zone }
+        : { balance: 0, streak: 0, n: 0, badges: [], tz: zone };
+      delete next.pk;
+      delete next.sk;
+      delete next.rev;
+      if (await store.atomic([openGate(id), rowOp(id, had, next)])) break;
+      if (await closed(store, id)) return false;
+    }
+    if (zones.size > 5000) zones.clear();
+    zones.set(id, zone);
+    return true;
+  }
+
+  function today(had, at = now()) {
+    const running = Number.isFinite(had?.ends) && at < had.ends;
+    return {
+      paid: running ? (had.n ?? 0) : 0,
+      of: rules.perDay,
+      until: running ? had.ends : null,
+    };
+  }
+
+  const shown = (row) => ({
+    at: row.at,
+    kind: row.kind,
+    amount: row.amount,
+    ...(row.kind === "match"
+      ? {
+          parts: row.parts,
+          opponent: row.opponent ?? null,
+          won: !!row.won,
+          standing: row.standing ?? null,
+        }
+      : { badge: row.badge, level: row.level }),
+  });
+
+  // GET account/chips: the balance, today's matches paid, the run of wins, the newest
+  // payments, and whether this player sees chips before the switch (`preview`)
+  async function mine(id) {
+    const had = await store.get(pk(id), "chips");
+    const recent = await store.page(pk(id), LEDGER, { limit: RECENT });
+    const tag = (await store.get(pk(id), "tag"))?.tag ?? null;
+    const bare = typeof tag === "string" ? tag.replace(/^#/, "") : null;
+    return {
+      balance: had?.balance ?? 0,
+      today: today(had),
+      streak: had?.streak ?? 0,
+      zone: had?.tz ?? DEFAULT_ZONE,
+      recent: recent.map(shown),
+      preview: !!bare && (rules.preview ?? []).includes(bare),
+    };
+  }
+
+  async function exportOf(id) {
+    const had = await store.get(pk(id), "chips");
+    const rows = await store.query(pk(id), LEDGER);
+    return {
+      balance: had?.balance ?? 0,
+      zone: had?.tz ?? null,
+      payments: rows.map(shown),
+    };
+  }
+
+  return { keep, payBadges, noteZone, mine, exportOf, start };
+}

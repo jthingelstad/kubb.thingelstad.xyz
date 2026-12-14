@@ -129,6 +129,7 @@ export const ACCOUNT_ROUTES = Object.freeze({
   "/account/tv/poll": ["POST"],
   "/account/export": ["GET"],
   "/account/badges": ["GET"],
+  "/account/chips": ["GET"],
   "/account/claim": ["POST"],
   "/account/sheet": ["GET"],
   "/places": ["GET"],
@@ -381,8 +382,24 @@ export function createAccounts({
     const acct = await accountOf(s.id);
     if (!acct)
       throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
-    if (!deleting) await noteChannel(req, s.id);
+    if (!deleting) {
+      await noteChannel(req, s.id);
+      await noteZone(req, s.id);
+    }
     return { ...s, acct };
+  }
+
+  // The player's time zone (API.md "Chips"): every client sends its IANA zone as
+  // `x-throwing-wood-tz` on its signed-in calls, sending a match included, so a day's
+  // paid matches end at the player's own midnight. A failure is logged, never refused.
+  async function noteZone(req, id) {
+    const zone = req.headers?.["x-throwing-wood-tz"];
+    if (!badges?.chips || typeof zone !== "string") return;
+    try {
+      await badges.chips.noteZone(id, zone.trim());
+    } catch (error) {
+      failed("zone", error);
+    }
   }
 
   // The app's build channel (API.md "Badges", the Tester badge): an app from TestFlight
@@ -1082,6 +1099,8 @@ export function createAccounts({
           })),
       ),
       ...(badges ? { badges: await badges.mine(id) } : {}),
+      // the balance and every payment (API.md "Chips")
+      ...(badges?.chips ? { chips: await badges.chips.exportOf(id) } : {}),
     });
     return withHeaders(res, {
       "content-disposition":
@@ -1177,6 +1196,19 @@ export function createAccounts({
     return json(200, await badges.mine(id));
   }
 
+  // GET account/chips (API.md "Chips"): the balance, today's matches paid and the
+  // newest payments. Badge levels reached and not yet paid are paid first.
+  async function chipsRoute(req) {
+    badgesOn();
+    const { id } = await signedIn(req);
+    try {
+      await badges.chips.payBadges(id);
+    } catch (error) {
+      failed("chips badges", error);
+    }
+    return json(200, await badges.chips.mine(id));
+  }
+
   async function claimRoute(req, msg) {
     badgesOn();
     const { id } = await signedIn(req);
@@ -1200,8 +1232,9 @@ export function createAccounts({
     if (!s) return null;
     if (!(await accountOf(s.id))) return null;
     // before the match it sends is kept, so a TestFlight build's first call counts
-    // (Codex on #381)
+    // (Codex on #381), and its chips fall in the player's own day
     await noteChannel(req, s.id);
+    await noteZone(req, s.id);
     return s.id;
   }
 
@@ -1226,6 +1259,7 @@ export function createAccounts({
       if (path === "/account") return get(req);
       if (path === "/account/export") return exportRoute(req);
       if (path === "/account/badges") return badgesRoute(req);
+      if (path === "/account/chips") return chipsRoute(req);
       if (path === "/account/sheet") return sheetRoute(req);
       if (path === "/places") return placesRoute(req);
     }
