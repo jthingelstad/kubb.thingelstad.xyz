@@ -587,7 +587,9 @@ export function openEmoteShop(
       test: "emote-buy",
       onAct: async () => {
         const r = await api.buy(e.id);
-        mine = wantFav ? { ...r, fav: wantFav } : r;
+        // the favorites stay this page's (only a favorites save changes them), so an
+        // answer that left before a save finished cannot undo it
+        mine = { ...r, fav: wantFav ?? mine?.fav ?? r?.fav ?? [] };
         draw();
         onChanged?.(r, { bought: r?.bought === true, id: e.id });
       },
