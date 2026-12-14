@@ -53,6 +53,7 @@ export const EMOTES_TEXT = {
   moreHelp: "Tap one to make it a favorite.",
   noMore: "Get more in the Shop.",
   favFull: "You have eight favorites. Take one off first.",
+  favLast: "Keep at least one favorite.",
   buyAsk: (name, n) => `Buy ${name} for ${count(n)} chips?`,
   buyLine: "It's yours for good.",
   buy: "BUY",
@@ -640,6 +641,12 @@ export function openEmoteShop(
     const next = toggleFav(quickEight(cat, mine), id, m.owned);
     if (next.full) {
       said.textContent = T.favFull;
+      return;
+    }
+    // the last one stays: an empty list is "not chosen" to the api and the picker, which
+    // show the free eight for it, so taking the last off would quietly bring them back
+    if (!next.fav.length) {
+      said.textContent = T.favLast;
       return;
     }
     said.textContent = "";

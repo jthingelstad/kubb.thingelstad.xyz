@@ -16,7 +16,8 @@ in full in `backend/pitch-server/PROTOCOL.md` and `backend/api/API.md` as each p
 - **Emotes** (from the player's profile), the balance at the top and two tabs:
   - **Collection**: the eight favorites first, in their order, with an empty place for each
     one not chosen, then everything else the player owns. A tap makes an emote a favorite
-    or takes it off; with eight already it says to take one off first.
+    or takes it off; with eight already it says to take one off first, and the last one
+    stays (an empty list means not chosen, which is the free eight).
   - **Shop**: every emote the player does not own, as cards under Beginner, Club, Pro and
     Flags, each with its price. BUY asks once ("Buy Timber for 1,000 chips?") and the
     emote is theirs, found in the Collection. Prices by the art's tier: Beginner 250, Club
