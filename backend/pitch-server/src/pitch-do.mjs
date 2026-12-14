@@ -45,14 +45,16 @@ import {
   sealPush,
 } from "./push.mjs";
 
-// Five small records as JSON (pitch, doc, members, match, head), the current match's
-// action log, and the outbox of pushes AWS has not confirmed, with their retry state.
+// Six small records as JSON (pitch, doc, members, match, head, tally), the current
+// match's action log and the emotes kept with it, and the outbox of pushes AWS has not
+// confirmed, with their retry state.
 const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS records (k TEXT PRIMARY KEY, v TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS acts (n INTEGER NOT NULL, seq INTEGER NOT NULL, rec TEXT NOT NULL, PRIMARY KEY (n, seq)) WITHOUT ROWID",
+  "CREATE TABLE IF NOT EXISTS emotes (n INTEGER NOT NULL, i INTEGER NOT NULL, rec TEXT NOT NULL, PRIMARY KEY (n, i)) WITHOUT ROWID",
   "CREATE TABLE IF NOT EXISTS outbox (k TEXT PRIMARY KEY, topic TEXT NOT NULL, body TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0)",
 ];
-const RECORDS = ["pitch", "doc", "members", "match", "head"];
+const RECORDS = ["pitch", "doc", "members", "match", "head", "tally"];
 
 // The core's limits the owner may set from the environment (README.md "Configuration"),
 // each a positive integer; anything else keeps the core's default.
@@ -195,6 +197,7 @@ export class PitchDO extends DurableObject {
         role: at.role ?? null,
         rev: at.rev ?? 1,
         addr: at.addr ?? null,
+        emotes: at.emotes === true,
       });
     }
     this.woke = { stored: Boolean(stored.pitch), sockets: conns.length };
@@ -209,6 +212,10 @@ export class PitchDO extends DurableObject {
     if (!out.pitch) return {};
     out.acts = this.sql
       .exec("SELECT rec FROM acts ORDER BY n, seq")
+      .toArray()
+      .map((r) => JSON.parse(r.rec));
+    out.emotes = this.sql
+      .exec("SELECT rec FROM emotes ORDER BY n, i")
       .toArray()
       .map((r) => JSON.parse(r.rec));
     out.outbox = [];
@@ -513,6 +520,7 @@ export class PitchDO extends DurableObject {
             member: e.member,
             role: e.role,
             rev: e.rev ?? 1,
+            emotes: e.emotes === true,
           });
           break;
         }
@@ -563,13 +571,23 @@ export class PitchDO extends DurableObject {
             k,
             JSON.stringify(e[k]),
           );
-      if (e.clearActs) sql.exec("DELETE FROM acts");
+      if (e.clearActs) {
+        sql.exec("DELETE FROM acts");
+        sql.exec("DELETE FROM emotes");
+      }
       for (const a of e.acts ?? [])
         sql.exec(
           "INSERT OR REPLACE INTO acts (n, seq, rec) VALUES (?, ?, ?)",
           a.n,
           a.seq,
           JSON.stringify(a),
+        );
+      for (const x of e.emotes ?? [])
+        sql.exec(
+          "INSERT OR REPLACE INTO emotes (n, i, rec) VALUES (?, ?, ?)",
+          x.n,
+          x.i,
+          JSON.stringify(x),
         );
       for (const o of e.outbox ?? [])
         sql.exec(
