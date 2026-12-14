@@ -73,6 +73,16 @@ browserTest("two tabs never resume or clear each other's match", async () => {
   };
   const slotId = (p) =>
     p.evaluate(() => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id);
+  // A match claims the slot once its tab holds the match's lock (an async Web Lock,
+  // src/game/match-lock.js), a moment after START: wait for the claim, never read it
+  // at once. (The practice behind the options card is already in "aim", so waiting
+  // for that phase does not wait for the match.)
+  const claimed = (p, id) =>
+    p.waitForFunction(
+      (want) => JSON.parse(localStorage.getItem("kubb:soloMatch"))?.id === want,
+      id,
+      { timeout: 10000, polling: 50 },
+    );
   const myId = (p) =>
     p.evaluate(() => {
       const o = JSON.parse(window.__kubb.game.trail.start).opts;
@@ -82,17 +92,19 @@ browserTest("two tabs never resume or clear each other's match", async () => {
   try {
     const a = await tab();
     await a.click("[data-test=start]");
+    await a.waitForFunction(() => window.__kubb.game.mode === "match");
     await waitPhase(a, "aim", 10000);
     const idA = await myId(a);
-    assert.equal(await slotId(a), idA);
+    await claimed(a, idA);
     // B: A's match is live there, so it is not offered: the options card
     const b = await tab();
     await b.waitForSelector("[data-test=options]");
     assert.equal(await b.locator("[data-test=resume]").count(), 0);
     await b.click("[data-test=start]");
+    await b.waitForFunction(() => window.__kubb.game.mode === "match");
     await waitPhase(b, "aim", 10000);
     const idB = await myId(b);
-    assert.equal(await slotId(b), idB, "the newest wins");
+    await claimed(b, idB); // the newest wins
     // Bring the player's tab back into view before driving its animation-frame meter.
     // A's next action finds the slot taken: told once, and B's save stands.
     await a.bringToFront();

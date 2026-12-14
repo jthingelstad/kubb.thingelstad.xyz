@@ -44,9 +44,13 @@ browserTest(
         const g = window.__kubb.game;
         g.zen = null; // no watcher's pauses: the match at its own pace
         g.timeScale = 2;
-        // one physics step a slice: each throw stays in flight for many frames, so
-        // its picture is drawn from what is computed (4 ms would compute most of
-        // this machine's throws in a frame or two)
+        // one physics step a slice at first: a throw stays in flight for many frames
+        // (hundreds), so its picture is drawn from what is computed (4 ms would
+        // compute most of this machine's throws in a frame or two). Once 60 frames
+        // were drawn in flight the page's own budget comes back, so the match reaches
+        // four actions in seconds rather than a minute or more on a loaded machine;
+        // those throws are still sliced and every frame is still checked.
+        window.__sliceMs = g.engine.sliceMs;
         g.engine.sliceMs = 0;
         window.__slices = { pending: 0, landed: 0, ahead: 0, frames: 0 };
         const start = g.startPlayback.bind(g);
@@ -71,12 +75,24 @@ browserTest(
             window.__slices.ahead += 1;
         };
       });
+      // a throw drawn in flight for a good many frames from what is computed
+      await page.waitForFunction(() => window.__slices.frames >= 60, null, {
+        timeout: 120000,
+        polling: 50,
+      });
+      await page.evaluate(() => {
+        window.__kubb.game.engine.sliceMs = window.__sliceMs;
+      });
       await page.waitForFunction(
         () => window.__kubb.game.trail?.actions?.length >= 4,
         null,
         { timeout: 120000, polling: 200 },
       );
-      // a hidden tab completes the throw in flight at once
+      // a hidden tab completes the throw in flight at once: one step a slice again,
+      // so the next release stays in flight long enough to be caught there
+      await page.evaluate(() => {
+        window.__kubb.game.engine.sliceMs = 0;
+      });
       await page.waitForFunction(() => !!window.__kubb.game.engine.job, null, {
         timeout: 60000,
         polling: 5,
