@@ -1474,11 +1474,15 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
     purchase, or a `not-owned` or `no-card` refusal (at most once in 10 s), a new card and
     a new join. Every other refusal (`re: "emote"`) is quiet.
   - The button "Emotes" (`button.png`) where HOLLER was: a signed-in player or watcher, in
-    a match, hidden during your own aim, resting 2 s after a send. Guests: no button,
+    a match and on its end card, and through your own aim (web 3.0.28: a tap on it or the
+    picker never starts, moves or releases the throw or freezes the aim, and its keys never
+    throw); hidden only while a card covers the pitch (not the end card), resting 2 s after
+    a send. Not in the lobby, whose card covers the pitch. Guests: no button,
     everyone's emotes shown. The picker: a small panel by the button, 4 by 2, the quick
     eight (favorites, else the free eight) and nothing else. A tap sends
     `{ t: "emote", id }`, plays it at once at your near place and closes the picker; a tap
-    outside closes it.
+    outside closes it. The panel keeps clear of the throw's controls (the light bar,
+    STAND, ARC, TILT/SPIN), sideways on a phone too.
   - Every emote in a list (picker, Collection, Shop, Most used) is drawn on the tail-free
     `bubble-collection` (the spectator bubble if the catalog has none), never bare. Every
     bubble, in a list or at a place, takes the emote's tier's outline from
@@ -1487,8 +1491,13 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
     wide view, else the thrower's), far (the other side), crowd (any watcher), with the
     shells `bubble-you`, `bubble-opponent`, `bubble-spectator`; the sender's name over it
     (`CROWD · NAME` for a watcher), never your own. A newer one at a place replaces the
-    older; 2.5 s, once; the still under reduced motion. Emotes heard between matches are
-    not shown.
+    older; 2.5 s, once; the still under reduced motion. Emotes heard on the end card are
+    shown at the sender's place (the crowd's for a watcher or a member with no seat);
+    those heard in the lobby are not.
+  - Off a pitch (web 3.0.28, docs/EMOTES.md "Off a pitch"): against bots, in practice and
+    watching the computer, a signed-in player gets the same button and favorites; a send
+    plays only on the device (near when playing, crowd when watching), is counted
+    nowhere for now, and the bots do not answer.
   - The sound (docs/EMOTES.md "Sound"): `art/emotes/sound-index.json` beside the catalog,
     used only when `schemaVersion` 1, its `catalogRevision` the catalog's and each entry's
     `animationRevision` the emote's `revision`; the WAV checked by `byteLength` and

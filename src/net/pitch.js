@@ -102,7 +102,12 @@ import { prefs } from "../game/prefs.js";
 import { throwEntry } from "../game/throw-level.js";
 import { h, button } from "../ui/dom.js";
 import { CrowdLine, HollerBar, HollerPops, MomentRow } from "../ui/holler.js";
-import { EmoteBar, EmotePlaces, prefetchQuick } from "../ui/emotes.js";
+import {
+  EmoteBar,
+  EmotePlaces,
+  coveredByCard,
+  prefetchQuick,
+} from "../ui/emotes.js";
 import {
   emotesOn as emotesSwitch,
   emoteCatalog,
@@ -4953,7 +4958,8 @@ export class Pitch {
   }
 
   // May this browser send emotes now: a signed-in member (a card) of a match, joined
-  // at revision 3
+  // at revision 3. The match's end card is part of it (mode "match" until the next
+  // game or the lobby): between games an emote is tallied, not kept (docs/EMOTES.md)
   mayEmote() {
     return (
       this.emotesOn() &&
@@ -4964,11 +4970,12 @@ export class Pitch {
     );
   }
 
-  // Each frame: the button while it may send, quiet while this browser aims
+  // Each frame: the button while it may send, through your own aim too (web 3.0.28);
+  // quiet while a card, sheet or the menu covers the pitch
   emoteFrame() {
     if (!this.emoteBar) return;
     this.emoteBar.show(this.mayEmote());
-    this.emoteBar.quiet(this.aiming());
+    this.emoteBar.quiet(coveredByCard(this.ui));
     if (this.mode !== "match") this.emotePlaces?.clearAll();
   }
 
@@ -4995,9 +5002,11 @@ export class Pitch {
 
   // An emote kept for the replay offered at the match's end, as the pitch keeps it
   // (PROTOCOL.md section 5 "Kept with the game"): after action s, d ms on, by a side
-  // or "w". While the log here is whole, at most emotesKept a match.
+  // or "w". While the log here is whole and the match runs, at most emotesKept a match.
   keepEmote(from, id) {
     if (!this.acts || !this.emotesHere) return;
+    // the match is over: the pitch tallies it, it is not in the game's replay
+    if (this.game?.need?.kind === "over") return;
     if (this.emotesHere.length >= emoteTune.kept) return;
     const side = this.isWatcher(from) ? null : playingSide(this.ctx(), from);
     this.emotesHere.push({

@@ -3,6 +3,8 @@
 // players and a signed-in watcher, on the local ?social=emotes, each send one from the
 // Emotes button; the others see it at its place (the other player's at the top, a
 // watcher's with the crowd), the sender at once at the bottom, and the button rests.
+// The thrower sends one during its own aim without touching the throw, and a player
+// sends one from the end card after the match.
 // A guest watching sees them with no button. The Holler is gone. With the sound on, an
 // emote's sound comes with its animation, checked against the sound index, and is
 // decoded to play (docs/EMOTES.md "Sound"). Skipped with a notice when Playwright's
@@ -177,6 +179,37 @@ async function throwOnce(page) {
   );
 }
 
+// What a tap could disturb of the aim: its phase, whose throw, a press in hand, the
+// aim's plan and the modal count (a picker that froze the aim would raise it)
+const aimState = (page) =>
+  page.evaluate(() => {
+    const g = window.__kubb.game;
+    return {
+      phase: g.phase,
+      need: g.need?.kind,
+      pressed: !!g.ptr,
+      modal: g.modal,
+      plan: JSON.stringify(g.out?.aim?.plan ?? null),
+    };
+  });
+
+// `who` resigns `side` on its own turn and every page reaches the winner card
+async function resign(who, side, pages) {
+  await who.waitForFunction(() => window.__kubb.game.mayAct(), null, {
+    timeout: 30000,
+  });
+  await who.evaluate(() => {
+    const g = window.__kubb.game;
+    if (g.phase === "play") g.skip();
+  });
+  await who.waitForFunction(() => window.__kubb.game.phase !== "play", null, {
+    timeout: 30000,
+  });
+  await who.evaluate((s) => window.__kubb.game.resign(s), side);
+  for (const p of pages)
+    await p.waitForSelector("[data-test=winner]", { timeout: 30000 });
+}
+
 browserTest(
   "two players and a watcher send emotes; everyone sees them at their places",
   { timeout: 150000 },
@@ -267,12 +300,24 @@ browserTest(
         /Wes Elmer/i,
       );
 
-      // A, while its baton flies (the button hides during its own aim)
-      assert.equal(
-        await a.locator("[data-test=emote-button]").isVisible(),
-        false,
-        "hidden while aiming",
+      // A, during its own aim: the button stays, and a tap on it or the picker
+      // neither starts, moves nor releases the throw, nor freezes the aim
+      await a.waitForFunction(
+        () => {
+          const g = window.__kubb.game;
+          return g.phase === "aim" && g.need?.kind === "throw" && g.mayAct();
+        },
+        null,
+        { timeout: 30000 },
       );
+      await a.waitForSelector("[data-test=emote-button]", {
+        state: "visible",
+      });
+      const aimBefore = await aimState(a);
+      await sendEmote(a, "ready");
+      assert.deepEqual(await aimState(a), aimBefore, "the aim is untouched");
+      await waitShown(b, "far", "ready");
+      await waitShown(w, nearW === "A" ? "near" : "far", "ready");
       assert.equal(
         await a.evaluate(
           () => !!document.elementFromPoint(640, 600)?.closest(".emote-places"),
@@ -281,9 +326,20 @@ browserTest(
         "the places never take a touch",
       );
       await throwOnce(a);
-      await sendEmote(a, "ready");
-      await waitShown(b, "far", "ready");
-      await waitShown(w, nearW === "A" ? "near" : "far", "ready");
+
+      // between games: on the end card a member sends, and the others see it at
+      // the sender's place (PROTOCOL.md: the server relays it, tallied, not kept)
+      await resign(a, "A", [a, b, w, g]);
+      await b.waitForSelector("[data-test=emote-button]", { state: "visible" });
+      await sendEmote(b, "pitch-wave");
+      assert.equal(await shownAt(b, "near"), "pitch-wave");
+      await waitShown(a, "far", "pitch-wave");
+      await waitShown(g, nearW === "B" ? "near" : "far", "pitch-wave");
+      assert.equal(
+        await g.locator("[data-test=emote-button]").isVisible(),
+        false,
+        "still no button for a guest",
+      );
 
       for (const p of [a, b, w, g]) assert.deepEqual(p.errors, []);
     } finally {

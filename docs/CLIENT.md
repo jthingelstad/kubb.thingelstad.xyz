@@ -1605,12 +1605,27 @@ plays their sounds (`EmoteSounds`).
   when it has loaded. Only the player's quick eight are fetched ahead, with their stills
   and the list bubble, so the picker opens drawn.
 - **The button** ("Emotes", the catalog's `button.png`, 52 by 46 with the art at 40 by 36) stands where HOLLER was, for a signed-in player or watcher of a match on a pitch
-  joined at revision 3 with a card. It hides during this browser's own aim, as HOLLER
-  did, and rests 2 seconds after a send (a ring runs down). A guest has no button and
-  sees everyone's emotes.
+  joined at revision 3 with a card, and (web 3.0.28) in a match against bots, practice
+  and watching the computer ("Off a pitch" below). It stays through this browser's own
+  aim: it is its own element over the pitch, so a press on it or in the picker never
+  reaches the canvas the throw listens on, and its keys and the picker's never reach the
+  window's (Space and Enter never throw or skip). The picker never touches `game.modal`,
+  so the aim does not freeze. It hides only while something covers the pitch
+  (`coveredByCard`: a dim card, a sheet, the menu, the badge moment, a replay), never for
+  the end card, and rests 2 seconds after a send (a ring runs down). A guest has no
+  button and sees everyone's emotes.
+- **Between games**: a pitch's end card (`.end-scrim`, no dim) leaves the pitch above
+  it, so the button, its picker and the places sit over it (`z-index` 5 while it is up);
+  a near or crowd emote that would fall on the card is lifted just above it, and a near
+  one that would fall on the ARC or TILT/SPIN plates during your aim goes just above
+  them (`EmotePlaces.fit`). A member sends there as in a match; the pitch tallies it and this
+  browser keeps none for the replay. The lobby is left out: its card dims the pitch and
+  covers all of it on a phone, so there is no place to play one.
 - **The picker** (`data-test=emote-picker`, a dialog named "Emotes"): a small grass panel
-  under the button, at its left, or above it when there is no room below, kept inside
-  the screen; `min(352px, 100vw - 24px)` wide, 8px inside, a 4 by 2 grid
+  under the button, at its left, else above it, else beside it, else right of the
+  controls at the screen's left (a phone held sideways), the first that fits and keeps
+  clear of the throw's controls (`placePicker`, `KEEP_CLEAR`: the plates, the tray, SKIP,
+  the camera bar), kept inside the screen; `min(352px, 100vw - 24px)` wide, 8px inside, a 4 by 2 grid
   (`data-test=emote-quick`) of the quick eight (`quickEight`: the favorites, or the free
   eight until the account answer is in or none are chosen) and nothing else, no title or
   words. Each tile is a button named for its emote. A tap sends `{ t: "emote", id }`,
@@ -1642,7 +1657,14 @@ plays their sounds (`EmoteSounds`).
   purchase in the shop asks for a new card and rejoins.
 - **No more Holler**: with emotes on, HOLLER, the lobby's hollers, the moment row, MUTE
   HOLLERS and Settings' Hollers row are gone, and a `shout` cast that arrives is not
-  shown. Emotes heard in the lobby are not shown; the web sends them only in a match.
+  shown. Emotes heard in the lobby are not shown, and the web sends none there.
+- **Off a pitch** (web 3.0.28, `LocalEmotes` in `src/game/local-emotes.js`, docs/EMOTES.md
+  "Off a pitch"): solo, the Backyard's matches against bots, practice and watching the
+  computer have the same button and picker for a signed-in player while emotes and
+  accounts are on, with the account's favorites (`GET account/emotes`). A send plays here
+  only, with its sound: at the near place when you play, the crowd's when you watch. For
+  now nothing is sent or counted and the bots do not answer. The solo end card's REPLAY
+  carries the match's emotes (`keptFor`); its record and share do not.
 - **The Emotes sheet** (your profile's Emotes row, under Chips, while emotes are shown):
   the head holds the balance with the chip icon, two tabs (Collection, Shop; the
   segmented bar) and one status line. Tabs rather than one long page because a phone's
@@ -1683,8 +1705,9 @@ plays their sounds (`EmoteSounds`).
   (`keepEmote`).
 
 `tests/net/emotes.test.mjs`, `tests/net/emote-sound.test.mjs`,
-`tests/ui/emote-shop.test.mjs`, `tests/site/emotes.test.mjs` and
-`tests/game/emotes-client.test.mjs` hold it.
+`tests/ui/emote-shop.test.mjs`, `tests/ui/emotes-anytime.test.mjs`,
+`tests/site/emotes.test.mjs`, `tests/game/emotes-client.test.mjs` and
+`tests/game/emotes-local.test.mjs` hold it.
 
 ## Replays
 

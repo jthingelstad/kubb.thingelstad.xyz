@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.0.28",
+    "date": "2026-12-14",
+    "engine": "3.0.5",
+    "notes": [
+      "Send emotes anytime: while you throw, against a bot, in practice and after a match."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.0.27",
     "date": "2026-12-14",
     "engine": "3.0.5",
