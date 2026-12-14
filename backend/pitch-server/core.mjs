@@ -24,7 +24,8 @@
 
 import { NAMES, typedOutline } from "./names.mjs";
 import PITCH_NAME_LIST from "./pitch-names.json" with { type: "json" };
-import { publicCard, readCard, sha256 } from "./card.mjs";
+import { ownsEmote, publicCard, readCard, sha256 } from "./card.mjs";
+import EMOTE_CATALOG from "./emotes.json" with { type: "json" };
 
 export const PITCH_CODE = /^[2-9a-hjkmnp-z]{8,24}$/;
 export const MEMBER_ID = /^[A-Za-z0-9_-]{8,40}$/;
@@ -82,6 +83,17 @@ export const LIMITS = Object.freeze({
   // The crowd hollers (2.1.2): a revision 3 observer's shout, one in this long a
   // connection, only while the Worker's CROWD_HOLLERS is on (the core's `crowdShout`)
   crowdShoutMs: 2000,
+  // Emotes (Throwing Wood 3.0, PROTOCOL.md section 5 "emote"): one in this long a
+  // connection, refused `rate` past it ...
+  emoteMs: 2000,
+  // ... at most this many kept with a match (about 25 KB in its `keep`); past it they
+  // are relayed and not kept ...
+  emotesKept: 300,
+  // ... and those sent while no match runs counted in the pitch's tally, which goes to
+  // the api with the next `keep`, or as a `tally` push of its own this long after its
+  // first count, or at once when it holds tallyCells (account, emote) counts
+  tallyMs: 60_000,
+  tallyCells: 256,
   resumeMax: 64, // a resume further behind than this many actions gets the state
   // Actions one match may log: a safety net, far above a real match. The engine's
   // golden corpus has 40 to 62 actions a match (7 to 9 turns), the kept replay fixture
@@ -380,8 +392,15 @@ function blank(code, now, opts) {
     record: null,
     recordAt: null,
     logBudget: null, // bytes of log the pitch may still send (memory only, like rates)
+    // Emotes sent while no match ran (PROTOCOL.md section 5 "emote"), not yet in a push:
+    // { at, last, cells, counts: { <acct>: { <id>: count } } }, `at` when its first count
+    // came (null when empty), `last` the time in the last `tally:<time>` key (persisted,
+    // the `tally` record). Accounts: only ever in a push, like `accounts`.
+    tally: emptyTally(0),
   };
 }
+
+const emptyTally = (last) => ({ at: null, last, cells: 0, counts: {} });
 
 const bucket = (burst, now) => ({ tokens: burst, t: now });
 
@@ -410,6 +429,7 @@ function connState(st, conn, now) {
     c = {
       member: null,
       rev: REVISION, // the revision its join spoke (CARD_REVISION: it is sent cards)
+      emotes: false, // its revision 3 join said `emotes: 1`: it is sent emote frames
       msg: bucket(L.msgBurst, now),
       cast: bucket(L.castBurst, now),
       resync: bucket(L.resyncBurst, now),
@@ -455,8 +475,10 @@ function context(st, now) {
       members: false,
       match: false,
       head: false,
+      tally: false,
     },
     acts: [],
+    emotes: [], // emotes kept with the match, to append: { n, i, ...entry }
     clearActs: false,
     pushes: [], // new pushes: persisted to the outbox, then sent
     resend: [], // pending pushes from the outbox, sent again on waking
@@ -580,6 +602,14 @@ function dispatch(cx, conn, c, msg, bytes) {
       return onKick(cx, who, msg);
     case "leave":
       return onLeave(cx, conn, c, who);
+    case "emote":
+      // revision 3's (Throwing Wood 3.0); to a revision 2 connection it is the unknown
+      // message it always was
+      if (c.rev >= CARD_REVISION) return onEmote(cx, conn, c, who, msg);
+      throw new PitchError(
+        "bad-message",
+        `Unknown message "${msg.t.slice(0, 20)}".`,
+      );
     case "record":
       // revision 3's (server 32); to anyone else it is the unknown message it always was
       if (c.rev >= CARD_REVISION) return onRecordAsk(cx, who);
@@ -1074,6 +1104,8 @@ function abandonIfDue(cx) {
   if (since === null) return;
   if (now - since < st.opts.limits.abandonMs && !houseMatchLeft(st)) return;
   const M = st.match;
+  // it keeps no replay: its emotes are counted in the tally
+  foldEmotes(cx);
   M.over = true;
   readAfterMatch(cx);
   cx.dirty.head = true;
@@ -1713,6 +1745,8 @@ function onJoin(cx, conn, c, msg) {
           // the pitches the player plays on most (3.0; card.mjs `p`)
           ...(r.card.p ? { p: r.card.p } : {}),
           ...(r.card.t ? { t: r.card.t } : {}),
+          // the emotes it owns (3.0; card.mjs `e`), read by `emote` and never shown
+          ...(r.card.e !== undefined ? { e: r.card.e } : {}),
           exp: r.card.exp,
         }
       : null;
@@ -1764,6 +1798,9 @@ function onJoin(cx, conn, c, msg) {
   m.since = now;
   c.member = id;
   c.rev = rev;
+  // Emotes (3.0, PROTOCOL.md section 5 "emote"): only a connection whose revision 3 join
+  // said `emotes: 1` is sent emote frames. Every join sets it again.
+  c.emotes = rev >= CARD_REVISION && msg.emotes === 1;
   let opened = false;
   if (st.fresh) {
     st.fresh = false;
@@ -1782,6 +1819,7 @@ function onJoin(cx, conn, c, msg) {
     member: id,
     role,
     rev,
+    ...(c.emotes ? { emotes: true } : {}),
   });
   // A pitch just made says so, with the name of the player who made it (the host),
   // so its link's preview is that pitch's from the first moment ("CHEERFUL CEDAR IS
@@ -2593,6 +2631,8 @@ function onStart(cx, conn, who, msg) {
     );
 
   writeDoc(cx, who, msg);
+  // a match replaced while it ran keeps no replay: its emotes are counted all the same
+  if (running(st)) foldEmotes(cx);
   st.match = {
     n,
     meta,
@@ -2608,6 +2648,7 @@ function onStart(cx, conn, who, msg) {
     hosts: [who.id], // every member who has been host during the match
     accounts: null,
     badge: null,
+    emotes: [], // the emotes kept with it (PROTOCOL.md section 5 "emote")
   };
   // each seat's account as the cards stood at the start (section 3b), for the pushes only
   st.match.accounts = seatAccounts(st);
@@ -2851,14 +2892,21 @@ function onAct(cx, conn, who, msg) {
   if (r.over) {
     const keep = keptReplay(st, now);
     const bytes = replayBytes(keep);
-    if (bytes <= L.keepBytes) queuePush(cx, `keep:${M.n}`, "keep", keep);
-    else
+    if (bytes <= L.keepBytes) {
+      // the tally of emotes between games rides it, and is cleared as it goes in the
+      // outbox (a keep is never held back by the push budget)
+      const tally = takeTally(cx);
+      queuePush(cx, `keep:${M.n}`, "keep", tally ? { ...keep, tally } : keep);
+    } else {
+      // not pushed: its emotes are counted in the tally instead
+      foldEmotes(cx);
       cx.notes.push({
         what: "keep-too-long",
         n: M.n,
         acts: M.acts.length,
         bytes,
       });
+    }
   }
 }
 
@@ -2973,6 +3021,9 @@ export function keptReplay(st, now) {
     h0: M.h0,
     log: M.acts.map((r) => ({ a: r.a, h: r.h, ts: r.ts })),
     ...(M.accounts ? { accounts: M.accounts } : {}),
+    // the emotes kept with it, beside the log and never in it (replayBytes measures the
+    // replay alone): each { s, d, by, seat?, id, acct }; none, no field
+    ...(M.emotes?.length ? { emotes: M.emotes } : {}),
     ...watchedBy(st),
     ...(M.badge?.host ? { host: M.badge.host } : {}),
     ...(M.badge?.series ? { series: M.badge.series } : {}),
@@ -3085,6 +3136,125 @@ function onCrowdShout(cx, conn, c, who, msg, bytes) {
     (k) => connRev(st, k) >= CARD_REVISION,
   );
   send(cx, to, { t: "cast", m: who.id, s: st.s, ts: now, d: msg.d });
+}
+
+// ---------- emotes ----------
+//
+// Throwing Wood 3.0 (docs/EMOTES.md, PROTOCOL.md section 5 "emote"). A revision 3 member
+// with a card that passed sends `{ t: "emote", id }`, player or observer; the pitch
+// relays `{ t: "emote", m, id }` to every other connection whose join said `emotes: 1`,
+// unthinned, and to no other, so an older app's frames are what they were. While a match
+// runs it keeps each one with the match, for the `keep` push; between games it counts
+// them in the tally. The account is only ever in a push.
+
+const EMOTE_N = new Map(Object.entries(EMOTE_CATALOG.emotes));
+const EMOTE_FREE = new Set(EMOTE_CATALOG.free);
+const EMOTE_ID = /^[a-z0-9-]{1,40}$/;
+
+function onEmote(cx, conn, c, who, msg) {
+  const { st, now } = cx;
+  const L = st.opts.limits;
+  const id = msg.id;
+  if (typeof id !== "string" || !EMOTE_ID.test(id))
+    throw new PitchError("bad-message", "`id` must be an emote's id.");
+  const n = EMOTE_N.get(id);
+  if (n === undefined)
+    throw new PitchError(
+      "unknown-emote",
+      "This pitch does not know that emote.",
+    );
+  const card = who.m.card;
+  if (!card?.acct) throw new PitchError("no-card", "Sign in to send emotes.");
+  if (!EMOTE_FREE.has(id) && !ownsEmote(card.e, n))
+    throw new PitchError("not-owned", "That emote is not yours yet.");
+  // one a gap a connection (the crowd's hollers' bucket), each one past it refused
+  c.emote ??= bucket(1, now);
+  if (!take(c.emote, 1000 / L.emoteMs, 1, now))
+    throw new PitchError("rate", "One emote every 2 seconds.");
+  const to = joinedConns(st, { except: conn }).filter(
+    (k) => st.conns.get(k)?.emotes === true,
+  );
+  send(cx, to, { t: "emote", m: who.id, id });
+  if (running(st)) keepEmote(cx, who, id, card.acct);
+  else tallyAdd(cx, card.acct, id);
+}
+
+// An emote kept with the running match: `s` the seq of the last stored action (0 before
+// the first), `d` the ms after it (or the start), `by` the sender's side as the match's
+// header seated it ("w" for a watcher or anyone not seated), `seat` its place on that
+// side, and the sender's account. Past emotesKept it was relayed and is not kept.
+function keepEmote(cx, who, id, acct) {
+  const { st, now } = cx;
+  const M = st.match;
+  if (M.emotes.length >= st.opts.limits.emotesKept) return;
+  const last = M.acts.at(-1);
+  const since = last ? last.ts : M.at;
+  const e = { s: M.seq, d: Math.max(0, now - since), by: "w", id, acct };
+  const seats = M.badge?.seatIds;
+  for (const side of SIDES) {
+    const i = Array.isArray(seats?.[side]) ? seats[side].indexOf(who.id) : -1;
+    if (i >= 0) {
+      e.by = side;
+      e.seat = i;
+      break;
+    }
+  }
+  const entry = {
+    s: e.s,
+    d: e.d,
+    by: e.by,
+    ...(e.seat !== undefined ? { seat: e.seat } : {}),
+    id,
+    acct,
+  };
+  cx.emotes.push({ n: M.n, i: M.emotes.length, ...entry });
+  M.emotes.push(entry);
+}
+
+// A match that ends with no `keep` (abandoned, replaced while it ran, or too long to
+// keep): its kept emotes go to the tally, so each is counted once all the same.
+function foldEmotes(cx) {
+  const M = cx.st.match;
+  if (!M?.emotes?.length) return;
+  for (const e of M.emotes) tallyAdd(cx, e.acct, e.id);
+}
+
+// One emote counted in the tally. A count for a new (account, emote) past tallyCells
+// sends the tally first, as its own push.
+function tallyAdd(cx, acct, id) {
+  const { st, now } = cx;
+  let T = st.tally;
+  const fresh = !T.counts[acct]?.[id];
+  if (fresh && T.cells >= st.opts.limits.tallyCells) {
+    pushTally(cx);
+    T = st.tally;
+  }
+  T.counts[acct] ??= {};
+  T.counts[acct][id] = (T.counts[acct][id] ?? 0) + 1;
+  if (fresh) T.cells += 1;
+  if (T.at === null) T.at = now;
+  cx.dirty.tally = true;
+}
+
+// The tally's counts, cleared, for a push that is going in the outbox now; null when it
+// holds none.
+function takeTally(cx) {
+  const T = cx.st.tally;
+  if (T.at === null) return null;
+  cx.st.tally = emptyTally(T.last);
+  cx.dirty.tally = true;
+  return T.counts;
+}
+
+// The tally as a push of its own (topic `tally`, key `tally:<time>`, a time after the
+// last key's so no two of a pitch's life share one), through the outbox.
+function pushTally(cx) {
+  const { st, now } = cx;
+  const t = Math.max(now, st.tally.last + 1);
+  const tally = takeTally(cx);
+  if (!tally) return;
+  st.tally.last = t;
+  queuePush(cx, `tally:${t}`, "tally", { pitch: st.code, tally });
 }
 
 // ---------- the open games list ----------
@@ -3269,11 +3439,15 @@ function settle(cx) {
     cx.dirty.pitch = true;
   }
 
+  // emotes counted between games go to the api once the tally has waited tallyMs
+  if (st.tally.at !== null && now >= st.tally.at + L.tallyMs) pushTally(cx);
+
   // a house pitch is kept for good (PROTOCOL.md "House pitches")
   if (
     !st.fresh &&
     !st.opts.house &&
     !anyoneOn(st) &&
+    st.tally.at === null &&
     now - st.touched >= idleOf(st) &&
     st.outbox.size === 0 &&
     !cx.unbox.length &&
@@ -3298,6 +3472,8 @@ function nextAlarm(st, now) {
     due.push(st.touched + idleOf(st));
   const away = matchAwaySince(st);
   if (away !== null) due.push(Math.max(away + L.abandonMs, now + 1));
+  if (st.tally.at !== null)
+    due.push(Math.max(st.tally.at + L.tallyMs, now + 1));
   return due.length ? Math.min(...due) : null;
 }
 
@@ -3317,7 +3493,14 @@ function finish(cx) {
   }
   const d = cx.dirty;
   const changed =
-    d.pitch || d.doc || d.members || d.match || d.head || cx.acts.length > 0;
+    d.pitch ||
+    d.doc ||
+    d.members ||
+    d.match ||
+    d.head ||
+    d.tally ||
+    cx.acts.length > 0 ||
+    cx.emotes.length > 0;
   if (changed) {
     st.touched = now;
     d.pitch = true;
@@ -3409,6 +3592,50 @@ function matchRecord(m) {
   };
 }
 
+// The tally as persisted: null when empty and no key has been used.
+const tallyRecord = (T) =>
+  T.at === null && !T.last
+    ? null
+    : { at: T.at, last: T.last, counts: T.counts };
+
+// The tally again from its record, its counts checked.
+function readTally(r) {
+  const T = emptyTally(Number.isSafeInteger(r?.last) ? r.last : 0);
+  if (!isObject(r?.counts) || !Number.isSafeInteger(r.at)) return T;
+  for (const [acct, ids] of Object.entries(r.counts)) {
+    if (!isObject(ids)) continue;
+    for (const [id, k] of Object.entries(ids)) {
+      if (!EMOTE_N.has(id) || !Number.isSafeInteger(k) || k < 1) continue;
+      T.counts[acct] ??= {};
+      T.counts[acct][id] = k;
+      T.cells += 1;
+    }
+  }
+  if (T.cells) T.at = r.at;
+  return T;
+}
+
+// A kept emote again from its row, or null.
+function readEmote(r) {
+  if (
+    !isObject(r) ||
+    !Number.isSafeInteger(r.s) ||
+    !Number.isSafeInteger(r.d) ||
+    !["A", "B", "w"].includes(r.by) ||
+    typeof r.id !== "string" ||
+    typeof r.acct !== "string"
+  )
+    return null;
+  return {
+    s: r.s,
+    d: r.d,
+    by: r.by,
+    ...(Number.isSafeInteger(r.seat) ? { seat: r.seat } : {}),
+    id: r.id,
+    acct: r.acct,
+  };
+}
+
 function headRecord(m) {
   return { n: m.n, seq: m.seq, h: m.h, snap: m.snap, over: m.over };
 }
@@ -3437,6 +3664,12 @@ function readMatch(stored) {
       : [stored.pitch.host].filter(Boolean),
     accounts: isObject(match.accounts) ? match.accounts : null,
     badge: isObject(match.badge) ? match.badge : null,
+    // the emotes kept with it, in the order they came (PROTOCOL.md section 5 "emote")
+    emotes: (stored.emotes ?? [])
+      .filter((e) => e?.n === match.n)
+      .sort((a, b) => a.i - b.i)
+      .map(readEmote)
+      .filter(Boolean),
   };
 }
 
@@ -3463,6 +3696,8 @@ function buildPersist(cx) {
   if (cx.pushes.length) put("outbox", cx.pushes);
   if (cx.unbox.length) put("unbox", cx.unbox);
   if (cx.acts.length) put("acts", cx.acts);
+  if (cx.emotes.length) put("emotes", cx.emotes);
+  if (d.tally) put("tally", tallyRecord(st.tally));
   return any ? p : null;
 }
 
@@ -3492,6 +3727,8 @@ export function rebuildPitch({
     if (typeof k.addr === "string" && k.addr) c.addr = k.addr;
     if (Number.isSafeInteger(k.rev) && k.rev >= REVISION)
       c.rev = Math.min(k.rev, CARD_REVISION);
+    // a connection whose join said `emotes: 1` (its attachment), revision 3 only
+    c.emotes = k.emotes === true && c.rev >= CARD_REVISION;
   }
   if (!stored?.pitch) return { state: st, effects: [] };
 
@@ -3525,6 +3762,7 @@ export function rebuildPitch({
       : [],
     record: cleanRecord(P.record),
     recordAt: Number.isSafeInteger(P.recordAt) ? P.recordAt : null,
+    tally: readTally(stored.tally),
   });
   if (stored.doc)
     st.doc = {
