@@ -55,15 +55,16 @@ beforeEach(() => {
   resetSocial();
 });
 
-test("the switch: social.emotes, off, after chips", () => {
-  assert.equal(SOCIAL.emotes, false);
+test("the switch: social.emotes, on with chips, after chips", () => {
+  assert.equal(SOCIAL.emotes, true);
+  assert.equal(SOCIAL.chips, true);
   assert.equal(SOCIAL_NAMES.at(-1), "emotes");
   const doc = readFileSync(
     new URL("../../docs/VERSIONS.md", import.meta.url),
     "utf8",
   );
   assert.match(doc, /\| `emotes` +\|/);
-  assert.match(doc, /"emotes": false/);
+  assert.match(doc, /"emotes": true/);
 });
 
 test("the served catalog as the page reads it", () => {
