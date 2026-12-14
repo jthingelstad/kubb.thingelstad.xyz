@@ -1,22 +1,24 @@
 // Emotes on the web (src/net/emotes.js, src/ui/emotes.js, docs/EMOTES.md): the catalog
-// as the page reads it (and the last good one kept), the picker's order, the shop's
-// favorites, where an emote plays, a replay's timing, the switch and the chips preview,
+// as the page reads it (and the last good one kept), the favorites, the collection's
+// and the shop's order, where an emote plays, a replay's timing, the switch and the chips preview,
 // the pitch client's join and frames, and the Holler gone while emotes are on. The
 // shop is tests/ui/emote-shop.test.mjs.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  collectionOrder,
   createEmoteCatalog,
   emotesApi,
   emotesFavSaved,
   emotesOn,
   emoteTune,
   learnPreview,
+  marketOrder,
+  MARKET_TIERS,
   mineOf,
   notePreview,
   onEmotesGate,
-  pickerOrder,
   placeOf,
   quickEight,
   readCatalog,
@@ -79,6 +81,8 @@ test("the served catalog as the page reads it", () => {
   assert.equal(CAT.shells.far, "/art/emotes/bubbles/bubble-opponent.png");
   assert.equal(CAT.shells.near, "/art/emotes/bubbles/bubble-you.png");
   assert.equal(CAT.shells.crowd, "/art/emotes/bubbles/bubble-spectator.png");
+  // the tail-free bubble every list draws under a still
+  assert.equal(CAT.shells.list, "/art/emotes/bubbles/bubble-collection.png");
   assert.equal(CAT.button.url, "/art/emotes/button.png");
   assert.equal(CAT.button.name, "Emotes");
   assert.equal(CAT.playMs, 2500);
@@ -160,27 +164,68 @@ test("art: the still at once, the animation fetched once and kept", async () => 
   assert.ok(!c.has("crown-tip"));
 });
 
-test("the picker: favorites first, else the free eight; then yours by most used", () => {
-  const none = pickerOrder(CAT, null);
-  assert.deepEqual(none.quick, FREE);
-  assert.deepEqual(none.rest, []);
+test("an older catalog with no list bubble gives the crowd's, never none", () => {
+  const { collection, ...older } = RAW.bubbleShells;
+  assert.ok(collection);
+  const cat = readCatalog({ ...RAW, bubbleShells: older });
+  assert.equal(cat.shells.list, "/art/emotes/bubbles/bubble-spectator.png");
+  assert.equal(cat.shells.crowd, cat.shells.list);
+});
+
+test("the favorites: chosen ones in order, else the free eight", () => {
+  assert.deepEqual(quickEight(CAT, null), FREE, "until the account answers");
   const mine = {
     owned: [...FREE, "timber", "flag-se", "not-in-catalog"],
     fav: [],
-    used: { "flag-se": 3, timber: 9, ready: 40, "not-in-catalog": 99 },
+    used: { "flag-se": 3, timber: 9 },
   };
   assert.deepEqual(quickEight(CAT, mine), FREE);
-  assert.deepEqual(pickerOrder(CAT, mine).rest, ["timber", "flag-se"]);
   const fav = { ...mine, fav: ["timber", "ready", "timber", "unknown"] };
-  const o = pickerOrder(CAT, fav);
-  assert.deepEqual(o.quick, ["timber", "ready"]);
-  // the rest: every other owned one, most used first, then the catalog's order
-  assert.equal(o.rest[0], "flag-se");
+  assert.deepEqual(quickEight(CAT, fav), ["timber", "ready"]);
+});
+
+test("the collection: the favorites, then every other one owned in catalog order", () => {
+  assert.deepEqual(collectionOrder(null, null), { fav: [], rest: [] });
+  const none = collectionOrder(CAT, null);
+  assert.deepEqual(none.fav, FREE);
+  assert.deepEqual(none.rest, []);
+  const mine = {
+    owned: [...FREE, "flag-se", "timber", "not-in-catalog"],
+    fav: ["timber", "ready"],
+    used: { "flag-se": 30 },
+  };
+  const o = collectionOrder(CAT, mine);
+  assert.deepEqual(o.fav, ["timber", "ready"]);
+  const byN = (ids) =>
+    [...ids].sort((a, b) => CAT.byId.get(a).n - CAT.byId.get(b).n);
+  const rest = [...FREE.filter((id) => id !== "ready"), "flag-se"];
+  assert.deepEqual(o.rest, byN(rest), "not repeated, the catalog's order");
+});
+
+test("the shop: only what is not owned, by price group, catalog order", () => {
+  const mine = { owned: [...FREE, "timber", "flag-se"], fav: [] };
+  const groups = marketOrder(CAT, mine);
   assert.deepEqual(
-    o.rest.slice(1),
-    FREE.filter((id) => id !== "ready"),
+    groups.map((g) => g.tier),
+    MARKET_TIERS.filter((t) => groups.some((g) => g.tier === t)),
   );
-  assert.equal(o.rest.length, FREE.length - 1 + 1);
+  const all = groups.flatMap((g) => g.ids);
+  assert.equal(all.length, CAT.list.length - FREE.length - 2);
+  for (const id of [...FREE, "timber", "flag-se"]) assert.ok(!all.includes(id));
+  for (const g of groups) {
+    for (const id of g.ids) {
+      const e = CAT.byId.get(id);
+      assert.equal(e.flag ? "flags" : e.tier, g.tier);
+    }
+    const ns = g.ids.map((id) => CAT.byId.get(id).n);
+    assert.deepEqual(
+      ns,
+      [...ns].sort((a, b) => a - b),
+    );
+  }
+  // owning every one leaves no groups
+  const every = { owned: CAT.list.map((e) => e.id) };
+  assert.deepEqual(marketOrder(CAT, every), []);
 });
 
 test("favorites: at most eight, owned, none twice, in the order starred", () => {

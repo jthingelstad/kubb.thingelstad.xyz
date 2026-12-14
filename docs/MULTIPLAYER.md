@@ -1475,23 +1475,31 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
     a new join. Every other refusal (`re: "emote"`) is quiet.
   - The button "Emotes" (`button.png`) where HOLLER was: a signed-in player or watcher, in
     a match, hidden during your own aim, resting 2 s after a send. Guests: no button,
-    everyone's emotes shown. The picker: the quick eight (favorites, else the free eight),
-    then ALL YOURS (every other owned emote, most used first, then catalog order), "Get
-    more in the shop. It's on your profile." A tap sends `{ t: "emote", id }`, plays it at
-    once at your near place and closes the picker.
+    everyone's emotes shown. The picker: a small panel by the button, 4 by 2, the quick
+    eight (favorites, else the free eight) and nothing else. A tap sends
+    `{ t: "emote", id }`, plays it at once at your near place and closes the picker; a tap
+    outside closes it.
+  - Every emote in a list (picker, Collection, Shop, Most used) is drawn on the tail-free
+    `bubble-collection` (the spectator bubble if the catalog has none), never bare. Every
+    bubble, in a list or at a place, takes the emote's tier's outline from
+    `bubbleShellsByTier` (Club, Pro), the plain one for Beginner and the flags.
   - Places: near (the side at the bottom of the view: yours; a watcher's is Team A in the
     wide view, else the thrower's), far (the other side), crowd (any watcher), with the
     shells `bubble-you`, `bubble-opponent`, `bubble-spectator`; the sender's name over it
     (`CROWD · NAME` for a watcher), never your own. A newer one at a place replaces the
     older; 2.5 s, once; the still under reduced motion. Emotes heard between matches are
     not shown.
-  - The shop, from the profile's Emotes row (under Chips): the balance with the chip icon,
-    filters All, Yours, Beginner, Club, Pro, Flags; every emote as a still, name, tier or
-    Flag, price, yours first and marked YOURS. BUY asks once ("Buy Timber for 1,000
-    chips?", "It's yours for good."); `409 chips` "Not enough chips yet. Play a match to
-    earn more.", `403 chips-off` "The shop is not open yet." Stars: eight at most, in the
-    order starred, saved at once with `PUT account/emotes/fav`.
-  - Most used: the top three with "N times" on your profile and another player's, "Most
+  - The Emotes sheet, from the profile's Emotes row (under Chips): the balance with the
+    chip icon and two tabs, Collection and Shop. Collection: "Favorites" (`n of 8`), the
+    favorites 4 across with an empty place for each not chosen, then "More of yours",
+    everything else owned 4 across. A tap toggles a favorite (eight at most; at eight "You
+    have eight favorites. Take one off first."), saved with `PUT account/emotes/fav`, the
+    newest list last. Shop: every emote not owned, cards 3 across under Beginner, Club,
+    Pro, Flags, each with its name and a price bar (chip icon, price; dimmed when the
+    balance is short). BUY asks once ("Buy Timber for 1,000 chips?", "It's yours for
+    good."), then "Timber is yours! Find it in Collection."; `409 chips` "Not enough chips
+    yet. Play a match to earn more.", `403 chips-off` "The shop is not open yet."
+  - Most used: the top three as tiles with "N times" on your profile and another player's, "Most
     used here" on a pitch's card; nothing when empty.
   - A replay plays the answer's `emotes` at their places `d` ms after action `s` has played
     (0: the start), divided by the speed, 3 s at most, with no name; stepping back starts
