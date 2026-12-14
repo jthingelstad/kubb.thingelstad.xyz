@@ -315,5 +315,6 @@ Where the detail is (read the section before changing the part):
 | `docs/PITCH-SERVER.md`, `backend/pitch-server/PROTOCOL.md` | the pitch server and its wire                                          |
 | `backend/api/API.md`                                       | the api, caps, logs                                                    |
 | `docs/REEL.md`, `docs/REEL-RUNBOOK.md`                     | highlight reels and the share card                                     |
+| `docs/EMOTES.md`                                           | emotes: the catalog, buying, the pitch, the replay (3.0)               |
 | `docs/ROOMS.md`                                            | the retired AWS rooms stack (record only)                              |
 | `docs/ANALYTICS.md`                                        | the two Tinylytics sites, and the game's counts on every client        |

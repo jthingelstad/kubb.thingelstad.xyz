@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "currency": "chips",
+  "icons": [
+    {
+      "id": "counter",
+      "asset": "counter.png",
+      "points": 24,
+      "width": 72,
+      "height": 72,
+      "scale": 3
+    },
+    {
+      "id": "inline",
+      "asset": "inline.png",
+      "points": 14,
+      "width": 42,
+      "height": 42,
+      "scale": 3
+    }
+  ]
+}

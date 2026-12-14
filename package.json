@@ -26,6 +26,7 @@
     "pages:bundle": "node tools/pages-bundle.mjs",
     "reels:bundle": "node tools/reels-bundle.mjs",
     "games:pull": "node tools/games.mjs pull",
+    "emotes:pull": "node tools/emotes.mjs pull",
     "games:replay": "node tools/games.mjs replay",
     "reports:pull": "node tools/reports.mjs pull",
     "reports:show": "node tools/reports.mjs show",

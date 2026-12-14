@@ -38,6 +38,7 @@ import {
   publicationOrder,
 } from "./delivery-plan.mjs";
 import { bundleApi } from "./api-bundle.mjs";
+import { animations as emoteAnimations } from "./emotes.mjs";
 import { bundlePages } from "./pages-bundle.mjs";
 
 const REPOSITORY = "jthingelstad/kubb.thingelstad.xyz";
@@ -135,6 +136,29 @@ async function upload(key) {
     new PutObjectCommand({ Bucket: config.siteBucket, Key: key, ...object }),
   );
   uploaded++;
+}
+
+// The emote animations are published apart from the site (tools/emotes.mjs): a catalog
+// goes out only once every animation it names is in the bucket.
+try {
+  const catalog = JSON.parse(
+    await fs.readFile("dist/art/emotes/catalog.json", "utf8"),
+  );
+  for (const { key } of emoteAnimations(catalog)) {
+    try {
+      await s3.send(
+        new HeadObjectCommand({ Bucket: config.siteBucket, Key: key }),
+      );
+    } catch (error) {
+      if (error.$metadata?.httpStatusCode === 404)
+        throw new Error(
+          `${key} is not published: run node tools/emotes.mjs publish first`,
+        );
+      throw error;
+    }
+  }
+} catch (error) {
+  if (error.code !== "ENOENT") throw error;
 }
 
 // Assets and scripts first, then pages, then the revision and version

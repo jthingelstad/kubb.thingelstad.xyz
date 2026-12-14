@@ -1,0 +1,125 @@
+# Emotes (Throwing Wood 3.0)
+
+Emotes replace the Holler (the owner, 2026-12-14). A player signed in to an account sends a
+short animated reaction from the pitch; everyone on the pitch sees it, and it is kept in the
+game's replay at the moment it was sent. Emotes are bought with chips, which are only ever
+earned by playing (`backend/api/API.md` "Chips"). This file is the design and the contract
+the api, the pitch server and every client build to; the wire and the calls are written out
+in full in `backend/pitch-server/PROTOCOL.md` and `backend/api/API.md` as each part lands.
+
+## What a player gets
+
+- **Guests see emotes and cannot send them.** Sending needs an account. A signed-in watcher
+  may send them too.
+- **The eight free emotes**: every account owns the catalog's `defaultAvailable` eight from
+  the start.
+- **The shop** (from the player's profile): every emote as a still, its tier and price, the
+  player's balance at the top. BUY asks once ("Buy Timber for 1,000 chips?") and the emote is
+  theirs. Prices by the art's tier: Beginner 250, Club 1,000, Pro 2,500. Flags have no tier:
+  any player may wave any flag, 250 each.
+- **The picker** (the emote button, the blank bubble `button.png`, named "Emotes"): the quick
+  eight first, then a scroll of everything the player owns. The quick eight are the player's
+  favorites, chosen in the shop; until any are chosen they are the eight free emotes. The
+  scroll is ordered by the player's own most used.
+- **Most used**: a profile shows the player's three most used emotes, and a pitch its three
+  most used ("Most used here"), counted for all time.
+- **In the replay**: emotes play again when the throw before them has played, after the same
+  delay (scaled by the replay's speed, never more than 3 seconds).
+- **No more Holler.** A 3.0 client neither sends hollers nor shows them. The pitch server
+  keeps relaying hollers between older apps until they are gone.
+
+## The catalog
+
+`public/art/emotes/catalog.json` (`schemaVersion` 1) is the one list, served at
+`/art/emotes/catalog.json`; asset paths are relative to it and content-addressed. Each emote
+has a stable `id` and a stable number `n` (1 up, given in roster order, never reused or
+renumbered: a new emote takes the next number), its `tier` (`beginner`, `club`, `pro`, or
+none for the `flags` collection), `defaultAvailable`, the animation (`asset`, an APNG,
+2.5 seconds, 492 by 372) and a `still`. A client ignores an id it does not know and keeps its
+last good catalog when a newer one fails to load. `art/emotes/` holds the source, the tools
+that draw them and the review pages (`art/emotes/README.md`).
+
+### Where the art lives
+
+The catalog, the stills, the bubbles, the button and the chip icons are in git and go out
+with the site's deploy. The animations (107 MB for the first 72, and every redraw would add
+a full copy to the history) are not: they live in the site bucket under the same
+content-addressed names, `art/emotes/animations/<id>.<hash>.png`, served for a year and
+never deleted, so a client holding an older catalog still finds its files.
+
+- `node tools/emotes.mjs publish` (as cloud-engineer) uploads every animation the catalog
+  names that the bucket lacks, from `public/art/emotes/animations/` (ignored by git; the
+  art builder writes there). Run it before merging a catalog that names new ones: the
+  deploy refuses a catalog whose animations are not in the bucket.
+- `npm run emotes:pull` fetches them from the live site for local play;
+  `node tools/emotes.mjs check` says whether every one is live (reads only).
+- **A new emote needs no App Store build**: draw and build it, publish its animation,
+  then merge the catalog and its still (the site and the api deploy) and deploy the pitch
+  server. The apps read the served catalog and fetch art by its address; none of them
+  carries the art.
+
+The api and the pitch server each carry a generated copy of what they need (ids, numbers,
+tiers), checked against the catalog by `npm run check`.
+
+## Ownership and buying (the api)
+
+- An account's emotes are one row, `acct#<id>/emotes`: `{ owned: [<id>], fav: [<id>], rev }`.
+  `owned` lists the bought ones (the free eight are implied); `fav` is at most eight owned
+  ids, in order.
+- `GET /api/account/emotes`: `{ catalogRevision, owned, fav, prices, balance, used }`, where
+  `owned` includes the free eight and `used` is the player's counts.
+- `POST /api/account/emotes/buy` `{ id }`: one atomic write that checks the chips row's
+  balance, takes the price off, adds the emote to `owned` and writes a ledger row
+  `chips#<at>#e#<id>` with the negative amount. Buying one already owned charges nothing and
+  answers as a success. Too few chips is `409 chips`.
+- `PUT /api/account/emotes/fav` `{ fav: [<id>] }`: at most eight, each owned.
+- **The card carries what you own.** The card token (API.md "The card token") adds `e`, the
+  owned emotes as a bit set over `n` (bit `n - 1`), base64url. After a purchase the client
+  asks for a new card and joins again, so the pitch knows.
+- **Counting.** The api counts from what the pitch server sends: the `emotes` of each kept
+  game and the `tally` of emotes sent between games. A player's counts are in
+  `acct#<id>/emote-use`, a pitch's in its pitch record; a profile answer and a pitch card
+  answer carry `emotes: [{ id, n }]`, the top three. The api logs no line that says who sent
+  what.
+- The account's export carries its emotes and counts; leaving deletes them.
+
+## On the pitch (the pitch server)
+
+- A revision 3 join may say `"emotes": 1`. Only such connections are sent emote frames, so an
+  older app never meets one.
+- A member with a card sends `{ "t": "emote", "id": "<id>" }`, player or watcher. The pitch
+  refuses (an `error` with `re: "emote"`) an id not in its catalog copy, a member without a
+  card, an emote the card's `e` does not own (the free eight always pass) and more than one
+  every 2 seconds a connection.
+- It relays `{ "t": "emote", "m": "<member id>", "id": "<id>" }` to every other connection
+  that said `emotes: 1`, players and watchers, unthinned. The sender shows its own at once.
+- **Kept with the game.** While a match runs the pitch keeps each emote it relays:
+  `{ s, d, by, seat, id }`, where `s` is the `seq` of the last stored action before it (0
+  before the first), `d` the milliseconds after that action (or the start), `by` the side
+  (`"A"`, `"B"`) or `"w"` for a watcher, and `seat` the sender's place on that side (none for
+  a watcher). At most 300 a match; past that they are relayed and not kept. The `keep` push
+  carries them as `emotes`, beside `log` and never inside it, so the engine's replay, the
+  verified result and the golden hashes are untouched. Each entry also carries the sender's
+  `acct`, for counting: the api strips it before anything is served, as it keeps `accounts`.
+- Emotes sent while no match runs are added to a `tally`, `{ "<acct>": { "<id>": count } }`,
+  that rides the pitch's next push to the api (`keep` or `lobby`).
+
+## In the client
+
+- The button and the picker show only when the switch is on and the player is signed in;
+  the shop is reached from the profile.
+- An emote plays at the sender's place: the near bubble for the player's own side, the far
+  for the other, the crowd's for a watcher (the catalog's `bubbleShells` and `bubbleRect`;
+  `art/emotes/review/match.html` shows the three). A newer emote from the same place
+  replaces the older.
+- The animations are large (about 1.6 MB each), so a client fetches one when it is first
+  needed, shows its still at once and swaps in the animation when it has loaded, and keeps
+  what it has fetched. It fetches ahead only the player's own quick eight.
+- A replay plays the kept `emotes` from the replay answer (API.md "replay" adds `emotes`
+  beside `replay`) at their place, `d` after action `s` has played, divided by the replay's
+  speed and capped at 3 seconds.
+
+## The switch
+
+Behind `social.emotes` in `/versions.json`, off, with the same preview tag list as chips
+(`src/chips/chips.json`). Chips, the shop and emotes turn on together when 3.0 ships.

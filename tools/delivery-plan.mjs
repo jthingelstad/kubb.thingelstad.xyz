@@ -61,6 +61,15 @@ export function cacheControl(key) {
     return BRIEF;
   // The build puts a content hash in every name under assets/.
   if (key.startsWith("assets/")) return HASHED;
+  // The emote catalog changes when an emote is added: clients see it within minutes.
+  if (key === "art/emotes/catalog.json") return BRIEF;
+  // Emote animations and stills carry their content hash in their names (docs/EMOTES.md).
+  if (
+    /^art\/emotes\/(animations|stills)\/[a-z0-9-]+\.[0-9a-f]{12}\.png$/.test(
+      key,
+    )
+  )
+    return HASHED;
   if (key.startsWith("fonts/") || key.startsWith("shared/fonts/"))
     return "public, max-age=2592000";
   // sw.js (the installed game's worker, src/site/pwa.mjs) is a .js: a page's, so the
