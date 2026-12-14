@@ -21,13 +21,13 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^arn:aws[a-z-]*:lambda:[a-z0-9-]+:[0-9]{12}:function:[A-Za-z0-9_-]+$",
-      "Description": "The highlight reel function (site stack output ReelsFunctionArn). Empty: every reel and share request is answered unavailable."
+      "Description": "The reel function, which checks shared matches, results, badges and score sheets (site stack output ReelsFunctionArn). Empty: every share is answered unavailable."
     },
     "ReelEngines": {
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^[0-9]{1,4}\\.[0-9]{1,4}(,[0-9]{1,4}\\.[0-9]{1,4})*$",
-      "Description": "The engine major.minors the reel function renders (site stack output ReelEngines)."
+      "Description": "The engine major.minors the reel function carries (site stack output ReelEngines)."
     },
     "LegacyPushSigning": {
       "Type": "String",
@@ -260,7 +260,7 @@
     "ApiRole": {
       "Type": "AWS::IAM::Role",
       "Properties": {
-        "Description": "Execution role for the Throwing Wood api function: pitch pushes, reports, replays, reels, shares",
+        "Description": "Execution role for the Throwing Wood api function: pitch pushes, reports, replays, shares",
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
           "Statement": [
@@ -292,7 +292,6 @@
                       "dynamodb:LeadingKeys": [
                         "pitch#*",
                         "share#*",
-                        "reels#*",
                         "shares#*",
                         "games#*",
                         "reports#*"
@@ -457,7 +456,7 @@
     "SiteApiRole": {
       "Type": "AWS::IAM::Role",
       "Properties": {
-        "Description": "Execution role for client reports, recorded games, replays, reels and shares",
+        "Description": "Execution role for client reports, recorded games, replays and shares",
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
           "Statement": [
@@ -489,7 +488,6 @@
                       "dynamodb:LeadingKeys": [
                         "pitch#*",
                         "share#*",
-                        "reels#*",
                         "shares#*",
                         "games#*",
                         "reports#*"
@@ -690,7 +688,7 @@
     },
     "LegacyPushSigning": { "Value": { "Ref": "LegacyPushSigning" } },
     "TableName": {
-      "Description": "The pitch, share and reel records the api function writes and the pitch pages and reel function read",
+      "Description": "The pitch and share records the api function writes and the pitch pages function reads",
       "Value": { "Ref": "PitchesTable" },
       "Export": { "Name": "throwing-wood-pitches-table" }
     },

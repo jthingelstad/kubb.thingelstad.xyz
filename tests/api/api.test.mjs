@@ -1,7 +1,6 @@
 // The api function (backend/api): the pitch server's signed pushes and the plain HTTPS
 // calls, over the memory store and over the DynamoDB store on a fake table (the same
-// conditions as AWS evaluates them), and what the pitch pages and the reel function read
-// of its records.
+// conditions as AWS evaluates them), and what the pitch pages read of its records.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
@@ -47,10 +46,9 @@ import {
   previewOf,
   readPitch,
 } from "../../backend/pages/pitch.mjs";
-import { reelStore } from "../../backend/reels/aws.mjs";
 import { checkShare as realCheck } from "../../backend/reels/check.mjs";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
-import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
+import { playSolo, soloSetup } from "../../tools/solo-match.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
 import { fakeDynamo } from "./fake-dynamo.mjs";
 import { ERROR_LIMITS } from "../../src/net/errors.js";
@@ -111,7 +109,6 @@ function harness(kind = "memory", over = {}) {
     : memoryStore({ now });
   const records = memoryRecords();
   const logs = [];
-  const started = [];
   // API.md "Verified results": the asks this function makes of itself, and the
   // renderer's verdict (the match replays, unless a test says otherwise)
   const verifies = [];
@@ -123,7 +120,6 @@ function harness(kind = "memory", over = {}) {
     keepReport: records.keepReport,
     recordGame: records.recordGame,
     backupReplay: records.backupReplay,
-    startReel: async (job) => started.push(job),
     startVerify: async (job) => verifies.push(job),
     verifyMatch: async (data) => {
       verdicts.push(data);
@@ -190,7 +186,6 @@ function harness(kind = "memory", over = {}) {
     fake,
     records,
     logs,
-    started,
     verifies,
     verdicts,
     verifyAll,
@@ -1420,151 +1415,40 @@ test("game: a one-device match kept under games/browser/<day>/, with the old lim
   assert.equal(big.status, 413);
 });
 
+// The highlight reels went in web 3.0.24 (docs/CHECKS.md): `reel` answers every request
+// with a good pitch code that none can be made, the answer the apps already read as
+// final (API.md "reel"), starts nothing and writes nothing.
 for (const kind of STORES)
-  test(`${kind}: reel: one render a kept replay, the day's cap, and its answers`, async () => {
-    const h = harness(kind, { limits: { ...LIMITS, reelsPerDay: 1 } });
+  test(`${kind}: reel: every ask is answered unavailable`, async () => {
+    const h = harness(kind);
     assert.equal((await h.post("/reel", { pitch: "NOT-A-CODE" })).status, 400);
-    assert.equal((await h.post("/reel", { pitch: CODE, v: 0 })).status, 400);
-    assert.deepEqual((await h.post("/reel", { pitch: CODE })).json, {
-      pitch: CODE,
-      v: 0,
-      reel: null,
-      why: "replay",
-    });
+    const none = { pitch: CODE, v: 0, reel: null, why: "unavailable" };
+    assert.deepEqual((await h.post("/reel", { pitch: CODE })).json, none);
     const m = matchPushes();
     for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
-    const asked = await h.post("/reel", { pitch: CODE });
-    assert.equal(asked.json.v, T0);
-    assert.equal(asked.json.reel.state, "rendering");
-    assert.deepEqual(h.started, [
-      { room: CODE, v: T0, tag: asked.json.reel.tag },
-    ]);
-    // asked again: the same render, none more
-    assert.equal(
-      (await h.post("/reel", { pitch: CODE })).json.reel.state,
-      "rendering",
+    for (const body of [
+      { pitch: CODE },
+      { pitch: CODE, v: T0 },
+      { pitch: CODE, n: 1 },
+      { pitch: CODE, n: 1, v: T0 },
+    ]) {
+      const r = await h.post("/reel", body);
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.json, none, JSON.stringify(body));
+    }
+    if (kind === "dynamo")
+      for (const key of h.fake.items.keys())
+        assert.doesNotMatch(key, /\|reel|^reels#/, key);
+    const lines = h.logs.filter(
+      (l) => l.event === "product" && l.action === "reel",
     );
-    assert.equal(h.started.length, 1);
-    assert.equal(
-      (await h.post("/reel", { pitch: CODE, v: T0 - 1 })).json.why,
-      "moved",
-    );
-    // another pitch the same day: over the cap
-    const other = "bcdefgh234";
-    const o = matchPushes({ pitch: other });
-    for (const p of [o.start, ...o.acts, o.keep]) await h.push(p);
-    assert.deepEqual((await h.post("/reel", { pitch: other })).json, {
-      pitch: other,
-      v: T0,
-      reel: null,
-      why: "busy",
-    });
-    assert.equal(h.started.length, 1);
-    // no renderer: unavailable
-    const none = harness(kind, { startReel: null });
-    assert.equal(
-      (await none.post("/reel", { pitch: CODE })).json.why,
-      "unavailable",
-    );
-  });
-
-// A reel per game (the owner, 2026-12-04: reels and stats are per game, never across a
-// pitch): the newest game's reel is the pitch's `reel` item, as before; an earlier
-// game's is its own `reel#<n>`, started with `n` so the reel function reads `game#<n>`.
-for (const kind of STORES)
-  test(`${kind}: reel: each game of a pitch has its own`, async () => {
-    const h = harness(kind);
-    const one = matchPushes({ n: 1 });
-    for (const p of [one.start, ...one.acts, one.keep]) await h.push(p);
-    // game 1 is the newest: asking with n=1 is asking for the pitch's reel
-    const first = await h.post("/reel", { pitch: CODE, n: 1 });
-    assert.equal(first.json.v, T0);
-    assert.equal(first.json.reel.state, "rendering");
-    const tag = first.json.reel.tag;
-    assert.deepEqual(h.started, [{ room: CODE, v: T0, tag }]);
-    assert.equal(
-      (await h.post("/reel", { pitch: CODE })).json.reel.state,
-      "rendering",
-    );
-    assert.equal(h.started.length, 1);
-    h.tick(60_000);
-    await h.push(start(2));
-    await h.push(keep(2, REPLAY.log.slice(0, 2), { at: T0 + 60_000 }));
-    await h.push(act(2, 2, { over: true, snap: REPLAY.snap }));
-    // game 2 is the newest now: the pitch's reel is its
-    const second = await h.post("/reel", { pitch: CODE });
-    assert.equal(second.json.v, T0 + 60_000);
-    assert.deepEqual(h.started[1], { room: CODE, v: T0 + 60_000, tag });
-    assert.equal(
-      (await h.post("/reel", { pitch: CODE, n: 2 })).json.v,
-      T0 + 60_000,
-    );
-    assert.equal(h.started.length, 2, "n=2 is the same reel");
-    // game 1 is asked for by its number: its own item and render
-    const again = await h.post("/reel", { pitch: CODE, n: 1, v: T0 });
-    assert.equal(again.json.v, T0);
-    assert.equal(again.json.reel.state, "rendering");
-    assert.deepEqual(h.started[2], { room: CODE, v: T0, tag, n: 1 });
-    assert.equal(
-      (await h.post("/reel", { pitch: CODE, n: 1 })).json.reel.state,
-      "rendering",
-    );
-    assert.equal(h.started.length, 3, "asked again: none more");
-    assert.equal(
-      (await h.post("/reel", { pitch: CODE, n: 1, v: T0 + 60_000 })).json.why,
-      "moved",
-    );
-    assert.deepEqual((await h.post("/reel", { pitch: CODE, n: 3 })).json, {
-      pitch: CODE,
-      v: 0,
-      reel: null,
-      why: "replay",
-    });
-    for (const bad of [0, "x", 10000, 1.5])
-      assert.equal(
-        (await h.post("/reel", { pitch: CODE, n: bad })).status,
-        400,
-        String(bad),
+    assert.ok(lines.length >= 5);
+    for (const l of lines)
+      assert.deepEqual(
+        { outcome: l.outcome, why: l.why },
+        { outcome: "none", why: "unavailable" },
       );
   });
-
-test("the reel function renders an earlier game from its own replay and reel item", async () => {
-  const h = harness("dynamo");
-  const one = matchPushes({ n: 1 });
-  for (const p of [one.start, ...one.acts, one.keep]) await h.push(p);
-  const firstReplay = (await h.replay()).replay;
-  h.tick(60_000);
-  await h.push(start(2));
-  await h.push(keep(2, REPLAY.log.slice(0, 2), { at: T0 + 60_000 }));
-  await h.push(act(2, 2, { over: true, snap: REPLAY.snap }));
-  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
-  assert.equal((await reels.getReplay(CODE)).v, T0 + 60_000);
-  const kept = await reels.getReplay(CODE, 1);
-  assert.equal(kept.v, T0);
-  assert.equal(kept.data, JSON.stringify(firstReplay));
-  const { reel } = (await h.post("/reel", { pitch: CODE, n: 1 })).json;
-  const job = `${T0}-${reel.tag}`;
-  // the pitch's own reel item is not this render's
-  assert.equal(await reels.attemptReel(CODE, job), null);
-  assert.deepEqual(await reels.attemptReel(CODE, job, 1), { tries: 1 });
-  const paths = {
-    wide: `/reels/${CODE}/${job}/wide.mp4`,
-    tall: `/reels/${CODE}/${job}/tall.mp4`,
-    edit: `/reels/${CODE}/${job}/edit.json`,
-  };
-  assert.equal(
-    await reels.finishReel(CODE, job, { state: "done", ...paths }, 1),
-    true,
-  );
-  const done = (await h.post("/reel", { pitch: CODE, n: 1 })).json.reel;
-  assert.equal(done.state, "done");
-  assert.equal(done.wide, paths.wide);
-  // game 2's reel is not made by it
-  assert.equal(
-    (await h.post("/reel", { pitch: CODE })).json.reel.state,
-    "rendering",
-  );
-});
 
 // A checked share as the renderer answers it: the fixture played against the computer.
 function checkedShare() {
@@ -1671,7 +1555,7 @@ for (const kind of STORES)
     );
   });
 
-// ---------- what the pitch pages and the reel function read ----------
+// ---------- what the pitch pages read ----------
 
 test("a failed replay read gives no classification for pitch admission", async () => {
   const h = harness("memory", {
@@ -1690,7 +1574,7 @@ test("a failed replay read gives no classification for pitch admission", async (
   );
 });
 
-test("the pitch pages read the api's records: in play, over with its replay and reel, a share against the computer", async () => {
+test("the pitch pages read the api's records: in play, over with its replay, a share against the computer", async () => {
   const h = harness("dynamo", {
     checkShare: async () => checkedShare(),
   });
@@ -1718,33 +1602,6 @@ test("the pitch pages read the api's records: in play, over with its replay and 
   assert.deepEqual(s.match, { n: 1, hash: REPLAY.hash });
   assert.match(previewOf(s).description, /Watch the replay\.$/);
 
-  // the reel: asked through the api, rendered by the reel function's adapters
-  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
-  const kept = await reels.getReplay(CODE);
-  assert.equal(kept.v, T0);
-  assert.equal(kept.data, JSON.stringify((await h.replay()).replay));
-  const { reel } = (await h.post("/reel", { pitch: CODE })).json;
-  const job = `${T0}-${reel.tag}`;
-  assert.deepEqual(await reels.attemptReel(CODE, job), { tries: 1 });
-  const wide = `/reels/${CODE}/${job}/wide.mp4`;
-  assert.equal(
-    await reels.finishReel(CODE, job, {
-      state: "done",
-      wide,
-      tall: "/t",
-      edit: "/e",
-    }),
-    true,
-  );
-  s = await page();
-  assert.deepEqual(s.reel, { wide });
-  assert.match(previewOf(s).description, /Watch the highlights\.$/);
-  // the api says so too
-  assert.equal(
-    (await h.post("/reel", { pitch: CODE })).json.reel.state,
-    "done",
-  );
-
   // a rematch in play shows the rematch
   await h.push(start(2));
   await h.push(act(2, 1));
@@ -1764,11 +1621,10 @@ test("the pitch pages read the api's records: in play, over with its replay and 
 });
 
 // The replay window (src/replay/window.js; the owner, 2026-12-04): a kept replay plays
-// for 28 days after its match ended; then the api answers the result alone, no new reel
-// is started, a reel already made is still answered, and the pitch's link shows the
-// result. The records themselves stay a year.
+// for 28 days after its match ended; then the api answers the result alone and the
+// pitch's link shows the result. The records themselves stay a year.
 for (const kind of ["memory", "dynamo"])
-  test(`a replay past its 28 days: the result alone, no new reel, a made reel kept (${kind})`, async () => {
+  test(`a replay past its 28 days: the result alone (${kind})`, async () => {
     const h = harness(kind);
     const m = matchPushes();
     for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
@@ -1801,13 +1657,6 @@ for (const kind of ["memory", "dynamo"])
           l.outcome === "expired",
       ),
     );
-    // no render is started for it
-    const before = h.started.length;
-    const r = (await h.post("/reel", { pitch: CODE })).json;
-    assert.equal(r.reel, null);
-    assert.equal(r.why, "expired");
-    assert.equal(h.started.length, before);
-
     // the pitch's link: the result, no replay; still there within the year
     if (kind === "dynamo") {
       const s = pitchState({
@@ -1820,74 +1669,6 @@ for (const kind of ["memory", "dynamo"])
       assert.doesNotMatch(previewOf(s).description, /Watch the replay/);
     }
   });
-
-test("a reel made inside the window is still answered after it", async () => {
-  const h = harness("dynamo");
-  const m = matchPushes();
-  for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
-  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
-  const { reel } = (await h.post("/reel", { pitch: CODE })).json;
-  const job = `${T0}-${reel.tag}`;
-  await reels.attemptReel(CODE, job);
-  const wide = `/reels/${CODE}/${job}/wide.mp4`;
-  await reels.finishReel(CODE, job, {
-    state: "done",
-    wide,
-    tall: "/t",
-    edit: "/e",
-  });
-  h.tick(REPLAY_MS + 1);
-  const done = (await h.post("/reel", { pitch: CODE })).json;
-  assert.equal(done.reel.state, "done");
-  assert.equal(done.reel.wide, wide);
-  const s = pitchState({ ...(await readPitch(h.item, CODE)), now: h.now() });
-  assert.equal(s.replay, false);
-  assert.deepEqual(s.reel, { wide });
-  assert.match(previewOf(s).description, /Watch the highlights\.$/);
-});
-
-// The renderer's side over the api's records (backend/reels/aws.mjs on pitch# keys): a
-// render that dies is taken over once stale, keeping its tries, and is failed after two;
-// a takeover the day's cap refuses gives the item back as it was.
-test("reels on the api's records: stale takeovers keep the tries, two at most, then failed", async () => {
-  const h = harness("dynamo");
-  const m = matchPushes();
-  for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
-  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
-  const first = (await h.post("/reel", { pitch: CODE })).json.reel;
-  const job = `${T0}-${first.tag}`;
-  assert.deepEqual(await reels.attemptReel(CODE, job), { tries: 1 });
-  h.tick(LIMITS.reelStaleMs + 1000);
-  assert.equal(
-    (await h.post("/reel", { pitch: CODE })).json.reel.state,
-    "rendering",
-  );
-  assert.equal(h.started.length, 2);
-  assert.deepEqual(await reels.attemptReel(CODE, job), { tries: 2 });
-  h.tick(LIMITS.reelStaleMs + 1000);
-  assert.equal(
-    (await h.post("/reel", { pitch: CODE })).json.reel.state,
-    "failed",
-  );
-  assert.equal(h.started.length, 2);
-  assert.equal(h.fake.items.get(`pitch#${CODE}|reel`).tries, 2);
-});
-
-test("reels on the api's records: a takeover the day's cap refuses keeps the item and its tries", async () => {
-  const h = harness("dynamo", { limits: { ...LIMITS, reelsPerDay: 1 } });
-  const m = matchPushes();
-  for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
-  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
-  const first = (await h.post("/reel", { pitch: CODE })).json.reel;
-  await reels.attemptReel(CODE, `${T0}-${first.tag}`);
-  const before = h.fake.items.get(`pitch#${CODE}|reel`);
-  h.tick(LIMITS.reelStaleMs + 1000);
-  assert.equal((await h.post("/reel", { pitch: CODE })).json.why, "busy");
-  const after = h.fake.items.get(`pitch#${CODE}|reel`);
-  assert.equal(after.tries, 1);
-  assert.equal(after.at, before.at);
-  assert.equal(h.started.length, 1);
-});
 
 for (const kind of STORES)
   test(`${kind}: open: the pitch made, by its host, for the link's preview; a later pitch on the code wins`, async () => {
@@ -1933,27 +1714,17 @@ for (const kind of STORES)
     assert.equal((await h.push(open(42, MADE + 3))).status, 400);
   });
 
-test("the pages and reels are refused nothing the roles do not allow: they read only the fields they name", async () => {
+test("the pages are refused nothing their role does not allow: they read only the fields they name", async () => {
   const h = harness("dynamo");
   const m = matchPushes();
   for (const p of [m.start, ...m.acts, m.keep]) await h.push(p);
   h.fake.calls.length = 0;
   await readPitch(h.item, CODE);
-  const reels = reelStore({ client: h.fake, table: "rooms", now: h.now });
-  await reels.getReplay(CODE);
   for (const { op, input } of h.fake.calls) {
     assert.equal(op, "GetCommand");
     assert.match(input.Key.pk, /^pitch#/);
     assert.ok(input.ProjectionExpression, "every read names its fields");
   }
-  // what the reel function may read of the replay item (infra/site.json ReelsRole)
-  const reelRead = h.fake.calls.at(-1).input;
-  assert.deepEqual(Object.values(reelRead.ExpressionAttributeNames).sort(), [
-    "exp",
-    "s",
-    "v",
-    "z",
-  ]);
 });
 
 test("share end to end: a real match through the real check, kept by the api, read by the pages", async () => {
@@ -1989,10 +1760,6 @@ test("share end to end: a real match through the real check, kept by the api, re
   const kept = await h.replay(got.json.code);
   assert.equal(kept.sealed, true);
   assert.equal(kept.replay.log.length, played.log.length);
-  // and the shared code asks for a reel
-  const reel = (await h.post("/reel", { pitch: got.json.code })).json;
-  assert.equal(reel.reel?.state, "rendering", JSON.stringify(reel));
-  assert.equal(h.started[0].room, got.json.code);
 });
 
 // ---------- the Lambda entry ----------

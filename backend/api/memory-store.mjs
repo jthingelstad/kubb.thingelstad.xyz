@@ -3,8 +3,7 @@
 // `items` is the table, keyed "<pk>|<sk>", values as DynamoDB would hold them (snapshots
 // and replays as text rather than gzipped).
 
-import { REEL_TRIES } from "../reels/tag.mjs";
-import { gameKey, gameLine, halfKey, reelKey, withSnap } from "./push.mjs";
+import { gameKey, gameLine, halfKey, withSnap } from "./push.mjs";
 
 function replayOf(r) {
   if (!r || !r.v || !r.s || !r.z) return null;
@@ -210,47 +209,6 @@ export function memoryStore({ now = Date.now } = {}) {
         c: (games.c ?? 0) + 1,
       });
       return "listed";
-    },
-
-    async getReel(code, { n = null } = {}) {
-      const r = get(`pitch#${code}`, reelKey(n));
-      return r ? { ...r } : null;
-    },
-    async putReel(
-      code,
-      { v, tag, job, at, exp, tries = 0 },
-      { staleBefore, n = null },
-    ) {
-      const had = get(`pitch#${code}`, reelKey(n));
-      const may =
-        !had ||
-        had.v < v ||
-        (had.v === v && had.tag !== tag) ||
-        (had.job === job &&
-          had.state === "rendering" &&
-          had.at < staleBefore &&
-          had.tries === tries &&
-          had.tries < REEL_TRIES);
-      if (!may) return false;
-      put(`pitch#${code}`, reelKey(n), {
-        v,
-        tag,
-        job,
-        state: "rendering",
-        at,
-        tries,
-        exp,
-      });
-      return true;
-    },
-    async dropReel(code, job, { at = null, n = null } = {}) {
-      const had = items.get(`pitch#${code}|${reelKey(n)}`);
-      if (!had || had.job !== job) return;
-      if (at != null) had.at = at;
-      else del(`pitch#${code}`, reelKey(n));
-    },
-    async countReel(day, cap, exp) {
-      return count(`reels#${day}`, cap, exp);
     },
 
     async getShare(hash) {

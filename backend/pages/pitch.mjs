@@ -13,7 +13,6 @@
 // Nothing here imports src/site/site.mjs (it reads a file at load, which the
 // package does not carry); tests/pages checks these two against it.
 import { gunzipSync } from "node:zlib";
-import { reelPath } from "../reels/tag.mjs";
 import { NAMES } from "../pitch-server/names.mjs";
 import { typedShown } from "../typed-shown.mjs";
 import { shownPitchName } from "../pitch-shown.mjs";
@@ -106,7 +105,7 @@ const unverified = (shown) => ({
 //   { state: "none" }
 //   { state: "playing", v, teams: { A, B }, turn, pieces }
 //   { state: "over", v, teams, turn, winner: "A" | "B" | null, how, replay, pieces,
-//     match: { n, hash }, reel: { wide } | null, computer: { side, level } | null,
+//     match: { n, hash }, computer: { side, level } | null,
 //     verified }
 //
 // verified: the result is this match's verified kept replay's (`verified` above), and
@@ -128,17 +127,12 @@ const unverified = (shown) => ({
 // it (a shared match, backend/api/API.md "share", or a pitch where one side was the
 // computer); null otherwise.
 //
-// reel: the kept replay's finished highlight reel ({ wide: site path }), or null;
-// shown beside this match's own kept replay (docs/REEL.md, backend/api/API.md "reel"),
-// for as long as the record lives: a reel is a video and needs no engine.
-//
 // replay: true while this match's kept replay can be watched; false once it is past the
 // replay window (src/replay/window.js, judged at `now`, epoch ms; without `now` the
 // window is not applied), when the link shows the result alone.
 export function pitchState({
   state = null,
   kept = null,
-  reel = null,
   open = null,
   place = null,
   now = null,
@@ -158,10 +152,9 @@ export function pitchState({
         ...(own ? { ...own, verified: true } : unverified(shown)),
         state: "over",
         v,
-        ...withReel(
+        ...withReplay(
           sameMatch(kept, state),
           watchable(sameMatch(kept, state)),
-          reel,
         ),
         match: { n: state.n ?? null, hash: state.hash ?? null },
         computer: computerOf(state),
@@ -175,7 +168,7 @@ export function pitchState({
       ...(verified(kept) ? { ...last, verified: true } : unverified(last)),
       state: "over",
       v: finite(kept.v) ? kept.v : 0,
-      ...withReel(true, watchable(true), reel),
+      ...withReplay(true, watchable(true)),
       match: { n: kept.n ?? null, hash: kept.hash ?? null },
       computer: computerOf(kept),
     });
@@ -264,12 +257,10 @@ function withBot(s) {
   };
 }
 
-const withReel = (own, replay, reel) => ({
+const withReplay = (own, replay) => ({
   replay,
   // this match's replay was kept and is past the window: the link shows the result
   ...(own && !replay ? { expired: true } : {}),
-  reel:
-    own && reel && typeof reel.wide === "string" ? { wide: reel.wide } : null,
 });
 
 // A finished match's result as its link shows it once the replay has expired: the
@@ -289,29 +280,12 @@ export function resultOf(kept) {
   };
 }
 
-// The kept replay's highlight reel, when it is done and is this replay's (the same
-// version): { wide } or null. Anything that fails is no reel.
-async function readReel(item, code, keptV) {
-  try {
-    const r = await item(`pitch#${code}`, "reel", [
-      "v",
-      "state",
-      "wide",
-      "exp",
-    ]);
-    if (!r || r.state !== "done" || r.v !== keptV) return null;
-    return reelPath(r.wide, code)?.format === "wide" ? { wide: r.wide } : null;
-  } catch {
-    return null;
-  }
-}
-
 const unzip = (z) => gunzipSync(Buffer.from(z)).toString();
 
 // What pitchState needs of one pitch, through item(pk, sk, fields), a GetItem that
 // answers null for an item missing or expired (backend/pages/main.mjs): the state,
-// and beside a finished match (or with no state) the kept replay's small fields, and
-// beside this match's own replay its reel. A match in play costs one read.
+// and beside a finished match (or with no state) the kept replay's small fields. A
+// match in play costs one read.
 // An item as the reader keeps it (backend/pages/main.mjs), `now` in epoch seconds: one
 // whose `exp` has passed is gone (DynamoDB deletes it late). A pitch's record (`place`,
 // 3.0) lasts and has no `exp`, so its read asks for none: it is kept as it comes.
@@ -323,7 +297,7 @@ export function liveItem(sk, item, now) {
 }
 
 // The page's load(code) over the two tables: `get(table, { pk, sk }, fields)` reads one
-// item. The pitch's state, open record, replays and reels are in `table` (the pitches
+// item. The pitch's state, open record and replays are in `table` (the pitches
 // table); its record, sk "place", in `accounts` (the api's accounts table). Without
 // `accounts` the pitch has no record here and previews unnamed.
 export function pitchLoader({
@@ -380,7 +354,7 @@ export async function readPitch(item, code, { place: placeItem = item } = {}) {
   // until its new pitch's first start; an `open` for a later `made` wins (openOf).
   // `open` is read beside the kept replay, in the same round trip: a match in play
   // costs the one read it always did; a finished pitch, or one with nothing on it, one
-  // GetItem more than before (state, then open and replay together, then a reel), at
+  // GetItem more than before (state, then open and replay together), at
   // no more waiting. (An in-play state is not retained under a reused code: it
   // expires 48 hours after its last push, and the pitch is wiped only 30 days after
   // its last change.)
@@ -426,13 +400,7 @@ export async function readPitch(item, code, { place: placeItem = item } = {}) {
       : null;
   if (pitchState({ state, kept, open, place }).state === "waiting")
     return { state, kept, open, place };
-  const own = pitchState({ state, kept }).replay; // this match's own (no window)
-  return {
-    state,
-    kept,
-    open,
-    reel: own ? await readReel(item, code, kept.v) : null,
-  };
+  return { state, kept, open };
 }
 
 // What a snapshot shows; `names` ({ A, B } from the match's start info) only where
@@ -603,7 +571,7 @@ export function previewOf(s) {
   if (s.verified === false)
     return {
       title: `${vs} · ${SITE_NAME}`,
-      description: `The match is over.${s.replay ? " Watch the replay." : ""}${s.reel ? " Watch the highlights." : ""}`,
+      description: `The match is over.${s.replay ? " Watch the replay." : ""}`,
       line: `Over${s.replay ? " · tap to watch" : ""}`,
       teams: s.teams,
       alt: `${vs}, the match is over: a Kubb pitch from above`,
@@ -614,14 +582,14 @@ export function previewOf(s) {
     : `Over after ${turns(s.turn)}.`;
   return {
     title: `${vs} · ${SITE_NAME}`,
-    description: `Final: ${result}${s.replay ? " Watch the replay." : ""}${s.reel ? " Watch the highlights." : ""}`,
+    description: `Final: ${result}${s.replay ? " Watch the replay." : ""}`,
     line: `${won ? `${won} won` : "Over"} · ${turns(s.turn)}${s.replay ? " · tap to watch" : ""}`,
     teams: s.teams,
     alt: `${vs}, final: ${result} The pitch from above as the match ended`,
   };
 }
 
-// A match against the computer says so, naming the bot by its level (docs/REEL.md "Links
+// A match against the computer says so, naming the bot by its level (docs/CHECKS.md "Links
 // and share tags"; the computer's side is "<Level> Bot", withBot): "Mighty Maple won,
 // against Club Bot, in 9 turns." or "Pro Bot won, against Mighty Maple, in 9 turns." A
 // computer side under a name of its own keeps it, with the bot beside it: "Lucky Larch
@@ -727,24 +695,6 @@ export function injectPreview(html, { code, s, path, embed = false }) {
       (tag) =>
         `<meta property="og:url" content="${PLAY_ORIGIN}${path}">\n${tag}`,
     );
-    // A finished reel: the wide MP4 for services that play a video in the card. The
-    // image stays for those that do not. The embed is a player already: no video.
-    if (!embed && s.reel?.wide) {
-      const video = `${PLAY_ORIGIN}${s.reel.wide}`;
-      const tags = [
-        ["og:video", video],
-        ["og:video:secure_url", video],
-        ["og:video:type", "video/mp4"],
-        ["og:video:width", "1920"],
-        ["og:video:height", "1080"],
-      ]
-        .map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`)
-        .join("\n");
-      out = out.replace(
-        metaRe("property", "og:image:alt"),
-        (tag) => `${tag}\n${tags}`,
-      );
-    }
   }
   // A pitch that is there (made, in play or over) offers the app; a code with nothing
   // on it is a solo match or a host's new pitch, and the embed is in another site's

@@ -1,6 +1,6 @@
 // The reel function's badges jobs (backend/reels/badges.mjs, backend/api/API.md "Badges")
 // on the engine itself: a match on one device (tests/fixtures/solo-3.0-seed2.json, a
-// person against the Club bot, played by tools/reel/solo.mjs on engine 3.0.0) gives its
+// person against the Club bot, played by tools/solo-match.mjs on engine 3.0.0) gives its
 // seats' facts, the person's counted; a cut log, an engine not carried
 // or one before badges are refused; the event logs no name.
 import assert from "node:assert/strict";

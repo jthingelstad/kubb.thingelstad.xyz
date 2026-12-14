@@ -1,6 +1,6 @@
 // "<Level> Bot" for the computer's side in what the servers draw and write (Throwing
 // Wood 2.1.2, the plan's "Club Bot" everywhere): the pitch page and its share card
-// (backend/pages) and the highlight reel (backend/reels). The engine still names a side
+// (backend/pages) and the bot's side of a shared match (backend/reels). The engine still names a side
 // the computer plays alone "Computer" (its default, which names.check takes, and which a
 // shared match against the computer must carry: backend/reels/check.mjs); only the words
 // shown change.

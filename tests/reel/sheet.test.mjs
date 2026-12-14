@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { Engine } from "../../src/engine/index.js";
 import { useRoomEngine } from "../../src/net/lobby.js";
 import { bundleLua } from "../../tools/lua-bundle.mjs";
-import { playSolo, soloSetup } from "../../tools/reel/solo.mjs";
+import { playSolo, soloSetup } from "../../tools/solo-match.mjs";
 import { sheetOf } from "../../backend/reels/sheet.mjs";
 import engineInfo from "../../vendor/engine.json" with { type: "json" };
 

@@ -1,38 +1,29 @@
-// The reel function on AWS (kubb-xyz-site-reels): one render a call, invoked
-// asynchronously by the api function with { room, v, tag }, one check of a shared
-// match against the computer, invoked synchronously with { check: g }, or one check of
-// a finished pitch match's result, invoked synchronously with { verify: <its kept
-// replay with its final snapshot, JSON text> } (docs/REEL.md, backend/api/API.md
-// "Verified results"), or one badges job, synchronously with { badges: job } (API.md
-// "Badges": a match's facts, or players' badges counted), or one game's score sheet,
-// synchronously with { sheet: <kept replay or one-device recording> } (API.md "A game's
-// score sheet"). The work is job.mjs, check.mjs, verify.mjs and sheet.mjs; this file is the
-// adapters and the package's own files. A check reads and writes nothing: it answers.
+// The reel function on AWS (kubb-xyz-site-reels; its name is from the highlight reels it
+// once rendered, which went in web 3.0.24: docs/CHECKS.md). It carries the engines and
+// answers the api function, which waits for each answer: one check of a shared match
+// against the computer, { check: g }; one check of a finished pitch match's result,
+// { verify: <its kept replay with its final snapshot, JSON text> } (backend/api/API.md
+// "Verified results"); one badges job, { badges: job } (API.md "Badges": a match's
+// facts, or players' badges counted); or one game's score sheet, { sheet: <kept replay
+// or one-device recording> } (API.md "A game's score sheet"). The work is check.mjs,
+// verify.mjs, badges.mjs and sheet.mjs; this file is the adapters and the package's own
+// engines. It reads and writes nothing: it answers. Anything else is refused.
 //
-//   TABLE         the pitches table: GetItem on the kept replay, UpdateItem on the reel item
-//   SITE_BUCKET   the site bucket: PutObject under reels/
-//   REEL_ENGINES  the engine major.minors this function renders ("0.7", "0.8,0.7")
-//   FFMPEG        the encoder (/opt/bin/ffmpeg, from the function's layer)
+//   REEL_ENGINES  the engine major.minors this function carries ("0.7", "0.8,0.7")
 //
 // tools/reels-bundle.mjs packages this with one Lua bundle per engine the site carries
-// (engines/<major.minor>.json: { engine, sources }), the faces, the knock takes,
-// wasmoon and @napi-rs/canvas (its linux-arm64 binary) beside it. A match is rendered
-// or checked on its own engine (docs/ENGINES.md); an engine's bundle is read the first
+// (engines/<major.minor>.json: { engine, sources }) and wasmoon beside it. A match is
+// checked on its own engine (docs/ENGINES.md); an engine's bundle is read the first
 // time a match of it comes, and kept.
-import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient } from "@aws-sdk/lib-dynamodb";
-import { S3Client } from "@aws-sdk/client-s3";
+
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { logLine } from "../log.mjs";
-import { reelStore, s3Uploader } from "./aws.mjs";
 import { carriedLookup } from "./carried.mjs";
 import { checkShare } from "./check.mjs";
 import { verifyMatch } from "./verify.mjs";
 import { runBadges } from "./badges.mjs";
 import { sheetOf } from "./sheet.mjs";
-import { runReel } from "./job.mjs";
-import { renderReel } from "./render.mjs";
 import { majorMinor, parseEngines } from "./tag.mjs";
 
 const here = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
@@ -62,18 +53,6 @@ export function packageEngines(dir = here("engines")) {
   };
   carried.list = () => [...names];
   return carried;
-}
-
-// The package's files: its engines, the faces, the knock takes.
-export function packageAssets() {
-  return {
-    carried: packageEngines(),
-    assets: {
-      display: here("fonts/LondrinaSolid-Black.ttf"),
-      label: here("fonts/inter-latin-wght-normal.woff2"),
-      sounds: here("sounds"),
-    },
-  };
 }
 
 // A check, answered to the api function that waits for it. Logged: the step that
@@ -200,64 +179,24 @@ export async function sheetHandler(
   return out;
 }
 
-let assets = null;
-let ready = null;
+// Each job reads the package's engines the first time one comes.
+let carried = null;
+const JOBS = [
+  ["badges", badgesHandler],
+  ["sheet", sheetHandler],
+  ["verify", verifyHandler],
+  ["check", checkHandler],
+];
 export async function handler(event) {
-  if (event && typeof event === "object" && "badges" in event) {
-    assets ??= packageAssets();
-    return badgesHandler(event, {
-      carried: assets.carried,
-      engines: parseEngines(process.env.REEL_ENGINES),
-    });
-  }
-  if (event && typeof event === "object" && "sheet" in event) {
-    assets ??= packageAssets();
-    return sheetHandler(event, {
-      carried: assets.carried,
-      engines: parseEngines(process.env.REEL_ENGINES),
-    });
-  }
-  if (event && typeof event === "object" && "verify" in event) {
-    assets ??= packageAssets();
-    return verifyHandler(event, {
-      carried: assets.carried,
-      engines: parseEngines(process.env.REEL_ENGINES),
-    });
-  }
-  if (event && typeof event === "object" && "check" in event) {
-    assets ??= packageAssets();
-    return checkHandler(event, {
-      carried: assets.carried,
-      engines: parseEngines(process.env.REEL_ENGINES),
-    });
-  }
-  ready ??= (() => {
-    assets ??= packageAssets();
-    return {
-      carried: assets.carried,
-      store: reelStore({
-        client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
-        table: process.env.TABLE,
-      }),
-      upload: s3Uploader({
-        s3: new S3Client({}),
-        bucket: process.env.SITE_BUCKET,
-      }),
-      render: ({ replay, code, game, out, sources }) =>
-        renderReel({
-          replay,
-          code,
-          game,
-          out,
-          sources,
-          assets: assets.assets,
-          log: (line) => console.log(line),
-        }),
-    };
-  })();
-  return runReel({
-    input: event,
+  const job =
+    event && typeof event === "object"
+      ? JOBS.find(([key]) => key in event)
+      : null;
+  // a render's { room, v, tag } from before web 3.0.24, or anything else: no job here
+  if (!job) throw new Error("not a job this function does");
+  carried ??= packageEngines();
+  return job[1](event, {
+    carried,
     engines: parseEngines(process.env.REEL_ENGINES),
-    ...ready,
   });
 }

@@ -14,8 +14,9 @@
 //                    push function checks pushes with it, the site function signs its read
 //                    of the pitch server's GET /live with it (API.md "The list of
 //                    pitches"); absent on the site function, the list has no live read
-//   REELS_FUNCTION, REEL_ENGINES   the highlight reel function's ARN and the engine
-//                    major.minors it renders; without both, reels and shares are
+//   REELS_FUNCTION, REEL_ENGINES   the reel function's ARN and the engine major.minors
+//                    it carries (it checks; the reels it once rendered are gone:
+//                    docs/CHECKS.md); without both, shares and score sheets are
 //                    unavailable, and the push function makes no verdicts on results
 //   AWS_LAMBDA_FUNCTION_NAME   Lambda's own: the push function asks itself to verify a
 //                    finished match's result (API.md "Verified results")
@@ -242,21 +243,6 @@ export function secretsManagerReader(secretId) {
   };
 }
 
-// Asks the reel function for one render, asynchronously ("Event").
-export function lambdaReelStarter({ client, functionName }) {
-  return async function startReel({ room, v, tag }) {
-    const out = await client.send(
-      new InvokeCommand({
-        FunctionName: functionName,
-        InvocationType: "Event",
-        Payload: Buffer.from(JSON.stringify({ room, v, tag })),
-      }),
-    );
-    if (out.StatusCode !== 202)
-      throw new Error(`reel invoke answered ${out.StatusCode}`);
-  };
-}
-
 // Asks this function to verify a finished match's result, asynchronously ("Event"):
 // the event { verify: { pitch, made, n } }, which `handler` hands to the api's verify.
 export function lambdaVerifyStarter({ client, functionName }) {
@@ -438,12 +424,6 @@ export function handler(event) {
             })
           : null,
         backupReplay: s3 ? s3Replays({ client: s3, bucket }) : null,
-        startReel: reels
-          ? lambdaReelStarter({
-              client: new LambdaClient({ maxAttempts: 2 }),
-              functionName: process.env.REELS_FUNCTION,
-            })
-          : null,
         checkShare: reels
           ? lambdaShareChecker({
               client: new LambdaClient({ maxAttempts: 1 }),

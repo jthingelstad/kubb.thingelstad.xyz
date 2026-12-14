@@ -2,9 +2,9 @@
 // stand-in (tools/pitch-dev.mjs): the reel function's own check
 // (backend/reels/check.mjs), on each match's own engine among this checkout's
 // (docs/ENGINES.md), with the same wait as on AWS; and its verification of a finished
-// pitch match (backend/reels/verify.mjs, API.md "Verified results"). `npm run dev`
-// renders no reels. Badges' jobs (backend/reels/badges.mjs) and a game's score sheet
-// (backend/reels/sheet.mjs) run here too.
+// pitch match (backend/reels/verify.mjs, API.md "Verified results"). Badges' jobs
+// (backend/reels/badges.mjs) and a game's score sheet (backend/reels/sheet.mjs) run
+// here too.
 import { LIMITS } from "../backend/api/checks.mjs";
 import { ShareBusy } from "../backend/api/core.mjs";
 import { checkShare } from "../backend/reels/check.mjs";

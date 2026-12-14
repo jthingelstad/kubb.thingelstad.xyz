@@ -1,4 +1,4 @@
-// The renderer's check of a finished pitch match before its result is shown (backend/api
+// The reel function's check of a finished pitch match before its result is shown (backend/api
 // API.md "Verified results"). The api function asks with the match's kept replay, its
 // final snapshot as `snap` (the replay item as `replay?pitch=` serves it), and waits;
 // this plays the match again on the engine it was played on and answers. It reads and

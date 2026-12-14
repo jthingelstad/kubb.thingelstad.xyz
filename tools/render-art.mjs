@@ -1,7 +1,7 @@
 // The avatars and badge icons (2.1.2; the owner, 2026-12-09: "renders of the engine's
 // own pieces and scenes", nothing drawn by hand). Each picture is a few of the engine's
 // pieces posed on a scene's own ground, filmed by the engine's camera and drawn by the
-// game's renderer (src/render/world.js through Stage, the reel's path on
+// game's renderer (src/render/world.js through Stage, on
 // @napi-rs/canvas): the pieces, sets and paint are the newest carried engine's
 // (`wood.piece`, `wood.sets`, `wood.palette` as the renderer takes them), the camera is
 // the engine's core/camera (`lookAt`, then `fit` to the pieces), and the scenes and
@@ -140,7 +140,7 @@ function engineCamera(E, eye, at, points, box) {
   return JSON.parse(E.camera(JSON.stringify({ eye, at, points, box })));
 }
 
-// A scene's ground and the surface and set it decides (a match on it, as the reel
+// A scene's ground and the surface and set it decides (a match on it, as a game
 // opens one), fetched once a run.
 async function sceneGround(E, id, cache) {
   if (!cache.has(id)) {

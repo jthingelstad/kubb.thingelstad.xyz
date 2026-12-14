@@ -5,10 +5,12 @@
 // aims and stands, the way the iPhone's synthetic fixtures do; the throw itself goes
 // through the dial, so it is a pointer throw with verdicts, not a scripted one.
 //
-//   node tools/reel/solo.mjs 5 9                 write build/reel/matches/solo-<n>.json
-//   node tools/reel/solo.mjs --level beginner 3  both sides at that level (club by default)
+//   node tools/solo-match.mjs 5 9                 write build/solo-matches/solo-<n>.json
+//   node tools/solo-match.mjs --level beginner 3  both sides at that level (club by default)
 //
-// The file is what a phone keeps of a solo match today (docs/REEL.md "The iPhone"): the
+// The tests' shared and checked matches are played here (tests/reel/, tests/api/), and
+// so is tests/fixtures/solo-<mm>-seed2.json when an engine sync writes it afresh
+// (docs/ENGINES.md). The file is what a phone keeps of a solo match today: the
 // first snapshot and every action, no hashes. `end` is what the device would claim: the
 // winner and the number of throws (and the hash after the last action, which a device
 // that renamed its side before sending would not claim). The script replays the file
@@ -19,11 +21,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Engine } from "../../src/engine/index.js";
-import { useRoomEngine } from "../../src/net/lobby.js";
-import { bundleLua } from "../lua-bundle.mjs";
+import { Engine } from "../src/engine/index.js";
+import { useRoomEngine } from "../src/net/lobby.js";
+import { bundleLua } from "./lua-bundle.mjs";
 
-export const OUT = "build/reel/matches";
+export const OUT = "build/solo-matches";
 
 // The iPhone's startSolo setup (SoloPitch.swift), with a fixed date.
 export function soloSetup(seed, opts = {}) {
@@ -195,7 +197,7 @@ export async function verifySolo(sub, sources = bundleLua()) {
     cpuThrows,
     cpuForged,
     hash,
-    // a device that renamed its side before sending claims no hash (docs/REEL.md)
+    // a device that renamed its side before sending claims no hash (docs/CHECKS.md)
     matches:
       (sub.end.hash == null || hash === sub.end.hash) &&
       (need.winner?.winner ?? null) === sub.end.winner &&
@@ -214,7 +216,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     .filter(Number.isFinite);
   if (!seeds.length) {
     console.error(
-      "usage: node tools/reel/solo.mjs [--level beginner|club|pro] <seed> [<seed> ...]",
+      "usage: node tools/solo-match.mjs [--level beginner|club|pro] <seed> [<seed> ...]",
     );
     process.exit(2);
   }

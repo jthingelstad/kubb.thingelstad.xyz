@@ -17,7 +17,7 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^[A-Za-z0-9_.-]+$",
-      "Description": "The table the pages and reel functions read: the pitches table (stack throwing-wood-pitches output TableName). Empty leaves both functions out."
+      "Description": "The table the pages function reads: the pitches table (stack throwing-wood-pitches output TableName). Empty leaves the pages and reel functions out."
     },
     "AccountsTable": {
       "Type": "String",
@@ -29,19 +29,13 @@
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^reels/[0-9a-f]{64}\\.zip$",
-      "Description": "The highlight reel function's package in the code bucket (tools/reels-bundle.mjs). Empty leaves the reel function out."
-    },
-    "ReelsLayerKey": {
-      "Type": "String",
-      "Default": "",
-      "AllowedPattern": "^$|^reels/ffmpeg-[0-9a-f]{64}\\.zip$",
-      "Description": "The reel function's ffmpeg layer in the code bucket (tools/reels-bundle.mjs, pinned in infra/reels-pins.json). Empty leaves the reel function out."
+      "Description": "The reel function's package in the code bucket (tools/reels-bundle.mjs). It checks shared matches, results, badges and score sheets. Empty leaves it out."
     },
     "ReelEngines": {
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^[0-9]{1,4}\\.[0-9]{1,4}(,[0-9]{1,4}\\.[0-9]{1,4})*$",
-      "Description": "The engine major.minors the reel function renders (its packaged engine's). Empty leaves the reel function out."
+      "Description": "The engine major.minors the reel function carries (its packaged engines). Empty leaves the reel function out."
     },
     "ApiDomain": {
       "Type": "String",
@@ -78,7 +72,6 @@
     "HasReels": {
       "Fn::And": [
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelsCodeKey" }, ""] }] },
-        { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelsLayerKey" }, ""] }] },
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelEngines" }, ""] }] },
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "PitchTable" }, ""] }] }
       ]
@@ -191,12 +184,6 @@
               "Status": "Enabled",
               "NoncurrentVersionExpiration": { "NoncurrentDays": 30 },
               "ExpiredObjectDeleteMarker": true
-            },
-            {
-              "Id": "ExpireReels",
-              "Status": "Enabled",
-              "Prefix": "reels/",
-              "ExpirationInDays": 366
             }
           ]
         }
@@ -885,7 +872,7 @@
       "Type": "AWS::IAM::Role",
       "Condition": "HasPages",
       "Properties": {
-        "Description": "Pitch pages function: reads a pitch's state, kept replay, reel and record, writes its own logs",
+        "Description": "Pitch pages function: reads a pitch's state, kept replay and record, writes its own logs",
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
           "Statement": [
@@ -1101,7 +1088,7 @@
       "Type": "AWS::IAM::Role",
       "Condition": "HasReels",
       "Properties": {
-        "Description": "Highlight reel function: reads a kept replay, updates its reel item, writes the reel under reels/ in the site bucket and its own logs",
+        "Description": "Reel function: checks shared matches, results, badges and score sheets on their own engines, writes its own logs",
         "AssumeRolePolicyDocument": {
           "Version": "2012-10-17",
           "Statement": [
@@ -1119,62 +1106,6 @@
               "Version": "2012-10-17",
               "Statement": [
                 {
-                  "Sid": "ReadKeptReplay",
-                  "Effect": "Allow",
-                  "Action": "dynamodb:GetItem",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${PitchTable}"
-                  },
-                  "Condition": {
-                    "ForAllValues:StringLike": {
-                      "dynamodb:LeadingKeys": ["pitch#*"]
-                    },
-                    "ForAllValues:StringEquals": {
-                      "dynamodb:Attributes": ["pk", "sk", "v", "z", "s", "exp"]
-                    },
-                    "StringEqualsIfExists": {
-                      "dynamodb:Select": "SPECIFIC_ATTRIBUTES"
-                    }
-                  }
-                },
-                {
-                  "Sid": "UpdateReelItem",
-                  "Effect": "Allow",
-                  "Action": "dynamodb:UpdateItem",
-                  "Resource": {
-                    "Fn::Sub": "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${PitchTable}"
-                  },
-                  "Condition": {
-                    "ForAllValues:StringLike": {
-                      "dynamodb:LeadingKeys": ["pitch#*"]
-                    },
-                    "ForAllValues:StringEquals": {
-                      "dynamodb:Attributes": [
-                        "pk",
-                        "sk",
-                        "job",
-                        "state",
-                        "tries",
-                        "tall",
-                        "wide",
-                        "edit",
-                        "seconds",
-                        "done",
-                        "why"
-                      ]
-                    },
-                    "StringEqualsIfExists": {
-                      "dynamodb:ReturnValues": ["NONE", "UPDATED_NEW"]
-                    }
-                  }
-                },
-                {
-                  "Sid": "WriteReels",
-                  "Effect": "Allow",
-                  "Action": "s3:PutObject",
-                  "Resource": { "Fn::Sub": "${SiteBucket.Arn}/reels/*" }
-                },
-                {
                   "Sid": "OwnLogs",
                   "Effect": "Allow",
                   "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
@@ -1186,27 +1117,12 @@
         ]
       }
     },
-    "ReelsLayer": {
-      "Type": "AWS::Lambda::LayerVersion",
-      "Condition": "HasReels",
-      "Properties": {
-        "LayerName": { "Fn::Sub": "${AWS::StackName}-ffmpeg" },
-        "Description": "Static ffmpeg with libx264 for the reel function (infra/reels-pins.json)",
-        "Content": {
-          "S3Bucket": { "Ref": "CodeBucket" },
-          "S3Key": { "Ref": "ReelsLayerKey" }
-        },
-        "CompatibleArchitectures": ["arm64"],
-        "CompatibleRuntimes": ["nodejs24.x"],
-        "LicenseInfo": "GPL-3.0-or-later"
-      }
-    },
     "ReelsFunction": {
       "Type": "AWS::Lambda::Function",
       "Condition": "HasReels",
       "Properties": {
         "FunctionName": { "Fn::Sub": "${AWS::StackName}-reels" },
-        "Description": "Renders a finished pitch's highlight reel, tall and wide MP4s, from its kept replay",
+        "Description": "Checks shared matches, pitch results, badges and score sheets on the engine each was played on",
         "Runtime": "nodejs24.x",
         "Architectures": ["arm64"],
         "Handler": "index.handler",
@@ -1214,7 +1130,6 @@
           "S3Bucket": { "Ref": "CodeBucket" },
           "S3Key": { "Ref": "ReelsCodeKey" }
         },
-        "Layers": [{ "Ref": "ReelsLayer" }],
         "MemorySize": 3008,
         "Timeout": 300,
         "ReservedConcurrentExecutions": 2,
@@ -1224,23 +1139,8 @@
           "LogFormat": "JSON"
         },
         "Environment": {
-          "Variables": {
-            "TABLE": { "Ref": "PitchTable" },
-            "SITE_BUCKET": { "Ref": "SiteBucket" },
-            "REEL_ENGINES": { "Ref": "ReelEngines" },
-            "FFMPEG": "/opt/bin/ffmpeg"
-          }
+          "Variables": { "REEL_ENGINES": { "Ref": "ReelEngines" } }
         }
-      }
-    },
-    "ReelsInvokeConfig": {
-      "Type": "AWS::Lambda::EventInvokeConfig",
-      "Condition": "HasReels",
-      "Properties": {
-        "FunctionName": { "Ref": "ReelsFunction" },
-        "Qualifier": "$LATEST",
-        "MaximumRetryAttempts": 1,
-        "MaximumEventAgeInSeconds": 900
       }
     }
   },
@@ -1293,11 +1193,11 @@
       "Value": {
         "Fn::If": ["HasReels", { "Fn::GetAtt": ["ReelsFunction", "Arn"] }, ""]
       },
-      "Description": "The highlight reel function the api function invokes; empty while it is off"
+      "Description": "The reel function the api function invokes for its checks; empty while it is off"
     },
     "ReelEngines": {
       "Value": { "Fn::If": ["HasReels", { "Ref": "ReelEngines" }, ""] },
-      "Description": "The engine major.minors the reel function renders; empty while it is off"
+      "Description": "The engine major.minors the reel function carries; empty while it is off"
     },
     "ApiRoute": {
       "Condition": "HasApi",

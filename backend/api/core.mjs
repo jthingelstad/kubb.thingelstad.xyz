@@ -1,7 +1,7 @@
 // The api function: what the pitch server pushes (each start, each action, the kept
 // replay at the end) and the plain HTTPS calls that are not live play (report, game,
 // replay, reel, share). The contract is backend/api/API.md; the design is
-// docs/PITCH-SERVER.md. It knows no Kubb: the renderer checks shared matches, the
+// docs/PITCH-SERVER.md. It knows no Kubb: the reel function checks shared matches, the
 // clients check hashes.
 //
 // Everything runs over injected adapters, so the same code is the Lambda (handler.mjs:
@@ -24,7 +24,6 @@
 //                           pitch's replay when that is match n)
 //               getReplay(code) -> { v, made, n, data, sealed, cpu, level, exp } | null   only a
 //                           replay with both halves (kept and its final snapshot)
-//               getReel, putReel, dropReel, countReel        highlight reels, as before
 //               getShare, keepShare, countShare              shared matches
 //               countRecord(kind, day, { cap, bytesCap, bytes }, exp) -> bool   one more
 //                           stored "game" or "report" on the UTC day's counter (count and
@@ -36,14 +35,13 @@
 //   keepReport({ t, report }), recordGame({ t, game })   as the rooms function kept them
 //   backupReplay({ code, made, n, v, hash, data }) -> "kept" | "had"   a kept replay's
 //                           backup in the games bucket, a year (records.mjs)
-//   startReel({ room, v, tag })                 asks the renderer (asynchronous invoke)
-//   checkShare(g, { vouched }) -> { ok, why?, document, replay }  the renderer's check
+//   checkShare(g, { vouched }) -> { ok, why?, document, replay }  the reel function's check
 //                           (waited for; `vouched`: the signed-in sharer's card name);
 //                           throws a ShareBusy when it could not be had in time
 //   startVerify({ pitch, made, n })   asks this function (the push one) to verify a
 //                           finished match's result, asynchronously (API.md "Verified
 //                           results"); null: no verdicts are made
-//   verifyMatch(data) -> { ok, why?, step? }   the renderer's check of a kept replay with
+//   verifyMatch(data) -> { ok, why?, step? }   the reel function's check of a kept replay with
 //                           its final snapshot (waited for); a ShareBusy when it could
 //                           not be had in time
 //               putChecked(code, { made, n, v, ok }) -> "listed" | "unlisted" | "gone"
@@ -51,7 +49,7 @@
 //                           its line in the list of games (store, above)
 //   readGame(key) -> text | null   a one-device match's recording, as recordGame kept
 //                           it (recordGame answers its key), for its score sheet
-//   renderSheet(input) -> { ok, name, text } | { ok: false, why }   the renderer's score
+//   renderSheet(input) -> { ok, name, text } | { ok: false, why }   the reel function's score
 //                           sheet of a kept replay or a recording (waited for; API.md
 //                           "A game's score sheet")
 //   secret({ scope }) -> string | null   the signing key for this Worker (cached)
@@ -103,12 +101,12 @@ import { matchInfo } from "./push.mjs";
 import { createPushReceiver } from "./push-receiver.mjs";
 import { engineOf, frontOf, gameFacts, productLine } from "./product.mjs";
 import { logLine } from "../log.mjs";
-import { REEL_TRIES, majorMinor, reelJob, reelTag } from "../reels/tag.mjs";
+import { majorMinor } from "../reels/tag.mjs";
 import { resultOfKept } from "./kept.mjs";
 import { deviceGameTarget, pitchGameTarget } from "./tags.mjs";
 import { replayOpen } from "../../src/replay/window.js";
 
-// The renderer could not take a share's check in time: answered `why: "busy"`.
+// The reel function could not take a share's check in time: answered `why: "busy"`.
 export class ShareBusy extends Error {
   name = "ShareBusy";
 }
@@ -122,7 +120,7 @@ const ROUTES = {
   "/share": "POST",
 };
 
-// How many times a verification is asked while the renderer is busy (each waits
+// How many times a verification is asked while the reel function is busy (each waits
 // LIMITS.verifyWaitMs for it): about ten minutes in all (API.md "Verified results").
 export const VERIFY_TRIES = 10;
 
@@ -138,7 +136,6 @@ export function createApi({
   keepReport = null,
   recordGame = null,
   backupReplay = null,
-  startReel = null,
   checkShare = null,
   startVerify = null,
   verifyMatch = null,
@@ -237,7 +234,7 @@ export function createApi({
         kind,
         day,
         { cap, bytesCap, bytes },
-        expiry(limits.reelCountTtl),
+        expiry(limits.countTtl),
       );
     } catch (error) {
       failed(`${kind} count`, error);
@@ -267,7 +264,7 @@ export function createApi({
           bytesCap: limits.errorBytesPerDay ?? null,
           bytes: text.length,
         },
-        expiry(limits.reelCountTtl),
+        expiry(limits.countTtl),
       );
     } catch (error) {
       failed("error count", error);
@@ -434,10 +431,10 @@ export function createApi({
 
   // ---------- verified results (API.md "Verified results") ----------
 
-  // One finished match's result checked once, on its own engine, by the renderer, and
+  // One finished match's result checked once, on its own engine, by the reel function, and
   // the verdict kept on its records. Invoked asynchronously by the push that made the
   // match whole; a throw makes Lambda try again (twice), so only what may pass on a
-  // second try throws: the renderer busy or failing, a store that cannot be written, a
+  // second try throws: the reel function busy or failing, a store that cannot be written, a
   // list of games that has no line for the match yet.
   async function verify(job) {
     const t0 = now();
@@ -484,7 +481,7 @@ export function createApi({
             facts: badger?.factsFor?.(item),
           });
         } catch (error) {
-          // the renderer's two places taken (reels can take minutes): asked again
+          // the reel function's two places taken: asked again
           // later, a fresh invocation each time, VERIFY_TRIES in all
           const tries = Number.isSafeInteger(job.tries) ? job.tries : 1;
           if (
@@ -502,7 +499,7 @@ export function createApi({
     const listed = await store.putChecked(code, { made, n, v: item.v, ok });
     if (listed === "unlisted")
       throw new Error("the match is not on its pitch's list of games yet");
-    // a verified match's badges (API.md "Badges"): the renderer busy or failing throws,
+    // a verified match's badges (API.md "Badges"): the reel function busy or failing throws,
     // and Lambda asks again; the verdict is kept by then, so it is not checked twice,
     // and the seats' facts are kept once
     if (ok && badger) {
@@ -521,144 +518,18 @@ export function createApi({
     });
   }
 
-  // ---------- highlight reels (API.md "reel") ----------
+  // ---------- highlight reels, gone (API.md "reel") ----------
 
-  const reelView = (item, staleBefore) =>
-    item.state === "rendering" &&
-    item.at < staleBefore &&
-    (item.tries ?? 0) >= REEL_TRIES
-      ? { state: "failed", tag: item.tag, at: item.at }
-      : item.state === "done"
-        ? {
-            state: "done",
-            tag: item.tag,
-            at: item.at,
-            tall: item.tall,
-            wide: item.wide,
-            edit: item.edit,
-            seconds: item.seconds ?? null,
-          }
-        : item.state === "failed" && item.why
-          ? { state: "failed", tag: item.tag, at: item.at, why: item.why }
-          : { state: item.state, tag: item.tag, at: item.at };
-
+  // Highlight reels went in web 3.0.24 (the owner, 2026-12-14: "We are going to remove
+  // reels entirely and just focus on replay on the web."). Apps in people's hands may
+  // still ask: every well formed request is answered as a server with no renderer always
+  // was, which each of them shows as a final "cannot be made right now", with no polling.
+  // Nothing is read, written or started. The product line stays, so the dashboards show
+  // how long older apps go on asking.
   async function reel(req, msg) {
     const code = codeOf(msg?.pitch);
-    const meant = msg.v;
-    // `n`: one game of the pitch (its own reel). The newest game's reel is the pitch's
-    // `reel` item, as before games had reels; an earlier game's is `reel#<n>`.
-    const game = gameOf(msg?.n == null ? null : String(msg.n));
-    if (meant !== undefined && (!Number.isSafeInteger(meant) || meant < 1))
-      throw new ApiError("bad-message", "`v` must be a kept replay version.");
-    // `started` only for the request that began a render: the dashboards count those
-    const answer = (fields, started = false) => {
-      did("reel", {
-        outcome: started ? "started" : (fields.reel?.state ?? "none"),
-        why: fields.why ?? fields.reel?.why,
-      });
-      return json(200, { pitch: code, ...fields });
-    };
-    if (!startReel) return answer({ v: 0, reel: null, why: "unavailable" });
-    let kept, item;
-    let own = null; // the game whose own reel item this is, or null for the pitch's
-    try {
-      const newest = await store.getReplay(code);
-      kept = game ? await store.getGame(code, game) : newest;
-      if (game && kept && !(newest && newest.n === game && newest.v === kept.v))
-        own = game;
-      item = kept ? await store.getReel(code, { n: own }) : null;
-    } catch (error) {
-      failed("reel read", error);
-      throw new ApiError("failed", "The reel could not be read.");
-    }
-    if (!kept) return answer({ v: 0, reel: null, why: "replay" });
-    if (meant !== undefined && meant !== kept.v)
-      return answer({ v: kept.v, reel: null, why: "moved" });
-    // past the replay window: a reel already made is still answered (a video, kept as
-    // long as the record), and none is started
-    const closed = !replayOpen(kept.v, now());
-    let engine = null;
-    try {
-      const tagged = JSON.parse(kept.data)?.engine;
-      engine = typeof tagged === "string" ? majorMinor(tagged) : null;
-    } catch {
-      engine = null;
-    }
-    if (!engine) return answer({ v: kept.v, reel: null, why: "engine" });
-    const tag = reelTag(engine);
-    const job = reelJob(kept.v, tag);
-    const t = now();
-    const staleBefore = t - limits.reelStaleMs;
-    if (item && item.job === job && item.state === "done")
-      return answer({ v: kept.v, reel: reelView(item, staleBefore) });
-    if (closed) return answer({ v: kept.v, reel: null, why: "expired" });
-    if (!reelEngines.includes(engine))
-      return answer({ v: kept.v, reel: null, why: "engine" });
-    const stale = (x) =>
-      x.state === "rendering" &&
-      x.at < staleBefore &&
-      (x.tries ?? 0) < REEL_TRIES;
-    if (item && item.job === job && !stale(item))
-      return answer({ v: kept.v, reel: reelView(item, staleBefore) });
-
-    // This request would start a render: only the one that writes the reel item is
-    // counted against the day. A stale takeover keeps its tries.
-    const takeover = item && item.job === job ? item : null;
-    const undo = takeover ? { at: takeover.at } : {};
-    let won = false;
-    let counted = false;
-    try {
-      won = await store.putReel(
-        code,
-        {
-          v: kept.v,
-          tag,
-          job,
-          at: t,
-          exp: kept.exp,
-          tries: takeover?.tries ?? 0,
-        },
-        { staleBefore, n: own },
-      );
-      if (!won) item = await store.getReel(code, { n: own });
-      else {
-        const day = new Date(t).toISOString().slice(0, 10);
-        counted = await store.countReel(
-          day,
-          limits.reelsPerDay,
-          expiry(limits.reelCountTtl),
-        );
-        if (!counted) await store.dropReel(code, job, { ...undo, n: own });
-      }
-    } catch (error) {
-      failed("reel write", error);
-      if (won && !counted)
-        await store.dropReel(code, job, { ...undo, n: own }).catch(() => {});
-      throw new ApiError("failed", "The reel could not be asked for.");
-    }
-    if (won && !counted) return answer({ v: kept.v, reel: null, why: "busy" });
-    if (!won)
-      return answer({
-        v: kept.v,
-        reel: item && item.job === job ? reelView(item, staleBefore) : null,
-        ...(item && item.job === job ? {} : { why: "busy" }),
-      });
-    try {
-      await startReel({
-        room: code,
-        v: kept.v,
-        tag,
-        ...(own ? { n: own } : {}),
-      });
-    } catch (error) {
-      failed("reel start", error);
-      await store.dropReel(code, job, { ...undo, n: own }).catch(() => {});
-      throw new ApiError("failed", "The reel could not be started.");
-    }
-    return answer(
-      { v: kept.v, reel: { state: "rendering", tag, at: t } },
-      true,
-    );
+    did("reel", { outcome: "none", why: "unavailable" });
+    return json(200, { pitch: code, v: 0, reel: null, why: "unavailable" });
   }
 
   // ---------- sharing a match against the computer ----------
@@ -716,7 +587,7 @@ export function createApi({
     if (!checkShare || !reelEngines.length) return answer(null, "unavailable");
     const engine = majorMinor(g.engine);
     if (!engine || !reelEngines.includes(engine)) return answer(null, "engine");
-    // what the renderer would refuse anyway, refused before the day's count is spent
+    // what the reel function would refuse anyway, refused before the day's count is spent
     const junk = shareProblem(g);
     if (junk) return answer(null, junk);
 
@@ -738,7 +609,7 @@ export function createApi({
       counted = await store.countShare(
         day,
         limits.sharesPerDay,
-        expiry(limits.reelCountTtl),
+        expiry(limits.countTtl),
       );
     } catch (error) {
       failed("share count", error);

@@ -224,7 +224,7 @@ test("the api role: exactly its grants, no wildcard resource", () => {
   });
   assert.deepEqual(
     by.PitchItems.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"],
-    ["pitch#*", "share#*", "reels#*", "shares#*", "games#*", "reports#*"],
+    ["pitch#*", "share#*", "shares#*", "games#*", "reports#*"],
   );
   assert.equal(by.RecordGames.Action, "s3:PutObject");
   assert.deepEqual(
@@ -477,15 +477,16 @@ test("on since 2026-11-21; the site and delivery stacks take the pitches stack's
   // the pitches stack gives its name
   const pitchesStack = await json("infra/pitches.json");
   assert.ok(pitchesStack.Outputs.AccountsTableName);
-  // the pages and reel functions' TABLE, and their roles' table ARNs, are PitchTable
+  // the pages function's TABLE, and its role's table ARNs, are PitchTable (the reel
+  // function reads no table since the reels went: docs/CHECKS.md)
   assert.doesNotMatch(JSON.stringify(site), /RoomsTable/);
   assert.equal(
     JSON.stringify(site).match(/"TABLE":\{"Ref":"PitchTable"\}/g).length,
-    2,
+    1,
   );
   assert.equal(
     JSON.stringify(site).match(/table\/\$\{PitchTable\}/g).length,
-    3,
+    1,
   );
   const delivery = await json("infra/delivery.json");
   assert.equal(delivery.Parameters.ApiFunctionName.Default, "");

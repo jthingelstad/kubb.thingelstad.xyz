@@ -38,9 +38,7 @@ export const LIMITS = Object.freeze({
   // seconds a pitch's `open` record (its link's preview before any match) lives: as long
   // as the pitch server keeps a pitch nobody is on (its idleMs, a pitch that lasts)
   openTtl: 30 * 24 * 3600,
-  reelsPerDay: 200, // highlight reels rendered a day, all pitches together (UTC days)
-  reelStaleMs: 25 * 60 * 1000, // a render "rendering" this long died without a word
-  reelCountTtl: 3 * 24 * 3600, // seconds a day's render or share counter is kept
+  countTtl: 3 * 24 * 3600, // seconds a day's counter (shares, records, errors) is kept
   shareBytes: 256 * 1024, // a whole share, as ASCII JSON (over it: too-long)
   shareActions: 1000, // the actions a share may carry (over it: too-long)
   shareStartBytes: 16 * 1024, // a share's first snapshot
@@ -64,8 +62,8 @@ export const LIMITS = Object.freeze({
   pushesPerDay: 100_000,
   pushBytesPerDay: 2 * 1024 * 1024 * 1024,
   pushFinalReserve: 0.25,
-  shareWaitMs: 20_000, // how long the function waits for the renderer's check
-  // how long the push function waits for the renderer's check of a finished match's
+  shareWaitMs: 20_000, // how long the function waits for the reel function's check
+  // how long the push function waits for the reel function's check of a finished match's
   // result (API.md "Verified results"); the function runs 60 s at most
   verifyWaitMs: 50_000,
   paint: PAINT_LIMITS, // a report's optional `paint` (src/net/paint.js, the one source)
@@ -341,7 +339,7 @@ export function checkGame(msg, bytes, limits = LIMITS) {
 
 // A share: { g: { client?, engine, start, log, end } }. Returns { g } to check (`client`
 // checked and dropped), or { why: "too-long" }. The function knows no Kubb: what the
-// match is, the renderer checks.
+// match is, the reel function checks.
 export function checkShare(msg, bytes, limits = LIMITS) {
   const g = msg?.g;
   if (!isObject(g)) fail("bad-message", "`g` must be the match.");
@@ -398,13 +396,13 @@ export function newPitchCode(pick = randomInt, length = 10) {
 }
 
 // What a share is refused for before anything is spent on it (the day's counter, the
-// renderer), on signals the renderer would refuse anyway, so an honest share is answered
+// reel function), on signals it would refuse anyway, so an honest share is answered
 // exactly as before (backend/reels/check.mjs): a log with no action (never a finished
 // match), an action with no `type`, a claimed throw count that is not the log's own
-// count of throws (the renderer's replay counts the same and refuses a match whose
+// count of throws (the reel function's replay counts the same and refuses a match whose
 // count differs), and a start that is not a snapshot (JSON with its `opts`). Null when
 // it may go on. A match with no throw at all (a resignation) is not refused here: the
-// renderer takes one.
+// reel function takes one.
 export function shareProblem(g) {
   if (!g.log.length) return "does-not-replay";
   let throws = 0;

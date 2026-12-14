@@ -1,7 +1,7 @@
 // What the api function writes to its log about how the game is used: one `product`
 // line for each thing a player did that the dashboards count (a pitch made, a match
-// started or ended, a match against the computer kept, a report, a share, a reel, a
-// replay opened). Pure: no AWS. The contract is backend/api/API.md "Logs".
+// started or ended, a match against the computer kept, a report, a share, a reel
+// asked for (answered unavailable since web 3.0.24), a replay opened). Pure: no AWS. The contract is backend/api/API.md "Logs".
 //
 // A product line never says who. It carries no pitch code, no name, no member id, no
 // typed text and no address: only the kind of thing that happened and a few small facts
@@ -89,9 +89,10 @@ export const PRODUCT_FIELDS = Object.freeze({
     outcome: oneOf(["shared", "again", "refused"]),
     why: word,
   },
-  // a highlight reel was asked for (`reel`)
+  // a highlight reel was asked for (`reel`): since web 3.0.24 always "none",
+  // "unavailable" (the reels are gone, docs/CHECKS.md)
   reel: {
-    outcome: oneOf(["started", "rendering", "done", "failed", "none"]),
+    outcome: oneOf(["none"]),
     why: word,
   },
   // a kept replay was asked for (`replay`)

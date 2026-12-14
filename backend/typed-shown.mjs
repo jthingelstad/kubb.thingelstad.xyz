@@ -1,5 +1,5 @@
 // A typed name (Throwing Wood 3.0) as what the servers draw may show it: a link's preview
-// (backend/pages) and a highlight reel (backend/reels). Jamie, 2026-12-10: "All account
+// (backend/pages) and a shared match's check (backend/reels). Jamie, 2026-12-10: "All account
 // holders use their username", so a signed-in player's typed name goes there too.
 //
 // Only a name an account vouches for reaches here: the pitch server takes a typed name

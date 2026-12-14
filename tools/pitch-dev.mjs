@@ -22,9 +22,8 @@
 // or a pitch's, cut at once as a deploy or a network change would), `api` (its store and
 // records), `verified()` (every verification asked so far, done) and `close()`.
 //
-// Reels are not rendered here (`reel` answers unavailable) unless a test passes its own
-// `startReel({ room, v, tag })` (createApi's option; a test's only notes the job, with
-// `reelEngines` to say which it renders). Shares are checked in this process by the
+// `reel` answers unavailable, as on AWS since highlight reels went (docs/CHECKS.md);
+// `reelEngines` says which engines the stand-in's checks take. Shares are checked in this process by the
 // reel function's own check when `shareChecker: true` (or from the command line), on
 // this checkout's engines (`reelEngines` defaults to them then). A finished match's
 // result is verified (API.md "Verified results") in this process, after the push that
@@ -107,7 +106,6 @@ export async function startPitchServer({
   shareChecker = false,
   verifier = false,
   reelEngines = [],
-  startReel = null,
   sheetRenderer = false,
   accounts = true,
   // badges (API.md "Badges") on the accounts' memory table, their jobs run in this
@@ -227,7 +225,6 @@ export async function startPitchServer({
     startVerify,
     verifyMatch,
     reelEngines,
-    startReel,
     secret: async () => LOCAL_PUSH_KEY,
     origins,
     log,
