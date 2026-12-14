@@ -139,6 +139,8 @@ export const SOCIAL = Object.freeze({
   names: true,
   bots: true,
   typedNames: true,
+  // Chips (3.0, Jamie 2026-12-13): earned from deploy, shown only once this is on
+  chips: false,
 });
 
 // One line an app may show on its first screen, or null (the default): plain text, at

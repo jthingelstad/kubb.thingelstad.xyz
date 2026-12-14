@@ -1,0 +1,126 @@
+// Chips on the web (src/net/chips.js, src/ui/chips.js): shown only while the switch is
+// on or to a preview account, the five baseline kubbs fall one a paid match, the
+// payments say what each was for, and the player's time zone goes with the calls.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fakeDom, byTest, allByTest } from "./fake-dom.mjs";
+import {
+  chipsApi,
+  chipsShown,
+  localZone,
+  zoneHeaders,
+  ZONE_HEADER,
+} from "../../src/net/chips.js";
+import {
+  CHIPS_TEXT,
+  chipsPartsLine,
+  chipsSection,
+} from "../../src/ui/chips.js";
+
+fakeDom();
+
+const kubbs = (el) =>
+  byTest(el, "chips-kubbs").children.map((k) =>
+    k.classList.contains("down") ? "_" : "|",
+  );
+
+test("chips show while the switch is on, or to a preview account", () => {
+  assert.equal(chipsShown(null, true), false);
+  assert.equal(chipsShown({ balance: 0, preview: false }, false), false);
+  assert.equal(chipsShown({ balance: 0, preview: false }, true), true);
+  assert.equal(chipsShown({ balance: 0, preview: true }, false), true);
+});
+
+test("five kubbs: each paid match knocks one down", () => {
+  const at = (paid) =>
+    chipsSection({ balance: 0, today: { paid, of: 5 }, streak: 0, recent: [] });
+  let el = at(0);
+  assert.deepEqual(kubbs(el), ["|", "|", "|", "|", "|"]);
+  assert.match(el.textContent, /Your next 5 matches today earn chips\./);
+  assert.match(el.textContent, new RegExp(CHIPS_TEXT.empty));
+  el = at(2);
+  assert.deepEqual(kubbs(el), ["|", "|", "|", "_", "_"]);
+  assert.match(el.textContent, /3 more matches earn chips today\./);
+  el = at(4);
+  assert.match(el.textContent, /1 more match earns chips today\./);
+  el = at(5);
+  assert.deepEqual(kubbs(el), ["_", "_", "_", "_", "_"]);
+  assert.match(el.textContent, /All five down\. More at midnight\./);
+  assert.equal(
+    byTest(el, "chips-kubbs").getAttribute("aria-label"),
+    "0 of 5 kubbs standing",
+  );
+});
+
+test("the balance, the run and the payments with what each was for", () => {
+  const el = chipsSection(
+    {
+      balance: 1240,
+      today: { paid: 1, of: 5 },
+      streak: 3,
+      recent: [
+        {
+          kind: "match",
+          amount: 46,
+          won: true,
+          opponent: "club",
+          standing: 3,
+          parts: { played: 10, won: 10, standing: 6, streak: 10 },
+        },
+        { kind: "badge", amount: 50, badge: "played", level: "club" },
+        {
+          kind: "match",
+          amount: 10,
+          won: false,
+          opponent: "person",
+          parts: { played: 10, won: 0, standing: 0, streak: 0 },
+        },
+      ],
+    },
+    { badgeName: (id) => (id === "played" ? "Matches" : null) },
+  );
+  assert.equal(byTest(el, "chips-balance").textContent, "1,240 chips");
+  assert.match(el.textContent, /3 wins in a row/);
+  const rows = allByTest(el, "chips-payment").map((r) => r.textContent);
+  assert.equal(rows.length, 3);
+  assert.match(rows[0], /Won against Club Bot/);
+  assert.match(rows[0], /\+46/);
+  assert.match(rows[0], /10 played \+ 10 win \+ 6 standing \+ 10 streak/);
+  assert.match(rows[1], /Matches badge, Club/);
+  assert.match(rows[1], /\+50/);
+  assert.match(rows[2], /Played a player/);
+  assert.equal(chipsPartsLine({ played: 10 }), "10 played");
+  assert.equal(CHIPS_TEXT.balance(1), "1 chip");
+});
+
+test("the zone goes with account/chips, and a signed-out answer is null", async () => {
+  assert.equal(
+    localZone({
+      DateTimeFormat: () => ({
+        resolvedOptions: () => ({ timeZone: "Europe/Stockholm" }),
+      }),
+    }),
+    "Europe/Stockholm",
+  );
+  assert.equal(localZone({}), null);
+  assert.deepEqual(zoneHeaders({}), {});
+  const seen = [];
+  const fetch = async (url, init) => {
+    seen.push({ url, init });
+    return new Response(JSON.stringify({ balance: 5 }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  const answer = await chipsApi({ base: "/api", fetch }).mine();
+  assert.equal(answer.balance, 5);
+  assert.equal(seen[0].url, "/api/account/chips");
+  assert.equal(seen[0].init.credentials, "same-origin");
+  assert.equal(typeof seen[0].init.headers[ZONE_HEADER], "string");
+  const out = await chipsApi({
+    base: "/api",
+    fetch: async () =>
+      new Response(JSON.stringify({ error: "signed-out" }), { status: 401 }),
+  }).mine();
+  assert.equal(out, null);
+});

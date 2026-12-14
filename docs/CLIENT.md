@@ -1555,6 +1555,20 @@ replay or an observer.
 `tests/net/badges.test.mjs`, `tests/ui/badges-board.test.mjs` and
 `tests/game/badges-client.test.mjs` (a fake api, all on this machine) hold it; the api's side is `tests/api/badges.test.mjs`.
 
+## Chips
+
+Chips (3.0; Jamie, 2026-12-13) are what a signed-in player earns by playing: the api
+pays them (backend/api/API.md "Chips") and the web only shows them, in a Chips section
+under the badges' shelf on your profile (`src/ui/chips.js`, the calls
+`src/net/chips.js`). Built dark: shown while `/versions.json`'s `social.chips` is on, or
+to an account the api's answer marks `preview`. The section shows the balance, today's
+five baseline kubbs (each match that earns knocks one down; all five down, nothing more is
+paid until midnight in the player's zone), the run of wins from two, and the five newest
+payments with what each was for. Every signed-in call that asks for chips, and a match
+sent with the cookie (`sendGame`), carries the browser's time zone as
+`x-throwing-wood-tz`. `tests/ui/chips.test.mjs` holds it; the api's side is
+`tests/api/chips.test.mjs`.
+
 ## Replays
 
 A finished match on a shared pitch can be watched again (Jamie, 2026-11-16: "When a game
