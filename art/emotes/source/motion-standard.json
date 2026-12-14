@@ -1,0 +1,20 @@
+{
+  "format": "apng",
+  "frameRate": 24,
+  "playCount": 1,
+  "durationMs": {
+    "min": 2000,
+    "default": 2500,
+    "max": 3000
+  },
+  "payoffHoldMs": {
+    "min": 250,
+    "max": 400
+  },
+  "exitFadeMs": {
+    "min": 150,
+    "max": 200
+  },
+  "finalFrame": "transparent",
+  "timingExampleId": "popcorn-kubb"
+}

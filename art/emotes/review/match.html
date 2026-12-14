@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Throwing Wood · Emotes in a match</title>
+    <link rel="stylesheet" href="review.css" />
+    <script defer src="catalog.js"></script>
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <main class="page match-page" data-view="match">
+      <header class="masthead">
+        <div>
+          <h1>Emotes in a match</h1>
+          <p class="muted">At the proposed phone size.</p>
+        </div>
+        <nav class="top-links" aria-label="Review files">
+          <a href="index.html">All emotes</a>
+          <a href="../../../public/art/emotes/catalog.json">Catalog JSON</a>
+        </nav>
+      </header>
+      <div class="match-review">
+        <div class="phone" id="phone">
+          <div class="match-overlay opponent" id="overlay">
+            <div class="stage" id="match-stage">
+              <img class="shell" alt="" />
+              <img class="foreground" alt="" />
+            </div>
+            <span id="sender" hidden>CROWD · BIRCH</span>
+          </div>
+          <button
+            id="pitch-button"
+            type="button"
+            aria-label="Play selected emote"
+          >
+            <img alt="" />
+          </button>
+        </div>
+        <div class="match-controls">
+          <label class="field"
+            >Emote
+            <select id="emote-pick"></select
+          ></label>
+          <fieldset>
+            <legend>Sender</legend>
+            <label
+              ><input type="radio" name="sender" value="opponent" checked />
+              Opponent</label
+            >
+            <label><input type="radio" name="sender" value="you" /> You</label>
+            <label
+              ><input type="radio" name="sender" value="spectator" />
+              Spectator</label
+            >
+          </fieldset>
+          <div class="detail-actions">
+            <button id="play-match" class="go" type="button">Play once</button>
+            <a id="gallery-back" href="index.html">Back to review</a>
+          </div>
+          <h2 id="match-title"></h2>
+          <p id="match-motion"></p>
+          <div class="asset-links" id="match-assets"></div>
+          <section class="chip-proof" id="chips" aria-labelledby="chips-title">
+            <h2 id="chips-title">Chips</h2>
+            <div class="chip-proof-samples">
+              <span class="chip-balance" aria-label="1,250 chips">
+                <img
+                  src="../../../public/art/emotes/chips/counter.png"
+                  alt=""
+                  width="24"
+                  height="24"
+                />
+                <span>1,250</span>
+              </span>
+              <span class="chip-price">
+                250
+                <img
+                  src="../../../public/art/emotes/chips/inline.png"
+                  alt="chips"
+                  width="14"
+                  height="14"
+                />
+              </span>
+            </div>
+            <div class="asset-links">
+              <a href="../../../public/art/emotes/chips/counter.png"
+                >Counter icon</a
+              >
+              <a href="../../../public/art/emotes/chips/inline.png"
+                >Inline icon</a
+              >
+              <a href="../../../public/art/emotes/chips/index.json"
+                >Chips JSON</a
+              >
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "requested": 72,
+  "rendered": 72,
+  "expected": 72,
+  "checks": [
+    "PNG dimensions and RGBA",
+    "native canvas bounds on every sample",
+    "60 frames at 24 fps",
+    "one play",
+    "nonempty opening and transparent final frame"
+  ],
+  "failures": [],
+  "status": "review"
+}

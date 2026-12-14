@@ -5,3 +5,5 @@ build/
 .env
 .env.*
 !.env.example
+# the emote animations live in the site bucket (tools/emotes.mjs, docs/EMOTES.md)
+/public/art/emotes/animations/

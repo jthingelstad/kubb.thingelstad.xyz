@@ -1,0 +1,298 @@
+{
+  "schemaVersion": 1,
+  "artboardPoints": {
+    "width": 164,
+    "height": 124
+  },
+  "masterPixels": {
+    "width": 656,
+    "height": 496
+  },
+  "playback": {
+    "frameRate": 24,
+    "frameCount": 60,
+    "durationMs": 2500,
+    "playCount": 1,
+    "fadeOut": {
+      "startMs": 2275,
+      "durationMs": 175
+    }
+  },
+  "bubbleRectPoints": {
+    "x": 16,
+    "y": 28,
+    "width": 80,
+    "height": 68
+  },
+  "keyframeFields": [
+    "timeMs",
+    "pivotX",
+    "pivotY",
+    "height",
+    "rotationDegrees",
+    "scaleY",
+    "opacity"
+  ],
+  "ease": "smoothstep between sprite keyframes",
+  "pivot": "bottom center",
+  "sprites": {
+    "classic-kubb": "sprites/classic-kubb.png",
+    "classic-king": "sprites/classic-king.png",
+    "crying-baton": "sprites/crying-baton.png",
+    "laughing-kubb": "sprites/laughing-kubb.png"
+  },
+  "entries": [
+    {
+      "id": "ready",
+      "label": "Setup",
+      "emotion": "ready",
+      "note": "A quick snap to attention.",
+      "peakMs": 1040,
+      "layers": [
+        {
+          "kind": "sprite",
+          "sprite": "classic-kubb",
+          "keyframes": [
+            [0, 64, 87, 46, -54, 1, 1],
+            [210, 64, 91, 46, -60, 0.93, 1],
+            [405, 56, 83, 52, 7, 1.04, 1],
+            [525, 56, 88, 52, -3, 0.91, 1],
+            [660, 56, 88, 52, 0, 1, 1],
+            [800, 56, 88, 52, 15, 0.91, 1],
+            [990, 56, 88, 52, 0, 1, 1],
+            [2500, 56, 88, 52, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "emphasis",
+          "fromMs": 420,
+          "toMs": 700,
+          "strokes": [
+            [
+              [29, 59],
+              [24, 55]
+            ],
+            [
+              [30, 68],
+              [23, 68]
+            ],
+            [
+              [78, 52],
+              [83, 48]
+            ]
+          ]
+        }
+      ],
+      "title": "Ready"
+    },
+    {
+      "id": "run-it-back",
+      "label": "Rematch",
+      "emotion": "invitation",
+      "note": "The whole set resets in a ripple.",
+      "peakMs": 1240,
+      "layers": [
+        {
+          "kind": "sprite",
+          "sprite": "classic-king",
+          "keyframes": [
+            [0, 117, 88, 31, 17, 1, 0],
+            [720, 117, 88, 31, 17, 1, 0],
+            [805, 107, 76, 38, 15, 1, 1],
+            [1030, 62, 69, 43, 3, 1, 1],
+            [1220, 56, 72, 43, -7, 0.91, 1],
+            [1360, 56, 72, 43, 0, 1, 1],
+            [2500, 56, 72, 43, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "sprite",
+          "sprite": "classic-kubb",
+          "keyframes": [
+            [0, 28, 88, 19, -68, 0.87, 1],
+            [155, 28, 88, 19, -68, 0.87, 1],
+            [365, 28, 85, 25, 12.92, 1, 1],
+            [475, 28, 88, 25, 0, 0.93, 1],
+            [605, 28, 88, 25, 0, 1, 1],
+            [2500, 28, 88, 25, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "sprite",
+          "sprite": "classic-kubb",
+          "keyframes": [
+            [0, 40.5, 88, 19, 63, 0.87, 1],
+            [262, 40.5, 88, 19, 63, 0.87, 1],
+            [472, 40.5, 85, 25, -11.97, 1, 1],
+            [582, 40.5, 88, 25, 0, 0.93, 1],
+            [712, 40.5, 88, 25, 0, 1, 1],
+            [2500, 40.5, 88, 25, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "sprite",
+          "sprite": "classic-kubb",
+          "keyframes": [
+            [0, 53, 88, 19, -68, 0.87, 1],
+            [369, 53, 88, 19, -68, 0.87, 1],
+            [579, 53, 85, 25, 12.92, 1, 1],
+            [689, 53, 88, 25, 0, 0.93, 1],
+            [819, 53, 88, 25, 0, 1, 1],
+            [2500, 53, 88, 25, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "sprite",
+          "sprite": "classic-kubb",
+          "keyframes": [
+            [0, 65.5, 88, 19, 63, 0.87, 1],
+            [476, 65.5, 88, 19, 63, 0.87, 1],
+            [686, 65.5, 85, 25, -11.97, 1, 1],
+            [796, 65.5, 88, 25, 0, 0.93, 1],
+            [926, 65.5, 88, 25, 0, 1, 1],
+            [2500, 65.5, 88, 25, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "sprite",
+          "sprite": "classic-kubb",
+          "keyframes": [
+            [0, 78, 88, 19, -68, 0.87, 1],
+            [583, 78, 88, 19, -68, 0.87, 1],
+            [793, 78, 85, 25, 12.92, 1, 1],
+            [903, 78, 88, 25, 0, 0.93, 1],
+            [1033, 78, 88, 25, 0, 1, 1],
+            [2500, 78, 88, 25, 0, 1, 1]
+          ]
+        }
+      ],
+      "title": "Run It Back"
+    },
+    {
+      "id": "crown-tip",
+      "label": "Respect",
+      "emotion": "respect",
+      "note": "A deliberate bow and return.",
+      "peakMs": 970,
+      "layers": [
+        {
+          "kind": "sprite",
+          "sprite": "classic-king",
+          "keyframes": [
+            [0, 54, 88, 55, 0, 1, 1],
+            [240, 54, 89, 55, -5, 0.99, 1],
+            [670, 54, 89, 55, 33, 0.95, 1],
+            [1040, 54, 89, 55, 33, 0.95, 1],
+            [1330, 54, 88, 55, -3, 1, 1],
+            [1470, 54, 88, 55, 0, 1, 1],
+            [2500, 54, 88, 55, 0, 1, 1]
+          ]
+        }
+      ],
+      "title": "Crown Tip"
+    },
+    {
+      "id": "laughing-kubb",
+      "label": "Joy",
+      "emotion": "laughter",
+      "note": "The whole block bounces clear of the rim.",
+      "peakMs": 1100,
+      "layers": [
+        {
+          "kind": "emphasis",
+          "fromMs": 680,
+          "toMs": 1000,
+          "strokes": [
+            [
+              [73, 79],
+              [85, 68]
+            ],
+            [
+              [81, 91],
+              [93, 81]
+            ]
+          ]
+        },
+        {
+          "kind": "sprite",
+          "sprite": "laughing-kubb",
+          "keyframes": [
+            [0, 55, 87, 47, -2, 1, 1],
+            [180, 55, 89, 47, -9, 0.85, 1],
+            [310, 60, 80, 48, 9, 1, 1],
+            [450, 61, 89, 48, -9, 0.86, 1],
+            [700, 93, 69, 58, 39, 1, 1],
+            [860, 108, 77, 59, 33, 1, 1],
+            [1020, 121, 113, 58, 12, 0.89, 1],
+            [1190, 120, 112, 58, 14, 1, 1],
+            [1330, 107, 109, 55, -8, 0.92, 1],
+            [1550, 62, 79, 50, -12, 1, 1],
+            [1720, 56, 88, 47, 0, 0.96, 1],
+            [1860, 55, 87, 47, -2, 1, 1],
+            [2500, 55, 87, 47, -2, 1, 1]
+          ]
+        }
+      ],
+      "title": "Laughing Kubb"
+    },
+    {
+      "id": "crying-baton",
+      "label": "Disappointment",
+      "emotion": "mock despair",
+      "note": "Two oversized tears sail past the rim.",
+      "peakMs": 1015,
+      "layers": [
+        {
+          "kind": "sprite",
+          "sprite": "crying-baton",
+          "keyframes": [
+            [0, 54, 88, 53, 0, 1, 1],
+            [230, 53, 88, 53, -10, 0.94, 1],
+            [340, 55, 87, 54, 6, 1.04, 1],
+            [490, 54, 88, 54, -11, 0.92, 1],
+            [610, 54, 87, 54, 6, 1.03, 1],
+            [760, 54, 88, 54, -10, 0.91, 1],
+            [940, 52, 88, 54, 4, 1.01, 1],
+            [1050, 53, 88, 54, -6, 0.95, 1],
+            [1170, 53, 88, 54, -6, 0.95, 1],
+            [1420, 54, 88, 53, 3, 0.98, 1],
+            [1650, 54, 88, 53, 0, 1, 1],
+            [2500, 54, 88, 53, 0, 1, 1]
+          ]
+        },
+        {
+          "kind": "tear",
+          "start": [46, 55],
+          "peak": [33, 72],
+          "end": [20, 109],
+          "size": 9,
+          "fromMs": 340,
+          "toMs": 1080,
+          "angle": -29
+        },
+        {
+          "kind": "tear",
+          "start": [58, 57],
+          "peak": [83, 65],
+          "end": [111, 101],
+          "size": 10,
+          "fromMs": 445,
+          "toMs": 1210,
+          "angle": 32
+        },
+        {
+          "kind": "tear",
+          "start": [56, 57],
+          "peak": [66, 73],
+          "end": [85, 108],
+          "size": 5.2,
+          "fromMs": 765,
+          "toMs": 1460,
+          "angle": 20
+        }
+      ],
+      "title": "Crying Baton"
+    }
+  ],
+  "reviewReference": "See provenance.md for the original art direction."
+}

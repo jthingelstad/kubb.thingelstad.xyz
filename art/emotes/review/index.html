@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Throwing Wood · Emote review</title>
+    <link rel="stylesheet" href="review.css" />
+    <script defer src="catalog.js"></script>
+    <script defer src="review.js"></script>
+  </head>
+  <body>
+    <main class="page" data-view="gallery">
+      <header class="masthead">
+        <div>
+          <h1>Throwing Wood emotes</h1>
+          <p id="summary" class="muted"></p>
+        </div>
+        <nav class="top-links" aria-label="Review files">
+          <a href="match.html">Match view</a>
+          <a href="match.html#chips">Chips</a>
+          <a id="first-cut" hidden href="v1/">V1</a>
+          <details class="files">
+            <summary>Files</summary>
+            <div>
+              <a href="contacts.html">Contact sheets</a>
+              <a href="../../../public/art/emotes/catalog.json">Catalog JSON</a>
+              <a href="../source/motions.mjs">Motion source</a>
+              <button id="export" type="button">Export notes</button>
+            </div>
+          </details>
+        </nav>
+      </header>
+      <div class="toolbar" role="search">
+        <label class="search-label"
+          >Find an emote
+          <input
+            type="search"
+            id="search"
+            placeholder="Name or feeling"
+            autocomplete="off"
+        /></label>
+        <label
+          >Show
+          <select id="group" aria-label="Show">
+            <option value="">All emotes</option>
+            <option value="new">New 36</option>
+            <option value="batons">Batons</option>
+            <option value="drill">Drilling</option>
+            <option value="flags">Country flags</option>
+            <option value="default">Free defaults</option>
+            <option value="beginner">Beginner</option>
+            <option value="club">Club</option>
+            <option value="pro">Pro</option>
+            <option value="celebration">Celebration</option>
+            <option value="frustration">Frustration</option>
+            <option value="banter">Banter</option>
+            <option value="suspense">Suspense</option>
+            <option value="greeting">Greetings</option>
+            <option value="play">On the pitch</option>
+            <option value="notes">My notes</option>
+          </select></label
+        >
+      </div>
+      <div class="results">
+        <p id="count" class="muted" role="status"></p>
+        <span class="blank-control"
+          ><img id="blank-button" alt="Emote button" />Tap an emote to
+          play</span
+        >
+      </div>
+      <div class="gallery" id="gallery"></div>
+    </main>
+    <dialog id="detail" aria-labelledby="detail-title">
+      <div class="detail-head">
+        <h2 id="detail-title"></h2>
+        <button id="close-detail" type="button">Close</button>
+      </div>
+      <div class="detail-body">
+        <div class="detail-art">
+          <div class="stage" id="detail-stage">
+            <img class="shell" alt="" />
+            <img class="foreground" alt="" />
+          </div>
+          <div class="detail-actions">
+            <button id="play-detail" class="go" type="button">Play once</button>
+            <button id="play-v1" hidden type="button">Play V1</button>
+            <a id="match-detail" href="match.html">View on pitch</a>
+          </div>
+        </div>
+        <div>
+          <p id="motion"></p>
+          <dl id="metadata"></dl>
+          <div class="asset-links" id="asset-links"></div>
+          <details class="recipe-panel">
+            <summary>Motion data</summary>
+            <pre id="recipe"></pre>
+          </details>
+          <label class="field"
+            >Review note
+            <textarea
+              id="note"
+              rows="3"
+              placeholder="What should change?"
+            ></textarea>
+          </label>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>
