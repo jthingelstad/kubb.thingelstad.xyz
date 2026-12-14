@@ -2,6 +2,10 @@
 
 [Open the new 36](index.html?group=new). The first 36 and eight free defaults are unchanged. The additions include 22 baton-led reactions, six drilling moments, Crowd Goes Wild, Soul Left My Body and the six returning country flags. Three flags have baton bearers.
 
+## Check the outline
+
+Compare [Crying Baton](match.html?emote=crying-baton), [Popcorn Kubb](match.html?emote=popcorn-kubb) and [Wood Chipper](match.html?emote=wood-chipper). Switch senders for each one. The tail moves and the outline stays black, marigold or violet respectively. The gallery uses the same colors without tails. All six flags use black.
+
 ## Start with the motion
 
 - [Kubberwheel](match.html?emote=kubberwheel&play=1) hits the grass, flips over the kubb and tumbles away. Watch the kubb follow the baton with its eyes and then smirk.

@@ -30,14 +30,21 @@
     e.href = href;
     return e;
   };
-  function images(role) {
+  function shellFor(emote, role) {
+    return (
+      base +
+      (catalog.bubbleShellsByTier?.[emote.tier]?.[role] ??
+        catalog.bubbleShells[role])
+    );
+  }
+  function images(emote, role) {
     const shell = new Image(),
       foreground = new Image();
     shell.className = "shell";
     foreground.className = "foreground";
     shell.alt = "";
     foreground.alt = "";
-    if (role) shell.src = base + catalog.bubbleShells[role];
+    if (role) shell.src = shellFor(emote, role);
     return [shell, foreground];
   }
   function stage(
@@ -52,7 +59,7 @@
     element.dataset.play = String(current);
     const shell = element.querySelector(".shell"),
       art = element.querySelector(".foreground");
-    shell.src = base + catalog.bubbleShells[role];
+    shell.src = shellFor(emote, role);
     element.classList.remove("playing");
     element.removeAttribute("aria-busy");
     element.querySelector(".retry")?.remove();
@@ -90,10 +97,11 @@
     };
     next.src = animationUrl + "?play=" + current;
   }
-  function fillsAssets(node, emote) {
+  function fillsAssets(node, emote, role = "collection") {
     node.replaceChildren(
       link("Transparent APNG", base + emote.asset),
       link("Still", base + emote.still),
+      link("Bubble", shellFor(emote, role)),
       link("Motion source", "../source/motions.mjs"),
     );
   }
@@ -176,7 +184,7 @@
       art.setAttribute("aria-label", "Animate " + emote.name);
       const frame = document.createElement("span");
       frame.className = "stage";
-      frame.append(...images("collection"));
+      frame.append(...images(emote, "collection"));
       if (index >= 6) frame.querySelector(".foreground").loading = "lazy";
       frame.querySelector(".foreground").src = base + emote.still;
       art.append(frame);
@@ -318,7 +326,7 @@
       q("#match-title").textContent = active.name;
       q("#match-motion").textContent = active.motion;
       q("#gallery-back").href = "index.html?emote=" + active.id;
-      fillsAssets(q("#match-assets"), active);
+      fillsAssets(q("#match-assets"), active, role());
       stage(view, active, role(), play);
       if (play && window.matchMedia("(max-width: 670px)").matches) {
         view.scrollIntoView({ block: "center", inline: "nearest" });

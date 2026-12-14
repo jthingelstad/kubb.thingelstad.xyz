@@ -26,7 +26,7 @@ const sprites = Object.fromEntries(
       .map(async (name) => [name.slice(0, -4), await data(join(source, name))]),
   ),
 );
-const shell = await data(join(release, catalog.bubbleShells.collection));
+
 const groups = [];
 for (let i = 0; i < catalog.emotes.length; i += 12)
   groups.push(catalog.emotes.slice(i, i + 12));
@@ -41,11 +41,9 @@ try {
   const page = await browser.newPage();
   await page.addScriptTag({ path: join(here, "draw.js") });
   await page.evaluate(
-    async ({ sprites, standard, shell }) => {
+    async ({ sprites, standard }) => {
       const emote = await createEmoteRenderer({ ...standard, sprites });
-      const bubble = new Image();
-      bubble.src = shell;
-      await bubble.decode();
+
       globalThis.drawSheet = async (rows, index) => {
         const canv = new OffscreenCanvas(1050, 728),
           c = canv.getContext("2d");
@@ -62,6 +60,9 @@ try {
           53,
         );
         for (const [j, row] of rows.entries()) {
+          const bubble = new Image();
+          bubble.src = row.shell;
+          await bubble.decode();
           const x = 13 + 347 * (j % 3),
             y = 64 + 163 * Math.floor(j / 3);
           c.fillStyle = "#241a10";
@@ -94,13 +95,20 @@ try {
         });
       };
     },
-    { sprites, standard, shell },
+    { sprites, standard },
   );
   for (const [i, group] of groups.entries()) {
     const rows = await Promise.all(
       group.map(async (e) => ({
         id: e.id,
         title: e.name,
+        shell: await data(
+          join(
+            release,
+            catalog.bubbleShellsByTier?.[e.tier]?.collection ??
+              catalog.bubbleShells.collection,
+          ),
+        ),
         still: await data(join(release, e.still)),
         motion: recipes[e.id],
       })),
