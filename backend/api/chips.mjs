@@ -17,6 +17,10 @@
 //   await c.mine(id)                   GET account/chips's answer
 //   await c.exportOf(id)               account/export's `chips`
 //
+// Spending (emotes.mjs, API.md "Emotes") writes the chips row with chipsWrite, in the
+// same transaction as what it buys, and a ledger row with a negative amount, `kind`
+// "emote", which `recent` and the export show beside the payments.
+//
 // Nothing here logs an account id, a pitch code or a name.
 
 import { openGate, closed } from "./social-writes.mjs";
@@ -27,7 +31,7 @@ export const CHIPS_RULES = RULES;
 export const DEFAULT_ZONE = "America/Chicago";
 const OPPONENTS = ["beginner", "club", "pro", "person"];
 const LEVELS = ["beginner", "club", "pro"];
-const LEDGER = "chips#";
+export const LEDGER = "chips#";
 const RECENT = 20;
 
 // An IANA time zone name the runtime knows, or null.
@@ -135,7 +139,15 @@ export function levelsHeld(row) {
     if (row?.earned?.[level] != null) held.add(level);
   return [...LEVELS, "one"].filter((l) => held.has(l));
 }
-const pad13 = (ms) => String(Math.max(0, Math.floor(ms))).padStart(13, "0");
+export const pad13 = (ms) =>
+  String(Math.max(0, Math.floor(ms))).padStart(13, "0");
+
+// The chips row written over what was read: made where there was none, else only while
+// it is the version read (two writes at once: one goes, the other reads again).
+export const chipsWrite = (id, had, next) => ({
+  put: { ...next, pk: `acct#${id}`, sk: "chips", rev: (had?.rev ?? 0) + 1 },
+  ...(had ? { equals: { rev: had.rev ?? 0 } } : { absent: true }),
+});
 
 export function createChips({
   store,
@@ -146,12 +158,7 @@ export function createChips({
   const start = Date.parse(rules.start);
   const pk = (id) => `acct#${id}`;
 
-  // the chips row written over what was read: made where there was none, else only
-  // while it is the version read (two payments at once: one goes, the other reads again)
-  const rowOp = (id, had, next) => ({
-    put: { ...next, pk: pk(id), sk: "chips", rev: (had?.rev ?? 0) + 1 },
-    ...(had ? { equals: { rev: had.rev ?? 0 } } : { absent: true }),
-  });
+  const rowOp = chipsWrite;
 
   // the day a payment at `at` falls in: the row's, while it runs, else a new one ending
   // at the next midnight in the player's zone
@@ -317,7 +324,9 @@ export function createChips({
           won: !!row.won,
           standing: row.standing ?? null,
         }
-      : { badge: row.badge, level: row.level }),
+      : row.kind === "emote"
+        ? { emote: row.emote }
+        : { badge: row.badge, level: row.level }),
   });
 
   // GET account/chips: the balance, today's matches paid, the run of wins, the newest
