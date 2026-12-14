@@ -105,10 +105,10 @@ plan.tune = {
 	-- default from the advantage line 1.4 m from a group, owner-2026-11-22#s2: "A real
 	-- player would throw hard at a tight group this close"). Knots of (distance m,
 	-- release degrees), straight between them; under the first and over the last as
-	-- they are. Launch lofts (after a short throw's flattening, flight.handAt): 7 at 1 m
-	-- and under (the point-blank bowl, as before), -4.6 at 1.5 m (6.5 m/s), 0.5 at 3 m,
+	-- they are. Launch lofts (after a short throw's flattening, flight.handAt): -3.1
+	-- at 1 m, -4.65 at 1.5 m (both 7 m/s), 0.5 at 3 m,
 	-- 4.9 at 4 m (10.3 m/s), 14.5 at 6 m and 22 at 8 m; from 8 m out the line above
-	arcLine = { 1.0, 15, 1.5, 6, 4, 13.6, 6, 37.5, 8, 60 },
+	arcLine = { 1.5, 6, 4, 13.6, 6, 37.5, 8, 60 },
 	arcStepDeg = 15,       -- B + up/down moves the release target half an hour
 	releaseMinDeg = 0,     -- the planned release stays between 6 o'clock (15, half past 5, until 0.16) ...
 	releaseMaxDeg = 165,   -- ... and half past 12
@@ -1078,7 +1078,9 @@ function plan.solve(q, out)
 		local rel0, loft0 = rel, loft
 		local speed, T
 		rel, loft, speed, T = batonLine(R, rel, loft, flat, h, z, law)
-		if near > 0 and z > 0 and speed < ft.nearSpeed and h - z > 0.005 then
+		local firm = ft.nearSpeed
+		if near > 0 then firm = firm + (flight.driveSpeed(near) - firm) * driveEase(rel) end
+		if near > 0 and z > 0 and speed < firm and h - z > 0.005 then
 			-- the hand is as low as it goes (flight.handAt) and the bowl would still
 			-- be soft: aim higher through the face until it is firm again (the
 			-- carry shortens as the drop does), never within 5 mm of the hand
@@ -1087,15 +1089,22 @@ function plan.solve(q, out)
 			-- the midpoint is one of them and nothing more can move: a 32-bit float
 			-- gets there, a double does not.)
 			local a, b = z, h - 0.005
+			-- A descending line must stay above the straight line to the aim.
+			-- Leave the drop due to gravity over R at the requested speed. This
+			-- bounds the high end (drag and the slope only add to that drop).
+			if loft < 0 then
+				local drop = (law and law.g or ft.g) * R * R / (2 * firm * firm) - R * tan(rad(loft))
+				if h - drop < b then b = h - drop end
+			end
 			local sb, Tb = carrySpeed(R, rad(loft), h - b, law)
-			if sb <= ft.nearSpeed then
+			if sb <= firm then
 				z = b
 			else
 				for _ = 1, 20 do
 					local m = 0.5 * (a + b)
 					if m == a or m == b then break end
 					local sm, Tm = carrySpeed(R, rad(loft), h - m, law)
-					if sm < ft.nearSpeed then a = m else b, sb, Tb = m, sm, Tm end
+					if sm < firm then a = m else b, sb, Tb = m, sm, Tm end
 				end
 				z = b
 			end
@@ -1372,6 +1381,18 @@ local function side(v, lo, hi)
 	return 0
 end
 
+-- Short bowls rise when overpowered. As the hand moves down into a drive,
+-- ease that lift away with the flip. Timing, speed and shake still count.
+-- The session checks the same relationship against the recorded swing.
+function plan.shortLoft(sol, loft, back)
+	if sol.loftShare and sol.loftShare ~= 1 then loft = loft * sol.loftShare end
+	local past = back - sol.powerHi
+	if past > 0 and sol.nearShare and sol.nearShare > 0 then
+		loft = loft + flight.tune.nearOverLoft * past * sol.nearShare * (1 - driveEase(sol.release))
+	end
+	return loft
+end
+
 -- The launch for swing result `r` against the solution `sol`. r: back,
 -- releaseAngle, flickFrac, smoothness, shake, pull (+1 / -1), how ("stopped"
 -- or "sky"). opts = { projectile, tilt (planned degrees, a baton), spin
@@ -1432,17 +1453,12 @@ function plan.launch(sol, r, opts, out)
 	local effRel = sol.release + shrink(rel - sol.release, lv.releaseHalf, lv.inGain)
 	out.loft = plan.launchLoft(sol.release, effRel, kubb)
 	-- a short baton's flatter release (flight.handAt, plan.solve's loftShare)
-	if not kubb and sol.loftShare and sol.loftShare ~= 1 then out.loft = out.loft * sol.loftShare end
+	if not kubb then out.loft = plan.shortLoft(sol, out.loft, back) end
 	-- overpower: every 30 degrees past the power target multiplies the shake's costs
 	local past = back - sol.powerHi
 	local m = 1 + lv.overGain * (past > 0 and past or 0) / t.overPerDeg
 	local sc = plan.shakeCounts(shake, lv) -- a person's steady shake is forgiven (plan.meters)
 	local se = sc * lv.shakeGain * m -- the shake as it counts
-	-- overpowering a short bowl heaves it up (flight.tune.nearOverLoft): the
-	-- red zone's cost where the shake and the nerves are too small to miss by
-	if not kubb and past > 0 and sol.nearShare and sol.nearShare > 0 then
-		out.loft = out.loft + flight.tune.nearOverLoft * past * sol.nearShare
-	end
 	local shakeTilt = t.shakeTiltDeg * se
 	-- sideways and along: the shake's pull (the swing's roughness, one way)
 	-- and the nerves (two seeded draws, either way: opts.nerves)

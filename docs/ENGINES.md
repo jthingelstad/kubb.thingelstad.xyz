@@ -18,6 +18,10 @@ a pitch with a 2.0.0 iPhone on it plays 1.13 while a pitch of web tabs (or 2.1 i
 plays 2.1. Since web 1.75.0 the newest is 3.0 (app 3.0), with 2.1 live for the 2.1.2
 apps (TestFlight build 675) and 1.13 for the App Store's 2.0.
 
+Web 3.1.0 starts new games on 3.1 with low, hard throws up close. It keeps 3.0
+live for earlier TestFlight builds, together with 2.1 and 1.13. Each kept game
+and replay stays on its own engine.
+
 - **Sync** a new minor with `--keep` (`npm run vendor:sync -- --tag vX.Y.0 --keep --repo
 ../kubb-engine`). The engine it replaces moves to `vendor/engines/<mm>/`, pinned in
   `older` with `live: true`. The build marks it `live` in the page's engines map
@@ -31,7 +35,7 @@ apps (TestFlight build 675) and 1.13 for the App Store's 2.0.
   docs/CLIENT.md "Kid matches"; for 3.0, the pitch's fields: docs/MULTIPLAYER.md "Making
   a pitch"). A newest minor of 0 has no minor below it, so `tests/net/live-engines` uses
   the checkout's live older engine, and a match fixture played on the newest
-  (`tests/fixtures/solo-3.0-seed2.json`, by `tools/solo-match.mjs`) is written afresh.
+  (`tests/fixtures/solo-3.1-seed2.json`, by `tools/solo-match.mjs`) is written afresh.
 - **Live** means the page announces it on a pitch beside the newest (`Pitch.carries` is
   `engines.live()`: the newest and each live older engine, newest first), so the room's
   engine (`pitch.engineFor`, "Playing together") is the newest every player and the host
@@ -102,7 +106,7 @@ the iPhone and TV apps read them.
 
 A pitch plays on the room's engine, the newest the host and every player carry
 (`pitch.engineFor`; the engine's `docs/PITCH.md` "The room's engine"). The page announces
-the newest and each live older engine, `me = { engine: "3.0+engines", engines: ["3.0",
+the newest and each live older engine, `me = { engine: "3.1.0+engines", engines: ["3.1", "3.0",
 "2.1", "1.13"] }` today, with `engine` spoken down to the room's, `"1.13+engines"` on a
 pitch that plays 1.13 (one with a 2.0 iPhone on it) or `"2.1+engines"` on one with a
 2.1.2 iPhone. A player whose

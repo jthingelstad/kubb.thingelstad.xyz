@@ -74,7 +74,7 @@ flight.tune = {
 	--     aim height counts a baton that has made half a turn by the time it
 	--     arrives, and a short throw has turned a fraction of one, so it goes
 	--     into the kubb's face, not over its top
-	--   the firm bowl: where a throw at nearSpeed would carry past the aim, the
+	--   the drive: where a throw at the planned speed would carry past the aim, the
 	--     hand goes lower still until it does not (down to the baton's lower end
 	--     nearLow off the grass); where the hand is that low and the throw would
 	--     still be softer, plan.solve aims higher through the face. A soft lob
@@ -93,12 +93,11 @@ flight.tune = {
 	nearReach = 0.25,      -- m: how far ahead of the feet at d = 0
 	nearFlatten = 1.0,     -- share of the loft taken off at d = 0
 	nearAimZ = 0.04,       -- m: the aim height through a kubb at d = 0 (its height 0.15)
-	nearAimRef = 0.203,    -- m: a kubb's aim height at nearM (plan.aimZFor("kubb")), which the
+	nearAimRef = 0.173,    -- m: a kubb's aim height at nearM (plan.aimZFor("kubb")), which the
 	                       -- firm bowl's hand counts on
 	nearSpeed = 3.7,       -- m/s: the firm bowl's speed (backswing 67.4 with a full flick)
-	nearLoftDeg = 7,       -- degrees: the loft the firm bowl counts on before flattening (the
-	                       -- default arc's at nearM until 0.16, plan.loftFor(plan.sharedArcFor(nearM));
-	                       -- 22 until 0.10, when a field kubb's arc was 4 o'clock at any distance)
+	nearDriveSpeed = 7,    -- m/s: lower the hand for the default drive
+	nearLoftDeg = -6.2,    -- degrees before flattening, plan.loftFor(6)
 	nearTip = 1.2,         -- rad the baton leaves tipped forward from upright at d = 0 (a bowl
 	                       -- lets go of it leaning toward the target, not standing in the hand)
 	nearLow = 0.03,        -- m: the baton's lower end at the release is never nearer the grass
@@ -206,6 +205,15 @@ function flight.speedForCarry(R, e, h, k, law)
 	return v0, T0
 end
 
+-- Match the default drive through 1.5 m, then blend out over the last
+-- quarter of the reach. Even on Mars the hand must meet the standing hand
+-- at nearM, where the normal throw takes over.
+function flight.driveSpeed(s)
+	local t = flight.tune
+	if s >= 0.25 then return t.nearDriveSpeed end
+	return t.nearSpeed + (t.nearDriveSpeed - t.nearSpeed) * (4 * s)
+end
+
 -- The hand for a baton planned d metres from the stance (tune "The hand at a
 -- short throw"): its height (m), how far ahead of the feet along the throw it
 -- lets go (m), the share of the loft kept, s (0 at nearM and over, 1 at d = 0:
@@ -222,17 +230,18 @@ function flight.handAt(d, law)
 	if fwd > 0.5 * d then fwd = 0.5 * d end
 	local h = t.handHeight - (t.handHeight - t.nearHandHeight) * s
 	local tip = t.nearTip * s
-	-- the firm bowl: lower the hand until a release at nearSpeed and the flattened
+	-- lower the hand until a release at the drive speed and the flattened
 	-- field loft carries just to the aim at the target, a kubb's (nearAimRef
 	-- toward nearAimZ, as plan.solve; bisection; the carry
 	-- grows with the height; the carry is never taken under 0.1 m, as plan.solve)
 	local R, z, k = d - fwd, t.nearAimRef + (t.nearAimZ - t.nearAimRef) * s, t.dragK.baton
 	if R < 0.1 then R = 0.1 end
+	local pace = flight.driveSpeed(s)
 	local e = rad(t.nearLoftDeg * (1 - t.nearFlatten * s))
 	local lo = (0.5 * t.batonLength - t.batonRadius) * cos(tip) + t.batonRadius + t.nearLow
 	if lo < z + 0.005 then lo = z + 0.005 end
-	if h > lo and carry(t.nearSpeed, e, h - z, k, law) > R then
-		if carry(t.nearSpeed, e, lo - z, k, law) >= R then
+	if h > lo and carry(pace, e, h - z, k, law) > R then
+		if carry(pace, e, lo - z, k, law) >= R then
 			h = lo
 		else
 			-- (once a and b are neighbouring floats the midpoint is one of them,
@@ -243,7 +252,7 @@ function flight.handAt(d, law)
 			for _ = 1, 30 do
 				local m = 0.5 * (a + b)
 				if m == a or m == b then break end
-				if carry(t.nearSpeed, e, m - z, k, law) > R then b = m else a = m end
+				if carry(pace, e, m - z, k, law) > R then b = m else a = m end
 			end
 			h = 0.5 * (a + b)
 		end

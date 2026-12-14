@@ -25,7 +25,7 @@
 --   loft         exactly loftFor of the release as the meter forgives it (the stop is in
 --                the action), so the planned release is pinned or bounded by it; a baton
 --                planned under flight.tune.nearM keeps the plan's loftShare of it, plus
---                nearOverLoft x the backswing past the power target x nearShare (0.8.0)
+--                nearOverLoft x the backswing past the power target x nearShare, eased out on a drive
 --   tilt         the planned tilt plus the shake's tilt (shakeTiltDeg x the shake as it
 --                counts), which pins the shake as it counts and the pull's sign
 --   shake        that over shakeGain x the overpower multiplier, unforgiven (the
@@ -296,12 +296,7 @@ end
 -- it (sol.loftShare) and its overpower heave (flight.tune.nearOverLoft); a kubb's as is.
 local function launchLoft(sol, loft, back, kubb)
 	if kubb then return loft end
-	if sol.loftShare and sol.loftShare ~= 1 then loft = loft * sol.loftShare end
-	local past = back - sol.powerHi
-	if past > 0 and sol.nearShare and sol.nearShare > 0 then
-		loft = loft + flight.tune.nearOverLoft * past * sol.nearShare
-	end
-	return loft
+	return plan.shortLoft(sol, loft, back)
 end
 
 -- The plan on the person's meter at one planned release: solved once, its release
