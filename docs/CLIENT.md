@@ -194,8 +194,45 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/replay/player.js`, `src/replay/fetch.js`                                                | The replay player (`ReplayPlayer`, `startReplay`) and `fetchReplay`, a pitch's kept replay by its code (below).                                                                                                                                              |
 | `src/ui/howto.js`                                                                            | The HOW TO THROW overlay over the game's own throw display.                                                                                                                                                                                                  |
 | `src/ui/dom.js`                                                                              | `h()` and `button()`.                                                                                                                                                                                                                                        |
+| `src/ui/preact/bridge.js`                                                                    | Preact beside the `h()` cards: `mount`, `element`, `DomNode` ("Preact", below).                                                                                                                                                                              |
+| `src/ui/tag-line.jsx`, `src/ui/tag-line.js`                                                  | The tag line with COPY, a Preact component, and `tagLine()`, its door for the `h()` cards.                                                                                                                                                                   |
 | `public/game.css`                                                                            | The game pages' styles, linked by `src/site/pages.mjs` after the site's.                                                                                                                                                                                     |
 | `tests/game/`                                                                                | Among them `layout.test.mjs` (pure), `client.test.mjs` and `multiplayer.test.mjs` (Playwright); `browser.mjs` is their helper.                                                                                                                               |
+
+## Preact
+
+New UI is written in Preact (Jamie, 2026-12-14: "now with tabs and more complex UI I
+think it is time to adopt Preact for the web interface"), as components in `.jsx` files
+with the automatic runtime: no `import { h }`, `class` not `className`, `onClick` for a
+listener. The cards, sheets and rows already built with `h()` (`src/ui/dom.js`) stay as
+they are until a piece is rewritten; the two live side by side through
+`src/ui/preact/bridge.js`:
+
+- `mount(Component, props, parent)` renders a component into an element of its own and
+  returns `unmount`. Preact owns that parent's children: give it an empty one.
+- `element(Component, props)` builds the component's one root element now, for `h()`
+  code that wants a node to append (`{ el, update(props), unmount() }`). The root must be
+  one element whose tag never changes.
+- `<DomNode node={el} />` puts an `h()`-built element inside a component, in a host
+  element of its own.
+
+Shared state is a signal (`@preact/signals`): the module that owns it exports `signal()`s,
+components read `.value`, and `h()` code sets `.value` and follows a change with
+`effect()`. Given as a child or a prop (`{words}`, not `{words.value}`), a signal changes
+that text or attribute alone, a microtask or two later, without drawing the component
+again. The first piece written this way is the tag line (`src/ui/tag-line.jsx`; its `h()`
+door is `tagLine()` in `src/ui/tag-line.js`), with the same element, classes and words as
+before.
+
+JSX has one setting, `JSX` in `tools/jsx.mjs`: `tools/build.mjs` bundles with it, and the
+tests run under `node --import ./tools/jsx-register.mjs`, which turns a `.jsx` module into
+JavaScript with esbuild as Node loads it (`tools/check.mjs` passes it; add it to run one
+test by hand). A component is tested in node like the `h()` cards, in the stand-in DOM
+(`tests/ui/fake-dom.mjs`, which has the node calls Preact makes):
+`tests/ui/preact.test.mjs` holds the bridge and the tag line. Import the modules before
+`fakeDom()`, as every such test does. What render, layout effects and the bridge do is
+there at once and a signal's change a microtask or two later; a `useEffect` waits for the
+next frame (35 ms in node), so a test that reads one waits for it.
 
 ## The multiplayer seam
 
