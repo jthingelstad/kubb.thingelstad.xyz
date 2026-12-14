@@ -1,0 +1,367 @@
+// Chips in the api (backend/api/chips.mjs, API.md "Chips"): what a match pays by its
+// opponent, the baseline kubbs left standing and the run of wins; a match kept once is
+// paid once; the first five matches of the player's own day pay; a badge level reached
+// since chips began pays once; nothing from before `start`; a zone changed mid-day keeps
+// the day's end. On the accounts table in memory and over DynamoDB on a fake. The
+// engine's jobs are a fake here.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  dynamoAccountsStore,
+  memoryAccountsStore,
+} from "../../backend/api/accounts-store.mjs";
+import { createBadges } from "../../backend/api/badges.mjs";
+import {
+  CHIPS_RULES,
+  chipsFields,
+  matchChips,
+  nextMidnight,
+  zoneOf,
+} from "../../backend/api/chips.mjs";
+import { fakeDynamo } from "./fake-dynamo.mjs";
+
+const START = Date.UTC(2026, 11, 14, 0, 0, 0);
+const RULES = { ...CHIPS_RULES, start: new Date(START).toISOString() };
+// 10 AM Central on Monday, December 14, 2026
+const T0 = Date.UTC(2026, 11, 14, 16, 0, 0);
+const ID = "AbCdEfGhIjKlMnOp";
+
+// The engine's facts job, faked: the next match's result is `next` (the person's seat
+// A1, against a bot on B1, or a person when `person`).
+function setup({ kind = "memory" } = {}) {
+  let t = T0;
+  const now = () => t;
+  const store =
+    kind === "dynamo"
+      ? dynamoAccountsStore({
+          client: fakeDynamo(),
+          table: "accounts",
+          now,
+        })
+      : memoryAccountsStore({ now });
+  const next = {
+    result: "won",
+    how: "king",
+    knocked: 2,
+    level: "club",
+    person: false,
+    resigned: false,
+  };
+  const runBadges = async (job) => {
+    if (job.facts) {
+      const won = next.result === "won";
+      const seat = (side, s, extra) => ({
+        date: job.facts.date,
+        season: "2026-12",
+        where: job.facts.where,
+        side,
+        seat: s,
+        name: "Someone",
+        key: `member-${side}${s}`,
+        bot: false,
+        result: (side === "A") === won ? "won" : "lost",
+        how: next.how,
+        doubles: 0,
+        ...extra,
+      });
+      const a = seat("A", 1, {
+        vsBot: next.person ? undefined : next.level,
+        resigned: next.resigned,
+      });
+      const b = next.person
+        ? seat("B", 1, {})
+        : seat("B", 1, { bot: true, level: next.level });
+      return {
+        ok: true,
+        engine: "3.0.5",
+        match: {
+          winner: won ? "A" : "B",
+          how: next.how,
+          people: { A: 1, B: next.person ? 1 : 0 },
+          // the base kubbs each side knocked down: B knocked `knocked` of A's
+          score: {
+            A: { base: won ? 5 : 2, field: 4 },
+            B: { base: won ? next.knocked : 5, field: 3 },
+          },
+        },
+        seats: [a, b],
+      };
+    }
+    return {
+      ok: true,
+      engine: "3.0.5",
+      adornments: [10, 30, 60],
+      counts: job.count.players.map((recs) => ({
+        badges: [
+          {
+            id: "played",
+            count: recs.length,
+            level:
+              recs.length >= 3 ? "club" : recs.length >= 1 ? "beginner" : null,
+          },
+        ],
+      })),
+    };
+  };
+  const badges = createBadges({
+    store,
+    pitches: null,
+    runBadges,
+    now,
+    chipsRules: RULES,
+  });
+  // an account's tag (no email row: no first-N badge's place in line here)
+  const made = store.put({ pk: `acct#${ID}`, sk: "tag", tag: "#S896RT4C" });
+  let n = 0;
+  const play = async (extra = {}) => {
+    await made;
+    Object.assign(next, extra);
+    t += 60 * 1000; // a minute between matches, so the newest payment sorts first
+    return badges.deviceGame({
+      acct: ID,
+      g: {
+        mode: "solo",
+        engine: "3.0.5",
+        start: `start-${++n}`,
+        actions: [],
+      },
+    });
+  };
+  return {
+    store,
+    badges,
+    chips: badges.chips,
+    play,
+    next,
+    setTime: (ms) => (t = ms),
+    now,
+  };
+}
+
+test("a match's chips: played, the win by opponent, kubbs standing, the run", () => {
+  const rec = (extra) => ({ result: "won", opponent: "club", ...extra });
+  // a squeaker and a sweep against each opponent (the table Jamie approved)
+  const pay = (opponent, standing) =>
+    matchChips(rec({ opponent, standing })).amount;
+  assert.equal(pay("beginner", 0), 15);
+  assert.equal(pay("beginner", 5), 20);
+  assert.equal(pay("club", 0), 20);
+  assert.equal(pay("club", 5), 30);
+  assert.equal(pay("pro", 0), 30);
+  assert.equal(pay("pro", 5), 50);
+  assert.equal(pay("person", 5), 50);
+  // a loss pays 10 and ends the run
+  assert.deepEqual(matchChips({ result: "lost", opponent: "pro" }, 4), {
+    amount: 10,
+    parts: { played: 10, won: 0, standing: 0, streak: 0 },
+    streak: 0,
+  });
+  // the third win in a row: +10, and the run's extra stops at 25
+  const third = matchChips(rec({ standing: 3 }), 2);
+  assert.deepEqual(third.parts, {
+    played: 10,
+    won: 10,
+    standing: 6,
+    streak: 10,
+  });
+  assert.equal(third.streak, 3);
+  assert.equal(matchChips(rec({}), 20).parts.streak, 25);
+  // a side that resigned earns nothing
+  assert.equal(
+    matchChips({ result: "lost", resigned: true, opponent: "pro" }).amount,
+    0,
+  );
+});
+
+test("chipsFields: a person when the other team has one, kubbs standing on a king win", () => {
+  const match = {
+    how: "king",
+    people: { A: 1, B: 0 },
+    score: { A: { base: 5 }, B: { base: 2 } },
+  };
+  assert.deepEqual(
+    chipsFields(match, { side: "A", result: "won", vsBot: "pro" }),
+    { opponent: "pro", standing: 3 },
+  );
+  assert.deepEqual(
+    chipsFields(
+      { ...match, people: { A: 1, B: 2 } },
+      { side: "A", result: "won", vsBot: "pro" },
+    ),
+    { opponent: "person", standing: 3 },
+  );
+  // no margin for a resignation or a king toppled early
+  assert.deepEqual(
+    chipsFields(
+      { ...match, how: "resigned" },
+      { side: "A", result: "won", vsBot: "club" },
+    ),
+    { opponent: "club", standing: null },
+  );
+  assert.deepEqual(
+    chipsFields(match, { side: "B", result: "lost", vsBot: undefined }),
+    { opponent: "person", standing: null },
+  );
+});
+
+test("the player's midnight, across daylight saving and zones", () => {
+  // 10 AM Central in December (UTC-6): midnight is 06:00 UTC the next day
+  assert.equal(
+    nextMidnight(T0, "America/Chicago"),
+    Date.UTC(2026, 11, 15, 6, 0, 0),
+  );
+  // 11 PM on March 13, 2027 Central (UTC-6), the night clocks go forward: midnight is
+  // still 06:00 UTC on March 14 (the change is at 2 AM)
+  assert.equal(
+    nextMidnight(Date.UTC(2027, 2, 14, 5, 0, 0), "America/Chicago"),
+    Date.UTC(2027, 2, 14, 6, 0, 0),
+  );
+  // that afternoon, in CDT (UTC-5): midnight is 05:00 UTC
+  assert.equal(
+    nextMidnight(Date.UTC(2027, 2, 14, 18, 0, 0), "America/Chicago"),
+    Date.UTC(2027, 2, 15, 5, 0, 0),
+  );
+  // 11:30 PM on October 31, 2026 (CDT), the night clocks go back: 05:00 UTC
+  assert.equal(
+    nextMidnight(Date.UTC(2026, 10, 1, 4, 30, 0), "America/Chicago"),
+    Date.UTC(2026, 10, 1, 5, 0, 0),
+  );
+  // Tokyo (UTC+9): 16:00 UTC is 1 AM on the 15th there; midnight is 15:00 UTC the 15th
+  assert.equal(
+    nextMidnight(T0, "Asia/Tokyo"),
+    Date.UTC(2026, 11, 15, 15, 0, 0),
+  );
+  // exactly at midnight, the next one
+  const m = Date.UTC(2026, 11, 15, 6, 0, 0);
+  assert.equal(nextMidnight(m, "America/Chicago"), m + 24 * 3600 * 1000);
+  assert.equal(zoneOf("Europe/Stockholm"), "Europe/Stockholm");
+  assert.equal(zoneOf("Not/AZone"), null);
+  assert.equal(zoneOf("../etc"), null);
+  assert.equal(zoneOf(42), null);
+});
+
+for (const kind of ["memory", "dynamo"]) {
+  test(`${kind}: a match pays once, in the write that keeps it`, async () => {
+    const s = setup({ kind });
+    assert.equal(await s.play({ knocked: 2 }), "kept");
+    // a club win with three standing: 10 + 10 + 6
+    let mine = await s.chips.mine(ID);
+    // plus the Beginner level of Played, reached with this match: 25
+    assert.equal(mine.balance, 26 + 25);
+    assert.equal(mine.today.paid, 1);
+    assert.equal(mine.today.of, 5);
+    assert.equal(mine.today.until, Date.UTC(2026, 11, 15, 6, 0, 0));
+    assert.equal(mine.streak, 1);
+    assert.equal(mine.preview, true);
+    const match = mine.recent.find((r) => r.kind === "match");
+    assert.deepEqual(match.parts, {
+      played: 10,
+      won: 10,
+      standing: 6,
+      streak: 0,
+    });
+    assert.equal(match.opponent, "club");
+    assert.equal(match.standing, 3);
+    const badge = mine.recent.find((r) => r.kind === "badge");
+    assert.deepEqual(
+      [badge.badge, badge.level, badge.amount],
+      ["played", "beginner", 25],
+    );
+    // the same match sent again keeps nothing and pays nothing
+    await s.badges.deviceGame({
+      acct: ID,
+      g: { mode: "solo", engine: "3.0.5", start: "start-1", actions: [] },
+    });
+    mine = await s.chips.mine(ID);
+    assert.equal(mine.balance, 51);
+    assert.equal(mine.today.paid, 1);
+    // the match's record carries what it paid from
+    const kept = await s.store.query(`acct#${ID}`, "match#");
+    assert.equal(kept.length, 1);
+    assert.equal(kept[0].rec.opponent, "club");
+    assert.equal(kept[0].rec.standing, 3);
+  });
+}
+
+test("the first five matches of the day pay; the run goes on past them", async () => {
+  const s = setup();
+  for (let i = 0; i < 7; i++) await s.play({ knocked: 5 });
+  let mine = await s.chips.mine(ID);
+  // five club wins with none standing: 20, 25, 30, 35, 40 with the run
+  const matches = 20 + 25 + 30 + 35 + 40;
+  // Played reached Beginner (1) and Club (3): 25 + 50
+  assert.equal(mine.balance, matches + 75);
+  assert.equal(mine.today.paid, 5);
+  assert.equal(mine.streak, 7);
+  assert.equal(mine.recent.filter((r) => r.kind === "match").length, 5);
+  // past midnight the kubbs come back, and the run's extra is capped at 25
+  s.setTime(Date.UTC(2026, 11, 15, 6, 0, 1));
+  await s.play({ knocked: 5 });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.today.paid, 1);
+  assert.equal(mine.balance, matches + 75 + 10 + 10 + 25);
+  // a loss pays 10 and ends the run
+  await s.play({ result: "lost" });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.streak, 0);
+  assert.equal(mine.recent[0].amount, 10);
+});
+
+test("a resignation pays nothing and leaves the day's kubbs", async () => {
+  const s = setup();
+  await s.play({ result: "lost", resigned: true, how: "resigned" });
+  const mine = await s.chips.mine(ID);
+  assert.equal(mine.today.paid, 0);
+  assert.equal(mine.recent.filter((r) => r.kind === "match").length, 0);
+});
+
+test("a match before chips began pays nothing, nor a level reached then", async () => {
+  const s = setup();
+  s.setTime(START - 3600 * 1000);
+  await s.play({});
+  let mine = await s.chips.mine(ID);
+  assert.equal(mine.balance, 0);
+  // the next match, after the start, pays itself but not the earlier Beginner
+  s.setTime(T0);
+  await s.play({ knocked: 5 });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.balance, 20);
+  assert.equal(mine.recent.length, 1);
+});
+
+test("a badge level pays once, however often the badges are settled", async () => {
+  const s = setup();
+  await s.play({ result: "lost" });
+  await s.badges.settle(ID);
+  await s.chips.payBadges(ID);
+  const mine = await s.chips.mine(ID);
+  assert.equal(mine.balance, 10 + 25);
+  assert.equal(mine.recent.filter((r) => r.kind === "badge").length, 1);
+});
+
+test("a zone said mid-day keeps the day's end; the next day is the new zone's", async () => {
+  const s = setup();
+  await s.play({ knocked: 5 });
+  const until = (await s.chips.mine(ID)).today.until;
+  assert.equal(until, Date.UTC(2026, 11, 15, 6, 0, 0));
+  assert.equal(await s.chips.noteZone(ID, "Asia/Tokyo"), true);
+  // said again: nothing read or written
+  assert.equal(await s.chips.noteZone(ID, "Asia/Tokyo"), false);
+  assert.equal(await s.chips.noteZone(ID, "not a zone"), false);
+  let mine = await s.chips.mine(ID);
+  assert.equal(mine.zone, "Asia/Tokyo");
+  assert.equal(mine.today.until, until);
+  // after the Central day ends, the next day ends at Tokyo's midnight
+  s.setTime(until + 1000);
+  await s.play({ knocked: 5 });
+  mine = await s.chips.mine(ID);
+  assert.equal(mine.today.until, Date.UTC(2026, 11, 15, 15, 0, 0));
+});
+
+test("export carries the balance and every payment", async () => {
+  const s = setup();
+  await s.play({ knocked: 5 });
+  const out = await s.chips.exportOf(ID);
+  assert.equal(out.balance, 45);
+  assert.equal(out.payments.length, 2);
+});
