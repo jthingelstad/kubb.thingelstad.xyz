@@ -60,8 +60,8 @@ function wall(ms, zone) {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
-// The next midnight in `zone` after `ms` (ms). Daylight saving moves the offset, so the
-// offset is read again at the answer and the answer moved once if it changed there.
+// The next midnight in `zone` after `ms` (ms), or the day's first instant where the
+// clocks skip midnight. Daylight saving moves the offset, so it is read again there.
 export function nextMidnight(ms, zone = DEFAULT_ZONE) {
   const z = zoneOf(zone) ?? DEFAULT_ZONE;
   const at = Math.floor(ms / 1000) * 1000;
@@ -72,9 +72,15 @@ export function nextMidnight(ms, zone = DEFAULT_ZONE) {
     d.getUTCMonth(),
     d.getUTCDate() + 1,
   );
-  let guess = midnight - (local - at);
-  const off = wall(guess, z) - guess;
-  if (off !== local - at) guess = midnight - off;
+  // midnight at today's offset, and at the offset found there; the earliest whose wall
+  // clock has reached midnight. Where clocks jump forward at midnight (Cairo) midnight
+  // does not exist, and the day starts at the jump: the first of the two.
+  const first = midnight - (local - at);
+  const second = midnight - (wall(first, z) - first);
+  const reached = [first, second]
+    .filter((c) => wall(c, z) >= midnight)
+    .sort((x, y) => x - y);
+  const guess = reached[0] ?? second;
   return guess > ms ? guess : guess + 24 * 3600 * 1000;
 }
 

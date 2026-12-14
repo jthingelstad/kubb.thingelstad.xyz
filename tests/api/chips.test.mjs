@@ -222,6 +222,21 @@ test("the player's midnight, across daylight saving and zones", () => {
     nextMidnight(Date.UTC(2027, 2, 14, 18, 0, 0), "America/Chicago"),
     Date.UTC(2027, 2, 15, 5, 0, 0),
   );
+  // Cairo moves its clocks forward at midnight (April 30, 2027): there is no 00:00, so
+  // the day starts at the jump, 01:00 local, 22:00 UTC
+  assert.equal(
+    nextMidnight(Date.parse("2027-04-29T10:00:00Z"), "Africa/Cairo"),
+    Date.parse("2027-04-29T22:00:00Z"),
+  );
+  // and on a plain day Cairo's midnight is 22:00 UTC (UTC+2) or 21:00 (UTC+3)
+  assert.equal(
+    nextMidnight(Date.parse("2027-01-10T10:00:00Z"), "Africa/Cairo"),
+    Date.parse("2027-01-10T22:00:00Z"),
+  );
+  assert.equal(
+    nextMidnight(Date.parse("2027-06-10T10:00:00Z"), "Africa/Cairo"),
+    Date.parse("2027-06-10T21:00:00Z"),
+  );
   // 11:30 PM on October 31, 2026 (CDT), the night clocks go back: 05:00 UTC
   assert.equal(
     nextMidnight(Date.UTC(2026, 10, 1, 4, 30, 0), "America/Chicago"),
