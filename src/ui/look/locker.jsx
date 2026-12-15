@@ -256,18 +256,21 @@ export function Locker({
   if (dayKey !== falls.current.key)
     falls.current = { key: dayKey, fall: kubbsToFall(today, kubbsSeen()) };
   const fall = falls.current.fall;
-  useEffect(() => {
-    if (!today) return undefined;
+  // the count is kept once the five are on the screen, and the falls are over (drawn
+  // again, they are simply down) once they have played from there
+  const onSeen = () => {
+    if (!today) return;
     seeKubbs(today);
-    if (!fall.length) return undefined;
-    const done = setTimeout(
+    const shownNow = falls.current;
+    if (!shownNow.fall.length) return;
+    setTimeout(
       () => {
-        if (falls.current.fall === fall) falls.current.fall = [];
+        if (falls.current === shownNow)
+          falls.current = { ...shownNow, fall: [] };
       },
-      KUBBS_FALL.wait + fall.length * KUBBS_FALL.each + KUBBS_FALL.ms,
+      KUBBS_FALL.wait + shownNow.fall.length * KUBBS_FALL.each + KUBBS_FALL.ms,
     );
-    return () => clearTimeout(done);
-  }, [dayKey]);
+  };
   // the day's chips drawn again only when what they say changes
   const chipsKey = chips ? JSON.stringify(chips) : "";
   const shown = ready && open ? model.cat.byId.get(open) : null;
@@ -360,6 +363,7 @@ export function Locker({
                     badgeName,
                     emoteName: (id) => model.cat?.byId.get(id)?.name,
                     fall,
+                    onSeen,
                   })
                 }
                 keys={[chipsKey, model.cat, fall]}

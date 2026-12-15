@@ -139,10 +139,16 @@ function paymentRow(p, badgeName, emoteName) {
 }
 
 // fall: the kubbs to knock down as the section is shown (kubbsToFall); under Reduce
-// Motion they are simply down
+// Motion they are simply down. onSeen(): called once the five are on the screen (at
+// once where that cannot be known), when the falls start: the time to keep the count
 export function chipsSection(
   answer,
-  { badgeName = () => null, emoteName = () => null, fall = [] } = {},
+  {
+    badgeName = () => null,
+    emoteName = () => null,
+    fall = [],
+    onSeen = null,
+  } = {},
 ) {
   const of = Number.isInteger(answer?.today?.of) ? answer.today.of : 5;
   const paid = Math.min(of, Math.max(0, answer?.today?.paid ?? 0));
@@ -178,15 +184,16 @@ export function chipsSection(
     },
     kubbs,
   );
-  if (moving.length && typeof globalThis.IntersectionObserver === "function") {
-    row.classList.add("waiting");
+  if (typeof globalThis.IntersectionObserver === "function") {
+    if (moving.length) row.classList.add("waiting");
     const seen = new IntersectionObserver((entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       row.classList.remove("waiting");
       seen.disconnect();
+      onSeen?.();
     });
     seen.observe(row);
-  }
+  } else onSeen?.();
   const streak = answer?.streak ?? 0;
   return h(
     "section.you-section.chips",
