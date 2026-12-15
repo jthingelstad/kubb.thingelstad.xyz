@@ -194,6 +194,8 @@ export function fakeDom() {
     createElementNS: (_ns, tag) => new FakeElement(tag),
     createTextNode: (text) => new FakeText(String(text)),
     getElementById: () => null,
+    querySelector: (sel) => body.querySelector(sel),
+    querySelectorAll: (sel) => body.querySelectorAll(sel),
   };
   globalThis.Node = FakeNode;
   globalThis.document = doc;

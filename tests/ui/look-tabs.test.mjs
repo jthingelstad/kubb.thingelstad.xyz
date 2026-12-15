@@ -75,6 +75,7 @@ const { openSettingsTab } = await import("../../src/ui/look/settings.jsx");
 const { openBadgesTab, badgesOrder, tileLine } =
   await import("../../src/ui/look/badges.jsx");
 const { badgesModel } = await import("../../src/ui/badges-board.js");
+const { mountScreen } = await import("../../src/ui/look/page.jsx");
 
 // a choice's button in a card, by its value
 const choiceIn = (card, v) =>
@@ -526,4 +527,29 @@ test("Badges: the count, Next up, every badge had first; a tap opens its card", 
   const b = m.badges.find((x) => x.id === "double");
   assert.match(tileLine(b), /^Club/);
   host.remove();
+});
+
+test("a screen takes the overlays it opened with it, never one from before", () => {
+  const ui = h("div");
+  document.body.append(ui);
+  const earlier = h("div.scrim");
+  ui.append(earlier);
+  const screen = mountScreen(ui, null);
+  // the card editor, opened from the screen, outside its element
+  const editor = h("div.scrim");
+  ui.append(editor);
+  // a confirm that closes itself
+  let asked = null;
+  const confirm = h("div.scrim");
+  confirm.closeLayer = (why) => {
+    asked = why;
+    confirm.remove();
+  };
+  ui.append(confirm);
+  screen.close();
+  assert.equal(editor.parentNode, null, "the editor goes with the screen");
+  assert.equal(asked, "parent", "a layer closes itself, told why");
+  assert.equal(earlier.parentNode, ui, "an overlay from before stays");
+  earlier.remove();
+  ui.remove();
 });

@@ -162,9 +162,14 @@ export function Art({ make, keys, cls = "lk-art" }) {
 
 // A tab's screen in the host: mounted into an element of its own, which goes with it
 //   const s = mountScreen(host, <You .../>)  ->  { el, render(vnode), close() }
+// A screen takes what it opened over itself with it when it goes (the card editor, a
+// confirm, a purchase): those are mounted outside its element, so the browser's back
+// would otherwise leave one standing over the next tab. Every overlay is a `.scrim`;
+// the ones there before the screen are not its own.
 export function mountScreen(host, vnode, { cls = "lk-screen" } = {}) {
   const el = document.createElement("div");
   el.className = cls;
+  const before = new Set(document.querySelectorAll(".scrim"));
   host.append(el);
   render(vnode, el);
   return {
@@ -173,6 +178,14 @@ export function mountScreen(host, vnode, { cls = "lk-screen" } = {}) {
     close() {
       render(null, el);
       el.remove();
+      const opened = [...document.querySelectorAll(".scrim")].filter(
+        (c) => !before.has(c),
+      );
+      for (const c of opened.reverse()) {
+        if (!c.parentNode) continue; // gone with one closed before it
+        if (c.closeLayer) c.closeLayer("parent");
+        else c.remove();
+      }
     },
   };
 }
