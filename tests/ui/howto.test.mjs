@@ -126,14 +126,14 @@ test("reduced motion holds a distinct still for each step", () => {
 
 test("each step plays its part of the gesture", () => {
   const sweep = sweepFor("standard");
-  const parts = { pull: "pull", let: "let", tap: "tap" };
+  const parts = { throw: "throw", power: "power", tap: "tap" };
   for (const s of STEPS) {
     const [a, b] = ghostWindow(s.part, HOWTO_BANDS, sweep);
     const seen = new Set();
     for (let u = a; u <= b; u += 0.01)
       seen.add(ghostAt(u, HOWTO_BANDS, sweep).step);
     if (parts[s.part]) assert.ok(seen.has(parts[s.part]), s.part);
-    else assert.deepEqual([...seen].sort(), ["done", "let", "pull", "tap"]);
+    else assert.deepEqual([...seen].sort(), ["done", "power", "tap", "throw"]);
   }
 });
 
@@ -158,6 +158,10 @@ test("the words: every input, short, in the game's own words", () => {
   // the prompt the bar shows over the release is the step's title, and its words name
   // the same mark in every input: "solid", the bar's own word, which holds in every
   // scene (Black & White draws it light, not yellow)
+  for (const k of ["touch", "mouse", "oneKey"]) {
+    const [title] = STEPS[1][k];
+    assert.equal(title.toUpperCase() + "!", GHOST_WORDS.power, k);
+  }
   for (const k of ["touch", "mouse", "oneKey"]) {
     const [title, text] = STEPS[2][k];
     assert.equal(title, "Tap on the solid mark", k);

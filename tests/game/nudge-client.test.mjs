@@ -59,8 +59,10 @@ for (const [kind, touch] of [
           null,
           { timeout: 5000 },
         );
+        // the timed backswing's ghost (render/throw-hud.js ghostAt): THROW, the ring
+        // down to the stripes, the release swing, done
         const steps = [];
-        for (const t of [0.2, 1.2, 1.8, 2.3, 2.8]) {
+        for (let t = 0.1; t < 3.2; t += 0.1) {
           await page.evaluate((t) => (window.__kubb.game.nudgeFreeze = t), t);
           await nextFrame(page);
           await nextFrame(page);
@@ -68,12 +70,13 @@ for (const [kind, touch] of [
             await page.evaluate(() => window.__kubb.game.nudgeState().frame),
           );
         }
-        assert.deepEqual(
-          steps.map((f) => f.step),
-          ["pull", "pull", "let", "tap", "done"],
-        );
-        assert.ok(steps[2].arm < -60, "pulled to the stripes");
-        assert.ok(steps[4].arm > 30, "swung up to the solid mark");
+        const order = steps
+          .map((f) => f.step)
+          .filter((s, i, a) => s !== a[i - 1]);
+        assert.deepEqual(order, ["throw", "power", "tap", "done"]);
+        const deepest = Math.min(...steps.map((f) => f.arm));
+        assert.ok(deepest < -60, "down to the stripes");
+        assert.ok(steps.at(-1).arm > 30, "swung up to the solid mark");
         await page.evaluate(() => (window.__kubb.game.nudgeFreeze = null));
         // a throw counts toward learning
         const p = (await state(page)).plan;

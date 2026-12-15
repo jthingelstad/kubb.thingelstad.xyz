@@ -1,5 +1,5 @@
-// HOW TO THROW: the one throw (the timed release, src/game/timed.js) in four short
-// steps: pull back, let go, tap on the solid mark, aim if you like. Shown on the first
+// HOW TO THROW: the one throw (the timed backswing, src/game/timed.js) in four short
+// steps: throw, tap in the stripes, tap on the solid mark, aim if you like. Shown on the first
 // visit and from the menu; remembered once dismissed. The words follow the input: a
 // finger, a mouse or keys, and One key's three presses.
 //
@@ -14,7 +14,7 @@ import { linearGeometry } from "../render/linear.js";
 import {
   drawThrowGhost,
   ghostAt,
-  ghostLength,
+  ghostTimes,
   ghostTune,
 } from "../render/throw-hud.js";
 import { GROUND } from "../render/palette.js";
@@ -25,46 +25,46 @@ import { nextControl } from "./cards.js";
 export const STEPS = [
   {
     touch: [
-      "Pull back",
-      "Put a finger on the pitch and pull down. A light bar pops up beside it. Pull the ring into the stripes. The more you pull, the farther it goes.",
+      "Swipe down to throw",
+      "Swipe down on the pitch. A light bar pops up beside your finger, and the ring starts down it by itself.",
     ],
     mouse: [
-      "Pull back",
-      "Press on the bar and pull down, or hold Space. Pull the ring into the stripes. The more you pull, the farther it goes.",
+      "Click to throw",
+      "Click the bar, or press Space. The ring starts down the bar by itself.",
     ],
     oneKey: [
-      "Pull back",
-      "Press Space. The ring slides down the bar by itself. The farther it slides, the farther it goes.",
+      "Press to throw",
+      "Press Space. The ring starts down the bar by itself.",
     ],
-    part: "pull",
+    part: "throw",
   },
   {
     touch: [
-      "Let go",
-      "Lift your finger. The ring swings up the bar by itself, at the same speed every time.",
+      "Tap in the stripes",
+      "Tap anywhere as the ring passes the stripes. Lower in the stripes throws farther and harder.",
     ],
     mouse: [
-      "Let go",
-      "Let go of the mouse button (or Space). The ring swings up the bar by itself, at the same speed every time.",
+      "Tap in the stripes",
+      "Click anywhere, or press Space, as the ring passes the stripes. Lower throws farther and harder.",
     ],
     oneKey: [
-      "Let go",
-      "Press Space again when the ring is in the stripes. It swings up the bar by itself, at the same speed every time.",
+      "Tap in the stripes",
+      "Press Space again as the ring passes the stripes. Lower throws farther and harder.",
     ],
-    part: "let",
+    part: "power",
   },
   {
     touch: [
       "Tap on the solid mark",
-      "Tap anywhere as the ring crosses the solid mark. Too early throws low. Too late throws high.",
+      "The ring swings up by itself. Tap anywhere as it crosses the solid mark. Too early throws low. Too late throws high.",
     ],
     mouse: [
       "Tap on the solid mark",
-      "Click anywhere, or press Space, as the ring crosses the solid mark. Too early throws low. Too late throws high.",
+      "The ring swings up by itself. Click anywhere, or press Space, as it crosses the solid mark. Too early throws low. Too late throws high.",
     ],
     oneKey: [
       "Tap on the solid mark",
-      "Press Space one more time as the ring crosses the solid mark. Too early throws low. Too late throws high.",
+      "The ring swings up by itself. Press Space one more time as it crosses the solid mark. Too early throws low. Too late throws high.",
     ],
     part: "tap",
   },
@@ -97,18 +97,15 @@ export const HOWTO_BANDS = {
 // The part of the ghost's timeline (ghostAt) a step plays, in seconds: [from, to].
 // It plays that span, holds its last frame a moment, and starts again.
 export function ghostWindow(part, st, sweep) {
-  const g = ghostTune;
-  const back = (st.powerLo + st.powerHi) / 2;
-  const rel = (st.releaseLo + st.releaseHi) / 2;
-  const swing = (back + rel) / sweep;
-  const pulled = g.in + g.pull;
-  if (part === "pull") return [0, pulled + 0.1];
-  if (part === "let") return [pulled, pulled + g.hold + swing * 0.5];
+  const T = ghostTimes(st, sweep);
+  if (part === "throw") return [0, T.thrown + 0.35];
+  if (part === "power") return [ghostTune.in - 0.1, T.power + 0.15];
   if (part === "tap")
     // from just before the swing to the tap's ring: the knob at rest on the mark
     // after it would hide the mark
-    return [pulled + g.hold - 0.2, pulled + g.hold + swing + 0.45];
-  return [0, ghostLength(st, sweep)];
+    return [T.power - 0.2, T.release + 0.45];
+  // the whole throw, to the tap's ring fading (the rest after it draws nothing)
+  return [0, T.release + ghostTune.after + 0.3];
 }
 export const FINGER_BESIDE = 36; // px: the fingertip outside the bar, on touch
 export const HOLD = 0.6; // s: the step's last frame, before it plays again
@@ -124,7 +121,7 @@ export function ghostTime(part, t, st, sweep) {
 // The game's bar, fitted to the picture: its rail (from the solid mark's top + 50
 // degrees to the stripes' foot + 20, as drawThrowHud draws it) fills the height,
 // toward the edge on the player's Throw side, its words toward the middle. On touch
-// the fingertip stands outside it, as a pull summons it; with a mouse it is on the
+// the fingertip stands outside it, as a swipe summons it; with a mouse it is on the
 // ring, as the game's idle ghost draws it (Game.drawGhostOn). { g, beside }
 export function howtoGeometry({ width, height }, st, side, touch) {
   const right = side !== "left";
@@ -186,14 +183,12 @@ export function drawHowto(
   drawThrowGhost(ctx, g, st, f, { alpha: 1 / ghostTune.alpha, width, beside });
 }
 
-// Hold the pull just before it ends, the release during the hold and the tap at the mark.
+// The stills: THROW's press, the ring in the stripes, and the tap at the mark.
 function stillTime(part, st, sweep) {
-  const pulled = ghostTune.in + ghostTune.pull;
-  if (part === "pull") return pulled - 0.05;
-  if (part === "let") return pulled + ghostTune.hold / 2;
-  const swing =
-    (st.powerLo + st.powerHi + st.releaseLo + st.releaseHi) / (2 * sweep);
-  return pulled + ghostTune.hold + swing - 0.01;
+  const T = ghostTimes(st, sweep);
+  if (part === "throw") return T.thrown - 0.05;
+  if (part === "power") return T.power - 0.01;
+  return T.release - 0.01;
 }
 
 export function shouldShowHowto() {

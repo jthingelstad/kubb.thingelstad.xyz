@@ -80,17 +80,17 @@ import {
   tune as pitchTune,
 } from "./pitch-view.js";
 import {
-  beginTimed,
-  startTimed,
   timedArm,
   timedLate,
+  timedLateWhy,
   timedOff,
   timedPrompt,
   timedRelease,
   timedSamples,
   timedTune,
   timedWords,
-  trackTimed,
+  beginDescent,
+  powerTap,
 } from "./timed.js";
 
 import {
@@ -222,7 +222,6 @@ export const tune = {
   // The first aim input takes it away at once (Game.aimInput).
   flagFor: 3.5,
   keyMove: 1, // the move and walk axes from keys
-  keyPullDps: 120, // the throw's wind back from a held key, degrees a second
   standPeek: 1, // s STAND's caption stays up after it is let go
   hiddenEvery: 1, // s between steps of an unattended game in a hidden tab
   hiddenCatchUp: 90, // s of missed time one such step makes up, at most
@@ -384,11 +383,12 @@ export class Game {
     this.nameWatch = new Set();
     // The one throw (the owner, 2026-12-04: "a single throwing mechanism (no more
     // clock, linear)... and have one display"): the timed release (src/game/timed.js),
-    // pull back for distance, let go to start the swing, tap to release, on one bar
+    // since 2026-12-14 the timed backswing: THROW starts the ring down, a tap in the
+    // stripes is the power, a tap on the solid mark the release, on one bar
     // (the linear meter's, render/linear.js; the clock where a screen has no room for
     // it, layout.js). Clock, Linear and Direct are gone: a kept `meter` pref is not read.
     this.timedLast = null;
-    this.timedSwing = null; // a stroke let go and sweeping, waiting for the tap
+    this.timedSwing = null; // a stroke descending or sweeping, waiting for its tap
     // On touch the bar is hidden while aiming (the owner: "On touch I'd like the
     // throwing controls to not be on screen all the time"): a press low on the screen
     // that pulls down summons it under the finger, and it goes once the throw is away
@@ -398,11 +398,9 @@ export class Game {
     this.summon = null; // { dx, dy, side }: the summoned bar's offset from its home
     this.timedVisible = false;
     this.timedAlpha = 1;
-    // the throw from the keyboard: Space held is the pull, let go swings, Space again
-    // is the tap; One key (Settings) makes the pull's end a press too, for a switch or
-    // anyone who cannot hold a key (keyPull: the stroke being wound back)
+    // the throw from the keyboard: Space (or Enter) pressed three times, THROW, POWER
+    // and RELEASE; One key (Settings) is kept but is now the same three presses
     this.oneKey = !!prefs.get("oneKey", false);
-    this.keyPull = null;
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -788,14 +786,11 @@ export class Game {
   // (swing.lua's phases), so a watcher's display follows the pull and the swing.
   aimState() {
     const st = this.engine.aimState();
-    const stroke =
-      (this.ptr?.kind === "timed" ? this.ptr.stroke : null) ||
-      this.keyPull?.stroke ||
-      this.timedSwing;
+    const stroke = this.timedSwing;
     if (stroke && st) {
       st.arm = timedArm(stroke, performance.now() / 1000);
       st.phase = stroke.phase === "swing" ? "swinging" : "winding";
-      st.back = stroke.back;
+      st.back = stroke.phase === "descent" ? -st.arm : stroke.back;
     }
     return st;
   }
@@ -1923,7 +1918,6 @@ export class Game {
     this.planOff();
     this.slide = null;
     this.standDrag = null;
-    if (this.ptr?.kind === "timed") this.ptr = null;
     this.timedSwing = null;
     this.touchSamples.length = 0;
     this.result = null;
@@ -2560,7 +2554,6 @@ export class Game {
   // One key (Settings): the throw from Space or a switch alone, three presses.
   setOneKey(on) {
     this.oneKey = !!on;
-    this.keyPull = null;
     prefs.set("oneKey", this.oneKey);
   }
 
@@ -2663,7 +2656,7 @@ export class Game {
       last?.words && now - last.at < 3000
         ? last.words
         : this.nudge.throws < 3
-          ? "PULL DOWN TO THROW"
+          ? "SWIPE DOWN TO THROW"
           : null;
     const text = [words, st.distance].filter(Boolean).join(" · ");
     this.meterShown = {
@@ -2692,21 +2685,6 @@ export class Game {
     ctx.restore();
   }
 
-  // The pull's scale: pullPerUnit degrees per short screen edge, but never so slow
-  // that the whole pull (maxBack) needs more room than the window has under the press
-  // (Codex on PR 240: a mouse on a 1920 by 1080 window, pressing on the bar's knob,
-  // reached only 87 degrees before the window's foot). Pulling from low down is
-  // quicker; a press at the very foot still has a little room (a quarter).
-  pullUnit(y) {
-    const { pullPerUnit, maxBack } = timedTune;
-    const short = Math.min(this.W, this.H);
-    const room = Math.max(
-      this.H - y - 8,
-      short * 0.25 * (maxBack / pullPerUnit),
-    );
-    return Math.min(short, (room * pullPerUnit) / maxBack);
-  }
-
   // What the header row holds beside MENU ("practice", "watch" or null):
   // a linear meter that moves the row in must leave it room (layoutFor).
   setHeader(header) {
@@ -2730,31 +2708,25 @@ export class Game {
 
   // ---------- drawing ----------
 
-  // The throw's display while the timed release is held or sweeping: the pull, then the
-  // sweep, drawn from the stroke (the engine hears nothing until the tap).
+  // The throw's display while the timed backswing runs: the descent, then the sweep,
+  // drawn from the stroke (the engine hears nothing until the release tap).
   timedDial(st) {
-    const p = this.ptr?.kind === "timed" ? this.ptr : null;
-    this.keyPullTrack();
-    const stroke = p?.stroke || this.keyPull?.stroke || this.timedSwing;
+    const stroke = this.timedSwing;
     const now = performance.now() / 1000;
     if (stroke) {
       if (timedLate(stroke, now)) {
         this.timedLast = {
-          words: timedWords({ why: "late" }),
+          words: timedWords({ why: timedLateWhy(stroke) }),
           at: performance.now(),
         };
-        if (p) {
-          if (this.canvas.hasPointerCapture?.(p.id))
-            this.canvas.releasePointerCapture(p.id);
-          this.ptr = null;
-        }
         this.timedSwing = null;
       } else {
         const arm = timedArm(stroke, now);
         st.phase = stroke.phase === "swing" ? "swinging" : "winding";
         st.arm = arm;
         st.crank = arm;
-        st.back = stroke.back;
+        // descending, the ring's depth is the backswing so far
+        st.back = stroke.phase === "descent" ? -arm : stroke.back;
         st.grabbed = true;
         st.prompt = timedPrompt(stroke, st);
         this.timedVisible = true;
@@ -2778,7 +2750,7 @@ export class Game {
     if (last?.words && performance.now() - last.at < 3000)
       st.prompt = last.words;
     else if (st.prompt === "PULL DOWN ↓" || st.prompt === "WIND BACK")
-      st.prompt = "PULL, LET GO, TAP";
+      st.prompt = "TAP TO THROW";
   }
 
   // ---------- the nudge (src/game/nudge.js) ----------
@@ -2803,7 +2775,6 @@ export class Game {
       !this.standDrag &&
       !(this.zenPause > 0) &&
       !this.timedSwing &&
-      !this.keyPull &&
       (st.phase ?? "idle") === "idle";
     const s = this.nudge.step(dt, eligible);
     this.nudgeShown = null;
@@ -3631,12 +3602,6 @@ export class Game {
     this.listen(window, "keyup", (e) => {
       if (this.scenery) return;
       this.keys.delete(e.code);
-      if (
-        this.keyPull &&
-        !this.oneKey &&
-        (e.code === "Space" || e.code === "Enter")
-      )
-        this.keySwing(e.timeStamp / 1000);
       this.freeCam.key(e.code, false);
     });
     this.listen(window, "blur", () => this.releaseAll());
@@ -3659,13 +3624,17 @@ export class Game {
 
   down(e) {
     this.sound?.unlock();
-    // the timed release: while the swing sweeps, a press anywhere is the tap
+    // the timed release: while the swing sweeps, a press anywhere is the tap (with
+    // the timed power, while the ring descends it is the power tap first)
     if (this.timedSwing) {
       e.preventDefault();
       const stroke = this.timedSwing;
       this.timedSwing = null;
-      if (!this.modal && this.phase === "aim" && this.mayAct())
-        this.timedTap(stroke, e.timeStamp / 1000);
+      if (!this.modal && this.phase === "aim" && this.mayAct()) {
+        if (stroke.phase === "descent")
+          this.timedPowerTap(stroke, e.timeStamp / 1000);
+        else this.timedTap(stroke, e.timeStamp / 1000);
+      }
       return;
     }
     // a second finger: where the thrower stands, by two fingers swiped left or right
@@ -3754,16 +3723,11 @@ export class Game {
       // the timed release: a press on the bar, beside it, or low on a touchscreen
       // (where there is nothing to aim at) is the pull; a tap higher up still aims
       else if (pull || (touch && kind === "tap" && y >= this.H * 0.6)) {
-        kind = "timed";
-        stroke = beginTimed(
-          y,
-          e.timeStamp / 1000,
-          this.pullUnit(y),
-          this.throwLevel,
-        );
-        this.timedLast = null;
-        this.planOff();
-        this.nudge.meterPressed();
+        // the timed backswing (Jamie, 2026-12-14): the press is THROW, and the ring
+        // starts down on its own (startDescent)
+        e.preventDefault();
+        this.startDescent(e.timeStamp / 1000);
+        return;
       }
     } else if (this.phase === "raise" || this.phase === "punish") {
       kind = this.phase;
@@ -3914,12 +3878,6 @@ export class Game {
     const p = this.ptr;
     if (p?.kind === "two") return this.twoMove(p, e);
     if (!p || p.id !== e.pointerId) return;
-    if (p.kind === "timed") {
-      for (const sample of e.getCoalescedEvents?.() || [])
-        trackTimed(p.stroke, this.pos(sample).y);
-      trackTimed(p.stroke, this.pos(e).y);
-      return;
-    }
     if (p.kind === "summon" || (p.kind === "target" && p.ringPull)) {
       const { x, y } = this.pos(e);
       const dx = x - p.x0;
@@ -3928,15 +3886,14 @@ export class Game {
       const ring = p.kind === "target";
       p.ringPull = false;
       if (dy > Math.abs(dx) * 0.6 && this.phase === "aim" && this.mayAct()) {
-        // a pull down: the throw, the clock summoned over the press
-        p.kind = "timed";
-        p.moved = true;
-        p.stroke = beginTimed(p.y0, p.t0, this.pullUnit(p.y0), this.throwLevel);
+        // a swipe down: THROW, the bar summoned over the press and the ring starting
+        // down on its own; the rest of this finger's drag does nothing (the power is
+        // the next tap)
         this.summonAt(p.x0, p.y0);
-        this.timedLast = null;
-        this.planOff();
-        this.nudge.meterPressed();
-        trackTimed(p.stroke, y);
+        this.startDescent(e.timeStamp / 1000);
+        if (this.canvas.hasPointerCapture?.(p.id))
+          this.canvas.releasePointerCapture(p.id);
+        this.ptr = null;
         return;
       }
       // any other drag nudges the aim, as a drag on the pitch does (from the ring:
@@ -3975,19 +3932,6 @@ export class Game {
       return;
     }
     if (!p || p.id !== e.pointerId) return;
-    // the timed release: letting go of the pull starts the swing
-    if (p.kind === "timed" && !cancelled && !this.modal) {
-      if (this.phase === "aim" && this.mayAct()) {
-        trackTimed(p.stroke, this.pos(e).y);
-        if (startTimed(p.stroke, e.timeStamp / 1000))
-          this.timedSwing = p.stroke;
-        else
-          this.timedLast = {
-            words: timedWords({ why: "pull" }),
-            at: performance.now(),
-          };
-      }
-    }
     this.ptr = null;
     if (p.kind === "target" && !cancelled) {
       // a finger's tap on the circle places it there, as any tap does
@@ -4022,6 +3966,26 @@ export class Game {
     if (r && r.aim) this.out = { ...this.out, aim: r.aim, camera: r.camera };
   }
 
+  // THROW with the timed power (timed.js beginDescent): the ring starts down.
+  startDescent(t) {
+    this.cancelSwipe();
+    this.timedSwing = beginDescent(t, this.throwLevel);
+    this.timedLast = null;
+    this.planOff();
+    this.nudge.meterPressed();
+  }
+
+  // POWER: the tap's depth is the pull; the forward swing starts from it, and the
+  // next tap is the release (timedTap). A tap too soon lets the throw down.
+  timedPowerTap(stroke, t) {
+    const r = powerTap(stroke, t);
+    if (r.why) {
+      this.timedLast = { words: timedWords(r), at: performance.now() };
+      return;
+    }
+    this.timedSwing = stroke;
+  }
+
   // The tap: the throw as touch samples, fed to the engine on the next frame.
   timedTap(stroke, t) {
     const r = timedRelease(stroke, t);
@@ -4043,7 +4007,6 @@ export class Game {
   // keys' pull, and a tap's samples not yet fed (the engine hears a cancel).
   cancelSwipe() {
     this.timedSwing = null;
-    this.keyPull = null;
     if (this.touchSamples.length) this.touchSamples = [{ phase: "cancel" }];
   }
 
@@ -4075,7 +4038,7 @@ export class Game {
   }
 
   // A second finger down while the first is on the pitch: the first's press is let
-  // go of (a pull not yet let go throws nothing), and the two walk the stance.
+  // go of, and the two walk the stance.
   twoFingers(e) {
     if (e.pointerType !== "touch" || e.pointerId === this.ptr.id) return false;
     if (!this.standWanted()) return false;
@@ -4145,21 +4108,18 @@ export class Game {
     )
       return false;
     if (e.repeat) {
-      if (this.keyPull || this.timedSwing) e.preventDefault();
-      return !!(this.keyPull || this.timedSwing);
+      if (this.timedSwing) e.preventDefault();
+      return !!this.timedSwing;
     }
     const t1 = e.timeStamp / 1000;
     if (this.timedSwing) {
       e.preventDefault();
       const stroke = this.timedSwing;
       this.timedSwing = null;
-      if (this.phase === "aim" && this.mayAct()) this.timedTap(stroke, t1);
-      return true;
-    }
-    if (this.keyPull) {
-      // One key: the second press ends the wind back
-      e.preventDefault();
-      this.keySwing(t1);
+      if (this.phase === "aim" && this.mayAct()) {
+        if (stroke.phase === "descent") this.timedPowerTap(stroke, t1);
+        else this.timedTap(stroke, t1);
+      }
       return true;
     }
     if (
@@ -4170,39 +4130,9 @@ export class Game {
     )
       return false;
     e.preventDefault();
-    this.cancelSwipe();
-    this.keyPull = {
-      stroke: beginTimed(0, t1, 1, this.throwLevel),
-      at: performance.now(),
-    };
-    this.timedLast = null;
-    this.planOff();
-    this.nudge.meterPressed();
+    // Space is THROW, POWER and RELEASE: three presses
+    this.startDescent(t1);
     return true;
-  }
-
-  // The keys' wind back, by time held: keyPullDps degrees a second to the most.
-  keyPullTrack(now = performance.now()) {
-    const k = this.keyPull;
-    if (!k) return;
-    k.stroke.back = Math.min(
-      timedTune.maxBack,
-      (tune.keyPullDps * Math.max(0, now - k.at)) / 1000,
-    );
-  }
-
-  // The key let go (or One key's second press): the swing starts.
-  keySwing(t) {
-    const k = this.keyPull;
-    this.keyPull = null;
-    if (!k) return;
-    this.keyPullTrack();
-    if (startTimed(k.stroke, t)) this.timedSwing = k.stroke;
-    else
-      this.timedLast = {
-        words: timedWords({ why: "pull" }),
-        at: performance.now(),
-      };
   }
 
   keyDown(e) {
@@ -4210,8 +4140,8 @@ export class Game {
     if (this.scenery) return;
     if (this.modal || e.metaKey || e.ctrlKey || e.altKey) return;
     const code = e.code;
-    // the throw from the keyboard: Space (or Enter) held winds back, let go swings,
-    // pressed again is the tap; with One key the wind back ends on a press too
+    // the throw from the keyboard: Space (or Enter) is THROW, then the power tap,
+    // then the release tap
     if ((code === "Space" || code === "Enter") && this.keyThrow(e)) return;
     // a watched raise: a key skips to its end
     if (

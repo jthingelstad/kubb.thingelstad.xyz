@@ -368,6 +368,14 @@ browserTest(
     const page = await open(env, "/practice/?nohowto=1", "portrait");
     try {
       await waitPhase(page, "aim", 10000);
+      // the tray fills on a frame after the aim begins (on a busy machine, later)
+      await page.waitForFunction(
+        () =>
+          document.querySelector("[data-test=plate-arc] .plate-head")
+            ?.textContent,
+        null,
+        { timeout: 5000, polling: 50 },
+      );
       let p = await plates(page);
       assert.deepEqual(
         p.map((x) => x.head),
