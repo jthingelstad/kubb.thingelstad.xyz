@@ -1,0 +1,251 @@
+// A slide on the tray's ARC and TILT (SPIN) plates (src/game/tray.js bindSlide;
+// the owner, 2026-12-14: "I'd like to be able to change spin, angle, arc without
+// multiple taps. Just slide on it"): the plate opens under the stroke, the value
+// moves as far as the finger does from where it was, letting go closes it again,
+// and nothing reaches the pitch (no aim, no throw). A tap still opens the plate.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { chromium } from "playwright";
+import { serve, open, state, waitPhase, nextFrame } from "./browser.mjs";
+
+let available = false;
+try {
+  available = fs.existsSync(chromium.executablePath());
+} catch {
+  available = false;
+}
+if (!available)
+  console.log(
+    "# tests/game/tray-slide-client.test.mjs SKIPPED: no Playwright Chromium (npx playwright install chromium)",
+  );
+const browserTest = available ? test : test.skip;
+
+let env;
+before(async () => {
+  if (available) env = await serve({ build: true });
+});
+after(async () => {
+  if (env) await env.close();
+});
+
+// A plate's centre once the tray stands still on the screen (the HUD places it
+// a frame or two after the aim begins).
+async function centre(page, key) {
+  await page.waitForFunction(
+    (key) => {
+      const r = document
+        .querySelector(`[data-test=${key}-plate]`)
+        .getBoundingClientRect();
+      const at = `${r.left},${r.top}`;
+      const on =
+        r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.width > 0;
+      const still = on && window.__plateAt === at;
+      window.__plateAt = at;
+      return still;
+    },
+    key,
+    { polling: "raf" },
+  );
+  return page.evaluate((key) => {
+    const r = document
+      .querySelector(`[data-test=${key}-plate]`)
+      .getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  }, key);
+}
+
+const isOpen = (page, key) =>
+  page.evaluate(
+    (key) =>
+      document
+        .querySelector(`[data-test=plate-${key}]`)
+        .hasAttribute("data-open"),
+    key,
+  );
+
+// Press on a plate's centre, move by each [dx, dy] in turn (a frame a step),
+// then call the returned release(). A finger by CDP touch, or the mouse.
+async function slide(page, key, moves, { touch = false } = {}) {
+  const [x, y] = await centre(page, key);
+  if (!touch) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await nextFrame(page);
+    for (const [dx, dy] of moves) {
+      await page.mouse.move(x + dx, y + dy);
+      await nextFrame(page);
+    }
+    return async () => {
+      await page.mouse.up();
+      await nextFrame(page);
+      await nextFrame(page);
+    };
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const tp = (px, py) => [
+    { x: px, y: py, id: 3, radiusX: 8, radiusY: 8, force: 1 },
+  ];
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: tp(x, y),
+  });
+  await nextFrame(page);
+  for (const [dx, dy] of moves) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: tp(x + dx, y + dy),
+    });
+    await nextFrame(page);
+  }
+  return async () => {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await cdp.detach();
+    await nextFrame(page);
+    await nextFrame(page);
+  };
+}
+
+const span = (page, which) =>
+  page.evaluate((which) => {
+    const r = document
+      .querySelector(`[data-test=${which}] .slider-run`)
+      .getBoundingClientRect();
+    return which === "arc" ? r.height : r.width;
+  }, which);
+
+for (const kind of ["portrait", "landscape"]) {
+  browserTest(
+    `a finger slides ARC and TILT on their plates: ${kind}`,
+    async () => {
+      const page = await open(env, "/practice/?nohowto=1", kind);
+      try {
+        await waitPhase(page, "aim", 10000);
+        const s0 = await state(page);
+        assert.equal(await isOpen(page, "arc"), false);
+
+        // ARC: up 70 px in all (the first 8 are the slop and do not count)
+        const release = await slide(
+          page,
+          "arc",
+          [
+            [0, -4],
+            [0, -10],
+            [0, -40],
+            [0, -70],
+          ],
+          { touch: true },
+        );
+        assert.equal(await isOpen(page, "arc"), true, "open while held");
+        assert.equal(
+          await page.evaluate(() => window.__kubb.game.planWanted()),
+          true,
+          "the side view while held",
+        );
+        const arcSpan = await span(page, "arc");
+        const held = (await state(page)).plan;
+        await release();
+        const s1 = await state(page);
+        assert.equal(await isOpen(page, "arc"), false, "closed on let go");
+        assert.equal(s1.phase, "aim", "no throw");
+        assert.deepEqual(s1.marker, s0.marker, "no aim");
+        const c = await page.evaluate(
+          () => window.__kubb.game.out.aim.controls.arc,
+        );
+        assert.ok(s1.plan.release > s0.plan.release + 5, "a higher arc");
+        assert.equal(s1.plan.release, held.release, "kept where let go");
+        // as far as the finger moved past the slop, on the open track's scale
+        const moved = (62 / arcSpan) * (c.max - c.min);
+        assert.ok(
+          s1.plan.release - s0.plan.release < moved * 1.6 + 2,
+          `${s0.plan.release} -> ${s1.plan.release}, ~${moved}`,
+        );
+
+        // TILT: across to the left, no jump at the start
+        const r2 = await slide(
+          page,
+          "side",
+          [
+            [-6, 0],
+            [-20, 2],
+            [-45, 3],
+          ],
+          { touch: true },
+        );
+        const sideSpan = await span(page, "side");
+        await r2();
+        const t = (await state(page)).plan.tilt;
+        const want = -(37 / sideSpan) * 40;
+        assert.ok(t < -1, `tilt left: ${t}`);
+        assert.ok(Math.abs(t - want) < 3, `${t} ~ ${want}`);
+        assert.equal(await isOpen(page, "side"), false);
+        assert.deepEqual((await state(page)).marker, s0.marker, "no aim");
+
+        // a slide the wrong way (down on TILT) changes nothing and opens nothing
+        const r3 = await slide(
+          page,
+          "side",
+          [
+            [0, 10],
+            [1, 30],
+          ],
+          { touch: true },
+        );
+        await r3();
+        assert.equal((await state(page)).plan.tilt, t);
+        assert.equal(await isOpen(page, "side"), false);
+
+        // a tap still opens the plate
+        const [x, y] = await centre(page, "arc");
+        await page.touchscreen.tap(x, y);
+        await nextFrame(page);
+        await nextFrame(page);
+        assert.equal(await isOpen(page, "arc"), true, "a tap opens it");
+        assert.equal((await state(page)).phase, "aim");
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await page.context().close();
+      }
+    },
+  );
+}
+
+browserTest(
+  "the mouse drags TILT on its plate; an open plate stays open",
+  async () => {
+    const page = await open(env, "/practice/?nohowto=1", "desktop");
+    try {
+      await waitPhase(page, "aim", 10000);
+      const s0 = await state(page);
+      const r = await slide(page, "side", [
+        [10, 0],
+        [30, 0],
+        [60, 0],
+      ]);
+      await r();
+      const t = (await state(page)).plan.tilt;
+      assert.ok(t > 2, `tilt right: ${t}`);
+      assert.equal(await isOpen(page, "side"), false, "no click left over");
+      // opened by a tap first, a slide on its band keeps it open
+      await page.click("[data-test=side-plate]");
+      await nextFrame(page);
+      assert.equal(await isOpen(page, "side"), true);
+      const r2 = await slide(page, "side", [
+        [-10, 0],
+        [-30, 0],
+      ]);
+      await r2();
+      assert.ok((await state(page)).plan.tilt < t, "less tilt");
+      assert.equal(await isOpen(page, "side"), true, "still open");
+      const s1 = await state(page);
+      assert.equal(s1.phase, "aim");
+      assert.deepEqual(s1.marker, s0.marker);
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  },
+);

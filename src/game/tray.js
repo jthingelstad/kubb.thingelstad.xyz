@@ -10,6 +10,14 @@
 // opening another plate closes it. Where the plates go is layout.js trayAt;
 // the controls are plan-sliders.js and stand-pad.js, unchanged inside.
 //
+// A slide on ARC's or TILT's (SPIN's) plate sets it in one stroke (the owner,
+// 2026-12-14: "I'd like to be able to change spin, angle, arc without multiple
+// taps. Just slide on it"): past SLIDE_SLOP along the control's own way (up for
+// ARC, across for TILT and SPIN) the plate opens, the knob moves as far as the
+// finger does from where it was (never jumping to the finger), and letting go
+// closes the plate again if the slide opened it. The open plate above the finger
+// shows the value. A press that moved is no tap; a tap opens and closes as before.
+//
 // The pure part (the plates' words and pictures) is exported for tests; Tray
 // is the DOM, the keys and the pointer.
 import { h } from "../ui/dom.js";
@@ -24,6 +32,23 @@ import {
 import { standSpan, fractionOf, standValueText } from "./stand-pad.js";
 
 export const PLATES = ["arc", "side", "stand"];
+
+// The plates a slide sets, and how far (CSS px) a press moves along its way
+// before it is a slide and not a tap.
+export const SLIDES = ["arc", "side"];
+export const SLIDE_SLOP = 8;
+
+// A slide on a plate: the travel along the control's way (up for ARC, right for
+// TILT and SPIN) from a press's move of dx, dy px, and the knob's new place from
+// where it was (f0, 0..1) over a track `span` px long: the knob moves as far as
+// the finger, clamped to the track.
+export function slideAlong(key, dx, dy) {
+  return key === "arc" ? -dy : dx;
+}
+export function slideTo(f0, along, span) {
+  const f = f0 + along / Math.max(1, span || 0);
+  return Math.max(0, Math.min(1, f));
+}
 
 // A plate's band and its spoken name while closed, from the engine's aim:
 // "ARC 32°" and "Arc, 32 degrees"; "TILT 7R" and "Tilt 7 degrees right" (a
@@ -102,6 +127,8 @@ export class Tray {
     this.onOpen = onOpen;
     this.onKey = onKey;
     this.open = null;
+    this.press = null; // a press on a plate's band that may become a slide
+    this.slid = false; // the press moved: its click is no tap
     this.cache = new Map();
     this.plates = {};
     for (const key of PLATES) this.plates[key] = this.plate(key);
@@ -136,7 +163,12 @@ export class Tray {
       toggle,
       this.controls[key].el,
     );
+    if (SLIDES.includes(key)) this.bindSlide(key, toggle);
     toggle.addEventListener("click", (e) => {
+      // the click a slide leaves behind is not a tap
+      const slid = this.slid;
+      this.slid = false;
+      if (slid && e.detail !== 0) return;
       this.setOpen(this.open === key ? null : key, {
         // from the keyboard (Enter, Space): the control takes the focus
         focus: e.detail === 0,
@@ -155,6 +187,73 @@ export class Tray {
       this.onKey(key, step);
     });
     return { key, el, toggle, head, pic };
+  }
+
+  // A slide on a closed (or open) plate's band: SLIDE_SLOP along its way and the
+  // plate's control follows the finger, by the control's own hold (PlanSlider
+  // grab, glide, letGo), so the game sees what a drag on the open slider sends.
+  // The press stays on the band (pointer capture): nothing reaches the pitch.
+  bindSlide(key, toggle) {
+    toggle.addEventListener("pointerdown", (e) => {
+      if (e.button != null && e.button > 0) return;
+      if (this.press) return;
+      this.slid = false;
+      this.press = {
+        key,
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        on: false,
+        opened: false,
+      };
+      try {
+        toggle.setPointerCapture(e.pointerId);
+      } catch {}
+    });
+    toggle.addEventListener("pointermove", (e) => {
+      const p = this.press;
+      if (!p || p.id !== e.pointerId) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      const along = slideAlong(key, dx, dy);
+      if (!p.on) {
+        if (Math.hypot(dx, dy) >= SLIDE_SLOP) this.slid = true;
+        if (Math.abs(along) < SLIDE_SLOP) return;
+        const ctl = this.controls[key];
+        if (this.open !== key) {
+          this.setOpen(key);
+          p.opened = true;
+        }
+        // from here, with no jump: the slop is not counted
+        p.x = e.clientX;
+        p.y = e.clientY;
+        p.f0 = ctl.at();
+        p.span = ctl.span();
+        if (!ctl.grab(e.pointerId, p.f0)) {
+          if (p.opened) this.setOpen(null);
+          this.press = null;
+          return;
+        }
+        p.on = true;
+        this.el.setAttribute("data-sliding", "");
+        return;
+      }
+      this.controls[key].glide(slideTo(p.f0, along, p.span));
+    });
+    const end = (e, cancel) => {
+      const p = this.press;
+      if (!p || p.id !== e.pointerId) return;
+      this.press = null;
+      if (!p.on) return;
+      this.el.removeAttribute("data-sliding");
+      const ctl = this.controls[key];
+      if (cancel) ctl.cancel?.();
+      else ctl.letGo();
+      if (p.opened && this.open === key) this.setOpen(null);
+    };
+    toggle.addEventListener("pointerup", (e) => end(e, false));
+    toggle.addEventListener("pointercancel", (e) => end(e, true));
+    toggle.addEventListener("lostpointercapture", (e) => end(e, false));
   }
 
   bind() {

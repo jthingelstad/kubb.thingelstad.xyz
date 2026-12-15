@@ -355,31 +355,56 @@ export class PlanSlider {
     return clamp01((e.clientX - r.left) / (r.width || 1));
   }
 
+  // The knob's place on the track now (0..1), as last drawn.
+  at() {
+    return this.cache.get("f") ?? 0.5;
+  }
+
+  // The track's length on the screen along its slot, px (0 while hidden).
+  span() {
+    const r = this.run.getBoundingClientRect();
+    return this.vertical ? r.height : r.width;
+  }
+
+  // A hold: taken (the game said yes), moved, let go. The body's own press
+  // uses these, and so does a slide begun on the closed plate (tray.js).
+  grab(id, f) {
+    if (this.onSlide(this.what, f, "down") === false) return false;
+    this.drag = { id, f };
+    this.el.classList.add("held");
+    return true;
+  }
+  glide(f) {
+    if (!this.drag) return;
+    this.drag.f = clamp01(f);
+    this.onSlide(this.what, this.drag.f, "move");
+  }
+  letGo() {
+    if (!this.drag) return;
+    const f = this.drag.f;
+    this.drag = null;
+    this.el.classList.remove("held");
+    this.onSlide(this.what, f, "up");
+  }
+
   bind() {
     const body = this.body;
     body.addEventListener("pointerdown", (e) => {
       if (e.button != null && e.button > 0) return;
       e.preventDefault();
       e.stopPropagation();
-      const f = this.fractionAt(e);
-      if (this.onSlide(this.what, f, "down") === false) return;
-      this.drag = { id: e.pointerId, f };
+      if (!this.grab(e.pointerId, this.fractionAt(e))) return;
       try {
         body.setPointerCapture(e.pointerId);
       } catch {}
-      this.el.classList.add("held");
     });
     body.addEventListener("pointermove", (e) => {
       if (!this.drag || e.pointerId !== this.drag.id) return;
-      this.drag.f = this.fractionAt(e);
-      this.onSlide(this.what, this.drag.f, "move");
+      this.glide(this.fractionAt(e));
     });
     const end = (e) => {
       if (!this.drag || e.pointerId !== this.drag.id) return;
-      const f = this.drag.f;
-      this.drag = null;
-      this.el.classList.remove("held");
-      this.onSlide(this.what, f, "up");
+      this.letGo();
     };
     body.addEventListener("pointerup", end);
     body.addEventListener("pointercancel", end);

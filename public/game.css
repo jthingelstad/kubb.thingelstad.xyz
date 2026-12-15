@@ -798,6 +798,48 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   font-size: 19px;
   line-height: 1;
 }
+/* ARC and TILT (SPIN) slide as well as open (tray.js bindSlide): the press is the
+   tray's, never the page's, and two small arrows on the closed plate's edges say
+   which way it slides (up and down for ARC, across for TILT and SPIN) */
+.plate-arc .plate-toggle,
+.plate-side .plate-toggle {
+  position: relative;
+  touch-action: none;
+}
+.plate-arc:not([data-open]) .plate-toggle::before,
+.plate-arc:not([data-open]) .plate-toggle::after,
+.plate-side:not([data-open]) .plate-toggle::before,
+.plate-side:not([data-open]) .plate-toggle::after {
+  content: "";
+  position: absolute;
+  border: 4px solid transparent;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.plate-arc:not([data-open]) .plate-toggle::before {
+  top: 1px;
+  left: calc(50% - 4px);
+  border-top: 0;
+  border-bottom: 4px solid currentColor;
+}
+.plate-arc:not([data-open]) .plate-toggle::after {
+  bottom: 1px;
+  left: calc(50% - 4px);
+  border-bottom: 0;
+  border-top: 4px solid currentColor;
+}
+.plate-side:not([data-open]) .plate-toggle::before {
+  left: 1px;
+  top: calc(50% - 4px);
+  border-left: 0;
+  border-right: 4px solid currentColor;
+}
+.plate-side:not([data-open]) .plate-toggle::after {
+  right: 1px;
+  top: calc(50% - 4px);
+  border-right: 0;
+  border-left: 4px solid currentColor;
+}
 /* the small picture shows only in an open plate's band, never closed */
 .plate-pic {
   display: none;
