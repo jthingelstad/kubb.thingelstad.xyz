@@ -8,7 +8,7 @@
 //   one says "Tap to fill"); "This game: ..." and "Watching: ..." at the box's foot; the
 //   one note and PLAY (READY for everyone but the host) at the bottom. A tap on anything
 //   opens its card (src/ui/look/parts.jsx Card), one at a time.
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import {
   BigButton,
   Card,
@@ -35,13 +35,40 @@ import {
 
 const other = (s) => (s === "A" ? "B" : "A");
 
+// The keyboard and a card (as the old lobby sheets did; Codex on #474): an opened card
+// takes the focus on its close button, since the lobby under it goes inert; when it
+// closes and nothing else took the focus (a share card, the profile), the focus goes
+// back to what opened it, if that is still on the page.
+function useCardFocus(root, c) {
+  const opener = useRef(null);
+  const key = c ? `${c.kind}:${c.side ?? ""}:${c.id ?? ""}` : null;
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    if (key) {
+      const at = document.activeElement;
+      if (!opener.current && at && el.contains(at) && !at.closest(".lk-card"))
+        opener.current = at;
+      el.querySelector(".lk-card .lk-close, .lk-card button")?.focus();
+      return;
+    }
+    const back = opener.current;
+    opener.current = null;
+    const at = document.activeElement;
+    const lost = !at || at === document.body || el.contains(at);
+    if (lost && back?.isConnected) back.focus();
+  }, [key]);
+}
+
 export function LobbyScreen({ view, card, act }) {
   const v = view.value;
+  const c = card.value;
+  const root = useRef(null);
+  useCardFocus(root, c);
   if (!v?.ready) return <div class="lb" data-test="lobby" />;
   const order = v.mySide === "B" ? ["B", "A"] : ["A", "B"];
-  const c = card.value;
   return (
-    <div class="lb" data-test="lobby" data-scene={v.scene}>
+    <div class="lb" data-test="lobby" data-scene={v.scene} ref={root}>
       {/* everything under an open card is inert: a modal card, as the old sheets were */}
       <div
         class="lb-under"

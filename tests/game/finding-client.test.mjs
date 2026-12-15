@@ -1323,6 +1323,18 @@ browserTest(
       await makePitch(host, code, "pitches,accounts", { pin: "5302" });
       await sit(host, "A");
       await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
+      // a card takes the keyboard's focus, and gives it back to its opener on close
+      // (Codex on #474)
+      await host.focus("[data-test=lobby-menu]");
+      await host.keyboard.press("Enter");
+      await host.waitForSelector("[data-test=lobby-menu-card]");
+      await host.waitForFunction(() =>
+        document.activeElement?.closest("[data-test=lobby-menu-card]"),
+      );
+      await host.keyboard.press("Escape");
+      await host.waitForFunction(
+        () => document.activeElement?.dataset.test === "lobby-menu",
+      );
       await lobbyMenu(host, "share");
       await host.waitForSelector("[data-test=share-pitch]");
       // the share card takes the menu's place (Codex on #474)
