@@ -25,7 +25,8 @@ import {
   trackTimed,
 } from "../../src/game/timed.js";
 
-const { descent, maxBack, minBack } = timedTune;
+const { maxBack, minBack } = timedTune;
+const descent = timedTune.descent.standard;
 const near = (a, b, what) =>
   assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 
@@ -41,11 +42,32 @@ test("the ring drops at one even speed from THROW to the bottom", () => {
   near(descentBack(s, 2 + descentTime()), maxBack, "bottom");
   near(descentBack(s, 2 + descentTime() + 1), maxBack, "held at the bottom");
   assert.equal(timedPrompt(s), "POWER");
-  // one speed at every throw level: Easy and Hard are the engine's bars
+  // Hard drops at Standard's speed (its targets are the engine's smaller ones)
   near(
-    timedArm(beginDescent(0, "easy"), 1),
+    timedArm(beginDescent(0, "standard"), 1),
     timedArm(beginDescent(0, "hard"), 1),
-    "levels",
+    "hard",
+  );
+});
+
+test("Easy's ring drops and swings slower, and its bottom comes later", () => {
+  const e = beginDescent(0, "easy");
+  const slow = timedTune.descent.easy;
+  assert.ok(slow < descent, "slower than Standard");
+  near(descentBack(e, 0.5), slow * 0.5, "its own speed");
+  near(descentBack(e, descentAt(120, e)), 120, "descentAt by the stroke");
+  near(descentTime(e), maxBack / slow, "its bottom");
+  assert.ok(descentTime(e) > descentTime());
+  // not too late at Standard's bottom, too late at its own
+  assert.equal(timedLate(e, descentTime() + 0.01), false);
+  assert.equal(timedLate(e, descentTime(e) + 0.01), true);
+  // the power tap turns it into Easy's slower forward sweep
+  const r = powerTap(e, descentAt(120, e));
+  near(r.back, 120, "back");
+  near(
+    timedArm(e, descentAt(120, e) + 0.4),
+    -120 + timedTune.sweep.easy * 0.4,
+    "sweeps at Easy's tempo",
   );
 });
 

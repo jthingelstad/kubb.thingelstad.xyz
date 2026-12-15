@@ -241,7 +241,9 @@ export function drawThrowHud(
 // (THROW), the ring drops on its own at the game's descent (timed.js descentBack), the
 // fingertip taps as it reaches the middle of the stripes (POWER), the ring swings up at
 // the throw's own tempo, and the fingertip taps as it crosses the solid mark (RELEASE);
-// then a rest, and again. `ghostAt(t, st, sweep)` is the pure timeline.
+// then a rest, and again. `ghostAt(t, st, sweep, { descent })` is the pure timeline; sweep
+// and descent are the throw level's (timed.js sweepFor, descentFor; Standard's descent when
+// none is given).
 export const ghostTune = {
   in: 0.45, // s: the fingertip comes down
   press: 0.2, // s: a tap's press
@@ -256,26 +258,26 @@ const ghostBands = (st) => ({
 });
 
 // The ghost's moments (s): THROW's tap, POWER's tap, the RELEASE tap, the loop's end.
-export function ghostTimes(st, sweep) {
+export function ghostTimes(st, sweep, descent) {
   const t = ghostTune;
   const { back, rel } = ghostBands(st);
   const thrown = t.in + t.press;
-  const power = thrown + descentAt(back);
+  const power = thrown + descentAt(back, { descent });
   const release = power + (back + rel) / sweep;
   return { thrown, power, release, length: release + t.after + t.rest };
 }
 
-export function ghostLength(st, sweep) {
-  return ghostTimes(st, sweep).length;
+export function ghostLength(st, sweep, descent) {
+  return ghostTimes(st, sweep, descent).length;
 }
 
 // The ghost at time t (s, looping): { arm, back, step ("throw", "power", "tap" for the
 // release, "done"), finger: 0..1 shown, down: the fingertip pressed, tap: 0..1 the
 // tap's ring, alpha }.
-export function ghostAt(t, st, sweep, { reduced = false } = {}) {
+export function ghostAt(t, st, sweep, { reduced = false, descent } = {}) {
   const g = ghostTune;
   const { back, rel } = ghostBands(st);
-  const T = ghostTimes(st, sweep);
+  const T = ghostTimes(st, sweep, descent);
   const frame = (arm, step, finger, down, tap = 0, alpha = 1) => ({
     arm,
     back: step === "tap" || step === "done" ? back : Math.max(0, -arm),
@@ -291,7 +293,7 @@ export function ghostAt(t, st, sweep, { reduced = false } = {}) {
   if (u < g.in) return frame(0, "throw", u / g.in, false);
   if (u < T.thrown) return frame(0, "throw", 1, true);
   if (u < T.power) {
-    const a = descentBack({ t0: T.thrown }, u);
+    const a = descentBack({ t0: T.thrown, descent }, u);
     return frame(-a, "power", 1, u - T.thrown < 0.1);
   }
   if (u < T.release) {

@@ -55,8 +55,9 @@ export function soloOptions(saved) {
 }
 
 // A person's throw (engine 1.3 on; the engine's docs/SESSION.md "A person's throw
-// level"): the meter they throw on, Easy, Standard or Hard. The levels differ only in
-// how wide the meter's bars are, never in luck. It is the device's (the `throw` pref,
+// level"): the meter they throw on, Easy, Standard or Hard, never luck. Since engine 3.1.1
+// Easy is Standard's meter swung slower (timed.js timedTune, by level) and Hard has the
+// engine's smaller targets (Jamie, 2026-12-14). It is the device's (the `throw` pref,
 // Standard until picked): Settings and MENU, the solo card and the lobby pick it; the
 // solo match's and practice's player entries carry it, and a shared pitch hears it as
 // `me.throw`. A match on an engine before 1.3 (the iPhone's 1.0 on a mixed pitch) has
@@ -69,8 +70,7 @@ export const THROWS = [
 ];
 export const THROW_WORD = Object.fromEntries(THROWS);
 export const THROW_DEFAULT = "standard";
-export const THROW_NOTE =
-  "Easy has wider bars on the meter. Hard has narrow ones.";
+export const THROW_NOTE = "Easy swings slower. Hard has smaller targets.";
 const knownThrow = (v) => THROWS.some(([k]) => k === v);
 
 export function loadThrow(prefs) {

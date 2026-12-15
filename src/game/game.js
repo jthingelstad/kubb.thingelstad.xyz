@@ -89,10 +89,11 @@ import {
   timedPrompt,
   timedRelease,
   timedSamples,
-  timedTune,
   timedWords,
   beginDescent,
+  descentFor,
   powerTap,
+  sweepFor,
 } from "./timed.js";
 
 import {
@@ -2836,8 +2837,9 @@ export class Game {
   // 3.1.15; `nudgeShown.press`, hud.js).
   drawGhostOn({ t, alpha }, st) {
     const reduced = !!this.reducedMotion?.matches;
-    const sweep = timedTune.sweep[this.throwLevel] ?? timedTune.sweep.standard;
-    const f = ghostAt(t, st, sweep, { reduced });
+    const sweep = sweepFor(this.throwLevel);
+    const descent = descentFor(this.throwLevel);
+    const f = ghostAt(t, st, sweep, { reduced, descent });
     const mono = (this.shownScene ?? this.viewData?.scene) === "bw";
     const g = linearGeometry(this.L.dial, this.L.meterSide);
     const button = this.hiddenOn();

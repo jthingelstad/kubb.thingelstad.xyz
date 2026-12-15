@@ -1619,7 +1619,7 @@ for (const kind of ["portrait", "landscape"])
       await watchThrows(page);
       await page.evaluate(() => {
         const t = window.__kubb.timedTune;
-        t.descent = 30;
+        t.descent = { easy: 30, standard: 30, hard: 30 };
         t.sweep.standard = t.sweep.easy = t.sweep.hard = 40;
       });
       const hintIs = (w) =>

@@ -422,9 +422,11 @@ export async function swing(page, arms, { touch = false } = {}) {
   });
   // The POWER tap after THROW takes more frames than a player's hands in a busy
   // headless browser: slow the ring's drop for the stroke, then put it back. The throw
-  // depends only on where POWER lands, never on the speed of the drop.
+  // depends only on where POWER lands, never on the speed of the drop. The speed is
+  // by throw level, and a stroke keeps the one it started with (timed.js beginDescent).
   await page.evaluate(() => {
-    window.__kubb.timedTune.descent = 60;
+    const t = window.__kubb.timedTune;
+    t.descent = Object.fromEntries(Object.keys(t.descent).map((k) => [k, 60]));
   });
   if (touch) await page.touchscreen.tap(p.x, p.y);
   else {
@@ -435,9 +437,12 @@ export async function swing(page, arms, { touch = false } = {}) {
   // POWER at the moment the descending ring reaches `back`, then the release
   await powerAt(page, back);
   await tapAt(page, stop);
-  await page.evaluate((d) => {
-    window.__kubb.timedTune.descent = d;
-  }, timedTune.descent);
+  await page.evaluate(
+    (d) => {
+      window.__kubb.timedTune.descent = d;
+    },
+    { ...timedTune.descent },
+  );
 }
 
 // The power tap at the moment the descending ring reaches `back` degrees: the page
@@ -449,8 +454,8 @@ export async function powerAt(page, back) {
     const g = window.__kubb.game;
     const s = g.timedSwing;
     if (!s || s.phase !== "descent") return false;
-    // the page's own descent speed (swing slows it for the stroke)
-    const at = s.t0 + depth / window.__kubb.timedTune.descent;
+    // the stroke's own descent speed (swing slows it for the stroke)
+    const at = s.t0 + depth / s.descent;
     while (performance.now() / 1000 < at - 0.02)
       await new Promise((r) => setTimeout(r, 10));
     if (g.timedSwing !== s) return false;

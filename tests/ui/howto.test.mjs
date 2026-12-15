@@ -20,7 +20,7 @@ import {
   ghostAt,
   ghostTune,
 } from "../../src/render/throw-hud.js";
-import { sweepFor } from "../../src/game/timed.js";
+import { descentFor, sweepFor } from "../../src/game/timed.js";
 
 // a canvas that records every call and every property set, in order
 function recorder() {
@@ -81,11 +81,14 @@ test("the player's own bands and Throw setting go into the picture", () => {
   const b = recorder();
   const { g } = howtoGeometry(BOX, bands, "right", false);
   const sweep = sweepFor("easy");
+  const descent = descentFor("easy");
   drawThrowGhost(
     b.ctx,
     g,
     bands,
-    ghostAt(ghostTime("all", 2, bands, sweep), bands, sweep),
+    ghostAt(ghostTime("all", 2, bands, sweep, descent), bands, sweep, {
+      descent,
+    }),
     {
       alpha: 1 / ghostTune.alpha,
       width: BOX.width,
