@@ -100,6 +100,7 @@ export function createReadCache({
       value: undefined,
       at: 0,
       seen: false,
+      gen: 0, // moves on every put and forget: an ask from before it is dropped
       sig: signal(undefined),
       pending: null,
     };
@@ -132,6 +133,7 @@ export function createReadCache({
     e.value = value;
     e.at = now();
     e.seen = true;
+    e.gen++;
     e.sig.value = value;
     store.set(
       READ_PREFIX + key,
@@ -143,6 +145,7 @@ export function createReadCache({
     for (const e of kept.values()) {
       e.value = undefined;
       e.at = 0;
+      e.gen++;
       e.pending = null;
       e.sig.value = undefined;
     }
@@ -156,6 +159,7 @@ export function createReadCache({
       if (keep.includes(key)) continue;
       e.value = undefined;
       e.at = 0;
+      e.gen++;
       e.pending = null;
       e.sig.value = undefined;
       kept.delete(key);
@@ -173,30 +177,41 @@ export function createReadCache({
     else store.set(SCOPE_KEY, next);
   }
 
-  // own: a caller that waits for the api asks for itself, never sharing an ask in flight
+  // own: a caller that waits for the api asks for itself, never sharing an ask in flight;
+  // a caller that joins an ask in flight hears its answer too
   function ask(key, e, load, onFresh, scopeOf, own = false) {
-    if (e.pending && !own) return e.pending;
+    if (e.pending && !own) {
+      if (onFresh) e.pending.told.push(onFresh);
+      return e.pending;
+    }
     const had = e.value;
     const asked = scope;
+    const gen = e.gen;
+    const told = onFresh ? [onFresh] : [];
+    const tell = (value) => {
+      for (const fn of told) fn(value);
+    };
     const p = Promise.resolve()
       .then(load)
       .then(
         (value) => {
           if (e.pending === p) e.pending = null;
+          // forgotten or replaced since it was asked (a write, a sign out, another
+          // account, a newer answer): the caller gets it, nothing keeps or hears it
+          if (kept.get(key) !== e || e.gen !== gen || asked !== scope)
+            return value;
           // the account's own answer says whose the kept answers are
           if (scopeOf) {
             const was = scope;
             setScope(scopeOf(value));
             put(key, value);
             if (had !== undefined && (was !== scope || !same(had, value)))
-              onFresh?.(value);
+              tell(value);
             return value;
           }
-          // an answer for an account no longer this page's is dropped
-          if (asked !== scope) return value;
           const changed = !same(had, value);
           put(key, value);
-          if (changed && had !== undefined) onFresh?.(value);
+          if (changed && had !== undefined) tell(value);
           return value;
         },
         (err) => {
@@ -205,6 +220,7 @@ export function createReadCache({
           throw err;
         },
       );
+    p.told = told;
     e.pending = p;
     return p;
   }
