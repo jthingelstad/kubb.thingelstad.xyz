@@ -274,3 +274,63 @@ test("an answer kept from an earlier page shows at once and is asked for again, 
   });
   assert.equal(asked, 0);
 });
+
+test("an ask that a write or a sign out overtakes is neither kept nor heard", async () => {
+  const now = clock();
+  const c = createReadCache({ storage: memoryStorage(), now, freshMs: 1000 });
+  const scopeOf = (a) => a?.id ?? null;
+  await c.read("account", async () => ({ id: "a1" }), { scopeOf });
+  await c.read("account/chips", async () => ({ balance: 5 }));
+  now.add(2000);
+  // refreshes go out, slow
+  let chipsBack, accountBack;
+  const heard = [];
+  await c.read("account/chips", () => new Promise((r) => (chipsBack = r)), {
+    onFresh: (v) => heard.push(["chips", v]),
+  });
+  await c.read("account", () => new Promise((r) => (accountBack = r)), {
+    scopeOf,
+    onFresh: (v) => heard.push(["account", v]),
+  });
+  await tick();
+  // a purchase: the chips are forgotten and asked again
+  afterWrite(c, { call: "chips/buy", method: "POST", answer: { ok: true } });
+  await c.read("account/chips", async () => ({ balance: 1 }));
+  chipsBack({ balance: 5 });
+  await tick();
+  assert.deepEqual(
+    c.peek("account/chips"),
+    { balance: 1 },
+    "the answer after the write stays",
+  );
+  // SIGN OUT while the account refresh is out
+  afterWrite(c, { call: "account/signout", method: "POST", answer: null });
+  accountBack({ id: "a1" });
+  await tick();
+  assert.equal(c.scope, null, "still signed out");
+  assert.equal(c.peek("account"), undefined);
+  assert.deepEqual(heard, []);
+});
+
+test("every caller that joins a refresh in flight hears its answer", async () => {
+  const now = clock();
+  const c = createReadCache({ storage: memoryStorage(), now, freshMs: 1000 });
+  await c.read("account/badges", async () => ({ n: 1 }));
+  now.add(2000);
+  let back;
+  const heard = [];
+  // the home's prefetch starts the refresh; the tab opens before it answers
+  await c.read("account/badges", () => new Promise((r) => (back = r)), {
+    onFresh: (v) => heard.push(["prefetch", v]),
+  });
+  const shown = await c.read("account/badges", async () => ({ n: 9 }), {
+    onFresh: (v) => heard.push(["tab", v]),
+  });
+  assert.deepEqual(shown, { n: 1 });
+  back({ n: 2 });
+  await tick();
+  assert.deepEqual(heard, [
+    ["prefetch", { n: 2 }],
+    ["tab", { n: 2 }],
+  ]);
+});

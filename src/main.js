@@ -711,13 +711,16 @@ async function bootHome() {
       },
       badges: async (host, { onClose }) => {
         let tab = null;
-        let list = null;
-        const [mine, eng] = await Promise.all([
+        // a newer answer heard before the tab is drawn is the one it opens with
+        let latest = null;
+        const [kept, eng] = await Promise.all([
           // the kept badges at once; a newer answer redraws the tab
           badgesApi({ base: apiUrl() }).mine({
             cached: true,
             onFresh: (m) => {
-              if (m && list) tab?.update(m);
+              if (!m) return;
+              latest = m;
+              tab?.update(m);
             },
           }),
           engineReady,
@@ -730,7 +733,8 @@ async function bootHome() {
         } catch {
           defs = null;
         }
-        list = badgeList(defs);
+        const list = badgeList(defs);
+        const mine = latest ?? kept;
         if (!mine || !list) return null;
         tab = openBadgesTab(host, { list, mine, onClose });
         return tab;
