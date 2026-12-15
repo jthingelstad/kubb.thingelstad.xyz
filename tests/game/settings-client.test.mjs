@@ -374,20 +374,21 @@ browserTest(
       await solo.click("[data-test=start]");
       await solo.waitForFunction(() => window.__kubb.game.mode === "match");
       await solo.click("[data-test=menu]");
-      // the grid of four, in its order, then Raising, BACK TO THE MATCH, RESIGN, HOME
+      // BACK TO THE PITCH, then the rows in their order, Raising, RESIGN, HOME (the
+      // MMenu board)
       const grid = await solo.$$eval(
         "[data-test=menu-card] .menu-grid .btn",
         (bs) => bs.map((b) => b.textContent),
       );
       assert.deepEqual(grid.slice(0, 3), [
-        "SETTINGS",
-        "SCORE SHEET",
-        "HOW TO THROW",
+        "Settings",
+        "Score sheet",
+        "How to throw",
       ]);
       assert.ok(await has(solo, "menu-raising"), "a match raising by hand");
       assert.equal(
         await solo.textContent("[data-test=menu-back]"),
-        "BACK TO THE MATCH",
+        "BACK TO THE PITCH",
       );
       assert.ok(await has(solo, "menu-resign"));
       assert.ok(await has(solo, "menu-home"));
@@ -409,7 +410,7 @@ browserTest(
         await solo.evaluate(() => window.__kubb.game.autoRaise.game),
         false,
       );
-      // the buttons' kinds: BACK TO THE MATCH the one go, RESIGN and HOME quiet
+      // the buttons' kinds: BACK TO THE PITCH the one go, RESIGN and HOME quiet
       const kinds = await solo.$$eval("[data-test=menu-card] .btn", (bs) =>
         bs.map((b) => [b.dataset.test, b.className]),
       );

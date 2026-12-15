@@ -1,13 +1,15 @@
 // The end of a game (the 3.0 polish's MatchEnd board, Jamie, 2026-12-11: "one card in
-// place of three"): one card at the foot of the pitch, which stays undimmed above it.
-// The head is the pitch's name (a Quick Pitch says "Quick Pitch · today only", the
-// Backyard "Backyard") with a quiet FOLLOW for a signed-in player on a pitch they do not
-// follow; then the result ("You win!", "Kai wins"), one sentence of how ("You toppled the
-// king on turn 9. Club Bot had 2 kubbs left."), the two sides' faces and names with "vs"
-// (yours first), the badge levels this game earned in one row (a guest sees one wood
-// strip that asks them to sign in instead), and the foot: SHARE and REPLAY quiet, PLAY
-// AGAIN the go. Every face and name opens that player's profile; a tap on a badge opens
-// it. HOME and the score sheet are on MENU, which stays above the card.
+// place of three"; since web 3.1.3 the MEnd and WEnd boards of the new look): one card
+// in the middle of the pitch. The head is the pitch's name (a Quick Pitch says "Quick
+// Pitch · today only", the Backyard "Backyard") with a quiet FOLLOW for a signed-in
+// player on a pitch they do not follow; then the result as a pop title ("You win!",
+// "Kai wins"), the winners' faces beside one sentence of how ("You toppled the king on
+// turn 9. Club Bot had 2 kubbs left."), the chips this game paid and the balance (a
+// signed-in player, once the api has counted it), the badge levels this game earned in
+// one row (a guest sees one wood strip that asks them to sign in instead), and the foot:
+// PLAY AGAIN the go across the card, REPLAY and SHARE side by side under it. Every face
+// opens that player's profile; a tap on a badge opens it. HOME and the score sheet are
+// on MENU, which stays above the card.
 //
 //   const c = endCard({ need, me, sides, head, share, replay, again, extra, note,
 //                       series, teams, onPlayer })
@@ -18,8 +20,9 @@
 //              an account's "Kai Halvorsen"; a made name or a bot's is whole)
 //     head     { label, follow?: () => Promise } | null (setFollow adds FOLLOW later)
 //     again    { label?, run } | null: the go button
-//     extra    [[label, run, test]]: quiet buttons before the go (a pitch's LOBBY)
-//   c.el; c.setBadges(changes, { open }); c.setGuest(keep); c.setFollow(run); c.title
+//     extra    [[label, run, test]]: plain buttons beside REPLAY and SHARE (LOBBY)
+//   c.el; c.setBadges(changes, { open }); c.setGuest(keep); c.setFollow(run);
+//   c.setChips({ amount, balance }); c.title
 import { h, button } from "./dom.js";
 import { faceImg, badgeImg } from "./art.js";
 import { LEVEL_NAMES } from "../net/badges.js";
@@ -39,6 +42,8 @@ export const END_TEXT = {
   replay: "REPLAY",
   again: "PLAY AGAIN",
   you: "You",
+  chips: (n) => `+${Number(n || 0).toLocaleString("en-US")} chips`,
+  balance: (n) => Number(n || 0).toLocaleString("en-US"),
   onTurn: (t) => ` on turn ${t}.`,
   left: (who, n) => `${who} had ${n} ${n === 1 ? "kubb" : "kubbs"} left.`,
 };
@@ -87,16 +92,24 @@ export function endTitle(need, { sides, me, names }) {
   return T.wins(name);
 }
 
+// a winner's face beside the sentence; its name is the button's (the sentence says it)
 function personEl(who, test) {
-  const face = faceImg(who.face ?? {}, 40);
-  const kids = [face, h("b.end-name", who.name)];
-  if (!who.open) return h("span.end-person", { "data-test": test }, kids);
+  const face = faceImg(who.face ?? {}, 48);
+  if (!who.open)
+    return h("span.end-person", { "data-test": test, title: who.name }, face);
   return h(
     "button.end-person",
-    { type: "button", onclick: () => who.open(), "data-test": test },
-    kids,
+    {
+      type: "button",
+      onclick: () => who.open(),
+      "data-test": test,
+      "aria-label": who.name,
+    },
+    face,
   );
 }
+
+const CHIP_ART = "/art/emotes/chips/counter.png";
 
 export function endCard({
   need,
@@ -144,40 +157,44 @@ export function endCard({
     h("span.end-label", { "data-test": "end-head" }, head?.label ?? ""),
     head?.follow ? followBtn(head.follow) : null,
   );
-  const sideEl = (s) => {
-    const ps = sides?.[s] ?? [];
-    return h(
-      "span.end-side",
-      { "data-side": s },
-      ps.map((p, i) => personEl(p, `end-player-${s}${i + 1}`)),
-    );
-  };
+  // the winners' faces (both sides' with no winner)
+  const faceSides = win ? [win] : order;
+  const faces = h(
+    "span.end-faces",
+    faceSides.flatMap((s) =>
+      (sides?.[s] ?? []).map((p, i) => personEl(p, `end-player-${s}${i + 1}`)),
+    ),
+  );
+  const chips = h("div.end-chips", { hidden: true, "data-test": "end-chips" });
   const badges = h("div.end-badges", {
     hidden: true,
     "data-test": "end-badges",
   });
-  const foot = h(
-    "div.end-foot",
-    share
-      ? button(T.share, share, "quiet", { "data-test": "winner-share" })
-      : null,
-    replay && lead !== "replay"
-      ? button(T.replay, replay, "quiet", { "data-test": "watch-replay" })
-      : null,
-    extra.map(([label, run, test]) =>
-      button(label, run, "quiet", { "data-test": test }),
-    ),
+  const lead_ =
     lead === "replay" && replay
-      ? button(T.replay, replay, "go", {
+      ? button(T.replay, replay, "go wide", {
           "data-default": true,
           "data-test": "watch-replay",
         })
       : again
-        ? button(again.label ?? T.again, again.run, "go", {
+        ? button(again.label ?? T.again, again.run, "go wide", {
             "data-default": true,
             "data-test": "rematch",
           })
-        : null,
+        : null;
+  const pair = [
+    replay && lead !== "replay"
+      ? button(T.replay, replay, "", { "data-test": "watch-replay" })
+      : null,
+    share ? button(T.share, share, "", { "data-test": "winner-share" }) : null,
+    ...extra.map(([label, run, test]) =>
+      button(label, run, "", { "data-test": test }),
+    ),
+  ].filter(Boolean);
+  const foot = h(
+    "div.end-foot",
+    lead_,
+    pair.length ? h("div.end-pair", { "data-n": pair.length }, pair) : null,
   );
   const el = h(
     "div.card.winner.end-card",
@@ -190,23 +207,26 @@ export function endCard({
     h(
       "div.end-top",
       headEl,
-      h("h2.end-title", { id: "end-title", "data-test": "end-title" }, title),
+      h(
+        "h2.end-title.lk-pop",
+        { id: "end-title", "data-test": "end-title" },
+        title,
+      ),
       series ? h("p.series", { "data-test": "winner-series" }, series) : null,
       h(
-        "p.end-how",
-        { "data-test": "end-how" },
-        endSentence(need, { names, me }),
-      ),
-      h(
-        "div.end-sides",
+        "div.end-line",
         { "data-test": "end-sides" },
-        sideEl(order[0]),
-        h("span.end-vs", T.vs),
-        sideEl(order[1]),
+        faces,
+        h(
+          "p.end-how",
+          { "data-test": "end-how" },
+          endSentence(need, { names, me }),
+        ),
       ),
       teams ? h("p.teams-line", { "data-test": "winner-teams" }, teams) : null,
       note ? h("p.end-note", { "data-test": "winner-note" }, note) : null,
     ),
+    chips,
     badges,
     foot,
   );
@@ -220,6 +240,28 @@ export function endCard({
       headEl.querySelector(".end-follow")?.remove();
       headEl.append(followBtn(run));
       headEl.hidden = false;
+    },
+    // the chips this game paid you, and the balance after (the MEnd board)
+    setChips({ amount = 0, balance = 0 } = {}) {
+      chips.replaceChildren(
+        h("img.end-chip-art", {
+          src: CHIP_ART,
+          alt: "",
+          width: 40,
+          height: 40,
+        }),
+        h(
+          "b.end-chips-paid",
+          { "data-test": "end-chips-paid" },
+          T.chips(amount),
+        ),
+        h(
+          "span.end-chips-balance",
+          { "data-test": "end-chips-balance" },
+          T.balance(balance),
+        ),
+      );
+      chips.hidden = false;
     },
     // the badge levels this game earned you, in one row: a coin, its name and level;
     // a tap opens the badge (open(id))

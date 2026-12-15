@@ -38,7 +38,9 @@
 // The computer against itself: the seat owns no side and runs the computer,
 // and `unattended` is set, so the match goes on in a hidden tab too.
 import { GameLoop } from "./game-loop.js";
-import { sideNamesOf } from "../ui/bot-words.js";
+import { sideNamesOf, botName } from "../ui/bot-words.js";
+import { soloSides } from "./end-sides.js";
+import { profileName, profileKing, profileSignedIn } from "./profile.js";
 import { stampOn } from "./clock.js";
 import {
   drawMinimap,
@@ -95,7 +97,6 @@ import {
 
 import {
   layoutFor,
-  meterRoom,
   linearFirst,
   inLinearZone,
   worldFit,
@@ -317,7 +318,7 @@ export class Game {
     this.onAction = onAction;
     this.cards = cards; // the card host (src/ui/cards.js), set by main
     this.mode = null; // "practice" | "match"
-    // what the page's header row holds beside MENU (layout.js headerPlates):
+    // what the page's corner row holds (layout.js cornerRow):
     // "practice" (its tray), "watch" (the view tray) or null; main sets it
     this.header = null;
     this.phase = "idle"; // aim | play | raise | punish | over | idle
@@ -515,6 +516,9 @@ export class Game {
       railHeight: (h) => this.setRailH(h),
       // a Backyard side of several by its players' names (src/ui/bot-words.js)
       sideNames: () => this.sideNames(),
+      // the score strip's sides (the new look): yours at the left
+      mySide: () => this.mySide(),
+      sideLook: (X) => this.sideLook(X),
     });
     this.bindInput();
     this.resize();
@@ -1822,6 +1826,71 @@ export class Game {
     return this._sides.names;
   }
 
+  // The side this browser plays where it plays one (the strip puts it at the left),
+  // else null (watching, or both sides on one device).
+  mySide() {
+    const sides = this.seat?.sides;
+    return Array.isArray(sides) && sides.length === 1 ? sides[0] : null;
+  }
+
+  // One side of the score strip (hud.js updateStrip): { face, name }. A side of
+  // several is "Us" or "Them" (its players' names while watching); against the
+  // computer its side is its level's bot; your side's face is your avatar when you
+  // are signed in. face null is a guest's.
+  sideLook(X) {
+    const team = this.need?.teams?.[X] ?? `Team ${X}`;
+    const mine = this.mySide();
+    const many = this.sideNames()?.[team];
+    const cpu =
+      this.mode === "match" && !!this.seat?.cpu && !!mine && X !== mine;
+    // the bot by its level in the match's lineup (end-sides.js soloSides)
+    const bot = cpu ? this.lineupBot(X) : null;
+    const face = cpu
+      ? { bot: bot?.bot ?? "club" }
+      : X === mine && profileSignedIn()
+        ? { card: { king: profileKing() } }
+        : null;
+    const name = many
+      ? mine
+        ? X === mine
+          ? "Us"
+          : "Them"
+        : many
+      : cpu
+        ? (bot?.name ?? botName("club"))
+        : (X === mine && profileName()) || team;
+    return { face, name };
+  }
+
+  // The first bot on side X of this match's lineup ({ name, bot }), or null.
+  lineupBot(X) {
+    const start = this.trail?.start;
+    if (this.lineupFor !== start) {
+      this.lineupFor = start;
+      this.lineupSides = start ? soloSides(start, { name: "" }) : null;
+    }
+    const p = this.lineupSides?.[X]?.[0];
+    return p?.bot ? p : null;
+  }
+
+  // Where this browser's own throw is (the steps and the hint, hud.js): "throw"
+  // before it starts, "power" while the ring comes down for the power tap (today:
+  // the pull), "release" while it swings back up for the release tap. The one
+  // place the steps read the throw's state.
+  throwStep() {
+    const stroke = this.timedSwing;
+    if (!stroke) return "throw";
+    return stroke.phase === "swing" ? "release" : "power";
+  }
+
+  // The last stroke's own word while it shows (timed.js timedWords: TOO LATE, TOO
+  // EARLY), for the hint; null otherwise.
+  throwWord() {
+    const last = this.timedLast;
+    if (this.timedSwing || !last?.words) return null;
+    return performance.now() - last.at < 3000 ? last.words : null;
+  }
+
   // The header's height as the page draws it (hud.js): the minimap stands
   // under it (layout.js minimapBox), so a new height lays the screen out again.
   setRailH(h) {
@@ -2592,9 +2661,11 @@ export class Game {
       s.left + pad - d.x,
       Math.min(this.W - s.right - pad - (d.x + d.width), dx),
     );
+    // never onto the throw tray at a tall screen's foot (layout.js L.pitch)
+    const foot = this.L.pitch?.y1 ?? this.H - s.bottom;
     dy = Math.max(
       s.top + pad - d.y,
-      Math.min(this.H - s.bottom - pad - (d.y + d.height), dy),
+      Math.min(foot - pad - (d.y + d.height), dy),
     );
     return { dx, dy, side };
   }
@@ -2633,12 +2704,19 @@ export class Game {
       promptFill: st.promptFill || null,
       hud: true,
     };
-    drawThrowHud(this.ctx, g, st, {
-      alpha,
-      mono,
-      width: this.W,
-      keepOff: this.L?.tray ?? null,
-    });
+    // the words of what to do are the hint's now (the throw tray or the rail,
+    // hud.js), so the bar keeps only the distance beside its knob
+    drawThrowHud(
+      this.ctx,
+      g,
+      { ...st, prompt: null },
+      {
+        alpha,
+        mono,
+        width: this.W,
+        keepOff: this.L?.tray ?? null,
+      },
+    );
   }
 
   // With the meter hidden: a small plate at the foot says what to do (until the
@@ -2652,7 +2730,9 @@ export class Game {
         : this.nudge.throws < 3
           ? "THROW"
           : null;
-    const text = [words, st.distance].filter(Boolean).join(" · ");
+    // the throw tray or the rail says the words (hud.js hintFor): the distance alone
+    const look = !this.wide && (this.L.bar || this.L.rail);
+    const text = [look ? null : words, st.distance].filter(Boolean).join(" · ");
     this.meterShown = {
       prompt: words,
       distance: st.distance || null,
@@ -2663,8 +2743,9 @@ export class Game {
     // light words at the foot's right, clear of the tray at the left, as the
     // heads-up display writes its own (render/throw-hud.js)
     const ctx = this.ctx;
-    const y = this.H - this.L.safe.bottom - 24;
-    const right = this.W - this.L.safe.right - 14;
+    const p = this.L.pitch;
+    const y = (p?.y1 ?? this.H - this.L.safe.bottom) - 24;
+    const right = (p?.x1 ?? this.W - this.L.safe.right) - 14;
     ctx.save();
     ctx.globalAlpha = words ? 1 : 0.85;
     ctx.font = `${hudTune.text}px ${FONT.display}`;
@@ -2866,62 +2947,61 @@ export class Game {
     this.placeRoom();
   }
 
-  // The top corner's plates (MENU and the practice tray, or the rail and the
-  // shouts) move in beside a wide canvas's linear meter where it comes up
-  // into the header row (layout.js meterRoom; game.css --meter-l, --meter-r).
-  // The wide view draws no meter, so they stay put there.
+  // The page's places that follow the layout (game.css): the strip's box, the room
+  // the rail takes from the pitch at either side (--look-l, --look-r: the corner's
+  // plates and SKIP keep off it; the wide view has no rail), and the verdict's box
+  // (layout.js verdictBox).
   placeRoom() {
     const root = typeof document !== "undefined" && document.documentElement;
     if (!root?.style) return;
-    const r = this.wide ? { left: 0, right: 0 } : meterRoom(this.L);
-    // the header's fixed width (layout.js headerBox): the minimap stands
-    // under its right end
-    const rw = this.L?.header ? Math.round(this.L.header.width) : null;
-    // the flag and the verdicts keep off the header, the minimap, the tray and the
-    // meter, and above what is aimed at (layout.js verdictBox)
-    const vb = this.wide ? null : verdictBox(this.L, { adv: !!this.advShown });
-    const verdictCompactW = layoutTune.verdictCompactW;
-    const cl = vb ? vb.x : null;
-    const cw = vb ? vb.width : null;
-    const ct = vb ? vb.y : null;
-    const ck =
-      cl == null ? "" : `${Math.round(cl)}:${Math.round(cw)}:${Math.round(ct)}`;
     const L = this.L;
-    // a wide screen whose minimap stands at the top left: HOLLER (src/ui/holler.js)
-    // starts past it (game.css .shout-bar)
-    const m = L?.minimap;
-    const mapClear =
-      m && !L.tall && m.x < 120 && m.y < 140
-        ? Math.round(m.x + m.width + 8)
-        : 0;
-    const key = `${r.left}:${r.right}:${rw}:${L?.tall}:${L?.meter}:${L?.meterSide}:${ck}:${!!this.advShown}:${mapClear}`;
+    const p = L?.pitch;
+    const r =
+      this.wide || !p
+        ? { left: 0, right: 0 }
+        : {
+            left: Math.round(p.x0 - L.safe.left),
+            right: Math.round(L.W - L.safe.right - p.x1),
+          };
+    const head = L?.header;
+    // the flag and the verdicts keep off the strip, the minimap, the tray and the
+    // bar, and above what is aimed at (layout.js verdictBox)
+    const vb = this.wide ? null : verdictBox(L, { adv: !!this.advShown });
+    const verdictCompactW = layoutTune.verdictCompactW;
+    const ck = vb
+      ? `${Math.round(vb.x)}:${Math.round(vb.width)}:${Math.round(vb.y)}:${vb.bottom ?? ""}`
+      : "";
+    const hk = head
+      ? `${Math.round(head.x)}:${Math.round(head.y)}:${Math.round(head.width)}`
+      : "";
+    const bar = L?.bar ? Math.round(L.bar.height) : 0;
+    const key = `${r.left}:${r.right}:${hk}:${L?.tall}:${ck}:${!!this.advShown}:${bar}`;
     if (this.roomKey === key) return;
     this.roomKey = key;
     root.classList?.toggle("center-placed", !!ck);
     // a wide screen lays the flag and its chips in a row, so the verdict is short; a
-    // narrow box (beside the tray upright) takes the compact chips (game.css)
+    // narrow box takes the compact chips (game.css)
     root.classList?.toggle("verdict-row", !!vb && !L?.tall);
     root.classList?.toggle(
       "verdict-compact",
       !!vb && vb.width < verdictCompactW,
     );
-    if (ck) {
-      root.style.setProperty("--center-l", `${Math.round(cl)}px`);
-      root.style.setProperty("--center-w", `${Math.round(cw)}px`);
-      root.style.setProperty("--center-t", `${Math.round(ct)}px`);
+    root.classList?.toggle("center-foot", vb?.bottom != null);
+    if (vb) {
+      if (vb.bottom != null)
+        root.style.setProperty("--center-b", `${Math.round(vb.bottom)}px`);
+      root.style.setProperty("--center-l", `${Math.round(vb.x)}px`);
+      root.style.setProperty("--center-w", `${Math.round(vb.width)}px`);
+      root.style.setProperty("--center-t", `${Math.round(vb.y)}px`);
     }
-    if (rw) root.style.setProperty("--rail-w", `${rw}px`);
-    // upright, SKIP takes the bottom corner away from a linear meter
-    root.classList?.toggle(
-      "skip-left",
-      !!this.L?.tall &&
-        this.L.meter === "linear" &&
-        this.L.meterSide === "right",
-    );
-    root.classList?.toggle("meter-room", !!(r.left || r.right));
-    root.style.setProperty("--meter-l", `${r.left}px`);
-    root.style.setProperty("--meter-r", `${r.right}px`);
-    root.style.setProperty("--map-clear", `${mapClear}px`);
+    if (head) {
+      root.style.setProperty("--rail-w", `${Math.round(head.width)}px`);
+      root.style.setProperty("--head-x", `${Math.round(head.x)}px`);
+      root.style.setProperty("--head-y", `${Math.round(head.y)}px`);
+    }
+    root.style.setProperty("--look-l", `${r.left}px`);
+    root.style.setProperty("--look-r", `${r.right}px`);
+    root.style.setProperty("--bar-h", `${bar}px`);
   }
 
   resizeIfNeeded() {
@@ -3206,6 +3286,7 @@ export class Game {
     // a card that dims the pitch (the hand-off, the lobby, the options card):
     // nothing of the aim's controls round it, the meter included
     const covered = this.modal > 0 || !!(this.cards?.open && this.cards.dims);
+    if (!wide && !this.scenery && !covered) this.drawLookBack();
     if (this.scenery) {
       this.meterShown = null;
     } else if (!wide && covered) {
@@ -3265,13 +3346,17 @@ export class Game {
       layout: this.L,
       who: this.whoActs?.(this.need) ?? null,
       wide,
+      // the throw's step now (the steps and the hint): the hook the throw's state
+      // reaches the page through
+      step: !watching ? this.throwStep() : null,
+      word: !watching ? this.throwWord() : null,
       caption: this.captionWanted(),
       coach,
       noStand: true,
-      // the king as drawn, for the words to keep off it (hud.js showCoach)
-      kingBox: coach?.king
-        ? this.pieceBox(this.items?.find((it) => it.kind === "king"))
-        : null,
+      // the king as drawn with the target's ring, for the words to keep off both
+      // (hud.js showCoach): the bar's home stands on the throw tray since web 3.1.3,
+      // which brings the words up to where the ring can be
+      kingBox: coach?.king ? this.coachAvoid() : null,
     });
     // the Kid or advantage line's chip under the header: the verdict stands under it
     const adv = !wide && !!aim?.advText;
@@ -3288,6 +3373,24 @@ export class Game {
     if (this.slide) return this.slide.what;
     if (now < this.standPeekUntil) return "stand";
     return now < this.slidePeekUntil ? this.slideLast : null;
+  }
+
+  // The throw tray's or the rail's dark ground (the new look, web 3.1.3; layout.js
+  // L.bar, L.rail), drawn on the canvas under the bar so a press there still reaches
+  // the throw; the page's plates, hint, steps and emote button stand over it.
+  drawLookBack() {
+    const L = this.L;
+    const r = L?.bar || L?.rail;
+    if (!r) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = "#16130f";
+    ctx.beginPath();
+    if (L.bar && ctx.roundRect)
+      ctx.roundRect(r.x, r.y, r.width, r.height, [18, 18, 0, 0]);
+    else ctx.rect(r.x, r.y, r.width, r.height);
+    ctx.fill();
+    ctx.restore();
   }
 
   drawMap(aim, pieces, extra = {}) {
@@ -3331,6 +3434,7 @@ export class Game {
     const wide = !!this.wide;
     // a card over the flight (MENU) covers the minimap too
     const covered = this.modal > 0 || !!(this.cards?.open && this.cards.dims);
+    if (!wide && !this.scenery && !covered) this.drawLookBack();
     if (!wide && !this.scenery && !covered) {
       const pid = p.rec.projectile && p.rec.projectile.id;
       const proj = s.items.find((it) => it.id === pid);
@@ -3824,6 +3928,24 @@ export class Game {
   }
 
   // The target's ring on the screen as the aim draws it (target-ring.js), or null.
+  // The king's box (pieceBox) and the target ring's, as one box: the line from the
+  // stance runs through both, so under it is under the king and beside it clears both.
+  coachAvoid() {
+    const k = this.pieceBox(this.items?.find((it) => it.kind === "king"));
+    const ring = this.targetRing();
+    if (!k || !ring?.outline?.length) return k;
+    const xs = ring.outline.map((p) => p.x).concat([k.x, k.x + k.width]);
+    const ys = ring.outline.map((p) => p.y).concat([k.y, k.y + k.height]);
+    const x = Math.min(...xs),
+      y = Math.min(...ys);
+    return {
+      x,
+      y,
+      width: Math.max(...xs) - x,
+      height: Math.max(...ys) - y,
+    };
+  }
+
   targetRing() {
     const cam = this.aimCameraShown();
     if (!cam) return null;

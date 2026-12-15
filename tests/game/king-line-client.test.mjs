@@ -240,7 +240,10 @@ async function onAndOff(page, { touch = false } = {}) {
   }
   if (on.L.minimap)
     assert.ok(!overlaps(on.chip, on.L.minimap), "clear of the minimap");
-  assert.ok(!overlaps(on.chip, on.target), "clear of the target");
+  assert.ok(
+    !overlaps(on.chip, on.target),
+    `clear of the target: ${JSON.stringify([on.chip, on.target])}`,
+  );
   if (on.kingBox)
     assert.ok(!overlaps(on.chip, on.kingBox), "clear of the king");
   on.plans.forEach((p, i) =>

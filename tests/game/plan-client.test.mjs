@@ -631,10 +631,16 @@ for (const [kind, prefs, name] of [
         assert.ok(Math.abs(b.width - t.plateW) < 0.6, `${b.name} wide`);
         assert.ok(Math.abs(b.height - t.plateH) < 0.6, `${b.name} tall`);
       }
+      // the new look (web 3.1.2): the plates sit in the throw tray at the phone's
+      // foot, at the end away from the bar, or at the foot of the rail
       assert.equal(
         L.planEdge,
-        prefs.meterSide === "left" ? "right" : "left",
-        "the column at the edge away from the meter",
+        L.rail
+          ? (prefs.meterSide ?? "right")
+          : prefs.meterSide === "left"
+            ? "right"
+            : "left",
+        "the row in the tray, or in the rail",
       );
       const map = L.minimap;
       const clear = (b, what) => {

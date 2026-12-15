@@ -14,14 +14,7 @@
 // and the near pitch below carries the dial. The mapping travels as
 // view.fit, which drawWorld and every un-projection use.
 
-import {
-  linearGeometry,
-  knobHit,
-  bodyHit,
-  tabRect,
-  tune as linearTune,
-} from "../render/linear.js";
-import { dialGeometry, tune as dialTune } from "../render/dial.js";
+import { linearGeometry, knobHit, bodyHit } from "../render/linear.js";
 import { minimapGeometry, tune as mapTune } from "../render/minimap.js";
 
 export const tune = {
@@ -47,113 +40,83 @@ export const tune = {
   stillClear: 8,
   margin: 14, // px from the edges (plus the safe area)
   railH: 46,
-  // CSS px from the top that the header's own box (top left) takes, with its
-  // 10 px off the edge: a meter at the left edge starts below it. The 1.0
-  // header holds MENU (48 tall to a finger), so it is 82 px tall there, 78
-  // with a mouse: 10 + 82.
-  railBox: 92,
-  // the wide view's box (wideBox): CSS px kept clear at the top for the rail,
-  // the status pill and the menu (more on a tall screen, where the pill sits
-  // under the rail), and at the other edges
+  // CSS px from the top that the score strip takes before the page has measured it
+  // (10 off the edge and its height, the plate and the label under it)
+  railBox: 112,
+  // the wide view's box (wideBox): CSS px kept clear at the top for the strip, the
+  // status pill and the menu (more on a tall screen), and at the other edges
   wideTop: 70,
   wideTopTall: 132,
   wideEdge: 16,
-  // the linear meter's box (MENU, Meter): a tall strip at the right edge
-  linearW: 0.2, // its width, of the canvas's
+  // the throw's bar (render/linear.js): its box's width, of the canvas's, upright
+  linearW: 0.2,
   linearWMin: 64,
   linearWMax: 96,
   // its height on a tall canvas: this much of the canvas's, but never under
-  // linearHMin where there is the room (a phone's browser with its bars
-  // showing is short), so a thumb's fling is neither cramped nor out of
-  // reach. A quarter shorter than the first build (0.6, 460, 600; a tester,
-  // 2026-11-19: "Make it 1/4 shorter"): about 340 px of travel on a phone
-  // held upright, never under linear.js minTravel. Its foot stays where it
-  // was, so the shortening comes off the top.
+  // linearHMin where there is the room, at most linearHMax. Its foot stands on the
+  // throw tray, so a shorter one loses its top.
   linearH: 0.47,
   linearHMin: 390,
   linearHMax: 450,
-  // a phone held upright with a touchscreen (B, the finger track): the clock
-  // is shrunk by this and raised so a finger can go round outside its rim
-  // all the way (dial.js tune.trackOut), 6 o'clock included
-  trackShrink: 0.87,
-  // The tray (the 1.0 design, "Aim layout"; layoutFor, trayAt): ARC, TILT
-  // and STAND as three plates of one size, 86 by 60 on a phone and 104 by 70
-  // wider, stacked with plateGap between, at the screen's edge away from the
-  // meter, trayEdge inside the safe area (the header's left edge), its foot
-  // trayFoot above the meter's box's foot (upright beside the clock: above
-  // the face, or its finger track, trayClear off it, and above the prompt).
-  // layout.js measures nothing: these are the plates' CSS size, and
-  // tests/game/plan-client.test.mjs holds the page to them.
-  plateW: { phone: 86, wide: 104 },
-  plateH: { phone: 60, wide: 70 },
+  // The match screens (the new look, web 3.1.3; the MReady and WPower boards). A
+  // tall screen has the throw tray, a dark bar barH tall over the safe bottom: ARC
+  // and TILT as two small plates (plateW by plateH), the hint (THROW, POWER,
+  // RELEASE ...) and the emote button. A wide one has the rail, railW at the
+  // meter's edge (narrower on a phone on its side), dark from top to bottom: the
+  // throw's steps at its top, the bar in the middle and, at its foot, the hint over
+  // ARC, TILT and the emote button. layout.js measures nothing: these are the parts'
+  // CSS size, and tests/game/plan-client.test.mjs holds the page to them.
+  barH: 80,
+  railW: { phone: 236, wide: 280 },
+  railPad: { phone: 12, wide: 18 },
+  plateW: { bar: 58 },
+  plateH: { bar: 48, phone: 48, wide: 52 },
   plateGap: 8,
-  trayEdge: 12,
-  trayFoot: 10,
-  trayClear: 6,
-  shadow: 3, // a plate's hard shadow
-  // the touch size a plate never goes under where a short screen squeezes
-  // the column (the 1.0 design: 48 to a finger, never under 44)
+  emote: 56, // the emote button's place, square
+  hintH: 44,
+  stepsH: 30, // the steps' chips (THROW, POWER, RELEASE)
+  stepsGap: 6,
+  // a wide screen shorter than this (a phone on its side) leaves the steps out:
+  // the hint says the same, and the bar keeps its travel
+  stepsFrom: 480,
+  // the strip's place beside the minimap on a wide screen (its plate and MENU)
+  stripW: 372,
+  // the touch size a plate never goes under (48 to a finger, 44 with a mouse)
   touchMin: 48,
   mouseMin: 44,
-  // the clock's prompt plate with the distance tab beside it, as wide as its
-  // longest words could make it: this many of the plate's heights
-  promptAllow: 9,
-  // An open plate grows up from its place (the column's foot stays): ARC to
-  // openArcH, TILT or SPIN to openSideH and STAND to openStandH, the last two
-  // also in toward the middle to openSideW (never nearer the throwing line,
-  // the screen's centre, than planClear). Where the room under the tray's
-  // ceiling leaves an open plate under openMin with the other two showing, it
-  // covers them instead.
+  // An open plate grows up from its place, its foot staying where it is: ARC to
+  // openArcW by openArcH, TILT or SPIN and STAND to openSideW wide, kept on the
+  // screen, up to the tray's ceiling at most.
+  openArcW: 86,
   openArcH: { phone: 256, wide: 300 },
   openSideW: { phone: 200, wide: 240 },
   openSideH: 84,
   openStandH: { phone: 150, wide: 180 },
-  openMin: 100,
   planClear: 24,
-  // the header (headerBox): railTop under the safe top; on a wide canvas
-  // headerW of its width, railMinW to headerMaxW; the minimap mapGap under it
+  // the header (headerBox): railTop under the safe top; the minimap mapGap under it
   railTop: 10,
   // the verdict's box (verdictBox): px off what it keeps clear of, and the most it
   // grows to upright (the flag and two rows of chips) and on a wide canvas
   verdictGap: 8,
   verdictTall: 132,
   verdictTallWide: 104,
-  verdictAdv: 34, // px the box moves down under the line's chip, upright
+  verdictAdv: 34, // px the box moves off the line's chip (down upright, up at the foot)
+  // a wide screen's verdict at the pitch's foot (verdictBox): its width at most and
+  // the height of its one row
+  verdictFootW: 420,
+  verdictRow: 74,
   verdictCompactW: 260, // px: a box narrower takes the compact chips (game.css)
-  headerW: 0.4,
-  headerMaxW: 400,
   mapGap: 8,
-  // A wide canvas's linear meter (a phone on its side: the player's choice of
-  // meter holds when the phone turns; Jamie, 2026-11-19: "Bug: On iPhone if I
-  // turn on linear and then rotate it goes back to the circular swing."). Its
-  // box takes the whole safe height at its edge, from linearTopWide under the
-  // safe top to half a margin over the safe bottom (at most linearHMax, so a
-  // taller window's stands on the bottom as before), and its track needs
-  // linear.js wideMinTravel. Where it comes up into the header row, the plates
-  // at that top corner (MENU and the practice tray at the right, the rail and
-  // the shouts at the left) move in beside it, meterGap off its body
-  // (`meterRoom`). The iPhone app's WideLayout keeps the same numbers, all
-  // but the track's floor (the web's is lower: linear.js wideMinTravel).
-  linearTopWide: 10,
-  meterGap: 10,
-  // the header row's plates in CSS px (headerPlates), measured in the
-  // browser (tests/game/client.test.mjs holds the page to them). Since the 1.0
-  // design MENU (64) is a word inside the header's plate at the top left, and
-  // the header has a fixed width (headerBox); the right corner holds SKIP
-  // (skipW, a plain button of normal size since stage 3) alone, at plateEdge
-  // from the right, or the tray, its right edge at trayRight: practice's
-  // BATONS | KUBBS and RESET (230) or the watch view's THROWER'S VIEW (93);
-  // headerGap px kept between the header and the right corner's row
+  // the corner's row of plates (cornerRow): practice's BATONS | KUBBS and RESET
+  // (232) or the watch view's THROWER'S VIEW (95), trayRight off the edge (the
+  // rail's on a wide screen), headerGap px kept from the strip
   plateEdge: 12,
-  menuW: 64,
   skipW: 80,
   trayRight: 12,
   trayW: { practice: 232, watch: 95 },
-  railMinW: 260,
-  railPracticeW: 218, // practice's header: "BATONS · 5 BASE KUBBS" over Practice and MENU
+  railPracticeW: 218,
   headerGap: 8,
 };
-
 export function isTall(W, H) {
   return H > W * tune.tallFrom;
 }
@@ -199,13 +162,13 @@ export function stillFit(W, H, zoom = 1, { lowest = null, bottom = 0 } = {}) {
 // Safari window: "the display stays on the screen for a while keeping the player from
 // being able to aim at times"). { x, y, width }: the box's top left and width, CSS px;
 // it is as tall as its chips wrap to (verdictTall at most, upright).
-// - Upright: the band under the header (from the minimap's top), from the left
-//   margin to verdictGap short of the minimap; a tray column that starts within
-//   verdictTall of the band's top keeps it verdictGap off the column's inner edge.
-//   The thrower's view is fitted so the far baseline is below the band (anchorAt).
-// - Wide: the header's own row, from verdictGap past the header's end to the right
-//   margin, or verdictGap short of a meter at the right edge that reaches the row;
-//   centred on the screen where that leaves it room. Everything aimed at is below it.
+// - Upright: the band under the strip (from the minimap's top), from the left
+//   margin to verdictGap short of the minimap. The thrower's view is fitted so the
+//   far baseline is below the band (anchorAt).
+// - Wide: the strip's own row, from verdictGap past the strip to short of the rail
+//   (or the corner's plates), centred on the pitch where that leaves it room; where
+//   the row is too narrow (the rail on a phone on its side), at the pitch's foot,
+//   `bottom` px over the screen's bottom.
 // null where there is no layout or no minimap (the wide view: the CSS default).
 export function verdictBox(L, { adv = false } = {}) {
   if (!L?.minimap || !L.header) return null;
@@ -214,45 +177,48 @@ export function verdictBox(L, { adv = false } = {}) {
   if (L.tall) {
     // under the Kid or advantage line's chip when it shows (game.css .adv, hud.js)
     let y = L.minimap.y + (adv ? t.verdictAdv : 0);
-    // practice's corner row (BATONS | KUBBS, RESET) stands under the header at the
-    // left, at the minimap's top: the verdict goes under it (QA 2026-12-05: the chips
-    // covered it on every phone held upright)
+    // practice's corner row (BATONS | KUBBS, RESET) stands under the strip at the
+    // left, at the minimap's top: the verdict goes under it
     const row = cornerRow(L);
     if (row) y = Math.max(y, row.y + row.height + t.verdictGap);
     let left = s.left + t.plateEdge;
-    let right = L.minimap.x - t.verdictGap;
-    const tr = L.tray;
-    if (tr && tr.y < y + t.verdictTall) {
-      if (tr.edge === "left")
-        left = Math.max(left, tr.x + tr.width + t.verdictGap);
-      else right = Math.min(right, tr.x - t.verdictGap);
-    }
+    // the bar's home at the left edge stands under the minimap's foot, which the
+    // grown box reaches: it starts past the bar there
+    const d = L.dial;
+    if (L.meterSide === "left" && d && d.y < y + t.verdictTall)
+      left = Math.max(left, d.x + d.width + t.verdictGap);
+    const right = L.minimap.x - t.verdictGap;
     return { x: left, y, width: Math.max(0, right - left) };
   }
+  const p = L.pitch;
   let y = L.header.y;
-  const a = L.header.x + L.header.width + t.verdictGap;
-  let b = L.W - s.right - t.plateEdge;
-  // the corner's plates at the top right (practice's BATONS | KUBBS and RESET, the
-  // watch view's tray) share the header's row (QA 2026-12-05: a phone on its side had
-  // them over the chips): the verdict stops short of them where that leaves a full
-  // box, else it goes under them, as wide as the row allowed before
+  let a = L.header.x + L.header.width + t.verdictGap;
+  let b = p.x1 - t.plateEdge;
   const row = cornerRow(L);
-  if (row && row.x < b) {
-    if (row.x - t.verdictGap - a >= t.verdictCompactW) b = row.x - t.verdictGap;
-    else y = row.y + row.height + t.verdictGap;
+  if (row && row.x < b) b = Math.min(b, row.x - t.verdictGap);
+  if (b - a < t.verdictCompactW) {
+    // the rail leaves the strip's row no room (a phone on its side): the far
+    // baseline is level with the band under the strip, so the verdict stands at the
+    // pitch's foot instead, centred on it, over the Kid or advantage line's chip
+    const room = p.x1 - p.x0 - 2 * (t.plateEdge + t.skipW + t.verdictGap);
+    const width = Math.max(0, Math.min(t.verdictFootW, room));
+    const foot = p.y1 - t.plateEdge - (adv ? t.verdictAdv : 0);
+    return {
+      x: (p.x0 + p.x1 - width) / 2,
+      y: foot - t.verdictRow,
+      bottom: L.H - foot,
+      width,
+    };
   }
-  const d = L.dial;
-  if (L.meterSide === "right" && d && d.y < y + t.verdictTallWide)
-    b = Math.min(b, d.x - t.verdictGap);
-  const half = L.W / 2 - a;
+  const half = (p.x0 + p.x1) / 2 - a;
   const width = half >= 160 && a + 2 * half <= b ? 2 * half : b - a;
   return { x: a, y, width: Math.max(0, width) };
 }
 
-// The corner's row of plates the header leaves room for (headerBox): practice's
-// BATONS | KUBBS and RESET or the watch view's tray, at the top right of a wide
-// canvas (moved in by meterRoom), under the header at the left of a tall one.
-// null when there is none.
+// The corner's row of plates: practice's BATONS | KUBBS and RESET or the watch
+// view's tray, at the top right of the pitch on a wide canvas (short of the rail;
+// the watch view has none), under the strip at the left of a tall one. null when
+// there is none.
 export function cornerRow(L) {
   const w = L?.corner ? tune.trayW[L.corner] : null;
   if (!w || !L.header) return null;
@@ -264,9 +230,13 @@ export function cornerRow(L) {
       width: w,
       height: tune.railH,
     };
-  const x =
-    L.W - (s.right ?? 0) - (L.meterRoom?.right ?? 0) - tune.trayRight - w;
-  return { x, y: L.header.y, width: w, height: tune.railH };
+  const x1 = L.corner === "watch" ? L.W - (s.right ?? 0) : L.pitch.x1;
+  return {
+    x: x1 - tune.trayRight - w,
+    y: L.header.y,
+    width: w,
+    height: tune.railH,
+  };
 }
 
 // The frame x the view should centre on to keep frame x `fx` in sight with
@@ -280,226 +250,125 @@ export function panFor(W, H, fx, room = 40) {
   return Math.max(lo, Math.min(hi, 200));
 }
 
-// The linear meter's box, or null where its track would be cramped: the
-// right edge (or the left, MENU, Side). On a tall canvas under the minimap,
-// 47% of the height (linearH) and a track of at least minTravel; on a wide
-// one the whole safe height (linearTopWide under the safe top, at most
-// linearHMax) and a track of at least wideMinTravel. Both stand on the bottom.
-function linearBox(W, H, s, tall, minimap, side) {
-  const m = tune.margin;
-  const w = Math.max(
-    tune.linearWMin,
-    Math.min(tune.linearWMax, W * tune.linearW),
+// The bar's box on a tall canvas: at the meter's edge under the minimap,
+// linearH of the height (linearHMin to linearHMax), its foot half a margin over
+// the throw tray. The bar is summoned beside the finger on a touchscreen
+// (Game.barAt): this is its home.
+function linearBox(L) {
+  const t = tune;
+  const { W, H, safe: s, minimap } = L;
+  const m = t.margin;
+  const w = Math.max(t.linearWMin, Math.min(t.linearWMax, W * t.linearW));
+  const top = minimap.y + minimap.height + m * 0.7;
+  const bottom = L.bar.y - m * 0.5;
+  const h = Math.max(
+    0,
+    Math.min(bottom - top, Math.max(H * t.linearH, t.linearHMin), t.linearHMax),
   );
-  // a tall canvas keeps the top for the rail, the practice tray and the
-  // minimap, so either side starts under the minimap
-  const top = tall
-    ? minimap.y + minimap.height + m * 0.7
-    : s.top + tune.linearTopWide;
-  const bottom = H - s.bottom - m * 0.5;
-  const h = Math.min(
-    bottom - top,
-    tall ? Math.max(H * tune.linearH, tune.linearHMin) : tune.linearHMax,
-    tune.linearHMax,
-  );
+  const left = L.meterSide === "left";
   const box = {
-    x: side === "left" ? s.left + m * 0.5 : W - s.right - m * 0.5 - w,
+    x: left ? s.left + m * 0.5 : W - s.right - m * 0.5 - w,
     y: bottom - h,
     width: w,
     height: h,
   };
-  // under the minimap (a tall canvas, the right edge) its body's outer edge
-  // lines up with the minimap plaque's (on a phone the two are as wide)
-  if (tall && side !== "left") {
+  // at the right edge its body's outer edge lines up with the minimap plaque's
+  // (on a phone the two are as wide)
+  if (!left) {
     const p = minimapGeometry(minimap);
     box.x +=
-      p.x + p.w + p.pad + mapTune.frame - linearGeometry(box, side).right;
+      p.x + p.w + p.pad + mapTune.frame - linearGeometry(box, "right").right;
   }
-  const least = tall ? linearTune.minTravel : linearTune.wideMinTravel;
-  return h > 0 && linearGeometry(box, side).travel >= least - 1e-9 ? box : null;
+  return box;
 }
 
-// The header row's foot at either top corner of a wide canvas: MENU's row
-// at the right, the rail's box at the left. A linear meter whose box comes
-// up past it (less meterGap) moves that corner's plates in beside it.
-function headerFoot(s, side) {
-  return side === "left"
-    ? s.top + tune.railBox
-    : s.top + tune.railH + tune.margin * 1.5 - tune.meterGap;
-}
-
-// How far in from their usual place the top corner's plates move to stand
-// meterGap off a wide canvas's linear meter: { left, right } in CSS px (0
-// where the meter's box stays under the header row, as on a desktop).
-// public/game.css reads them as --meter-l and --meter-r.
-export function meterRoom(L) {
-  const room = { left: 0, right: 0 };
-  if (!L || L.tall || L.meter !== "linear") return room;
-  const s = L.safe;
-  const d = L.dial;
-  if (d.y >= headerFoot(s, L.meterSide) + tune.meterGap) return room;
-  const g = linearGeometry(d, L.meterSide);
-  const plate = 12; // the plates' px off the safe edge (game.css)
-  if (L.meterSide === "left")
-    room.left = Math.max(0, g.right + g.sh + tune.meterGap - (s.left + plate));
-  else
-    room.right = Math.max(0, L.W - s.right - plate - (g.left - tune.meterGap));
-  return room;
-}
-
-// The header row's two plates as the page places them, with meterRoom's
-// shift: `rail` (the header, top left) and `row` (top right: SKIP, or the tray
-// in practice or while watching).
-// `header` is what the page's header holds: "practice", "watch" or null (a
-// match). In CSS px.
-export function headerPlates(L, header = null) {
+// The strip's box (the GScore board: your face and the kubbs standing, the other
+// side's, MENU, the label under them), railTop under the safe top, `railH` tall as
+// the page measures it. Upright across the safe width, the minimap under its right
+// end; wide, beside the minimap at the pitch's top left, stripW at most and short of
+// the corner's plates. game.css reads it as --rail-w, --head-x and --head-y.
+function headerBox(L, railH, mode = null) {
   const t = tune;
-  const s = L.safe;
-  const r = L.meterRoom || { left: 0, right: 0 };
-  // the header's fixed box (headerBox), at its place after meterRoom's shift
-  const head =
-    L.header ||
-    headerBox(L.W, s, L.tall, t.railBox - 10, r.left, header, r.right);
-  // MENU is in the header's plate since the 1.0 design: the right corner holds
-  // SKIP alone, or the tray
-  const reach = t.trayW[header]
-    ? t.trayRight + t.trayW[header]
-    : t.plateEdge + t.skipW;
-  const top = s.top + 10;
-  return {
-    rail: { ...head },
-    row: {
-      x: L.W - s.right - r.right - reach,
-      y: top,
-      width: reach - t.plateEdge,
-      height: t.railH,
-    },
-  };
-}
-
-// Does a wide canvas's linear meter leave the header row room once its top
-// corner's plates have moved in beside it (meterRoom)? The rail at its
-// widest must end headerGap short of the right corner's row. Where it does
-// not the clock is drawn instead.
-function headerFits(L, header) {
-  const r = L.meterRoom;
-  if (!r.left && !r.right) return true;
-  const { rail, row } = headerPlates(L, header);
-  return rail.x + rail.width + tune.headerGap <= row.x;
-}
-
-// The header's box (the 1.0 design: one plate at the top left, railTop under
-// the safe top, `railH` tall as the page measures it). Its width is fixed for
-// the layout, so the minimap under its right end never moves: across the whole
-// safe width on a tall canvas; on a wide one headerW of the canvas, kept between
-// railMinW and headerMaxW and, where it can, planClear short of the throwing
-// line; in practice (one count, no numbers: mode "practice") the same where
-// its corner's row (BATONS | KUBBS, RESET) leaves it room, else down to
-// railPracticeW.
-// game.css reads it as --rail-w. `left` is meterRoom's shift.
-function headerBox(W, s, tall, railH, left = 0, mode = null, right = 0) {
-  const t = tune;
-  const x = s.left + t.plateEdge + left;
-  // practice's corner row (BATONS | KUBBS and RESET) at the top right
-  const row = W - s.right - right - t.trayRight - t.trayW.practice;
-  const wide = Math.max(
-    t.railMinW,
-    Math.min(t.headerMaxW, W * t.headerW, W / 2 - t.planClear - x),
+  const { W, safe: s } = L;
+  if (L.tall)
+    return {
+      x: s.left + t.plateEdge,
+      y: s.top + t.railTop,
+      width: W - s.left - s.right - 2 * t.plateEdge,
+      height: railH,
+    };
+  const p = L.pitch;
+  const x = p.x0 + t.plateEdge + mapWidth(L) + t.mapGap;
+  let end = p.x1 - t.plateEdge;
+  if (mode) {
+    const row = cornerRow({ ...L, corner: mode, header: { y: 0 } });
+    if (row) end = Math.min(end, row.x - t.headerGap);
+  }
+  const width = Math.max(
+    Math.min(t.railPracticeW, t.stripW),
+    Math.min(t.stripW, end - x),
   );
-  const width = tall
-    ? W - s.left - s.right - 2 * t.plateEdge
-    : mode === "practice"
-      ? Math.min(wide, Math.max(t.railPracticeW, row - t.headerGap - x))
-      : wide;
   return { x, y: s.top + t.railTop, width, height: railH };
 }
 
-// The minimap (the 1.0 design: "Its place is under the header's right end in
-// every layout; it does not move while a control is held"): its right edge
-// with the header's, mapGap under it. Its size is as before: min(78, 19%) of
-// a tall canvas's width, 8.5% of a wide one's (56 to 118, at most 16% of the
-// height), twice as tall less a twentieth.
-function minimapBox(W, H, tall, header) {
-  const mw = tall
-    ? Math.min(78, W * 0.19)
-    : Math.max(56, Math.min(118, W * 0.085, H * 0.16));
-  return {
-    x: header.x + header.width - mw,
-    y: header.y + header.height + tune.mapGap,
-    width: mw,
-    height: mw * 1.95,
-  };
+// The minimap's width: min(78, 19%) of a tall canvas's width, 8.5% of a wide one's
+// (56 to 118, at most 16% of the height). It is twice as tall less a twentieth.
+function mapWidth(L) {
+  return L.tall
+    ? Math.min(78, L.W * 0.19)
+    : Math.max(56, Math.min(118, L.W * 0.085, L.H * 0.16));
 }
 
-// The screen's regions in CSS px. safe = { top, right, bottom, left }.
-// `meter` is the player's ("clock" or "linear"); the layout's own `meter` is
-// the one drawn, the clock where the linear one has no room.
-// opts.side ("right", the default, or "left": MENU, Side) is the edge the
-// meter sits at: the linear meter at either edge, the clock lower right or
-// lower left on a wide canvas; a tall canvas's clock is centred either way.
-// opts.coarse: the screen is a touchscreen, so a tall canvas's clock leaves
-// room for a finger to go round outside its rim (the layout's `track`).
-// opts.header: what the page's header row holds, "practice", "watch" or null
-// (headerPlates). opts.railH: the header's height as the page measures it
-// (railBox less its 10 px before it is measured).
+// The minimap: under the strip's right end upright; at the pitch's top left on a
+// wide canvas, the strip beside it. It does not move while a control is held.
+function minimapBox(L) {
+  const mw = mapWidth(L);
+  const t = tune;
+  const box = L.tall
+    ? {
+        x: L.header.x + L.header.width - mw,
+        y: L.header.y + L.header.height + t.mapGap,
+      }
+    : { x: L.pitch.x0 + t.plateEdge, y: L.safe.top + t.railTop };
+  return { ...box, width: mw, height: mw * 1.95 };
+}
+
+// The screen's regions in CSS px (the match screens of the new look, web 3.1.3).
+// safe = { top, right, bottom, left }. opts.side ("right", the default, or "left":
+// Settings, Meter side) is the edge the throw's bar and the rail stand at.
+// opts.coarse: a touchscreen. opts.header: what the page's corner row holds,
+// "practice", "watch" or null (cornerRow). opts.railH: the strip's height as the
+// page measures it.
 //
-// The throw's set-up is the tray (the 1.0 design, "Aim layout"): ARC, TILT and
-// STAND as three plates of one size in a column at the screen's edge away from
-// the meter (trayAt), `L.tray`; `L.plan` is its closed column and `L.planEdge`
-// ("left" or "right") the edge it stands at. `L.header` is the header's box and
-// `L.minimap` the minimap under its right end.
+// A tall canvas (a phone held upright, the MReady board): the strip across the top,
+// the minimap under its right end, and the throw tray at the foot (`L.bar`, barH
+// over the safe bottom, drawn dark by the canvas): ARC and TILT as two plates at its
+// left, the hint, the emote button at its right; the bar's home at the meter's edge
+// over it; the steps under the strip at the left.
+// A wide canvas (the WPower board; a phone on its side too): the rail (`L.rail`,
+// railW at the meter's edge, top to bottom) with the steps at its top, the bar, then
+// the hint over ARC, TILT and the emote button at its foot; the minimap at the
+// pitch's top left and the strip beside it.
+// `L.pitch` is what the rail or the tray leaves of the screen ({ x0, x1, y1 }),
+// `L.tray` the plates' row, `L.plan` its closed box, `L.hint`, `L.emote` and
+// `L.steps` the other parts' boxes. The throw's bar is always the linear one
+// (`L.meter`), its box `L.dial`. The swipe and meter arguments are kept for the
+// callers' sake and change nothing.
 export function layoutFor(
   W,
   H,
   safe = {},
-  swipe = false,
-  meter = "clock",
+  _swipe = false,
+  _meter = "linear",
   { side: edge = "right", coarse = false, header = null, railH = null } = {},
 ) {
+  const t = tune;
   const s = { top: 0, right: 0, bottom: 0, left: 0, ...safe };
-  const m = tune.margin;
   const tall = isTall(W, H);
   const phone = Math.min(W, H) < 520;
-  const onLeft = edge === "left";
-  const meterSide = onLeft ? "left" : "right";
-  const rh = Number.isFinite(railH) && railH > 0 ? railH : tune.railBox - 10;
-  const head = headerBox(W, s, tall, rh, 0, header);
-  const minimap = minimapBox(W, H, tall, head);
-  let dial;
-  let track = false;
-  if (tall) {
-    const S = Math.min(W * 0.6, H * 0.32, 300);
-    const h = S * 1.2;
-    dial = {
-      x: (W - S) / 2,
-      y: H - s.bottom - m * 0.5 - h,
-      width: S,
-      height: h,
-    };
-    if (coarse && !swipe) {
-      // the finger track: shrink the clock a little and raise it until the
-      // track's outer edge clears the bottom (and the sides), so a finger
-      // can go all the way round outside the rim
-      const S2 = S * tune.trackShrink;
-      const h2 = S2 * 1.2;
-      dial = { x: (W - S2) / 2, y: dial.y + h - h2, width: S2, height: h2 };
-      const g = dialGeometry(dial);
-      const out = g.r * dialTune.trackOut;
-      const floor = H - s.bottom - m * 0.5;
-      dial.y -= Math.max(0, g.cy + out - floor);
-      track = true;
-    }
-  } else {
-    const S = Math.min(W * 0.28, H * (phone ? 0.5 : 0.46), 380);
-    const h = S * 1.2;
-    dial = {
-      x: onLeft ? s.left + m : W - s.right - m - S,
-      y: H - s.bottom - m * 0.5 - h,
-      width: S,
-      height: h,
-    };
-  }
-  const base = {
+  const meterSide = edge === "left" ? "left" : "right";
+  const rh = Number.isFinite(railH) && railH > 0 ? railH : t.railBox - 10;
+  const L = {
     W,
     H,
     safe: s,
@@ -508,311 +377,198 @@ export function layoutFor(
     coarse: !!coarse,
     railH: rh,
     corner: header,
+    meter: "linear",
+    meterSide,
+    track: false,
   };
-  const linear =
-    meter === "linear" && !swipe
-      ? linearBox(W, H, s, tall, minimap, meterSide)
-      : null;
-  // The linear meter where it has room: the tray clear of its prompt tab, and
-  // the header row clear once its top corner's plates move in beside it
-  // (meterRoom, headerFits); otherwise the clock is drawn. This is the one
-  // place the meter drawn is decided.
-  if (linear) {
-    const L = {
-      ...base,
-      dial: linear,
-      meter: "linear",
-      meterSide,
-      track: false,
+  if (tall) {
+    L.bar = {
+      x: 0,
+      y: H - s.bottom - t.barH,
+      width: W,
+      height: t.barH + s.bottom,
     };
-    L.meterRoom = meterRoom(L);
-    L.header = headerBox(
-      W,
-      s,
-      tall,
-      rh,
-      L.meterRoom.left,
-      header,
-      L.meterRoom.right,
-    );
-    L.minimap = tall ? minimap : minimapBox(W, H, tall, L.header);
-    Object.assign(L, trayAt(L));
-    if (L.tray && linearClear(L) && headerFits(L, header)) {
-      // a big wide window: the minimap at the tray's edge where it fits (edgeMap)
-      const e = edgeMap(L, header);
-      if (e) {
-        const E = { ...L, ...e };
-        if (linearClear(E)) return E;
-      }
-      return L;
+    L.rail = null;
+    L.pitch = { x0: s.left, x1: W - s.right, y1: L.bar.y };
+  } else {
+    const rw = t.railW[phone ? "phone" : "wide"];
+    L.bar = null;
+    if (meterSide === "right") {
+      L.rail = { x: W - s.right - rw, y: 0, width: rw + s.right, height: H };
+      L.pitch = { x0: s.left, x1: L.rail.x, y1: H - s.bottom };
+    } else {
+      L.rail = { x: 0, y: 0, width: rw + s.left, height: H };
+      L.pitch = { x0: L.rail.width, x1: W - s.right, y1: H - s.bottom };
     }
   }
-  const L = {
-    ...base,
-    dial,
-    // a tall canvas's clock is centred whichever side is chosen
-    meter: "clock",
-    meterSide: tall ? "centre" : meterSide,
-    edgeSide: meterSide,
-    track,
-    meterRoom: { left: 0, right: 0 },
-    header: head,
-    minimap,
-  };
-  Object.assign(L, trayAt(L));
-  // a big wide window: the minimap at the tray's edge where it fits (edgeMap)
-  const e = edgeMap(L, header);
-  if (e) Object.assign(L, e);
-  delete L.edgeSide;
-  // The resting knob is at six. Leave a finger room below it for a full
-  // downstroke, clear of the bottom safe area, in the touch trial.
-  if (swipe) dial.y -= Math.min(W, H) * 0.2;
+  L.header = headerBox(L, rh, header);
+  L.minimap = minimapBox(L);
+  Object.assign(L, tall ? barParts(L) : railParts(L));
   return L;
 }
 
-// The plates' size for a layout: 86 by 60 on a phone (a canvas whose short
-// side is under 520 px, upright or on its side), 104 by 70 wider.
-export function plateSize(phone) {
-  return phone
-    ? { width: tune.plateW.phone, height: tune.plateH.phone }
-    : { width: tune.plateW.wide, height: tune.plateH.wide };
-}
-
-// The clock's shapes the tray keeps clear of: the face (with its finger track
-// on a touchscreen held upright) as a circle, and the prompt plate with the
-// distance tab beside it, as wide as their longest words could make them
-// (promptAllow of its heights).
-export function clockShapes(L) {
-  const g = dialGeometry(L.dial);
-  const R = L.track
-    ? g.r * dialTune.trackOut
-    : g.r * (1 + dialTune.shadow) + tune.trayClear;
-  const ph = Math.max(14, g.r * dialTune.promptH);
-  const pw = ph * tune.promptAllow;
-  const py = g.cy - g.r - ph * 0.85;
-  return {
-    circle: { cx: g.cx, cy: g.cy, r: R },
-    prompt: { x: g.cx - pw / 2, y: py - ph / 2, width: pw, height: ph * 1.12 },
-  };
-}
-
-// The tray (the 1.0 design, "Aim layout"): ARC, TILT and STAND as three
-// plates of one size (plateSize), stacked top to bottom with plateGap between,
-// at the screen's edge away from the meter, trayEdge inside the safe area:
-// upright at the left edge beside the clock (mirrored, the right edge, with
-// Meter side, Left), on a wide canvas the left edge with the meter at the
-// right and the right edge with it at the left. Mouse and touch alike: the
-// plates no longer sit beside the clock in the middle of the pitch, and a
-// mouse's block beside the meter went with them.
-//
-// Its foot is trayFoot above the meter's box's foot. Upright beside the clock
-// it stands above the clock's face (and, on a touchscreen, its finger track:
-// the throwing thumb's ground stays clear) where the column's inner edge is,
-// and above the clock's prompt and distance where the two would meet.
-//
-// An open plate (hud.js) grows up from its place, the column's foot staying
-// where it is; `open` says how big each may grow: ARC up into its slider
-// (openArcH), TILT or SPIN and STAND also in toward the middle (openSideW, at
-// most planClear short of the throwing line). Each grows only as far as the
-// room under the tray's ceiling (the header, the minimap or a corner's plates
-// above it) leaves with the other two plates still showing; where that is
-// under openMin it covers them instead (`cover`), up to the ceiling.
-// Returns { tray, plan, planEdge }, or { tray: null } where no place clears.
-function trayAt(L) {
+// Where an open plate of width w, from a plate at px, is shifted to stay on the
+// screen (plateEdge inside the safe edges): its dx, 0 where it fits.
+function keepOn(L, px, w) {
   const t = tune;
-  const { W, H, safe: s, tall } = L;
-  const sz = plateSize(L.phone);
-  const meterAt = L.meter === "linear" ? L.meterSide : L.edgeSide;
-  const edge = meterAt === "left" ? "right" : "left";
-  const x =
-    edge === "left" ? s.left + t.trayEdge : W - s.right - t.trayEdge - sz.width;
-  let colH = 3 * sz.height + 2 * t.plateGap;
-  let foot = L.dial.y + L.dial.height - t.trayFoot;
-  if (L.meter === "clock" && tall) {
-    // above the face (and the track) where the column's inner edge is
-    const { circle: c, prompt } = clockShapes(L);
-    const inner = edge === "left" ? x + sz.width + t.shadow : x;
-    const dx = Math.abs(c.cx - inner);
-    if (dx < c.r) foot = Math.min(foot, c.cy - Math.sqrt(c.r * c.r - dx * dx));
-    // and above the prompt where the column would meet it
-    const col = { x, y: foot - colH, width: sz.width + t.shadow, height: colH };
-    if (meets(col, prompt)) foot = Math.min(foot, prompt.y - t.trayClear);
-  }
-  // the room above: whatever stands over the column (the header, the minimap,
-  // a corner's plates); an open plate's width toward the middle stops short
-  // of what stands lower than that beside it (the minimap under a practice
-  // header, which is narrower)
-  const over = [L.header, L.minimap];
-  // a corner's plates: practice's or the view tray at the top right (upright:
-  // practice's under the header, at the left)
-  if (!tall)
-    over.push({
-      x: W - s.right - t.trayRight - t.trayW.practice,
-      y: s.top + t.railTop,
-      width: t.trayW.practice,
-      height: t.railH,
-    });
-  else
-    over.push({
-      x: s.left + t.plateEdge,
-      y: L.header.y + L.header.height + t.mapGap,
-      width: t.trayW.practice,
-      height: t.railH,
-    });
-  const across = (r, x0, w) => r && r.x < x0 + w && x0 < r.x + r.width;
-  let ceiling = s.top + t.railTop;
-  for (const r of over)
-    if (across(r, x, sz.width + t.shadow))
-      ceiling = Math.max(ceiling, r.y + r.height + t.mapGap);
-  let sideW = Math.max(
-    sz.width,
-    Math.min(
-      t.openSideW[L.phone ? "phone" : "wide"],
-      edge === "left"
-        ? W / 2 - t.planClear - x
-        : x + sz.width - (W / 2 + t.planClear),
-    ),
-  );
-  for (const r of over) {
-    if (!r || r.y + r.height + t.mapGap <= ceiling) continue;
-    const x0 = edge === "left" ? x : x + sz.width - sideW;
-    if (!across(r, x0, sideW + t.shadow)) continue;
-    sideW =
-      edge === "left"
-        ? r.x - t.mapGap - t.shadow - x
-        : x + sz.width - (r.x + r.width + t.mapGap);
-  }
-  sideW = Math.max(sz.width, sideW);
-  // A short screen (a phone on its side with its browser's bars showing):
-  // the column comes down toward the safe bottom (trayClear off it, never
-  // upright, where the clock's track is under it), then its plates grow
-  // shorter, never under the touch size (48 to a finger, 44 with a mouse).
-  // Where even that does not fit, there is no tray: the linear meter gives
-  // way to the clock, and the clock's tray stands from the ceiling.
-  if (foot - colH < ceiling && !tall)
-    foot = Math.min(H - s.bottom - t.trayClear, ceiling + colH);
-  if (foot - colH < ceiling) {
-    const least = L.coarse ? t.touchMin : t.mouseMin;
-    const ph = Math.max(least, (foot - ceiling - 2 * t.plateGap) / 3);
-    sz.height = ph;
-    colH = 3 * ph + 2 * t.plateGap;
-    if (foot - colH < ceiling - 1e-9) {
-      if (L.meter === "linear")
-        return { tray: null, plan: null, planEdge: null };
-      foot = ceiling + colH;
-    }
-  }
-  const y = foot - colH;
-  const room = foot - ceiling;
-  const rest = 2 * (sz.height + t.plateGap);
-  const grow = (want) => {
-    const pushed = Math.min(want, room - rest);
-    return pushed >= Math.min(want, t.openMin)
-      ? { height: pushed, cover: false }
-      : { height: Math.min(want, room), cover: true };
-  };
+  const lo = L.safe.left + t.plateEdge - px;
+  const hi = L.W - L.safe.right - t.plateEdge - (px + w);
+  return Math.max(lo, Math.min(0, hi));
+}
+
+// The plates' row (ARC, TILT or SPIN, and STAND, which the timed throw leaves
+// hidden): plates pw by ph from x0 at y, their open sizes grown up to the ceiling.
+function plateRow(L, x0, y, pw, ph, ceiling, beside = null) {
+  const t = tune;
   const k = L.phone ? "phone" : "wide";
-  const open = {
-    arc: { width: sz.width, ...grow(t.openArcH[k]) },
-    side: { width: sideW, ...grow(t.openSideH) },
-    stand: { width: sideW, ...grow(t.openStandH[k]) },
+  const gap = t.plateGap;
+  const foot = y + ph;
+  const room = Math.max(ph, foot - ceiling);
+  const xs = { arc: x0, side: x0 + pw + gap, stand: x0 + 2 * (pw + gap) };
+  const open = {};
+  const sizes = {
+    arc: [Math.max(pw, t.openArcW), t.openArcH[k]],
+    side: [t.openSideW[k], t.openSideH],
+    stand: [t.openSideW[k], t.openStandH[k]],
   };
-  const plan = { x, y, width: sz.width, height: colH };
+  for (const [key, [w, hgt]] of Object.entries(sizes)) {
+    const width = Math.min(
+      w,
+      L.W - L.safe.left - L.safe.right - 2 * t.plateEdge,
+    );
+    // in the rail an open plate stands beside it, over the pitch, clear of the bar
+    const x = beside
+      ? beside.side === "right"
+        ? beside.x - gap - width
+        : beside.x + gap
+      : xs[key];
+    open[key] = {
+      x,
+      dx: keepOn(L, x, width),
+      width,
+      height: Math.min(hgt, room),
+    };
+  }
+  const plan = { x: x0, y, width: 2 * pw + gap, height: ph };
   return {
-    tray: {
-      edge,
-      ...plan,
-      foot,
-      ceiling,
-      plateW: sz.width,
-      plateH: sz.height,
-      gap: t.plateGap,
-      open,
-    },
+    tray: { ...plan, foot, ceiling, plateW: pw, plateH: ph, gap, open },
     plan,
-    planEdge: edge,
   };
 }
 
-// The minimap at the tray's edge on a big wide window (the owner, 2026-11-27, of the
-// iPhone app on an iPad on its side: "The map of the pitch should be all the way to the
-// left and under the other control. It is in the way in landscape on iPad."; the app's
-// WideLayout.edgeMap): at the edge away from the meter, its outer side in line with the
-// tray column's (trayEdge inside the safe area), mapGap under the header row, above the
-// tray. Only where that leaves the tray its full plates on its own foot and ARC its
-// whole open height (openArcH) with the other two plates showing, and where it meets
-// nothing (the meter, its prompt or tab, the header row's plates) inside the safe area:
-// a tablet on its side and big desktop windows. Elsewhere (a tall canvas, every phone
-// on its side, a short or narrow window) null, and the minimap keeps its place under the
-// header's right end (minimapBox). Its size is minimapBox's either way. Returns
-// { minimap, tray, plan, planEdge } (trayAt's under the map), or null.
-export function edgeMap(L, header = null) {
-  if (!L || L.tall || !L.tray || !L.minimap || !L.header) return null;
+// A tall canvas's parts: the throw tray at the foot, the bar over it, the steps
+// under the strip.
+function barParts(L) {
   const t = tune;
-  const { W, H, safe: s } = L;
-  const { width: mw, height: mh } = L.minimap;
-  const x =
-    L.tray.edge === "left"
-      ? s.left + t.trayEdge
-      : W - s.right - t.trayEdge - mw;
-  const map = {
-    x,
-    y: L.header.y + L.header.height + t.mapGap,
-    width: mw,
-    height: mh,
+  const { W, safe: s } = L;
+  const by = L.bar.y;
+  const inner = t.barH - 8; // the tray's 8 px of padding at its foot
+  const pw = t.plateW.bar;
+  const ph = t.plateH.bar;
+  // the plates at the left and the emote at the right, mirrored when the bar is at
+  // the left, so the plates keep away from the thumb that throws
+  const mirror = L.meterSide === "left";
+  const rowW = 2 * pw + t.plateGap;
+  const x0 = mirror ? W - s.right - t.plateEdge - rowW : s.left + t.plateEdge;
+  const py = by + (inner - ph) / 2;
+  const ceiling = L.header.y + L.header.height + t.mapGap;
+  const row = plateRow(L, x0, py, pw, ph, ceiling);
+  const emote = {
+    x: mirror ? s.left + t.plateEdge : W - s.right - t.plateEdge - t.emote,
+    y: by + (inner - t.emote) / 2,
+    width: t.emote,
+    height: t.emote,
   };
-  const T = trayAt({ ...L, minimap: map });
-  const tr = T.tray;
-  if (!tr) return null;
-  const k = L.phone ? "phone" : "wide";
-  const full = plateSize(L.phone);
-  if (tr.plateH !== full.height) return null;
-  if (Math.abs(tr.foot - (L.dial.y + L.dial.height - t.trayFoot)) > 1e-9)
-    return null;
-  if (tr.open.arc.cover || tr.open.arc.height !== t.openArcH[k]) return null;
-  if (
-    map.x < s.left ||
-    map.x + mw > W - s.right ||
-    map.y < s.top ||
-    map.y + mh > H - s.bottom
-  )
-    return null;
-  const keep = [L.dial, L.header, headerPlates(L, header).row, T.plan];
-  if (L.meter === "linear")
-    keep.push(tabRect(linearGeometry(L.dial, L.meterSide)));
-  else {
-    const { circle: c, prompt } = clockShapes(L);
-    keep.push(prompt, {
-      x: c.cx - c.r,
-      y: c.cy - c.r,
-      width: 2 * c.r,
-      height: 2 * c.r,
-    });
-  }
-  if (keep.some((r) => meets(r, map))) return null;
-  return { minimap: map, ...T };
+  const hx = mirror ? emote.x + t.emote + t.plateGap : x0 + rowW + t.plateGap;
+  const hEnd = mirror ? x0 - t.plateGap : emote.x - t.plateGap;
+  const hint = {
+    x: hx,
+    y: py + (ph - t.hintH) / 2,
+    width: Math.max(0, hEnd - hx),
+    height: t.hintH,
+  };
+  const steps = {
+    x: s.left + t.plateEdge,
+    y: ceiling,
+    // its chips' column, short of the minimap beside it on a narrow screen
+    width: Math.min(150, L.minimap.x - t.mapGap - s.left - t.plateEdge),
+    height: 3 * t.stepsH + 2 * t.stepsGap,
+    dir: "column",
+  };
+  return {
+    ...row,
+    planEdge: mirror ? "right" : "left",
+    emote,
+    hint,
+    steps,
+    dial: linearBox(L),
+  };
 }
 
-const meets = (a, b) =>
-  !!a &&
-  !!b &&
-  a.x < b.x + b.width &&
-  b.x < a.x + a.width &&
-  a.y < b.y + b.height &&
-  b.y < a.y + a.height;
-
-// Does what the linear meter brings keep apart: the tray, the minimap, the
-// header and the meter with its prompt tab?
-function linearClear(L) {
-  const tab = tabRect(linearGeometry(L.dial, L.meterSide));
-  const head = { ...L.header, width: L.header.width + tune.headerGap };
-  const rects = [L.dial, tab, L.plan, L.minimap, head];
-  for (let i = 0; i < rects.length; i++)
-    for (let j = i + 1; j < rects.length; j++) {
-      if (i === 0 && j === 1) continue; // the meter's own tab
-      if (meets(rects[i], rects[j])) return false;
-    }
-  return true;
+// A wide canvas's parts, in the rail: the steps at its top, the bar under them,
+// and at its foot the hint over ARC, TILT and the emote button.
+function railParts(L) {
+  const t = tune;
+  const { H, safe: s } = L;
+  const k = L.phone ? "phone" : "wide";
+  const pad = t.railPad[k];
+  const ph = t.plateH[k];
+  const cw = t.railW[k];
+  const cx = L.meterSide === "right" ? L.rail.x : s.left;
+  const emote = {
+    x: cx + cw - pad - t.emote,
+    y: H - s.bottom - pad - t.emote,
+    width: t.emote,
+    height: t.emote,
+  };
+  const pw = Math.floor((cw - 2 * pad - t.emote - 2 * t.plateGap) / 2);
+  const py = emote.y + (t.emote - ph) / 2;
+  const hint = {
+    x: cx + pad,
+    y: emote.y - 12 - t.hintH,
+    width: cw - 2 * pad,
+    height: t.hintH,
+  };
+  const stepsOn = H - s.top - s.bottom >= t.stepsFrom;
+  const steps = stepsOn
+    ? {
+        x: cx + pad,
+        y: s.top + pad,
+        width: cw - 2 * pad,
+        // three chips wrap to two rows in the rail's width (the WPower board)
+        height: 2 * t.stepsH + t.stepsGap,
+        dir: "row",
+      }
+    : null;
+  const top = steps ? steps.y + steps.height + 14 : s.top + pad;
+  const bottom = hint.y - 14;
+  const bw = t.linearWMax;
+  const dial = {
+    x: cx + (cw - bw) / 2,
+    y: top,
+    width: bw,
+    height: Math.max(0, Math.min(bottom - top, 520)),
+  };
+  const ceiling = steps ? steps.y + steps.height + t.mapGap : s.top + pad;
+  // an open plate beside the rail stands under the minimap where they meet
+  const besideX = L.meterSide === "right" ? cx : cx + cw;
+  const m = L.minimap;
+  const reach = t.plateGap + Math.max(t.openArcW, t.openSideW[k]);
+  const under =
+    m &&
+    (L.meterSide === "right"
+      ? m.x + m.width > besideX - reach
+      : m.x < besideX + reach);
+  const row = plateRow(
+    L,
+    cx + pad,
+    py,
+    pw,
+    ph,
+    under ? Math.max(ceiling, m.y + m.height + t.mapGap) : ceiling,
+    { side: L.meterSide, x: besideX },
+  );
+  return { ...row, planEdge: L.meterSide, emote, hint, steps, dial };
 }
 
 // What a press claims of the linear meter (L.meter "linear", g its

@@ -1,8 +1,9 @@
 // The tray (the Throwing Wood 1.0 design, "Aim layout", the owner's choice
 // of 2026-11-21: "the set-up tray (ARC, TILT, STAND as three equal plates)
 // stays visible at the edge away from the meter; SIDE VIEW is no longer a
-// button"). Three plates of one size in a column, each its control's value on
-// a wooden band over a small picture of it. A tap opens that plate: it grows
+// button"). Since the new look (web 3.1.3, the GTray board) the plates are small,
+// in a row in the throw tray or at the rail's foot: each its control's word over
+// its value (its small picture is kept for the open plate's band). A tap opens that plate: it grows
 // up from its place into the control (ARC's slider, TILT's or SPIN's, STAND's
 // line from above), one at a time; ARC open shows the side view until it
 // closes. Escape, a tap outside the tray, a tap on the open plate's band or
@@ -214,7 +215,13 @@ export class Tray {
       const w = plateWords(key, aim);
       if (this.cache.get(`${key}:head`) !== w.head) {
         this.cache.set(`${key}:head`, w.head);
-        p.head.textContent = w.head;
+        // the band as two lines (the GTray board): the control's word over its value
+        const [word, ...value] = w.head.split(" ");
+        p.head.replaceChildren(
+          h("span.plate-word", word),
+          " ",
+          h("span.plate-value", value.join(" ")),
+        );
       }
       if (this.cache.get(`${key}:label`) !== w.label) {
         this.cache.set(`${key}:label`, w.label);

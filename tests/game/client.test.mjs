@@ -1656,7 +1656,9 @@ for (const [kind, touch] of [
 // the linear meter: "Bug: On iPhone if I turn on linear and then rotate it
 // goes back to the circular swing."): on its side the bar keeps the whole
 // height at its edge, the tray stands clear of it, and a pull anywhere on the
-// pitch throws (the timed release, 2026-12-04).
+// pitch throws (the timed release, 2026-12-04). Since the rail (web 3.1.3) the bar
+// shares the height with the hint, the plates and the emote: its travel is shorter,
+// and the timed throw's timing is in degrees and seconds, never in pixels.
 for (const side of ["right", "left"]) {
   browserTest(
     `a phone on its side keeps the throw's bar at its edge (${side})`,
@@ -1670,7 +1672,9 @@ for (const side of ["right", "left"]) {
         assert.equal(L.meter, "linear");
         assert.equal(L.meterSide, side);
         const g = linearGeometry(L.dial, side);
-        assert.ok(g.travel >= 260, `travel ${g.travel}`);
+        assert.ok(g.travel >= 160, `travel ${g.travel}`);
+        // the bar in the rail, over the hint
+        assert.ok(L.dial.y + L.dial.height <= L.hint.y, "over the hint");
         const sel = side === "right" ? "[data-test=tray]" : "[data-test=rail]";
         const r = await page.locator(sel).boundingBox();
         if (side === "right")
@@ -1718,79 +1722,52 @@ browserTest("a press on the knob starts the ring down on its own", async () => {
   }
 });
 
-// Codex on web PR #71: the plates the linear meter moves in are no wider
-// than layout.js reserves for them (headerPlates), so where the layout keeps
-// the meter they stay apart, and where they would not (practice's tray at
-// 480 x 350) the clock is drawn and nothing moves.
+// The corner's plates (practice's BATONS | KUBBS and RESET, the watch view's tray) are no
+// wider than layout.js reserves for them (cornerRow) and keep apart from the strip and
+// the rail (web 3.1.3: the rail replaced the meter's room).
 browserTest(
-  "the header row's plates fit the room the linear meter leaves them",
+  "the corner's plates fit the room the strip and the rail leave them",
   async () => {
     const box = (page, sel) => page.locator(sel).boundingBox();
-    const apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x;
+    const apart = (a, b) =>
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
     const page = await open(env, "/practice/?nohowto=1", "landscape", {
-      prefs: { meter: "linear", meterSide: "right" },
+      prefs: { meterSide: "right" },
     });
     try {
       await waitPhase(page, "aim", 10000);
-      let L = await page.evaluate(() => window.__kubb.game.L);
-      assert.equal(L.meter, "linear");
-      assert.ok(L.meterRoom.right > 0, "the tray moved in");
+      const L = await page.evaluate(() => window.__kubb.game.L);
+      assert.ok(L.rail, "the rail");
       const t = layoutTune;
       const tray = await box(page, "[data-test=tray]");
-      const menu = await box(page, "[data-test=menu]");
       const rail = await box(page, "[data-test=rail]");
-      assert.ok(tray.width <= t.trayW.practice, `tray ${tray.width}`);
-      assert.ok(menu.width <= t.menuW, `MENU ${menu.width}`);
-      // the header's fixed width (layout.js headerBox): practice's is a match's
-      // where its corner's row leaves the room, never under 218
+      assert.ok(tray.width <= t.trayW.practice + 0.6, `tray ${tray.width}`);
       assert.ok(
         Math.abs(rail.width - L.header.width) < 0.6,
-        `rail ${rail.width}`,
+        `strip ${rail.width}`,
       );
-      assert.ok(rail.width >= t.railPracticeW && rail.width <= t.headerMaxW);
-      // MENU is a word inside the header's plate
-      assert.ok(
-        menu.x >= rail.x && menu.x + menu.width <= rail.x + rail.width,
-        "MENU in the header",
-      );
-      assert.ok(apart(tray, rail), "844 x 390");
-      assert.ok(
-        await page.evaluate(() =>
-          document.documentElement.classList.contains("meter-room"),
-        ),
-      );
-      // a narrow window: the tray would cover the rail, so the clock
-      await page.setViewportSize({ width: 480, height: 350 });
-      await page.waitForFunction(() => window.__kubb.game.L.W === 480);
-      await nextFrame(page);
-      L = await page.evaluate(() => window.__kubb.game.L);
-      assert.equal(L.meter, "clock");
-      assert.deepEqual(L.meterRoom, { left: 0, right: 0 });
-      const tray2 = await box(page, "[data-test=tray]");
-      assert.ok(apart(tray2, await box(page, "[data-test=rail]")), "480 x 350");
-      assert.equal(
-        await page.evaluate(() =>
-          document.documentElement.classList.contains("meter-room"),
-        ),
-        false,
-      );
+      assert.ok(apart(tray, rail), "the corner and the strip");
+      assert.ok(tray.x + tray.width <= L.rail.x + 0.6, "short of the rail");
       assert.deepEqual(page.errors, []);
     } finally {
       await page.context().close();
     }
     // watching in the thrower's view: the view tray
     const w = await open(env, "/p/abcdefgh?watch=1&nohowto=1", "landscape", {
-      prefs: { meter: "linear", watchView: "thrower" },
+      prefs: { watchView: "thrower" },
     });
     try {
-      await w.waitForFunction(() => window.__kubb?.game?.L?.meter === "linear");
+      await w.waitForFunction(() => window.__kubb?.game?.L?.header);
       const v = await box(w, "[data-test=view]");
-      assert.ok(v.width <= layoutTune.trayW.watch, `view ${v.width}`);
+      assert.ok(v.width <= layoutTune.trayW.watch + 0.6, `view ${v.width}`);
       const rail = await box(w, "[data-test=rail]");
       const LW = await w.evaluate(() => window.__kubb.game.L);
       assert.ok(
         Math.abs(rail.width - LW.header.width) < 0.6,
-        `rail ${rail.width}`,
+        `strip ${rail.width}`,
       );
     } finally {
       await w.context().close();
@@ -1874,9 +1851,6 @@ browserTest(
   },
 );
 
-// Touch beside the ring (Jamie, 2026-11-19): a finger may go round outside
-// the clock's rim, where it hides nothing; a phone held upright leaves the
-// room for it all the way round.
 // The track lies over ground a tap can aim at, so only a drag there turns
 // the arm: a tap still puts the circle where it lands.
 // Left or right (Jamie, 2026-11-19: "Left and right handed folks may want it
@@ -1896,7 +1870,12 @@ for (const [kind, touch] of [
         const L = await page.evaluate(() => window.__kubb.game.L);
         assert.equal(L.meterSide, "left");
         assert.ok(L.dial.x + L.dial.width < L.W / 2, "on the left");
-        assert.equal(L.planEdge, "right", "the tray at the right edge");
+        // upright the plates go to the far edge; wide they stay in the rail
+        assert.equal(
+          L.planEdge,
+          L.tall ? "right" : "left",
+          "the plates away from the thumb",
+        );
         await judgedThrow(page, { touch });
         assert.deepEqual(page.errors, []);
       } finally {
@@ -2171,7 +2150,7 @@ browserTest(
       await page.click("[data-test=menu]");
       assert.equal(
         (await page.textContent("[data-test=report]")).trim(),
-        "FEEDBACK",
+        "Feedback",
       );
       await page.click("[data-test=report]");
       await page.waitForSelector("[data-test=report-card]");

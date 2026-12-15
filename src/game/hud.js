@@ -11,8 +11,6 @@ import { PlanSlider, captionOf, leanOf } from "./plan-sliders.js";
 import { StandPad, standCaption } from "./stand-pad.js";
 import { Tray } from "./tray.js";
 import { linearGeometry, tabRect } from "../render/linear.js";
-import { tune as layoutTune, clockShapes } from "./layout.js";
-import { dialGeometry, tune as dialTune } from "../render/dial.js";
 import { THROW_WORD } from "./throw-level.js";
 
 // The verdict chips under the flag, from the core's words (throwplan.lua
@@ -169,21 +167,6 @@ export function headerName(railName, need = null, sides = null) {
     .replace(/(^|[\s:])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 }
 
-// The width a caption over the tray keeps so it stops short of the minimap,
-// where the two share a band (y0 to y1, the caption's): from x0 toward the
-// middle (fromLeft) or back from x0 toward it (the right edge).
-function clearOfMap(m, fromLeft, x0, w, y0, y1) {
-  if (!m || y1 <= m.y || y0 >= m.y + m.height) return w;
-  const gap = 8;
-  return fromLeft
-    ? x0 < m.x
-      ? Math.min(w, m.x - gap - x0)
-      : w
-    : x0 > m.x + m.width
-      ? Math.min(w, x0 - (m.x + m.width) - gap)
-      : w;
-}
-
 // The meter tab's distance spoken ("8 M", "1.5 M" from metresWords in game.js):
 // "8 metres", "1.5 metres", "1 metre".
 export function spokenMetres(words) {
@@ -207,37 +190,105 @@ export function mapSummary(st, distance = null) {
   return text;
 }
 
+// The throw's steps, in order (hud.js steps; Game.throwStep names the one now).
+export const STEPS = ["THROW", "POWER", "RELEASE"];
+
+// The hint in the throw tray (the GTray board): one or two words for what to do now
+// and whether it is gold (the throw under way). st: the HUD's frame (Hud.update).
+// "" where nothing is said (the flight).
+export function hintFor(st, { picker = false } = {}) {
+  if (picker) return { text: "SEND ONE", gold: false };
+  if (st.playing) return { text: "", gold: false };
+  if (st.watching) return { text: "WATCH", gold: false };
+  if (!st.mayAct || !st.aiming) return { text: "", gold: false };
+  const step = st.step || "throw";
+  // the last stroke's own word (TOO LATE, TOO EARLY) while it shows
+  if (step === "throw" && st.word) return { text: st.word, gold: false };
+  const rail = st.aim?.rail || {};
+  if (step === "throw" && st.flag && rail.n > 1)
+    return {
+      text: st.aim?.projectile === "kubb" ? "NEXT KUBB" : "NEXT BATON",
+      gold: false,
+    };
+  return { text: step.toUpperCase(), gold: step !== "throw" };
+}
+
+// The pips for one side of the strip: the kubbs standing in its half, filled, in at
+// least five places (a field kubb adds one).
+export function pipsFor(n) {
+  if (!Number.isInteger(n) || n < 0) return [];
+  return Array.from({ length: Math.max(5, n) }, (_, i) => i < n);
+}
+
 export class Hud {
   constructor(root, actions) {
     this.root = root;
     this.actions = actions;
     this.cache = new Map();
 
-    // the header (the 1.0 design): "Turn N · baton n of m" over the name, the kubbs
-    // standing in each half as two numbers on the team colours, and MENU as a word
-    // inside the plate (src/ui/menu.js puts its button here: hud.menuSlot)
+    // the score strip (the new look, web 3.1.3; the GScore board): one plate at the
+    // top left with your side's face, name and kubbs standing as pips, "vs", the
+    // other side's, then MENU round beside it (src/ui/menu.js puts its button here:
+    // hud.menuSlot), and under the plate the label: the status pill (SLOW MOTION,
+    // whose throw, WATCH) and the line "Turn 4 · Baton 2 of 6" with the thrower's
+    // name. The counts as numbers stay for a screen reader (rail-score).
     this.railScore = h(
       "div.rail-score",
       { role: "img", "data-test": "rail-score" },
       h("span.rail-n.team-a", { "data-test": "rail-n-A" }),
       h("span.rail-n.team-b", { "data-test": "rail-n-B" }),
     );
+    const side = (who) =>
+      h(
+        `div.strip-side.${who}`,
+        { "data-test": `strip-${who}` },
+        h("span.strip-name"),
+        h("span.strip-pips", { "aria-hidden": "true" }),
+      );
+    this.strip = {
+      usFace: h("span.strip-face.us", { "aria-hidden": "true" }),
+      us: side("us"),
+      vs: h("span.strip-vs", { "aria-hidden": "true" }, "vs"),
+      them: side("them"),
+      themFace: h("span.strip-face.them", { "aria-hidden": "true" }),
+    };
+    const k = this.strip;
+    this.plate = h(
+      "div.strip",
+      { "data-test": "strip" },
+      k.usFace,
+      k.us,
+      k.vs,
+      k.them,
+      k.themFace,
+      this.railScore,
+    );
     this.menuSlot = h("div.rail-menu");
+    this.railWhat = h("span.rail-what", { "data-test": "rail-what" });
+    this.railName = h(
+      "span.rail-name",
+      { "data-test": "rail-name" },
+      // the throw owner's picture on a shared pitch (3.0, st.who.ownerFace), then the name
+      h("span.rail-face", { "data-test": "rail-face", hidden: true }),
+      h("span.rail-name-text"),
+    );
+    this.status = h(
+      "div.hud.status",
+      { "data-test": "status", hidden: true },
+      // whose turn it is: their picture (3.0, st.who.face, not on your own turn)
+      h("span.status-face", { hidden: true }),
+      h("span.status-text"),
+    );
+    this.pill = h("div.strip-pill", this.railName, this.railWhat);
+    this.label = h("div.strip-label", this.status, this.pill);
     this.rail = h(
       "div.hud.hud-rail",
       { "data-test": "rail" },
-      h("div.rail-what", { "data-test": "rail-what" }),
-      h(
-        "div.rail-name",
-        { "data-test": "rail-name" },
-        // the throw owner's picture on a shared pitch (3.0, st.who.ownerFace), then the name
-        h("span.rail-face", { "data-test": "rail-face", hidden: true }),
-        h("span.rail-name-text"),
-      ),
-      this.railScore,
+      this.plate,
       this.menuSlot,
+      this.label,
     );
-    // the header's height, for what stands under it on a tall screen (game.css
+    // the strip's height, for what stands under it on a tall screen (game.css
     // --rail-h)
     if (typeof ResizeObserver === "function") {
       this.railObs = new ResizeObserver(() => {
@@ -245,11 +296,32 @@ export class Hud {
         if (!hgt || hgt === this.railH) return;
         this.railH = hgt;
         document.documentElement.style.setProperty("--rail-h", `${hgt}px`);
-        // the minimap stands under it (layout.js minimapBox)
+        // the minimap stands under it upright (layout.js minimapBox)
         this.actions.railHeight?.(hgt);
       });
       this.railObs.observe(this.rail);
     }
+    // the throw's steps (THROW, POWER, RELEASE: the MReady and WPower boards) and
+    // the hint in the throw tray or the rail: one or two words for what to do now,
+    // gold while the throw is under way. The tray's and the rail's dark ground is
+    // the canvas's (Game.drawLookBack), so a press there still reaches the bar.
+    this.steps = h(
+      "ol.hud.look-steps",
+      { "data-test": "look-steps", "aria-hidden": "true", hidden: true },
+      ...STEPS.map((w, i) =>
+        h(
+          "li.look-step",
+          { "data-step": w.toLowerCase() },
+          h("span.look-step-n", String(i + 1)),
+          h("span.look-step-w", w),
+        ),
+      ),
+    );
+    this.hint = h("div.hud.look-hint", {
+      "data-test": "look-hint",
+      "aria-hidden": "true",
+      hidden: true,
+    });
     this.center = h(
       "div.hud.center",
       h("div.flag", { "data-test": "flag", "aria-hidden": "true" }),
@@ -263,13 +335,6 @@ export class Hud {
       "aria-live": "polite",
       "data-test": "verdict-said",
     });
-    this.status = h(
-      "div.hud.status",
-      { "data-test": "status", hidden: true },
-      // whose turn it is: their picture (3.0, st.who.face, not on your own turn)
-      h("span.status-face", { hidden: true }),
-      h("span.status-text"),
-    );
     // Stand-ins over what the canvas draws, for a screen reader and the
     // keyboard (the 1.0 design's order: the header, the prompt and distance,
     // the meter, the tray, the minimap as one image with a spoken summary).
@@ -365,10 +430,11 @@ export class Hud {
     this.cpuBar = h("div.skip-btn.cpu-bar", this.cpuSpeed, this.cpuSkip);
     this.cpuBar.hidden = true;
     root.append(
+      this.steps,
+      this.hint,
       this.rail,
       this.center,
       this.said,
-      this.status,
       this.adv,
       this.promptProxy,
       this.meterProxy,
@@ -418,7 +484,8 @@ export class Hud {
   update(st) {
     const aim = st.aim || {};
     const rail = aim.rail || {};
-    const [what, name] = this.rail.children;
+    const what = this.railWhat;
+    const name = this.railName;
     const need = st.need;
     const [nameFace, nameText] = name.children;
     const sides = this.actions.sideNames?.() ?? null;
@@ -483,6 +550,8 @@ export class Hud {
         this.railScore.setAttribute("aria-label", label);
       }
     }
+    this.show(this.pill, !!(nameWords || line));
+    this.updateStrip(st, score ? sd : null);
     this.show(this.rail, !!(rail.name || line || this.menuSlot.firstChild));
 
     const [flag, verdicts, rest] = this.center.children;
@@ -544,6 +613,7 @@ export class Hud {
     this.text(this.adv, st.aiming && !st.wide ? aim.advText || "" : "");
 
     this.proxies(st);
+    this.updateLook(st);
     const showPlans = !!st.aiming && st.mayAct;
     this.show(this.plans, showPlans);
     if (showPlans) {
@@ -602,6 +672,88 @@ export class Hud {
     }
   }
 
+  // The strip's two sides (the GScore board): yours at the left (the side this
+  // browser plays, else Team A), each with its face, its word (a name, "Us" or
+  // "Them" for a side of several, the bot's level) and its kubbs standing as pips.
+  // Practice: your face and "Practice" alone. sd: need.standing, or null.
+  updateStrip(st, sd) {
+    const k = this.strip;
+    const practice = !!st.practice;
+    const mine = this.actions.mySide?.() ?? null;
+    const left = mine === "B" ? "B" : "A";
+    const right = left === "A" ? "B" : "A";
+    const look = (X) =>
+      this.actions.sideLook?.(X) ?? {
+        face: null,
+        name: st.need?.teams?.[X] ?? "",
+      };
+    const us = practice ? { ...look(left), name: "Practice" } : look(left);
+    const them = practice ? null : look(right);
+    this.face(k.usFace, us.face ?? {}, 40);
+    this.face(k.themFace, them ? (them.face ?? {}) : null, 40);
+    this.text(k.us.firstChild, us.name || "");
+    this.text(k.them.firstChild, them?.name || "");
+    this.show(k.them, !!them);
+    this.show(k.vs, !!them);
+    if (this.cache.get("stripTeams") !== left) {
+      this.cache.set("stripTeams", left);
+      k.us.dataset.team = k.usFace.dataset.team = left;
+      k.them.dataset.team = k.themFace.dataset.team = right;
+    }
+    this.pips(k.us.lastChild, sd ? sd[left] : null);
+    this.pips(k.them.lastChild, sd ? sd[right] : null);
+  }
+
+  pips(el, n) {
+    const key = Number.isInteger(n) ? String(n) : "";
+    if (this.cache.get(el) === key) return;
+    this.cache.set(el, key);
+    el.replaceChildren(...pipsFor(n).map((on) => h(on ? "i.pip.on" : "i.pip")));
+    el.classList.toggle("many", pipsFor(n).length > 5);
+    el.hidden = !key;
+  }
+
+  // The throw tray's or the rail's parts (the MReady and WPower boards): the hint,
+  // the steps, and the page's classes the CSS lays them out by. They show while a
+  // throw is aimed or flies (not over the raise or the watch view's whole pitch).
+  updateLook(st) {
+    const L = st.layout;
+    const on = !!L && !st.wide && ("aiming" in st || "playing" in st);
+    const mode = on ? (L.rail ? "rail" : "bar") : "";
+    if (this.cache.get("lookMode") !== mode) {
+      this.cache.set("lookMode", mode);
+      const c = document.documentElement.classList;
+      c.toggle("look-on", !!mode);
+      c.toggle("look-bar", mode === "bar");
+      c.toggle("look-rail", mode === "rail");
+    }
+    if (on) this.place(L);
+    const picker = on && !!this.root.querySelector?.(".emote-pop");
+    const hint = on ? hintFor(st, { picker }) : { text: "", gold: false };
+    this.text(this.hint, hint.text);
+    if (this.cache.get("hintGold") !== hint.gold) {
+      this.cache.set("hintGold", hint.gold);
+      this.hint.classList.toggle("gold", hint.gold);
+    }
+    const step = st.step || "throw";
+    const swing = on && !!st.mayAct && step !== "throw";
+    if (this.cache.get("lookSwing") !== swing) {
+      this.cache.set("lookSwing", swing);
+      document.documentElement.classList.toggle("look-swing", swing);
+    }
+    const steps =
+      on && !!L.steps && !!st.mayAct && !!st.aiming && !st.flag && !st.playing;
+    this.show(this.steps, steps);
+    if (steps && this.cache.get("step") !== step) {
+      this.cache.set("step", step);
+      const at = STEPS.indexOf(step.toUpperCase());
+      [...this.steps.children].forEach((li, i) => {
+        li.classList.toggle("is-done", i < at);
+        li.classList.toggle("is-now", i === at);
+      });
+    }
+  }
+
   // The stand-ins' words and places: the prompt with the distance, the meter,
   // and the minimap's summary, each over what the canvas draws there, shown
   // while the meter is (st.meter: game.meterShown; null in the wide view).
@@ -653,27 +805,16 @@ export class Hud {
         height: `${r.height}px`,
       });
     };
-    put(
-      this.promptProxy,
-      L.meter === "linear"
-        ? tabRect(linearGeometry(L.dial, L.meterSide))
-        : clockShapes(L).prompt,
-    );
+    put(this.promptProxy, tabRect(linearGeometry(L.dial, L.meterSide)));
     put(this.meterProxy, L.dial);
     put(this.mapProxy, L.minimap);
   }
 
-  // The held slider's caption (cap: { key, text } or null): over the tray,
-  // growing from the screen's edge the tray stands at toward the middle, at
-  // least 330 px wide where there is the room. Where an open plate has taken
-  // the room over the tray (under its ceiling: the header, the minimap) it
-  // stands beside the open plate's top on its inner side instead. Never onto
-  // the meter: a tall canvas's linear meter bounds it, and beside it over the
-  // prompt tab it is lifted above the tab. Never onto the minimap either (a QA
-  // note, 2026-11-22: an upright phone's clock had the ARC caption across it):
-  // where the two share a band it stops short of the minimap and wraps, and
-  // beside a plate, where that leaves too little to read, starts under it. Measured only when the caption appears, a plate opens or closes, or the
-  // layout changes.
+  // The held slider's caption (cap: { key, text } or null): over the plates where
+  // the room under the tray's ceiling allows, beside the open plate where it does
+  // not (or, beside the rail, at the open plate's height), never onto the bar or
+  // the minimap. Measured only when the caption appears, a plate opens or closes,
+  // or the layout changes.
   showCaption(cap, plan = null) {
     const key = cap ? cap.key : "";
     if (this.cache.get("capKey") !== key) {
@@ -698,62 +839,64 @@ export class Hud {
     const pk = `${this.cache.get("place")}:${this.tray.open}`;
     if (!L || !L.tray || this.cache.get("capPlace") === pk) return;
     this.cache.set("capPlace", pk);
-    const r = this.plans.getBoundingClientRect();
+    const open = this.tray.open && this.tray.plates[this.tray.open].el;
+    const o = (open || this.plans).getBoundingClientRect();
     const s = this.caption.style;
     const t = L.tray;
-    const fromLeft = t.edge === "left";
-    // the room toward the middle: on a wide canvas planClear short of the
-    // throwing line; on a tall one up to the other edge, or the linear meter
-    const tallLinear = L.tall && L.meter === "linear";
-    const reach = (x0) =>
-      fromLeft
-        ? (L.tall
-            ? tallLinear
-              ? L.dial.x - 8
-              : L.W - L.safe.right - 8
-            : L.W / 2 - layoutTune.planClear) - x0
-        : x0 -
-          (L.tall
-            ? tallLinear
-              ? L.dial.x + L.dial.width + 8
-              : L.safe.left + 8
-            : L.W / 2 + layoutTune.planClear);
+    const gap = t.gap;
     const capH = 52;
-    const above = r.top - 8 - capH >= t.ceiling;
-    let top, x0, w;
-    if (above) {
-      x0 = fromLeft ? r.left : r.right;
-      w = Math.min(Math.max(r.width, 330), reach(x0));
-      top = r.top;
-      if (L.meter === "linear" && !L.tall) {
-        const tab = tabRect(linearGeometry(L.dial, L.meterSide));
-        const a = fromLeft ? x0 : x0 - w;
-        if (a < tab.x + tab.width + 8 && a + w > tab.x - 8)
-          top = Math.min(top, tab.y - 4);
-      }
-      w = clearOfMap(L.minimap, fromLeft, x0, w, top - 8 - capH, top - 8);
-      s.top = "";
-      s.bottom = `${L.H - top + 8}px`;
-    } else {
-      // beside the open plate, its top level with the plate's
-      const open = this.tray.open && this.tray.plates[this.tray.open].el;
-      const o = open ? open.getBoundingClientRect() : r;
-      x0 = fromLeft ? o.right + t.gap : o.left - t.gap;
-      w = Math.min(330, reach(x0));
-      let y = Math.max(t.ceiling, o.top);
-      const narrow = clearOfMap(L.minimap, fromLeft, x0, w, y, y + capH);
-      // too narrow to read beside the minimap: under it instead
-      if (narrow < 160) y = L.minimap.y + L.minimap.height + t.gap;
-      else w = narrow;
-      s.bottom = "";
-      s.top = `${y}px`;
-    }
-    w = Math.max(160, w);
+    s.top = "";
+    s.bottom = "";
+    s.left = "";
+    s.right = "";
     this.caption.classList.remove("split");
-    this.caption.classList.toggle("from-left", fromLeft);
-    s.width = `${w}px`;
-    s.left = fromLeft ? `${x0}px` : "";
-    s.right = fromLeft ? "" : `${L.W - x0}px`;
+    if (L.rail) {
+      // beside the open plate (itself beside the rail), toward the pitch, its top
+      // level with the plate's; with none open, beside the rail
+      const fromLeft = L.meterSide === "left";
+      const edge = open
+        ? fromLeft
+          ? o.right
+          : o.left
+        : fromLeft
+          ? L.rail.x + L.rail.width
+          : L.rail.x;
+      const room = fromLeft ? L.pitch.x1 - edge : edge - L.pitch.x0;
+      const w = Math.max(160, Math.min(330, room - 2 * gap));
+      this.caption.classList.toggle("from-left", fromLeft);
+      s.width = `${w}px`;
+      if (fromLeft) s.left = `${edge + gap}px`;
+      else s.right = `${L.W - edge + gap}px`;
+      s.top = `${Math.max(t.ceiling, Math.min(o.top, L.H - capH - gap))}px`;
+      return;
+    }
+    // upright: between the bar and the far edge, never onto the minimap
+    const barLeft = L.meterSide === "left";
+    const lo = barLeft ? L.dial.x + L.dial.width + gap : L.safe.left + gap;
+    const hi = barLeft ? L.W - L.safe.right - gap : L.dial.x - gap;
+    const fit = (x, w) => Math.max(lo, Math.min(x, hi - w));
+    this.caption.classList.add("from-left");
+    if (o.top - gap - capH >= t.ceiling) {
+      const w = Math.max(160, Math.min(330, hi - lo));
+      s.left = `${fit(o.left, w)}px`;
+      s.width = `${w}px`;
+      s.bottom = `${L.H - o.top + gap}px`;
+      return;
+    }
+    // beside the open plate, toward the middle, its top level with the plate's;
+    // too narrow to read there, under the minimap
+    const x0 = barLeft ? lo : o.right + gap;
+    const w = Math.min(330, barLeft ? o.left - gap - lo : hi - x0);
+    if (w >= 160) {
+      s.left = `${barLeft ? o.left - gap - w : x0}px`;
+      s.width = `${w}px`;
+      s.top = `${Math.max(t.ceiling, o.top)}px`;
+    } else {
+      const ww = Math.max(160, Math.min(330, hi - lo));
+      s.left = `${lo}px`;
+      s.width = `${ww}px`;
+      s.top = `${L.minimap.y + L.minimap.height + gap}px`;
+    }
   }
 
   // The coach line (coach: { stage, lead, line } or null) just over the
@@ -793,46 +936,17 @@ export class Hud {
     }`;
     if (!L || this.cache.get("coachPlace") === pk) return;
     this.cache.set("coachPlace", pk);
-    const linear = L.meter === "linear";
     const d = L.dial;
-    let bottom, anchor, align; // anchor: the x the line is centred on or ends at
-    // Beside a wide canvas's linear meter with the plan block away at the
-    // far edge (a phone on its side) the line hangs under the tab instead,
-    // in the meter's half: over the tab it would meet the verdicts and the
-    // header on a short screen (the iPhone app's coachBand).
-    let under = null;
-    if (linear) {
-      const g = linearGeometry(d, L.meterSide);
-      bottom = g.y0 - g.promptH / 2 - 8;
-      align = L.meterSide === "left" ? "left" : "right";
-      anchor = align === "right" ? d.x : d.x + d.width;
-      if (!L.tall && L.planEdge) {
-        const t = tabRect(g);
-        under = t.y + t.height + 8;
-      }
-    } else {
-      const g = dialGeometry(d);
-      const ph = Math.max(14, g.r * dialTune.promptH);
-      bottom = g.cy - g.r - ph * 0.85 - ph / 2 - 8;
-      align = "center";
-      anchor = g.cx;
-    }
+    // over the bar's knob at home, from the bar's inner edge toward the middle
+    const g = linearGeometry(d, L.meterSide);
+    const bottom = g.y0 - g.promptH / 2 - 8;
+    const align = L.meterSide === "left" ? "left" : "right";
+    const anchor = align === "right" ? d.x : d.x + d.width;
     // the room left and right of the anchor, short of the screen's safe
     // edges and of plan controls level with the line (up to 76 px above it)
     let lo = L.safe.left + 8;
     let hi = L.W - L.safe.right - 8;
-    if (under != null) {
-      const mid = L.W / 2;
-      if (align === "right") lo = Math.max(lo, mid + layoutTune.planClear);
-      else hi = Math.min(hi, mid - layoutTune.planClear);
-    }
-    // a wide screen's clock: the line keeps to the clock's own column, so the
-    // verdicts beside it (game.js placeRoom) never meet it
-    if (!linear && !L.tall) {
-      lo = Math.max(lo, d.x - 8);
-      hi = Math.min(hi, d.x + d.width + 8);
-    }
-    const band = under != null ? [under, under + 76] : [bottom - 76, bottom];
+    const band = [bottom - 76, bottom];
     for (const el of this.plans.children) {
       const r = el.getBoundingClientRect();
       if (!r.width || r.bottom < band[0] || r.top > band[1]) continue;
@@ -841,17 +955,10 @@ export class Hud {
     }
     const max = 280;
     const s = this.coach.style;
-    s.bottom = under != null ? "" : `${L.H - bottom}px`;
-    s.top = under != null ? `${under}px` : "";
+    s.bottom = `${L.H - bottom}px`;
+    s.top = "";
     this.coach.dataset.align = align;
-    if (align === "center") {
-      // centred over the prompt where it can be; a plate beside it (an open
-      // one) moves it over rather than squeezing it
-      const w = Math.min(max, hi - lo);
-      s.width = `${w}px`;
-      s.left = `${Math.max(lo, Math.min(hi - w, anchor - w / 2))}px`;
-      s.right = "";
-    } else if (align === "right") {
+    if (align === "right") {
       const w = Math.min(max, anchor - lo);
       s.width = `${w}px`;
       s.left = "";
@@ -880,14 +987,14 @@ export class Hud {
     )
       return;
     // never onto the linear meter, which stands beside the band
-    const lo2 = linear && align === "left" ? Math.max(lo, anchor) : lo;
-    const hi2 = linear && align === "right" ? Math.min(hi, anchor) : hi;
+    const lo2 = align === "left" ? Math.max(lo, anchor) : lo;
+    const hi2 = align === "right" ? Math.min(hi, anchor) : hi;
     const leftRoom = k.left - 2 - lo2;
     const rightRoom = hi2 - (k.right + 2);
     // under the king where it still clears the prompt (a few px of the margin over
     // it), else beside it with room to read, else over it
     const foot = L.H - parseFloat(s.bottom);
-    if (under == null && k.bottom + 2 + c.height <= foot + 4) {
+    if (k.bottom + 2 + c.height <= foot + 4) {
       s.bottom = `${L.H - (k.bottom + 2 + c.height)}px`;
       return;
     }
@@ -909,38 +1016,56 @@ export class Hud {
       return true;
     };
     if (side(120) || side(84)) return;
-    if (under == null) s.bottom = `${L.H - (k.top - 2)}px`;
-    else s.top = `${k.bottom + 2}px`;
+    s.bottom = `${L.H - (k.top - 2)}px`;
   }
 
-  // The tray at the screen's edge away from the meter (layout.js trayAt):
-  // its foot at L.tray.foot, at the left or right edge, the plates' size and
-  // each open plate's size as CSS variables (game.css .plans), so an open
-  // plate grows up from its place, and in toward the middle at the right edge.
+  // The plates' row (layout.js plateRow): in the throw tray at a tall screen's foot
+  // or at the rail's, the plates' size and each open plate's size and shift as CSS
+  // variables (game.css .plans), so an open plate grows up from its place and stays
+  // on the screen; and the hint, the steps and the emote button's place.
   place(L) {
     if (!L || !L.tray) return;
     const t = L.tray;
     const o = t.open;
-    const key = `${L.W}x${L.H}:${t.edge}:${t.x}:${t.foot}:${t.plateW}:${o.arc.height}:${o.side.width}:${o.stand.height}:${L.meter}:${L.meterSide}`;
+    const key = `${L.W}x${L.H}:${t.x}:${t.y}:${t.plateW}:${t.plateH}:${o.arc.height}:${o.side.width}:${o.side.dx}:${o.stand.height}:${L.hint?.x}:${L.steps?.y}:${L.emote?.x}:${L.meterSide}`;
     if (this.cache.get("place") === key) return;
     this.cache.set("place", key);
     this.cache.set("placeL", L);
-    const s = this.plans.style;
     const px = (v) => `${Math.round(v * 10) / 10}px`;
-    this.plans.classList.toggle("at-left", t.edge === "left");
-    this.plans.classList.toggle("at-right", t.edge === "right");
-    this.plans.classList.toggle("phone", t.plateW < 100);
-    s.left = t.edge === "left" ? px(t.x) : "";
-    s.right = t.edge === "right" ? px(L.W - t.x - t.plateW) : "";
-    s.top = "";
-    s.bottom = px(L.H - t.foot);
+    const s = this.plans.style;
+    s.left = px(t.x);
+    s.top = px(t.y);
+    s.right = "";
+    s.bottom = "";
+    s.width = px(t.width);
+    s.height = px(t.plateH);
+    const left = L.planEdge === "left";
+    this.plans.classList.toggle("at-left", left);
+    this.plans.classList.toggle("at-right", !left);
     s.setProperty("--plate-w", px(t.plateW));
     s.setProperty("--plate-h", px(t.plateH));
     s.setProperty("--plate-gap", px(t.gap));
     for (const k of ["arc", "side", "stand"]) {
+      s.setProperty(`--open-${k}-x`, px(o[k].x - t.x + o[k].dx));
       s.setProperty(`--open-${k}-w`, px(o[k].width));
       s.setProperty(`--open-${k}-h`, px(o[k].height));
-      this.tray.plates[k].el.classList.toggle("cover", !!o[k].cover);
+    }
+    const put = (el, r) => {
+      if (!r) return;
+      Object.assign(el.style, {
+        left: px(r.x),
+        top: px(r.y),
+        width: px(r.width),
+        height: px(r.height),
+      });
+    };
+    put(this.hint, L.hint);
+    put(this.steps, L.steps);
+    this.steps.classList.toggle("row", L.steps?.dir === "row");
+    const root = document.documentElement.style;
+    if (L.emote) {
+      root.setProperty("--emote-x", px(L.emote.x));
+      root.setProperty("--emote-y", px(L.emote.y));
     }
   }
 }

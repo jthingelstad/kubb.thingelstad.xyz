@@ -20,8 +20,8 @@
   --safe-left: env(safe-area-inset-left, 0px);
   /* px the plates at a top corner move in to stand beside a wide screen's
      linear meter (src/game/layout.js meterRoom; set by the game) */
-  --meter-l: 0px;
-  --meter-r: 0px;
+  --look-l: 0px;
+  --look-r: 0px;
   --marigold: #f2b705;
   --violet: #8e44ad;
   --power: #ff7a3d;
@@ -149,33 +149,159 @@ body.game {
 #ui .hud {
   pointer-events: none;
 }
-/* The header (the 1.0 design, src/game/hud.js): one plate at the top left,
-   "Turn 4 · baton 2 of 6" in the label's capitals over the name in sentence case,
-   the kubbs standing in each half as two numbers on the team colours, and MENU as
-   a word inside it. A tall screen gives it the width the minimap leaves; what
-   stood under it there stands under its height (--rail-h, set by the HUD). */
+/* The score strip (the new look, web 3.1.3; the GScore board, src/game/hud.js):
+   one paper plate with your face, your name and the kubbs standing in your half as
+   pips, "vs", the other side's, then MENU round beside it, and under them the
+   label: the status pill and the turn's line with the thrower's name, light on
+   ink. Its box is the layout's (layout.js headerBox: --head-x, --head-y,
+   --rail-w): across the top upright, beside the minimap on a wide screen. */
 .hud-rail {
   position: absolute;
   color: var(--ink);
-  top: calc(var(--safe-top) + 10px);
-  left: calc(var(--safe-left) + 12px + var(--meter-l));
-  /* a fixed width for the layout (layout.js headerBox, set by the game as
-     --rail-w): the minimap stands under its right end and never moves */
+  top: var(--head-y, calc(var(--safe-top) + 10px));
+  left: var(--head-x, calc(var(--safe-left) + 12px));
   box-sizing: border-box;
   width: var(--rail-w, auto);
   max-width: var(--rail-w, max(44vw, 260px));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 312px) auto;
   grid-template-areas:
-    "what what what"
-    "name score menu";
+    "strip menu"
+    "label label";
+  justify-content: start;
   align-items: center;
   column-gap: 6px;
-  padding: 5px 5px 5px 12px;
+  row-gap: 8px;
+}
+.strip {
+  grid-area: strip;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 64px;
+  box-sizing: border-box;
+  padding: 0 10px;
   border: var(--line) solid var(--ink);
-  border-radius: var(--radius-control);
+  border-radius: 10px;
   background: var(--paper);
-  box-shadow: var(--shadow-control);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.strip-face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 3px solid var(--marigold);
+  border-radius: 50%;
+  background: var(--paper);
+}
+.strip-face[data-team="B"] {
+  border-color: var(--violet);
+}
+.strip-face[hidden] {
+  display: none;
+}
+.strip-face .face {
+  width: 100%;
+  height: 100%;
+}
+.strip-side {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.strip-side.them {
+  align-items: flex-end;
+  text-align: right;
+}
+.strip-side[hidden] {
+  display: none;
+}
+.strip-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 17px;
+  line-height: 1.05;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip-pips {
+  display: flex;
+  gap: 3px;
+}
+.strip-pips[hidden] {
+  display: none;
+}
+.pip {
+  width: 10px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+}
+.strip-pips.many {
+  gap: 2px;
+}
+.strip-pips.many .pip {
+  width: 7px;
+}
+.strip-side[data-team="A"] .pip.on {
+  background: var(--marigold);
+}
+.strip-side[data-team="B"] .pip.on {
+  background: var(--violet);
+}
+.strip-vs {
+  flex: none;
+  color: var(--muted);
+  font-family: var(--display);
+  font-size: 15px;
+}
+.strip-vs[hidden] {
+  display: none;
+}
+/* the counts as numbers, for a screen reader (the pips are the picture) */
+.rail-score {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.strip-label {
+  grid-area: label;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.strip-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1.15;
+}
+.strip-pill[hidden] {
+  display: none;
 }
 /* under a card that dims the pitch the header is not shown: dimmed, its words
    fell short of 4.5:1 (the design's accessibility list), and the card has its own
@@ -206,65 +332,29 @@ body.game {
   visibility: hidden;
 }
 .rail-what {
-  grid-area: what;
-  padding-right: 4px;
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: 0.06em;
+  min-width: 0;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .rail-name {
-  grid-area: name;
-  font-family: var(--display);
-  font-weight: 900;
-  font-size: 20px;
-  line-height: 1.02;
-  /* a generated name breaks between its words: every word fits the narrowest
-     header (tests/game/names-fit-client.test.mjs), so no name is cut */
-  overflow-wrap: normal;
-  white-space: normal;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* a wide screen keeps the name to one line (QA 2026-12-10: a team and its thrower
-   wrapped to two on desktop): a long one a size smaller, then an ellipsis, the whole
-   name the element's title (src/game/hud.js) */
-@media (min-width: 700px) {
-  .rail-name,
-  .rail-name-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .rail-name-text {
-    min-width: 0;
-  }
-  .rail-name.long {
-    font-size: 17px;
-  }
+.rail-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.rail-score {
-  grid-area: score;
-  display: flex;
-  gap: 6px;
-}
-.rail-score[hidden] {
-  display: none;
-}
-/* a number on its team's colour: a chip (2 px, no shadow: it is not pressed) */
-.rail-n {
-  min-width: 32px;
-  padding: 3px 6px;
-  border: 2px solid var(--ink);
-  border-radius: var(--radius-control);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.rail-name:not([hidden]) + .rail-what:not([hidden])::before {
+  content: "· ";
 }
 /* the team colours keep their own type in every scene: ink on marigold, white on
-   violet */
+   violet (the numbers a screen reader hears; the pips use the same) */
 .rail-n.team-a {
   background: var(--marigold);
   color: #16130f;
@@ -280,11 +370,30 @@ body.game {
 .rail-menu:empty {
   display: none;
 }
+/* MENU round, three bars (the GScore board), its name "Menu" */
 #ui .rail-menu .menu-btn {
   pointer-events: auto;
-  box-shadow: none;
-  border-width: 2px;
-  padding: 4px 12px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 0;
+  padding: 0;
+  border: var(--line) solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.menu-bars {
+  display: grid;
+  gap: 3px;
+}
+.menu-bars i {
+  display: block;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
 }
 
 .center {
@@ -337,11 +446,6 @@ body.game {
   gap: 4px;
   padding: 3px 9px 4px;
   font-size: 15px;
-}
-/* under the status pill when it shows (a shared pitch's YOUR THROW, the
-   header row's centre on a wide screen, under the header upright) */
-.center-placed .center.status-on {
-  top: calc(var(--center-t) + 44px);
 }
 .flag {
   padding: 4px 18px 6px;
@@ -403,21 +507,23 @@ body.game {
   font-size: 14px;
   font-weight: 800;
 }
+/* the status pill in the strip's label (SLOW MOTION, whose throw, WATCH) */
 .status {
-  position: absolute;
-  top: calc(var(--safe-top) + 14px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 14px 5px;
-  border: 3px solid var(--ink);
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 14px;
   background: var(--accent);
   color: var(--on-accent);
   font-family: var(--display);
   font-weight: 900;
-  font-size: 22px;
-  line-height: 1;
+  font-size: 15px;
+  line-height: 1.15;
   white-space: nowrap;
+}
+.status[hidden] {
+  display: none;
 }
 .adv {
   position: absolute;
@@ -434,6 +540,148 @@ body.game {
   white-space: nowrap;
 }
 
+/* The throw tray and the rail's parts (the new look, web 3.1.3; the GTray, MReady
+   and WPower boards; hud.js updateLook, layout.js barParts and railParts). Their
+   dark ground is the canvas's (Game.drawLookBack). The hint: one or two words,
+   paper, gold while the throw is under way. The steps: THROW, POWER, RELEASE as
+   numbered chips, the one now gold, the ones done ticked. The emote button sits
+   in the tray's right end or the rail's foot, dimmed while the throw is under way
+   (it still works: emotes are sent anytime). */
+.look-hint {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-radius: 22px;
+  background: var(--paper);
+  color: #16130f;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.look-hint.gold {
+  background: var(--marigold);
+}
+.look-hint[hidden],
+.look-steps[hidden] {
+  display: none;
+}
+.look-rail .look-hint {
+  font-size: 19px;
+  border-radius: 24px;
+}
+.look-steps {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.look-steps.row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-content: flex-start;
+}
+.look-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 3px 10px 3px 4px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: rgb(247 240 222 / 0.5);
+  color: #16130f;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 15px;
+  line-height: 1;
+}
+.look-steps.row .look-step {
+  border-color: var(--paper);
+  background: transparent;
+  color: var(--paper);
+}
+.look-step-n {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #16130f;
+  color: var(--paper);
+  font-size: 12px;
+}
+.look-steps.row .look-step-n {
+  background: var(--paper);
+  color: #16130f;
+}
+.look-step.is-done {
+  background: var(--paper);
+}
+.look-step.is-done .look-step-n {
+  font-size: 0;
+}
+.look-step.is-done .look-step-n::after {
+  content: "\2713";
+  font-size: 12px;
+}
+.look-steps .look-step.is-now {
+  border-color: var(--ink);
+  background: var(--marigold);
+  color: #16130f;
+}
+.look-steps.row .look-step.is-done {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: #16130f;
+}
+.look-steps .look-step.is-now .look-step-n,
+.look-steps.row .look-step.is-done .look-step-n {
+  background: #16130f;
+  color: var(--paper);
+}
+.look-on .emote-bar {
+  left: var(--emote-x);
+  top: var(--emote-y);
+  max-width: none;
+  transition: opacity 0.15s;
+}
+.look-on .emote-btn {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+.look-swing .emote-bar {
+  opacity: 0.35;
+}
+/* SKIP and the computer's speed over the throw tray upright, and on the pitch
+   beside the rail */
+.look-bar .skip-btn {
+  bottom: calc(var(--bar-h, 0px) + 12px);
+}
+.look-rail .adv {
+  left: calc(
+    var(--safe-left) + var(--look-l) +
+      (
+        100% - var(--look-l) - var(--look-r) - var(--safe-left) -
+          var(--safe-right)
+      ) /
+      2
+  );
+}
+
 /* stand-ins over the canvas's prompt, meter and minimap (hud.js proxies): a
    place for the keyboard's focus ring and a screen reader's words, never a
    press */
@@ -446,24 +694,14 @@ body.game {
   pointer-events: none;
 }
 
-/* The tray (the 1.0 design, "Aim layout"; src/game/tray.js, layout.js
-   trayAt, hud.js place): ARC, TILT (or SPIN) and STAND as three plates of one
-   size, --plate-w by --plate-h (86 by 60 on a phone, 104 by 70 wider), stacked
-   --plate-gap apart at the screen's edge away from the meter, its foot fixed.
-   A plate is its value on a wooden band over a small picture; a tap opens it
-   (data-open): it grows up from its place into its control, and in toward the
-   middle at the right edge, the others still showing (or covered, .cover,
-   where the room is short). The controls inside are plan-sliders.js and
-   stand-pad.js. */
+/* The plates (src/game/tray.js, layout.js plateRow, hud.js place; the new look's
+   GTray board): ARC and TILT (or SPIN) as small boxes in a row, in the throw tray
+   at a tall screen's foot or at the rail's, each its word over its value, light on
+   the dark ground. A tap opens one (data-open): it grows up from its place into
+   its control, a paper plate, shifted to stay on the screen (--open-*-x). STAND
+   stays hidden (the timed throw walks the thrower with two fingers). */
 .plans {
   position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--plate-gap, 8px);
-}
-.plans.at-right {
-  align-items: flex-end;
 }
 #ui .plans {
   pointer-events: none;
@@ -472,18 +710,27 @@ body.game {
   display: none;
 }
 .plate {
-  position: relative;
+  position: absolute;
+  bottom: 0;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: var(--plate-w, 86px);
-  height: var(--plate-h, 60px);
-  border: var(--line) solid var(--ink);
-  border-radius: var(--radius-control);
-  background: var(--baton);
-  color: var(--ink);
-  box-shadow: var(--shadow-control);
+  width: var(--plate-w, 58px);
+  height: var(--plate-h, 48px);
+  border: 2px solid var(--paper);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--paper);
   pointer-events: auto;
+}
+.plate-arc {
+  left: 0;
+}
+.plate-side {
+  left: calc(var(--plate-w) + var(--plate-gap));
+}
+.plate-stand {
+  left: calc(2 * (var(--plate-w) + var(--plate-gap)));
 }
 .plate-toggle {
   appearance: none;
@@ -494,7 +741,7 @@ body.game {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: 6px;
   background: none;
   color: inherit;
   font: inherit;
@@ -502,26 +749,30 @@ body.game {
   touch-action: manipulation;
 }
 .plate-head {
-  display: block;
-  flex: none;
-  border-bottom: var(--line) solid var(--ink);
-  border-radius: 3px 3px 0 0;
-  background: var(--wood);
-  font-family: var(--display);
-  font-weight: 900;
-  font-size: 17px;
-  line-height: 22px;
-  letter-spacing: 0.02em;
-  text-align: center;
-  text-transform: uppercase;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.plate-word {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.plate-value {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1;
+}
+/* the small picture shows only in an open plate's band, never closed */
 .plate-pic {
-  display: grid;
-  flex: 1 1 auto;
-  place-items: center;
-  min-height: 0;
+  display: none;
 }
 .plate-pic svg {
   display: block;
@@ -543,12 +794,30 @@ body.game {
 }
 .plate[data-open] {
   z-index: 1;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--baton);
+  color: var(--ink);
+  box-shadow: var(--shadow-control);
 }
 .plate[data-open] .plate-toggle {
   flex: none;
+  border-bottom: var(--line) solid var(--ink);
+  border-radius: 3px 3px 0 0;
+  background: var(--wood);
 }
-.plate[data-open] .plate-pic {
-  display: none;
+.plate[data-open] .plate-head {
+  flex-direction: row;
+  gap: 6px;
+  padding: 2px 6px;
+}
+.plate[data-open] .plate-word {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 15px;
+}
+.plate[data-open] .plate-value {
+  font-size: 17px;
 }
 .plate[data-open] > .slider {
   display: flex;
@@ -563,28 +832,19 @@ body.game {
   display: none;
 }
 .plate-arc[data-open] {
+  left: var(--open-arc-x);
   width: var(--open-arc-w);
   height: var(--open-arc-h);
 }
 .plate-side[data-open] {
+  left: var(--open-side-x);
   width: var(--open-side-w);
   height: var(--open-side-h);
 }
 .plate-stand[data-open] {
+  left: var(--open-stand-x);
   width: var(--open-stand-w);
   height: var(--open-stand-h);
-}
-/* where the room over the tray is short the open plate covers the others,
-   from the column's foot up */
-.plate[data-open].cover {
-  position: absolute;
-  bottom: 0;
-}
-.plans.at-left .plate[data-open].cover {
-  left: 0;
-}
-.plans.at-right .plate[data-open].cover {
-  right: 0;
 }
 .plate[data-open] .slider-body,
 .plate[data-open] .slider.vertical .slider-body {
@@ -1081,7 +1341,7 @@ body.game {
    the left beside a linear meter at the right: .skip-left, set by the game) */
 .skip-btn {
   position: absolute;
-  right: calc(var(--safe-right) + 12px + var(--meter-r));
+  right: calc(var(--safe-right) + 12px + var(--look-r));
   top: calc(var(--safe-top) + 10px);
 }
 /* the computer's turn (solo): its speed and skip, in SKIP's place */
@@ -1102,7 +1362,7 @@ body.game {
 .tray {
   position: absolute;
   top: calc(var(--safe-top) + 10px);
-  right: calc(var(--safe-right) + 12px + var(--meter-r));
+  right: calc(var(--safe-right) + 12px + var(--look-r));
   display: flex;
   gap: 8px;
 }
@@ -1293,6 +1553,13 @@ body.game {
   right: auto;
   width: var(--center-w);
 }
+/* a phone on its side: the verdict and the cue at the pitch's foot (layout.js
+   verdictBox), the strip's row having no room beside the rail */
+.center-placed.center-foot .center,
+.center-placed.center-foot .card-layer > .cue {
+  top: auto;
+  bottom: var(--center-b);
+}
 .card-layer > .cue.out {
   opacity: 0;
 }
@@ -1345,12 +1612,12 @@ body.game {
 .winner .stats {
   font-weight: 800;
 }
-/* The end of a game (the MatchEnd board, 3.0 polish; src/ui/end-card.js): one card at
-   the pitch's foot, no dim and no shadow, the pitch and MENU live above it. The head's
-   label and FOLLOW, the result, how, the two sides with vs; a hairline, the badge levels
-   (or a guest's wood strip); an ink rule, then SHARE, REPLAY and PLAY AGAIN. */
+/* The end of a game (src/ui/end-card.js; the MEnd and WEnd boards, web 3.1.3): one lk
+   card in the middle of the pitch, no dim, MENU live above it. The head's label and
+   FOLLOW, the result as a pop title, the winners' faces beside how; the chips row and
+   the badge levels (or a guest's wood strip); PLAY AGAIN across, REPLAY and SHARE. */
 .scrim.end-scrim {
-  justify-content: flex-end;
+  justify-content: center;
   padding: 0 calc(var(--safe-right) + 8px) calc(var(--safe-bottom) + 8px)
     calc(var(--safe-left) + 8px);
   background: none;
@@ -1360,30 +1627,36 @@ body.game {
   background-image: none;
 }
 .scrim.end-scrim > .end-card {
-  margin: auto auto 0;
+  margin: auto;
   pointer-events: auto;
 }
 .card.end-card {
   display: flex;
   flex-direction: column;
+  gap: 12px;
   width: min(440px, 100%);
   max-height: 100%;
-  padding: 0;
-  border-radius: 12px;
-  box-shadow: none;
+  box-sizing: border-box;
+  padding: 18px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 6px 6px 0 var(--ink);
   overflow: hidden auto;
   color: var(--ink);
 }
 .end-top {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
 }
 .end-card p {
   margin: 0;
 }
 .end-head {
+  align-self: stretch;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1396,10 +1669,7 @@ body.game {
   color: var(--muted);
 }
 .end-card .btn {
-  box-shadow: none;
-}
-.end-card .btn.go {
-  box-shadow: var(--shadow-sm);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 /* FOLLOW keeps a 44 px target, drawn in the head's line */
 .end-card .btn.end-follow {
@@ -1410,51 +1680,72 @@ body.game {
   margin: 0;
   font-size: 46px;
   line-height: 0.95;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
 }
-.end-how {
-  font-size: 16px;
-}
-.end-sides {
+.end-line {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  text-align: left;
 }
-.end-side {
+.end-faces {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
 }
-.end-vs {
-  margin-left: auto;
-  font-size: 14px;
-  color: var(--muted);
+.end-faces > * + * {
+  margin-left: -12px;
+}
+.end-how {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1.15;
 }
 .end-person {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+  display: block;
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
   cursor: pointer;
 }
 .end-person .face {
+  display: block;
+  width: 48px;
+  height: 48px;
+  box-sizing: border-box;
+  border: 3px solid var(--marigold);
+  border-radius: 50%;
+}
+/* the chips this game paid, and the balance (the MEnd board) */
+.end-chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #ecd09a;
+}
+.end-chips[hidden] {
+  display: none;
+}
+.end-chip-art {
   flex: none;
   width: 40px;
   height: 40px;
-  box-sizing: border-box;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
 }
-.end-name {
-  overflow-wrap: anywhere;
+.end-chips-paid {
+  flex: 1;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 21px;
+}
+.end-chips-balance {
+  font-weight: 700;
+  font-size: 14px;
 }
 .end-note,
 .end-card .teams-line,
@@ -1466,8 +1757,10 @@ body.game {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 18px;
-  border-top: 2px solid #ecd09a;
+  padding: 10px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
 }
 .end-badges-head {
   display: flex;
@@ -1519,8 +1812,6 @@ body.game {
 /* a guest: one wood strip in place of the badges */
 .end-badges.end-guest {
   align-items: flex-start;
-  padding: 16px 18px;
-  border-top: 0;
   background: #ecd09a;
 }
 .end-guest-text {
@@ -1533,18 +1824,23 @@ body.game {
 }
 .end-foot {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 10px;
-  padding: 10px 18px;
-  border-top: 3px solid var(--ink);
 }
-.end-foot .btn.quiet {
-  padding-inline: 4px;
-  font-size: 18px;
+.end-foot .btn.go.wide {
+  margin: 0;
+  min-height: 60px;
+  font-size: 24px;
 }
-.end-foot .btn.go {
-  min-width: 150px;
+.end-pair {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.end-pair .btn {
+  min-height: 48px;
+  justify-content: center;
 }
 .players {
   margin: 0;
@@ -1828,6 +2124,34 @@ body.game {
   white-space: normal;
   text-align: center;
 }
+/* the menu's rows under its go button (the MMenu board): one a line, full width,
+   plain words at the left */
+.card.menu .menu-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.card.menu .btn.go.wide {
+  margin-top: 4px;
+}
+.card.menu .btn.menu-row {
+  justify-content: flex-start;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: none;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--jt-font-body, inherit);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+}
+.card.menu .btn.menu-row:active {
+  transform: none;
+}
 /* the share card's link and COPY LINK */
 .share-link {
   display: flex;
@@ -1852,7 +2176,7 @@ body.game {
    screen (the minimap is bottom left, the dial bottom right) */
 .update-note {
   position: absolute;
-  right: calc(var(--safe-right) + 12px + var(--meter-r));
+  right: calc(var(--safe-right) + 12px + var(--look-r));
   top: calc(var(--safe-top) + 66px);
   max-width: min(420px, calc(100% - 24px));
   display: flex;
@@ -1872,7 +2196,7 @@ body.game {
 .meter-room .update-note {
   max-width: min(
     420px,
-    calc(56vw - 32px - var(--meter-r) - var(--safe-left) - var(--safe-right))
+    calc(56vw - 32px - var(--look-r) - var(--safe-left) - var(--safe-right))
   );
 }
 
@@ -2594,14 +2918,14 @@ body.game {
   position: absolute;
   /* past the minimap where it stands at the top left (game.js --map-clear) */
   left: max(
-    calc(var(--safe-left) + 12px + var(--meter-l)),
+    calc(var(--safe-left) + 12px + var(--look-l)),
     var(--map-clear, 0px)
   );
   top: calc(var(--safe-top) + 92px);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-width: calc(100% - 24px - var(--meter-l) - var(--meter-r));
+  max-width: calc(100% - 24px - var(--look-l) - var(--look-r));
 }
 /* HOLLER's sheet (src/ui/holler.js, the Hollers board): from the bottom, the emoji
    on top, then each group's phrases in a row. It never opens while you aim, so it
@@ -3027,12 +3351,12 @@ body.game {
 }
 /* near: your side (or the side at the bottom of a watcher's view), low at the left */
 .emote-place[data-place="near"] {
-  left: calc(var(--safe-left) + 6px + var(--meter-l));
+  left: calc(var(--safe-left) + 6px + var(--look-l));
   bottom: calc(var(--safe-bottom) + 18%);
 }
 /* crowd: a watcher's, at the right (tail right) */
 .emote-place[data-place="crowd"] {
-  right: calc(var(--safe-right) + 4px + var(--meter-r));
+  right: calc(var(--safe-right) + 4px + var(--look-r));
   top: 41%;
   scale: 0.875;
   transform-origin: top right;
@@ -3303,14 +3627,6 @@ body.embed .replay-controls {
   }
   .center-placed .center {
     top: var(--center-t);
-  }
-  .center-placed .center.status-on {
-    top: calc(var(--center-t) + 50px);
-  }
-  /* the status pill goes under the header */
-  .status {
-    top: var(--below-rail);
-    font-size: 19px;
   }
   .net {
     top: calc(var(--below-rail) + 30px);
@@ -4207,24 +4523,27 @@ button.games-pitch {
 }
 
 /* ---------- the Backyard (3.0 polish; src/ui/backyard.js) ----------
-   Your own pitch as a lobby over the whole screen: BACK, the scene with CHANGE SCENE,
-   Team A (marigold) and Team B (violet) as boxes of seat rows, SIDES, the "This game"
-   line, and PLAY, the one go button. A wide screen sets the teams side by side and
-   shows the options open. Its sheets come up from the foot (.pick-sheet). */
+   Your own pitch's set-up as one lk card over the scene it will be played in (the
+   MSetup board, web 3.1.3): BACK, the scene with CHANGE SCENE, Team A (marigold) and
+   Team B (violet) as boxes of seat rows, SIDES, the "This game" line, and PLAY, the one
+   go button. A wide screen sets the teams side by side and shows the options open. Its
+   sheets come up from the foot (.pick-sheet). */
 .scrim.backyard-scrim {
   z-index: var(--layer-page);
-  padding: 0;
-  background: var(--paper);
+  background: rgb(22 19 15 / 0.2);
 }
 .backyard {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: min(560px, 100%);
-  min-height: 100%;
-  margin-inline: auto;
-  padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 18px)
-    calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 18px);
+  width: min(420px, 100%);
+  box-sizing: border-box;
+  margin: auto;
+  padding: 16px 18px 18px;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 6px 6px 0 var(--ink);
   color: var(--ink);
 }
 .backyard .btn:not(.go) {

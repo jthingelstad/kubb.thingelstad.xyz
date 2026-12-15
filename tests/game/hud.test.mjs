@@ -11,6 +11,9 @@ import {
   VERDICT_ICON,
   mapSummary,
   railCount,
+  hintFor,
+  pipsFor,
+  STEPS,
 } from "../../src/game/hud.js";
 
 const on = {
@@ -143,4 +146,57 @@ test("the minimap's spoken summary: the kubbs standing by team, the target", () 
   );
   assert.equal(mapSummary({ need, practice: true }), "Map of the pitch.");
   assert.equal(mapSummary({ need: null }), "Map of the pitch.");
+});
+
+// The hint in the throw tray or the rail (web 3.1.3): one or two words from the timed
+// throw's state, gold while POWER and RELEASE run.
+test("hintFor: the tray's words from the throw's step", () => {
+  const me = { mayAct: true, aiming: true };
+  assert.deepEqual(hintFor({ ...me, step: "throw" }), {
+    text: "THROW",
+    gold: false,
+  });
+  assert.deepEqual(hintFor({ ...me, step: "power" }), {
+    text: "POWER",
+    gold: true,
+  });
+  assert.deepEqual(hintFor({ ...me, step: "release" }), {
+    text: "RELEASE",
+    gold: true,
+  });
+  // the last stroke's word while it shows, never over a running stroke
+  assert.equal(
+    hintFor({ ...me, step: "throw", word: "TOO LATE" }).text,
+    "TOO LATE",
+  );
+  assert.equal(
+    hintFor({ ...me, step: "power", word: "TOO LATE" }).text,
+    "POWER",
+  );
+  // after a verdict with throws left: the next piece
+  const rail = { n: 3 };
+  assert.equal(
+    hintFor({ ...me, flag: "HIT", aim: { rail, projectile: "baton" } }).text,
+    "NEXT BATON",
+  );
+  assert.equal(
+    hintFor({ ...me, flag: "HIT", aim: { rail, projectile: "kubb" } }).text,
+    "NEXT KUBB",
+  );
+  // the other side's turn, the flight, and not yours: WATCH or nothing
+  assert.equal(hintFor({ watching: true }).text, "WATCH");
+  assert.equal(hintFor({ ...me, playing: true }).text, "");
+  assert.equal(hintFor({ mayAct: false, aiming: true }).text, "");
+  // the emote picker open
+  assert.equal(hintFor({}, { picker: true }).text, "SEND ONE");
+  assert.deepEqual(STEPS, ["THROW", "POWER", "RELEASE"]);
+});
+
+test("pipsFor: the kubbs standing, in five places at least", () => {
+  assert.deepEqual(pipsFor(3), [true, true, true, false, false]);
+  assert.deepEqual(pipsFor(0), [false, false, false, false, false]);
+  assert.equal(pipsFor(7).length, 7);
+  assert.ok(pipsFor(7).every(Boolean));
+  assert.deepEqual(pipsFor(null), []);
+  assert.deepEqual(pipsFor(-1), []);
 });

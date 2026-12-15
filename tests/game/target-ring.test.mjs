@@ -94,9 +94,7 @@ test("the upright zone narrows to the meter's half while the ring's centre is in
         assert.equal(inLinearZone(L, far, y, whole), true, tag);
       }
     }
-  // never the clock's, never a wide canvas's (its zone is the meter's half already)
-  const C = layoutFor(834, 1194, {}, false, "clock", { coarse: true });
-  assert.equal(zoneNarrows(C, ellipse(417, 900, 60, 20)), false);
+  // never a wide canvas's (its zone is the meter's half already)
   const Wd = layoutFor(1194, 834, {}, false, "linear", { coarse: true });
   assert.equal(zoneNarrows(Wd, ellipse(597, 800, 60, 20)), false);
 });

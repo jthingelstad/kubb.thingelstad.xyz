@@ -1435,7 +1435,7 @@ function startSolo(
       const overTrail = game.trail;
       // what the badges call put on the card (its row, or the guest's strip), kept so
       // the card made again after REPLAY's BACK TO THE PITCH shows it too
-      const extras = { guest: null, badges: null };
+      const extras = { guest: null, badges: null, chips: null };
       const card = soloEnd(need, { share, overSnap, overTrail, extras });
       if (badges && trail?.kind === "match") {
         // a guest: the wood strip at once when the account is known, else once the
@@ -1446,6 +1446,7 @@ function startSolo(
           card.setGuest(extras.guest);
         };
         if (profileSignedIn() === false) strip();
+        const overAt = Date.now();
         badgesOnCard(
           ({ open }) => soloMoment(badges, trail, () => sentMessage, open),
           (changes, list, me) => {
@@ -1458,10 +1459,30 @@ function startSolo(
               },
             ];
             card.setBadges(...extras.badges);
+            // the chips this match paid, once the api has counted it (the MEnd
+            // board): the newest payment, a match's, made since the match ended
+            chipsOnCard(card, extras, overAt);
           },
         );
       }
     }
+  };
+  const chipsOnCard = async (card, extras, since) => {
+    if (!apiUrl()) return;
+    let answer = null;
+    try {
+      answer = await chipsApi({ base: apiUrl() }).mine();
+    } catch {
+      return;
+    }
+    if (!chipsShown(answer, socialOn("chips"))) return;
+    const paid = (answer.recent ?? []).find(
+      (p) => p?.kind === "match" && p.at >= since - 60_000,
+    );
+    // nothing paid (today's five are down): no row
+    if (!(paid?.amount > 0)) return;
+    extras.chips = { amount: paid.amount, balance: answer.balance ?? 0 };
+    card.setChips(extras.chips);
   };
   // The end card of a match on this device (src/ui/end-card.js): the Backyard's head,
   // the sides from the match's start, SHARE (the share card, which makes the match's
@@ -1504,6 +1525,7 @@ function startSolo(
     if (extras?.badges) card.setBadges(...extras.badges);
     else if (extras?.guest && profileSignedIn() !== true)
       card.setGuest(extras.guest);
+    if (extras?.chips) card.setChips(extras.chips);
     return card;
   };
   // REPLAY on the end card: the match played again from its start on this pitch, then
