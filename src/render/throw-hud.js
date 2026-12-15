@@ -17,11 +17,6 @@ export const hudTune = {
   rail: 6, // px: the rail's width
   band: 28, // px: the bands' width, centred on the rail
   knob: 14, // px: the knob's radius
-  // px from the finger to the rail on touch, toward the screen's middle (the owner,
-  // 2026-12-04: "It's good but it appears right under your finger. I imagine it being
-  // wider so your finger doesn't hide it."): the hand comes from the edge the finger
-  // is nearer, so the bar stands on the other side of it, clear of a thumb's pad
-  offset: 64,
   railAlpha: 0.45,
   stripeAlpha: 0.7,
   // px past the knob's edge on each side that the power band's two end marks reach, so a
@@ -276,7 +271,7 @@ export function ghostLength(st, sweep) {
 
 // The ghost at time t (s, looping): { arm, back, step ("throw", "power", "tap" for the
 // release, "done"), finger: 0..1 shown, down: the fingertip pressed, tap: 0..1 the
-// tap's ring, alpha; swipe: 0..1 through THROW's press }.
+// tap's ring, alpha }.
 export function ghostAt(t, st, sweep, { reduced = false } = {}) {
   const g = ghostTune;
   const { back, rel } = ghostBands(st);
@@ -294,8 +289,7 @@ export function ghostAt(t, st, sweep, { reduced = false } = {}) {
   if (reduced) return frame(-back, "power", 1, true);
   const u = ((t % T.length) + T.length) % T.length;
   if (u < g.in) return frame(0, "throw", u / g.in, false);
-  if (u < T.thrown)
-    return { ...frame(0, "throw", 1, true), swipe: (u - g.in) / g.press };
+  if (u < T.thrown) return frame(0, "throw", 1, true);
   if (u < T.power) {
     const a = descentBack({ t0: T.thrown }, u);
     return frame(-a, "power", 1, u - T.thrown < 0.1);
@@ -325,14 +319,15 @@ export const GHOST_WORDS = {
 };
 
 // Draw the ghost: the display as drawHudMeter would at the ghost's arm, fainter, and a
-// fingertip beside the knob (touch: `beside` px toward the middle side, as a pull
-// summons it; a mouse: on the knob itself).
+// fingertip beside the knob (`beside` px to its side; a mouse: 0, on the knob itself).
+// finger: false leaves the fingertip and its taps out (the game on touch, where the
+// THROW button shows the taps itself).
 export function drawThrowGhost(
   ctx,
   g,
   st,
   f,
-  { alpha = 1, mono = false, width = Infinity, beside = 0 } = {},
+  { alpha = 1, mono = false, width = Infinity, beside = 0, finger = true } = {},
 ) {
   const a = alpha * f.alpha;
   if (!(a > 0)) return;
@@ -349,13 +344,11 @@ export function drawThrowGhost(
     },
     { alpha: a * ghostTune.alpha, mono, width },
   );
-  const x = g.chanX + g.chanW / 2 + beside;
+  if (!finger) return;
   // the fingertip follows the ring down to the power tap and stays there: the
   // release's tap is anywhere
-  // (on touch, THROW is a short swipe down that summons the bar: `swipe`, 0..1)
-  const y =
-    armY(g, f.step === "throw" || f.step === "power" ? f.arm : -f.back) +
-    (beside ? (f.swipe ?? 0) * 28 : 0);
+  const x = g.chanX + g.chanW / 2 + beside;
+  const y = armY(g, f.step === "throw" || f.step === "power" ? f.arm : -f.back);
   ctx.save();
   if (f.tap > 0) {
     ctx.globalAlpha = a * (1 - f.tap) * 0.9;

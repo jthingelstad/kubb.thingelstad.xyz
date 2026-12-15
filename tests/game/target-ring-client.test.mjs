@@ -4,7 +4,8 @@
 // advantage line, its ring low on an upright screen, in the linear meter's throw zone).
 // A finger on the ring, or near its rim, is the aim's, a tap or a drag; the knob still
 // strokes; low on the other half of the screen aims and low on the meter's half strokes.
-// Since web 1.42.0 a pull mostly down from the ring is the throw (the owner, 2026-12-05).
+// Since web 3.1.15 no press on the pitch throws on touch: THROW is the button (Jamie,
+// 2026-12-14: "I do not like the swipe down to start a throw at all").
 // src/game/target-ring.js, Game.down; the iPhone app's TargetRingTests.
 // Skipped with a notice when Playwright's Chromium is not installed.
 import { test, before, after } from "node:test";
@@ -85,7 +86,7 @@ const press = (page, x, y, path = []) =>
 
 for (const side of ["right", "left"])
   browserTest(
-    `upright, the throw at the ${side}: a press on the ring aims, anywhere else summons the throw`,
+    `upright, the throw at the ${side}: a press on the ring aims, a swipe down never throws, THROW does`,
     async () => {
       // the engine's aim camera (?view=off), where the advantage line's ring stands low
       // in the throw zone; the whole pitch (the default since web 1.39.0) shows it higher
@@ -144,39 +145,46 @@ for (const side of ["right", "left"])
         assert.equal(drag.kind, "target");
         assert.equal(drag.moved, true, "the circle moved");
         assert.equal(drag.playing, false);
-        // off the ring, anywhere on the pitch, a press is the throw's summon since web
-        // 1.26.0 (a pull throws, a tap still aims): low on either half, by the knob too
+        // off the ring, anywhere on the pitch, low on either half or by the bar's
+        // home, a press aims (web 3.1.15: the swipe that was THROW is gone)
         const low = at.H - 6;
         for (const x of [at.W * 0.1, at.W * 0.5, at.W * 0.9, at.knob.x])
-          assert.equal(
-            (await press(page, x, low)).kind,
-            "summon",
-            `(${x}, low)`,
-          );
-        // a pull mostly down from the ring is the throw (the owner, 2026-12-05, QA 2.0:
-        // a phone on its side puts the ring where HOW TO THROW says to pull); a drag
-        // sideways from it still aims
-        const across = await press(page, at.c.x, at.c.y, [
-          [12, 2],
-          [12, 2],
-          [12, 2],
-        ]);
-        assert.equal(across.kind, "target");
-        assert.equal(across.moved, true, "a sideways drag aims");
-        assert.equal(across.swinging, false);
-        const pull = await press(page, at.c.x, at.c.y, [
-          [0, 12],
-          [1, 12],
-          [0, 12],
-          [0, 12],
-        ]);
-        assert.equal(pull.kind, "target", "the press starts on the ring");
+          assert.equal((await press(page, x, low)).kind, "tap", `(${x}, low)`);
+        // a pull down, from the ring or from anywhere, aims and never throws
+        for (const [x, y] of [
+          [at.c.x, at.c.y],
+          [at.W * 0.7, at.H * 0.5],
+        ]) {
+          const pull = await press(page, x, y, [
+            [0, 12],
+            [1, 12],
+            [0, 12],
+            [0, 12],
+          ]);
+          assert.equal(pull.swinging, false, `(${x}, ${y}): no swipe throws`);
+          assert.equal(pull.moved, true, "the drag moved the circle");
+          assert.equal(pull.phase, "aim");
+        }
+        // the THROW button starts the ring down with one tap, POWER and RELEASE
+        // follow on the same button
+        const hint = await page.evaluate(() => {
+          const r = document
+            .querySelector("[data-test=look-hint]")
+            .getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        });
+        assert.equal(await page.textContent("[data-test=look-hint]"), "THROW");
+        await page.touchscreen.tap(hint.x, hint.y);
         assert.equal(
-          pull.moved,
-          false,
-          "the pull leaves the circle where it was",
+          await page.evaluate(() => window.__kubb.game.timedSwing?.phase),
+          "descent",
+          "one tap on THROW: the ring runs",
         );
-        assert.equal(pull.swinging, true, "the swipe is THROW: the ring runs");
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-test=look-hint]").textContent ===
+            "POWER",
+        );
         assert.deepEqual(page.errors, []);
       } finally {
         await page.context().close();

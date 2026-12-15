@@ -307,8 +307,7 @@ export function panFor(W, H, fx, room = 40) {
 
 // The bar's box on a tall canvas: at the meter's edge under the minimap,
 // linearH of the height (linearHMin to linearHMax), its foot half a margin over
-// the throw tray. The bar is summoned beside the finger on a touchscreen
-// (Game.barAt): this is its home.
+// the throw tray. On a touchscreen the THROW button brings it up here.
 function linearBox(L) {
   const t = tune;
   const { W, H, safe: s, minimap } = L;

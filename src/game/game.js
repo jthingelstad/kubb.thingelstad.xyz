@@ -395,12 +395,11 @@ export class Game {
     this.timedLast = null;
     this.timedSwing = null; // a stroke descending or sweeping, waiting for its tap
     // On touch the bar is hidden while aiming (the owner: "On touch I'd like the
-    // throwing controls to not be on screen all the time"): a press low on the screen
-    // that pulls down summons it under the finger, and it goes once the throw is away
+    // throwing controls to not be on screen all the time"): the THROW button (the
+    // hint, hud.js) brings it up at its home, and it goes once the throw is away
     // (timedVisible). With a mouse or keys it stays at its home spot. Set below, from
     // the pointer.
     this.timedHidden = false;
-    this.summon = null; // { dx, dy, side }: the summoned bar's offset from its home
     this.timedVisible = false;
     this.timedAlpha = 1;
     // the throw from the keyboard: Space (or Enter) pressed three times, THROW, POWER
@@ -518,6 +517,8 @@ export class Game {
       standKey: (dx, dy) => this.standStep(dx, dy),
       open: (key) => this.plateOpened(key),
       railHeight: (h) => this.setRailH(h),
+      // the THROW button (the hint): THROW, then POWER and RELEASE (throwButton)
+      throwPress: (t) => this.throwButton(t),
       // a Backyard side of several by its players' names (src/ui/bot-words.js)
       sideNames: () => this.sideNames(),
       // the score strip's sides (the new look): yours at the left
@@ -2633,7 +2634,6 @@ export class Game {
 
   setTimedHidden(on) {
     this.timedHidden = !!on;
-    this.summon = null;
     this.timedLast = null;
   }
 
@@ -2641,55 +2641,19 @@ export class Game {
     return this.timedHidden;
   }
 
-  // Where the throw's bar is drawn: its home, or where a press summoned it.
+  // Where the throw's bar is drawn: its home (since web 3.1.15 nothing summons it
+  // elsewhere; the THROW button starts the throw, docs/CLIENT.md "The throw").
   meterRect() {
-    const d = this.L.dial;
-    return this.summon && this.hiddenOn()
-      ? { ...d, x: d.x + this.summon.dx, y: d.y + this.summon.dy }
-      : d;
+    return this.L.dial;
   }
 
-  // Summon the bar (Jamie, 2026-12-04: "the bar to show the throw and release
-  // visually looks better as a linear bar"): its knob's home level with the press and
-  // beside it, toward the screen's middle (hudTune.offset: "it appears right under
-  // your finger"), so the pull draws the knob down beside the finger, never under it,
-  // and the bar kept on the screen, its prompt toward the middle.
-  summonAt(x, y) {
-    this.summon = this.barAt(x, y);
-  }
-
-  // Where a press at (x, y) summons the bar: { dx, dy, side } from its home box.
-  barAt(x, y) {
-    const side = x > this.W / 2 ? "right" : "left";
-    const d = this.L.dial;
-    const g = linearGeometry(d, side);
-    const s = this.L.safe;
-    const pad = 8;
-    const beside = side === "right" ? -hudTune.offset : hudTune.offset;
-    let dx = x + beside - g.cx;
-    let dy = y - g.y0;
-    dx = Math.max(
-      s.left + pad - d.x,
-      Math.min(this.W - s.right - pad - (d.x + d.width), dx),
-    );
-    // never onto the throw tray at a tall screen's foot (layout.js L.pitch)
-    const foot = this.L.pitch?.y1 ?? this.H - s.bottom;
-    dy = Math.max(
-      s.top + pad - d.y,
-      Math.min(foot - pad - (d.y + d.height), dy),
-    );
-    return { dx, dy, side };
-  }
-
-  // The side the meter's body is drawn at: the summoned bar's, else the player's.
+  // The side the meter's body is drawn at: the player's.
   meterSideNow() {
-    return (
-      (this.summon && this.hiddenOn() && this.summon.side) || this.L.meterSide
-    );
+    return this.L.meterSide;
   }
 
-  // The hidden meter, aiming or in the flight: the summoned clock while it is
-  // held, swinging or holding the tap's arm (fading at the end), else the plate.
+  // The hidden meter, aiming or in the flight: the bar at its home while the ring
+  // runs or holds the tap's arm (fading at the end), else the plate.
   drawTimedMeter(st, { ghost = false } = {}) {
     this.timedDial(st);
     // with a mouse or keys the display stays at its home spot (a pointer hides
@@ -2699,11 +2663,10 @@ export class Game {
       return this.drawHudMeter(st, this.timedVisible ? this.timedAlpha : 1);
     }
     if (!this.timedVisible) return this.drawSummonHint(st);
-    // summoned over the press, or at its home (the keys on a touchscreen)
     this.drawHudMeter(st);
   }
 
-  // The summoned throw as a heads-up display (render/throw-hud.js): light marks over
+  // The throw as a heads-up display (render/throw-hud.js): light marks over
   // the pitch on the bar's geometry, fading with the rest.
   drawHudMeter(st, alpha = this.timedAlpha) {
     const g = linearGeometry(this.meterRect(), this.meterSideNow());
@@ -2826,7 +2789,6 @@ export class Game {
     // hidden: the clock stays while the tap's arm is held, then fades away
     this.timedVisible = last?.stop != null && since < 1600;
     this.timedAlpha = since < 1200 ? 1 : Math.max(0, (1600 - since) / 400);
-    if (!this.timedVisible && this.hiddenOn()) this.summon = null;
     if (last?.stop != null && since < 1200) {
       st.phase = "swinging";
       st.arm = last.stop;
@@ -2868,24 +2830,30 @@ export class Game {
     return { t: this.nudgeFreeze ?? s.t, alpha: s.alpha };
   }
 
-  // The one throw's idle ghost: on touch where a thumb on the player's side would pull
-  // (the bar beside it, as a pull summons it), with a mouse on the bar at its home.
+  // The one throw's idle ghost on the bar at its home: with a mouse the fingertip
+  // taps on the bar's ring; on touch the THROW button (the hint, over the canvas)
+  // presses in at each of the three taps instead, as the player's finger does (web
+  // 3.1.15; `nudgeShown.press`, hud.js).
   drawGhostOn({ t, alpha }, st) {
     const reduced = !!this.reducedMotion?.matches;
     const sweep = timedTune.sweep[this.throwLevel] ?? timedTune.sweep.standard;
     const f = ghostAt(t, st, sweep, { reduced });
     const mono = (this.shownScene ?? this.viewData?.scene) === "bw";
-    let g;
-    let beside = 0;
-    if (this.hiddenOn()) {
-      const right = this.L.meterSide !== "left";
-      const b = this.barAt(this.W * (right ? 0.72 : 0.28), this.H * 0.55);
-      const d = this.L.dial;
-      g = linearGeometry({ ...d, x: d.x + b.dx, y: d.y + b.dy }, b.side);
-      beside = b.side === "right" ? hudTune.offset : -hudTune.offset;
-    } else g = linearGeometry(this.L.dial, this.L.meterSide);
-    drawThrowGhost(this.ctx, g, st, f, { alpha, mono, width: this.W, beside });
-    this.nudgeShown = { ghost: true, step: f.step, arm: f.arm, alpha };
+    const g = linearGeometry(this.L.dial, this.L.meterSide);
+    const button = this.hiddenOn();
+    drawThrowGhost(this.ctx, g, st, f, {
+      alpha,
+      mono,
+      width: this.W,
+      finger: !button,
+    });
+    this.nudgeShown = {
+      ghost: true,
+      step: f.step,
+      arm: f.arm,
+      alpha,
+      press: button && !reduced && f.down && f.finger > 0,
+    };
   }
 
   // A throw made by this player's own press: the nudge's count goes up
@@ -3388,6 +3356,8 @@ export class Game {
       // reaches the page through
       step: !watching ? this.throwStep() : null,
       word: !watching ? this.throwWord() : null,
+      // the idle ghost's tap on the THROW button (drawGhostOn)
+      ghostPress: !!this.nudgeShown?.press,
       caption: this.captionWanted(),
       coach,
       noStand: true,
@@ -3851,14 +3821,16 @@ export class Game {
       )
         pull = true;
       else kind = "tap";
-      // the hidden meter: a press anywhere on the pitch (the owner, 2026-12-04: "when
-      // you start pulling down, then it just kind of automatically starts doing that")
-      // waits to see whether it pulls down (the throw, the heads-up display summoned
-      // over the press) or is a tap or another drag (the aim, as ever)
-      if (this.hiddenOn() && (pull || kind === "tap")) kind = "summon";
-      // the timed release: a press on the bar, beside it, or low on a touchscreen
-      // (where there is nothing to aim at) is the pull; a tap higher up still aims
-      else if (pull || (touch && kind === "tap" && y >= this.H * 0.6)) {
+      // the hidden meter (touch): a press on the pitch only aims, wherever it is (a
+      // tap places the circle, a drag nudges it). THROW is the button since web
+      // 3.1.15 (Jamie, 2026-12-14: "I do not like the swipe down to start a throw at
+      // all. I think the throw button should do it"): hud.js, throwButton.
+      if (this.hiddenOn()) {
+        if (pull) kind = "tap";
+      } else if (pull || (touch && kind === "tap" && y >= this.H * 0.6)) {
+        // the bar at its home (a mouse, or a touchscreen with it shown): a press on
+        // the bar, beside it, or low on a touchscreen (where there is nothing to aim
+        // at) is THROW; a tap higher up still aims
         // the timed backswing (Jamie, 2026-12-14): the press is THROW, and the ring
         // starts down on its own (startDescent)
         e.preventDefault();
@@ -3894,17 +3866,13 @@ export class Game {
     // never hides it (relAim). Kept: the circle's screen point and the camera
     // at the press. A mouse drags the circle itself, as before.
     let rel = null;
-    if (touch && (kind === "target" || kind === "tap" || kind === "summon")) {
+    if (touch && (kind === "target" || kind === "tap")) {
       const at = this.screenOf(this.out?.aim?.marker);
       if (at) rel = { x: at.x, y: at.y, cam: this.aimCameraShown() };
     }
     this.ptr = {
       id: e.pointerId,
       kind,
-      // a finger on the target's ring with the throw summoned by a pull (the owner,
-      // 2026-12-05, QA 2.0: on its side the ring sits low, where HOW TO THROW says to
-      // pull): a pull mostly down from it is the throw, any other drag or a tap aims
-      ringPull: kind === "target" && touch && this.hiddenOn(),
       x0: x,
       y0: y,
       x,
@@ -4032,28 +4000,6 @@ export class Game {
     const p = this.ptr;
     if (p?.kind === "two") return this.twoMove(p, e);
     if (!p || p.id !== e.pointerId) return;
-    if (p.kind === "summon" || (p.kind === "target" && p.ringPull)) {
-      const { x, y } = this.pos(e);
-      const dx = x - p.x0;
-      const dy = y - p.y0;
-      if (Math.hypot(dx, dy) <= tune.tapSlop) return;
-      const ring = p.kind === "target";
-      p.ringPull = false;
-      if (dy > Math.abs(dx) * 0.6 && this.phase === "aim" && this.mayAct()) {
-        // a swipe down: THROW, the bar summoned over the press and the ring starting
-        // down on its own; the rest of this finger's drag does nothing (the power is
-        // the next tap)
-        this.summonAt(p.x0, p.y0);
-        this.startDescent(e.timeStamp / 1000);
-        if (this.canvas.hasPointerCapture?.(p.id))
-          this.canvas.releasePointerCapture(p.id);
-        this.ptr = null;
-        return;
-      }
-      // any other drag nudges the aim, as a drag on the pitch does (from the ring:
-      // the ring's own drag)
-      if (!ring) p.kind = "tap";
-    }
     const { x, y } = this.pos(e);
     p.x = x;
     p.y = y;
@@ -4092,7 +4038,7 @@ export class Game {
       const g = p.rel && p.moved ? this.relAim(p) : this.ground(p.x, p.y);
       if (g && (p.moved || !p.rel || this.aimable(p.x, p.y)))
         this.aimResult(this.engine.setTarget(g.x, g.y, true));
-    } else if (["tap", "summon"].includes(p.kind) && !p.moved && !cancelled) {
+    } else if (p.kind === "tap" && !p.moved && !cancelled) {
       // a tap on the pitch puts the circle there
       const g = this.ground(p.x, p.y);
       if (this.aimable(p.x, p.y))
@@ -4127,6 +4073,28 @@ export class Game {
     this.timedLast = null;
     this.planOff();
     this.nudge.meterPressed();
+  }
+
+  // The THROW button (the hint in the throw tray or the rail, hud.js; web 3.1.15):
+  // one press is THROW, then POWER and RELEASE, as Space is, at time t (s). The bar
+  // comes up at its home, clear of the finger on the button. False when it took
+  // nothing (not this player's throw, a card or the menu over the pitch).
+  throwButton(t) {
+    this.sound?.unlock();
+    if (this.modal || this.phase !== "aim" || !this.mayAct()) return false;
+    if (this.out?.aim?.watching) return false;
+    const stroke = this.timedSwing;
+    if (stroke) {
+      this.timedSwing = null;
+      if (stroke.phase === "descent") this.timedPowerTap(stroke, t);
+      else this.timedTap(stroke, t);
+      return true;
+    }
+    if (this.ptr) return false;
+    this.aimInput();
+    this.nudge.input();
+    this.startDescent(t);
+    return true;
   }
 
   // POWER: the tap's depth is the pull; the forward swing starts from it, and the
@@ -4197,7 +4165,7 @@ export class Game {
     if (e.pointerType !== "touch" || e.pointerId === this.ptr.id) return false;
     if (!this.standWanted()) return false;
     const first = this.ptr;
-    if (!["timed", "summon", "tap"].includes(first.kind)) return false;
+    if (first.kind !== "tap") return false;
     e.preventDefault();
     const { x, y } = this.pos(e);
     const at = new Map([
@@ -4205,7 +4173,6 @@ export class Game {
       [e.pointerId, [x, y]],
     ]);
     this.timedLast = null;
-    this.summon = null;
     this.ptr = { kind: "two", id: first.id, at };
     this.nudge.input();
     return true;

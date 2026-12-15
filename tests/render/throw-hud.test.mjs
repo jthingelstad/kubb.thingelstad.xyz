@@ -3,7 +3,7 @@
 // ARC plate at the left edge).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawThrowHud } from "../../src/render/throw-hud.js";
+import { drawThrowHud, drawThrowGhost } from "../../src/render/throw-hud.js";
 import { linearGeometry } from "../../src/render/linear.js";
 
 // a canvas that only records where its words go: each character 8 px wide
@@ -39,7 +39,7 @@ function fakeCtx() {
   };
 }
 
-// a 430 px phone held upright; the bar summoned just right of the middle
+// a 430 px phone held upright; the bar just right of the middle
 const W = 430;
 const g = linearGeometry({ x: 250, y: 420, width: 60, height: 300 }, "right");
 const st = {
@@ -89,4 +89,41 @@ test("a tray above or below the words takes no room from them", () => {
   });
   assert.equal(ctx.words.length, 1);
   assert.equal(ctx.words[0].align, "right");
+});
+
+// On touch the game's ghost leaves its fingertip out (web 3.1.15): the THROW button,
+// over the canvas, shows the taps itself (Game.drawGhostOn).
+test("the ghost without its finger draws the display alone", () => {
+  const arcs = (finger) => {
+    const ctx = fakeCtx();
+    let n = 0;
+    ctx.arc = () => n++;
+    const f = {
+      arm: -100,
+      back: 100,
+      step: "power",
+      finger: 1,
+      down: true,
+      tap: 0.5,
+      alpha: 1,
+    };
+    drawThrowGhost(ctx, g, st, f, { width: W, finger });
+    return n;
+  };
+  const hud = (() => {
+    const ctx = fakeCtx();
+    let n = 0;
+    ctx.arc = () => n++;
+    drawThrowHud(
+      ctx,
+      g,
+      { ...st, arm: -100, back: 100, phase: "winding" },
+      {
+        width: W,
+      },
+    );
+    return n;
+  })();
+  assert.equal(arcs(false), hud, "the display's own knob only");
+  assert.equal(arcs(true), hud + 2, "the fingertip and its tap's ring");
 });

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.15",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "On a phone, tap THROW to throw. Tap it again for power and again to let go. No more swiping down."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.14",
     "date": "2026-12-14",
     "engine": "3.1.0",

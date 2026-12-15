@@ -50,6 +50,23 @@ test("the hint: its words, gold while the stroke runs, hidden when empty", () =>
   v.unmount();
 });
 
+test("the hint is the THROW button only while it may throw (web 3.1.15)", () => {
+  const v = element(LookHint, { text: "THROW" });
+  const el = v.el;
+  assert.equal(el.tagName.toLowerCase(), "button");
+  assert.equal(el.disabled, true, "a word only: never a press");
+  assert.equal(el.getAttribute("aria-hidden"), "true");
+  assert.doesNotMatch(el.className, /\bact\b/);
+  v.update({ text: "THROW", act: true });
+  assert.equal(v.el, el, "the same element");
+  assert.equal(el.disabled, false);
+  assert.match(el.className, /\bact\b/);
+  assert.equal(el.getAttribute("aria-hidden"), null);
+  v.update({ text: "WATCH", act: false });
+  assert.equal(el.disabled, true);
+  v.unmount();
+});
+
 test("the end card's chips: hidden until a payment, then what it paid and the balance", () => {
   const v = element(EndChips, { paid: null });
   const el = v.el;

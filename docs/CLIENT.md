@@ -376,8 +376,7 @@ never waited on, and plays the other pitches' sounds that are due
 **The timed backswing since web 3.1.2** (Jamie, 2026-12-14: the ring swings down on its
 own, a tap in the stripes is the power, a tap on the solid mark the release, one motion on
 one bar; "Just build it for everyone"). THROW starts it: a press on the bar (a mouse), a
-swipe down on the pitch (touch, which also summons the hidden bar; a plain tap still aims)
-or Space. The ring then drops on its own (`timed.js beginDescent`, `descentBack`): at one
+tap on the THROW button (the hint in the throw tray or the rail, below) or Space. The ring then drops on its own (`timed.js beginDescent`, `descentBack`): at one
 even speed, `descent` 90°/s, from 6 o'clock through the stripes to `maxBack` 175°, about
 1.9 s after THROW (web 3.1.5; Jamie, 2026-12-14: "It should go one even speed"). Web 3.1.10
 ran it at the forward sweep's 400°/s; a tap's timing error is then four times the
@@ -388,7 +387,26 @@ the backswing, exactly what a pull to that depth was, and the forward swing star
 at the throw's tempo (400°/s), so the release tap and everything after it (`timedRelease`,
 `timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
 and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
-early and lets the throw down. Space is pressed three times. The words on the bar are one each (Jamie, 2026-12-14: labels of one or two words, no
+early and lets the throw down. Space is pressed three times, and so is the button.
+
+**The THROW button since web 3.1.15** (Jamie, 2026-12-14: "It is really annoying that you
+cannot tap throw to throw on mobile. I do not like the swipe down to start a throw at
+all. I think the throw button should do it"). The hint (`look-parts.jsx LookHint`, the
+throw tray's pill upright, the rail's over ARC and TILT on a phone on its side and on a
+computer) is a button while this player's own throw waits or runs (`act`, `hud.js
+updateLook`): a press on it is THROW, then POWER, then RELEASE at the press's own time
+(`Game.throwButton`), its words saying which. On touch the bar, hidden while aiming,
+comes up at its home (`L.dial`: over the tray at the Throw side's edge upright, in the
+rail above the button on its side), so the finger on the button never covers the ring or
+the bands; a tap anywhere on the pitch is still POWER and RELEASE too. The swipe down
+that was THROW on touch is gone, and with it the bar summoned beside the finger: every
+press on the pitch aims, a tap places the circle and a drag nudges it, the target's ring
+included. With a mouse the button is one more way beside the bar (and its throw zone)
+and Space. On touch the idle ghost's three taps press the button in (`nudgeShown.press`, its
+`ghost-press` class) and draw no fingertip (`drawThrowGhost`'s `finger: false`), since the
+button stands over the canvas.
+
+The words on the bar are one each (Jamie, 2026-12-14: labels of one or two words, no
 instruction sentences): THROW, POWER, RELEASE, and TOO EARLY or TOO LATE; HOW TO THROW and the nudge's
 ghost show the same three taps (`ghostAt`: throw, power, tap). Settings, One key is gone (a stored `oneKey` pref is not read): every throw is three presses. The pull's functions (`beginTimed`,
 `trackTimed`, `startTimed`) stay in `timed.js` for the shared fixture the Apple and
@@ -439,16 +457,16 @@ the three into the engine's ordinary touch samples (`timedSamples`, one tempo of
 engine is unchanged and the live check believes it. The display is a light heads-up bar
 on the linear meter's geometry (`src/render/throw-hud.js`, "Think more like a heads up
 display, something that's kind of transparent and light that appears when you start
-pulling down"): on touch it is hidden until a press anywhere on the pitch pulls down
-(`timedHidden`, the summon), comes up beside the finger toward the screen's middle
-(`hudTune.offset`, 64 px: "it appears right under your finger"), never under it, and fades
-1.2 to 1.6 s after the tap; with a mouse or keys it
+pulling down"): on touch it is hidden while aiming (`timedHidden`), comes up at its home
+when the throw starts (since web 3.1.15 by the THROW button; before, a pull summoned it
+beside the finger), and fades 1.2 to 1.6 s after the tap; with a mouse or keys it
 stands at its edge. A tap on the pitch still aims. Keys: hold Space (or Enter) to pull,
 let go to swing, press on the solid mark.
 A stuck player (the nudge's trigger, `src/game/nudge.js`: a new device after 8 s, any after
 30 s idle or two fumbles) is shown a ghost of the gesture on the display
-(`drawThrowGhost`, `ghostAt`: a fingertip pulls to the stripes, lets go, taps on the
-solid mark; a still picture under reduced motion), drawing only, until the next press.
+(`drawThrowGhost`, `ghostAt`: THROW, POWER in the stripes, RELEASE on the solid mark,
+the THROW button pressing in on touch and a fingertip on the ring with a mouse; a still picture
+under reduced motion), drawing only, until the next press.
 Standing has no control on touch: two fingers dragged on the pitch walk the stance
 (sideways along the line, up forward, `twoFingers`, `standBy`), and a sideways wheel or
 trackpad scroll walks it along the line; A/D and W/S still step. STAND's plate is hidden
@@ -465,8 +483,8 @@ game page no text selection. A press is tried in this order: the bar's knob or t
 clock's ring, the target's ring, the bar's body, the target circle (56 px round it on
 touch, 30 px with a mouse), the thrower, then beside the clock's ring (touch) or the bar's
 throw zone, and last a tap on the pitch. A press on the bar, its zone or beside the clock
-is the pull; with the display hidden (touch) it and a tap on the pitch wait as the summon,
-a pull down being the throw and anything else the aim (`Game.down`). The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
+is THROW; with the display hidden (touch) every one of them aims (`Game.down`), and THROW
+is the button. The tray (ARC, TILT and STAND, "The tray" below) is DOM and comes before all of it;
 a press outside it first closes an open plate. On a
 wide canvas a finger grabs the bar's knob across its channel only, and the rest of its
 body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` in
@@ -623,12 +641,9 @@ use:
   as drawn, 10 px round its line and never under 44 px across (`src/game/target-ring.js`,
   the iPhone's `TargetRing`), before the bar's body and zone; only the knob comes first.
   Upright, while the ring's centre is in the throw zone, the zone narrows to the meter's
-  half of the width (`zoneNarrows`), so a drag on the other half moves the aim. Since
-  web 1.42.0, on a touchscreen where a pull summons the throw, a finger's pull mostly
-  down from the ring (the summon's rule: down more than 0.6 of across, past the tap's
-  slop) is the throw; a tap or any other drag from it aims, as before (the owner,
-  2026-12-05, of QA 2.0: on its side the ring sat low, where HOW TO THROW says to pull,
-  and a new player aimed when they meant to throw; `Game.ptr.ringPull`).
+  half of the width (`zoneNarrows`), so a drag on the other half moves the aim. From
+  web 1.42.0 to 3.1.14 a finger's pull mostly down from the ring was the throw on a
+  touchscreen; since 3.1.15 THROW is the button and every press on the ring aims.
 - **Throw side**: Settings, Throw side (the `meterSide` pref, right by default) puts the bar
   at either edge, mirrored (`linearGeometry(rect, side)`); on a wide canvas the clock's box
   goes lower left, and a box that reaches the header row on the left moves the rail in
@@ -672,6 +687,10 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   (`Game.throwWord`, timed.js `timedWords`), NEXT BATON (NEXT KUBB) while the last
   throw's verdict shows, WATCH on the other side's turn and SEND ONE with the emote picker
   open. Gold for POWER and RELEASE. The bar keeps only the distance beside its knob.
+  Since web 3.1.15 it is the THROW button while this player's own throw waits or runs
+  (`act`; "The throw", above): a press on it is THROW, POWER or RELEASE, whatever word
+  it shows. Otherwise (WATCH, SEND ONE, the flight) it is words only and a press falls
+  through to the pitch.
 - **The steps** (`.look-steps`): THROW, POWER and RELEASE as three numbered chips, done
   ticked and the one now in gold; a column under the strip on a tall screen, two rows at
   the rail's top on a wide one, left out on a wide screen under 480 px tall (a phone on

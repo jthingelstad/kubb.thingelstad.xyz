@@ -286,7 +286,20 @@ export class Hud {
     this.stepsProps = { shown: false, now: "throw", row: false };
     this.hintV = element(LookHint, {});
     this.hint = this.hintV.el;
-    this.hintProps = { text: "", gold: false };
+    this.hintProps = { text: "", gold: false, act: false, press: false };
+    // the hint is the THROW button while this player's throw waits or runs: a press
+    // is THROW, POWER or RELEASE at the press's own time, as Space is (the canvas
+    // under it never hears it, so a finger on it never aims). A click with no
+    // pointer (a screen reader, a switch) is the same at its own time.
+    this.hint.addEventListener("pointerdown", (e) => {
+      if (!this.hintProps.act) return;
+      e.preventDefault();
+      this.actions.throwPress?.(e.timeStamp / 1000);
+    });
+    this.hint.addEventListener("click", (e) => {
+      if (!this.hintProps.act || e.detail !== 0) return;
+      this.actions.throwPress?.(performance.now() / 1000);
+    });
     this.center = h(
       "div.hud.center",
       h("div.flag", { "data-test": "flag", "aria-hidden": "true" }),
@@ -685,8 +698,21 @@ export class Hud {
     if (on) this.place(L);
     const picker = on && !!this.root.querySelector?.(".emote-pop");
     const hint = on ? hintFor(st, { picker }) : { text: "", gold: false };
-    this.lookHint({ text: hint.text, gold: !!hint.gold });
     const step = st.step || "throw";
+    // the THROW button: this player's own throw, aimed or running, nothing over it
+    const act =
+      !!hint.text &&
+      !picker &&
+      !!st.mayAct &&
+      !!st.aiming &&
+      !st.playing &&
+      !st.watching;
+    this.lookHint({
+      text: hint.text,
+      gold: !!hint.gold,
+      act,
+      press: act && !!st.ghostPress,
+    });
     const swing = on && !!st.mayAct && step !== "throw";
     if (this.cache.get("lookSwing") !== swing) {
       this.cache.set("lookSwing", swing);
@@ -709,7 +735,13 @@ export class Hud {
   }
   lookHint(next) {
     const o = this.hintProps;
-    if (next.text === o.text && next.gold === o.gold) return;
+    if (
+      next.text === o.text &&
+      next.gold === o.gold &&
+      next.act === o.act &&
+      next.press === o.press
+    )
+      return;
     this.hintProps = next;
     this.hintV.update(next);
   }
