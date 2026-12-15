@@ -146,13 +146,10 @@ test("the settings page reads and writes the device's prefs, the game's keys", (
   assert.notEqual(d.name, "Aspen");
   assert.equal(names.valid("player", d.name).ok, true);
   assert.equal(d.muted, true);
-  assert.equal(d.oneKey, false);
   d.setName("Lucky Larch");
   assert.equal(p.m.get("name"), "Lucky Larch");
   d.setMeterSide("left");
-  d.setOneKey(true);
   d.setMuted(false);
-  assert.equal(p.m.get("oneKey"), true);
   assert.equal(p.m.get("meterSide"), "left");
   assert.equal(p.m.get("muted"), false);
   // no level of your own since engine 0.13: the page writes none, and keeps the old

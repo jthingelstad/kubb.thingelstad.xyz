@@ -350,8 +350,7 @@ at the throw's tempo (400°/s), so the release tap and everything after it (`tim
 and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
 early and lets the throw down. Space is pressed three times. The words on the bar are one each (Jamie, 2026-12-14: labels of one or two words, no
 instruction sentences): THROW, POWER, RELEASE, and TOO EARLY or TOO LATE; HOW TO THROW and the nudge's
-ghost show the same three taps (`ghostAt`: throw, power, tap). Settings, One key no longer
-changes anything (every throw is three presses). The pull's functions (`beginTimed`,
+ghost show the same three taps (`ghostAt`: throw, power, tap). Settings, One key is gone (a stored `oneKey` pref is not read): every throw is three presses. The pull's functions (`beginTimed`,
 `trackTimed`, `startTimed`) stay in `timed.js` for the shared fixture the Apple and
 Playdate tests read. The paragraphs below describe the pull this replaced where they speak
 of pulling and letting go.
@@ -405,7 +404,7 @@ pulling down"): on touch it is hidden until a press anywhere on the pitch pulls 
 (`hudTune.offset`, 64 px: "it appears right under your finger"), never under it, and fades
 1.2 to 1.6 s after the tap; with a mouse or keys it
 stands at its edge. A tap on the pitch still aims. Keys: hold Space (or Enter) to pull,
-let go to swing, press on the solid mark; Settings, One key makes each a single press.
+let go to swing, press on the solid mark.
 A stuck player (the nudge's trigger, `src/game/nudge.js`: a new device after 8 s, any after
 30 s idle or two fumbles) is shown a ghost of the gesture on the display
 (`drawThrowGhost`, `ghostAt`: a fingertip pulls to the stripes, lets go, taps on the
@@ -1080,7 +1079,7 @@ carries).
 - **Settings** (the owner's settings sheet, 2026-11-20: each setting lives where its
   scope says). Device settings are kept on the device and never asked per match: your
   name (prefs `name`, `src/game/player-name.js`; a generated name, "Names" below), the throw
-  (`throw`), One key (`oneKey`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
+  (`throw`), the throw's side (`meterSide`, shown as Throw side) and the sound (`muted`). They are one set of rows,
   `deviceRows` in `src/ui/settings.js`, shown by MENU's SETTINGS in every mode and as the
   `/settings/` page, linked as Settings on the web game's page (`prefsDevice` reads and
   writes the same prefs there). One column at every width (web 3.0.7, the 3.0
@@ -1090,7 +1089,7 @@ carries).
   (the grey guest face, the name and SHUFFLE, which spins a new one from the engine's
   words; "A name we picked for you. Players see it on the pitch."; no word pickers), then
   "This device" and its rows: Sound, Hollers, Throw (its label over a full-width bar),
-  Throw side, One key. **Signed in with a profile** it is the same card without the
+  Throw side. **Signed in with a profile** it is the same card without the
   name row (web 3.0.8: the profile and its Account rows are a page of their own on Pick
   a pitch, which undid web 1.81.0's "Settings is a section of your profile"). The foot is the version line at the left and DONE, a quiet word, at the
   right. Game settings (Computer level,

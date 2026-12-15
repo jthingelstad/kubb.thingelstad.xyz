@@ -1,6 +1,6 @@
 // The device's settings, in one place (the owner's settings sheet, 2026-11-20):
 // your name (a generated one, picked with the name row: src/ui/name-row.js), the
-// throw's level, side and One key, and the sound. Each is kept on
+// throw's level and side, and the sound. Each is kept on
 // this device and is never asked per match. The same rows are MENU's top half
 // (src/ui/menu.js, inside every mode) and the /settings/ page, reached from the
 // web game's page (openSettingsPage below). Match options (surface, scene, the
@@ -141,19 +141,13 @@ export const SIDES = [
   ["left", "Left"],
   ["right", "Right"],
 ];
-// One key (src/game/game.js setOneKey): the throw on a single key or switch, Space
-// three times (wind back, swing, throw), for anyone who cannot hold a key.
-export const ONE_KEY = [
-  ["off", "Off"],
-  ["on", "On"],
-];
 export const SOUND = [
   ["on", "On"],
   ["off", "Off"],
 ];
 
 // The rows for a device:
-//   { names, name, setName(t), profile, meterSide, setMeterSide(v), oneKey, setOneKey(on),
+//   { names, name, setName(t), profile, meterSide, setMeterSide(v),
 //     muted, setMuted(on), hollers, setHollers(on) }
 // render() draws them again after a pick. `profile`: the signed-in player's profile
 // name (src/game/profile.js), or null; with one there is no name row (the name is the
@@ -268,22 +262,6 @@ export function deviceRows(
         "Throw side",
       ),
     ),
-    row(
-      "menu-one-key",
-      "One key",
-      seg(
-        ONE_KEY,
-        dev.oneKey ? "on" : "off",
-        (v) => {
-          dev.setOneKey(v === "on");
-          render();
-        },
-        "one-key",
-        "One key",
-      ),
-      "Throw with Space or a switch alone: press to wind back, press to swing, press to throw.",
-      "menu-one-key-note",
-    ),
   ].filter(Boolean);
 }
 
@@ -305,11 +283,6 @@ export function prefsDevice(store = prefs, names) {
     setMeterSide(v) {
       this.meterSide = v === "left" ? "left" : "right";
       store.set("meterSide", this.meterSide);
-    },
-    oneKey: !!store.get("oneKey", false),
-    setOneKey(on) {
-      this.oneKey = !!on;
-      store.set("oneKey", this.oneKey);
     },
     throwLevel: loadThrow(store),
     setThrowLevel(v) {

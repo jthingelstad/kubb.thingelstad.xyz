@@ -1,7 +1,7 @@
 // HOW TO THROW: the one throw (the timed backswing, src/game/timed.js) in four short
-// steps: throw, tap in the stripes, tap on the solid mark, aim if you like. Shown on the first
-// visit and from the menu; remembered once dismissed. The words follow the input: a
-// finger, a mouse or keys, and One key's three presses.
+// steps: throw, power, release, aim if you like. Shown on the first visit and from the
+// menu; remembered once dismissed. The words follow the input: a finger, or a mouse
+// and keys.
 //
 // The picture is the game's own: the heads-up bar and the idle ghost of the gesture
 // (render/throw-hud.js drawThrowGhost, ghostAt), drawn on a patch of the pitch's
@@ -29,7 +29,6 @@ export const STEPS = [
       "Throw",
       "Click the bar or press Space. The ring drops on its own.",
     ],
-    oneKey: ["Throw", "Press Space. The ring drops on its own."],
     part: "throw",
   },
   {
@@ -38,13 +37,11 @@ export const STEPS = [
       "Power",
       "Click or press Space in the stripes. Lower throws farther.",
     ],
-    oneKey: ["Power", "Press Space in the stripes. Lower throws farther."],
     part: "power",
   },
   {
     touch: ["Release", "Tap on the solid mark."],
     mouse: ["Release", "Click or press Space on the solid mark."],
-    oneKey: ["Release", "Press Space on the solid mark."],
     part: "tap",
   },
   {
@@ -55,10 +52,6 @@ export const STEPS = [
     mouse: [
       "Aim if you like",
       "Click the pitch to move the target, or drag it. Click ARC or TILT to change the throw. Scroll sideways to step along your line. Or just throw: the target starts on a good spot.",
-    ],
-    oneKey: [
-      "Aim if you like",
-      "The arrow keys move the target. R and F change the arc, Q and E the tilt, A and D where you stand. Or just throw: the target starts on a good spot.",
     ],
     part: "all",
   },
@@ -183,7 +176,6 @@ export function showHowto(root, game = null, onDone = null) {
   // the bar at the side it is on (Settings, Throw side)
   const side = game?.meterSide === "left" ? "left" : "right";
   const touch = !!game?.coarse;
-  const oneKey = !touch && !!game?.oneKey;
   const reduced =
     typeof matchMedia === "function" &&
     matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -255,11 +247,7 @@ export function showHowto(root, game = null, onDone = null) {
     if (n >= STEPS.length) return done();
     t0 = performance.now();
     count.textContent = `${i + 1} OF ${STEPS.length}`;
-    const words = touch
-      ? STEPS[i].touch
-      : oneKey
-        ? STEPS[i].oneKey
-        : STEPS[i].mouse;
+    const words = touch ? STEPS[i].touch : STEPS[i].mouse;
     title.textContent = words[0];
     text.textContent = words[1];
     back.disabled = i === 0;

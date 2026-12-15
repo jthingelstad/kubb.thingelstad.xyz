@@ -399,8 +399,8 @@ export class Game {
     this.timedVisible = false;
     this.timedAlpha = 1;
     // the throw from the keyboard: Space (or Enter) pressed three times, THROW, POWER
-    // and RELEASE; One key (Settings) is kept but is now the same three presses
-    this.oneKey = !!prefs.get("oneKey", false);
+    // and RELEASE. One key (Settings) is gone since web 3.1.2 (every throw is three
+    // presses now); a stored `oneKey` pref is not read.
     // and the screen edge it sits at (MENU, Side), for either hand
     this.meterSide =
       prefs.get("meterSide", "right") === "left" ? "left" : "right";
@@ -2549,12 +2549,6 @@ export class Game {
   onPlayerName(f) {
     this.nameWatch.add(f);
     return () => this.nameWatch.delete(f);
-  }
-
-  // One key (Settings): the throw from Space or a switch alone, three presses.
-  setOneKey(on) {
-    this.oneKey = !!on;
-    prefs.set("oneKey", this.oneKey);
   }
 
   setTimedHidden(on) {
