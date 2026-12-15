@@ -209,7 +209,7 @@ browserTest("switch off: a pitch joins with revision 2", async () => {
     await openPitch(page, code, "");
     assert.equal(await page.evaluate(() => window.__kubb.pitch.room.rev), 2);
     assert.equal(await page.$("[data-test=seat-bot]"), null);
-    // the pitch's place and FOLLOW are on its card, never in the lobby (web 3.1.2)
+    // the pitch's place and FOLLOW are on its card, never in the lobby (web 3.1.4)
     assert.equal(await page.$("[data-test=lobby-finding]"), null);
     assert.deepEqual(page.errors, []);
   } finally {
