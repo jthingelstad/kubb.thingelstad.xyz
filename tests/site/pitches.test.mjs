@@ -41,6 +41,12 @@ test("the pitches stack: exactly these resources, named throwing-wood", () => {
       CardKey: "AWS::SecretsManager::Secret",
       MailConfigurationSet: "AWS::SES::ConfigurationSet",
       MailSender: "AWS::SES::EmailIdentity",
+      WebApiLocalLogs: "AWS::Logs::LogGroup",
+      WebApiRole: "AWS::IAM::Role",
+      WebApiFunction: "AWS::Lambda::WebFunction",
+      WebApiRevision: "AWS::Lambda::WebFunctionRevision",
+      WebApiEndpoint: "AWS::Lambda::WebFunctionEndpoint",
+      WebApiAccess: "AWS::Lambda::ResourcePolicy",
     },
   );
   // the origin key is generated like the push secret, never a parameter
@@ -589,4 +595,82 @@ test("the pull tools: the pitches games bucket once it is on, its push layout", 
     "games/abcdefgh/notes.txt",
   ])
     assert.equal(pulledPath(bad), null, bad);
+});
+
+// The site api's Web Function (API.md "The site api on Lambda Web Functions"): the site
+// api function's permissions, environment and limits, no wider, its logs in the api's
+// log group, and only the site's distribution may call it.
+test("the site api Web Function keeps the site api function's limits", () => {
+  for (const id of [
+    "WebApiLocalLogs",
+    "WebApiRole",
+    "WebApiFunction",
+    "WebApiRevision",
+    "WebApiEndpoint",
+    "WebApiAccess",
+  ])
+    assert.equal(R[id].Condition, "HasWebApi", id);
+  assert.equal(
+    R.WebApiFunction.Properties.FunctionName,
+    "throwing-wood-web-api",
+  );
+  // the same permissions, statement for statement, but for the logs it may write
+  const statements = (id) =>
+    R[id].Properties.Policies[0].PolicyDocument.Statement;
+  const logs = (list) => list.find((st) => st.Sid === "Logs");
+  const others = (list) => list.filter((st) => st.Sid !== "Logs");
+  assert.deepEqual(
+    others(statements("WebApiRole")),
+    others(statements("SiteApiRole")),
+  );
+  assert.deepEqual(
+    logs(statements("WebApiRole")).Action,
+    logs(statements("SiteApiRole")).Action,
+  );
+  assert.deepEqual(logs(statements("WebApiRole")).Resource, [
+    { "Fn::GetAtt": ["ApiLogGroup", "Arn"] },
+    { "Fn::GetAtt": ["WebApiLocalLogs", "Arn"] },
+  ]);
+  assert.equal(
+    R.WebApiLocalLogs.Properties.LogGroupName,
+    "/aws/lambda/throwing-wood-api.local",
+  );
+  assert.deepEqual(
+    R.WebApiRole.Properties.AssumeRolePolicyDocument,
+    R.SiteApiRole.Properties.AssumeRolePolicyDocument,
+  );
+  // the same environment (the bundle has no source maps to enable), the same timeout,
+  // the same logs
+  const rev = R.WebApiRevision;
+  assert.equal(rev.DeletionPolicy, "Retain");
+  const service = rev.Properties.ServiceConfig;
+  const { NODE_OPTIONS, ...env } =
+    R.SiteApiFunction.Properties.Environment.Variables;
+  assert.equal(NODE_OPTIONS, "--enable-source-maps");
+  assert.deepEqual(service.EnvironmentVariables, env);
+  assert.equal(service.EnvironmentVariables.API_ROUTES, "site");
+  assert.equal(service.EnvironmentVariables.ORIGIN_GATE, "on");
+  assert.equal(service.TimeoutSeconds, R.SiteApiFunction.Properties.Timeout);
+  assert.equal(service.MaxConcurrencyPerEnvironment, 16);
+  assert.deepEqual(service.TelemetryConfig.LoggingConfig.LogGroup, {
+    Ref: "ApiLogGroup",
+  });
+  assert.deepEqual(rev.Properties.Description, { Ref: "WebApiCodeKey" });
+  assert.equal(
+    rev.Properties.BuildConfig.RuntimeConfig.Runtime,
+    R.SiteApiFunction.Properties.Runtime,
+  );
+  // signed by CloudFront only, two environments at most, 100 requests a second
+  const ep = R.WebApiEndpoint.Properties;
+  assert.equal(ep.AuthType, "IamAuth");
+  assert.equal(ep.EndpointName, "live");
+  assert.deepEqual(ep.ScalingConfig, { MaxEnvironments: 2 });
+  assert.deepEqual(ep.ThrottleConfig, { RateLimit: 100 });
+  const [grant] = R.WebApiAccess.Properties.PolicyDocument.Statement;
+  assert.deepEqual(grant.Principal, { Service: "cloudfront.amazonaws.com" });
+  assert.equal(grant.Action, "lambda:InvokeWebFunctionEndpoint");
+  assert.deepEqual(grant.Condition.StringEquals["aws:SourceArn"], {
+    "Fn::Sub":
+      "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}",
+  });
 });
