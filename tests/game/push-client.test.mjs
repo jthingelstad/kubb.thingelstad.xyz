@@ -67,7 +67,7 @@ async function home(env, { slides = false, reduce = false } = {}) {
       }),
     }),
   );
-  await page.goto(`${env.base}/play/?nohowto=1`);
+  await page.goto(`${env.base}/play/?nohowto=1#pitches`);
   await page.waitForSelector("[data-test=pick-row-card]");
   return page;
 }
@@ -100,11 +100,15 @@ test("a pitch's card is a page, not a sheet; back returns to the list where it w
       0,
       "no sheet",
     );
+    // where the list was when the card opened (the click may scroll a row the
+    // tab bar covers into view first)
+    const at = await page.$eval(".pick", (e) => e.scrollTop);
+    assert.ok(at >= top);
     await page.goBack();
     await page.waitForSelector("[data-test=pitch-card]", {
       state: "detached",
     });
-    assert.equal(await page.$eval(".pick", (e) => e.scrollTop), top);
+    assert.equal(await page.$eval(".pick", (e) => e.scrollTop), at);
     assert.deepEqual(page.errors, []);
     await page.context().close();
   } finally {

@@ -4360,6 +4360,7 @@ body.home
   #ui
   > :not(
     .pick,
+    .lk-shell,
     .account-scrim,
     .name-scrim,
     .join-scrim,
@@ -8164,4 +8165,694 @@ dialog.opening {
   to {
     opacity: 0;
   }
+}
+
+/* ---------- the tabs and the new look's parts (web 3.1.1; src/ui/look/) ----------
+   The game's home is five tabs (src/ui/look/shell.jsx): on a phone the top bar and the
+   game bar stay put and only the middle (.lk-host) scrolls; wide (src/ui/wide.js) one
+   bar at the top carries the tabs in an ink pill. PLAY shows the Park at rest behind
+   the Backyard card. The parts (src/ui/look/parts.jsx) are the canvas's: 3 px ink
+   lines, hard ink shadows, Londrina Solid in the outlined "pop" for titles. */
+
+.lk-shell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  pointer-events: auto;
+}
+.lk-shell[data-shown="play"] {
+  background: #5fa43c;
+}
+.lk-shell[data-shown="pitches"] {
+  background: #9ecdec;
+}
+.lk-park {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lk-shell:not([data-shown="play"]) .lk-park {
+  visibility: hidden;
+}
+/* a phone: the Park lifted, so the King stands between the word and the card */
+.lk-shell:not(.lk-wide) .lk-park {
+  transform: translateY(-24%);
+}
+.lk-top,
+.lk-bottom {
+  position: relative;
+  z-index: 2;
+  flex: none;
+}
+.lk-top {
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+}
+/* the middle: every tab's screen and the pages it opens stay inside it (contain:
+   paint makes it the frame of anything fixed inside too) */
+.lk-host {
+  --safe-top: 0px;
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  contain: paint;
+}
+.lk-shell:not(.lk-wide) .lk-host {
+  --safe-bottom: 0px;
+}
+.lk-host > [hidden] {
+  display: none !important;
+}
+.lk-grow {
+  flex: 1;
+}
+
+/* before the script has drawn the tabs, Pick a pitch waits (public/js/opening.js) */
+.lk-first-play body.home #ui > .pick {
+  visibility: hidden;
+  animation: lk-show 0s 4s forwards;
+}
+@keyframes lk-show {
+  to {
+    visibility: visible;
+  }
+}
+
+/* the pop title */
+.lk-pop {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--paper);
+  text-shadow:
+    3px 0 var(--ink),
+    -3px 0 var(--ink),
+    0 3px var(--ink),
+    0 -3px var(--ink),
+    2px 2px var(--ink),
+    -2px -2px var(--ink),
+    2px -2px var(--ink),
+    -2px 2px var(--ink),
+    4px 5px 0 var(--ink);
+}
+
+/* buttons: marigold to go (one a screen), white otherwise */
+.lk-big {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 0 18px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-control);
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.lk-big-go {
+  background: var(--marigold);
+}
+.lk-big-lg {
+  min-height: 56px;
+  font-size: 22px;
+}
+.lk-big-xl {
+  min-height: 60px;
+  font-size: 28px;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.lk-big:active,
+.lk-round:active,
+.lk-chips:active,
+.lk-signin:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+.lk-big[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.lk-round {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--line) solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.lk-round-lg {
+  width: 48px;
+  height: 48px;
+}
+
+/* the card: one centered card over a dim, the close X at its top right */
+.lk-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-sheet);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(22, 19, 15, 0.45);
+  pointer-events: auto;
+}
+.lk-card {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 420px;
+  padding: 16px;
+  border: var(--line) solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.lk-wide .lk-card {
+  max-width: 440px;
+}
+.lk-close {
+  position: absolute;
+  top: -14px;
+  right: -12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: var(--line) solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.lk-card-title {
+  margin: 0;
+  padding-right: 24px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1.05;
+}
+.lk-card-sub {
+  margin: -4px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* the top bar (phone): the logo, your chips or SIGN IN, the gear */
+.lk-topbar,
+.lk-widebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.lk-logo {
+  display: block;
+  flex: none;
+  object-fit: contain;
+}
+.lk-chips {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 12px 0 4px;
+  border: var(--line) solid var(--ink);
+  border-radius: 22px;
+  background: var(--wood);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1;
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+.lk-chips-wide {
+  height: 48px;
+  border-radius: 24px;
+  font-size: 24px;
+}
+.lk-signin {
+  flex: none;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+/* the game bar (phone): five tabs on ink, PLAY the King medallion in the middle */
+.lk-gamebar {
+  padding-top: 18px;
+}
+.lk-gamebar-ink {
+  display: grid;
+  grid-template-columns: repeat(var(--lk-tabs, 5), 1fr);
+  align-items: end;
+  box-sizing: border-box;
+  min-height: 86px;
+  padding: 0 calc(var(--safe-right) + 6px) calc(var(--safe-bottom) + 10px)
+    calc(var(--safe-left) + 6px);
+  border-radius: 18px 18px 0 0;
+  background: var(--ink);
+}
+.lk-gamebar[data-tabs="2"] .lk-gamebar-ink {
+  --lk-tabs: 2;
+}
+.lk-tab {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper);
+  cursor: pointer;
+}
+.lk-tab-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
+  border-radius: 12px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1;
+}
+.lk-tab.lk-on .lk-tab-plate {
+  width: 70px;
+  height: 74px;
+  margin-bottom: 4px;
+  border: 3px solid var(--paper);
+  background: var(--wood);
+  color: var(--ink);
+  font-size: 17px;
+  box-shadow: 0 4px 0 #000;
+}
+.lk-tab-word {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lk-tab-art,
+.lk-tab-face {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+.lk-tab.lk-on :is(.lk-tab-art, .lk-tab-face) {
+  width: 44px;
+  height: 44px;
+}
+.lk-tab-face,
+.lk-wtab .lk-tab-face {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.lk-tab-play .lk-tab-plate,
+.lk-tab-play.lk-on .lk-tab-plate {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 4px 0 #000;
+}
+.lk-tab-play.lk-on .lk-tab-plate {
+  box-shadow:
+    0 0 0 4px var(--marigold),
+    0 5px 0 4px #000;
+}
+.lk-tab-king {
+  display: block;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+}
+.lk-tab:focus-visible .lk-tab-plate,
+.lk-wtab:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+/* the wide bar: the logo, the tabs in an ink pill, the chips, the gear */
+.lk-widebar {
+  gap: 14px;
+  padding: 10px calc(var(--safe-right) + 20px) 10px
+    calc(var(--safe-left) + 20px);
+}
+.lk-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 0 8px;
+  border-radius: 32px;
+  background: var(--ink);
+  box-shadow: 0 4px 0 #000;
+}
+.lk-wtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 50px;
+  padding: 0 16px 0 8px;
+  border: 3px solid transparent;
+  border-radius: 25px;
+  background: transparent;
+  color: var(--paper);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lk-wtab-play {
+  padding: 0 18px 0 4px;
+}
+.lk-wtab.lk-on {
+  border-color: var(--paper);
+  background: var(--wood);
+  color: var(--ink);
+}
+.lk-wtab > span {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lk-wtab .lk-tab-art,
+.lk-wtab .lk-tab-face {
+  width: 36px;
+  height: 36px;
+}
+.lk-wtab .lk-tab-king {
+  width: 44px;
+  height: 44px;
+}
+.lk-wtab .lk-pitch-art {
+  width: 24px;
+  height: 36px;
+}
+
+/* PLAY: the Park behind, a word from the King, the Backyard card and three ways more */
+.lk-play-host {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.lk-play {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 12px calc(var(--safe-right) + 16px) 16px
+    calc(var(--safe-left) + 16px);
+}
+.lk-bubble {
+  position: relative;
+  align-self: center;
+  margin: 6vh 0 0;
+  padding: 10px 16px;
+  border: var(--line) solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 22px;
+  line-height: 1.1;
+  text-align: center;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.lk-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -12px;
+  width: 16px;
+  height: 16px;
+  border: solid var(--ink);
+  border-width: 0 var(--line) var(--line) 0;
+  background: var(--paper);
+  transform: translateX(-50%) rotate(45deg);
+}
+.lk-play-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(480px, 100%);
+  margin: auto auto 0;
+  padding-top: 24px;
+}
+.lk-backyard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.lk-backyard-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lk-backyard-bot {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.lk-backyard-words {
+  flex: 1;
+  min-width: 0;
+}
+.lk-backyard-words h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1;
+}
+.lk-backyard-words p {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.lk-change {
+  flex: none;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.lk-backyard .lk-big-xl {
+  border-radius: var(--radius-control);
+}
+.lk-chipline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.lk-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lk-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.lk-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: 88px;
+  padding: 10px 6px;
+  border: var(--line) solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.lk-tile b {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1.05;
+}
+.lk-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lk-tile-line {
+  display: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+.lk-tile-icon {
+  flex: none;
+}
+/* wide: the hello as a pop title at the top left, the Backyard card at the bottom
+   left, the three ways in a column at the bottom right */
+.lk-wide .lk-play {
+  position: relative;
+  display: block;
+  padding: 0;
+}
+.lk-wide .lk-play > .lk-pop {
+  position: absolute;
+  top: 28px;
+  left: calc(var(--safe-left) + 40px);
+  right: 40px;
+}
+.lk-wide .lk-play-main {
+  position: absolute;
+  left: calc(var(--safe-left) + 40px);
+  right: calc(var(--safe-right) + 40px);
+  bottom: calc(var(--safe-bottom) + 40px);
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+.lk-wide .lk-backyard {
+  width: 420px;
+  padding: 18px;
+  border-radius: 14px;
+}
+.lk-wide .lk-backyard .lk-big-xl {
+  min-height: 72px;
+  font-size: 34px;
+}
+.lk-wide .lk-tiles {
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+}
+.lk-wide .lk-tile {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 14px;
+  text-align: left;
+  background: #fff;
+}
+.lk-wide .lk-tile-line {
+  display: block;
+}
+
+/* Pitches: Pick a pitch in the middle, its title on the sky over the paper's top */
+.lk-host .pick {
+  padding: 0 calc(var(--safe-right) + 18px) calc(var(--safe-bottom) + 14px)
+    calc(var(--safe-left) + 18px);
+  background: var(--paper);
+}
+.lk-host .pick-head {
+  position: relative;
+  box-sizing: border-box;
+  width: auto;
+  margin: 0 calc(-18px - var(--safe-right)) 0 calc(-18px - var(--safe-left));
+  padding: 6px 16px 32px;
+  background: #9ecdec;
+}
+.lk-host .pick-head::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 16px;
+  border-top: var(--line) solid var(--ink);
+  border-radius: 18px 18px 0 0;
+  background: var(--paper);
+}
+.lk-host .pick-title {
+  width: min(680px, 100%);
+  margin-inline: auto;
+  color: var(--paper);
+  font-size: 44px;
+  text-shadow:
+    3px 0 var(--ink),
+    -3px 0 var(--ink),
+    0 3px var(--ink),
+    0 -3px var(--ink),
+    2px 2px var(--ink),
+    -2px -2px var(--ink),
+    2px -2px var(--ink),
+    -2px 2px var(--ink),
+    4px 5px 0 var(--ink);
 }

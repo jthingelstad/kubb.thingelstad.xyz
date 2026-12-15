@@ -13,10 +13,11 @@
 // EVERYWHERE, DOWNLOAD MY DATA and DELETE ACCOUNT (src/ui/account.js accountSection).
 // Signing out or deleting the account closes it.
 //
-//   openProfilePage(root, { section, first, onClose, reopen })
+//   openProfilePage(root, { section, first, onClose, reopen, tab })
 //     section  accountSection's answer (src/ui/account.js): its `top` and `tail`
 //     first    a first sign-in from the head: once the account shows with no card, the
 //              card editor opens over the page (the SignIn board's step 3)
+//     tab      the new look's You tab: no BACK, no history entry, no slide
 //   -> { el, close }
 import { youSheet } from "./you.js";
 
@@ -27,14 +28,16 @@ export const PROFILE_TEXT = {
 
 export function openProfilePage(
   root,
-  { section, first = false, onClose = null, reopen },
+  { section, first = false, onClose = null, reopen, tab = false },
 ) {
   let stop = null;
   const sheet = youSheet(root, {
     kicker: PROFILE_TEXT.kicker,
-    close: [PROFILE_TEXT.back, "profile-back"],
+    // as the You tab of the new look (src/ui/look/shell.js) the tab bar leaves it
+    close: tab ? [null, null] : [PROFILE_TEXT.back, "profile-back"],
     test: "profile-page",
     page: reopen,
+    tab,
     body: [section.top, section.tail],
     onClose: (why) => {
       stop?.();

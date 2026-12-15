@@ -1,137 +1,76 @@
 // Who is signed in, on the game's home (Jamie, 2026-12-09: "I want sign in status to be
-// visible on the main screen not hidden in options"). Alone at the right of Pick a
-// pitch's title, with no box (web 3.0.14; Jamie, 2026-12-11: "Settings and Profile don't
-// need boxes around them"), while accounts are on:
+// visible on the main screen not hidden in options"). Since the tabs (web 3.1.1,
+// src/ui/look/shell.jsx) the bars draw it: SIGN IN in the top bar signed out, your face
+// and name as the You tab signed in, and the chips beside the gear. This is the account
+// half they draw from, while accounts are on:
 //
-//   signed in, with a card   the card's avatar and the whole name, opening Your profile,
-//                            a page of its own (src/ui/profile-page.js; Jamie, 2026-12-11)
-//   signed in, no card       MAKE YOUR PROFILE, the same page
-//   signed out               Sign in, a plain link that opens the sign-in sheet over the home; once
-//                            signed in the status is drawn again, and a first sign-in
-//                            goes on to the profile page and its card editor
+//   const acct = await mountHomeAccount({ api, turnstile, root, openProfile, onAccount })
+//   acct.signIn()      the sign-in sheet over the home; once signed in onAccount hears
+//                      it, and a first sign-in goes on to the profile and its editor
+//   acct.set(account)  the account changed elsewhere (the profile page)
+//   acct.account()     the account (null signed out; undefined while not known)
 //
-// Settings is the gear in the row below, beside NEW PITCH, for every player.
-//
-// Until the api answers nothing shows, and an api that does not answer leaves it hidden:
-// the home never waits on it. The email address is never shown here (it is on the profile).
-import { h, clear } from "./dom.js";
-import { avatarImg } from "./art.js";
+// Until the api answers nothing is said, and an api that does not answer leaves the
+// home as a guest's: it never waits on it. The email address is never shown on the home.
 import { ACCOUNT_TEXT, openSignIn } from "./account.js";
 
 export const HOME_ACCOUNT_TEXT = {
   signIn: "Sign in",
   makeCard: "MAKE YOUR PROFILE",
-  makeCardShort: "PROFILE",
-  // read by a screen reader for the signed-in link
+  // read by a screen reader for the signed-in face
   signedIn: (name) => `Signed in as ${name}. Your profile`,
   signedInNoCard: "Signed in. Make your profile",
 };
 
+// The bars' account state from an account: "unknown" (not heard), "out", "in" (with a
+// profile) or "no-card" (signed in, no profile yet), with the profile's name and avatar
+export function whoFrom(account) {
+  if (account === undefined) return { state: "unknown" };
+  if (account === null) return { state: "out" };
+  const card = account.card ?? null;
+  if (!card) return { state: "no-card" };
+  return { state: "in", name: card.name, king: card.king };
+}
+
 export async function mountHomeAccount({
-  el,
   api,
   turnstile = null,
   root,
-  // openProfile(account, { first }): Your profile's page
+  // openProfile(account, { first }): Your profile (the You tab)
   openProfile = null,
   // hears the account each time it is known: null signed out, else the account
   onAccount = null,
 }) {
-  if (!el || !api) return null;
+  if (!api) return null;
   let account;
-
-  function draw() {
-    clear(el);
-    if (account === undefined) {
-      el.hidden = true;
-      return;
-    }
-    el.hidden = false;
-    onAccount?.(account);
-    if (account === null) {
-      el.dataset.state = "out";
-      el.append(
-        h(
-          "button.home-signin",
-          {
-            type: "button",
-            "data-test": "home-signin",
-            onclick: () =>
-              openSignIn(root, {
-                api,
-                turnstile,
-                onSignedIn: (acc) => {
-                  account = acc ?? null;
-                  draw();
-                  // a first sign-in goes on to make the profile, on its page
-                  if (account && !account.card)
-                    openProfile?.(account, { first: true });
-                },
-              }),
-          },
-          HOME_ACCOUNT_TEXT.signIn,
-        ),
-      );
-      return;
-    }
-    const card = account.card ?? null;
-    el.dataset.state = card ? "in" : "no-card";
-    if (!card) {
-      el.append(
-        h(
-          "button.home-signin",
-          {
-            type: "button",
-            onclick: () => openProfile?.(account),
-            "data-test": "home-make-card",
-            "aria-label": HOME_ACCOUNT_TEXT.signedInNoCard,
-          },
-          // a phone shows the short word, so the head's title stays on one line
-          h("span.home-make-long", HOME_ACCOUNT_TEXT.makeCard),
-          h("span.home-make-short", HOME_ACCOUNT_TEXT.makeCardShort),
-        ),
-      );
-      return;
-    }
-    const king = avatarImg(card.king, 34);
-    king.classList.add("home-account-king");
-    king.setAttribute("aria-hidden", "true");
-    el.append(
-      h(
-        "button.home-account-card",
-        {
-          type: "button",
-          onclick: () => openProfile?.(account),
-          "data-test": "home-account-card",
-          "aria-label": HOME_ACCOUNT_TEXT.signedIn(card.name),
+  const tell = () => onAccount?.(account);
+  const acct = {
+    account: () => account,
+    set(next) {
+      account = next ?? null;
+      tell();
+    },
+    signIn() {
+      openSignIn(root, {
+        api,
+        turnstile,
+        onSignedIn: (acc) => {
+          account = acc ?? null;
+          tell();
+          // a first sign-in goes on to make the profile
+          if (account && !account.card) openProfile?.(account, { first: true });
         },
-        king,
-        h(
-          "span.home-account-name",
-          { "data-test": "home-account-name" },
-          // the whole name, which flows into the room the title leaves (an ellipsis
-          // only for a very long one, public/game.css)
-          card.name,
-        ),
-      ),
-    );
-  }
-
-  draw();
+      });
+    },
+  };
   try {
     account = (await api.me()) ?? null;
   } catch {
     // no answer: say nothing rather than something wrong
-    return { el, account: () => undefined, set };
+    return acct;
   }
-  draw();
-  return { el, account: () => account, set };
-  // the account changed elsewhere (signed out or deleted on the profile page, a
-  // profile saved there)
-  function set(next) {
-    account = next ?? null;
-    draw();
-  }
+  tell();
+  return acct;
 }
 
 // the words Settings uses for the same states, kept in step (tests/ui)

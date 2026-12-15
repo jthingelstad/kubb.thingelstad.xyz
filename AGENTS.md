@@ -264,8 +264,8 @@ api judges each (`backend/api/typed-names.mjs`: the engine's shape rules, a word
 Claude Haiku) before it is kept (API.md "Typed names"). Signed in with a profile, the
 player's own name in this page is the profile's, with no name picker anywhere
 (`src/game/profile.js`; docs/CLIENT.md "Your name, signed in"); the device's generated
-name is the guest's. Your profile and Settings are two pages (web 3.0.8): the face on
-Pick a pitch's head opens the profile, the gear Settings, for every player.
+name is the guest's. Your profile and Settings are two pages (web 3.0.8): the You tab
+opens the profile, the gear in the top bar Settings, for every player (web 3.1.1).
 
 ## The game in the browser
 

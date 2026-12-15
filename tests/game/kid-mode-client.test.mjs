@@ -35,7 +35,7 @@ browserTest("Pick a pitch has no KID MODE", async () => {
   const ctx = await env.browser.newContext({ ...VIEWPORTS.desktop });
   const page = await ctx.newPage();
   try {
-    await page.goto(`${env.base}/play/`);
+    await page.goto(`${env.base}/play/#pitches`);
     await page.waitForFunction(() => document.body.dataset.ready === "1");
     await page.waitForSelector("[data-test=pick-backyard]");
     assert.equal(await page.locator("[data-test=home-kid]").count(), 0);

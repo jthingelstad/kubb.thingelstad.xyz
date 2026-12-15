@@ -460,6 +460,10 @@ function pushPage(reopen, close) {
 // body and foot, and an entry in the browser's history, so its back closes it as the
 // head's word does, and what opened it is as it was (the list at its scroll and
 // filter). Nothing outside it to tap.
+//
+// `tab`: the page is a tab's screen in the new look (src/ui/look/shell.js): drawn as a
+// page, but it neither slides nor takes a history entry; the tab bar opens and closes
+// it (docs/CLIENT.md "The new look").
 export function youSheet(
   root,
   {
@@ -474,8 +478,10 @@ export function youSheet(
     onClose = null,
     role = "dialog",
     page = false,
+    tab = false,
   },
 ) {
+  if (tab) page = page || true;
   const opener = document.activeElement;
   const top = h(
     "div.you-sheet-head",
@@ -497,8 +503,8 @@ export function youSheet(
   const el = h(
     "div.you-sheet",
     {
-      role,
-      "aria-modal": "true",
+      role: tab ? "region" : role,
+      ...(tab ? {} : { "aria-modal": "true" }),
       "data-test": test,
       ...(labelledBy ? { "aria-labelledby": labelledBy } : {}),
     },
@@ -507,13 +513,14 @@ export function youSheet(
     footEl,
   );
   if (page) el.classList.add("you-page");
+  if (tab) el.classList.add("you-tab");
   const scrim = h(
     `div.scrim.player-scrim.you-scrim${page ? ".you-page-scrim" : ""}`,
     el,
   );
   const quieted = [...root.children].filter((c) => !c.inert);
   let closed = false;
-  const tracked = page && globalThis.history?.pushState;
+  const tracked = page && !tab && globalThis.history?.pushState;
   if (tracked) pushPage(page, close);
   function close(why = "close") {
     if (closed) return;
@@ -526,7 +533,7 @@ export function youSheet(
     if (page) closeAbove();
     for (const c of quieted) c.inert = false;
     // a page slides out to the right (src/ui/push.js); a sheet just goes
-    if (page) slide(() => scrim.remove(), { back: true });
+    if (page && !tab) slide(() => scrim.remove(), { back: true });
     else scrim.remove();
     onClose?.(why);
     if (opener && opener !== document.body && opener.isConnected)
@@ -544,7 +551,8 @@ export function youSheet(
   }
   scrim.closeLayer = (why) => close(why);
   const onKey = (e) => {
-    if (e.key !== "Escape") return;
+    // a tab's screen stays until another tab is picked
+    if (e.key !== "Escape" || tab) return;
     // only the sheet on top: a picker or confirm opened over this one (the scene
     // picker from CHANGE SCENE, a confirm) takes its own Escape first
     const tops = [...document.querySelectorAll(".scrim:not([hidden])")];
@@ -562,7 +570,7 @@ export function youSheet(
       el.querySelector("[data-default]")?.focus({ preventScroll: true }),
     );
   // a page slides in from the right, what was there moving left (src/ui/push.js)
-  if (page)
+  if (page && !tab)
     slide(() => {
       if (!closed) root.append(scrim);
     }).then(focus);

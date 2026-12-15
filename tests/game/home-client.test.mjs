@@ -147,7 +147,7 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
       page.on("request", (r) => {
         if (r.method() === "POST") posted.push(new URL(r.url()).pathname);
       });
-      await page.goto(`${env.base}/play/?nohowto=1`);
+      await page.goto(`${env.base}/play/?nohowto=1#pitches`);
       // the frame is the page's own: no logo, NEW PITCH, the field, the filters, Backyard
       for (const t of [
         "pick-new",
@@ -165,7 +165,7 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
         "Playing now",
         "Need players",
       ]);
-      // a guest's way to Settings (the throw, sound, Sign in): the gear beside NEW PITCH
+      // a guest's way to Settings (the throw, sound, Sign in): the gear in the bar
       const gear = page.locator("[data-test=home-settings]");
       assert.ok(await gear.isVisible(), `${view}: the gear`);
       assert.equal(await gear.getAttribute("href"), "/settings/");
@@ -256,7 +256,7 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
     const ctx = await env.browser.newContext({ ...VIEWPORTS.portrait });
     const page = await ctx.newPage();
     const asked = await mockList(page, answerAll);
-    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.goto(`${env.base}/play/?nohowto=1#pitches`);
     await page.waitForSelector("[data-test=pick-row]");
     // Need players, empty: one line why, then the house pitches; no Backyard there
     await page.click("[data-test=pick-filter-need]");
@@ -329,14 +329,14 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
       () => document.querySelectorAll("[data-test=pick-row]").length === 1,
     );
     await page.waitForTimeout(200);
-    assert.match(page.url(), /\/play\/\?nohowto=1$/);
+    assert.match(page.url(), /\/play\/\?nohowto=1#pitches$/);
     // a #tag goes to its page; a code joins
     await page.fill("[data-test=pick-field]", "#k7qm3rxt");
     await Promise.all([
       page.waitForURL(/\/t\/K7QM3RXT$/),
       page.press("[data-test=pick-field]", "Enter"),
     ]);
-    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.goto(`${env.base}/play/?nohowto=1#pitches`);
     await page.waitForSelector("[data-test=pick-row]");
     await page.fill("[data-test=pick-field]", `${env.base}/p/abcdefgh2345?x=1`);
     await Promise.all([
@@ -356,7 +356,7 @@ test("Pick a pitch: the api down keeps the Backyard; TRY AGAIN; offline dims the
     const page = await ctx.newPage();
     let down = true;
     await mockList(page, (q) => (down ? "abort" : answerAll(q)));
-    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.goto(`${env.base}/play/?nohowto=1#pitches`);
     await page.waitForSelector("[data-test=pick-failed]");
     assert.match(
       await page.textContent("[data-test=pick-failed]"),
@@ -368,7 +368,7 @@ test("Pick a pitch: the api down keeps the Backyard; TRY AGAIN; offline dims the
     await page.press("[data-test=pick-field]", "Enter");
     await page.waitForTimeout(600);
     await page.waitForSelector("[data-test=pick-failed]");
-    assert.match(page.url(), /\/play\/\?nohowto=1$/);
+    assert.match(page.url(), /\/play\/\?nohowto=1#pitches$/);
     await page.fill("[data-test=pick-field]", "");
     down = false;
     await page.click("[data-test=pick-try-again]");
@@ -397,7 +397,7 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
     const ctx = await env.browser.newContext({ ...VIEWPORTS.portrait });
     const page = await ctx.newPage();
     await mockList(page, answerAll);
-    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.goto(`${env.base}/play/?nohowto=1#pitches`);
     await page.waitForSelector("[data-test=pick-row]");
     assert.match(
       await page.textContent("[data-backyard-line]"),
@@ -419,7 +419,7 @@ test("the Backyard: PLAY starts at once; the row opens the lobby; ADD A BOT make
       () => localStorage.getItem("kubb:soloMatch") !== null,
     );
     // the row: the Backyard lobby, kept from that match
-    await page.goto(`${env.base}/play/?nohowto=1`);
+    await page.goto(`${env.base}/play/?nohowto=1#pitches`);
     assert.match(
       await page.textContent("[data-test=pick-backyard]"),
       /Park · you vs Beginner Bot/,
@@ -548,6 +548,7 @@ test("Forward restores Settings and the guide keeps focus over a rotating Backya
     await page.waitForFunction(
       () => history.state?.youDocument !== performance.timeOrigin,
     );
+    await page.click("[data-test=tab-pitches]");
     await page.click("[data-test=pick-backyard-open]");
     await page.waitForSelector("[data-test=howto-next]:focus");
     for (const key of ["Tab", "Shift+Tab", "Tab", "Tab"]) {
@@ -585,7 +586,8 @@ test("cold home plays once over a working list and fades the whole frame", async
     await page.goto(env.base + "/play/");
     const intro = page.locator("dialog.opening.playing");
     await intro.waitFor({ timeout: 2000 });
-    await page.getByText("Kelp Cove").first().waitFor();
+    // the list loads behind PLAY, the first tab
+    await page.getByText("Kelp Cove").first().waitFor({ state: "attached" });
     assert.ok(asked.length);
     const check = await intro.evaluate((el) => {
       const animation = el.getAnimations()[0];
@@ -600,6 +602,8 @@ test("cold home plays once over a working list and fades the whole frame", async
     });
     assert.deepEqual(check, [true, 1200, 300, "0", 390]);
     await intro.waitFor({ state: "detached", timeout: 4500 });
+    assert.ok(await page.locator("[data-test=look-play]").isVisible());
+    await page.click("[data-test=tab-pitches]");
     await page.locator("[data-test=pick-field]").fill("Kelp");
     await page.reload();
     assert.equal(await page.locator("dialog.opening").count(), 0);
@@ -617,10 +621,17 @@ test("a skipped, unavailable or reduced motion opening lets home through", async
         reducedMotion: entry === "reduced" ? "reduce" : "no-preference",
       });
       await mockList(page, answerAll);
-      let requests = 0;
-      await page.route("**/art/opening.png", (r) => {
-        requests++;
-        return entry === "missing" ? r.abort() : r.continue();
+      await page.route("**/art/opening.png", (r) =>
+        entry === "missing" ? r.abort() : r.continue(),
+      );
+      // the top bar draws the same logo (web 3.1.1), so count the opening itself
+      await page.addInitScript(() => {
+        window.__opened = 0;
+        new MutationObserver((list) => {
+          for (const m of list)
+            for (const n of m.addedNodes)
+              if (n.matches?.("dialog.opening")) window.__opened++;
+        }).observe(document, { childList: true, subtree: true });
       });
       if (entry === "return") await page.goto(env.base + "/settings/");
       await page.goto(env.base + "/play/");
@@ -629,7 +640,12 @@ test("a skipped, unavailable or reduced motion opening lets home through", async
       await page
         .locator("dialog.opening")
         .waitFor({ state: "detached", timeout: 1800 });
-      assert.equal(requests, entry === "reduced" || entry === "return" ? 0 : 1);
+      assert.equal(
+        await page.evaluate(() => window.__opened),
+        entry === "reduced" || entry === "return" ? 0 : 1,
+        entry,
+      );
+      await page.click("[data-test=tab-pitches]");
       await page.locator("[data-test=pick-field]").fill("Kelp");
       await page.close();
     }

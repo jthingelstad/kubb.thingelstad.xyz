@@ -74,7 +74,7 @@ import { enginesChanged } from "./site/release.js";
 import { startEmbed, embedCode } from "./embed/embed.js";
 import { gameInHash } from "./replay/games.js";
 import { mountYourGames } from "./ui/your-games.js";
-import { mountPickPitch } from "./ui/pick-pitch.js";
+import { mountPickPitch, backyardLine } from "./ui/pick-pitch.js";
 import { openPitchCard } from "./ui/pitch-card.js";
 import { findingApi, houseNames } from "./net/finding.js";
 import {
@@ -104,11 +104,11 @@ import { goTo, guardLeave, inPlay, reload } from "./game/leave-guard.js";
 import { resendGame } from "./net/record.js";
 import { takeOldStorage } from "./net/handoff.js";
 import { takeServedLook } from "./render/look.js";
-import { loadBadgeList } from "./net/badge-list.js";
+import { loadBadgeList, badgeList } from "./net/badge-list.js";
 import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
-import { chipsApi } from "./net/chips.js";
+import { chipsApi, chipsShown } from "./net/chips.js";
 import { emotesApi } from "./net/emotes.js";
 import {
   badgesOnCard,
@@ -124,7 +124,12 @@ import { accountSection, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
 import { bootTvSignIn } from "./ui/tv-signin.js";
-import { mountHomeAccount } from "./ui/home-account.js";
+import { mountHomeAccount, whoFrom } from "./ui/home-account.js";
+import { mountShell } from "./ui/look/shell.jsx";
+import { tabsFor } from "./ui/look/bars.jsx";
+import { WIDE_QUERY } from "./ui/wide.js";
+import { makePitchCode } from "./net/pitch-client.js";
+import { openEmoteShop } from "./ui/emotes.js";
 import {
   loadProfile,
   onProfile,
@@ -620,8 +625,7 @@ async function bootHome() {
         sceneName: (id) => sceneName(id) ?? id,
         saved: solo,
         level: solo?.computer ?? null,
-        onSignIn: () =>
-          document.querySelector("[data-test=home-signin]")?.click(),
+        onSignIn: () => acct?.signIn(),
         openCard: (row) =>
           openPitchCard(ui, {
             code: row.code,
@@ -632,68 +636,174 @@ async function bootHome() {
           }),
       })
     : null;
-  // who is signed in, beside NEW PITCH (src/ui/home-account.js), while accounts are on;
-  // signed out, Yours, Following and Played on ask to sign in
+  // The tabs (src/ui/look/shell.jsx; web 3.1.1, Jamie 2026-12-14: "Just build it for
+  // everyone."): PLAY first, over the Park at rest; Pick a pitch is the Pitches tab, and
+  // #pitches (or #games, Your games over it) opens on it. The bars carry who is signed
+  // in, the chips and the gear.
+  const pitchQuery = (q) => `?${q}${carry ? `&${carry}` : ""}`;
+  let acct = null;
+  let account; // undefined until the api answers
+  let earned = null; // the chips call's answer
+  const openProfileTab = async (host, { onClose, first = false } = {}) => {
+    const eng = await engineReady;
+    const names = eng ? namesOf(eng) : null;
+    let page = null;
+    const showProfile = (first = false) => {
+      const section = accountRows(eng, names, (a) => {
+        acct?.set(a);
+      })(prefsDevice(prefs, names));
+      if (!section) return null;
+      page = openProfilePage(host, {
+        section,
+        first,
+        tab: true,
+        onClose,
+        reopen: showProfile,
+      });
+      return page;
+    };
+    return showProfile(first);
+  };
+  const shell = mountShell(ui, {
+    pick: root,
+    start:
+      location.hash === "#pitches" || location.hash === "#games"
+        ? "pitches"
+        : "play",
+    wideQuery: WIDE_QUERY,
+    pitchHref: (q) => `/p/${makePitchCode()}${pitchQuery(q)}`,
+    park: (canvas) =>
+      requestAnimationFrame(() => openingPark(canvas, { still: true })),
+    signIn: () => acct?.signIn(),
+    openSettings: (host, { onClose }) => {
+      let sheet = null;
+      let closed = false;
+      engineReady.then((eng) => {
+        if (closed) return;
+        sheet = openSettingsOver(host, {
+          names: eng ? namesOf(eng) : null,
+          release: config.release?.text ? { text: config.release.text } : null,
+          onClose: (why) => {
+            closed = true;
+            onClose?.(why);
+          },
+        });
+      });
+      return {
+        close: (why) => {
+          closed = true;
+          sheet?.close(why);
+        },
+      };
+    },
+    open: {
+      you: openProfileTab,
+      badges: async (host, { onClose }) => {
+        const [mine, eng] = await Promise.all([
+          badgesApi({ base: apiUrl() }).mine(),
+          engineReady,
+          loadBadgeList(),
+        ]);
+        let defs = null;
+        try {
+          const r = eng?.call("badges.list", {}) ?? null;
+          defs = r?.badges ? r : (r?.value ?? null);
+        } catch {
+          defs = null;
+        }
+        const list = badgeList(defs);
+        if (!mine || !list) return null;
+        return openBadges(host, { list, mine, inTab: true, onClose });
+      },
+      locker: (host, { onClose }) =>
+        openEmoteShop(host, {
+          api: emotesApi({ base: apiUrl() }),
+          inTab: true,
+          onClose,
+          onChanged: (_mine, { bought } = {}) => {
+            if (bought) loadChips();
+          },
+        }),
+    },
+  });
+  const who = () => whoFrom(account);
+  // the tabs there are: Locker and Badges with their switches (chips shown as the
+  // profile shows them, src/net/chips.js chipsShown)
+  const tabsNow = () =>
+    tabsFor(who().state).filter(
+      (id) =>
+        (id !== "badges" || socialOn("badges")) &&
+        (id !== "locker" ||
+          (socialOn("badges") &&
+            chipsShown(earned, socialOn("chips")) &&
+            (socialOn("emotes") || earned?.preview === true))),
+    );
+  const showWho = () =>
+    shell.set({
+      who: who(),
+      chips: chipsShown(earned, socialOn("chips"))
+        ? (earned.balance ?? 0)
+        : null,
+      today: chipsShown(earned, socialOn("chips"))
+        ? (earned.today ?? null)
+        : null,
+      tabs: tabsNow(),
+    });
+  let chipsAsked = 0;
+  async function loadChips() {
+    const asked = ++chipsAsked;
+    if (!account || !socialOn("badges")) {
+      earned = null;
+      showWho();
+      return;
+    }
+    try {
+      const answer = await chipsApi({ base: apiUrl() }).mine();
+      if (asked === chipsAsked) earned = answer ?? null;
+    } catch {
+      /* no answer: the bars show no chips */
+    }
+    if (asked === chipsAsked) showWho();
+  }
+  const backyard = () => ({
+    line: backyardLine(solo, (id) => sceneName(id) ?? id),
+    level: solo?.computer ?? "club",
+  });
+  shell.set({ solo: backyard() });
+  addEventListener("hashchange", () => {
+    const want = location.hash === "#games" || location.hash === "#pitches";
+    if (want && shell.tab() !== "pitches") shell.show("pitches");
+  });
+  // who is signed in (src/ui/home-account.js), while accounts are on; signed out,
+  // Yours, Following and Played on ask to sign in
   socialReady().then(() => {
     accountsOn = socialOn("accounts") && !!apiUrl();
     if (!accountsOn) {
-      document.querySelector("[data-home-account]")?.setAttribute("hidden", "");
       pick?.setSignedIn(false);
       return;
     }
     const heard = (a) => {
-      setProfile(a ?? null);
-      pick?.setSignedIn(!!a);
-      gamesShow(a ?? null);
+      const was = account;
+      account = a ?? null;
+      setProfile(account);
+      pick?.setSignedIn(!!account);
+      gamesShow(account);
+      if (!was !== !account || was?.id !== account?.id) earned = null;
+      showWho();
+      loadChips();
     };
-    // your face opens Your profile, a page of its own over the list (Jamie,
-    // 2026-12-11: "your profile and the game settings should be two diff things");
-    // the gear to Settings stays for every player
-    const opening = { now: false };
-    const openProfile = async (_account, { first = false } = {}) => {
-      if (opening.now) return;
-      opening.now = true;
-      try {
-        const eng = await engineReady;
-        const names = eng ? namesOf(eng) : null;
-        const showProfile = (first = false) => {
-          const section = accountRows(eng, names, (a) => {
-            chip?.set(a);
-            heard(a);
-          })(prefsDevice(prefs, names));
-          if (section)
-            openProfilePage(ui, { section, first, reopen: showProfile });
-        };
-        showProfile(first);
-      } finally {
-        opening.now = false;
-      }
-    };
-    let chip = null;
     mountHomeAccount({
-      el: document.querySelector("[data-home-account]"),
       api: accountApi({ base: apiUrl() }),
       turnstile: config.turnstile ?? null,
       root: ui,
-      openProfile,
+      // a first sign-in goes on to the You tab and the profile's editor
+      openProfile: (_a, { first = false } = {}) => shell.show("you", { first }),
       onAccount: heard,
     })
-      .then((c) => {
-        chip = c;
+      .then((a) => {
+        acct = a;
       })
       .catch((err) => console.warn("The account status did not show:", err));
-  });
-  // the gear: Settings pushed in as a page over the list (src/ui/settings.js
-  // openSettingsOver), for every player; its /settings/ link stays for a new tab
-  document.querySelector("[data-home-gear]")?.addEventListener("click", (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
-    e.preventDefault();
-    engineReady.then((eng) =>
-      openSettingsOver(ui, {
-        names: eng ? namesOf(eng) : null,
-        release: config.release?.text ? { text: config.release.text } : null,
-      }),
-    );
   });
   // Your games (#games, src/ui/your-games.js): signed in, the account's log; a guest,
   // this device's games of today
@@ -717,7 +827,7 @@ async function bootHome() {
       king: profileKing(),
     }),
     guest: () => guestGamesToday(),
-    onSignIn: () => document.querySelector("[data-test=home-signin]")?.click(),
+    onSignIn: () => acct?.signIn(),
     openPitch: ({ code }) => openCard(code),
     sceneName: (id) => sceneName(id) ?? id,
     backyard: {

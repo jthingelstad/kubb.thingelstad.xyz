@@ -642,6 +642,9 @@ export function openEmoteShop(
     onChanged = null,
     page = true,
     tab = "collection",
+    // the new look's Locker tab (src/ui/look/shell.js): no DONE, no history, no slide
+    inTab = false,
+    onClose = null,
   },
 ) {
   let cat = null;
@@ -671,6 +674,8 @@ export function openEmoteShop(
     test: "emote-shop",
     band: true,
     page,
+    ...(inTab ? { tab: true, close: [null, null] } : {}),
+    onClose,
     head: [h("div.emote-shop-top", balance, tabs.el), said],
   });
   sheet.sheet.classList.add("emote-shop");

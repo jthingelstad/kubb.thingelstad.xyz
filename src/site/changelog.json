@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.1",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "A fresh new look! The game opens on PLAY in the park, with the Backyard one tap away.",
+      "Tabs take you to Pitches and PLAY, and once you sign in, your Locker, Badges and You. Your chips and Settings sit up top."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.0",
     "date": "2026-12-14",
     "engine": "3.1.0",
