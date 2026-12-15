@@ -325,9 +325,11 @@ test("the card's `e`: bit n - 1, least significant first, trailing zero bytes le
     [...Buffer.from(free, "base64url")],
     [0b11111101, 0, 0, 0, 0b00000100],
   );
-  // the last flag (72) is byte 8's top bit
+  // every emote: as many bytes as the highest n needs, so a new emote (n 73 and up)
+  // needs only the catalog (docs/EMOTES.md "Where the art lives")
   const all = ownedBits(EMOTE_CATALOG.emotes.map((e) => e.id));
-  assert.equal(Buffer.from(all, "base64url").length, 9);
+  const top = Math.max(...EMOTE_CATALOG.emotes.map((e) => e.n));
+  assert.equal(Buffer.from(all, "base64url").length, ((top - 1) >> 3) + 1);
   assert.equal(bitsOwned(all).length, EMOTE_CATALOG.emotes.length);
   assert.ok(!/[=+/]/.test(all));
 });
@@ -711,7 +713,10 @@ for (const kind of ["memory", "dynamo"]) {
     });
     const full = await card();
     assert.ok(full.length <= pitchCard.CARD.maxChars);
-    assert.equal(bitsOwned(payloadOf(full).e).length, 72);
+    assert.equal(
+      bitsOwned(payloadOf(full).e).length,
+      EMOTE_CATALOG.emotes.length,
+    );
   });
 
   test(`${kind}: a keep's emotes are counted once, even when the push comes again`, async () => {
