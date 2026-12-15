@@ -182,9 +182,7 @@ export function timedSamples({ back, stop }) {
 // old words).
 export function timedPrompt(stroke, dial) {
   if (stroke.mode === "power")
-    return stroke.phase === "descent"
-      ? "TAP IN THE STRIPES!"
-      : "TAP ON THE SOLID MARK!";
+    return stroke.phase === "descent" ? "POWER" : "RELEASE";
   if (stroke.phase === "swing") return "TAP ON THE SOLID MARK!";
   if (dial?.powerLo != null && stroke.back >= dial.powerLo) {
     return stroke.back > dial.powerHi + 6 ? "EASE OFF ↑" : "LET GO TO SWING!";
@@ -194,8 +192,8 @@ export function timedPrompt(stroke, dial) {
 
 export function timedWords(r, off) {
   if (r.why === "pull") return "PULL FURTHER, THEN LET GO";
-  if (r.why === "late") return "TOO LATE: TAP SOONER";
-  if (r.why === "deep") return "TAP IN THE STRIPES";
+  // labels are one or two words (Jamie, 2026-12-14)
+  if (r.why === "late" || r.why === "deep") return "TOO LATE";
   if (r.why === "early") return "TOO EARLY";
   if (off == null) return null;
   const ms = Math.round(Math.abs(off));

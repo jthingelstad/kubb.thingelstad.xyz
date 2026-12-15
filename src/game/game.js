@@ -2656,7 +2656,7 @@ export class Game {
       last?.words && now - last.at < 3000
         ? last.words
         : this.nudge.throws < 3
-          ? "SWIPE DOWN TO THROW"
+          ? "THROW"
           : null;
     const text = [words, st.distance].filter(Boolean).join(" · ");
     this.meterShown = {
@@ -2750,7 +2750,7 @@ export class Game {
     if (last?.words && performance.now() - last.at < 3000)
       st.prompt = last.words;
     else if (st.prompt === "PULL DOWN ↓" || st.prompt === "WIND BACK")
-      st.prompt = "TAP TO THROW";
+      st.prompt = "THROW";
   }
 
   // ---------- the nudge (src/game/nudge.js) ----------

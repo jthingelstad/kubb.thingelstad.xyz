@@ -53,8 +53,8 @@ const coach = (page) =>
 // the linear meter, so the chip stays down; it still carries the king in the line
 // (king-line-client.test.mjs).
 for (const [kind, words, name] of [
-  ["portrait", "SWIPE DOWN TO THROW", "a phone: the hint at the foot"],
-  ["desktop", "TAP TO THROW", "a wide screen: the bar's own prompt"],
+  ["portrait", "THROW", "a phone: the hint at the foot"],
+  ["desktop", "THROW", "a wide screen: the bar's own prompt"],
 ]) {
   browserTest(
     `a new device is taught by the throw itself: ${name}`,
