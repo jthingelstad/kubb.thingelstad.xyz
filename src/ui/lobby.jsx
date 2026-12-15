@@ -965,6 +965,11 @@ const NEXT = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 export function Seg({ k, choices, value, onPick, labelledBy, off = [] }) {
   const cur = choices.some(([x]) => x === value) ? value : choices[0]?.[0];
   const bar = useRef(null);
+  // the Tab stop: the chosen part, or the first part on when the chosen one is off
+  // (Codex on #474: Sides at 1 v 1 with two on a side)
+  const stop = off.includes(cur)
+    ? (choices.find(([x]) => !off.includes(x))?.[0] ?? cur)
+    : cur;
   function onKey(e) {
     const on = choices.map(([x]) => x).filter((x) => !off.includes(x));
     if (!on.length) return;
@@ -997,7 +1002,7 @@ export function Seg({ k, choices, value, onPick, labelledBy, off = [] }) {
           class="seg-btn"
           role="radio"
           aria-checked={String(x === cur)}
-          tabIndex={x === cur ? 0 : -1}
+          tabIndex={x === stop ? 0 : -1}
           data-value={x}
           disabled={off.includes(x)}
           onClick={() => x !== cur && onPick?.(x)}
