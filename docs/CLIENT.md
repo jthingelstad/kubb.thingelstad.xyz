@@ -196,7 +196,7 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/game/hud.js`                                                                            | `Hud`: the rail (who throws, what, the counts), the verdict flag and chips, the rest distance, SLOW MOTION and WATCH, the advantage, the tray's place, the stand-ins.                                                                                        |
 | `src/game/look-parts.jsx`                                                                    | The score strip's plate (faces, names, pips, the counts for a screen reader), the throw's steps (THROW, POWER, RELEASE) and the hint, Preact components `hud.js` places and renders (web 3.1.8).                                                             |
 | `src/ui/end-chips.jsx`                                                                       | The end card's chips row (what the match paid and the balance), a Preact component `end-card.js` puts in through the bridge (web 3.1.8).                                                                                                                     |
-| `src/game/tray.js`                                                                           | The tray (the 1.0 design): ARC, TILT/SPIN and STAND as plates of one size, opened one at a time; their words and pictures (pure, `tests/game/tray.test.mjs`).                                                                                                |
+| `src/game/tray.js`                                                                           | The tray (the 1.0 design): ARC, TILT/SPIN and STAND as plates of one size, opened one at a time, ARC and TILT/SPIN also set by a slide on the plate; their words, pictures and the slide's scale (pure, `tests/game/tray.test.mjs`).                         |
 | `src/game/plan-sliders.js`                                                                   | The plan's ARC and TILT/SPIN sliders (`PlanSlider`, DOM) and their scales and words (pure, `tests/game/plan-sliders.test.mjs`).                                                                                                                              |
 | `src/game/layout.js`                                                                         | Pure: where the dial (or the linear meter), the tray, the header and the minimap go, the tall-canvas framing (`worldFit`, `stillFit`, `panFor`), and the wide view's box (`wideBox`).                                                                        |
 | `src/game/scenes.js`                                                                         | The client's own cameras for raising and punishment, and the pieces in them.                                                                                                                                                                                 |
@@ -500,8 +500,9 @@ body is throw zone (a tap aims, a drag pulls): `linearFirst` and `inLinearZone` 
 - **Standing**: STAND in the plan, a drag on a picture of the line ("Standing", below).
   Or A/D and W/S, or STAND's arrow keys. There is no WALK.
 - **The plan**: the ARC and TILT (a baton) or SPIN (a kubb) sliders and STAND, each a
-  plate of the tray opened by a tap ("The tray" and "The plan's sliders", below); R/F and
-  Q/E step them without opening anything.
+  plate of the tray opened by a tap ("The tray" and "The plan's sliders", below), and ARC
+  and TILT (SPIN) set by a slide on the plate itself ("A slide on the plate", below); R/F
+  and Q/E step them without opening anything.
 - **Side view** (the engine's plan view: the camera out over the shoulder, the planned arc
   dashed): shown while ARC's plate is open (SIDE VIEW is no longer a button: the 1.0
   design); held Shift peeks; dragging TILT shows it. Starting a throw turns it off (the
@@ -583,6 +584,36 @@ step, unit, scope }` for `arc`, `tilt` and `spin`), and the slider takes any val
   shown while the plate is open. ARC's lane of marks is toward the screen's centre.
 - B still peeks as Shift does (the Playdate's B button) but is not documented on the
   page.
+
+**A slide on the plate** (web 3.1.16; the owner, 2026-12-14: "I'd like to be able to change
+spin, angle, arc without multiple taps. Just slide on it to change angle or spin and same
+with arc?"). ARC's and TILT's (SPIN's) plates in the tray take a slide as well as a tap
+(`src/game/tray.js` `bindSlide`): one stroke, no tap to open or close.
+
+- A press on the plate that moves `SLIDE_SLOP` (8 px) along the control's own way, up or
+  down for ARC, across for TILT and SPIN, is a slide: the plate opens, and from there the
+  knob moves as far as the finger does on the open plate's track (`slideAlong`,
+  `slideTo`), from where it was, never jumping to the finger; letting go closes the plate
+  again if the slide opened it (a plate already open stays open). The open plate stands
+  above or beside the finger, so its header (`ARC 42°`, `TILT 9R`) and the caption read
+  while it moves, and the side view shows while held and the peek after, as a drag on the
+  open slider does.
+- The value is continuous: the engine takes any value in `aim.controls` (`setArc`,
+  `setTilt {deg}`, `setSpin {spin}`; `throw.setTilt`, `throw.setSpin` in
+  `vendor/engine/session/throw.lua` clamp and keep fractions), so the slide does not snap
+  to the marks. Only a match on an engine with no `controls` settles TILT and SPIN on
+  their steps, as before.
+- It is the control's own hold (`PlanSlider` `grab`, `glide`, `letGo`), so the game sees
+  what a drag on the open slider sends (`Game.planSlide`, once a frame). The press stays on
+  the plate's band by pointer capture, with `touch-action: none` there: a slide never aims,
+  pulls or throws on the pitch behind it. A slide the other way (down on TILT) is neither
+  a slide nor a tap: nothing changes and nothing opens.
+- A tap (a press that moved less than the slop) opens and closes the plate as before.
+- Two small arrows on the closed plate's edges, ARC's at its top and foot, TILT's and
+  SPIN's at its sides, show which way it slides (taught on the control, no words). STAND
+  takes no slide (it is hidden with the timed throw).
+- Browser test: `tests/game/tray-slide-client.test.mjs` (a finger in portrait and
+  landscape, the mouse on a desktop).
 
 **Standing** (Jamie, 2026-11-19: "Can you audit the control surface from a broader level
 that would catch these type of odd engagements. It is all a hangover from us starting on

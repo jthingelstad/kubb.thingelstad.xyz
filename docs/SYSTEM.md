@@ -254,6 +254,9 @@ items 5 to 10 and 13). `src/game/layout.js` (`layoutFor`, `barParts`, `railParts
     radius 18. ARC and TILT plates **58 by 48**, 8 px apart, 12 px in from the edge away
     from the bar, a 2 px paper line, the word (Inter 800 11 px) over the value (Londrina
     19 px); the hint 44 px tall between them and the emote button (**56 px** round paper).
+    ARC carries two small paper arrows (8 by 4, 0.55) at its top and foot, TILT and SPIN
+    at their two sides: the way the plate slides. A slide begins **8 px** along that way
+    (`SLIDE_SLOP`) and moves the value as far as the finger on the open plate's track.
   - **Rail** (wide): **280 px** at the throw's edge (**236** on a screen whose short side
     is under 520), 18 px of padding (12 on a phone). Steps at its top (two rows of 30 px
     chips, 6 apart; none under 480 px tall), the bar's box 96 px wide and at most 520

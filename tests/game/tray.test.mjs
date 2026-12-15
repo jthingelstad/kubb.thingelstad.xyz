@@ -4,7 +4,15 @@
 // plan-client.test.mjs's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PLATES, plateWords, platePicture } from "../../src/game/tray.js";
+import {
+  PLATES,
+  SLIDES,
+  SLIDE_SLOP,
+  slideAlong,
+  slideTo,
+  plateWords,
+  platePicture,
+} from "../../src/game/tray.js";
 
 const aim = (over = {}) => ({
   projectile: "baton",
@@ -92,4 +100,27 @@ test("each plate's picture follows its value", () => {
     );
   assert.ok(at(-2) < at(0) && at(0) < at(2));
   assert.equal(at(0), 35);
+});
+
+// A slide on a plate (the owner, 2026-12-14: "Just slide on it"): ARC by up and
+// down, TILT or SPIN across; the knob moves as far as the finger on the track.
+test("ARC and TILT slide on their plates, STAND does not", () => {
+  assert.deepEqual(SLIDES, ["arc", "side"]);
+  assert.equal(SLIDE_SLOP, 8);
+});
+
+test("a slide's travel is along the control's own way", () => {
+  assert.equal(slideAlong("arc", 5, -30), 30, "up is a higher arc");
+  assert.equal(slideAlong("arc", 40, 12), -12);
+  assert.equal(slideAlong("side", -25, 60), -25, "left is left");
+  assert.equal(slideAlong("side", 18, 0), 18);
+});
+
+test("the knob moves as far as the finger, from where it was", () => {
+  assert.equal(slideTo(0.5, 0, 200), 0.5, "no jump at the start");
+  assert.equal(slideTo(0.5, 50, 200), 0.75);
+  assert.equal(slideTo(0.3, -30, 200), 0.15);
+  assert.equal(slideTo(0.9, 100, 200), 1, "held to the track's end");
+  assert.equal(slideTo(0.1, -100, 200), 0);
+  assert.ok(Number.isFinite(slideTo(0.5, 10, 0)), "a hidden track");
 });

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.16",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "Slide on ARC or TILT to set it in one go. Slide up or down for the arc, side to side for tilt or spin, and let go."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.15",
     "date": "2026-12-14",
     "engine": "3.1.0",
