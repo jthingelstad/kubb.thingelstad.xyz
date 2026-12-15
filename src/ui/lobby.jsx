@@ -1,4 +1,4 @@
-// The lobby's screen (web 3.1.3; the redesign's "A pitch with friends" boards LWait,
+// The lobby's screen (web 3.1.4; the redesign's "A pitch with friends" boards LWait,
 // LSeatOpen, LSeatPerson, LSeatBot, LMenu, LOptions, LGuest and LTablet; docs/MULTIPLAYER.md
 // "The lobby"). Drawn from one view, a signal the Lobby class (src/ui/lobby.js) keeps up
 // to date, so someone joining never interrupts a pick:
