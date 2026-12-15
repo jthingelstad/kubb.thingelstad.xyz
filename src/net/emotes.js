@@ -400,6 +400,10 @@ export function createEmoteCatalog({
   return {
     load,
     current: () => good,
+    // Promise<Blob|null>: the animation, fetched once (the preload, src/net/preload.js)
+    blob: blobOf,
+    // Promise<Map|null>: the sound index read against the catalog held now
+    sounds: soundIndex,
     // Promise<ArrayBuffer|null>: the sound's checked bytes (decoded by the player)
     soundOf,
     // { still, anim: Promise<url|null> }: a fresh address for this play

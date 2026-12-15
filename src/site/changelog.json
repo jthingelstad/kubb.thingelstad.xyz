@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.24",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "The game now loads emotes while the opening plays, with a bar to show how far along it is.",
+      "Emotes are kept on your device and only fetched again when their art changes."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.23",
     "date": "2026-12-15",
     "engine": "3.1.1",

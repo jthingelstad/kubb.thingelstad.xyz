@@ -97,6 +97,30 @@ lists them; `art/emotes/README.md` "Emote sound standard" says how they are made
   rewind stops what plays. The embed has no sound setting: it plays emote sounds after a
   press in the frame (which lets the browser start audio), and nothing else.
 
+### Kept on the device
+
+(Jamie, 2026-12-15: "only kind of re-download when there's a change in art or a new emote
+added", with a progress bar on the loading screen.) Every game page but the embed runs the
+preload (`src/net/preload.js`) at start:
+
+- **The ready set**, about 15 MB the first time: the catalog, the sound index (while the
+  game's sound is on), every still, every bubble, the button and the chip icons, and the
+  free eight's animations and sounds. Its progress, by bytes, goes out as the
+  `kubb:preload` event (the latest on `window.__kubbPreload`); the opening
+  (`public/js/opening.js`) draws it as a thin line under its words and holds its last
+  frame until the set is in, at most 6 seconds more. A tap skips; every failure counts as
+  done, so a device offline starts as before. The favorites follow when the account's
+  answer comes (`prefetchQuick`).
+- **The Wi-Fi fill**: then every other animation (and sound), one at a time, only on
+  Wi-Fi or a cable as the browser says, never with Save-Data, and where the browser does
+  not say (Safari) only on a computer (`mayFill`); and only with the service worker
+  keeping what is fetched.
+- **Kept across deploys**: the service worker keeps content-addressed animations, sounds
+  and stills in `emotes-v1`, a cache of its own that a new build leaves alone (a build's
+  own cache, `kubb-<version>`, goes with the build). A file is fetched once, and again
+  only under a new name, when its art changes. Each catalog read prunes the cache to the
+  files it and the index name (`pruneArt`; the sounds only with the index in hand).
+
 ### Where the art lives
 
 The catalog, the sound index, the stills, the bubbles, the button and the chip icons are

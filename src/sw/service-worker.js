@@ -17,11 +17,19 @@
 //                           page; solo and watch play offline, a shared pitch says
 //                           it needs the internet (src/main.js).
 //   a cached file           from the cache
+//   an emote's art          from ART_CACHE, kept across deploys
 //   anything else           the network (the api, the pitch server,
 //                           version.json for src/net/freshness.js, this file)
 const BUILD = /* BUILD */ null;
 const CACHE = `kubb-${BUILD.version}`;
 const PITCH = /^\/p\/[2-9a-hjkmnp-z]{8,24}\/?$/;
+// The emotes' art (docs/EMOTES.md "Kept on the device"): a content-addressed animation,
+// sound or still is kept in a cache of its own that outlives deploys, fetched once and
+// again only when its art changes (a new name). The page prunes it to what the catalog
+// names (src/net/preload.js pruneArt).
+const ART_CACHE = "emotes-v1";
+const KEPT_ART =
+  /^\/art\/emotes\/(animations|sounds|stills)\/[a-z0-9-]+\.[0-9a-f]{12}\.(png|wav)$/;
 const NETWORK_ONLY = new Set([
   "/sw.js",
   "/version.json",
@@ -137,7 +145,18 @@ async function navigate(event) {
   }
 }
 
+async function keptArt(request) {
+  const cache = await caches.open(ART_CACHE);
+  const hit = await cache.match(request, { ignoreSearch: true });
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (response.ok && response.type === "basic")
+    await cache.put(request, response.clone());
+  return response;
+}
+
 async function cachedFile(request) {
+  if (KEPT_ART.test(new URL(request.url).pathname)) return keptArt(request);
   const cache = await caches.open(CACHE);
   const hit = await cache.match(request, { ignoreSearch: true });
   if (hit) return hit;
