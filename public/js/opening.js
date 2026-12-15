@@ -1,5 +1,12 @@
 // Run just before the home markup, independently of the game bundle. The list
 // still loads underneath. If this script is unavailable the list is the page.
+// The home opens on its PLAY tab (src/ui/look/shell.jsx): Pick a pitch, the markup
+// under this, waits hidden until the game's script moves it into its Pitches tab, so it
+// does not flash first (#pitches and #games open on it). Shown anyway after a few
+// seconds when that script never comes (public/game.css .lk-first-play).
+if (!/^#(pitches|games)$/.test(location.hash))
+  document.documentElement.classList.add("lk-first-play");
+
 (() => {
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   try {

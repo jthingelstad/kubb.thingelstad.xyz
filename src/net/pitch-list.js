@@ -82,7 +82,7 @@ const WHY = new Set([
 ]);
 
 export const PICK_WORDS = Object.freeze({
-  title: "Pick a pitch",
+  title: "Pitches",
   newPitch: "New pitch",
   signIn: "Sign in",
   field: "Name, #tag or code",

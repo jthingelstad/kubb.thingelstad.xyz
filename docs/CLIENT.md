@@ -35,6 +35,23 @@ takes the 301. The first time a browser opens a game page
 on play., before anything reads its prefs, it takes the settings it kept on throwingwood.com
 (`src/net/handoff.js`: a hidden frame of throwingwood.com's `/handoff/`, at most 1.5 s, once).
 
+**The tabs** (web 3.1.1, the redesign boards GHome, GPitches, GYou and WHome; Jamie,
+2026-12-14: "Just build it for everyone."). The home is a tab shell (`mountShell`,
+`src/ui/look/shell.jsx`, mounted by `bootHome`): the opening's Park stays behind as a still
+(`openingPark(canvas, {still: true})`), a TopBar (logo, chips, Sign in, the gear to
+Settings) and on a phone a GameBar at the foot (Pitches, Locker, PLAY, Badges, You); only
+the middle scrolls. Where `WIDE_QUERY` matches one WideBar at the top carries both. Signed
+out shows Pitches and PLAY only; Badges and Locker follow their `social` switches. PLAY is
+the first tab: a hello, the Backyard card (CHANGE and PLAY), the day's chip line and three
+tiles (Play a friend, Practice, Watch bots). Pitches is Pick a pitch below (`#pitches`,
+and `#games` still opens Your games over it). You, Badges and Locker open the existing
+profile page, badges board and emote shop in the tab (`tab`/`inTab` options: no history
+entry, no slide, no close of their own; PLAY or another tab closes them). The chips pill
+opens the Locker. The parts are `src/ui/look/parts.jsx` (PopTitle, BigButton,
+RoundButton, Card, icons) and `src/ui/look/bars.jsx` (TopBar, GameBar, WideBar,
+`tabsFor`); `src/ui/home-account.js` is now headless (who is signed in, sign-in, the
+first profile).
+
 **The game's home: Pick a pitch** (web 1.91.0, the 3.0 polish boards "Pitches", "Filters",
 "Backyard" and "Kinds"; it replaced the menu over a computer match, Play online and the
 solo card). play.throwingwood.com/ (built as `/play/`) is a game page, not a reading page.
@@ -49,15 +66,10 @@ Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it
 the first paint and the Backyard works before anything loads; `mountPickPitch`
 (`src/ui/pick-pitch.js`, mounted by `bootHome` in `src/main.js`) fills it. Top to foot:
 
-- **The head** (web 3.0.8, laid out again in web 3.0.14; Jamie, 2026-12-11: "Settings and Profile don't need boxes around them... a better option I think would be to put 'New Pitch' as a button to the right of the search box... Settings could go there too and leave the profile by itself at the top"): two rows. Row 1 is
-  "Pick a pitch" on one line and, alone at the right with no box, your face and whole
-  name, which open Your profile, a page of its own (`src/ui/profile-page.js`); signed out
-  a plain "Sign in" link in its place opens the sign-in sheet (`src/ui/home-account.js`),
-  and a first sign-in goes on to the profile page with the card editor over it. The name
-  takes the room the title leaves; an ellipsis only on a very long one. Row 2 is the one
-  field, then NEW PITCH (`/p/?make=1`: signed in it makes a pitch, signed out a Quick
-  Pitch), the head's only boxed control, then the gear to Settings for every player, a
-  plain icon with a 44 px target. It holds at 390 px wide without wrapping. No logo.
+- **The head** (web 3.1.1): "Pitches" in the sky band, then one row: the field, then NEW
+  PITCH (`/p/?make=1`: signed in it makes a pitch, signed out a Quick Pitch). Your face,
+  Sign in and the gear moved to the tabs' bars (below). It holds at 390 px wide without
+  wrapping. No logo.
 - **Your profile** (`openProfilePage`, `src/ui/profile-page.js`): `youSheet` as a page,
   on the list's paper with no game behind it, "Profile" and BACK in its head and its own
   history entry (the browser's back returns to the list), holding `accountSection`'s
@@ -169,6 +181,9 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/game/draw.js`                                                                           | The renderer's functions the game uses, in one place.                                                                                                                                                                                                        |
 | `src/ui/cards.js`                                                                            | `Cards`: the engine's hand-off, pass and settle as status cues that ask for no tap (naming who acts on a shared pitch), the winner, the Backyard lobby (`options`, through `src/ui/backyard.js`), a plain notice, and the raise and punishment panels.       |
 | `src/ui/pick-pitch.js`                                                                       | Pick a pitch, the game's home: the field, the filters, the Backyard row and the api's list with its states ("The game's home").                                                                                                                              |
+| `src/ui/look/parts.jsx`                                                                      | The new look's shared parts: PopTitle, BigButton, RoundButton, Card, the icons.                                                                                                                                                                              |
+| `src/ui/look/bars.jsx`                                                                       | TopBar, GameBar, WideBar and `tabsFor`: the tabs' bars.                                                                                                                                                                                                      |
+| `src/ui/look/shell.jsx`                                                                      | `mountShell`, the home's tab shell, and the PLAY tab (`PlayScreen`).                                                                                                                                                                                         |
 | `src/net/pitch-list.js`                                                                      | Pick a pitch's pure half: the list query, reading the answer, a row's title, line and action, the one field, the empty and count words.                                                                                                                      |
 | `src/ui/backyard.js`, `src/game/backyard.js`                                                 | The Backyard lobby and its sheets; the lineup of you and bots, kept with the solo options and turned into the match's teams.                                                                                                                                 |
 | `src/ui/lobby.js`                                                                            | `Lobby`: the shared pitch's lobby card (the 3.0 polish: head, you, team boxes, Watching, This game).                                                                                                                                                         |

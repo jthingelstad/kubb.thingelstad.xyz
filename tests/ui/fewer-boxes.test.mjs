@@ -69,17 +69,17 @@ test("groups are rows with hairlines between them", () => {
 });
 
 test("what you press keeps its outline", () => {
-  // NEW PITCH is the one boxed control in Pick a pitch's head; your face and name, Sign
-  // in and the gear have no box (web 3.0.14; Jamie, 2026-12-11: "Settings and Profile
-  // don't need boxes around them... Only 'New Pitch' would be a button")
-  const account = readFileSync(
-    new URL("../../src/ui/home-account.js", import.meta.url),
+  // NEW PITCH is the one boxed control in Pick a pitch's row (web 3.0.14; Jamie,
+  // 2026-12-11); since the tabs (web 3.1.1) your face, Sign in and the gear are the
+  // bars' own (src/ui/look/bars.jsx), drawn as the canvas draws them
+  const bars = readFileSync(
+    new URL("../../src/ui/look/bars.jsx", import.meta.url),
     "utf8",
   );
-  assert.match(account, /"button\.home-account-card"/);
-  assert.doesNotMatch(account, /button\.btn\.home-(account-card|signin)/);
+  assert.match(bars, /data-test="home-settings"/);
+  assert.match(bars, /data-test="home-signin"/);
   assert.match(landing, /<a class="btn pick-new"/);
-  assert.match(landing, /<a class="pick-gear"/);
+  assert.doesNotMatch(landing, /pick-gear|data-home-account/);
   // the filters are pills with a 2 px ink line
   assert.ok(
     rules(".pick-filter").some((b) =>

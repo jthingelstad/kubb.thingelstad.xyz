@@ -74,7 +74,7 @@ test("the installed game: offline play, the pitch's message, a new build's cache
     await closed;
 
     // Pick a pitch from the cache: the list dims and says so, the Backyard still plays
-    await page.goto(`${env.base}/play/`);
+    await page.goto(`${env.base}/play/#pitches`);
     await page
       .locator("[data-test=pick-offline]")
       .waitFor({ state: "visible" });

@@ -338,7 +338,15 @@ export function nextUp(model) {
 // Next up and no progress. `start` a badge's id opens that badge over the board.
 export function openBadges(
   root,
-  { list, mine, start = null, theirs = false } = {},
+  {
+    list,
+    mine,
+    start = null,
+    theirs = false,
+    onClose = null,
+    // the Badges tab (src/ui/look/shell.js): a page in the tab, no DONE
+    inTab = false,
+  } = {},
 ) {
   const model = badgesModel(list, mine);
   const earned = model.badges.filter((b) => b.level > 0);
@@ -429,12 +437,16 @@ export function openBadges(
       }).el,
     ],
     body: [listEl],
-    foot: [
-      button(T.done, () => sheet.close(), "quiet", {
-        "data-test": "badges-done",
-        "data-default": true,
-      }),
-    ],
+    onClose,
+    ...(inTab ? { tab: true, close: [null, null] } : {}),
+    foot: inTab
+      ? null
+      : [
+          button(T.done, () => sheet.close(), "quiet", {
+            "data-test": "badges-done",
+            "data-default": true,
+          }),
+        ],
   });
   sheet.sheet.classList.add("badges-sheet", "you-tall");
   sheet.head.querySelector(".you-sheet-bar")?.remove();

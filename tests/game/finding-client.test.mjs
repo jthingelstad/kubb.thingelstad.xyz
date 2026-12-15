@@ -230,7 +230,7 @@ browserTest(
           }),
         ]),
       );
-      await page.goto(`${env.base}/play/?${over("pitches")}`);
+      await page.goto(`${env.base}/play/?${over("pitches")}#pitches`);
       const row = '[data-test=pick-row][data-code="kubbhaus2cub"]';
       await page.waitForSelector(row, { timeout: 30000 });
       // the house's name comes once the engine has loaded (pitch.houseNames)
@@ -311,7 +311,7 @@ browserTest(
 );
 
 browserTest(
-  "the home says who is signed in: Sign in in the head; signed in, the face opens the profile, a page; the gear for everyone",
+  "the home says who is signed in: Sign in in the bar; signed in, You opens the profile in its tab; the gear for everyone",
   async () => {
     const out = await newPage("Bold Birch");
     const signed = await newPage("Mighty Maple");
@@ -320,12 +320,17 @@ browserTest(
       await out.goto(`${env.base}/play/?${over("accounts")}`);
       await out.waitForSelector("[data-test=home-signin]", { timeout: 30000 });
       assert.equal(await out.textContent("[data-test=home-signin]"), "Sign in");
-      // Sign in sits in the head, where a signed-in face goes, and the gear beside it
-      const head = await out.$eval("[data-test=home-signin]", (e) =>
-        Boolean(e.closest(".pick-head")),
+      // Sign in sits in the top bar (web 3.1.1), where the chips go, the gear beside it
+      const inBar = await out.$eval("[data-test=home-signin]", (e) =>
+        Boolean(e.closest("[data-test=look-topbar], [data-test=look-widebar]")),
       );
-      assert.ok(head, "Sign in is in Pick a pitch's head");
+      assert.ok(inBar, "Sign in is in the bar");
       assert.ok(await out.locator("[data-test=home-settings]").isVisible());
+      // signed out: Pitches and PLAY
+      assert.deepEqual(
+        await out.$$eval("[data-tab]", (els) => els.map((e) => e.dataset.tab)),
+        ["pitches", "play"],
+      );
       await out.click("[data-test=home-signin]");
       await out.waitForSelector("[data-test=signin-sheet]");
 
@@ -334,7 +339,7 @@ browserTest(
       await signed.waitForSelector("[data-test=home-account-name]", {
         timeout: 30000,
       });
-      // the face shows the whole name (web 3.0.14), and its label says it too
+      // the You tab shows the whole name, and its label says it too
       assert.equal(
         await signed.textContent("[data-test=home-account-name]"),
         "Mighty Maple",
@@ -349,27 +354,42 @@ browserTest(
       // the gear to Settings shows signed in too (Jamie, 2026-12-11)
       assert.ok(await signed.locator("[data-test=home-settings]").isVisible());
 
-      // the face opens Your profile: a page of its own on the list's paper, no game
-      // behind it, with its own history entry
+      // You opens Your profile in the middle, the bars kept, no game page, no
+      // history entry: the next tab closes it
       const path = new URL(signed.url()).pathname;
+      const depth = await signed.evaluate(() => history.length);
       await signed.click("[data-test=home-account-card]");
       await signed.waitForSelector("[data-test=profile-page]");
       await signed.waitForSelector("[data-test=account-card]");
       assert.equal(new URL(signed.url()).pathname, path, "no game page loads");
+      assert.equal(await signed.evaluate(() => history.length), depth);
+      assert.equal(
+        await signed.getAttribute(
+          "[data-test=home-account-card]",
+          "aria-current",
+        ),
+        "page",
+      );
       const look = await signed.$eval("[data-test=profile-page]", (e) => {
         const r = e.getBoundingClientRect();
+        const bar = document
+          .querySelector("[data-test=look-widebar], [data-test=look-topbar]")
+          .getBoundingClientRect();
         const scrim = e.closest(".scrim");
         return {
           page: e.classList.contains("you-page"),
           w: r.width,
-          h: r.height,
+          top: r.top,
+          bar: bar.bottom,
+          bottom: r.bottom,
           bg: getComputedStyle(scrim).backgroundColor,
           paper: getComputedStyle(document.body).getPropertyValue("--paper"),
         };
       });
       assert.ok(look.page, "a page, not a sheet");
       assert.equal(look.w, 1280);
-      assert.equal(look.h, 768);
+      assert.ok(look.top >= look.bar - 1, "under the bar");
+      assert.ok(look.bottom <= 768);
       const paper = await signed.evaluate((v) => {
         const d = document.createElement("div");
         d.style.color = v;
@@ -381,22 +401,20 @@ browserTest(
       assert.equal(look.bg, paper, "the list's paper, not the green game");
       // Settings is not in it
       assert.equal(await signed.$("[data-test=settings-heading]"), null);
-      // the browser's back returns to the list
-      await signed.goBack();
+      // PLAY closes it
+      await signed.click("[data-test=tab-play]");
       await signed.waitForSelector("[data-test=profile-page]", {
         state: "detached",
       });
-      assert.ok(
-        await signed.locator("[data-test=home-account-card]").isVisible(),
-      );
+      assert.ok(await signed.locator("[data-test=look-play]").isVisible());
 
       await off.goto(`${env.base}/play/?${over("")}`);
       await off.waitForSelector("body[data-ready='1']", { timeout: 30000 });
       await off.waitForTimeout(300);
-      assert.equal(
-        await off.$eval("[data-test=home-account]", (e) => e.hidden),
-        true,
-      );
+      // accounts off: no Sign in, no face, the two tabs and the gear
+      assert.equal(await off.$("[data-test=home-signin]"), null);
+      assert.equal(await off.$("[data-test=home-account-card]"), null);
+      assert.equal(await off.locator("[data-tab]").count(), 2);
       assert.ok(await off.locator("[data-test=home-settings]").isVisible());
       assert.deepEqual(signed.errors, []);
       assert.deepEqual(off.errors, []);
@@ -407,77 +425,52 @@ browserTest(
 );
 
 browserTest(
-  "the head (web 3.0.14): the face and whole name alone by the title, no box; the field, NEW PITCH and the gear in one row; it holds at 390",
+  "the bars (web 3.1.1): your name on You, the gear a 44 px control in the bar; Pitches keeps the field and NEW PITCH in one row; it holds at 390",
   async () => {
     for (const kind of ["portrait", "desktop"]) {
       const page = await newPage("Mighty Maple", { kind });
       try {
         await signIn(page, testAddress(`head-${kind}`), "Mighty Maple");
-        await page.goto(`${env.base}/play/?${over("accounts")}`);
+        await page.goto(`${env.base}/play/?${over("accounts")}#pitches`);
         await page.waitForSelector("[data-test=home-account-card]", {
           timeout: 30000,
         });
         const m = await page.evaluate(() => {
           const q = (sel) => document.querySelector(sel);
           const box = (sel) => q(sel)?.getBoundingClientRect() ?? null;
-          const title = q(".pick-title");
-          // a box: a border, a fill or a shadow
-          const boxed = (sel) => {
-            const st = getComputedStyle(q(sel));
-            return (
-              parseFloat(st.borderTopWidth) > 0 ||
-              !/rgba\(0, 0, 0, 0\)|transparent/.test(st.backgroundColor) ||
-              st.boxShadow !== "none"
-            );
-          };
           const name = q("[data-test=home-account-name]");
           const row = q("[data-test=pick-find-row]");
           return {
             width: innerWidth,
-            titleH: title.getBoundingClientRect().height,
-            line: parseFloat(getComputedStyle(title).lineHeight),
-            title: box(".pick-title"),
-            face: box("[data-test=home-account-card]"),
+            height: innerHeight,
+            you: box("[data-test=home-account-card]"),
             field: box("[data-test=pick-find]"),
             newBtn: box("[data-test=pick-new]"),
             gear: box("[data-test=home-settings]"),
-            faceBoxed: boxed("[data-test=home-account-card]"),
-            gearBoxed: boxed("[data-test=home-settings]"),
-            newBoxed: boxed("[data-test=pick-new]"),
-            inHead: !!q("[data-test=home-account]").closest(".pick-head"),
             newInRow: row.contains(q("[data-test=pick-new]")),
-            gearInRow: row.contains(q("[data-test=home-settings]")),
+            gearInBar: !!q("[data-test=home-settings]").closest(
+              "[data-test=look-topbar], [data-test=look-widebar]",
+            ),
             nameShown: getComputedStyle(name).display !== "none",
-            nameCut: name.scrollWidth > name.clientWidth,
             nameText: name.textContent,
           };
         });
         const at = `${kind} ${m.width}`;
-        assert.ok(m.titleH < m.line * 1.5, `${at}: title one line`);
-        assert.ok(m.inHead, `${at}: the face is in the head`);
-        assert.ok(m.face.left > m.title.right, `${at}: right of the title`);
-        assert.ok(m.face.right <= m.width, `${at}: the face fits`);
-        assert.equal(m.faceBoxed, false, `${at}: no box on the profile`);
-        assert.equal(m.gearBoxed, false, `${at}: no box on the gear`);
-        assert.equal(m.newBoxed, true, `${at}: NEW PITCH is the one button`);
+        assert.ok(m.you.right <= m.width, `${at}: You fits`);
+        assert.ok(m.you.bottom <= m.height, `${at}: You is on screen`);
         assert.ok(m.gear.width >= 44 && m.gear.height >= 44, `${at}: 44 px`);
-        assert.ok(
-          m.newInRow && m.gearInRow,
-          `${at}: NEW PITCH and the gear in the search row`,
-        );
-        // one row: the field, NEW PITCH and the gear side by side, none wrapped
+        assert.ok(m.gearInBar, `${at}: the gear is in the bar`);
+        assert.ok(m.gear.right <= m.width, `${at}: the gear fits`);
+        assert.ok(m.newInRow, `${at}: NEW PITCH in the search row`);
         const mid = (b) => b.top + b.height / 2;
-        for (const b of [m.newBtn, m.gear])
-          assert.ok(Math.abs(mid(b) - mid(m.field)) < 4, `${at}: one row`);
+        assert.ok(Math.abs(mid(m.newBtn) - mid(m.field)) < 4, `${at}: one row`);
         assert.ok(
           m.field.right <= m.newBtn.left,
           `${at}: field, then NEW PITCH`,
         );
-        assert.ok(m.newBtn.right <= m.gear.left, `${at}: then the gear`);
-        assert.ok(m.gear.right <= m.width, `${at}: the gear fits`);
+        assert.ok(m.newBtn.right <= m.width, `${at}: NEW PITCH fits`);
         assert.ok(m.nameShown, `${at}: the name shows`);
         assert.equal(m.nameText, "Mighty Maple");
-        assert.equal(m.nameCut, false, `${at}: a normal name is not cut`);
         // the field's words fit whole: a narrow field drops the magnifier (web 3.0.16)
         const hint = await page.evaluate(() => {
           const input = document.querySelector("[data-test=pick-field]");
@@ -513,7 +506,7 @@ browserTest(
         await close(page);
       }
     }
-    // signed in with no profile yet (LATER on the first editor): PROFILE, still one line
+    // signed in with no profile yet (LATER on the first editor): You, on screen
     const bare = await newPage("Mighty Maple", { kind: "portrait" });
     try {
       await signIn(bare, testAddress("narrow-bare"), null);
@@ -522,19 +515,16 @@ browserTest(
         timeout: 30000,
       });
       const m = await bare.evaluate(() => {
-        const title = document.querySelector(".pick-title");
         const make = document.querySelector("[data-test=home-make-card]");
         return {
-          titleH: title.getBoundingClientRect().height,
-          line: parseFloat(getComputedStyle(title).lineHeight),
           right: make.getBoundingClientRect().right,
           text: make.innerText.trim(),
+          label: make.getAttribute("aria-label"),
           width: innerWidth,
         };
       });
-      assert.equal(m.text, "PROFILE");
-      assert.ok(m.titleH < m.line * 1.5, `one line: ${m.titleH} / ${m.line}`);
-      assert.ok(m.right <= m.width, `PROFILE fits: ${m.right}`);
+      assert.equal(m.text, "You");
+      assert.ok(m.right <= m.width, `You fits: ${m.right}`);
       assert.deepEqual(bare.errors, []);
     } finally {
       await close(bare);
@@ -627,7 +617,7 @@ browserTest(
           ? listOf([listRow({ code, name: "Acorn Green", games: 3, km: 3.6 })])
           : listOf([]),
       );
-      await nearby.goto(`${env.base}/play/?${over("pitches")}`);
+      await nearby.goto(`${env.base}/play/?${over("pitches")}#pitches`);
       await nearby.waitForSelector("[data-test=pick-filter-near]", {
         timeout: 30000,
       });
@@ -1556,7 +1546,7 @@ browserTest(
     const maker = await newPage("Mighty Maple");
     const other = await newPage("Bold Birch");
     const headers = { origin: env.base };
-    const home = `${env.base}/play/?${over("pitches,accounts")}`;
+    const home = `${env.base}/play/?${over("pitches,accounts")}#pitches`;
     let yours = [];
     try {
       await signIn(maker, testAddress("yours-maker"), "Mighty Maple");
@@ -1840,7 +1830,7 @@ browserTest(
             ])
           : listOf([]),
       );
-      await other.goto(`${env.base}/play/?${over("pitches,accounts")}`);
+      await other.goto(`${env.base}/play/?${over("pitches,accounts")}#pitches`);
       await other.waitForSelector("[data-test=home-account-card]", {
         timeout: 30000,
       });
@@ -1916,7 +1906,9 @@ browserTest(
           });
         });
         let slow = false;
-        await guest.goto(`${env.base}/play/?${over("pitches,accounts")}`);
+        await guest.goto(
+          `${env.base}/play/?${over("pitches,accounts")}#pitches`,
+        );
         await guest.waitForSelector(row, { timeout: 30000 });
         await guest.click(`${row} [data-test=pick-row-card]`);
         await guest.waitForSelector("[data-test=pitch-card-name]");

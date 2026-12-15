@@ -90,6 +90,14 @@ export function precacheFiles({ config, assets, dist = "dist" }) {
     "/js/start.js",
     "/js/opening.js",
     "/art/opening.png",
+    // the tabs' own art (src/ui/look/bars.jsx, shell.jsx): the King, the chip, the
+    // Badges tab's badge and the Backyard's bots
+    "/art/avatars/day-king-256.png",
+    "/art/emotes/chips/counter.png",
+    "/art/badges/winner-club-128.png",
+    "/art/bots/bot-beginner-128.png",
+    "/art/bots/bot-club-128.png",
+    "/art/bots/bot-pro-128.png",
     "/js/open-games.js",
     ...ICONS.map((i) => i.src),
   ]);

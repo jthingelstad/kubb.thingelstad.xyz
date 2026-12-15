@@ -265,7 +265,7 @@ browserTest(
         body: JSON.stringify({ pitches: [], next: null, total: 0 }),
       }),
     );
-    const home = `${env.base}/play/?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`;
+    const home = `${env.base}/play/?pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}#pitches`;
     try {
       await host.waitForSelector("[data-test=lobby]");
       // a pasted link: straight there

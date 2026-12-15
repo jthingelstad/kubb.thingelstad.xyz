@@ -1,11 +1,14 @@
 import { lookAt } from "../game/scenes.js";
 import { Stage } from "./scenes.js";
 
+// when the opening's camera comes to rest, in seconds
+export const OPENING_SETTLED = 2.94;
+
 // Orbit the king with a level camera, leaving the sky for the title. The
 // portrait lens keeps the king and its shadow in view on a narrow phone.
 export function openingCamera(width, height, seconds) {
   const smooth = (x) => x * x * (3 - 2 * x);
-  const phase = Math.min(1, seconds / 2.94);
+  const phase = Math.min(1, seconds / OPENING_SETTLED);
   const arc = 0.66 * phase + 0.34 * smooth(phase);
   const wide = smooth(
     Math.max(0, Math.min(1, (width / height - 0.55) / 0.254)),
@@ -29,7 +32,9 @@ export function openingCamera(width, height, seconds) {
 
 // One small display scene. No session, network or dependency on the player's
 // current match. The modal owns its lifetime, skip and fade even without JS here.
-export function openingPark(canvas) {
+// `still`: the Park at rest, where the opening's camera settles, drawn again only when
+// the canvas changes size (behind the PLAY tab, src/ui/look/shell.jsx).
+export function openingPark(canvas, { still = false } = {}) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const stage = new Stage({ reduced: false });
@@ -47,11 +52,14 @@ export function openingPark(canvas) {
   const park = { items, surface: "grass", set: "classic" };
   const start = performance.now();
   let last = -Infinity;
+  let drawn = "";
   function frame(now) {
     if (!canvas.isConnected) return;
     if (now - last >= 1000 / 30 - 1) {
       const { clientWidth: width, clientHeight: height } = canvas;
-      if (width && height) {
+      const size = `${width}x${height}x${devicePixelRatio}`;
+      if (width && height && !(still && size === drawn)) {
+        drawn = size;
         const dpr = Math.min(
           devicePixelRatio,
           2,
@@ -63,7 +71,7 @@ export function openingPark(canvas) {
           canvas.width = w;
           canvas.height = h;
         }
-        const time = (now - start) / 1000;
+        const time = still ? OPENING_SETTLED : (now - start) / 1000;
         stage.draw(
           ctx,
           { width, height, dpr },
