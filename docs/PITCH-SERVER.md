@@ -362,7 +362,9 @@ stack can later go whole:
   which keeps its old name).
 - Its function URL, public (`AuthType NONE`): the pitch server pushes to it. CloudFront's
   `/api/*` sends the apps' calls to `throwing-wood-site-api`, the same code serving the
-  client routes only (`backend/api/API.md` "The client routes' own function").
+  client routes only (`backend/api/API.md` "The client routes' own function"), and once
+  switched to the Web Function `throwing-wood-web-api`, the same code again
+  (`backend/api/API.md` "The site api on Lambda Web Functions").
 - `/aws/lambda/throwing-wood-api`, 30 days.
 - `ApiRole`, its execution role (a generated name), which may only:
   - `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem` on the pitches table, for keys that
