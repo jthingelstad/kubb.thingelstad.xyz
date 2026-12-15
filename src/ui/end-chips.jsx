@@ -17,6 +17,20 @@ export const CHIPS_TEXT = {
   balance: count,
 };
 
+// The payment of a match that ended at `since` (ms) in the api's ledger rows, newest
+// first (`recent`, chips.mine()): the newest match payment, if it was paid since that
+// match ended (a few seconds of clock between the device and the api). Badge payments
+// written after it (settlement and the balance call pay badge levels) are passed
+// over. A match that paid nothing (a resigning loser, today's five down) writes no
+// row, and an older match's payment is before the window, so it is never taken for
+// this one. Null when there is none.
+export function matchPayment(recent, since) {
+  const row = (Array.isArray(recent) ? recent : []).find(
+    (r) => r?.kind === "match",
+  );
+  return row && Number(row.at) >= since - 5_000 ? row : null;
+}
+
 export function EndChips({ paid = null }) {
   const on = !!paid && paid.amount > 0;
   return (

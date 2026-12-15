@@ -10,7 +10,8 @@ fakeDom();
 const { element } = await import("../../src/ui/preact/bridge.js");
 const { LookSteps, LookHint, LookStrip, STEPS } =
   await import("../../src/game/look-parts.jsx");
-const { EndChips, CHIP_ART } = await import("../../src/ui/end-chips.jsx");
+const { EndChips, CHIP_ART, matchPayment } =
+  await import("../../src/ui/end-chips.jsx");
 
 test("the steps: the one now in gold, the ones before it done", () => {
   const v = element(LookSteps, { shown: true, now: "power" });
@@ -123,4 +124,25 @@ test("the strip: your side's face, name and pips, vs, theirs; practice alone", (
   assert.equal(tf.hidden, true);
   assert.equal(score.hidden, true);
   v.unmount();
+});
+
+// Codex on web PR #473: a badge level paid after the match (settlement, the balance
+// call) is a newer ledger row; the match's own payment is still found.
+test("the match's payment: past newer badge rows, never an older match's", () => {
+  const since = 1_000_000;
+  const match = { kind: "match", amount: 40, at: since + 800 };
+  const badge = { kind: "badge", amount: 25, at: since + 900 };
+  assert.equal(matchPayment([badge, match], since), match);
+  assert.equal(matchPayment([match], since), match);
+  // a few seconds of clock skew allowed, an older match never taken
+  assert.equal(
+    matchPayment([{ ...match, at: since - 4_000 }], since).amount,
+    40,
+  );
+  assert.equal(
+    matchPayment([badge, { ...match, at: since - 60_000 }], since),
+    null,
+  );
+  assert.equal(matchPayment([badge], since), null);
+  assert.equal(matchPayment(undefined, since), null);
 });
