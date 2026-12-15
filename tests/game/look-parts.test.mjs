@@ -8,6 +8,10 @@ import { fakeDom } from "../ui/fake-dom.mjs";
 
 fakeDom();
 const { element } = await import("../../src/ui/preact/bridge.js");
+// a count (src/ui/motion.js) runs its frames at once here
+const { setFrames } = await import("../../src/ui/motion.js");
+let clock = 0;
+setFrames((step) => step((clock += 10_000)));
 const { LookSteps, LookHint, LookStrip, STEPS } =
   await import("../../src/game/look-parts.jsx");
 const { EndChips, CHIP_ART, matchPayment } =

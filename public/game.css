@@ -1924,6 +1924,93 @@ html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   min-height: 48px;
   justify-content: center;
 }
+/* HOME, last, across the card as REPLAY and SHARE look (web 3.1.25) */
+.end-foot .btn.end-home {
+  margin: 0;
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+/* The moments (web 3.1.25, src/ui/motion.js): the chips row pops in, its chip turns
+   once and the balance counts; the badge levels pop in one after another. */
+@keyframes moment-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes moment-flip {
+  0% {
+    transform: rotateY(0) scale(1);
+  }
+  50% {
+    transform: rotateY(180deg) scale(1.25);
+  }
+  100% {
+    transform: rotateY(360deg) scale(1);
+  }
+}
+@keyframes moment-tick {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.end-chips:not([hidden]) {
+  animation: moment-pop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.end-chips:not([hidden]) .end-chip-art {
+  animation: moment-flip 700ms ease-in-out 200ms both;
+}
+.end-chips:not([hidden]) .end-chips-paid {
+  animation: moment-pop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) 120ms both;
+}
+.end-badges:not([hidden]) .end-badge {
+  animation: moment-pop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(500ms + var(--i, 0) * 160ms);
+}
+.end-badge[data-i="1"] {
+  --i: 1;
+}
+.end-badge[data-i="2"] {
+  --i: 2;
+}
+.end-badge[data-i="3"] {
+  --i: 3;
+}
+.end-badge[data-i="4"] {
+  --i: 4;
+}
+.end-badge[data-i="5"] {
+  --i: 5;
+}
+/* a count running: the number swells a little (end card, top bar, Locker, Shop) */
+.counting {
+  display: inline-block;
+  animation: moment-tick 300ms ease-in-out infinite;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .end-chips:not([hidden]),
+  .end-chips:not([hidden]) .end-chip-art,
+  .end-chips:not([hidden]) .end-chips-paid,
+  .end-badges:not([hidden]) .end-badge,
+  .counting {
+    animation: none;
+  }
+}
 .players {
   margin: 0;
   padding-left: 1.1em;
@@ -9217,6 +9304,103 @@ body.home #ui:has(> .lk-shell:not(.lk-wide)) > .account-scrim {
 }
 .lk-shop-short {
   color: var(--muted);
+}
+/* a purchase (web 3.1.25): the chips fly up off the price, the emote pops, Yours!
+   pops in its place, and the way back to the Locker bumps when the emote lands there */
+.lk-shop-paid {
+  position: relative;
+  display: inline-flex;
+}
+.lk-chip-burst {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  pointer-events: none;
+}
+.lk-chip-fly {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  animation: chip-fly 760ms cubic-bezier(0.2, 0.7, 0.4, 1) both;
+}
+.lk-chip-fly-0 {
+  --x: -26px;
+  --y: -70px;
+  animation-delay: 0ms;
+}
+.lk-chip-fly-1 {
+  --x: 8px;
+  --y: -92px;
+  animation-delay: 70ms;
+}
+.lk-chip-fly-2 {
+  --x: 38px;
+  --y: -64px;
+  animation-delay: 140ms;
+}
+.lk-chip-fly-3 {
+  --x: -6px;
+  --y: -110px;
+  animation-delay: 210ms;
+}
+.lk-chip-fly-4 {
+  --x: 56px;
+  --y: -96px;
+  animation-delay: 280ms;
+}
+.lk-chip-fly-5 {
+  --x: 22px;
+  --y: -122px;
+  animation-delay: 350ms;
+}
+@keyframes chip-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) rotate(200deg) scale(0.6);
+  }
+}
+.lk-shop-stage.got .emote-art {
+  animation: moment-pop 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.lk-shop-got {
+  animation: moment-pop 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.moment-bump {
+  animation: moment-tick 360ms ease-in-out;
+}
+/* bought on this page: NEW on the tile, which pops in */
+.lk-emote-new {
+  animation: moment-pop 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.lk-new {
+  position: absolute;
+  top: -9px;
+  left: -6px;
+  padding: 1px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--marigold);
+  font: 900 11px/1.3 var(--display);
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-chip-burst {
+    display: none;
+  }
+  .lk-shop-stage.got .emote-art,
+  .lk-shop-got,
+  .moment-bump,
+  .lk-emote-new {
+    animation: none;
+  }
 }
 .lk-help > svg {
   vertical-align: -2px;

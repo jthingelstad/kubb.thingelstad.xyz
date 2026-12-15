@@ -22,7 +22,9 @@ in full in `backend/pitch-server/PROTOCOL.md` and `backend/api/API.md` as each p
     Beginner, Club, Pro and Flags, each the emote large over its price (no name since web
     3.1.12; the name is on the card and in the tile's label). A tap opens the emote's
     card: it plays once with its sound (REPLAY plays it again), with its price and one BUY,
-    and the emote is theirs (the card says Owned). One the player cannot pay for yet shows
+    and the emote is theirs: the chips fly off the price as the balance counts down, the
+    card says Yours!, then closes and the emote flies to the Collection, where it is
+    marked NEW until the page is left (web 3.1.25; docs/CLIENT.md "Moments"). One the player cannot pay for yet shows
     its price dimmed, and its card says how many chips are still needed, with no BUY.
     Prices by the art's tier: Beginner 250, Club 1,000, Pro 2,500. Flags have no tier: any
     player may wave any flag, 250 each.

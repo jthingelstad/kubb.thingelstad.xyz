@@ -7,12 +7,16 @@
 // turn 9. Club Bot had 2 kubbs left."), the chips this game paid and the balance (a
 // signed-in player, once the api has counted it), the badge levels this game earned in
 // one row (a guest sees one wood strip that asks them to sign in instead), and the foot:
-// PLAY AGAIN the go across the card, REPLAY and SHARE side by side under it. Every face
-// opens that player's profile; a tap on a badge opens it. HOME and the score sheet are
-// on MENU, which stays above the card.
+// PLAY AGAIN the go across the card, REPLAY and SHARE side by side under it, and HOME
+// last, across the card (web 3.1.25; Jamie, 2026-12-15: "there isn't an obvious
+// way to get back to the main screen"). Every face opens that player's profile; a tap on
+// a badge opens it. The score sheet is on MENU, which stays above the card.
 //
-//   const c = endCard({ need, me, sides, head, share, replay, again, extra, note,
-//                       series, teams, onPlayer })
+// The moments (src/ui/motion.js): the chips row pops in and its balance counts up from
+// before the match to after; the badge levels pop in one after another.
+//
+//   const c = endCard({ need, me, sides, head, share, replay, again, extra, home,
+//                       note, series, teams, onPlayer })
 //     need     the engine's `over` need (winner, how, standing)
 //     me       "A" | "B" | null: the side this device played (null: watching)
 //     sides    { A: [who], B: [who] }, who { name, short?, face, open? }: face is
@@ -21,6 +25,7 @@
 //     head     { label, follow?: () => Promise } | null (setFollow adds FOLLOW later)
 //     again    { label?, run } | null: the go button
 //     extra    [[label, run, test]]: plain buttons beside REPLAY and SHARE (LOBBY)
+//     home     () => void | null: HOME, back to the game's main screen
 //   c.el; c.setBadges(changes, { open }); c.setGuest(keep); c.setFollow(run);
 //   c.setChips({ amount, balance }); c.title
 import { h, button } from "./dom.js";
@@ -43,6 +48,7 @@ export const END_TEXT = {
   share: "SHARE",
   replay: "REPLAY",
   again: "PLAY AGAIN",
+  home: "HOME",
   you: "You",
   chips: CHIPS_TEXT.paid,
   balance: CHIPS_TEXT.balance,
@@ -120,6 +126,7 @@ export function endCard({
   replay = null,
   again = null,
   extra = [],
+  home = null,
   note = null,
   series = null,
   teams = null,
@@ -197,6 +204,7 @@ export function endCard({
     "div.end-foot",
     lead_,
     pair.length ? h("div.end-pair", { "data-n": pair.length }, pair) : null,
+    home ? button(T.home, home, "end-home", { "data-test": "end-home" }) : null,
   );
   const el = h(
     "div.card.winner.end-card",
@@ -261,7 +269,7 @@ export function endCard({
         h(
           "div.end-badge-row",
           { "data-test": "end-badge-row" },
-          list.map((c) => {
+          list.map((c, i) => {
             const img =
               badgeImg(c.id, c.to, 60) ?? h("span.coin-blank.end-coin");
             img.classList.add("end-coin");
@@ -277,10 +285,18 @@ export function endCard({
                     type: "button",
                     onclick: () => open(c.id),
                     "data-test": "end-badge",
+                    "data-i": String(Math.min(i, 5)),
                   },
                   kids,
                 )
-              : h("span.end-badge", { "data-test": "end-badge" }, kids);
+              : h(
+                  "span.end-badge",
+                  {
+                    "data-test": "end-badge",
+                    "data-i": String(Math.min(i, 5)),
+                  },
+                  kids,
+                );
           }),
         ),
       );

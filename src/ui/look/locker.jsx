@@ -35,6 +35,8 @@ import { EmoteSounds } from "../../game/emote-sound.js";
 import { chipsSection } from "../chips.js";
 import { collectionOrder, emoteTune, marketOrder } from "../../net/emotes.js";
 import { BigButton } from "./parts.jsx";
+import { CountUp } from "./count-up.jsx";
+import { bump, flyTo } from "../motion.js";
 import { EmoteArt, EmoteCard, ShopGrid, useCardFocus } from "./shop.jsx";
 import {
   Art,
@@ -66,6 +68,7 @@ export const LOCKER_TEXT = {
   loading: EMOTES_TEXT.loading,
   allBought: EMOTES_TEXT.allBought,
   tiers: EMOTES_TEXT.tiers,
+  fresh: EMOTES_TEXT.fresh,
 };
 const T = LOCKER_TEXT;
 
@@ -92,9 +95,13 @@ function ChipsCard({ chips, balance }) {
         height="64"
       />
       <span class="lk-chips-words">
-        <b class="lk-chips-n" data-test="emote-shop-balance">
-          {count(n)}
-        </b>
+        <CountUp
+          tag="b"
+          cls="lk-chips-n"
+          test="emote-shop-balance"
+          value={n}
+          format={count}
+        />
         <span class="lk-chips-line">
           {T.chips(n)}
           {chips ? ` · ${chipsToday(chips)}` : ""}
@@ -118,11 +125,12 @@ function Collection({ model }) {
         {owned.map((id) => {
           const e = cat.byId.get(id);
           const on = favs.has(id);
+          const isNew = !!model.isFresh?.(id);
           return (
             <button
               key={id}
               type="button"
-              class={`emote-tile lk-emote${on ? " lk-emote-fav" : ""}`}
+              class={`emote-tile lk-emote${on ? " lk-emote-fav" : ""}${isNew ? " lk-emote-new" : ""}`}
               aria-label={e.name}
               aria-pressed={String(on)}
               title={e.name}
@@ -130,6 +138,11 @@ function Collection({ model }) {
               onClick={() => model.star(id)}
             >
               <EmoteArt e={e} cat={cat} />
+              {isNew ? (
+                <span class="lk-new" data-test="emote-new">
+                  {T.fresh}
+                </span>
+              ) : null}
               {on ? (
                 <span class="lk-star" aria-hidden="true">
                   <StarIcon />
@@ -241,6 +254,17 @@ export function Locker({
     opener.current = { id, el };
     setOpen(id);
   };
+  // bought: the card closes and the emote flies from it to the way back to the
+  // Locker, which bumps as it lands (src/ui/motion.js; nothing moves under Reduce Motion)
+  const onBought = () => {
+    const el = root.current;
+    const art = el?.querySelector?.('[data-test="emote-buy-stage"] .emote-art');
+    const back = el?.querySelector?.('[data-test="locker-back"]');
+    const from = art?.getBoundingClientRect?.();
+    const to = back?.getBoundingClientRect?.();
+    setOpen(null);
+    if (from && to) flyTo(art, from, to).then(() => bump(back, "moment-bump"));
+  };
   const card = shown ? (
     <EmoteCard
       key={shown.id}
@@ -249,6 +273,7 @@ export function Locker({
       preview={preview}
       unlock={unlock}
       onClose={() => setOpen(null)}
+      onBought={onBought}
     />
   ) : null;
   const said = (
@@ -274,7 +299,7 @@ export function Locker({
             ready ? (
               <span class="lk-shop-balance">
                 <img src={CHIP_ICON} alt="" width="20" height="20" />
-                {count(model.mine.balance ?? 0)}
+                <CountUp value={model.mine.balance ?? 0} format={count} />
               </span>
             ) : null
           }

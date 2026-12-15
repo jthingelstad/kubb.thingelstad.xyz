@@ -18,6 +18,11 @@ import {
   mostUsedSection,
 } from "../../src/ui/emotes.js";
 import { NEW_IN_SHOP, openLockerTab } from "../../src/ui/look/locker.jsx";
+import { setFrames } from "../../src/ui/motion.js";
+
+// a count (src/ui/motion.js) runs its frames at once here, so a balance reads its end
+let clock = 0;
+setFrames((step) => step((clock += 10_000)));
 
 fakeDom();
 // the sheet listens for Escape on the document
@@ -254,7 +259,10 @@ test("the Locker: chips, Your emotes, New in the shop; SHOP lists the rest, BUY 
   assert.deepEqual(changed?.bought, true);
   assert.match(root.querySelector(".lk-shop-balance").textContent, /^200$/);
   assert.equal(cardOf(root, id), undefined, "gone from the Shop");
-  assert.equal(byTest(root, "emote-buy-owned").textContent, "Owned");
+  assert.equal(byTest(root, "emote-buy-owned").textContent, "Yours!");
+  // the moment: the chips fly off the price, the emote pops
+  assert.ok(root.querySelector(".lk-chip-burst"), "chips off the price");
+  assert.match(byTest(root, "emote-buy-stage").className, /\bgot\b/);
   assert.equal(byTest(root, "emote-buy-yes"), null);
   byTest(root, "emote-buy-close").dispatch("click");
   await settle();
@@ -264,6 +272,9 @@ test("the Locker: chips, Your emotes, New in the shop; SHOP lists the rest, BUY 
   assert.equal(byTest(root, "emote-shop-balance").textContent, "200");
   assert.deepEqual(ownedIds(root), [...FREE, id]);
   assert.equal(tileOf(root, id).getAttribute("aria-pressed"), "false");
+  // bought on this page: NEW on its tile, on no other
+  assert.equal(byTest(tileOf(root, id), "emote-new")?.textContent, "NEW");
+  assert.equal(byTest(tileOf(root, FREE[0]), "emote-new"), null);
 });
 
 test("Your emotes: a tap stars a favorite or takes the star off, eight at most", async () => {

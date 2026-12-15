@@ -4307,6 +4307,7 @@ export class Pitch {
       extra: player
         ? [["LOBBY", () => this.rematch(false), "winner-lobby"]]
         : [],
+      home: this.home,
       note: player ? null : "The players start the next game.",
       teams: arrived
         ? teamsLine(m.players, (s, k, name) => this.headerName(s, k, name))
