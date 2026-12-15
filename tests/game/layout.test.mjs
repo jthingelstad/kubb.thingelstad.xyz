@@ -536,6 +536,16 @@ test("the verdict's box keeps off practice's and the watch view's corner row", (
         const row = cornerRow(L);
         const what = `${W}x${H} ${header} ${side}`;
         assert.ok(row, `${what}: a corner row`);
+        // never on the strip or its MENU (Codex on web PR #473: 667 x 375 practice);
+        // under it where the rail leaves the row too short, never on the rail
+        assert.ok(!hit(row, L.header), `${what}: the row and the strip`);
+        assert.ok(
+          row.x >= 0 && row.x + row.width <= W,
+          `${what}: on the screen`,
+        );
+        if (L.rail)
+          assert.ok(!hit(row, L.rail), `${what}: the row and the rail`);
+        if (row.under) assert.ok(!hit(row, L.minimap), `${what}: the minimap`);
         const v = verdictBox(L);
         assert.ok(v.width > 100, `${what}: room (${v.width})`);
         const box = { x: v.x, y: v.y, width: v.width, height: 40 };

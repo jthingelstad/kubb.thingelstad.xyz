@@ -216,9 +216,9 @@ export function verdictBox(L, { adv = false } = {}) {
 }
 
 // The corner's row of plates: practice's BATONS | KUBBS and RESET or the watch
-// view's tray, at the top right of the pitch on a wide canvas (short of the rail;
-// the watch view has none), under the strip at the left of a tall one. null when
-// there is none.
+// view's tray, at the top right of the pitch on a wide canvas (short of the rail),
+// under the strip where that row is too short, under the strip at the left of a tall
+// one. null when there is none.
 export function cornerRow(L) {
   const w = L?.corner ? tune.trayW[L.corner] : null;
   if (!w || !L.header) return null;
@@ -230,13 +230,20 @@ export function cornerRow(L) {
       width: w,
       height: tune.railH,
     };
-  const x1 = L.corner === "watch" ? L.W - (s.right ?? 0) : L.pitch.x1;
-  return {
-    x: x1 - tune.trayRight - w,
-    y: L.header.y,
-    width: w,
-    height: tune.railH,
-  };
+  // short of the rail, as the page's --look-r keeps it (game.css .tray)
+  const x = L.pitch.x1 - tune.trayRight - w;
+  // where the rail leaves the strip's row too short for both (a phone on its side),
+  // the row stands under the strip, at its left (`under`: the page's corner-under)
+  const h = L.header;
+  if (Number.isFinite(h.x) && x < h.x + h.width + tune.headerGap)
+    return {
+      x: h.x,
+      y: h.y + h.height + tune.mapGap,
+      width: w,
+      height: tune.railH,
+      under: true,
+    };
+  return { x, y: h.y, width: w, height: tune.railH };
 }
 
 // The frame x the view should centre on to keep frame x `fx` in sight with
@@ -302,7 +309,10 @@ function headerBox(L, railH, mode = null) {
   let end = p.x1 - t.plateEdge;
   if (mode) {
     const row = cornerRow({ ...L, corner: mode, header: { y: 0 } });
-    if (row) end = Math.min(end, row.x - t.headerGap);
+    // the strip keeps short of the corner's row where it still has its least width;
+    // else the row goes under it (cornerRow)
+    if (row && row.x - t.headerGap - x >= t.railPracticeW)
+      end = Math.min(end, row.x - t.headerGap);
   }
   const width = Math.max(
     Math.min(t.railPracticeW, t.stripW),
