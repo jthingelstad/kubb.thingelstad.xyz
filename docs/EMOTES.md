@@ -18,11 +18,13 @@ in full in `backend/pitch-server/PROTOCOL.md` and `backend/api/API.md` as each p
     one not chosen, then everything else the player owns. A tap makes an emote a favorite
     or takes it off; with eight already it says to take one off first, and the last one
     stays (an empty list means not chosen, which is the free eight).
-  - **Shop**: every emote the player does not own, as cards under Beginner, Club, Pro and
-    Flags, each with its price. BUY asks once ("Buy Timber for 1,000 chips?") and the
-    emote is theirs, found in the Collection. Prices by the art's tier: Beginner 250, Club
-    1,000, Pro 2,500. Flags have no tier: any player may wave any flag, 250 each. A card the
-    player cannot pay for yet shows its price dimmed.
+  - **Shop** (web 3.1.9): every emote the player does not own, as large tiles under
+    Beginner, Club, Pro and Flags, each with its name and price. A tap opens the emote's
+    card: it plays once with its sound (REPLAY plays it again), with its price and one BUY,
+    and the emote is theirs (the card says Owned). One the player cannot pay for yet shows
+    its price dimmed, and its card says how many chips are still needed, with no BUY.
+    Prices by the art's tier: Beginner 250, Club 1,000, Pro 2,500. Flags have no tier: any
+    player may wave any flag, 250 each.
 - **The picker** (the emote button, the blank bubble `button.png`, named "Emotes"): the
   player's eight favorites, four by two, and nothing else. One tap sends and closes it.
   Until any are chosen the favorites are the eight free emotes.
@@ -84,7 +86,10 @@ lists them; `art/emotes/README.md` "Emote sound standard" says how they are made
   at full volume, the crowd's (watchers) at half. One crowd sound at a time: a crowd emote
   that arrives while a crowd sound plays shows its animation and makes no sound. A new
   emote at the near or far place replaces that place's sound, the old fading out over 12 ms.
-- **Lists are silent**: the picker, the Collection, the Shop, Most used and the profile.
+- **Lists are silent**: the picker, the Collection, the Shop's grid, Most used and the
+  profile. The Shop's card, opened by a tap on one emote, plays that emote's sound with its
+  animation (by the game's sound setting; with reduced motion the still stays and the
+  sound plays).
 - **Replays** (the replay page and the `/e/` embed) play each kept emote's sound at its
   moment when sound is on, at normal pitch at every speed (2x and 4x too; the animation also
   plays at its own speed). Nothing for the emotes that BACK or NEXT THROW skip past, and a
@@ -219,7 +224,8 @@ docs/MULTIPLAYER.md "What the iPhone app mirrors").
   here, kept the pitch's way (`keepEmote`: `s`, `d` from this browser's clock, `by`, at
   most 300); one the browser joined part way through comes from the api.
 - The profile's Emotes sheet has two tabs, Collection (favorites, four across, then the
-  rest owned, four across) and Shop (cards three across, grouped by tier).
+  rest owned, four across) and Shop (tiles grouped by tier, three across on a phone, more
+  on a wide screen; a tap opens the emote's card with BUY).
 
 ## Off a pitch (for now)
 

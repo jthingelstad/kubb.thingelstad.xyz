@@ -8936,59 +8936,136 @@ dialog.opening {
   background: var(--marigold);
   color: var(--ink);
 }
-.lk-shop-rows {
-  display: flex;
-  flex-direction: column;
+/* the Shop (web 3.1.6, src/ui/look/shop.jsx): the emote is the picture, large on its
+   bubble on the grass, its name and price short beneath; three a row on a phone,
+   wider tiles filling the row on a wide screen. A tap opens its card. */
+.lk-locker-host {
+  display: contents;
+}
+.lk-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-.emote-card.lk-shop-row {
+.lk-shop-tile {
+  appearance: none;
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 66px;
-  padding: 6px 14px 6px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-.lk-shop-row .emote-card-art {
-  flex: none;
-  width: 56px;
-  padding: 4px;
-  border-radius: 8px;
-}
-.lk-shop-words {
-  display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
-}
-.emote-card.lk-shop-row .emote-name {
-  padding: 0;
-  font-family: var(--display);
-  font-weight: 900;
-  font-size: 20px;
-  line-height: 1.1;
-}
-.emote-card.lk-shop-row .emote-price {
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.lk-shop-tile:active {
+  transform: translate(1px, 2px);
+}
+.lk-shop-tile:focus-visible {
+  outline: 3px solid var(--marigold);
+  outline-offset: 2px;
+}
+.lk-shop-art {
+  display: block;
+  overflow: hidden;
+  padding: 8px 10px 4px;
+  border-bottom: 2px solid var(--ink);
+  background: var(--grass);
+}
+.lk-shop-name {
+  display: block;
+  overflow: hidden;
+  padding: 6px 6px 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 16px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lk-shop-tile .emote-price,
+.lk-shop-card-foot .emote-price {
+  margin: 0;
+  padding: 2px 6px 8px;
   background: none;
   color: var(--ink);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 800;
-  font-size: 16px;
+  font: 800 15px/1.1 var(--jt-font-body);
 }
-.emote-card.lk-shop-row[data-short] .emote-price {
+.lk-shop-tile[data-short] .emote-price {
   color: var(--muted);
+}
+.lk-shop-tile[data-short] .emote-chip {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .lk-shop-tile:hover {
+    box-shadow: 3px 3px 0 var(--ink);
+    transform: translate(-1px, -1px);
+  }
+}
+/* the emote's card: the emote played large on the grass, its name and REPLAY, the
+   price and BUY (or Owned, or the chips still to earn) */
+.lk-shop-stage {
+  overflow: hidden;
+  padding: 4px 16px 0;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--grass);
+}
+.lk-shop-stage .emote-art {
+  max-width: 360px;
+  margin: 0 auto;
+}
+.lk-shop-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lk-shop-card-head .lk-card-title {
+  flex: 1;
+  min-width: 0;
+  padding-right: 0;
+  overflow-wrap: anywhere;
+}
+.lk-shop-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+}
+.lk-shop-card-foot .emote-price {
+  gap: 6px;
+  padding: 0;
+  font: 900 28px/1 var(--display);
+}
+.lk-shop-card-foot .emote-chip {
+  width: 26px;
+  height: 26px;
+}
+.lk-shop-owned,
+.lk-shop-short {
+  font-weight: 800;
+  font-size: 17px;
+}
+.lk-shop-owned {
+  padding: 6px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  background: var(--marigold);
+}
+.lk-shop-short {
+  color: var(--muted);
+}
+.lk-help > svg {
+  vertical-align: -2px;
 }
 .lk-shop-balance {
   display: inline-flex;
@@ -9048,9 +9125,15 @@ dialog.opening {
 .lk-wide .lk-emote-grid {
   grid-template-columns: repeat(8, minmax(0, 1fr));
 }
-.lk-wide .lk-shop-rows {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+.lk-wide .lk-shop-grid {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 16px;
+}
+.lk-wide .lk-shop-name {
+  font-size: 18px;
+}
+.lk-wide .lk-card[data-test="emote-buy"] {
+  max-width: 480px;
 }
 
 /* Pitches: NEW PITCH on the sky beside the title; the field; All / Playing / Yours as

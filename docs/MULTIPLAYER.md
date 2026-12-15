@@ -1472,11 +1472,14 @@ kubb }`, the end the engine's), a `not lying` refusal redrawn;
     favorites 4 across with an empty place for each not chosen, then "More of yours",
     everything else owned 4 across. A tap toggles a favorite (eight at most; at eight "You
     have eight favorites. Take one off first."; the last stays, "Keep at least one
-    favorite."), saved with `PUT account/emotes/fav`, the newest list last. Shop: every emote not owned, cards 3 across under Beginner, Club,
-    Pro, Flags, each with its name and a price bar (chip icon, price; dimmed when the
-    balance is short). BUY asks once ("Buy Timber for 1,000 chips?", "It's yours for
-    good."), then "Timber is yours! Find it in Collection."; `409 chips` "Not enough chips
-    yet. Play a match to earn more.", `403 chips-off` "The shop is not open yet."
+    favorite."), saved with `PUT account/emotes/fav`, the newest list last. Shop (web
+    3.1.9): every emote not owned, large tiles (3 across on a phone, more on a wide
+    screen) under Beginner, Club, Pro, Flags, each the emote, its name and its price
+    (chip icon; dimmed when the balance is short). A tap opens the emote's centered card
+    (never a sheet): the emote plays once with its sound (the sound setting; reduced
+    motion keeps the still), REPLAY, the price and one BUY, which buys it with no second
+    question; then the card says Owned. Short of chips: `Need 1,300 more`, no BUY. `409
+chips` "Need more chips", `403 chips-off` "Shop closed".
   - Most used: the top three as tiles with "N times" on your profile and another player's, "Most
     used here" on a pitch's card; nothing when empty.
   - A replay plays the answer's `emotes` at their places `d` ms after action `s` has played

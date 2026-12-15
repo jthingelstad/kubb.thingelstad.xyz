@@ -3,7 +3,8 @@
 // shop on the profile (Collection and Shop), and Most used. The rules and the catalog
 // are src/net/emotes.js; the words are EMOTES_TEXT (docs/SYSTEM.md "Words", Emotes).
 //
-// Only the places on the pitch make a sound; every list is silent. Every list of emotes
+// Only the places on the pitch and the Shop's card (one emote, opened by a tap) make a
+// sound; every list is silent. Every list of emotes
 // (the picker, the collection, the shop, Most used) draws each still on the catalog's
 // tail-free bubble (`shells.list`), the 164 by 124 artboard:
 // the still alone is only the foreground. Only the places on the pitch use the
@@ -14,12 +15,13 @@
 //                                               pitch: the button goes
 //   new EmotePlaces({ catalog, sound })         near, far and crowd; play(place, id, who),
 //                                               each with its sound (src/game/emote-sound.js)
-//   lockerModel({ root, api, catalog, onChanged })   the Locker's emotes: favorites
+//   lockerModel({ api, catalog, onChanged })    the Locker's emotes: favorites
 //                                               and buying (src/ui/look/locker.jsx)
+//   emotePreview({ catalog, sounds })           one emote played in the Shop's card
 //   mostUsedSection(list, { title, test })      Most used, or null when there is none
 import { h } from "./dom.js";
 import { EmoteSounds } from "../game/emote-sound.js";
-import { confirmSheet, sectionHead } from "./you.js";
+import { sectionHead } from "./you.js";
 import {
   emoteCatalog,
   emoteTune,
@@ -57,14 +59,14 @@ export const EMOTES_TEXT = {
   noMore: "Get more in the Shop.",
   favFull: "You have eight favorites. Take one off first.",
   favLast: "Keep at least one favorite.",
-  buyAsk: (name, n) => `Buy ${name} for ${count(n)} chips?`,
-  buyLine: "It's yours for good.",
   buy: "BUY",
-  bought: (name) => `${name} is yours! Find it in Collection.`,
+  owned: "Owned",
+  short: (n) => `Need ${count(n)} more`,
+  replay: "Replay",
   card: (name, n) => `${name}, ${count(n)} chips`,
   allBought: "You have every emote. Nice!",
-  noChips: "Not enough chips yet. Play a match to earn more.",
-  shopShut: "The shop is not open yet.",
+  noChips: "Need more chips",
+  shopShut: "Shop closed",
   failed: "That did not work. Try again.",
   loading: "Loading...",
   tiers: { beginner: "Beginner", club: "Club", pro: "Pro", flags: "Flags" },
@@ -75,7 +77,7 @@ export const EMOTES_TEXT = {
 };
 const T = EMOTES_TEXT;
 
-const reduced = () =>
+export const reduced = () =>
   typeof matchMedia === "function" &&
   matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -591,15 +593,16 @@ export const priceOf = (e, prices) =>
 // The player's emotes, with no drawing of its own (web 3.1.3; the Locker tab draws
 // them): the catalog and the api's answer once both are in, and the two things a
 // player does with them. star(id) puts an emote in the favorites or takes it out (at
-// most eight, at least one, in the order chosen), saved at once; buy(e) asks once, over
-// `root`, and buys it. onChanged(mine, { bought, id }) hears each save and purchase.
+// most eight, at least one, in the order chosen), saved at once; buy(e) buys it (the
+// Shop's card asks nothing more: its BUY is the one tap). onChanged(mine, { bought, id })
+// hears each save and purchase.
 //
 //   model.cat, model.mine   null until both are in
+//   model.owns(id)          the player owns it
 //   model.said              the last thing to tell the player
 //   model.failed            the first answer did not come
 //   listen(fn) -> stop
 export function lockerModel({
-  root,
   api,
   catalog = emoteCatalog(),
   onChanged = null,
@@ -654,33 +657,33 @@ export function lockerModel({
     });
   }
 
-  function buy(e) {
-    if (!mine) return null;
-    const price = priceOf(e, mine.prices) ?? 0;
-    said = "";
-    changed();
-    return confirmSheet(root, {
-      title: T.buyAsk(e.name, price),
-      lines: [T.buyLine],
-      act: T.buy,
-      test: "emote-buy",
-      onAct: async () => {
-        const r = await api.buy(e.id);
-        // the favorites stay this page's (only a favorites save changes them), so an
-        // answer that left before a save finished cannot undo it
-        mine = { ...r, fav: wantFav ?? mine?.fav ?? r?.fav ?? [] };
-        said = T.bought(e.name);
-        changed();
-        onChanged?.(r, { bought: r?.bought === true, id: e.id });
-      },
-      sayFail: (err) =>
-        err?.code === "chips"
-          ? T.noChips
-          : err?.code === "chips-off"
-            ? T.shopShut
-            : T.failed,
-    });
+  // Buys it, asked nothing more (the Shop's card has the one BUY): resolves
+  // { ok: true } or { ok: false, said } with the words for the card
+  async function buy(e) {
+    if (!mine || !e) return { ok: false, said: T.failed };
+    try {
+      const r = await api.buy(e.id);
+      // the favorites stay this page's (only a favorites save changes them), so an
+      // answer that left before a save finished cannot undo it
+      mine = { ...r, fav: wantFav ?? mine?.fav ?? r?.fav ?? [] };
+      changed();
+      onChanged?.(r, { bought: r?.bought === true, id: e.id });
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        said:
+          err?.code === "chips"
+            ? T.noChips
+            : err?.code === "chips-off"
+              ? T.shopShut
+              : T.failed,
+      };
+    }
   }
+
+  // the player owns it (the free eight always)
+  const owns = (id) => !!cat && !!mine && mineOf(cat, mine).owned.has(id);
 
   Promise.all([catalog.load(), api.mine()])
     .then(([c, m]) => {
@@ -705,8 +708,12 @@ export function lockerModel({
     get failed() {
       return failed;
     },
+    get catalog() {
+      return catalog;
+    },
     star,
     buy,
+    owns,
     listen(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -714,6 +721,72 @@ export function lockerModel({
     stop() {
       stopped = true;
       listeners.clear();
+    },
+  };
+}
+
+// ---------- the Shop's card: one emote shown and heard ----------
+
+// One emote played in the Shop's card (src/ui/look/shop.jsx): its animation once, with
+// its sound from the first frame (docs/EMOTES.md "Sound"), then its still again. The
+// sound waits for its decoding here (nothing else is on screen to keep in time), but
+// never more than `waitMs`: a sound later than that is not heard this time; with
+// reduced motion the still stays and only the sound plays. sounds: an EmoteSounds over
+// the game's Sound (its sound setting), or null for silence.
+//
+//   const p = emotePreview({ catalog, sounds })
+//   p.play(emote, show)   show(url, started) once the animation is in: draw it, then
+//                         call started() at its first frame; show(null) when it has
+//                         played (back to the still)
+//   p.stop()              what plays stops, its address is let go
+export function emotePreview({
+  catalog = emoteCatalog(),
+  sounds = null,
+  reducedMotion = reduced,
+  waitMs = 1500,
+} = {}) {
+  let n = 0;
+  let url = null;
+  let timer = null;
+  const drop = () => {
+    clearTimeout(timer);
+    timer = null;
+    if (url) URL.revokeObjectURL?.(url);
+    url = null;
+    sounds?.stop("near");
+  };
+  return {
+    play(e, show) {
+      const k = ++n;
+      drop();
+      if (!e) return;
+      const heard = sounds?.prepare(e) ?? Promise.resolve(null);
+      if (reducedMotion()) {
+        heard.then(() => k === n && sounds?.start("near", e));
+        return;
+      }
+      const ms = e.ms ?? catalog.current?.()?.playMs ?? emoteTune.playMs;
+      const late = new Promise((r) => setTimeout(r, waitMs));
+      Promise.all([catalog.art(e).anim, Promise.race([heard, late])]).then(
+        ([u]) => {
+          if (k !== n) {
+            if (u) URL.revokeObjectURL?.(u);
+            return;
+          }
+          if (!u) return;
+          url = u;
+          show(u, () => {
+            if (k !== n) return;
+            sounds?.start("near", e);
+            clearTimeout(timer);
+            timer = setTimeout(() => k === n && show(null), ms);
+          });
+        },
+      );
+    },
+    stop() {
+      n++;
+      drop();
     },
   };
 }

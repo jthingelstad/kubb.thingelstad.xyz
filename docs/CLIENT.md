@@ -73,9 +73,13 @@ its model says something changed; `mountScreen` mounts a tab in the host.
 - **Locker** (`src/ui/look/locker.jsx`, over `lockerModel` in `src/ui/emotes.js`): the
   chips card (the balance and today's chip games), the day's chips (`chipsSection`),
   Your emotes (every one owned, the favorites starred: a tap stars or unstars, eight at
-  most, the last one stays), New in the shop (three) and Most used; SHOP opens the
-  whole shop in the tab, its back button returns. Wide, the chips stand in a card at the
-  left.
+  most, the last one stays), New in the shop (three) and Most used; SHOP (one button)
+  opens the whole shop in the tab, its back button returns. The shop
+  (`src/ui/look/shop.jsx`, web 3.1.9) is a grid of tiles by tier, the emote large with
+  its name and price; a tap on one (there or in New in the shop) opens its centered card
+  (`Card`, never a sheet; the page under it inert, the focus on its close and back on the
+  tile), which plays the emote with its sound (`emotePreview`), REPLAY, its price and the
+  one BUY (Owned, or `Need 750 more`). Wide, the chips stand in a card at the left.
 - **Settings** (`src/ui/look/settings.jsx`, from the gear): Your name (a guest's, with
   shuffle), Game (Sound, Throw side, Throw control, Throw), and signed in the Account
   rows (email, Newsletter, DOWNLOAD MY DATA, SIGN OUT, SIGN OUT EVERYWHERE, Delete
@@ -1721,8 +1725,8 @@ as the pref `emotesPreview`, cleared on signing out). On a pitch they also need 
 `accounts` and `pitches` switches. `src/net/emotes.js` is the catalog, the calls and the
 rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, `placeOf`,
 `replayEmoteDelayMs`); `src/ui/emotes.js` draws them (`EmoteBar`, `EmotePlaces`,
-`lockerModel`, `mostUsedSection`, `emoteArt`, `listShell`); `src/game/emote-sound.js`
-plays their sounds (`EmoteSounds`).
+`lockerModel`, `emotePreview`, `mostUsedSection`, `emoteArt`, `listShell`);
+`src/game/emote-sound.js` plays their sounds (`EmoteSounds`).
 
 - **The tile.** Every emote in a list (the picker, Collection, Shop, Most used) is
   `emoteArt`: the catalog's tail-free collection bubble in the emote's tier's outline
@@ -1820,15 +1824,18 @@ plays their sounds (`EmoteSounds`).
     empty list means "not chosen" to the api and the picker, which would show the free
     eight again. Each change is saved with `PUT account/emotes/fav`, one at a time, the
     newest list last.
-  - **Shop** (`data-test=emote-market`): every emote not owned, in sections Beginner,
-    Club, Pro, Flags (the catalog's order inside each), cards three across. A card is the
-    tile on a grass band, the name (cut short with an ellipsis), and a dark price bar with
-    the chip icon and the price; one the balance cannot pay for has its price dimmed
-    (`data-short`) and still opens. BUY asks once ("Buy Timber for 1,000 chips?", "It's
-    yours for good."); then "Timber is yours! Find it in Collection." and the card leaves
-    for the Collection. Too few chips says "Not enough chips yet. Play a match to earn
-    more.", a shut shop "The shop is not open yet." Every emote owned: "You have every
-    emote. Nice!"
+  - **Shop** (`data-test=emote-market`, web 3.1.9): every emote not owned, in sections
+    Beginner, Club, Pro, Flags (the catalog's order inside each), tiles three across on a
+    phone and as many 168 px tiles as fit on a wide screen. A tile is the emote large on
+    its bubble on a grass band, the name (cut short with an ellipsis) and the chip icon
+    with the price; one the balance cannot pay for has its price dimmed (`data-short`)
+    and still opens. A tap opens the emote's card (`data-test=emote-buy`, a centered
+    `Card`): the emote large, played once with its sound, REPLAY (a round button) to play
+    it again, the name, the price and BUY. BUY buys it, asking nothing more; the card then
+    says Owned and the tile leaves the Shop. Short of chips the card says `Need 1,300 more`
+    and has no BUY. A refusal says "Need more chips" (`409 chips`), "Shop closed" (`403
+chips-off`) or "That did not work. Try again." in the card. Every emote owned: "You
+    have every emote. Nice!"
 - **Most used**: the top three as tiles, three across, with their names and counts ("41
   times") on your profile and
   another player's (`account.emotes`, `player.emotes`), and "Most used here" on a pitch's

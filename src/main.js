@@ -642,6 +642,14 @@ async function bootHome() {
   const accountKnown = new Promise((r) => (knowAccount = r));
   let earned = null; // the chips call's answer
   let locker = null; // the Locker tab while it is open
+  // the Shop card's emote sounds (no knocks): one audio context for the page, the sound
+  // setting read again each time the Locker opens (Settings writes it to prefs)
+  let shopSound = null;
+  const lockerSound = () => {
+    shopSound ??= new Sound(config.sounds || "/sounds/", { knocks: false });
+    shopSound.muted = !!prefs.get("muted", false);
+    return shopSound;
+  };
   // the account for the You tab and Settings, a fresh one each time either opens
   const accountFor = async () => {
     const eng = await engineReady;
@@ -733,7 +741,7 @@ async function bootHome() {
         );
         locker = openLockerTab(host, {
           api: emotesApi({ base: apiUrl() }),
-          root: ui,
+          sound: lockerSound(),
           chips: earned,
           mostUsed: account?.emotes ?? null,
           badgeName: (id) => named.get(id),
