@@ -354,7 +354,7 @@ export function mountShell(
       onTab: (id) => show(id),
       onSignIn: () => signIn?.(),
       onSettings: () => showSettings(),
-      onChips: () => tabs().includes("locker") && show("locker"),
+      onChips: tabs().includes("locker") ? () => show("locker") : null,
     };
     render(w ? <WideBar {...bar} /> : <TopBar {...bar} />, top);
     render(w ? null : <GameBar {...bar} />, bottom);

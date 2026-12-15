@@ -147,6 +147,11 @@ test("the top bar: the logo, the chips and the gear signed in; SIGN IN signed ou
   g.dispatch("click", { button: 0 });
   assert.equal(gear, 1);
   assert.ok(signed.querySelector(".lk-logo"));
+  // emotes off: the balance stays, but there is no Locker to open
+  const plain = byTest(draw(TopBar, { who: IN, chips: 80 }), "look-chips");
+  assert.equal(plain.textContent, "80");
+  assert.equal(plain.tagName.toLowerCase(), "span");
+  assert.equal(plain.getAttribute("aria-label"), "80 chips");
 
   let asked = 0;
   const out = draw(TopBar, { who: OUT, chips: null, onSignIn: () => asked++ });

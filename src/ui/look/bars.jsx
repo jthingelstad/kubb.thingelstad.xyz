@@ -35,6 +35,8 @@ export const BAR_TEXT = {
   logo: "Throwing Wood",
   main: "Main",
   chips: (n) => `${chipsWords(n)} chips. Open the Locker`,
+  // emotes off: the balance stays, the Locker (and its Shop) does not (Jamie, 2026-12-15)
+  chipsOnly: (n) => `${chipsWords(n)} chips`,
   youLabel: (name) => `${name}. Your profile`,
   makeProfile: "Make your profile",
 };
@@ -74,12 +76,15 @@ function youTest(who) {
 }
 
 function ChipsPill({ chips, onChips, wide = false }) {
+  // with no Locker to open (emotes off) the pill is the balance alone, not a button
+  const Tag = onChips ? "button" : "span";
   return (
-    <button
-      type="button"
+    <Tag
+      type={onChips ? "button" : undefined}
+      role={onChips ? undefined : "img"}
       class={`lk-chips${wide ? " lk-chips-wide" : ""}`}
-      aria-label={BAR_TEXT.chips(chips)}
-      onClick={onChips}
+      aria-label={onChips ? BAR_TEXT.chips(chips) : BAR_TEXT.chipsOnly(chips)}
+      onClick={onChips || undefined}
       data-test="look-chips"
     >
       <img
@@ -89,7 +94,7 @@ function ChipsPill({ chips, onChips, wide = false }) {
         height={wide ? 38 : 34}
       />
       <CountUp value={Number(chips) || 0} format={chipsWords} />
-    </button>
+    </Tag>
   );
 }
 

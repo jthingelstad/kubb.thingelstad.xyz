@@ -84,6 +84,7 @@ import {
 import {
   timedArm,
   timedLate,
+  timedRearmed,
   timedLateWhy,
   timedOff,
   timedPrompt,
@@ -2784,6 +2785,7 @@ export class Game {
       if (timedLate(stroke, now)) {
         this.timedLast = {
           words: timedWords({ why: timedLateWhy(stroke) }),
+          letDown: true,
           at: performance.now(),
         };
         this.timedSwing = null;
@@ -4092,11 +4094,14 @@ export class Game {
 
   // THROW with the timed power (timed.js beginDescent): the ring starts down.
   startDescent(t) {
+    // a let-down's half second: the fumbled swing's next tap starts nothing
+    if (!timedRearmed(this.timedLast, performance.now())) return false;
     this.cancelSwipe();
     this.timedSwing = beginDescent(t, this.throwLevel);
     this.timedLast = null;
     this.planOff();
     this.nudge.meterPressed();
+    return true;
   }
 
   // The THROW button (the hint in the throw tray or the rail, hud.js; web 3.1.15):
@@ -4126,7 +4131,11 @@ export class Game {
   timedPowerTap(stroke, t) {
     const r = powerTap(stroke, t);
     if (r.why) {
-      this.timedLast = { words: timedWords(r), at: performance.now() };
+      this.timedLast = {
+        words: timedWords(r),
+        letDown: true,
+        at: performance.now(),
+      };
       return;
     }
     this.timedSwing = stroke;
@@ -4142,6 +4151,7 @@ export class Game {
       off,
       back: stroke.back,
       stop: r.stop,
+      letDown: !!r.why,
       at: performance.now(),
     };
     if (r.why) return;

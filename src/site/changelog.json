@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.28",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "After a swing that comes to nothing, THROW waits half a second, so a fumbled tap does not start a new swing.",
+      "With emotes off, your chips still show at the top."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.27",
     "date": "2026-12-15",
     "engine": "3.1.1",
