@@ -341,7 +341,8 @@ function linearBox(L) {
 // side's, MENU, the label under them), railTop under the safe top, `railH` tall as
 // the page measures it. Upright across the safe width, the minimap under its right
 // end; wide, beside the minimap at the pitch's top left, stripW at most and short of
-// the corner's plates. game.css reads it as --rail-w, --head-x and --head-y.
+// the corner's plates, or under the minimap (`stacked`) where the pitch beside the
+// rail is too narrow for both. game.css reads it as --rail-w, --head-x and --head-y.
 function headerBox(L, railH, mode = null) {
   const t = tune;
   const { W, safe: s } = L;
@@ -362,6 +363,19 @@ function headerBox(L, railH, mode = null) {
     if (row && row.x - t.headerGap - x >= t.railPracticeW)
       end = Math.min(end, row.x - t.headerGap);
   }
+  // a window too narrow beside the rail for the strip at its least width (a small
+  // desktop window, Codex on web PR #473: 500 x 500): the strip stands under the
+  // minimap at the pitch's left, as wide as the pitch allows, never on the rail
+  if (p.x1 - t.plateEdge - x < t.railPracticeW) {
+    const sx = p.x0 + t.plateEdge;
+    return {
+      x: sx,
+      y: s.top + t.railTop + mapHeight(mapWidth(L)) + t.mapGap,
+      width: Math.max(0, Math.min(t.stripW, p.x1 - t.plateEdge - sx)),
+      height: railH,
+      stacked: true,
+    };
+  }
   const width = Math.max(
     Math.min(t.railPracticeW, t.stripW),
     Math.min(t.stripW, end - x),
@@ -377,6 +391,8 @@ function mapWidth(L) {
     : Math.max(56, Math.min(118, L.W * 0.085, L.H * 0.16));
 }
 
+const mapHeight = (mw) => mw * 1.95;
+
 // The minimap: under the strip's right end upright; at the pitch's top left on a
 // wide canvas, the strip beside it. It does not move while a control is held.
 function minimapBox(L) {
@@ -388,7 +404,7 @@ function minimapBox(L) {
         y: L.header.y + L.header.height + t.mapGap,
       }
     : { x: L.pitch.x0 + t.plateEdge, y: L.safe.top + t.railTop };
-  return { ...box, width: mw, height: mw * 1.95 };
+  return { ...box, width: mw, height: mapHeight(mw) };
 }
 
 // The screen's regions in CSS px (the match screens of the new look, web 3.1.8).

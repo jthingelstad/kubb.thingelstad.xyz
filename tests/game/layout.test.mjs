@@ -181,6 +181,47 @@ test("wide: the frame fits the room beside the rail, never under it", () => {
   });
 });
 
+// A small window, wide but narrow beside the rail (Codex on web PR #473: 500 x 500):
+// the strip stands under the minimap, never on the rail or its steps.
+test("wide but narrow: the strip under the minimap, off the rail", () => {
+  for (const [W, H] of [
+    [500, 500],
+    [520, 480],
+    [560, 420],
+    [600, 600],
+    [640, 480],
+  ])
+    for (const side of ["right", "left"])
+      for (const coarse of [true, false])
+        for (const header of [null, "practice", "watch"]) {
+          const L = layoutFor(W, H, {}, false, "linear", {
+            side,
+            coarse,
+            header,
+          });
+          const what = `${W}x${H} ${side} ${coarse} ${header}`;
+          if (L.tall) continue;
+          assert.ok(
+            !overlaps(L.header, L.rail),
+            `${what}: the strip and the rail`,
+          );
+          assert.ok(!overlaps(L.header, L.minimap), `${what}: the minimap`);
+          if (L.steps)
+            assert.ok(!overlaps(L.header, L.steps), `${what}: the steps`);
+          assert.ok(L.header.width > 150, `${what}: room (${L.header.width})`);
+          const row = cornerRow(L);
+          if (row) {
+            assert.ok(!overlaps(row, L.rail), `${what}: the row and the rail`);
+            assert.ok(
+              !overlaps(row, L.header),
+              `${what}: the row and the strip`,
+            );
+          }
+        }
+  assert.equal(layoutFor(500, 500).header.stacked, true);
+  assert.equal(layoutFor(1280, 800).header.stacked, undefined);
+});
+
 test("an open plate stays on the screen, under the tray's ceiling and off the rail", () => {
   each((L, { what }) => {
     const t = L.tray;
