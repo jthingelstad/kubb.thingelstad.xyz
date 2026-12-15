@@ -196,6 +196,13 @@ const OWN_API_ASKS = [
   // early, and the shop is shut (403) until chips are on
   [/^\/api\/account\/chips$/, ["401", "404", "503"]],
   [/^\/api\/account\/emotes$/, ["401", "403", "404", "503"]],
+  // the emotes' animations and sounds the opening brings in (src/net/preload.js) are
+  // pulled art, not in git (docs/EMOTES.md "Where the art lives"): a checkout that has
+  // not pulled them answers 404, and the preload counts that file as done
+  [
+    /^\/art\/emotes\/(animations|sounds)\/[a-z0-9-]+\.[0-9a-f]{12}\.(png|wav)$/,
+    ["404"],
+  ],
 ];
 export function signedOutAsk(m) {
   const status =

@@ -150,8 +150,9 @@ async function keptArt(request) {
   const hit = await cache.match(request, { ignoreSearch: true });
   if (hit) return hit;
   const response = await fetch(request);
+  // keeping it is best effort: a full disk or quota still gives the player the art
   if (response.ok && response.type === "basic")
-    await cache.put(request, response.clone());
+    await cache.put(request, response.clone()).catch(() => {});
   return response;
 }
 
