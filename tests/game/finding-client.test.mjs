@@ -1041,7 +1041,10 @@ browserTest(
       );
       // the lobby under it is inert while it is up
       assert.equal(
-        await guest.$eval("[data-test=lobby]", (e) => !!e.closest("[inert]")),
+        await guest.$eval(
+          "[data-test=lobby-seats]",
+          (e) => !!e.closest("[inert]"),
+        ),
         true,
       );
       // never KICK on the sheet
@@ -1066,7 +1069,10 @@ browserTest(
       assert.equal(await guest.locator("[data-test=player-page]").count(), 0);
       assert.equal(await guest.locator("[data-test=lobby-person]").count(), 0);
       assert.equal(
-        await guest.$eval("[data-test=lobby]", (e) => !!e.closest("[inert]")),
+        await guest.$eval(
+          "[data-test=lobby-seats]",
+          (e) => !!e.closest("[inert]"),
+        ),
         false,
       );
       // the guest, from the maker's lobby: no profile yet
@@ -1097,7 +1103,9 @@ browserTest(
         /Club Bot.*Hits its share/,
       );
       await maker.keyboard.press("Escape");
-      assert.equal(await maker.locator("[data-test=lobby-bot]").count(), 0);
+      await maker.waitForSelector("[data-test=lobby-bot]", {
+        state: "detached",
+      });
       // Emotes are on (/versions.json's social.emotes, web 3.0.25) and replace the
       // Holler (docs/EMOTES.md "No more Holler"): no hollers between games, and no
       // MUTE HOLLERS on a person's sheet
@@ -1297,7 +1305,7 @@ browserTest(
       await makePitch(host, code, "pitches,accounts", { pin: "5302" });
       await sit(host, "A");
       await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
-      await host.click("[data-test=share]");
+      await lobbyMenu(host, "share");
       await host.waitForSelector("[data-test=share-pitch]");
       assert.equal(await host.isChecked("[data-test=share-skip]"), true);
       assert.match(

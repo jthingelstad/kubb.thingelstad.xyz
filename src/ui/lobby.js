@@ -153,7 +153,11 @@ export class Lobby {
         close();
         hk.kick?.(id);
       },
-      view: (id) => hk.view?.(id),
+      // VIEW PROFILE: the profile takes the card's place, as the old sheet did
+      view: (id) => {
+        close();
+        hk.view?.(id);
+      },
       mute: (id, on) => {
         hk.mute?.(id, on);
         this.draw();

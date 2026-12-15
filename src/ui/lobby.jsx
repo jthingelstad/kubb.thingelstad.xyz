@@ -42,84 +42,91 @@ export function LobbyScreen({ view, card, act }) {
   const c = card.value;
   return (
     <div class="lb" data-test="lobby" data-scene={v.scene}>
-      <div class="lb-top">
-        <RoundButton label={L.back} onClick={act.back} test="lobby-home">
-          <BackIcon />
-        </RoundButton>
-        <RoundButton
-          label={L.menu}
-          onClick={() => act.open({ kind: "menu" })}
-          test="lobby-menu"
-        >
-          <MenuIcon />
-        </RoundButton>
-      </div>
-      <Head v={v} />
-      <section class="lb-box" data-test="lobby-seats">
-        {order.map((side, i) => (
-          <div
-            class={`lb-side ${i === 0 ? "lb-us" : "lb-them"}`}
-            data-test={`team-${side}`}
-            data-side={side}
-            key={side}
+      {/* everything under an open card is inert: a modal card, as the old sheets were */}
+      <div
+        class="lb-under"
+        data-test="lobby-under"
+        inert={c ? true : undefined}
+      >
+        <div class="lb-top">
+          <RoundButton label={L.back} onClick={act.back} test="lobby-home">
+            <BackIcon />
+          </RoundButton>
+          <RoundButton
+            label={L.menu}
+            onClick={() => act.open({ kind: "menu" })}
+            test="lobby-menu"
           >
-            <h3 class="lb-side-head" data-test={`team-${side}-word`}>
-              {v.word[side]}
-            </h3>
-            <div class="lb-seats">
-              {v.seats[side].map((s) => (
-                <Seat
-                  key={s.id ?? s.key}
-                  s={s}
-                  v={v}
-                  act={act}
-                  ring={i === 0 ? "us" : "them"}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-        <div class="lb-box-foot">
-          <button
-            type="button"
-            class="lb-foot-btn lb-game"
-            data-test="lobby-game-read"
-            onClick={() => act.open({ kind: "options" })}
-          >
-            {L.game}: <span data-test="lobby-game-line">{v.gameLine}</span>
-          </button>
-          <button
-            type="button"
-            class="lb-foot-btn lb-watching"
-            data-test="watchers"
-            onClick={() => act.open({ kind: "watchers" })}
-            disabled={!v.watchers.length}
-          >
-            {L.watching}:{" "}
-            <span data-test="watchers-names">{v.watchingLine}</span>
-          </button>
+            <MenuIcon />
+          </RoundButton>
         </div>
-      </section>
-      {v.hollersOn ? (
-        <div
-          class="lb-hollers"
-          role="group"
-          aria-label="Holler"
-          data-test="lobby-hollers"
-        >
-          {HOLLER_LOBBY.map((w) => (
+        <Head v={v} />
+        <section class="lb-box" data-test="lobby-seats">
+          {order.map((side, i) => (
+            <div
+              class={`lb-side ${i === 0 ? "lb-us" : "lb-them"}`}
+              data-test={`team-${side}`}
+              data-side={side}
+              key={side}
+            >
+              <h3 class="lb-side-head" data-test={`team-${side}-word`}>
+                {v.word[side]}
+              </h3>
+              <div class="lb-seats">
+                {v.seats[side].map((s) => (
+                  <Seat
+                    key={s.id ?? s.key}
+                    s={s}
+                    v={v}
+                    act={act}
+                    ring={i === 0 ? "us" : "them"}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+          <div class="lb-box-foot">
             <button
               type="button"
-              class="holler-btn holler-w"
-              data-shout={w}
-              onClick={() => act.holler(w)}
+              class="lb-foot-btn lb-game"
+              data-test="lobby-game-read"
+              onClick={() => act.open({ kind: "options" })}
             >
-              {w}
+              {L.game}: <span data-test="lobby-game-line">{v.gameLine}</span>
             </button>
-          ))}
-        </div>
-      ) : null}
-      <Foot v={v} act={act} />
+            <button
+              type="button"
+              class="lb-foot-btn lb-watching"
+              data-test="watchers"
+              onClick={() => act.open({ kind: "watchers" })}
+              disabled={!v.watchers.length}
+            >
+              {L.watching}:{" "}
+              <span data-test="watchers-names">{v.watchingLine}</span>
+            </button>
+          </div>
+        </section>
+        {v.hollersOn ? (
+          <div
+            class="lb-hollers"
+            role="group"
+            aria-label="Holler"
+            data-test="lobby-hollers"
+          >
+            {HOLLER_LOBBY.map((w) => (
+              <button
+                type="button"
+                class="holler-btn holler-w"
+                data-shout={w}
+                onClick={() => act.holler(w)}
+              >
+                {w}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <Foot v={v} act={act} />
+      </div>
       <p
         class="visually-hidden"
         role="status"
@@ -469,7 +476,7 @@ function PersonCard({ s, v, act }) {
     <Card onClose={act.close} test="lobby-person" label={s.name}>
       <WhoHead s={s} line={line} ring={ringOf(v, side)} />
       {v.hasProfile && s.guest ? (
-        <p class="lb-note" data-test="lobby-no-profile">
+        <p class="lb-card-line" data-test="lobby-no-profile">
           {L.noProfile}
         </p>
       ) : null}
@@ -629,6 +636,20 @@ function BotCard({ s, v, act }) {
   );
 }
 
+// The Last game row's line: the last match (or "Watch the replay"), then tonight's score.
+function lastLine(v) {
+  const first = v.lastText || (v.replayOn && !v.gamesOn ? L.replayLine : null);
+  if (!v.tonightText) return first;
+  const tonight = <span data-test="lobby-tonight">{v.tonightText}</span>;
+  return first ? (
+    <>
+      {first} · {tonight}
+    </>
+  ) : (
+    tonight
+  );
+}
+
 function MenuRow({ title, line, go, onClick, test, children }) {
   const body = (
     <>
@@ -715,14 +736,7 @@ function MenuCard({ v, act }) {
       {last ? (
         <MenuRow
           title={L.lastGame}
-          line={
-            [
-              v.lastText || (v.replayOn && !v.gamesOn ? L.replayLine : null),
-              v.tonightText,
-            ]
-              .filter(Boolean)
-              .join(" · ") || null
-          }
+          line={lastLine(v)}
           go={v.gamesOn ? L.games.toUpperCase() : v.replayOn ? L.replay : null}
           onClick={v.gamesOn ? act.games : v.replayOn ? act.replay : null}
           test={

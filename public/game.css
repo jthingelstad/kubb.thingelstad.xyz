@@ -8950,6 +8950,9 @@ dialog.opening {
   color: var(--ink);
   font-family: var(--sans, Inter, system-ui, sans-serif);
 }
+.lb-under {
+  display: contents;
+}
 .lb-top {
   display: flex;
   justify-content: space-between;
