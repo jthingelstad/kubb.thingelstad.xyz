@@ -701,7 +701,7 @@ export const drawnPicture = (sel) => {
   );
 };
 
-// ---------- the pitch's lobby (web 3.1.3, src/ui/lobby.jsx) ----------
+// ---------- the pitch's lobby (web 3.1.4, src/ui/lobby.jsx) ----------
 // Seats are tapped: an open seat opens "Fill this seat" (SIT HERE, INVITE, a bot by
 // level); your own seat opens your card (MOVE TO THEM, SIT OUT); the rest of the lobby
 // is in the pitch menu (the burger at the top right).

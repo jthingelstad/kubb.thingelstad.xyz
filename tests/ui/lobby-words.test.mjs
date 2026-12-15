@@ -1,4 +1,4 @@
-// The lobby's words and seat plan (web 3.1.3, src/ui/lobby-words.js; the canvas's
+// The lobby's words and seat plan (web 3.1.4, src/ui/lobby-words.js; the canvas's
 // LWait, LSeatOpen, LSeatPerson, LSeatBot, LMenu, LOptions and LGuest boards): the head
 // line, the "This game" line, the Watching line, the bots, the seats under Us and Them.
 // The iPhone and the TV mirror these (docs/MULTIPLAYER.md "The lobby").
