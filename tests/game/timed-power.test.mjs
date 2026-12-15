@@ -18,6 +18,7 @@ import {
   timedLate,
   timedLateWhy,
   timedPrompt,
+  timedRearmed,
   timedRelease,
   timedSamples,
   timedTune,
@@ -143,4 +144,15 @@ test("the engine reads the tap's power, and a deeper tap at a close group drives
   assert.equal(on.release, "ON");
   assert.equal(on.steady, "STEADY");
   assert.notEqual(thrown(6, 20).power, "ON");
+});
+
+test("a let-down holds THROW half a second; a thrown stroke does not", () => {
+  assert.equal(timedTune.rearm, 0.5);
+  assert.equal(timedRearmed(null, 0), true);
+  const down = { words: "TOO LATE", letDown: true, at: 1000 };
+  assert.equal(timedRearmed(down, 1000), false);
+  assert.equal(timedRearmed(down, 1499), false);
+  assert.equal(timedRearmed(down, 1500), true);
+  const thrown = { words: "RIGHT ON TIME", stop: 40, letDown: false, at: 1000 };
+  assert.equal(timedRearmed(thrown, 1001), true);
 });

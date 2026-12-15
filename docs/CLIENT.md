@@ -395,6 +395,9 @@ at the throw's tempo (400°/s; Easy's slower, below), so the release tap and eve
 `timedSamples`) is the pull's, byte for byte: the engine and the live check are unchanged
 and no golden hash moves (`tests/game/timed-power.test.mjs`). A tap above `minBack` is too
 early and lets the throw down. Space is pressed three times, and so is the button.
+After a let-down (TOO LATE or TOO EARLY) THROW waits half a second (`timedTune.rearm`,
+`timedRearmed`; web 3.1.28) so a fumbled swing's next tap is not a second swing at once;
+nothing is lost, the throw is still to come.
 
 **The THROW button since web 3.1.15** (Jamie, 2026-12-14: "It is really annoying that you
 cannot tap throw to throw on mobile. I do not like the swipe down to start a throw at

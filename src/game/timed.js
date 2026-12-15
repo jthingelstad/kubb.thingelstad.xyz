@@ -40,7 +40,16 @@ export const timedTune = {
   // stripes (Jamie: "now the throw is way too fast. I can't get a decent throw off").
   // By throw level as the sweep is: Easy's drops at the same 0.6.
   descent: { easy: 54, standard: 90, hard: 90 },
+  // After a let-down (TOO LATE, TOO EARLY) THROW waits this long before a new swing, so a
+  // fumbled swing's next tap is not at once a second swing (Jamie, 2026-12-15). Nothing
+  // is lost: the throw is still to come.
+  rearm: 0.5,
 };
+
+// Whether THROW may start a new swing at nowMs (performance.now()), given the last
+// stroke's outcome: not within timedTune.rearm of a let-down.
+export const timedRearmed = (last, nowMs) =>
+  !last?.letDown || nowMs - last.at >= timedTune.rearm * 1000;
 
 export const sweepFor = (level) =>
   timedTune.sweep[level] ?? timedTune.sweep.standard;
