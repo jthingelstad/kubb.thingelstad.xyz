@@ -32,14 +32,14 @@ test("a person's bars go by the throw's distance and redraw as the circle moves"
   assert.deepEqual(at[8], { power: 4, release: 10 });
 });
 
-test("a person's throw level is the width of the bars: wider on Easy, narrower on Hard", () => {
+test("a person's throw level: Easy on Standard's bars (engine 3.1.1, it swings slower), Hard narrower", () => {
   const at8 = (level) => {
     engine.newPractice({ surface: "grass", throw: level });
     engine.setTarget(0, 8, false);
     return bars(engine.frame({ dt: 1 / 60 }).dial);
   };
   assert.deepEqual(at8(undefined), at8("standard"));
-  assert.deepEqual(at8("easy"), { power: 10, release: 24 });
+  assert.deepEqual(at8("easy"), { power: 4, release: 10 });
   assert.deepEqual(at8("standard"), { power: 4, release: 10 });
   assert.deepEqual(at8("hard"), { power: 4, release: 7 });
 });
