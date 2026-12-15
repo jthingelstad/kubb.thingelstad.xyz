@@ -1,7 +1,9 @@
-// The api functions on AWS: Lambda function URLs (payload format 2.0). CloudFront sends
-// https://throwingwood.com/api/* to throwing-wood-site-api (API_ROUTES site); the pitch
-// server pushes to throwing-wood-api's URL itself (<url>/push). The logic is core.mjs;
-// this file is the adapters.
+// The api on AWS. CloudFront sends https://throwingwood.com/api/* to the site api
+// (API_ROUTES site): the Web Function throwing-wood-web-api, whose server is main.mjs,
+// or, until the site stack is switched, the Lambda function URL of
+// throwing-wood-site-api (payload format 2.0). The pitch server pushes to
+// throwing-wood-api's URL itself (<url>/push). The logic is core.mjs; this file is the
+// adapters, and `apiFromEnv` builds the api for both.
 //
 // Environment:
 //   API_ROUTES       site or push for the two functions, absent for a combined deployment
@@ -233,7 +235,8 @@ export function secretsManagerReader(secretId) {
   if (!secretId) return async () => null;
   let client = null;
   return async () => {
-    // the Node.js runtime carries the SDK; loaded only here, so the tests need none
+    // the Node.js runtime carries the SDK (the Web Function's bundle carries its own);
+    // loaded only here, so the tests need none
     const sm = await import("@aws-sdk/client-secrets-manager");
     client ??= new sm.SecretsManagerClient({ maxAttempts: 2 });
     const out = await client.send(
@@ -393,94 +396,93 @@ export function warmKeys(keys) {
         .catch(() => {});
 }
 
-let ready;
-export function handler(event) {
-  if (!ready) {
-    const routes = process.env.API_ROUTES ?? "all";
-    const site = routes !== "push",
-      push = routes !== "site";
-    if (
-      routes === "site" &&
-      (process.env.ORIGIN_GATE !== "on" || !process.env.ORIGIN_KEY_ARN)
-    )
-      throw new Error("The site function requires its CloudFront origin gate");
-    const bucket = process.env.GAMES_BUCKET;
-    const s3 = bucket ? new S3Client({ maxAttempts: 2 }) : null;
-    const reelEngines = parseEngines(process.env.REEL_ENGINES);
-    const reels = site && process.env.REELS_FUNCTION && reelEngines.length;
-    // the push function verifies finished matches' results (API.md "Verified results")
-    // the two keys a site call may need, read side by side as the function starts
-    // rather than one after the other inside its first call (web 3.1.7): the origin
-    // gate's before anything, the card key before the list's live read
-    const originKey = site ? originGate(process.env) : null;
-    const accounts = site
-      ? accountsFromEnv(process.env, {
+// The api from the environment (the header above): one place that builds it, for the
+// Lambda function's `handler` and the Web Function's server (main.mjs) alike.
+export function apiFromEnv(env = process.env) {
+  const routes = env.API_ROUTES ?? "all";
+  const site = routes !== "push",
+    push = routes !== "site";
+  if (routes === "site" && (env.ORIGIN_GATE !== "on" || !env.ORIGIN_KEY_ARN))
+    throw new Error("The site function requires its CloudFront origin gate");
+  const bucket = env.GAMES_BUCKET;
+  const s3 = bucket ? new S3Client({ maxAttempts: 2 }) : null;
+  const reelEngines = parseEngines(env.REEL_ENGINES);
+  const reels = site && env.REELS_FUNCTION && reelEngines.length;
+  // the push function verifies finished matches' results (API.md "Verified results")
+  // the two keys a site call may need, read side by side as the function starts
+  // rather than one after the other inside its first call (web 3.1.7): the origin
+  // gate's before anything, the card key before the list's live read
+  const originKey = site ? originGate(env) : null;
+  const accounts = site
+    ? accountsFromEnv(env, {
+        client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+      })
+    : null;
+  warmKeys([originKey?.key, accounts?.cardKey]);
+  const verifies =
+    push &&
+    env.REELS_FUNCTION &&
+    reelEngines.length &&
+    env.AWS_LAMBDA_FUNCTION_NAME;
+  return createApi({
+    routes,
+    store: dynamoStore({
+      client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+      table: env.TABLE,
+    }),
+    recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
+    keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
+    recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
+    // a game's score sheet (API.md "A game's score sheet")
+    readGame: site && s3 ? s3GameReader({ client: s3, bucket }) : null,
+    renderSheet: reels
+      ? lambdaShareChecker({
+          client: new LambdaClient({ maxAttempts: 1 }),
+          functionName: env.REELS_FUNCTION,
+          key: "sheet",
+        })
+      : null,
+    backupReplay: s3 ? s3Replays({ client: s3, bucket }) : null,
+    checkShare: reels
+      ? lambdaShareChecker({
+          client: new LambdaClient({ maxAttempts: 1 }),
+          functionName: env.REELS_FUNCTION,
+        })
+      : null,
+    startVerify: verifies
+      ? lambdaVerifyStarter({
+          client: new LambdaClient({ maxAttempts: 2 }),
+          functionName: env.AWS_LAMBDA_FUNCTION_NAME,
+        })
+      : null,
+    verifyMatch: verifies
+      ? lambdaShareChecker({
+          client: new LambdaClient({ maxAttempts: 1 }),
+          functionName: env.REELS_FUNCTION,
+          key: "verify",
+          waitMs: LIMITS.verifyWaitMs,
+        })
+      : null,
+    reelEngines,
+    secret: push ? pushSecrets(env) : undefined,
+    origins: parseOrigins(env.ALLOWED_ORIGINS),
+    originKey,
+    accounts,
+    badges: badgesFromEnv(env, {
+      client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+      lambda: new LambdaClient({ maxAttempts: 1 }),
+    }),
+    watch: push
+      ? watchFromEnv(env, {
           client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
         })
-      : null;
-    warmKeys([originKey?.key, accounts?.cardKey]);
-    const verifies =
-      push &&
-      process.env.REELS_FUNCTION &&
-      reelEngines.length &&
-      process.env.AWS_LAMBDA_FUNCTION_NAME;
-    ready = makeHandler(
-      createApi({
-        routes,
-        store: dynamoStore({
-          client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
-          table: process.env.TABLE,
-        }),
-        recordPush: push && s3 ? s3Pushes({ client: s3, bucket }) : null,
-        keepReport: site && s3 ? s3Reports({ client: s3, bucket }) : null,
-        recordGame: site && s3 ? s3Games({ client: s3, bucket }) : null,
-        // a game's score sheet (API.md "A game's score sheet")
-        readGame: site && s3 ? s3GameReader({ client: s3, bucket }) : null,
-        renderSheet: reels
-          ? lambdaShareChecker({
-              client: new LambdaClient({ maxAttempts: 1 }),
-              functionName: process.env.REELS_FUNCTION,
-              key: "sheet",
-            })
-          : null,
-        backupReplay: s3 ? s3Replays({ client: s3, bucket }) : null,
-        checkShare: reels
-          ? lambdaShareChecker({
-              client: new LambdaClient({ maxAttempts: 1 }),
-              functionName: process.env.REELS_FUNCTION,
-            })
-          : null,
-        startVerify: verifies
-          ? lambdaVerifyStarter({
-              client: new LambdaClient({ maxAttempts: 2 }),
-              functionName: process.env.AWS_LAMBDA_FUNCTION_NAME,
-            })
-          : null,
-        verifyMatch: verifies
-          ? lambdaShareChecker({
-              client: new LambdaClient({ maxAttempts: 1 }),
-              functionName: process.env.REELS_FUNCTION,
-              key: "verify",
-              waitMs: LIMITS.verifyWaitMs,
-            })
-          : null,
-        reelEngines,
-        secret: push ? pushSecrets(process.env) : undefined,
-        origins: parseOrigins(process.env.ALLOWED_ORIGINS),
-        originKey,
-        accounts,
-        badges: badgesFromEnv(process.env, {
-          client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
-          lambda: new LambdaClient({ maxAttempts: 1 }),
-        }),
-        watch: push
-          ? watchFromEnv(process.env, {
-              client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
-            })
-          : null,
-        limits: { ...LIMITS, ...capsFromEnv(process.env) },
-      }),
-    );
-  }
+      : null,
+    limits: { ...LIMITS, ...capsFromEnv(env) },
+  });
+}
+
+let ready;
+export function handler(event) {
+  ready ??= makeHandler(apiFromEnv(process.env));
   return ready(event);
 }
