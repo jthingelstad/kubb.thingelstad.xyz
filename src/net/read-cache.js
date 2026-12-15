@@ -1,5 +1,5 @@
 // What the page last heard from the api's read calls, kept so a tab or the home shows it
-// at once and asks again in the background (stale while revalidate; web 3.1.7, the owner
+// at once and asks again in the background (stale while revalidate; web 3.1.11, the owner
 // 2026-12-14: "there is noticable lag from when I open a page before the API responses
 // fill in"). docs/CLIENT.md "Kept answers".
 //
