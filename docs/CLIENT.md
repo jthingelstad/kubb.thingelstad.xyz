@@ -87,6 +87,12 @@ its model says something changed; `mountScreen` mounts a tab in the host.
   RoundButton, Card, icons) and `src/ui/look/bars.jsx` (TopBar, GameBar, WideBar,
   `tabsFor`); `src/ui/home-account.js` is now headless (who is signed in, sign-in, the
   first profile).
+  The bars (web 3.1.20): on a phone the game bar lies 18 px over the page (web
+  3.1.12) and, off PLAY, has the paper under its rounded top corners, so no sky shows
+  there; a card open in a tab (its dim stays inside the middle) dims the top bar and
+  the game bar too and blocks their taps (`:has()` on the shell); a card over the whole
+  game (`overlay`, the profile and signing in) keeps between the two bars; the wide
+  bar's two sides share the room the pill leaves, so the pill stands in the middle.
 
 **The game's home: Pick a pitch** (web 1.91.0, the 3.0 polish boards "Pitches", "Filters",
 "Backyard" and "Kinds"; it replaced the menu over a computer match, Play online and the
