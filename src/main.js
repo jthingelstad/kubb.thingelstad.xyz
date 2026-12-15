@@ -1398,6 +1398,9 @@ function startSolo(
         : null;
       const trail = game.trail;
       let sentMessage = null;
+      // the api's answer to the match's record: the chips it paid are read only after
+      // it has counted the match (false when it was not sent or not kept)
+      let recorded = Promise.resolve(false);
       if (!recording) {
         clearSave(id);
         letGo(id);
@@ -1412,9 +1415,10 @@ function startSolo(
             clearSave(id);
           },
         });
-        Promise.resolve(sent).then((ok) => {
+        recorded = Promise.resolve(sent).then((ok) => {
           settlePending(id, ok);
           letGo(id);
+          return !!ok;
         });
       }
       share?.destroy();
@@ -1459,9 +1463,9 @@ function startSolo(
               },
             ];
             card.setBadges(...extras.badges);
-            // the chips this match paid, once the api has counted it (the MEnd
-            // board): the newest payment, a match's, made since the match ended
-            chipsOnCard(card, extras, overAt);
+            // the chips this match paid, once the api has kept the match's record
+            // (the MEnd board): the newest payment, a match's, made since it ended
+            recorded.then((ok) => ok && chipsOnCard(card, extras, overAt));
           },
         );
       }

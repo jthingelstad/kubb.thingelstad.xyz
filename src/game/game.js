@@ -104,6 +104,7 @@ import {
   isTall,
   stillFit,
   verdictBox,
+  cornerRow,
   wideBox,
   tune as layoutTune,
 } from "./layout.js";
@@ -2975,7 +2976,7 @@ export class Game {
       ? `${Math.round(head.x)}:${Math.round(head.y)}:${Math.round(head.width)}`
       : "";
     const bar = L?.bar ? Math.round(L.bar.height) : 0;
-    const key = `${r.left}:${r.right}:${hk}:${L?.tall}:${ck}:${!!this.advShown}:${bar}`;
+    const key = `${r.left}:${r.right}:${hk}:${L?.tall}:${ck}:${!!this.advShown}:${bar}:${L?.corner}`;
     if (this.roomKey === key) return;
     this.roomKey = key;
     root.classList?.toggle("center-placed", !!ck);
@@ -2987,6 +2988,13 @@ export class Game {
       !!vb && vb.width < verdictCompactW,
     );
     root.classList?.toggle("center-foot", vb?.bottom != null);
+    // the corner's row under the strip on a wide screen whose row is too short
+    const row = !L?.tall && !this.wide && L?.header ? cornerRow(L) : null;
+    root.classList?.toggle("corner-under", !!row?.under);
+    if (row?.under) {
+      root.style.setProperty("--corner-x", `${Math.round(row.x)}px`);
+      root.style.setProperty("--corner-y", `${Math.round(row.y)}px`);
+    }
     if (vb) {
       if (vb.bottom != null)
         root.style.setProperty("--center-b", `${Math.round(vb.bottom)}px`);

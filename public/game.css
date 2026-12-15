@@ -651,7 +651,10 @@ body.game {
   background: #16130f;
   color: var(--paper);
 }
-.look-on .emote-bar {
+/* in the tray or the rail, practice's corner row or not (the upright rule that puts the
+   emote under that row is older and more specific) */
+.look-on .emote-bar,
+html.look-on #ui:has(> .tray:not([hidden])) > .emote-bar {
   left: var(--emote-x);
   top: var(--emote-y);
   max-width: none;
@@ -1365,6 +1368,13 @@ body.game {
   right: calc(var(--safe-right) + 12px + var(--look-r));
   display: flex;
   gap: 8px;
+}
+/* a wide screen whose strip's row is too short beside the rail (a phone on its side):
+   the row under the strip, at its left (layout.js cornerRow) */
+.corner-under .tray {
+  top: var(--corner-y);
+  left: var(--corner-x);
+  right: auto;
 }
 /* BATONS and KUBBS, joined: the one practice throws is pressed */
 .tray-pair {

@@ -12,6 +12,8 @@ import { StandPad, standCaption } from "./stand-pad.js";
 import { Tray } from "./tray.js";
 import { linearGeometry, tabRect } from "../render/linear.js";
 import { THROW_WORD } from "./throw-level.js";
+import { element } from "../ui/preact/bridge.js";
+import { LookHint, LookSteps, STEPS } from "./look-parts.jsx";
 
 // The verdict chips under the flag, from the core's words (throwplan.lua
 // plan.verdictText): on target, power and release read "POWER ON" and
@@ -191,7 +193,7 @@ export function mapSummary(st, distance = null) {
 }
 
 // The throw's steps, in order (hud.js steps; Game.throwStep names the one now).
-export const STEPS = ["THROW", "POWER", "RELEASE"];
+export { STEPS };
 
 // The hint in the throw tray (the GTray board): one or two words for what to do now
 // and whether it is gold (the throw under way). st: the HUD's frame (Hud.update).
@@ -305,23 +307,13 @@ export class Hud {
     // the hint in the throw tray or the rail: one or two words for what to do now,
     // gold while the throw is under way. The tray's and the rail's dark ground is
     // the canvas's (Game.drawLookBack), so a press there still reaches the bar.
-    this.steps = h(
-      "ol.hud.look-steps",
-      { "data-test": "look-steps", "aria-hidden": "true", hidden: true },
-      ...STEPS.map((w, i) =>
-        h(
-          "li.look-step",
-          { "data-step": w.toLowerCase() },
-          h("span.look-step-n", String(i + 1)),
-          h("span.look-step-w", w),
-        ),
-      ),
-    );
-    this.hint = h("div.hud.look-hint", {
-      "data-test": "look-hint",
-      "aria-hidden": "true",
-      hidden: true,
-    });
+    // Preact components (look-parts.jsx), rendered again on a change (updateLook)
+    this.stepsV = element(LookSteps, {});
+    this.steps = this.stepsV.el;
+    this.stepsProps = { shown: false, now: "throw", row: false };
+    this.hintV = element(LookHint, {});
+    this.hint = this.hintV.el;
+    this.hintProps = { text: "", gold: false };
     this.center = h(
       "div.hud.center",
       h("div.flag", { "data-test": "flag", "aria-hidden": "true" }),
@@ -730,11 +722,7 @@ export class Hud {
     if (on) this.place(L);
     const picker = on && !!this.root.querySelector?.(".emote-pop");
     const hint = on ? hintFor(st, { picker }) : { text: "", gold: false };
-    this.text(this.hint, hint.text);
-    if (this.cache.get("hintGold") !== hint.gold) {
-      this.cache.set("hintGold", hint.gold);
-      this.hint.classList.toggle("gold", hint.gold);
-    }
+    this.lookHint({ text: hint.text, gold: !!hint.gold });
     const step = st.step || "throw";
     const swing = on && !!st.mayAct && step !== "throw";
     if (this.cache.get("lookSwing") !== swing) {
@@ -743,15 +731,24 @@ export class Hud {
     }
     const steps =
       on && !!L.steps && !!st.mayAct && !!st.aiming && !st.flag && !st.playing;
-    this.show(this.steps, steps);
-    if (steps && this.cache.get("step") !== step) {
-      this.cache.set("step", step);
-      const at = STEPS.indexOf(step.toUpperCase());
-      [...this.steps.children].forEach((li, i) => {
-        li.classList.toggle("is-done", i < at);
-        li.classList.toggle("is-now", i === at);
-      });
-    }
+    this.lookSteps(
+      steps ? { shown: true, now: step } : { shown: false, now: "throw" },
+    );
+  }
+
+  // The steps' and the hint's props, rendered again only when one changes.
+  lookSteps(next) {
+    const p = { ...this.stepsProps, ...next };
+    const o = this.stepsProps;
+    if (p.shown === o.shown && p.now === o.now && p.row === o.row) return;
+    this.stepsProps = p;
+    this.stepsV.update(p);
+  }
+  lookHint(next) {
+    const o = this.hintProps;
+    if (next.text === o.text && next.gold === o.gold) return;
+    this.hintProps = next;
+    this.hintV.update(next);
   }
 
   // The stand-ins' words and places: the prompt with the distance, the meter,
@@ -1061,7 +1058,7 @@ export class Hud {
     };
     put(this.hint, L.hint);
     put(this.steps, L.steps);
-    this.steps.classList.toggle("row", L.steps?.dir === "row");
+    this.lookSteps({ row: L.steps?.dir === "row" });
     const root = document.documentElement.style;
     if (L.emote) {
       root.setProperty("--emote-x", px(L.emote.x));
