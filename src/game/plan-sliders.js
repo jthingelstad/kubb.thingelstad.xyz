@@ -239,11 +239,12 @@ export function sideValueText(plan, kubb, c = null) {
 // From engine 0.16 a baton's lower arc drives in (the owner, 2026-11-22: "A real
 // player would throw hard at a tight group this close"): the baton's caption says
 // what a lower arc does now, and under the knee what a drive is. A kubb has no
-// drive and keeps its words.
+// drive and keeps its words. Terse since web 3.1.21 (the owner's rule: a few words,
+// never instructions).
 export const CAPTIONS = {
-  arc: "A higher arc drops in steeper. A lower arc drives in harder.",
-  drive: "A drive goes in low and hard, with no flip.",
-  kubbArc: "A higher arc drops in steeper. A lower one skids in.",
+  arc: "Higher drops steeper. Lower drives harder.",
+  drive: "Low and hard, no flip.",
+  kubbArc: "Higher drops steeper. Lower skids in.",
   tilt: "Tilt leans the baton to steer it through a group.",
   spin: "Spin keeps a drilled kubb steady in the air.",
 };
