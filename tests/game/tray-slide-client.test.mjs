@@ -214,7 +214,7 @@ for (const kind of ["portrait", "landscape"]) {
 }
 
 browserTest(
-  "the mouse drags TILT on its plate; an open plate stays open",
+  "the mouse drags TILT and ARC on their plates; an open plate stays open",
   async () => {
     const page = await open(env, "/practice/?nohowto=1", "desktop");
     try {
@@ -240,6 +240,25 @@ browserTest(
       await r2();
       assert.ok((await state(page)).plan.tilt < t, "less tilt");
       assert.equal(await isOpen(page, "side"), true, "still open");
+      await page.keyboard.press("Escape");
+      await nextFrame(page);
+      // one quick move past the slop counts all but the slop (no events between)
+      const a0 = (await state(page)).plan.release;
+      const r3 = await slide(page, "arc", [[0, -60]]);
+      const arcSpan = await page.evaluate(
+        () =>
+          document
+            .querySelector("[data-test=arc] .slider-run")
+            .getBoundingClientRect().height,
+      );
+      await r3();
+      const c = await page.evaluate(
+        () => window.__kubb.game.out.aim.controls.arc,
+      );
+      const a1 = (await state(page)).plan.release;
+      const want = (52 / arcSpan) * (c.max - c.min);
+      assert.ok(a1 - a0 > want * 0.5, `${a0} -> ${a1}, ~${want}`);
+      assert.equal(await isOpen(page, "arc"), false);
       const s1 = await state(page);
       assert.equal(s1.phase, "aim");
       assert.deepEqual(s1.marker, s0.marker);
