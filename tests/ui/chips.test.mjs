@@ -52,6 +52,29 @@ test("five kubbs: each paid match knocks one down", () => {
   );
 });
 
+test("a Shop purchase names the emote and takes the chips away", () => {
+  const el = chipsSection(
+    {
+      balance: 740,
+      today: { paid: 0, of: 5 },
+      recent: [
+        { kind: "emote", amount: -250, emote: "crying-baton" },
+        { kind: "emote", amount: -1000, emote: "gone" },
+        { kind: "badge", amount: 50, badge: "played", level: "club" },
+      ],
+    },
+    {
+      badgeName: (id) => (id === "played" ? "Matches" : null),
+      emoteName: (id) => (id === "crying-baton" ? "Crying Baton" : null),
+    },
+  );
+  const rows = allByTest(el, "chips-payment").map((r) => r.textContent);
+  assert.equal(rows[0], "Bought Crying Baton\u2212250");
+  assert.equal(rows[1], "Bought an emote\u22121,000");
+  assert.doesNotMatch(rows.join(" "), /\+-|badge,\s*$/);
+  assert.equal(rows[2], "Matches badge, Club+50");
+});
+
 test("the balance, the run and the payments with what each was for", () => {
   const el = chipsSection(
     {

@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.13",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "Your chips list now shows what you bought in the Shop, with the chips it cost taken away."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.12",
     "date": "2026-12-14",
     "engine": "3.1.0",
