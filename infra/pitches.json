@@ -106,6 +106,9 @@
     "HasReels": {
       "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelsFunctionArn" }, ""] }]
     },
+    "HasReelEngines": {
+      "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelEngines" }, ""] }]
+    },
     "HasWebApi": {
       "Fn::And": [
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "WebApiCodeKey" }, ""] }] },
@@ -854,8 +857,20 @@
             "TABLE": { "Ref": "PitchesTable" },
             "GAMES_BUCKET": { "Ref": "GamesBucket" },
             "ALLOWED_ORIGINS": { "Ref": "AllowedOrigins" },
-            "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
-            "REEL_ENGINES": { "Ref": "ReelEngines" },
+            "REELS_FUNCTION": {
+              "Fn::If": [
+                "HasReels",
+                { "Ref": "ReelsFunctionArn" },
+                { "Ref": "AWS::NoValue" }
+              ]
+            },
+            "REEL_ENGINES": {
+              "Fn::If": [
+                "HasReelEngines",
+                { "Ref": "ReelEngines" },
+                { "Ref": "AWS::NoValue" }
+              ]
+            },
             "BADGES": { "Ref": "Badges" },
             "ORIGIN_GATE": "on",
             "ORIGIN_KEY_ARN": { "Ref": "OriginKey" },

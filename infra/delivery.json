@@ -77,6 +77,10 @@
   "Resources": {
     "DeploymentRole": {
       "Type": "AWS::IAM::Role",
+      "Metadata": {
+        "Note": "cfn-lint 1.57.2 does not know the Lambda Web Functions actions yet (W3037)",
+        "cfn-lint": { "config": { "ignore_checks": ["W3037"] } }
+      },
       "Properties": {
         "Description": "Publishes the verified main build of kubb.thingelstad.xyz and its api function code",
         "MaxSessionDuration": 3600,
