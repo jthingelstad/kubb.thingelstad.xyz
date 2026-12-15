@@ -9405,19 +9405,6 @@ body.home #ui:has(> .lk-shell:not(.lk-wide)) > .account-scrim {
 .lk-help > svg {
   vertical-align: -2px;
 }
-.lk-shop-balance {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 20px;
-  background: #fff;
-  font-family: var(--display);
-  font-weight: 900;
-  font-size: 22px;
-}
 .lk-market {
   display: flex;
   flex-direction: column;

@@ -778,6 +778,12 @@ async function bootHome() {
           onChanged: (mine, { bought } = {}) => {
             if (!bought) return emotesFavSaved(mine);
             emotesBought();
+            // the top bar's balance is the page's one: it counts down at once from
+            // the purchase's own answer, then the chips call settles it
+            if (earned && Number.isFinite(mine?.balance)) {
+              earned = { ...earned, balance: mine.balance };
+              showWho();
+            }
             loadChips();
           },
         });

@@ -13,7 +13,8 @@
 //
 // A purchase is a moment (web 3.1.25; Jamie, 2026-12-15: "you should see chips being
 // withdrawn and the new emote joining your collection"): the chips fly off the price
-// while the balance counts down (count-up.jsx), the emote pops and the foot says
+// while the top bar's balance counts down (count-up.jsx; the one balance on the
+// page, web 3.1.26), the emote pops and the foot says
 // Yours!, and after a beat onBought(id) closes the card, the Locker flying the emote
 // home (locker.jsx). Under Reduce Motion nothing moves; the card still closes.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";

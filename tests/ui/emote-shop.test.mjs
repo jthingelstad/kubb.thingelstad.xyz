@@ -257,7 +257,8 @@ test("the Locker: chips, Your emotes, New in the shop; SHOP lists the rest, BUY 
   await buyIn(root);
   assert.deepEqual(bought, [id]);
   assert.deepEqual(changed?.bought, true);
-  assert.match(root.querySelector(".lk-shop-balance").textContent, /^200$/);
+  // one balance on the page: the top bar's (no second one in the Shop's head)
+  assert.equal(root.querySelector(".lk-shop-balance"), null);
   assert.equal(cardOf(root, id), undefined, "gone from the Shop");
   assert.equal(byTest(root, "emote-buy-owned").textContent, "Yours!");
   // the moment: the chips fly off the price, the emote pops
