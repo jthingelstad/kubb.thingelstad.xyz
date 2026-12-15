@@ -1527,15 +1527,34 @@ export class Pitch {
 
   // The host's Shuffle teams (the LMenu board): the same people and bots dealt to the
   // two sides at random, each side keeping its size, through the engine's reducers.
-  async shuffleTeams() {
+  async shuffleTeams(rand = Math.random) {
     if (!this.room?.isHost() || this.mode !== "lobby") return;
+    let stuck = false;
     const r = await this.write((doc) => {
+      stuck = false;
       const l = lobbyOf(doc);
-      const to = shuffled(l.teams);
+      const to = shuffled(l.teams, rand);
       let d = doc;
       // everyone off, then the bots to their places, then the people after them
       for (const id of [...l.teams.A, ...l.teams.B])
         if (!isSeat(id)) d = joinTeam(d, id, null) ?? d;
+      // A bot can only go to a side with room: move them in passes, so a full side
+      // frees a seat before a bot comes to it.
+      const sideNow = (id) =>
+        lobbyOf(d).teams.A.includes(id)
+          ? "A"
+          : lobbyOf(d).teams.B.includes(id)
+            ? "B"
+            : null;
+      for (let moved = true; moved;) {
+        moved = false;
+        for (const side of ["A", "B"])
+          for (const id of to[side]) {
+            if (!isSeat(id) || sideNow(id) === side) continue;
+            const next = moveComputer(d, id, side);
+            if (next) ((d = next), (moved = true));
+          }
+      }
       for (const side of ["A", "B"])
         to[side].forEach((id, i) => {
           if (isSeat(id)) d = moveComputer(d, id, side, i) ?? d;
@@ -1543,9 +1562,18 @@ export class Pitch {
       for (const side of ["A", "B"])
         for (const id of to[side])
           if (!isSeat(id)) d = joinTeam(d, id, side) ?? d;
+      // every player and bot seated where the deal put them, or nothing changes
+      const got = lobbyOf(d).teams;
+      const same = (a, b) =>
+        a.length === b.length && a.every((x) => b.includes(x));
+      if (!same(got.A, to.A) || !same(got.B, to.B)) {
+        stuck = true;
+        return undefined;
+      }
       return d === doc ? undefined : d;
     });
     if (r) this.lobby.announce(LOBBY_TEXT.shuffled);
+    else if (stuck) this.lobby.say(LOBBY_TEXT.noShuffle);
     this.renderLobby();
   }
 

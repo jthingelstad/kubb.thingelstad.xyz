@@ -899,6 +899,24 @@ browserTest(
       // the game's options are still the host's
       await lobbyOptions(maker);
       assert.ok(await maker.$("[data-test=lobby-opt-wind] .seg"));
+      // a bar is one Tab stop; the arrow keys and Home pick as they go (Codex on #474)
+      const sides = "[data-test=lobby-opt-sides] .seg-btn";
+      await maker.focus(`${sides}[aria-checked=true]`);
+      await maker.keyboard.press("ArrowRight");
+      await maker.waitForFunction(
+        () => window.__kubb.pitch.room.doc?.sides === 2,
+      );
+      await maker.waitForSelector(
+        `${sides}[data-value="2"][aria-checked=true]`,
+      );
+      assert.equal(
+        await maker.evaluate(() => document.activeElement?.dataset.value),
+        "2",
+      );
+      await maker.keyboard.press("Home");
+      await maker.waitForFunction(
+        () => (window.__kubb.pitch.room.doc?.sides ?? 1) === 1,
+      );
       await maker.click("[data-test=lobby-options-done]");
       await next.goto(`${env.base}/p/${code}?${over("pitches,accounts")}`);
       await next.waitForSelector("[data-test=pin-gate]", { timeout: 30000 });
@@ -1307,6 +1325,10 @@ browserTest(
       await host.waitForFunction(() => window.__kubb.pitch.room.pinOn === true);
       await lobbyMenu(host, "share");
       await host.waitForSelector("[data-test=share-pitch]");
+      // the share card takes the menu's place (Codex on #474)
+      await host.waitForSelector("[data-test=lobby-menu-card]", {
+        state: "detached",
+      });
       assert.equal(await host.isChecked("[data-test=share-skip]"), true);
       assert.match(
         await host.textContent("[data-test=share-note]"),
