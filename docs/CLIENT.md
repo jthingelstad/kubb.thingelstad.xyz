@@ -597,9 +597,9 @@ use:
   to 7 px over the safe bottom, at most 450. Where the track would be shorter than
   `minTravel` (320 px upright) or `wideMinTravel` (210 px wide, lower than the iPhone's 260
   so a 6.1-inch phone's Safari with its bars showing keeps it) the layout's `meter` is
-  `"clock"`, and the display uses the clock's box. Where the box reaches the header row the
-  plates at that corner move in beside it, `tune.meterGap` (10 px) off its body
-  (`meterRoom`, `--meter-r` and `--meter-l` for `game.css`).
+  `"clock"`, and the display uses the clock's box. Since web 3.1.3 the box is always the
+  linear one: on a tall screen its foot stands on the throw tray, on a wide one it is the
+  rail's middle (`--look-r` and `--look-l` for `game.css`).
 - **The marks**: the power band striped, the release band solid, both end-marked; the
   overpowered zone cross-hatched, starting at `overDeg` (150) or past the power band,
   whichever is further back (`overFrom`), as the engine's overpower cost counts from the
@@ -625,67 +625,58 @@ use:
   goes lower left, and a box that reaches the header row on the left moves the rail in
   beside it.
 
-**The tray** (the Throwing Wood 1.0 design, "Aim layout", the owner's choice of
-2026-11-21: "the set-up tray (ARC, TILT, STAND as three equal plates) stays visible at
-the edge away from the meter; SIDE VIEW is no longer a button"; it carries on Jamie's two
-hands of 2026-11-19: "in landscape the tilt, arc, stand controls should be pushed to the
-left hand side of the screen so the user can control those with the left hand and the
-throw with the right hand"). `src/game/tray.js` is the DOM and the keys, `layout.js`
-`trayAt` the place, `hud.js` `place` the sizes; docs/SYSTEM.md "Play screens" has every
-number.
+**The match screens** (web 3.1.3, the new look's boards MReady, MLength, MLine, MHit,
+MEmotes, MMenu, MSetup, MEnd, WPower, WRelease and WEnd, with the shared parts GScore and
+GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game.css`
+"the look" styles them; docs/SYSTEM.md "Match screens" has the numbers.
 
-- **Three plates of one size**, ARC, TILT (SPIN for a kubb) and STAND top to bottom, 86
-  by 60 on a phone (a short side under 520 px) and 104 by 70 wider, 8 px apart, each its
-  value on a wood band over a small picture of it (the planned arc dashed, the leaning
-  baton, the line with the ring). A plate is a button (`aria-expanded`, its value
-  spoken: "Arc, 22 degrees"); the column is the group "Throw set-up".
-- **Where.** At the screen's edge away from the meter, 12 px inside the safe area:
-  upright the left edge beside the clock or the linear meter (the right edge with Meter
-  side, Left), wide the left edge with the meter at the right and the right with it at
-  the left. A mouse too: the block beside the meter went (one hand did everything there,
-  but the design gives one place). The foot is 10 px above the meter's box's foot;
-  upright beside the clock it stands above the clock's face and, on a touchscreen, its
-  finger track where its inner edge is (the throwing thumb's ground stays clear: on 390 x
-  844 the column is at 12, 340 to 536 while the clock's centre is at 667), and above the
-  prompt. On a short screen the column comes down toward the safe bottom, then its
-  plates grow shorter, never under 48 px to a finger.
-- **Open.** A tap opens a plate, one at a time: it grows up from its place, the column's
-  foot staying, into its control: ARC's slider, TILT's or SPIN's, STAND's line from above
-  (TILT and STAND also grow in toward the middle, short of the screen's centre by 24 px
-  and of the minimap where it stands lower beside the column). Where the room under the
-  header (or the minimap, or a corner's plates) leaves an open plate under 100 px with
-  the others showing, it covers them from the foot up. ARC open is the side view until it
-  closes. The band of the open plate closes it, and so do Escape (the focus back on the
-  plate), a press anywhere outside the tray (which then does what it does: a tap still
-  aims, a press on the meter throws) and opening another. From the keyboard: Tab reaches
-  each plate, Enter or Space opens it and gives its control the focus, the arrows step
-  it; the arrows on a closed plate step it too.
-- **What went.** `planAt`'s block beside the meter for a mouse, the split either side of
-  the throwing line upright, SIDE VIEW, the minimap stacked over the block or left out on
-  a narrow canvas, and the plan's own size (202 x 168). What stayed: the clock where a
-  screen cannot give the linear track its travel (`minTravel`, `wideMinTravel`), and
-  where the header row would be crowded (`headerFits`); the far edge for the other hand
-  on a phone on its side (now everywhere); nothing on the throwing line on a wide screen.
-- **The minimap** hangs under the header's right end in every layout, 8 px under it, so it
-  never moves while a control is held: the header has a fixed width for the layout
-  (`headerBox`; tall the safe width, wide 40% of it, 260 to 400 px). On a big wide window
-  it stands at the tray's edge instead, in line with the column and above it, wherever the
-  tray keeps its full plates and ARC its whole open height (web 1.5.2, the owner's of
-  2026-11-27; `edgeMap`, docs/SYSTEM.md "Play screens"); it still never moves while a
-  control is held. Since the minimap
-  can meet a narrow window's prompt tab, the linear meter now holds from 560 px wide in a
-  match (it was 480), 580 in practice and 540 watching as before; with notch insets 640,
-  680 and 640.
+- **The score strip** (GScore; `hud.js` `updateStrip`, `.hud-rail > .strip`) takes the
+  old header's place at the top left: your face, your name and your side's kubbs
+  standing as pips, "vs", the other side's the same way round, then MENU as a round
+  button beside it. Under it the status label is one ink pill (whose turn, the baton
+  count: "Ole · Turn 1 · Baton 1 of 2", THROW TO GO). Pips are the kubbs standing in a
+  side's half, five places at least (`pipsFor`), in the team's colour. A side of several
+  says Us and Them; a bot is "<Level> Bot" from the match's lineup (`Game.lineupBot`), a
+  signed-in player their profile's name and face, a guest the generated name. The old
+  rail's counts (`rail-n-A`, `rail-n-B`) stay for screen readers and the stand-ins.
+- **The throw tray** (GTray; a tall screen): a dark bar 80 px over the safe bottom
+  (`L.bar`, drawn on the canvas by `Game.drawLookBack`, so a press there still reaches
+  the throw), with ARC and TILT (SPIN for a kubb) as two small plates (58 by 48, the word
+  over the value), the hint, and the emote button (56, round). The plates stand at the end
+  away from the throw's bar and the emote button at the other (mirrored with Throw side,
+  Left). The bar's home stands on the tray.
+- **The rail** (a wide screen, a phone on its side too): 280 px dark at the throw's edge
+  (236 on a phone), top to bottom (`L.rail`): the steps at its top, the bar in the middle,
+  and at its foot the hint over ARC, TILT and the emote button. The minimap stands at the
+  pitch's top left, the strip beside it, the verdict in the strip's row, or at the
+  pitch's foot where the rail leaves that row too narrow (a phone on its side).
+- **The hint** (`hintFor`): one or two words for what to do now, THROW, POWER or RELEASE
+  from the throw's own state (`Game.throwStep`, the timed backswing's stroke: its descent
+  is POWER, its sweep RELEASE), TOO LATE or TOO EARLY after a stroke that missed
+  (`Game.throwWord`, timed.js `timedWords`), NEXT BATON (NEXT KUBB) while the last
+  throw's verdict shows, WATCH on the other side's turn and SEND ONE with the emote picker
+  open. Gold for POWER and RELEASE. The bar keeps only the distance beside its knob.
+- **The steps** (`.look-steps`): THROW, POWER and RELEASE as three numbered chips, done
+  ticked and the one now in gold; a column under the strip on a tall screen, two rows at
+  the rail's top on a wide one, left out on a wide screen under 480 px tall (a phone on
+  its side: the hint says the same).
+- **Emotes** stay anytime (web 3.0.28) and dim to 0.35 while POWER or RELEASE runs; the
+  board hid them while aiming, which is Jamie's call to make.
+- **An open plate** grows from its plate in the tray up to the strip's foot (ARC 86 wide
+  by 256, 300 on a wide screen; TILT, SPIN and STAND 200 wide, 240 on a wide screen), or,
+  from the rail, beside it over the pitch, under the minimap where they meet. ARC open is
+  the side view. Its band, Escape, a press outside or another plate closes it; the keys
+  are as before. The held slider's caption stands above the open plate, or beside it
+  toward the middle, never on the bar or the minimap (`hud.js` `showCaption`; "the plan
+  keeps clear" holds it in every layout).
+- **Cards**: the set-up (the Backyard, `backyard.js`), MENU (`menu.js`: BACK TO THE
+  PITCH first, then Settings, Score sheet, How to throw and Feedback as plain rows,
+  Raising and View, RESIGN and HOME quiet) and the end card (`end-card.js`: the result as
+  a pop title, the winners' faces beside how it ended, the chips this match paid with the
+  balance, the badge levels, PLAY AGAIN across, REPLAY and SHARE under it) are lk cards
+  over the pitch, 420 to 440 px wide.
 
-The held slider's caption stands over the tray, growing from the screen's edge the tray
-is at toward the middle, at least 330 px wide where there is room (never onto a tall
-canvas's linear meter, and lifted above a wide canvas's prompt tab where its span reaches
-it); where an open plate has taken the room over the tray it stands beside that plate's
-top on its inner side. It never lies across the minimap (web 1.0.0, a QA note: on an
-upright phone with the clock the ARC caption did): where the two share a band it stops 8
-px short of the minimap and wraps, and beside a plate, where that would leave it under
-its 160 px floor (a phone on its side), it starts under the minimap instead (`hud.js`
-`showCaption`, `clearOfMap`; "the plan keeps clear" holds it in every layout). The iPhone's caption strip beside HOLLER has no web counterpart. On
+The iPhone's caption strip beside HOLLER has no web counterpart. On
 a short screen only the newest holler shows.
 
 **The nudge** (2026-11-19). Jamie: "A couple of users have had a lot of confusion on how
@@ -727,7 +718,9 @@ circle passes within the king's reach on its way to a field kubb (and from the s
 turn whose offered aim could not avoid it, `need.setup.kingInLine`, which the aim already
 carries). While it is true the coach's chip shows **The king is in the way** (the
 chip's capitals: THE KING IS IN THE WAY), and it goes on the
-frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js`).
+frame the aim or the stance moves off the line (`withKing` in `src/game/coach.js`). The
+chip keeps off the king and the target's ring together (`Game.coachAvoid`, web 3.1.3:
+the bar's home on the throw tray brought the words up to where the ring can be).
 
 - **Who and when.** This player's own aim only (the plan showing), a Kid match too, over
   the nudge's ghost; never while watching (the computer's throw, the Thrower's View,
@@ -886,7 +879,8 @@ which keep the plain paper pill (`verdictChips` in `src/game/hud.js`). Tyler's r
 throws he took for perfect had been judged long. The verdict never stops an aim (web
 0.17.0): it takes no presses, goes at the first aim input (`Game.aimInput`), else 3.5 s
 after the throw rests (`tune.flagFor`), and stands under the header upright or in the
-header's row on a wide screen, clear of the target, the tray, the minimap and the meter
+header's row on a wide screen (at the pitch's foot on a phone on its side, web 3.1.3,
+where the rail leaves the row no room), clear of the target, the tray, the minimap and the meter
 (`layout.js` `verdictBox`; docs/SYSTEM.md "The verdict").
 
 ### Watching the other side throw
@@ -1292,7 +1286,7 @@ matches them.
 - **Focus and touch**: a 3 px ink ring 2 px off every control; Escape closes an open card
   (the menu, Settings back to the menu, the share, sheet, embed and report cards, the
   how-to), and an open plate of the tray; every control 44 px tall, 48 on a touchscreen,
-  the steppers and quiet links included, the tray's plates 86 by 60 at their smallest.
+  the steppers and quiet links included, the tray's plates 58 by 48 (web 3.1.3).
 - **The play screens** (stage 3; docs/SYSTEM.md "Play screens"): the tray ("The tray"
   under "The throw"), the minimap under the header's right end with Team A's kubbs
   circles and Team B's squares, the meter's striped and solid marks and the distance tab,

@@ -1,6 +1,17 @@
 [
   {
     "part": "web",
+    "version": "3.1.8",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "The match gets the new look too. The score sits up top with both faces and the kubbs each side has standing.",
+      "ARC, TILT and what to tap next sit in a dark tray at the bottom, or down the side on a wide screen.",
+      "The menu, the set-up and the end of a game are cards, and the end shows the chips you earned."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.7",
     "date": "2026-12-14",
     "engine": "3.1.0",
