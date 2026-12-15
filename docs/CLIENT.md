@@ -650,7 +650,8 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
 - **The rail** (a wide screen, a phone on its side too): 280 px dark at the throw's edge
   (236 on a phone), top to bottom (`L.rail`): the steps at its top, the bar in the middle,
   and at its foot the hint over ARC, TILT and the emote button. The minimap stands at the
-  pitch's top left, the strip beside it, the verdict in the strip's row, or at the
+  pitch's top left, the strip beside it (under it in a window too narrow beside the
+  rail for both), the verdict in the strip's row, or at the
   pitch's foot where the rail leaves that row too narrow (a phone on its side). There
   the corner's plates (practice, the watch view) stand under the strip at its left and
   SKIP under its right end (`layout.js` `cornerRow`, `skipPlace`); SKIP goes under the
