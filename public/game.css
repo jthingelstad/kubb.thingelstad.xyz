@@ -8984,9 +8984,16 @@ dialog.opening {
 .lk-shop-art {
   display: block;
   overflow: hidden;
-  padding: 8px 10px 4px;
+  padding: 4px 4px 2px;
   border-bottom: 2px solid var(--ink);
   background: var(--grass);
+}
+/* the bubble larger than in the other lists, nearly the tile's width (web 3.1.12:
+   "Emotes are also too small in the store display"); what pops out of it is clipped
+   at the tile's edge */
+.lk-shop-art .emote-art {
+  --emote-k: 1.45;
+  margin-top: 6%;
 }
 .lk-shop-name {
   display: block;
