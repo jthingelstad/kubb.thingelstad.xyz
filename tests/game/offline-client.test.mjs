@@ -155,6 +155,40 @@ test("a worker refuses a game page from another build", async () => {
   }
 });
 
+test("a worker refuses a stylesheet from another build", async () => {
+  const env = await serve();
+  try {
+    // a deploy half out: CloudFront still has the older /game.css (web 3.1.12)
+    const css = `${env.root}/game.css`;
+    await fs.writeFile(
+      css,
+      (await fs.readFile(css, "utf8")) + "\n/* older */\n",
+    );
+    const ctx = await env.browser.newContext({ ...VIEWPORTS.desktop });
+    await ctx.addInitScript(() => localStorage.setItem("kubb:testSw", '"on"'));
+    const tab = await ctx.newPage();
+    await tab.goto(`${env.base}/play/`);
+    const state = await tab.evaluate(async () => {
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      const worker = reg?.installing || reg?.waiting || reg?.active;
+      if (!worker) return "none";
+      if (worker.state === "redundant" || worker.state === "activated")
+        return worker.state;
+      return new Promise((resolve) =>
+        worker.addEventListener("statechange", () => {
+          if (["redundant", "activated"].includes(worker.state))
+            resolve(worker.state);
+        }),
+      );
+    });
+    assert.equal(state, "redundant");
+    assert.deepEqual(await tab.evaluate(() => caches.keys()), []);
+    await ctx.close();
+  } finally {
+    await env.close();
+  }
+});
+
 test("a new build's worker takes over and the older cache goes", async () => {
   const env = await serve();
   try {

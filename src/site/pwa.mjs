@@ -137,11 +137,22 @@ export function swSource({ gameBase = "", files, main, dist = "dist" }) {
   for (const p of pages)
     h.update(p).update(fs.readFileSync(`${dist}/${pageFile(p)}`));
   for (const f of files) h.update(f).update(fs.readFileSync(`${dist}${f}`));
+  // what each file without a content hash in its name must hash to: CloudFront keeps
+  // a copy up to a minute, so during a deploy /game.css could answer from the older
+  // build beside this build's client (web 3.1.12: the Shop came up unstyled)
+  const sums = {};
+  for (const f of files)
+    if (!f.startsWith("/assets/"))
+      sums[f] = createHash("sha256")
+        .update(fs.readFileSync(`${dist}${f}`))
+        .digest("hex")
+        .slice(0, 16);
   const build = {
     version: h.digest("hex").slice(0, 16),
     launcher: launcherPath(gameBase),
     pages,
     files,
+    sums,
     // the client the game pages load: a page that names another is an older build's
     main,
     networkMs: NETWORK_MS,

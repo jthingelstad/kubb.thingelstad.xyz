@@ -7890,6 +7890,15 @@ dialog.opening {
 .lk-gamebar {
   padding-top: 18px;
 }
+/* the room PLAY stands up in lies over the page, so no strip of sky shows between
+   the paper and the bar (web 3.1.12); only the ink and its tabs take a tap */
+.lk-shell:not(.lk-wide) .lk-bottom {
+  margin-top: -18px;
+  pointer-events: none;
+}
+.lk-shell:not(.lk-wide) .lk-gamebar-ink {
+  pointer-events: auto;
+}
 .lk-gamebar-ink {
   display: grid;
   grid-template-columns: repeat(var(--lk-tabs, 5), 1fr);

@@ -2318,7 +2318,10 @@ host alone is the app; throwingwood.com's reading pages are not.
   them) and fails whole if one fails,
   or if a game page is not this build's (it must name `BUILD.main`, the client it
   caches: during a deploy, or before CloudFront's copies are invalidated, an older page
-  can answer); the browser installs it on a later visit. The deploy publishes `sw.js`
+  can answer), or if a file named without a hash (`/game.css`, `/style.css`, the fonts,
+  sounds and art) is not this build's bytes (`BUILD.sums`, the first 16 hex digits of
+  each one's SHA-256: web 3.1.12, after an installed app kept an older `/game.css` beside
+  a newer client and drew the Shop unstyled); the browser installs it on a later visit. The deploy publishes `sw.js`
   last, with the markers (`MARKERS` in `tools/delivery-plan.mjs`).
   It takes over at once (`skipWaiting`, `clients.claim`) and deletes every older
   `kubb-` cache.
