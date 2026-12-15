@@ -80,7 +80,8 @@ export class Menu {
         "data-test": "menu",
         onclick: () => (this.el ? this.close() : this.open()),
       },
-      "MENU",
+      // round, three bars (the new look's score strip, game.css .menu-bars)
+      h("span.menu-bars", { "aria-hidden": "true" }, h("i"), h("i"), h("i")),
     );
     (hooks.game?.hud?.menuSlot ?? root).append(this.btn);
     this.root = root;
@@ -121,17 +122,20 @@ export class Menu {
         !game.unattended &&
         (game.matchRaising === "hand" || game.autoRaise?.seen);
       const grid = [
-        button("SETTINGS", () => this.openSettings(), "", {
+        // the MMenu board's rows: one or two plain words each
+        button("Settings", () => this.openSettings(), "menu-row", {
           "data-test": "menu-settings",
         }),
         this.hooks.sheet && game.mode === "match"
-          ? button("SCORE SHEET", act(this.hooks.sheet), "", {
+          ? button("Score sheet", act(this.hooks.sheet), "menu-row", {
               "data-test": "menu-sheet",
             })
           : null,
-        button("HOW TO THROW", act(howto), "", { "data-test": "menu-howto" }),
+        button("How to throw", act(howto), "menu-row", {
+          "data-test": "menu-howto",
+        }),
         this.hooks.report
-          ? button("FEEDBACK", act(this.hooks.report), "", {
+          ? button("Feedback", act(this.hooks.report), "menu-row", {
               "data-test": "report",
             })
           : null,
@@ -144,8 +148,13 @@ export class Menu {
           control,
         );
       // DOM append writes a null as the text "null": leave the absent rows out
+      const back = button("BACK TO THE PITCH", () => this.close(), "go wide", {
+        "data-default": true,
+        "data-test": "menu-back",
+      });
       const rows = [
         h("h2.display", "Menu"),
+        back,
         h("div.menu-grid", grid),
         raising
           ? row(
@@ -185,12 +194,6 @@ export class Menu {
         ...(game.mode === "practice" && this.hooks.scene
           ? this.practiceRows(game)
           : []),
-        button(
-          game.mode === "match" ? "BACK TO THE MATCH" : "BACK TO THE PITCH",
-          () => this.close(),
-          "go wide",
-          { "data-default": true, "data-test": "menu-back" },
-        ),
         h(
           "div.card-foot",
           canResign
