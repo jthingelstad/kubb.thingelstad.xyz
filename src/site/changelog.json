@@ -6,7 +6,7 @@
     "engine": "3.1.0",
     "notes": [
       "The installed app no longer keeps an old look after an update, so the Shop draws right and its emote card opens.",
-      "The emotes in the Shop are bigger.",
+      "The Shop's emotes are big, with just the price under each. Tap one to see and hear it.",
       "On a phone, the page now runs right down to the tab bar, with no strip of sky between them."
     ]
   },

@@ -19,7 +19,8 @@ in full in `backend/pitch-server/PROTOCOL.md` and `backend/api/API.md` as each p
     or takes it off; with eight already it says to take one off first, and the last one
     stays (an empty list means not chosen, which is the free eight).
   - **Shop** (web 3.1.9): every emote the player does not own, as large tiles under
-    Beginner, Club, Pro and Flags, each with its name and price. A tap opens the emote's
+    Beginner, Club, Pro and Flags, each the emote large over its price (no name since web
+    3.1.12; the name is on the card and in the tile's label). A tap opens the emote's
     card: it plays once with its sound (REPLAY plays it again), with its price and one BUY,
     and the emote is theirs (the card says Owned). One the player cannot pay for yet shows
     its price dimmed, and its card says how many chips are still needed, with no BUY.

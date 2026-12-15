@@ -8988,28 +8988,18 @@ dialog.opening {
   border-bottom: 2px solid var(--ink);
   background: var(--grass);
 }
-/* the bubble larger than in the other lists, nearly the tile's width (web 3.1.12:
-   "Emotes are also too small in the store display"); what pops out of it is clipped
-   at the tile's edge */
+/* the bubble larger than in the other lists, nearly the tile's width, and no name
+   under it: a tap opens the card that plays it (Jamie, web 3.1.12: "make the emotes
+   bigger, let the user tap on them to experience them. The names can be removed");
+   what pops out of it is clipped at the tile's edge */
 .lk-shop-art .emote-art {
-  --emote-k: 1.45;
-  margin-top: 6%;
-}
-.lk-shop-name {
-  display: block;
-  overflow: hidden;
-  padding: 6px 6px 0;
-  font-family: var(--display);
-  font-weight: 900;
-  font-size: 16px;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  --emote-k: 1.6;
+  margin-top: 10%;
 }
 .lk-shop-tile .emote-price,
 .lk-shop-card-foot .emote-price {
   margin: 0;
-  padding: 2px 6px 8px;
+  padding: 6px 6px 7px;
   background: none;
   color: var(--ink);
   font: 800 15px/1.1 var(--jt-font-body);
@@ -9150,9 +9140,6 @@ dialog.opening {
 .lk-wide .lk-shop-grid {
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 16px;
-}
-.lk-wide .lk-shop-name {
-  font-size: 18px;
 }
 .lk-wide .lk-card[data-test="emote-buy"] {
   max-width: 480px;

@@ -75,8 +75,8 @@ its model says something changed; `mountScreen` mounts a tab in the host.
   Your emotes (every one owned, the favorites starred: a tap stars or unstars, eight at
   most, the last one stays), New in the shop (three) and Most used; SHOP (one button)
   opens the whole shop in the tab, its back button returns. The shop
-  (`src/ui/look/shop.jsx`, web 3.1.9) is a grid of tiles by tier, the emote large with
-  its name and price; a tap on one (there or in New in the shop) opens its centered card
+  (`src/ui/look/shop.jsx`, web 3.1.9) is a grid of tiles by tier, the emote large over
+  its price (no name since web 3.1.12: the card names it); a tap on one (there or in New in the shop) opens its centered card
   (`Card`, never a sheet; the page under it inert, the focus on its close and back on the
   tile), which plays the emote with its sound (`emotePreview`), REPLAY, its price and the
   one BUY (Owned, or `Need 750 more`). Wide, the chips stand in a card at the left.
