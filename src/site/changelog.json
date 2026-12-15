@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.26",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "The Shop shows your chips once, at the top.",
+      "Screen readers now describe the throw as you play it: THROW, then power, then release."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.25",
     "date": "2026-12-15",
     "engine": "3.1.1",
