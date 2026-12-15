@@ -653,7 +653,8 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   pitch's top left, the strip beside it, the verdict in the strip's row, or at the
   pitch's foot where the rail leaves that row too narrow (a phone on its side). There
   the corner's plates (practice, the watch view) stand under the strip at its left and
-  SKIP under its right end (`layout.js` `cornerRow`, `skipPlace`). The world is framed
+  SKIP under its right end (`layout.js` `cornerRow`, `skipPlace`); SKIP goes under the
+  corner's plates wherever they would meet. The world is framed
   in the room the rail leaves (`layout.js` `railFit`, the view's `fit` beside the rail;
   the pitch camera fits that width too, `roomW`), so nothing to aim at or pick is ever
   under the rail; the rail's dark ground is drawn over the sky and grass that run on.

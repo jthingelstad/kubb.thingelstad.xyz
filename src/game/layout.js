@@ -270,14 +270,28 @@ export function railFit(L) {
 // Where SKIP (and the computer's speed and skip in its place) stands on a wide
 // screen: its top right corner beside the rail, or, where the strip reaches over that
 // corner (a phone on its side: the rail leaves the strip's row no room), under the
-// strip's right end. { under, y } (y the CSS px of its top when under), or null upright.
+// strip's right end. Practice's (the watch view's) corner row is kept clear too: where
+// it stands in SKIP's corner, or under the strip beside it without room for both,
+// SKIP goes under the row (Codex on web PR #473). { under, y } (under: moved down from
+// the corner; y the CSS px of its top then), or null upright.
 export function skipPlace(L) {
   if (!L?.header || L.tall) return null;
   const t = tune;
   const h = L.header;
-  const under =
-    h.x + h.width + t.headerGap + t.skipW > L.pitch.x1 - t.plateEdge;
-  return { under, y: under ? h.y + h.height + t.mapGap : null };
+  const x0 = L.pitch.x1 - t.plateEdge - t.skipW;
+  let y = null;
+  if (h.x + h.width + t.headerGap + t.skipW > L.pitch.x1 - t.plateEdge)
+    y = h.y + h.height + t.mapGap;
+  const row = cornerRow(L);
+  if (row) {
+    const top = y ?? L.safe.top + t.railTop;
+    const meets =
+      row.x + row.width + t.headerGap > x0 &&
+      row.y < top + t.railH &&
+      top < row.y + row.height;
+    if (meets) y = row.y + row.height + t.mapGap;
+  }
+  return { under: y !== null, y };
 }
 
 // The frame x the view should centre on to keep frame x `fx` in sight with

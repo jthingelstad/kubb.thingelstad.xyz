@@ -610,4 +610,37 @@ test("SKIP keeps off the strip: its corner, or under the strip where the strip r
   });
   assert.equal(skipPlace(layoutFor(667, 375)).under, true);
   assert.equal(skipPlace(layoutFor(1280, 800)).under, false);
+  // and off practice's (the watch view's) corner row, which stands under the strip
+  // too on a phone on its side (Codex on web PR #473: 667 x 375, 47 px insets, a
+  // 102 px strip)
+  for (const [W, H] of [
+    [667, 375],
+    [844, 390],
+    [852, 393],
+    [956, 440],
+    [1180, 820],
+  ])
+    for (const safe of [{}, { left: 47, right: 47 }])
+      for (const side of ["right", "left"])
+        for (const header of ["practice", "watch"])
+          for (const railH of [undefined, 102]) {
+            const L = layoutFor(W, H, safe, false, "linear", {
+              side,
+              coarse: true,
+              header,
+              railH,
+            });
+            const what = `${W}x${H} ${JSON.stringify(safe)} ${side} ${header} ${railH}`;
+            const sp = skipPlace(L);
+            const row = cornerRow(L);
+            const box = {
+              x: L.pitch.x1 - tune.plateEdge - tune.skipW,
+              y: sp.under ? sp.y : L.safe.top + tune.railTop,
+              width: tune.skipW,
+              height: 44,
+            };
+            assert.ok(!overlaps(box, row), `${what}: SKIP and the corner row`);
+            assert.ok(!overlaps(box, L.header), `${what}: SKIP and the strip`);
+            assert.ok(box.y + box.height <= H, `${what}: SKIP on the screen`);
+          }
 });

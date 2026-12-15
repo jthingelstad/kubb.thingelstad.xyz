@@ -1832,8 +1832,12 @@ export class Game {
   }
 
   // The side this browser plays where it plays one (the strip puts it at the left),
-  // else null (watching, or both sides on one device).
+  // else null (watching, or both sides on one device). The side it plays in a match
+  // (`localSide`, from main and the pitch) first: a host's seat may control both
+  // sides (standing in for a player who left) yet the host plays one (Codex on web
+  // PR #473); else the one side its seat controls.
   mySide() {
+    if (this.mode === "match" && this._localSide) return this._localSide;
     const sides = this.seat?.sides;
     return Array.isArray(sides) && sides.length === 1 ? sides[0] : null;
   }
