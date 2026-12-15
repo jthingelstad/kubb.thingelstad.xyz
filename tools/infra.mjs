@@ -230,7 +230,8 @@ function pitchesFrom(out) {
     gamesBucket: out.GamesBucket || null,
     originKeyArn: out.OriginKeyArn || null,
     // the site api's Web Function, once the stack runs it
-    webFunctionName: out.WebApiFunctionName || null,
+    // Ref on a Web Function is its ARN; the delivery stack and the deploy take its name.
+    webFunctionName: out.WebApiFunctionName?.split("/").pop() || null,
     webDomain: out.WebApiEndpoint || null,
     webRoleArn: out.WebApiRoleArn || null,
   };

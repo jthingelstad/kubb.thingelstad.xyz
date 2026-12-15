@@ -10,7 +10,7 @@
   "reelRenderer": true,
   "pitchesStack": true,
   "apiOriginGate": true,
-  "apiWebFunction": false,
+  "apiWebFunction": true,
   "playHost": true,
   "badges": true,
   "githubRepositoryId": "1459352238",
@@ -33,14 +33,14 @@
     }
   },
   "pages": {
-    "codeKey": "pages/e7e2f59fd016cea3190b1de2455c9d8b2f681de066ca4183ec3b8369983c68a4.zip",
+    "codeKey": "pages/e9a2bc95a8664a91e30afb8b4e993b2fbea0534549f903789895787a94433cfe.zip",
     "endpointDomain": "7t0zxpdy22vtgxb5.btq.lambda-web.us-east-1.on.aws",
-    "revisionId": "rev-dwwgv"
+    "revisionId": "rev-bfdeu"
   },
   "reels": {
     "functionArn": "arn:aws:lambda:us-east-1:999153317627:function:kubb-xyz-site-reels",
     "engines": "3.1,3.0,2.1,1.13",
-    "codeKey": "reels/aa3cf29ea9c5b107fbeead74f46c798f38cd72c830f17eb93c388a09841a3378.zip"
+    "codeKey": "reels/5126d7765d5e2109dcfaf5364c7f626617f4a53bb8fa680f0313191bebbf10ff.zip"
   },
   "pitches": {
     "functionName": "throwing-wood-api",
@@ -53,6 +53,10 @@
     "accountsTableName": "throwing-wood-accounts",
     "gamesBucket": "throwing-wood-pitches-games-999153317627",
     "originKeyArn": "arn:aws:secretsmanager:us-east-1:999153317627:secret:throwing-wood/api-origin-key-XmzO2C",
-    "codeKey": "api/615a9dcc6b2c44f602fc53702b47fda9e8fcd91f9ef522a3ebc8a28a5177b5ae.zip"
+    "webFunctionName": "throwing-wood-web-api",
+    "webDomain": "7d6rzzhny2bym8by.btq.lambda-web.us-east-1.on.aws",
+    "webRoleArn": "arn:aws:iam::999153317627:role/throwing-wood-pitches-WebApiRole-o4SuENbtBdiQ",
+    "codeKey": "api/615a9dcc6b2c44f602fc53702b47fda9e8fcd91f9ef522a3ebc8a28a5177b5ae.zip",
+    "webCodeKey": null
   }
 }
