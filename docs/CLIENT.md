@@ -1189,7 +1189,8 @@ carries).
   and a punishment kubb on the engine's own spot (the need's `cursor`), each action into
   the trail and the kept match with the hash after it, exactly the actions and hashes the
   resignation played out would give (`tests/game/resign-client.test.mjs`); then the winner
-  card. A kept match reopened with its resignation waiting ends on its first frame. It
+  card. A kept match reopened with its resignation waiting ends on its first frame, once
+  a throw still being computed is in (web 3.1.22: cut in flight, its action was lost). It
   still waits at the throw to go (only a person throws their own baton; once it is out
   the match ends the same way), on a pitch and on an engine before 1.4
   (`Game.resignationWaits`). SETTINGS opens the device's settings as their own card in the menu's place
@@ -1890,7 +1891,8 @@ rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, 
 - **Where one plays** (`EmotePlaces`, 164 by 124, the catalog's shell in the emote's
   tier's outline under the emote): the near place, low on the left, for the side at the
   bottom of this view (your own; a watcher's is Team A in the wide view, else the
-  thrower's); the far place, at the top in the middle, for the other side; the crowd's,
+  thrower's); the far place, at the top in the middle, for the other side, kept below
+  the header and its pills when it would land on them (web 3.1.22); the crowd's,
   at the right at 87.5%, for a watcher. Each shows the sender's name over it (CROWD ·
   NAME for a watcher), never your own. A newer emote at a place replaces the older; each
   plays 2.5 seconds, once. With reduced motion the still shows instead, with no fade.

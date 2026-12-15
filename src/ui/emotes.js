@@ -523,9 +523,11 @@ export class EmotePlaces {
   // leaves the pitch undimmed above it (src/ui/end-card.js), and at the near place the
   // throw's plates (ARC, TILT/SPIN: the button stays through your own aim). One that
   // would land on them goes just above the highest, when there is room there; anything
-  // else plays where it always does.
+  // else plays where it always does. The far place keeps below the header and its
+  // pills (THROW TO GO, a turn's line: web 3.1.22, a phone on its side put the
+  // sender's name over them), when there is room below.
   fit(place, box) {
-    if (!box.style || place === "far") return;
+    if (!box.style) return;
     box.style.bottom = "";
     box.style.top = "";
     const root = this.el.parentNode;
@@ -533,9 +535,11 @@ export class EmotePlaces {
     const u = root?.getBoundingClientRect?.();
     if (!r || !u) return;
     const sel =
-      place === "near"
-        ? ".end-scrim > .end-card, .plate"
-        : ".end-scrim > .end-card";
+      place === "far"
+        ? ".hud-rail"
+        : place === "near"
+          ? ".end-scrim > .end-card, .plate"
+          : ".end-scrim > .end-card";
     const hit = [...(root.querySelectorAll?.(sel) ?? [])]
       .map((el) => el.getBoundingClientRect?.())
       .filter(
@@ -550,6 +554,12 @@ export class EmotePlaces {
       );
     if (!hit.length) return;
     const gap = 6;
+    if (place === "far") {
+      const under = Math.max(...hit.map((c) => c.bottom)) - u.top + gap;
+      if (under + r.height > u.height - gap) return; // no room below
+      box.style.top = `${Math.round(under)}px`;
+      return;
+    }
     const over = Math.min(...hit.map((c) => c.top));
     const top = over - u.top - r.height - gap;
     if (top < gap) return; // no room above: it plays where it is

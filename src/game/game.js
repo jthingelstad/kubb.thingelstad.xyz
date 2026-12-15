@@ -1539,10 +1539,13 @@ export class Game {
   }
 
   tick(dt, now) {
-    // a kept match reopened with its resignation against the computer waiting ends now
+    // a kept match reopened with its resignation against the computer waiting ends now;
+    // a throw still being computed goes in first, as in resign (web 3.1.22: cut while in
+    // flight, its action was lost and the pitch stood on a need already past)
     if (
       this.need?.resignPending &&
       !this.resigning &&
+      !this.engine.job &&
       this.resignationWaits()
     ) {
       this.endResignation();
@@ -1650,16 +1653,22 @@ export class Game {
       this.nudgeEnd = false;
       this.nudge.pressEnded(false);
     }
+    // a frame with no aim or camera (the engine left them out after a resignation for
+    // the other side, web 3.1.22) keeps the ones it had, so the pitch is drawn as it stood
+    const last = this.out;
     if (!out.event) this.out = out;
     else this.out = { ...this.out, ...out };
+    if (!this.out.aim && last?.aim) this.out = { ...this.out, aim: last.aim };
+    if (!this.out.camera && last?.camera)
+      this.out = { ...this.out, camera: last.camera };
     if (out.dial && out.dial.phase !== "idle") this.aimInput();
 
     if (!may && this.remoteFeed) {
       const s = this.remoteFeed();
       if (s) this.showRemoteAim(s);
     }
-    let aim = out.aim,
-      camera = out.camera,
+    let aim = this.out.aim,
+      camera = this.out.camera,
       dial = out.dial;
     const remote =
       this.remote && now - this.remote.at < tune.remoteAimFresh * 1000
@@ -3255,7 +3264,8 @@ export class Game {
   }
 
   drawAim(aim, camera, dial, may, dt) {
-    if (this.quiet) return;
+    // no aim yet to draw (web 3.1.22): the last frame stays up, never a crash
+    if (this.quiet || !aim || !camera) return;
     const v = this.viewData || {};
     const wide = !!this.wide;
     this.swingPlan(dt);
