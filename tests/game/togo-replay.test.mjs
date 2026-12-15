@@ -9,7 +9,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
-import { serve, played, signedOutAsk } from "./browser.mjs";
+import { serve, played, signedOutAsk, lobbyMenu } from "./browser.mjs";
 import { startPitchServer } from "../../tools/pitch-dev.mjs";
 import { Engine } from "../../src/engine/index.js";
 import { replayOf, useRoomEngine } from "../../src/net/lobby.js";
@@ -139,7 +139,7 @@ browserTest(
         `${env.base}/p/${CODE}?nohowto=1&pitchserver=${encodeURIComponent(rooms.url)}&api=${encodeURIComponent(rooms.apiUrl)}`,
       );
       await page.waitForSelector("body[data-ready='1']", { timeout: 30000 });
-      await page.click("[data-test=pitch-games-open]");
+      await lobbyMenu(page, "lobby-games");
       await page.click("[data-test=pitch-game-watch]");
       await page.waitForSelector("[data-test=replay-bar]");
       // the batons to go play back together, and the flag says who goes first

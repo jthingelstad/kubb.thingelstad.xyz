@@ -876,15 +876,23 @@ browserTest(
       solo,
       () => {
         const m = /^Tonight: Team A (\d) · Team B (\d)$/.exec(
-          document.querySelector("[data-test=lobby-tonight]")?.textContent ??
-            "",
+          window.__kubb.pitch.lobby.tonightText ?? "",
         );
         return !!m && Number(m[1]) + Number(m[2]) === 2;
       },
       null,
       30000,
     );
+    // in the pitch menu's Last game row (the LMenu board)
+    await solo.click("[data-test=lobby-menu]");
+    assert.match(
+      await solo.textContent(
+        "[data-test=lobby-menu-card] [data-test=lobby-tonight]",
+      ),
+      /^Tonight: Team A \d · Team B \d$/,
+    );
     await shot(solo, "lobby-tonight");
+    await solo.keyboard.press("Escape");
 
     // game 1's link: its replay, after game 2 ended
     const late = await join(code, "Eager Elm", "desktop", {

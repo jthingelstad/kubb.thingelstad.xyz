@@ -327,9 +327,13 @@ browserTest(
         timeout: 30000,
       },
     );
-    await lobbyMenu(page, "lobby-last");
-    const text = await page.textContent("[data-test=lobby-last] .lb-row-line");
-    assert.equal(text, EXPIRED_LAST);
+    // the row is GAMES when the pitch lists its games, else plain: its line either way
+    await page.click("[data-test=lobby-menu]");
+    const row =
+      "[data-test=lobby-menu-card] :is([data-test=lobby-last], [data-test=lobby-games]) .lb-row-line";
+    await page.waitForSelector(row);
+    const text = await page.textContent(row);
+    assert.ok(text.startsWith(EXPIRED_LAST), text);
     assert.equal(
       await page.locator("[data-test=lobby-replay]:not([hidden])").count(),
       0,
