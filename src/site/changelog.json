@@ -1,6 +1,15 @@
 [
   {
     "part": "web",
+    "version": "3.1.21",
+    "date": "2026-12-15",
+    "engine": "3.1.1",
+    "notes": [
+      "How to throw now says you can slide ARC and TILT. The words under ARC and the chips line are shorter. The lobby shows Watching only when someone is."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.20",
     "date": "2026-12-15",
     "engine": "3.1.1",

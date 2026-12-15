@@ -86,7 +86,9 @@ the class Pitch drives `src/ui/lobby.js`, its words and seat rules
   seat). A side shows as many seats as the host's **Sides** (`doc.sides`, 1, 2, 3 or 6;
   1 when unset), never fewer than it has; someone with no seat still sees one open seat
   on a side that is not full. At the foot of the box "This game: 2 v 2 · 2-4-6 · wind off"
-  (opens the options) and "Watching: Lea Moss and 4 more" (opens who is watching).
+  (opens the options) and "Watching: Lea Moss and 4 more" (opens who is watching; not
+  there while nobody watches, web 3.1.21; "Watching: You" when you alone have no seat,
+  so your row and card are still a tap away).
 - **The hollers** (READY!, ONE MORE?, GOOD GAME!, HANG ON) in one row while hollers are
   on. A holler shows for 4 s on its sender's seat.
 - **The foot**: one short note, then **PLAY** for the host or **READY** for everyone

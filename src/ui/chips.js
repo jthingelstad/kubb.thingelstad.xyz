@@ -28,7 +28,7 @@ export const CHIPS_TEXT = {
   title: "Chips",
   balance: (n) => `${count(n)} ${n === 1 ? "chip" : "chips"}`,
   // the five kubbs: left is how many of today's matches still earn
-  fresh: (of) => `Your next ${of} matches today earn chips.`,
+  fresh: (of) => `${of} matches today earn chips.`,
   left: (n) =>
     n === 1
       ? "1 more match earns chips today."

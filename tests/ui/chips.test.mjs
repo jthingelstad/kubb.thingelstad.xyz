@@ -36,7 +36,7 @@ test("five kubbs: each paid match knocks one down", () => {
     chipsSection({ balance: 0, today: { paid, of: 5 }, streak: 0, recent: [] });
   let el = at(0);
   assert.deepEqual(kubbs(el), ["|", "|", "|", "|", "|"]);
-  assert.match(el.textContent, /Your next 5 matches today earn chips\./);
+  assert.match(el.textContent, /5 matches today earn chips\./);
   assert.match(el.textContent, new RegExp(CHIPS_TEXT.empty));
   el = at(2);
   assert.deepEqual(kubbs(el), ["|", "|", "|", "_", "_"]);

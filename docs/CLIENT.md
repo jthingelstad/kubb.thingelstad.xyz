@@ -559,8 +559,8 @@ are two sliders now, and PLAN VIEW is SIDE VIEW.
   `fractionOf`, `driveShare`), so a thumb can reach it; the part is tinted and named
   DRIVE where it is tall enough, the knee a heavy mark. A plan under the knee reads
   `DRIVE 3°` or `DRIVE −5°` on the plate and the slider, "Arc, 5 degrees down, drive" to a
-  screen reader, its plate's picture a line falling into a kubb, and its caption "A drive
-  goes in low and hard, with no flip." A thrown kubb's ARC starts at the
+  screen reader, its plate's picture a line falling into a kubb, and its caption "Low and
+  hard, no flip." A thrown kubb's ARC starts at the
   knee and has no drive. Numbers in docs/SYSTEM.md "The drive".
 - **TILT** (a baton) or **SPIN** (a kubb) is horizontal, 0 in the middle with a long heavy
   mark, to 20 degrees either way for a baton's tilt and 3 for a kubb's spin.
@@ -593,9 +593,8 @@ step, unit, scope }` for `arc`, `tilt` and `spin`), and the slider takes any val
   all", and nothing said how arc and tilt affect the toss; Jamie: "Have the UI show it not
   a separate how to page"). While a slider is held, and through the peek after, one line
   above the plan says what it does, in the iPhone's words set in the HUD's capitals:
-  ARC "A higher arc drops in steeper. A lower arc drives in harder." (a kubb's "A
-  higher arc drops in steeper. A lower one skids in.", and a drive's "A drive goes in low
-  and hard, with no flip."), TILT "Tilt leans the baton
+  ARC "Higher drops steeper. Lower drives harder." (a kubb's "Higher drops steeper.
+  Lower skids in.", and a drive's "Low and hard, no flip."; terse since web 3.1.21), TILT "Tilt leans the baton
   to steer it through a group.", SPIN "Spin keeps a drilled kubb steady in the air."
   (`plan-sliders.js` `CAPTIONS`, `Hud.showCaption`). It sits above the plan's block (and
   above the linear meter's prompt tab), where the finger on the slider is not, below the

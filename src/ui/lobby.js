@@ -553,9 +553,10 @@ export class Lobby {
       sides,
       sidesChoices: sidesChoices(shown),
       watchers,
-      watchingLine: watchingLine(
-        watchers.filter((w) => !w.you).map((w) => w.name),
-      ),
+      watchingLine:
+        watchers.length && watchers.every((w) => w.you)
+          ? L.watchYou
+          : watchingLine(watchers.filter((w) => !w.you).map((w) => w.name)),
       players,
       options,
       optRows,

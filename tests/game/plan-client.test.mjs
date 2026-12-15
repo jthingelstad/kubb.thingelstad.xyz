@@ -549,10 +549,7 @@ browserTest(
       let c = await caption(page);
       assert.equal(c.shown, true);
       assert.equal(c.what, "arc");
-      assert.equal(
-        c.text,
-        "A higher arc drops in steeper. A lower arc drives in harder.",
-      );
+      assert.equal(c.text, "Higher drops steeper. Lower drives harder.");
       assert.equal(c.baton, false);
       assert.ok(
         c.box.y + c.box.height <= c.plans,

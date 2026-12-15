@@ -121,16 +121,19 @@ export function LobbyScreen({ view, card, act }) {
             >
               {L.game}: <span data-test="lobby-game-line">{v.gameLine}</span>
             </button>
-            <button
-              type="button"
-              class="lb-foot-btn lb-watching"
-              data-test="watchers"
-              onClick={() => act.open({ kind: "watchers" })}
-              disabled={!v.watchers.length}
-            >
-              {L.watching}:{" "}
-              <span data-test="watchers-names">{v.watchingLine}</span>
-            </button>
+            {/* only while someone watches, you with no seat too (web 3.1.21): no
+                "Watching: Nobody" */}
+            {v.watchers.length ? (
+              <button
+                type="button"
+                class="lb-foot-btn lb-watching"
+                data-test="watchers"
+                onClick={() => act.open({ kind: "watchers" })}
+              >
+                {L.watching}:{" "}
+                <span data-test="watchers-names">{v.watchingLine}</span>
+              </button>
+            ) : null}
           </div>
         </section>
         {v.hollersOn ? (

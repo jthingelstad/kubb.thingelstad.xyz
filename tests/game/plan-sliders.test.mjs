@@ -69,11 +69,11 @@ test("the held slider's caption: the iPhone's words, TILT or SPIN by the piece",
   // engine 0.16: a baton's lower arc drives in; a kubb has no drive
   assert.equal(
     captionOf("arc", false).text,
-    "A higher arc drops in steeper. A lower arc drives in harder.",
+    "Higher drops steeper. Lower drives harder.",
   );
   assert.equal(
     captionOf("arc", true).text,
-    "A higher arc drops in steeper. A lower one skids in.",
+    "Higher drops steeper. Lower skids in.",
   );
   assert.equal(
     captionOf("side", false).text,

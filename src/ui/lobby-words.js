@@ -46,6 +46,9 @@ export const LOBBY_TEXT = {
   game: "This game",
   watching: "Watching",
   watchNone: "Nobody",
+  // you with no seat and nobody else watching (the line shows only while someone
+  // watches, web 3.1.21, and you are someone: your row opens your card)
+  watchYou: "You",
   more: (n) => `and ${n} more`,
   // the seat cards (LSeatOpen, LSeatPerson, LSeatBot)
   fillTitle: "Fill this seat",

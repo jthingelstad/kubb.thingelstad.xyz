@@ -47,11 +47,11 @@ export const STEPS = [
   {
     touch: [
       "Aim if you like",
-      "Tap the pitch to move the target, or drag it. Tap ARC or TILT to change the throw. Drag two fingers to step along your line. Or just throw: the target starts on a good spot.",
+      "Tap or drag the pitch to aim. Tap or slide ARC and TILT. Two fingers step along your line. Or just throw.",
     ],
     mouse: [
       "Aim if you like",
-      "Click the pitch to move the target, or drag it. Click ARC or TILT to change the throw. Scroll sideways to step along your line. Or just throw: the target starts on a good spot.",
+      "Click or drag the pitch to aim. Click or drag ARC and TILT. Scroll sideways to step along your line. Or just throw.",
     ],
     part: "all",
   },
