@@ -2114,140 +2114,21 @@ body.game {
   width: min(640px, 100%);
   container: lobby / inline-size;
 }
-/* the lobby's three groups (src/ui/lobby.js): nothing on a narrow screen, so its
-   children keep the board's one-column order */
-.lobby-main,
-.lobby-side,
-.lobby-tail {
-  display: contents;
-}
+
 /* a wide screen (2.1.2, the Desktop board): two columns, the pitch and its teams at
    the left, tonight's games, the match and About this pitch at the right; the notes
    and START across both */
-@media (min-width: 1100px) and (min-height: 600px) {
-  .lobby-cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-    grid-template-areas:
-      "main side"
-      "tail tail";
-    grid-template-rows: minmax(0, 1fr) auto;
-    column-gap: 32px;
-    width: min(1120px, 100%);
-    /* one screen: each column scrolls on its own, START always at the foot */
-    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
-    margin: auto;
-  }
-  .lobby-main,
-  .lobby-side {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-  .lobby-main {
-    display: block;
-    grid-area: main;
-    min-width: 0;
-    /* the lobby's container queries measure the column the teams are in */
-    container: lobby / inline-size;
-  }
-  .lobby-side {
-    display: block;
-    grid-area: side;
-    min-width: 0;
-    padding-left: 24px;
-    border-left: 2px solid var(--hairline);
-  }
-  .lobby-tail {
-    display: block;
-    grid-area: tail;
-  }
-}
-/* the pitch's own name under the kicker (2.1, accounts on), in the display face, and
-   the host's SPIN AGAIN beside it */
-.lobby-pitch-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: 4px 0 0;
-}
-.lobby-pitch-name-text {
-  font-family: var(--display);
-  font-weight: 900;
-  font-size: 24px;
-  line-height: 1.02;
-}
-/* a lasting pitch's tag under its name (3.0, src/ui/lobby.js pitchTagRow) */
-.lobby-pitch-tag {
-  margin: 2px 0 0;
-}
+
 .lobby-status {
   color: #b3123f;
 }
-.teams {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 12px;
-}
-.team {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 0 0 4px;
-}
+
 /* the two teams side by side: a rule between them, not two boxes */
 .team-b {
   padding-left: 10px;
   border-left: 2px solid var(--hairline);
 }
-/* the team's label: a band of its colour */
-.card .team-head {
-  margin: 0 0 2px;
-  padding: 4px 10px;
-  border-radius: 4px;
-  font-size: 22px;
-}
-/* the team colours are the same in every scene, and so is the type on them */
-.team-a .team-head {
-  background: var(--marigold);
-  color: #16130f;
-}
-.team-b .team-head {
-  background: var(--violet);
-  color: #f7f0de;
-}
-.team-count {
-  float: right;
-  font-family: var(--jt-font-body);
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 22px;
-}
-.roster {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.member {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  font-weight: 700;
-}
-.member {
-  flex-wrap: wrap;
-}
-.member-name {
-  flex: 0 1 auto;
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 .dot {
   flex: none;
   width: 10px;
@@ -2256,12 +2137,7 @@ body.game {
   border-radius: 50%;
   background: #2f9e44;
 }
-.member.away {
-  color: #6b6255;
-}
-.member.away .dot {
-  background: transparent;
-}
+
 .tag {
   flex: none;
   padding: 0 5px;
@@ -2275,30 +2151,11 @@ body.game {
   background: var(--ink);
   color: var(--paper);
 }
-/* the host's TAKE OFF on a member's row (src/ui/out-of-step.js kickButton) */
-.member .member-kick {
-  flex: none;
-  margin-left: auto;
-}
-.card .team-empty {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
+
 /* ---------- computer seats (engine 0.17; docs/SYSTEM.md "Computer seats") ---------- */
 /* with a seat on the pitch, on a card under 540 px inside the teams stand one over
    the other, so a seat's row has the card's width */
-@container lobby (max-width: 539px) {
-  .teams.has-seats {
-    grid-template-columns: 1fr;
-  }
-  /* one over the other: the rule is between them, across */
-  .teams.has-seats .team-b {
-    padding: 8px 0 4px;
-    border-left: 0;
-    border-top: 2px solid var(--hairline);
-  }
-}
+
 .seat-what {
   color: var(--muted);
   font-size: 14px;
@@ -2313,10 +2170,7 @@ body.game {
   padding-top: 6px;
   border-top: 2px solid var(--hairline);
 }
-.roster > .seat-host:first-child {
-  border-top: 0;
-  padding-top: 0;
-}
+
 .seat-head {
   display: flex;
   align-items: baseline;
@@ -2351,12 +2205,7 @@ body.game {
   font-size: 15px;
   font-weight: 700;
 }
-.team .btn + .btn {
-  margin-top: 0;
-}
-.team .btn {
-  margin-top: auto;
-}
+
 .watch-row,
 .share-row {
   display: flex;
@@ -2365,11 +2214,7 @@ body.game {
   gap: 6px 10px;
   margin-top: 10px;
 }
-/* the lobby's "Pick a side" stands clear of SHARE THE LINK's row over it (QA
-   2026-12-10: the title sat on the button's shadow) */
-.lobby .lobby-pick {
-  margin-top: 16px;
-}
+
 .card .watchers {
   flex: 1 1 14em;
   margin: 0;
@@ -2583,16 +2428,10 @@ body.game {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.options > .you,
-.lobby-main > .you {
+.options > .you {
   margin-top: 6px;
 }
-/* a side of several's team name in the lobby */
-.team-name {
-  display: grid;
-  gap: 4px;
-  margin: 4px 0 8px;
-}
+
 .team-title {
   margin: 0;
   font: 800 16px var(--jt-font-body);
@@ -2606,17 +2445,6 @@ body.game {
   margin: 0;
   font-weight: 800;
 }
-/* START (or the wait for it) stays in reach while the lobby scrolls */
-.lobby .start-row {
-  position: sticky;
-  z-index: 1;
-  bottom: calc(-12px - var(--safe-bottom));
-  margin: 12px -20px -20px;
-  padding: 10px 20px calc(20px + var(--safe-bottom));
-  border-top: 2px solid var(--hairline);
-  border-radius: 0 0 6px 6px;
-  background: var(--paper);
-}
 .card .lobby-note {
   margin: 10px 0 0;
   font-weight: 700;
@@ -2628,56 +2456,7 @@ body.game {
 .lobby .btn:not(.go) {
   box-shadow: none;
 }
-.lobby-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.lobby-pic {
-  flex: none;
-  width: 72px;
-  height: 52px;
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--hairline);
-  cursor: pointer;
-}
-.lobby-pic:disabled {
-  cursor: default;
-}
-.lobby-pic > canvas,
-.lobby-pic > .scene-pic {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.lobby-head-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-.lobby .lobby-pitch-name {
-  margin: 0;
-}
-.lobby .lobby-pitch-name-text {
-  font-size: 28px;
-  overflow-wrap: anywhere;
-}
-.lobby-head-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 8px;
-}
-.card .lobby-head-line {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 15px;
-}
+
 .lobby-lock {
   display: inline-flex;
   vertical-align: -2px;
@@ -2687,55 +2466,24 @@ body.game {
   width: 13px;
   height: 13px;
 }
-.lobby-head .btn.quiet {
-  min-height: 32px;
-  margin: 2px 0 0 -8px;
-  font-size: 16px;
-}
+
 .lobby .lobby-status {
   font-size: 15px;
 }
-.lobby-head-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 12px 0;
-}
-.lobby-head-row .lobby-pitch-tag {
-  margin: 0;
-}
-.lobby-head-row .btn {
-  margin-left: auto;
-}
-.lobby-head-row:not(:has(> :not([hidden]))) {
-  display: none;
-}
-.lobby-head {
-  margin-bottom: 12px;
-}
-.lobby-head-row {
-  margin-top: 0;
-}
-.lobby-head > .btn {
-  flex: none;
-  align-self: flex-start;
-}
+
 /* the tag as a chip, COPY a quiet word beside it (no text under 14 px) */
-.lobby .tag-line,
-.lobby-sheet .tag-line {
+.lobby .tag-line {
   gap: 10px;
   color: var(--ink);
   font-size: 15px;
 }
-.lobby .tag-text,
-.lobby-sheet .tag-text {
+.lobby .tag-text {
   padding: 3px 8px;
   border: 2px solid var(--ink);
   border-radius: 6px;
   font-weight: 800;
 }
-.lobby .tag-copy,
-.lobby-sheet .tag-copy {
+.lobby .tag-copy {
   min-height: 36px;
   padding: 0;
   border: 0;
@@ -2746,321 +2494,12 @@ body.game {
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
-.card .lobby-quick-note {
-  margin: -4px 0 12px;
-  font-size: 15px;
-}
-/* you: a hairline over, your face and name, your throw at the right */
-.lobby-you {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 2px solid var(--hairline);
-}
-.lobby-you-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-.lobby-you .opt-label {
-  font-size: 14px;
-}
-.card .lobby-you-line {
-  margin: 0;
-  font-weight: 800;
-  font-size: 17px;
-  line-height: 1.2;
-}
-.lobby-you .btn.quiet {
-  min-height: 32px;
-  margin-left: -8px;
-  font-size: 16px;
-}
-.lobby-throw {
-  flex: none;
-  margin-left: auto;
-}
-.lobby-throw[hidden] {
-  display: none;
-}
-.lobby-guest {
-  color: var(--muted);
-  font-weight: 400;
-  white-space: nowrap;
-}
-/* the teams: a box each, its colour's band, one line a player */
-.lobby .teams {
-  grid-template-columns: 1fr;
-  gap: 14px;
-  margin-top: 14px;
-}
-.lobby .teams .team,
-.lobby .teams.has-seats .team-b {
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--field);
-}
-.lobby .teams .team-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 0;
-  border-bottom: 2px solid var(--ink);
-  font-size: 20px;
-}
-.lobby .team-count {
-  float: none;
-  font-size: 14px;
-}
-/* a side of several's team name: one line under the band, the host's CHANGE quiet */
-.lobby .teams .team-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 12px;
-  min-height: 44px;
-  border-bottom: 1px solid var(--hairline);
-}
-.lobby .team-name[hidden] {
-  display: none;
-}
-.lobby .team-name > .opt-label {
-  flex: none;
-  font-size: 14px;
-}
-.lobby .team-name > .name-row {
-  flex: 1;
-}
-.lobby .team-name .name-head {
-  flex-wrap: nowrap;
-}
-.lobby .team-name .name-text,
-.lobby .team-name .team-title {
-  min-width: 0;
-  overflow: hidden;
-  font: 800 16px var(--jt-font-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lobby .team-name .name-head .btn {
-  min-height: 40px;
-  padding: 2px 0 2px 8px;
-  border-color: transparent;
-  background: transparent;
-  font-size: 15px;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
-}
-.lobby .roster > li {
-  margin: 0 12px;
-  border-bottom: 1px solid var(--hairline);
-}
-.lobby .roster > li:last-child {
-  border-bottom: 0;
-}
-.lobby .member {
-  flex-wrap: nowrap;
-  gap: 10px;
-  min-height: 44px;
-  font-size: 16px;
-}
-.lobby .member.away {
-  opacity: 0.55;
-}
-.member-who {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-button.member-who {
-  min-height: 44px;
-  cursor: pointer;
-}
-.member-who > .face {
-  flex: none;
-  margin: 0;
-}
-.member-who > .member-label {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.lobby-watch-said {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 6px 0 0;
-}
-.lobby-watch-said[hidden] {
-  display: none;
-}
-.member-label > .lobby-guest {
-  flex: none;
-  white-space: pre;
-}
-.lobby .member-note,
-.lobby .member-side {
-  flex: none;
-  color: var(--muted);
-  font-weight: 400;
-  font-size: 15px;
-}
-.lobby .member-side.member-throw {
-  min-width: 2.6em;
-  text-align: right;
-}
-.lobby-level {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 0 0 8px;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: 800 15px var(--jt-font-body);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.lobby .card-empty,
-.lobby .team .team-empty {
+
+.lobby .card-empty {
   padding: 10px 12px;
   font-size: 15px;
 }
-.lobby .team .team-empty[hidden] {
-  display: none;
-}
-.team-btns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--hairline);
-}
-.team-btns:not(:has(> .btn:not([hidden]))) {
-  display: none;
-}
-.team-btns > .btn:only-child,
-.team-btns:has(> .btn[hidden]) > .btn:not([hidden]) {
-  grid-column: 1 / -1;
-}
-.lobby .team-btns .btn {
-  margin: 0;
-  min-width: 0;
-}
-/* Watching: one line, which opens the list; SIT OUT beside it */
-.lobby-watch-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-}
-.lobby-watching {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: 400 15px var(--jt-font-body);
-  text-align: left;
-  cursor: pointer;
-}
-.lobby-watching:disabled {
-  cursor: default;
-}
-.lobby-watch-label {
-  flex: none;
-  font-weight: 800;
-  font-size: 16px;
-}
-.lobby-watch-names {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lobby-row-chev {
-  flex: none;
-  margin-left: auto;
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1;
-}
-.lobby-watching:disabled .lobby-row-chev {
-  visibility: hidden;
-}
-/* the hollers scroll sideways in one row */
-.lobby .lobby-hollers {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  margin: 6px -20px 8px 0;
-  padding: 2px 20px 4px 0;
-  scrollbar-width: none;
-}
-.lobby .lobby-hollers::-webkit-scrollbar {
-  display: none;
-}
-.lobby .lobby-hollers .holler-btn {
-  flex: none;
-  box-shadow: none;
-}
-/* This game: its line and the host's OPTIONS; the options open on a wide screen */
-.lobby-game {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 2px solid var(--hairline);
-}
-.lobby-game-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: 400 15px var(--jt-font-body);
-  text-align: left;
-  cursor: pointer;
-}
-.lobby-game-words > b {
-  font-size: 17px;
-  font-weight: 800;
-}
-.lobby-game-line {
-  color: var(--muted);
-}
-.lobby-options-home {
-  display: none;
-}
+
 /* the host's rows: capitals over a full bar, the note under it (the Pickers board) */
 .lobby-options > .opt.lobby-opt {
   flex-direction: column;
@@ -3081,8 +2520,7 @@ button.member-who {
   padding: 4px 0;
   border-bottom: 1px solid var(--hairline);
 }
-.lobby .lobby-options .opt-label,
-.lobby-sheet .lobby-options .opt-label {
+.lobby .lobby-options .opt-label {
   font-size: 14px;
 }
 .lobby-options .opt-note {
@@ -3096,276 +2534,10 @@ button.member-who {
   gap: 12px;
   font-size: 16px;
 }
-.card .lobby-options-who,
-.lobby-sheet .lobby-options-who {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 15px;
-}
+
 .lobby .lobby-tonight,
 .lobby .lobby-last {
   font-size: 15px;
-}
-.lobby-replay-row:not(:has(> .btn:not([hidden]))) {
-  display: none;
-}
-/* BACK at the left, PLAY at the right */
-.lobby .start-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.lobby .start-row .waiting {
-  text-align: right;
-}
-.lobby .start-row .btn.go {
-  margin-left: auto;
-  min-width: 150px;
-}
-@media (min-width: 1100px) and (min-height: 600px) {
-  .lobby .teams {
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-  }
-  .lobby-options-home {
-    display: block;
-  }
-  .lobby .lobby-options-btn,
-  .lobby-game .btn {
-    display: none;
-  }
-  .lobby-game {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-  .lobby-game-words {
-    cursor: default;
-  }
-}
-
-/* ---------- the lobby's sheets (src/ui/lobby-sheets.js) ---------- */
-.scrim > .lobby-sheet {
-  margin: auto auto 0;
-}
-.lobby-sheet {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: min(480px, 100%);
-  max-height: 100%;
-  overflow-y: auto;
-  padding: 12px 18px calc(var(--safe-bottom) + 20px);
-  border: 3px solid var(--ink);
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
-  background: var(--paper);
-  box-shadow: 0 -4px 0 rgba(22, 19, 15, 0.25);
-}
-.lobby-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-}
-.lobby-sheet-kicker {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-weight: 800;
-  font-size: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.lobby-sheet-head .btn {
-  margin-right: -8px;
-}
-.lobby-sheet .lobby-sheet-title {
-  margin: 0;
-  font-size: 28px;
-}
-.lobby-sheet-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.lobby-sheet-body:empty {
-  display: none;
-}
-.lobby-sheet-who {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.lobby-sheet-face,
-.lobby-sheet-face-box {
-  flex: none;
-}
-.lobby-sheet-face {
-  border-radius: 50%;
-}
-.lobby-sheet-words {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-.lobby-sheet .lobby-sheet-name {
-  margin: 0;
-  font-size: 17px;
-}
-.lobby-sheet-name > .display {
-  font-size: 26px;
-  font-weight: 900;
-  line-height: 1.05;
-  overflow-wrap: anywhere;
-}
-.lobby-sheet .lobby-sheet-line,
-.lobby-sheet .lobby-sheet-note {
-  margin: 0;
-  color: var(--muted);
-  font-size: 15px;
-}
-.lobby-sheet .lobby-sheet-note:empty {
-  display: none;
-}
-.lobby-sheet .lobby-sheet-label {
-  margin: 0 0 6px;
-  font-weight: 800;
-  font-size: 15px;
-}
-.lobby-sheet-badge-row {
-  display: flex;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lobby-sheet-badge-row > li {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  text-align: center;
-}
-.lobby-badge-name {
-  font-weight: 800;
-  font-size: 14px;
-}
-.lobby-badge-level {
-  color: var(--muted);
-  font-size: 14px;
-}
-.lobby-sheet .btn {
-  box-shadow: none;
-}
-.lobby-sheet .btn.wide {
-  width: 100%;
-}
-.lobby-sheet-acts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-}
-.lobby-sheet-acts > .btn.quiet {
-  margin-left: -8px;
-}
-.lobby-sheet-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.lobby-sheet-field .opt-label {
-  font-size: 14px;
-}
-/* the host's wood band at the foot */
-.lobby-sheet-band {
-  margin: 4px -18px calc(-20px - var(--safe-bottom));
-  padding: 12px 18px calc(var(--safe-bottom) + 16px);
-  border-top: 2px solid var(--ink);
-  background: #ead29b;
-  color: #16130f;
-}
-.lobby-sheet .lobby-sheet-band-title {
-  margin: 0 0 4px;
-  font-weight: 800;
-  font-size: 15px;
-}
-.lobby-sheet-band-acts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.lobby-sheet-band .btn.quiet {
-  margin-left: -8px;
-  color: #16130f;
-}
-/* rows: Add a bot's levels, who is watching */
-.lobby-sheet-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lobby-sheet-list > li + li {
-  border-top: 1px solid var(--hairline);
-}
-.lobby-row-btn {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 56px;
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: 400 15px var(--jt-font-body);
-  text-align: left;
-  cursor: pointer;
-}
-.lobby-row-btn > .face {
-  flex: none;
-  margin: 0;
-}
-.lobby-row-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.lobby-row-title {
-  font-size: 20px;
-  font-weight: 900;
-}
-.lobby-row-name {
-  font-weight: 800;
-  font-size: 16px;
-}
-.lobby-row-line {
-  color: var(--muted);
-}
-.lobby-row-tick {
-  flex: none;
-  min-width: 1.2em;
-  font-size: 22px;
-  font-weight: 900;
-}
-/* Change scene: the picked tile ringed in marigold (the Pickers board) */
-.lobby-sheet .tile[aria-checked="true"] {
-  box-shadow: none;
-  outline: 3px solid var(--marigold);
-  outline-offset: 2px;
-}
-.lobby-sheet .lobby-options {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 
 /* the last match's result once its replay has expired (src/ui/lobby.js setLast) */
@@ -3931,8 +3103,7 @@ button.member-who {
 }
 /* a best-of series' standing (engine 1.13.1): under the winner, and in the lobby
    between games */
-.winner .series,
-.lobby-series {
+.winner .series {
   font-weight: 700;
   margin: 4px 0 8px;
 }
@@ -4206,18 +3377,6 @@ body.embed .replay-controls {
   .flag {
     font-size: 30px;
   }
-  /* START stays in reach while the options scroll */
-  .start-row,
-  .lobby .start-row {
-    position: sticky;
-    z-index: 1;
-    /* to the screen's edge, past the scrim's padding */
-    bottom: calc(-12px - var(--safe-bottom));
-    margin: 8px -16px -14px;
-    padding: 8px 16px calc(24px + var(--safe-bottom));
-    border-top: 2px solid var(--hairline);
-    background: var(--paper);
-  }
   /* the newest shout only: on a touchscreen the plan block stands at the
      left edge under it, and on the left a clock (layout.js planAt) */
   .holler-pops > .shout:has(~ .shout) {
@@ -4276,17 +3435,7 @@ body.embed .replay-controls {
     left: calc(var(--safe-left) + 12px);
     width: auto;
   }
-  .teams {
-    gap: 6px;
-  }
-  .team {
-    padding: 8px 8px 10px;
-  }
-  .card .team-head {
-    margin: -8px -8px 2px;
-    padding: 6px 8px;
-    font-size: 20px;
-  }
+
   .lobby .opt {
     grid-template-columns: 5.5em 1fr;
   }
@@ -5047,44 +4196,16 @@ button.games-pitch {
 .tag.bot {
   margin-left: 6px;
 }
-.member-card {
-  font-size: 14px;
-}
+
 /* on a phone a row with a card keeps the face, the name, its signed-in mark and its
    HOST or YOU on the first line, then the country and the throw each on a line of
    their own under the name (QA 2026-12-10: at 500 px "· Standard throw HOST" wrapped
    alone onto a second line) */
-@media (max-width: 599px) {
-  .member:has(.member-card) .member-throw,
-  .member-card:has(.sep) {
-    flex-basis: 100%;
-    order: 8;
-    padding-left: 16px;
-    font-size: 14px;
-  }
-  .member:has(.member-card) .member-throw {
-    order: 9;
-  }
-  .member:has(.member-card) .member-throw .sep,
-  .member-card .sep {
-    display: none;
-  }
-}
+
 .tag.signed-in {
   margin-left: 6px;
 }
-/* About this pitch, near the end of the lobby (2.1.2): its own group under a hairline */
-.lobby-finding {
-  margin-top: 12px;
-  padding-top: 8px;
-  border-top: 2px solid var(--hairline);
-}
-.lobby-finding .pitch-place {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 8px 0;
-}
+
 /* ---------- the Backyard (3.0 polish; src/ui/backyard.js) ----------
    Your own pitch as a lobby over the whole screen: BACK, the scene with CHANGE SCENE,
    Team A (marigold) and Team B (violet) as boxes of seat rows, SIDES, the "This game"
@@ -6427,19 +5548,7 @@ button.games-pitch {
   transition-property: width;
   transition-timing-function: linear;
 }
-/* the lobby's hollers between games, and one shown on its sender's row */
-.lobby-hollers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 8px 0;
-}
-.lobby-hollers[hidden] {
-  display: none;
-}
-.lobby-hollers .holler-btn {
-  border-left-width: 2px;
-}
+
 .lobby-holler {
   margin-left: 8px;
   padding: 0 6px;
@@ -6838,7 +5947,7 @@ button.games-pitch {
 .status-face[hidden] {
   display: none;
 }
-.member > .face,
+
 .seat-head > .face {
   margin-right: 4px;
 }
@@ -9805,4 +8914,440 @@ dialog.opening {
   width: 56px;
   height: 56px;
   border-radius: 50%;
+}
+
+/* ---------- the pitch's lobby (web 3.1.3; src/ui/lobby.jsx) ----------
+   The redesign's "A pitch with friends" boards: BACK and the pitch menu at the top,
+   the name and a pill of facts, the seats under Us and Them in one paper box, the note
+   and PLAY at the foot; everything else in a centered card (.lk-card). The pitch shows
+   behind it in the pitch's scene. On a wide screen (LTablet) the box is 760 px with two
+   seats a side. */
+.scrim.lobby-scrim {
+  padding: 0;
+  background: linear-gradient(
+    rgba(22, 19, 15, 0.15),
+    rgba(22, 19, 15, 0) 40%,
+    rgba(22, 19, 15, 0.2)
+  );
+  overflow: hidden;
+}
+.scrim.lobby-scrim > .lb-host {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  margin: 0;
+}
+.lb {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 12px)
+    calc(var(--safe-bottom) + 20px) calc(var(--safe-left) + 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  font-family: var(--sans, Inter, system-ui, sans-serif);
+}
+.lb-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lb .lk-round {
+  width: 48px;
+  height: 48px;
+}
+.lb-burger {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lb-burger > span {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.lb-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: -6px;
+  text-align: center;
+}
+.lb-head .lk-pop {
+  margin: 0;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.lb-pill {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+  font-size: 14px;
+}
+.lb-pill .lobby-lock svg {
+  stroke: var(--paper);
+}
+.lb-quick {
+  margin: 0;
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  font-size: 14px;
+}
+.lb-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px;
+  border: var(--line) solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.lb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.lb-side-head {
+  margin: 0;
+  padding: 4px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lb-us .lb-side-head {
+  background: var(--marigold);
+}
+.lb-them .lb-side-head {
+  background: #8e44ad;
+  color: var(--paper);
+}
+.lb-seats {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+/* the GSeat part: 116 px tall, open dashed, taken white */
+.lb-seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 116px;
+  min-width: 0;
+  padding: 8px 6px;
+  border: var(--line) solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.lb-seat-open {
+  border-style: dashed;
+  background: rgba(255, 255, 255, 0.55);
+}
+.lb-seat.away {
+  opacity: 0.55;
+}
+.lb-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: var(--line) solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1;
+}
+.lb-fill {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 17px;
+}
+.lb-seat-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.lb-seat-line {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.lb-seat .lobby-holler {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+}
+.lb-face {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--px);
+  height: var(--px);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--field, #ecd09a);
+}
+.lb-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.lb-face-bot {
+  border-radius: 8px;
+}
+.lb-ring-us {
+  border: 3px solid var(--marigold);
+}
+.lb-ring-them {
+  border: 3px solid #8e44ad;
+}
+.lb-face-letter {
+  border: 2px solid var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: calc(var(--px) * 0.45);
+}
+.lb-box-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+.lb-foot-btn {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.lb-foot-btn:disabled {
+  cursor: default;
+}
+.lb-game {
+  flex: 1;
+  min-width: 0;
+}
+.lb-hollers {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+.lb-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+}
+.lb-hint,
+.lb-note {
+  align-self: center;
+  margin: 0;
+  padding: 6px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--paper);
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+}
+.lb .lk-big-xl {
+  width: 100%;
+  min-height: 68px;
+  font-size: 32px;
+}
+.lb .lk-big[disabled] {
+  opacity: 1;
+  background: #e3d7bd;
+  color: #8a7a5c;
+  box-shadow: none;
+  cursor: default;
+}
+/* the cards over the lobby: they scroll on a short screen */
+.lb .lk-scrim {
+  position: fixed;
+  overflow-y: auto;
+  align-items: safe center;
+}
+.lb .lk-card .lk-big {
+  width: 100%;
+}
+.lb-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 24px;
+}
+.lb-who-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lb-who-name {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 28px;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.lb-who-line,
+.lb-card-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.lb-text-btn {
+  min-height: 48px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 19px;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.lb-bot-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.lb-bot-btn {
+  min-height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  cursor: pointer;
+}
+/* the pitch menu's rows (LMenu) */
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+button.lb-row {
+  cursor: pointer;
+}
+.lb-row-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.lb-row-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 20px;
+  line-height: 1.1;
+}
+.lb-row-line {
+  color: var(--muted);
+  font-size: 13px;
+}
+.lb-row-go {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 15px;
+}
+.lb .lobby-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.lb .lobby-options > .opt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lb .lobby-options > .lobby-opt-read {
+  flex-direction: row;
+  justify-content: space-between;
+}
+.lb .lobby-options .seg-btn[disabled] {
+  opacity: 0.4;
+}
+/* LTablet: a 760 px box, two seats a side, the foot 420 px */
+@media (min-width: 1100px) and (min-height: 600px) {
+  .lb {
+    padding-top: calc(var(--safe-top) + 20px);
+    padding-bottom: calc(var(--safe-bottom) + 32px);
+  }
+  .lb .lk-round {
+    width: 52px;
+    height: 52px;
+  }
+  .lb-head .lk-pop {
+    font-size: 48px !important;
+  }
+  .lb-box {
+    align-self: center;
+    width: 760px;
+  }
+  .lb-seats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lb-foot {
+    align-self: center;
+    width: 420px;
+  }
+  .lb .lk-card {
+    max-width: 440px;
+  }
 }

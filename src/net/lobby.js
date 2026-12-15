@@ -215,6 +215,16 @@ export function setTeamName(doc, side, name) {
   return { ...doc, teamNames: { ...(doc.teamNames ?? {}), [side]: name } };
 }
 
+// The host's Sides (web 3.1.3, the LOptions board): how many seats each side shows in
+// the lobby, 1, 2, 3 or 6, kept in the document's own top-level `sides`, which the
+// engine's reducers keep as they keep teamNames. Only the lobby reads it: a match
+// plays whoever sits, as before. undefined when nothing changes.
+export function setSides(doc, n) {
+  if (!doc || ![1, 2, 3, 6].includes(n)) return undefined;
+  if ((doc.sides ?? 1) === n) return undefined;
+  return { ...doc, sides: n };
+}
+
 // What the host tells the room server about an open pitch, or null while it is invite
 // only. The host asks on every tick: kept while the document and members are the same.
 let listed = null;
