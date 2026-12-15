@@ -88,11 +88,29 @@
       "Default": "off",
       "AllowedValues": ["off", "on"],
       "Description": "Badges (API.md \"Badges\"): on, verified pitch matches and signed-in players' device matches keep their seats' facts and badges, and cards carry them"
+    },
+    "WebApiCodeKey": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^api-web/[0-9a-f]{64}\\.zip$",
+      "Description": "S3 key of the site api Web Function's package (tools/api-bundle.mjs bundleWebApi). Empty, with DistributionId empty: no Web Function."
+    },
+    "DistributionId": {
+      "Type": "String",
+      "Default": "",
+      "AllowedPattern": "^$|^E[A-Z0-9]{8,20}$",
+      "Description": "The site stack's CloudFront distribution, the only caller the site api Web Function's endpoint allows"
     }
   },
   "Conditions": {
     "HasReels": {
       "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ReelsFunctionArn" }, ""] }]
+    },
+    "HasWebApi": {
+      "Fn::And": [
+        { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "WebApiCodeKey" }, ""] }] },
+        { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "DistributionId" }, ""] }] }
+      ]
     }
   },
   "Resources": {
@@ -658,6 +676,256 @@
         "Principal": "*",
         "InvokedViaFunctionUrl": true
       }
+    },
+    "WebApiLocalLogs": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "HasWebApi",
+      "Properties": {
+        "LogGroupName": "/aws/lambda/throwing-wood-api.local",
+        "RetentionInDays": 30
+      }
+    },
+    "WebApiRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Site api Web Function: the same permissions as the site api function, and its logs",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "Service": "lambda.amazonaws.com" },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "api",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Sid": "PitchItems",
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:DeleteItem"
+                  ],
+                  "Resource": { "Fn::GetAtt": ["PitchesTable", "Arn"] },
+                  "Condition": {
+                    "ForAllValues:StringLike": {
+                      "dynamodb:LeadingKeys": [
+                        "pitch#*",
+                        "share#*",
+                        "shares#*",
+                        "games#*",
+                        "reports#*"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "Sid": "RecordGames",
+                  "Effect": "Allow",
+                  "Action": "s3:PutObject",
+                  "Resource": [
+                    { "Fn::Sub": "${GamesBucket.Arn}/games/browser/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/reports/*" },
+                    { "Fn::Sub": "${GamesBucket.Arn}/replays/*" }
+                  ]
+                },
+                {
+                  "Sid": "ReadGames",
+                  "Effect": "Allow",
+                  "Action": "s3:GetObject",
+                  "Resource": {
+                    "Fn::Sub": "${GamesBucket.Arn}/games/browser/*"
+                  }
+                },
+                {
+                  "Sid": "OriginKey",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": { "Ref": "OriginKey" }
+                },
+                {
+                  "Sid": "AccountItems",
+                  "Effect": "Allow",
+                  "Action": [
+                    "dynamodb:GetItem",
+                    "dynamodb:PutItem",
+                    "dynamodb:UpdateItem",
+                    "dynamodb:DeleteItem",
+                    "dynamodb:Query"
+                  ],
+                  "Resource": { "Fn::GetAtt": ["AccountsTable", "Arn"] }
+                },
+                {
+                  "Sid": "SignInMail",
+                  "Effect": "Allow",
+                  "Action": "ses:SendEmail",
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${MailSender}"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${MailConfigurationSet}"
+                    }
+                  ],
+                  "Condition": {
+                    "StringEquals": {
+                      "ses:FromAddress": { "Fn::Sub": "play@${MailSender}" }
+                    }
+                  }
+                },
+                {
+                  "Sid": "CardKey",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": { "Ref": "CardKey" }
+                },
+                {
+                  "Sid": "RuntimeSecret",
+                  "Effect": "Allow",
+                  "Action": "secretsmanager:GetSecretValue",
+                  "Resource": {
+                    "Fn::Sub": "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:throwing-wood/api-runtime-*"
+                  }
+                },
+                {
+                  "Sid": "Logs",
+                  "Effect": "Allow",
+                  "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  "Resource": [
+                    { "Fn::GetAtt": ["ApiLogGroup", "Arn"] },
+                    { "Fn::GetAtt": ["WebApiLocalLogs", "Arn"] }
+                  ]
+                },
+                {
+                  "Fn::If": [
+                    "HasReels",
+                    {
+                      "Sid": "Reels",
+                      "Effect": "Allow",
+                      "Action": "lambda:InvokeFunction",
+                      "Resource": { "Ref": "ReelsFunctionArn" }
+                    },
+                    { "Ref": "AWS::NoValue" }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Condition": "HasWebApi"
+    },
+    "WebApiFunction": {
+      "Type": "AWS::Lambda::WebFunction",
+      "Condition": "HasWebApi",
+      "Properties": { "FunctionName": "throwing-wood-web-api" }
+    },
+    "WebApiRevision": {
+      "Type": "AWS::Lambda::WebFunctionRevision",
+      "Condition": "HasWebApi",
+      "DependsOn": "WebApiFunction",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "FunctionName": "throwing-wood-web-api",
+        "Description": { "Ref": "WebApiCodeKey" },
+        "BuildConfig": {
+          "CodeConfig": {
+            "S3Object": {
+              "Bucket": { "Ref": "CodeBucket" },
+              "Key": { "Ref": "WebApiCodeKey" }
+            }
+          },
+          "RuntimeConfig": { "Runtime": "nodejs24.x" }
+        },
+        "ServiceConfig": {
+          "ExecutionRoleArn": { "Fn::GetAtt": ["WebApiRole", "Arn"] },
+          "TimeoutSeconds": 30,
+          "MaxConcurrencyPerEnvironment": 16,
+          "EnvironmentVariables": {
+            "TABLE": { "Ref": "PitchesTable" },
+            "GAMES_BUCKET": { "Ref": "GamesBucket" },
+            "ALLOWED_ORIGINS": { "Ref": "AllowedOrigins" },
+            "REELS_FUNCTION": { "Ref": "ReelsFunctionArn" },
+            "REEL_ENGINES": { "Ref": "ReelEngines" },
+            "BADGES": { "Ref": "Badges" },
+            "ORIGIN_GATE": "on",
+            "ORIGIN_KEY_ARN": { "Ref": "OriginKey" },
+            "GAMES_PER_DAY": { "Ref": "GamesPerDay" },
+            "GAME_BYTES_PER_DAY": { "Ref": "GameBytesPerDay" },
+            "REPORTS_PER_DAY": { "Ref": "ReportsPerDay" },
+            "REPORT_BYTES_PER_DAY": { "Ref": "ReportBytesPerDay" },
+            "ACCOUNTS_TABLE": { "Ref": "AccountsTable" },
+            "RUNTIME_SECRET": "throwing-wood/api-runtime",
+            "MAIL_FROM": { "Fn::Sub": "Throwing Wood <play@${MailSender}>" },
+            "MAIL_CONFIGURATION_SET": { "Ref": "MailConfigurationSet" },
+            "TURNSTILE_MODE": { "Ref": "TurnstileMode" },
+            "SIGNIN_ORIGIN": "https://play.throwingwood.com",
+            "CARD_KEY_ARN": { "Ref": "CardKey" },
+            "API_ROUTES": "site"
+          },
+          "TelemetryConfig": {
+            "LoggingConfig": {
+              "LogGroup": { "Ref": "ApiLogGroup" },
+              "ApplicationLogLevel": "INFO",
+              "SystemLogLevel": "INFO"
+            }
+          }
+        }
+      }
+    },
+    "WebApiEndpoint": {
+      "Type": "AWS::Lambda::WebFunctionEndpoint",
+      "Condition": "HasWebApi",
+      "DependsOn": "WebApiFunction",
+      "Properties": {
+        "FunctionName": "throwing-wood-web-api",
+        "EndpointName": "live",
+        "EndpointType": "HomeRegion",
+        "AuthType": "IamAuth",
+        "RevisionWeights": [
+          {
+            "RevisionId": { "Fn::GetAtt": ["WebApiRevision", "RevisionId"] },
+            "Weight": 100
+          }
+        ],
+        "ScalingConfig": { "MaxEnvironments": 2 },
+        "ThrottleConfig": { "RateLimit": 100 }
+      }
+    },
+    "WebApiAccess": {
+      "Type": "AWS::Lambda::ResourcePolicy",
+      "Condition": "HasWebApi",
+      "Properties": {
+        "ResourceArn": { "Fn::GetAtt": ["WebApiEndpoint", "FunctionArn"] },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "SiteDistributionInvokesLive",
+              "Effect": "Allow",
+              "Principal": { "Service": "cloudfront.amazonaws.com" },
+              "Action": "lambda:InvokeWebFunctionEndpoint",
+              "Resource": { "Fn::GetAtt": ["WebApiEndpoint", "EndpointArn"] },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
     }
   },
   "Outputs": {
@@ -714,6 +982,26 @@
     "AccountsTableName": {
       "Description": "The accounts table (API.md \"The accounts table\"): sign-ins, sessions and player cards, apart from the pitches",
       "Value": { "Ref": "AccountsTable" }
+    },
+    "WebApiFunctionName": {
+      "Condition": "HasWebApi",
+      "Description": "The site api Web Function",
+      "Value": { "Ref": "WebApiFunction" }
+    },
+    "WebApiEndpoint": {
+      "Condition": "HasWebApi",
+      "Description": "The site api Web Function's endpoint host: the site stack's ApiDomain once it is switched (ApiOrigin web)",
+      "Value": { "Fn::GetAtt": ["WebApiEndpoint", "DomainName"] }
+    },
+    "WebApiRevision": {
+      "Condition": "HasWebApi",
+      "Description": "The revision the stack last put on the endpoint (a deploy may since have moved it, tools/web-api-deploy.mjs)",
+      "Value": { "Fn::GetAtt": ["WebApiRevision", "RevisionId"] }
+    },
+    "WebApiRoleArn": {
+      "Condition": "HasWebApi",
+      "Description": "The Web Function's execution role, which the delivery role passes to each new revision",
+      "Value": { "Fn::GetAtt": ["WebApiRole", "Arn"] }
     }
   }
 }

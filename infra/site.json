@@ -40,14 +40,20 @@
     "ApiDomain": {
       "Type": "String",
       "Default": "",
-      "AllowedPattern": "^$|^[a-z0-9]+\\.lambda-url\\.[a-z0-9-]+\\.on\\.aws$",
-      "Description": "The api function URL's host (stack throwing-wood-pitches output ApiUrl). Empty: no /api/* route."
+      "AllowedPattern": "^$|^[a-z0-9]+\\.lambda-url\\.[a-z0-9-]+\\.on\\.aws$|^[a-z0-9]+\\.[a-z0-9]+\\.lambda-web\\.[a-z0-9-]+\\.on\\.aws$",
+      "Description": "The site api's host: a function URL's (stack throwing-wood-pitches output SiteApiUrl), or with ApiOrigin web the Web Function endpoint's (output WebApiEndpoint). Empty: no /api/* route."
     },
     "ApiOriginKeyArn": {
       "Type": "String",
       "Default": "",
       "AllowedPattern": "^$|^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$",
       "Description": "The api origin key's ARN (stack throwing-wood-pitches output OriginKeyArn). Set: CloudFront adds it, read by dynamic reference, as the x-throwing-wood-edge header on every /api/* request. Empty: no header."
+    },
+    "ApiOrigin": {
+      "Type": "String",
+      "Default": "url",
+      "AllowedValues": ["url", "web"],
+      "Description": "web: ApiDomain is the site api Web Function's endpoint, which CloudFront signs its requests to (origin access control). url: a function URL's, unsigned."
     },
     "PlayHost": {
       "Type": "String",
@@ -83,7 +89,13 @@
         { "Fn::Not": [{ "Fn::Equals": [{ "Ref": "ApiOriginKeyArn" }, ""] }] }
       ]
     },
-    "HasPlay": { "Fn::Equals": [{ "Ref": "PlayHost" }, "on"] }
+    "HasPlay": { "Fn::Equals": [{ "Ref": "PlayHost" }, "on"] },
+    "IsApiWeb": {
+      "Fn::And": [
+        { "Condition": "HasApi" },
+        { "Fn::Equals": [{ "Ref": "ApiOrigin" }, "web"] }
+      ]
+    }
   },
   "Resources": {
     "Certificate": {
@@ -388,6 +400,13 @@
                 {
                   "Id": "api",
                   "DomainName": { "Ref": "ApiDomain" },
+                  "OriginAccessControlId": {
+                    "Fn::If": [
+                      "IsApiWeb",
+                      { "Ref": "ApiOriginAccess" },
+                      { "Ref": "AWS::NoValue" }
+                    ]
+                  },
                   "OriginCustomHeaders": {
                     "Fn::If": [
                       "HasApiOriginKey",
@@ -817,6 +836,23 @@
           "Version": "2012-10-17",
           "Statement": [
             {
+              "Sid": "LambdaReadsApiRevisions",
+              "Effect": "Allow",
+              "Principal": { "Service": "lambda.amazonaws.com" },
+              "Action": ["s3:GetObject", "s3:GetObjectVersion"],
+              "Resource": { "Fn::Sub": "${CodeBucket.Arn}/api-web/*" },
+              "Condition": {
+                "StringEquals": {
+                  "aws:SourceAccount": { "Ref": "AWS::AccountId" }
+                },
+                "ArnLike": {
+                  "aws:SourceArn": {
+                    "Fn::Sub": "arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:web-function/throwing-wood-web-api/*"
+                  }
+                }
+              }
+            },
+            {
               "Sid": "LambdaReadsPagesRevisions",
               "Effect": "Allow",
               "Principal": { "Service": "lambda.amazonaws.com" },
@@ -1042,6 +1078,19 @@
         }
       }
     },
+    "ApiOriginAccess": {
+      "Type": "AWS::CloudFront::OriginAccessControl",
+      "Condition": "IsApiWeb",
+      "Properties": {
+        "OriginAccessControlConfig": {
+          "Name": "throwing-wood-web-api",
+          "Description": "CloudFront signs its requests to the site api Web Function",
+          "OriginAccessControlOriginType": "lambda",
+          "SigningBehavior": "always-amz-auth",
+          "SigningProtocol": "sigv4"
+        }
+      }
+    },
     "PagesCachePolicy": {
       "Type": "AWS::CloudFront::CachePolicy",
       "Properties": {
@@ -1207,6 +1256,10 @@
     "ApiOriginHeader": {
       "Description": "on: CloudFront sends the api origin key on /api/*, so the pitches stack's OriginGate may be turned on",
       "Value": { "Fn::If": ["HasApiOriginKey", "on", "off"] }
+    },
+    "ApiOrigin": {
+      "Description": "web: /api/* goes to the site api Web Function, signed; url: to a function URL",
+      "Value": { "Fn::If": ["IsApiWeb", "web", "url"] }
     }
   }
 }

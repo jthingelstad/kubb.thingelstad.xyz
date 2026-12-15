@@ -1,5 +1,7 @@
 // Publish dist/ to the site bucket, refresh CloudFront, check the live bytes,
-// and bring throwing-wood-api's code up to date.
+// and bring the api's code up to date: throwing-wood-api's and throwing-wood-site-api's
+// (Lambda functions) and the site api's Web Function, throwing-wood-web-api
+// (tools/web-api-deploy.mjs).
 //
 //   KUBB_PRODUCTION=true npm run build && npm run deploy
 //
@@ -37,7 +39,9 @@ import {
   prepareObject,
   publicationOrder,
 } from "./delivery-plan.mjs";
-import { bundleApi } from "./api-bundle.mjs";
+import { LambdaWebClient } from "@aws-sdk/client-lambda-web";
+import { bundleApi, bundleWebApi } from "./api-bundle.mjs";
+import { deployWebApi } from "./web-api-deploy.mjs";
 import { deliveries as emoteDeliveries, refuseUnpublished } from "./emotes.mjs";
 import { bundlePages } from "./pages-bundle.mjs";
 
@@ -255,6 +259,28 @@ if (apiFunctions.length) {
     );
     api[name] = `updated to ${bundle.key}`;
   }
+}
+
+// The site api's Web Function (throwing-wood-web-api), once the pitches stack runs it:
+// a new revision of the new package, the endpoint moved to it (tools/web-api-deploy.mjs).
+if (config.pitchesStack && config.pitches?.webFunctionName) {
+  const name = config.pitches.webFunctionName;
+  api[name] = await deployWebApi({
+    client: new LambdaWebClient(settings),
+    bundle: await bundleWebApi(),
+    functionName: name,
+    codeBucket: config.codeBucket,
+    putCode: (key, zip) =>
+      s3.send(
+        new PutObjectCommand({
+          Bucket: config.codeBucket,
+          Key: key,
+          Body: zip,
+          ContentType: "application/zip",
+        }),
+      ),
+    beforeChange: assertCurrentHead,
+  });
 }
 
 // The pitch pages function is the site stack's (a web function revision names its

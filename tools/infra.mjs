@@ -44,6 +44,16 @@
 // infra/deployment.json turn the function's check on, and an apply of the pitches stack
 // with it refuses to run while the site does not send the key. (The old WebSocket rooms
 // stack was deleted on 2026-11-21: docs/PITCH-SERVER.md section 12.)
+//
+// The site api's Web Function (throwing-wood-web-api, backend/api/main.mjs; API.md "The
+// site api on Lambda Web Functions") moves /api/* off the Lambda function
+// throwing-wood-site-api in steps, so that no apply is an outage: the site stack first
+// lets Lambda read the function's packages from the code bucket (its ApiOrigin output
+// says it has); the pitches stack then runs the Web Function beside the old function
+// (tools/api-bundle.mjs bundleWebApi, uploaded under its hash, the endpoint allowing only
+// the distribution); with "apiWebFunction": true in infra/deployment.json the site stack
+// sends /api/* to its endpoint, signed (ApiOrigin web), and false sends it back; the
+// delivery stack lets a merge's deploy make new revisions (tools/web-api-deploy.mjs).
 import {
   CloudFormationClient,
   CreateChangeSetCommand,
@@ -58,7 +68,7 @@ import {
 import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
 import { STSClient, GetCallerIdentityCommand } from "@aws-sdk/client-sts";
 import fs from "node:fs/promises";
-import { bundleApi } from "./api-bundle.mjs";
+import { bundleApi, bundleWebApi } from "./api-bundle.mjs";
 import { bundlePages } from "./pages-bundle.mjs";
 import { bundleReels, reelEngines as reelEnginesOf } from "./reels-bundle.mjs";
 import { syncSiteTemplate } from "./site-template.mjs";
@@ -219,6 +229,10 @@ function pitchesFrom(out) {
     accountsTableName: out.AccountsTableName || null,
     gamesBucket: out.GamesBucket || null,
     originKeyArn: out.OriginKeyArn || null,
+    // the site api's Web Function, once the stack runs it
+    webFunctionName: out.WebApiFunctionName || null,
+    webDomain: out.WebApiEndpoint || null,
+    webRoleArn: out.WebApiRoleArn || null,
   };
 }
 
@@ -247,6 +261,7 @@ const reelEngines = reelEnginesOf();
 // The pitches stack first: it needs only the site stack's code bucket and reel
 // function, which are there already, and the site stack then takes its URL and table.
 let apiKey = config.pitches?.codeKey || null;
+let webApiKey = config.pitches?.webCodeKey || null;
 if (selected.includes("pitches")) {
   if (!site.CodeBucket)
     throw new Error("The pitches stack waits for the site stack's code bucket");
@@ -259,6 +274,24 @@ if (selected.includes("pitches")) {
         Bucket: site.CodeBucket,
         Key: fn.key,
         Body: fn.zip,
+        ContentType: "application/zip",
+      }),
+    );
+  // the site api's Web Function, once the site stack lets Lambda read its package (an
+  // apply refuses before then; a plan shows it anyway)
+  const web = await bundleWebApi();
+  webApiKey = web.key;
+  console.log(`Web api bundle ${web.key} (${web.zip.length} bytes)`);
+  if (mode === "apply" && !site.ApiOrigin)
+    throw new Error(
+      "The site stack does not let Lambda read the Web Function's package yet: npm run infra:apply -- site first",
+    );
+  if (mode === "apply")
+    await new S3Client(settings).send(
+      new PutObjectCommand({
+        Bucket: site.CodeBucket,
+        Key: web.key,
+        Body: web.zip,
         ContentType: "application/zip",
       }),
     );
@@ -277,6 +310,9 @@ if (selected.includes("pitches")) {
       {
         CodeBucket: site.CodeBucket,
         ApiCodeKey: fn.key,
+        WebApiCodeKey: web.key,
+        // the endpoint's one caller
+        DistributionId: site.DistributionId || "",
         // the reel function the site stack runs, or none; the engines it will carry
         // once this run's site apply is done, else the ones it carries now
         ReelsFunctionArn: reelsArn,
@@ -307,6 +343,15 @@ const cutover = Boolean(config.pitchesStack && pitches);
 if (config.pitchesStack && !pitches && selected.includes("site"))
   console.log(
     'infra/deployment.json has "pitchesStack": true but the pitches stack is not there yet: the site runs no pitch pages or reel function and gets no /api/* until pitches is applied, then site again',
+  );
+
+// /api/* to the Web Function: asked for, and the pitches stack runs it
+const webOrigin = Boolean(
+  cutover && config.apiWebFunction === true && pitches.webDomain,
+);
+if (cutover && config.apiWebFunction === true && !pitches.webDomain)
+  console.log(
+    '"apiWebFunction": true, but the pitches stack runs no Web Function yet: /api/* stays on the function URL',
   );
 
 if (selected.includes("site")) {
@@ -356,9 +401,14 @@ if (selected.includes("site")) {
           table && site.CodeBucket ? pitches.accountsTableName || "" : "",
         ReelsCodeKey: reelKeys?.codeKey ?? "",
         ReelEngines: reelKeys ? reelEngines : "",
-        ApiDomain: cutover
-          ? (config.apiOriginGate && pitches.siteDomain) || pitches.domain
-          : "",
+        // the site api: the Web Function's endpoint once deployment.json says so, else
+        // the function URL
+        ApiDomain: !cutover
+          ? ""
+          : webOrigin
+            ? pitches.webDomain
+            : (config.apiOriginGate && pitches.siteDomain) || pitches.domain,
+        ApiOrigin: webOrigin ? "web" : "url",
         // CloudFront's origin header (harmless while the function's gate is off); kept
         // on once the gate is, since the gate needs it
         ApiOriginKeyArn:
@@ -389,6 +439,8 @@ if (selected.includes("delivery")) {
         RepositoryId: config.githubRepositoryId || "",
         ApiFunctionName: cutover ? (pitches.functionName ?? "") : "",
         SiteApiFunctionName: cutover ? (pitches.siteFunctionName ?? "") : "",
+        WebApiFunctionName: cutover ? (pitches.webFunctionName ?? "") : "",
+        WebApiRoleArn: cutover ? (pitches.webRoleArn ?? "") : "",
       },
       ["CAPABILITY_IAM"],
     ),
@@ -411,7 +463,13 @@ if (mode === "apply") {
           revisionId: site.PagesRevision || null,
         }
       : null,
-    pitches: pitches ? { ...pitches, codeKey: apiKey } : null,
+    pitches: pitches
+      ? {
+          ...pitches,
+          codeKey: apiKey,
+          ...(pitches.webFunctionName ? { webCodeKey: webApiKey } : {}),
+        }
+      : null,
     reels: site.ReelsFunctionArn
       ? {
           functionArn: site.ReelsFunctionArn,

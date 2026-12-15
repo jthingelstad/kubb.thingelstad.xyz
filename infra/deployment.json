@@ -10,6 +10,7 @@
   "reelRenderer": true,
   "pitchesStack": true,
   "apiOriginGate": true,
+  "apiWebFunction": false,
   "playHost": true,
   "badges": true,
   "githubRepositoryId": "1459352238",

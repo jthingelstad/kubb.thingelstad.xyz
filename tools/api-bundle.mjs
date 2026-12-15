@@ -13,13 +13,23 @@
 // s3://<code bucket>/api/<sha256>.zip (the site stack's code bucket, which keeps its old
 // name) and passes ApiCodeKey to the pitches stack (infra/pitches.json);
 // tools/deploy.mjs updates throwing-wood-api's code when Lambda's CodeSha256 differs.
+//
+// The site api's Web Function (throwing-wood-web-api) takes its own package,
+// bundleWebApi: backend/api/main.mjs (a Node HTTP server around the same api) as
+// index.js with the AWS SDK inside it (the Web Functions runtime carries none) and
+// package.json (type: module) beside it, named by a hash of its contents like the
+// pages function's (contentHash): api-web/<sha256>.zip.
+//
+//   node tools/api-bundle.mjs web   write build/api-web.zip and print its key
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
+import { contentHash, zipFiles } from "./pages-bundle.mjs";
 
 export const API_ENTRY = "backend/api/handler.mjs";
+export const WEB_API_ENTRY = "backend/api/main.mjs";
 
 // A zip of one stored file with every field fixed: DOS date 1980-01-01, no
 // extra fields, Unix mode 0644.
@@ -96,7 +106,41 @@ export async function bundleApi() {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// The Web Function's package: { zip, key }, the key api-web/<content hash>.zip.
+export async function bundleWebApi() {
+  const result = await build({
+    entryPoints: [WEB_API_ENTRY],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node24",
+    minify: false,
+    legalComments: "none",
+    write: false,
+    logLevel: "silent",
+    // the SDK's CommonJS parts ask for require
+    banner: {
+      js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
+    },
+  });
+  const entries = [
+    { name: "index.js", data: Buffer.from(result.outputFiles[0].contents) },
+    { name: "package.json", data: Buffer.from('{"type":"module"}\n') },
+  ];
+  return { zip: zipFiles(entries), key: `api-web/${contentHash(entries)}.zip` };
+}
+
+if (
+  process.argv[1] === fileURLToPath(import.meta.url) &&
+  process.argv[2] === "web"
+) {
+  const bundle = await bundleWebApi();
+  await fs.mkdir("build", { recursive: true });
+  await fs.writeFile("build/api-web.zip", bundle.zip);
+  console.log(
+    `build/api-web.zip ${bundle.zip.length} bytes, key ${bundle.key}`,
+  );
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const bundle = await bundleApi();
   await fs.mkdir("build", { recursive: true });
   await fs.writeFile("build/api.zip", bundle.zip);
