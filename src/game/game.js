@@ -105,6 +105,7 @@ import {
   stillFit,
   verdictBox,
   cornerRow,
+  skipPlace,
   wideBox,
   tune as layoutTune,
 } from "./layout.js";
@@ -2991,6 +2992,11 @@ export class Game {
     // the corner's row under the strip on a wide screen whose row is too short
     const row = !L?.tall && !this.wide && L?.header ? cornerRow(L) : null;
     root.classList?.toggle("corner-under", !!row?.under);
+    // SKIP under the strip's right end where the strip reaches over its corner
+    const skip = !this.wide ? skipPlace(L) : null;
+    root.classList?.toggle("skip-under", !!skip?.under);
+    if (skip?.under)
+      root.style.setProperty("--skip-y", `${Math.round(skip.y)}px`);
     if (row?.under) {
       root.style.setProperty("--corner-x", `${Math.round(row.x)}px`);
       root.style.setProperty("--corner-y", `${Math.round(row.y)}px`);
