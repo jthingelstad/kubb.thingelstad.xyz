@@ -426,6 +426,16 @@ test("the style has every part, and the home shows the shell", () => {
     ".lk-signin",
     ".lk-backyard",
     ".lk-tiles",
+    ".lk-page",
+    ".lk-page-main",
+    ".lk-row",
+    ".lk-set-row",
+    ".lk-choice",
+    ".lk-badge-grid",
+    ".lk-emote-grid",
+    ".lk-star",
+    ".lk-shop-row",
+    ".pick-more-card",
   ])
     assert.ok(css.includes(`${sel} {`) || css.includes(`${sel},`), sel);
   assert.match(css, /body\.home\s+#ui\s+> :not\(\s*\.pick,\s*\.lk-shell,/);

@@ -294,7 +294,7 @@ browserTest(
 );
 
 browserTest(
-  "the profile's BADGES row and the Badges board: the list, one badge and back",
+  "You's badges strip and the Badges tab: the count, the grid, one badge and back",
   async () => {
     api.state.session = true;
     api.state.mine = {
@@ -321,42 +321,34 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
-    // Your profile: the face on Pick a pitch's head opens it
+    // the You tab (your face in the bar): its strip of badges opens the Badges tab
     await page.click(
       "[data-test=home-account-card], [data-test=home-make-card]",
     );
-    // the profile's shelf: the newest coins first, then ALL (the Profile board)
-    await page.waitForSelector("[data-test=you-badges]");
-    assert.deepEqual(
-      await page
-        .locator("[data-test=you-badge]")
-        .evaluateAll((els) => els.map((e) => e.dataset.badge)),
-      ["double", "played"],
-    );
-    // ALL: the head holds the title, the count and Next up / Earned / All
-    await page.click("[data-test=you-badges-all]");
+    await page.waitForSelector("[data-test=you-badges] .lk-coin");
+    await page.click("[data-test=you-badges]");
     await page.waitForSelector("[data-test=badges-sheet]");
+    assert.equal(
+      await page.evaluate(() => location.hash),
+      "#badges",
+      "the tab's own address",
+    );
     assert.match(
       await page.textContent("[data-test=badges-summary]"),
-      /^2 of \d+ badges · 3 of \d+ levels$/,
+      /^2 of \d+$/,
     );
-    // Next up opens first: nearest a level first, each with its pips, bar and the way
+    // the grid: the badges had first, newest first, then the way to the rest
+    const ids = await page
+      .locator("[data-test=badges-list] [data-test=badges-item]")
+      .evaluateAll((els) => els.map((e) => e.dataset.badge));
+    assert.deepEqual(ids.slice(0, 2), ["double", "played"]);
     const double = page.locator("[data-test=badges-item][data-badge=double]");
-    assert.match(await double.textContent(), /25 of \d+ to Pro/);
-    assert.equal(await double.locator(".pip.on").count(), 2);
+    assert.match(await double.textContent(), /Club · 25 of \d+/);
     const streak = page.locator(
       "[data-test=badges-item][data-badge=winStreak]",
     );
-    assert.match(await streak.textContent(), /2 of 3 .*to Beginner/);
+    assert.match(await streak.textContent(), /2 of 3/);
     assert.equal(await streak.locator(".coin-not-yet").count(), 1);
-    // Earned: newest first
-    await page.click('[data-key=badges-filter] [data-value="earned"]');
-    assert.deepEqual(
-      await page
-        .locator("[data-test=badges-list] [data-test=badges-item]")
-        .evaluateAll((els) => els.map((e) => e.dataset.badge)),
-      ["double", "played"],
-    );
     // one badge, its own sheet: each level got on its day, the next with its count
     await double.locator("button").click();
     await page.waitForSelector("[data-test=badge-detail][data-badge=double]");
@@ -366,9 +358,11 @@ browserTest(
     assert.match(levels[0], /^Beginner.*Got it \d+ Nov$/);
     assert.match(levels[1], /^Club.*Got it \d+ Dec$/);
     assert.match(levels[2], /^Pro.*25 of \d+$/);
-    await page.click("[data-test=badges-back]");
-    await page.waitForSelector("[data-test=badges-summary]");
-    await page.click("[data-test=badges-done]");
+    await page.click("[data-test=badge-card-close]");
+    assert.equal(await page.locator("[data-test=badge-card]").count(), 0);
+    // the browser's back: You again, then PLAY, still in the game
+    await page.goBack();
+    await page.waitForSelector("[data-test=profile-page]");
     assert.equal(await page.locator("[data-test=badges-sheet]").count(), 0);
     assert.deepEqual(
       page.errors.filter((e) => !/status of 40[14]/.test(e)),
@@ -425,31 +419,21 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
-    // Your profile: the face on Pick a pitch's head opens it
-    await page.click(
-      "[data-test=home-account-card], [data-test=home-make-card]",
-    );
-    await page.waitForSelector("[data-test=you-badge][data-badge=lanternWalk]");
-    await page.click("[data-test=you-badges-all]");
-    await page.click('[data-key=badges-filter] [data-value="all"]');
+    // the Badges tab
+    await page.click("[data-test=tab-badges]");
     const row = page.locator(
       "[data-test=badges-list] [data-test=badges-item][data-badge=lanternWalk]",
     );
     await row.waitFor();
     assert.match(await row.textContent(), /Lantern walk/);
-    assert.match(await row.textContent(), /Got it/);
-    // a one-off badge has no level boxes (the Badges board)
-    assert.equal(await row.locator(".pip").count(), 0);
+    assert.equal(
+      await row.evaluate((e) => e.classList.contains("lk-badge-not-yet")),
+      false,
+      "had",
+    );
     assert.match(
       await row.locator("img").getAttribute("src"),
       /\/art\/badges\/tester-one-\d+\.png$/,
-    );
-    // the Special family is the list's, after the engine's four
-    assert.equal(
-      await page
-        .locator("[data-test=badges-family]")
-        .evaluateAll((els) => els.at(-1).dataset.family),
-      "special",
     );
     await row.locator("button").click();
     await page.waitForSelector(

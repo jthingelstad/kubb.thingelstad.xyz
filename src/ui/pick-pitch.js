@@ -28,6 +28,7 @@ import { tagCode } from "../net/tags.js";
 import { seatNames, lineupOf } from "../game/backyard.js";
 import {
   FILTERS,
+  FILTERS_SHOWN,
   appendRows,
   LIST_EVERY_MS,
   PICK_WORDS as W,
@@ -405,10 +406,53 @@ export function mountPickPitch(
 
   // ---- the controls ----
 
+  // MORE (web 3.1.3): the filters past the segmented bar in a centered card; it reads
+  // the one picked from there, and is pressed while one is
+  const moreBtn = filtersEl?.querySelector("[data-pick-more-open]");
+  const moreCard = filtersEl?.querySelector("[data-pick-more-card]");
+  const moreWord = moreBtn?.textContent ?? "More";
+  const shownFilters = new Set(
+    FILTERS.slice(0, FILTERS_SHOWN).map(([id]) => id),
+  );
+  const moreKey = (e) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation?.();
+    showMore(false);
+  };
+  function showMore(on) {
+    if (!moreCard) return;
+    moreCard.hidden = !on;
+    moreBtn?.setAttribute("aria-expanded", String(on));
+    if (on) {
+      globalThis.document?.addEventListener?.("keydown", moreKey, true);
+      moreCard
+        .querySelector('[aria-pressed="true"], [data-filter]')
+        ?.focus?.({ preventScroll: true });
+    } else {
+      globalThis.document?.removeEventListener?.("keydown", moreKey, true);
+      if (moreCard.contains?.(globalThis.document?.activeElement))
+        moreBtn?.focus?.({ preventScroll: true });
+    }
+  }
+  moreCard?.addEventListener("pointerdown", (e) => {
+    if (e.target === moreCard) showMore(false);
+  });
+  moreCard
+    ?.querySelector("[data-pick-more-close]")
+    ?.addEventListener("click", () => showMore(false));
+  moreBtn?.addEventListener("click", () => showMore(moreCard?.hidden ?? false));
+
   const pressFilter = (id) => {
     filter = id;
     for (const b of filtersEl.querySelectorAll("[data-filter]"))
       b.setAttribute("aria-pressed", String(b.dataset.filter === id));
+    if (moreBtn) {
+      const extra = !shownFilters.has(id);
+      moreBtn.setAttribute("aria-pressed", String(extra));
+      moreBtn.textContent = extra
+        ? (FILTERS.find(([f]) => f === id)?.[1] ?? moreWord)
+        : moreWord;
+    }
     if (scenesEl) scenesEl.hidden = id !== "scene";
     if (id !== "near") point = null;
   };
@@ -430,6 +474,7 @@ export function mountPickPitch(
   }
   filtersEl?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-filter]");
+    if (b && moreCard?.contains?.(b)) showMore(false);
     if (!b || b.dataset.filter === filter) return;
     pressFilter(b.dataset.filter);
     if (filter === "near") askNear();

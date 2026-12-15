@@ -926,11 +926,16 @@ function love({ tinylytics, config = {} }) {
 // throwingwood.com; nothing here is the website's.
 // The filters under the field on Pick a pitch, in the board's order (src/net/pitch-list.js
 // FILTERS holds the same; a site test keeps them equal).
+// the three in the segmented bar (the Pitches board: All / Playing / Yours), then the
+// rest in MORE's card (web 3.1.2)
+// (src/net/pitch-list.js FILTERS; tests/net/pitch-list.test.mjs holds them the same)
 const PICK_FILTERS = [
   ["all", "All"],
-  ["playing", "Playing now"],
-  ["need", "Need players"],
+  ["playing", "Playing"],
   ["yours", "Yours"],
+];
+const PICK_MORE_FILTERS = [
+  ["need", "Need players"],
   ["following", "Following"],
   ["played", "Played on"],
   ["house", "House"],
@@ -938,6 +943,8 @@ const PICK_FILTERS = [
   ["new", "New"],
   ["scene", "By scene"],
 ];
+// Lucide 1.91.0 x (ISC licence), as the new look's close
+const CLOSE_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
 const SEARCH_ICON = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6" stroke-linecap="round"/></svg>`;
 
 // The game's home (play.throwingwood.com): since web 3.1.1 five tabs (src/ui/look/
@@ -950,21 +957,31 @@ const SEARCH_ICON = `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden
 // Backyard, NEW PITCH and the /settings/ link at its foot still work.
 export function homeScreen(config = {}) {
   const release = config.release?.text;
-  const filters = PICK_FILTERS.map(
-    ([id, label]) =>
-      `<button class="pick-filter" type="button" data-filter="${id}" aria-pressed="${id === "all"}" data-test="pick-filter-${id}">${label}</button>`,
-  ).join("");
+  const filter = ([id, label]) =>
+    `<button class="pick-filter" type="button" data-filter="${id}" aria-pressed="${id === "all"}" data-test="pick-filter-${id}">${label}</button>`;
+  const filters = PICK_FILTERS.map(filter).join("");
+  const more = PICK_MORE_FILTERS.map(filter).join("");
   return `<div class="pick" data-test="home">
   <header class="pick-head">
     <h1 class="pick-title">Pitches</h1>
+    <a class="btn pick-new" href="/p/?make=1" data-pitch="?make=1" data-start data-test="pick-new">New pitch</a>
   </header>
   <div class="pick-find-row" data-test="pick-find-row">
     <form class="pick-find" role="search" data-pick-find data-test="pick-find">
-      <label class="pick-field">${SEARCH_ICON}<input type="search" name="q" placeholder="Name, #tag or code" aria-label="Name, #tag or code" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-test="pick-field"></label>
+      <label class="pick-field">${SEARCH_ICON}<input type="search" name="q" placeholder="Name, code or #tag" aria-label="Name, code or #tag" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-test="pick-field"></label>
     </form>
-    <a class="btn pick-new" href="/p/?make=1" data-pitch="?make=1" data-start data-test="pick-new">New pitch</a>
   </div>
-  <div class="pick-filters" role="toolbar" aria-label="Filters" data-pick-filters>${filters}</div>
+  <div class="pick-filters" role="toolbar" aria-label="Filters" data-pick-filters>
+    <div class="pick-seg">${filters}</div>
+    <button class="pick-filter pick-filter-more" type="button" aria-haspopup="dialog" aria-expanded="false" data-pick-more-open data-test="pick-filters-more">More</button>
+    <div class="pick-more-scrim" data-pick-more-card data-test="pick-filters-card" hidden>
+      <div class="pick-more-card" role="dialog" aria-modal="true" aria-labelledby="pick-more-title">
+        <button class="lk-close" type="button" aria-label="Close" data-pick-more-close data-test="pick-filters-close">${CLOSE_ICON}</button>
+        <h2 class="lk-card-title" id="pick-more-title">More filters</h2>
+        <div class="pick-more-list">${more}</div>
+      </div>
+    </div>
+  </div>
   <div class="pick-scenes" data-pick-scenes data-test="pick-scenes" hidden></div>
   <ul class="pick-list" data-pick-list data-test="pick-list" aria-live="polite">
     <li class="pick-row pick-backyard" data-backyard data-test="pick-backyard">

@@ -19,12 +19,8 @@ import {
   emoteVolume,
 } from "../../src/game/emote-sound.js";
 import { fakeDom } from "../ui/fake-dom.mjs";
-import {
-  EmoteBar,
-  EmotePlaces,
-  mostUsedSection,
-  openEmoteShop,
-} from "../../src/ui/emotes.js";
+import { EmoteBar, EmotePlaces, mostUsedSection } from "../../src/ui/emotes.js";
+import { openLockerTab } from "../../src/ui/look/locker.jsx";
 
 fakeDom();
 document.addEventListener ??= () => {};
@@ -386,20 +382,19 @@ test("every list is silent: the picker, the Collection, the Shop and Most used",
     used: {},
   };
   const root = document.createElement("div");
-  openEmoteShop(root, {
+  openLockerTab(root, {
+    root,
     api: {
       mine: async () => mine,
       buy: async () => mine,
       setFav: async () => mine,
     },
     catalog,
-    page: false,
   });
-  await settle();
-  [...root.querySelectorAll(".seg-btn")]
-    .find((b) => b.dataset.value === "market")
-    ?.dispatch("click");
-  await settle();
+  for (let i = 0; i < 4; i++) await settle();
+  root.querySelector("[data-test=locker-shop]")?.dispatch("click");
+  for (let i = 0; i < 4; i++) await settle();
+  assert.ok(root.querySelector("[data-test=emote-market]"), "the shop drew");
   mostUsedSection([{ id: "timber", count: 3 }], { catalog });
   assert.equal(sounds, 0);
 });

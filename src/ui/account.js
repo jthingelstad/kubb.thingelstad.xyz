@@ -3,10 +3,9 @@
 // only while socialOn("accounts") (src/net/social.js); with it off, nothing about
 // accounts shows anywhere. The api is src/net/account.js; docs/CLIENT.md "Accounts".
 //
-//   accountSection({ root, api, names, engine, turnstile, device, onCard, onAccount })
-//                   Settings' Account rows: SIGN IN, or the card with EDIT CARD, the
-//                   newsletter, SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA and
-//                   DELETE ACCOUNT
+//   accountModel({ root, api, names, engine, turnstile, device, onCard, onAccount })
+//                   the account the You and Settings tabs show, and what they do
+//                   with it (src/ui/look/you.jsx, settings.jsx)
 //   openSignIn(root, { api, turnstile, onSignedIn })
 //                   the sign-in sheet: email (SEND stays off until the address looks
 //                   right), the newsletter (unticked), the Turnstile check, then the
@@ -23,26 +22,9 @@ import { h, button } from "./dom.js";
 import { nameBuilder } from "./name-row.js";
 import { typedNameField, TYPED_WORDS } from "./typed-name.js";
 import { socialOn } from "../net/social.js";
-import { segBar } from "./seg.js";
 import { kingPicker, kingChoices } from "./king-picker.js";
 import { avatarChoices, avatarName } from "./art.js";
-import { badgesModel, openBadges } from "./badges-board.js";
-import {
-  PROFILE_PITCHES,
-  SCENE_NAMES,
-  YOU_TEXT,
-  badgeShelf,
-  confirmSheet,
-  kingLine,
-  openYourPitches,
-  pitchRow,
-  profileLine,
-  profileNote,
-  playedMost,
-  profileTop,
-  sectionHead,
-  shareTag,
-} from "./you.js";
+import { SCENE_NAMES, confirmSheet, openYourPitches, shareTag } from "./you.js";
 import { openPitchCard } from "./pitch-card.js";
 import { badgeList as servedBadges, loadBadgeList } from "../net/badge-list.js";
 import {
@@ -54,10 +36,7 @@ import {
   validEmail,
 } from "../net/account.js";
 import { mountTurnstile } from "../net/turnstile.js";
-import { chipsShown } from "../net/chips.js";
-import { chipsSection } from "./chips.js";
-import { emotesBought, emotesFavSaved, notePreview } from "../net/emotes.js";
-import { mostUsedSection, openEmoteShop, shopRow } from "./emotes.js";
+import { notePreview } from "../net/emotes.js";
 
 // The words, in one place (docs/SYSTEM.md "Words", Accounts).
 export const ACCOUNT_TEXT = {
@@ -126,7 +105,7 @@ const T = ACCOUNT_TEXT;
 // How many avatars there are to pick from
 const avatarCount = (choices) => avatarChoices(choices).length;
 
-const NEWSLETTER = [
+export const NEWSLETTER = [
   ["on", "On"],
   ["off", "Off"],
 ];
@@ -708,23 +687,27 @@ export function saveFile(name, data) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// ---------- Settings' Account rows ----------
+// ---------- the account, for the You and Settings tabs ----------
 
-// root: where the sheets open (the page's #ui). device: the device's settings
-// (src/ui/settings.js prefsDevice or the game's), for the name a new card starts from
-// and to take the card's name when it is saved. save(name, data): a download (tests).
+// The signed-in account and everything the tabs show of it, with no drawing of its own
+// (web 3.1.3): the You tab (src/ui/look/you.jsx) shows the profile, the badges' strip
+// and the rows; Settings (src/ui/look/settings.jsx) the Account rows. Both read the
+// same model and hear each change with listen(fn).
 //
-// The 3.0 polish (the canvas's Profile and Settings boards) splits it in two, which
-// Settings places around the device's rows (src/ui/settings.js settingsCard):
-//   top    signed in: "What players see" with EDIT, the face, name, king and city, the
-//          tag with COPY and SHARE; the badges' shelf; Pitches (three, SEE ALL). Signed
-//          out: the "Earn badges" card with SIGN IN.
-//   tail   signed in: "Account": who is signed in, the newsletter, SIGN OUT, SIGN OUT
-//          EVERYWHERE, DOWNLOAD MY DATA, and DELETE ACCOUNT quiet at the end. Signed
-//          out: nothing.
-// `el` holds both, for a caller that places them together. listen(fn) runs fn each time
-// they are drawn again.
-export function accountSection({
+// root: where the sheets open (the page's #ui). device: the device's settings
+// (src/ui/settings.js prefsDevice), for the name a new card starts from and to take the
+// card's name when it is saved. save(name, data): a download (tests).
+//
+//   model.account     undefined until the api answers, null signed out, else the account
+//   model.badges      the api's badges answer, once in (null while badges are off)
+//   model.pitches     account/pitches, once in
+//   model.chips       account/chips, once in
+//   model.said        the last thing to tell the player ("Signed out.")
+//   model.badgeList() every badge (the served list, else the engine's)
+//   model.sceneNames()
+//   signIn() editCard(first) signOut() signOutAll() download() setNewsletter(on)
+//   remove() share() openPitch(p) allPitches()
+export function accountModel({
   root,
   api,
   names,
@@ -732,39 +715,33 @@ export function accountSection({
   turnstile = null,
   device = null,
   onCard = null,
-  // onAccount(account|null): each time the account the rows show changes (the first
-  // answer, signing in or out, a profile saved, deleting); the page's profile name
-  // (src/game/profile.js setProfile) follows it
+  // onAccount(account|null): each time the account changes (the first answer, signing
+  // in or out, a profile saved, deleting); the page's profile name follows it
   onAccount = null,
   save = saveFile,
-  // badges (src/net/badges.js badgesApi), while they are on (socialOn("badges")): the
-  // badges' shelf shows
+  // badges (src/net/badges.js badgesApi), while they are on
   badges = null,
   // the pitch record's calls (src/net/finding.js findingApi), while pitches are on
-  // (socialOn("pitches")): the profile's Pitches show
   pitches = null,
-  // chips (src/net/chips.js chipsApi), while badges are on: the Chips section shows
-  // under the shelf while socialOn("chips"), or for an account the api lets see them
-  // first (its answer's `preview`)
+  // chips (src/net/chips.js chipsApi), while badges are on
   chips = null,
-  // emotes (src/net/emotes.js emotesApi), while badges are on: the Emotes row (the
-  // shop) under Chips and Most used, shown as chips are: while socialOn("emotes"), or
-  // for an account the chips answer lets see them first
-  emotes = null,
-  // no longer needed: every scene's picture is src/ui/scene-picture.js's
   game = null,
   // a pitch's link from its code (the page's local overrides carried)
   pitchHref = (code) => `/p/${code}`,
 }) {
-  const top = h("div.account.account-top", { "data-test": "account" });
-  const tail = h("div.account.account-tail", { "data-test": "account-tail" });
-  const el = h("div.account-both", top, tail);
   let account;
   let mine = null; // the api's badges answer, once in
   let listed = null; // account/pitches (3.0), once in
   let earned = null; // account/chips, once in
-  const said = status("account-status");
+  let said = "";
   const listeners = new Set();
+  const changed = () => {
+    for (const fn of [...listeners]) fn();
+  };
+  const say = (words) => {
+    said = words;
+    changed();
+  };
 
   const sceneNames = () => {
     try {
@@ -798,171 +775,10 @@ export function accountSection({
       onChanged: () => loadPitches(account),
     });
 
-  function drawTop() {
-    if (account === undefined)
-      return [
-        h("p.you-muted", { "data-test": "account-checking" }, "Checking..."),
-      ];
-    if (account === null)
-      return [
-        h(
-          "section.you-earn",
-          { "data-test": "account-earn" },
-          h("h3.display", T.earnTitle),
-          h("p", T.signedOut),
-          button(T.signIn, () => signIn(), "", {
-            "data-test": "account-signin",
-          }),
-        ),
-      ];
-    const c = account.card;
-    const parts = [
-      c
-        ? profileTop({
-            name: c.name,
-            king: c.king,
-            line: kingLine(c.king, c.city, sceneNames()),
-            tag: account.tag,
-            edit: () => editCard(false),
-            share: async () => {
-              const got = await shareTag(account.tag);
-              if (got === "copied") said.textContent = T.linkCopied;
-            },
-            test: "account-card",
-          })
-        : h(
-            "div.you-top",
-            { "data-test": "account-card" },
-            h("p.you-top-head", h("span.you-label", YOU_TEXT.whatPlayersSee)),
-            h("p", T.noCard),
-            button(T.makeCard, () => editCard(true), "", {
-              "data-test": "account-edit",
-            }),
-          ),
-    ];
-    if (badges && mine && badgeList()) {
-      const list = badgeList();
-      const model = badgesModel(list, mine);
-      parts.push(
-        badgeShelf({
-          model,
-          own: true,
-          onAll: () => openBadges(root, { list, mine }),
-          onBadge: (id) => openBadges(root, { list, mine, start: id }),
-        }),
-      );
-    }
-    if (chips && chipsShown(earned, socialOn("chips"))) {
-      const named = new Map(
-        (badgeList()?.badges ?? []).map((b) => [b.id, b.name]),
-      );
-      parts.push(chipsSection(earned, { badgeName: (id) => named.get(id) }));
-    }
-    if (emotes && earned && (socialOn("emotes") || earned.preview === true)) {
-      parts.push(shopRow({ onOpen: () => openShop() }));
-      parts.push(
-        mostUsedSection(account.emotes, { test: "account-emotes-used" }),
-      );
-    }
-    if (pitches && listed) {
-      const rows = playedMost(listed, PROFILE_PITCHES);
-      parts.push(
-        h(
-          "section.you-section",
-          { "data-test": "account-pitches" },
-          sectionHead(T.pitches, listed.length ? String(listed.length) : null),
-          rows.length
-            ? h(
-                "ul.you-rows",
-                rows.map((p) =>
-                  pitchRow(p, {
-                    line: profileLine(p),
-                    note: profileNote(p),
-                    open: openCard,
-                    test: "account-pitch",
-                  }),
-                ),
-              )
-            : h("p.you-empty", YOU_TEXT.noPitchesOwn),
-          listed.length > PROFILE_PITCHES
-            ? button(
-                YOU_TEXT.seeAll(listed.length),
-                () => openYourPitches(root, { list: listed, open: openCard }),
-                "you-wide",
-                { "data-test": "account-pitches-all" },
-              )
-            : null,
-        ),
-      );
-    }
-    return parts;
-  }
-
-  function drawTail() {
-    if (!account) return [said];
-    return [
-      h(
-        "section.you-section.account-section",
-        h("h3.you-label.you-ink.settings-heading", T.section),
-        h(
-          "p.you-muted",
-          { "data-test": "account-email" },
-          T.signedInAs(account.email),
-        ),
-        h(
-          "div.opt",
-          { "data-test": "account-newsletter" },
-          h("span.opt-label", T.newsletterRow),
-          segBar({
-            choices: NEWSLETTER,
-            value: account.newsletter ? "on" : "off",
-            onPick: (v) => run(() => api.setNewsletter(v === "on")),
-            key: "newsletter",
-            label: T.newsletterRow,
-          }).el,
-        ),
-        h(
-          "div.account-stack",
-          button(T.signOut, () => signOut(false), "", {
-            "data-test": "account-signout",
-          }),
-          button(
-            T.signOutEverywhere,
-            () => confirmSignOutAll(root, { onYes: () => signOut(true) }),
-            "",
-            { "data-test": "account-signout-all" },
-          ),
-          button(T.download, () => download(), "", {
-            "data-test": "account-download",
-          }),
-          button(
-            T.remove,
-            () =>
-              confirmDelete(root, {
-                api,
-                tag: account?.tag,
-                onGone: () => set(null, "Your account is deleted."),
-              }),
-            "quiet",
-            { "data-test": "account-delete" },
-          ),
-        ),
-      ),
-      said,
-    ];
-  }
-
-  function draw() {
-    // a part not there (the badges before they are read) is left out, never "null"
-    top.replaceChildren(...drawTop().filter(Boolean));
-    tail.replaceChildren(...drawTail().filter(Boolean));
-    for (const fn of listeners) fn();
-  }
-
   function set(next, words = "") {
     account = next;
-    draw();
-    said.textContent = words;
+    said = words;
+    changed();
     onAccount?.(account ?? null);
   }
 
@@ -971,25 +787,12 @@ export function accountSection({
       const r = await fn();
       set(r.account ?? account);
     } catch (err) {
-      said.textContent = accountWords(err);
+      say(accountWords(err));
       if (err?.code === "signed-out") {
         loadPitches(null);
         set(null, accountWords(err));
       }
     }
-  }
-
-  // The emote shop (docs/EMOTES.md "The shop"): a purchase asks the pitch in this page
-  // for a new card, and the balance here is read again; saved favorites go to its picker
-  function openShop() {
-    openEmoteShop(root, {
-      api: emotes,
-      onChanged: (mine, { bought }) => {
-        if (!bought) return emotesFavSaved(mine);
-        emotesBought();
-        loadChips(account);
-      },
-    });
   }
 
   function signIn() {
@@ -1035,7 +838,7 @@ export function accountSection({
       .then((list) => {
         if (ask !== pitchesFor) return;
         listed = list;
-        if (account) draw();
+        if (account) changed();
       })
       .catch(() => {});
   }
@@ -1057,31 +860,30 @@ export function accountSection({
         if (ask !== chipsFor) return;
         earned = answer;
         notePreview(answer);
-        if (account) draw();
+        if (account) changed();
       })
       .catch(() => {});
   }
 
-  async function signOut(everywhere) {
+  async function signOut(everywhere = false) {
     try {
       await api.signOut(everywhere);
       loadPitches(null);
       set(null, everywhere ? "Signed out on every device." : "Signed out.");
     } catch (err) {
-      said.textContent = accountWords(err);
+      say(accountWords(err));
     }
   }
 
   async function download() {
     try {
       save("throwing-wood-account.json", await api.exportData());
-      said.textContent = "Saved throwing-wood-account.json.";
+      say("Saved throwing-wood-account.json.");
     } catch (err) {
-      said.textContent = accountWords(err);
+      say(accountWords(err));
     }
   }
 
-  draw();
   api
     .me()
     .then((acc) => {
@@ -1092,27 +894,56 @@ export function accountSection({
           .mine()
           .then((b) => {
             mine = b;
-            if (account) draw();
+            if (account) changed();
           })
           .catch(() => {});
         loadBadgeList().then((l) => {
-          if (l && mine && account) draw();
+          if (l && mine && account) changed();
         });
       }
     })
     .catch((err) => {
-      set(null);
-      said.textContent = accountWords(err);
+      set(null, accountWords(err));
     });
   return {
-    el,
-    top,
-    tail,
     get account() {
       return account;
     },
+    get badges() {
+      return mine;
+    },
+    get pitches() {
+      return listed;
+    },
+    get chips() {
+      return earned;
+    },
+    get said() {
+      return said;
+    },
+    badgeList,
+    sceneNames,
+    signIn,
     // the card editor; first: a first sign-in's card (the SignIn board's step 3)
     editCard: (first = false) => editCard(first),
+    signOut: () => signOut(false),
+    signOutAll: () => confirmSignOutAll(root, { onYes: () => signOut(true) }),
+    download,
+    setNewsletter: (on) => run(() => api.setNewsletter(!!on)),
+    remove: () =>
+      confirmDelete(root, {
+        api,
+        tag: account?.tag,
+        onGone: () => set(null, "Your account is deleted."),
+      }),
+    share: async () => {
+      if (!account?.tag) return;
+      const got = await shareTag(account.tag);
+      if (got === "copied") say(T.linkCopied);
+    },
+    openPitch: openCard,
+    allPitches: () =>
+      listed && openYourPitches(root, { list: listed, open: openCard }),
     listen(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FILTERS,
+  FILTERS_SHOWN,
   countWords,
   emptyWords,
   fieldIntent,
@@ -35,9 +36,9 @@ test("the filters are the board's, in its order, and the page draws the same", (
     FILTERS.map(([, l]) => l),
     [
       "All",
-      "Playing now",
-      "Need players",
+      "Playing",
       "Yours",
+      "Need players",
       "Following",
       "Played on",
       "House",
@@ -49,6 +50,17 @@ test("the filters are the board's, in its order, and the page draws the same", (
   const page = homeScreen();
   for (const [id, label] of FILTERS)
     assert.match(page, new RegExp(`data-filter="${id}"[^>]*>${label}<`));
+  // the first three in the segmented bar, the rest in MORE's card (web 3.1.2)
+  const seg = /<div class="pick-seg">(.*?)<\/div>/s.exec(page)[1];
+  assert.deepEqual(
+    [...seg.matchAll(/data-filter="([a-z]+)"/g)].map((m) => m[1]),
+    FILTERS.slice(0, FILTERS_SHOWN).map(([id]) => id),
+  );
+  const card = /<div class="pick-more-list">(.*?)<\/div>/s.exec(page)[1];
+  assert.deepEqual(
+    [...card.matchAll(/data-filter="([a-z]+)"/g)].map((m) => m[1]),
+    FILTERS.slice(FILTERS_SHOWN).map(([id]) => id),
+  );
 });
 
 test("the query: only what is set; By scene asks All with the scene; a place only for Near me", () => {

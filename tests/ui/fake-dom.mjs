@@ -198,6 +198,7 @@ export function fakeDom() {
   globalThis.Node = FakeNode;
   globalThis.document = doc;
   globalThis.requestAnimationFrame ??= () => 0;
+  globalThis.cancelAnimationFrame ??= () => {};
   const copied = [];
   Object.defineProperty(globalThis, "navigator", {
     value: { clipboard: { writeText: async (t) => copied.push(t) } },
