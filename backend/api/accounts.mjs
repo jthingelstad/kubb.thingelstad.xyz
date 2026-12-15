@@ -375,14 +375,23 @@ export function createAccounts({
   // The refresh writes only over a row still there, so a session that SIGN OUT
   // EVERYWHERE, a sign-out or a deleted account took away between the read and the
   // write stays gone, and the request is signed out (Codex on #306).
-  async function sessionOf(req, deleting = false) {
+  //
+  // The session, the account's active sessions and its closed flag are read side by
+  // side (one round trip, not three; web 3.1.7), and signedIn reads the account with
+  // them: reads only, judged in the same order as before.
+  async function sessionOf(req, deleting = false, also = null) {
     const c = readCookie(req);
     if (!c) return null;
     const pk = `acct#${c.id}`;
     const sk = `session#${hash("session", c.token)}`;
-    const s = await store.get(pk, sk);
-    if (!s || !activeSession(s, await store.get(pk, "active"))) return null;
-    if (!deleting && (await closed(store, c.id))) return null;
+    const [s, active, gone] = await Promise.all([
+      store.get(pk, sk),
+      store.get(pk, "active"),
+      deleting ? false : closed(store, c.id),
+      also?.(c.id),
+    ]);
+    if (!s || !activeSession(s, active)) return null;
+    if (!deleting && gone) return null;
     const t = seconds();
     if (t >= s.made + limits.sessionMax) return null;
     if (
@@ -401,16 +410,18 @@ export function createAccounts({
   }
 
   async function signedIn(req, deleting = false) {
-    const s = await sessionOf(req, deleting);
+    let read = null;
+    const s = await sessionOf(req, deleting, (id) => {
+      read = accountOf(id);
+      return read.catch(() => null);
+    });
     if (!s)
       throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
-    const acct = await accountOf(s.id);
+    const acct = await read;
     if (!acct)
       throw new ApiError("signed-out", "Sign in first.", 401, clearCookie());
-    if (!deleting) {
-      await noteChannel(req, s.id);
-      await noteZone(req, s.id);
-    }
+    if (!deleting)
+      await Promise.all([noteChannel(req, s.id), noteZone(req, s.id)]);
     return { ...s, acct };
   }
 

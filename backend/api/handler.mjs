@@ -383,6 +383,16 @@ export function makeHandler(api) {
   };
 }
 
+// Starts each key's first read now (cachedSecret keeps the answer and shares a read
+// in flight); a failure here is the key's own to log and retry when it is needed.
+export function warmKeys(keys) {
+  for (const key of keys)
+    if (typeof key === "function")
+      Promise.resolve()
+        .then(() => key())
+        .catch(() => {});
+}
+
 let ready;
 export function handler(event) {
   if (!ready) {
@@ -399,6 +409,16 @@ export function handler(event) {
     const reelEngines = parseEngines(process.env.REEL_ENGINES);
     const reels = site && process.env.REELS_FUNCTION && reelEngines.length;
     // the push function verifies finished matches' results (API.md "Verified results")
+    // the two keys a site call may need, read side by side as the function starts
+    // rather than one after the other inside its first call (web 3.1.7): the origin
+    // gate's before anything, the card key before the list's live read
+    const originKey = site ? originGate(process.env) : null;
+    const accounts = site
+      ? accountsFromEnv(process.env, {
+          client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
+        })
+      : null;
+    warmKeys([originKey?.key, accounts?.cardKey]);
     const verifies =
       push &&
       process.env.REELS_FUNCTION &&
@@ -447,12 +467,8 @@ export function handler(event) {
         reelEngines,
         secret: push ? pushSecrets(process.env) : undefined,
         origins: parseOrigins(process.env.ALLOWED_ORIGINS),
-        originKey: site ? originGate(process.env) : null,
-        accounts: site
-          ? accountsFromEnv(process.env, {
-              client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
-            })
-          : null,
+        originKey,
+        accounts,
         badges: badgesFromEnv(process.env, {
           client: DynamoDBDocumentClient.from(new DynamoDBClient({})),
           lambda: new LambdaClient({ maxAttempts: 1 }),

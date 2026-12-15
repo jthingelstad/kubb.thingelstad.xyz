@@ -8,6 +8,7 @@ import {
   lambdaShareChecker,
   lambdaVerifyStarter,
   makeHandler,
+  warmKeys,
 } from "../../backend/api/handler.mjs";
 
 class TooManyRequestsException extends Error {
@@ -184,4 +185,18 @@ test("the verify invocation requests seat facts and returns the combined verdict
     JSON.parse(Buffer.from(client.calls[0].input.Payload).toString()),
     { verify: "{}", facts },
   );
+});
+
+test("warmKeys starts each key's first read at once and swallows its failure", async () => {
+  const asked = [];
+  warmKeys([
+    async () => asked.push("origin"),
+    async () => {
+      asked.push("card");
+      throw new Error("no key");
+    },
+    undefined,
+  ]);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(asked, ["origin", "card"]);
 });

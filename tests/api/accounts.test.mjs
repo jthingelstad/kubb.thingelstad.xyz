@@ -1771,3 +1771,36 @@ for (const kind of ["memory", "dynamo"])
     assert.notEqual(fresh.res.json.account.id, res.json.account.id);
     assert.deepEqual(await s.store.query("acct#" + res.json.account.id), []);
   });
+
+test("a signed-in call reads its session, its account and their flags in one round trip", async () => {
+  const s = setup();
+  const { cookie } = await s.signIn();
+  // each read waits a tick; a read started after another has answered is a new round trip
+  const get = s.store.get.bind(s.store);
+  let answered = 0;
+  const waves = new Set();
+  s.store.get = async (pk, sk) => {
+    waves.add(answered);
+    await new Promise((r) => setTimeout(r, 1));
+    const out = await get(pk, sk);
+    answered++;
+    return out;
+  };
+  const res = await s.call("GET", "/account", { cookie });
+  s.store.get = get;
+  assert.equal(res.status, 200);
+  assert.equal(res.json.account.email, EMAIL);
+  assert.equal(
+    waves.size,
+    1,
+    "one round of reads (was four, one after another)",
+  );
+  // a session that is not this account's active one is still refused
+  const other = await s.call("GET", "/account", {
+    cookie: cookie.replace(
+      /\.[^.]+$/,
+      ".AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    ),
+  });
+  assert.equal(other.status, 401);
+});
