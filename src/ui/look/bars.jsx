@@ -21,6 +21,7 @@
 // gear), home-account-card and home-account-name (your face and name, the You tab).
 import { GearIcon, PitchArt } from "./parts.jsx";
 import { avatarId, ART_LIST } from "../art.js";
+import { CountUp } from "./count-up.jsx";
 
 export const BAR_TEXT = {
   pitches: "Pitches",
@@ -87,7 +88,7 @@ function ChipsPill({ chips, onChips, wide = false }) {
         width={wide ? 38 : 34}
         height={wide ? 38 : 34}
       />
-      <span>{chipsWords(chips)}</span>
+      <CountUp value={Number(chips) || 0} format={chipsWords} />
     </button>
   );
 }

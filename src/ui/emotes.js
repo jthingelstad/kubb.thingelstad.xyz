@@ -61,6 +61,8 @@ export const EMOTES_TEXT = {
   favLast: "Keep at least one favorite.",
   buy: "BUY",
   owned: "Owned",
+  got: "Yours!",
+  fresh: "NEW",
   short: (n) => `Need ${count(n)} more`,
   replay: "Replay",
   card: (name, n) => `${name}, ${count(n)} chips`,
@@ -609,6 +611,7 @@ export const priceOf = (e, prices) =>
 //
 //   model.cat, model.mine   null until both are in
 //   model.owns(id)          the player owns it
+//   model.isFresh(id)       bought on this page (the Collection marks it NEW)
 //   model.said              the last thing to tell the player
 //   model.failed            the first answer did not come
 //   listen(fn) -> stop
@@ -626,6 +629,8 @@ export function lockerModel({
   let stopped = false;
   // counts this page's saves and purchases: a background answer asked before one is old
   let mineFrom = 0;
+  // the emotes bought on this page, newest last: the Collection marks them NEW
+  const fresh = new Set();
   const listeners = new Set();
   const changed = () => {
     if (stopped) return;
@@ -680,6 +685,7 @@ export function lockerModel({
       // the favorites stay this page's (only a favorites save changes them), so an
       // answer that left before a save finished cannot undo it
       mine = { ...r, fav: wantFav ?? mine?.fav ?? r?.fav ?? [] };
+      fresh.add(e.id);
       changed();
       onChanged?.(r, { bought: r?.bought === true, id: e.id });
       return { ok: true };
@@ -745,6 +751,8 @@ export function lockerModel({
     star,
     buy,
     owns,
+    // bought on this page (the Collection's NEW)
+    isFresh: (id) => fresh.has(id),
     listen(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);

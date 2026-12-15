@@ -202,6 +202,7 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/game/hud.js`                                                                            | `Hud`: the rail (who throws, what, the counts), the verdict flag and chips, the rest distance, SLOW MOTION and WATCH, the advantage, the tray's place, the stand-ins.                                                                                        |
 | `src/game/look-parts.jsx`                                                                    | The score strip's plate (faces, names, pips, the counts for a screen reader), the throw's steps (THROW, POWER, RELEASE) and the hint, Preact components `hud.js` places and renders (web 3.1.8).                                                             |
 | `src/ui/end-chips.jsx`                                                                       | The end card's chips row (what the match paid and the balance), a Preact component `end-card.js` puts in through the bridge (web 3.1.8).                                                                                                                     |
+| `src/ui/motion.js`, `src/ui/look/count-up.jsx`                                               | The moments: a number counting to its new value (`countTo`, `CountUp`), a picture flying from one place to another (`flyTo`), a one-shot bump; none under Reduce Motion (web 3.1.25).                                                                        |
 | `src/game/tray.js`                                                                           | The tray (the 1.0 design): ARC, TILT/SPIN and STAND as plates of one size, opened one at a time, ARC and TILT/SPIN also set by a slide on the plate; their words, pictures and the slide's scale (pure, `tests/game/tray.test.mjs`).                         |
 | `src/game/plan-sliders.js`                                                                   | The plan's ARC and TILT/SPIN sliders (`PlanSlider`, DOM) and their scales and words (pure, `tests/game/plan-sliders.test.mjs`).                                                                                                                              |
 | `src/game/layout.js`                                                                         | Pure: where the dial (or the linear meter), the tray, the header and the minimap go, the tall-canvas framing (`worldFit`, `stillFit`, `panFor`), and the wide view's box (`wideBox`).                                                                        |
@@ -768,8 +769,16 @@ GTray). `layout.js` `layoutFor` has every place, `hud.js` draws the parts, `game
   PITCH first, then Settings, Score sheet, How to throw and Feedback as plain rows,
   Raising and View, RESIGN and HOME quiet) and the end card (`end-card.js`: the result as
   a pop title, the winners' faces beside how it ended, the chips this match paid with the
-  balance, the badge levels, PLAY AGAIN across, REPLAY and SHARE under it) are lk cards
-  over the pitch, 420 to 440 px wide.
+  balance, the badge levels, PLAY AGAIN across, REPLAY and SHARE under it, HOME last since web
+  3.1.25) are lk cards over the pitch, 420 to 440 px wide.
+- **Moments** (web 3.1.25, `src/ui/motion.js`; Jamie, 2026-12-15: "add some animation and
+  impact to certain game events"): a chips balance counts to its new value
+  (`src/ui/look/count-up.jsx` `CountUp`: the end card from before the match to after, the
+  top bar, the Locker and the Shop); the end card's chips row and badge levels pop in, the
+  levels one after another; a purchase in the Shop flies chips off the price while the
+  balance counts down, says Yours!, then flies the emote to the way back to the Locker,
+  where it is marked NEW. Under Reduce Motion the numbers are simply the new ones and
+  nothing moves.
 
 The iPhone's caption strip beside HOLLER has no web counterpart. On
 a short screen only the newest holler shows.

@@ -9,6 +9,8 @@
 //
 // paid: null hides the row (nothing known, or nothing paid).
 
+import { CountUp } from "./look/count-up.jsx";
+
 export const CHIP_ART = "/art/emotes/chips/counter.png";
 
 const count = (n) => Number(n || 0).toLocaleString("en-US");
@@ -47,9 +49,13 @@ export function EndChips({ paid = null }) {
           <b class="end-chips-paid" data-test="end-chips-paid">
             {CHIPS_TEXT.paid(paid.amount)}
           </b>
-          <span class="end-chips-balance" data-test="end-chips-balance">
-            {CHIPS_TEXT.balance(paid.balance)}
-          </span>
+          <CountUp
+            cls="end-chips-balance"
+            test="end-chips-balance"
+            value={paid.balance}
+            from={paid.balance - paid.amount}
+            format={CHIPS_TEXT.balance}
+          />
         </>
       ) : null}
     </div>

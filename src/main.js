@@ -1595,6 +1595,7 @@ function startSolo(
       share: sh ? () => sh.open() : null,
       replay: () => soloReplay(overSnap, overTrail, extras),
       again: { run: () => options() },
+      home,
     });
     // a card made again (REPLAY, then BACK TO THE PITCH) keeps the row or the strip
     if (extras?.badges) card.setBadges(...extras.badges);

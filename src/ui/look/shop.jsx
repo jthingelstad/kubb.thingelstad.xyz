@@ -9,7 +9,13 @@
 //
 //   <ShopTile e model onOpen/>          one emote in a grid
 //   <ShopGrid ids model onOpen/>        tiles
-//   <EmoteCard e model preview onClose/>  the card; buying happens here
+//   <EmoteCard e model preview onClose onBought/>  the card; buying happens here
+//
+// A purchase is a moment (web 3.1.25; Jamie, 2026-12-15: "you should see chips being
+// withdrawn and the new emote joining your collection"): the chips fly off the price
+// while the balance counts down (count-up.jsx), the emote pops and the foot says
+// Yours!, and after a beat onBought(id) closes the card, the Locker flying the emote
+// home (locker.jsx). Under Reduce Motion nothing moves; the card still closes.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CHIP_ICON, EMOTES_TEXT, listShell, priceOf } from "../emotes.js";
 import { BigButton, Card, RoundButton } from "./parts.jsx";
@@ -108,7 +114,7 @@ function ReplayIcon({ size = 22 }) {
 }
 
 // The emote, played: the bubble under the still, the animation over it while it plays
-function Stage({ e, cat, preview, again }) {
+function Stage({ e, cat, preview, again, got = false }) {
   const [anim, setAnim] = useState(null);
   const started = useRef(null);
   // a layout effect: the play starts with the tap's draw, not a frame later
@@ -122,7 +128,7 @@ function Stage({ e, cat, preview, again }) {
   }, [e.id, again]);
   return (
     <div
-      class={`lk-shop-stage${anim ? " playing" : ""}`}
+      class={`lk-shop-stage${anim ? " playing" : ""}${got ? " got" : ""}`}
       data-test="emote-buy-stage"
     >
       <span class="emote-art" aria-hidden="true">
@@ -160,14 +166,45 @@ function Stage({ e, cat, preview, again }) {
   );
 }
 
-export function EmoteCard({ e, model, preview, onClose, unlock = null }) {
+// how long the card shows Yours! before the emote goes to the Collection
+export const BOUGHT_MS = 1100;
+
+// the chips that fly off the price as they are paid
+function ChipBurst() {
+  return (
+    <span class="lk-chip-burst" aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5].map((k) => (
+        <img
+          key={k}
+          class={`lk-chip-fly lk-chip-fly-${k}`}
+          src={CHIP_ICON}
+          alt=""
+          width="20"
+          height="20"
+        />
+      ))}
+    </span>
+  );
+}
+
+export function EmoteCard({
+  e,
+  model,
+  preview,
+  onClose,
+  onBought = null,
+  unlock = null,
+}) {
   const [again, setAgain] = useState(0);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  const [got, setGot] = useState(false);
   const live = useRef(true);
+  const timer = useRef(null);
   useEffect(
     () => () => {
       live.current = false;
+      clearTimeout(timer.current);
     },
     [],
   );
@@ -182,11 +219,16 @@ export function EmoteCard({ e, model, preview, onClose, unlock = null }) {
     const r = await model.buy(e);
     if (!live.current) return;
     setBusy(false);
-    if (!r.ok) setSaid(r.said);
+    if (!r.ok) return setSaid(r.said);
+    setGot(true);
+    if (onBought)
+      timer.current = setTimeout(() => {
+        if (live.current) onBought(e.id);
+      }, BOUGHT_MS);
   }
   return (
     <Card label={e.name} onClose={onClose} test="emote-buy">
-      <Stage e={e} cat={model.cat} preview={preview} again={again} />
+      <Stage e={e} cat={model.cat} preview={preview} again={again} got={got} />
       <div class="lk-shop-card-head">
         <h2 class="lk-card-title" data-test="emote-buy-title">
           {e.name}
@@ -203,10 +245,16 @@ export function EmoteCard({ e, model, preview, onClose, unlock = null }) {
         </RoundButton>
       </div>
       <div class="lk-shop-card-foot">
-        <Price n={price} />
+        <span class="lk-shop-paid">
+          <Price n={price} />
+          {got ? <ChipBurst /> : null}
+        </span>
         {owned ? (
-          <span class="lk-shop-owned" data-test="emote-buy-owned">
-            {T.owned}
+          <span
+            class={`lk-shop-owned${got ? " lk-shop-got" : ""}`}
+            data-test="emote-buy-owned"
+          >
+            {got ? T.got : T.owned}
           </span>
         ) : short ? (
           <span class="lk-shop-short" data-test="emote-buy-short">

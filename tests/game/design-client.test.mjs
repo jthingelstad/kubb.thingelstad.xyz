@@ -217,6 +217,9 @@ browserTest(
       assert.match(kind.rematch, /\bgo\b/);
       assert.doesNotMatch(kind["watch-replay"], /\bgo\b/);
       assert.doesNotMatch(kind["winner-share"] ?? "", /\bgo\b/);
+      // HOME last, not the go (web 3.1.25)
+      assert.equal(w.at(-1)[0], "end-home");
+      assert.doesNotMatch(kind["end-home"], /\bgo\b/);
       assert.equal(
         await page.$eval(
           "[data-test=rail]",
