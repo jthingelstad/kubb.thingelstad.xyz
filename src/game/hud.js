@@ -13,7 +13,13 @@ import { Tray } from "./tray.js";
 import { linearGeometry, tabRect } from "../render/linear.js";
 import { THROW_WORD } from "./throw-level.js";
 import { element } from "../ui/preact/bridge.js";
-import { LookHint, LookSteps, STEPS } from "./look-parts.jsx";
+import {
+  LookHint,
+  LookSteps,
+  LookStrip,
+  STEPS,
+  pipsFor,
+} from "./look-parts.jsx";
 
 // The verdict chips under the flag, from the core's words (throwplan.lua
 // plan.verdictText): on target, power and release read "POWER ON" and
@@ -193,7 +199,7 @@ export function mapSummary(st, distance = null) {
 }
 
 // The throw's steps, in order (hud.js steps; Game.throwStep names the one now).
-export { STEPS };
+export { STEPS, pipsFor };
 
 // The hint in the throw tray (the GTray board): one or two words for what to do now
 // and whether it is gold (the throw under way). st: the HUD's frame (Hud.update).
@@ -215,13 +221,6 @@ export function hintFor(st, { picker = false } = {}) {
   return { text: step.toUpperCase(), gold: step !== "throw" };
 }
 
-// The pips for one side of the strip: the kubbs standing in its half, filled, in at
-// least five places (a field kubb adds one).
-export function pipsFor(n) {
-  if (!Number.isInteger(n) || n < 0) return [];
-  return Array.from({ length: Math.max(5, n) }, (_, i) => i < n);
-}
-
 export class Hud {
   constructor(root, actions) {
     this.root = root;
@@ -234,37 +233,11 @@ export class Hud {
     // hud.menuSlot), and under the plate the label: the status pill (SLOW MOTION,
     // whose throw, WATCH) and the line "Turn 4 · Baton 2 of 6" with the thrower's
     // name. The counts as numbers stay for a screen reader (rail-score).
-    this.railScore = h(
-      "div.rail-score",
-      { role: "img", "data-test": "rail-score" },
-      h("span.rail-n.team-a", { "data-test": "rail-n-A" }),
-      h("span.rail-n.team-b", { "data-test": "rail-n-B" }),
-    );
-    const side = (who) =>
-      h(
-        `div.strip-side.${who}`,
-        { "data-test": `strip-${who}` },
-        h("span.strip-name"),
-        h("span.strip-pips", { "aria-hidden": "true" }),
-      );
-    this.strip = {
-      usFace: h("span.strip-face.us", { "aria-hidden": "true" }),
-      us: side("us"),
-      vs: h("span.strip-vs", { "aria-hidden": "true" }, "vs"),
-      them: side("them"),
-      themFace: h("span.strip-face.them", { "aria-hidden": "true" }),
-    };
-    const k = this.strip;
-    this.plate = h(
-      "div.strip",
-      { "data-test": "strip" },
-      k.usFace,
-      k.us,
-      k.vs,
-      k.them,
-      k.themFace,
-      this.railScore,
-    );
+    // The plate is a Preact component (look-parts.jsx LookStrip), rendered again when
+    // what it shows changes (updateStrip).
+    this.stripV = element(LookStrip, {});
+    this.plate = this.stripV.el;
+    this.stripKey = "";
     this.menuSlot = h("div.rail-menu");
     this.railWhat = h("span.rail-what", { "data-test": "rail-what" });
     this.railName = h(
@@ -530,20 +503,12 @@ export class Hud {
     // the kubbs standing in each half, on the team colours (a match only)
     const sd = !st.practice && need?.standing;
     const score = sd && Number.isInteger(sd.A) && Number.isInteger(sd.B);
-    const [na, nb] = this.railScore.children;
-    this.text(na, score ? String(sd.A) : "");
-    this.text(nb, score ? String(sd.B) : "");
-    this.show(this.railScore, score);
-    if (score) {
-      const t = need.teams || {};
-      const label = `Kubbs standing: ${t.A || "Team A"} ${sd.A}, ${t.B || "Team B"} ${sd.B}`;
-      if (this.cache.get("scoreLabel") !== label) {
-        this.cache.set("scoreLabel", label);
-        this.railScore.setAttribute("aria-label", label);
-      }
-    }
+    const tm = (score && need.teams) || {};
+    const label = score
+      ? `Kubbs standing: ${tm.A || "Team A"} ${sd.A}, ${tm.B || "Team B"} ${sd.B}`
+      : null;
     this.show(this.pill, !!(nameWords || line));
-    this.updateStrip(st, score ? sd : null);
+    this.updateStrip(st, score ? sd : null, label);
     this.show(this.rail, !!(rail.name || line || this.menuSlot.firstChild));
 
     const [flag, verdicts, rest] = this.center.children;
@@ -668,8 +633,7 @@ export class Hud {
   // browser plays, else Team A), each with its face, its word (a name, "Us" or
   // "Them" for a side of several, the bot's level) and its kubbs standing as pips.
   // Practice: your face and "Practice" alone. sd: need.standing, or null.
-  updateStrip(st, sd) {
-    const k = this.strip;
+  updateStrip(st, sd, label = null) {
     const practice = !!st.practice;
     const mine = this.actions.mySide?.() ?? null;
     const left = mine === "B" ? "B" : "A";
@@ -679,30 +643,29 @@ export class Hud {
         face: null,
         name: st.need?.teams?.[X] ?? "",
       };
-    const us = practice ? { ...look(left), name: "Practice" } : look(left);
-    const them = practice ? null : look(right);
-    this.face(k.usFace, us.face ?? {}, 40);
-    this.face(k.themFace, them ? (them.face ?? {}) : null, 40);
-    this.text(k.us.firstChild, us.name || "");
-    this.text(k.them.firstChild, them?.name || "");
-    this.show(k.them, !!them);
-    this.show(k.vs, !!them);
-    if (this.cache.get("stripTeams") !== left) {
-      this.cache.set("stripTeams", left);
-      k.us.dataset.team = k.usFace.dataset.team = left;
-      k.them.dataset.team = k.themFace.dataset.team = right;
-    }
-    this.pips(k.us.lastChild, sd ? sd[left] : null);
-    this.pips(k.them.lastChild, sd ? sd[right] : null);
-  }
-
-  pips(el, n) {
-    const key = Number.isInteger(n) ? String(n) : "";
-    if (this.cache.get(el) === key) return;
-    this.cache.set(el, key);
-    el.replaceChildren(...pipsFor(n).map((on) => h(on ? "i.pip.on" : "i.pip")));
-    el.classList.toggle("many", pipsFor(n).length > 5);
-    el.hidden = !key;
+    const u = look(left);
+    const o = practice ? null : look(right);
+    const props = {
+      us: {
+        face: u.face ?? {},
+        name: practice ? "Practice" : u.name || "",
+        team: left,
+        pips: sd ? sd[left] : null,
+      },
+      them: o
+        ? {
+            face: o.face ?? {},
+            name: o.name || "",
+            team: right,
+            pips: sd ? sd[right] : null,
+          }
+        : null,
+      score: sd ? { A: sd.A, B: sd.B, label } : null,
+    };
+    const key = JSON.stringify(props);
+    if (key === this.stripKey) return;
+    this.stripKey = key;
+    this.stripV.update(props);
   }
 
   // The throw tray's or the rail's parts (the MReady and WPower boards): the hint,

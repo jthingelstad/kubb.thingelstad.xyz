@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {
   verdictBox,
   cornerRow,
+  railFit,
   skipPlace,
   layoutFor,
   worldFit,
@@ -153,6 +154,30 @@ test("wide: the rail at the meter's edge holds the steps, the bar, the hint, the
       assert.ok(!overlaps(L[p], r), `${what}: ${p} off the rail`);
       assert.ok(inside(L, L[p]), `${what}: ${p} on the screen`);
     }
+  });
+});
+
+// The frame beside the rail (Codex on web PR #473: on a phone on its side the opaque
+// rail covered the right of the frame, and the targets there): the whole frame fits
+// the room the rail leaves, and upright there is no rail fit.
+test("wide: the frame fits the room beside the rail, never under it", () => {
+  each((L, { what }) => {
+    const f = railFit(L);
+    if (L.tall) return assert.equal(f, null, what);
+    const r = L.rail;
+    const x0 = r.x > 0 ? 0 : r.x + r.width;
+    const x1 = r.x > 0 ? r.x : L.W;
+    assert.ok(f.ox >= x0 - 1e-9, `${what}: left ${f.ox}`);
+    assert.ok(f.ox + 400 * f.k <= x1 + 1e-9, `${what}: right`);
+    assert.ok(
+      f.oy >= -1e-9 && f.oy + 240 * f.k <= L.H + 1e-9,
+      `${what}: height`,
+    );
+    // as big as the room allows
+    assert.ok(
+      Math.abs(f.k - Math.min((x1 - x0) / 400, L.H / 240)) < 1e-9,
+      `${what}: scale`,
+    );
   });
 });
 
@@ -547,6 +572,16 @@ test("the verdict's box keeps off practice's and the watch view's corner row", (
         if (L.rail)
           assert.ok(!hit(row, L.rail), `${what}: the row and the rail`);
         if (row.under) assert.ok(!hit(row, L.minimap), `${what}: the minimap`);
+        // the throw's steps stand under the row, never on it (Codex on web PR #473:
+        // upright practice), and above the tray
+        if (L.steps) {
+          assert.ok(!hit(L.steps, row), `${what}: the steps and the row`);
+          if (L.bar)
+            assert.ok(
+              L.steps.y + L.steps.height <= L.bar.y,
+              `${what}: the steps over the tray`,
+            );
+        }
         const v = verdictBox(L);
         assert.ok(v.width > 100, `${what}: room (${v.width})`);
         const box = { x: v.x, y: v.y, width: v.width, height: 40 };

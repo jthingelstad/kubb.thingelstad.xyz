@@ -16,6 +16,7 @@
 
 import { linearGeometry, knobHit, bodyHit } from "../render/linear.js";
 import { minimapGeometry, tune as mapTune } from "../render/minimap.js";
+import { frameScale } from "../render/camera.js";
 
 export const tune = {
   tallFrom: 1.05, // H / W above this is a tall canvas
@@ -244,6 +245,26 @@ export function cornerRow(L) {
       under: true,
     };
   return { x, y: h.y, width: w, height: tune.railH };
+}
+
+// The width of the room the world is framed in: the canvas's, less the rail's on a
+// wide canvas (Game.shownAim's pitch camera fits it).
+export function roomW(L, W) {
+  return L?.rail ? W - L.rail.width : W;
+}
+
+// The frame's mapping on a wide canvas with the rail ({ k, ox, oy }, camera.js
+// viewFit's): the renderer's scale rule over the room the rail leaves, so nothing
+// the player aims at or picks sits under the opaque rail (Codex on web PR #473: on a
+// phone on its side the rail covered the right of the frame). Null with no rail.
+export function railFit(L) {
+  const r = L?.rail;
+  if (!r || !(L.W > 0) || !(L.H > 0)) return null;
+  const x0 = r.x > 0 ? 0 : r.width;
+  const w = roomW(L, L.W);
+  if (!(w > 0)) return null;
+  const f = frameScale(w, L.H);
+  return { k: f.k, ox: x0 + f.ox, oy: f.oy };
 }
 
 // Where SKIP (and the computer's speed and skip in its place) stands on a wide
@@ -510,9 +531,11 @@ function barParts(L) {
     width: Math.max(0, hEnd - hx),
     height: t.hintH,
   };
+  // under the practice corner row where there is one (it stands at the same spot)
+  const corner = cornerRow(L);
   const steps = {
     x: s.left + t.plateEdge,
-    y: ceiling,
+    y: corner ? corner.y + corner.height + t.mapGap : ceiling,
     // its chips' column, short of the minimap beside it on a narrow screen
     width: Math.min(150, L.minimap.x - t.mapGap - s.left - t.plateEdge),
     height: 3 * t.stepsH + 2 * t.stepsGap,
