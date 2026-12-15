@@ -2,8 +2,8 @@
 // each emote's WAV, played once from its animation's first frame at its place on the
 // pitch, through the game's own Web Audio context (src/game/sound.js: the context made
 // on the first gesture, and the device's sound on or off). Only the places on the pitch
-// (src/ui/emotes.js EmotePlaces) play them: the picker, the Collection, the Shop and
-// Most used stay silent.
+// (src/ui/emotes.js EmotePlaces) and the Shop's card for one emote (emotePreview) play
+// them: the picker, the Collection, the Shop's grid and Most used stay silent.
 //
 //   const s = new EmoteSounds({ sound, catalog })
 //   s.prepare(emote)       fetched (once, kept) and decoded, as its animation is fetched

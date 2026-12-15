@@ -434,7 +434,9 @@ test("the style has every part, and the home shows the shell", () => {
     ".lk-badge-grid",
     ".lk-emote-grid",
     ".lk-star",
-    ".lk-shop-row",
+    ".lk-shop-grid",
+    ".lk-shop-tile",
+    ".lk-shop-stage",
     ".pick-more-card",
   ])
     assert.ok(css.includes(`${sel} {`) || css.includes(`${sel},`), sel);

@@ -12,6 +12,7 @@
 //   back    a back control before the title (Settings): { label, onClick, test }
 //   action  what sits at the title's right (SHOP, "9 of 24")
 //   wide    a class for the wide layout of the body (lk-page-split: two columns)
+//   covered a card is open over the page: the paper under it is inert
 import { render } from "preact";
 import { useLayoutEffect, useMemo, useState } from "preact/hooks";
 import { DomNode } from "../preact/bridge.js";
@@ -25,6 +26,7 @@ export function TabPage({
   test,
   label = null,
   over = null,
+  covered = false,
   children,
   cls = "",
 }) {
@@ -34,7 +36,7 @@ export function TabPage({
       data-test={test}
       aria-label={label ?? (typeof title === "string" ? title : undefined)}
     >
-      <div class="lk-page-paper">
+      <div class="lk-page-paper" inert={covered ? true : undefined}>
         <header class="lk-page-head">
           {head ?? (
             <>
