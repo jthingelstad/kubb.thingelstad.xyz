@@ -17,23 +17,28 @@ import {
   localZone,
   ZONE_HEADER,
 } from "./api.js";
+import { reads } from "./read-cache.js";
 
 export { zoneHeaders, localZone, ZONE_HEADER };
 
 export function chipsApi({ base, fetch = globalThis.fetch }) {
   return {
-    async mine() {
-      try {
-        return await apiCall({
-          base,
-          call: "account/chips",
-          fetch,
-          credentials: "same-origin",
-        });
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "signed-out") return null;
-        throw err;
-      }
+    // { cached: true, onFresh }: the kept answer at once (src/net/read-cache.js)
+    async mine({ cached = false, onFresh = null, cache = reads() } = {}) {
+      const ask = async () => {
+        try {
+          return await apiCall({
+            base,
+            call: "account/chips",
+            fetch,
+            credentials: "same-origin",
+          });
+        } catch (err) {
+          if (err instanceof ApiError && err.code === "signed-out") return null;
+          throw err;
+        }
+      };
+      return cache.read("account/chips", ask, { onFresh, wait: !cached });
     },
   };
 }

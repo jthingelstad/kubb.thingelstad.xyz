@@ -149,6 +149,11 @@ export function openBadgesTab(
   );
   return {
     el: screen.el,
+    // a newer answer from the api (src/net/read-cache.js)
+    update(next) {
+      if (closed || !next) return;
+      screen.render(<Badges list={list} mine={next} start={start} />);
+    },
     close(why = "tab") {
       if (closed) return;
       closed = true;

@@ -27,6 +27,7 @@
 // accounts-off, or the network's own (timeout, closed, unavailable).
 import { apiCall, ApiError } from "./api.js";
 import { counter } from "./counts.js";
+import { reads } from "./read-cache.js";
 
 // An account this sign-in made: the api's verify answer says so in `made` (the first
 // verify of an address makes the account; backend/api/API.md). An answer without it
@@ -111,13 +112,22 @@ export function accountApi({ base, fetch = globalThis.fetch }) {
         return answer;
       });
     },
-    async me() {
-      try {
-        return (await call("account")).account ?? null;
-      } catch (err) {
-        if (err instanceof ApiError && err.code === "signed-out") return null;
-        throw err;
-      }
+    // { cached: true }: the kept answer at once, asked again in the background, and
+    // onFresh(account|null) hears a different one (src/net/read-cache.js)
+    async me({ cached = false, onFresh = null, cache = reads() } = {}) {
+      const ask = async () => {
+        try {
+          return (await call("account")).account ?? null;
+        } catch (err) {
+          if (err instanceof ApiError && err.code === "signed-out") return null;
+          throw err;
+        }
+      };
+      return cache.read("account", ask, {
+        scopeOf: (a) => a?.id ?? null,
+        onFresh,
+        wait: !cached,
+      });
     },
     saveCard({ name, king, city }) {
       return call("account/card", {
