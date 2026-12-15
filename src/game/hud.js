@@ -227,7 +227,7 @@ export class Hud {
     this.actions = actions;
     this.cache = new Map();
 
-    // the score strip (the new look, web 3.1.4; the GScore board): one plate at the
+    // the score strip (the new look, web 3.1.5; the GScore board): one plate at the
     // top left with your side's face, name and kubbs standing as pips, "vs", the
     // other side's, then MENU round beside it (src/ui/menu.js puts its button here:
     // hud.menuSlot), and under the plate the label: the status pill (SLOW MOTION,

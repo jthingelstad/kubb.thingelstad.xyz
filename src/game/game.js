@@ -3386,7 +3386,7 @@ export class Game {
       coach,
       noStand: true,
       // the king as drawn with the target's ring, for the words to keep off both
-      // (hud.js showCoach): the bar's home stands on the throw tray since web 3.1.4,
+      // (hud.js showCoach): the bar's home stands on the throw tray since web 3.1.5,
       // which brings the words up to where the ring can be
       kingBox: coach?.king ? this.coachAvoid() : null,
     });
@@ -3407,7 +3407,7 @@ export class Game {
     return now < this.slidePeekUntil ? this.slideLast : null;
   }
 
-  // The throw tray's or the rail's dark ground (the new look, web 3.1.4; layout.js
+  // The throw tray's or the rail's dark ground (the new look, web 3.1.5; layout.js
   // L.bar, L.rail), drawn on the canvas under the bar so a press there still reaches
   // the throw; the page's plates, hint, steps and emote button stand over it.
   drawLookBack() {
