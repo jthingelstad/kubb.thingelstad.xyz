@@ -1605,6 +1605,93 @@ async function pendulum(page, returnSeconds, { x = 85, y = 580 } = {}) {
   }
 }
 
+// THROW, POWER and RELEASE as three taps on the one button (the hint in the throw tray
+// upright, in the rail on its side; web 3.1.15, Jamie: "I think the throw button should
+// do it"), with the ring slowed so a scripted tap lands in the stripes and on the mark:
+// the bar comes up at its home, clear of the finger, and the throw goes.
+for (const kind of ["portrait", "landscape"])
+  browserTest(`the THROW button throws with three taps (${kind})`, async () => {
+    const page = await open(env, "/practice/?nohowto=1", kind, {
+      prefs: { throwsMade: 9 },
+    });
+    try {
+      await waitPhase(page, "aim", 10000);
+      await watchThrows(page);
+      await page.evaluate(() => {
+        const t = window.__kubb.timedTune;
+        t.descent = 30;
+        t.sweep.standard = t.sweep.easy = t.sweep.hard = 40;
+      });
+      const hintIs = (w) =>
+        page.waitForFunction(
+          (w) =>
+            document.querySelector("[data-test=look-hint]").textContent === w,
+          w,
+          { timeout: 3000 },
+        );
+      await hintIs("THROW");
+      const plan = (await state(page)).plan;
+      const b = await page.evaluate(() => {
+        const g = window.__kubb.game;
+        const r = document
+          .querySelector("[data-test=look-hint]")
+          .getBoundingClientRect();
+        return {
+          x: r.x + r.width / 2,
+          y: r.y + r.height / 2,
+          r: { x: r.x, y: r.y, x1: r.right, y1: r.bottom },
+          dial: g.L.dial,
+          hidden: g.hiddenOn(),
+        };
+      });
+      assert.equal(b.hidden, true, "the bar is hidden while aiming on touch");
+      // the button is clear of the bar's home: a finger on it never covers the bar
+      const d = b.dial;
+      const apart =
+        b.r.y >= d.y + d.height ||
+        b.r.y1 <= d.y ||
+        b.r.x >= d.x + d.width ||
+        b.r.x1 <= d.x;
+      assert.ok(apart, "the button and the bar do not overlap");
+      await page.touchscreen.tap(b.x, b.y);
+      await hintIs("POWER");
+      const shown = await page.evaluate(() => window.__kubb.game.meterShown);
+      assert.equal(shown.hud, true, "the bar shows");
+      // POWER in the middle of the stripes, RELEASE in the middle of the mark
+      const mid = (plan.powerLo + plan.powerHi) / 2;
+      await page.waitForFunction(
+        (mid) => {
+          const s = window.__kubb.game.timedSwing;
+          return s && performance.now() / 1000 - s.t0 >= mid / 30;
+        },
+        mid,
+        { polling: 5 },
+      );
+      await page.touchscreen.tap(b.x, b.y);
+      await hintIs("RELEASE");
+      const rel = (plan.releaseLo + plan.releaseHi) / 2;
+      await page.waitForFunction(
+        (rel) => {
+          const s = window.__kubb.game.timedSwing;
+          return (
+            s?.phase === "swing" &&
+            -s.back + 40 * (performance.now() / 1000 - s.swingAt) >= rel
+          );
+        },
+        rel,
+        { polling: 5 },
+      );
+      await page.touchscreen.tap(b.x, b.y);
+      await waitPhase(page, "play", 5000);
+      await waitPhase(page, "aim", 20000);
+      const throws = await page.evaluate(() => window.__throws);
+      assert.equal(throws.length, 1);
+      assert.deepEqual(page.errors, []);
+    } finally {
+      await page.context().close();
+    }
+  });
+
 browserTest("a portrait phone throws by touch", async () => {
   const page = await open(env, "/practice/?nohowto=1", "portrait");
   await waitPhase(page, "aim", 10000);
@@ -2375,8 +2462,8 @@ browserTest(
     await page.waitForSelector("[data-test=howto]");
     const text = await page.textContent("[data-test=howto]");
     assert.doesNotMatch(text, /mouse/i);
-    assert.match(text, /Swipe down/);
-    assert.match(text, /finger/);
+    assert.match(text, /Tap THROW/);
+    assert.doesNotMatch(text, /swipe/i);
     // the picture is the game's throw display on a patch of pitch, drawn (not blank)
     assert.equal(await page.locator("[data-test=howto-picture]").count(), 1);
     await page.context().close();

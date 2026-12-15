@@ -879,7 +879,7 @@ function slots(autos, confirm) {
 // game's next frame.
 // On a touchscreen whose keyboard has not been used (an iPhone in Safari, QA
 // 2026-12-04) the meter's stand-in is not focused: the throw's bar is hidden there until
-// a pull summons it, so its focus ring drew an empty outlined box at the bar's home,
+// THROW brings it up, so its focus ring drew an empty outlined box at the bar's home,
 // and nothing on a phone reads the focus. A key pressed on the page brings it back.
 let keysUsed = false;
 if (globalThis.addEventListener)

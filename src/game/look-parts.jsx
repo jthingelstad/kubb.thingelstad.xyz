@@ -6,7 +6,7 @@
 //   <ol class="hud look-steps [row]" data-test="look-steps">
 //     <li class="look-step [is-done|is-now]" data-step="throw">
 //       <span class="look-step-n">1</span><span class="look-step-w">THROW</span></li> ...
-//   <div class="hud look-hint [gold]" data-test="look-hint">POWER</div>
+//   <button class="hud look-hint [gold] [act]" data-test="look-hint">POWER</button>
 //
 // Both are words a screen reader already has from the spoken line, so aria-hidden.
 //
@@ -136,15 +136,27 @@ export function LookSteps({ shown = false, now = "throw", row = false }) {
 }
 
 // text: hud.js hintFor's words ("" hides it); gold while POWER and RELEASE run.
-export function LookHint({ text = "", gold = false }) {
+// act: it is the THROW button (web 3.1.15; Jamie, 2026-12-14: "I think the throw
+// button should do it"): a press is THROW, then POWER, then RELEASE (hud.js listens,
+// Game.throwButton). Out of the tab order: Space throws from anywhere. press: the idle
+// ghost's tap on it (Game.drawGhostOn), drawn pressed in.
+export function LookHint({
+  text = "",
+  gold = false,
+  act = false,
+  press = false,
+}) {
   return (
-    <div
-      class={`hud look-hint${gold ? " gold" : ""}`}
+    <button
+      type="button"
+      tabIndex={-1}
+      class={`hud look-hint${gold ? " gold" : ""}${act ? " act" : ""}${press ? " ghost-press" : ""}`}
       data-test="look-hint"
-      aria-hidden="true"
+      aria-hidden={act ? undefined : "true"}
+      disabled={!act}
       hidden={!text}
     >
       {text}
-    </div>
+    </button>
   );
 }

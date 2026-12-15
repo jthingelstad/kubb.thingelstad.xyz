@@ -1125,7 +1125,7 @@ async function boot() {
       config,
       pitch: null,
       watchTune,
-      // the throw's timings: a browser test slows the descent so its scripted swipe
+      // the throw's timings: a browser test slows the descent so its scripted THROW
       // and POWER tap fit inside it (tests/game/browser.mjs swing)
       timedTune,
       // a shared pitch's timings (the host's absence, an observer's step back)

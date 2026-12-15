@@ -381,24 +381,35 @@ export function sweep({
 }
 
 // The throw (the timed release, src/game/timed.js; the one throw since web 1.26.0),
-// from a swing's arm angles: the deepest backswing is the pull and the last angle the
-// release. The pull is made with the mouse (or touch, via CDP touch events) a frame at a
-// time: a press on the bar's knob (on touch, low on the screen, which summons the bar),
-// drawn down, let go, which starts the sweep. The tap is then given the moment the sweep
-// reaches the release exactly (the page's own timedTap), so a test's throw does not
-// depend on how fast the browser runs. A swing that never comes forward is a pull let go
-// and tapped at once: early, nothing thrown.
+// from a swing's arm angles: the deepest backswing is the power and the last angle the
+// release. THROW is made as a player makes it: on touch (the bar hidden) a tap on the
+// THROW button (the hint, web 3.1.15), with a mouse a press on the bar's knob. POWER is
+// then given the moment the descending ring reaches the backswing and the release the
+// moment the sweep reaches its angle (the page's own timedPowerTap and timedTap), so a
+// test's throw does not depend on how fast the browser runs. A swing that never comes
+// forward is let down: TOO EARLY, nothing thrown.
 export async function swing(page, arms, { touch = false } = {}) {
   const back = Math.max(0, -Math.min(...arms));
   const stop = arms[arms.length - 1];
+  // the button is drawn by the frame after the aim opens
+  await page.waitForFunction(
+    () =>
+      !window.__kubb.game.hiddenOn() ||
+      document.querySelector("[data-test=look-hint].act:not([hidden])"),
+    null,
+    { timeout: 5000, polling: 20 },
+  );
   const p = await page.evaluate(() => {
     const g = window.__kubb.game;
     const r = g.canvas.getBoundingClientRect();
-    let x, y;
     if (g.hiddenOn()) {
-      x = g.W * 0.7;
-      y = g.H * 0.62;
-    } else if (g.L.meter === "linear") {
+      const b = document
+        .querySelector("[data-test=look-hint]")
+        .getBoundingClientRect();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2, hidden: true };
+    }
+    let x, y;
+    if (g.L.meter === "linear") {
       const L = g.linearG();
       x = L.cx;
       y = L.y0;
@@ -407,46 +418,19 @@ export async function swing(page, arms, { touch = false } = {}) {
       x = d.x + d.width / 2;
       y = d.y + d.height / 2;
     }
-    return { x: x + r.left, y: y + r.top, hidden: g.hiddenOn() };
+    return { x: x + r.left, y: y + r.top, hidden: false };
   });
-  // A scripted swipe and the POWER tap after it take more frames than a player's
-  // hands in a busy headless browser, and the ring drops at the forward swing's speed
-  // (400°/s since web 3.1.6): slow it for the stroke, then put it back. The throw
+  // The POWER tap after THROW takes more frames than a player's hands in a busy
+  // headless browser: slow the ring's drop for the stroke, then put it back. The throw
   // depends only on where POWER lands, never on the speed of the drop.
   await page.evaluate(() => {
     window.__kubb.timedTune.descent = 60;
   });
-  // THROW, as a player makes it: a press on the bar (a mouse), or with the bar hidden
-  // a short swipe down (it summons the bar), by touch or a mouse
-  if (!touch) {
+  if (touch) await page.touchscreen.tap(p.x, p.y);
+  else {
     await page.mouse.move(p.x, p.y);
     await page.mouse.down();
-    if (p.hidden)
-      for (let i = 1; i <= 4; i++) {
-        await page.mouse.move(p.x, p.y + i * 8);
-        await nextFrame(page);
-      }
     await page.mouse.up();
-  } else {
-    const cdp = await page.context().newCDPSession(page);
-    const tp = ([x, y]) => [{ x, y, id: 1, radiusX: 8, radiusY: 8, force: 1 }];
-    const pts = [0, 1, 2, 3, 4].map((i) => [p.x, p.y + i * 8]);
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchStart",
-      touchPoints: tp(pts[0]),
-    });
-    for (const q of pts.slice(1)) {
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: tp(q),
-      });
-      await nextFrame(page);
-    }
-    await cdp.send("Input.dispatchTouchEvent", {
-      type: "touchEnd",
-      touchPoints: [],
-    });
-    await cdp.detach();
   }
   // POWER at the moment the descending ring reaches `back`, then the release
   await powerAt(page, back);

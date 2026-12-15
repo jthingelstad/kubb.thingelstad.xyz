@@ -24,7 +24,7 @@ import { nextControl } from "./cards.js";
 
 export const STEPS = [
   {
-    touch: ["Throw", "Swipe down with a finger. The ring drops on its own."],
+    touch: ["Throw", "Tap THROW. The ring drops on its own."],
     mouse: [
       "Throw",
       "Click the bar or press Space. The ring drops on its own.",
@@ -32,7 +32,7 @@ export const STEPS = [
     part: "throw",
   },
   {
-    touch: ["Power", "Tap in the stripes. Lower throws farther."],
+    touch: ["Power", "Tap again in the stripes. Lower throws farther."],
     mouse: [
       "Power",
       "Click or press Space in the stripes. Lower throws farther.",
@@ -40,7 +40,7 @@ export const STEPS = [
     part: "power",
   },
   {
-    touch: ["Release", "Tap on the solid mark."],
+    touch: ["Release", "Tap again on the solid mark."],
     mouse: ["Release", "Click or press Space on the solid mark."],
     part: "tap",
   },
@@ -93,8 +93,9 @@ export function ghostTime(part, t, st, sweep) {
 // The game's bar, fitted to the picture: its rail (from the solid mark's top + 50
 // degrees to the stripes' foot + 20, as drawThrowHud draws it) fills the height,
 // toward the edge on the player's Throw side, its words toward the middle. On touch
-// the fingertip stands outside it, as a swipe summons it; with a mouse it is on the
-// ring, as the game's idle ghost draws it (Game.drawGhostOn). { g, beside }
+// the fingertip taps beside it, clear of it (a tap anywhere is POWER and RELEASE);
+// with a mouse it is on the ring, as the game's idle ghost draws it
+// (Game.drawGhostOn). { g, beside }
 export function howtoGeometry({ width, height }, st, side, touch) {
   const right = side !== "left";
   const pad = 14;

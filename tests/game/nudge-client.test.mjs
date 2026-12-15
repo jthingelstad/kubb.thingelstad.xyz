@@ -77,6 +77,13 @@ for (const [kind, touch] of [
         const deepest = Math.min(...steps.map((f) => f.arm));
         assert.ok(deepest < -60, "down to the stripes");
         assert.ok(steps.at(-1).arm > 30, "swung up to the solid mark");
+        // on touch the THROW button presses in at the ghost's taps (no fingertip on
+        // the canvas: the button is over it); with a mouse it never does
+        assert.equal(
+          steps.some((f) => f.press),
+          touch,
+          "the button shows the ghost's taps on touch only",
+        );
         await page.evaluate(() => (window.__kubb.game.nudgeFreeze = null));
         // a throw counts toward learning
         const p = (await state(page)).plan;
