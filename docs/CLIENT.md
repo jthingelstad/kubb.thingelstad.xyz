@@ -43,14 +43,46 @@ Settings) and on a phone a GameBar at the foot (Pitches, Locker, PLAY, Badges, Y
 the middle scrolls. Where `WIDE_QUERY` matches one WideBar at the top carries both. Signed
 out shows Pitches and PLAY only; Badges and Locker follow their `social` switches. PLAY is
 the first tab: a hello, the Backyard card (CHANGE and PLAY), the day's chip line and three
-tiles (Play a friend, Practice, Watch bots). Pitches is Pick a pitch below (`#pitches`,
-and `#games` still opens Your games over it). You, Badges and Locker open the existing
-profile page, badges board and emote shop in the tab (`tab`/`inTab` options: no history
-entry, no slide, no close of their own; PLAY or another tab closes them). The chips pill
-opens the Locker. The parts are `src/ui/look/parts.jsx` (PopTitle, BigButton,
-RoundButton, Card, icons) and `src/ui/look/bars.jsx` (TopBar, GameBar, WideBar,
-`tabsFor`); `src/ui/home-account.js` is now headless (who is signed in, sign-in, the
-first profile).
+tiles (Play a friend, Practice, Watch bots). Pitches is Pick a pitch below. The chips pill
+opens the Locker.
+
+Each tab has its own address (web 3.1.3): PLAY the page's own, then `#pitches`,
+`#locker`, `#badges`, `#you`, and `#settings` for Settings over the tab it was opened
+from (`TAB_HASH`, `tabFromHash`). A tab picked pushes its address, so the browser's back
+steps back through the tabs and leaves the game only from where the visit began; back
+and forward show the tab the address names (`followAddress`). `#games` is Your games
+over Pitches. A tab not there (signed out) is PLAY; one asked for before the account
+is heard waits for it. Signing out inside Settings keeps Settings open over PLAY.
+
+The tabs' pages (web 3.1.3, the boards GPitches, GLocker, GBadges, GYou and GSettings and
+their wide W boards) share `TabPage` (`src/ui/look/page.jsx`): on a phone the title on
+the sky with the paper under it, its top corners round, only the paper scrolling; wide,
+one paper panel under the bar with the title inside it. `useModel` redraws a page when
+its model says something changed; `mountScreen` mounts a tab in the host.
+
+- **You** (`src/ui/look/you.jsx`, over `accountModel` in `src/ui/account.js`): your
+  face, name, tag and city on the sky; three numbers (games, won, pitches; from the
+  Played and Winner badges' counts and `GET account/pitches`); the badges' strip, which
+  opens Badges; the rows Your games (`#games`), Your pitches (Your pitches over the
+  tab) and Settings; EDIT and SHARE. With no profile yet, MAKE YOUR PROFILE. A first
+  sign-in opens the profile editor over it.
+- **Badges** (`src/ui/look/badges.jsx`): "<n> of <all>" beside the title, the Next up
+  card, then every badge as a grid (three a row, six wide), earned first; a tap opens
+  the badge's card (`badgeDetail` from `src/ui/badges-board.js`). The old board
+  (`openBadges`) stays for other players' badges and ALL BADGES at a match's end.
+- **Locker** (`src/ui/look/locker.jsx`, over `lockerModel` in `src/ui/emotes.js`): the
+  chips card (the balance and today's chip games), the day's chips (`chipsSection`),
+  Your emotes (every one owned, the favorites starred: a tap stars or unstars, eight at
+  most, the last one stays), New in the shop (three) and Most used; SHOP opens the
+  whole shop in the tab, its back button returns. Wide, the chips stand in a card at the
+  left.
+- **Settings** (`src/ui/look/settings.jsx`, from the gear): Your name (a guest's, with
+  shuffle), Game (Sound, Throw side, Throw control, Throw), and signed in the Account
+  rows (email, Newsletter, DOWNLOAD MY DATA, SIGN OUT, SIGN OUT EVERYWHERE, Delete
+  account) and the version. A row with choices opens a small card of them. The parts are `src/ui/look/parts.jsx` (PopTitle, BigButton,
+  RoundButton, Card, icons) and `src/ui/look/bars.jsx` (TopBar, GameBar, WideBar,
+  `tabsFor`); `src/ui/home-account.js` is now headless (who is signed in, sign-in, the
+  first profile).
 
 **The game's home: Pick a pitch** (web 1.91.0, the 3.0 polish boards "Pitches", "Filters",
 "Backyard" and "Kinds"; it replaced the menu over a computer match, Play online and the
@@ -66,21 +98,13 @@ Its frame is the page's own HTML (`homeScreen` in `src/site/landing.mjs`), so it
 the first paint and the Backyard works before anything loads; `mountPickPitch`
 (`src/ui/pick-pitch.js`, mounted by `bootHome` in `src/main.js`) fills it. Top to foot:
 
-- **The head** (web 3.1.1): "Pitches" in the sky band, then one row: the field, then NEW
-  PITCH (`/p/?make=1`: signed in it makes a pitch, signed out a Quick Pitch). Your face,
-  Sign in and the gear moved to the tabs' bars (below). It holds at 390 px wide without
-  wrapping. No logo.
-- **Your profile** (`openProfilePage`, `src/ui/profile-page.js`): `youSheet` as a page,
-  on the list's paper with no game behind it, "Profile" and BACK in its head and its own
-  history entry (the browser's back returns to the list), holding `accountSection`'s
-  rows ("You, other players and the pitch card" below) and nothing of Settings. Signing
-  out or deleting the account closes it, with anything opened over it (the card editor,
-  a confirm): a page closes what it opened, whatever closed the page.
+- **The head** (web 3.1.3): "Pitches" and NEW PITCH in the sky band (`/p/?make=1`:
+  signed in it makes a pitch, signed out a Quick Pitch), then the field. Your face,
+  Sign in and the gear are in the tabs' bars. Wide, the list is one paper panel and
+  its rows three a row. No logo.
 - **Push navigation** (web 3.0.9; Jamie, 2026-12-11: "The ui naturally feels like you
   should tap a pitch and it would slide left revealing the thing you tapped"): a pitch's
-  card, a player, Your profile, Settings (the gear, over the list at the same address;
-  `openSettingsOver` in `src/ui/settings.js`, the card without its own title or DONE)
-  and Your games (`#games`, the `games-open` class) slide in from the right while the
+  card, a player and Your games (`#games`, the `games-open` class) slide in from the right while the
   list moves a third of the way left; BACK or the browser's back slides them out
   (`slide` in `src/ui/push.js`: the View Transitions API, 250 ms ease-out, the
   direction in `<html data-nav>`; a plain swap where the API is missing, with reduced
@@ -91,8 +115,10 @@ the first paint and the Backyard works before anything loads; `mountPickPitch`
   `#tag` goes to `/t/<TAG>`, a code or a pitch link joins `/p/<code>`, anything else
   searches the list by name (300 ms after typing stops). A word that could be a code is a
   name while the search finds pitches by it. There is no player-name search.
-- **The filters**, one row of pills in this order: All, Playing now, Need players, Yours,
-  Following, Played on, House, Near me, New, By scene (`FILTERS`). Signed out, Yours,
+- **The filters** (web 3.1.3): All, Playing and Yours as one segmented bar
+  (`FILTERS_SHOWN`), then MORE, a small card with Need players, Following, Played on,
+  House, Near me, New and By scene (`FILTERS`); MORE shows the name of a filter picked
+  from the card. Signed out, Yours,
   Following and Played on ask to sign in. Near me asks the browser for a place once
   (rounded to 0.01); By scene shows the nine scene tiles and lists that scene's pitches.
 - **The list**: the Backyard row first, only under All with nothing typed; then the api's
@@ -184,6 +210,11 @@ picture to `drawThrowGhost` call for call, and the meter's drawing is gone from 
 | `src/ui/look/parts.jsx`                                                                      | The new look's shared parts: PopTitle, BigButton, RoundButton, Card, the icons.                                                                                                                                                                              |
 | `src/ui/look/bars.jsx`                                                                       | TopBar, GameBar, WideBar and `tabsFor`: the tabs' bars.                                                                                                                                                                                                      |
 | `src/ui/look/shell.jsx`                                                                      | `mountShell`, the home's tab shell, and the PLAY tab (`PlayScreen`).                                                                                                                                                                                         |
+| `src/ui/look/page.jsx`                                                                       | TabPage and the pieces the tabs share (rows, heads, `useModel`, `mountScreen`).                                                                                                                                                                              |
+| `src/ui/look/you.jsx`                                                                        | The You tab (`openYouTab`).                                                                                                                                                                                                                                  |
+| `src/ui/look/badges.jsx`                                                                     | The Badges tab (`openBadgesTab`).                                                                                                                                                                                                                            |
+| `src/ui/look/locker.jsx`                                                                     | The Locker tab and its shop (`openLockerTab`).                                                                                                                                                                                                               |
+| `src/ui/look/settings.jsx`                                                                   | Settings from the gear (`openSettingsTab`).                                                                                                                                                                                                                  |
 | `src/net/pitch-list.js`                                                                      | Pick a pitch's pure half: the list query, reading the answer, a row's title, line and action, the one field, the empty and count words.                                                                                                                      |
 | `src/ui/backyard.js`, `src/game/backyard.js`                                                 | The Backyard lobby and its sheets; the lineup of you and bots, kept with the solo options and turned into the match's teams.                                                                                                                                 |
 | `src/ui/lobby.js`                                                                            | `Lobby`: the shared pitch's lobby card (the 3.0 polish: head, you, team boxes, Watching, This game).                                                                                                                                                         |
@@ -1416,15 +1447,12 @@ every social part is off. On 127.0.0.1 and localhost, `?social=accounts` (or
 `?social=accounts,pitches`) turns parts on for a test. Accounts are optional: every mode
 works as before without one.
 
-- **Settings' Account rows** (`accountSection` in `src/ui/account.js`; web 3.0.7, the
-  3.0 polish's Profile, SignIn and Confirms boards): signed out, the "Earn badges" card
-  ("Sign in to use your own name, earn badges, keep your pitches and play as you on any
-  device.") with SIGN IN, first on the card; signed in, the profile's top, badges and
-  Pitches lead the card (below), and "Account" closes it: "Signed in as <email>.", the
-  Newsletter row (On, Off), SIGN OUT, SIGN OUT EVERYWHERE, DOWNLOAD MY DATA (the api's
-  export as `throwing-wood-account.json`) and DELETE ACCOUNT, all quiet. With no profile
-  yet the top is "No profile yet. Make one so players see your name and king." and MAKE
-  YOUR PROFILE. DELETE ACCOUNT and SIGN OUT EVERYWHERE ask first (`confirmSheet` in
+- **The account's actions** (`accountModel` in `src/ui/account.js`, headless since web
+  3.1.2; You and Settings draw it): the profile, badges and pitches on the You tab;
+  Settings' Account section has "Signed in as <email>.", the Newsletter row (On, Off),
+  DOWNLOAD MY DATA (the api's export as `throwing-wood-account.json`), SIGN OUT, SIGN OUT
+  EVERYWHERE and Delete account. Signed out, the tabs' Sign in opens the sign-in sheet.
+  With no profile yet You shows MAKE YOUR PROFILE. DELETE ACCOUNT and SIGN OUT EVERYWHERE ask first (`confirmSheet` in
   `src/ui/you.js`, the Confirms board): a title, what goes and what stays, CANCEL (quiet,
   the default) and the act (plain, never marigold). Delete: "Delete your account?",
   "Your name, profile, badges and pitches go for good.", "Games you played stay in the
@@ -1690,7 +1718,7 @@ as the pref `emotesPreview`, cleared on signing out). On a pitch they also need 
 `accounts` and `pitches` switches. `src/net/emotes.js` is the catalog, the calls and the
 rules (`emotesOn`, `quickEight`, `collectionOrder`, `marketOrder`, `toggleFav`, `placeOf`,
 `replayEmoteDelayMs`); `src/ui/emotes.js` draws them (`EmoteBar`, `EmotePlaces`,
-`openEmoteShop`, `mostUsedSection`, `emoteArt`, `listShell`); `src/game/emote-sound.js`
+`lockerModel`, `mostUsedSection`, `emoteArt`, `listShell`); `src/game/emote-sound.js`
 plays their sounds (`EmoteSounds`).
 
 - **The tile.** Every emote in a list (the picker, Collection, Shop, Most used) is

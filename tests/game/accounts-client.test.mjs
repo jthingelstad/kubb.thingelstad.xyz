@@ -161,11 +161,19 @@ after(async () => {
 
 const count = (page, t) => page.locator(`[data-test=${t}]`).count();
 
-// Your profile: the face on Pick a pitch's head opens it
+// Your profile: the You tab (your face in the bar) opens it
 async function openProfile(page) {
   await page.click("[data-test=home-account-card]");
   await page.waitForSelector(
     "[data-test=profile-page] [data-test=account-card]",
+  );
+}
+
+// the account's actions are Settings' (web 3.1.2): the gear opens it
+async function openAccountSettings(page) {
+  await page.click("[data-test=home-settings]");
+  await page.waitForSelector(
+    "[data-test=settings-over] [data-test=account-email]",
   );
 }
 
@@ -301,18 +309,20 @@ browserTest(
       await page.evaluate(() => JSON.parse(localStorage.getItem("kubb:name"))),
       shuffled,
     );
+    await openAccountSettings(page);
     assert.match(
       await page.textContent("[data-test=account-email]"),
       /player@/,
     );
 
-    // the newsletter, then signed in still after a reload
-    await page.click('[data-test=account-newsletter] [data-value="on"]');
+    // the newsletter (its row opens a card of the choices), then signed in still after
+    // a reload
+    await page.click("[data-test=account-newsletter]");
+    await page.click('[data-test=account-newsletter-pick] [data-value="on"]');
     await page.waitForFunction(
       () =>
-        document
-          .querySelector('[data-test=account-newsletter] [data-value="on"]')
-          ?.getAttribute("aria-checked") === "true",
+        document.querySelector("[data-test=account-newsletter-value]")
+          ?.textContent === "On",
     );
     assert.equal(api.state.account.newsletter, true);
     // a card kept as a scene's id (made before the 28) shows picked as that scene's king
@@ -350,19 +360,25 @@ browserTest(
       /Saint Paul/,
     );
 
-    // in its tab (web 3.1.1) the profile has no history entry: what it opens over itself
-    // (the card editor, a confirm) closes by its own buttons and leaves the profile; then
-    // PLAY closes the profile, and Pitches works again
-    for (const [open, shown, shut] of [
-      ["account-card-edit", "card-editor", "card-back"],
-      ["account-delete", "delete-confirm", "delete-no"],
-    ]) {
-      await page.click(`[data-test=${open}]`);
-      await page.waitForSelector(`[data-test=${shown}]`);
-      await page.click(`[data-test=${shut}]`);
-      assert.equal(await count(page, shown), 0, `${shown} closed`);
-      assert.equal(await count(page, "profile-page"), 1, "the profile stays");
-    }
+    // what the profile opens over itself (the card editor) closes by its own buttons
+    // and leaves the profile; so does a confirm over Settings; then PLAY closes the
+    // profile, and Pitches works again
+    await page.click("[data-test=account-card-edit]");
+    await page.waitForSelector("[data-test=card-editor]");
+    await page.click("[data-test=card-back]");
+    assert.equal(await count(page, "card-editor"), 0, "card-editor closed");
+    assert.equal(await count(page, "profile-page"), 1, "the profile stays");
+    await openAccountSettings(page);
+    await page.click("[data-test=account-delete]");
+    await page.waitForSelector("[data-test=delete-confirm]");
+    await page.click("[data-test=delete-no]");
+    assert.equal(await count(page, "delete-confirm"), 0, "the confirm closed");
+    assert.equal(await count(page, "settings-over"), 1, "Settings stays");
+    await page.click("[data-test=settings-back]");
+    await page.waitForFunction(
+      () => !document.querySelector("[data-test=settings-over]"),
+    );
+    assert.equal(await count(page, "profile-page"), 1, "back on the profile");
     await page.click("[data-test=tab-play]");
     await page.waitForFunction(
       () => !document.querySelector("[data-test=profile-page]"),
@@ -376,7 +392,8 @@ browserTest(
     await openProfile(page);
     assert.ok(api.state.account, "nothing deleted");
 
-    // signing out closes the profile page: back on the list, SIGN IN in the head
+    // signing out (in Settings) closes the profile page; SIGN IN in the head
+    await openAccountSettings(page);
     await page.click("[data-test=account-signout]");
     await page.waitForSelector("[data-test=home-signin]");
     assert.equal(await count(page, "profile-page"), 0);
@@ -388,7 +405,7 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
-    await openProfile(page);
+    await openAccountSettings(page);
     await page.click("[data-test=account-signout-all]");
     await page.waitForSelector("[data-test=signout-all-confirm]");
     await page.click("[data-test=signout-all-no]");
@@ -405,7 +422,7 @@ browserTest(
       .context()
       .addCookies([{ name: "tw_session", value: "s1", url: env.base }]);
     await page.reload();
-    await openProfile(page);
+    await openAccountSettings(page);
     await page.click("[data-test=account-delete]");
     await page.waitForSelector("[data-test=delete-confirm]");
     await page.click("[data-test=delete-no]");
@@ -568,9 +585,9 @@ browserTest(
       "Grandma Jo",
     );
 
-    // signed out (on the profile page): Settings has the device's own name to pick
+    // signed out (in Settings over the game): Settings has the device's own name to pick
     await page.goto(`${env.base}/play/?social=accounts,typedNames&nohowto=1`);
-    await openProfile(page);
+    await openAccountSettings(page);
     await page.click("[data-test=account-signout]");
     await page.waitForSelector("[data-test=home-signin]");
     await page.goto(`${env.base}/settings/?social=accounts,typedNames`);

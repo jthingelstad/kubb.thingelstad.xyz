@@ -126,12 +126,14 @@ test("the gear's Settings and Your games are pages too, and BACK returns", async
       "[data-test=settings-over] [data-test=settings]",
     );
     assert.equal(new URL(page.url()).pathname, path, "no other page loads");
+    // a page over the tab (web 3.1.2), at its own address
     assert.equal(
       await page.$eval("[data-test=settings-over]", (e) =>
-        e.classList.contains("you-page"),
+        e.classList.contains("lk-page"),
       ),
       true,
     );
+    assert.equal(new URL(page.url()).hash, "#settings");
     // the page's head names it once, no second title or DONE
     assert.equal(await page.locator("[data-test=settings-title]").count(), 0);
     assert.equal(await page.locator("[data-test=settings-done]").count(), 0);

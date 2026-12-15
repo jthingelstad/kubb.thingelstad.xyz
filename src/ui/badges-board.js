@@ -13,8 +13,9 @@
 //                                first level's in grey with a dashed ring while not yet
 //   pips(level, px, n)           a mark per level (three, or one), one inked per level
 //   bar(pct)                     the way from this level to the next
-//   openBadges(root, { list, mine, start })   the Badges sheet; `start` a badge's id
-//                                opens on that badge
+//   openBadges(root, { list, mine, start })   the Badges sheet (another player's, the
+//                                badge moment's); `start` a badge's id opens on that
+//                                badge. Your own are the Badges tab (src/ui/look/badges.jsx)
 //   (the profile's shelf of the newest coins is src/ui/you.js badgeShelf)
 //
 // The rules and the counts are the engine's and the api's; this only draws them. The
@@ -272,6 +273,9 @@ export function gotItOn(at) {
   return `${T.gotIt} ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
 }
 
+// One badge, tapped (here and in the Badges tab's card, src/ui/look/badges.jsx)
+export const badgeDetail = (b, theirs = false) => detail(b, theirs);
+
 // One badge, tapped: the coin, name and words, then a row a level, ink when had ("Got
 // it 2 Dec"), else the way to it ("25 of 75") on your own and "Not yet" on another's.
 function detail(b, theirs = false) {
@@ -338,15 +342,7 @@ export function nextUp(model) {
 // Next up and no progress. `start` a badge's id opens that badge over the board.
 export function openBadges(
   root,
-  {
-    list,
-    mine,
-    start = null,
-    theirs = false,
-    onClose = null,
-    // the Badges tab (src/ui/look/shell.js): a page in the tab, no DONE
-    inTab = false,
-  } = {},
+  { list, mine, start = null, theirs = false, onClose = null } = {},
 ) {
   const model = badgesModel(list, mine);
   const earned = model.badges.filter((b) => b.level > 0);
@@ -438,15 +434,12 @@ export function openBadges(
     ],
     body: [listEl],
     onClose,
-    ...(inTab ? { tab: true, close: [null, null] } : {}),
-    foot: inTab
-      ? null
-      : [
-          button(T.done, () => sheet.close(), "quiet", {
-            "data-test": "badges-done",
-            "data-default": true,
-          }),
-        ],
+    foot: [
+      button(T.done, () => sheet.close(), "quiet", {
+        "data-test": "badges-done",
+        "data-default": true,
+      }),
+    ],
   });
   sheet.sheet.classList.add("badges-sheet", "you-tall");
   sheet.head.querySelector(".you-sheet-bar")?.remove();

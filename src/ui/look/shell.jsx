@@ -243,14 +243,36 @@ export function PlayScreen({
   );
 }
 
-// BigButton is re-exported for the tab screens still to come
+// BigButton is re-exported for the tab screens
 export { BigButton };
+
+// Each tab has its own address, so the browser's back moves between them and never
+// leaves the game from a tab (web 3.1.3): PLAY is the page's own address, the others a
+// hash. #games is Your games over Pitches; #settings is Settings over the tab it was
+// opened from.
+export const TAB_HASH = {
+  play: "",
+  pitches: "#pitches",
+  locker: "#locker",
+  badges: "#badges",
+  you: "#you",
+};
+export const SETTINGS_HASH = "#settings";
+
+// The tab an address shows: "#games" is Pitches' (Your games over it), anything else
+// unknown is PLAY.
+export function tabFromHash(hash) {
+  if (hash === "#games") return "pitches";
+  for (const [id, h] of Object.entries(TAB_HASH))
+    if (h && h === hash) return id;
+  return "play";
+}
 
 export function mountShell(
   ui,
   {
     pick = null,
-    start = "play",
+    start = null,
     wideQuery = null,
     pitchHref = (q) => `/p/?${q}`,
     open = {},
@@ -277,27 +299,53 @@ export function mountShell(
   shell.append(canvas, top, host, bottom);
   ui.insertBefore(shell, ui.firstChild);
 
+  const here = () => globalThis.location?.hash ?? "";
   const wideMedia = wideQuery ? globalThis.matchMedia?.(wideQuery) : null;
+  // the tab the address asks for; one not there yet (You before the account is heard)
+  // is waited for while the tab shown is still the first one
+  const asked = start ?? tabFromHash(here());
   const state = {
-    tab: start === "pitches" ? "pitches" : "play",
+    tab: asked === "pitches" ? "pitches" : "play",
     who: { state: "unknown" },
     chips: null,
     today: null,
     tabs: null,
     solo: null,
   };
+  let want = asked !== state.tab ? asked : null;
   let screen = null; // the tab's screen: { close(why) }
   let settings = null; // Settings over the tab
+  let settingsPushed = false; // Settings has a history entry of its own
   let opening = 0; // the newest tab asked for, so a late screen is dropped
 
   const tabs = () => state.tabs ?? tabsFor(state.who.state);
+  // a tab not shown yet that may still come: the account not heard, or this player has
+  // it and its switches (chips, Locker) have not answered yet
+  const mayCome = (id) =>
+    state.who.state === "unknown" || tabsFor(state.who.state).includes(id);
   const wide = () => !!wideMedia?.matches;
+
+  // the address: pushed for a tab the player picks, so back returns to the one before;
+  // replaced where no new step should be kept
+  function address(hash, { push = true } = {}) {
+    try {
+      const loc = globalThis.location;
+      const url = `${loc.pathname}${loc.search}${hash}`;
+      if (here() === hash) return;
+      if (push) history.pushState(null, "", url);
+      else history.replaceState(null, "", url);
+    } catch {
+      /* no history: the tab still shows */
+    }
+  }
 
   function draw() {
     const w = wide();
     if (w) shell.classList.add("lk-wide");
     else shell.classList.remove("lk-wide");
     shell.dataset.shown = state.tab;
+    if (settings) shell.dataset.page = "settings";
+    else delete shell.dataset.page;
     const bar = {
       active: state.tab,
       who: state.who,
@@ -325,10 +373,14 @@ export function mountShell(
     play.hidden = state.tab !== "play";
   }
 
-  function closeSettings() {
+  // Settings goes: `why` "tab" when a tab was picked over it, "back" when the browser's
+  // back took it, "close" by its own back button
+  function closeSettings(why = "tab") {
     const s = settings;
+    if (!s) return;
     settings = null;
-    s?.close?.("tab");
+    s.close?.(why);
+    draw();
   }
 
   function closeScreen() {
@@ -337,35 +389,47 @@ export function mountShell(
     s?.close?.("tab");
   }
 
-  function showSettings() {
+  // `stepped`: Settings' address is a step in this page's history (pushed here, or
+  // reached by back or forward), so its back button steps back; opened at the page's
+  // first address it has none, and its back button stays in the game
+  function showSettings({ push = true, stepped = push } = {}) {
     if (settings || !openSettings) return;
+    settingsPushed = stepped;
+    if (push) address(SETTINGS_HASH);
     settings = openSettings(host, {
-      onClose: () => {
-        settings = null;
+      // its own back: the step back in history when it has one, else to the tab
+      onBack: () => {
+        if (settingsPushed && here() === SETTINGS_HASH) history.back();
+        else {
+          address(TAB_HASH[state.tab], { push: false });
+          closeSettings("close");
+        }
       },
+      onClose: () => {
+        if (!settings) return;
+        settings = null;
+        draw();
+      },
+      show: (id) => show(id),
     });
+    draw();
   }
 
-  async function show(id, extra = {}) {
+  async function show(id, extra = {}, { push = true } = {}) {
     if (!tabs().includes(id)) id = "play";
-    closeSettings();
-    if (id === state.tab && screen) return;
+    want = null;
+    const over = !!settings;
+    closeSettings("tab");
+    // the address follows the tab; over Settings the tab takes Settings' step
+    if (tabFromHash(here()) !== id || here() === SETTINGS_HASH)
+      address(TAB_HASH[id], { push: push && !over });
+    if (id === state.tab && (screen || !open[id])) {
+      draw();
+      return;
+    }
     closeScreen();
     state.tab = id;
     const asked = ++opening;
-    // Pitches keeps its place in the address, so a reload and the browser's back come
-    // back to it; the other tabs leave the address as it was
-    try {
-      const url =
-        id === "pitches"
-          ? `${location.pathname}${location.search}#pitches`
-          : location.hash === "#pitches"
-            ? `${location.pathname}${location.search}`
-            : null;
-      if (url) history.replaceState(history.state, "", url);
-    } catch {
-      /* no history: the tab still shows */
-    }
     draw();
     const opener = open[id];
     if (!opener) return;
@@ -373,11 +437,16 @@ export function mountShell(
     const onClose = (why) => {
       if (screen !== s) return;
       screen = null;
-      // closed from inside (signed out, deleted, its own DONE): back to PLAY
-      if (why !== "tab" && state.tab === id) show("play");
+      // closed from inside (signed out, deleted): back to PLAY, in the same step
+      if (why !== "tab" && state.tab === id) show("play", {}, { push: false });
     };
     try {
-      s = await opener(host, { ...extra, onClose });
+      s = await opener(host, {
+        ...extra,
+        onClose,
+        show: (next, more) => show(next, more),
+        settings: () => showSettings(),
+      });
     } catch (err) {
       console.warn(`The ${id} tab did not open:`, err);
       s = null;
@@ -389,21 +458,60 @@ export function mountShell(
     screen = s;
     if (!s) {
       // nothing to show (signed out meanwhile, no answer): PLAY
-      show("play");
+      show("play", {}, { push: false });
     }
+  }
+
+  // the browser's back and forward: the tab (and Settings) the address names
+  function followAddress() {
+    const hash = here();
+    if (hash === SETTINGS_HASH) {
+      if (!settings) showSettings({ push: false, stepped: true });
+      return;
+    }
+    if (settings) closeSettings("back");
+    const id = tabFromHash(hash);
+    if (!tabs().includes(id)) {
+      // not there yet (the account or its switches not heard): wait for it; never
+      // there (signed out): PLAY, in this same step
+      if (mayCome(id)) want = id;
+      else show("play", {}, { push: false });
+      return;
+    }
+    if (id !== state.tab || !screen) show(id, {}, { push: false });
   }
 
   function set(next) {
     Object.assign(state, next);
+    if (want && tabs().includes(want)) {
+      const id = want;
+      want = null;
+      show(id, {}, { push: false });
+      return;
+    }
+    if (want && !mayCome(want)) {
+      // signed out: the tab asked for will not come; PLAY in its place
+      want = null;
+      address(TAB_HASH[state.tab], { push: false });
+    }
     if (!tabs().includes(state.tab)) {
-      show("play");
+      if (settings) {
+        // signed out from Settings: Settings stays, PLAY goes under it
+        closeScreen();
+        state.tab = "play";
+        draw();
+        return;
+      }
+      show("play", {}, { push: false });
       return;
     }
     draw();
   }
 
+  globalThis.addEventListener?.("popstate", followAddress);
   wideMedia?.addEventListener?.("change", draw);
   draw();
+  if (here() === SETTINGS_HASH) showSettings({ push: false });
   if (park) park(canvas);
   return {
     el: shell,
@@ -411,5 +519,6 @@ export function mountShell(
     set,
     show,
     tab: () => state.tab,
+    stop: () => globalThis.removeEventListener?.("popstate", followAddress),
   };
 }

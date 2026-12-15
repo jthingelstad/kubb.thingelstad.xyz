@@ -39,13 +39,8 @@ import {
   soloSaved,
 } from "./ui/cards.js";
 import { Menu } from "./ui/menu.js";
-import {
-  openSettingsPage,
-  openSettingsOver,
-  prefsDevice,
-} from "./ui/settings.js";
+import { openSettingsPage, prefsDevice } from "./ui/settings.js";
 import { slide } from "./ui/push.js";
-import { openProfilePage } from "./ui/profile-page.js";
 import { firstVisit } from "./ui/welcome.js";
 import { namesOf } from "./game/names.js";
 import { showHowto, shouldShowHowto } from "./ui/howto.js";
@@ -109,7 +104,7 @@ import { startSocial, socialReady, socialOn } from "./net/social.js";
 import { accountApi } from "./net/account.js";
 import { badgesApi, knownFrom, momentSelf } from "./net/badges.js";
 import { chipsApi, chipsShown } from "./net/chips.js";
-import { emotesApi } from "./net/emotes.js";
+import { emotesApi, emotesBought, emotesFavSaved } from "./net/emotes.js";
 import {
   badgesOnCard,
   engineHasBadges,
@@ -120,16 +115,19 @@ import { END_TEXT } from "./ui/end-card.js";
 import { openBadges } from "./ui/badges-board.js";
 import { openPlayerSheet } from "./ui/player-sheet.js";
 import { loadName, saveName } from "./game/player-name.js";
-import { accountSection, openSignIn } from "./ui/account.js";
+import { accountModel, openSignIn } from "./ui/account.js";
 import { badgesCaller } from "./engine/badges-host.js";
 import { bootSignIn } from "./ui/signin.js";
 import { bootTvSignIn } from "./ui/tv-signin.js";
 import { mountHomeAccount, whoFrom } from "./ui/home-account.js";
 import { mountShell } from "./ui/look/shell.jsx";
+import { openYouTab } from "./ui/look/you.jsx";
+import { openSettingsTab } from "./ui/look/settings.jsx";
+import { openBadgesTab } from "./ui/look/badges.jsx";
+import { openLockerTab } from "./ui/look/locker.jsx";
 import { tabsFor } from "./ui/look/bars.jsx";
 import { WIDE_QUERY } from "./ui/wide.js";
 import { makePitchCode } from "./net/pitch-client.js";
-import { openEmoteShop } from "./ui/emotes.js";
 import {
   loadProfile,
   onProfile,
@@ -449,21 +447,21 @@ async function bootSettings() {
   document.body.dataset.ready = "1";
 }
 
-// Your profile's rows (src/ui/account.js), made each time the profile page opens
-// (src/ui/profile-page.js), while accounts are on (socialOn("accounts")); else null.
+// The account the You and Settings tabs show (src/ui/account.js accountModel), made
+// each time one of them opens, while accounts are on (socialOn("accounts")); else null.
 // The account's calls go to the page's own /api, with its cookie (src/net/account.js).
 // onAccount(account|null) hears each change besides the page's profile name.
 function accountRows(engine, names, onAccount = null) {
   return (dev) =>
     socialOn("accounts") && config.apiUrl
-      ? accountSection({
+      ? accountModel({
           root: ui,
           api: accountApi({ base: config.apiUrl }),
           names,
           engine,
           turnstile: config.turnstile ?? null,
           device: dev,
-          // the page's profile name follows what the account rows show
+          // the page's profile name follows what the account shows
           onAccount: (a) => {
             setProfile(a);
             onAccount?.(a ?? null);
@@ -474,13 +472,7 @@ function accountRows(engine, names, onAccount = null) {
           pitches: socialOn("pitches")
             ? findingApi({ base: config.apiUrl })
             : null,
-          // asked while badges are on; shown while socialOn("chips") or to a preview
-          // account (src/net/chips.js)
           chips: socialOn("badges") ? chipsApi({ base: config.apiUrl }) : null,
-          // the emote shop and Most used, shown as chips are (src/net/emotes.js)
-          emotes: socialOn("badges")
-            ? emotesApi({ base: config.apiUrl })
-            : null,
           pitchHref: (code) => `/p/${code}${carryLocal()}`,
         })
       : null;
@@ -643,61 +635,72 @@ async function bootHome() {
   const pitchQuery = (q) => `?${q}${carry ? `&${carry}` : ""}`;
   let acct = null;
   let account; // undefined until the api answers
+  // settled once the account is heard, or there is none to hear (accounts off, no
+  // answer): Settings opened at its own address waits for it to draw the account's rows
+  let knowAccount = () => {};
+  const accountKnown = new Promise((r) => (knowAccount = r));
   let earned = null; // the chips call's answer
-  const openProfileTab = async (host, { onClose, first = false } = {}) => {
+  let locker = null; // the Locker tab while it is open
+  // the account for the You tab and Settings, a fresh one each time either opens
+  const accountFor = async () => {
     const eng = await engineReady;
     const names = eng ? namesOf(eng) : null;
-    let page = null;
-    const showProfile = (first = false) => {
-      const section = accountRows(eng, names, (a) => {
-        acct?.set(a);
-      })(prefsDevice(prefs, names));
-      if (!section) return null;
-      page = openProfilePage(host, {
-        section,
-        first,
-        tab: true,
-        onClose,
-        reopen: showProfile,
-      });
-      return page;
-    };
-    return showProfile(first);
+    return accountRows(eng, names, (a) => acct?.set(a))(
+      prefsDevice(prefs, names),
+    );
   };
   const shell = mountShell(ui, {
     pick: root,
-    start:
-      location.hash === "#pitches" || location.hash === "#games"
-        ? "pitches"
-        : "play",
     wideQuery: WIDE_QUERY,
     pitchHref: (q) => `/p/${makePitchCode()}${pitchQuery(q)}`,
     park: (canvas) =>
       requestAnimationFrame(() => openingPark(canvas, { still: true })),
     signIn: () => acct?.signIn(),
-    openSettings: (host, { onClose }) => {
-      let sheet = null;
+    // Settings over the tabs (src/ui/look/settings.jsx): the device's settings, and the
+    // account's rows while signed in
+    openSettings: (host, { onBack, onClose }) => {
+      let page = null;
       let closed = false;
-      engineReady.then((eng) => {
-        if (closed) return;
-        sheet = openSettingsOver(host, {
-          names: eng ? namesOf(eng) : null,
-          release: config.release?.text ? { text: config.release.text } : null,
-          onClose: (why) => {
-            closed = true;
-            onClose?.(why);
-          },
+      Promise.all([engineReady, accountKnown])
+        .then(([eng]) => Promise.all([eng, account ? accountFor() : null]))
+        .then(([eng, model]) => {
+          if (closed) return;
+          page = openSettingsTab(host, {
+            dev: prefsDevice(prefs, eng ? namesOf(eng) : null),
+            model,
+            release: config.release?.text
+              ? { text: config.release.text }
+              : null,
+            onBack,
+            onClose: (why) => {
+              closed = true;
+              if (why !== "tab" && why !== "back") onClose?.(why);
+            },
+          });
         });
-      });
       return {
         close: (why) => {
           closed = true;
-          sheet?.close(why);
+          page?.close(why);
         },
       };
     },
     open: {
-      you: openProfileTab,
+      you: async (host, { onClose, first = false, show, settings }) => {
+        const model = await accountFor();
+        if (!model) return null;
+        return openYouTab(host, {
+          model,
+          first,
+          onClose,
+          onBadges: () => show("badges"),
+          onGames: () => {
+            show("pitches");
+            location.hash = "#games";
+          },
+          onSettings: settings,
+        });
+      },
       badges: async (host, { onClose }) => {
         const [mine, eng] = await Promise.all([
           badgesApi({ base: apiUrl() }).mine(),
@@ -713,17 +716,38 @@ async function bootHome() {
         }
         const list = badgeList(defs);
         if (!mine || !list) return null;
-        return openBadges(host, { list, mine, inTab: true, onClose });
+        return openBadgesTab(host, { list, mine, onClose });
       },
-      locker: (host, { onClose }) =>
-        openEmoteShop(host, {
+      locker: async (host, { onClose }) => {
+        const eng = await engineReady.catch(() => null);
+        let defs = null;
+        try {
+          const r = eng?.call("badges.list", {}) ?? null;
+          defs = r?.badges ? r : (r?.value ?? null);
+        } catch {
+          defs = null;
+        }
+        const named = new Map(
+          (badgeList(defs)?.badges ?? []).map((b) => [b.id, b.name]),
+        );
+        locker = openLockerTab(host, {
           api: emotesApi({ base: apiUrl() }),
-          inTab: true,
-          onClose,
-          onChanged: (_mine, { bought } = {}) => {
-            if (bought) loadChips();
+          root: ui,
+          chips: earned,
+          mostUsed: account?.emotes ?? null,
+          badgeName: (id) => named.get(id),
+          onClose: (why) => {
+            locker = null;
+            onClose?.(why);
           },
-        }),
+          onChanged: (mine, { bought } = {}) => {
+            if (!bought) return emotesFavSaved(mine);
+            emotesBought();
+            loadChips();
+          },
+        });
+        return locker;
+      },
     },
   });
   const who = () => whoFrom(account);
@@ -763,23 +787,23 @@ async function bootHome() {
     } catch {
       /* no answer: the bars show no chips */
     }
-    if (asked === chipsAsked) showWho();
+    if (asked === chipsAsked) {
+      showWho();
+      locker?.update({ chips: earned });
+    }
   }
   const backyard = () => ({
     line: backyardLine(solo, (id) => sceneName(id) ?? id),
     level: solo?.computer ?? "club",
   });
   shell.set({ solo: backyard() });
-  addEventListener("hashchange", () => {
-    const want = location.hash === "#games" || location.hash === "#pitches";
-    if (want && shell.tab() !== "pitches") shell.show("pitches");
-  });
   // who is signed in (src/ui/home-account.js), while accounts are on; signed out,
   // Yours, Following and Played on ask to sign in
   socialReady().then(() => {
     accountsOn = socialOn("accounts") && !!apiUrl();
     if (!accountsOn) {
       pick?.setSignedIn(false);
+      knowAccount();
       return;
     }
     const heard = (a) => {
@@ -791,6 +815,7 @@ async function bootHome() {
       if (!was !== !account || was?.id !== account?.id) earned = null;
       showWho();
       loadChips();
+      knowAccount();
     };
     mountHomeAccount({
       api: accountApi({ base: apiUrl() }),
@@ -803,7 +828,8 @@ async function bootHome() {
       .then((a) => {
         acct = a;
       })
-      .catch((err) => console.warn("The account status did not show:", err));
+      .catch((err) => console.warn("The account status did not show:", err))
+      .finally(() => knowAccount());
   });
   // Your games (#games, src/ui/your-games.js): signed in, the account's log; a guest,
   // this device's games of today
@@ -876,7 +902,7 @@ async function bootHome() {
     if (gamesFromList) {
       gamesFromList = false;
       history.back();
-    } else location.hash = "";
+    } else location.replace("#pitches");
   });
   onProfile(() => showGames());
   gamesShow = (account) => {

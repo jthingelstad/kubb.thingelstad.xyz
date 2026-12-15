@@ -354,15 +354,17 @@ browserTest(
       // the gear to Settings shows signed in too (Jamie, 2026-12-11)
       assert.ok(await signed.locator("[data-test=home-settings]").isVisible());
 
-      // You opens Your profile in the middle, the bars kept, no game page, no
-      // history entry: the next tab closes it
+      // You opens Your profile in the middle, the bars kept, no game page; its own
+      // address, so the browser's back returns to the tab before (web 3.1.2); the next
+      // tab closes it
       const path = new URL(signed.url()).pathname;
       const depth = await signed.evaluate(() => history.length);
       await signed.click("[data-test=home-account-card]");
       await signed.waitForSelector("[data-test=profile-page]");
       await signed.waitForSelector("[data-test=account-card]");
       assert.equal(new URL(signed.url()).pathname, path, "no game page loads");
-      assert.equal(await signed.evaluate(() => history.length), depth);
+      assert.equal(new URL(signed.url()).hash, "#you");
+      assert.equal(await signed.evaluate(() => history.length), depth + 1);
       assert.equal(
         await signed.getAttribute(
           "[data-test=home-account-card]",
@@ -375,18 +377,18 @@ browserTest(
         const bar = document
           .querySelector("[data-test=look-widebar], [data-test=look-topbar]")
           .getBoundingClientRect();
-        const scrim = e.closest(".scrim");
+        const sheet = e.querySelector(".lk-page-paper");
         return {
-          page: e.classList.contains("you-page"),
+          page: e.classList.contains("lk-page") && !e.closest(".scrim"),
           w: r.width,
           top: r.top,
           bar: bar.bottom,
           bottom: r.bottom,
-          bg: getComputedStyle(scrim).backgroundColor,
+          bg: getComputedStyle(sheet).backgroundColor,
           paper: getComputedStyle(document.body).getPropertyValue("--paper"),
         };
       });
-      assert.ok(look.page, "a page, not a sheet");
+      assert.ok(look.page, "a tab's page, not a sheet");
       assert.equal(look.w, 1280);
       assert.ok(look.top >= look.bar - 1, "under the bar");
       assert.ok(look.bottom <= 768);
@@ -398,7 +400,7 @@ browserTest(
         d.remove();
         return c;
       }, look.paper.trim());
-      assert.equal(look.bg, paper, "the list's paper, not the green game");
+      assert.equal(look.bg, paper, "on the paper, not the green game");
       // Settings is not in it
       assert.equal(await signed.$("[data-test=settings-heading]"), null);
       // PLAY closes it
@@ -425,7 +427,7 @@ browserTest(
 );
 
 browserTest(
-  "the bars (web 3.1.1): your name on You, the gear a 44 px control in the bar; Pitches keeps the field and NEW PITCH in one row; it holds at 390",
+  "the bars (web 3.1.1): your name on You, the gear a 44 px control in the bar; Pitches has NEW PITCH beside its title and the field under it (web 3.1.2); it holds at 390",
   async () => {
     for (const kind of ["portrait", "desktop"]) {
       const page = await newPage("Mighty Maple", { kind });
@@ -439,7 +441,7 @@ browserTest(
           const q = (sel) => document.querySelector(sel);
           const box = (sel) => q(sel)?.getBoundingClientRect() ?? null;
           const name = q("[data-test=home-account-name]");
-          const row = q("[data-test=pick-find-row]");
+          const head = q(".pick-head");
           return {
             width: innerWidth,
             height: innerHeight,
@@ -447,7 +449,7 @@ browserTest(
             field: box("[data-test=pick-find]"),
             newBtn: box("[data-test=pick-new]"),
             gear: box("[data-test=home-settings]"),
-            newInRow: row.contains(q("[data-test=pick-new]")),
+            newInHead: head.contains(q("[data-test=pick-new]")),
             gearInBar: !!q("[data-test=home-settings]").closest(
               "[data-test=look-topbar], [data-test=look-widebar]",
             ),
@@ -461,13 +463,8 @@ browserTest(
         assert.ok(m.gear.width >= 44 && m.gear.height >= 44, `${at}: 44 px`);
         assert.ok(m.gearInBar, `${at}: the gear is in the bar`);
         assert.ok(m.gear.right <= m.width, `${at}: the gear fits`);
-        assert.ok(m.newInRow, `${at}: NEW PITCH in the search row`);
-        const mid = (b) => b.top + b.height / 2;
-        assert.ok(Math.abs(mid(m.newBtn) - mid(m.field)) < 4, `${at}: one row`);
-        assert.ok(
-          m.field.right <= m.newBtn.left,
-          `${at}: field, then NEW PITCH`,
-        );
+        assert.ok(m.newInHead, `${at}: NEW PITCH beside the title`);
+        assert.ok(m.newBtn.bottom <= m.field.top, `${at}: the field under it`);
         assert.ok(m.newBtn.right <= m.width, `${at}: NEW PITCH fits`);
         assert.ok(m.nameShown, `${at}: the name shows`);
         assert.equal(m.nameText, "Mighty Maple");
@@ -618,9 +615,11 @@ browserTest(
           : listOf([]),
       );
       await nearby.goto(`${env.base}/play/?${over("pitches")}#pitches`);
-      await nearby.waitForSelector("[data-test=pick-filter-near]", {
+      // Near me is in MORE's card (web 3.1.2)
+      await nearby.waitForSelector("[data-test=pick-filters-more]", {
         timeout: 30000,
       });
+      await nearby.click("[data-test=pick-filters-more]");
       await nearby.click("[data-test=pick-filter-near]");
       const row = `[data-test=pick-row][data-code="${code}"]`;
       await nearby.waitForSelector(row);
@@ -1133,18 +1132,12 @@ browserTest(
     const guest = await newPage("Bold Birch");
     try {
       await signIn(host, testAddress("pin-host"), "Mighty Maple");
-      // Your profile (the 3.0 polish's Profile board, a page of its own since Jamie's
-      // 2026-12-11 call): the face, then the account under it, no Settings, and no
-      // stray "null"
+      // Your profile (the You tab, web 3.1.2): the face and name, no Settings and no
+      // account rows (those are Settings'), and no stray "null"
       await host.goto(`${env.base}/play/?${over("pitches,accounts")}`);
       await host.click("[data-test=home-account-card]", { timeout: 30000 });
       await host.waitForSelector("[data-test=account-card]");
-      const [card, mail] = await host.evaluate(() =>
-        ["[data-test=account-card]", "[data-test=account-email]"].map((s) =>
-          document.querySelector(s).getBoundingClientRect().toJSON(),
-        ),
-      );
-      assert.ok(mail.top >= card.bottom, "the account under the profile");
+      assert.equal(await host.$("[data-test=account-email]"), null);
       assert.equal(await host.$("[data-test=settings-heading]"), null);
       assert.doesNotMatch(
         await host.textContent("[data-test=profile-page]"),
@@ -1834,6 +1827,7 @@ browserTest(
       await other.waitForSelector("[data-test=home-account-card]", {
         timeout: 30000,
       });
+      await other.click("[data-test=pick-filters-more]");
       await other.click("[data-test=pick-filter-following]");
       const row = `[data-test=pick-row][data-code="${code}"]`;
       await other.waitForSelector(row, { timeout: 30000 });

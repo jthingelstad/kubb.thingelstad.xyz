@@ -160,11 +160,16 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
           await page.locator(`[data-test=${t}]`).isVisible(),
           `${view}: ${t}`,
         );
+      // All, Playing and Yours as one bar, then MORE (web 3.1.2)
       assert.deepEqual((await texts(page, "[data-filter]")).slice(0, 3), [
         "All",
-        "Playing now",
-        "Need players",
+        "Playing",
+        "Yours",
       ]);
+      assert.ok(
+        await page.locator("[data-test=pick-filters-more]").isVisible(),
+        `${view}: MORE`,
+      );
       // a guest's way to Settings (the throw, sound, Sign in): the gear in the bar
       const gear = page.locator("[data-test=home-settings]");
       assert.ok(await gear.isVisible(), `${view}: the gear`);
@@ -250,6 +255,23 @@ test("Pick a pitch: the frame at once, the Backyard first, the api's rows in its
   }
 });
 
+// A filter by its id: All, Playing and Yours are on the bar; the rest are in MORE's card,
+// which closes on a pick
+async function pickFilter(page, id) {
+  const inCard = page.locator(
+    `[data-test=pick-filters-card] [data-test=pick-filter-${id}]`,
+  );
+  if (!(await inCard.count())) {
+    await page.click(`[data-test=pick-filter-${id}]`);
+    return;
+  }
+  await page.click("[data-test=pick-filters-more]");
+  await inCard.click();
+  await page.waitForSelector("[data-test=pick-filters-card]", {
+    state: "hidden",
+  });
+}
+
 test("Pick a pitch: filters, an empty filter with house pitches, signed out, no match, the field", async () => {
   const env = await serve();
   try {
@@ -259,7 +281,7 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
     await page.goto(`${env.base}/play/?nohowto=1#pitches`);
     await page.waitForSelector("[data-test=pick-row]");
     // Need players, empty: one line why, then the house pitches; no Backyard there
-    await page.click("[data-test=pick-filter-need]");
+    await pickFilter(page, "need");
     await page.waitForSelector("[data-test=pick-empty]");
     assert.equal(asked.at(-1).filter, "need");
     assert.match(
@@ -275,6 +297,11 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
       await page.getAttribute("[data-test=pick-filter-need]", "aria-pressed"),
       "true",
     );
+    // MORE names the filter picked from its card
+    assert.equal(
+      await page.textContent("[data-test=pick-filters-more]"),
+      "Need players",
+    );
     // Yours, signed out: asks to sign in
     await page.click("[data-test=pick-filter-yours]");
     await page.waitForSelector("[data-test=pick-signed-out]");
@@ -284,7 +311,7 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
     );
     assert.ok(await page.locator("[data-test=pick-sign-in]").isVisible());
     // By scene: the tiles, then that scene's pitches under All
-    await page.click("[data-test=pick-filter-scene]");
+    await pickFilter(page, "scene");
     await page.click("[data-test=pick-scene-mars]");
     await page.waitForFunction(
       () => document.querySelectorAll("[data-test=pick-row]").length > 0,
@@ -294,7 +321,7 @@ test("Pick a pitch: filters, an empty filter with house pitches, signed out, no 
     // Near me with the place refused: the api asks for one; TRY AGAIN asks the
     // device again, and once it is allowed the list is near that point
     const ctxNear = page.context();
-    await page.click("[data-test=pick-filter-near]");
+    await pickFilter(page, "near");
     await page.waitForSelector("[data-test=pick-near-ask]");
     await ctxNear.grantPermissions(["geolocation"]);
     await ctxNear.setGeolocation({ latitude: 44.9512, longitude: -93.2468 });
@@ -534,7 +561,8 @@ test("Forward restores Settings and the guide keeps focus over a rotating Backya
     await page.goForward();
     await settings.waitFor();
     await page.click("[data-test=settings-back]");
-    await page.waitForFunction(() => !history.state?.youDepth);
+    await settings.waitFor({ state: "detached" });
+    assert.equal(await page.evaluate(() => location.hash), "");
     await page.goForward();
     await settings.waitFor();
     await page.reload();
@@ -545,9 +573,7 @@ test("Forward restores Settings and the guide keeps focus over a rotating Backya
     await page.goForward();
     await settings.waitFor();
     await page.click("[data-test=settings-back]");
-    await page.waitForFunction(
-      () => history.state?.youDocument !== performance.timeOrigin,
-    );
+    await settings.waitFor({ state: "detached" });
     await page.click("[data-test=tab-pitches]");
     await page.click("[data-test=pick-backyard-open]");
     await page.waitForSelector("[data-test=howto-next]:focus");

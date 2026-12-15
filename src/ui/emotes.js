@@ -14,17 +14,15 @@
 //                                               pitch: the button goes
 //   new EmotePlaces({ catalog, sound })         near, far and crowd; play(place, id, who),
 //                                               each with its sound (src/game/emote-sound.js)
-//   openEmoteShop(root, { api, catalog, onChanged })
+//   lockerModel({ root, api, catalog, onChanged })   the Locker's emotes: favorites
+//                                               and buying (src/ui/look/locker.jsx)
 //   mostUsedSection(list, { title, test })      Most used, or null when there is none
-import { h, button, clear } from "./dom.js";
+import { h } from "./dom.js";
 import { EmoteSounds } from "../game/emote-sound.js";
-import { youSheet, confirmSheet, sectionHead } from "./you.js";
-import { segBar } from "./seg.js";
+import { confirmSheet, sectionHead } from "./you.js";
 import {
-  collectionOrder,
   emoteCatalog,
   emoteTune,
-  marketOrder,
   mineOf,
   quickEight,
   toggleFav,
@@ -110,9 +108,6 @@ function emoteArt(e, cat, { lazy = true } = {}) {
     img("emote-still", e.still),
   );
 }
-
-const chipImg = (cls = "emote-chip") =>
-  h(`img.${cls}`, { src: CHIP_ICON, alt: "", width: 14, height: 14 });
 
 // ---------- the button and its picker ----------
 
@@ -588,250 +583,56 @@ export class EmotePlaces {
   }
 }
 
-// ---------- the shop (from the profile) ----------
+// ---------- the Locker's emotes (the Locker tab, src/ui/look/locker.jsx) ----------
 
-// The profile's row that opens the shop, under Chips.
-export function shopRow({ onOpen, owned = null, all = null }) {
-  return h(
-    "section.you-section.emotes-row",
-    { "data-test": "account-emotes" },
-    h(
-      "ul.you-rows",
-      h(
-        "li.you-row-item",
-        h(
-          "button.you-row",
-          {
-            type: "button",
-            onclick: onOpen,
-            "data-test": "account-emotes-open",
-          },
-          h("img.emote-row-pic", {
-            src: "/art/emotes/button.png",
-            alt: "",
-            width: 40,
-            height: 36,
-          }),
-          h(
-            "span.you-row-words",
-            h("span.you-person-name", T.shopRow),
-            owned != null && all
-              ? h("span.you-row-line", T.shopRowLine(owned, all))
-              : null,
-          ),
-          h("span.you-chevron", { "aria-hidden": "true" }, "›"),
-        ),
-      ),
-    ),
-  );
-}
-
-const priceOf = (e, prices) =>
+export const priceOf = (e, prices) =>
   e.flag ? prices?.flags : e.tier ? prices?.[e.tier] : null;
 
-// The shop on the profile: the balance at the top, then two tabs. Collection: the
-// favorites (4 a row, eight places, the empty ones shown), then every other emote the
-// player owns; a tap puts one in or takes it out of the favorites (at most eight, in
-// the order chosen), saved at once. Shop: every emote not owned, in groups by price, 3
-// a row, each a card with its price; a tap asks once to buy it.
-export function openEmoteShop(
+// The player's emotes, with no drawing of its own (web 3.1.3; the Locker tab draws
+// them): the catalog and the api's answer once both are in, and the two things a
+// player does with them. star(id) puts an emote in the favorites or takes it out (at
+// most eight, at least one, in the order chosen), saved at once; buy(e) asks once, over
+// `root`, and buys it. onChanged(mine, { bought, id }) hears each save and purchase.
+//
+//   model.cat, model.mine   null until both are in
+//   model.said              the last thing to tell the player
+//   model.failed            the first answer did not come
+//   listen(fn) -> stop
+export function lockerModel({
   root,
-  {
-    api,
-    catalog = emoteCatalog(),
-    onChanged = null,
-    page = true,
-    tab = "collection",
-    // the new look's Locker tab (src/ui/look/shell.js): no DONE, no history, no slide
-    inTab = false,
-    onClose = null,
-  },
-) {
+  api,
+  catalog = emoteCatalog(),
+  onChanged = null,
+}) {
   let cat = null;
   let mine = null; // the api's answer
-  let view = tab === "market" ? "market" : "collection";
+  let said = "";
+  let failed = false;
   let saving = Promise.resolve();
   let wantFav = null; // the newest favorites not yet saved
-  const said = h("p.you-said.emote-said", {
-    role: "status",
-    "data-test": "emote-shop-said",
-  });
-  const balance = h("p.emote-balance", { "data-test": "emote-shop-balance" });
-  const tabs = segBar({
-    choices: T.tabs,
-    value: view,
-    key: "emote-tab",
-    label: T.title,
-    onPick: (v) => {
-      if (v === view) return;
-      view = v;
-      said.textContent = "";
-      draw({ top: true });
-    },
-  });
-  const sheet = youSheet(root, {
-    kicker: T.shopKicker,
-    test: "emote-shop",
-    band: true,
-    page,
-    ...(inTab ? { tab: true, close: [null, null] } : {}),
-    onClose,
-    head: [h("div.emote-shop-top", balance, tabs.el), said],
-  });
-  sheet.sheet.classList.add("emote-shop");
-
-  function drawBalance() {
-    clear(balance);
-    if (!mine) return;
-    balance.append(
-      h("img.emote-counter", {
-        src: CHIP_COUNTER,
-        alt: "",
-        width: 24,
-        height: 24,
-      }),
-      h("span", T.balance(mine.balance ?? 0)),
-    );
-  }
-
-  // Drawn again after each change: the list keeps its place, and a tile that had the
-  // keyboard's focus gives it to the same emote's tile (or the first) in the new one
-  function draw({ top = false } = {}) {
-    drawBalance();
-    const body = sheet.body;
-    const at = top ? 0 : (body.scrollTop ?? 0);
-    const focused = document.activeElement;
-    const had =
-      focused && body.contains?.(focused) ? focused.dataset?.emote : null;
-    clear(body);
-    if (!cat || !mine) {
-      body.append(h("p.you-empty", T.loading));
-      return;
-    }
-    body.append(view === "market" ? market() : collection());
-    if (body.scrollTop != null) body.scrollTop = at;
-    if (had)
-      (
-        body.querySelector?.(`[data-emote="${had}"]`) ??
-        body.querySelector?.(".emote-tile, .emote-card")
-      )?.focus({ preventScroll: true });
-  }
-
-  function collection() {
-    const { fav, rest } = collectionOrder(cat, mine);
-    const tile = (id, on) => {
-      const e = cat.byId.get(id);
-      return h(
-        "button.emote-tile",
-        {
-          type: "button",
-          "aria-label": e.name,
-          "aria-pressed": String(on),
-          title: e.name,
-          "data-emote": id,
-          onclick: () => star(id),
-        },
-        emoteArt(e, cat),
-      );
-    };
-    const slots = Array.from({ length: emoteTune.favMax - fav.length }, () =>
-      h(
-        "span.emote-slot",
-        { "aria-hidden": "true", "data-test": "emote-slot" },
-        h("img.emote-shell", {
-          src: listShell(cat),
-          alt: "",
-          width: 164,
-          height: 124,
-        }),
-      ),
-    );
-    return h(
-      "div.emote-collection",
-      { "data-test": "emote-collection" },
-      sectionHead(T.favorites, T.favCount(fav.length)),
-      h("p.you-muted.emote-help", T.favHelp),
-      h(
-        "div.emote-well",
-        h(
-          "div.emote-grid.emote-favs",
-          { "data-test": "emote-favs" },
-          fav.map((id) => tile(id, true)),
-          slots,
-        ),
-      ),
-      h("hr.emote-divider"),
-      sectionHead(T.more),
-      rest.length
-        ? [
-            h("p.you-muted.emote-help", T.moreHelp),
-            h(
-              "div.emote-well",
-              h(
-                "div.emote-grid.emote-owned",
-                { "data-test": "emote-owned" },
-                rest.map((id) => tile(id, false)),
-              ),
-            ),
-          ]
-        : h("p.you-muted.emote-help", T.noMore),
-    );
-  }
-
-  function market() {
-    const groups = marketOrder(cat, mine);
-    const have = mine.balance ?? 0;
-    const card = (id) => {
-      const e = cat.byId.get(id);
-      const price = priceOf(e, mine.prices) ?? 0;
-      const short = price > have;
-      return h(
-        "button.emote-card",
-        {
-          type: "button",
-          "aria-label": T.card(e.name, price),
-          "data-emote": id,
-          "data-short": short ? "1" : null,
-          onclick: () => buy(e, price),
-        },
-        h("span.emote-card-art", emoteArt(e, cat)),
-        h("span.emote-name", e.name),
-        h("span.emote-price", chipImg(), T.price(price)),
-      );
-    };
-    return h(
-      "div.emote-market",
-      { "data-test": "emote-market" },
-      groups.length
-        ? groups.map((g) =>
-            h(
-              "section.emote-tier",
-              { "data-tier": g.tier },
-              sectionHead(T.tiers[g.tier]),
-              h("div.emote-cards", g.ids.map(card)),
-            ),
-          )
-        : h("p.you-muted.emote-help", T.allBought),
-    );
-  }
+  let stopped = false;
+  const listeners = new Set();
+  const changed = () => {
+    if (stopped) return;
+    for (const fn of [...listeners]) fn();
+  };
+  const say = (words) => {
+    said = words;
+    changed();
+  };
 
   function star(id) {
+    if (!cat || !mine) return;
     const m = mineOf(cat, mine);
     const next = toggleFav(quickEight(cat, mine), id, m.owned);
-    if (next.full) {
-      said.textContent = T.favFull;
-      return;
-    }
+    if (next.full) return say(T.favFull);
     // the last one stays: an empty list is "not chosen" to the api and the picker, which
     // show the free eight for it, so taking the last off would quietly bring them back
-    if (!next.fav.length) {
-      said.textContent = T.favLast;
-      return;
-    }
-    said.textContent = "";
+    if (!next.fav.length) return say(T.favLast);
+    said = "";
     wantFav = next.fav;
     mine = { ...mine, fav: wantFav };
-    draw();
+    changed();
     // One save at a time, each sending the newest list. An answer to an older list
     // never replaces a newer one the player has chosen since; a save with nothing
     // new to send is skipped.
@@ -846,17 +647,20 @@ export function openEmoteShop(
         onChanged?.(mine, { bought: false });
       } catch {
         wantFav = null;
-        said.textContent = T.failed;
+        said = T.failed;
         mine = (await api.mine().catch(() => null)) ?? mine;
       }
-      if (!sheet.closed) draw();
+      changed();
     });
   }
 
-  function buy(e, price) {
-    said.textContent = "";
-    confirmSheet(root, {
-      title: T.buyAsk(e.name, price ?? 0),
+  function buy(e) {
+    if (!mine) return null;
+    const price = priceOf(e, mine.prices) ?? 0;
+    said = "";
+    changed();
+    return confirmSheet(root, {
+      title: T.buyAsk(e.name, price),
       lines: [T.buyLine],
       act: T.buy,
       test: "emote-buy",
@@ -865,8 +669,8 @@ export function openEmoteShop(
         // the favorites stay this page's (only a favorites save changes them), so an
         // answer that left before a save finished cannot undo it
         mine = { ...r, fav: wantFav ?? mine?.fav ?? r?.fav ?? [] };
-        said.textContent = T.bought(e.name);
-        draw();
+        said = T.bought(e.name);
+        changed();
         onChanged?.(r, { bought: r?.bought === true, id: e.id });
       },
       sayFail: (err) =>
@@ -878,18 +682,40 @@ export function openEmoteShop(
     });
   }
 
-  draw();
   Promise.all([catalog.load(), api.mine()])
     .then(([c, m]) => {
       cat = c;
       mine = m;
-      if (!sheet.closed) draw();
+      changed();
     })
     .catch(() => {
-      said.textContent = T.failed;
-      if (!sheet.closed) draw();
+      failed = true;
+      say(T.failed);
     });
-  return sheet;
+  return {
+    get cat() {
+      return cat;
+    },
+    get mine() {
+      return mine;
+    },
+    get said() {
+      return said;
+    },
+    get failed() {
+      return failed;
+    },
+    star,
+    buy,
+    listen(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    stop() {
+      stopped = true;
+      listeners.clear();
+    },
+  };
 }
 
 // ---------- Most used ----------

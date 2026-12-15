@@ -1,7 +1,8 @@
-// Emotes in lists (src/ui/emotes.js, docs/EMOTES.md, docs/CLIENT.md "Emotes"): the
-// picker in a match (the favorites, one tap sends), the shop on the profile (Collection:
-// favorites toggled and saved; Shop: what is not owned, with prices, BUY asked once),
-// Most used, and the tail-free bubble under every emote a list shows.
+// Emotes in lists (src/ui/emotes.js, src/ui/look/locker.jsx, docs/EMOTES.md,
+// docs/CLIENT.md "Emotes"): the picker in a match (the favorites, one tap sends), the
+// Locker tab (Your emotes: favorites starred, toggled and saved; New in the shop; SHOP:
+// what is not owned, with prices, BUY asked once), Most used, and the tail-free bubble
+// under every emote a list shows.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,8 +14,8 @@ import {
   LIST_SHELL,
   listShell,
   mostUsedSection,
-  openEmoteShop,
 } from "../../src/ui/emotes.js";
+import { NEW_IN_SHOP, openLockerTab } from "../../src/ui/look/locker.jsx";
 
 fakeDom();
 // the sheet listens for Escape on the document
@@ -27,7 +28,11 @@ const RAW = JSON.parse(
   ),
 );
 const FREE = RAW.emotes.filter((e) => e.defaultAvailable).map((e) => e.id);
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const tick = () => new Promise((r) => setTimeout(r, 0));
+// the Locker loads the catalog and the account, then Preact draws on its next tick
+const settle = async () => {
+  for (let i = 0; i < 4; i++) await tick();
+};
 const PRICES = { beginner: 250, club: 1000, pro: 2500, flags: 250 };
 const SHELL = "/art/emotes/bubbles/bubble-collection.png";
 const catalogOf = (raw = RAW) =>
@@ -35,15 +40,29 @@ const catalogOf = (raw = RAW) =>
     fetch: async () => ({ ok: true, json: async () => raw }),
   });
 
-// the collection's tile for an emote, the shop's card, and the tab bar
+// the Locker tab in a host of its own (src/ui/look/locker.jsx), its buy questions
+// over the same root
+const openShop = (root, opts) => openLockerTab(root, { root, ...opts });
+// Your emotes' tile for an emote, the shop's card, the favorites (starred) and every
+// one owned in order, and SHOP and its back button
 const tileOf = (root, id) =>
   [...root.querySelectorAll(".emote-tile")].find((t) => t.dataset.emote === id);
 const cardOf = (root, id) =>
   [...root.querySelectorAll(".emote-card")].find((t) => t.dataset.emote === id);
-const tab = (root, v) =>
-  [...root.querySelectorAll(".seg-btn")]
-    .find((b) => b.dataset.value === v)
-    .dispatch("click");
+const ownedIds = (root) =>
+  [...byTest(root, "emote-owned").querySelectorAll(".emote-tile")].map(
+    (t) => t.dataset.emote,
+  );
+const favIds = (root) =>
+  [...byTest(root, "emote-owned").querySelectorAll(".emote-tile")]
+    .filter((t) => t.getAttribute("aria-pressed") === "true")
+    .map((t) => t.dataset.emote);
+async function tab(root, v) {
+  byTest(root, v === "market" ? "locker-shop" : "locker-back").dispatch(
+    "click",
+  );
+  await settle();
+}
 // the tail-free bubble a list draws an emote on: its tier's outline (Club marigold, Pro
 // violet), the plain one for Beginner and the flags
 const tierOf = (id) => RAW.emotes.find((e) => e.id === id)?.tier;
@@ -128,7 +147,7 @@ test("the picker: exactly the favorites, on their bubbles; one tap sends and clo
   bar.destroy();
 });
 
-test("the shop: balance, Collection then Shop, BUY asks once", async () => {
+test("the Locker: chips, Your emotes, New in the shop; SHOP lists the rest, BUY asks once", async () => {
   const root = document.createElement("div");
   let mine = {
     owned: [...FREE],
@@ -153,28 +172,32 @@ test("the shop: balance, Collection then Shop, BUY asks once", async () => {
     setFav: async (fav) => (mine = { ...mine, fav }),
   };
   let changed = null;
-  openEmoteShop(root, {
+  openShop(root, {
     api,
     catalog: catalogOf(),
-    page: false,
+    chips: { balance: 1200, today: { of: 5, paid: 3 } },
     onChanged: (m, how) => (changed = how),
   });
   await settle();
   await settle();
-  assert.match(byTest(root, "emote-shop-balance").textContent, /1,200 chips/);
-  // Collection first: the favorites start as the free eight, nothing else owned
-  assert.ok(byTest(root, "emote-collection"));
-  const favs = byTest(root, "emote-favs");
-  assert.deepEqual(
-    [...favs.querySelectorAll(".emote-tile")].map((t) => t.dataset.emote),
-    FREE,
+  assert.equal(byTest(root, "emote-shop-balance").textContent, "1,200");
+  assert.match(
+    byTest(root, "locker-chips").textContent,
+    /2 more chip games today/,
   );
-  assert.equal(allByTest(root, "emote-slot").length, 0);
-  assert.equal(byTest(root, "emote-owned"), null);
-  assert.match(byTest(root, "emote-collection").textContent, /Get more/);
+  // Your emotes: every one owned, the favorites (the free eight until chosen) starred
+  assert.ok(byTest(root, "emote-collection"));
+  assert.deepEqual(favIds(root), FREE);
+  assert.deepEqual(ownedIds(root), FREE);
+  assert.equal(root.querySelectorAll(".lk-star").length, FREE.length);
+  assert.match(byTest(root, "emote-fav-count").textContent, /8 of 8 favorites/);
+  // New in the shop: the first few not owned, each with its price
+  const fresh = byTest(root, "locker-new").querySelectorAll(".emote-card");
+  assert.equal(fresh.length, NEW_IN_SHOP);
+  for (const c of fresh) assertOnBubble(c);
 
   // the Shop: every emote not owned, each with its price; too dear ones dimmed
-  tab(root, "market");
+  await tab(root, "market");
   assert.equal(byTest(root, "emote-collection"), null);
   const cards = root.querySelectorAll(".emote-card");
   assert.equal(cards.length, RAW.emotes.length - FREE.length);
@@ -202,26 +225,24 @@ test("the shop: balance, Collection then Shop, BUY asks once", async () => {
   assert.match(title.textContent, /^Buy .+ for 1,000 chips\?$/);
   byTest(root, "emote-buy-yes").dispatch("click");
   await settle();
+  await settle();
   assert.deepEqual(bought, [id]);
   assert.deepEqual(changed?.bought, true);
-  assert.match(byTest(root, "emote-shop-balance").textContent, /200 chips/);
+  assert.match(root.querySelector(".lk-shop-balance").textContent, /^200$/);
   assert.equal(cardOf(root, id), undefined, "gone from the Shop");
   assert.match(byTest(root, "emote-shop-said").textContent, /is yours/);
-  // and in the Collection, under the favorites
-  tab(root, "collection");
-  const owned = byTest(root, "emote-owned");
-  assert.ok(owned);
-  assert.deepEqual(
-    [...owned.querySelectorAll(".emote-tile")].map((t) => t.dataset.emote),
-    [id],
-  );
+  // and in Your emotes, after the favorites
+  await tab(root, "collection");
+  assert.equal(byTest(root, "emote-shop-balance").textContent, "200");
+  assert.deepEqual(ownedIds(root), [...FREE, id]);
+  assert.equal(tileOf(root, id).getAttribute("aria-pressed"), "false");
   assert.equal(
     EMOTES_TEXT.buyAsk("Timber", 1000),
     "Buy Timber for 1,000 chips?",
   );
 });
 
-test("the collection: a tap takes a favorite off or puts one on, eight at most", async () => {
+test("Your emotes: a tap stars a favorite or takes the star off, eight at most", async () => {
   const root = document.createElement("div");
   let mine = {
     owned: [...FREE, "timber"],
@@ -240,48 +261,44 @@ test("the collection: a tap takes a favorite off or puts one on, eight at most",
     },
   };
   let heard = null;
-  openEmoteShop(root, {
+  openShop(root, {
     api,
     catalog: catalogOf(),
-    page: false,
     onChanged: (m, how) => (heard = { m, how }),
   });
   await settle();
   await settle();
-  const favIds = () =>
-    [...byTest(root, "emote-favs").querySelectorAll(".emote-tile")].map(
-      (t) => t.dataset.emote,
-    );
-  // the free eight fill the favorites: timber waits below, and a tap says so
-  assert.deepEqual(favIds(), FREE);
+  // the free eight are the favorites: timber is not starred, and a tap says why
+  assert.deepEqual(favIds(root), FREE);
   for (const t of root.querySelectorAll(".emote-tile")) assertOnBubble(t);
   assert.equal(tileOf(root, "timber").getAttribute("aria-pressed"), "false");
   tileOf(root, "timber").dispatch("click");
+  await settle();
   assert.equal(
     byTest(root, "emote-shop-said").textContent,
     EMOTES_TEXT.favFull,
   );
-  await settle();
   assert.equal(sent.length, 0, "nothing saved");
-  // a favorite tapped comes off: an empty place shows, and it waits below
+  // a favorite tapped loses its star
   tileOf(root, FREE[0]).dispatch("click");
   await settle();
+  await settle();
   assert.deepEqual(sent.at(-1), FREE.slice(1));
-  assert.deepEqual(favIds(), FREE.slice(1));
-  assert.equal(allByTest(root, "emote-slot").length, 1);
+  assert.deepEqual(favIds(root), FREE.slice(1));
   assert.equal(tileOf(root, FREE[0]).getAttribute("aria-pressed"), "false");
   assert.equal(byTest(root, "emote-shop-said").textContent, "");
+  assert.match(byTest(root, "emote-fav-count").textContent, /7 of 8/);
   // the pitch hears the saved favorites
   assert.deepEqual(heard.how, { bought: false });
   assert.deepEqual(heard.m.fav, FREE.slice(1));
-  // timber goes on, at the end
+  // timber gets the star, at the end
   tileOf(root, "timber").dispatch("click");
   await settle();
-  assert.deepEqual(favIds(), [...FREE.slice(1), "timber"]);
+  await settle();
+  assert.deepEqual(favIds(root), [...FREE.slice(1), "timber"]);
   assert.deepEqual(sent.at(-1), [...FREE.slice(1), "timber"]);
-  assert.equal(allByTest(root, "emote-slot").length, 0);
   assert.equal(tileOf(root, "timber").getAttribute("aria-pressed"), "true");
-  assert.match(byTest(root, "emote-collection").textContent, /8 of 8/);
+  assert.match(byTest(root, "emote-fav-count").textContent, /8 of 8/);
 });
 
 test("the last favorite stays: an empty list would bring back the free eight", async () => {
@@ -302,14 +319,10 @@ test("the last favorite stays: an empty list would bring back the free eight", a
       return (mine = { ...mine, fav });
     },
   };
-  openEmoteShop(root, { api, catalog: catalogOf(), page: false });
+  openShop(root, { api, catalog: catalogOf() });
   await settle();
   await settle();
-  const favIds = () =>
-    [...byTest(root, "emote-favs").querySelectorAll(".emote-tile")].map(
-      (t) => t.dataset.emote,
-    );
-  assert.deepEqual(favIds(), ["timber"]);
+  assert.deepEqual(favIds(root), ["timber"]);
   tileOf(root, "timber").dispatch("click");
   await settle();
   assert.equal(
@@ -317,12 +330,12 @@ test("the last favorite stays: an empty list would bring back the free eight", a
     EMOTES_TEXT.favLast,
   );
   assert.equal(sent.length, 0, "nothing saved");
-  assert.deepEqual(favIds(), ["timber"]);
-  assert.equal(allByTest(root, "emote-slot").length, 7);
+  assert.deepEqual(favIds(root), ["timber"]);
   // another can still go on beside it
   tileOf(root, FREE[0]).dispatch("click");
   await settle();
-  assert.deepEqual(favIds(), ["timber", FREE[0]]);
+  await settle();
+  assert.deepEqual(favIds(root), ["timber", FREE[0]]);
   assert.deepEqual(sent.at(-1), ["timber", FREE[0]]);
 });
 
@@ -348,10 +361,9 @@ test("a tap made while a save is out is kept and sent next", async () => {
       );
     },
   };
-  openEmoteShop(root, { api, catalog: catalogOf(), page: false });
+  openShop(root, { api, catalog: catalogOf() });
   await settle();
   await settle();
-  assert.equal(allByTest(root, "emote-slot").length, 7);
   tileOf(root, FREE[0]).dispatch("click");
   await settle();
   assert.deepEqual(sent, [[FREE[7], FREE[0]]]);
@@ -361,6 +373,7 @@ test("a tap made while a save is out is kept and sent next", async () => {
   assert.equal(sent.length, 1, "one save at a time");
   // the first answer comes back: the second favorite stays on screen
   waiting.shift()();
+  await settle();
   await settle();
   assert.equal(tileOf(root, FREE[1]).getAttribute("aria-pressed"), "true");
   // and the next save sends both
@@ -396,12 +409,12 @@ test("a favorites answer never undoes a purchase made while it was out", async (
       return new Promise((done) => (answerFav = () => done(before)));
     },
   };
-  openEmoteShop(root, { api, catalog: catalogOf(), page: false });
+  openShop(root, { api, catalog: catalogOf() });
   await settle();
   await settle();
   tileOf(root, FREE[0]).dispatch("click");
   await settle();
-  tab(root, "market");
+  await tab(root, "market");
   const beginner = [...root.querySelectorAll(".emote-tier")]
     .find((s) => s.dataset.tier === "beginner")
     .querySelector(".emote-card");
@@ -409,14 +422,15 @@ test("a favorites answer never undoes a purchase made while it was out", async (
   beginner.dispatch("click");
   byTest(root, "emote-buy-yes").dispatch("click");
   await settle();
+  await settle();
   assert.equal(cardOf(root, id), undefined, "bought");
   answerFav();
   await settle();
   await settle();
   assert.equal(cardOf(root, id), undefined, "still yours");
-  assert.match(byTest(root, "emote-shop-balance").textContent, /950 chips/);
-  tab(root, "collection");
-  assert.ok(tileOf(root, id), "in the collection");
+  await tab(root, "collection");
+  assert.equal(byTest(root, "emote-shop-balance").textContent, "950");
+  assert.ok(tileOf(root, id), "in Your emotes");
   assert.equal(tileOf(root, FREE[0]).getAttribute("aria-pressed"), "true");
 });
 
@@ -439,17 +453,17 @@ test("a purchase answer never undoes favorites saved while it was out", async ()
     },
     setFav: async (fav) => (mine = { ...mine, fav }),
   };
-  openEmoteShop(root, { api, catalog: catalogOf(), page: false });
+  openShop(root, { api, catalog: catalogOf() });
   await settle();
   await settle();
-  tab(root, "market");
+  await tab(root, "market");
   const buyable = [...root.querySelectorAll(".emote-tier")]
     .find((s) => s.dataset.tier === "beginner")
     .querySelector(".emote-card");
   const id = buyable.dataset.emote;
   buyable.dispatch("click");
   byTest(root, "emote-buy-yes").dispatch("click");
-  tab(root, "collection");
+  await tab(root, "collection");
   tileOf(root, FREE[0]).dispatch("click");
   await settle();
   await settle();
@@ -462,6 +476,26 @@ test("a purchase answer never undoes favorites saved while it was out", async ()
     "true",
     "the saved favorite stays",
   );
+});
+
+test("Most used shows in the Locker, and the Locker closes once", async () => {
+  const root = document.createElement("div");
+  const mine = { owned: [...FREE], fav: [], prices: PRICES, used: {} };
+  let closed = [];
+  const tab_ = openShop(root, {
+    api: { mine: async () => mine },
+    catalog: catalogOf(),
+    mostUsed: [{ id: FREE[0], count: 3 }],
+    onClose: (why) => closed.push(why),
+  });
+  await settle();
+  await settle();
+  await settle();
+  assert.ok(byTest(root, "account-emotes-used"));
+  tab_.close("tab");
+  tab_.close("tab");
+  assert.deepEqual(closed, ["tab"]);
+  assert.equal(byTest(root, "emote-shop"), null);
 });
 
 test("Most used: each on its bubble, with its name and count", async () => {
@@ -554,18 +588,15 @@ test("an older catalog with no list bubble: the crowd's under every list tile", 
 
   const root = document.createElement("div");
   const mine = { owned: [...FREE], fav: [FREE[0]], prices: PRICES, used: {} };
-  openEmoteShop(root, {
+  openShop(root, {
     api: { mine: async () => mine },
     catalog: catalogOf(raw),
-    page: false,
   });
   await settle();
   await settle();
   for (const t of root.querySelectorAll(".emote-tile"))
     assertOnBubble(t, crowd);
-  const slot = byTest(root, "emote-slot");
-  assert.equal(slot.querySelector(".emote-shell").getAttribute("src"), crowd);
-  tab(root, "market");
+  await tab(root, "market");
   for (const c of root.querySelectorAll(".emote-card"))
     assertOnBubble(c, crowd);
 });

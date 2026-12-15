@@ -28,13 +28,15 @@ export function readCode(text) {
   return PITCH_CODE.test(raw) ? raw : null;
 }
 
-// The filters, in the board's order. "scene" is the client's: By scene asks the list
-// with filter=all and the scene picked.
+// The filters, in the board's order: the first FILTERS_SHOWN in the segmented bar, the
+// rest in MORE's card (web 3.1.3). "scene" is the client's: By scene asks the list with
+// filter=all and the scene picked.
+export const FILTERS_SHOWN = 3;
 export const FILTERS = Object.freeze([
   ["all", "All"],
-  ["playing", "Playing now"],
-  ["need", "Need players"],
+  ["playing", "Playing"],
   ["yours", "Yours"],
+  ["need", "Need players"],
   ["following", "Following"],
   ["played", "Played on"],
   ["house", "House"],
@@ -85,7 +87,7 @@ export const PICK_WORDS = Object.freeze({
   title: "Pitches",
   newPitch: "New pitch",
   signIn: "Sign in",
-  field: "Name, #tag or code",
+  field: "Name, code or #tag",
   backyard: "Backyard",
   play: "Play",
   join: "Join",
