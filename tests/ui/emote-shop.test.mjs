@@ -866,3 +866,37 @@ test("emotePreview: a sound that does not come never holds the picture for long"
   assert.deepEqual(shown, ["blob:anim-timber"]);
   p.stop();
 });
+
+test("the card reads the sound setting again before each play", async () => {
+  const root = document.createElement("div");
+  const mine = { owned: [...FREE], fav: [], prices: PRICES, used: {} };
+  const { catalog, sounds } = playable();
+  let off = false;
+  const set = [];
+  const sound = {
+    muted: false,
+    unlock() {},
+    setMuted(on) {
+      set.push(on);
+      this.muted = on;
+    },
+  };
+  openShop(root, {
+    api: { mine: async () => mine },
+    catalog,
+    sound,
+    sounds,
+    muted: () => off,
+  });
+  await settle();
+  await settle();
+  await tab(root, "market");
+  await openCard(root, cardOf(root, "timber"));
+  assert.deepEqual(set, [], "unchanged: nothing set");
+  // Settings, over the Locker, turns the sound off: the next play hears it
+  off = true;
+  byTest(root, "emote-buy-replay").dispatch("click");
+  await settle();
+  assert.deepEqual(set, [true]);
+  assert.equal(sound.muted, true);
+});
