@@ -25,24 +25,21 @@ import {
   trackTimed,
 } from "../../src/game/timed.js";
 
-const { rush, slowFrom, descent, maxBack, minBack } = timedTune;
+const { descent, maxBack, minBack } = timedTune;
 const near = (a, b, what) =>
   assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
 
-test("the ring drops quickly to slowFrom, then steadily through the stripes", () => {
+test("the ring drops at one even speed from THROW to the bottom", () => {
   const s = beginDescent(2, "standard");
   assert.equal(s.phase, "descent");
   near(timedArm(s, 2), 0, "at THROW");
-  near(descentBack(s, 2 + 0.1), rush * 0.1, "the quick start");
-  const q = slowFrom / rush;
-  near(descentBack(s, 2 + q), slowFrom, "the knee");
-  near(descentBack(s, 2 + q + 0.5), slowFrom + descent * 0.5, "steady after");
-  near(timedArm(s, 2 + q + 0.5), -(slowFrom + descent * 0.5), "arm");
+  for (const dt of [0.1, 0.4, 0.9, 1.5])
+    near(descentBack(s, 2 + dt), descent * dt, `after ${dt} s`);
+  near(timedArm(s, 2.5), -descent * 0.5, "arm");
   for (const b of [10, 60, 99.4, 129, 170])
     near(descentBack(s, 2 + descentAt(b)), b, `at ${b}`);
   near(descentBack(s, 2 + descentTime()), maxBack, "bottom");
-  // every distance's stripes are in the steady part (the web's power bars start near 90)
-  assert.ok(slowFrom <= 80);
+  near(descentBack(s, 2 + descentTime() + 1), maxBack, "held at the bottom");
   assert.equal(timedPrompt(s), "POWER");
   // one speed at every throw level: Easy and Hard are the engine's bars
   near(

@@ -925,7 +925,7 @@
       "files": {
         "64": {
           "path": "badges/firstBase-beginner-64.png",
-          "sha256": "af1c3fdbf31bda387d1125cdbc2b60092405c551f8b1d4bb3f8a893f78b19fe9"
+          "sha256": "0a4c5074167b720e353c473e685f449c4987a2ef3de1520b785a2f728d8212ca"
         },
         "128": {
           "path": "badges/firstBase-beginner-128.png",
@@ -951,7 +951,7 @@
       "files": {
         "64": {
           "path": "badges/firstBase-club-64.png",
-          "sha256": "6d30552b4f74c212e25251ad8395d11d92fad1d5361cb2b4c6664c08487d4df2"
+          "sha256": "e9bbe5788411ed14f9829c0fa683b7028b2fb4da7a4ad746623d5b2070f02c7a"
         },
         "128": {
           "path": "badges/firstBase-club-128.png",
@@ -977,7 +977,7 @@
       "files": {
         "64": {
           "path": "badges/firstBase-pro-64.png",
-          "sha256": "8e53aab2b9c262d387367b24391d9a4e0ddd8f4c509b671f356485cc82046cf1"
+          "sha256": "7776bca57065c27006b12b52a0511c61a7819c84997e822ae6df79c16a2fdc24"
         },
         "128": {
           "path": "badges/firstBase-pro-128.png",
@@ -1389,7 +1389,7 @@
       "family": "matches",
       "level": "beginner",
       "scene": "day",
-      "drawing": "efb7213e3643b722320c580f8ce951fe7f0945e4a8a59a730a370ae42fc5eb5f",
+      "drawing": "b4dbee072becde0f8dcb57b837be68286a40358099f789358423db570a4f3df2",
       "files": {
         "64": {
           "path": "badges/winner-beginner-64.png",
@@ -1415,7 +1415,7 @@
       "family": "matches",
       "level": "club",
       "scene": "tournament",
-      "drawing": "8fea2ac68d854e25b95bfe7fb37c734dc2f749808bbdabcdc5b0d1b43cd5b5f2",
+      "drawing": "012330b34705449f1df22377b74201ff345b40007f1968a2f4978af0075a798e",
       "files": {
         "64": {
           "path": "badges/winner-club-64.png",
@@ -1441,7 +1441,7 @@
       "family": "matches",
       "level": "pro",
       "scene": "mars",
-      "drawing": "57e94436edf07ee6d85159f9fae95df7ff8cd2288b36de36c34334b8b99ac692",
+      "drawing": "4a02c6743a2c64c9e3cb271d43610b1b992c642499ff1c22207e83cb9286beb5",
       "files": {
         "64": {
           "path": "badges/winner-pro-64.png",

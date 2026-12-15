@@ -30,12 +30,11 @@ export const timedTune = {
   cap: 180, // the sweep past 12 o'clock: the throw is let down (too late)
   flickDps: 1300, // the synthesized forward stroke: a steady full flick
   hz: 120, // synthesized samples a second
-  // The timed power (beginDescent, powerTap): the backswing's own descent from the THROW tap,
-  // quick (rush, degrees a second) to slowFrom degrees back, above every distance's
-  // stripes, then steady at descent through the stripes to maxBack, where an untapped
-  // swing is let down. Sized in the Gym against the pull (docs/CLIENT.md "The throw").
-  rush: 360,
-  slowFrom: 60,
+  // The timed power (beginDescent, powerTap): the backswing's own descent from the THROW
+  // tap, at one even speed (descent, degrees a second) from 6 o'clock to maxBack, where an
+  // untapped swing is let down (Jamie, 2026-12-14: "it goes really fast then slows down. It
+  // should go one even speed"). The speed through the stripes is the one sized in the Gym
+  // against the pull (docs/CLIENT.md "The throw").
   descent: 90,
 };
 
@@ -68,25 +67,15 @@ export function beginDescent(t, level) {
 
 // How far back the descending ring is at time t (degrees), held to maxBack.
 export function descentBack(stroke, t) {
-  const { rush, slowFrom, descent, maxBack } = timedTune;
-  const dt = Math.max(0, t - stroke.t0);
-  const quick = slowFrom / rush;
-  if (dt <= quick) return rush * dt;
-  return Math.min(maxBack, slowFrom + descent * (dt - quick));
+  const { descent, maxBack } = timedTune;
+  return Math.min(maxBack, descent * Math.max(0, t - stroke.t0));
 }
 
 // The time from THROW to the bottom of the descent (s).
-export const descentTime = () =>
-  timedTune.slowFrom / timedTune.rush +
-  (timedTune.maxBack - timedTune.slowFrom) / timedTune.descent;
+export const descentTime = () => timedTune.maxBack / timedTune.descent;
 
 // The time from THROW at which the descent is `back` degrees down (s).
-export function descentAt(back) {
-  const { rush, slowFrom, descent } = timedTune;
-  return back <= slowFrom
-    ? back / rush
-    : slowFrom / rush + (back - slowFrom) / descent;
-}
+export const descentAt = (back) => back / timedTune.descent;
 
 // POWER: the tap's depth is the backswing and the forward swing starts from it at
 // once, as letting go of a pull of that depth does. A tap above minBack lets the

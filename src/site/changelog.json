@@ -1,6 +1,16 @@
 [
   {
     "part": "web",
+    "version": "3.1.5",
+    "date": "2026-12-14",
+    "engine": "3.1.0",
+    "notes": [
+      "The backswing ring now drops at one even speed, so POWER is easier to time.",
+      "The corner and center stakes are thin again, and far ones look smaller than near ones."
+    ]
+  },
+  {
+    "part": "web",
     "version": "3.1.4",
     "date": "2026-12-14",
     "engine": "3.1.0",
